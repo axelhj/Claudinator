@@ -39,7 +39,8 @@ public:
     void setSeason(gen::TreeSeason season);
     void setLandscape(const town::Plan& plan);
 
-    void uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar, bool arrivingVisible);
+    void uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar,
+                    bool arrivingVisible, bool replaySwap = false);
     void evictCell(grid::CellCoord cell);
     bool cellCoverageComplete(grid::CellCoord cell) const;
     void uploadFar(const world::FarTile& tile, const pack::Mesh& mesh, bool changed=false);

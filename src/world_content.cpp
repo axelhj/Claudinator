@@ -7,40 +7,105 @@
 #include "terrain_lod.hpp"
 
 #include <cstdio>
+#include <limits>
 
-std::shared_ptr<const world::Ruins> World::ruinsFor(const world::FarTile& tile) const {
-    const auto it=skyline_.find(tile.key());
-    return it==skyline_.end() ? nullptr : it->second;
+fire::Snapshot World::damage(grid::CellCoord cell) const {
+    return damage_.get(grid::key(cell));
 }
 
-// Only shape changes invalidate the two far levels that still place
-// individual buildings. Firing windows, ground marks and trees stay local.
-// Keep the previous tile resident while workers build the new silhouette.
-void World::updateSkyline(const fire::Cell& cell) {
-    const auto old=damage(cell.coord);
-    const auto newRuin=[&](const auto& building) {
-        const auto* previous=old ? old->find(building.seed) : nullptr;
-        return building.ruined() && (!previous || !previous->ruined());
-    };
-    if (std::none_of(cell.buildings.begin(),cell.buildings.end(),newRuin)) return;
-    auto destroyed=std::make_shared<fire::Cell>();
-    destroyed->coord=cell.coord;
-    for (const auto& b:cell.buildings) if (b.ruined()) destroyed->buildings.push_back(b);
-    const auto origin=grid::cellOrigin(cell.coord);
-    for (int level=0;level<2;++level) {
-        const auto coord=glm::ivec2(glm::floor(origin/world::kFarTile[level]));
-        const auto tile=world::FarTile{level,coord.x,coord.y};
-        auto& current=skyline_[tile.key()];
-        auto next=std::make_shared<world::Ruins>();
-        if (current) *next=*current;
-        (*next)[grid::key(cell.coord)]=destroyed;
-        current=std::move(next);
-        if (auto it=farTiles_.find(tile.key());it!=farTiles_.end()) {
-            auto& state=it->second;
-            if (state.requested) workers_.cancel(tile.key());
-            state.requested=false;
-            state.dirty=true;
+std::shared_ptr<const world::Ruins> World::ruinsFor(const world::FarTile& tile) const {
+    return skyline_.get(tile.key());
+}
+
+void World::recordDamageAt(double time) {
+    endDamageReplay();
+    damage_.record(time);
+    if (far_) skyline_.record(time);
+}
+
+void World::showDamageAt(double time) {
+    damage_.seek(time, [this](auto id) { invalidateCell(id, true); });
+    if (far_) skyline_.seek(time, [this](auto id) { invalidateSkyline(id); });
+}
+
+void World::endDamageReplay() {
+    if (damage_.replaying() || skyline_.replaying())
+        showDamageAt(std::numeric_limits<double>::infinity());
+}
+
+void World::clearDamageHistory() {
+    endDamageReplay();
+    damage_.clear();
+    skyline_.clear();
+}
+
+void World::invalidateCell(std::uint64_t id, bool replay) {
+    const auto it = cells_.find(id);
+    if (it == cells_.end()) return;
+    auto& state = it->second;
+    if (state.requested != world::kNone) workers_.cancel(id);
+    state.requested = world::kNone;
+    state.dirty = state.resident != world::kNone && state.version != damage_.get(id);
+    state.replaySwap = replay && state.dirty;
+    idle_ = false;
+}
+
+void World::invalidateSkyline(std::uint64_t id) {
+    const auto it = farTiles_.find(id);
+    if (it == farTiles_.end()) return;
+    auto& state = it->second;
+    if (state.requested) workers_.cancel(id);
+    state.requested = false;
+    const auto version = skyline_.get(id);
+    state.dirty = state.resident && state.version != version;
+    idle_ = false;
+    if (state.dirty) {
+        if (const auto* cached = skyline_.cached(id, state.tile.level, version)) {
+            std::lock_guard lock(doneMutex_);
+            farDone_.push_back(*cached);
+            state.requested = true;
         }
+    }
+}
+
+void World::applyDamage(std::vector<fire::Snapshot> updates) {
+    if (!updates.empty()) endDamageReplay();
+    for (const auto& snapshot : updates) {
+        if (!snapshot) continue;
+        const auto id = grid::key(snapshot->coord);
+        if (far_) updateSkyline(*snapshot);
+        if (damage_.set(id, snapshot)) invalidateCell(id);
+    }
+}
+
+// Only changes to a building's silhouette invalidate the two far levels
+// that place individual buildings. Several cells may share a skyline tile.
+void World::updateSkyline(const fire::Cell& cell) {
+    const auto old = damage(cell.coord);
+    const auto changed = [&](const auto& building) {
+        const auto* previous = old ? old->find(building.seed) : nullptr;
+        return building.ruined() && (!previous || previous->stage != building.stage);
+    };
+    const auto removed = [&](const auto& building) {
+        if (!building.ruined()) return false;
+        const auto* current = cell.find(building.seed);
+        return !current || !current->ruined();
+    };
+    if (std::none_of(cell.buildings.begin(), cell.buildings.end(), changed) &&
+        (!old || std::none_of(old->buildings.begin(), old->buildings.end(), removed))) return;
+    auto destroyed = std::make_shared<fire::Cell>();
+    destroyed->coord = cell.coord;
+    for (const auto& b : cell.buildings) if (b.ruined()) destroyed->buildings.push_back(b);
+    const auto origin = grid::cellOrigin(cell.coord);
+    for (int level = 0; level < 2; ++level) {
+        const auto coord = glm::ivec2(glm::floor(origin / world::kFarTile[level]));
+        const auto tile = world::FarTile{level, coord.x, coord.y};
+        const auto current = ruinsFor(tile);
+        auto next = std::make_shared<world::Ruins>();
+        if (current) *next = *current;
+        if (destroyed->buildings.empty()) next->erase(grid::key(cell.coord));
+        else (*next)[grid::key(cell.coord)] = destroyed;
+        if (skyline_.set(tile.key(), next->empty() ? nullptr : next)) invalidateSkyline(tile.key());
     }
 }
 

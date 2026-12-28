@@ -86,6 +86,7 @@ struct Renderer::Backend {
         std::size_t uploaded = 0;
         bool replacesFar = false;
         bool arrivingVisible = false;
+        bool replaySwap = false;
     };
 
     std::string shaderDir;

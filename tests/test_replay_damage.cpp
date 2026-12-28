@@ -1,0 +1,170 @@
+#include "stream_fixture.hpp"
+#include "world.hpp"
+
+#include <doctest.h>
+
+namespace {
+
+fire::Snapshot strike(grid::CellCoord cell, fire::Stage stage) {
+    auto state = std::make_shared<fire::Cell>();
+    state->coord = cell;
+    fire::Structure hit;
+    hit.seed = 13;
+    hit.stage = stage;
+    state->buildings.push_back(hit);
+    state->marks.push_back({{15, 2, 31}, {}, 12, true});
+    state->trees.push_back({{33, 2, 36}, .25f, 4.f});
+    return state;
+}
+
+} // namespace
+
+TEST_CASE("damage replay records only changes, retains the prior state and seeks in both directions") {
+    world::DamageHistory<fire::Snapshot, CellMesh> tape(1024);
+    const auto old = strike({}, fire::Stage::Room);
+    const auto vented = strike({}, fire::Stage::Vented);
+    const auto rubble = strike({}, fire::Stage::Rubble);
+    const auto other = strike({1, 0}, fire::Stage::Collapsed);
+    tape.set(0, old);
+    tape.record(10.);
+    tape.set(0, vented);
+    tape.record(11.);
+    tape.set(1, other);
+    tape.record(12.);
+    tape.set(0, rubble);
+    tape.record(26.);
+    int calls = 0;
+    const auto changed = [&](auto) { ++calls; };
+    tape.seek(10.99, changed);
+    CHECK(tape.get(0) == vented); // The earlier fire is outside the window.
+    CHECK_FALSE(tape.get(1));
+    CHECK(calls == 2);
+    tape.seek(10.5, changed);
+    CHECK(calls == 2);
+    tape.seek(11., changed);
+    CHECK(tape.get(1) == other);
+    CHECK(calls == 3);
+    tape.seek(12., changed);
+    CHECK(tape.get(0) == rubble);
+    CHECK_FALSE(tape.replaying());
+    tape.record(30.);
+    tape.seek(10., changed);
+    CHECK(tape.get(0) == rubble);
+    CHECK(tape.get(1) == other);
+    CHECK(calls == 4);
+}
+
+TEST_CASE("damage replay coalesces a long seek and bounds the version cache") {
+    const auto initial = strike({}, fire::Stage::Room);
+    const auto burnt = strike({}, fire::Stage::Scorched);
+    const auto ruins = strike({}, fire::Stage::Rubble);
+    CellMesh mesh{{}, 2, {}, {}};
+    mesh.mesh.vertices.resize(3);
+    world::DamageHistory<fire::Snapshot, CellMesh> tape(mesh.bytes());
+    tape.set(0, initial);
+    tape.remember(0, 2, initial, mesh);
+    CHECK_FALSE(tape.cached(0, 2, initial));
+    tape.record(1.);
+    tape.set(0, burnt);
+    tape.record(2.);
+    tape.set(0, ruins);
+    tape.remember(0, 2, burnt, mesh);
+    REQUIRE(tape.cached(0, 2, burnt));
+    tape.remember(0, 2, ruins, mesh);
+    CHECK_FALSE(tape.cached(0, 2, burnt));
+    CHECK_FALSE(tape.cached(0, 1, ruins));
+    CHECK(tape.cached(0, 2, ruins));
+    int calls = 0;
+    tape.seek(0., [&](auto) { ++calls; });
+    CHECK(calls == 1);
+    CHECK(tape.get(0) == initial);
+    tape.clear();
+    CHECK(tape.get(0) == ruins);
+    CHECK_FALSE(tape.cached(0, 2, ruins));
+}
+
+TEST_CASE("damage replay restores live cells immediately and rejects obsolete queued uploads") {
+    (void)plan42(); // Warm the shared plan before starting the streaming timeout.
+    auto source = std::make_shared<stream_test::Content>(1);
+    source->realOrigin = true;
+    World world(source, 2, false);
+    const glm::dvec2 camera{1600., 128.};
+    const auto live = strike({}, fire::Stage::Rubble);
+    const auto settle = [&](fire::Snapshot expected) {
+        int count = 0;
+        stream_test::until([&] {
+            const auto update = world.update(camera, 8u << 20);
+            REQUIRE(update.uploads.size() <= 4);
+            for (const auto& m : update.uploads) {
+                if (m.cell != grid::CellCoord{}) continue;
+                CHECK(m.damage == expected);
+                CHECK(m.plants.scorches == (expected ? 1u : 0u));
+                CHECK(m.lod == 2);
+                ++count;
+            }
+            return world.idle();
+        });
+        return count;
+    };
+    REQUIRE(settle({}) == 1);
+    world.recordDamageAt(0.);
+    world.recordDamageAt(2.);
+    world.applyDamage({live});
+    REQUIRE(settle(live) == 1);
+    world.showDamageAt(1.);
+    REQUIRE(settle({}) == 1);
+    world.showDamageAt(1.9);
+    CHECK(settle({}) == 0);
+    world.endDamageReplay();
+    const auto restored = world.update(camera, 8u << 20);
+    REQUIRE(restored.uploads.size() == 1);
+    CHECK(restored.uploads.front().damage == live);
+    CHECK(restored.uploads.front().replaySwap);
+    world.showDamageAt(1.);
+    world.update(camera, 0);
+    world.showDamageAt(2.);
+    CHECK(settle(live) == 0);
+    world.showDamageAt(0.);
+    REQUIRE(settle({}) == 1);
+    world.clearDamageHistory();
+    CHECK(settle(live) == 1);
+    world.showDamageAt(0.);
+    CHECK(settle(live) == 0);
+}
+
+TEST_CASE("damage replay restores a shared skyline tile through the clean version" * doctest::test_suite("full")) {
+    (void)plan42();
+    World world(std::make_shared<stream_test::Content>(8), 2);
+    const world::FarTile centre{0, 0, 0};
+    const auto settle = [&](std::size_t count, bool changed) {
+        int replacements = 0;
+        stream_test::until([&] {
+            const auto update = world.update({128, 128}, 32u << 20, false, 5000.);
+            for (const auto& tile : update.farEvictions) CHECK_FALSE(tile == centre);
+            for (const auto& mesh : update.farUploads) {
+                if (mesh.tile != centre) continue;
+                CHECK(mesh.changed == changed);
+                if (count) {
+                    REQUIRE(mesh.ruins);
+                    CHECK(mesh.ruins->size() == count);
+                    CHECK(mesh.ruins->contains(grid::key({})));
+                } else CHECK_FALSE(mesh.ruins);
+                ++replacements;
+            }
+            return world.idle();
+        });
+        CHECK(replacements == 1);
+    };
+    settle(0, false);
+    world.recordDamageAt(1.);
+    world.applyDamage({strike({}, fire::Stage::Collapsed)});
+    world.recordDamageAt(2.);
+    world.applyDamage({strike({1, 0}, fire::Stage::Rubble)});
+    settle(2, true);
+    world.showDamageAt(1.5);
+    settle(1, true);
+    world.showDamageAt(0.);
+    settle(0, true);
+    world.endDamageReplay();
+    settle(2, true);
+}

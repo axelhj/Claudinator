@@ -28,9 +28,15 @@ MeshDraw upload(const pack::Mesh& mesh, glm::dvec3 origin, int lod) {
 }
 }
 
-void Renderer::uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar, bool arrivingVisible) {
-    std::erase_if(backend_->pending, [&](const auto& pending) { return pending.cell == cell; });
-    backend_->pending.push_back({cell, lod, std::move(mesh), std::move(plants), {}, 0, replacesFar, arrivingVisible});
+void Renderer::uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar,
+                          bool arrivingVisible, bool replaySwap) {
+    auto& queue = backend_->pending;
+    std::erase_if(queue, [&](const auto& pending) { return pending.cell == cell; });
+    Backend::PendingCell next{cell, lod, std::move(mesh), std::move(plants), {}, 0, replacesFar, arrivingVisible, replaySwap};
+    if (replaySwap) {
+        const auto first = std::find_if(queue.begin(), queue.end(), [](const auto& item) { return !item.replaySwap; });
+        queue.insert(first, std::move(next));
+    } else queue.push_back(std::move(next));
 }
 
 void Renderer::evictCell(grid::CellCoord cell) {
@@ -111,7 +117,7 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
         auto& item = b.pending.front();
         const auto key = grid::key(item.cell);
         const auto previous = b.cells.find(key);
-        if (previous != b.cells.end() && previous->second.fadeStart) {
+        if (!item.replaySwap && previous != b.cells.end() && previous->second.fadeStart) {
             b.pending.push_back(std::move(item));
             b.pending.pop_front();
             ++deferred;
@@ -134,7 +140,13 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
             ready.mountain=(id>>28)==6u && std::none_of(item.mesh.vertices.begin(),item.mesh.vertices.end(),
                 [](const auto& v){ return (v.normalMaterial>>24)==0u && (v.windowId>>28)!=6u; });
         }
-        if (previous != b.cells.end()) {
+        if (item.replaySwap) {
+            // A seek must never crossfade the old and new damage states.
+            // Replace both geometry and vegetation on the same upload.
+            b.leaving.erase(key);
+            b.leavingPlants.erase(key);
+            b.shadowSamples = {};
+        } else if (previous != b.cells.end()) {
             ready.fadeStart = now;
             previous->second.fadeStart = now;
             b.leaving.insert_or_assign(key, std::move(previous->second));

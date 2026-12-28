@@ -8,6 +8,7 @@
                                                                  
 #pragma once
 #include "damage.hpp"
+#include "replay_damage.hpp"
 
 #include "gen/cell.hpp"
 #include "gen/far_terrain.hpp"
@@ -54,6 +55,8 @@ struct FarMesh {
     world::FarTile tile;
     pack::Mesh mesh;                              
     std::shared_ptr<const world::Ruins> ruins{};
+    bool changed = false;
+    std::size_t bytes() const { return mesh.bytes(); }
 };
 
 struct CellMesh {
@@ -64,6 +67,7 @@ struct CellMesh {
     bool replacesFar = false;
     float terrainError = 0.0f;
     fire::Snapshot damage{};
+    bool replaySwap = false;
     std::size_t bytes() const { return mesh.bytes() + plants.bytes(); }
 };
 
@@ -116,6 +120,10 @@ public:
     bool startupReady() const { return startupReady_; }
                                                                                           
     bool idle() const { return idle_; }
+    void recordDamageAt(double time);
+    void showDamageAt(double time);
+    void endDamageReplay();
+    void clearDamageHistory();
     void applyDamage(std::vector<fire::Snapshot> updates);
     int residentLod(grid::CellCoord c) const;
     const Stats& stats() const { return stats_; }
@@ -128,11 +136,14 @@ private:
         int resident = world::kNone, target = world::kNone, requested = world::kNone;
         std::size_t bytes = 0;
         float terrainError = 0.0f;
-        bool dirty = false;
+        bool dirty = false, replaySwap = false;
+        fire::Snapshot version{};
     };
-    std::unordered_map<std::uint64_t,fire::Snapshot> damage_;
+    world::DamageHistory<fire::Snapshot, CellMesh> damage_{24u << 20};
+    void invalidateCell(std::uint64_t id, bool replay = false);
+    void invalidateSkyline(std::uint64_t id);
     fire::Snapshot damage(grid::CellCoord c) const;
-    std::unordered_map<std::uint64_t,std::shared_ptr<const world::Ruins>> skyline_;
+    world::DamageHistory<std::shared_ptr<const world::Ruins>, FarMesh> skyline_{8u << 20};
     std::shared_ptr<const world::Ruins> ruinsFor(const world::FarTile& tile) const;
     void updateSkyline(const fire::Cell& cell);
     void request(State& s, int lod);
@@ -144,6 +155,7 @@ private:
         world::FarTile tile;
         bool resident = false, requested = false, dirty = false;
         std::size_t bytes = 0;
+        std::shared_ptr<const world::Ruins> version{};
     };
 
     const std::shared_ptr<const WorldContent> source_;
