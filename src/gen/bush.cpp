@@ -1,4 +1,5 @@
 #include "gen/bush.hpp"
+#include "gen/grass.hpp"
 
 #include "gen/plant_parts.hpp"
 #include "rng.hpp"
@@ -133,16 +134,33 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
     const bool singleLayer = lod == 1;
     const float h = r.uniform(0.23f, 0.32f), w = r.uniform(0.78f, 0.96f);
     const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-    const int layers = singleLayer ? 1 : 3;
+    const auto strip = [&](float x, float z, float half, float tip, std::uint32_t tier) {
+        const Brush brush{Material::Leaves, {1.47f, 1.40f, 1.30f},
+                          kGrassStrands | tier | (r.below(1u << 20) << 8)};
+        const glm::vec3 q[4] = {{x-half, -0.035f, z}, {x+half, -0.035f, z},
+                                {x+half, tip, z}, {x-half, tip, z}};
+        for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], {0, 1, 0}, t[i], brush);
+    };
+    const int layers = singleLayer ? 1 : int(kGrassRows);
     for (int k = 0; k < layers; ++k) {
         const float z = (float(k) - 0.5f * float(layers - 1)) * 0.18f;
         const float x = r.uniform(-0.09f, 0.09f);
-        const float tip = h * r.uniform(0.95f, 1.12f);
-        const Brush brush{Material::Leaves, {1.47f, 1.40f, 1.30f},
-                          kGrassStrands | (r.below(1u << 20) << 8)};
-        const glm::vec3 q[4] = {{x-w, -0.035f, z}, {x+w, -0.035f, z},
-                                {x+w, tip, z}, {x-w, tip, z}};
-        for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], {0, 1, 0}, t[i], brush);
+        strip(x, z, w, h * r.uniform(0.95f, 1.12f), 0);
+    }
+    if (singleLayer) return v;
+    // Six staggered rows of short, fine strips fill space between existing
+    // roots. Each retains the entire baked blade pattern. Stagger the
+    // three pieces in depth to keep overlaps off the same plane.
+    constexpr float rows[] = {-.36f,-.09f,.27f,.36f,.09f,-.27f};
+    static_assert(std::size(rows)*3 == 2*kGrassExtra);
+    for (std::size_t row=0; row<std::size(rows); ++row) {
+        const int phase = r.range(0,2);
+        for (int col=0; col<3; ++col) {
+            const float x = .35f*(col-1) + r.uniform(-.041f,.041f);
+            const float z = rows[row] + .023f*((col+phase)%3-1) + r.uniform(-.007f,.007f);
+            const float half = r.uniform(.225f,.276f);
+            strip(x,z,half,h*r.uniform(.76f,1.08f),row < 3 ? kGrassOuter : kGrassInner);
+        }
     }
     return v;
 }

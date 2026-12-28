@@ -18,7 +18,7 @@ namespace gen {
 namespace {
 
 glm::ivec2 chunkOf(glm::vec3 p, Model model) {
-    const double side = model == Model::GrassA || model == Model::GrassB ? 16.0 : kPlantChunk;
+    const double side = model == Model::GrassA || model == Model::GrassB ? 8.0 : kPlantChunk;
     return {int(std::floor(p.x / side)), int(std::floor(p.z / side))};
 }
 

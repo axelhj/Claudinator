@@ -105,7 +105,7 @@ TEST_CASE("grass range retains the original rooted middle layer over long stretc
         const auto mesh = pack::indexedCell(gen::plantMesh(model,0));
         const auto near = gen::grassIndices(0), mid = gen::grassIndices(gen::kGrassFar);
         REQUIRE(near.count == mesh.indices.size());
-        REQUIRE(mid.count * 3 == near.count);
+        REQUIRE(mid.count * 3 == gen::grassIndices(25.f).count);
         for (auto k=near.first; k<near.first+near.count; ++k) {
             const auto& card=mesh.vertices[mesh.indices[k]];
             CHECK((card.windowId & 15u) == 11u);
@@ -114,5 +114,35 @@ TEST_CASE("grass range retains the original rooted middle layer over long stretc
         CHECK(gen::kGrassCentreFade.x > gen::kGrassFar);
         CHECK(gen::grassIndices(85.f).count == 6u);
         CHECK(gen::grassIndices(gen::kGrassCentreFade.y).count == 0u);
+    }
+}
+
+TEST_CASE("grass close to the camera has seven times the strands with bounded strip area") {
+    const auto near = gen::grassIndices(10.f), original = gen::grassIndices(25.f);
+    REQUIRE(near.count == 7 * original.count);
+    REQUIRE(gen::grassIndices(17.f).count == 4 * original.count);
+    REQUIRE(original.count == 18u);
+    for (const auto model : {gen::Model::GrassA, gen::Model::GrassB}) {
+        const auto mesh = gen::plantMesh(model,0);
+        REQUIRE(mesh.size() == near.count);
+        std::set<float> planes;
+        float area=0, baseline=0;
+        for (std::size_t k=0; k<mesh.size(); k+=6) {
+            const auto& a=mesh[k];
+            const auto& b=mesh[k+2];
+            const auto tier=k<18 ? 0u : k<72 ? gen::kGrassOuter : gen::kGrassInner;
+            CHECK((a.windowId&255u) == (11u|tier));
+            CHECK(planes.insert(a.pos.z).second);
+            for (auto i=k; i<k+6; ++i) {
+                CHECK(mesh[i].pos.z == a.pos.z);
+                if (tier) CHECK(glm::length(glm::vec2(mesh[i].pos.x,a.pos.z)) < .78f);
+            }
+            CHECK(a.uv == glm::vec2(0.f));
+            CHECK(b.uv == glm::vec2(1.f));
+            area += (b.pos.y-a.pos.y)*(b.pos.x-a.pos.x);
+            if (k==12) baseline=area;
+        }
+        MESSAGE("grass projected area factor " << area/baseline);
+        CHECK(area < 3.1f*baseline);
     }
 }

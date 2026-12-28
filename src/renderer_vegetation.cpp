@@ -171,6 +171,10 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 if (light.weather.x >= .86f && gen::isGrass(group.model) && group.model != gen::Model::Reeds)
                     continue;
                 if (visibility <= 0.0f) continue;
+                // Settled grass is entirely cutout. alphaPartition discards
+                // every duplicate fragment in this phase before leaf shading.
+                if (blades && alpha && visibility == 1.f && uniforms.uFarTileLevel < 0 && uniforms.uFarOpacity == 1.f)
+                    continue;
                 uniforms.uCellOpacity = tree ? 1.0f : visibility;
                 uniforms.uTransitionSide = tree ? -1 : int(outgoing);
                 uniforms.uTreeStream = tree && cell.fadeStart

@@ -14,14 +14,20 @@ namespace gen {
 
 inline constexpr double kGrassPitch = 0.8;                                                   
 
-// Keep the exact middle layer after the two outer layers sink. Its six
-// indices still address the same roots, UVs and pattern as the close mesh.
+// Every range is a slice of the same mesh. Extra strips fade, then the
+// outer two long strips, leaving the middle layer over the whole meadow.
+// Match the two short-strip bands in pbr.vert.
+inline constexpr std::uint32_t kGrassInner = 16u, kGrassOuter = 64u;
+inline constexpr std::uint32_t kGrassRows = 3, kGrassExtra = 9;
+inline constexpr float kGrassInnerEnd = 17.f, kGrassOuterEnd = 25.f;
 inline constexpr glm::vec2 kGrassCentreFade{63.f, 88.f};
 inline constexpr bool plantedGrass(Model m) { return m == Model::GrassA || m == Model::GrassB; }
 struct GrassIndices { std::uint32_t first, count; };
 inline constexpr GrassIndices grassIndices(float nearest) {
-    return nearest >= kGrassCentreFade.y ? GrassIndices{0,0} :
-           nearest >= kGrassFar ? GrassIndices{6,6} : GrassIndices{0,18};
+    if (nearest >= kGrassCentreFade.y) return {0,0};
+    if (nearest >= kGrassFar) return {6,6};
+    const auto tiers = unsigned(nearest < kGrassInnerEnd) + unsigned(nearest < kGrassOuterEnd);
+    return {0,6 * (kGrassRows + tiers * kGrassExtra)};
 }
 
 struct CropField;

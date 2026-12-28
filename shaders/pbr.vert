@@ -204,10 +204,17 @@ void main() {
         }
         // Preserve the planted yaw and every strand's XZ, including during fade.
         if (grassCard) {
-            // The planted middle layer persists across open fields. Once
-            // both side layers have sunk, the draw omits their indices.
+            // The fine strips disappear in two stages. The entire draw
+            // group drops their indices once even its nearest tuft has faded.
             vec2 band = aPos.z == 0. && uPlantVisibility.y > 0. ? uPlantVisibility : vec2(32.,49.);
-            float fade = 1. - smoothstep(band.x,band.y,length(uEye-iPosYaw.xyz-uOffset));
+            if ((aWindowId & 16u) != 0u) band = vec2(10.,17.);
+            if ((aWindowId & 64u) != 0u) band = vec2(13.,25.);
+            float dist = length(uEye-iPosYaw.xyz-uOffset);
+            if (dist >= band.y) {
+                gl_Position = vec4(2.,0.,0.,1.);
+                return;
+            }
+            float fade = 1. - smoothstep(band.x,band.y,dist);
             pos.y *= scale * (1. - smoothstep(.08,.86,uWeather.x)) * fade;
             scale = 1.;
         }
