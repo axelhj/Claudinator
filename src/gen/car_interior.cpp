@@ -53,14 +53,14 @@ void back(MeshBuilder& m, glm::vec3 foot, glm::vec3 top, float halfWidth, float 
 
                                                 
 void seat(MeshBuilder& m, const Shape& s, float x, float halfWidth, float top, float front, float rear,
-          float floor, Surface cloth, bool headrest) {
+          float floor, Surface cloth, bool headrest, float tilt = .25f) {
     m.surface = kDash;
-    const float base = top - 0.13f;
+    const float thickness = std::min(.13f, top - floor), base = top - thickness;
     if (base > floor + 0.02f)
         m.box({x, (base + floor) * 0.5f, (front + rear) * 0.5f}, {halfWidth * 0.75f, (base - floor) * 0.5f, (front - rear) * 0.4f});
     m.surface = cloth;
-    m.box({x, top - 0.065f, (front + rear) * 0.5f}, {halfWidth, 0.065f, (front - rear) * 0.5f});
-    const float tilt = 0.25f, zTop = rear - 0.6f * tilt;
+    m.box({x, (top + base) * .5f, (front + rear) * 0.5f}, {halfWidth, thickness * .5f, (front - rear) * 0.5f});
+    const float zTop = rear - 0.6f * tilt;
     const float height = std::clamp(headroom(s, zTop) - (headrest ? 0.2f : 0.05f) - top, 0.15f, 0.58f);
     const glm::vec3 foot(x, top - 0.1f, rear + 0.02f), up(x, top + height, rear + 0.02f - height * tilt);
     back(m, foot, up, halfWidth, 0.12f);
@@ -71,20 +71,21 @@ void seat(MeshBuilder& m, const Shape& s, float x, float halfWidth, float top, f
 
 Cabin cabinOf(const Shape& s) {
     Cabin c{};
-    c.floor = s.sill + 0.06f;
+    c.floor = s.sill + 0.03f;
     c.dash = s.wsBase - 0.5f;
     c.frontBack = c.dash - 0.85f;
     c.seatX = std::min(0.38f, s.width * 0.21f);
-    const bool tallCab = s.roof - s.belt > .60f;
-    const float cushion = tallCab ? .10f : .14f;
-    c.seatTop = std::max(c.floor + cushion, std::min(s.belt - (tallCab ? .48f : .4f), s.roof - .9f));
-    c.seatTop = std::max(c.seatTop, underOver(s, c.frontBack, c.frontBack + 0.5f) + (tallCab ? .13f : .16f));
+    // Reserve room for a full-size torso before choosing the seat riser.
+    // In low cars rake the backrest and bring the steering column closer.
+    const float target = s.rearGlass ? s.roof - 1.055f : std::min(s.belt - .5f, s.roof - 1.095f);
+    c.seatTop = std::max({target, c.floor + .12f, underOver(s, c.frontBack, c.frontBack + .5f) + .13f});
+    c.recline = .23f + 2.2f * std::clamp(c.seatTop + 1.055f - s.roof, 0.f, .13f);
     const float rearArch = -s.wheelbase * 0.5f + s.wheelR + 0.1f;                          
     c.rear = s.rearGlass && !s.midEngine;
     c.rearFront = c.frontBack - 0.22f;
     c.rearBack = std::min(rearArch, c.rearFront - 0.15f);
     c.liningFrom = c.rear ? s.blBase : c.frontBack - 0.3f;
-    c.wheel = {c.seatX, std::min(s.belt+.02f,s.roof-.46f), c.dash-.17f};
+    c.wheel = {c.seatX, std::min({s.belt+.02f,s.roof-.46f,c.seatTop+.525f}), c.dash-.12f-.24f*c.recline};
     return c;
 }
 
@@ -131,7 +132,7 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
 
                                                                   
     for (const float x : {c.seatX, -c.seatX})
-        seat(m, s, x, 0.24f, c.seatTop, c.frontBack + 0.5f, c.frontBack, c.floor, cloth, true);
+        seat(m, s, x, 0.24f, c.seatTop, c.frontBack + 0.5f, c.frontBack, c.floor, cloth, true, c.recline);
     if (c.rear) {
         const float top = std::max(c.seatTop - 0.04f, underOver(s, c.rearBack, c.rearFront) + 0.16f);
         const float benchW = hw - kInset - s.tumble - 0.1f;

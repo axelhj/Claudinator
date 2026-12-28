@@ -1,5 +1,8 @@
 #include "boarding.hpp"
 #include "gen/car.hpp"
+#include "gen/car_shape.hpp"
+#include "gen/car_driver.hpp"
+#include "people.hpp"
 
 #include <doctest.h>
 
@@ -98,4 +101,83 @@ TEST_CASE("boarding: out of the seat to beside the door, the door shut") {
     CHECK(s.door() == 0.0f);
     CHECK(outside(s.player().at, h, 0.1f));
     CHECK(s.player().act == anim::Act::None);
+}
+
+namespace {
+
+constexpr Model enclosed[]{Model::Sedan, Model::Coupe, Model::Suv, Model::Van, Model::BoxVan,
+    Model::Hatchback, Model::Estate, Model::Pickup, Model::Executive, Model::Taxi,
+    Model::HatchUpright, Model::CoupeShort, Model::Saetta, Model::Semi};
+
+} // namespace
+
+TEST_CASE("boarding: windscreen height and sight lines over dash and steering rim") {
+    for (auto m : enclosed) {
+        CAPTURE(int(m));
+        const auto s = gen::car_detail::shapeOf(m);
+        const auto c = gen::carCabin(m);
+        const auto eye = gen::carEye(m);
+        const auto wheel = gen::carSteeringFrame(m, 0.f);
+        float high = 0.f, low = 10.f;
+        for (const auto& v : gen::carMesh(m, 0)) {
+            if (v.material != std::uint32_t(Material::CarGlass) || v.windowId != 1u) continue;
+            high = std::max(high, v.pos.y);
+            low = std::min(low, v.pos.y);
+        }
+        CHECK(high - low > .33f);
+        CHECK(high - low < (s.tractor ? .81f : !s.rearGlass ? .56f : .45f));
+        CHECK(high - eye.y > .12f);
+        CHECK(eye.y - low > .16f);
+        CHECK(eye.y - wheel[3].y > gen::kSteeringRim + .06f);
+        CHECK(c.headroom > .87f);
+    }
+}
+
+TEST_CASE("boarding: all driver heads stay upright and clear of the headliner at full size") {
+    using namespace anim::bone;
+    const People people(42);
+    for (int v = 0; v < People::kVariants; ++v) {
+        CAPTURE(v);
+        const auto& rig = people.rig(v);
+        anim::Animator animator(rig);
+        animator.update({.act=anim::Act::Sit}, .15f);
+        const auto bones = anim::globals(rig, animator.pose());
+        std::vector<glm::mat4> skin;
+        auto measure = [&](const auto& nodes, auto&& sample) {
+            anim::skinMatrices(rig, nodes, glm::mat4(1), skin);
+            for (auto mesh : {&rig.vertices, &people.close()[std::size_t(v)]})
+                for (const auto& vertex : *mesh) {
+                    if (vertex.pos.y < people.look(v).build.height * .8f) continue;
+                    glm::vec3 p{};
+                    for (int i = 0; i < 4; ++i)
+                        if (vertex.weights[i] > 0.f)
+                            p += glm::vec3(skin[vertex.joints[i]] * glm::vec4(vertex.pos,1)) * vertex.weights[i];
+                    sample(p);
+                }
+        };
+        float crown = 0.f;
+        measure(bones, [&](glm::vec3 p) { crown = std::max(crown, p.y); });
+        REQUIRE(crown > .80f);
+        for (auto m : enclosed) {
+            CAPTURE(int(m));
+            auto nodes = bones;
+            const auto c = gen::carCabin(m);
+            const auto s = gen::car_detail::shapeOf(m);
+            gen::car_detail::fitDriver(nodes, glm::vec3(nodes[Hips][3]), glm::vec3(nodes[Head][3]), crown - c.headroom);
+            gen::car_detail::fitLegs(nodes, c.floor - c.seat.y);
+            CHECK(nodes[FootL][3].y + c.seat.y - c.floor > .1f);
+            CHECK(nodes[FootR][3].y + c.seat.y - c.floor > .1f);
+            CHECK(glm::mat3(nodes[Head]) == glm::mat3(bones[Head]));
+            CHECK(glm::distance(nodes[Hips][3], nodes[Head][3]) ==
+                  doctest::Approx(glm::distance(bones[Hips][3], bones[Head][3])));
+            CHECK(bones[Hips][3].y - nodes[Hips][3].y < .06f);
+            float clearance = 10.f;
+            measure(nodes, [&](glm::vec3 p) {
+                if (p.y + c.seat.y < s.belt) return;
+                const float roof = gen::car_detail::sectionAt(s, c.seat.z - p.z).roof;
+                clearance = std::min(clearance, roof - c.seat.y - p.y);
+            });
+            CHECK(clearance > .055f);
+        }
+    }
 }

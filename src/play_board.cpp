@@ -1,6 +1,7 @@
 #include "play.hpp"
 
 #include "gen/car.hpp"
+#include "gen/car_driver.hpp"
 
 #include <glm/gtc/quaternion.hpp>
 
@@ -173,9 +174,9 @@ void Play::boardingSkin(const boarding::Person& person, std::vector<glm::mat4>& 
         crown = std::max(crown, y);
     }
     const float clearance = cabin.seat.y + cabin.headroom - person.at.y;
-    const float scale = glm::mix(1.0f, std::clamp(clearance / std::max(crown, .01f), .1f, 1.0f), inside);
-    const auto fit = glm::scale(glm::mat4(1.0f), {1.0f, scale, 1.0f});
-    for (auto& joint : skin) joint = fit * joint;
+    const auto rest = anim::humanJoints(people_->look(0).build);
+    const auto joint = [&](int i) { return glm::vec3(skin[i] * glm::vec4(rest[i], 1.f)); };
+    gen::car_detail::fitDriver(skin, joint(anim::bone::Hips), joint(anim::bone::Head), (crown - clearance) * inside);
 }
 
 void Play::inCar(const glm::mat4& body, const boarding::Person& p, const std::vector<glm::mat4>& pose,
@@ -263,14 +264,15 @@ const Play::SittingPose& Play::sitting(int variant) const {
 
 void Play::atWheel(gen::Model model, float steer, int variant, const glm::mat4& body,
                    glm::dvec3& feet, std::vector<glm::mat4>& out) const {
-    const boarding::Person person = boarding::Sequence::seated(model).player();
+    const auto cabin = gen::carCabin(model);
+    const boarding::Person person{cabin.seat, 3.14159265f, anim::Act::Sit};
     const glm::mat4 seat = glm::rotate(glm::translate(glm::mat4(1.0f), person.at), person.yaw, glm::vec3(0, 1, 0));
     const glm::mat4 wheel = glm::inverse(seat) * gen::carSteeringFrame(model, steer);
     const SittingPose& pose = sitting(variant);
-    const float scale = std::min(1.0f, gen::carCabin(model).headroom / std::max(pose.crown, 0.01f));
-    const glm::mat4 fit = glm::scale(glm::mat4(1.0f), {1.0f, scale, 1.0f});
     std::vector<glm::mat4> nodes = pose.nodes;
-    for (auto& node : nodes) node = fit * node;
+    gen::car_detail::fitDriver(nodes, glm::vec3(nodes[anim::bone::Hips][3]), glm::vec3(nodes[anim::bone::Head][3]),
+                               pose.crown - cabin.headroom);
+    gen::car_detail::fitLegs(nodes, cabin.floor - cabin.seat.y);
     gripWheel(nodes, wheel, gen::kSteeringRim);
     std::vector<glm::mat4> skin;
     anim::skinMatrices(people_->rig(variant), nodes, glm::mat4(1.0f), skin);

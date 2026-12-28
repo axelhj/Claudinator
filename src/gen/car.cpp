@@ -180,7 +180,9 @@ CarSpec carSpec(Model m, glm::vec3 paint) {
 }
 std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom) {
     if (isBike(model)) return bike::hull(model, bottom);
-    const Shape s = shapeOf(model);
+    // Sedan and taxi share the original crash rails. Raising the window
+    // trim must not move the shoulder contact that governs kerb rollovers.
+    const Shape s = model == Model::Sedan || model == Model::Taxi ? original(model) : shapeOf(model);
     std::array<std::vector<glm::vec3>, 3> parts;
     const auto rectangle = [](auto& part, float halfWidth, float y, float z) {
         part.push_back({halfWidth, y, z});
@@ -233,9 +235,10 @@ glm::vec3 carEye(Model model) {
     if (isBike(model)) return bike::eye(model);
     const Shape s = shapeOf(model);
     const Cabin c = cabinOf(s);
-    const float z = c.frontBack + 0.19f;
-    const float ceiling = sectionAt(s, z).roof - .155f;
-    return {c.seatX - .055f, std::min(std::max(c.seatTop + .72f, c.wheel.y + kSteeringRim + .09f), ceiling), z};
+    const float z = c.frontBack + .19f - .35f * (c.recline - .23f);
+    const float ceiling = sectionAt(s, z).roof - .18f;
+    const float sight = std::max({c.seatTop + .8f, c.wheel.y + kSteeringRim + .09f, s.belt + .215f});
+    return {c.seatX - .055f, std::min(sight, ceiling), z};
 }
 CarCabin carCabin(Model model) {
     if (isBike(model)) return {bike::saddle(model), {.43f,0,.3f}, -.4f, 1.1f};
@@ -243,11 +246,11 @@ CarCabin carCabin(Model model) {
     const Cabin c = cabinOf(s);
     const DoorSpan d = doorSpan(s);
     const bool van = model == Model::Van || model == Model::BoxVan;
-    const float z = c.frontBack + (van ? 0.26f : 0.20f);
-    const float seat = c.seatTop + (van ? 0.035f : 0.0f);
-    const float behind = van ? 0.14f : 0.25f;
-    const float roof = std::min({sectionAt(s, z - behind).roof, sectionAt(s, z).roof, sectionAt(s, z + 0.18f).roof});
-    return {{c.seatX, seat, z}, {sectionAt(s, d.to).halfWidth, 0.0f, d.to}, d.from, roof - seat - 0.09f};
+    const float z = c.frontBack + (van ? .26f : .245f);
+    // The head is above and behind the hip, clear of the sloping windscreen.
+    const float behind = van ? .16f : .39f;
+    const float roof = std::min(sectionAt(s, z - behind).roof, sectionAt(s, z + .08f).roof);
+    return {{c.seatX, c.seatTop, z}, {sectionAt(s, d.to).halfWidth, 0.f, d.to}, d.from, roof - c.seatTop - .065f, c.floor};
 }
 glm::mat4 carSteeringFrame(Model model, float steer) {
     const glm::mat4 f = glm::rotate(glm::translate(glm::mat4(1.0f), cabinOf(shapeOf(model)).wheel), kWheelTilt, glm::vec3(1, 0, 0));

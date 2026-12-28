@@ -14,26 +14,34 @@ inline Model family(Model m) {
 inline Shape coachwork(Shape s, Model model, bool alternate = false) {
     alternate = alternate || model != family(model);
     switch (family(model)) {
+        case Model::Sedan: case Model::Taxi: s.belt=1.048f; break;
+        case Model::Van: s.belt=1.278f; break;
+        case Model::BoxVan: s.belt=1.424f; break;
+        case Model::Pickup: s.belt=1.214f; break;
+        case Model::Semi: s.belt=1.998f; break;
+        case Model::Saetta:
+            s.roof=1.351f; s.roofFront=.25f; s.belt=.959f;
+            break;
         case Model::Executive: // Meridian
             s.nose=.78f; s.roof=1.435f; s.endRound=.474f;
-            s.wsBase=1.42f; s.roofFront=.29f; s.roofRear=-.946f;
+            s.wsBase=1.42f; s.roofFront=.46f; s.roofRear=-.946f;
             s.blBase=-2.33f; s.tumble=.149f; s.belt=1.015f;
             break;
         case Model::Coupe: // Ember roof with a separate boot
-            s.roof=1.278f; s.nose=.71f; s.wsBase=.925f; s.roofFront=-.135f;
-            s.roofRear=-.833f; s.endRound=.48f; s.belt=.89f;
+            s.roof=1.375f; s.nose=.71f; s.wsBase=.925f; s.roofFront=-.025f;
+            s.roofRear=-.833f; s.endRound=.48f; s.belt=.961f;
             s.blBase=alternate ? -1.32f : -1.57f;
             s.tail=alternate ? .94f : .92f;
             break;
         case Model::Suv: // Grove
             s.endRound=.39f; s.nose=.943f; s.tumble=.12f; s.roof=1.625f;
-            s.roofRear=-1.29f; s.roofFront=.25f; s.blBase=-2.24f; s.tail=1.09f;
-            s.belt=1.124f;
+            s.roofRear=-1.29f; s.roofFront=.33f; s.blBase=-2.24f; s.tail=1.09f;
+            s.belt=1.16f;
             break;
         case Model::Estate: // Ochre
             s.nose=.872f; s.tail=.93f; s.endRound=.134f; s.wsBase=.965f;
             s.roofFront=.492f; s.roofRear=-2.f; s.tumble=.071f;
-            s.blBase=-2.32f; s.roof=1.591f; s.belt=1.065f;
+            s.blBase=-2.32f; s.roof=1.591f; s.belt=1.102f;
             break;
         case Model::Hatchback:
             s.nose=alternate?.815f:.793f; s.belt=alternate?1.05f:1.021f;

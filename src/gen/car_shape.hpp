@@ -70,6 +70,7 @@ struct Cabin {
     float seatTop;                               
     float dash;                                        
     float frontBack;                                    
+    float recline; // horizontal travel per metre up the front seat back
     float seatX;                                       
     bool rear;                                                                 
     float rearFront, rearBack;                                                         

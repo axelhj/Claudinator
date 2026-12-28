@@ -54,7 +54,8 @@ glm::vec3 carEye(Model m);
                         
 struct CarCabin {
     glm::vec3 seat, hinge;
-    float doorBack, headroom;                                              
+    float doorBack, headroom;
+    float floor = 0.f;
 };
 CarCabin carCabin(Model m);
 inline constexpr float kDoorOpen = 1.1f;                            
