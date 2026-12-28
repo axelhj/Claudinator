@@ -83,7 +83,7 @@ double rise(const terrain::Island& island, const Airfield& a, bool far, double l
 }              
 
 std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                                     const std::vector<Town>& towns) {
+                                     const std::vector<Town>& towns, bool home) {
     std::vector<Airfield> out;
                                                            
     const auto place = [&](bool military, int town, double lo, double hi, double customPitch = 0.0, double spacing = kApart) {
@@ -119,7 +119,7 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
             bool clear = true;
             for (const Neighbourhood& h : hoods) clear = clear && glm::length(s.pos - h.centre) > h.reach + reach + 200.0;
             for (const Town& t : towns) clear = clear && (!t.city || glm::length(s.pos - t.centre) > kBaseFrom);
-            for (const Airfield& o : out) clear = clear && glm::length(s.pos - o.centre) > spacing;
+            for (const Airfield& o : out) clear = clear && glm::length(s.pos - o.centre) > (military && o.military ? kApart : spacing);
             if (!clear) continue;
             glm::dvec2 road{0.0};
             const double toRoad = routeDistance(towns, s.pos, &road);
@@ -150,13 +150,13 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
     const auto bases = [&] { return std::count_if(out.begin(), out.end(), [](const Airfield& a) { return a.military; }); };
     if (big != towns.end()) place(true, int(big - towns.begin()), kBaseFrom, kBaseTo);
     if (big!=towns.end() && !bases()) place(true,int(big-towns.begin()),kBaseFrom,kBaseTo,310.);
-    for (std::size_t t = 0; t < towns.size() && bases() < kMilitaryBases; ++t) {
+    for (std::size_t t = 0; t < towns.size() && bases() < kRegionalBases; ++t) {
         const Town& o = towns[t];
         if (!o.city || o.twin || towns.begin() + std::ptrdiff_t(t) == big) continue;
         place(true, int(t), kBaseFrom, kBaseTo);
     }
                                                                                               
-    for (int attempt = 0; attempt < kMilitaryBases && bases() < kMilitaryBases; ++attempt) {
+    for (int attempt = 0; attempt < kRegionalBases && bases() < kRegionalBases; ++attempt) {
         const auto before = bases();
         place(true, 0, kBaseFrom, 29000.0, 1150.0);
         if (bases() == before) break;
@@ -181,6 +181,33 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
     if (out.size() > extraFrom) out[extraFrom].businessJet = true;
     else if (const auto civilian = std::find_if(out.begin(), out.end(), [](const Airfield& a) { return !a.military; });
              civilian != out.end()) civilian->businessJet = true;
+    if (home) {
+        // Keep existing strips. Try to flank a populated hillside with
+        // two more level, road-connected bases before generating roads.
+        std::vector<std::pair<double,int>> ranked;
+        for (int i=1;i<int(towns.size());++i) {
+            const auto& t=towns[i];
+            if (t.village || t.twin || t.far || t.route.empty()) continue;
+            const auto at=t.centre;
+            double lo=island.ground(at),hi=lo;
+            for (int k=0;k<16;++k) {
+                const double a=k*kPi/8.;
+                const auto p=at+850.*glm::dvec2(std::cos(a),std::sin(a));
+                const auto h=island.ground(p);
+                if (h>0.) lo=std::min(lo,h),hi=std::max(hi,h);
+            }
+            ranked.emplace_back(-(hi-lo+(t.city ? 55. : 0.)),i);
+        }
+        std::sort(ranked.begin(),ranked.end());
+        for (auto [score,i]:ranked) {
+            while (bases()<kMilitaryBases) {
+                const auto before=out.size();
+                place(true,i,kBaseFrom,12500.,790.,kLocalSpacing);
+                if (out.size()==before) break;
+            }
+            if (bases()>=kMilitaryBases) break;
+        }
+    }
     return out;
 }
 

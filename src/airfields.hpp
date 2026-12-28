@@ -21,7 +21,7 @@ inline constexpr double kPadEnd = 60.0, kPadSide = 25.0, kPadBack = 15.0;
 inline constexpr double kStripLength = 1200.0, kStripWidth = 30.0;                          
 inline constexpr double kBaseLength = 2400.0, kBaseWidth = 45.0;                           
 inline constexpr double kStripFrom = 4000.0, kStripTo = 12000.0;                             
-inline constexpr int kMilitaryBases = 3, kExtraCivilianStrips = 8;
+inline constexpr int kRegionalBases = 3, kMilitaryBases = kRegionalBases + 2, kExtraCivilianStrips = 8;
 inline constexpr double kBaseFrom = 3000.0, kBaseTo = 9000.0;                                      
 inline constexpr double kNearFrom = 2500.0, kNearTo = 8000.0;                                       
 inline constexpr unsigned kCityStrip = 60, kTownStrip = 30;                                       
@@ -61,7 +61,7 @@ inline bool largeAirport(const Airfield& field) {
 }
 
 std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                                     const std::vector<Town>& towns);
+                                     const std::vector<Town>& towns, bool home = true);
 std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::Bounds bounds, bool scatteredIslands = false);
 
 }                   

@@ -159,7 +159,7 @@ TEST_CASE("aircrew can fire both weapons without spending infantry ammunition" *
     }
 }
 
-TEST_CASE("home airfields have three bases, civilian strips and jets at both new hubs") {
+TEST_CASE("home airfields have regional and battlefield bases, civilian strips and jets at both new hubs") {
     const auto& plan = plan42();
     int bases = 0, civilian = 0, jets = 0;
     for (const auto& a : plan.airfields()) {

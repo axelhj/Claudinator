@@ -104,7 +104,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
       }()),
       hoods_(placeNeighbourhoods(island_)),
       towns_(placeTowns(island_, hoods_, frame.population)),
-      airfields_(placeAirfields(island_, hoods_, towns_)),
+      airfields_(placeAirfields(island_, hoods_, towns_, frame.home())),
       metro_(frame.home() ? MetroLayout{} : buildMetros(island_, towns_, frame.bounds, airfields_)),
       harbours_(placeHarbours(island_, frame.bounds, hoods_, airfields_, towns_, metro_)),
       roads_(buildRoads(island_, hoods_, towns_, airfields_, &harbours_)) {
