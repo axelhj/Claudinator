@@ -88,8 +88,8 @@ void Sounds::ambience(const Game& game, glm::vec3 at, bool night, float rain, au
     const audio::AmbienceLevels l = audio::ambienceLevels(game.world.plan(), at);
     const auto* aircraft = game.play.plane();
     const float speedKph = aircraft ? glm::length(aircraft->velocity()) * 3.6f : 0.0f;
-    const bool fighter = aircraft && aircraft->craft() == gen::Craft::Fighter;
-    const float levels[] = {l.wind * audio::windGain(speedKph, fighter), l.surf,
+    const float turbulence = glm::smoothstep(1000.0f, 1250.0f, speedKph);
+    const float levels[] = {l.wind * (1.0f + 2.5f * turbulence), l.surf,
                             l.birds * (1.f - .92f * rain), l.hum, rain};
     static_assert(std::size(levels) == std::tuple_size_v<decltype(ambience_)>);
     for (std::size_t k = 0; k < ambience_.size(); ++k)
@@ -97,7 +97,7 @@ void Sounds::ambience(const Game& game, glm::vec3 at, bool night, float rain, au
 }
 
 void Sounds::quiet(audio::Mixer& m) {
-    for (int* id : {&engine_, &squeal_, &pilotEngine_, &jet_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
+    for (int* id : {&engine_, &squeal_, &pilotEngine_, &jet_, &exhaust_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
     for (int& id : ambience_) m.stop(id), id = 0;
     last_.clear();
     footfalls_ = -1;
@@ -131,13 +131,25 @@ void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
     if (aircraft && (aircraft->craft() == gen::Craft::Fighter || aircraft->craft() == gen::Craft::Jet)) {
         if (pilotEngine_) m.stop(pilotEngine_), pilotEngine_ = 0;
         at = aircraft->worldPoint(aircraft->spec().hullCentre);
-        if (!m.playing(jet_)) jet_ = audio::startJet(m, seed(), at, aircraft->craft() == gen::Craft::Fighter);
+        const bool fighter=aircraft->craft()==gen::Craft::Fighter;
+        if (!m.playing(jet_) || fighter!=m.playing(exhaust_)) {
+            m.stop(jet_);
+            m.stop(exhaust_);
+            const auto key=seed();
+            jet_=m.play(std::make_unique<audio::JetEngine>(key,fighter), at, 1.25f, 850.f);
+            exhaust_=fighter ? audio::startExhaust(m,key,at) : 0;
+        }
         m.move(jet_, at);
         if (auto* engine = as<audio::JetEngine>(m, jet_))
             engine->set(aircraft->throttle(), glm::length(aircraft->velocity()) * 3.6f);
+        if (auto* motor = as<audio::FighterExhaust>(m,exhaust_)) {
+            m.move(exhaust_,at);
+            motor->set(aircraft->throttle());
+        }
         return;
     }
     if (jet_) m.stop(jet_), jet_ = 0;
+    if (exhaust_) m.stop(exhaust_), exhaust_ = 0;
     if (aircraft) {
         const float throttle = aircraft->throttle();
         const auto& spec = aircraft->spec();

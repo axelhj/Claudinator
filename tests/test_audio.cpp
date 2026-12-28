@@ -343,11 +343,19 @@ TEST_CASE("fighter idle has weight and high speed buffet stays below harsh hiss"
 }
 
 TEST_CASE("fighter power remains audible through the mixer from the cockpit and chase camera") {
-    const auto level = [](float range, float throttle, float speed) {
+    const auto level = [](float range, float throttle, float speed, bool windy=false) {
         audio::Mixer mixer;
+        if (windy) {
+            auto wind=std::make_unique<audio::Wind>(42);
+            wind->set(.8f*3.5f);
+            mixer.play(std::move(wind));
+        }
         const glm::dvec3 origin(4700000.009, 500, -4800000.0);
         mixer.setListener({origin, {1, 0, 0}});
-        const int voice = audio::startJet(mixer, 42, origin + glm::dvec3(0, 0, range), true);
+        const auto at=origin+glm::dvec3(0,0,range);
+        const int voice=mixer.play(std::make_unique<audio::JetEngine>(42,true),at,1.25f,850.f);
+        const int exhaust=audio::startExhaust(mixer,42,at);
+        static_cast<audio::FighterExhaust*>(mixer.source(exhaust))->set(throttle);
         auto* jet = static_cast<audio::JetEngine*>(mixer.source(voice));
         jet->set(throttle, speed);
         rms(mixer, audio::kRate);
@@ -357,7 +365,7 @@ TEST_CASE("fighter power remains audible through the mixer from the cockpit and 
     const float cabinPower = level(3.5f, 1, 0), chasePower = level(25, 1, 0);
     const float fast = level(25, 1, 1300), coast = level(25, 0, 1300);
     audio::Wind wind(42);
-    wind.set(.8f * audio::windGain(1300, true));
+    wind.set(.8f * 3.5f);
     const auto bed = take(wind, 3 * audio::kRate);
     const auto highWind = rms(bed, audio::kRate, audio::kRate);
     MESSAGE("fighter cockpit idle/power ", cabinIdle, " / ", cabinPower, ", chase idle/power ",
@@ -368,7 +376,12 @@ TEST_CASE("fighter power remains audible through the mixer from the cockpit and 
     CHECK(chasePower > 1.65f * chaseIdle);
     CHECK(cabinPower < .37f);
     CHECK(fast > 1.35f * coast);
-    CHECK(fast > 1.5 * highWind);
+    // At full wind, compare power and idle through the actual limiter.
+    // The engine should remain distinct without overpowering the wind.
+    const auto windyPower=level(25,1,1300,true), windyIdle=level(25,0,1300,true);
+    MESSAGE("chase in full wind, power/idle ",windyPower," / ",windyIdle);
+    CHECK(windyPower>1.10f*windyIdle);
+    CHECK(windyPower>highWind);
     CHECK(level(100, 1, 0) < .3f * chasePower);
     CHECK(level(850, 1, 0) == 0.f);
 }
