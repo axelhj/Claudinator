@@ -197,19 +197,12 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
         plan.island().islets().nearDocks(other,[&](const terrain::Landing& dock) {
             if (grid::cellAt(dock.house.x,dock.house.y)==other) islandHome=true;
         });
-        if (farms.empty() && !islandHome && !lakeBorderCell(plan,other) && std::none_of(plots.plots.begin(),plots.plots.end(),[&](const auto& ref) {
+        const bool outpost = std::any_of(plan.outposts().begin(), plan.outposts().end(), [&](const auto& site) {
+            return grid::cellAt(site.centre.x,site.centre.y)==other;
+        });
+        if (farms.empty() && !outpost && !islandHome && !lakeBorderCell(plan,other) && std::none_of(plots.plots.begin(),plots.plots.end(),[&](const auto& ref) {
             return close(ref.plot->centre-origin);
         })) continue;
-        if (const auto* studio = plan.studioAt(other)) {
-            const auto& plot = plan.plots()[std::size_t(studio->plot)];
-            FrontWalk path;
-            path.front = plot.front;
-            path.start.y = float(studio->halfD);
-            path.gate.y = float(plot.size.y*.5+.5);
-            path.verge = plot.verge-.42f;
-            path.width = path.mouth = 1.65f;
-            drawWalk(out,surface,studio->centre-origin,path,plot.seed,lod,plan.island(),origin);
-        }
         for (const auto& p : planCell(plan,other)) {
             const auto c = shift + glm::dvec2(p.centre);
             if (p.mownLawn()) {

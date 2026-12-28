@@ -55,6 +55,7 @@ ColliderBox wallBox(const FencePanel& f) {
 }              
 
 std::vector<ColliderBox> buildingBoxes(const Placement& p) {
+    if (p.facility == Facility::Newsroom) return stationBoxes(p);
     if (p.fuel) {
         std::vector<ColliderBox> boxes;
         forecourt(p,1,[&](Surface,glm::vec3 c,glm::vec3 h,bool solid){
@@ -171,7 +172,6 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     airfieldBoxes(c.boxes, plan, cell);
     harbourColliders(c, plan);
     parkingColliders(c, plan);
-    stationBoxes(c.boxes, plan, cell);
     const auto origin = grid::cellOrigin(cell);
     for (const SignSpot& sign : signSpots(plan, cell)) {
         const auto at = glm::vec2(sign.pos - origin);

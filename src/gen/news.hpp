@@ -13,8 +13,8 @@
 
 namespace gen {
 
-void addStation(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod);
-                                                                                                   
-void stationBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::CellCoord cell);
+Placement newsroom(const town::Plan& plan, const town::Station& site, grid::CellCoord cell);
+void drawFacility(MeshBuilder& m, const OfficeParams& p, int lod);
+std::vector<ColliderBox> stationBoxes(const Placement& p);
 
-}                  
+} // namespace gen

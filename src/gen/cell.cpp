@@ -291,6 +291,17 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         }
     }
     baseBarracks(plan,cell,out);
+    if (const auto* studio = plan.studioAt(cell))
+        out.push_back(newsroom(plan,*studio,cell));
+    for (const auto& site : plan.outposts()) {
+        if (grid::cellAt(site.centre.x,site.centre.y) != cell) continue;
+        auto p = barracks(site.centre-origin,site.front,site.seed);
+        if (!fitPad(plan.island(),origin,p,float(site.setback))) continue;
+        p.walk.start = {0,p.entry.start.z + .3f*p.entry.count};
+        p.walk.gate = {0,float(site.setback)};
+        p.walk.width = p.walk.mouth = 1.28f;
+        out.push_back(p);
+    }
     islandCottages(plan.island(),cell,fitPad,out);
     if (lakeBorderCell(plan,cell))
         if (auto house = lakeCottage(plan,cell,plots,fitPad)) out.push_back(*house);
@@ -330,7 +341,6 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addAirfields(v, plan, cell, lod, &surface);
     addHarbours(v, plan, cell, lod);
     addParkingLots(v, plan, cell, lod);
-    addStation(v, plan, cell, lod);
     addRailway(v, plan, cell, lod);
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod);

@@ -194,7 +194,7 @@ TEST_CASE("parking and rooftop news stations serve multiple neighbourhoods outsi
         CAPTURE(studio.plot);
         gen::CellColliders floor;
         floor.cell=grid::cellAt(studio.centre.x,studio.centre.y);
-        gen::stationBoxes(floor.boxes,plan,floor.cell);
+        floor.boxes = gen::buildingBoxes(gen::newsroom(plan,studio,floor.cell));
         REQUIRE(!floor.boxes.empty());
         world.addStatic(floor);
         CHECK(planes.lift(studio.door())==studio.exit());
