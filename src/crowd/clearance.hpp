@@ -9,7 +9,8 @@
 namespace crowd {
 
 // Only the feet can clear a kerb. Sweep the rest of the standing body
-// against the static world, including thin rails and overhead obstacles.
+// against the world, including thin rails and sleeping fence panels.
+// Moving cars are handled separately by the walker's traffic response.
 class Clearance {
 public:
     static constexpr float kStep = .26f;
@@ -25,9 +26,14 @@ public:
             JPH::RMat44::sTranslation(JPH::RVec3(from.x, centre_, from.y)),
             JPH::Vec3(delta.x, from == to ? .001f : 0.f, delta.y));
         JPH::AnyHitCollisionCollector<JPH::CastShapeCollector> hit;
-        world_.system().GetNarrowPhaseQuery().CastShape(path, JPH::ShapeCastSettings{}, JPH::RVec3::sZero(), hit,
-            JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(phys::layers::kStatic)),
-            JPH::SpecifiedObjectLayerFilter(phys::layers::kStatic));
+        struct Obstacles final : JPH::BodyFilter {
+            bool ShouldCollideLocked(const JPH::Body& body) const override {
+                return body.IsStatic() || (body.GetObjectLayer()==phys::layers::kMoving &&
+                       (body.GetUserData()&phys::tag::kKind)!=phys::tag::kCar);
+            }
+        };
+        world_.system().GetNarrowPhaseQuery().CastShape(path, JPH::ShapeCastSettings{}, JPH::RVec3::sZero(),
+                                                        hit, {}, {}, Obstacles{});
         if (hit.HadHit()) return true;
         const auto y = floor(to);
         return y > feet_ + kStep || (grounded_ && y < feet_ - .45f);

@@ -1,6 +1,7 @@
 #include "crowd/car_response.hpp"
 #include "crowd/crowd.hpp"
 #include "gen/car.hpp"
+#include "fences.hpp"
 #include <doctest.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -241,6 +242,10 @@ TEST_CASE("crowd steps onto a kerb, walks around solid obstacles and stays on th
     };
     box({0, -1, 0}, {50, 1, 50});
     box({5.9, .08, 0}, {.48f, .08f, 3});
+    phys::Fences fences(world);
+    SUBCASE("a breakable fence blocks walkers while still standing") {
+        fences.add({0,0}, {{{8,0,-.45f},{8,0,2.65f},1.f,.06f,false,0x101,glm::vec3(.9f)}});
+    }
     SUBCASE("a low wall cannot become the new floor") {
         box({8, .36, 1.1}, {.14f, .36f, 1.55f});
     }
