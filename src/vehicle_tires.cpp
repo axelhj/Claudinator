@@ -9,6 +9,7 @@ namespace phys {
 namespace {
 
 
+constexpr float kBikeAsphalt = 1.11f, kBikeLoose = .70f;
 constexpr float kDryGrip = 2.45f;
 constexpr float kLooseGrip = 1.8f;
 constexpr float kFlatGrip = 0.5f;
@@ -25,6 +26,7 @@ void Vehicle::configureTireFriction() {
             // bikeGrip already budgets the lateral force against measured drive/brake impulse.
             const float surface=ground.GetFriction();
             longitudinal=std::sqrt(longitudinal*surface)*(paved_ ? 1.f : .66f);
+            if (wheel>=2) longitudinal=std::min(longitudinal,rider_.driveLimit);
             lateral=std::sqrt(lateral*surface*grip_[wheel])*(paved_ ? 1.f : .633f);
             return;
         }
@@ -141,6 +143,9 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     const float slip=std::abs(rear.value_or(0.f));
     if (rear && v>5.f && slip>.055f && v*std::sin(slip)>1.f)
         rider_.slide=std::min(1.f,rider_.slide+dt*7.f);
+    // A rolling rear tyre on dry pavement bites again as it lines up.
+    else if (rear && in.asphalt && !in.handbrake && !serviceBrake_ && slip<.045f)
+        rider_.slide=std::max(0.f,rider_.slide-20.f*dt);
     else if (v<4.f || (rear && slip<.028f && !in.handbrake && std::abs(in.throttle)<.45f))
         rider_.slide=std::max(0.f,rider_.slide-dt*(v<4.f ? 4.f : .8f));
 
@@ -155,22 +160,35 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
             drive+=std::abs(wheel->GetLongitudinalLambda());
             load+=std::max(0.f,wheel->GetSuspensionLambda());
         }
-        const float effort=drive/std::max(.01f,load*(in.asphalt ? 1.11f : .70f));
+        const float effort=drive/std::max(.01f,load*(in.asphalt ? kBikeAsphalt : kBikeLoose));
         if (axle == 2) rearEffort = effort;
         float grip=std::max(.06f,1.f-effort*effort);
         // Once broadside, both tyres slide. Keeping the front hooked up
         // while the rear is sliding would turn the bike into a pivot.
-        if (axle==2) grip*=in.handbrake ? .02f : 1.f-.76f*rider_.slide;
-        else grip*=1.f-.64f*rider_.slide*rider_.slide;
+        if (axle==2) {
+            const float skid=in.asphalt && !serviceBrake_ ? glm::smoothstep(.032f,.13f,slip) : 1.f;
+            grip*=in.handbrake ? .02f : 1.f-.76f*rider_.slide*skid;
+        } else if (rider_.slide>0.f) {
+            const float front=rollingAngle(speed,0).value_or(0.f);
+            const float error=std::abs(front-steer_*kMaxSteer);
+            const float skid=front*steer_>0.f ? glm::smoothstep(.05f,.14f,error) : 1.f;
+            grip*=1.f-.64f*rider_.slide*rider_.slide*skid;
+        }
         grip_[axle]=grip_[axle+1]=grip;
     }
 
-    // Roll on progressively, holding back some of the friction circle for
-    // cornering. React to measured axle load so both trims and loose surfaces
-    // work without a speed cap or artificially increasing tyre friction.
-    if (throttle <= 0.f || in.handbrake || in.brake || flat_[2]) return throttle;
+    // Reserve lateral force before the next contact solve. Feedback from
+    // the previous step alone cannot catch a gear change or engine braking
+    // after a hard stop. Deliberate braking can still overwhelm the tyres.
+    rider_.driveLimit=2.f;
+    if (in.handbrake || serviceBrake_ || flat_[2]) return throttle;
     const float turn = speed * speed * std::abs(std::tan(steer_ * kMaxSteer)) / (9.81f * spec_.wheelbase);
-    const float budget = (in.asphalt ? .94f : .8f) - .42f * glm::smoothstep(.2f, .95f, turn);
+    if (in.asphalt && turn>.2f)
+        rider_.driveLimit=kBikeAsphalt*std::sqrt(std::max(.14f,1.f-turn*turn*.88f));
+    // Meter the engine slightly below that limit at full lean.
+    if (throttle <= 0.f) return throttle;
+    const float budget = in.asphalt ? .94f-.60f*glm::smoothstep(.2f,.95f,turn)
+                                    : .8f-.42f*glm::smoothstep(.2f,.95f,turn);
     const float spin = bikeWheelspin();
     const float rate = 3.5f * (budget - rearEffort) - 4.f * glm::smoothstep(.10f, .75f, spin);
     return std::clamp(load_ + dt * std::clamp(rate, -8.f, 4.f), 0.f, throttle);

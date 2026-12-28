@@ -191,3 +191,74 @@ TEST_CASE("a broadside motorcycle rolls before separating the rider and stays do
         CHECK(bike.forwardSpeed()>4.f);
     }
 }
+
+TEST_CASE("full throttle in a sustained asphalt bend keeps rear grip through upshifts") {
+    for (auto spec:{gen::carSpec(gen::Model::CafeBike,gen::kScarlet),gen::carSpec(gen::Model::CafeBike),
+                   gen::carSpec(gen::Model::CruiserBike)}) {
+        for (auto speed:{15.f,27.f,42.f}) for (auto dir:{1.f,-1.f}) {
+            CAPTURE(spec.torqueNm); CAPTURE(speed); CAPTURE(dir);
+            phys::World world;
+            steering_test::runway(world);
+            phys::Vehicle bike(world,spec,{0,.25,0},0.f);
+            steering_test::accelerate(world,bike,speed);
+            float peak=0.f,g=0.f;
+            for (int tick=0;tick<360;++tick) {
+                const auto before=bike.velocity();
+                steering_test::step(world,bike,{.throttle=1.f,.steer=dir,.keys=true});
+                peak=std::max(peak,bike.bikeSlide());
+                if (tick>=90) {
+                    const auto right=glm::vec3(bike.body(1.f)[0]);
+                    g-=dir*glm::dot(bike.velocity()-before,right)/(9.81f*phys::World::kStep*270.f);
+                }
+            }
+            CHECK(peak==0.f);
+            CHECK_FALSE(bike.bikeDown());
+            CHECK(g>.91f);
+            CHECK(g<1.07f);
+        }
+    }
+}
+
+TEST_CASE("only timely countersteering catches the same rear brake skid") {
+    for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike})
+    for (float dir:{-1.f,1.f}) for (bool counter:{false,true}) {
+        CAPTURE(model); CAPTURE(dir); CAPTURE(counter);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,27.f);
+        vehicle_test::run(world,bike,{.steer=dir,.keys=true},1.5f);
+        for (int i=0;i<5;++i) steering_test::step(world,bike,{.steer=dir,.handbrake=true,.keys=true});
+        vehicle_test::run(world,bike,{.keys=true},.2f);
+        REQUIRE(bike.bikeSlide()>.8f);
+        REQUIRE_FALSE(bike.bikeDown());
+        float bar=0.f;
+        for (int i=0;i<180;++i) {
+            steering_test::step(world,bike,{.steer=counter && i<60 ? -dir : 0.f,.keys=true});
+            bar=std::max(bar,-dir*glm::degrees(bike.steering()*phys::Vehicle::kMaxSteer));
+        }
+        if (counter) {
+            CHECK(bar>10.f);
+            CHECK(bike.bikeSlide()==0.f);
+            CHECK_FALSE(bike.bikeDown());
+            CHECK(std::abs(bike.steering())<.01f);
+            CHECK(bike.forwardSpeed()>12.f);
+        } else {
+            CHECK(bar<.1f);
+            CHECK(bike.bikeDown());
+            CHECK(bike.riderFalls());
+        }
+    }
+}
+
+TEST_CASE("the asphalt cornering reserve does not protect a powered turn on loose ground") {
+    for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike}) {
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model,gen::kScarlet),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,27.f);
+        vehicle_test::run(world,bike,{.throttle=1.f,.steer=1.f,.keys=true,.asphalt=false},2.5f);
+        CHECK(bike.bikeSlide()>.7f);
+        CHECK(bike.bikeDown());
+    }
+}

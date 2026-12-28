@@ -157,7 +157,7 @@ private:
         float pressure = 0.f, rate = 0.f, lean = 0.f;
         float wheelie = 0.f, startPitch = 0.f, slide = 0.f, unbalanced = 0.f;
         bool latched = false, released = false;
-        float fallTime = 0.f;
+        float fallTime = 0.f, driveLimit = 2.f;
         JPH::RefConst<JPH::Shape> ridingShape;
     } rider_;
     void steerCar(const DriveInput& input, float speed, float dt);

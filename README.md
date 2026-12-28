@@ -159,7 +159,10 @@ use six-speed automatic gearboxes. They steer directly at low speed and
 lean into turns as speed rises through 20 km/h. Hold a turn to build up
 to about 1 g on pavement. Hard braking or acceleration while leaned over
 can break rear grip and leave the bike sliding even after you ease off.
-The clutch meters power on launch. At road speed, a sustained skid of
+On dry asphalt the bike reserves grip for cornering under power.
+If the rear steps out, ease off the brake and steer into the slide.
+The bars have extra range until the tyres line up again. Loose ground
+still gives much less grip. At road speed, a sustained skid of
 about 45 degrees tips the bike over. The rider separates as the bike
 rolls. Once it settles, press **E** nearby to lift it and ride again.
 

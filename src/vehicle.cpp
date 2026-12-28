@@ -29,7 +29,10 @@ float bikeClutch(JPH::WheeledVehicleController& controller, const gen::CarSpec& 
                  float speed, float forward) {
     // Below the idle speed in first, an engaged clutch drives the rear
     // tyre even at zero throttle. Feed in clutch torque as the wheel catches up.
-    const float ratio = kBikeFirst * bikeFinalDrive(spec.model);
+    // Match revs in the engaged gear on asphalt. Assuming first gear at
+    // every upshift can spin the lightly loaded rear tyre in a bend.
+    const float gear = controller.GetTransmission().GetCurrentRatio();
+    const float ratio = (in.asphalt && gear>0.f ? gear : kBikeFirst) * bikeFinalDrive(spec.model);
     const float slip = controller.GetEngine().GetCurrentRPM() * (glm::two_pi<float>() / 60.f) - speed * ratio / spec.wheelR;
     const float idle = controller.GetEngine().mMinRPM * (glm::two_pi<float>() / 60.f) * spec.wheelR / ratio;
     const float engage = glm::smoothstep(.88f * idle, 1.3f * idle, speed);

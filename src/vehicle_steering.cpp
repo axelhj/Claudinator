@@ -95,7 +95,8 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
     // keeping the actual steering angle small even with full authority.
     const float curvature = 9.81f * spec_.wheelbase / std::max(9.f,v*v);
     const float range = std::lerp(.86f*kMaxSteer,std::atan(curvature),balance);
-    float input = std::clamp(in.steer,-1.f,1.f);
+    const float request=std::clamp(in.steer,-1.f,1.f);
+    float input=request;
     if (in.keys) {
         const float authority=keyAuthority(in,speed,dt,range,std::lerp(1.f,.72f,balance));
         input=std::clamp(input,-authority,authority);
@@ -115,9 +116,25 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
     const float lean = in.keys ? std::atan(rider_.pressure) : rider_.pressure*.49f;
     rider_.lean = lean * glm::smoothstep(.5f, 6.f, v);
     const float turn = std::atan(curvature * rider_.pressure);
-    const float target = in.keys ? std::lerp(.86f * rider_.pressure, turn / kMaxSteer, balance)
-                                 : rider_.pressure * roadSteeringLimit(v, spec_.wheelbase);
-    const float step = std::lerp(5.f, 1.f, balance) * dt;
+    float target = in.keys ? std::lerp(.86f * rider_.pressure, turn / kMaxSteer, balance)
+                           : rider_.pressure * roadSteeringLimit(v, spec_.wheelbase);
+    float barRate = std::lerp(5.f, 1.f, balance);
+    // A sliding front contact needs enough lock to point along its travel.
+    // Only the rider steering into the skid can request this extra range.
+    if (rider_.slide>0.f && speed>4.f) {
+        const float front=rollingAngle(speed,0).value_or(0.f);
+        const float rear=rollingAngle(speed,2).value_or(0.f);
+        if (front*request>0.f && rear*request>0.f) {
+            // Close the extra range as either wheel lines up. Holding a
+            // key through recovery then returns to the ordinary lean.
+            const float error=std::min(std::abs(front),std::abs(rear));
+            const float amount=glm::smoothstep(.012f,.070f,error);
+            const float lock=std::min(1.f,(error+.022f)/kMaxSteer);
+            target=std::lerp(target,lock*request,amount);
+        }
+        barRate=9.f;
+    }
+    const float step = barRate * dt;
     steer_ += std::clamp(target - steer_, -step, step);
 }
 
