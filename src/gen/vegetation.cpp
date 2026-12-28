@@ -285,17 +285,17 @@ void verges(Ctx& c,const town::RoadView& roads) {
                 for (const double s : {-1.0, 1.0}) {
                     Rng r(rng::hash(plan.seed(), 0x7E46E, int(ri), int(k), step, int(s)));
                     Rng clump(rng::hash(plan.seed(), 0xC1, int(ri), int(k), step / 6, int(s)));
-                    const town::Region reg = plan.region(mid);
-                    const bool town = reg.hood >= 0;
-                    if (!clump.chance(town ? 0.54f : 0.65f) || !r.chance(town ? 0.35f : 0.6f)) continue;
-                    const double off = town ? road.halfCorridor() + 1.0
-                                            : road.width * 0.5 + r.uniform(0.8f, 2.4f);
+                    const bool urban = plan.region(mid).hood >= 0;
+                    if (!clump.chance(urban ? .54f : .73f) || !r.chance(urban ? .35f : .77f)) continue;
+                    const float size = urban ? .63f : clump.uniform(.77f, 1.68f);
+                    const double room = urban ? .6 : double(size);
+                    const double off = road.halfCorridor() + (urban ? 1. : room + r.uniform(.25f, 1.4f));
                     const glm::dvec2 p = mid + side * (s * off) + dir * double(r.uniform(-2.0f, 2.0f));
-                    if (!c.owns(p) || plan.island().ground(p) < kMinPadGround) continue;
-                    if (plan.onAirfield(p,4.) || !c.clear(p, 0.5)) continue;
-                    const float u = r.uniform();
-                    const Model m = u < 0.15f ? Model::PalmettoA : Model(int(Model::BushA) + int(r.below(3)));
-                    c.put(m, p, r, town ? 0.63f : 0.94f);
+                    if (!c.owns(p) || !c.clear(p, room) || plan.onAirfield(p,4.)) continue;
+                    const double h = plan.island().ground(p);
+                    if (h < kMinPadGround || town::trackDistance(plan.tracks(), p, 4.) < town::kTrackHalf + room) continue;
+                    const bool palm = h < 70. && r.chance(.15f);
+                    c.put(palm ? Model::PalmettoA : Model(int(Model::BushA) + int(r.below(3))), p, r, size);
                 }
             }
         }
@@ -314,8 +314,11 @@ float roomAt(glm::vec2 q, const std::vector<Placement>& buildings) {
     return room;
 }
 
-void pruneTrees(std::vector<Plant>& plants, const std::vector<Placement>& buildings) {
+void prunePlants(std::vector<Plant>& plants, const std::vector<Placement>& buildings) {
     std::erase_if(plants, [&](Plant& t) {
+        // Cottages sit outside the plot index. Keep even spreading scrub
+        // clear of their walls and terraces. Driveways protects the lake path.
+        if (shrub(t.model)) return roomAt({t.pos.x, t.pos.z}, buildings) < .75f * t.scale;
         const float reach = crownReach(t.model) * t.scale;
         if (reach <= 0.0f) return false;
         const float room = roomAt({t.pos.x, t.pos.z}, buildings);
@@ -344,10 +347,10 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     gardens(c);
     streetTrees(c, roads, lod);
     const auto nearby=buildingsAround(plan,cell);
-    pruneTrees(c.out,nearby);
+    if(c.bushes) verges(c,roads);
+    prunePlants(c.out,nearby);
     lotTrees(c.out, plan, cell);
     const Driveways access(plan,cell,nearby);
-    if(c.bushes) verges(c,roads);
     access.clear(c.out);
     const Banks banks(plan,cell,roads);
     const auto stops=activeStops(plan,cell,65.);
@@ -355,8 +358,10 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     std::erase_if(c.out,[&](const Plant& t){
         const auto p=c.origin+glm::dvec2(t.pos.x,t.pos.z);
         for(const auto* stop:stops) if(stop->contains(p,6.)) return true;
-        return hasImpostor(t.model) && (banks.covers(p,.65) || (rail && plan.nearRail(p,5.)) ||
-                                         plan.island().ponds().at(p,1.));
+        if (!hasImpostor(t.model) && !shrub(t.model)) return false;
+        if (banks.covers(p,.65) || (rail && plan.nearRail(p,5.))) return true;
+        if (shrub(t.model)) return plan.waterReserved(p, .85 * t.scale) || plan.onAirfield(p);
+        return plan.island().ponds().at(p,1.) != nullptr;
     });
     const auto kept = c.out.size();
     if (lod < 2) {                                 

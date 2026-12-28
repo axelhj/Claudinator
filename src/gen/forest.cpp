@@ -1,6 +1,7 @@
 #include "gen/trails.hpp"
 #include "gen/park_trees.hpp"
 #include "gen/forest.hpp"
+#include "gen/scrub.hpp"
 #include "gen/grass_style.hpp"
 
 #include "gen/city_ground.hpp"
@@ -257,6 +258,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
         return true;
     };
 
+    if (lod < 2) addScrub(out, plan, cell, park, clear);
     Stands stands;
     const int n = int(grid::kCellSize / kForestPitch);
     const glm::ivec2 base = glm::ivec2(cell.x, cell.z) * n;

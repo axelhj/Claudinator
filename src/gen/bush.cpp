@@ -27,6 +27,28 @@ std::vector<Cluster> bushClusters(Rng& r, float& size) {
 }
 
                                                                                              
+// Match the planted crown's off-centre envelope during the 74-106 m
+// crossfade. A single cutout shell shades the whole shrub from every angle.
+std::vector<Vertex> distantBush(const std::vector<Vertex>& close, Rng& r, glm::vec3 tint) {
+    glm::vec3 lo(0.f,-.13f,0.f), hi(0.f);
+    for (const auto& p : close) {
+        lo = glm::min(lo, p.pos);
+        hi = glm::max(hi, p.pos);
+    }
+    const auto centre = (hi + lo) * .5f;
+    std::vector<Vertex> v;
+    shell(v, centre, (hi - lo) * .55f, 0, .28f, r, centre, {Material::Leaves, tint * .86f, kLeafShell});
+    glm::vec3 first = hi, last = lo;
+    for (const auto& p : v) {
+        first = glm::min(first, p.pos);
+        last = glm::max(last, p.pos);
+    }
+    // Reserve the outer 5% for individual, sparse leaf tips.
+    for (auto& p : v)
+        p.pos = glm::mix(lo, hi, .05f + .90f * (p.pos - first) / (last - first));
+    return v;
+}
+
 void twigs(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, Rng& r) {
     const Brush bark{Material::Bark, {0.9f, 0.8f, 0.7f}, 0};
     for (const Cluster& c : clusters)
@@ -40,25 +62,28 @@ void twigs(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, Rng& r)
 }              
 
 std::vector<Vertex> roundBush(std::uint64_t seed, int lod) {
-    if (lod > 0) return {};
+    if (lod > 1) return {};
     Rng r(seed);
     float size = 0.0f;
     const std::vector<Cluster> clusters = bushClusters(r, size);
+    constexpr glm::vec3 leaves(.9f, 1.f, .8f);
     std::vector<Vertex> v;
     twigs(v, clusters, r);
-    addCrown(v, clusters, {0.0f, size * 0.4f, 0.0f}, lod, seed, {kBroadleaf, {0.9f, 1.0f, 0.8f}, 16, 1.25f, 0.5f});
+    addCrown(v, clusters, {0.0f, size * 0.4f, 0.0f}, 0, seed, {kBroadleaf, leaves, 16, 1.25f, 0.5f, 0});
+    if (lod) return distantBush(v, r, leaves);
     return v;
 }
 
 std::vector<Vertex> azalea(std::uint64_t seed, int lod) {
-    if (lod > 0) return {};
+    if (lod > 1) return {};
     Rng r(seed);
     float size = 0.0f;
     const std::vector<Cluster> clusters = bushClusters(r, size);
+    constexpr glm::vec3 leaves(.8f, .9f, .7f);
     const glm::vec3 shadeCentre(0.0f, size * 0.4f, 0.0f);
     std::vector<Vertex> v;
     twigs(v, clusters, r);
-    addCrown(v, clusters, shadeCentre, lod, seed, {kBroadleaf, {0.8f, 0.9f, 0.7f}, 12, 1.25f, 0.5f});
+    addCrown(v, clusters, shadeCentre, 0, seed, {kBroadleaf, leaves, 12, 1.25f, 0.5f, 0});
                                                                
     constexpr std::array<glm::vec3, 4> kColours{{{0.75f, 0.22f, 0.4f},
                                                  {0.8f, 0.78f, 0.74f},
@@ -69,6 +94,7 @@ std::vector<Vertex> azalea(std::uint64_t seed, int lod) {
     for (const Cluster& c : clusters)
         leafCards(v, c.centre, c.radii * 1.02f, 12, (c.radii.x + c.radii.y) * 0.6f, f,
                   shadeCentre, {Material::Leaves, colour * f.uniform(0.85f, 1.1f), kFlowers});
+    if (lod) return distantBush(v, r, leaves);
     return v;
 }
 

@@ -1,4 +1,10 @@
 #include "bushes.hpp"
+#include "gen/cell.hpp"
+#include "gen/driveways.hpp"
+#include "gen/embankment.hpp"
+#include "gen/forest.hpp"
+#include "gen/vegetation.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -67,4 +73,135 @@ TEST_CASE("bushes: a pusher elsewhere, or on another level, leaves it be; the pl
     CHECK(bends[0].base.x == doctest::Approx(10.0));
     b.remove({0, 0});
     CHECK(b.count() == 0);
+}
+
+TEST_CASE("bushes: dense close leaves fade to one rooted shell with a similar profile") {
+    for (auto m : {gen::Model::BushA, gen::Model::BushB, gen::Model::BushC,
+                   gen::Model::AzaleaA, gen::Model::AzaleaB}) {
+        CAPTURE(int(m));
+        CHECK(gen::softPlant(m));
+        const auto close = gen::plantMesh(m, 0), mid = gen::plantMesh(m, 1);
+        const auto shape = gen::impostorFrame(close), other = gen::impostorFrame(mid);
+        MESSAGE("model ", int(m), " triangles ", close.size()/3, " / ", mid.size()/3,
+                " radius ", shape.radius, " / ", other.radius, " height ", shape.top, " / ", other.top);
+        CHECK(close.size() < 3 * 440);
+        REQUIRE(mid.size() == 3 * 20);
+        for (const auto& v : mid) CHECK(gen::isCutout(v));
+        CHECK(other.bottom < 0.f);
+        CHECK(other.top > shape.top * .89f);
+        CHECK(other.top < shape.top);
+        CHECK(other.radius > shape.radius * .70f);
+        CHECK(other.radius < shape.radius * 1.2f);
+        CHECK(gen::plantMesh(m, 2).empty());
+    }
+}
+
+TEST_CASE("bushes: open heath has mixed-height clumps beyond the woodland" * doctest::test_suite("full")) {
+    const auto& plan = plan42();
+    int cells = 0, shrubs = 0, small = 0, large = 0, clumped = 0;
+    for (int j = -20; j <= 20 && cells < 4; ++j) for (int i = -20; i <= 20 && cells < 4; ++i) {
+        const auto p = plan.island().mainCentre() + glm::dvec2(i,j) * 1100.;
+        const auto y = plan.island().ground(p);
+        if (y < 6. || y > 420. || plan.land(p).heath < .6 ||
+            plan.metro().district(p) != town::District::Rural || plan.region(p).hood >= 0 ||
+            plan.waterReserved(p, 100.) || gen::forestDensity(plan,p) > .08f ||
+            town::slopeAt(plan.island(), p) > .25) continue;
+        const auto cell = grid::cellAt(p.x,p.y);
+        const auto origin = grid::cellOrigin(cell);
+        std::vector<gen::Plant> plants;
+        gen::addForest(plants,plan,cell,1);
+        std::erase_if(plants, [](const auto& t) { return !gen::shrub(t.model); });
+        MESSAGE("heath cell (", cell.x, ", ", cell.z, ") ", plants.size(), " shrubs");
+        ++cells;
+        for (const auto& t : plants) {
+            ++shrubs;
+            small += t.scale < .8f;
+            large += t.scale > 1.5f;
+            const auto q = origin + glm::dvec2(t.pos.x,t.pos.z);
+            CHECK(grid::cellAt(q.x,q.y) == cell);
+            CHECK_FALSE(plan.waterReserved(q));
+            CHECK(std::abs(t.pos.y - plan.island().ground(q)) < .02);
+            clumped += std::any_of(plants.begin(), plants.end(), [&](const auto& b) {
+                return &b != &t && glm::distance(b.pos,t.pos) < 4.f;
+            });
+        }
+    }
+    MESSAGE(cells, " cells, ", shrubs, " bushes, ", small, " short, ", large, " tall, ", clumped, " clustered");
+    CHECK(cells == 4);
+    CHECK(shrubs > cells * 90);
+    CHECK(shrubs < cells * 1100);
+    CHECK(small > shrubs / 8);
+    CHECK(large > 15);
+    CHECK(clumped > shrubs / 2);
+}
+
+TEST_CASE("bushes: undergrowth leaves a dry, accessible cottage approach" * doctest::test_suite("full")) {
+    const auto& plan = plan42();
+    REQUIRE(plan.lake());
+    const auto lo = plan.lake()->lo-gen::kBankReach, hi = plan.lake()->hi+gen::kBankReach;
+    const auto first = grid::cellAt(lo.x,lo.y), last = grid::cellAt(hi.x,hi.y);
+    int sites = 0, count = 0;
+    for (int z=first.z; z<=last.z && sites<3; ++z) for (int x=first.x; x<=last.x && sites<3; ++x) {
+        const grid::CellCoord cell{x,z};
+        const auto origin = grid::cellOrigin(cell);
+        for (const auto& b : gen::planCell(plan,cell)) {
+            if (!b.cottage) continue;
+            ++sites;
+            const gen::Driveways access(plan, cell, {b});
+            const gen::Banks banks(plan, cell, plan.roadsNear(cell, 88.));
+            const auto plants = gen::plantCell(plan, cell, 1);
+            for (const auto& group : plants.groups) {
+                if (!gen::shrub(group.model)) continue;
+                for (auto k=group.first; k<group.first+group.count; ++k) {
+                    const auto& shrub = plants.data[k];
+                    const glm::vec2 local(shrub.pos.x, shrub.pos.z);
+                    const auto q = origin + glm::dvec2(local);
+                    const auto d = local - b.centre;
+                    const glm::vec2 u(glm::dot(d, b.walk.right()), glm::dot(d,b.forward));
+                    CHECK_FALSE((glm::all(glm::greaterThan(u,b.footprint.min)) &&
+                                 glm::all(glm::lessThan(u,b.footprint.max))));
+                    CHECK_FALSE(access.blocked(local, .64f));
+                    CHECK_FALSE(banks.covers(q, .64));
+                    CHECK_FALSE(plan.waterReserved(q));
+                    ++count;
+                }
+            }
+        }
+    }
+    MESSAGE(sites, " cottage cells, ", count, " shrubs");
+    CHECK(sites > 0);
+    CHECK(count > 30);
+}
+
+TEST_CASE("bushes: country verges leave the highway and its banks clear" * doctest::test_suite("full")) {
+    const auto& plan = plan42();
+    int sites = 0, verges = 0;
+    for (const auto& road : plan.roads().roads) {
+        if (sites >= 4) break;
+        if (road.hood >= 0 || !road.highwayRoute() || road.slip || road.pts.size()<4) continue;
+        const auto p = road.pts[road.pts.size()/2];
+        if (plan.island().ground(p) < 5. || plan.region(p).hood >= 0) continue;
+        const auto cell = grid::cellAt(p.x,p.y);
+        if (!gen::planCell(plan,cell).empty()) continue;
+        const auto origin = grid::cellOrigin(cell);
+        const gen::Banks banks(plan, cell, plan.roadsNear(cell, 88.));
+        const auto plants = gen::plantCell(plan,cell,1);
+        ++sites;
+        for (const auto& group : plants.groups) {
+            if (!gen::shrub(group.model)) continue;
+            for (auto k=group.first; k<group.first+group.count; ++k) {
+                const auto& shrub = plants.data[k];
+                const auto q = origin + glm::dvec2(shrub.pos.x, shrub.pos.z);
+                double gap = 1e9;
+                for (std::size_t j=1; j<road.pts.size(); ++j)
+                    gap = std::min(gap, town::segmentDistance(q,road.pts[j-1],road.pts[j]) - road.halfCorridor());
+                CHECK(gap > .4);
+                CHECK_FALSE(banks.covers(q, .64));
+                verges += gap < 5.;
+            }
+        }
+    }
+    MESSAGE(sites, " road cells, ", verges, " bushes within five metres of the edge");
+    CHECK(sites == 4);
+    CHECK(verges > 0);
 }
