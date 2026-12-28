@@ -12,7 +12,9 @@ third-person game: walking, driving, traffic, pedestrians and shooting, with mis
 
 ## Map and travel
 
-Press M to open the map. A cycles civilian airports, Shift+A cycles Miljet bases,
+Press **M** to open the map. On the home island, **B** centres the battlefield.
+Right-click its red crossed swords to arrive in the street.
+A cycles civilian airports, Shift+A cycles Miljet bases,
 H cycles harbours, C cycles cities and Shift+C cycles overseas cities. Zoom in
 to see country roads, then local streets and farm tracks. Gravel roads appear in ochre.
 Drag to pan, scroll to zoom and left-click to place a pin. Right-click to travel
@@ -47,9 +49,23 @@ ammunition adds a field pack.
 
 At a military airfield, fly the fighter or the attack helicopter. Hold the
 **left mouse button** or **Z** for the cannon and the **right mouse button**
-or **X** for powered missiles. Both have unlimited ammunition. The cockpit
+or **X** for powered missiles. Press **C** in the attack helicopter for an
+incendiary missile, or in the fighter to drop a heavy unguided bomb.
+Bombs inherit your velocity and fall under gravity. Both aircraft have
+unlimited ammunition and share a cooldown between missile and payload
+releases. The cockpit
 sight follows the nose. Allow for the cannon rounds dropping and slowing
 over distance.
+
+[Battle](https://github.com/axelhj/battle/tree/c2e976bb0d687dbf7531219f709d65eb14bfda3c)
+runs the two forces, including their aircraft and drones. The home island
+uses a compressed version of its dry valley front, near two military strips.
+The battle starts as you approach the neighbourhood or either base. A
+direct heavy bomb destroys the building it hits. Smaller strikes and near
+misses can start fires. Damage lasts for the session, including return visits.
+Use `--view battle-front` to watch the opening or `--view battle-after`
+to inspect the same street after the first bombing. The `battle-troops`
+and `battle-motor` views line up the uniforms and equipment on the runway.
 
 Fire can jump between trees. In summer, watch for embers creeping along
 the ground after the trunks have burnt. Burning rooms light up windows,
@@ -90,8 +106,14 @@ the seasons, streets and rider lineup. Open `docs/season-gallery.html` and
 press **C** to compare matching views, then drag the divider.
 
 ## Tech stack
-- Vulkan, SDL3, GLM, ImGui, doctest, Jolt; MSYS2 Clang and
-  Ninja
+- Vulkan, SDL3, GLM, ImGui, doctest, Jolt, MSYS2 Clang and Ninja
+- Install the LuaJIT 2.1 or Lua 5.1+ development libraries before configuring.
+  CMake embeds the Battle modules from the vendored snapshot in the executable.
+  To check all vendored sources against the current commit, run
+  `git status --short -- third_party`. An empty listing means Git sees no changes.
+  If Ninja warns of a premature end of file or stale dependency information,
+  run `cmake --build --preset release -- -t recompact` with other builds stopped.
+  Check the next build with `cmake --build --preset release -- -n -d explain`.
 - **No assets:** uses hash noise; buildings, plants, cars, people and sounds are all generated in code.
 
 ## Constraints

@@ -38,11 +38,27 @@ WeaponParts weaponParts(weapons::Id id, weapons::Visual visual) {
              {Material::Lamp,{1.f,.63f,.19f}}, 6);
         return parts;
     }
-    if (visual == weapons::Visual::Missile) {
+    if (visual == weapons::Visual::Bomb) {
+        const Surface iron{Material::TrimPaint,{.17f,.20f,.105f}};
+        tube(parts.body,{{-1.08f,0,.045f,.045f},{-.94f,0,.19f,.19f},{-.63f,0,.265f,.265f},
+                         {.28f,0,.265f,.265f},{.93f,0,.088f,.088f}},iron,14);
+        tube(parts.body,{{-.6f,0,.269f,.269f},{-.49f,0,.269f,.269f}},
+             {Material::TrimPaint,{.78f,.56f,.085f}},14);
+        MeshBuilder m(parts.body);
+        m.surface=iron;
+        m.box({0,0,.79f},{.36f,.019f,.3f});
+        m.box({0,0,.79f},{.019f,.36f,.3f});
+        return parts;
+    }
+    if (visual == weapons::Visual::Missile || visual==weapons::Visual::Incendiary) {
         const Surface paint{Material::TrimPaint,{.61f,.63f,.59f}};
         tube(parts.body, {{-1.22f,0,.026f,.026f}, {-.92f,0,.105f,.105f}, {1.16f,0,.105f,.105f}}, paint, 10);
         MeshBuilder m(parts.body);
         m.surface = paint;
+        if (visual==weapons::Visual::Incendiary) {
+            m.surface={Material::TrimPaint,{.93f,.19f,.025f}};
+            tube(parts.body,{{-.86f,0,.11f,.11f},{-.33f,0,.11f,.11f}},m.surface,10);
+        }
         m.box({0,0,.94f},{.32f,.015f,.18f});
         m.box({0,0,.94f},{.015f,.32f,.18f});
         return parts;

@@ -10,21 +10,30 @@ bool Play::armedAircraft() const {
     return aircraft && gen::armed(aircraft->craft()) && !aircraft->crashed() && !down();
 }
 
-bool Play::fireAircraft(bool missile) {
+bool Play::firePayload() {
     if (!armedAircraft()) return false;
-    auto& timer = missile ? missileCooldown_ : cannonCooldown_;
+    return fireAircraft(plane()->heli() ? weapons::AirWeapon::Incendiary : weapons::AirWeapon::Bomb);
+}
+
+bool Play::fireAircraft(weapons::AirWeapon weapon) {
+    using weapons::AirWeapon;
+    if (!armedAircraft()) return false;
+    const bool drop=weapon==AirWeapon::Bomb;
+    if ((drop && plane()->heli()) || (weapon==AirWeapon::Incendiary && !plane()->heli())) return false;
+    const bool ordnance=weapon!=AirWeapon::Cannon;
+    auto& timer = ordnance ? missileCooldown_ : cannonCooldown_;
     if (timer > 0) return false;
-    timer = missile ? .68f : .07f;
+    timer = drop ? 1.3f : ordnance ? .68f : .07f;
     const auto* aircraft = plane();
     const float side = leftRail_ ? -1.f : 1.f;
     const auto muzzle = aircraft->heli() ? glm::vec3(0, .66f, 3.38f) : glm::vec3(.39f, 1.67f, 6.27f);
     const auto rail = aircraft->heli() ? glm::vec3(side * 1.58f, 1.05f, 1.42f)
                                        : glm::vec3(side * 2.85f, 1.28f, .55f);
-    const auto at = aircraft->worldPoint(missile ? rail : muzzle);
-    const auto round = weapons::AirRound::launch(at, aircraft->forward(), aircraft->velocity(), missile);
+    const auto at = aircraft->worldPoint(drop ? glm::vec3(0,.35f,0) : ordnance ? rail : muzzle);
+    const auto round = weapons::AirRound::launch(at, aircraft->forward(), aircraft->velocity(), weapon);
     airShots_.push_back({round, aircraft->id()});
-    if (missile) leftRail_ = !leftRail_;
-    lastWeapon_ = missile ? weapons::Id::Rocket : weapons::Id::Machine;
+    if (round.powered()) leftRail_ = !leftRail_;
+    lastWeapon_ = ordnance ? weapons::Id::Rocket : weapons::Id::Machine;
     ++shots_;
     return true;
 }
@@ -67,12 +76,21 @@ void Play::updateAirWeapons(float dt) {
                 hit = b;
                 body = JPH::BodyID();
             } else if (!solid) {
-                if (round.missile && round.age < 3.)
+                if (round.powered() && round.age < 3.)
                     particles_.stream(start, dir, float(glm::length(delta)));
                 continue;
             }
             const auto point = glm::vec3(hit);
-            if (round.missile) {
+            if (round.weapon==weapons::AirWeapon::Incendiary || round.weapon==weapons::AirWeapon::Bomb) {
+                const glm::dvec2 at(hit.x,hit.z);
+                const double water=island.inlandWaterLevel(at).value_or(0.);
+                if (hit.y<=water+.02 && island.ground(at)<water) {
+                    particles_.impact(hit,{0,1,0});
+                } else if (round.weapon==weapons::AirWeapon::Bomb) {
+                    planes_.blast(point-dir*.06f,kBlastReach,body);
+                    battleImpact(at,true,true);
+                } else incendiaryBurst(hit);
+            } else if (round.powered()) {
                 planes_.blast(point - dir * .06f, kBlastReach, body);
                 rocketBurst(point);
             } else {
@@ -93,10 +111,14 @@ void Play::updateAirWeapons(float dt) {
 void Play::drawAirWeapons(std::vector<weapons::Draw>& out) const {
     for (const auto& shot : airShots_) {
         const auto& round = shot.flight;
-        const auto dir = glm::vec3(glm::normalize(round.velocity));
+        const auto dir = glm::vec3(glm::length(round.velocity)>.01 ? glm::normalize(round.velocity) : round.axis);
         const auto up = std::abs(dir.y) < .99f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
         const auto rotation = glm::inverse(glm::lookAt(glm::vec3(0), dir, up));
-        const auto model = round.missile ? weapons::Visual::Missile : weapons::Visual::Tracer;
+        using weapons::AirWeapon;
+        using weapons::Visual;
+        const auto model = round.weapon==AirWeapon::Bomb ? Visual::Bomb :
+                           round.weapon==AirWeapon::Incendiary ? Visual::Incendiary :
+                           round.powered() ? Visual::Missile : Visual::Tracer;
         out.push_back({weapons::Id::Count, round.position, rotation, 0.f, model});
     }
 }

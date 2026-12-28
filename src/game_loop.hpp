@@ -162,6 +162,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     if (event.key.key == SDLK_I && !event.key.repeat)
                         dayClock = toggleDayNightOrFlip(play, playing, dayClock);
                     if (event.key.key == SDLK_Q && playing) play.toggleGear();
+                    if (event.key.key==SDLK_C && playing && !event.key.repeat && !ImGui::GetIO().WantCaptureKeyboard)
+                        play.firePayload();
                     if (playing && !event.key.repeat && !game->map.open()) playerNumberKey(play, event.key.key);
                     if (playing && captured && !event.key.repeat && !game->map.open() &&
                         (event.key.key == SDLK_LGUI || event.key.key == SDLK_RGUI)) aimOn = !aimOn;

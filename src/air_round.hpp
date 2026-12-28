@@ -7,11 +7,14 @@
 
 namespace weapons {
 
+enum class AirWeapon { Cannon, Missile, Incendiary, Bomb };
+
 // Game-space projectiles. Each visible round retains the aircraft's launch
 // velocity, then moves independently of later steering and camera changes.
 struct AirRound {
     glm::dvec3 position, velocity, axis;
-    bool missile;
+    AirWeapon weapon;
+    bool powered() const { return weapon==AirWeapon::Missile || weapon==AirWeapon::Incendiary; }
     double age = 0.;
 
     static constexpr double kMuzzleSpeed = 860.;
@@ -19,18 +22,20 @@ struct AirRound {
     static constexpr double kMissileLife = 6.;
     static constexpr int kMuzzleEnergy = 12500;
 
-    static AirRound launch(glm::dvec3 at, glm::dvec3 forward, glm::dvec3 inherited, bool missile) {
-        return {at, inherited + forward * (missile ? 78. : kMuzzleSpeed), forward, missile};
+    static AirRound launch(glm::dvec3 at, glm::dvec3 forward, glm::dvec3 inherited, AirWeapon weapon) {
+        if (weapon==AirWeapon::Bomb) return {at,inherited,forward,weapon};
+        const double speed=weapon==AirWeapon::Cannon ? kMuzzleSpeed : 78.;
+        return {at,inherited + forward*speed,forward,weapon};
     }
-    bool alive() const { return age < (missile ? kMissileLife : kCannonLife); }
+    bool alive() const { return age < (powered() ? kMissileLife : weapon==AirWeapon::Bomb ? 120. : kCannonLife); }
     int joules() const {
         return int(std::lround(kMuzzleEnergy * glm::dot(velocity, velocity) / (kMuzzleSpeed * kMuzzleSpeed)));
     }
     void advance(double dt) {
         const auto start = velocity;
-        if (missile && age < 3.) velocity += axis * (235. * std::min(dt, 3. - age));
+        if (powered() && age < 3.) velocity += axis * (235. * std::min(dt, 3. - age));
         velocity.y -= 9.81 * dt;
-        velocity /= 1. + (missile ? .00019 : .00083) * glm::length(velocity) * dt;
+        velocity /= 1. + (powered() ? .00019 : weapon==AirWeapon::Bomb ? .0001 : .00083) * glm::length(velocity) * dt;
         position += (start + velocity) * (.5 * dt);
         age += dt;
     }

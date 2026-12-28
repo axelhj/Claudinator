@@ -37,7 +37,7 @@ void Play::addWeaponTableCollider(const weapons::Table& table) {
 }
 
 bool Play::shoot(const Camera& camera, bool held) {
-    if (flying()) return fireAircraft(false);
+    if (flying()) return fireAircraft(weapons::AirWeapon::Cannon);
     if (!onFoot() || (!aiming_ && !(equipped_ && weapons::spec(inventory_.selected()).melee()))) return false;
     const glm::vec3 dir = camera.forward();
     const glm::vec3 from = player_->feet() + glm::vec3(0, 1.4f, 0) + dir * 0.35f;

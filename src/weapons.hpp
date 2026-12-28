@@ -59,7 +59,7 @@ private:
 };
 
 struct Fired { Id id; glm::vec3 at, dir; };
-enum class Visual : std::uint8_t { Item, MilitaryBag, Tracer, Missile };
+enum class Visual : std::uint8_t { Item, MilitaryBag, Tracer, Missile, Incendiary, Bomb };
 struct Draw {
     Id id;
     glm::dvec3 at;

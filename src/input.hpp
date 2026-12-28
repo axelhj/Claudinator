@@ -95,7 +95,7 @@ inline phys::FlightInput readFlightInput() {
 }
 
 inline void rightClick(Play& play, bool& aimOn) {
-    if (play.armedAircraft()) play.fireAircraft(true);
+    if (play.armedAircraft()) play.fireAircraft(weapons::AirWeapon::Missile);
     else if (play.onFoot()) aimOn = !aimOn;
 }
 
@@ -104,8 +104,9 @@ inline void updateTrigger(Play& play, const Camera& camera, bool captured, bool 
         const auto buttons = captured ? SDL_GetMouseState(nullptr, nullptr) : 0u;
         const auto* keys = SDL_GetKeyboardState(nullptr);
         const bool keyboard = !ImGui::GetIO().WantCaptureKeyboard;
-        if ((buttons & SDL_BUTTON_LMASK) || (keyboard && keys[SDL_SCANCODE_Z])) play.fireAircraft(false);
-        if ((buttons & SDL_BUTTON_RMASK) || (keyboard && keys[SDL_SCANCODE_X])) play.fireAircraft(true);
+        if ((buttons & SDL_BUTTON_LMASK) || (keyboard && keys[SDL_SCANCODE_Z])) play.fireAircraft(weapons::AirWeapon::Cannon);
+        if (keyboard && keys[SDL_SCANCODE_C]) play.firePayload();
+        else if ((buttons & SDL_BUTTON_RMASK) || (keyboard && keys[SDL_SCANCODE_X])) play.fireAircraft(weapons::AirWeapon::Missile);
         play.trigger(false);
         play.setAiming(false);
         return;

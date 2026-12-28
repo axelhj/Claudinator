@@ -147,7 +147,8 @@ public:
     bool onFoot() const { return player_ && !spawnPending_ && !cars_.driving() && !flying() && !boating() && !riding() && !down(); }
     bool shoot(const Camera& camera, bool held = false);
     bool armedAircraft() const;
-    bool fireAircraft(bool missile);
+    bool fireAircraft(weapons::AirWeapon weapon);
+    bool firePayload();
     std::size_t activeAirRounds() const { return airShots_.size(); }
     void trigger(bool held) { trigger_ = held; }
     void equipFlamethrower() { inventory_.receive(weapons::Id::Flame); equipped_ = true; }
@@ -265,6 +266,7 @@ private:
     void updateWeapons(float dt);
     void updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt);
     void rocketBurst(glm::vec3 at);
+    void incendiaryBurst(glm::dvec3 at);
     void blastWave(glm::dvec3 centre);
     void updateHealth(float dt);
     void updateFireDamage(const std::vector<fx::Source>& fires, float dt);
@@ -353,6 +355,8 @@ private:
     std::vector<Rocket> rockets_;
     struct AirShot { weapons::AirRound flight; JPH::BodyID source; };
     std::vector<AirShot> airShots_;
+    struct FirePatch { glm::dvec3 at; double end; };
+    std::vector<FirePatch> firePatches_;
     float missileCooldown_ = 0, cannonCooldown_ = 0;
     bool leftRail_ = true;
     std::vector<weapons::Fired> hostileShots_;

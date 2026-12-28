@@ -141,8 +141,30 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast) {
     }
 }
 
+void Play::incendiaryBurst(glm::dvec3 at) {
+    const glm::dvec2 centre(at.x,at.z);
+    const auto& land=plan_.island();
+    // Disperse burning fuel, never invoke direct demolition. Retain the
+    // impact at the actual height of an upper-storey or canopy strike.
+    battleImpact(centre,true,false);
+    igniteNear(at,6.f);
+    if (at.y>land.ground(centre)+4.) particles_.burst(at);
+    for (int i=0;i<11;++i) {
+        const auto p=centre+std::sqrt(i*9.)*glm::dvec2(std::cos(i*2.4),std::sin(i*2.4));
+        const double h=land.ground(p);
+        if (h<=land.inlandWaterLevel(p).value_or(0.)) continue;
+        firePatches_.push_back({{p.x,h+.22,p.y},fires_.seconds()+14.+(i*7)%11});
+    }
+}
+
 void Play::updateFires(std::vector<fx::Source>& sources,float dt,bool spectator) {
     if (!spectator) debugEye_.reset();
+    std::erase_if(firePatches_,[&](auto& p){return p.end<=fires_.seconds();});
+    for (auto& patch:firePatches_) {
+        if (glm::distance(debugEye_.value_or(focus_),patch.at)>600.) continue;
+        const float strength=std::min(1.,(patch.end-fires_.seconds())*.5);
+        sources.push_back({patch.at,{},.6f*strength,1.3f*strength});
+    }
     if (!sources.empty() && fires_.seconds()>=nextHeat_) {
         nextHeat_=fires_.seconds()+.5;
         for (const auto& s:sources) if (s.fire>.52f) igniteNear(s.at,1.35f);

@@ -15,8 +15,8 @@
 
 TEST_CASE("air rounds inherit velocity, drop, lose energy and stop receiving thrust") {
     const glm::dvec3 origin(4700000.2, 540., -1400000.1);
-    auto cannon = weapons::AirRound::launch(origin, {0, 0, 1}, {}, false);
-    auto missile = weapons::AirRound::launch(origin, {0, 0, 1}, {20, 0, 100}, true);
+    auto cannon = weapons::AirRound::launch(origin, {0, 0, 1}, {}, weapons::AirWeapon::Cannon);
+    auto missile = weapons::AirRound::launch(origin, {0, 0, 1}, {20, 0, 100}, weapons::AirWeapon::Missile);
     CHECK(cannon.joules() == weapons::AirRound::kMuzzleEnergy);
     CHECK(missile.velocity.x == 20.);
     CHECK(missile.velocity.z > 100.);
@@ -135,14 +135,14 @@ TEST_CASE("aircrew can fire both weapons without spending infantry ammunition" *
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
         REQUIRE(play.settled());
-        CHECK_FALSE(play.fireAircraft(true));
+        CHECK_FALSE(play.fireAircraft(weapons::AirWeapon::Missile));
         REQUIRE(play.toggleCar());
         REQUIRE(play.armedAircraft());
         CHECK(play.plane()->craft() == craft);
         REQUIRE(play.shoot(camera));
-        REQUIRE(play.fireAircraft(true));
-        CHECK_FALSE(play.fireAircraft(true));
-        CHECK_FALSE(play.fireAircraft(false));
+        REQUIRE(play.fireAircraft(weapons::AirWeapon::Missile));
+        CHECK_FALSE(play.fireAircraft(weapons::AirWeapon::Missile));
+        CHECK_FALSE(play.fireAircraft(weapons::AirWeapon::Cannon));
         advance();
         CHECK(play.activeAirRounds() == 2);
         std::vector<weapons::Draw> draws;
@@ -150,9 +150,18 @@ TEST_CASE("aircrew can fire both weapons without spending infantry ammunition" *
         for (const auto model : {weapons::Visual::Tracer, weapons::Visual::Missile})
             CHECK(std::count_if(draws.begin(), draws.end(), [&](const auto& d) { return d.visual == model; }) == 1);
         for (int i = 0; i < 44; ++i) advance();
-        CHECK(play.fireAircraft(true));
-        CHECK(play.fireAircraft(false));
+        CHECK(play.fireAircraft(weapons::AirWeapon::Missile));
+        CHECK(play.fireAircraft(weapons::AirWeapon::Cannon));
         CHECK(play.shotsFired() == 4);
+        CHECK_FALSE(play.firePayload());
+        for (int i=0;i<45;++i) advance();
+        CHECK_FALSE(play.fireAircraft(rotor ? weapons::AirWeapon::Bomb : weapons::AirWeapon::Incendiary));
+        REQUIRE(play.firePayload());
+        CHECK_FALSE(play.firePayload());
+        draws.clear();
+        play.weaponDraws(camera,draws,true);
+        const auto model=rotor ? weapons::Visual::Incendiary : weapons::Visual::Bomb;
+        CHECK(std::any_of(draws.begin(),draws.end(),[&](auto& d){return d.visual==model;}));
         CHECK(play.inventory().ammo(weapons::Id::Pistol) == 600);
         CHECK_FALSE(play.inventory().owns(weapons::Id::Rocket));
         CHECK_FALSE(play.plane()->crashed());
@@ -208,4 +217,24 @@ TEST_CASE("home airfields have regional and battlefield bases, civilian strips a
     CHECK(bases == town::kMilitaryBases);
     CHECK(civilian >= town::kExtraCivilianStrips + 1);
     CHECK(jets == 3);
+}
+
+TEST_CASE("air payloads use unpowered falls and powered incendiary flight") {
+    const glm::dvec3 at(10,1100,42),forward(0,0,1),velocity(90,0,0);
+    auto bomb=weapons::AirRound::launch(at,forward,velocity,weapons::AirWeapon::Bomb);
+    auto missile=weapons::AirRound::launch(at,forward,velocity,weapons::AirWeapon::Incendiary);
+    CHECK(bomb.velocity==velocity);
+    CHECK_FALSE(bomb.powered());
+    CHECK(missile.powered());
+    for (int i=0;i<900;++i) {
+        bomb.advance(1./90.);
+        missile.advance(1./90.);
+    }
+    CHECK(bomb.alive());
+    CHECK(bomb.position.y<650.);
+    CHECK(bomb.position.x>800.);
+    CHECK(bomb.position.z==at.z);
+    CHECK(missile.position.z>bomb.position.z+1000.);
+    for (auto v:{weapons::Visual::Bomb,weapons::Visual::Incendiary})
+        CHECK_FALSE(gen::weaponParts(weapons::Id::Count,v).body.empty());
 }
