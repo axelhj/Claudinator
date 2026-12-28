@@ -7,14 +7,11 @@
 #include "shared_plan.hpp"
 
 #include <doctest.h>
-
 #include <cmath>
 #include <vector>
-
 using audio::Babble;
 
 namespace {
-
 std::vector<float> speak(std::uint64_t seed, float pitch, double seconds) {
     Babble b(seed, pitch);
     std::vector<float> s(std::size_t(seconds * audio::kRate));
@@ -279,14 +276,20 @@ TEST_CASE("ambience: surf by the beach, birds in the country, a hum downtown, wi
     const auto at = [&](float x, float z, float up) {
         return audio::ambienceLevels(plan, {x, float(plan.island().ground({x, z})) + up, z});
     };
-    const audio::AmbienceLevels beach = at(660.0f, 120.0f, 1.7f), farm = at(-730.0f, 250.0f, 1.7f),
+    const audio::AmbienceLevels beach = at(660.0f, 120.0f, 1.7f), suburb = at(-730.0f, 250.0f, 1.7f),
                                 town = at(-150.0f, -170.0f, 1.7f), high = at(-730.0f, 250.0f, 300.0f);
     CHECK(beach.surf > 0.5f);
-    CHECK(farm.surf < 0.1f);
-    CHECK(farm.birds > 2.0f * town.birds);
+    CHECK(suburb.surf < 0.1f);
+    CHECK(town.birds == 0.f);
+    CHECK(suburb.birds == 0.f);
+    const auto& runway=plan.airfields().front().centre;
+    CHECK(at(float(runway.x),float(runway.y),1.7f).birds==0.f);
+    float loudest=0;
+    for (int x=-1500;x>=-7500;x-=100) loudest=std::max(loudest,at(float(x),250.f,1.7f).birds);
+    CHECK(loudest>0.f);
     CHECK(town.hum > 0.4f);
-    CHECK(farm.hum < 0.2f);
-    CHECK(high.wind > 2.0f * farm.wind);
+    CHECK(suburb.hum < 0.2f);
+    CHECK(high.wind > 2.0f * suburb.wind);
     CHECK(high.birds < 0.05f);
     std::vector<std::unique_ptr<audio::Ambient>> voices;
     voices.push_back(std::make_unique<audio::Wind>(1));

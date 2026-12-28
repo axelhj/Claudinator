@@ -21,7 +21,9 @@ AmbienceLevels ambienceLevels(const town::Plan& plan, glm::vec3 listener) {
     AmbienceLevels l;
     l.wind = std::clamp(0.15f + above / 150.0f + (country ? 0.1f : 0.0f), 0.0f, 0.8f);
     l.surf = std::clamp(1.0f - float(std::abs(island.shore(p))) / 250.0f, 0.0f, 1.0f) * 0.8f;
-    l.birds = (country ? 0.6f : downtown ? 0.05f : 0.3f) * std::clamp(1.0f - above / 80.0f, 0.0f, 1.0f);
+    const bool nature = above < 80.f && country && !downtown && plan.zoneAt(p) == grid::Zone::Rural &&
+                        !plan.waterReserved(p) && !plan.onAirfield(p, 20.) && !plan.onHarbour(p, 20.);
+    if (nature) l.birds = .6f * std::clamp(1.f - above / 80.f, 0.f, 1.f);
     const float centre = float(glm::length(p - grid::kTownCentre));
     l.hum = std::max(downtown ? 0.6f : 0.0f, 0.6f * std::clamp(1.0f - centre / 900.0f, 0.0f, 1.0f));
     return l;
@@ -133,7 +135,7 @@ void Birds::render(float* out, int n) {
             s += float(std::sin(phase_)) * env * env * trill;
         }
         std::erase_if(chirps_, [&](const Chirp& c) { return t_ - c.at > c.length; });
-        last_ = tail_ + s * (night_ ? .105f : .25f) * level();
+        last_ = tail_ + s * (night_ ? .105f : .115f) * level();
         tail_ = std::abs(tail_) < 1e-6f ? 0.f : tail_ * .975f;
         out[i] = last_;
         t_ += kDt;

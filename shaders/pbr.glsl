@@ -219,10 +219,8 @@ void shadeMain() {
     if (!gl_FrontFacing && vMaterial != kLeavesMaterial) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);
     if (impostor) {
-        vec3 colour = vColor * impostorAlbedo.rgb * mix(1.0, cloud, 0.50);
-        if (uWeather.x > .001) colour = frostedCrown(colour, impostorAlbedo.rgb);
-        colour *= crownLight(vWindowId,vUv,geomN,v);
         float distanceToCamera = length(uCameraPos - vWorldPos);
+        vec3 colour = atlasLight(impostorAlbedo.rgb,geomN,v,distanceToCamera,cloud);
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(fog > 0.0 ? mix(colour, fogRadiance(-v, distanceToCamera), fog) : colour), 1.0);
         return;

@@ -5,6 +5,7 @@
 #include "gen/vegetation.hpp"
 #include "png.hpp"
 #include "tree_trials.hpp"
+#include "weather.hpp"
 #include "vulkan_context.hpp"
 #include <imgui.h>
 #include <filesystem>
@@ -74,7 +75,7 @@ inline std::vector<gen::Plant> grove(int model, int side) {
 }
 
 inline bool treeStage(SDL_Window* window, const std::string& path, const char* shaders, const std::string& study, gen::TreeLook look,
-                      unsigned off, bool shortRange) {
+                      unsigned off, bool shortRange, weather::Mode weatherMode) {
     using namespace tree_lab;
     namespace fs = std::filesystem;
     fs::create_directories(path);
@@ -86,6 +87,13 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
     const float range = study=="forest" && shortRange ? .18f : 1.f;
     if (!r.init(shaders, {}, Renderer::kNoCloudShadows | off,range,look)) return false;
     std::ofstream(fs::path(path)/"startup-ms.txt") << SDL_GetTicks()-start;
+    if (weatherMode!=weather::Mode::Auto) {
+        // Match surface lighting without streaks obscuring the paired crowns.
+        dayclock::Light light;
+        light.weather=weather::forecast(look.season,weatherMode,0,0.);
+        light.precipitationDensity=0.f;
+        r.setDaylight(light);
+    }
     int w,h;
     SDL_GetWindowSizeInPixels(window,&w,&h);
     VkPhysicalDeviceProperties props{};
