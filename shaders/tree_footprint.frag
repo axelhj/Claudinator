@@ -1,6 +1,7 @@
 #version 460 core
 #include "draw.glsl"
 #include "daylight.glsl"
+#include "noise.glsl"
 layout(location = 0) in vec3 vWorldPos;
 layout(location = 2) in vec2 vUv;
 layout(location = 3) in vec3 vColor;
@@ -16,6 +17,22 @@ float rootShadow(vec3 root,vec2 size,vec3 projected) {
     vec3 delta = p.xyz / p.w - root;
     float radius=size.x, blend=size.y;
     vec2 q=delta.xz/radius;
+    if (blend<0.) {
+        // Anchor the burn to the local ground plane. Reject vertical walls
+        // and elevated surfaces, while following stepped paving and banks.
+        vec3 n=cross(dFdx(delta),dFdy(delta));
+        float distanceFromGround=abs(delta.y-dot(projected.xy,delta.xz));
+        float tolerance=.45+.16*length(delta.xz);
+        float receive=(1.-smoothstep(.48*tolerance,tolerance,distanceFromGround))
+            *smoothstep(.25,.65,abs(n.y)/max(1.e-10,length(n)));
+        float r=length(q);
+        if (r>=1. || receive<=0.) discard;
+        vec2 st = delta.xz + mod(root.xz+uRenderOrigin,256.);
+        float rough=periodicNoise(st*.5,ivec2(128),17)-.5;
+        float grain=periodicNoise(st*4.,ivec2(1024),23)-.5;
+        float edge=1.-smoothstep(.29,.91,r+.32*rough+.15*grain);
+        return projected.z*receive*edge*(.92+.10*grain);
+    }
     float height=abs(delta.y)/radius;
     float contact=.29*(1.-smoothstep(0.,1.,length(q)))*(1.-smoothstep(.12,.38,height));
     if (blend==0.) return projected.z*contact;

@@ -167,7 +167,7 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
     return tint;
 }
 
-std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
+std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const Ruins* ruins) {
     std::vector<Vertex> out;
     const double size = kFarTile[std::size_t(t.level)], step = size / kFarQuads;
 
@@ -270,7 +270,13 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
                         !gen::lakeBorderCell(plan,cell) &&
                         (t.level != 0 || !plan.farmland(origin + grid::kCellSize * .5)))) continue;
                     buildings.clear();
-                    gen::addCellBuildings(buildings, plan, cell, gen::kLodCount - 1, urban || t.level > 0, t.level > 0);
+                    const fire::Cell* damage=nullptr;
+                    if (ruins) {
+                        const auto it=ruins->find(grid::key(cell));
+                        if (it!=ruins->end()) damage=it->second.get();
+                    }
+                    gen::addCellBuildings(buildings, plan, cell, gen::kLodCount - 1,
+                                          urban || t.level > 0, t.level > 0, nullptr, damage);
                     const auto delta = origin - t.origin();
                     const glm::vec3 shift(float(delta.x), 0.0f, float(delta.y));
                     for (Vertex& v : buildings) v.pos += shift;

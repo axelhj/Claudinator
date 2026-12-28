@@ -2,7 +2,7 @@
 #include "png.hpp"
 #include "flyover.hpp"
 #include "game.hpp"
-#include "fire_view.hpp"
+#include "battle_view.hpp"
 #include "gen/airfield.hpp"
 #include "terrain_outer.hpp"
 #include "missions/generate.hpp"
@@ -42,7 +42,7 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
               [](const FarMesh& a, const FarMesh& b) { return a.tile.level > b.tile.level; });
     std::sort(changes.farEvictions.begin(), changes.farEvictions.end(),
               [](const world::FarTile& a, const world::FarTile& b) { return a.level > b.level; });
-    for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile, m.mesh);
+    for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile, m.mesh, bool(m.ruins));
     for (const world::FarTile& t : changes.farEvictions) renderer.evictFar(t.key());
     for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
     for (CellMesh& m : changes.uploads)
@@ -90,9 +90,10 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
     }
     return result;
 }
-inline views::View regionalView(const Game& game, const views::View& view) {
+inline views::View regionalView(const Game& game, const views::View& view, Game* stage=nullptr) {
     const std::string_view name = view.name;
-    if (name.starts_with("fire-")) return views::fireView(view,game.world.plan());
+    if (name.starts_with("battle-")) return views::battleView(view,game,stage);
+    if (name.starts_with("fire-")) return views::fireView(view,game.world.plan(),stage);
     if (views::workplaceView(name)) return views::workplaceEntrance(view, game.world.plan());
     if (name == "base-equipment" && !game.play.weaponTables().empty())
         return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
@@ -291,8 +292,7 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     camera = Camera{};
     camera.ground = &island;
     camera.travelHalf = game.world.plan().bounds().half();
-    const bool burn=std::string_view(view.name).starts_with("fire-");
-    views::placeView(camera,burn ? views::fireView(view,game.world.plan(),&game) : regionalView(game,view),island);
+    views::placeView(camera,regionalView(game,view,&game),island);
 }
 inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup, town::Showcase showcase, float drawDistanceScale) {
     const auto started = std::chrono::steady_clock::now();
@@ -351,8 +351,7 @@ inline void playerNumberKey(Play& play, SDL_Keycode key) {
     else if (key >= SDLK_5 && key <= SDLK_8) play.cameraKey(CarCamera::View(int(key - SDLK_5)));
 }
 inline void scriptedWalk(const Options& opt, Camera& camera, phys::PlayerInput& input, float acted) {
-    if (opt.act == "run" || (opt.act == "enter" && acted > .1f && acted < 1.55f))
-        input.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
+    if (opt.act == "run" || (opt.act == "enter" && acted > .1f && acted < 1.55f)) input.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
 }
 inline void scriptedInteriorView(const Options& opt, const Play& play, Camera& camera, float acted) {
     if (opt.act != "enter" || acted < 1.6f || !play.insideBuilding()) return;

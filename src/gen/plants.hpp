@@ -118,6 +118,7 @@ struct InstanceGroup {
 struct Instances {
     std::vector<Instance> data;
     std::vector<InstanceGroup> groups;
+    std::uint32_t scorches=0; // Trailing projected decals after the grouped models.
     bool empty() const { return data.empty(); }
     std::size_t bytes() const { return data.size() * sizeof(Instance); }
 };

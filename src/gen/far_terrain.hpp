@@ -1,12 +1,14 @@
                                                      
 #pragma once
 
+#include "damage.hpp"
 #include "grid.hpp"
 #include "plan.hpp"
 #include "scene.hpp"
 
 #include <array>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 namespace world {
@@ -22,7 +24,8 @@ struct FarTile {
 };
                                                                                   
                                                                                              
-std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t);
+using Ruins = std::unordered_map<std::uint64_t,fire::Snapshot>;
+std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const Ruins* ruins=nullptr);
                                                                                          
 std::optional<glm::vec3> farCropTint(const town::Plan& plan, glm::dvec2 p);
 glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pitch = 0.0);

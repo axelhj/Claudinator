@@ -37,6 +37,7 @@ public:
     phys::Aircraft* flown() { return flown_ >= 0 ? planes_[std::size_t(flown_)].craft.get() : nullptr; }
     const phys::Aircraft* flown() const { return flown_ >= 0 ? planes_[std::size_t(flown_)].craft.get() : nullptr; }
     void setInput(const phys::FlightInput& in) { input_ = in; }
+    const phys::Aircraft* runningJet(glm::dvec3 near, double reach) const;
     void toggleGear();
     void fly(float dt);                                
     void afterStep();

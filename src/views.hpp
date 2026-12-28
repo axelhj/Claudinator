@@ -14,6 +14,7 @@ namespace views {
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
+    {"battle-front",{},{}}, {"battle-after",{},{}}, {"battle-troops",{},{}}, {"battle-motor",{},{}},
     {"fire-before",{},{}}, {"fire-room",{},{}}, {"fire-vent",{},{}}, {"fire-collapse",{},{}}, {"fire-rubble",{},{}}, {"fire-char",{},{}}, {"fire-office",{},{}},
     {"town-hall", {}, {}, 74.f}, {"warehouse-inside", {}, {}, 74.f}, {"workshop", {}, {}, 74.f}, {"remote-barracks", {}, {}, 58.f}, {"bunks", {}, {}, 76.f}, {"news-studio", {}, {}, 74.f},
     {"auto-front",{}, {},42.f}, {"auto-tail",{}, {},42.f}, {"auto-classic",{}, {},42.f},
@@ -377,7 +378,6 @@ inline View lakeCountryView(View view, const terrain::Island& land, const std::o
     }
     return view;
 }
-
 inline View equipmentView(View view, const weapons::Table& table, const terrain::Island& island) {
     const glm::dvec2 front(std::sin(table.yaw), std::cos(table.yaw));
     const glm::dvec2 centre(table.base.x, table.base.z);
@@ -386,7 +386,6 @@ inline View equipmentView(View view, const weapons::Table& table, const terrain:
     view.target = {float(centre.x), float(table.base.y + .87 - island.ground(centre)), float(centre.y)};
     return view;
 }
-
 inline void placeView(Camera& cam, const View& v, const terrain::Island& island) {
     const auto lift = [&](glm::vec3 p) {
         return p + glm::vec3(0.0f, float(island.ground({p.x, p.z})), 0.0f);
@@ -395,5 +394,4 @@ inline void placeView(Camera& cam, const View& v, const terrain::Island& island)
     cam.pos = lift(v.pos);
     cam.lookAt(lift(v.target));
 }
-
 }                    

@@ -36,12 +36,24 @@ struct Trunk {
     float tip() const { return top>0.f ? top : height*2.65f; }
 };
 
+struct Scorch {
+    glm::vec3 centre;
+    glm::vec2 slope;
+    float radius;
+    bool ownsDecal;
+};
+
 // Immutable per-cell changes travel with each asynchronous mesh request.
 // Positions are relative to the owning cell, including trees along its edge.
 struct Cell {
     grid::CellCoord coord{};
     std::vector<Structure> buildings;
     std::vector<Trunk> trees;
+    std::vector<glm::vec3> uprooted{};
+    std::vector<Scorch> marks{};
+    bool missing(glm::vec3 root) const {
+        return std::find(uprooted.begin(),uprooted.end(),root)!=uprooted.end();
+    }
     const Structure* find(std::uint64_t seed) const {
         for (const auto& b:buildings) if (b.seed==seed) return &b;
         return nullptr;

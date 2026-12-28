@@ -19,7 +19,7 @@ void timber(MeshBuilder& m,glm::vec3 a,glm::vec3 b,float r) {
 template<class Emit>
 void remnants(const Placement& p,const fire::Structure& ruin,Emit emit) {
     Rng rng(rng::hash(p.seed,0xBED));
-    const auto f=footprintOf(p.model());
+    const auto f=p.footprint;
     const auto c=f.centre(),half=f.size()*.5f;
     const bool shell=ruin.stage==fire::Stage::Collapsed;
     const float h=.06f+std::max(.23f,(p.base-p.footing)*.5f);
@@ -47,7 +47,7 @@ void drawRuin(MeshBuilder& m,const Placement& p,const fire::Structure& ruin,int 
     m.windowId=0;
     remnants(p,ruin,[&](auto c,auto h,Surface surface){ m.surface=surface; m.box(c,h); });
     Rng rng(rng::hash(p.seed,0xF411));
-    const auto f=footprintOf(p.model());
+    const auto f=p.footprint;
     const auto size=f.size(),c=f.centre();
     const float area=size.x*size.y;
     if (ruin.stage==fire::Stage::Collapsed) {
@@ -114,15 +114,18 @@ void burnFacade(std::vector<Vertex>& v,std::size_t first,const fire::Structure& 
 }
 
 void burntTrees(std::vector<Vertex>& mesh,Instances& plants,const fire::Cell& cell,int lod) {
-    if (cell.trees.empty()) return;
+    if (cell.trees.empty() && cell.uprooted.empty() && cell.marks.empty()) return;
     std::uint32_t dst=0;
     for (auto& g:plants.groups) {
         const auto begin=g.first,end=begin+g.count;
         g.first=dst;
         for (auto i=begin;i<end;++i) {
             const auto& instance=plants.data[i];
-            if (hasImpostor(g.model) && std::any_of(cell.trees.begin(),cell.trees.end(),[&](auto& t){
-                return t.base==instance.pos;
+            if (hasImpostor(g.model) && (cell.missing(instance.pos) ||
+                std::any_of(cell.trees.begin(),cell.trees.end(),[&](auto& t){return t.base==instance.pos;}))) continue;
+            if (isGrass(g.model) && std::any_of(cell.marks.begin(),cell.marks.end(),[&](auto& mark) {
+                const auto d=instance.pos-mark.centre;
+                return d.x*d.x+d.z*d.z<.49f*mark.radius*mark.radius;
             })) continue;
             plants.data[dst++]=instance;
         }
@@ -130,6 +133,13 @@ void burntTrees(std::vector<Vertex>& mesh,Instances& plants,const fire::Cell& ce
     }
     plants.data.resize(dst);
     std::erase_if(plants.groups,[](auto& g){ return !g.count; });
+    // A single projector covers both sides of a cell seam. Only the
+    // clipped grass and tree list need to be updated in neighbouring cells.
+    plants.scorches=0;
+    for (const auto& mark:cell.marks) if (mark.ownsDecal) {
+        plants.data.push_back({mark.centre,0.f,glm::vec3(mark.slope,0.f),mark.radius});
+        ++plants.scorches;
+    }
     MeshBuilder m(mesh);
     m.surface={Material::Concrete,{.083f,.071f,.062f}};
     for (auto& t:cell.trees) {

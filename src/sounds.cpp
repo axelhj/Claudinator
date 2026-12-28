@@ -65,6 +65,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
 
     car(play, m);
     pilotEngine(play, m);
+    nearbyJet(game, m);
     std::vector<traffic::Obstacle> cars;
     play.traffic().obstacles(cars);
     traffic(play, cars, camera.pos, m);
@@ -97,7 +98,9 @@ void Sounds::ambience(const Game& game, glm::vec3 at, bool night, float rain, au
 }
 
 void Sounds::quiet(audio::Mixer& m) {
-    for (int* id : {&engine_, &squeal_, &pilotEngine_, &jet_, &exhaust_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
+    pilotJet_.stop(m);
+    outsideJet_.stop(m);
+    for (int* id : {&engine_, &squeal_, &pilotEngine_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
     for (int& id : ambience_) m.stop(id), id = 0;
     last_.clear();
     footfalls_ = -1;
@@ -123,6 +126,24 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
     as<audio::Squeal>(m, squeal_)->set(v->wheelsOnGround() >= 2 ? std::clamp((across - 2.5f) / 6.0f, 0.0f, 1.0f) : 0.0f);
 }
 
+void Sounds::nearbyJet(const Game& game, audio::Mixer& m) {
+    const auto listener = m.listener().pos;
+    auto at = game.battle.jetPosition();
+    if (at && glm::distance(*at,listener) >= audio::JetMix::reach) at.reset();
+    bool fighter = true;
+    float throttle = .66f; // Battle publishes positions for fixed-speed sorties.
+    const double limit = at ? glm::distance(*at,listener) : audio::JetMix::reach;
+    if (const auto* aircraft = game.play.runningJet(listener,limit)) {
+        at = aircraft->worldPoint(aircraft->spec().hullCentre);
+        fighter = aircraft->craft() == gen::Craft::Fighter;
+        throttle = aircraft->throttle();
+    }
+    if (!at) return outsideJet_.stop(m);
+    if (!outsideJet_.running(m,fighter))
+        outsideJet_.start(m,rng::hash(game.seed,0xF11B),*at,fighter);
+    outsideJet_.follow(m,*at,throttle);
+}
+
 void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
     glm::dvec3 at(0.0);
     float rpm = 0.0f, load = 0.0f, range = 300.0f, gain = 0.76f;
@@ -132,24 +153,11 @@ void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
         if (pilotEngine_) m.stop(pilotEngine_), pilotEngine_ = 0;
         at = aircraft->worldPoint(aircraft->spec().hullCentre);
         const bool fighter=aircraft->craft()==gen::Craft::Fighter;
-        if (!m.playing(jet_) || fighter!=m.playing(exhaust_)) {
-            m.stop(jet_);
-            m.stop(exhaust_);
-            const auto key=seed();
-            jet_=m.play(std::make_unique<audio::JetEngine>(key,fighter), at, 1.25f, 850.f);
-            exhaust_=fighter ? audio::startExhaust(m,key,at) : 0;
-        }
-        m.move(jet_, at);
-        if (auto* engine = as<audio::JetEngine>(m, jet_))
-            engine->set(aircraft->throttle(), glm::length(aircraft->velocity()) * 3.6f);
-        if (auto* motor = as<audio::FighterExhaust>(m,exhaust_)) {
-            m.move(exhaust_,at);
-            motor->set(aircraft->throttle());
-        }
+        if (!pilotJet_.running(m,fighter)) pilotJet_.start(m,seed(),at,fighter);
+        pilotJet_.follow(m,at,aircraft->throttle(),glm::length(aircraft->velocity()) * 3.6f);
         return;
     }
-    if (jet_) m.stop(jet_), jet_ = 0;
-    if (exhaust_) m.stop(exhaust_), exhaust_ = 0;
+    pilotJet_.stop(m);
     if (aircraft) {
         const float throttle = aircraft->throttle();
         const auto& spec = aircraft->spec();

@@ -78,6 +78,15 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             vkCmdBindVertexBuffers(commands, 1, 1, &instances, &offset);
             const glm::vec3 localEye = eye - uniforms.uOffset;
             const glm::vec2 eyeXZ(localEye.x, localEye.z);
+            if (phase==2 && plant.scorches && visibility>0.f) {
+                uniforms.uFadeMode=7; // Ground burns use the same depth reconstruction as roots.
+                uniforms.uFadeRange={1.f,1.f};
+                uniforms.uTreeStream=cell.fadeStart ? glm::vec2(incoming,outgoing ? -1.f : 1.f) : glm::vec2(0);
+                bindings->bindScene(commands,uniforms);
+                begin();
+                use(alphaRoots);
+                plantModel(gen::Model::BroadleafA,1).mesh->draw(commands,0,6,plant.scorches,plant.firstScorch);
+            }
             // packPlants sorts by model, so all tree roots are one instance range.
             // Reuse the unit UVs of the first side quad once per cell, across LODs.
             if (stageRoots && phase == 2 && visibility > 0 && !plant.groups.empty() &&

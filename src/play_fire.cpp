@@ -2,6 +2,7 @@
 
 #include "gen/ruins.hpp"
 #include "gen/cell.hpp"
+#include "gen/vegetation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,12 +16,31 @@ void Play::loadCombustibles(Cell& c,gen::CellColliders& data) {
         const auto start=std::size_t(first-c.bodies.begin());
         for (auto [owner,index]:data.extras) c.extras.at(owner).push_back(c.bodies.at(start+index));
     }
+    refreshPosts(c);
     applyRuins(c);
+}
+
+// Jolt puts trunks, street lamps and other solid posts in a single shape.
+// Replace just that compound after a blast, preserving every surviving post.
+void Play::refreshPosts(Cell& cell) {
+    world_.remove(cell.postBodies);
+    gen::CellColliders remaining;
+    remaining.cell=cell.cell;
+    if (const auto* damage=fires_.changes(cell.cell)) {
+        cell.missingTrees=damage->uprooted.size();
+        if (cell.missingTrees)
+            std::erase_if(cell.posts,[&](auto& p){return damage->missing(p.base);});
+    }
+    remaining.posts.swap(cell.posts);
+    cell.postBodies=world_.addStatic(remaining);
+    remaining.posts.swap(cell.posts);
 }
 
 void Play::applyRuins(Cell& cell) {
     const auto* changes=fires_.changes(cell.cell);
-    if (!changes || changes->buildings.empty()) return;
+    if (!changes) return;
+    if (changes->uprooted.size()!=cell.missingTrees) refreshPosts(cell);
+    if (changes->buildings.empty()) return;
     for (std::size_t k=0;k<cell.buildings.size();++k) {
         const auto& p=cell.buildings[k];
         const auto* damage=changes->find(p.seed);
@@ -44,6 +64,42 @@ void Play::applyRuins(Cell& cell) {
         auto ids=world_.addStatic(ruin);
         cell.bodies.insert(cell.bodies.end(),ids.begin(),ids.end());
     }
+}
+
+void Play::battleImpact(glm::dvec2 at,bool bomb,bool direct) {
+    const auto owner=grid::cellAt(at.x,at.y);
+    if (!plan_.bounds().contains(owner)) return;
+    const auto& ground=plan_.island();
+    const double height=ground.ground(at);
+    const float radius=bomb ? 14.f : 7.5f;
+    const bool destructive=bomb && direct;
+    const auto slope=[&](glm::dvec2 step) {
+        return float((ground.ground(at+step)-ground.ground(at-step))/(2.*glm::length(step)));
+    };
+    const glm::vec2 gradient(slope({4.,0.}),slope({0.,4.}));
+    for (int z=owner.z-1;z<=owner.z+1;++z) for (int x=owner.x-1;x<=owner.x+1;++x) {
+        const grid::CellCoord c{x,z};
+        if (!plan_.bounds().contains(c)) continue;
+        const auto local=glm::vec2(at-grid::cellOrigin(c));
+        const auto gap=glm::distance(local,glm::clamp(local,glm::vec2(0),glm::vec2(grid::kCellSize)));
+        if (gap>radius+64.f) continue;
+        const auto apply=[&](const auto& buildings) {
+            for (const auto& b:buildings) fires_.impact(b,c,at,radius,destructive);
+        };
+        const auto it=cells_.find(grid::key(c));
+        if (it!=cells_.end() && it->second.loaded) apply(it->second.buildings);
+        else apply(gen::planCell(plan_,c));
+        if (gap>radius+18.f) continue;
+        // Outside the physics ring LOD 1 has the same tree positions and
+        // omits the expensive grass. Retain the grove only while it burns.
+        const bool temporary=!fires_.hasGrove(c);
+        if (temporary) fires_.load(c,gen::treeTrunks(gen::plantCell(plan_,c,1)));
+        fires_.scorch(c,{{local.x,float(height),local.y},gradient,radius,c==owner},destructive);
+        if (temporary) fires_.unload(c);
+        if (it!=cells_.end() && it->second.loaded) applyRuins(it->second);
+    }
+    const glm::dvec3 centre(at.x,height+.45,at.y);
+    if ((!debugEye_ && !player_) || glm::distance(centre,debugEye_.value_or(focus_))<1250.) blastWave(centre);
 }
 
 void Play::igniteNear(glm::dvec3 point,float radius,bool blast) {
@@ -85,17 +141,18 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast) {
     }
 }
 
-void Play::updateFires(std::vector<fx::Source>& sources,float dt) {
+void Play::updateFires(std::vector<fx::Source>& sources,float dt,bool spectator) {
+    if (!spectator) debugEye_.reset();
     if (!sources.empty() && fires_.seconds()>=nextHeat_) {
         nextHeat_=fires_.seconds()+.5;
         for (const auto& s:sources) if (s.fire>.52f) igniteNear(s.at,1.35f);
     }
-    fires_.update(dt,focus_,particles_,sources,&plan_.island());
+    fires_.update(dt,debugEye_.value_or(focus_),particles_,sources,&plan_.island());
     if (fireRevision_!=fires_.revision()) {
         fireRevision_=fires_.revision();
         for (auto& [id,cell]:cells_) if (cell.loaded) applyRuins(cell);
     }
-    updateFireDamage(sources,dt);
+    if (!spectator) updateFireDamage(sources,dt);
     particles_.update(sources,kWind,dt);
 }
 

@@ -1,0 +1,113 @@
+#include "military_people.hpp"
+
+#include "anim/field_kit.hpp"
+#include "rng.hpp"
+
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace military {
+
+namespace {
+
+constexpr int first = People::kVariants + People::kGivers;
+constexpr float pi = std::numbers::pi_v<float>;
+
+glm::quat align(glm::vec3 from, glm::vec3 to) {
+    // All limb bends in these poses are well short of a half turn.
+    from = glm::normalize(from);
+    to = glm::normalize(to);
+    return glm::normalize(glm::quat(1.f + glm::dot(from, to), glm::cross(from, to)));
+}
+
+struct Arm {
+    glm::quat upper, lower, hand;
+};
+
+// Solve once in the bind pose. Walking twists the whole chest, so the support
+// hand follows the fore-end and cannot swing away with the walking clip.
+Arm reach(kit::Type type, bool right) {
+    const auto j = anim::humanJoints({});
+    const int arm = right ? anim::bone::UpperArmR : anim::bone::UpperArmL;
+    const auto shoulder = j[arm], a = j[arm + 1] - shoulder, b = j[arm + 2] - j[arm + 1];
+    const float sign = right ? 1.f : -1.f;
+    const auto grip = kit::grip(type, sign);
+    const auto palm = glm::normalize(glm::vec3(-.57f * sign, right ? -.08f : .19f, -.82f));
+    const auto wrist = grip - palm * .078f;
+    const auto direction = glm::normalize(wrist - shoulder);
+    const float distance = glm::length(wrist - shoulder);
+    const float along = .5f * (distance + (glm::dot(a, a) - glm::dot(b, b)) / distance);
+    const auto pole = glm::vec3(sign * .60f, -1.f, .12f);
+    const auto out = glm::normalize(pole - direction * glm::dot(direction, pole));
+    const auto elbow = shoulder + direction * along + out * std::sqrt(std::max(0.f, glm::dot(a, a) - along * along));
+    const auto upper = align(a, elbow - shoulder);
+    const auto lower = align(b, wrist - elbow);
+    return {upper, glm::inverse(upper) * lower, glm::inverse(lower) * align({0,-1,0}, palm)};
+}
+
+void hold(anim::Pose& pose, kit::Type type) {
+    if (type == kit::Type::Flight) return;
+    if (type == kit::Type::Radio) {
+        const auto nod = glm::angleAxis(-.23f, glm::vec3(1,0,0));
+        pose[anim::bone::Head].r *= nod;
+        pose[anim::bone::Neck].r *= nod;
+    }
+    static const Arm rifle[]{reach(kit::Type::Line, false), reach(kit::Type::Line, true)};
+    static const Arm radio[]{reach(kit::Type::Radio, false), reach(kit::Type::Radio, true)};
+    for (int i = 0; i < 2; ++i) {
+        const Arm& arm = type == kit::Type::Radio ? radio[i] : rifle[i];
+        const int base = i ? anim::bone::ShoulderR : anim::bone::ShoulderL;
+        pose[base].r = {1,0,0,0};
+        pose[base+1].r = arm.upper;
+        pose[base+2].r = arm.lower;
+        pose[base+3].r = arm.hand;
+    }
+}
+
+}
+
+anim::Look kit::uniform(std::uint64_t seed, int index) {
+    auto look = anim::randomLook(rng::hash(seed, 0xC4A0, index), anim::Sex::Male);
+    look.build = {}; // Equipment dimensions and the two-hand grips use this skeleton.
+    look.hat = anim::Hat::None;
+    look.hair = anim::Hair::Bald;
+    look.beard = false;
+    look.top = anim::Top::TrackJacket;
+    look.bottom = anim::Bottom::Chinos;
+    look.shoes = anim::Shoes::Boots;
+    look.topColor = camo(index) ? glm::vec3(.105f,.134f,.051f) : glm::vec3(.024f,.029f,.037f);
+    look.accent = look.topColor;
+    look.bottomColor = look.topColor * .87f;
+    look.shoeColor = {.016f,.016f,.014f};
+    return look;
+}
+
+int variant(int side, Role role) {
+    auto type = kit::Type::Line;
+    if (role == Role::Ops) type = kit::Type::Assault;
+    if (role == Role::Drone) type = kit::Type::Radio;
+    if (role == Role::Pilot) type = kit::Type::Flight;
+    return first + (side == 2 ? 4 : 0) + int(type);
+}
+
+void append(const People& people, glm::dvec3 feet, float yaw, int side, Role role, float phase, bool walking,
+            std::vector<int>& variants, std::vector<glm::dvec3>& positions, std::vector<glm::mat4>& joints) {
+    const int id = variant(side, role);
+    const auto& rig = people.rig(id);
+    const auto& clip = rig.clips[std::size_t(rig.clip(walking ? "Walking" : "Idle"))];
+    auto pose = anim::restPose(rig);
+    anim::sample(clip, phase * clip.duration / (2.f * pi), true, pose);
+    hold(pose, kit::type(id - first));
+    const auto turn = glm::rotate(glm::mat4(1), yaw + pi, glm::vec3(0,1,0));
+    const auto global = anim::globals(rig, pose);
+    for (const auto& joint : rig.joints)
+        joints.push_back(turn * global[std::size_t(joint.node)] * joint.inverseBind);
+    joints.emplace_back(0.f); // The shared player accessory slot stays hidden.
+    variants.push_back(id);
+    positions.push_back(feet);
+}
+
+}

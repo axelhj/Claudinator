@@ -149,6 +149,28 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         add(b.tableModel, table.base, glm::rotate(glm::mat4(1), table.yaw, glm::vec3(0, 1, 0)));
 }
 
+void Renderer::setMilitary(const std::vector<MilitaryDraw>& draws, glm::dvec3 eye) {
+    auto& b = *backend_;
+    for (const auto& unit : draws) {
+        const double range = glm::distance(eye, unit.at);
+        const bool drone = unit.kind == MilitaryKind::Quad || unit.kind == MilitaryKind::Wing;
+        const bool detailed = range < (drone ? 75. : 170.);
+        auto [it, created] = b.militaryModels.try_emplace({unit.kind, unit.side, detailed});
+        auto& parts = it->second;
+        if (created) {
+            const auto meshes = gen::militaryMeshes(unit.kind, unit.side, detailed);
+            for (std::size_t i = 0; i < meshes.size(); ++i)
+                if (!meshes[i].empty()) parts[i] = upload(meshes[i]);
+        }
+        const auto pose = gen::militaryPose(unit);
+        for (int i = 0; i < pose.count; ++i) {
+            const auto& joint = pose.joints[i];
+            const auto& mesh = parts[std::size_t(joint.part)];
+            b.actors.push_back({mesh.get(), unit.at, joint.transform, glm::vec3(1), false, false, drone ? 4.f : 9.f});
+        }
+    }
+}
+
 void Renderer::setInterior(const gen::InteriorPlan* plan, int detail,float visibility) {
     auto& b = *backend_;
     b.lobbyVisibility=visibility;

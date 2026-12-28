@@ -59,6 +59,9 @@ void Play::debugFlight(const Camera& camera, float dt) {
     const auto eye = camera.precisePosition();
     const glm::dvec2 at(eye.x, eye.z);
     streamColliders(at, true);
+    debugEye_=eye;
+    std::vector<fx::Source> fires;
+    updateFires(fires,dt,true);
     if (!loaded(at)) return;
     updateGraphs(at);
 

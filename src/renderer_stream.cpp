@@ -50,11 +50,18 @@ bool Renderer::cellCoverageComplete(grid::CellCoord cell) const {
     return it != backend_->cells.end() && !(it->second.replacesFar && it->second.fadeStart);
 }
 
-void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh) {
+void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh, bool changed) {
     if (mesh.empty()) return;
     auto& b = *backend_;
     if (const auto it = b.far.find(tile.key()); it != b.far.end()) {
         auto& current = it->second;
+        if (changed) {
+            // Keep the existing coverage and transition state. Swapping the
+            // silhouette must not expose the coarser tile underneath.
+            current.mesh=vk::PackedMesh::create(appGraphicsContext(),mesh);
+            current.bounds=cull::bounds(mesh.vertices);
+            b.farBytes+=mesh.bytes();
+        }
         if (current.retiring) {
             current.fadeStart = 2.0 * b.now - Backend::kFarFadeSeconds - *current.fadeStart;
             current.retiring = false;
@@ -169,8 +176,16 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
                     plantBounds.max = glm::max(plantBounds.max, bounds.max);
                 }
             }
+            const auto firstScorch=std::uint32_t(item.plants.data.size())-item.plants.scorches;
+            if (item.plants.scorches && !b.plantModel(gen::Model::BroadleafA,1).mesh)
+                b.loadPlant(gen::Model::BroadleafA,1); // shared projector quad
+            for (auto i=firstScorch;i<item.plants.data.size();++i) {
+                const auto& mark=item.plants.data[i];
+                plantBounds.min=glm::min(plantBounds.min,mark.pos-mark.scale);
+                plantBounds.max=glm::max(plantBounds.max,mark.pos+mark.scale);
+            }
             b.plants.insert_or_assign(key, Backend::PlantDraw{{pos.x, 0.0, pos.y}, plantBounds,
-                item.plants.groups, std::move(roots), std::move(instances), lod});
+                item.plants.groups, std::move(roots), std::move(instances), lod, firstScorch, item.plants.scorches});
         } else {
             b.plants.erase(key);
         }

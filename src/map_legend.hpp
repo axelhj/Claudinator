@@ -17,7 +17,19 @@ inline constexpr ImU32 kHighway = IM_COL32(242, 128, 20, 255);
 inline constexpr ImU32 kBridge = IM_COL32(255, 200, 64, 255);
 inline constexpr ImU32 kGravel = IM_COL32(241, 183, 109, 250);
 
-inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces& places, bool harbours) {
+inline void battlefield(ImDrawList* dl, ImVec2 p, float r) {
+    const auto xy=[&](float x,float y){ return ImVec2(p.x+x*r,p.y+y*r); };
+    dl->AddCircleFilled(p,r*1.14f,IM_COL32(23,18,24,248),32);
+    dl->AddCircleFilled(p,r,IM_COL32(191,46,32,255),32);
+    dl->AddCircle(p,r,IM_COL32(255,195,98,255),32,std::max(1.f,.08f*r));
+    for (float s:{-1.f,1.f}) {
+        dl->AddLine(xy(-s*.55f,.61f),xy(s*.1f,-.1f),IM_COL32(255,191,85,255),r*.13f);
+        dl->AddLine(xy(-s*.56f,.2f),xy(-s*.18f,.59f),IM_COL32(255,191,85,255),r*.12f);
+        dl->AddQuadFilled(xy(-s*.39f,.31f),xy(s*.44f,-.61f),xy(s*.64f,-.66f),xy(-s*.27f,.44f),IM_COL32_WHITE);
+    }
+}
+
+inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces& places, bool harbours, bool battle) {
     auto* font = ImGui::GetFont();
     const float px = std::min(ImGui::GetFontSize() * 0.8f, size.x / 34.0f);
     const float row = px * 1.4f, left = 1.45f * px, top = size.y - row * 3.0f - px;
@@ -93,6 +105,11 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
         const auto taxi = symbol();
         if (paint) dl->AddCircle(taxi, px * 0.32f, hud::colourOf(missions::seriesColour(missions::Series::Taxi)), 0, 2.0f);
         text("Taxi");
+        if (battle) {
+            const auto p=symbol();
+            if (paint) battlefield(dl,p,.54f*px);
+            text("Battlefield B");
+        }
         if (!places.overseas.empty()) text("Overseas Shift+C");
         width = std::max(width, x);
         x = left;

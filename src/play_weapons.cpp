@@ -146,8 +146,13 @@ void Play::bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapo
 
 void Play::rocketBurst(glm::vec3 at) {
     igniteNear(at,5.5f,true);
-    particles_.burst(glm::dvec3(at));
-    blasts_.push_back(at);
+    blastWave(at);
+}
+
+void Play::blastWave(glm::dvec3 centre) {
+    particles_.burst(centre);
+    blasts_.push_back(centre);
+    const auto at=glm::vec3(centre);
     if (crowd_) crowd_->blast(at, kBlastReach);
     std::vector<phys::Vehicle*> vs;
     cars_.vehicles(vs);

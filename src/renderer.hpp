@@ -9,6 +9,7 @@
 #include "fx/particles.hpp"
 #include "gen/interior.hpp"
 #include "gen/plants.hpp"
+#include "military_draw.hpp"
 #include "missions/director.hpp"
 #include "shadow.hpp"
 #include "tree_detail.hpp"
@@ -41,7 +42,7 @@ public:
     void uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar, bool arrivingVisible);
     void evictCell(grid::CellCoord cell);
     bool cellCoverageComplete(grid::CellCoord cell) const;
-    void uploadFar(const world::FarTile& tile, const pack::Mesh& mesh);
+    void uploadFar(const world::FarTile& tile, const pack::Mesh& mesh, bool changed=false);
     void evictFar(std::uint64_t key);
     void stream(std::size_t budget, double seconds, glm::dvec2 camera);
     bool fadingCells() const;
@@ -58,6 +59,8 @@ public:
                      const std::vector<weapons::Draw>& items = {},
                      const std::vector<weapons::Table>& tables = {}, glm::dvec3 eye = {});
 
+    // Appends to the moving objects after setVehicles resets the frame.
+    void setMilitary(const std::vector<MilitaryDraw>& draws, glm::dvec3 eye);
     void setFences(const std::vector<phys::FenceDraw>& panels, const std::vector<phys::FenceHole>& holes);
     static constexpr std::size_t kFenceHoles = 48;                              
 

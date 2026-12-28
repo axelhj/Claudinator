@@ -49,6 +49,7 @@ struct CellColliders {
 
                                                                                         
 bool plantPost(Model m, float& radius, float& height);
+std::vector<fire::Trunk> treeTrunks(const Instances& plants);
 inline bool softPlant(Model m) { return m >= Model::BushA && m <= Model::AzaleaB; }           
 
                                                                                           

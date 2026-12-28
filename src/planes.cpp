@@ -86,6 +86,19 @@ std::optional<glm::dvec3> Planes::leave() {
     return a->onGround() || a->crashed() ? a->door() : a->worldPoint(a->spec().door);
 }
 
+const phys::Aircraft* Planes::runningJet(glm::dvec3 near, double reach) const {
+    const phys::Aircraft* nearest = nullptr;
+    for (const auto& p : planes_) {
+        const auto& a = *p.craft;
+        // A jet can still be under power after the pilot has stepped out.
+        if (&a == flown() || a.crashed() || a.throttle() <= .005f) continue;
+        if (a.craft() != gen::Craft::Jet && a.craft() != gen::Craft::Fighter) continue;
+        const double distance = glm::distance(near, a.worldPoint(a.spec().hullCentre));
+        if (distance < reach) nearest = &a, reach = distance;
+    }
+    return nearest;
+}
+
 void Planes::toggleGear() {
     if (flown_ >= 0) planes_[std::size_t(flown_)].craft->toggleGear();
 }

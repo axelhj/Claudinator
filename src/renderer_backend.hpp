@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer.hpp"
+#include "gen/military.hpp"
 #include "shader_src.hpp"
 #include "cull.hpp"
 #include "vulkan_buffer.hpp"
@@ -38,6 +39,7 @@ struct Renderer::Backend {
         std::vector<glm::vec3> treeRoots;
         std::unique_ptr<vk::UploadBuffer> instances;
         int lod;
+        std::uint32_t firstScorch=0, scorches=0;
     };
     void drawVegetation(VkCommandBuffer commands, const cull::Frustum& frustum, glm::vec3 eye,
                         glm::dvec3 origin, vk::DrawUniforms& uniforms, int phase, const std::function<void()>& begin);
@@ -195,6 +197,8 @@ struct Renderer::Backend {
     std::array<std::unique_ptr<vk::PackedMesh>, 4> trainModels;
     std::map<std::tuple<gen::BoatKind, std::uint64_t, bool, bool>, std::unique_ptr<vk::PackedMesh>> boatModels;
     std::map<std::tuple<std::uint32_t, float, float>, std::unique_ptr<vk::PackedMesh>> fenceModels;
+    using MilitaryParts = std::array<std::unique_ptr<vk::PackedMesh>, std::size_t(gen::MilitaryPart::Count)>;
+    std::map<std::tuple<MilitaryKind, int, bool>, MilitaryParts> militaryModels;
     struct WeaponModel {
         std::unique_ptr<vk::PackedMesh> body, barrels;
     };

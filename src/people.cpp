@@ -1,5 +1,6 @@
 #include "people.hpp"
 
+#include "anim/field_kit.hpp"
 #include "missions/mission.hpp"
 #include "rng.hpp"
 
@@ -41,6 +42,13 @@ People::People(std::uint64_t seed) {
         rig.vertices = anim::humanMesh(l);
         rigs_.push_back(std::move(rig));
         close_.push_back(anim::humanMesh(l, kCloseDetail));
+    }
+    // Keep serving personnel out of the street crowd and mission giver pools.
+    for (int i = 0; i < military::kit::kLooks; ++i) {
+        const auto& look = looks_.emplace_back(military::kit::uniform(seed, i));
+        auto& rig = rigs_.emplace_back(anim::humanRig(look.build));
+        rig.vertices = military::kit::dressed(look, i, false);
+        close_.push_back(military::kit::dressed(look, i, true));
     }
 }
 

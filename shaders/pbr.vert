@@ -84,7 +84,8 @@ void main() {
                 return;
             }
         }
-        if (uFadeMode == 6) {
+        if (uFadeMode == 6 || uFadeMode == 7) {
+            bool scorch = uFadeMode == 7;
             // Bound the projected root even on slopes. Depth reconstruction in
             // the alpha pass makes the footprint follow the receiving surface.
             vWorldPos = iPosYaw.xyz + uOffset;
@@ -101,8 +102,8 @@ void main() {
             // Match the angular extent of the last light cascade, including
             // trees viewed off axis. Reuse a single quad for both shadows.
             float limit=uShadowFar[kCascades-1];
-            float blend=smoothstep(.85*limit,limit,dot(ray,uCameraForward));
-            vec2 shift=-uFacing.xz/uFacing.y*(1.68*radius);
+            float blend=scorch ? -1. : smoothstep(.85*limit,limit,dot(ray,uCameraForward));
+            vec2 shift=scorch ? iTintScale.xy : -uFacing.xz/uFacing.y*(1.68*radius);
             vTransitionId=0x80000002u; // Reserved even ID for projected shadows.
             vUv=vec2(radius,blend);
             vPineCover=0.;
@@ -113,7 +114,7 @@ void main() {
             mat4 rows = transpose(uViewProj);
             vec3 horizontal = vec3(length(rows[0].xz),length(rows[1].xz),length(rows[3].xz));
             vec3 vertical = abs(vec3(rows[0].y,rows[1].y,rows[3].y));
-            vec3 contact = radius * (horizontal + .38 * vertical);
+            vec3 contact = radius * (horizontal + (scorch ? 1. : .38) * vertical);
             vec3 lo = -contact, hi = contact;
             if (blend>0.) {
                 float reach = 1.66 + .48*smoothstep(320.,680.,dist);

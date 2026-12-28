@@ -103,7 +103,7 @@ endfunction()
 
 # Seeded planning and content generation, with GLM as its only dependency.
 add_library(town_generation STATIC
-    src/anim/rig.cpp
+    src/gen/military.cpp src/anim/field_kit.cpp src/anim/rig.cpp
     src/anim/human.cpp src/anim/human_clips.cpp src/anim/human_seated.cpp src/anim/skin_builder.cpp
     src/anim/human_mesh.cpp src/anim/human_head.cpp src/anim/human_hair.cpp src/anim/look.cpp
     src/city_plan.cpp src/scene.cpp src/mesh.cpp src/world_far.cpp src/terrain.cpp src/terrain_massif.cpp src/watershed.cpp src/neighbourhood.cpp
@@ -134,18 +134,38 @@ add_library(town_shader_source STATIC src/shader_src.cpp)
 target_include_directories(town_shader_source PUBLIC src)
 town_options(town_shader_source)
 
+# Use only the upstream simulation. Package it with the game so a relocated
+# executable never depends on the checkout or a system Lua module path.
+find_path(BATTLE_JIT_INCLUDE lua.h PATH_SUFFIXES luajit-2.1 luajit-2.0)
+find_library(BATTLE_JIT_LIBRARY NAMES luajit-5.1 luajit)
+if(BATTLE_JIT_INCLUDE AND BATTLE_JIT_LIBRARY)
+  set(LUA_INCLUDE_DIR "${BATTLE_JIT_INCLUDE}")
+  set(LUA_LIBRARIES "${BATTLE_JIT_LIBRARY}")
+else()
+  find_package(Lua 5.1 REQUIRED)
+endif()
+set(battle_path "${CMAKE_CURRENT_SOURCE_DIR}/third_party/battle/lua")
+set(battle_preload "")
+foreach(module terrain relief battle combat command contacts drones governor soldiers supply territory vehicles aircraft)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${battle_path}/${module}.lua")
+  file(READ "${battle_path}/${module}.lua" contents)
+  string(APPEND battle_preload "R\"battle(package.preload.${module}=function(...)\n${contents}\nend\n)battle\",\n")
+endforeach()
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/battle_modules.inc" CONTENT "${battle_preload}")
+
 add_library(townlib STATIC
-    src/shipping.cpp src/boats.cpp
+    src/battlefield.cpp src/battle_site.cpp src/battle_host.cpp src/shipping.cpp src/boats.cpp
     src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp src/vehicle_trailer.cpp src/vehicle_steering.cpp src/vehicle_tires.cpp
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp
     src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/crowd/hostility.cpp src/play.cpp
     src/play_board.cpp src/play_population.cpp src/aircraft.cpp src/planes.cpp src/trains.cpp
     src/play_hits.cpp src/play_health.cpp src/play_interior.cpp src/play_weapons.cpp src/play_air_weapons.cpp src/play_fire.cpp src/fire.cpp src/weapons.cpp src/gen/weapon.cpp
     src/crash.cpp src/fences.cpp src/bushes.cpp src/fx/particles.cpp
-    src/anim/animator.cpp src/people.cpp
+    src/military_people.cpp src/anim/animator.cpp src/people.cpp
     src/ragdoll.cpp src/missions/mission.cpp src/missions/generate.cpp src/missions/progress.cpp src/missions/director.cpp
     src/missions/givers.cpp src/audio/babble.cpp src/audio/mixer.cpp src/audio/effects.cpp src/audio/ambience.cpp)
-target_link_libraries(townlib PUBLIC town_stream Jolt)
+target_include_directories(townlib SYSTEM PRIVATE "${LUA_INCLUDE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(townlib PUBLIC town_stream Jolt PRIVATE ${LUA_LIBRARIES})
 town_options(townlib)
 
 # Link glslang for in-process Vulkan shader compilation.
@@ -180,7 +200,7 @@ town_options(town_vulkan_shaders)
 
 # ---- Tests -----------------------------------------------------------------
 enable_testing()
-set(TOWN_TEST_FILES tests/test_camera.cpp tests/test_shader_src.cpp
+set(TOWN_TEST_FILES tests/test_turbine.cpp tests/test_battle.cpp tests/test_battle_damage.cpp tests/test_hardware.cpp tests/test_uniforms.cpp tests/test_camera.cpp tests/test_shader_src.cpp
     tests/test_shadow.cpp tests/test_sh.cpp tests/test_rng.cpp
     tests/test_grid.cpp tests/test_regions.cpp tests/test_harbour.cpp tests/test_boats.cpp tests/test_world.cpp tests/test_stream_policy.cpp tests/test_far.cpp tests/test_wild.cpp tests/test_towns.cpp tests/test_railway.cpp tests/test_trains.cpp tests/test_cull.cpp
     tests/test_mesh.cpp tests/test_ground_surface.cpp tests/test_gen.cpp tests/test_cell.cpp tests/test_cell_detail.cpp tests/test_crops.cpp
@@ -198,7 +218,7 @@ town_options(town_tests)
 # retain individual CTest names; every group has case-level fast and full selections.
 set(TOWN_PLAN_core map wild towns railway trains neighbourhood roads)
 set(TOWN_PLAN_geometry cell cell_detail crops terrain_mesh road_mesh parking plants tree_lod highway motorway)
-set(TOWN_PLAN_gameplay teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft rotor traffic crowd fences missions mission_play audio vertex)
+set(TOWN_PLAN_gameplay battle battle_damage teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft rotor traffic crowd fences missions mission_play audio vertex)
 set(TOWN_PLAN_regions regions far world stream_policy watershed)
 set(TOWN_GROUPED)
 foreach(group core geometry gameplay regions)

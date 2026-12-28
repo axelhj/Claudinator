@@ -1,11 +1,9 @@
 #include "play.hpp"
 #include "road_surface.hpp"
-
 #include <glm/gtc/matrix_transform.hpp>
 #include <algorithm>
 #include <cmath>
 #include <utility>
-
 using grid::key;
 
 Play::Play(const town::Plan& plan, const People* people)
@@ -74,6 +72,7 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
         for (gen::CellColliders& c : done_) {
             const auto it = cells_.find(key(c.cell));
             if (it == cells_.end() || it->second.loaded) continue;                      
+            it->second.posts.swap(c.posts);
             it->second.bodies = world_.addStatic(c, &it->second.buildingBodies);
             it->second.buildings = std::move(c.buildings);
             it->second.loaded = true;
@@ -106,6 +105,7 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
         if (interior_ && interior_->cell == c) closeInterior();
         fires_.unload(c);
         world_.remove(entry.second.bodies);
+        world_.remove(entry.second.postBodies);
         cars_.dropCell(c);
         fences_.remove(c);
         bushes_.remove(c);

@@ -53,6 +53,7 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {}, bool 
 struct FarMesh {
     world::FarTile tile;
     pack::Mesh mesh;                              
+    std::shared_ptr<const world::Ruins> ruins{};
 };
 
 struct CellMesh {
@@ -131,6 +132,9 @@ private:
     };
     std::unordered_map<std::uint64_t,fire::Snapshot> damage_;
     fire::Snapshot damage(grid::CellCoord c) const;
+    std::unordered_map<std::uint64_t,std::shared_ptr<const world::Ruins>> skyline_;
+    std::shared_ptr<const world::Ruins> ruinsFor(const world::FarTile& tile) const;
+    void updateSkyline(const fire::Cell& cell);
     void request(State& s, int lod);
     void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double aboveGround, bool stage,
                    std::size_t budget, const CellCoverage& covered, double drawDistanceScale);
@@ -138,7 +142,7 @@ private:
     bool farNeeded(const world::FarTile& t, const CellCoverage& covered) const;
     struct FarState {
         world::FarTile tile;
-        bool resident = false, requested = false;
+        bool resident = false, requested = false, dirty = false;
         std::size_t bytes = 0;
     };
 

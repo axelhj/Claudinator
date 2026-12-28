@@ -277,15 +277,9 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             // Preserve a paused driver's vehicle and collider island while touring.
             if (opt.shot.empty() && !opt.lineup && !(demo && savedPlay)) play.debugFlight(camera, dt);
         }
-        std::vector<glm::mat4> joints;
-        std::vector<glm::dvec3> feetOf;
-        std::vector<int> variants;
-        collectCharacters(*game, playing, opt.act == "watch", variants, feetOf, joints);
-        if (opt.lineup)
-            lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
-                   viewCamera.yaw, opt.shot.empty() ? float(now) : 0.0f, variants, feetOf, joints,
-                   opt.view.starts_with("player-face"));
-        renderer.setCharacters(variants, feetOf, joints, camera.precisePosition());
+        const bool active=sceneVisible && !menu.open && !tickets.open() && !game->map.open() && opt.shot.empty();
+        game->battle.update(play,camera.precisePosition(),active ? dt : 0.f);
+        drawCharacters(*game,renderer,camera,opt,*view,viewCamera.yaw,playing,float(now));
         feedRenderer(renderer, *game, playing, camera, float(now), dt);
         const bool loadingInitialFrame = !sceneVisible;
         if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt);

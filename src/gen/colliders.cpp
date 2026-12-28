@@ -123,6 +123,20 @@ bool plantPost(Model m, float& radius, float& height) {
     return true;
 }
 
+std::vector<fire::Trunk> treeTrunks(const Instances& plants) {
+    std::vector<fire::Trunk> roots;
+    for (const auto& g:plants.groups) {
+        float r=0,h=0;
+        if (!hasImpostor(g.model) || !plantPost(g.model,r,h)) continue;
+        const float crown=.52f*crownRadius(g.model),top=1.f/matureScale(g.model,1.f);
+        for (auto i=g.first;i<g.first+g.count;++i) {
+            const auto& t=plants.data[i];
+            roots.push_back({t.pos,r*t.scale,h*t.scale,crown*t.scale,top*t.scale});
+        }
+    }
+    return roots;
+}
+
 CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     CellColliders c;
     c.cell = cell;
@@ -197,6 +211,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
         else c.panels.push_back(f);
 
     const Instances plants = plantCell(plan, cell, 0);
+    c.trees=treeTrunks(plants);
     std::erase_if(c.cars, [&](const Plant& car) {                                         
         for (const InstanceGroup& g : plants.groups)
             if (g.model == car.model)
@@ -222,12 +237,8 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
             }
         float radius = 0.0f, height = 0.0f;
         if (!plantPost(g.model, radius, height)) continue;
-        const bool tree=hasImpostor(g.model);
-        const float crown=tree ? .52f*crownRadius(g.model) : 0.f;
-        const float top=tree ? 1.f/matureScale(g.model,1.f) : 0.f;
         for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
             const Instance& in = plants.data[i];
-            if (tree) c.trees.push_back({in.pos,radius*in.scale,height*in.scale,crown*in.scale,top*in.scale});
             (softPlant(g.model) ? c.bushes : c.posts).push_back({in.pos, radius * in.scale, height * in.scale});
         }
     }

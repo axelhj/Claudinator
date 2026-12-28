@@ -121,6 +121,7 @@ fire::Snapshot World::damage(grid::CellCoord c) const {
 void World::applyDamage(std::vector<fire::Snapshot> updates) {
     for (auto& snapshot:updates) {
         const auto id=key(snapshot->coord);
+        if (far_) updateSkyline(*snapshot);
         damage_[id]=std::move(snapshot);
         const auto it=cells_.find(id);
         if (it==cells_.end()) continue;
@@ -335,12 +336,14 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
         std::size_t bytes = 0;
         std::erase_if(farDone_, [&](FarMesh& m) {
             const auto it = farTiles_.find(m.tile.key());
-            if (it == farTiles_.end() || it->second.tile.level < 0 || it->second.resident) return true;
+            if (it == farTiles_.end() || it->second.tile.level < 0 ||
+                (it->second.resident && !it->second.dirty) || m.ruins!=ruinsFor(m.tile)) return true;
             const std::size_t size = m.mesh.bytes();
             if (budget == 0 || (bytes > 0 && bytes + size > budget)) return false;
             bytes += size;
             it->second.resident = true, it->second.requested = false;
             it->second.bytes = size;
+            it->second.dirty = false;
             out.farUploads.push_back(std::move(m));
             return true;
         });
@@ -360,17 +363,18 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
             it = farTiles_.erase(it);
             continue;
         }
-        if (!s.resident && !s.requested) {
+        if ((!s.resident || s.dirty) && !s.requested) {
             s.requested = true;
             const world::FarTile t = s.tile;
             const double half = world::kFarTile[std::size_t(t.level)] * 0.5;
-            workers_.submit(t.key(), t.origin() + glm::dvec2(half), [this, t] {
-                FarMesh m = source_->makeFar(t);
+            workers_.submit(t.key(), t.origin() + glm::dvec2(half), [this, t, ruins=ruinsFor(t)] {
+                FarMesh m = ruins ? FarMesh{t,pack::indexedCell(world::farTerrain(source_->plan(),t,ruins.get())),ruins}
+                                  : source_->makeFar(t);
                 std::lock_guard lock(doneMutex_);
                 farDone_.push_back(std::move(m));
             });
         }
-        settled = settled && s.resident;
+        settled = settled && s.resident && !s.dirty;
         ++it;
     }
     for (auto& [k, s] : farTiles_) {

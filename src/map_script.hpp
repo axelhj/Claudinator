@@ -6,6 +6,7 @@
 inline void openScriptedMap(Game& game, const Options& opt, float acted) {
     if (opt.act != "map" || acted <= 1.0f || game.map.open()) return;
     const auto& metros = game.world.plan().metro().metros();
+    if (opt.view.starts_with("battle-") && game.battle.site()) return game.map.toggle(game.battle.site()->centre,1500.);
     if (opt.view == "port-terminal") return game.map.toggle(game.at(),3200.);
     if (opt.view == "county-village") return game.map.toggle(game.at(), 3200.0);
     if (opt.view == "outer-coast") return game.map.toggle({}, 5900000.0);

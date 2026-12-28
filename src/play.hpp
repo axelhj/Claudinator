@@ -74,6 +74,7 @@ public:
     bool atTicketMachine() const;
     bool toggleInterior();
     fire::Scene& fires() { return fires_; }
+    void battleImpact(glm::dvec2 at,bool bomb,bool direct);
     void stageFire(double elapsed,glm::dvec3 focus);
     const gen::InteriorPlan* interior() const { return interior_ ? &interior_->plan : nullptr; }
     bool insideBuilding() const;
@@ -120,6 +121,7 @@ public:
     void setFlight(const phys::FlightInput& in) { planes_.setInput(in); }
     void toggleGear() { planes_.toggleGear(); }                  
     const phys::Aircraft* plane() const { return planes_.flown(); }                           
+    const phys::Aircraft* runningJet(glm::dvec3 near, double reach) const { return planes_.runningJet(near, reach); }
     void planes(std::vector<AircraftDraw>& out) const { planes_.draws(world_.alpha(), out, carCam_.view == CarCamera::View::FirstPerson); }
     bool flipCar() { return cars_.flip(); }                                               
     void cameraKey(CarCamera::View v) {
@@ -223,6 +225,9 @@ private:
         std::vector<std::vector<JPH::BodyID>> buildingBodies;
         std::vector<gen::Placement> buildings;
         std::vector<std::vector<JPH::BodyID>> extras{};
+        std::vector<gen::ColliderPost> posts{};
+        std::vector<JPH::BodyID> postBodies{};
+        std::size_t missingTrees=0;
     };
     struct ActiveInterior {
         gen::InteriorPlan plan;
@@ -233,11 +238,13 @@ private:
         std::optional<WindowJump> jump{};
     };
     fire::Scene fires_;
+    std::optional<glm::dvec3> debugEye_;
     double nextHeat_=0;
     void applyRuins(Cell& cell);
+    void refreshPosts(Cell& cell);
     void loadCombustibles(Cell& cell,gen::CellColliders& colliders);
     std::uint64_t fireRevision_=0;
-    void updateFires(std::vector<fx::Source>& sources, float dt);
+    void updateFires(std::vector<fx::Source>& sources, float dt, bool spectator=false);
     void igniteNear(glm::dvec3 point, float radius, bool blast = false);
     void closeInterior();
     void rebuildInterior(int floor);
@@ -258,6 +265,7 @@ private:
     void updateWeapons(float dt);
     void updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt);
     void rocketBurst(glm::vec3 at);
+    void blastWave(glm::dvec3 centre);
     void updateHealth(float dt);
     void updateFireDamage(const std::vector<fx::Source>& fires, float dt);
     void stepPlayer(const phys::PlayerInput& input);

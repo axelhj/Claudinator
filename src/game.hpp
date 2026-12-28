@@ -5,6 +5,7 @@
 #include "missions/director.hpp"
 #include "missions/givers.hpp"
 #include "camera.hpp"
+#include "battlefield.hpp"
 #include "hud.hpp"
 #include "interior_ui.hpp"
 #include "map_view.hpp"
@@ -28,11 +29,12 @@ struct Game {
     Play play;
     missions::Director missions;
     missions::Givers givers{people};
+    battle::Field battle{world.plan()};
     MapView map;
     LiftPanel lift;
     Game(const town::RegionFrame& frame, int threads, std::future<People> characters, bool profile)
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, true, profile), people(characters.get()), play(world.plan(), &people), missions(world.plan(), progressFile()),
-          map(world.plan()) {}
+          map(world.plan(),battle.site()) {}
 
     void toggleMap(glm::dvec2 at, bool free) {
         const auto* tile = world.plan().metro().tile(town::layoutAt(at));
@@ -41,7 +43,7 @@ struct Game {
     }
     Game(const town::RegionFrame& frame, int threads, town::Showcase showcase)
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, showcase), people(seed),
-          play(world.plan(), &people), missions(world.plan(), {}), map(world.plan()) {}
+          play(world.plan(), &people), missions(world.plan(), {}), map(world.plan(),battle.site()) {}
 
     void teleport(glm::dvec2 at, Camera& camera, bool free) {
         if (free) {
@@ -208,6 +210,7 @@ inline void collectCharacters(Game& game, bool playing, bool watch, std::vector<
         variants.push_back(0);
     }
     game.play.walkers(variants, positions, joints);
+    game.battle.drawPeople(game.people,variants,positions,joints);
     if (playing) game.givers.draws(variants, positions, joints);
 }
 
@@ -218,12 +221,14 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     std::vector<TrainDraw> trains;
     g.play.vehicles(cars);
     if (playing) g.play.planes(planes);
+    g.battle.drawPlanes(planes);
     g.play.trains(glm::dvec3(g.at().x, 0.0, g.at().y), trains);
     std::vector<BoatDraw> boats;
     g.play.boats(camera.precisePosition(), seconds, boats);
     std::vector<weapons::Draw> weapons;
     g.play.weaponDraws(camera, weapons, playing);
     r.setVehicles(cars, planes, trains, boats, weapons, g.play.weaponTables(), camera.precisePosition());
+    r.setMilitary(g.battle.hardware(),camera.precisePosition());
     r.setBoatWake(g.play.wake());
     float visible=0.f;
     if (playing && !g.play.interior()) {

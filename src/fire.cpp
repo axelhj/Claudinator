@@ -1,5 +1,7 @@
 #include "fire.hpp"
 
+#include "gen/colliders.hpp"
+#include "gen/forecourt.hpp"
 #include "mesh.hpp"
 
 #include <cmath>
@@ -20,7 +22,8 @@ glm::vec3 rotate(glm::vec2 f,glm::vec3 q) {
 void windows(Building& b,const gen::Placement& p) {
     std::vector<Vertex> mesh;
     MeshBuilder m(mesh);
-    gen::generateBuilding(m,p.model(),0);
+    if (p.fuel) gen::drawForecourt(m,p,0);
+    else gen::generateBuilding(m,p.model(),0);
     std::vector<Pane> panes;
     for (std::size_t i=0;i+2<mesh.size();i+=3) {
         const auto& v=mesh[i];
@@ -41,8 +44,7 @@ void windows(Building& b,const gen::Placement& p) {
     }
 }
 
-template<class Fn>
-void nearby(glm::dvec3 at,double r,Fn visit) {
+template<class Fn> void nearby(glm::dvec3 at,double r,Fn visit) {
     const auto lo=grid::cellAt(at.x-r,at.z-r),hi=grid::cellAt(at.x+r,at.z+r);
     // A neighbouring cell may own a street tree outside its nominal bounds.
     for (int z=lo.z-1;z<=hi.z+1;++z)
@@ -193,10 +195,85 @@ void Scene::unload(grid::CellCoord c) {
 }
 
 void Scene::light(const Tree& t) {
-    if (const auto* cell=changes(t.cell))
+    if (const auto* cell=changes(t.cell)) {
+        if (cell->missing(t.trunk.base)) return;
         for (const auto& other:cell->trees) if (t.trunk.base==other.base) return;
+    }
     for (const auto& e:embers_) if (e.tree.cell==t.cell && e.tree.trunk.base==t.trunk.base) return;
     embers_.push_back({t,now_});
+}
+
+// Battle reports a strike against a group. A reported hit only demolishes
+// a structure if its real projected collision shape also contains the strike.
+void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,float radius,bool destructive) {
+    const auto* old=state(cell,p.seed);
+    if (old && (!destructive || old->ruined())) return;
+    const auto origin=grid::cellOrigin(cell);
+    const auto local=glm::vec2(at-origin);
+    const auto d=local-p.centre;
+    const glm::vec2 q(glm::dot(d,glm::vec2(p.forward.y,-p.forward.x)),glm::dot(d,p.forward));
+    if (glm::distance(q,glm::clamp(q,p.footprint.min,p.footprint.max))>radius+1.f) return;
+    float best=radius;
+    glm::vec2 contact{};
+    bool touched=false,inside=false;
+    for (const auto& box:gen::buildingBoxes(p)) {
+        const auto centre=glm::vec2(box.centre.x,box.centre.z);
+        const auto half=glm::vec2(box.half.x,box.half.z);
+        const glm::vec2 right(box.forward.y,-box.forward.x);
+        const glm::vec2 uv(glm::dot(local-centre,right),glm::dot(local-centre,box.forward));
+        auto edge=glm::clamp(uv,-half,half);
+        const auto dist=glm::distance(uv,edge);
+        if (dist>best) continue;
+        touched=true;
+        inside=dist==0.f;
+        if (inside) {
+            // For a small round on a broad roof, light the nearest wall.
+            const auto inset=half-glm::abs(uv);
+            const int axis=inset.x<inset.y ? 0 : 1;
+            edge[axis]=std::copysign(half[axis],uv[axis]);
+        }
+        best=dist;
+        contact=centre+right*edge.x+box.forward*edge.y;
+        if (inside) break;
+    }
+    const bool ruin=inside && destructive;
+    if (!touched || (!ruin && old)) return;
+    auto b=ignite(p,cell,{origin.x+contact.x,p.base+1.5,origin.y+contact.y},now_);
+    if (ruin) {
+        b.view.stage=Stage::Rubble;
+        std::erase_if(buildings_,[&](const auto& a){return a.cell==cell && a.view.seed==p.seed;});
+    }
+    publish(b);
+    if (!ruin) buildings_.push_back(std::move(b));
+}
+
+void Scene::scorch(grid::CellCoord cell,const Scorch& mark,bool destructive) {
+    const auto centre=glm::vec2(mark.centre.x,mark.centre.z);
+    const auto toCell=glm::distance(centre,glm::clamp(centre,glm::vec2(0),glm::vec2(grid::kCellSize)));
+    if (toCell<=mark.radius) {
+        const auto* old=changes(cell);
+        const bool covered=old && std::any_of(old->marks.begin(),old->marks.end(),[&](const auto& m) {
+            return m.ownsDecal==mark.ownsDecal && m.radius>=mark.radius &&
+                glm::distance(m.centre,mark.centre)<.18f*m.radius;
+        });
+        if (!covered) { edit(cell).marks.push_back(mark); ++revision_; }
+    }
+    const auto grove=groves_.find(grid::key(cell));
+    if (grove==groves_.end()) return;
+    for (const auto& t:grove->second.roots) {
+        const auto delta=t.base-mark.centre;
+        const glm::vec2 xz(delta.x,delta.z);
+        const float h=delta.y-glm::dot(mark.slope,xz);
+        const float dist=std::sqrt(glm::dot(xz,xz)+h*h);
+        if (dist>mark.radius+t.crown*.5f) continue;
+        if (!destructive || dist>mark.radius*.47f+t.radius) { light({cell,t}); continue; }
+        if (const auto* prior=changes(cell); prior && prior->missing(t.base)) continue;
+        auto& damage=edit(cell);
+        damage.uprooted.push_back(t.base);
+        std::erase_if(damage.trees,[&](auto& snag){return snag.base==t.base;});
+        std::erase_if(embers_,[&](auto& e){return e.tree.cell==cell && e.tree.trunk.base==t.base;});
+        ++revision_;
+    }
 }
 
 void Scene::heat(glm::dvec3 at,double r) { flame(at,at,r); }
