@@ -29,7 +29,8 @@ TEST_CASE("helicopter cyclic stays usable through loops and barrel rolls") {
         phys::World world;
         phys::Aircraft heli(world, gen::Craft::Heli, land, {0, 1000, 0}, 0.0f);
         REQUIRE(run(world, heli, {.piloted = true}, 6.0f));
-        const phys::FlightInput input{.pitch = float(!roll), .roll = float(roll), .piloted = true};
+        // Demand full rotor power through the inversion.
+        const phys::FlightInput input{.throttle = 1.f, .pitch = float(!roll), .roll = float(roll), .piloted = true};
         const float initialAltitude = heli.position().y;
         bool poweredBank = false, poweredInversion = false, recovered = false;
         float lowest = 1.0f;
@@ -66,7 +67,71 @@ TEST_CASE("sideways flight needs counter-roll and added collective") {
         CHECK(h.position().y < y - 1.0f);
         CHECK(side * h.velocity().x < -5.0f);
         REQUIRE(run(world, h, {.throttle = .65f, .roll = -side, .piloted = true}, .45f));
-        CHECK(h.velocity().y > 0);
         CHECK(std::abs(h.body(1.0f)[0].y) < bank);
+        // Level the disc, then keep the collective in until the sink arrests.
+        REQUIRE(run(world, h, {.throttle = .65f, .piloted = true}, .60f));
+        CHECK(h.velocity().y > 0);
+    }
+}
+
+TEST_CASE("rotor thrust resolves into vertical and horizontal components at neutral collective") {
+    const auto& land=plan42().island();
+    for (bool bank:{false,true}) for (float degrees:{-45.f,30.f,60.f,90.f}) {
+        CAPTURE(bank); CAPTURE(degrees);
+        phys::World w;
+        phys::Aircraft h(w,gen::Craft::AttackHeli,land,{0,1500,0},0.f);
+        h.teleport({0,1500,0});
+        REQUIRE(run(w,h,{.piloted=true},2.f));
+        const float angle=glm::radians(degrees);
+        const auto axis=bank ? JPH::Vec3::sAxisZ() : JPH::Vec3::sAxisX();
+        // One step samples the new rotor direction. Its force then acts
+        // over exactly one fixed timestep, before airspeed builds up.
+        w.bodies().SetRotation(h.id(),JPH::Quat::sRotation(axis,angle),JPH::EActivation::Activate);
+        REQUIRE(run(w,h,{.piloted=true},phys::World::kStep));
+        const auto before=h.velocity();
+        REQUIRE(run(w,h,{.piloted=true},phys::World::kStep));
+        const auto a=(h.velocity()-before)/phys::World::kStep;
+        CHECK(std::abs(a.y-9.81f*(std::cos(angle)-1.f))<.13f);
+        CHECK(std::abs((bank ? -a.x : a.z)-9.81f*std::sin(angle))<.13f);
+        if (!bank && degrees==90.f) {
+            const float top=h.position().y;
+            REQUIRE(run(w,h,{.piloted=true},2.f));
+            CHECK(h.position().y<top-16.f);
+            CHECK(h.velocity().y < -15.f);
+        }
+    }
+}
+
+TEST_CASE("helicopter flight hold trims altitude, ground speed and heading until an override") {
+    const auto& land=plan42().island();
+    for (auto type:{gen::Craft::Heli,gen::Craft::AttackHeli}) {
+        phys::World w;
+        phys::Aircraft h(w,type,land,{0,1500,0},-3.1f);
+        CHECK_FALSE(h.toggleHover());
+        h.teleport({0,1500,0});
+        REQUIRE(run(w,h,{.pitch=-1.f,.roll=.38f,.rudder=.2f,.piloted=true},.4f));
+        REQUIRE(run(w,h,{.piloted=true},2.f));
+        const glm::vec2 speed(h.velocity().x,h.velocity().z);
+        const float height=h.position().y;
+        const auto direction=[&] { return glm::normalize(glm::vec2(h.forward().x,h.forward().z)); };
+        const auto initial=direction();
+        REQUIRE(glm::length(speed)>8.f);
+        REQUIRE(h.toggleHover());
+        REQUIRE(run(w,h,{.piloted=true},8.f));
+        CHECK(h.flightHold());
+        CHECK(std::abs(h.position().y-height)<.25f);
+        CHECK(std::abs(h.velocity().y)<.1f);
+        CHECK(glm::distance(speed,glm::vec2(h.velocity().x,h.velocity().z))<.15f);
+        CHECK(glm::distance(initial,direction())<.005f);
+        REQUIRE(run(w,h,{.rudder=1,.piloted=true},.15f));
+        CHECK_FALSE(h.flightHold());
+        REQUIRE(h.toggleHover());
+        CHECK_FALSE(h.toggleHover());
+        REQUIRE(h.toggleHover());
+        h.teleport({100,1500,0});
+        CHECK_FALSE(h.flightHold());
+        REQUIRE(h.toggleHover());
+        REQUIRE(run(w,h,{},.1f));
+        CHECK_FALSE(h.flightHold());
     }
 }

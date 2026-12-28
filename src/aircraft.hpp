@@ -60,7 +60,9 @@ public:
     void fly(const FlightInput& in, float dt);                                   
     void afterStep();                                                                         
     void teleport(glm::dvec3 at);
-    void toggleGear();                                                
+    void toggleGear();
+    bool toggleHover();
+    bool flightHold() const { return hold_.active && !crashed_; }
 
     glm::mat4 body(float alpha) const;                                 
     glm::vec3 position() const { return glm::vec3(cur_.pos); }
@@ -113,6 +115,12 @@ private:
     glm::vec3 lastVel_{0.0f};
     FlightInput in_;
     float throttle_ = 0.0f, gear_ = 1.0f, prop_ = 0.0f, altitude_ = 0.0f;
+    struct Hold {
+        bool active = false;
+        glm::vec3 velocity{0};
+        double height = 0.;
+        float heading = 0.f;
+    } hold_;
     float collective_ = .5f, reverse_ = 0.0f, rudder_ = 0.0f;
     int wheels_ = 0;
     int impact_=0;

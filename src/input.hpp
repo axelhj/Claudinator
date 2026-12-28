@@ -128,9 +128,14 @@ inline void setFlightControls(Play& play, const Options& opt) {
         if (!play.flying() && play.settled()) play.toggleCar();
         flight.throttle = 1.0f;
         const phys::Aircraft* a = play.plane();
-        flight.pitch = a && a->heli() ? (a->altitude() > 40.0f ? -1.0f : 0.0f)
-                       : a && a->altitude() < 60.0f && glm::length(a->velocity()) > 60.0f ? 0.6f : 0.0f;
-        if (a && !a->heli()) flight.roll = std::clamp(-3.0f * a->body(1.0f)[0].y, -1.0f, 1.0f);
+        if (a && a->heli()) {
+            // Fly the scripted capture with the same controls as the pilot.
+            flight.pitch = std::clamp(-2.f * (a->forward().y + (a->altitude()>40.f ? .35f : 0.f)), -1.f, 1.f);
+            flight.roll = std::clamp(-2.f * a->body(1.f)[0].y, -1.f, 1.f);
+        } else if (a) {
+            flight.pitch = a->altitude() < 60.f && glm::length(a->velocity()) > 60.f ? .6f : 0.f;
+            flight.roll = std::clamp(-3.f * a->body(1.f)[0].y, -1.f, 1.f);
+        }
     }
     play.setFlight(flight);
 }

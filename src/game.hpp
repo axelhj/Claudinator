@@ -170,7 +170,7 @@ struct Game {
         if (play.onFoot()) hud::weapon(play.inventory());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
         if (const phys::Aircraft* a = play.plane())
-            hud::flight(glm::length(a->velocity()) * 3.6f, a->altitude(), a->power(), a->heli() ? -1.0f : a->gear());
+            hud::flight(glm::length(a->velocity()) * 3.6f, a->altitude(), a->power(), a->heli() ? -1.0f : a->gear(), a->flightHold());
         if (play.armedAircraft()) hud::airWeapons(cam, play.plane()->forward(), play.cameraInCabin(), play.plane()->heli());
         if (missions.outcome().id >= 0) hud::outcome(missions.outcome(), colour(missions.outcome().id));
         hud::award(missions.trophyAge());

@@ -93,6 +93,7 @@ void Aircraft::teleport(glm::dvec3 at) {
     world_.relocate(body_, at, yaw, lastVel_);
     prev_ = cur_ = read();
     wheels_ = 0;
+    hold_ = {};
     collective_ = 0.5f;
     throttle_ = heli() ? 1.0f : std::max(throttle_, 0.65f);
     reverse_ = rudder_ = 0.0f;
@@ -103,10 +104,23 @@ void Aircraft::toggleGear() {
     if (wheels_ == 0 && !crashed_ && (craft_ == gen::Craft::Jet || craft_ == gen::Craft::Fighter)) gearDown_ = !gearDown_;
 }
 
+bool Aircraft::toggleHover() {
+    if (hold_.active || !heli() || crashed_ || onGround() || throttle_ < .95f || body(1.f)[1].y <= .2f) {
+        hold_.active = false;
+        return false;
+    }
+    const auto v = velocity(), f = forward();
+    hold_ = {true, {v.x,0.f,v.z}, cur_.pos.y, std::atan2(f.x,f.z)};
+    return true;
+}
+
 void Aircraft::fly(const FlightInput& in, float dt) {
     in_ = crashed_ ? FlightInput{} : in;
     if (heli()) {
-        collective_ = glm::mix(collective_, .5f * (1.0f + in_.throttle), std::min(dt * 8.0f, 1.0f));
+        if (!in_.piloted || onGround() || std::abs(in_.throttle) + std::abs(in_.rudder) +
+            std::abs(in_.pitch) + std::abs(in_.roll) > .01f) hold_.active = false;
+        if (!hold_.active)
+            collective_ = glm::mix(collective_, .5f * (1.0f + in_.throttle), std::min(dt * 8.0f, 1.0f));
         throttle_ = std::clamp(throttle_ + (in_.piloted ? 1.0f : -0.25f) * dt / 3.0f, 0.0f, 1.0f);
         prop_ = std::fmod(prop_ + 30.0f * throttle_ * dt, 6.2831853f);
         return;
@@ -298,58 +312,69 @@ void Aircraft::aero() {
 }
 
 void Aircraft::rotor() {
-    JPH::BodyInterface& bi = world_.bodies();
-    const float m = spec_.mass;
-    const glm::quat q = cur_.rot;
-    const glm::vec3 up = q * glm::vec3(0, 1, 0);
-    const glm::vec3 v = velocity(), vh(v.x, 0.0f, v.z);
-    const float command = (collective_ - .5f) * 2.0f;
-    float want = command * (command > 0.0f ? kHeliClimb : kHeliSink);
-    if (want < 0.0f && altitude_ < 45.0f) {
-        const float room = cur_.pos.y - groundAt(cur_.pos);
-        const float softLimit = .65f + std::sqrt(6.6f * std::max(0.0f, room - .6f));
-        want = std::max(want, -softLimit);
+    auto& bi = world_.bodies();
+    const auto q = cur_.rot;
+    const auto up = q * glm::vec3(0,1,0);
+    const auto v = velocity();
+    const glm::vec3 horizontal(v.x,0,v.z);
+    const float upright = std::max(0.f,up.y);
+    // Force per unit mass. At the existing cruise speed, a 0.5 rad tilt
+    // and enough collective to stay level exactly balance the air drag.
+    constexpr float linear = .01f, cruiseTilt = .5f;
+    const float cd = (kG * std::tan(cruiseTilt) - linear * spec_.vMax) / (spec_.vMax * spec_.vMax);
+    const auto drag = [&](glm::vec3 speed) { return speed * (linear + cd * glm::length(speed)); };
+    // Skids and rotor disc present less area in an edge-on dive.
+    constexpr float climb = 1.35f, descent = .50f, verticalCd = .006f;
+    constexpr float raise = kHeliClimb * (climb + verticalCd * kHeliClimb);
+    constexpr float lower = kHeliSink * (descent + verticalCd * kHeliSink);
+    const float resistance = v.y * ((v.y > 0 ? climb : descent) * upright * upright + verticalCd * std::abs(v.y));
+    const auto acceleration = drag(horizontal) + glm::vec3(0,resistance,0);
+
+    const float command = collective_ * 2.f - 1.f;
+    float thrust = kG + command * (command > 0 ? raise : lower);
+    glm::vec3 target;
+    if (hold_.active && !wheels_) {
+        // Retain the ground velocity vector, even in sideways flight.
+        // Height is measured from sea level so hills do not cause pitch changes.
+        auto correction = (hold_.velocity - horizontal) * .92f;
+        correction *= std::min(1.f, 6.f / std::max(.01f,glm::length(correction)));
+        const float heightError = float(hold_.height - cur_.pos.y);
+        const float vertical = kG + std::clamp(1.7f * heightError - 2.3f * v.y, -6.f, 9.f);
+        auto demand = correction + acceleration + glm::vec3(0,vertical,0);
+        // A fast descent can supply all the required lift through drag.
+        // Keep the requested disc direction upright during recovery.
+        demand.y = std::max(1.f,demand.y);
+        const auto tilt = glm::cross(up, glm::normalize(demand));
+        const auto f = forward();
+        const float yaw = std::remainder(hold_.heading - std::atan2(f.x,f.z), 6.2831853f);
+        const glm::vec3 limit(spec_.pitchRate,spec_.yawRate,spec_.rollRate);
+        target = glm::clamp(glm::conjugate(q) * (tilt * 3.2f + glm::vec3(0,2.4f*yaw,0)), -limit, limit);
+        thrust = std::clamp(demand.y / std::max(.48f, upright), 0.f, kG + raise);
+        collective_ = std::clamp(.5f + .5f * (thrust-kG) / (thrust > kG ? raise : lower), 0.f, 1.f);
+    } else {
+        const float rate = (1.f + .22f * (1.f-upright)) * (in_.aerobatic ? 1.25f : 1.f);
+        target = {-in_.pitch * spec_.pitchRate * rate,-in_.rudder * spec_.yawRate,in_.roll * spec_.rollRate * rate};
+        // A bank or pitch left uncorrected deepens with the same sign on
+        // either axis. Ignore tiny skid angles on departure from a pad.
+        const auto fall = glm::cross(glm::conjugate(q) * glm::vec3(0,1,0),glm::vec3(0,1,0));
+        target += fall * (.14f * glm::smoothstep(.04f,.16f,glm::length(fall)));
+        if (wheels_ && command <= .02f) thrust = .74f * kG;
+        else if (command < 0 && altitude_ < 45 && upright > .94f) {
+            const float room = float(cur_.pos.y) - groundAt(cur_.pos);
+            const float limit = .6f + std::sqrt(6.6f * std::max(0.f,room-.6f));
+            thrust = std::max(thrust, std::min(kG+raise,kG+resistance-2.f*(v.y+limit)));
+        }
     }
-    const bool settling = wheels_ > 0 && command <= .02f;
-    if (settling) want = -1.65f;
+    // Only the component parallel to world up supports the aircraft.
+    const auto force = (up * (thrust * throttle_ * throttle_) - acceleration) * spec_.mass;
+    bi.AddForce(body_,toJolt(force));
+    if (wheels_) return;
 
-    constexpr float maxRotorAcceleration = 2.2f * kG;
-    const float upright = std::max(0.0f, up.y);
-
-    const glm::vec3 right = q * glm::vec3(1, 0, 0);
-    const float bank = glm::smoothstep(.06f, .65f, std::abs(right.y));
-    const float trim = std::lerp(std::max(.85f, upright), 1.0f, bank);
-    const float damping = std::lerp(2.0f, .48f, bank);
-    const float hoverDemand = (kG + 2.0f * want - damping * v.y * upright) / trim;
-    const float hoverThrust = std::clamp(hoverDemand, 0.0f, settling ? .74f * kG : maxRotorAcceleration);
-    const float tiltedThrust = maxRotorAcceleration * std::clamp(1.0f + command, 0.0f, 1.0f);
-    const float tilted = settling ? 0.0f : 1.0f - glm::smoothstep(.25f, .8f, upright);
-    const float rotor = std::lerp(hoverThrust, tiltedThrust, tilted) * throttle_ * throttle_;
-    glm::vec3 f = up * (m * rotor);
-
-    constexpr float cruiseTilt = .5f;
-    const float speed = glm::length(vh), linear = .01f * m;
-    const float cd = (m * kG * std::tan(cruiseTilt) - linear * spec_.vMax) / (spec_.vMax * spec_.vMax);
-    const float coasting = glm::smoothstep(.2f, .9f, -command);
-    f -= vh * (cd * speed + linear + .24f * coasting * m);
-    f.y -= .006f * m * v.y * std::abs(v.y);
-    bi.AddForce(body_, toJolt(f));
-    if (wheels_ > 0) return;
-
-
-    const float tilt = glm::smoothstep(.015f, .55f, 1.0f - upright);
-    const float rate = std::lerp(.96f, 1.36f, tilt) * (in_.aerobatic ? 1.25f : 1.0f);
-    glm::vec3 target(-in_.pitch * spec_.pitchRate * rate, -in_.rudder * spec_.yawRate, in_.roll * spec_.rollRate * rate);
-
-    const float slip = glm::dot(vh, right);
-    target.z -= std::clamp(slip * .012f, -.19f, .19f) * bank * upright;
-    if (std::abs(in_.pitch) < .01f && std::abs(in_.roll) < .01f) {
-        const glm::vec3 localVertical = glm::conjugate(q) * glm::vec3(0, 1, 0);
-        target += glm::cross(glm::vec3(0, 1, 0), localVertical) * (1.5f * coasting * glm::smoothstep(.5f, .85f, up.y));
-    }
-    glm::vec3 w = glm::conjugate(q) * toGlm(bi.GetAngularVelocity(body_));
-    w += (target - w) * std::min(1.0f, std::lerp(8.0f, 14.0f, tilt) * World::kStep);
-    bi.SetAngularVelocity(body_, toJolt(q * w));
+    auto w = glm::conjugate(q) * toGlm(bi.GetAngularVelocity(body_));
+    const float cyclic = hold_.active ? 9.f : 7.8f;
+    const float yaw = hold_.active || std::abs(in_.rudder) > .01f ? 7.f : 1.35f;
+    w += (target - w) * glm::vec3(cyclic,yaw,cyclic) * World::kStep;
+    bi.SetAngularVelocity(body_,toJolt(q * w));
 }
 
-}                   
+}

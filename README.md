@@ -57,9 +57,16 @@ or **X** for powered missiles. Press **C** in the attack helicopter for an
 incendiary missile, or in the fighter to drop a heavy unguided bomb.
 Bombs inherit your velocity and fall under gravity. Both aircraft have
 unlimited ammunition and share a cooldown between missile and payload
-releases. The cockpit
-sight follows the nose. Allow for the cannon rounds dropping and slowing
+releases. The cockpit sight follows the nose. Allow for the cannon rounds dropping and slowing
 over distance.
+
+In either helicopter use **W/S** for collective, **Up/Down** for pitch,
+**Left/Right** for roll and **A/D** for yaw. Tilting the rotor trades lift
+for acceleration. Counter the bank and add collective to hold your height.
+With the rotor up to speed, release the controls in level flight and press
+**H** to hold heading, horizontal velocity and altitude above sea level.
+Watch for rising terrain. Press **H** again or move a flight control to
+resume manual flight.
 
 [Battle](https://github.com/axelhj/battle/tree/c2e976bb0d687dbf7531219f709d65eb14bfda3c)
 runs both forces, including their aircraft and drones. Five independent battles

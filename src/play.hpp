@@ -1,16 +1,3 @@
-                                                                                           
-                                                                                               
-                                                                                              
-                                                                
-                                                                                        
-                                                                                          
-                                                                                          
-                                                                                             
-                        
-                                                                                          
-                                                                                  
-                                                                                            
-                 
 #pragma once
 #include "fire.hpp"
 #include "detonation.hpp"
@@ -137,6 +124,7 @@ public:
     }
     double time() const { return time_; }                                 
     void setFlight(const phys::FlightInput& in) { planes_.setInput(in); }
+    bool toggleHover() { return planes_.toggleHover(); }
     void toggleGear() { planes_.toggleGear(); }                  
     const phys::Aircraft* plane() const { return planes_.flown(); }                           
     const phys::Aircraft* runningJet(glm::dvec3 near, double reach) const { return planes_.runningJet(near, reach); }
