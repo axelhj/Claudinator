@@ -236,7 +236,7 @@ TEST_CASE("archipelago outer chains have distinct dry islands, cottages, solid p
     const auto& plan=plan42();
     const auto& land=plan.island();
     const auto& group=land.islets();
-    int chains=0, outer=0, cottages=0;
+    int chains=0, outer=0, cottages=0, concrete=0, houses=0;
     double channel=1e9;
     for (const auto& a : group.all()) {
         if (!a.chain) continue;
@@ -258,6 +258,8 @@ TEST_CASE("archipelago outer chains have distinct dry islands, cottages, solid p
     int motor=0, fishing=0, rowing=0;
     for (const auto& dock : group.docks()) {
         CAPTURE(dock.seed);
+        concrete+=dock.concrete();
+        houses+=dock.boathouse();
         if (glm::distance(dock.house,plan.harbours().back().shore)>6000.) ++outer;
         const auto cell=grid::cellAt(dock.house.x,dock.house.y);
         const auto buildings=gen::planCell(plan,cell);
@@ -291,6 +293,10 @@ TEST_CASE("archipelago outer chains have distinct dry islands, cottages, solid p
         std::vector<Vertex> deck;
         gen::addHarbours(deck,plan,owner,1);
         CHECK(!deck.empty());
+        const auto surface=dock.concrete() ? Material::Concrete : Material::FloorBoards;
+        CHECK(std::any_of(deck.begin(),deck.end(),[&](const auto& v) {
+            return v.material==std::uint32_t(surface) && std::abs(v.pos.y-dock.deck)<.001;
+        }));
         const auto at=dock.pier+dock.out*(dock.length-2.6);
         REQUIRE(boats.enter({at.x,dock.deck,at.y},0.f));
         const auto kind=boats.driven()->kind();
@@ -298,13 +304,72 @@ TEST_CASE("archipelago outer chains have distinct dry islands, cottages, solid p
         fishing+=kind==gen::BoatKind::Fishing;
         rowing+=kind==gen::BoatKind::Rowboat;
         const auto hull=gen::boatSize(kind);
+        if (dock.boathouse()) {
+            int roof=0;
+            const auto side=glm::dvec2(dock.out.y,-dock.out.x);
+            for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+                gen::CellColliders scene{};
+                scene.cell={owner.x+i,owner.z+j};
+                gen::harbourColliders(scene,plan);
+                const auto base=grid::cellOrigin(scene.cell);
+                for (const auto& box : scene.boxes) {
+                    const auto pos=base+glm::dvec2(box.centre.x,box.centre.z)-dock.pier;
+                    const double x=glm::dot(pos,side),z=glm::dot(pos,dock.out);
+                    if (z+box.half.z<0. || z-box.half.z>dock.length+4. || std::abs(x)>8.) continue;
+                    if (box.centre.y+box.half.y>dock.deck+.005 && box.centre.y-box.half.y<dock.deck+2.)
+                        CHECK(std::abs(x)-box.half.x>.49);
+                    if (z+box.half.z>dock.length-2.6-hull.length*.5 && box.centre.y-box.half.y<4.2)
+                        CHECK(std::abs(x-2.65)-box.half.x>hull.beam*.5);
+                }
+                for (const auto& v : scene.triangles) {
+                    if (glm::distance(base+glm::dvec2(v.x,v.z),mid)>13.) continue;
+                    CHECK(v.y>4.2f);
+                    ++roof;
+                }
+            }
+            CHECK(roof>0);
+        }
         for (double d=-.5*hull.length;d<32.;d+=1.)
             CHECK(land.ground(dock.berth()+dock.out*d)<-hull.draft-.35);
         REQUIRE(boats.leave());
     }
     MESSAGE("cottages="<<cottages<<", remote="<<outer<<", motor="<<motor<<", fishing="<<fishing<<", row="<<rowing);
+    MESSAGE("concrete piers="<<concrete<<", covered berths="<<houses);
+    CHECK(concrete>=3);
+    CHECK(houses>=3);
+    CHECK(concrete<cottages/2);
+    CHECK(houses<cottages/2);
     CHECK(outer>=20);
     CHECK(motor>0);
     CHECK(fishing>0);
     CHECK(rowing>0);
+}
+
+TEST_CASE("archipelago windward cliffs rise steeply above the water and preserve sheltered beaches") {
+    const auto& land=plan42().island();
+    int rugged=0, high=0, steep=0, beaches=0;
+    for (const auto& island : land.islets().all()) {
+        if (!island.cliffs()) continue;
+        ++rugged;
+        if (island.half.y<41.) continue;
+        ++high;
+        const auto rise=[&](glm::dvec2 dir) {
+            double lo=0., hi=island.radius()+1.;
+            for (int i=0;i<20;++i) {
+                const double t=(lo+hi)*.5;
+                (island.shore(island.centre+dir*t)>0. ? lo : hi)=t;
+            }
+            const auto water=island.centre+dir*(lo+1.);
+            CHECK(land.groundBeforeRoadCuts(water)<0.);
+            return land.groundBeforeRoadCuts(water-dir*9.);
+        };
+        steep+=rise(island.windward())>9.;
+        beaches+=rise(-island.windward())<4.;
+    }
+    MESSAGE(rugged, " cliff islands, ", steep, " steep headlands, ", beaches, " lee beaches");
+    REQUIRE(rugged>35);
+    CHECK(rugged<int(land.islets().all().size()/2));
+    REQUIRE(high>12);
+    CHECK(steep>high/2);
+    CHECK(beaches>high/2);
 }

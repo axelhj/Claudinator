@@ -10,6 +10,26 @@ inline View archipelago(View v, const town::Plan& plan) {
     };
     const auto name=std::string_view(v.name);
     const auto& docks=plan.island().islets().docks();
+    if (name=="island-cliffs") {
+        for (const auto& island : plan.island().islets().all()) {
+            if (!island.cliffs() || island.half.y < 76.) continue;
+            const auto p=island.centre+island.windward()*island.half.y;
+            const auto eye=p+island.windward()*98.+island.axis*97.;
+            if (plan.island().shore(eye)>-20.) continue;
+            v.pos=at(eye,14.);
+            v.target=at(p,15.);
+            return v;
+        }
+    }
+    if (name=="island-boathouse" || name=="island-concrete") {
+        for (const auto& dock : docks) {
+            if (name=="island-boathouse" ? !dock.boathouse() : !dock.concrete() || dock.boathouse()) continue;
+            const glm::dvec2 side(dock.out.y,-dock.out.x);
+            v.pos=at(dock.pier+dock.out*30.+side*10.,4.7);
+            v.target=at(dock.pier+dock.out*7.,2.8);
+            return v;
+        }
+    }
     if (!docks.empty() && (name=="island-chain" || name=="island-pier" || name=="island-homestead")) {
         const auto& dock=docks[docks.size()/2];
         const auto out=dock.out, side=glm::dvec2(out.y,-out.x);

@@ -20,6 +20,17 @@ struct Islet {
 
     double radius() const { return glm::length(half)+18.; }
 
+    // Exposed chains share a prevailing wave direction. The sheltered
+    // side retains beaches suitable for cottages and small boat landings.
+    bool cliffs() const { return chain % 4 == 2; }
+    glm::dvec2 windward() const { return {-axis.y, axis.x}; }
+    double exposure(glm::dvec2 p) const {
+        if (!cliffs()) return 0.;
+        const auto d = p - centre;
+        return glm::smoothstep(.08, .58, glm::dot(d, windward()) / half.y +
+                               .13 * std::sin(glm::dot(d, axis) * .057 + phase));
+    }
+
     double shore(glm::dvec2 p) const {
         const auto d = p-centre;
         const glm::dvec2 q(glm::dot(d,axis), d.y*axis.x-d.x*axis.y);
@@ -49,6 +60,8 @@ struct Landing {
     glm::dvec2 house, out, pier;
     std::uint64_t seed;
     double deck, length;
+    bool concrete() const { return (seed >> 6) % 5 == 0; }
+    bool boathouse() const { return (seed >> 11) % 4 == 0; }
     glm::dvec2 berth() const {
         return pier+out*(length-2.6)+glm::dvec2(out.y,-out.x)*2.65;
     }
@@ -107,9 +120,20 @@ public:
                 h=std::min(island.height,3.8)*glm::smoothstep(0.,18.,coast)
                     +std::max(0.,island.height-3.8)*knolls*glm::smoothstep(18.,island.half.y,coast);
             }
+            const double wall = island.exposure(p);
+            if (wall > 0.) {
+                // Leave the zero contour fixed, with a steep drop below the
+                // waterline and resistant strata rising just above the surf.
+                const double along = glm::dot(p-island.centre, island.axis);
+                const double rim = 6.2 + 1.65 * std::sin(along*.11 + island.phase);
+                const double ridge = .85 + .15 * std::sin(along*.058 - island.phase);
+                const double lift = std::min(36., island.half.y * .48) * ridge;
+                h += wall * (lift * glm::smoothstep(0., rim, coast)
+                           - 7. * glm::smoothstep(0., 8., -coast));
+            }
             base.shore = std::max(base.shore,coast);
             base.height = glm::mix(base.height,std::max(base.height,h),glm::smoothstep(-84.,-40.,coast));
-            if (coast >= 0.) base.weight = {1.,0.,0.};
+            if (coast >= 0.) base.weight = {1.-wall,0.,wall};
         }
     }
 };

@@ -188,10 +188,82 @@ void marina(const Scene& s, std::uint64_t seed) {
     }
 }
 
+// Concrete settles lower over thick piles. Keep bollards and rubber fenders
+// on the outside edge so the boat can leave in either direction.
+void concretePier(const Scene& s, const terrain::Island& land, float len, float top) {
+    constexpr Surface face{Material::Concrete,{.66f,.66f,.63f}};
+    constexpr Surface wet{Material::Concrete,{.37f,.41f,.39f}};
+    s.box({0,top-.24f,len*.5f},{.98f,.24f,len*.5f},face);
+    const int bays=int(std::ceil(len/4.5f));
+    for (int i=0; i<=bays; ++i) {
+        const float z=.62f+(len-1.24f)*i/bays;
+        const float toe=float(land.groundBeforeRoadCuts(s.harbour.at(0.,z)))-.9f;
+        s.box({0,(toe+top-.45f)*.5f,z},{.73f,(top-.45f-toe)*.5f,.39f},wet);
+        if (!s.lod) {
+            s.box({-1.f,top-.36f,z},{.07f,.4f,.12f},kBlack,false);
+            s.box({-.76f,top+.16f,z},{.064f,.16f,.064f},kBlack,false);
+            s.box({-.76f,top+.32f,z},{.09f,.044f,.19f},kPaint,false);
+        }
+    }
+}
+
+// One open boat bay alongside a continuous walk. The pier enters through
+// the door at the back. The tall gable clears a fishing launch's antenna.
+void boathouse(const Scene& s, const terrain::Island& land, const terrain::Landing& dock) {
+    constexpr glm::vec3 colours[]={{.58f,.13f,.094f},{.24f,.39f,.39f},{.62f,.47f,.29f},{.25f,.31f,.42f}};
+    const Surface siding{Material::Clapboard,colours[(dock.seed>>16)%4]};
+    constexpr Surface trim{Material::TrimPaint,{.88f,.84f,.72f}};
+    constexpr Surface pane{Material::Glass,{.20f,.34f,.39f}};
+    const float top=float(dock.deck), sill=top-.23f, eaves=top+3.99f;
+    const float rear=float(dock.length)-7.35f, front=float(dock.length)+2.12f;
+    const float centre=(front+rear)*.5f, depth=(front-rear)*.5f;
+    const float mid=(sill+eaves)*.5f, half=(eaves-sill)*.5f;
+    for (float side : {-1.f,1.f}) {
+        const float x=2.f+side*3.18f;
+        s.box({x,mid,centre},{.075f,half,depth},siding);
+        for (float z : {rear+.1f,centre,front-.1f}) {
+            const float floor=float(land.groundBeforeRoadCuts(s.harbour.at(x,z)))-.8f;
+            s.box({x,(floor+eaves)*.5f,z},{.11f,(eaves-floor)*.5f,.11f},kTimber);
+            if (s.lod<2) s.box({x+side*.12f,mid,z},{.027f,half,.105f},trim,false);
+        }
+        if (s.lod<2) for (float offset : {-2.34f,2.34f}) {
+            const auto glass=glm::vec3(x+.108f*side,top+2.28f,centre+offset);
+            s.box(glass,{.026f,.48f,1.02f},pane,false);
+            for (float h : {-.5f,.5f})
+                s.box(glass+glm::vec3(0,h,0),{.05f,.046f,1.1f},trim,false);
+            for (float z : {-1.04f,0.f,1.04f})
+                s.box(glass+glm::vec3(0,0,z),{.045f,.46f,.038f},trim,false);
+        }
+    }
+    s.box({3.08f,mid,rear},{2.1f,half,.07f},siding);
+    s.box({-.12f,eaves-.69f,rear},{1.09f,.69f,.07f},siding);
+    s.box({2.f,eaves-.12f,front},{3.29f,.12f,.1f},trim);
+    s.box({.98f,mid,rear-.025f},{.09f,half,.11f},trim);
+    const glm::vec3 roofCentre(2.f,eaves,centre);
+    if (!s.owns(roofCentre)) return;
+    const auto roof=[&](MeshBuilder& m) {
+        m.surface={Material::StandingSeam,{.29f,.32f,.34f}};
+        if (s.mesh && s.lod<2) m.roofTrim=trim;
+        m.gableRoof({-1.26f,rear-.23f},{5.26f,front+.23f},eaves,1.54f,false,.33f,&siding);
+    };
+    s.part(roofCentre,roof);
+    if (s.collision) {
+        std::vector<Vertex> triangles;
+        MeshBuilder m(triangles);
+        roof(m);
+        for (const auto& v : triangles) s.collision->triangles.push_back(s.point(v.pos));
+    }
+}
+
 // A shared solid deck for walking and rendering, with piles driven into
 // the actual sea floor. On narrow decks leave the boarding side clear.
 void landing(const Scene& s, const terrain::Island& land, const terrain::Landing& dock) {
     const float top=float(dock.deck), len=float(dock.length);
+    if (dock.boathouse()) boathouse(s,land,dock);
+    if (dock.concrete()) {
+        concretePier(s,land,len,top);
+        return;
+    }
     const float width=.74f+.06f*float(dock.seed%4);
     const Surface planks{Material::FloorBoards,{.51f,.41f,.30f}};
     s.box({0,top-.10f,.5f*len},{width,.10f,.5f*len},planks);
@@ -211,6 +283,7 @@ void landing(const Scene& s, const terrain::Island& land, const terrain::Landing
     if (s.lod==0) {
         for (int i=1; i<len/.24f; ++i)
             s.box({0,top+.001f,.24f*i},{width,.001f,.005f},kTimber,false);
+        if (dock.boathouse()) return;
         // A ladder on the side opposite the berth.
         for (float z : {len-2.f,len-1.42f})
             s.box({-width-.09f,top-.56f,z},{.03f,1.05f,.03f},kFloat,false);

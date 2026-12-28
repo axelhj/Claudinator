@@ -37,10 +37,12 @@ inline std::optional<terrain::Landing> landing(const terrain::Island& land,
             (island.shore(island.centre+out*mid)>0. ? lo : hi)=mid;
         }
         const auto bank=island.centre+out*lo;
+        if (island.exposure(bank) > .01) continue;
         const auto house=bank-out*31.;
         bool clear=true;
         for (double across : {-7.,0.,7.}) for (double along : {-7.,0.,8.})
-            if (island.shore(house+out*along+side*across)<18.) clear=false;
+            if (island.shore(house+out*along+side*across)<18. ||
+                island.exposure(house+out*along+side*across)>.01) clear=false;
         if (!clear) continue;
         const auto pier=bank-out*3.;
         const double deck=land.groundBeforeRoadCuts(pier)+.09;
