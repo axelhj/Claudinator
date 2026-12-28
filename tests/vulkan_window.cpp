@@ -28,6 +28,33 @@
 #include <string_view>
 
 namespace {
+// Compare the two edge directions against the same red triangle and green
+// background. Sloping edges should have partial coverage. At native size the
+// horizontal base should still switch colours within a single pixel.
+void checkTriangleEdges(const std::vector<unsigned char>& rgb, VkExtent2D size, bool native) {
+    const int w = int(size.width), h = int(size.height);
+    const auto contrast = [&](int x, int y) {
+        const auto i = std::size_t(3 * (y * w + x));
+        return int(rgb[i]) - int(rgb[i + 2]);
+    };
+    const int high = contrast(w / 2, h / 2), low = contrast(w / 2, h * 4 / 5);
+    const auto mixed = [&](int x, int y) {
+        const int c = contrast(x, y);
+        return c > low + 20 && c < high - 20;
+    };
+    int diagonal = 0, horizontal = 0;
+    for (int i = -8; i <= 8; ++i) {
+        const int y = h / 2 + i;
+        const int x = w * 5 / 8 - y * w / (2 * h);
+        for (int k = -4; k <= 4; ++k) {
+            diagonal += mixed(x + k, y);
+            horizontal += mixed(w / 2 + i, h * 3 / 4 + k);
+        }
+    }
+    if (diagonal < 6 || (native && horizontal != 0))
+        throw std::runtime_error("Scene filtering lost diagonal coverage or blurred a horizontal edge");
+}
+
 struct QuitSDL {
     ~QuitSDL() { SDL_Quit(); }
 };
@@ -181,6 +208,7 @@ void main() { color = vec4(uTint, 1.0); }
                 || screenshot[iconPixel + 1] < 240 || screenshot[iconPixel] > 15) {
                 throw std::runtime_error("Vulkan screenshot is missing the triangle, background or uploaded UI texture colors");
             }
+            if (frame == 2) checkTriangleEdges(screenshot, size, mode != "--scaled");
         }
 
         struct RecordingFailed {};

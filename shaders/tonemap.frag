@@ -55,17 +55,53 @@ vec3 linearToSrgb(vec3 c) {
     return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 
+// Compress bright highlights while filtering, then recover linear HDR for grading.
+vec4 sceneTap(ivec2 p, ivec2 last) {
+    vec3 c = texelFetch(uHdr, clamp(p, ivec2(0), last), 0).rgb;
+    c = clamp(c, 0., 65000.); // Handle an overflowing specular peak without spreading NaNs.
+    return vec4(c, 1.) / (1. + dot(c, vec3(.2126, .7152, .0722)));
+}
+
 vec3 sceneColour(vec2 uv) {
-    if (uSceneSize.x == 0) return texelFetch(uHdr, ivec2(gl_FragCoord.xy), 0).rgb;
-    ivec2 size = uSceneSize;
-    vec2 sampleAt = uv * vec2(size) - .5;
-    ivec2 lo = ivec2(floor(sampleAt)), hi = lo + 1;
-    vec2 f = fract(sampleAt);
-    lo = clamp(lo, ivec2(0), size - 1);
-    hi = clamp(hi, ivec2(0), size - 1);
-    vec3 top = mix(texelFetch(uHdr, lo, 0).rgb, texelFetch(uHdr, ivec2(hi.x, lo.y), 0).rgb, f.x);
-    vec3 bottom = mix(texelFetch(uHdr, ivec2(lo.x, hi.y), 0).rgb, texelFetch(uHdr, hi, 0).rgb, f.x);
-    return mix(top, bottom, f.y);
+    bool scaled = uSceneSize.x > 0;
+    ivec2 size = scaled ? uSceneSize : textureSize(uHdr, 0);
+    vec2 sampleAt = scaled ? uv * vec2(size) : gl_FragCoord.xy;
+    ivec2 p = ivec2(sampleAt), last = size - 1;
+    vec4 c = sceneTap(p, last);
+    vec4 left = sceneTap(p - ivec2(1,0), last), right = sceneTap(p + ivec2(1,0), last);
+    vec4 up = sceneTap(p - ivec2(0,1), last), down = sceneTap(p + ivec2(0,1), last);
+
+    // The compressed luminance is 1 - alpha. Opposite neighbours differ
+    // on both axes at stairsteps but on only one axis at straight edges.
+    vec4 values = vec4(left.a, right.a, up.a, down.a);
+    vec2 low = min(values.xy, values.zw), high = max(values.xy, values.zw);
+    float lo = min(low.x, low.y), hi = max(high.x, high.y);
+    float span = max(hi, c.a) - min(lo, c.a);
+    vec2 change = abs(vec2(left.a - right.a, up.a - down.a));
+    float corner = min(change.x, change.y);
+    float speckle = max(max(c.a - hi, lo - c.a), 0.);
+    float edge = smoothstep(.012, .062, span) / max(span, .001);
+    float blend = edge * (.42 * corner + .24 * speckle);
+    vec4 filtered = mix(c, .25 * (left + right + up + down), blend);
+    if (edge > 0.) {
+        // Follow a shallow edge for two pixels in each direction. This
+        // extends coverage beyond just the corner of each stair step.
+        ivec2 along = change.x > change.y ? ivec2(0,2) : ivec2(2,0);
+        vec4 sides = .5 * (sceneTap(p - along, last) + sceneTap(p + along, last));
+        filtered += (sides - c) * (.14 * edge * max(change.x, change.y));
+    }
+    if (scaled) {
+        // Reuse the cross for upscaling. At the boundary between two
+        // source pixels the bilinear filter already covers both sides.
+        vec2 delta = fract(sampleAt) - .5;
+        vec4 x = delta.x > 0. ? right : left, y = delta.y > 0. ? down : up;
+        vec4 xy = sceneTap(p + ivec2(sign(delta)), last);
+        vec2 t = abs(delta);
+        vec2 f = mix(t, smoothstep(vec2(0.), vec2(1.), t), .24);
+        vec4 linear = mix(mix(c, x, f.x), mix(y, xy, f.x), f.y);
+        filtered = linear + (filtered - c) * (1. - 2. * max(t.x, t.y));
+    }
+    return filtered.rgb / max(filtered.a, 1.e-6);
 }
 
 void main() {
