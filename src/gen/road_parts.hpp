@@ -5,6 +5,7 @@
 #include "gen/city_ground.hpp"
 #include "gen/road_mesh.hpp"
 #include "mesh.hpp"
+#include "motorway.hpp"
 
 #include <cmath>
 #include <functional>
@@ -34,6 +35,32 @@ const Surface kWhite{Material::TrimPaint, {0.85f, 0.85f, 0.85f}};
                                                                                         
 const Surface kBankSurface{Material::Ground};
 constexpr double kBank = 1.6;
+inline constexpr double kMaxTerminalTrim = 24.;
+
+// Keep the kerbs and bridge walls on the same lateral section as the
+// pavement, including a perpendicular mouth at each potential trim.
+struct RoadSides {
+    glm::dvec2 start{}, end{};
+    double from = 0., to = 0.;
+
+    glm::dvec2 at(double t) const {
+        return glm::mix(start, end, std::clamp((t - from) / (to - from), 0., 1.));
+    }
+};
+
+inline RoadSides roadSides(const town::Road& r, std::size_t i, double len,
+                           glm::dvec2* bank0 = nullptr, glm::dvec2* bank1 = nullptr) {
+    const double mouth = r.pts.size() > 2 && len > kRoadPiece ? std::min(kMaxTerminalTrim, .5 * len) : 0.;
+    const auto a = bank0 ? town::motorwayBanks(r, i, *bank0, true) : town::motorwaySection(r, i, nullptr, true);
+    const auto b = bank1 ? town::motorwayBanks(r, i + 1, *bank1) : town::motorwaySection(r, i + 1);
+    return {a, b, i == 0 ? mouth : 0., i + 2 == r.pts.size() ? len - mouth : len};
+}
+
+inline double deckCut(const town::Viaduct& v, double arc, double start, double end) {
+    for (double s : {v.s0, v.a0, v.a1, v.s1})
+        if (s - arc > start + 1e-6) end = std::min(end, s - arc);
+    return end;
+}
 
 inline double roadLodLift(int lod) { return lod == 0 ? 0.0 : lod == 1 ? 0.25 : 0.9; }
 
@@ -215,6 +242,7 @@ struct Near {
         for (const town::Road* r : roads) {
             if (!r->deadEnd || r->pts.size() < 2) continue;
             const auto tip = r->pts.back();
+            if (raisedAt(r, tip)) continue;
             const auto ring = bulbRing(*r);
             const double radius = bulbRadius(*r) + r->sidewalk * (.5 + .5 / std::cos(ring.step * .5));
             const bool clear = std::none_of(roads.begin(), roads.end(), [&](const town::Road* other) {
@@ -239,13 +267,6 @@ struct Near {
         return nullptr;
     }
                                                         
-    bool meets(glm::dvec2 p, const town::Road* self) const {
-        for (const town::Road* o : roads)
-            for (std::size_t k = 1; o != self && k < o->pts.size(); ++k)
-                if (town::segmentDistance(p, o->pts[k - 1], o->pts[k]) < 0.01) return true;
-        return false;
-    }
-                                           
     bool raisedAt(const town::Road* r, glm::dvec2 p) const {
         const double arc = town::arcLength(*r, p);
         return deckOf(r, arc, arc) != nullptr;
@@ -298,16 +319,32 @@ struct Near {
 };
 
                                                                                         
-inline double halfTurn(const town::Road& r, std::size_t i) {
-    const glm::dvec2 p = r.pts[i];
-    std::size_t before = i, after = i;
-    while (before > 0 && r.pts[before] == p) --before;
-    while (after + 1 < r.pts.size() && r.pts[after] == p) ++after;
-    if (r.pts[before] == p || r.pts[after] == p) return 0.0;
-    const glm::dvec2 a = glm::normalize(p - r.pts[before]);
-    const glm::dvec2 b = glm::normalize(r.pts[after] - p);
-    const double turn = std::atan2(a.x * b.y - a.y * b.x, glm::dot(a, b));
-    return std::clamp(std::tan(turn * 0.5), -1.0, 1.0);                                   
+inline double halfTurn(const town::Road& r, std::size_t i, bool inside = false) {
+    const auto& pts = r.pts;
+    const auto turn = [&](std::size_t k) {
+        auto before = k, after = k;
+        while (before && pts[before] == pts[k]) --before;
+        while (after + 1 < pts.size() && pts[after] == pts[k]) ++after;
+        const auto a = pts[k] - pts[before], b = pts[after] - pts[k];
+        if (a == glm::dvec2(0.) || b == glm::dvec2(0.)) return 0.;
+        return std::atan2(a.x * b.y - a.y * b.x, glm::dot(a, b));
+    };
+    const double angle = turn(i);
+    if (!angle) return 0.;
+    const double m = std::tan(.5 * angle);
+    if (r.sidewalk > 0. || r.kind == RoadKind::Highway) return std::clamp(m, -1., 1.);
+    const double a = glm::distance(pts[i], pts[i - 1]), b = glm::distance(pts[i], pts[i + 1]);
+    if (!inside) return town::clippedMitre(angle, r.width, std::min(a, b));
+    if (std::abs(m) * r.width <= .9 * std::min(a, b)) return m;
+    // The inside can use more than half of a short chord when the next
+    // corner turns away, or needs less room. Reserve the other end first.
+    const auto room = [&](std::size_t k, double len) {
+        const double limit = 1.8 * len / r.width;
+        const double adjacent = std::tan(.5 * turn(k));
+        return limit - (m * adjacent > 0. ? std::min(.5 * limit, std::abs(adjacent)) : 0.);
+    };
+    const double limit = std::min(room(i - 1, a), room(i + 1, b));
+    return std::clamp(m, -limit, limit);
 }
 
                                                                                                

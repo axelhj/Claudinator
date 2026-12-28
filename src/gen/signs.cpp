@@ -57,11 +57,13 @@ std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
             const double road0 = !road.grade ? roadHeight(plan.island(), on) : road.gradeAt(c.s);
             bool blocksRoad = false;
             for (std::size_t other = 0; other < roads.size() && !blocksRoad; ++other) {
-                if (other == ri) continue;
                 const auto& crossing = roads[other];
-                const double clearance = crossing.width * 0.5 + 0.6;
+                // A hairpin can put the return lane directly under a sign.
+                // Exempt the mounting segment, keeping the rest of the road clear.
+                const double clearance = crossing.width * .5 + (other == ri ? .2 : .6);
                 if (!net.near(other, p, clearance)) continue;
                 for (std::size_t k = 1; k < crossing.pts.size(); ++k) {
+                    if (other == ri && k == i) continue;
                     if (town::segmentDistance(p, crossing.pts[k - 1], crossing.pts[k]) >= clearance) continue;
                     if (std::abs(town::surfaceHeight(plan.island(), net, int(other), p) - road0) < 3.0) {
                         blocksRoad = true;

@@ -1,6 +1,7 @@
 #include "gen/road_mesh.hpp"
 #include "gen/sidewalk_fill.hpp"
 #include "road_mesh_samples.hpp"
+#include "road_bend_checks.hpp"
 #include <doctest.h>
 #include <cmath>
 #include <map>
@@ -132,6 +133,7 @@ void checkBends(bool exhaustive) {
     CHECK(bends > 10);
 }
 }
+TEST_CASE("road meshes: acute turns, road ends and short highway connectors") { road_mesh_test::checkRoadBends(); }
 TEST_CASE("road meshes: representative isolated bends close across road and sidewalk") { checkBends(false); }
 TEST_CASE("road meshes: bends close, carriageway and sidewalks" * doctest::test_suite("full")) { checkBends(true); }
 TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-de-sac mouths)" * doctest::test_suite("full")) {

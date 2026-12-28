@@ -196,8 +196,6 @@ struct TerminalJunction {
     std::vector<std::pair<glm::dvec2, glm::dvec2>> corners;
 };
 
-inline constexpr double kMaxTerminalTrim = 24.;
-
 inline bool findTerminalMouths(const Ctx& c, const Near& near, TerminalJunction& junction) {
     auto& arms = junction.arms;
     const auto node = junction.node;

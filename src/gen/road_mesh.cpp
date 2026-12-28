@@ -1,16 +1,13 @@
 #include "gen/road_mesh.hpp"
-#include "gen/road_paint.hpp"
-#include "gen/road_junction.hpp"
+#include "gen/road_bend.hpp"
 #include "gen/sidewalk_fill.hpp"
 #include "gen/walk_clearance.hpp"
 #include "mesh.hpp"
-#include "motorway.hpp"
 #include "rng.hpp"
 #include <algorithm>
 #include <array>
 #include <functional>
 #include <cmath>
-#include <limits>
 #include <tuple>
 namespace gen {
 namespace {
@@ -24,7 +21,7 @@ struct Strip {
     std::vector<Band> bands;                           
     double lift = 0.0;
     bool caps = false;                                                                      
-    std::array<double, 2> mitre{};
+    std::array<double, 2> mitre{}, inner{};
     std::array<bool, 2> joined{};                                                          
     std::array<bool, 2> bank{};                                                              
     const town::Viaduct* deck = nullptr;                                                        
@@ -35,16 +32,19 @@ struct Strip {
     double kerbAt = 0.0, kerbSign = 1.0;
     double uvAlong = 0.0, median = 0.0;
     double trimStart = 0.0, trimEnd = 0.0;
-    glm::dvec2 side0{}, side1{};
-    double straightStart = 0., straightEnd = 0.;
+    RoadSides sides{};
     glm::dvec2 bank0{1e9}, bank1{1e9};
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
-        if (median > 0.) {
-            const double f = (t - straightStart) / (len - straightStart - straightEnd);
-            return o + a * t + glm::mix(side0, side1, std::clamp(f, 0., 1.)) * s;
-        }
-        if (t <= 1e-9) t += mitre[0] * s;
+        if (median > 0. || deck) return o + a * t + sides.at(t) * s;
+        if (bank[0] && bank[1]) {
+            // The outside rounds off. The inside lines still need to meet,
+            // without projecting one stripe across the opposite carriageway.
+            const double start = mitre[0] * s > 0. ? inner[0] : mitre[0];
+            const double end = mitre[1] * s < 0. ? inner[1] : mitre[1];
+            const double f = (t - trimStart) / (len - trimStart - trimEnd);
+            t += glm::mix(start, end, f) * s;
+        } else if (t <= 1e-9) t += mitre[0] * s;
         else if (t >= len - 1e-9) t += mitre[1] * s;
         return o + a * t + b() * s;
     }
@@ -177,53 +177,12 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
             })) t1 = std::min(t0 + 2.0, t1);
             if (c.surface && c.surface->nearby(s.at((t0 + t1) * .5, 0.), 26. + (t1 - t0) * .5))
                 t1 = std::min(t1, t0 + (s.graded ? kRoadPiece : 2.));
+            if (s.deck) t1 = deckCut(*s.deck, s.s, t0, t1);
             std::vector<double> h1 = section(t1);
             emitSection(c, s, t0, t1, h0, h1, lines);
             t0 = t1, h0 = std::move(h1);
         }
         k = end;
-    }
-}
-void disc(Ctx& c, glm::dvec2 p, double r, double lift, double level = std::numeric_limits<double>::quiet_NaN(),
-          bool bank = false) {
-    c.m.surface = c.asphalt;
-    const int seg = r > 4.0 ? 16 : 12;                                                      
-    const int rings = std::max(1, int(std::ceil(r / 3.0)));
-    const auto height = [&](glm::dvec2 at) { return std::isnan(level) ? c.street(at, lift) : level + lift + c.lodLift(); };
-    const auto at = [&](int ring, int k) {
-        const double a = 2.0 * kPi * k / seg, rr = r * ring / rings;
-        const glm::dvec2 q = p + rr * glm::dvec2(std::cos(a), std::sin(a));
-        return c.local(q, height(q));
-    };
-    const auto uv = [&](int ring, int k) {                                                
-        const double a = 2.0 * kPi * k / seg, rr = r * ring / rings;
-        return glm::vec2(kJunctionUv + float(rr * std::cos(a)), float(rr * std::sin(a)));
-    };
-    const glm::vec3 centre = c.local(p, height(p));
-    if(c.clearance && !bank && std::isnan(level)) for(int k=0;k<seg;k+=2)
-        c.clearance->add(centre,at(rings,k),at(rings,k+1),at(rings,k+2));
-    for (int k = 0; k < seg; ++k) {
-        c.m.tri(centre, at(1, k + 1), at(1, k), uv(0, 0), uv(1, k + 1), uv(1, k));
-        for (int ring = 1; ring < rings; ++ring) {
-            const glm::vec3 a = at(ring, k), b = at(ring, k + 1), d = at(ring + 1, k), e = at(ring + 1, k + 1);
-            c.m.tri(a, b, e, uv(ring, k), uv(ring, k + 1), uv(ring + 1, k + 1));
-            c.m.tri(a, e, d, uv(ring, k), uv(ring + 1, k + 1), uv(ring + 1, k));
-        }
-    }
-    if (!bank) return;
-    c.m.surface = kBankSurface;
-    const double sink = 0.08 + c.lodLift();
-    const auto foot = [&](int k) {
-        const double a = 2.0 * kPi * k / seg;
-        const glm::dvec2 q = p + (r + kBank) * glm::dvec2(std::cos(a), std::sin(a));
-        return std::pair{c.local(q, c.island.ground(q) - sink), glm::vec2(0.0f, c.city ? c.city->paved(q) : 0.0f)};
-    };
-    for (int k = 0; k < seg; ++k) {
-        const auto [qa, ta] = foot(k);
-        const auto [qb, tb] = foot(k + 1);
-        const glm::dvec2 rim = p + r * glm::dvec2(std::cos(2.0 * kPi * k / seg), std::sin(2.0 * kPi * k / seg));
-        const glm::vec2 t(0.0f, c.city ? c.city->paved(rim) : 0.0f);
-        c.quad(at(rings, k), at(rings, k + 1), qb, qa, t, t, tb, ta, glm::vec3(0.0f, 1.0f, 0.0f));
     }
 }
 void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
@@ -302,18 +261,14 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim)
     for (std::size_t i = 0; i < r.pts.size(); ++i) {
         const glm::dvec2 p = r.pts[i];
         const bool trimmed = (i == 0 && trim.x > 0.0) || (i + 1 == r.pts.size() && trim.y > 0.0);
-        if (!trimmed && c.owns(p) && !near.deckOf(&r, at, at) &&
-            (r.kind != RoadKind::Highway || i == 0 || i + 1 == r.pts.size())) {
-            const double prev = i > 0 ? glm::length(p - r.pts[i - 1]) : 1e9, next = i + 1 < r.pts.size() ? glm::length(r.pts[i + 1] - p) : 1e9;
-            const double here = std::abs(halfTurn(r, i)) * hw;
-            const bool tight = (i > 0 && here + std::abs(halfTurn(r, i - 1)) * hw > 0.9 * prev) ||
-                               (i + 1 < r.pts.size() && here + std::abs(halfTurn(r, i + 1)) * hw > 0.9 * next);
-            const bool loose = (i == 0 || (i + 1 == r.pts.size() && !r.deadEnd)) && !near.meets(p, &r);
-            const bool pinned = std::any_of(r.profile().pins.begin(), r.profile().pins.end(), [&](glm::dvec2 pin) { return std::abs(pin.x - at) < 1e-6; });
-            if (!r.grade || (loose && pinned && std::abs(r.gradeAt(at) - roadHeight(c.island, p)) < 0.05))
-                disc(c, p, hw, lift - 0.01, std::numeric_limits<double>::quiet_NaN(), loose);
-            else if (tight && r.kind != RoadKind::Highway)
-                disc(c, p, hw * std::sqrt(1.0 + here * here / (hw * hw)) / std::cos(kPi / 16.0), lift - 0.01, r.gradeAt(at));
+        if (!trimmed && c.owns(p)) {
+            const auto* deck = near.deckOf(&r, at, at);
+            if (!i || i + 1 == r.pts.size()) {
+                const auto cap = deck ? EndCap::None : roadEnd(c, near, r, i);
+                if (cap != EndCap::None) disc(c, p, hw, lift - .01, r, at, joins, cap == EndCap::Loose);
+            } else if (!deck && r.sidewalk > 0. && !r.grade) {
+                if (!highwayCovers(near, r, p)) disc(c, p, hw, lift - .01, r, at, joins);
+            } else bendPavement(c, r, i, at, lift, joins, lines, deck);
         }
         if (i + 1 == r.pts.size()) continue;
         const glm::dvec2 q = r.pts[i + 1];
@@ -335,18 +290,13 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim)
         }
         road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};                                 
-        if (highway) {
-            // Only the owning cell sees a terminal cut. Keep the possible mouth
-            // perpendicular in every cell, so sections also match at cell seams.
-            const double mouth = std::min(kMaxTerminalTrim, .5 * len);
-            if (r.pts.size() > 2 && len > kRoadPiece) {
-                if (i == 0) road.straightStart = mouth;
-                if (i + 2 == r.pts.size()) road.straightEnd = mouth;
-            }
-            road.side0 = town::motorwayBanks(r, i, road.bank0);
-            road.side1 = town::motorwayBanks(r, i + 1, road.bank1);
-        } else road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};
         road.deck = near.deckOf(&r, segStart + 1e-6, at - 1e-6), road.s = segStart;
+        if (highway || road.deck) {
+            road.sides = roadSides(r, i, len, &road.bank0, &road.bank1);
+        } else {
+            road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};
+            if (r.sidewalk <= 0.) road.inner = {halfTurn(r, i, true), -halfTurn(r, i + 1, true)};
+        }
         if (i == 0) road.trimStart = trim.x;
         if (i + 2 == r.pts.size()) road.trimEnd = trim.y;
         if (r.grade) road.graded = &r;
@@ -356,7 +306,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim)
     }
     if (near.hasBulb(&r) && c.owns(r.pts.back())) {
         const bool walk = r.sidewalk > 0.0 && c.lod < 2;
-        disc(c, r.pts.back(), bulbRadius(r), lift - 0.005, std::numeric_limits<double>::quiet_NaN(), !walk);
+        disc(c, r.pts.back(), bulbRadius(r), lift - .005, r, at, joins, !walk);
         if (walk) bulbWalk(c, r), bulbJoins(c, near, r);
     }
     c.asphalt = kAsphalt;

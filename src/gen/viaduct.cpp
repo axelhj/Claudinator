@@ -41,32 +41,33 @@ struct Station {
     glm::dvec2 along() const { return glm::normalize(glm::dvec2(n.y, -n.x)); }
 };
 
-std::vector<Station> stations(const town::Road& r, double from, double to) {
+std::vector<Station> stations(const town::Road& r, const town::Viaduct& v) {
     std::vector<Station> out;
-    auto points = r.pts;
-    points.erase(std::unique(points.begin(), points.end(), [](const auto& a, const auto& b) {
-        return glm::distance(a, b) < 1e-6;
-    }), points.end());
-    if (points.size() < 2) return out;
-    double at = 0.0;
-    for (std::size_t i = 0; i < points.size(); ++i) {
-        if (at > to + 8.0) break;
-        const glm::dvec2 in = glm::normalize(points[std::max<std::size_t>(i, 1)] - points[std::max<std::size_t>(i, 1) - 1]);
-        const auto acrossCorner = points[std::min(i + 1, points.size() - 1)] - points[i == 0 ? 0 : i - 1];
-        const auto a = glm::dot(acrossCorner, acrossCorner) > 1e-12 ? glm::normalize(acrossCorner) : in;
-        const glm::dvec2 left(-in.y, in.x), bis(-a.y, a.x);
-        if (at >= from - 8.0) out.push_back({at, points[i], bis / std::max(glm::dot(bis, left), 0.5)});
-        if (i + 1 == points.size()) break;
-        const double len = glm::length(points[i + 1] - points[i]);
-        if (at + len >= from - 8.0) {
-            const int parts = int(std::ceil(len / 8.0 - 1e-9));
-            const glm::dvec2 d = (points[i + 1] - points[i]) / len;
-            for (int k = 1; k < parts; ++k) {
-                const double s = at + len * k / parts;
-                if (s >= from - 8.0 && s <= to + 8.0) out.push_back({s, points[i] + d * (s - at), {-d.y, d.x}});
+    const double from = v.localSpan() ? v.s0 - kRoadPiece : 0.;
+    const double to = v.localSpan() ? v.s1 + kRoadPiece : std::numeric_limits<double>::infinity();
+    double arc = 0.;
+    for (std::size_t i = 0; i + 1 < r.pts.size() && arc < to; ++i) {
+        const auto d = r.pts[i + 1] - r.pts[i];
+        const double len = glm::length(d);
+        if (len > 1e-9 && arc + len >= from) {
+            const auto sides = roadparts::roadSides(r, i, len);
+            const auto add = [&](double t) {
+                if (arc + t >= from && arc + t <= to)
+                    out.push_back({arc + t, r.pts[i] + d * (t / len), sides.at(t)});
+            };
+            if (out.empty()) add(0.);
+            // Match the roadway sampling and explicitly split at the two
+            // abutments, even when either is just beyond a snapped node.
+            double start = 0.;
+            for (double next = kRoadPiece; start < len - 1e-6; next += kRoadPiece) {
+                const double stop = std::min(len, next);
+                while (start < stop - 1e-6) {
+                    start = roadparts::deckCut(v, arc, start, stop);
+                    add(start);
+                }
             }
         }
-        at += len;
+        arc += len;
     }
     return out;
 }
@@ -144,7 +145,7 @@ struct Builder {
     void deckPiece(const Station& a, const Station& b) {
         const double hw = halfWidth, mid = (a.s + b.s) * 0.5;
         const bool open = (v.river && !v.pylons.empty()) || (mid > v.a0 && mid < v.a1);
-        const double beam = lod == 2 ? kDeckDepth : kSlab;
+        const double beam = lod == 2 || (v.river && v.pylons.empty()) ? kDeckDepth : kSlab;
         m.surface = kWall;
         for (const double side : {-1.0, 1.0}) {
             const glm::dvec2 p = a.c + a.n * (side * hw), q = b.c + b.n * (side * hw);
@@ -158,7 +159,10 @@ struct Builder {
         const auto under = [&](const Station& q, double u, double d) { return local(q.c + q.n * u, top(q, u) - d); };
         quad(under(a, -hw, beam), under(a, hw, beam), under(b, hw, beam), under(b, -hw, beam), {0, -1, 0});
         if (lod == 2 || (v.river && v.pylons.empty())) return;
-        for (const double g : kGirders) sweep({{-0.3, -kDeckDepth}, {0.3, -kDeckDepth}, {0.3, -kSlab}, {-0.3, -kSlab}}, g, a, b, true);
+        for (const double g : kGirders) {
+            if (std::abs(g) + .3 > hw) continue;
+            sweep({{-.3, -kDeckDepth}, {.3, -kDeckDepth}, {.3, -kSlab}, {-.3, -kSlab}}, g, a, b, true);
+        }
     }
 
     void pier(const town::Road& r, double s) {
@@ -167,8 +171,12 @@ struct Builder {
         const glm::dvec2 a = q.along(), n = q.n;
         const double capTop = top(q, 0.0) - kDeckDepth, capBottom = capTop - 1.1;
         m.surface = kWall;
-        box(q.c, a, n, 0.8, town::kHighwayWidth * 0.5 - 1.0, capBottom, capTop, true);
+        // The same builder carries four-lane highways and narrow country
+        // roads. Keep the cap and its columns under the actual bridge.
+        const double reach = std::max(town::kColumnRadius, halfWidth - 1.);
+        box(q.c, a, n, .8, reach, capBottom, capTop, true);
         for (const double off : town::kPierColumns) {
+            if (std::abs(off) + town::kColumnRadius > reach) continue;
             const glm::dvec2 p = q.c + n * off;
             column(p, town::kColumnRadius, ground(p), capBottom);
         }
@@ -243,7 +251,7 @@ void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoo
     for (const town::Viaduct& v : plan.roads().viaducts) {
         const town::Road& r = plan.roads().roads[v.road];
         if (v.localSpan() && !plan.roads().near(v.road, grid::cellOrigin(cell) + grid::kCellSize * 0.5, grid::kCellSize)) continue;
-        const auto st = stations(r, v.localSpan() ? v.s0 : 0.0, v.localSpan() ? v.s1 : std::numeric_limits<double>::infinity());
+        const auto st = stations(r, v);
         if (st.empty()) continue;
         const double len = st.back().s, hw = r.width * 0.5;
         Builder b{plan, v, cell, grid::cellOrigin(cell), lod, hw, MeshBuilder(out)};
