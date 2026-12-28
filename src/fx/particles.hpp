@@ -13,7 +13,7 @@
 
 namespace fx {
 
-enum class Kind : std::uint8_t { Smoke, Fire, Impact, Glass, Jet, Plume };
+enum class Kind : std::uint8_t { Smoke, Fire, Impact, Glass, Jet, Plume, Blast };
 
 struct Particle {
     glm::dvec3 pos{0.0};
@@ -42,7 +42,7 @@ public:
                                                                                      
     void update(const std::vector<Source>& sources, glm::vec2 wind, float dt);
                                                                                          
-    void burst(glm::dvec3 at);
+    void burst(glm::dvec3 at,bool bomb=false);
     void shatter(glm::dvec3 at, glm::vec3 dir);
     void impact(glm::dvec3 at, glm::vec3 dir);
     void flameJet(glm::dvec3 at, glm::vec3 dir, float reach);

@@ -84,3 +84,22 @@ TEST_CASE("flamethrower volumes overlap from muzzle to target and cool after rel
     p.update({}, {},.4f);
     CHECK(p.all().empty());
 }
+
+TEST_CASE("dropped bomb front reaches 20 metres independently of wind and frame rate") {
+    for (int frames:{10,30,60}) {
+        Particles p(184);
+        const glm::dvec3 origin{43000,50,-15000};
+        p.burst(origin,true);
+        for (int i=0;i<frames;++i) p.update({},{12.f,-15.f},.5f/frames);
+        int count=0;
+        for (auto& q:p.all()) if (q.kind==Kind::Blast) {
+            ++count;
+            const auto d=q.pos-origin;
+            const auto reach=glm::length(glm::dvec2(d.x,d.z))+.5*q.size;
+            CHECK(reach==doctest::Approx(20.).epsilon(.0001));
+        }
+        CHECK(count>=24);
+        for (int i=0;i<30;++i) p.burst(origin,true);
+        CHECK(p.all().size()<=Particles::kMax);
+    }
+}

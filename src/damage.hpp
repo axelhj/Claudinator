@@ -41,6 +41,7 @@ struct Scorch {
     glm::vec2 slope;
     float radius;
     bool ownsDecal;
+    bool dropped=false;
 };
 
 // Immutable per-cell changes travel with each asynchronous mesh request.
@@ -51,6 +52,14 @@ struct Cell {
     std::vector<Trunk> trees;
     std::vector<glm::vec3> uprooted{};
     std::vector<Scorch> marks{};
+    // Also used for a strike that arrived before the parked cars and
+    // ground cover in this cell streamed into the physics world.
+    bool bombed(glm::vec3 centre) const {
+        return std::any_of(marks.begin(),marks.end(),[&](const auto& m) {
+            const glm::vec2 d(centre.x-m.centre.x,centre.z-m.centre.z);
+            return m.dropped && glm::dot(d,d)<=m.radius*m.radius;
+        });
+    }
     bool missing(glm::vec3 root) const {
         return std::find(uprooted.begin(),uprooted.end(),root)!=uprooted.end();
     }

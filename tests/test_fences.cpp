@@ -1,6 +1,7 @@
 #include "gen/vegetation.hpp"
 #include "gen/airfield.hpp"
 #include "fences.hpp"
+#include "cars.hpp"
 #include "gen/colliders.hpp"
 #include "plan.hpp"
 #include "vehicle.hpp"
@@ -183,4 +184,28 @@ TEST_CASE("roadside shrubs stay off airport entrances and aprons") {
             }
         }
     }
+}
+
+TEST_CASE("dropped bomb knocks down fence panels and wakes parked cars within its radius") {
+    phys::World w;
+    floor(w);
+    phys::Fences fences(w);
+    gen::CellColliders cell{};
+    for (float z:{5.f,15.f,31.f}) {
+        cell.cars.push_back({gen::Model::Sedan,{10,.03f,z}});
+        cell.panels.push_back({{13.f,0.f,z},{15.f,0.f,z},1.f,.06f,false,0x101,glm::vec3(.9f)});
+    }
+    Cars cars(w);
+    cars.addCell(cell);
+    fences.add({},cell.panels);
+    cars.wakeInBlast({10,0,10},20.f);
+    std::vector<phys::Vehicle*> vs;
+    cars.vehicles(vs);
+    CHECK(vs.size()==2);
+    fences.blast({10,0,10},20.f);
+    for (int i=0;i<10;++i) w.step(),fences.update({10,0,10});
+    CHECK(fences.takeKnocks().size()==2);
+    cars.update({950,10,1100});
+    CHECK_FALSE(cars.enter({10,0,5}));
+    CHECK(cars.enter({10,0,31}));
 }

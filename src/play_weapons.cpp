@@ -152,28 +152,35 @@ void Play::rocketBurst(glm::vec3 at) {
     blastWave(at);
 }
 
-void Play::blastWave(glm::dvec3 centre,bool heavy) {
-    reportBlast(centre,heavy);
-    if ((debugEye_ || player_) && glm::distance(centre,debugEye_.value_or(focus_))>=1250.) return;
-    particles_.burst(centre);
+void Play::blastWave(glm::dvec3 centre,Explosion kind) {
+    const bool bomb=kind==Explosion::FighterBomb;
+    const float radius=bomb ? blast::FighterBomb::radius : kBlastReach;
+    reportBlast(centre,kind!=Explosion::Normal);
+    const auto range=(debugEye_ || player_) ? glm::distance(centre,debugEye_.value_or(focus_)) : 0.;
+    if (range<(bomb ? 6000. : 1250.)) particles_.burst(centre,bomb);
+    if (range>=1250.) return;
     const auto at=glm::vec3(centre);
-    if (crowd_) crowd_->blast(at, kBlastReach);
+    if (bomb) {
+        cars_.wakeInBlast(centre,radius);
+        fences_.blast(at,radius);
+    }
+    if (crowd_) crowd_->blast(at, radius);
     std::vector<phys::Vehicle*> vs;
     cars_.vehicles(vs);
     traffic_.vehicles(vs);
     for (auto* v : vs) {
         const glm::vec3 delta = v->position() - at;
         const float reach = glm::length(delta);
-        if (reach >= kBlastReach) continue;
-        world_.bodies().AddImpulse(v->id(), phys::toJolt(5200.0f * (1.0f - reach / kBlastReach) *
+        if (reach >= radius) continue;
+        world_.bodies().AddImpulse(v->id(), phys::toJolt((bomb ? 14500.f : 5200.f) * (1.f - reach / radius) *
                                                         glm::normalize(delta + glm::vec3(.001f, 2.0f, 0.0f))));
         cars_.ignite(v->id());
         traffic_.ignite(v->id());
     }
     if (!player_) return;
     const float reach = glm::distance(focus_, at);
-    if (reach < kBlastReach) {
-        hurtPlayer(1.25f * (1.0f - reach / kBlastReach));
+    if (reach < radius) {
+        hurtPlayer(bomb ? 1.f : 1.25f * (1.f - reach / radius));
         knockPlayer(glm::vec3(0, 4, 0) + (focus_ - at) * 1.5f);
     }
 }

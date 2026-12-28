@@ -31,6 +31,7 @@ public:
     void add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panels);
     void remove(grid::CellCoord cell);
                                                                            
+    void blast(glm::vec3 at,float radius);
     void update(glm::vec3 focus);
     void draws(glm::vec3 focus, std::vector<FenceDraw>& out, std::vector<FenceHole>& holes) const;
     std::size_t count() const;

@@ -1,4 +1,5 @@
 #include "gen/ruins.hpp"
+#include "gen/car.hpp"
 
 #include "mesh.hpp"
 
@@ -115,6 +116,12 @@ void burnFacade(std::vector<Vertex>& v,std::size_t first,const fire::Structure& 
 
 void burntTrees(std::vector<Vertex>& mesh,Instances& plants,const fire::Cell& cell,int lod) {
     if (cell.trees.empty() && cell.uprooted.empty() && cell.marks.empty()) return;
+    // Solid hedges share their collider with the remaining burnt stems.
+    // Char the hedge and its leaf clumps together across plot boundaries.
+    if (std::any_of(cell.marks.begin(),cell.marks.end(),[](auto& mark){return mark.dropped;}))
+        for (auto& v:mesh)
+            if ((v.material==unsigned(Material::Hedge) || v.material==unsigned(Material::Leaves)) &&
+                cell.bombed(v.pos)) v.color*=glm::vec3(.16f,.072f,.055f);
     std::uint32_t dst=0;
     for (auto& g:plants.groups) {
         const auto begin=g.first,end=begin+g.count;
@@ -123,6 +130,7 @@ void burntTrees(std::vector<Vertex>& mesh,Instances& plants,const fire::Cell& ce
             const auto& instance=plants.data[i];
             if (hasImpostor(g.model) && (cell.missing(instance.pos) ||
                 std::any_of(cell.trees.begin(),cell.trees.end(),[&](auto& t){return t.base==instance.pos;}))) continue;
+            if ((isCar(g.model) || shrub(g.model) || isGrass(g.model)) && cell.bombed(instance.pos)) continue;
             if (isGrass(g.model) && std::any_of(cell.marks.begin(),cell.marks.end(),[&](auto& mark) {
                 const auto d=instance.pos-mark.centre;
                 return d.x*d.x+d.z*d.z<.49f*mark.radius*mark.radius;

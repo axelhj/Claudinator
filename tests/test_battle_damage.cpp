@@ -208,3 +208,114 @@ TEST_CASE("battle damage: an occupied skyline tile stays resident until its ruin
     stream_test::until(advance);
     CHECK(replacements==1);
 }
+
+TEST_CASE("dropped bomb checks the nearest wall for demolition and ignition") {
+    const grid::CellCoord c{1,2};
+    for (auto type:{gen::BuildingType::Office,gen::BuildingType::HighRise,
+                    gen::BuildingType::Warehouse,gen::BuildingType::Victorian}) {
+        auto p=target(type);
+        p.forward={0,1};
+        const auto boxes=gen::buildingBoxes(p);
+        REQUIRE_FALSE(boxes.empty());
+        auto x=-1.e6f,z=0.f;
+        for (auto& b:boxes) {
+            const float edge=b.centre.x+b.half.x;
+            if (edge>x) x=edge,z=b.centre.z;
+        }
+        fire::Scene fires;
+        const auto strike=[&](float gap) {
+            const auto at=grid::cellOrigin(c)+glm::dvec2(x+gap,z);
+            fires.impact(p,c,at,blast::FighterBomb::radius,true,blast::FighterBomb::core);
+        };
+        strike(20.3f);
+        CHECK_FALSE(fires.state(c,p.seed));
+        strike(19.9f);
+        REQUIRE(fires.state(c,p.seed));
+        CHECK(fires.state(c,p.seed)->burning());
+        strike(10.2f);
+        CHECK(fires.state(c,p.seed)->burning());
+        strike(10.f);
+        CHECK(fires.state(c,p.seed)->stage==fire::Stage::Rubble);
+        CHECK(fires.active().empty());
+    }
+}
+
+TEST_CASE("dropped bomb uproots, strips and lights separate tree bands across a cell seam") {
+    fire::Scene scene;
+    const grid::CellCoord c{1,0};
+    std::vector<fire::Trunk> trees;
+    for (float d:{10.f,10.1f,15.f,15.1f,25.f,25.1f})
+        trees.push_back({{d-1.f,3.f,27.f},.3f,3,2,11});
+    scene.load(c,trees);
+    scene.light({c,trees[1]});
+    for (int i=0;i<2;++i) {
+        scene.scorch(c,{{-1,3,27},{},blast::FighterBomb::radius,false,true},true);
+        const auto* damage=scene.changes(c);
+        REQUIRE(damage);
+        REQUIRE(damage->uprooted.size()==1);
+        CHECK(damage->missing(trees[0].base));
+        REQUIRE(damage->trees.size()==2);
+        CHECK(damage->trees.back().base==trees[2].base);
+        REQUIRE(scene.embers().size()==2);
+        CHECK(scene.embers().front().tree.trunk.base==trees[3].base);
+        CHECK(scene.embers().back().tree.trunk.base==trees[4].base);
+    }
+}
+
+TEST_CASE("dropped bomb applies a 20 m blast and a single report even away from the player") {
+    const auto& plan=plan42();
+    Play play(plan,nullptr);
+    const auto plots=gen::planCell(plan,{});
+    REQUIRE_FALSE(plots.empty());
+    const auto b=gen::buildingBoxes(plots.front()).front();
+    const auto at=glm::dvec3(b.centre);
+    auto& contacts=play.forces();
+    MilitaryDraw inner{MilitaryKind::Tank,at+glm::dvec3(19.7,-1.,0),0};
+    inner.key=battle::key(9,1,12);
+    MilitaryDraw outer{MilitaryKind::Tank,at-glm::dvec3(20.1,1.,0),0};
+    outer.key=battle::key(9,2,12);
+    contacts.begin();
+    contacts.add(inner);
+    contacts.add(outer);
+    contacts.finish(play,0);
+    play.bombBurst(at,{0,-1,0});
+    CHECK(contacts.health(inner.key)==0.f);
+    CHECK(contacts.health(outer.key)==1.f);
+    REQUIRE(play.detonations().size()==1);
+    CHECK(play.detonations()[0].heavy);
+    REQUIRE(play.fires().state({},plots.front().seed));
+    CHECK(play.fires().state({},plots.front().seed)->stage==fire::Stage::Rubble);
+    const auto* damage=play.fires().changes({});
+    REQUIRE(damage);
+    REQUIRE_FALSE(damage->marks.empty());
+    CHECK(damage->marks.back().radius==20.f);
+    CHECK_FALSE(play.particles().empty());
+}
+
+TEST_CASE("dropped bomb removes parked meshes beyond the collider ring and respects later overlapping blasts") {
+    fire::Scene scene;
+    scene.scorch({},{{32,0,32},{},20,true,true},true);
+    scene.scorch({},{{35,0,32},{},20,true,true},true);
+    const auto* damage=scene.changes({});
+    REQUIRE(damage);
+    CHECK(damage->bombed({32,0,32}));
+    CHECK(damage->bombed({54,0,32}));
+    CHECK_FALSE(damage->bombed({56,0,32}));
+    gen::Instances props;
+    for (float x:{32,54,56}) props.data.push_back({{x,0,32},0,{1,1,1},1});
+    props.groups={{gen::Model::Sedan,0,3}};
+    std::vector<Vertex> mesh;
+    Vertex hedge{};
+    hedge.material=unsigned(Material::Hedge);
+    hedge.color={1,1,1};
+    hedge.pos={32,0,32};
+    mesh.push_back(hedge);
+    hedge.pos.x=56;
+    mesh.push_back(hedge);
+    gen::burntTrees(mesh,props,*damage,0);
+    CHECK(mesh.front().color.g<.1f);
+    CHECK(mesh[1].color.g==1.f);
+    REQUIRE(props.groups.size()==1);
+    CHECK(props.groups.front().count==1);
+    CHECK(props.data.front().pos.x==56.f);
+}

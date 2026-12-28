@@ -79,6 +79,17 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
             const auto& f=face.bounds;
             v.pos=pose({f.centre().x-6.f,office ? 10.f : 5.2f,f.max.y+(office ? 21.f : 14.f)});
             v.target=pose({f.centre().x,office ? 7.f : 3.2f,f.max.y-2.2f});
+            if (name=="fire-bomb" || name=="fire-bomb-after") {
+                v.pos=pose({f.centre().x-25.f,39.f,f.max.y+47.f});
+                v.target=pose({f.centre().x,3.f,f.centre().y});
+                if (stage && stage->play.detonations().empty()) {
+                    auto hit=context->world({f.centre().x,face.base+1.f,f.centre().y});
+                    stage->play.bombBurst(hit,{0,-1,0});
+                    stage->play.stageFire(name=="fire-bomb" ? .32 : 5.,hit);
+                    stage->world.applyDamage(stage->play.fires().takeUpdates());
+                }
+                return v;
+            }
             if (stage && name!="fire-before" && !stage->play.fires().state(cell,p.seed)) {
                 auto& fires=stage->play.fires();
                 fires.light(p,cell,at,name=="fire-rubble");

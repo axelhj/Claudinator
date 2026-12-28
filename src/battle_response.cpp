@@ -124,7 +124,7 @@ void Contact::advance(Play& play,float dt) {
         if (world_.sweepRound(a,at,r.source,body,hit)) at=hit;
         else if (r.age<r.duration) return false;
         play.igniteNear(at,4.f,true);
-        play.blastWave(at,true);
+        play.blastWave(at,Play::Explosion::Heavy);
         if (glm::distance(at,glm::dvec3(play.focus()))<7.) {
             if (auto* car=play.cars_.driven()) car->bulletHit(40000);
             if (play.flying()) play.planes_.hit(play.plane()->id(),40000);

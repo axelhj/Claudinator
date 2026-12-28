@@ -181,6 +181,20 @@ phys::Vehicle* Cars::target(JPH::BodyID id) {
     return nullptr;
 }
 
+void Cars::wakeInBlast(glm::dvec3 centre,float radius) {
+    // Promotion erases the static slot. Collect all affected slots first
+    // so a row of parked cars is hit even if no one has driven them.
+    std::vector<Parked> hit;
+    for (const auto& [key,list]:cells_) for (const auto& p:list)
+        if (glm::distance(centre,glm::dvec3(phys::toGlm(world_.bodies().GetPosition(p.body))))<radius)
+            hit.push_back(p);
+    for (const auto& p:hit) promote(p);
+    for (auto& d:driven_) if (d.slotPosition) {
+        const auto v=*d.slotPosition-centre;
+        if (v.x*v.x+v.z*v.z<=radius*radius) d.restoreSlot=false;
+    }
+}
+
 void Cars::ignite(JPH::BodyID id) {
     const auto* v = target(id);
     for (Driven& d : driven_)
@@ -266,7 +280,7 @@ void Cars::update(glm::vec3 focus) {
         taken_.erase(d.slot);
         // Returning the parked mesh to a still-resident tile also needs
         // its selectable physics body. Unloaded tiles rebuild on arrival.
-        if (d.slotPosition && cells_.contains(grid::key(d.cell))) {
+        if (d.restoreSlot && d.slotPosition && cells_.contains(grid::key(d.cell))) {
             gen::CellColliders slot;
             slot.cell = d.cell;
             const auto o = grid::cellOrigin(d.cell);

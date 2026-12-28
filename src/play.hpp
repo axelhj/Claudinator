@@ -80,6 +80,7 @@ public:
     };
     static PreparedBlast prepareBlast(const town::Plan& plan,glm::dvec2 at);
     void battleImpact(glm::dvec2 at,bool bomb,bool direct,bool effects=true,const PreparedBlast* prepared=nullptr);
+    void bombBurst(glm::dvec3 at,glm::vec3 direction,JPH::BodyID direct={});
     void reportBlast(glm::dvec3 at,bool heavy);
     std::vector<smoke::Source> smokeSources() const;
     void stageFire(double elapsed,glm::dvec3 focus);
@@ -241,6 +242,7 @@ private:
         std::vector<gen::ColliderPost> posts{};
         std::vector<JPH::BodyID> postBodies{};
         std::size_t missingTrees=0;
+        std::unordered_map<std::size_t,std::vector<JPH::BodyID>> shells{};
     };
     struct ActiveInterior {
         gen::InteriorPlan plan;
@@ -280,7 +282,9 @@ private:
     void updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt);
     void rocketBurst(glm::vec3 at);
     void incendiaryBurst(glm::dvec3 at);
-    void blastWave(glm::dvec3 centre,bool heavy=false);
+    enum class Explosion { Normal, Heavy, FighterBomb };
+    void blastWave(glm::dvec3 centre,Explosion kind=Explosion::Normal);
+    void strikeArea(glm::dvec2 at,double height,float radius,bool destructive,const PreparedBlast* prepared,bool dropped=false);
     void updateHealth(float dt);
     void updateFireDamage(const std::vector<fx::Source>& fires, float dt);
     void stepPlayer(const phys::PlayerInput& input);

@@ -9,6 +9,8 @@
 
 void Play::loadCombustibles(Cell& c,gen::CellColliders& data) {
     fires_.load(c.cell,std::move(data.trees));
+    if (const auto* damage=fires_.changes(c.cell))
+        std::erase_if(data.cars,[&](const auto& p){return damage->bombed(p.pos);});
     c.extras.resize(c.buildings.size());
     if (!data.extras.empty()) {
         // The terrain mesh is optional. Boxes follow it in generator order.
@@ -45,7 +47,13 @@ void Play::applyRuins(Cell& cell) {
         const auto& p=cell.buildings[k];
         const auto* damage=changes->find(p.seed);
         auto& bodies=cell.buildingBodies[k];
-        if (!damage || bodies.empty()) continue;
+        if (!damage) continue;
+        if (bodies.empty()) {
+            // Demolition can turn a previously collapsed shell into rubble.
+            if (damage->stage!=fire::Stage::Rubble || !cell.shells.contains(k)) continue;
+            bodies=std::move(cell.shells.at(k));
+            cell.shells.erase(k);
+        }
         if (interior_ && interior_->cell==cell.cell && interior_->plan.seed==p.seed) {
             if (damage->ruined()) closeInterior();
             else if (fires_.shatter(interior_->plan,cell.cell)) rebuildInterior(interior_->floor);
@@ -62,6 +70,7 @@ void Play::applyRuins(Cell& cell) {
         ruin.cell=cell.cell;
         gen::ruinBoxes(ruin,p,*damage);
         auto ids=world_.addStatic(ruin);
+        if (damage->stage==fire::Stage::Collapsed) cell.shells.emplace(k,ids);
         cell.bodies.insert(cell.bodies.end(),ids.begin(),ids.end());
     }
 }
@@ -117,15 +126,19 @@ void Play::battleImpact(glm::dvec2 at,bool bomb,bool direct,bool effects,const P
     if (prepared && (prepared->at!=at || prepared->sites.empty())) prepared=nullptr;
     const auto& ground=plan_.island();
     const double height=prepared ? prepared->height : ground.ground(at);
-    const auto gradient=prepared ? prepared->slope : blastSlope(ground,at);
-    const float radius=bomb ? kBombHeat : kShellHeat;
-    const bool destructive=bomb && direct;
-    affectedCells(plan_,at,radius,[&](auto c,glm::vec2 local,bool trees) {
+    strikeArea(at,height,bomb ? kBombHeat : kShellHeat,bomb && direct,prepared);
+    if (effects) blastWave({at.x,height+.45,at.y},bomb ? Explosion::Heavy : Explosion::Normal);
+}
+
+void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,const PreparedBlast* prepared,bool dropped) {
+    const auto owner=grid::cellAt(at.x,at.y);
+    const auto gradient=prepared ? prepared->slope : blastSlope(plan_.island(),at);
+    affectedCells(plan_,at,dropped ? blast::FighterBomb::ignite : radius,[&](auto c,glm::vec2 local,bool trees) {
         const PreparedBlast::Site* site=nullptr;
         if (prepared) for (const auto& candidate:prepared->sites)
             if (candidate.cell==c) { site=&candidate; break; }
         const auto apply=[&](const auto& buildings) {
-            for (const auto& b:buildings) fires_.impact(b,c,at,radius,destructive);
+            for (const auto& b:buildings) fires_.impact(b,c,at,radius,destructive,dropped ? blast::FighterBomb::core : 0.f);
         };
         // A cell can have streamed in since preparation began. Live geometry
         // and existing fire history always take precedence.
@@ -137,12 +150,11 @@ void Play::battleImpact(glm::dvec2 at,bool bomb,bool direct,bool effects,const P
         if (trees) {
             const bool temporary=!fires_.hasGrove(c);
             if (temporary) fires_.load(c,site ? site->trees : trunks(plan_,c));
-            fires_.scorch(c,{{local.x,float(height),local.y},gradient,radius,c==owner},destructive);
+            fires_.scorch(c,{{local.x,float(height),local.y},gradient,radius,c==owner,dropped},destructive);
             if (temporary) fires_.unload(c);
         }
         if (loaded) applyRuins(it->second);
     });
-    if (effects) blastWave({at.x,height+.45,at.y},bomb);
 }
 
 void Play::igniteNear(glm::dvec3 point,float radius,bool blast) {
@@ -181,6 +193,31 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast) {
             if (glm::distance(q,glm::clamp(q,glm::dvec2(0.),glm::dvec2(grid::kCellSize)))<=radius+48.)
                 for (auto& p:gen::planCell(plan_,c)) test(p);
         }
+    }
+}
+
+// Keep the flash at contact height. Project the destruction, fire and
+// tree damage onto the ground even when the bomb struck a roof.
+void Play::bombBurst(glm::dvec3 at,glm::vec3 direction,JPH::BodyID direct) {
+    const glm::dvec2 xz(at.x,at.z);
+    if (!plan_.bounds().contains(grid::cellAt(at.x,at.z))) return;
+    const auto height=plan_.island().ground(xz);
+    const auto origin=glm::vec3(at)-direction*.06f;
+    planes_.blast(origin,blast::FighterBomb::radius,direct);
+    forces_.demolish(at,blast::FighterBomb::radius);
+    strikeArea(xz,height,blast::FighterBomb::radius,true,nullptr,true);
+    blastWave(at+glm::dvec3(0,.35,0),Explosion::FighterBomb);
+    // Burning fragments land inside the scorched footprint. Never light
+    // the water just beyond a quay or beach.
+    const auto& land=plan_.island();
+    const double phase=at.x*.27+at.z*.31;
+    for (int i=0;i<8;++i) {
+        const double a=phase+i*2.399963;
+        const double r=blast::FighterBomb::radius*std::sqrt((i+.4)/9.);
+        const auto p=xz+r*glm::dvec2(std::cos(a),std::sin(a));
+        const double h=land.ground(p);
+        if (h>land.inlandWaterLevel(p).value_or(0.))
+            firePatches_.push_back({{p.x,h+.22,p.y},fires_.seconds(),fires_.seconds()+10.+(i*7)%13});
     }
 }
 
@@ -244,7 +281,16 @@ void Play::advanceFireScene(double dt,glm::dvec3 focus,std::vector<fx::Source>& 
     // burning structures, including when a distant shed has streamed out.
     for (auto at:fires_.takeBottleBlasts()) {
         igniteNear(at,4.f);
-        blastWave(at,false);
+        blastWave(at);
+    }
+}
+
+static void groundFires(auto& patches,double now,glm::dvec3 focus,std::vector<fx::Source>& sources) {
+    std::erase_if(patches,[&](auto& p){return p.end<=now;});
+    for (auto& patch:patches) {
+        if (glm::distance(focus,patch.at)>600.) continue;
+        const float strength=std::min(1.,(patch.end-now)*.5);
+        sources.push_back({patch.at,{},.6f*strength,1.3f*strength});
     }
 }
 
@@ -270,12 +316,7 @@ void Play::updateFires(float dt,bool spectator) {
     collect(traffic_,1.2f);
     collect(planes_,2.45f);
     if (crowd_) collect(*crowd_,.32f);
-    std::erase_if(firePatches_,[&](auto& p){return p.end<=fires_.seconds();});
-    for (auto& patch:firePatches_) {
-        if (glm::distance(debugEye_.value_or(focus_),patch.at)>600.) continue;
-        const float strength=std::min(1.,(patch.end-fires_.seconds())*.5);
-        sources.push_back({patch.at,{},.6f*strength,1.3f*strength});
-    }
+    groundFires(firePatches_,fires_.seconds(),debugEye_.value_or(focus_),sources);
     if (!sources.empty() && fires_.seconds()>=nextHeat_) {
         nextHeat_=fires_.seconds()+.5;
         for (const auto& s:sources) if (s.fire>.52f) igniteNear(s.at,1.35f);
@@ -298,6 +339,7 @@ void Play::stageFire(double elapsed,glm::dvec3 focus) {
     advanceFireScene(elapsed-warm,focus,sources);
     for (int i=0;i<int(warm*60.);++i) {
         sources.clear();
+        groundFires(firePatches_,fires_.seconds(),focus,sources);
         advanceFireScene(1./60.,focus,sources);
         particles_.update(sources,kWind,1.f/60.f);
     }

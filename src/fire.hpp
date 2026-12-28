@@ -56,7 +56,7 @@ public:
     const Cell* changes(grid::CellCoord c) const;
     void light(const gen::Placement& house,grid::CellCoord c,glm::dvec3 at,bool explosive=false);
     void light(const Tree& tree);
-    void impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,float radius,bool destructive);
+    void impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,float radius,bool destructive,float core=0.f);
     void scorch(grid::CellCoord cell,const Scorch& mark,bool destructive);
     bool hasGrove(grid::CellCoord c) const { return groves_.contains(grid::key(c)); }
     void load(grid::CellCoord c,std::vector<Trunk> trees);

@@ -26,6 +26,7 @@ public:
     void finish(Play& play,float dt);
     void hit(Key key,const weapons::Spec& spec,bool flame);
     void blast(glm::dvec3 at,float radius,float strength);
+    void demolish(glm::dvec3 at,float radius);
     std::vector<Key> takeLosses(int seed);
     bool hostile(int side) const { return (enemies_ & (1<<side))!=0; }
     float health(Key key) const;

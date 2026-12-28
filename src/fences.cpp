@@ -59,6 +59,18 @@ void Fences::remove(grid::CellCoord cell) {
     cells_.erase(it);
 }
 
+void Fences::blast(glm::vec3 at,float radius) {
+    auto& bi=world_.bodies();
+    for (auto& [k,panels]:cells_) for (auto& p:panels) {
+        if (p.knocked) continue;
+        const auto d=p.rest-at;
+        const auto distance=glm::length(d);
+        if (distance>=radius) continue;
+        const auto push=glm::normalize(glm::vec3(d.x,3.f,d.z))*(kMass*(19.f-14.f*distance/radius));
+        bi.AddImpulse(p.body,toJolt(push),toJoltPos(glm::dvec3(p.rest)+glm::dvec3(0,.24,0)));
+    }
+}
+
 void Fences::update(glm::vec3 focus) {
     const JPH::BodyInterface& bi = world_.bodies();
     for (auto& [k, panels] : cells_)

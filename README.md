@@ -55,10 +55,15 @@ At a military airfield, fly the fighter or the attack helicopter. Hold the
 **left mouse button** or **Z** for the cannon and the **right mouse button**
 or **X** for powered missiles. Press **C** in the attack helicopter for an
 incendiary missile, or in the fighter to drop a heavy unguided bomb.
-Bombs inherit your velocity and fall under gravity. Both aircraft have
+Bombs inherit your velocity and fall under gravity. The fireball expands
+to a 20 m radius. Any building within 10 m of the impact is demolished,
+measured to its nearest wall. Buildings farther out can catch fire up to
+20 m away. Trees are uprooted within 10 m, stripped of their crowns out
+to 15 m and ignited out to 25 m. Use `--view fire-bomb` and
+`--view fire-bomb-after` for the same strike at two times. Both aircraft have
 unlimited ammunition and share a cooldown between missile and payload
-releases. The cockpit sight follows the nose. Allow for the cannon rounds dropping and slowing
-over distance.
+releases. The cockpit sight follows the nose. Allow for the cannon rounds
+dropping and slowing over distance.
 
 In either helicopter use **W/S** for collective, **Up/Down** for pitch,
 **Left/Right** for roll and **A/D** for yaw. Tilting the rotor trades lift

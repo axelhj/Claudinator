@@ -6,6 +6,12 @@
 
 namespace blast {
 
+// Metres from a dropped fighter bomb. The expanding fire front and
+// the gameplay blast share one outer radius.
+struct FighterBomb {
+    static constexpr float core=10.f, strip=15.f, radius=20.f, ignite=25.f;
+};
+
 struct Event {
     glm::dvec3 at;
     bool heavy;

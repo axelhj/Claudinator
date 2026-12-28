@@ -134,6 +134,13 @@ void Contact::hit(Key k,const weapons::Spec& spec,bool flame) {
     } else damage(k,flame ? .012f : joules/(shape==Shape::Tank ? 145000.f : 32000.f));
 }
 
+void Contact::demolish(glm::dvec3 at,float radius) {
+    for (const auto& [k,b]:bodies_) {
+        if (b.shape==Shape::Bank || b.shape==Shape::Wreck) continue;
+        if (glm::distance(b.centre,at)<=radius) damage(k,1.f);
+    }
+}
+
 void Contact::blast(glm::dvec3 at,float radius,float strength) {
     for (auto& [k,b]:bodies_) {
         if (b.shape==Shape::Bank || b.shape==Shape::Wreck) continue;

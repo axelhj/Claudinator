@@ -1,4 +1,5 @@
 #include "fx/particles.hpp"
+#include "detonation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -28,7 +29,7 @@ void Particles::spawn(const Source& s, Kind k) {
     p_.push_back(p);
 }
 
-void Particles::burst(glm::dvec3 at) {
+void Particles::burst(glm::dvec3 at,bool bomb) {
     const auto add = [&](Kind k, float speed, float up, float size, float grow, float life, float shade) {
         if (p_.size() >= kMax) return;
         glm::vec3 d(rng_.uniform(-1.0f, 1.0f), rng_.uniform(0.0f, 1.0f), rng_.uniform(-1.0f, 1.0f));
@@ -44,6 +45,36 @@ void Particles::burst(glm::dvec3 at) {
         p.shade = shade;
         p_.push_back(p);
     };
+    if (bomb) {
+        // Fast, white-hot centre. A lower, cooler front rolls outwards
+        // ahead of the rising fireball, followed by slower black smoke.
+        constexpr int rays=26, tongues=39, count=5+rays+tongues+26+38;
+        if (p_.size()+count>kMax) p_.erase(p_.begin(),p_.begin()+(p_.size()+count-kMax));
+        for (int i=0;i<5;++i) add(Kind::Jet,6.f,3.f,13.f,24.f,.32f,1.28f);
+        constexpr float radius=blast::FighterBomb::radius;
+        for (int i=0;i<rays;++i) {
+            const float a=i*(6.2831853f/rays)+rng_.uniform(-.04f,.04f);
+            const glm::vec3 d(std::cos(a),0,std::sin(a));
+            const float half=radius*rng_.uniform(.15f,.29f);
+            // The outside of each billow reaches the same radius even
+            // when its diameter varies. Particle size is a diameter.
+            const auto travel=d*(radius-half)+glm::vec3(0,rng_.uniform(.55f,4.4f),0);
+            p_.push_back({at,travel,0.f,rng_.uniform(.84f,1.08f),half,half,
+                          rng_.uniform(.56f,1.03f),Kind::Blast,a});
+        }
+        // Fill the volume behind the front with rising lobes. Vary their
+        // height and heat so the flash breaks up before it becomes smoke.
+        for (int i=0;i<tongues;++i) {
+            const float a=i*2.399963f,r=rng_.uniform(3.f,7.f);
+            const glm::vec3 d(std::cos(a),0,std::sin(a));
+            const auto v=d*rng_.uniform(9.f,16.f)+glm::vec3(0,rng_.uniform(1.f,19.f),0);
+            p_.push_back({at+glm::dvec3(d*r),v,0.f,rng_.uniform(.57f,.89f),rng_.uniform(6.f,10.f),
+                          1.4f,rng_.uniform(.65f,1.08f),Kind::Jet,a});
+        }
+        for (int i=0;i<26;++i) add(Kind::Jet,16.f,5.f,5.2f,3.8f,1.26f,.92f);
+        for (int i=0;i<38;++i) add(Kind::Smoke,14.f,3.f,3.8f,2.f,8.f,.08f);
+        return;
+    }
     for (int i = 0; i < 4; ++i) add(Kind::Fire, 1.5f, 0.0f, 6.0f, 3.0f, 0.2f, 0.45f);               
     for (int i = 0; i < 50; ++i) add(Kind::Fire, 7.0f, 3.0f, 2.0f, 1.0f, 1.0f, 0.45f);                 
     for (int i = 0; i < 40; ++i) add(Kind::Smoke, 6.0f, 2.5f, 2.0f, 1.4f, 7.0f, 0.12f);               
@@ -103,6 +134,18 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
     const glm::vec3 w(wind.x, 0.0f, wind.y);
     for (Particle& p : p_) {
         p.age += dt;
+        if (p.kind==Kind::Blast) {
+            // Integrate an expanding, decelerating front independently
+            // of frame time and wind. The rising core takes over above it.
+            const auto remaining=[](float age) {
+                const float f=std::max(0.f,1.f-age/.46f);
+                return f*f;
+            };
+            const float step=remaining(p.age-dt)-remaining(p.age);
+            p.pos+=glm::dvec3(p.vel*step);
+            p.size+=p.grow*step;
+            continue;
+        }
         if (p.kind == Kind::Impact || p.kind == Kind::Glass) {
             p.vel.y -= 9.8f * dt;
             p.pos += glm::dvec3(p.vel * dt);

@@ -67,6 +67,7 @@ public:
     void update(glm::vec3 focus);
 
                                                                                        
+    void wakeInBlast(glm::dvec3 centre,float radius);
     void ignite(JPH::BodyID id);
     phys::Vehicle* target(JPH::BodyID id);
     void hurt(const std::vector<phys::Crash>& crashes, float dt);
@@ -112,7 +113,7 @@ private:
         grid::CellCoord cell{};
         float damage = 0.0f, tipped = 0.0f;
         float smoke = -1.0f;                                                
-        bool burnt = false;              
+        bool burnt = false, restoreSlot = true;
     };
     static std::uint64_t slotKey(glm::dvec3 p);
     int promote(Parked p);

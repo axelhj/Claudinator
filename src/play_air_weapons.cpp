@@ -89,9 +89,7 @@ void Play::updateAirWeapons(float dt) {
                     // A water strike carries the report but leaves no soot column.
                     detonations_.push_back({hit,round.weapon==weapons::AirWeapon::Bomb});
                 } else if (round.weapon==weapons::AirWeapon::Bomb) {
-                    planes_.blast(point-dir*.06f,kBlastReach,body);
-                    forces_.blast(hit,19.f,2.f);
-                    battleImpact(at,true,true);
+                    bombBurst(hit,dir,body);
                 } else { forces_.blast(hit,kBlastReach,.75f); incendiaryBurst(hit); }
             } else if (round.powered()) {
                 planes_.blast(point - dir * .06f, kBlastReach, body);
