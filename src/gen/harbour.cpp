@@ -188,9 +188,44 @@ void marina(const Scene& s, std::uint64_t seed) {
     }
 }
 
+// A shared solid deck for walking and rendering, with piles driven into
+// the actual sea floor. On narrow decks leave the boarding side clear.
+void landing(const Scene& s, const terrain::Island& land, const terrain::Landing& dock) {
+    const float top=float(dock.deck), len=float(dock.length);
+    const float width=.74f+.06f*float(dock.seed%4);
+    const Surface planks{Material::FloorBoards,{.51f,.41f,.30f}};
+    s.box({0,top-.10f,.5f*len},{width,.10f,.5f*len},planks);
+    const int bays=int(std::ceil(len/3.3f));
+    for (int i=0; i<=bays; ++i) {
+        const float z=.35f+(len-.7f)*float(i)/bays;
+        s.box({0,top-.27f,z},{width+.06f,.08f,.1f},kTimber,false);
+        for (const float side : {-1.f,1.f}) {
+            const float x=side*width;
+            const float toe=float(land.ground(s.harbour.at(x,z)))-.6f;
+            const float cap=top+((i==bays || (side<0 && i==bays-1)) ? .51f : -.06f);
+            s.box({x,.5f*(cap+toe),z},{.085f,.5f*(cap-toe),.085f},kTimber,cap>top);
+            if (s.lod==0 && cap>top)
+                s.box({x,cap,z},{.091f,.035f,.091f},kBlack,false);
+        }
+    }
+    if (s.lod==0) {
+        for (int i=1; i<len/.24f; ++i)
+            s.box({0,top+.001f,.24f*i},{width,.001f,.005f},kTimber,false);
+        // A ladder on the side opposite the berth.
+        for (float z : {len-2.f,len-1.42f})
+            s.box({-width-.09f,top-.56f,z},{.03f,1.05f,.03f},kFloat,false);
+        for (int i=0;i<6;++i)
+            s.box({-width-.09f,top-.26f*i,len-1.71f},{.04f,.025f,.30f},kFloat,false);
+    }
+}
+
 void harbourScene(std::vector<Vertex>* mesh, CellColliders* collision, const town::Plan& plan,
                   grid::CellCoord cell, int lod) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
+    plan.island().islets().nearDocks(cell,[&](const terrain::Landing& dock) {
+        const town::Harbour frame{town::HarbourKind::Marina,dock.pier,dock.out,1.,1.,dock.deck};
+        landing({frame,cell,origin,lod,mesh,collision},plan.island(),dock);
+    });
     for (const auto& h : plan.harbours()) {
         const glm::dvec2 rel = h.local(origin + grid::kCellSize * 0.5);
         if (std::abs(rel.x) > h.halfWidth + grid::kCellSize || std::abs(rel.y) > h.yardDepth + grid::kCellSize) continue;

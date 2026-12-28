@@ -42,6 +42,30 @@ inline bool cottageClear(const town::Plan& plan, glm::dvec2 p, glm::dvec2 front)
     return true;
 }
 
+template<class Fit>
+void islandCottages(const terrain::Island& land, grid::CellCoord cell, Fit fitPad, std::vector<Placement>& out) {
+    land.islets().nearDocks(cell,[&](const terrain::Landing& site) {
+        if (grid::cellAt(site.house.x,site.house.y)!=cell) return;
+        const auto origin=grid::cellOrigin(cell);
+        Placement p;
+        p.type=BuildingType::Villa;
+        p.cottage=true;
+        p.seed=site.seed;
+        p.centre=glm::vec2(site.house-origin);
+        p.forward=glm::vec2(site.out);
+        p.lot={{-7,-7},{7,12}};
+        p.footprint=villaFootprint(p.model().villa);
+        if (!fitPad(land,origin,p,12.f)) return;
+        p.walk.front=p.forward;
+        p.walk.start={p.entry.start.x,p.entry.start.z+.3f*p.entry.count};
+        p.walk.width=.75f;
+        p.walk.mouth=.67f;
+        p.walk.gate={0.f,float(glm::distance(site.house,site.pier))+.32f};
+        p.lot.max.y=p.walk.gate.y;
+        out.push_back(p);
+    });
+}
+
 // One cottage at most per cell. Setbacks guarantee separation without
 // consulting a neighbour's placement cache. Paths can cross cell edges.
 template<class Fit>

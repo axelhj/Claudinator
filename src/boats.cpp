@@ -24,6 +24,11 @@ Boats::Boats(phys::World& world, const town::Plan& plan) : world_(world), plan_(
     auto fleet = riverFleet(plan);
     river_ = std::move(fleet.runs);
     for (const auto& b : fleet.berths) slots_.push_back({b.kind,b.seed,b.at,b.heading,{},{},true});
+    for (const auto& dock : plan.island().islets().docks()) {
+        const auto kind=dock.seed%5<2 ? gen::BoatKind::Rowboat :
+                        dock.seed%5<4 ? gen::BoatKind::Fishing : gen::BoatKind::Motor;
+        slots_.push_back({kind,dock.seed,dock.berth(),dock.out,{},{},true});
+    }
     for (const auto& harbour : plan.harbours()) {
         if (harbour.terminal()) continue;
         const auto add = [&](gen::BoatKind kind, glm::dvec2 at, std::uint64_t id) {

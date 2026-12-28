@@ -289,6 +289,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             }
         }
     }
+    islandCottages(plan.island(),cell,fitPad,out);
     if (lakeBorderCell(plan,cell))
         if (auto house = lakeCottage(plan,cell,plots,fitPad)) out.push_back(*house);
     return out;

@@ -3,6 +3,7 @@
 #include "gen/boat.hpp"
 #include "gen/cell.hpp"
 #include "gen/harbour.hpp"
+#include "gen/front_walk.hpp"
 #include "mesh.hpp"
 #include "shared_plan.hpp"
 #include "sea.hpp"
@@ -229,4 +230,81 @@ TEST_CASE("archipelago streets and buildings stand on dry islands connected by d
     CHECK(boats.driven()->kind()==gen::BoatKind::Motor);
     CHECK(waterfront>=15);
     CHECK(bridges>=3);
+}
+
+TEST_CASE("archipelago outer chains have distinct dry islands, cottages, solid piers and boardable boats") {
+    const auto& plan=plan42();
+    const auto& land=plan.island();
+    const auto& group=land.islets();
+    int chains=0, outer=0, cottages=0;
+    double channel=1e9;
+    for (const auto& a : group.all()) {
+        if (!a.chain) continue;
+        chains=std::max(chains,a.chain);
+        CHECK(land.shore(a.centre)>0.);
+        CHECK(land.ground(a.centre)>0.);
+        for (const auto& b : group.all()) {
+            if (&a==&b) continue;
+            channel=std::min(channel,glm::distance(a.centre,b.centre)-a.radius()-b.radius());
+        }
+    }
+    MESSAGE("islands="<<group.all().size()<<", chains="<<chains<<", piers="<<group.docks().size());
+    REQUIRE(group.all().size()>=480);
+    REQUIRE(chains>=10);
+    CHECK(channel>64.);
+    REQUIRE(group.docks().size()>=30);
+    phys::World world;
+    sea::Boats boats(world,plan);
+    int motor=0, fishing=0, rowing=0;
+    for (const auto& dock : group.docks()) {
+        CAPTURE(dock.seed);
+        if (glm::distance(dock.house,plan.harbours().back().shore)>6000.) ++outer;
+        const auto cell=grid::cellAt(dock.house.x,dock.house.y);
+        const auto buildings=gen::planCell(plan,cell);
+        const bool house=std::any_of(buildings.begin(),buildings.end(),[&](const auto& b) {
+            return b.cottage && b.seed==dock.seed && b.footing>0.f && glm::distance(grid::cellOrigin(cell)+
+                glm::dvec2(b.centre+b.forward*b.walk.gate.y),dock.pier)<.5;
+        });
+        CHECK(house);
+        cottages+=house;
+        // Lots on roadless islands must survive the empty-plot early out.
+        // Look for both ends of the path, including cross-cell walks.
+        for (const auto end : {dock.pier,dock.house+dock.out*8.}) {
+            const auto part=grid::cellAt(end.x,end.y);
+            std::vector<Vertex> ground,walk;
+            gen::TerrainSurface terrain(ground,gen::terrainQuads(1),grid::kCellSize);
+            gen::addTerrain(ground,land,part,1,nullptr,&terrain);
+            gen::addFrontWalks(walk,plan,part,1,terrain);
+            CHECK(std::any_of(walk.begin(),walk.end(),[&](const Vertex& v) {
+                return glm::distance(grid::cellOrigin(part)+glm::dvec2(v.pos.x,v.pos.z),end)<3.;
+            }));
+        }
+        const auto mid=dock.pier+dock.out*(.5*dock.length);
+        const auto owner=grid::cellAt(mid.x,mid.y);
+        gen::CellColliders physics{};
+        physics.cell=owner;
+        gen::harbourColliders(physics,plan);
+        CHECK(std::any_of(physics.boxes.begin(),physics.boxes.end(),[&](const auto& box) {
+            return std::abs(box.half.z*2.-dock.length)<.001 &&
+                std::abs(box.centre.y+box.half.y-dock.deck)<.001;
+        }));
+        std::vector<Vertex> deck;
+        gen::addHarbours(deck,plan,owner,1);
+        CHECK(!deck.empty());
+        const auto at=dock.pier+dock.out*(dock.length-2.6);
+        REQUIRE(boats.enter({at.x,dock.deck,at.y},0.f));
+        const auto kind=boats.driven()->kind();
+        motor+=kind==gen::BoatKind::Motor;
+        fishing+=kind==gen::BoatKind::Fishing;
+        rowing+=kind==gen::BoatKind::Rowboat;
+        const auto hull=gen::boatSize(kind);
+        for (double d=-.5*hull.length;d<32.;d+=1.)
+            CHECK(land.ground(dock.berth()+dock.out*d)<-hull.draft-.35);
+        REQUIRE(boats.leave());
+    }
+    MESSAGE("cottages="<<cottages<<", remote="<<outer<<", motor="<<motor<<", fishing="<<fishing<<", row="<<rowing);
+    CHECK(outer>=20);
+    CHECK(motor>0);
+    CHECK(fishing>0);
+    CHECK(rowing>0);
 }

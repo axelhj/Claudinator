@@ -72,6 +72,7 @@ class Island {
 public:
     explicit Island(std::uint64_t seed, grid::Bounds bounds = {}, double mainlandRadius = kMainlandRadius, bool variedPlains = true);
 
+    const IsletGroup& islets() const { return islets_; }
     void setIslets(IsletGroup islets) { islets_=std::move(islets); }
     Sample sample(glm::dvec2 xz) const {
         auto base=sampleBase(xz);

@@ -3,6 +3,7 @@
 #include "beach_villages.hpp"
 #include "regional_cities.hpp"
 #include "archipelago.hpp"
+#include "outer_islands.hpp"
 #include "intercity.hpp"
 #include "service_sites.hpp"
 #include "pond_sites.hpp"
@@ -203,6 +204,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
     stops_=serviceSites(*this);
     island_.setPonds(placePonds(*this));
+    if (frame.home()) archipelago::scatter(*this,island_);
 }
 Land Plan::land(glm::dvec2 p) const {
     if (showcase_ != Showcase::None) return {.cultivation = 0.0};
@@ -235,13 +237,11 @@ bool Plan::farmstead(const Farm& f) const {
     const auto access = roadLayout(tile);
     return access && std::any_of(access->roads.begin(), access->roads.end(), [](const Road& road) { return road.dirt; });
 }
-
 const std::vector<std::uint32_t>& Plan::plotsIn(grid::CellCoord c) const {
     static const std::vector<std::uint32_t> kNone;
     const auto it = plotIndex_.find(grid::key(c));
     return it == plotIndex_.end() ? kNone : it->second;
 }
-
 PlotView Plan::plotsAt(grid::CellCoord cell) const {
     PlotView view;
     for (const std::uint32_t i : plotsIn(cell)) view.plots.push_back({&plots_[i], &hoods_[std::size_t(plots_[i].hood)], int(i)});
