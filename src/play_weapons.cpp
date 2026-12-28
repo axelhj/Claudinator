@@ -108,6 +108,9 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
             if (crowd_->hit(id, point, dir * (kShotImpulse * spec.oomph), bullet) && bullet)
                 particles_.impact(glm::dvec3(point), dir);
         }
+    } else if (kind==phys::tag::kAircraft && !spec.melee()) {
+        planes_.hit(id,flame ? 1000 : spec.joules);
+        if (!flame) particles_.impact(glm::dvec3(point),dir);
     } else if (kind == phys::tag::kCar) {
         if (flame) {
             cars_.ignite(id);
@@ -173,6 +176,9 @@ void Play::updateWeapons(float dt) {
         JPH::BodyID body;
         glm::vec3 at;
         if (step > 0.0f && world_.castRay(r.at, r.dir, step, body, at)) {
+            // Keep the splash origin just outside the impacted wall so
+            // that an intact hangar can shield planes on the far side.
+            planes_.blast(at-r.dir*.06f,kBlastReach,body);
             rocketBurst(at);
             r.remaining = 0.0f;
         } else {

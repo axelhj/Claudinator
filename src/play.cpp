@@ -221,6 +221,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         if (const auto crash = planes_.takeCrash()) {                                              
             focus = glm::vec3(*crash);
             hurtPlayer(1.0f);
+            particles_.burst(*crash);
             blasts_.push_back(*crash);
         }
         kicks_.apply(world_, dt);

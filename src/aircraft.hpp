@@ -24,6 +24,7 @@
 #include "terrain.hpp"
 
 #include <glm/glm.hpp>
+#include <algorithm>
 #include <array>
 #include <glm/gtc/quaternion.hpp>
 
@@ -71,6 +72,13 @@ public:
     float gear() const { return gear_; }                         
     bool onGround() const { return wheels_ > 0; }
     bool crashed() const { return crashed_; }
+    // Same impact budget as a car. Punctures alone never count as a hull hit.
+    static constexpr int kBlastJ=25000;
+    void hit(int joules) {
+        if (joules<=0 || crashed_) return;
+        impact_+=std::min(joules,kBlastJ);
+        if (impact_>=kBlastJ) crashed_=true;
+    }
     float altitude() const { return altitude_; }                               
     bool heli() const { return craft_ == gen::Craft::Heli; }
     float propAngle() const { return prop_; }
@@ -107,6 +115,7 @@ private:
     float throttle_ = 0.0f, gear_ = 1.0f, prop_ = 0.0f, altitude_ = 0.0f;
     float collective_ = .5f, reverse_ = 0.0f, rudder_ = 0.0f;
     int wheels_ = 0;
+    int impact_=0;
     bool crashed_ = false, gearDown_ = true;
     std::array<bool, gen::kCraftWheels> flat_{};
 };

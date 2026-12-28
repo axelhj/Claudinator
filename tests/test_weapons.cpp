@@ -1,5 +1,6 @@
 #include "anim/knife_pose.hpp"
 #include "gen/weapon.hpp"
+#include "gen/airfield.hpp"
 #include "mesh_checks.hpp"
 #include "people.hpp"
 #include "play.hpp"
@@ -275,4 +276,65 @@ TEST_CASE("military table pickups reach both held weapon views with live spin" *
     draws.clear();
     play.weaponDraws(camera, draws, true);
     for (const auto& d : draws) CHECK(d.id != Id::Hands);
+}
+
+TEST_CASE("aircraft damage: gunfire through an open hangar leaves one burning wreck" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    const auto field=std::find_if(plan.airfields().begin(),plan.airfields().end(),[](const auto& a) {
+        return !a.military && glm::length(a.centre)<100000.;
+    });
+    REQUIRE(field!=plan.airfields().end());
+    const auto h=gen::hangarOf(*field);
+    const auto stand=gen::aircraftStand(*field);
+    const auto from=field->at(h.u,h.front-12.);
+    const People people(plan.seed());
+    Play play(plan,&people);
+    Camera camera;
+    play.spawn(from,0.f);
+    const auto advance=[&] { play.update({}, {},1.f/60.f,camera); };
+    for (int i=0; i<5000 && !play.settled(); ++i) {
+        advance();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    REQUIRE(play.settled());
+    play.selectWeapon(2);
+    play.setAiming(true);
+    for (int i=0; i<51; ++i) {
+        camera.place({from.x,field->height+1.55,from.y});
+        camera.lookAt({stand.x,field->height+1.55,stand.y});
+        REQUIRE(play.shoot(camera));
+        for (int step=0;step<18;++step) advance();
+        CHECK(play.blasts().size()==(i<49 ? 0u : 1u));
+    }
+    CHECK(play.health()==1.f);
+    std::vector<AircraftDraw> draws;
+    play.planes(draws);
+    CHECK(std::count_if(draws.begin(),draws.end(),[](auto& d) { return d.burnt; })==1);
+}
+
+TEST_CASE("aircraft damage: a direct rocket and a nearby wing blast disable parked fighters") {
+    const auto& plan=plan42();
+    const auto field=std::find_if(plan.airfields().begin(),plan.airfields().end(),[](auto& a){return a.military;});
+    REQUIRE(field!=plan.airfields().end());
+    const auto stand=gen::aircraftStand(*field);
+    const glm::dvec3 centre(stand.x,field->height+2.,stand.y);
+    for (bool direct : {true,false}) {
+        phys::World world;
+        Planes planes(world,plan);
+        planes.update(centre,[](glm::dvec2) { return true; });
+        JPH::BodyID body;
+        glm::vec3 hit;
+        REQUIRE(world.castRay(glm::vec3(centre)+glm::vec3(0,6,0),{0,-1,0},8.f,body,hit));
+        REQUIRE(world.userData(body)==phys::tag::kAircraft);
+        const glm::vec3 side(field->along.x,0.f,field->along.y);
+        planes.blast(direct ? hit : glm::vec3(centre)+10.f*side,9.f,direct ? body : JPH::BodyID());
+        CHECK(planes.takeParkedCrash().has_value()==!direct);
+        CHECK_FALSE(planes.takeParkedCrash());
+        CHECK_FALSE(planes.takeCrash());
+        CHECK_FALSE(planes.enter(centre));
+        std::vector<fx::Source> fires;
+        planes.fires(fires);
+        REQUIRE(fires.size()==1);
+        CHECK(fires[0].fire>0.f);
+    }
 }

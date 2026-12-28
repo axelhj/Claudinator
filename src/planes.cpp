@@ -104,6 +104,51 @@ std::optional<Planes::WheelHit> Planes::wheelOnRay(glm::vec3 from, glm::vec3 dir
     return hit;
 }
 
+void Planes::hit(JPH::BodyID body, int joules) {
+    for (auto& plane : planes_) if (plane.craft->id()==body) {
+        plane.craft->hit(joules);
+        return;
+    }
+}
+
+void Planes::blast(glm::vec3 at, float radius, JPH::BodyID direct) {
+    for (auto& plane : planes_) {
+        auto& a=*plane.craft;
+        if (a.crashed()) continue;
+        if (a.id()==direct) {
+            a.hit(phys::Aircraft::kBlastJ);
+            // The rocket is already bursting at the contact point.
+            plane.reported = &a != flown();
+            continue;
+        }
+        // Measure from the nearest surface of either rotated collision box.
+        // A wide wing may be within reach even if the body centre is not.
+        const auto rotation=glm::mat3(a.body(1.f));
+        const auto local=glm::transpose(rotation)*glm::vec3(glm::dvec3(at)-a.precisePosition());
+        const auto exposed=[&](glm::vec3 centre,glm::vec3 half) {
+            const auto delta=rotation*(glm::clamp(local,centre-half,centre+half)-local);
+            const float distance=glm::length(delta);
+            if (distance>=radius) return false;
+            if (distance<.001f) return true;
+            JPH::BodyID body;
+            glm::vec3 point;
+            return !world_.castRay(at,delta/distance,distance+.1f,body,point) || body==a.id();
+        };
+        const auto& spec=a.spec();
+        if (exposed(spec.hullCentre,spec.hullHalf) || exposed(spec.wingCentre,spec.wingHalf))
+            a.hit(phys::Aircraft::kBlastJ);
+    }
+}
+
+std::optional<glm::dvec3> Planes::takeParkedCrash() {
+    for (auto& p : planes_) {
+        if (p.reported || p.craft.get()==flown() || !p.craft->crashed()) continue;
+        p.reported=true;
+        return p.craft->worldPoint(p.craft->spec().hullCentre);
+    }
+    return {};
+}
+
 std::optional<glm::dvec3> Planes::takeCrash() {
     if (flown_ < 0) return std::nullopt;
     Plane& p = planes_[std::size_t(flown_)];
