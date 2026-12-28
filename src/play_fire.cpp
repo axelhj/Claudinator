@@ -207,6 +207,9 @@ void Play::bombBurst(glm::dvec3 at,glm::vec3 direction,JPH::BodyID direct) {
     forces_.demolish(at,blast::FighterBomb::radius);
     strikeArea(xz,height,blast::FighterBomb::radius,true,nullptr,true);
     blastWave(at+glm::dvec3(0,.35,0),Explosion::FighterBomb);
+    // The explosion and its sound belong at contact. A demolished rooftop
+    // cannot support a lingering column, so root just the soot at the crater.
+    plumes_.back().baseDrop=float(std::max(0.,at.y+.35-height));
     // Burning fragments land inside the scorched footprint. Never light
     // the water just beyond a quay or beach.
     const auto& land=plan_.island();
@@ -253,13 +256,14 @@ std::vector<smoke::Source> Play::smokeSources() const {
         if (!b.view.burning()) continue;
         const float growth=float(glm::smoothstep(0.,60.,now-b.start));
         const float peak=b.view.house ? (b.view.floors>=3 ? 3.f : 2.f) : 1.65f;
-        smoke.push_back({b.world(b.view.hit),glm::mix(.42f,peak,growth),float(now-b.start)});
+        smoke.push_back({b.world(b.view.hit),glm::mix(.42f,peak,growth),float(now-b.start),
+                         1.f,std::max(0.f,b.view.hit.y)});
     }
     for (const auto& e:fires_.embers()) {
         const double age=now-e.start;
         if (age<fire::kSnagAge) {
             const auto height=.68*e.tree.trunk.tip()*std::clamp(age*.09,0.,1.);
-            smoke.push_back({e.tree.at()+glm::dvec3(0.,height,0.),.6f,float(age)});
+            smoke.push_back({e.tree.at()+glm::dvec3(0.,height,0.),.6f,float(age),1.f,float(height)});
         } else if (fires_.summer && age<fire::kEmberLife) {
             const float fading=float(1.-glm::smoothstep(170.,fire::kEmberLife,age));
             smoke.push_back({e.tree.at(),.19f,float(age),fading});
@@ -270,7 +274,8 @@ std::vector<smoke::Source> Play::smokeSources() const {
     for (const auto& plume:plumes_) {
         const auto& event=detonations_[plume.event];
         const float opacity=plume.opacity(now,event.heavy);
-        if (opacity>0.f) smoke.push_back({event.at,event.heavy ? 3.65f : 1.15f,float(now-plume.start),opacity});
+        if (opacity>0.f) smoke.push_back({event.at-glm::dvec3(0.,plume.baseDrop,0.),
+                                        event.heavy ? 3.65f : 1.15f,float(now-plume.start),opacity});
     }
     return smoke;
 }

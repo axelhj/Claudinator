@@ -50,7 +50,7 @@ TEST_CASE("every active fire makes a rising column that weakens with distance") 
     CHECK(plume(0.,0.f).empty());
 }
 
-TEST_CASE("blast smoke grows upwards and then lifts clear of the ground while fading") {
+TEST_CASE("blast smoke rises and fades without lifting the whole column off its source") {
     const auto sample=[](float age,float opacity) {
         std::vector<fx::Particle> out;
         const std::array sources{smoke::Source{{0,0,0},3.65f,age,opacity}};
@@ -64,9 +64,57 @@ TEST_CASE("blast smoke grows upwards and then lifts clear of the ground while fa
     REQUIRE(!faint.empty());
     CHECK(std::max_element(fresh.begin(),fresh.end(),height)->pos.y<50.);
     CHECK(std::max_element(mature.begin(),mature.end(),height)->pos.y>500.);
-    CHECK(std::min_element(faint.begin(),faint.end(),height)->pos.y>170.);
+    for (const auto* column : {&fresh,&mature,&faint}) {
+        const auto& root=*std::min_element(column->begin(),column->end(),height);
+        CHECK(root.pos.y<1.);
+        CHECK(root.pos.y<.25*root.size);
+        CHECK(root.pos.x==0.);
+        CHECK(root.pos.z==0.);
+    }
     CHECK(opacity(faint)<.25f*opacity(mature));
     CHECK(sample(105,0).empty());
+}
+
+TEST_CASE("smoke stays connected through changing wind, fading and both aggregation grids") {
+    const glm::dvec3 centre{7245.625,378.5,-11985.75};
+    for (float strength:{.45f,1.15f,3.65f,5.8f}) {
+        for (double range:{28.,305.,920.,2000.,35000.}) {
+            if (range>2000. && strength<3.f) continue;
+            const auto eye=centre+glm::dvec3(range,1.6,0);
+            for (int step=0;step<40;++step) {
+                std::vector<fx::Particle> p;
+                const std::array sources{smoke::Source{centre,strength,80.f,1.f-step*.024f}};
+                smoke::append(p,sources,eye,step*1.73);
+                REQUIRE(!p.empty());
+                CHECK(std::any_of(p.begin(),p.end(),[&](const auto& q){
+                    return glm::distance(q.pos,centre)<.15*q.size && q.shade>.002f;
+                }));
+                CHECK(p.size()<=2*smoke::kPuffs);
+                // The shader feathers a billow towards its rim. Check the
+                // inner 75 percent of its projected vertical interval.
+                std::sort(p.begin(),p.end(),[](auto& a,auto& b){return a.pos.y<b.pos.y;});
+                double top=centre.y;
+                for (const auto& q:p)
+                    if (q.pos.y-.375*q.size<=top) top=std::max(top,q.pos.y+.375*q.size);
+                CHECK(top-centre.y>std::min(35.f,30.f*strength));
+            }
+        }
+    }
+}
+
+TEST_CASE("distant clusters attach to a real fire instead of the air between hills") {
+    const std::array sources{smoke::Source{{12,150,20},2.f,50.f,1.f,30.f},
+                             smoke::Source{{136,35,131},1.f}};
+    const auto columns=smoke::detail::columns(sources,{3000,70,0});
+    REQUIRE(columns.size()==1);
+    CHECK(columns.front().origin==glm::dvec3(12,120,20));
+    const auto close=smoke::detail::columns(sources,{21,129,20});
+    CHECK(std::any_of(close.begin(),close.end(),[&](auto& c){ return c.origin==sources[0].at; }));
+    // A genuine airborne fire has no supporting terrain reference.
+    const std::array sky{smoke::Source{{45,780,62},1.f}};
+    const auto flying=smoke::detail::columns(sky,{3000,70,0});
+    REQUIRE(flying.size()==1);
+    CHECK(flying.front().origin==sky.front().at);
 }
 
 TEST_CASE("plumes follow world coordinates continuously and leave room for nearby flames") {

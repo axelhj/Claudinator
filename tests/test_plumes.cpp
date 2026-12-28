@@ -68,6 +68,8 @@ TEST_CASE("plumes: the smoke list outlives cell unload and bypasses the nearby p
     CHECK(columns.front().strength>=2.f);
     CHECK(columns.back().strength==doctest::Approx(.6));
     CHECK(columns.back().at.y>5.);
+    CHECK(columns.front().at.y-columns.front().baseDrop==doctest::Approx(home.base));
+    CHECK(columns.back().at.y-columns.back().baseDrop==doctest::Approx(5.));
     CHECK(play.particles().empty());
     play.stageFire(12.,{});
     REQUIRE(play.smokeSources().size()==1);

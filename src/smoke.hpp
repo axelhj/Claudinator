@@ -15,6 +15,9 @@ struct Source {
     float strength;
     // Unclocked sources have already developed their full plume.
     float age=120.f, opacity=1.f;
+    // Keep an elevated window or crown as the close emitter. Once the
+    // structure is distant its smoke must reach the supporting surface.
+    float baseDrop=0.f;
 };
 
 // Render separately from the short-lived simulation particles. A forest fire
@@ -26,13 +29,20 @@ inline constexpr glm::vec2 kWind{1.6f,.7f};
 namespace detail {
 
 struct Cluster {
-    glm::dvec3 sum{};
-    double heat=0, visible=0, maturity=0;
+    glm::dvec3 anchor{};
+    float baseDrop=0.f;
+    double strongest=0, heat=0, visible=0, maturity=0;
     void add(const Source& source) {
         const double energy=double(source.strength)*source.strength;
         const double active=energy*std::min(1.f,source.opacity);
         const double rise=std::clamp(source.age/(12.+5.*source.strength),0.,1.);
-        sum+=source.at*active;
+        // An average position can be in mid-air between opposite banks
+        // of a ravine. Attach to a real fire even for the 160 m grid.
+        if (active>strongest || (active==strongest && source.at.y<anchor.y)) {
+            anchor=source.at;
+            baseDrop=source.baseDrop;
+            strongest=active;
+        }
         heat+=energy;
         visible+=active;
         maturity+=active*rise*(2.-rise);
@@ -64,7 +74,8 @@ inline std::vector<Column> columns(std::span<const Source> sources,glm::dvec3 ey
     result.reserve(local.size()+district.size());
     const auto collect=[&](const auto& grid,bool distant) {
         for (const auto& [cell,group] : grid) {
-            const auto at=group.sum/group.visible;
+            auto at=group.anchor;
+            at.y-=group.baseDrop*glm::smoothstep(260.,620.,glm::distance(eye,at));
             const float opacity=float(group.visible/group.heat);
             const float growth=float(group.maturity/group.visible);
             const float s=float(std::min(5.8,std::sqrt(group.heat)));
@@ -116,26 +127,39 @@ inline void emit(std::vector<fx::Particle>& out,const Column& column,glm::dvec3 
     const float gust=float(std::fmod(seconds*.278,6.283185307179586))+start;
     const float far=glm::smoothstep(36.f,160.f,column.range);
     const float mass=column.weight*glm::smoothstep(0.f,.46f,s);
-    for (int i=0; i<kPuffs; ++i) {
+    // Reserve one billow within the original budget at the actual fire.
+    // The rolling particles can be several metres apart at the base of a
+    // large plume. Keep the foot at least a pixel wide across the valley.
+    const float base=(1.03f+.86f*s)*glm::mix(.72f,1.f,far);
+    const float rootRadius=std::hypot(base,column.range*.00134f);
+    const float rootShade=mass*glm::smoothstep(0.f,.068f,column.growth)*(.19f+.35f*far);
+    const auto root=column.origin+glm::dvec3(0.,.09f*base,0.);
+    if (rootShade>=.002f && glm::distance(root,eye)>=.9f*rootRadius)
+        out.push_back({root,{},0.f,1.f,2.f*rootRadius,0.f,rootShade,fx::Kind::Plume,start+.37f*std::sin(gust)});
+    for (int i=0; i<kPuffs-1; ++i) {
         const auto phase=rng.uniform(0.f,62.f);
-        const double t=cycle+double(i)/kPuffs;
+        const double t=cycle+double(i)/(kPuffs-1);
         const float age=float(t-std::floor(t));
-        // Open the column from the ground up. A spent blast detaches
-        // from the ground and continues rising while the soot dissipates.
-        const float fraction=age*(.1f+.9f*age);
+        // Stretch the upper billows as the soot dissipates. Translating
+        // the entire column made a fading bomb hover hundreds of metres up.
+        const float fraction=age*(.025f+.975f*age);
         const float front=glm::smoothstep(fraction,fraction+.072f,column.growth*1.072f);
-        const float h=height*(fraction+column.lift);
+        const float h=height*fraction*(1.f+column.lift*fraction);
         const float sway=.46f*std::sin(15.f*age-gust)+.3f*std::cos(24.f*age-2.f*gust);
-        const float width=(1.03f+.86f*s+.177f*h)*rng.uniform(.82f,1.22f);
-        const auto shift=downwind*(h*(.126f+.155f*age)+width*rng.uniform(-.24f,.24f))
-                         +across*(width*(sway+rng.uniform(-.29f,.29f)));
+        // The soft edges carry little opacity. Keep the inner parts
+        // overlapping even where a large blast rises fastest.
+        const float spacing=height*(.025f+1.95f*age)*(1.f+2.f*column.lift*fraction)/(kPuffs-1);
+        const float width=std::max(.81f*spacing,(1.03f+.86f*s+.177f*h)*rng.uniform(.82f,1.22f));
+        const float eddy=width*glm::smoothstep(0.f,.18f,age);
+        const auto shift=downwind*(h*(.126f+.155f*age)+eddy*rng.uniform(-.24f,.24f))
+                         +across*(eddy*(sway+rng.uniform(-.29f,.29f)));
         const auto at=column.origin+glm::dvec3(shift.x,.4f+h,shift.y);
         // Keep a narrow, antialiased core when a column is only a few
-        // pixels wide. Leave the nearby foot to the existing smoke particles.
-        const float pixelRadius=column.range*.00158f*glm::smoothstep(0.f,.25f,age);
+        // pixels wide. Thin it near the detailed flame and smoke particles.
+        const float pixelRadius=column.range*.00158f*glm::mix(.42f,1.f,glm::smoothstep(0.f,.25f,age));
         const float radius=std::sqrt(width*width+pixelRadius*pixelRadius);
         if (glm::distance(at,eye)<.9f*radius) continue;
-        const float foot=glm::smoothstep(0.f,.106f,age)*glm::mix(glm::smoothstep(1.3f,7.f,h),1.f,far);
+        const float foot=glm::smoothstep(0.f,.05f,age)*glm::mix(.2f+.8f*glm::smoothstep(.2f,4.f,h),1.f,far);
         const float fade=1.f-glm::smoothstep(.66f,1.f,age);
         const float shade=mass*front*foot*fade*(.58f+.18f*far);
         if (shade<.002f) continue;
