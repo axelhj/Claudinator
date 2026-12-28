@@ -26,6 +26,7 @@ Surface seatCloth(Model m) {
         case Model::Hatchback: return {Material::Cloth,{.13f,.19f,.26f}};
         case Model::Pickup: return {Material::Cloth,{.22f,.2f,.16f}};
         case Model::Sedan: return {Material::Cloth, {0.42f, 0.36f, 0.29f}};
+        case Model::Roadster: return {Material::Cloth,{.46f,.174f,.067f}};
         case Model::Saetta: return {Material::Cloth,{.089f,.036f,.027f}};
         case Model::Coupe: return {Material::Cloth, {0.06f, 0.06f, 0.065f}};
         case Model::Suv: return {Material::Cloth, {0.26f, 0.26f, 0.28f}};
@@ -146,7 +147,7 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
         m.surface = kDash;
         const float z = c.frontBack - 0.25f, top = headroom(s, z) - 0.04f;
         m.box({0.0f, (c.floor + s.belt) * 0.5f, z}, {inner, (s.belt - c.floor) * 0.5f, 0.02f});
-        m.box({0.0f, (s.belt + top) * 0.5f, z}, {hw - kInset - s.tumble - 0.16f, (top - s.belt) * 0.5f, 0.02f});
+        if (!s.openTop) m.box({0.0f, (s.belt + top) * 0.5f, z}, {hw - kInset - s.tumble - 0.16f, (top - s.belt) * 0.5f, 0.02f});
     }
 
                                                                                                
@@ -180,13 +181,14 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
     m.box({0.0f, consoleTop + 0.15f, c.dash - 0.25f}, {0.025f, 0.025f, 0.025f});
     m.surface = kDial;
     for (const float dx : {-0.07f, 0.07f}) m.box({c.seatX + dx, s.belt - 0.04f, c.dash + 0.005f}, {0.05f, 0.035f, 0.006f});
-    m.surface = kScreen;
+    m.surface = s.openTop ? Surface{Material::TrimPaint,{.37f,.126f,.042f}} : kScreen;
     m.box({0.0f, s.belt - 0.1f, c.dash - 0.005f}, {0.1f, 0.06f, 0.006f});
 
                                              
-    const float mz = s.roofFront + 0.08f, my = headroom(s, mz) - 0.02f;
+    const float mz = s.roofFront + 0.08f;
+    const float my = s.openTop ? s.belt+.087f : headroom(s, mz)-.02f;
     m.surface = kDash;
-    m.box({0.0f, my + 0.03f, mz + 0.01f}, {0.01f, 0.03f, 0.01f});
+    m.box({0.0f, my + (s.openTop ? -.06f : .03f), mz + .01f}, {.01f, s.openTop ? .06f : .03f, 0.01f});
     m.box({0.0f, my, mz}, {0.085f, 0.028f, 0.012f});
     m.surface = kChrome;                                 
     m.box({0.0f, my, mz - 0.013f}, {0.078f, 0.022f, 0.002f});

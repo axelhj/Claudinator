@@ -1,5 +1,6 @@
 #include "gen/car.hpp"
 #include "gen/car_design.hpp"
+#include "gen/roadster.hpp"
 #include "gen/freight.hpp"
 #include "gen/motorcycle.hpp"
 #include "mesh.hpp"
@@ -13,6 +14,7 @@ static Shape bodyDimensions(Model m) {
     Shape s{};
     switch (family(m)) {
         case Model::Semi: case Model::FreightTrailer: return freightShape(m);
+        case Model::Roadster: return roadsterShape();
         case Model::Saetta:
             s = {4.59f,1.975f,.353f,2.69f,.25f,.646f,.885f,.888f,1.188f,.22f,-.622f,-1.34f,1.246f};
             s.midEngine=true; s.tumble=.156f;
@@ -59,7 +61,7 @@ static Shape bodyDimensions(Model m) {
 }
 static Shape original(Model m) {
     auto s = bodyDimensions(m);
-    if (m==Model::Semi || m==Model::FreightTrailer) return s;
+    if (s.openTop || m==Model::Semi || m==Model::FreightTrailer) return s;
     if (m == Model::BoxVan) s.roof=2.01f, s.belt=1.337f, s.nose=1.18f, s.boxWiden=.068f, s.boxTop=2.71f;
     else if (m == Model::Van) s.roof=1.84f, s.belt=1.218f, s.nose=1.06f;
     else if (m == Model::Pickup) s.roof = s.belt + .68f;
@@ -166,6 +168,7 @@ CarSpec carSpec(Model m, glm::vec3 paint) {
     switch (family(m)) {
         case Model::Semi: return spec(7300,2940,5100,3.98f,true);
         case Model::FreightTrailer: return spec(6600,1,5100,1.f);
+        case Model::Roadster: return spec(985,242,6800,.69f);
         case Model::Saetta: return spec(1435,525,8000,.635f);
         case Model::Hatchback: return spec(1090,195,6900,.61f);
         case Model::Estate: return spec(1630,352,6200,.78f,true);
@@ -206,6 +209,7 @@ std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom
         rectangle(parts[0], section.halfWidth - 0.065f, section.top-.025f, z);
     }
     for (const float z : {s.blBase + 0.06f, s.roofRear, s.roofFront, s.wsBase - 0.06f}) {
+        if (s.openTop && z<s.roofFront) continue;
         const auto section = sectionAt(s, z);
         rectangle(parts[1], section.halfWidth - 0.18f, section.top - 0.06f, z);
         rectangle(parts[1], section.halfWidth - s.tumble - 0.15f, section.roof - 0.035f, z);
@@ -216,13 +220,13 @@ std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom
                 rectangle(parts[2], (s.width + s.boxWiden) * 0.5f - 0.02f, y, z);
     return parts;
 }
-std::vector<Vertex> carMesh(Model model, int lod) { return isBike(model) ? bike::mesh(model, true) : build(model, lod, true, lod == 0); }
+std::vector<Vertex> carMesh(Model model, int lod) { return isBike(model) ? bike::mesh(model, true, lod < 0) : build(model, lod, true, lod == 0); }
 std::vector<Vertex> car_detail::preview(Model model, int option) {
     return build(model,0,true,true,nullptr,false,option);
 }
 CarParts carParts(Model model, bool interior, bool detailed) {
     CarParts p;
-    if (isBike(model)) { p.body = bike::mesh(model, false); return p; }
+    if (isBike(model)) { p.body = bike::mesh(model, false, detailed); return p; }
     const DoorSplit split{{&p.doors[0], &p.doors[1]}};
     p.body = build(model, 0, false, interior, &split, detailed);
     if (interior && model!=Model::FreightTrailer) {
@@ -335,7 +339,8 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
         m.surface = Surface{Material::TrimPaint, {0.95f, 0.93f, 0.85f}};
         m.box({0.0f, s.roof + 0.13f, z}, {0.34f, 0.08f, 0.08f});
     }
-    if (styled) coachFascia(m,s,model,lod,doors);
+    if (s.openTop) roadsterTrim(m,s,lod,doors,interior);
+    else if (styled) coachFascia(m,s,model,lod,doors);
     else fascia(m,s,model,paint,lod);
     if (lod > 0) {
         m.surface = kRubber;
@@ -345,7 +350,7 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
         return v;
     }
     const auto door = doorSpan(s);
-    const bool chrome = model == Model::Executive || model == Model::Estate;
+    const bool chrome = s.openTop || model == Model::Executive || model == Model::Estate;
     for (int side = 0; side < 2; ++side) {
         const float sign = side ? -1.f : 1.f;
         MeshBuilder panel(doors ? *doors->out[side] : v);

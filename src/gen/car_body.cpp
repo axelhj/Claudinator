@@ -225,6 +225,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
         const bool topGlass = (zm > s.roofFront + .018f && zm < s.wsBase - .018f) || (zm > s.blBase + 0.03f && zm < s.roofRear - 0.03f);
         for (std::size_t j = 0; j < rn; ++j) {
             const Part part = ringParts[j];
+            if (s.openTop && zm>s.blBase && zm<s.wsBase && part>=Part::SideFrame) continue;
             const Surface& sf = part == Part::Under                ? kRubber
                                 : part == Part::Side && sideGlass  ? glass
                                 : part == Part::UpperSideFrame && topGlass && sideGlass ? glass
@@ -262,6 +263,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
             const bool topGlass = (zm > s.roofFront + .018f && zm < s.wsBase - .018f) || (zm > s.blBase + 0.03f && zm < s.roofRear - 0.03f);
             for (std::size_t j = 0; j < rn; ++j) {
                 const Part part = ringParts[j];
+                if (s.openTop && zm>s.blBase && zm<s.wsBase && part>=Part::SideFrame) continue;
                 if (part == Part::Under || (part == Part::Side && sideGlass) || (part == Part::Roof && topGlass) ||
                     (part == Part::UpperSideFrame && topGlass && sideGlass)) continue;
                 const Surface& sf = part == Part::Body ? lining->door : lining->head;
