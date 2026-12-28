@@ -157,6 +157,7 @@ void main() { oColor = texelFetch(uBase, ivec2(gl_FragCoord.xy), 0); }
 #include "vulkan_interiors.hpp"
 #include "vulkan_weather.hpp"
 #include "vulkan_contacts.hpp"
+#include "vulkan_masonry.hpp"
 
 void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load) {
     const ShaderLoader shaders = [&](const std::string& name) -> std::optional<std::string> {
@@ -306,4 +307,5 @@ void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load
     checkWindowInteriors(context, load);
     checkWeatherSurfaces(context, load);
     checkContactShade(context, load);
+    checkMasonryBake(context, load);
 }

@@ -80,6 +80,8 @@ ivec2 bond(vec2 p, int cols, int rows, out vec2 local) {
 
                                                                                             
                                                                                            
+#include "bake_masonry.glsl"
+
 void cloth(inout Surface s, vec2 p) {
     float fold = 1.0 - abs(2.0 * noise(p + vec2(0.0, 0.03 * fbm(p, 8, 381)), ivec2(4, 36), 380) - 1.0);
     float many = smoothstep(0.35, 0.75, fbm(p, 4, 385));                            
@@ -148,39 +150,12 @@ Surface material(int id, vec2 p) {
         s.roughness = mix(0.9, 0.38 + 0.13 * patina, tile);
         s.height = 0.004 * tile + 0.001 * patina;
         s.ao = mix(0.68, 1.0, tile);
-    } else if (id == CONCRETE) {
-        float blotch = fbm(p, 4, 40), fine = fbm(p, 128, 50);
-        s.albedo = vec3(0.42, 0.41, 0.39) * (0.8 + 0.3 * blotch) * (0.9 + 0.2 * fine);
-        s.roughness = 0.85;
-        s.height = 0.001 * fine;
+    } else if (id == CONCRETE || id == PAVING) {
+        castConcrete(s, p, id == PAVING);
     } else if (id == BRICK) {
-        vec2 local;
-        ivec2 unit = bond(p, 9, 26, local);                        
-        vec2 size = kMaterialTile / vec2(9, 26);
-        vec2 edge = min(local, size - local);
-        float brick = smoothstep(0.004, 0.007, min(edge.x, edge.y));                         
-        float r = hash(unit, ivec2(9, 26), 60), fine = fbm(p, 128, 70);
-        vec3 face = mix(vec3(0.28, 0.08, 0.045), vec3(0.45, 0.17, 0.09), r);
-        face *= 0.85 + 0.3 * fine;
-        vec3 mortar = vec3(0.42, 0.40, 0.37) * (0.9 + 0.2 * fine);
-        s.albedo = mix(mortar, face, brick);
-        s.roughness = mix(0.95, 0.8, brick);
-        s.height = mix(-0.008, 0.0, brick) + 0.0006 * fine;
-        s.ao = mix(0.65, 1.0, brick);
+        firedBrick(s, p);
     } else if (id == CLAPBOARD) {
-        const int rows = 16;
-        float y = p.y * float(rows) / kMaterialTile;
-        float f = fract(y);                                  
-        float grain = noise(p, ivec2(5, 96), 80);
-        float wear = noise(p, ivec2(7, 6), 82);
-        float board = hash(ivec2(0, int(y)), ivec2(1, rows), 84);
-        float lip = smoothstep(0.0, 0.075, f);
-        float overlap = smoothstep(0.82, 1.0, f);
-        s.albedo = vec3(0.82) * (0.92 + 0.12 * board + 0.07 * grain - 0.1 * wear);
-        s.albedo *= 1.0 - overlap * (0.16 + 0.15 * wear);
-        s.roughness = 0.78 + 0.17 * wear;
-        s.height = 0.017 * lip * (1.0 - f) + 0.0012 * grain;
-        s.ao = 1.0 - 0.42 * overlap;
+        paintedSiding(s, p);
     } else if (id == TRIM_PAINT) {
         float n = noise(p, 64, 90);
         s.albedo = vec3(0.85) * (0.98 + 0.04 * n);
@@ -332,15 +307,6 @@ Surface material(int id, vec2 p) {
         s.roughness = 0.95;
         s.height = 0.0004 * noise(p, 256, 365);
         cloth(s, p);
-    } else if (id == PAVING) {
-                                                                                             
-                                                                                   
-        float brush = noise(p * vec2(1.0, 0.04), ivec2(256, 8), 370);
-        float grit = noise(p, 512, 375), blotch = fbm(p, 8, 380);
-        s.albedo = vec3(0.41, 0.4, 0.38) * (0.86 + 0.2 * blotch) * (0.94 + 0.1 * grit) * (0.97 + 0.06 * brush);
-        s.roughness = 0.9;
-        s.height = 0.0006 * brush + 0.0008 * grit;
-        s.ao = 1.0 - 0.15 * step(0.88, grit);
     } else if (id == KERB) {
                                                     
         float grain = noise(p, 512, 390), coarse = noise(p, 128, 395);
