@@ -1,6 +1,5 @@
 #include "gen/car.hpp"
 #include "renderer_backend.hpp"
-
 #include "app_window.hpp"
 #include "vulkan_context.hpp"
 #include "vulkan_draw.hpp"
@@ -279,7 +278,7 @@ void Renderer::Backend::recordCoverage(VkCommandBuffer commands) {
 
 void Renderer::Backend::drawShadows(VkCommandBuffer commands,
     const std::array<shadow::Cascade, shadow::kCascades>& cascades, const shadow::Sample& view, unsigned refresh) {
-    const auto& [origin, localEye, forward, lens, time] = view;
+    const auto& [origin, localEye, forward, lens, time, terrainTime, terrainExpiry] = view;
     timestamp(commands, Renderer::kGpuShadows, false);
     const auto originCell = grid::cellAt(origin.x, origin.z);
     const glm::ivec2 nearMaskOrigin = coverageOrigin - glm::ivec2(originCell.x, originCell.z);
@@ -339,6 +338,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                     const auto first=uniforms.uTerrainMorph < -1.f ? item.mesh->groundCount() : 0u;
                     const auto end=oldGround ? item.mesh->groundCount() : item.mesh->count();
                     if (first>=end) continue;
+                    if (uniforms.uTerrainMorph>=0.f) shadowSamples[i].trackTerrain(*item.fadeStart+kFadeSeconds);
                     bindings->bindScene(cmd, uniforms);
                     item.mesh->draw(cmd, first, end-first);
                     ++stats.meshes[1 + i];

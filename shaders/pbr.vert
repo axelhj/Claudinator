@@ -38,19 +38,22 @@ layout(location = 5) flat out uint vWindowId;
 layout(location = 6) flat out float vFade;
 layout(location = 8) flat out uint vTransitionId;
 layout(location = 9) out float vPineCover;
+layout(location = 10) out float vTerrainDelta;
 
                                               
 #include "packed_normal.glsl"
 
 void main() {
+    vTerrainDelta = 0.;
     vTransitionId = 0u;
     vWindowId = aWindowId;
     uint aMaterial = aNormalMaterial >> 24;
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     if (aMaterial == 0u) {
         if ((aWindowId >> 28u) == 6u) {
-            if (uTerrainMorph > 0.) {
-                pos.y += (float((aWindowId>>16u)&4095u)-2048.) * (uTerrainMorph/32.);
+            if (uTerrainMorph >= 0.) {
+                vTerrainDelta = (float((aWindowId>>16u)&4095u)-2048.) / 32.;
+                pos.y += vTerrainDelta * uTerrainMorph;
                 vec2 t = (vec2((aWindowId>>8u)&255u,aWindowId&255u)-128.)/127.;
                 vec3 parent = vec3(2.*t.x,1.-dot(t,t),2.*t.y)/(1.+dot(t,t));
                 normal = normalize(mix(normal,parent,uTerrainMorph));

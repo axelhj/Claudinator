@@ -1,4 +1,9 @@
+layout(location = 10) in float vTerrainDelta;
 float sampleCascade(int i, vec3 pos, vec3 n) {
+    // The shadow maps refresh independently. Interpolating the same packed
+    // parent displacement as the vertex shader lets each tap follow the
+    // caster height at that map's timestamp, including the cascade overlap.
+    if (uTerrainMorph >= 0.) pos.y += vTerrainDelta * uTerrainShadowDelta[i];
     vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i]), 1.0)).xyz;
     vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0).xy);
     float lit = 0.0;

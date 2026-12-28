@@ -121,6 +121,47 @@ TEST_CASE("shadow cascades age independently and invalidate on motion or origin 
     CHECK(initial.stale(1, next));
 }
 
+TEST_CASE("terrain receivers follow both cached shadow grids while changing LOD") {
+    constexpr double start=20., duration=.85;
+    std::array<shadow::Sample,shadow::kCascades> maps{};
+    const glm::vec3 fine{915.f,886.f,909.f};
+    // Signed packed offsets with a shared corner, interpolated on the face.
+    const glm::vec3 heightDelta=glm::vec3(-281,0,122)/32.f;
+    const glm::vec3 weights{.5f,.2f,.3f};
+    const float base=glm::dot(fine,weights), displacement=glm::dot(heightDelta,weights);
+    for (bool outgoing:{false,true}) for (int step=0;step<=8;++step) {
+        const double now=start+duration*step/8.;
+        maps[0].terrainTime=now-.021;
+        maps[1].terrainTime=now-duration/8.; // capture interval is shorter than 125 ms
+        glm::vec2 correction{};
+        const auto blend=shadow::terrainMorph(now,start,duration,outgoing,maps,&correction);
+        for (int i=0;i<shadow::kCascades;++i) {
+            const auto prior=shadow::terrainMorph(maps[i].terrainTime,start,duration,outgoing,maps);
+            const float caster=glm::dot(fine+prior*heightDelta,weights);
+            const float receiver=base+blend*displacement+correction[i]*displacement;
+            CHECK(std::abs(caster-receiver)<.0002f);
+        }
+        if (step==4) {
+            CHECK(std::abs(correction.y*displacement)>.5f);
+            CHECK(std::abs(correction.x)<std::abs(correction.y));
+        }
+    }
+}
+
+TEST_CASE("only cascades containing a retiring terrain grid expire with it") {
+    shadow::Sample a{{0,0,0}, {0,2,0}, {0,0,-1}, {kAspect,kFov}, 5., 30.8};
+    auto b=a, next=a;
+    a.trackTerrain(31.1);
+    a.trackTerrain(30.85);
+    a.trackTerrain(31.2);
+    next.time+=.01;
+    next.terrainTime=30.84;
+    CHECK_FALSE(a.stale(1,next));
+    next.terrainTime=30.85;
+    CHECK(a.stale(1,next));
+    CHECK_FALSE(b.stale(1,next));
+}
+
 TEST_CASE("I switches to full night or morning without rewinding the clock") {
     using namespace dayclock;
     for (double start : {0., 60., kDay - .01, kCycle * 7. + 300.}) {

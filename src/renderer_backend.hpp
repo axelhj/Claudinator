@@ -172,14 +172,14 @@ struct Renderer::Backend {
     static constexpr double kFadeSeconds = .85;
     // -1 uses the ordinary cell fade, -2 omits the duplicate coarse ground.
     // Otherwise the finer mesh is drawn once with this parent weight.
-    float terrainMorph(std::uint64_t key, const MeshDraw& item, bool outgoing) const {
+    float terrainMorph(std::uint64_t key, const MeshDraw& item, bool outgoing,
+                       glm::vec2* delta=nullptr) const {
         if (!item.mountain || !item.fadeStart) return -1.f;
         const auto& other = outgoing ? cells : leaving;
         const auto it = other.find(key);
         if (it==other.end() || !it->second.mountain || std::abs(item.lod-it->second.lod)!=1) return -1.f;
         if (item.lod>it->second.lod) return -2.f;
-        const auto progress = float(glm::smoothstep(0.,kFadeSeconds,now-*item.fadeStart));
-        return outgoing ? progress : 1.f-progress;
+        return shadow::terrainMorph(now,*item.fadeStart,kFadeSeconds,outgoing,shadowSamples,delta);
     }
     std::map<std::uint64_t, PlantDraw> plants, leavingPlants;
     struct PlantModel {

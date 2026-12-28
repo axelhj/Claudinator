@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 
 namespace shadow {
 
@@ -76,9 +77,16 @@ struct Sample {
     glm::vec3 eye{}, forward{};
     glm::vec2 lens{};
     double time = -1.0;
+    // The streamer drives terrain morphs on its own clock. Each cascade
+    // tracks only the fades of grids it actually drew. On expiry the fine
+    // grid can disappear, taking the per-vertex correction with it.
+    double terrainTime = 0., terrainExpiry = std::numeric_limits<double>::infinity();
+
+    void trackTerrain(double expiry) { terrainExpiry=std::min(terrainExpiry,expiry); }
 
     bool stale(int level, const Sample& next) const {
-        if (time < 0 || next.time < time || next.time - time >= (level ? .125 : 1.0/30.0) ||
+        if (next.terrainTime >= terrainExpiry || next.terrainTime < terrainTime ||
+            time < 0 || next.time < time || next.time - time >= (level ? .125 : 1.0/30.0) ||
             origin != next.origin || lens != next.lens) return true;
         if (eye == next.eye && forward == next.forward) return false;
         // Bound motion of all slice corners within the shadow scissor margin,
@@ -91,6 +99,20 @@ struct Sample {
         return false;
     }
 };
+
+// Parent weight for the live grid, plus the offset needed to reconstruct
+// its exact position when each cached shadow map was rasterized.
+inline float terrainMorph(double now,double start,double duration,bool outgoing,
+                          const std::array<Sample,kCascades>& maps, glm::vec2* delta=nullptr) {
+    const auto weight=[&](double t) {
+        const auto progress=float(glm::smoothstep(0.,duration,t-start));
+        return outgoing ? progress : 1.f-progress;
+    };
+    const float current=weight(now);
+    if (delta) for (int i=0;i<kCascades;++i)
+        (*delta)[i]=weight(maps[i].terrainTime)-current;
+    return current;
+}
 
 inline std::array<Cascade, kCascades> fitCascades(glm::vec3 pos, glm::vec3 forward, float fovY,
                                                   float aspect) {

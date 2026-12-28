@@ -174,7 +174,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     const auto visible = cull::frustum(viewProj, true);
     const glm::vec2 lens(float(width) / float(height), camera.fovY);
     const auto forward = camera.forward();
-    const shadow::Sample view{origin, localEye, forward, lens, seconds};
+    const shadow::Sample view{origin, localEye, forward, lens, seconds, b.now};
     unsigned refresh = 0;
     auto cascades = b.cachedCascades;
     for (int i=0; i<shadow::kCascades; ++i) {
@@ -266,7 +266,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 const bool fading = distant ? (phase <= 1 && item.samplesFarFade) || item.samplesNearFade : item.fadeStart.has_value();
                 if (alpha && (distant ? phase != 0 && !fading : phase != transitionSide)) continue;
                 const bool pair = !distant && item.fadeStart && b.cells.contains(key) && b.leaving.contains(key);
-                uniforms.uTerrainMorph = pair ? b.terrainMorph(key,item,transitionSide==1) : -1.f;
+                uniforms.uTerrainMorph = pair ? b.terrainMorph(key,item,transitionSide==1,&uniforms.uTerrainShadowDelta) : -1.f;
                 const auto first = !alpha ? (uniforms.uTerrainMorph < -1.f ? item.mesh->groundCount() : 0u)
                     : fading && !pair ? item.mesh->surfaceCount() : item.mesh->translucentOffset();
                 const auto end = backup ? item.mesh->groundCount() : item.mesh->count();
