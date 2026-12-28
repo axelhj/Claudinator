@@ -18,7 +18,53 @@ float viewDistance(float depth) {
     return n * f / (depth * (f - n) + n);
 }
 
+// Render the visible chord of each rolling billow. Age moves noise
+// upwards inside an expanding puff without spinning its lighting normal.
+vec4 plume() {
+    vec2 pixel=fwidth(vUv);
+    float footprint=max(pixel.x,pixel.y);
+    float r2 = dot(vUv,vUv);
+    if (r2>=1.) discard;
+    float here = viewDistance(gl_FragCoord.z);
+    float soft = smoothstep(.93,2.1,here/max(vRadius,1.6));
+    if (soft<=0.) discard;
+    float age=vInfo.y;
+    vec2 flow=1.86*vUv + vec2(vInfo.w,-age*3.6);
+    // Resolve only the eddies large enough to avoid horizon shimmer.
+    float curl=.5, detail=.5;
+    if (footprint<.56) curl=mix(periodicNoise(flow,ivec2(64),37),.5,smoothstep(.22,.56,footprint));
+    if (footprint<.21) {
+        float fine=periodicNoise(2.84*flow+vec2(curl,age*2.7),ivec2(64),41);
+        detail=mix(fine,.5,smoothstep(.073,.21,footprint));
+    }
+    float field=.71-r2+.91*(curl-.5)+.47*(detail-.5);
+    if (field<=0.) discard;
+    float chord=sqrt(field);
+    float scene=viewDistance(texelFetch(uSceneDepth,ivec2(gl_FragCoord.xy),0).r);
+    float path=clamp((scene-here)/vRadius+chord,0.,2.*chord);
+    float body=smoothstep(.01,.38,field)*(1.-smoothstep(.53,1.,r2));
+    float density=path*body*vInfo.z*soft*(.82+.36*detail);
+    // Dilution in the upper column and a faint silver edge on the sunlit
+    // side keep overlapping smoke black at the core with softer edges.
+    vec3 n=normalize(uRight*vUv.x+uUp*vUv.y-normalize(vWorldPos)*chord);
+    float edge=max(0.,dot(n,kSunDir))*(1.-.84*body)*(1.-.72*uWeather.z);
+    vec3 soot=vec3(.016+.035*age+.027*curl+.123*edge)*vec3(1.,.98,.96);
+    float distanceToEye=length(vWorldPos);
+    // Match the rain curtain over the terrain. A storm hides the base
+    // of a column sooner than the billows that have climbed above it.
+    float storm=max(uWeather.y,uWeather.w);
+    float veil=storm*(1.-smoothstep(1200.,3300.,uCameraPos.y+vWorldPos.y*.5));
+    float haze=1.-exp(-distanceToEye*(.000025+.00016*veil));
+    vec3 lit=mix(soot,vec3(.29,.335,.384),haze*(.63+.2*veil));
+    float alpha=(1.-exp(-density))*(1.-haze*(.56+.32*veil));
+    return vec4(nightLight(lit)*alpha,alpha);
+}
+
 void main() {
+    if (vInfo.x==5.) {
+        fragColor=plume();
+        return;
+    }
     bool rising = vInfo.x == 1.;
     if (vInfo.x > 3.5 || rising) {
         vec2 uv=vUv;

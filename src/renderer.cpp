@@ -369,9 +369,9 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
            b.timestamp(commands, Renderer::kGpuOverlay, false);
            b.drawAlphaComposite(commands);
            b.drawOcean(commands, viewProj, localEye, {origin.x, origin.z}, seconds, cloudSeconds);
-           b.drawEffects(commands, effectsViewProj, right, up, far, false);
+           b.drawEffects(commands, effectsViewProj, right, up, localEye, far, false);
            b.drawClouds(commands, glm::inverse(viewProj), localEye);
-           b.drawEffects(commands, effectsViewProj, right, up, far, true);
+           b.drawEffects(commands, effectsViewProj, right, up, localEye, far, true);
            b.drawPrecipitation(commands, effectsViewProj, right, up, origin + glm::dvec3(localEye), cloudSeconds);
            b.timestamp(commands, Renderer::kGpuOverlay, true);
        },

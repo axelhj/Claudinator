@@ -13,7 +13,7 @@
 
 namespace fx {
 
-enum class Kind : std::uint8_t { Smoke, Fire, Impact, Glass, Jet };
+enum class Kind : std::uint8_t { Smoke, Fire, Impact, Glass, Jet, Plume };
 
 struct Particle {
     glm::dvec3 pos{0.0};

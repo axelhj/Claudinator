@@ -86,6 +86,8 @@ void Play::updateAirWeapons(float dt) {
                 const double water=island.inlandWaterLevel(at).value_or(0.);
                 if (hit.y<=water+.02 && island.ground(at)<water) {
                     particles_.impact(hit,{0,1,0});
+                    // A water strike carries the report but leaves no soot column.
+                    detonations_.push_back({hit,round.weapon==weapons::AirWeapon::Bomb});
                 } else if (round.weapon==weapons::AirWeapon::Bomb) {
                     planes_.blast(point-dir*.06f,kBlastReach,body);
                     battleImpact(at,true,true);

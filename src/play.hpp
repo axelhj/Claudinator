@@ -13,6 +13,8 @@
                  
 #pragma once
 #include "fire.hpp"
+#include "detonation.hpp"
+#include "smoke.hpp"
 
 #include "anim/animator.hpp"
 #include "boarding.hpp"
@@ -45,6 +47,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <ranges>
 #include <unordered_map>
 #include <vector>
 
@@ -74,7 +77,21 @@ public:
     bool atTicketMachine() const;
     bool toggleInterior();
     fire::Scene& fires() { return fires_; }
-    void battleImpact(glm::dvec2 at,bool bomb,bool direct);
+    struct PreparedBlast {
+        struct Site {
+            grid::CellCoord cell;
+            std::vector<gen::Placement> buildings;
+            std::vector<fire::Trunk> trees;
+        };
+        glm::dvec2 at{};
+        double height=0.;
+        glm::vec2 slope{};
+        std::vector<Site> sites;
+    };
+    static PreparedBlast prepareBlast(const town::Plan& plan,glm::dvec2 at);
+    void battleImpact(glm::dvec2 at,bool bomb,bool direct,bool effects=true,const PreparedBlast* prepared=nullptr);
+    void reportBlast(glm::dvec3 at,bool heavy);
+    std::vector<smoke::Source> smokeSources() const;
     void stageFire(double elapsed,glm::dvec3 focus);
     const gen::InteriorPlan* interior() const { return interior_ ? &interior_->plan : nullptr; }
     bool insideBuilding() const;
@@ -88,6 +105,7 @@ public:
                                                                          
     void populate(const Camera& camera, float aspect, float dt, bool loading = false);
     void debugFlight(const Camera& camera, float dt);
+    void spectatorFires(glm::dvec3 eye,float dt) { debugEye_=eye; updateFires(dt,true); }
     void landFromDebugFlight(const Camera& camera, bool resumeMission = false);
                                                                
     void toggleHolster() { equipped_ = !equipped_; }
@@ -184,9 +202,9 @@ public:
                                                
     const std::vector<fx::Particle>& particles() const { return particles_.all(); }
     static constexpr float kBlastReach = 9.0f;                                               
-    static constexpr glm::vec2 kWind{1.6f, 0.7f};                              
-                                                                     
-    const std::vector<glm::dvec3>& blasts() const { return blasts_; }
+    static constexpr auto kWind=smoke::kWind;
+    const std::vector<blast::Event>& detonations() const { return detonations_; }
+    auto blasts() const { return detonations_ | std::views::transform([](const auto& e){return e.at;}); }
     int blownUp() const { return blownUp_; }
                                                                
     std::vector<phys::BushBend> bends() const {
@@ -245,7 +263,7 @@ private:
     void refreshPosts(Cell& cell);
     void loadCombustibles(Cell& cell,gen::CellColliders& colliders);
     std::uint64_t fireRevision_=0;
-    void updateFires(std::vector<fx::Source>& sources, float dt, bool spectator=false);
+    void updateFires(float dt, bool spectator=false);
     void igniteNear(glm::dvec3 point, float radius, bool blast = false);
     void closeInterior();
     void rebuildInterior(int floor);
@@ -267,7 +285,7 @@ private:
     void updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt);
     void rocketBurst(glm::vec3 at);
     void incendiaryBurst(glm::dvec3 at);
-    void blastWave(glm::dvec3 centre);
+    void blastWave(glm::dvec3 centre,bool heavy=false);
     void updateHealth(float dt);
     void updateFireDamage(const std::vector<fx::Source>& fires, float dt);
     void stepPlayer(const phys::PlayerInput& input);
@@ -312,7 +330,9 @@ private:
     phys::Fences fences_{world_};
     phys::Bushes bushes_;
     fx::Particles particles_;
-    std::vector<glm::dvec3> blasts_;
+    std::vector<blast::Event> detonations_;
+    std::vector<blast::Plume> plumes_;
+    std::vector<smoke::Source> mobileSmoke_;
     int blownUp_ = 0;
     glm::vec3 focus_{0.0f};                                 
     traffic::Traffic traffic_;
@@ -355,7 +375,7 @@ private:
     std::vector<Rocket> rockets_;
     struct AirShot { weapons::AirRound flight; JPH::BodyID source; };
     std::vector<AirShot> airShots_;
-    struct FirePatch { glm::dvec3 at; double end; };
+    struct FirePatch { glm::dvec3 at; double start,end; };
     std::vector<FirePatch> firePatches_;
     float missileCooldown_ = 0, cannonCooldown_ = 0;
     bool leftRail_ = true;

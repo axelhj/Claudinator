@@ -238,7 +238,7 @@ struct Renderer::Backend {
     void initEffects(const ShaderLoader& load);
     void updateEffects(const Camera& camera, double seconds);
     void drawEffects(VkCommandBuffer commands, const glm::mat4& viewProj,
-                     glm::vec3 right, glm::vec3 up, float far, bool drawParticles);
+                     glm::vec3 right, glm::vec3 up, glm::vec3 eye, float far, bool drawParticles);
     std::unique_ptr<vk::GraphicsPipeline> plantPipeline, skyPipeline;
     std::deque<PendingCell> pending;
     gen::TreeLook treeLook{};

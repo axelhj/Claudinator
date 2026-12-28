@@ -99,7 +99,8 @@ void Renderer::Backend::updateEffects(const Camera& camera, double seconds) {
         const auto& particle = particles[i];
         vertices.push_back({{glm::vec3(particle.pos - eye), particle.size},
                             {float(particle.kind), particle.fade(), particle.shade,
-                             (particle.kind == fx::Kind::Jet || particle.kind == fx::Kind::Fire || particle.kind == fx::Kind::Smoke) ? particle.phase : float(i % 97) * 0.37f}});
+                             (particle.kind == fx::Kind::Impact || particle.kind == fx::Kind::Glass)
+                                 ? float(i % 97) * 0.37f : particle.phase}});
     }
     particleCount = static_cast<std::uint32_t>(sorted.size());
     if (vertices.empty()) return;
@@ -110,10 +111,11 @@ void Renderer::Backend::updateEffects(const Camera& camera, double seconds) {
 }
 
 void Renderer::Backend::drawEffects(VkCommandBuffer commands, const glm::mat4& viewProj,
-                                    glm::vec3 right, glm::vec3 up, float far, bool drawParticles) {
+                                    glm::vec3 right, glm::vec3 up, glm::vec3 eye, float far, bool drawParticles) {
     if (drawParticles ? !particleCount : !markerVertices) return;
     vk::DrawUniforms uniforms{};
     uniforms.uViewProj = viewProj;
+    uniforms.uCameraPos = eye;
     uniforms.uRight = right;
     uniforms.uUp = up;
     uniforms.uNearFar = {Camera::kNear, far};

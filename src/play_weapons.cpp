@@ -149,9 +149,10 @@ void Play::rocketBurst(glm::vec3 at) {
     blastWave(at);
 }
 
-void Play::blastWave(glm::dvec3 centre) {
+void Play::blastWave(glm::dvec3 centre,bool heavy) {
+    reportBlast(centre,heavy);
+    if ((debugEye_ || player_) && glm::distance(centre,debugEye_.value_or(focus_))>=1250.) return;
     particles_.burst(centre);
-    blasts_.push_back(centre);
     const auto at=glm::vec3(centre);
     if (crowd_) crowd_->blast(at, kBlastReach);
     std::vector<phys::Vehicle*> vs;

@@ -1,9 +1,11 @@
 #include "play.hpp"
 #include "road_surface.hpp"
+
 #include <glm/gtc/matrix_transform.hpp>
 #include <algorithm>
 #include <cmath>
 #include <utility>
+
 using grid::key;
 
 Play::Play(const town::Plan& plan, const People* people)
@@ -225,16 +227,11 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             hurtPlayer(1.0f);
             igniteNear(*crash,6.f,true);
             particles_.burst(*crash);
-            blasts_.push_back(*crash);
+            reportBlast(*crash,false);
         }
         kicks_.apply(world_, dt);
         cars_.hurt(kicks_.crashes(), dt);
-        std::vector<fx::Source> fires;
-        cars_.fires(fires);
-        traffic_.fires(fires);
-        planes_.fires(fires);
-        if (crowd_) crowd_->fires(fires);
-        updateFires(fires,dt);
+        updateFires(dt);
         explosions();
         updateBoarding(dt);
         updateDoll(dt);

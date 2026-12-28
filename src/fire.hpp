@@ -28,13 +28,15 @@ struct Building {
     void sources(std::vector<fx::Source>& out, double now) const;
 };
 
-Building ignite(const gen::Placement& p, grid::CellCoord cell, glm::dvec3 at, double now);
+Building ignite(const gen::Placement& p, grid::CellCoord cell, glm::dvec3 at, double now, bool findWindows=true);
 
 struct Tree {
     grid::CellCoord cell;
     Trunk trunk;
     glm::dvec3 at() const;
 };
+
+inline constexpr double kSnagAge=75., kEmberLife=190.;
 
 struct Ember {
     Tree tree;

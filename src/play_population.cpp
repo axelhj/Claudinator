@@ -59,9 +59,7 @@ void Play::debugFlight(const Camera& camera, float dt) {
     const auto eye = camera.precisePosition();
     const glm::dvec2 at(eye.x, eye.z);
     streamColliders(at, true);
-    debugEye_=eye;
-    std::vector<fx::Source> fires;
-    updateFires(fires,dt,true);
+    spectatorFires(eye,dt);
     if (!loaded(at)) return;
     updateGraphs(at);
 
@@ -88,6 +86,8 @@ void Play::debugFlight(const Camera& camera, float dt) {
         cars_.afterStep();
     }
     kicks_.apply(world_, dt);
+    cars_.hurt(kicks_.crashes(),dt);
+    explosions();
     cars_.update(focus);
     populateAround(focus, SpawnView(camera, 1.0f, SpawnView::Mode::DebugFlight), dt);
 }

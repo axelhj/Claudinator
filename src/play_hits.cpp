@@ -55,7 +55,7 @@ void Play::explosions() {
     for (const Cars::Blast& b : cars_.takeBlasts()) {
         igniteNear(b.at,3.f,true);
         particles_.burst(glm::dvec3(b.at));
-        blasts_.push_back(b.at);
+        reportBlast(b.at,false);
         if (!player_) continue;
         if (b.driven) {
             clearBoarding();

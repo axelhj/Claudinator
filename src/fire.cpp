@@ -54,7 +54,7 @@ template<class Fn> void nearby(glm::dvec3 at,double r,Fn visit) {
 
 glm::dvec3 Building::world(glm::vec3 q) const { return origin+glm::dvec3(rotate(front,q)); }
 
-Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,double now) {
+Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,double now,bool findWindows) {
     Building b{};
     b.start=now;
     b.cell=cell;
@@ -81,7 +81,7 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
     if (s.house) { s.bottom=-20; b.nextFloor=s.top=200; }
     b.extent=s.house ? 200.f : 11.f;
     s.radius=2.8f;
-    windows(b,p);
+    if (findWindows) windows(b,p);
     return b;
 }
 
@@ -238,7 +238,7 @@ void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,fl
     }
     const bool ruin=inside && destructive;
     if (!touched || (!ruin && old)) return;
-    auto b=ignite(p,cell,{origin.x+contact.x,p.base+1.5,origin.y+contact.y},now_);
+    auto b=ignite(p,cell,{origin.x+contact.x,p.base+1.5,origin.y+contact.y},now_,!ruin);
     if (ruin) {
         b.view.stage=Stage::Rubble;
         std::erase_if(buildings_,[&](const auto& a){return a.cell==cell && a.view.seed==p.seed;});
@@ -358,7 +358,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         const auto e=embers_[i]; // Spread may grow the vector.
         const auto age=now_-e.start;
         if (age>=7. && e.next<1) { embers_[i].next=1; spread(e,2.,false); }
-        if (age>=75. && e.next<2) {
+        if (age>=kSnagAge && e.next<2) {
             embers_[i].next=2;
             edit(e.tree.cell).trees.push_back(e.tree.trunk);
         }
@@ -368,7 +368,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         }
         auto at=e.tree.at();
         if (out.size()>=26 || glm::distance(at,focus)>320.) continue;
-        if (age<75.) {
+        if (age<kSnagAge) {
             const double climb=std::clamp(age*.09,0.,1.);
             const double h=e.tree.trunk.tip()*.68*climb;
             out.push_back({at+glm::dvec3(0.,.26,0.),{},.46f,.95f});
@@ -377,8 +377,8 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
                 const double a=e.tree.trunk.base.x+age*.7,r=.65*e.tree.trunk.crown;
                 out.push_back({at+glm::dvec3(r*std::sin(a),h*.82,r*std::cos(a)),{},.68f,.96f});
             }
-        } else if (summer && age<190.) {
-            const double d=std::min(3.,(age-75.)/35.);
+        } else if (summer && age<kEmberLife) {
+            const double d=std::min(3.,(age-kSnagAge)/35.);
             for (int j=0;j<3;++j) {
                 const double angle=.49*at.x+2.0944*j+.09*std::sin(age*.36+j);
                 auto patch=at+glm::dvec3(d*std::sin(angle),.05,d*std::cos(angle));
@@ -392,7 +392,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
             }
         }
     }
-    std::erase_if(embers_,[&](auto& e){ return now_-e.start>=190.; });
+    std::erase_if(embers_,[&](auto& e){ return now_-e.start>=kEmberLife; });
     if (count && embers_.empty()) std::erase_if(groves_,[](auto& g){ return !g.second.loaded; });
 }
 }
