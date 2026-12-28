@@ -19,6 +19,7 @@ layout(location = 0) in vec3 vWorldPos;
 layout(location = 1) in vec3 vNormal;
 layout(location = 2) in vec2 vUv;
 layout(location = 3) in vec3 vColor;
+layout(location = 9) in float vPineCover;
 #ifdef PBR_TREE_ATLAS
 const uint vMaterial = kImpostorMaterial;
 #else

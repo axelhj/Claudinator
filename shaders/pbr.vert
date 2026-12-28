@@ -37,6 +37,7 @@ layout(location = 4) flat out uint vMaterial;
 layout(location = 5) flat out uint vWindowId;
 layout(location = 6) flat out float vFade;
 layout(location = 8) flat out uint vTransitionId;
+layout(location = 9) out float vPineCover;
 
                                               
 #include "packed_normal.glsl"
@@ -104,6 +105,7 @@ void main() {
             vec2 shift=-uFacing.xz/uFacing.y*(1.68*radius);
             vTransitionId=0x80000002u; // Reserved even ID for projected shadows.
             vUv=vec2(radius,blend);
+            vPineCover=0.;
             vColor=vec3(shift,strength*uFadeRange.y);
             // Project the two cylinders separately. A sphere around their
             // union wastes most fragments at low viewing angles.
@@ -239,6 +241,11 @@ void main() {
     vWorldPos = (uModel * vec4(pos, 1.0)).xyz + uOffset;
     vNormal = normalize(mat3(uModel) * normal);
     vUv = aUv;
+    // See tintGroundCover. Terrain UVs carry fine slope plus the sampled
+    // conifer density. Separate them here to preserve both across triangles.
+    float pine = aMaterial == 0u ? floor(aUv.x * .5) : 0.;
+    vUv.x -= pine * 2.;
+    vPineCover = pine / 32.;
     vColor = uTintCarPaintOnly && aMaterial != 19u ? color : color * uTint;
     vMaterial = aMaterial;
     gl_Position = uViewProj * vec4(vWorldPos, 1.0);

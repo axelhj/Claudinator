@@ -1,4 +1,5 @@
 #include "gen/cell.hpp"
+#include "gen/forest.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "shared_plan.hpp"
@@ -227,5 +228,47 @@ TEST_CASE("buildings stand on level pads on dry, gentle ground") {
                                                                     
         const glm::dvec2 sea = island.beachDir() * (terrain::kBeachInland + 300.0);
         CHECK(planCell(plan, grid::cellAt(sea.x, sea.y)).empty());
+    }
+}
+
+TEST_CASE("forest floor follows the local stands and carries fine slope across cell seams" * doctest::test_suite("full")) {
+    const auto& plan = plan42();
+    int matched[2]{}, sampled[2]{};
+    for (bool upland : {false,true}) {
+        const auto centre = upland ? plan.island().mainCentre() : grid::kTownCentre;
+        for (int j=-28; j<=28 && sampled[upland]<8; ++j) for (int i=-28; i<=28 && sampled[upland]<8; ++i) {
+            const auto c = grid::cellAt(centre.x+i*(upland ? 1100. : 260.), centre.y+j*(upland ? 1100. : 260.));
+            const auto p = grid::cellOrigin(c) + glm::dvec2(0,128);
+            const auto h = plan.island().ground(p);
+            if (upland ? (h<180. || h>500.) : (h<4. || h>65.)) continue;
+            const auto density = canopyCoverage(plan,p);
+            if (density < .56f || plan.metro().district(p) != town::District::Rural || plan.region(p).hood >= 0) continue;
+            const auto sample = [&](grid::CellCoord cell, float x) {
+                std::vector<Vertex> ground{{{x,float(h),128},{0,1,0},{.137f,0},glm::vec3(1),std::uint32_t(Material::Ground)}};
+                tintGroundCover(ground,plan,cell);
+                return ground.front().uv;
+            };
+            const auto uv = sample(c,0);
+            CHECK(uv == sample({c.x-1,c.z},float(grid::kCellSize)));
+            CHECK(std::fmod(uv.x,2.f) == doctest::Approx(.137f).epsilon(.0001));
+            CHECK(-uv.y == doctest::Approx(density));
+            const bool conifer = uv.x > 1.f;
+            CHECK(std::abs(std::floor(uv.x*.5f)/32.f - (conifer ? density : 0.f)) < .016f);
+            if (conifer != upland) continue;
+            std::vector<Plant> trees;
+            addForest(trees,plan,c,1);
+            int total = 0, same = 0;
+            for (const auto& t : trees) {
+                if (!hasImpostor(t.model) || glm::length(glm::vec2(t.pos.x,t.pos.z-128.f))>20.f) continue;
+                ++total;
+                same += pine(t.model)==conifer;
+            }
+            if (total < 3) continue;
+            MESSAGE("floor at ",p.x,",",h,",",p.y," pine=",conifer," canopy=",density," match=",same,"/",total);
+            ++sampled[upland];
+            matched[upland] += 2*same > total;
+        }
+        CHECK(sampled[upland] >= 5);
+        CHECK(matched[upland]*3 >= sampled[upland]*2);
     }
 }

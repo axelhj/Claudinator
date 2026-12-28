@@ -170,11 +170,16 @@ void tintGroundCover(std::vector<Vertex>& vertices, const town::Plan& plan, grid
         heath = heath || plan.land(origin + f * grid::kCellSize).cultivation < 1.0;
     constexpr int quads = 8, side = quads + 1;
     constexpr double pitch = grid::kCellSize / quads;
-    std::array<float, side * side> cover;
-    cover.fill(-1.0f);
+    Stands stands;
+    std::array<glm::vec2, side * side> cover;
+    cover.fill(glm::vec2(-1.f));
     const auto sample = [&](int x, int z) {
-        float& c = cover[std::size_t(z * side + x)];
-        if (c < 0.0f) c = canopyCoverage(plan, origin + glm::dvec2(x, z) * pitch);
+        auto& c = cover[std::size_t(z * side + x)];
+        if (c.x < 0.f) {
+            const auto p = origin + glm::dvec2(x, z) * pitch;
+            c.x = canopyCoverage(plan, p);
+            c.y = c.x > 0.f && isPineModel(standAt(stands, plan, p).lead) ? c.x : 0.f;
+        }
         return c;
     };
     const auto climate = regionalTint(plan,origin+grid::kCellSize*.5);
@@ -204,9 +209,13 @@ void tintGroundCover(std::vector<Vertex>& vertices, const town::Plan& plan, grid
         const glm::vec2 onGrid = glm::clamp(glm::vec2(local / pitch), glm::vec2(0.0f), glm::vec2(quads));
         const glm::ivec2 lo = glm::min(glm::ivec2(onGrid), glm::ivec2(quads - 1));
         const glm::vec2 f = onGrid - glm::vec2(lo);
-        const float a = glm::mix(sample(lo.x, lo.y), sample(lo.x + 1, lo.y), f.x);
-        const float b = glm::mix(sample(lo.x, lo.y + 1), sample(lo.x + 1, lo.y + 1), f.x);
-        v.uv.y = -glm::mix(a, b, f.y);
+        const auto a = glm::mix(sample(lo.x, lo.y), sample(lo.x + 1, lo.y), f.x);
+        const auto b = glm::mix(sample(lo.x, lo.y + 1), sample(lo.x + 1, lo.y + 1), f.x);
+        const auto canopy = glm::mix(a, b, f.y);
+        v.uv.y = -canopy.x;
+        // Fine slope occupies [0,1]. Pack pine density in steps of 2 so
+        // pbr.vert can separate the two before raster interpolation.
+        v.uv.x += 2.f * std::round(32.f * canopy.y);
     }
 }
 
