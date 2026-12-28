@@ -1,5 +1,6 @@
 #include "gen/trails.hpp"
 #include "gen/grass.hpp"
+#include "gen/field_mesh.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/grass_style.hpp"
 #include "terrain_outer.hpp"
@@ -22,7 +23,8 @@ static_assert(int(grid::kCellSize / kGrassPitch + 0.5) == 320);
 }              
 
 void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell,
-              const std::vector<const town::Road*>& roads, const std::vector<Placement>& buildings) {
+              const std::vector<const town::Road*>& roads, const std::vector<Placement>& buildings,
+              const std::vector<CropField>* planted) {
     const terrain::Island& island = plan.island();
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const int tiles = cellTerrainQuads(island, cell, 0);
@@ -74,10 +76,6 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 })) m |= 4;
             if (city.parkPlot(p) || (trail && trail->coverage(p) > .48f)) { m |= 8; continue; }
             if (plan.metro().district(p) != town::District::Rural || plan.region(p).hood >= 0) m |= 16;
-            if (!plan.farmland(p, false)) continue;
-            const town::Farm f = plan.farmAt(p);
-            const auto field = f.fieldOf(p);
-            if (town::cropOf(f, field) != town::Crop::Pasture && f.contains(field, p)) m = 0;
         }
 
     // Include neighbouring yards crossing a cell seam. Bin once so each
@@ -85,6 +83,25 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     struct Yard { const Placement* placement; bool mown; };
     constexpr int bins = 16;
     constexpr float width = float(grid::kCellSize / bins);
+    // A proposed field can shrink or vanish near roads, ponds and houses.
+    // Only the final footprints replace grass, including ploughed ground.
+    std::vector<CropField> localFields;
+    if (!planted) {
+        forEachField(plan,cell,[&](const CropField& field) { localFields.push_back(field); });
+        planted=&localFields;
+    }
+    std::array<std::vector<const CropField*>, bins * bins> crops;
+    for (const auto& field : *planted) {
+        glm::dvec2 lo(grid::kCellSize), hi(0.);
+        for (const auto p : field.poly) {
+            lo=glm::min(lo,p-origin);
+            hi=glm::max(hi,p-origin);
+        }
+        const auto first=glm::clamp(glm::ivec2(lo/double(width)),glm::ivec2(0),glm::ivec2(bins-1));
+        const auto last=glm::clamp(glm::ivec2(hi/double(width)),glm::ivec2(0),glm::ivec2(bins-1));
+        for (int j=first.y; j<=last.y; ++j) for (int i=first.x; i<=last.x; ++i)
+            crops[std::size_t(j*bins+i)].push_back(&field);
+    }
     std::array<std::vector<Yard>, bins * bins> yards;
     for (const auto& b : buildings) {
         const auto half = glm::max(glm::abs(b.lot.min),glm::abs(b.lot.max));
@@ -115,6 +132,10 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             Rng r(rng::hash(seed, 0x6A55, base.x + i, base.y + j));
             const glm::dvec2 q = local + glm::dvec2(r.uniform(-0.4f, 0.4f), r.uniform(-0.4f, 0.4f)) * kGrassPitch;
             const glm::dvec2 p = origin + q;
+            const auto bin = std::size_t((j / (n/bins))*bins + i / (n/bins));
+            if (std::any_of(crops[bin].begin(),crops[bin].end(),[&](const auto* field) {
+                return town::insideParcel(field->poly,p);
+            })) continue;
             if (onTrail(trail, p, 1.95)) continue;
             const auto* pond = nearPond ? island.ponds().at(p, 3.8) : nullptr;
             if (pond && pond->bank(p) < .7) continue;
@@ -143,7 +164,6 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             }
             const glm::vec2 f(q);
             bool inside = false, lawn = false;
-            const auto bin = std::size_t((j / (n/bins))*bins + i / (n/bins));
             for (const auto& yard : yards[bin]) {
                 const auto& b = *yard.placement;
                 const glm::vec2 d = f - b.centre, right(b.forward.y, -b.forward.x);
@@ -171,7 +191,8 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                          0.7f * slope + r.uniform(-0.15f, 0.15f), 0.0f, 1.0f);
             const bool pitch = trail && trail->onPitch(p, 2.);
             const auto style = grassStyle(pitch || lawn, m & 8, (m & 22) != 0 || y > 670.f, dry, damp);
-            if (!r.chance(grassCoverage(style, .23f * clumps + .12f * float(patch) - worn))) continue;
+            const bool meadowInterior = m == 1 && y < 670.f && !lawn && !pond && !river;
+            if (!r.chance(grassCoverage(style, .23f * clumps + .12f * float(patch) - worn, meadowInterior))) continue;
             const bool stripe = pitch && (int(std::floor(glm::dot(p - *trail->pitch, trail->along) / 4.)) & 1);
             out.push_back(grassPlant(style, r, {f.x, y, f.y}, clumps, stripe));
         }

@@ -379,10 +379,11 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
             return t.model <= Model::PalmettoB && (onTrail(park, p, 2.45) || park->onPitch(p, 6.));
         });
     }
-    if (lod == 0) {
-        addGrass(c.out, plan, cell, c.roads, nearby);
+    if (lod < 2) {
+        std::vector<CropField> planted;
+        addCropPlants(c.out, plan, cell, c.roads, lod == 0 ? &planted : nullptr);
+        if (lod == 0) addGrass(c.out, plan, cell, c.roads, nearby, &planted);
     }
-    if (lod < 2) addCropPlants(c.out, plan, cell, c.roads);
     return packPlants(std::move(c.out));
 }
 

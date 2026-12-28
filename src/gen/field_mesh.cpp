@@ -231,10 +231,11 @@ void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
 }
 
 void addCropPlants(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell,
-                   const std::vector<const town::Road*>& roads) {
+                   const std::vector<const town::Road*>& roads, std::vector<CropField>* planted) {
     const P2 o = grid::cellOrigin(cell);
     std::optional<TerrainGrid> tg;
     forEachField(plan, cell, [&](const CropField& fl) {
+        if (planted) planted->push_back(fl);
         if (fl.crop == town::Crop::Ploughed || fl.crop == town::Crop::Pasture) return;
         if (!tg) tg.emplace(plan.island(), o, 0);
         const bool greens = fl.crop == town::Crop::Greens;

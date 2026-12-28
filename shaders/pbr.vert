@@ -199,8 +199,10 @@ void main() {
         }
         // Preserve the planted yaw and every strand's XZ, including during fade.
         if (grassCard) {
-            vec2 band = uPlantVisibility.y > 0. ? uPlantVisibility : vec2(32.,49.);
-            float fade = 1. - smoothstep(band.x,band.y,length((uEye-iPosYaw.xyz-uOffset).xz));
+            // The planted middle layer persists across open fields. Once
+            // both side layers have sunk, the draw omits their indices.
+            vec2 band = aPos.z == 0. && uPlantVisibility.y > 0. ? uPlantVisibility : vec2(32.,49.);
+            float fade = 1. - smoothstep(band.x,band.y,length(uEye-iPosYaw.xyz-uOffset));
             pos.y *= scale * (1. - smoothstep(.08,.86,uWeather.x)) * fade;
             scale = 1.;
         }

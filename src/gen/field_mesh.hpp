@@ -42,6 +42,7 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
                                                                                         
                                                 
 void addCropPlants(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell,
-                   const std::vector<const town::Road*>& roads);
+                   const std::vector<const town::Road*>& roads,
+                   std::vector<CropField>* planted = nullptr);
 
 }                  

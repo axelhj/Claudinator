@@ -1,4 +1,6 @@
 #include "gen/cell.hpp"
+#include "gen/grass.hpp"
+#include "gen/grass_style.hpp"
 #include "gen/plants.hpp"
 #include "plan.hpp"
 #include "vertex_pack.hpp"
@@ -92,4 +94,25 @@ TEST_CASE("cell indices separate opaque, binary-cutout and translucent triangles
     const std::size_t source[] = {18, 15, 21, 3, 9, 12, 0, 6};
     for (std::size_t i = 0; i < cell.indices.size(); ++i)
         CHECK(std::memcmp(&cell.vertices[cell.indices[i]], &flat[source[i / 3] + i % 3], sizeof(PackedVertex)) == 0);
+}
+
+TEST_CASE("grass range retains the original rooted middle layer over long stretches") {
+    for (const auto style : {gen::GrassStyle::Medium, gen::GrassStyle::Tall, gen::GrassStyle::Dry}) {
+        CHECK(gen::grassCoverage(style, -.48f, true) >= .95f);
+        CHECK(gen::grassCoverage(style, -.48f, false) < .8f);
+    }
+    for (const auto model : {gen::Model::GrassA, gen::Model::GrassB}) {
+        const auto mesh = pack::indexedCell(gen::plantMesh(model,0));
+        const auto near = gen::grassIndices(0), mid = gen::grassIndices(gen::kGrassFar);
+        REQUIRE(near.count == mesh.indices.size());
+        REQUIRE(mid.count * 3 == near.count);
+        for (auto k=near.first; k<near.first+near.count; ++k) {
+            const auto& card=mesh.vertices[mesh.indices[k]];
+            CHECK((card.windowId & 15u) == 11u);
+            CHECK((card.pos.z == 0.f) == (k >= mid.first && k < mid.first+mid.count));
+        }
+        CHECK(gen::kGrassCentreFade.x > gen::kGrassFar);
+        CHECK(gen::grassIndices(85.f).count == 6u);
+        CHECK(gen::grassIndices(gen::kGrassCentreFade.y).count == 0u);
+    }
 }

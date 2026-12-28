@@ -21,10 +21,12 @@ inline GrassStyle grassStyle(bool pitch, bool park, bool managed, float dry, flo
     return GrassStyle::Medium;
 }
 
-inline float grassCoverage(GrassStyle style, float growth) {
+inline float grassCoverage(GrassStyle style, float growth, bool continuous = false) {
     if (style == GrassStyle::Pitch) return .98f;
     const float base = style == GrassStyle::Tall ? .96f : style == GrassStyle::Dry ? .89f : .93f;
-    return std::clamp(base + .7f * growth, .70f, .99f);
+    // The dry-grass palette carries patchiness across an open meadow.
+    // Keep roots dense there, but preserve worn tracks and roadsides.
+    return std::clamp(base + .7f * growth, continuous ? .95f : .70f, .99f);
 }
 
 inline Plant grassPlant(GrassStyle style, Rng& r, glm::vec3 p, float clump, bool lightStripe = false) {
