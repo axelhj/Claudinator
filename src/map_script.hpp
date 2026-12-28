@@ -6,6 +6,15 @@
 inline void openScriptedMap(Game& game, const Options& opt, float acted) {
     if (opt.act != "map" || acted <= 1.0f || game.map.open()) return;
     const auto& metros = game.world.plan().metro().metros();
+    if (opt.view=="battle-horizon" && game.battle.site()) {
+        auto lo=game.battle.site()->centre,hi=lo;
+        for (auto& site:game.battle.sites()) {
+            lo=glm::min(lo,site.centre);
+            hi=glm::max(hi,site.centre);
+        }
+        const double span=std::max(hi.y-lo.y,hi.x-lo.x)*1.48;
+        return game.map.toggle((lo+hi)*.5+glm::dvec2(0.,span*.044),span);
+    }
     if (opt.view.starts_with("battle-") && game.battle.site()) return game.map.toggle(game.battle.site()->centre,1500.);
     if (opt.view == "port-terminal") return game.map.toggle(game.at(),3200.);
     if (opt.view == "county-village") return game.map.toggle(game.at(), 3200.0);

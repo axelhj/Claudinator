@@ -2,6 +2,7 @@
 
 #include <glm/glm.hpp>
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <vector>
@@ -25,14 +26,10 @@ struct Event {
     bool heavy, bomb, direct;
 };
 
-class Host {
+// A turn can be displayed while Lua resolves the following one. No Lua
+// state or mutable gameplay objects cross the worker boundary.
+class Turn {
 public:
-    Host();
-    ~Host();
-    Host(const Host&)=delete;
-    Host& operator=(const Host&)=delete;
-    // The returned events belong only to turns settled in this call.
-    void advance(double seconds);
     const auto& units() const { return units_; }
     const auto& bases() const { return bases_; }
     const auto& events() const { return events_; }
@@ -41,15 +38,27 @@ public:
     double fraction() const { return ended_ ? 1. : elapsed_/duration_; }
     bool ended() const { return ended_; }
     int turn() const { return turn_; }
-private:
-    struct State;
-    std::unique_ptr<State> state_;
+    void interpolate(double dt) { elapsed_+=std::min(dt,untilImpact()); }
+protected:
     std::array<glm::dvec2,2> bases_{};
     std::vector<Unit> units_;
     std::vector<Event> events_, incoming_;
     int turn_=0;
     double duration_=0, elapsed_=0;
     bool ended_=false;
+};
+
+class Host : public Turn {
+public:
+    explicit Host(int seed=9,int warmup=485);
+    ~Host();
+    Host(const Host&)=delete;
+    Host& operator=(const Host&)=delete;
+    // The returned events belong only to turns settled in this call.
+    void advance(double seconds);
+private:
+    struct State;
+    std::unique_ptr<State> state_;
     void readTurn();
 };
 }

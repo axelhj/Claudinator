@@ -4,6 +4,7 @@
 #include "gen/cell.hpp"
 #include "military_people.hpp"
 #include "play.hpp"
+#include "workers.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -54,17 +55,22 @@ MilitaryKind model(Kind k) {
 }
 }
 
-Field::Field(const town::Plan& plan) : plan_(plan),site_(locate(plan)) {
-    if (!site_) return;
-    const auto home=grid::cellAt(site_->centre.x,site_->centre.y);
+Field::Field(const town::Plan& plan) : Field(plan,locate(plan),nullptr,0.) {}
+Field::Field(const town::Plan& plan,std::optional<Site> site,Workers* worker,double delay)
+    : plan_(plan),site_(site),worker_(worker),delay_(delay) {}
+
+std::vector<Field::Wall> Field::streets(const town::Plan& plan,const Site& site) {
+    std::vector<Wall> walls;
+    const auto home=grid::cellAt(site.centre.x,site.centre.y);
     for (int x=home.x-1;x<=home.x+1;++x) for (int z=home.z-1;z<=home.z+1;++z) {
         const grid::CellCoord cell{x,z};
-        for (auto& b:gen::planCell(plan_,cell)) {
+        for (auto& b:gen::planCell(plan,cell)) {
             const Point p=grid::cellOrigin(cell)+Point(b.centre),f(b.forward);
             const Point c(b.footprint.centre());
-            walls_.push_back({p+f*c.y+right(f)*c.x,f,Point(b.footprint.size())*.5});
+            walls.push_back({p+f*c.y+right(f)*c.x,f,Point(b.footprint.size())*.5});
         }
     }
+    return walls;
 }
 
 // Battle has no knowledge of the town's individual lots. Project a body
@@ -81,24 +87,77 @@ Point Field::clear(Point p,double radius) const {
     return p;
 }
 
-void Field::step(Play& play,double seconds) {
-    sim_->advance(seconds);
-    if (sim_->events().empty()) return;
-    volley_=sim_->events();
+// A single worker owns each Lua state until it returns a complete turn.
+// The main thread interpolates its copy and never waits on the worker.
+struct Field::Completed {
+    std::unique_ptr<Host> sim;
+    std::vector<Wall> walls;
+    std::vector<Play::PreparedBlast> hits;
+};
+
+void Field::submit() {
+    auto task=std::make_shared<std::packaged_task<std::shared_ptr<Completed>()>>(
+        [sim=std::move(sim_),site=*site_,&plan=plan_]() mutable {
+            auto result=std::make_shared<Completed>();
+            if (!sim) {
+                sim=std::make_unique<Host>(site.opening.seed,site.opening.warmup);
+                result->walls=streets(plan,site);
+            } else {
+                sim->advance(sim->untilImpact());
+                for (auto& shot:sim->events()) if (shot.heavy)
+                    result->hits.push_back(Play::prepareBlast(plan,site.project(shot.at,sim->bases())));
+            }
+            result->sim=std::move(sim);
+            return result;
+        });
+    pending_=task->get_future();
+    worker_->submit(grid::key(grid::cellAt(site_->centre.x,site_->centre.y)),site_->centre,[task]{ (*task)(); });
+}
+
+void Field::settle(Play& play,const Completed* work) {
+    view_=*sim_;
+    if (view_.events().empty()) return;
+    volley_=view_.events();
     recoil_=1;
+    std::size_t hit=0;
     for (auto& shot:volley_) {
-        shot.at=site_->project(shot.at,sim_->bases());
-        shot.from=site_->project(shot.from,sim_->bases());
-        if (shot.heavy) play.battleImpact(shot.at,shot.bomb,shot.direct);
+        shot.at=site_->project(shot.at,view_.bases());
+        shot.from=site_->project(shot.from,view_.bases());
+        if (shot.heavy)
+            play.battleImpact(shot.at,shot.bomb,shot.direct,true,work ? &work->hits[hit++] : nullptr);
         if (!shot.bomb && shot.at!=shot.from)
             gunfire_.emplace_back(shot.from.x,plan_.island().ground(shot.from)+1.4,shot.from.y);
     }
 }
 
+// Deterministic inspection views and tests run without a background clock.
 void Field::stage(Play& play,double seconds) {
-    if (!site_) return;
-    if (!sim_) sim_=pending_.valid() ? pending_.get() : std::make_unique<Host>();
-    step(play,seconds);
+    if (!site_ || pending_.valid()) return;
+    delay_=0.;
+    if (!sim_) {
+        sim_=std::make_unique<Host>(site_->opening.seed,site_->opening.warmup);
+        walls_=streets(plan_,*site_);
+    }
+    sim_->advance(seconds);
+    settle(play,nullptr);
+}
+
+void Field::advance(Play& play,double seconds) {
+    if (!worker_) return stage(play,seconds);
+    if (!pending_.valid()) submit();
+    remaining_+=seconds;
+    const auto elapsed=std::min(remaining_,view_.untilImpact());
+    view_.interpolate(elapsed);
+    remaining_-=elapsed;
+    if (view_.untilImpact()>0. || pending_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
+    auto work=pending_.get();
+    if (!view_.turn()) {
+        walls_=std::move(work->walls);
+        remaining_=0.;
+    }
+    sim_=std::move(work->sim);
+    settle(play,work.get());
+    if (!view_.ended()) submit();
 }
 
 void Field::update(Play& play,glm::dvec3 eye,float seconds) {
@@ -113,36 +172,29 @@ void Field::update(Play& play,glm::dvec3 eye,float seconds) {
     const auto here=xz(eye);
     const double d=glm::distance(s.centre,here);
     const double apron=std::min(glm::distance(s.aprons[0],here),glm::distance(s.aprons[1],here));
-    if (!sim_) {
-        if (!pending_.valid()) {
-            if (std::min(d,apron)>2250.) return;
-            pending_=std::async(std::launch::async,[]{ return std::make_unique<Host>(); });
-        }
-        if (pending_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
-        sim_=pending_.get();
-    }
-    if (d>glm::distance(s.aprons[0],s.aprons[1])+18000. && apron>3000.) return;
-    // Do not spend the opening engagement while the player is still
-    // approaching the district. Compress long marches between contacts.
+    if (d>42000. && apron>3200.) return;
     const double dt=std::clamp(seconds,0.f,.1f);
-    if (dt>0. && (clock_>0. || d<550. || apron<1100.)) {
+    if (dt>0.) {
+        delay_=d<1300. ? 0. : std::max(0.,delay_-dt);
+        if (delay_>0.) return;
         clock_+=dt;
         recoil_=std::max(0.f,recoil_-float(dt)*3.3f);
-        const double rate=sim_->turn()<510 ? 1.5 : sim_->turn()<685 ? 5. : 18.;
-        step(play,dt*rate);
+        const int contact=view_.turn()-s.opening.contact;
+        const double rate=contact<=0 ? 1.5 : contact<176 ? 5. : 18.;
+        if (!view_.ended()) advance(play,dt*rate);
     }
-    render(eye);
+    if (view_.turn()) render(eye);
 }
 
 void Field::render(glm::dvec3 eye) {
     const auto& land=plan_.island();
     const auto& s=*site_;
     const auto here=xz(eye);
-    const auto project=[&](Point p){ return s.project(p,sim_->bases()); };
+    const auto project=[&](Point p){ return s.project(p,view_.bases()); };
     const auto axis=glm::normalize(s.aprons[1]-s.aprons[0]);
     const auto down=-right(axis);
-    const double t=sim_->fraction();
-    for (auto& u:sim_->units()) {
+    const double t=view_.fraction();
+    for (auto& u:view_.units()) {
         auto p=project(glm::mix(u.from,u.to,t));
         const double range=glm::distance(here,p);
         const bool human=u.id!=0;
@@ -151,6 +203,8 @@ void Field::render(glm::dvec3 eye) {
         const auto movement=project(u.to)-project(u.from);
         const auto heading=yaw(glm::length(movement)>.01 ? movement : dir);
         const auto& a=plan_.airfields()[s.fields[u.side-1]];
+        if (!s.staff[u.side-1] && ((u.kind==Kind::Jet && !u.flying) ||
+            (human && u.group==3) || (!u.flying && glm::distance(p,s.aprons[u.side-1])<120.))) continue;
         if (u.kind==Kind::Jet) {
             const double distance=glm::distance(p,s.aprons[u.side-1]);
             const double f=glm::smoothstep(0.,720.,distance);
@@ -205,14 +259,14 @@ void Field::render(glm::dvec3 eye) {
 // Preview the shot reserved by B.begin. Only B.complete can apply
 // damage. Rifle and gun tracers share the aircraft tracer mesh.
 void Field::incoming(std::vector<weapons::Draw>& out,glm::dvec3 eye) const {
-    if (!sim_ || inspection_) return;
+    if (!view_.turn() || inspection_) return;
     const auto& land=plan_.island();
-    for (auto& shot:sim_->incoming()) {
-        const double left=sim_->untilImpact();
+    for (auto& shot:view_.incoming()) {
+        const double left=view_.untilImpact();
         const double duration=shot.bomb ? 2. : shot.heavy ? 1. : .45;
         if (left>duration) continue;
-        const auto start=site_->project(shot.from,sim_->bases());
-        const auto end=site_->project(shot.at,sim_->bases());
+        const auto start=site_->project(shot.from,view_.bases());
+        const auto end=site_->project(shot.at,view_.bases());
         const double t=1.-left/duration;
         const auto p=glm::mix(start,end,t);
         if (glm::distance(p,xz(eye))>1400.) continue;

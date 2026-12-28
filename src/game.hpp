@@ -5,7 +5,8 @@
 #include "missions/director.hpp"
 #include "missions/givers.hpp"
 #include "camera.hpp"
-#include "battlefield.hpp"
+#include "campaign.hpp"
+#include "smoke.hpp"
 #include "hud.hpp"
 #include "interior_ui.hpp"
 #include "map_view.hpp"
@@ -29,12 +30,12 @@ struct Game {
     Play play;
     missions::Director missions;
     missions::Givers givers{people};
-    battle::Field battle{world.plan()};
+    battle::Campaign battle{world.plan()};
     MapView map;
     LiftPanel lift;
     Game(const town::RegionFrame& frame, int threads, std::future<People> characters, bool profile)
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, true, profile), people(characters.get()), play(world.plan(), &people), missions(world.plan(), progressFile()),
-          map(world.plan(),battle.site()) {}
+          map(world.plan(),battle.sites()) {}
 
     void toggleMap(glm::dvec2 at, bool free) {
         const auto* tile = world.plan().metro().tile(town::layoutAt(at));
@@ -43,7 +44,7 @@ struct Game {
     }
     Game(const town::RegionFrame& frame, int threads, town::Showcase showcase)
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, showcase), people(seed),
-          play(world.plan(), &people), missions(world.plan(), {}), map(world.plan(),battle.site()) {}
+          play(world.plan(), &people), missions(world.plan(), {}), map(world.plan(),battle.sites()) {}
 
     void teleport(glm::dvec2 at, Camera& camera, bool free) {
         if (free) {
@@ -239,8 +240,9 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
     r.setHiddenCars(g.play.hiddenCars());
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});
-    const bool showFire=g.play.fires().revision() || !g.play.fires().embers().empty();
-    r.setParticles(playing || showFire ? g.play.particles() : std::vector<fx::Particle>{});
+    auto particles=g.play.particles();
+    smoke::append(particles,g.play.smokeSources(),camera.precisePosition(),g.play.fires().seconds());
+    r.setParticles(particles);
     std::vector<phys::FenceDraw> panels;
     std::vector<phys::FenceHole> holes;
     if (playing) g.play.fences(panels, holes);

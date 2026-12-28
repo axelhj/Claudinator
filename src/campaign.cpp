@@ -1,0 +1,56 @@
+#include "campaign.hpp"
+
+namespace battle {
+
+Campaign::Campaign(const town::Plan& plan) : sites_(locateAll(plan)) {
+    if (sites_.empty()) return;
+    worker_=std::make_unique<Workers>(1);
+    // Separate the first attacks while keeping their smoke visible together.
+    constexpr double offsets[kFronts]={0.,6.,13.,34.,25.};
+    for (std::size_t i=0;i<sites_.size();++i)
+        fields_.emplace_back(plan,sites_[i],worker_.get(),offsets[i]);
+}
+
+void Campaign::update(Play& play,glm::dvec3 eye,float seconds) {
+    jet_.reset();
+    hardware_.clear();
+    gunfire_.clear();
+    if (worker_) worker_->setFocus({eye.x,eye.z});
+    for (auto& f:fields_) {
+        f.update(play,eye,seconds);
+        const auto& vehicles=f.hardware();
+        hardware_.insert(hardware_.end(),vehicles.begin(),vehicles.end());
+        const auto& shots=f.gunfire();
+        gunfire_.insert(gunfire_.end(),shots.begin(),shots.end());
+        auto jet=f.jetPosition();
+        if (jet && (!jet_ || glm::distance(*jet,eye)<glm::distance(*jet_,eye))) jet_=jet;
+        if (inspecting_) break;
+    }
+}
+
+void Campaign::incoming(std::vector<weapons::Draw>& out,glm::dvec3 eye) const {
+    for (const auto& f:fields_) f.incoming(out,eye);
+}
+
+void Campaign::drawPeople(const People& people,std::vector<int>& variants,std::vector<glm::dvec3>& feet,
+                          std::vector<glm::mat4>& joints) const {
+    for (const auto& f:fields_) f.drawPeople(people,variants,feet,joints);
+}
+
+void Campaign::drawPlanes(std::vector<AircraftDraw>& out) const {
+    for (const auto& f:fields_) f.drawPlanes(out);
+}
+
+void Campaign::stage(Play& play,double seconds,bool all) {
+    for (auto& f:fields_) {
+        f.stage(play,seconds);
+        if (!all) break;
+    }
+}
+
+void Campaign::inspection(bool troops) {
+    inspecting_=true;
+    if (!fields_.empty()) fields_.front().inspection(troops);
+}
+
+}

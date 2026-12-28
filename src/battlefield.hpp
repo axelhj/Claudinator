@@ -11,12 +11,14 @@
 
 class People;
 class Play;
+class Workers;
 
 namespace battle {
 
 class Field {
 public:
     explicit Field(const town::Plan& plan);
+    Field(const town::Plan& plan,std::optional<Site> site,Workers* worker,double delay);
     const auto& site() const { return site_; }
     const auto& hardware() const { return hardware_; }
     void incoming(std::vector<weapons::Draw>& out,glm::dvec3 eye) const;
@@ -41,7 +43,12 @@ private:
     const town::Plan& plan_;
     std::optional<Site> site_;
     std::unique_ptr<Host> sim_;
-    std::future<std::unique_ptr<Host>> pending_;
+    struct Completed;
+    std::future<std::shared_ptr<Completed>> pending_;
+    Workers* worker_;
+    double delay_;
+    Turn view_;
+    double remaining_=0.;
     std::vector<MilitaryDraw> hardware_;
     std::vector<Person> soldiers_;
     std::vector<AircraftDraw> planes_;
@@ -52,7 +59,10 @@ private:
     double clock_=0.;
     float recoil_=0;
     int inspection_=0;
-    void step(Play& play,double seconds);
+    static std::vector<Wall> streets(const town::Plan& plan,const Site& site);
+    void submit();
+    void settle(Play& play,const Completed* work);
+    void advance(Play& play,double seconds);
     void render(glm::dvec3 eye);
     Point clear(Point p,double radius) const;
     void showKit();

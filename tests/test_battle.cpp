@@ -1,5 +1,5 @@
 #include "battle_host.hpp"
-#include "battlefield.hpp"
+#include "campaign.hpp"
 #include "play.hpp"
 #include "battle_site.hpp"
 #include "gen/cell.hpp"
@@ -7,6 +7,8 @@
 
 #include <doctest.h>
 #include <algorithm>
+#include <chrono>
+#include <thread>
 
 TEST_CASE("battle hosts a live Lua turn, maps both airbases and delivers each impact once") {
     const auto& plan=plan42();
@@ -85,4 +87,88 @@ TEST_CASE("battle opening plays through to the same destroyed building in the ga
         return damage && damage->stage==fire::Stage::Rubble;
     }));
     CHECK_FALSE(play.particles().empty());
+}
+
+TEST_CASE("battle fronts use independent openings and preserve all five distant strikes" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    Play play(plan,nullptr);
+    battle::Campaign campaign(plan);
+    const auto& fronts=campaign.sites();
+    REQUIRE(fronts.size()==5);
+    for (std::size_t i=0;i<fronts.size();++i) {
+        const auto& s=fronts[i];
+        CAPTURE(i);
+        CHECK(s.buildings>=8);
+        CHECK(s.relief>10.);
+        CHECK(glm::length(s.centre)<30000.);
+        CHECK(glm::distance(s.centre,s.approach)<100.);
+        CHECK(s.fields[0]!=s.fields[1]);
+        for (std::size_t j=0;j<i;++j) {
+            CHECK(glm::distance(s.centre,fronts[j].centre)>6000.);
+            CHECK(s.opening.seed!=fronts[j].opening.seed);
+            for (int side:{0,1}) {
+                CHECK(s.fields[side]!=fronts[j].fields[1-side]);
+                if (s.fields[side]==fronts[j].fields[side]) CHECK_FALSE(s.staff[side]);
+            }
+        }
+    }
+    campaign.stage(play,55.,true);
+    const auto hits=play.detonations().size();
+    for (const auto& site:fronts) {
+        CAPTURE(site.opening.seed);
+        const auto cell=grid::cellAt(site.centre.x,site.centre.y);
+        const auto buildings=gen::planCell(plan,cell);
+        CHECK(std::any_of(buildings.begin(),buildings.end(),[&](const auto& b){
+            const auto* damage=play.fires().state(cell,b.seed);
+            return damage && damage->stage==fire::Stage::Rubble;
+        }));
+        CHECK(std::any_of(play.detonations().begin(),play.detonations().end(),[&](const auto& event) {
+            return event.heavy && glm::distance(site.centre,glm::dvec2(event.at.x,event.at.z))<1.;
+        }));
+    }
+    for (int i=0;i<10;++i) campaign.update(play,{0.,250.,0.},0.f);
+    CHECK(play.detonations().size()==hits);
+    play.stageFire(32.,{0.,250.,0.});
+    CHECK(play.particles().empty()); // Burst debris has aged out, the columns persist.
+    const auto smoke=play.smokeSources();
+    for (const auto& site:fronts)
+        CHECK(std::any_of(smoke.begin(),smoke.end(),[&](auto& source) {
+            return glm::distance(site.centre,glm::dvec2(source.at.x,source.at.z))<1.;
+        }));
+}
+
+TEST_CASE("battle worker holds a completed strike until its turn reaches impact" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    Play play(plan,nullptr);
+    const auto sites=battle::locateAll(plan);
+    REQUIRE(sites.size()==5);
+    Workers worker(1);
+    // The second engagement begins with a 24-second bombing run. Run
+    // remotely to exercise preparation in a district with no live cells.
+    battle::Field field(plan,sites[1],&worker,2.);
+    const glm::dvec3 eye(0,200,0);
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
+    const auto drain=[&] {
+        while (worker.busy() && std::chrono::steady_clock::now()<deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        REQUIRE(worker.busy()==0);
+    };
+    for (int i=0;i<19;++i) field.update(play,eye,.1f);
+    CHECK(worker.busy()==0);
+    field.update(play,eye,.1f);
+    drain();
+    field.update(play,eye,.1f);
+    drain();
+    for (int i=0;i<150;++i) field.update(play,eye,.1f);
+    for (int i=0;i<40;++i) field.update(play,eye,0.f);
+    CHECK(play.detonations().empty());
+    for (int i=0;i<15;++i) field.update(play,eye,.1f);
+    REQUIRE(play.detonations().size()==1);
+    CHECK(play.detonations()[0].heavy);
+    CHECK(play.colliderCells()==0);
+    const auto at=play.detonations()[0].at;
+    CHECK(glm::distance(glm::dvec2(at.x,at.z),sites[1].centre)<1.);
+    drain();
+    for (int i=0;i<10;++i) field.update(play,eye,0.f);
+    CHECK(play.detonations().size()==1);
 }

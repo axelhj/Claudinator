@@ -9,6 +9,17 @@ inline View battleView(View view,const Game& game,Game* stage=nullptr) {
     const auto& site=*game.battle.site();
     const auto name=std::string_view(view.name);
     const auto place=[](glm::dvec2 p,double h){ return glm::vec3(p.x,h,p.y); };
+    if (name=="battle-horizon") {
+        view.pos=place(site.centre+glm::dvec2(2100.,-4700.),670.);
+        view.target=place(site.centre+glm::dvec2(-2900.,1250.),180.);
+        view.fov=34.f;
+        if (stage) {
+            stage->battle.stage(stage->play,51.,true);
+            stage->play.stageFire(32.,glm::dvec3(view.pos));
+            stage->world.applyDamage(stage->play.fires().takeUpdates());
+        }
+        return view;
+    }
     if (name=="battle-troops" || name=="battle-motor") {
         const auto& field=game.world.plan().airfields()[site.fields[0]];
         const bool troops=name=="battle-troops";

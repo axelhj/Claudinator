@@ -21,8 +21,8 @@ constexpr char bridge[]=R"lua(
 local B=require "battle"
 local Air=require "aircraft"
 local Drone=require "drones"
-local g=B.new(9)
-for i=1,485 do B.step(g) end
+local g=B.new(scenarioSeed)
+for i=1,openingTurns do B.step(g) end
 local function fire(events,incoming)
     for _,s in ipairs(events) do
         if not s.intercept and not s.target.air then
@@ -108,10 +108,14 @@ struct Host::State {
     }
 };
 
-Host::Host() : state_(std::make_unique<State>()) {
+Host::Host(int seed,int warmup) : state_(std::make_unique<State>()) {
     auto* l=state_->lua;
     if (!l) throw std::runtime_error("Cannot initialize Battle Lua state");
     luaL_openlibs(l);
+    lua_pushinteger(l,seed);
+    lua_setglobal(l,"scenarioSeed");
+    lua_pushinteger(l,warmup);
+    lua_setglobal(l,"openingTurns");
     units_.reserve(1050);
     events_.reserve(64);
     const auto bind=[&](const char* name,lua_CFunction fn) {

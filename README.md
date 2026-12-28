@@ -12,8 +12,8 @@ third-person game: walking, driving, traffic, pedestrians and shooting, with mis
 
 ## Map and travel
 
-Press **M** to open the map. On the home island, **B** centres the battlefield.
-Right-click its red crossed swords to arrive in the street.
+Press **M** to open the map. On the home island, **B** cycles through five fronts.
+Right-click any red crossed swords to arrive in the street beside that battle.
 A cycles civilian airports, Shift+A cycles Miljet bases,
 H cycles harbours, C cycles cities and Shift+C cycles overseas cities. Zoom in
 to see country roads, then local streets and farm tracks. Gravel roads appear in ochre.
@@ -58,14 +58,22 @@ sight follows the nose. Allow for the cannon rounds dropping and slowing
 over distance.
 
 [Battle](https://github.com/axelhj/battle/tree/c2e976bb0d687dbf7531219f709d65eb14bfda3c)
-runs the two forces, including their aircraft and drones. The home island
-uses a compressed version of its dry valley front, near two military strips.
-The battle starts as you approach the neighbourhood or either base. A
-direct heavy bomb destroys the building it hits. Smaller strikes and near
-misses can start fires. Damage lasts for the session, including return visits.
+runs both forces, including their aircraft and drones. Five independent battles
+open at different times across the home island. Orange and blue stripes on
+sleeves, chest panels and vehicles identify each side. A direct heavy bomb
+destroys the building it hits. Smaller strikes and near misses can start fires.
+
+Listen for the delay between seeing an explosion and hearing its rumble.
+Sound takes about three seconds per kilometre. Heavy blasts can carry up to
+30 km and smaller ones up to 16 km. Smoke from vehicles, people, trees,
+buildings and ground fires rises with the wind. From a distance, nearby
+fires merge into a larger column.
+
 Use `--view battle-front` to watch the opening or `--view battle-after`
-to inspect the same street after the first bombing. The `battle-troops`
-and `battle-motor` views line up the uniforms and equipment on the runway.
+to inspect the street after the first bombing. Use `--view battle-horizon`
+for a valley panorama or add `--play --act map` for the whole region.
+The `battle-troops` and `battle-motor` views line up the uniforms and equipment
+on the runway.
 
 Fire can jump between trees. In summer, watch for embers creeping along
 the ground after the trunks have burnt. Burning rooms light up windows,

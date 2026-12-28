@@ -108,7 +108,7 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
         if (battle) {
             const auto p=symbol();
             if (paint) battlefield(dl,p,.54f*px);
-            text("Battlefield B");
+            text("Next front B");
         }
         if (!places.overseas.empty()) text("Overseas Shift+C");
         width = std::max(width, x);

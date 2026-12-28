@@ -21,8 +21,8 @@
 
 class MapView {
 public:
-    explicit MapView(const town::Plan& plan, std::optional<battle::Site> site={})
-        : plan_(plan), site_(site), worldHalf_(plan.bounds().mapHalf()), planHalf_(plan.bounds().half()),
+    explicit MapView(const town::Plan& plan, std::vector<battle::Site> sites={})
+        : plan_(plan), sites_(std::move(sites)), worldHalf_(plan.bounds().mapHalf()), planHalf_(plan.bounds().half()),
           highways_(town::mapHighways(plan)) {
 
         for (std::size_t i = 0; i < highways_.size(); i += kBatch) {
@@ -99,14 +99,20 @@ public:
                 mpp_ = city->radius * (io.KeyShift ? 5.2 : 2.2) / height;
             }
         }
-        if (site_ && ImGui::IsKeyPressed(ImGuiKey_B,false)) {
-            centre_=site_->centre;
+        if (!sites_.empty() && ImGui::IsKeyPressed(ImGuiKey_B,false)) {
+            centre_=sites_[nextFront_].centre;
+            nextFront_=(nextFront_+1)%sites_.size();
             mpp_=1500./height;
         }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
         if (overMap && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
             teleport_ = town::mapDestination(world(io.MousePos), plan_.bounds());
-            if (site_ && glm::distance(*teleport_,site_->centre)<=23.*mpp_) teleport_=site_->approach;
+            const auto click=*teleport_;
+            double nearest=23.*mpp_;
+            for (const auto& site:sites_) {
+                const double distance=glm::distance(click,site.centre);
+                if (distance<=nearest) { nearest=distance; teleport_=site.approach; }
+            }
             open_ = pinClick_ = false;
             return;
         }
@@ -207,8 +213,8 @@ public:
             if (!visible(p)) continue;
             hud::militaryMarker(dl, p, 8.5f);
         }
-        if (site_ && visible(screen(site_->centre))) mapkey::battlefield(dl,screen(site_->centre),20.f);
-        mapkey::draw(dl, size, mpp_, places, !harbours.empty(),site_.has_value());
+        for (const auto& s:sites_) if (visible(screen(s.centre))) mapkey::battlefield(dl,screen(s.centre),20.f);
+        mapkey::draw(dl, size, mpp_, places, !harbours.empty(),!sites_.empty());
     }
 
 
@@ -308,7 +314,8 @@ public:
 private:
     MapTiles tiles_;
     const town::Plan& plan_;
-    std::optional<battle::Site> site_;
+    std::vector<battle::Site> sites_;
+    std::size_t nextFront_=0;
     const double worldHalf_;
     const glm::dvec2 planHalf_;
 
