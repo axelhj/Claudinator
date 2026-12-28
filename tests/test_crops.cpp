@@ -1,5 +1,6 @@
 #include "crop_checks.hpp"
 #include "gen/field_mesh.hpp"
+#include "gen/grass.hpp"
 #include "gen/far_terrain.hpp"
 #include <glm/gtc/packing.hpp>
 #include "shared_plan.hpp"
@@ -167,4 +168,36 @@ TEST_CASE("compact farm subdivisions and large oblique parcels share economical 
     CHECK(smallSquares > 10);
     CHECK(smallPolygons > 0);
     CHECK(largeFields > 10);
+}
+
+TEST_CASE("grass returns to unused farm parcels without invading planted crops") {
+    const auto& plan = plan42();
+    int restored = 0, covered = 0;
+    for (const auto cell : {grid::cellAt(-1400., -426.), grid::cellAt(-1610., -804.)}) {
+        const auto origin = grid::cellOrigin(cell);
+        const auto nearby = plan.roadsNear(cell, 88.);
+        std::vector<const town::Road*> roads;
+        for (const auto& ref : nearby.roads) roads.push_back(ref.road);
+        std::vector<gen::Plant> plants;
+        std::vector<gen::CropField> planted;
+        gen::addCropPlants(plants, plan, cell, roads, &planted);
+        const auto first = plants.size();
+        gen::addGrass(plants, plan, cell, roads, gen::planCell(plan, cell), &planted);
+        for (auto k = first; k < plants.size(); k += 19) {
+            const auto& tuft = plants[k];
+            if (!gen::plantedGrass(tuft.model)) continue;
+            const auto p = origin + glm::dvec2(tuft.pos.x, tuft.pos.z);
+            covered += std::any_of(planted.begin(), planted.end(), [&](const auto& field) {
+                return town::insideParcel(field.poly, p);
+            });
+            if (!plan.farmland(p, false)) continue;
+            const auto farm = plan.farmAt(p);
+            const auto id = farm.fieldOf(p);
+            restored += town::cropOf(farm, id) != town::Crop::Pasture && farm.contains(id, p);
+        }
+        MESSAGE("crop fields=" << planted.size() << " grass=" << plants.size() - first
+                << " recovered samples so far=" << restored);
+    }
+    CHECK(covered == 0);
+    CHECK(restored > 0);
 }
