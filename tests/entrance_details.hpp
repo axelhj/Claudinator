@@ -77,6 +77,22 @@ inline void checkPorchProjection() {
 
 inline void checkStorefrontThreshold() {
     const auto spec = gen::defaultWindow(gen::WindowKind::Storefront);
+    for (float width : {3.f, 6.f}) {
+        const Rect cell{{0, 0}, {width, 4}};
+        const auto inside = gen::openingIn(cell, spec).inset(spec.frame);
+        std::vector<Vertex> vertices;
+        MeshBuilder m(vertices);
+        gen::addWindowModule(m, Frame{}, cell, spec, {Material::Brick}, 1, 0);
+        float left = width, right = 0;
+        for (const auto& v : vertices) {
+            if (v.material != unsigned(Material::Aluminum) || v.normal.z < .99f ||
+                std::abs(v.pos.y - inside.min.y - .4f) > .001f) continue;
+            left = std::min(left, v.pos.x);
+            right = std::max(right, v.pos.x);
+        }
+        CHECK(left == doctest::Approx(inside.min.x));
+        CHECK(right == doctest::Approx(inside.max.x));
+    }
     for (int lod : {0, 1}) {
         std::vector<Vertex> vertices;
         MeshBuilder m(vertices);
