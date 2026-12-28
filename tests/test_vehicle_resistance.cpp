@@ -1,3 +1,5 @@
+#include "audio/effects.hpp"
+#include "audio/mixer.hpp"
 #include "vehicle_test.hpp"
 #include "cars.hpp"
 #include "gen/parking_pose.hpp"
@@ -344,4 +346,32 @@ TEST_CASE("a knocked parked car keeps its rotation and motion when hit again") {
     CHECK(car->body(1)[1].x == doctest::Approx(-std::sin(.61f)));
     CHECK(car->velocity() == glm::vec3(2,1,0));
     CHECK(world.bodies().GetAngularVelocity(car->id()).GetZ() == doctest::Approx(.4f));
+}
+
+TEST_CASE("Saetta exhaust has a distinct loaded growl in the chase mix") {
+    const auto levels=[](float load) {
+        audio::Mixer mixer;
+        mixer.setListener({{0,1.8,-6.5},{1,0,0}});
+        auto engine=std::make_unique<audio::Engine>(42);
+        engine->set(4500.f,load,audio::Engine::Layout::V8);
+        mixer.play(std::move(engine),{0,.6,-1.1},.9f,250.f);
+        std::vector<float> samples(audio::kRate);
+        mixer.render(samples.data(),audio::kRate/2);
+        mixer.render(samples.data(),audio::kRate/2);
+        double energy=0, bass=0;
+        float peak=0;
+        audio::LowPass body;
+        for (std::size_t i=0;i<samples.size();i+=2) {
+            const float s=samples[i],low=body(s,180.f);
+            energy+=s*s;
+            bass+=low*low;
+            peak=std::max(peak,std::abs(s));
+        }
+        CHECK(peak<.8f);
+        CHECK(bass>.25*energy);
+        return std::sqrt(2*energy/samples.size());
+    };
+    const auto power=levels(1.f);
+    CHECK(power>.36);
+    CHECK(power>1.8*levels(0.f));
 }

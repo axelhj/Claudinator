@@ -16,6 +16,7 @@ TEST_CASE("motorcycle launches meter full throttle to avoid rear wheelspin") {
             float peak = 0.f, mean = 0.f, slide = 0.f;
             for (int tick = 0; tick < 180; ++tick) {
                 steering_test::step(world, bike, {.throttle=1.f, .keys=true, .asphalt=paved});
+                if (paved && tick==59 && spec.maxRpm>12000) CHECK(bike.rpm()>4500.f);
                 peak = std::max(peak, bike.bikeWheelspin());
                 mean += bike.bikeWheelspin() / 180.f;
                 slide = std::max(slide, bike.bikeSlide());
@@ -77,6 +78,7 @@ TEST_CASE("motorcycle engines settle against drag in top gear on level asphalt")
         MESSAGE("bike target ",test.target," km/h, 0-100 ",hundred," s, 50/60 s ",previous," / ",kph,
                 " km/h, rpm ",bike.rpm(),", road load ",phys::resistanceForce(spec,kph/3.6f,true)*kph/3600.f," kW");
         CHECK(hundred>0.f);
+        if (test.target==280) CHECK((hundred>=4.f && hundred<=4.5f));
         CHECK(std::abs(kph-test.target)<3.f);
         CHECK(std::abs(kph-previous)<1.f);
         CHECK(bike.rpm()<.99f*spec.maxRpm);
@@ -260,5 +262,26 @@ TEST_CASE("the asphalt cornering reserve does not protect a powered turn on loos
         vehicle_test::run(world,bike,{.throttle=1.f,.steer=1.f,.keys=true,.asphalt=false},2.5f);
         CHECK(bike.bikeSlide()>.7f);
         CHECK(bike.bikeDown());
+    }
+}
+
+TEST_CASE("paved motorcycle reversals tolerate a short brake tap without breaking away") {
+    for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike})
+    for (float speed:{12.f,20.f,27.f,42.f}) for (int n:{0,7,12}) {
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,speed);
+        float peak=0.f;
+        for (int i=0;i<330;++i) {
+            const bool braking=i>=80 && i<80+n;
+            const float dir=i<115 || i>=210 ? 1.f : -1.f;
+            steering_test::step(world,bike,{.throttle=braking ? -1.f : i<140 ? 0.f : 1.f,.steer=dir,.keys=true});
+            peak=std::max(peak,bike.bikeSlide());
+            if (bike.bikeDown()) break;
+        }
+        CAPTURE(model); CAPTURE(speed); CAPTURE(n);
+        CHECK_FALSE(bike.bikeDown());
+        CHECK(peak<.5f);
     }
 }

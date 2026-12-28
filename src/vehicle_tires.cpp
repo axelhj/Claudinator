@@ -46,8 +46,9 @@ void Vehicle::setLongitudinalGrip(int wheel) {
     // A rolling contact must transmit torque even at zero slip. Dropping
     // to zero each time the wheel catches up causes wheelspin every other
     // tick and prevents the automatic transmission from shifting up.
-    curve.AddPoint(0.0f, gen::isBike(spec_.model) ? 1.65f : 0.f);
-    curve.AddPoint(0.08f, serviceBrake_ ? kDryGrip : 1.8f);
+    const bool roadBike=gen::isBike(spec_.model) && paved_ && !serviceBrake_ && wheel>=2;
+    curve.AddPoint(0.f, roadBike ? 2.42f : gen::isBike(spec_.model) ? 1.65f : 0.f);
+    curve.AddPoint(0.08f, serviceBrake_ ? kDryGrip : roadBike ? 2.1f : 1.8f);
     curve.AddPoint(0.25f, serviceBrake_ ? 2.05f : 1.4f);
     curve.AddPoint(1.0f, serviceBrake_ ? 1.8f : 1.0f);
 }
@@ -141,7 +142,10 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     const float v=glm::length(velocity());
     const auto rear=rollingAngle(speed,2);
     const float slip=std::abs(rear.value_or(0.f));
-    if (rear && v>5.f && slip>.055f && v*std::sin(slip)>1.f)
+    // Allow brief tyre scrub during a paved direction change or a brake
+    // tap. A locked rear or loose surface still breaks away immediately.
+    const bool rolling=in.asphalt && !in.handbrake;
+    if (rear && v>5.f && slip>(rolling ? .08f : .055f) && v*std::sin(slip)>1.f)
         rider_.slide=std::min(1.f,rider_.slide+dt*7.f);
     // A rolling rear tyre on dry pavement bites again as it lines up.
     else if (rear && in.asphalt && !in.handbrake && !serviceBrake_ && slip<.045f)
@@ -187,7 +191,7 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
         rider_.driveLimit=kBikeAsphalt*std::sqrt(std::max(.14f,1.f-turn*turn*.88f));
     // Meter the engine slightly below that limit at full lean.
     if (throttle <= 0.f) return throttle;
-    const float budget = in.asphalt ? .94f-.60f*glm::smoothstep(.2f,.95f,turn)
+    const float budget = in.asphalt ? 1.16f-.82f*glm::smoothstep(.2f,.95f,turn)
                                     : .8f-.42f*glm::smoothstep(.2f,.95f,turn);
     const float spin = bikeWheelspin();
     const float rate = 3.5f * (budget - rearEffort) - 4.f * glm::smoothstep(.10f, .75f, spin);

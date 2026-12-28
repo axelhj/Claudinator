@@ -119,10 +119,11 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
         return;
     }
     const glm::mat4 b = v->body(1.0f);
-    const glm::vec3 front = v->position() + glm::vec3(b[2]) * 1.5f + glm::vec3(0.0f, 0.6f, 0.0f);
-    if (!m.playing(engine_)) engine_ = m.play(std::make_unique<audio::Engine>(seed()), front, 0.9f, 250.0f);
+    const bool midEngine=v->spec().model==gen::Model::Saetta;
+    const glm::vec3 motor=v->position()+glm::vec3(b[2])*(midEngine ? -1.1f : 1.5f)+glm::vec3(0,.6f,0);
+    if (!m.playing(engine_)) engine_ = m.play(std::make_unique<audio::Engine>(seed()), motor, 0.9f, 250.0f);
     if (!m.playing(squeal_)) squeal_ = m.play(std::make_unique<audio::Squeal>(seed()), v->position(), 0.9f, 250.0f);
-    m.move(engine_, front);
+    m.move(engine_, motor);
     m.move(squeal_, v->position());
     as<audio::Engine>(m, engine_)->set(v->rpm(), v->load(), engineLayout(v->spec().model));
                                                             

@@ -1,4 +1,5 @@
 #include "vehicle.hpp"
+#include "bike_clutch.hpp"
 
 #include "vehicle_draw.hpp"
 
@@ -21,30 +22,6 @@
 namespace phys {
 
 namespace {
-
-constexpr float kBikeFirst = 2.45f;
-float bikeFinalDrive(gen::Model model) { return model == gen::Model::CruiserBike ? 4.25f : 5.1f; }
-constexpr float kClutch = 40.f;
-float bikeClutch(JPH::WheeledVehicleController& controller, const gen::CarSpec& spec, const DriveInput& in,
-                 float speed, float forward) {
-    // Below the idle speed in first, an engaged clutch drives the rear
-    // tyre even at zero throttle. Feed in clutch torque as the wheel catches up.
-    // Match revs in the engaged gear on asphalt. Assuming first gear at
-    // every upshift can spin the lightly loaded rear tyre in a bend.
-    const float gear = controller.GetTransmission().GetCurrentRatio();
-    const float ratio = (in.asphalt && gear>0.f ? gear : kBikeFirst) * bikeFinalDrive(spec.model);
-    const float slip = controller.GetEngine().GetCurrentRPM() * (glm::two_pi<float>() / 60.f) - speed * ratio / spec.wheelR;
-    const float idle = controller.GetEngine().mMinRPM * (glm::two_pi<float>() / 60.f) * spec.wheelR / ratio;
-    const float engage = glm::smoothstep(.88f * idle, 1.3f * idle, speed);
-    const float launch = spec.mass * 9.81f * (in.asphalt ? .55f : .33f) * spec.wheelR / ratio;
-    const float limit = std::lerp(launch, spec.torqueNm, engage);
-    forward = std::min(forward, 1.13f * limit / spec.torqueNm);
-    const float torque = std::min(forward * spec.torqueNm, limit);
-    const bool engaging = in.throttle >= 0.f && (speed < idle || slip > 2.f);
-    controller.GetTransmission().mClutchStrength = engaging
-        ? std::clamp(torque / std::max(.01f, slip), .01f, kClutch) : kClutch;
-    return forward;
-}
 
 constexpr float kSuspensionMin = 0.05f, kSuspensionMax = 0.3f;      
 constexpr float kRestLength = 0.23f;                                                          
@@ -151,7 +128,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
         curve.AddPoint(1.0f, .9f);
     }
     if (bike) {
-        controller->mEngine.mInertia = .10f;
+        controller->mEngine.mInertia = .046f;
         controller->mEngine.mAngularDamping = .02f;
         auto& box = controller->mTransmission;
         box.mGearRatios = {kBikeFirst,1.91f,1.57f,1.32f,1.13f,1.f};
@@ -225,16 +202,19 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const bool surfaceChanged = std::exchange(paved_, in.asphalt) != in.asphalt;
     float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = in.brake ? 1.0f : 0.0f;
     if (forward * speed < 0.0f && std::abs(speed) > 1.0f) forward = 0.0f, brake = 1.0f;                           
-    if (serviceBrake_ != (brake > 0.0f)) {
+    if (serviceBrake_ != (brake > 0.0f) || (gen::isBike(spec_.model) && surfaceChanged)) {
         serviceBrake_ = brake > 0.0f;
         for (int i = 0; i < int(wheelSettings_.size()); ++i) setLongitudinalGrip(i);
     }
     auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
     if (gen::isBike(spec_.model)) {
+        // Progressive lever squeeze on the road. The rear lock control
+        // stays immediate and full service brake is available after 0.2 s.
+        if (in.asphalt && speed>3.f) brake*=std::min(1.f,.14f+4.3f*braking_);
         steerBike(in, speed, dt);
         balanceBike(in, speed, dt);
         forward = bikeGrip(in, speed, dt, forward);
-        forward = bikeClutch(*c, spec_, in, speed, forward);
+        forward = bikeClutch(*c, spec_, in, speed, forward, steer_);
     } else steerCar(in, speed, dt);
     c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);
     braking_ = brake > 0.0f && std::abs(speed) > 3.0f ? braking_ + dt : 0.0f;

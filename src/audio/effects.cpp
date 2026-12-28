@@ -131,12 +131,13 @@ void Engine::render(float* out, int n) {
     const bool v8 = layout_ == Layout::V8;
     const bool twin = layout_ == Layout::CafeTwin || layout_ == Layout::CruiserTwin;
     const double perRev = twin ? 1.0 : v8 ? 4.0 : 2.0;
+    const double cycle = kTwoPi * (v8 ? 8.0 : 2.0);
     for (int i = 0; i < n; ++i) {
         rpmNow_ += (rpm_ - rpmNow_) * 0.0004f;
         loadNow_ += (load_ - loadNow_) * 0.0004f;
         const double f = rpmNow_ / 60.0 * perRev * detune_;
         phase_ += kTwoPi * f * kDt;
-        if (phase_ > kTwoPi * 2.0) phase_ -= kTwoPi * 2.0;
+        if (phase_ > cycle) phase_ -= cycle;
         const double p = phase_;
         float s;
         if (twin) {
@@ -145,9 +146,23 @@ void Engine::render(float* out, int n) {
             const auto pulse = [](double q) { return std::sin(q) / (1.12 - std::cos(q)); };
             const double throb = pulse(.5*p) + .91*pulse(.5*p-offset);
             s = float(.86*throb + .25*std::sin(3*p) + .14*std::abs(throb)*noise_.uniform(-1.f,1.f));
+        } else if (v8) {
+            // Eight firings over two crank turns. Uneven spacing within a
+            // bank gives the exhaust a growl under the regular firing tone.
+            constexpr float bank[]={1,-1,1,1,-1,1,-1,-1};
+            const double beat=p/kTwoPi;
+            const float edge=float(std::sin(p)/(1.17-.73*std::cos(p)));
+            const float pulse=bank[int(beat)&7]*float(std::sin(.5*p));
+            const float growl=float(.82*std::sin(.5*p)+.64*std::sin(.25*p)+.36*std::sin(.375*p));
+            const float intake=throat_(noise_.uniform(-1.f,1.f),420.f+.19f*rpmNow_);
+            const float bark=(.37f+.54f*loadNow_)*edge+(.56f+.26f*loadNow_)*pulse;
+            s=growl+bark+(.12f+.60f*loadNow_)*intake*(.55f+std::abs(edge));
+            const float exhaust=low_(s,520.f+1900.f*loadNow_+.14f*rpmNow_);
+            out[i]=.97f*std::tanh(exhaust*(.29f+.60f*loadNow_));
+            continue;
         } else {
             s = float(std::sin(p) + 0.6 * std::sin(2.0 * p) + 0.35 * std::sin(3.0 * p) +
-                      (v8 ? .72 + .52*loadNow_ : .3 + .35*loadNow_) * std::sin(.5*p));
+                      (.3 + .35*loadNow_) * std::sin(.5*p));
         }
         const float bright = 250.0f + 1400.0f * loadNow_ + rpmNow_ * 0.15f;
         out[i] = std::clamp(low_(s, bright) * (0.22f + 0.3f * loadNow_), -1.0f, 1.0f);

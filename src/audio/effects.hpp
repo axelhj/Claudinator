@@ -131,7 +131,7 @@ private:
     float rpm_ = 800.0f, load_ = 0.0f, rpmNow_ = 800.0f, loadNow_ = 0.0f;
     double phase_ = 0.0;
     float detune_;
-    LowPass low_;
+    LowPass low_, throat_;
 };
 
 class Squeal : public Source {
