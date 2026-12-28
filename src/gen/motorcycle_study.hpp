@@ -35,7 +35,7 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
         const float rubber=front?.064f:cruiser?.091f:.079f;
         if (wheels) bikeWheel(out,hub,r,rubber,classic,trail,race,trim);
         // Crown of the mudguard follows the tyre.
-        for (int i=0;i<16;++i) {
+        if (!detailed) for (int i=0;i<16;++i) {
             const auto edge=[&](int k) {
                 const float a=(front?-1.08f:-.92f)+k*.12f;
                 return hub+glm::vec3(0,std::cos(a),std::sin(a))*(r+.034f);
@@ -50,9 +50,9 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
             const auto root=hub+glm::vec3(x,0,0);
             if (front) {
                 const glm::vec3 tip(x,trail?1.18f:1.04f,.43f);
-                bar(root,tip,.024f,steel);
-                bar(glm::mix(root,tip,.41f),tip,.033f,classic?steel:gold);
                 if (!detailed) {
+                    bar(root,tip,.024f,steel);
+                    bar(glm::mix(root,tip,.41f),tip,.033f,classic?steel:gold);
                     bar(tip,{side*.38f,cruiser?1.24f:tip.y,.29f},.018f,trim);
                     bar({side*.32f,cruiser?1.194f:tip.y+.03f,.32f},{side*.435f,cruiser?1.27f:tip.y,.25f},.026f,tire);
                 }
@@ -82,8 +82,10 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
             m.surface=steel;
             m.box({0,.532f+j*.027f,s*(.064f+j*.021f)},{.168f,.006f,.095f});
         }
-        bar({s*.16f,.602f,.214f},{s*.211f,.225f,.149f},.032f,trim);
-        bar({s*.211f,.225f,.149f},{s*.217f,.251f,-.47f},.032f,trim);
+        if (!detailed) {
+            bar({s*.16f,.602f,.214f},{s*.211f,.225f,.149f},.032f,trim);
+            bar({s*.211f,.225f,.149f},{s*.217f,.251f,-.47f},.032f,trim);
+        }
         tube(out,{{-.918f,.38f,.06f,.06f,s*.224f},{-.395f,.246f,.072f,.072f,s*.217f}},trim,12);
         tube(out,{{-.925f,.38f,.045f,.045f,s*.224f},{-.90f,.38f,.045f,.045f,s*.224f}},dark,12);
         bar({s*.116f,.64f,-.43f},{s*.116f,seat-.031f,-.285f},.036f,dark);

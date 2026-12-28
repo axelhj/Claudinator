@@ -244,7 +244,7 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
         !shot({-2.9f,1.33f,1.32f},{0,.91f,0},42,"cafe") ||
         !shot({5.32f,1.23f,1.32f},{3.3f,.89f,-1.3f},40,"cruiser") ||
         !shot({0,3.8f,gen::kPlantNear+5.f},{1.6f,.91f,0},1.7f,"rider-range")) return false;
-    if (!shot({5.26f,1.12f,-3.9f},{3.3f,.775f,-5.f},43,"superbike")) return false;
+    if (!shot({5.76f,1.12f,-3.8f},{3.3f,.85f,-5.f},43,"superbike")) return false;
     const auto cockpit=[&](VehicleDraw& bike,const char* name) {
         bike.cockpit=true;
         bike.speedKph=115.f;

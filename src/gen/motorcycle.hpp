@@ -50,6 +50,8 @@ inline Out mesh(Model model, bool wheels, bool detailed = false) {
     if (detailed) {
         detail::bars(out,model,wheels);
         detail::engine(out,model);
+        detail::mudguard(out,model,true);
+        detail::mudguard(out,model,false);
         detail::saddleTrim(out,model);
         if (wheels) {
             detail::wheel(out,model,{0,.335f,low ? .87f : .72f},false);
@@ -127,15 +129,30 @@ inline Out rider(Model model, bool cockpit = false) {
             limb(shoulder,elbow,.089f,.069f,jacket);
             limb(glm::mix(shoulder,elbow,.25f),glm::mix(shoulder,elbow,.33f),.086f,.085f,stripe);
         }
-        limb(elbow,grip,.073f,.048f,jacket);
-        limb(glm::mix(elbow,grip,.76f),grip+glm::vec3(0,.01f,.019f),.058f,.06f,boot);
-        if (cockpit) {
-            limb(glm::mix(elbow,grip,.69f),glm::mix(elbow,grip,.73f),.061f,.06f,stripe);
-            for (int j=0;j<4;++j) {
-                const auto p=grip+glm::vec3(s*(j-1.5f)*.023f,.046f,.026f);
-                limb(p,p+glm::vec3(0,-.045f,.026f),.014f,.012f,boot);
-                limb(p-.024f*glm::vec3(0,0,1),p,.015f,.014f,study::dark);
-            }
+        if (!cockpit) {
+            limb(elbow,grip,.073f,.048f,jacket);
+            limb(glm::mix(elbow,grip,.76f),grip+glm::vec3(0,.01f,.019f),.058f,.06f,boot);
+            continue;
+        }
+        // A tapered gauntlet and individually curled fingers leave a clear
+        // gap to the lever. Knuckle pads sit on the back of the hand.
+        const auto arm=[&](float t){return glm::mix(elbow,grip,t);};
+        const Surface glove{Material::Rubber,{.114f,.123f,.13f}};
+        const Surface pad{Material::TrimPaint,{.216f,.224f,.24f}};
+        limb(elbow,arm(.74f),.073f,.05f,jacket);
+        limb(arm(.65f),arm(.84f),.060f,.045f,glove);
+        limb(arm(.66f),arm(.684f),.061f,.06f,stripe);
+        limb(arm(.77f),arm(.80f),.054f,.052f,boot);
+        limb(arm(.82f),grip+glm::vec3(0,.023f,.003f),.043f,.055f,glove,.58f);
+        limb(arm(.85f)+glm::vec3(-s*.024f,.005f,0),
+             grip+glm::vec3(-s*.048f,-.015f,-.01f),.022f,.016f,glove);
+        for (int j=0;j<4;++j) {
+            const float dx=(j-1.5f)*.023f;
+            const auto p=grip+glm::vec3(s*dx,.044f-.20f*std::abs(dx),.006f-.31f*dx);
+            const auto tip=p+glm::vec3(0,-.016f,.035f);
+            limb(p,tip,.014f,.012f,glove);
+            limb(tip,tip+glm::vec3(0,-.041f,-.004f),.012f,.011f,glove);
+            limb(p+glm::vec3(0,-.004f,-.037f),p,.011f,.013f,pad);
         }
     }
     if (cockpit) return out;

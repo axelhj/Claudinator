@@ -6,8 +6,8 @@
 
 namespace gen::bike::detail {
 
-constexpr Surface markings{Material::Lamp,{.76f,.83f,.77f}};
-constexpr Surface orange{Material::Lamp,{1.f,.19f,.025f}};
+constexpr Surface markings{Material::Lamp,{1.14f,1.20f,1.12f}};
+constexpr Surface orange{Material::Lamp,{1.35f,.25f,.025f}};
 constexpr glm::vec3 vertical(0,1,0), right(1,0,0), ahead(0,0,1);
 
 inline float dialAngle(float kph) { return std::lerp(-2.31f,2.31f,std::clamp(kph/350.f,0.f,1.f)); }
@@ -38,9 +38,9 @@ inline void transform(Out& out, std::size_t first, const glm::mat4& frame) {
 inline void digit(Out& out, glm::vec3 origin, int d) {
     constexpr int mask[]{0x3f,0x06,0x5b,0x4f,0x66,0x6d};
     constexpr glm::vec2 corners[]{{-1,2},{1,2},{1,0},{1,-2},{-1,-2},{-1,0}};
-    const auto corner=[&](int i) { return origin+.0025f*glm::vec3(-corners[i].x,corners[i].y,0); };
+    const auto corner=[&](int i) { return origin+.00275f*glm::vec3(-corners[i].x,corners[i].y,0); };
     for (int i=0;i<7;++i)
-        if (mask[d]&(1<<i)) rod(out,corner(i==6 ? 5 : i),corner(i==6 ? 2 : (i+1)%6),.00065f,markings);
+        if (mask[d]&(1<<i)) rod(out,corner(i==6 ? 5 : i),corner(i==6 ? 2 : (i+1)%6),.00103f,markings);
 }
 
 inline void speedometer(Out& out, Model model, bool parked) {
@@ -54,13 +54,13 @@ inline void speedometer(Out& out, Model model, bool parked) {
         const auto angle=dialAngle(10.f*i);
         const glm::vec3 ray(-std::sin(angle),std::cos(angle),0);
         const bool major=i%5==0;
-        rod(out,.069f*ray-.002f*ahead,(major?.058f:.064f)*ray-.002f*ahead,
-            major ? .00135f : .00083f,i>=30 ? orange : markings);
+        rod(out,.071f*ray-.0022f*ahead,(major?.058f:.065f)*ray-.0022f*ahead,
+            major ? .00158f : .00108f,i>=30 ? orange : markings);
         if (!major) continue;
         const auto at=.045f*ray-.002f*ahead;
         const int count=i>=10 ? 3 : i ? 2 : 1;
         int n=i*10;
-        for (int k=0;k<count;++k,n/=10) digit(out,at+.008f*(k-.5f*(count-1))*right,n%10);
+        for (int k=0;k<count;++k,n/=10) digit(out,at+.009f*(k-.5f*(count-1))*right,n%10);
     }
     for (int i=-1;i<=1;++i) {
         const auto x=.009f*i*right-.031f*vertical;
@@ -138,8 +138,18 @@ inline void bars(Out& out, Model model, bool parked) {
         const auto mirror=super ? glm::vec3(.366f*side,1.13f,.531f)
                                 : glm::vec3(.38f*side,low ? 1.346f : 1.168f,.388f);
         const auto c=mirror-vertical*.002f;
+        const auto start=out.size();
         tube(out,{{c.z-.001f,c.y,.055f,super?.024f:.033f,c.x},
-                  {c.z+.003f,c.y,.055f,super?.024f:.033f,c.x}},{Material::Aluminum,{.58f,.72f,.81f}},24);
+                  {c.z+.003f,c.y,.055f,super?.024f:.033f,c.x}},steel,28);
+        for (auto k=start;k<out.size();++k) {
+            auto& v=out[k];
+            const auto delta=v.pos-c;
+            if (v.normal.z>-.9f) continue;
+            v.pos.z+=2.f*glm::dot(delta,delta)-.006f;
+            v.normal=glm::normalize(-ahead+7.f*delta);
+            v.color=glm::mix(glm::vec3(.32f,.368f,.41f),glm::vec3(.87f,.95f,1.f),
+                             glm::smoothstep(-.021f,.02f,delta.y));
+        }
     }
 }
 

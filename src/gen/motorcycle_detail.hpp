@@ -4,6 +4,30 @@
 
 namespace gen::bike::detail {
 
+inline void mudguard(Out& out, Model model, bool front) {
+    const bool low=model==Model::CruiserBike;
+    const auto hub=glm::vec3(0,.335f,front ? (low ? .87f : .72f) : -.72f);
+    const auto paint=front ? Surface{Material::CarPaint,{1,1,1}} : dark;
+    const float width=front ? .078f : low ? .106f : .099f;
+    const auto point=[&](int i,int j) {
+        const float u=j*.2f;
+        const auto r=radial((front ? -1.08f : -.92f)+.048f*i);
+        const auto n=glm::normalize(r+.38f*u*right);
+        return Vertex{hub+(.376f-.015f*u*u)*r+width*u*right,n,{u,i*.025f},paint.tint,
+                      std::uint32_t(paint.material),0};
+    };
+    for (int i=0;i<40;++i) {
+        for (int j=-5;j<5;++j) {
+            const auto a=point(i,j),b=point(i+1,j),c=point(i+1,j+1),d=point(i,j+1);
+            out.insert(out.end(),{a,b,c,a,c,d});
+            const auto inside=a.pos+a.normal;
+            tri(out,a.pos,c.pos,b.pos,inside,dark);
+            tri(out,a.pos,d.pos,c.pos,inside,dark);
+        }
+        for (int j : {-5,5}) rod(out,point(i,j).pos,point(i+1,j).pos,.004f,low ? steel : dark);
+    }
+}
+
 inline void engine(Out& out, Model model) {
     const bool super=model==Model::SuperBike,low=model==Model::CruiserBike;
     const auto trim=low ? steel : alloy;
@@ -57,7 +81,9 @@ inline void engine(Out& out, Model model) {
         shaft(out,pedal,pedal+.047f*x,.014f,black);
         const glm::vec3 hub(0,.335f,low ? .87f : .72f),fork(side*.114f,1.04f,.43f);
         const auto root=hub+.114f*x;
-        shaft(out,root,fork,.029f,steel,20);
+        const auto slider=glm::mix(root,fork,.41f);
+        shaft(out,root,slider,.024f,steel,20);
+        shaft(out,slider,fork,.034f,super ? gold : steel,24);
         for (float t : {.415f,.455f,.84f,.96f})
             shaft(out,glm::mix(root,fork,t),glm::mix(root,fork,t+.028f),.041f,alloy,20);
         const auto caliper=hub+.092f*x-.127f*ahead+.046f*vertical;
@@ -74,8 +100,29 @@ inline void engine(Out& out, Model model) {
         if (!super) {
             const glm::vec3 pipe(.223f*side,.369f,-.874f);
             shaft(out,pipe,pipe+.032f*ahead-.008f*vertical,.066f,alloy,24);
-            shaft(out,{.16f*side,.602f,.214f},{.211f*side,.225f,.149f},.038f,trim,20);
-            shaft(out,{.211f*side,.225f,.149f},{.217f*side,.251f,-.47f},.038f,trim,20);
+            const auto a=glm::vec3(.16f*side,.602f,.214f), elbow=glm::vec3(.211f*side,.225f,.149f);
+            const auto b=glm::vec3(.217f*side,.251f,-.47f);
+            const auto u=glm::mix(a,elbow,.81f), v=glm::mix(elbow,b,.15f);
+            shaft(out,a,u,.037f,trim,20);
+            for (int j=0;j<8;++j) {
+                const auto bend=[&](float t) {
+                    return glm::mix(glm::mix(u,elbow,t),glm::mix(elbow,v,t),t);
+                };
+                shaft(out,bend(j/8.f),bend((j+1)/8.f),.037f,trim,16);
+            }
+            shaft(out,v,b,.037f,trim,20);
+        } else {
+            // Recessed intake mesh behind the paired running lamps.
+            for (int k=0;k<6;++k) {
+                const auto p=glm::vec3(0,.907f+.021f*k,.668f+.011f*k);
+                rod(out,p,p+.113f*x,.011f,dark);
+            }
+            const auto vent=glm::vec3(.232f*side,.437f,-.109f);
+            for (int i=0;i<3;++i) {
+                const auto p=vent+.059f*i*vertical;
+                rod(out,p,p+.042f*x+.114f*vertical+.281f*ahead,.005f,alloy);
+                shaft(out,p-.03f*x,p+.004f*x,.008f,steel,6);
+            }
         }
     }
     // Top and return runs of the chain line up with the rear sprocket.
