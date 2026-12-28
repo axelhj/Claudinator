@@ -6,6 +6,7 @@
 #include "outer_islands.hpp"
 #include "intercity.hpp"
 #include "service_sites.hpp"
+#include "outposts.hpp"
 #include "pond_sites.hpp"
 #include "road_finalize.hpp"
 #include "rng.hpp"
@@ -205,6 +206,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     stops_=serviceSites(*this);
     island_.setPonds(placePonds(*this));
     if (frame.home()) archipelago::scatter(*this,island_);
+    outposts_=remoteBarracks(*this);
 }
 Land Plan::land(glm::dvec2 p) const {
     if (showcase_ != Showcase::None) return {.cultivation = 0.0};
@@ -292,7 +294,6 @@ grid::Zone Plan::zoneAt(glm::dvec2 p) const {
     const Neighbourhood& h = hoods_[std::size_t(r.hood)];
     return h.inCentre(p, kCentreFringe) ? grid::Zone::Downtown : h.zone;
 }
-
 std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
     if (half <= 0.0) half = plan.bounds().mapHalf();
     std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size, true, half);
@@ -395,5 +396,4 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
         }
     return rgb;
 }
-
 }                   

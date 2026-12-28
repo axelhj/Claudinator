@@ -91,6 +91,9 @@ bool Play::openInterior(glm::vec2 input) {
 }
 
 bool Play::toggleInterior() {
+    // Walking across a studio threshold opens its lobby. E at the lift
+    // remains the shortcut to the roof, even with the lobby already open.
+    if (onFoot() && player_ && planes_.lift(player_->feet())) return false;
     if (!interior_) return openInterior(glm::vec2(0.0f));
     if (!insideBuilding()) return false;
     auto& in=*interior_;

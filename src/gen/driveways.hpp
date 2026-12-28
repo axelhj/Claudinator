@@ -39,6 +39,8 @@ public:
         for (const auto& b : nearby) {
             // Preserve a sightline from the verandah down the path to the lake.
             if (b.cottage) add(b.centre+b.forward*b.walk.gate.y,b.forward,4.f,b.walk.gate.y+5.f,5.6f);
+            if (b.facility != Facility::None && b.walk.width>0)
+                add(b.centre+b.walk.at(1),b.walk.front,b.walk.mouth,b.walk.gate.y-b.walk.start.y+1.f,b.walk.width);
             const auto& d = b.drive;
             if (d.width>0 && !b.worksParking()) add(b.centre+d.at(1), d.front, d.mouth, d.gate.y-d.start.y,
                                std::max(d.mouth,d.width+std::abs(d.start.x-d.gate.x)));
