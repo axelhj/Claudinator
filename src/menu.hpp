@@ -66,6 +66,8 @@ struct Menu {
             ImGui::TextDisabled("On foot   Tap again to cycle");
             ImGui::TextDisabled("1     Knife / hands    2   Handguns");
             ImGui::TextDisabled("3     Auto / heavy     4   Military");
+            ImGui::TextDisabled("Armed aircraft");
+            ImGui::TextDisabled("LMB / Z   Cannon     RMB / X   Missile");
         }
         ImGui::End();
         return action;

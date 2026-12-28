@@ -105,6 +105,33 @@ inline void flight(float kmh, float height, float throttle, float gear) {
 }
 
                                                                
+inline void airWeapons(const Camera& camera, glm::vec3 bore, bool cockpit) {
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const auto size = ImGui::GetIO().DisplaySize;
+    const auto line = ImGui::GetTextLineHeight();
+    const ImVec2 a(size.x - 190.f, 40.f + 4.f * line);
+    const auto green = IM_COL32(173, 255, 157, 241);
+    dl->AddRectFilled(a, {size.x - 24.f, a.y + 2 * line + 12.f}, IM_COL32(15, 20, 15, 176));
+    dl->AddText({a.x + 8, a.y + 6}, green, "11 mm    LMB / Z\nMissile  RMB / X");
+    if (!cockpit) return;
+    // Keep the cross on the bore line even when looking around the canopy.
+    const auto forward = camera.forward(), right = camera.right();
+    const float depth = glm::dot(bore, forward);
+    if (depth <= .01f) return;
+    const float scale = .5f * size.y / (depth * std::tan(.5f * camera.fovY));
+    const ImVec2 c(.5f * size.x + scale * glm::dot(bore, right),
+                   .5f * size.y - scale * glm::dot(bore, glm::cross(right, forward)));
+    for (bool glow : {false, true}) {
+        const auto col = glow ? green : IM_COL32(7, 27, 16, 155);
+        const float thickness = glow ? 1.6f : 3.2f;
+        dl->AddCircle(c, 12.f, col, 36, thickness);
+        for (const float side : {-1.f, 1.f}) {
+            dl->AddLine({c.x + side*4.f,c.y},{c.x + side*18.f,c.y},col,thickness);
+            dl->AddLine({c.x,c.y + side*4.f},{c.x,c.y + side*18.f},col,thickness);
+        }
+    }
+}
+
 inline void damage(float d) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;

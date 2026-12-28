@@ -254,6 +254,11 @@ TEST_CASE("military table pickups reach both held weapon views with live spin" *
             REQUIRE_FALSE(draws.empty());
             const auto& held = draws.back();
             CHECK(held.id == id);
+            CHECK(play.inventory().ammo(id) == 3000);
+            const auto bagCount = std::count_if(draws.begin(), draws.end(), [](const auto& d) {
+                return d.visual == weapons::Visual::MilitaryBag;
+            });
+            CHECK(bagCount == (view == CarCamera::View::FirstPerson ? 0 : 1));
             if (id == Id::Rotary) CHECK(held.barrel > 0.0f);
             if (view == CarCamera::View::FirstPerson) CHECK(glm::distance(held.at, camera.precisePosition()) < 1.0);
             else CHECK(glm::distance(held.at, glm::dvec3(play.drawnFeet())) < .05);
@@ -276,6 +281,9 @@ TEST_CASE("military table pickups reach both held weapon views with live spin" *
     draws.clear();
     play.weaponDraws(camera, draws, true);
     for (const auto& d : draws) CHECK(d.id != Id::Hands);
+    CHECK(std::any_of(draws.begin(), draws.end(), [](const auto& d) {
+        return d.visual == weapons::Visual::MilitaryBag;
+    }));
 }
 
 TEST_CASE("aircraft damage: gunfire through an open hangar leaves one burning wreck" * doctest::test_suite("full")) {

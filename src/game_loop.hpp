@@ -174,7 +174,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     if ((uiMouse && !captured) || menu.open || tickets.open() || game->map.open()) break;
                     if (event.button.button == SDL_BUTTON_LEFT && captured && playing) play.shoot(camera);
                     if (event.button.button == SDL_BUTTON_LEFT) captured = true;
-                    if (event.button.button == SDL_BUTTON_RIGHT && captured && playing) aimOn = !aimOn;
+                    if (event.button.button == SDL_BUTTON_RIGHT && captured && playing) rightClick(play, aimOn);
                     else if (event.button.button == SDL_BUTTON_RIGHT) rightHeld = true;
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_UP:

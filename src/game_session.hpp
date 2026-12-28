@@ -142,7 +142,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
             at.target = pose(at.target);
         }
     }
-    if (name == "pilot" || name == "business-jet" || name == "base-barracks") {
+    if (name == "pilot" || name == "business-jet" || name == "base-barracks" || name == "attack-heli") {
         for (const auto& a : game.world.plan().airfields()) {
             if (name == "business-jet" ? !a.businessJet : !a.military) continue;
             const auto pose = [&](glm::vec3 local) {
@@ -150,6 +150,11 @@ inline views::View regionalView(const Game& game, const views::View& view) {
                 return glm::vec3(float(p.x), float(a.height + local.y - game.world.island().ground(p)), float(p.y));
             };
             const auto h = gen::hangarOf(a);
+            if (name == "attack-heli") {
+                const auto p = gen::attackStand(a);
+                const auto eye = p + glm::dvec2(-a.side.y,a.side.x)*4.65 - a.side*5.;
+                return {view.name,{float(eye.x),2.35f,float(eye.y)},{float(p.x),1.35f,float(p.y)}};
+            }
             if (name == "pilot") {
                 const auto p = gen::aircraftStand(a);
                 const auto d = gen::craftSpec(gen::Craft::Fighter).door;
@@ -374,14 +379,6 @@ inline void scriptedInteriorView(const Options& opt, const Play& play, Camera& c
 inline void demoCarHit(Play& play, float yaw) {
     play.hurtPlayer(.73f);
     play.knockPlayer({std::sin(yaw) * 7.0f, 3.0f, -std::cos(yaw) * 7.0f});
-}
-inline void updateTrigger(Play& play, const Camera& camera, bool captured, bool aimOn, std::string_view action) {
-    const bool scripted = action == "flame";
-    if (scripted && !play.inventory().owns(weapons::Id::Flame)) play.equipFlamethrower();
-    play.setAiming((captured && aimOn) || action == "aim" || action == "shoot" || scripted);
-    const bool held = scripted || (captured && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK));
-    play.trigger(held);
-    if (held) play.shoot(camera, true);
 }
 inline void playerWheel(Play& play, Camera& camera, bool playing, float y) {
     if (playing && play.onFoot()) play.cycleWeapon(y > 0.0f ? 1 : y < 0.0f ? -1 : 0);

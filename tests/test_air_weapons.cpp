@@ -1,0 +1,159 @@
+#include "air_round.hpp"
+#include "gen/airfield.hpp"
+#include "gen/weapon.hpp"
+#include "mesh_checks.hpp"
+#include "people.hpp"
+#include "play.hpp"
+#include "shared_plan.hpp"
+
+#include <doctest.h>
+
+#include <algorithm>
+#include <chrono>
+#include <thread>
+
+TEST_CASE("air rounds inherit velocity, drop, lose energy and stop receiving thrust") {
+    const glm::dvec3 origin(4700000.2, 540., -1400000.1);
+    auto cannon = weapons::AirRound::launch(origin, {0, 0, 1}, {}, false);
+    auto missile = weapons::AirRound::launch(origin, {0, 0, 1}, {20, 0, 100}, true);
+    CHECK(cannon.joules() == weapons::AirRound::kMuzzleEnergy);
+    CHECK(missile.velocity.x == 20.);
+    CHECK(missile.velocity.z > 100.);
+    const auto run = [](auto& r, int n) { for (int i = 0; i < n; ++i) r.advance(1. / 120.); };
+    run(cannon, 120);
+    const auto first = cannon.joules();
+    CHECK(first < weapons::AirRound::kMuzzleEnergy);
+    CHECK(cannon.position.y < origin.y - 3.);
+    CHECK(cannon.position.z > origin.z + 500.);
+    run(cannon, 120);
+    CHECK(cannon.joules() < first);
+    CHECK(cannon.position.y < origin.y - 12.);
+    run(cannon, 160);
+    CHECK_FALSE(cannon.alive());
+    run(missile, 360);
+    CHECK(missile.velocity.z > 500.);
+    const auto burnout = missile.velocity.z;
+    run(missile, 120);
+    CHECK(missile.velocity.z < burnout);
+    run(missile, 260);
+    CHECK_FALSE(missile.alive());
+}
+
+TEST_CASE("cache weapons refill to capacity and the field pack tracks live military rounds") {
+    using weapons::Id;
+    weapons::Inventory inv;
+    CHECK(inv.ammo(Id::Pistol) == 600);
+    for (const auto id : {Id::Pistol, Id::HeavyPistol, Id::Compact, Id::Machine, Id::Pump, Id::Auto}) {
+        inv.receive(id);
+        CHECK(inv.ammo(id) == 600);
+        CHECK_FALSE(inv.carriesBag());
+    }
+    inv.receive(Id::Rocket);
+    REQUIRE(inv.carriesBag());
+    for (int i = 0; i < 3000; ++i) {
+        inv.update(1.f, false);
+        REQUIRE(inv.fire(false));
+    }
+    CHECK_FALSE(inv.carriesBag());
+    for (const auto id : {Id::Rocket, Id::Flame, Id::Rotary}) {
+        inv.receive(id);
+        inv.receive(id);
+        CHECK(inv.ammo(id) == 3000);
+        CHECK(inv.carriesBag());
+    }
+    REQUIRE(inv.select(1));
+    CHECK(inv.carriesBag());
+    for (auto visual : {weapons::Visual::MilitaryBag, weapons::Visual::Missile, weapons::Visual::Tracer}) {
+        const auto model = gen::weaponParts(Id::Count, visual);
+        mesh_checks::checkValid(model.body, .3f);
+    }
+}
+
+TEST_CASE("military aprons have a clear attack pad and both helicopter variants take damage") {
+    const auto& plan = plan42();
+    CHECK_FALSE(gen::armed(gen::Craft::Heli));
+    CHECK_FALSE(gen::armed(gen::Craft::Jet));
+    CHECK(gen::armed(gen::Craft::Fighter));
+    const auto type = gen::Craft::AttackHeli;
+    CHECK(gen::armed(type));
+    mesh_checks::checkValid(gen::craftBody(type), .3f);
+    CHECK_FALSE(gen::craftProp(type).empty());
+    CHECK_FALSE(gen::craftGear(type).empty());
+    int bases = 0;
+    for (const auto& a : plan.airfields()) {
+        if (!a.military) continue;
+        ++bases;
+        const auto pad = gen::attackStand(a);
+        CHECK(a.paved(pad, -9.));
+        CHECK(glm::distance(pad, gen::aircraftStand(a)) > 16.);
+        CHECK(gen::hangarOf(a).front - a.local(pad).y > 8.);
+        const glm::dvec3 at(pad.x, a.height + 1., pad.y);
+        phys::World world;
+        Planes planes(world, plan);
+        planes.update(at, [](glm::dvec2) { return true; });
+        REQUIRE(planes.enter(at));
+        REQUIRE(planes.flown()->craft() == type);
+        CHECK(planes.flown()->heli());
+        JPH::BodyID id;
+        glm::dvec3 hit;
+        const auto end = at + glm::dvec3(0, -4, 0);
+        REQUIRE(world.sweepRound(at + glm::dvec3(0, 15, 0), end, JPH::BodyID(), id, hit));
+        CHECK(id == planes.flown()->id());
+        CHECK_FALSE(world.sweepRound(at, end, planes.flown()->id(), id, hit));
+        planes.hit(id, phys::Aircraft::kBlastJ - 1);
+        CHECK_FALSE(planes.flown()->crashed());
+        planes.hit(id, 1);
+        CHECK(planes.takeCrash().has_value());
+        CHECK_FALSE(planes.takeCrash().has_value());
+        CHECK(planes.flying());
+    }
+    CHECK(bases > 0);
+    phys::World world;
+    phys::Aircraft news(world, gen::Craft::Heli, plan.island(), {0, 1000, 0}, 0.f);
+    news.hit(phys::Aircraft::kBlastJ);
+    CHECK(news.crashed());
+}
+
+TEST_CASE("aircrew can fire both weapons without spending infantry ammunition" * doctest::test_suite("full")) {
+    const auto& plan = plan42();
+    const auto field = std::find_if(plan.airfields().begin(), plan.airfields().end(), [](const auto& a) { return a.military; });
+    REQUIRE(field != plan.airfields().end());
+    const People people(plan.seed());
+    for (bool rotor : {false,true}) {
+        CAPTURE(rotor);
+        Play play(plan, &people);
+        Camera camera;
+        const auto stand = rotor ? gen::attackStand(*field) : gen::aircraftStand(*field);
+        const auto craft = rotor ? gen::Craft::AttackHeli : gen::Craft::Fighter;
+        const auto door = gen::craftSpec(craft).door;
+        const glm::dvec2 right(-field->side.y, field->side.x);
+        play.spawn(stand + right * double(door.x) - field->side * double(door.z), 0.f);
+        const auto advance = [&] { play.update({}, {}, 1.f / 60.f, camera); };
+        for (int i = 0; i < 5000 && !play.settled(); ++i) {
+            advance();
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        REQUIRE(play.settled());
+        CHECK_FALSE(play.fireAircraft(true));
+        REQUIRE(play.toggleCar());
+        REQUIRE(play.armedAircraft());
+        CHECK(play.plane()->craft() == craft);
+        REQUIRE(play.shoot(camera));
+        REQUIRE(play.fireAircraft(true));
+        CHECK_FALSE(play.fireAircraft(true));
+        CHECK_FALSE(play.fireAircraft(false));
+        advance();
+        CHECK(play.activeAirRounds() == 2);
+        std::vector<weapons::Draw> draws;
+        play.weaponDraws(camera, draws, true);
+        for (const auto model : {weapons::Visual::Tracer, weapons::Visual::Missile})
+            CHECK(std::count_if(draws.begin(), draws.end(), [&](const auto& d) { return d.visual == model; }) == 1);
+        for (int i = 0; i < 44; ++i) advance();
+        CHECK(play.fireAircraft(true));
+        CHECK(play.fireAircraft(false));
+        CHECK(play.shotsFired() == 4);
+        CHECK(play.inventory().ammo(weapons::Id::Pistol) == 600);
+        CHECK_FALSE(play.inventory().owns(weapons::Id::Rocket));
+        CHECK_FALSE(play.plane()->crashed());
+    }
+}

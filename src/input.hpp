@@ -13,6 +13,7 @@
 #include <imgui.h>
 
 #include <cmath>
+#include <string_view>
 
 inline const char* cycleWeather(weather::Mode& mode) {
     mode = weather::nextMode(mode);
@@ -91,6 +92,30 @@ inline phys::FlightInput readFlightInput() {
     in.aerobatic = k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT];
     in.brake = k[SDL_SCANCODE_SPACE];
     return in;
+}
+
+inline void rightClick(Play& play, bool& aimOn) {
+    if (play.armedAircraft()) play.fireAircraft(true);
+    else if (play.onFoot()) aimOn = !aimOn;
+}
+
+inline void updateTrigger(Play& play, const Camera& camera, bool captured, bool aimOn, std::string_view action) {
+    if (play.armedAircraft()) {
+        const auto buttons = captured ? SDL_GetMouseState(nullptr, nullptr) : 0u;
+        const auto* keys = SDL_GetKeyboardState(nullptr);
+        const bool keyboard = !ImGui::GetIO().WantCaptureKeyboard;
+        if ((buttons & SDL_BUTTON_LMASK) || (keyboard && keys[SDL_SCANCODE_Z])) play.fireAircraft(false);
+        if ((buttons & SDL_BUTTON_RMASK) || (keyboard && keys[SDL_SCANCODE_X])) play.fireAircraft(true);
+        play.trigger(false);
+        play.setAiming(false);
+        return;
+    }
+    const bool scripted = action == "flame";
+    if (scripted && !play.inventory().owns(weapons::Id::Flame)) play.equipFlamethrower();
+    play.setAiming((captured && aimOn) || action == "aim" || action == "shoot" || scripted);
+    const bool held = scripted || (captured && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK));
+    play.trigger(held);
+    if (held) play.shoot(camera, true);
 }
 
 inline void setFlightControls(Play& play, const Options& opt) {
