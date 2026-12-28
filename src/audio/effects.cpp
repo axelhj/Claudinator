@@ -21,19 +21,28 @@ void JetEngine::render(float* out, int n) {
         const float noise = noise_.uniform(-1.0f, 1.0f);
         const float gust = std::clamp(54.0f * gust_(noise, 2.1f) + 9.0f * flutter_(noise, 19.0f), -.7f, .7f);
         const float pressure = rush_ * (1.0f + gust);
-        // Low combustion noise and a much quieter shaft tone. Pressure
-        // changes the depth of the buffeting without raising its pitch.
-        const float rumble = rumble_(noise, 115.f + 65.f*spool_);
-        const float exhaust = exhaust_(noise, 740.f + 510.f*spool_);
+        // The fighter's exhaust tracks throttle independently of airspeed.
+        // Leave the bottom octave free for the buffet at high speed.
+        float gas = noise;
+        if (fighter_) {
+            gas = combustion_.uniform(-1.f, 1.f);
+            gas -= sub_(gas, 35.f);
+        }
+        const float rumble = rumble_(gas, 115.f + 65.f*spool_);
+        const float exhaust = exhaust_(gas, 740.f + 510.f*spool_);
         const float core = body_(exhaust + 2.2f*rumble, 1500.f);
         const float air = hiss_(noise, 1850.f + 900.f*rush_) - low_(noise, 220.f);
         const float buffet = buffet_(noise, 320.f);
-        phase_ += kTwoPi * (97. + 206.*spool_ + 5.*gust) * kDt;
+        const double hz = fighter_ ? 72. + 96.*spool_ + 12.*gust : 97. + 206.*spool_ + 5.*gust;
+        phase_ += kTwoPi * hz * kDt;
         if (phase_ >= kTwoPi) phase_ -= kTwoPi;
         const float shaft = float(std::sin(phase_) + .32*std::sin(3.*phase_));
-        const float idle = fighter_ ? .49f : .27f;
-        const float thrust = (idle + .32f*spool_)*(1.f + .18f*gust);
-        const float roar = thrust*core + .013f*shaft + pressure*(.84f*air + 1.15f*buffet);
+        const float thrust = fighter_ ? .72f + .62f*spool_ : .27f + .32f*spool_;
+        // A pulsing, broad midrange carries the motor on small speakers
+        // without using the blade tone as the dominant sound.
+        const float rasp = fighter_ ? rasp_(exhaust - rumble, 1250.f) * (.78f + .56f*shaft) : 0.f;
+        const float motor = thrust * (core + rasp) * (1.f + .18f*gust) + .013f*shaft;
+        const float roar = motor + pressure * (fighter_ ? .5f*air + .98f*buffet : .84f*air + 1.15f*buffet);
         out[i] = canopy_(roar / std::sqrt(1.f + roar*roar), 5400.f);
     }
 }

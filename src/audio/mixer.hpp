@@ -20,8 +20,6 @@ struct Listener {
 };
 
                                                          
-float distanceGain(float d, float reach);
-
 class Mixer {
 public:
     static constexpr float kNear = 4.0f;
@@ -29,7 +27,7 @@ public:
                                                           
     int play(std::unique_ptr<Source> s, float gain = 1.0f);
                            
-    int play(std::unique_ptr<Source> s, glm::dvec3 pos, float gain = 1.0f, float reach = 150.0f);
+    int play(std::unique_ptr<Source> s, glm::dvec3 pos, float gain = 1.0f, float reach = 150.0f, float radius = kNear);
     void move(int id, glm::dvec3 pos);
     void setGain(int id, float gain);
     void stop(int id);
@@ -49,7 +47,7 @@ private:
         std::unique_ptr<Source> src;
         bool positioned = false;
         glm::dvec3 pos{0.0};
-        float gain = 1.0f, reach = 150.0f;
+        float gain = 1.0f, reach = 150.0f, radius = kNear;
         float l = 0.0f, r = 0.0f;                                              
         bool fresh = true;                                              
     };
@@ -61,5 +59,7 @@ private:
     Listener listener_;
     std::vector<float> scratch_;
 };
+
+float distanceGain(float d, float reach, float radius = Mixer::kNear);
 
 }                    

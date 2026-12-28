@@ -3,6 +3,7 @@
 #include "audio/ambience.hpp"
 #include "audio/babble.hpp"
 #include "audio/effects.hpp"
+#include "audio/jet_mix.hpp"
 #include "game.hpp"
 
 #include <algorithm>
@@ -87,8 +88,8 @@ void Sounds::ambience(const Game& game, glm::vec3 at, bool night, float rain, au
     const audio::AmbienceLevels l = audio::ambienceLevels(game.world.plan(), at);
     const auto* aircraft = game.play.plane();
     const float speedKph = aircraft ? glm::length(aircraft->velocity()) * 3.6f : 0.0f;
-    const float turbulence = glm::smoothstep(1000.0f, 1250.0f, speedKph);
-    const float levels[] = {l.wind * (1.0f + 2.5f * turbulence), l.surf,
+    const bool fighter = aircraft && aircraft->craft() == gen::Craft::Fighter;
+    const float levels[] = {l.wind * audio::windGain(speedKph, fighter), l.surf,
                             l.birds * (1.f - .92f * rain), l.hum, rain};
     static_assert(std::size(levels) == std::tuple_size_v<decltype(ambience_)>);
     for (std::size_t k = 0; k < ambience_.size(); ++k)
@@ -130,7 +131,7 @@ void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
     if (aircraft && (aircraft->craft() == gen::Craft::Fighter || aircraft->craft() == gen::Craft::Jet)) {
         if (pilotEngine_) m.stop(pilotEngine_), pilotEngine_ = 0;
         at = aircraft->worldPoint(aircraft->spec().hullCentre);
-        if (!m.playing(jet_)) jet_ = m.play(std::make_unique<audio::JetEngine>(seed(), aircraft->craft()==gen::Craft::Fighter), at, 1.25f, 850.0f);
+        if (!m.playing(jet_)) jet_ = audio::startJet(m, seed(), at, aircraft->craft() == gen::Craft::Fighter);
         m.move(jet_, at);
         if (auto* engine = as<audio::JetEngine>(m, jet_))
             engine->set(aircraft->throttle(), glm::length(aircraft->velocity()) * 3.6f);

@@ -105,13 +105,15 @@ private:
 
 class JetEngine final : public Source {
 public:
-    explicit JetEngine(std::uint64_t seed, bool fighter=false) : noise_(seed), fighter_(fighter) {}
+    explicit JetEngine(std::uint64_t seed, bool fighter=false)
+        : noise_(seed), combustion_(rng::hash(seed, 0xC04E)), fighter_(fighter) {}
     void set(float throttle, float kph) { demand_ = throttle; speed_ = kph; }
     void render(float* out, int n) override;
 
 private:
-    Rng noise_;
+    Rng noise_, combustion_;
     const bool fighter_;
+    LowPass sub_, rasp_;
     LowPass rumble_, exhaust_, hiss_, low_, gust_, flutter_, buffet_, body_, canopy_;
     float demand_ = 0, speed_ = 0, spool_ = 0, rush_ = 0;
     double phase_ = 0;

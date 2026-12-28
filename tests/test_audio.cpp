@@ -1,6 +1,8 @@
 #include "audio/ambience.hpp"
 #include "audio/babble.hpp"
 #include "audio/effects.hpp"
+#include "audio/jet_mix.hpp"
+#include "audio_samples.hpp"
 #include "audio/mixer.hpp"
 #include "shared_plan.hpp"
 
@@ -94,36 +96,6 @@ TEST_CASE("babble: a higher pitch crosses zero more often") {
     CHECK(period(low) > period(high) * 3 / 2);
 }
 
-namespace {
-
-struct Tone : audio::Source {                                                    
-    float hz;
-    int left;
-    explicit Tone(float f, int samples = -1) : hz(f), left(samples) {}
-    double phase = 0.0;
-    void render(float* out, int n) override {
-        for (int i = 0; i < n; ++i) {
-            out[i] = left == 0 ? 0.0f : float(std::sin(phase));
-            phase += 2.0 * 3.14159265358979 * hz / audio::kRate;
-            if (left > 0) --left;
-        }
-    }
-    bool done() const override { return left == 0; }
-};
-struct Level : audio::Source {                 
-    void render(float* out, int n) override { std::fill(out, out + n, 1.0f); }
-};
-
-glm::vec2 rms(audio::Mixer& m, int n = 4800) {
-    std::vector<float> s(std::size_t(2 * n));
-    m.render(s.data(), n);
-    double l = 0.0, r = 0.0;
-    for (int i = 0; i < n; ++i) l += double(s[std::size_t(2 * i)]) * s[std::size_t(2 * i)], r += double(s[std::size_t(2 * i + 1)]) * s[std::size_t(2 * i + 1)];
-    return {float(std::sqrt(l / n)), float(std::sqrt(r / n))};
-}
-
-}              
-
 TEST_CASE("mixer: silence, panning by the listener's right, quieter with distance") {
     audio::Mixer m;
     CHECK(rms(m) == glm::vec2(0.0f));
@@ -195,31 +167,6 @@ TEST_CASE("mixer: one-shots end and go, gains glide without clicks, the limiter 
     m.render(s.data(), 1024);
     for (const float x : s) CHECK(std::abs(x) <= 1.0f);
 }
-
-namespace {
-
-std::vector<float> take(audio::Source& s, int n) {
-    std::vector<float> out(static_cast<std::size_t>(n));
-    s.render(out.data(), n);
-    return out;
-}
-float rmsOf(const std::vector<float>& x) {
-    double e = 0.0;
-    for (const float v : x) e += double(v) * v;
-    return float(std::sqrt(e / double(x.size())));
-}
-float brightness(const std::vector<float>& x) {
-    std::vector<float> d(x.size() - 1);
-    for (std::size_t i = 1; i < x.size(); ++i) d[i - 1] = x[i] - x[i - 1];
-    return rmsOf(d) / std::max(rmsOf(x), 1e-9f);
-}
-int crossings(const std::vector<float>& x) {
-    int n = 0;
-    for (std::size_t i = 1; i < x.size(); ++i) n += (x[i - 1] < 0.0f) != (x[i] < 0.0f);
-    return n;
-}
-
-}              
 
 TEST_CASE("effects: one-shots sound, stay bounded, end, and follow their seed") {
     std::vector<std::unique_ptr<audio::Source>> shots;
@@ -393,4 +340,35 @@ TEST_CASE("fighter idle has weight and high speed buffet stays below harsh hiss"
     CHECK(level>rmsOf(idle));
     for (std::size_t i=fast.size()-1;i>0;--i) fast[i]-=fast[i-1];
     CHECK(rmsOf(fast)<.55*level);
+}
+
+TEST_CASE("fighter power remains audible through the mixer from the cockpit and chase camera") {
+    const auto level = [](float range, float throttle, float speed) {
+        audio::Mixer mixer;
+        const glm::dvec3 origin(4700000.009, 500, -4800000.0);
+        mixer.setListener({origin, {1, 0, 0}});
+        const int voice = audio::startJet(mixer, 42, origin + glm::dvec3(0, 0, range), true);
+        auto* jet = static_cast<audio::JetEngine*>(mixer.source(voice));
+        jet->set(throttle, speed);
+        rms(mixer, audio::kRate);
+        return rms(mixer, audio::kRate).x;
+    };
+    const float cabinIdle = level(3.5f, 0, 0), chaseIdle = level(25, 0, 0);
+    const float cabinPower = level(3.5f, 1, 0), chasePower = level(25, 1, 0);
+    const float fast = level(25, 1, 1300), coast = level(25, 0, 1300);
+    audio::Wind wind(42);
+    wind.set(.8f * audio::windGain(1300, true));
+    const auto bed = take(wind, 3 * audio::kRate);
+    const auto highWind = rms(bed, audio::kRate, audio::kRate);
+    MESSAGE("fighter cockpit idle/power ", cabinIdle, " / ", cabinPower, ", chase idle/power ",
+            chaseIdle, " / ", chasePower, ", 1300 km/h power/coast/wind ", fast, " / ", coast, " / ", highWind);
+    CHECK(chaseIdle > .1f);
+    CHECK(chaseIdle > .7f * cabinIdle);
+    CHECK(chaseIdle < cabinIdle);
+    CHECK(chasePower > 1.65f * chaseIdle);
+    CHECK(cabinPower < .37f);
+    CHECK(fast > 1.35f * coast);
+    CHECK(fast > 1.5 * highWind);
+    CHECK(level(100, 1, 0) < .3f * chasePower);
+    CHECK(level(850, 1, 0) == 0.f);
 }

@@ -5,8 +5,8 @@
 
 namespace audio {
 
-float distanceGain(float d, float reach) {
-    const float fall = Mixer::kNear / std::max(d, Mixer::kNear);
+float distanceGain(float d, float reach, float radius) {
+    const float fall = radius / std::max(d, radius);
     const float fade = std::clamp((reach - d) / (0.25f * reach), 0.0f, 1.0f);
     return fall * fade;
 }
@@ -20,10 +20,10 @@ int Mixer::play(std::unique_ptr<Source> s, float gain) {
     return voices_.back().id;
 }
 
-int Mixer::play(std::unique_ptr<Source> s, glm::dvec3 pos, float gain, float reach) {
+int Mixer::play(std::unique_ptr<Source> s, glm::dvec3 pos, float gain, float reach, float radius) {
     const int id = play(std::move(s), gain);
     Voice& v = voices_.back();
-    v.positioned = true, v.pos = pos, v.reach = reach;
+    v.positioned = true, v.pos = pos, v.reach = reach, v.radius = radius;
     return id;
 }
 
@@ -57,7 +57,7 @@ void Mixer::targets(const Voice& v, float& l, float& r) const {
     }
     const glm::vec3 to(v.pos - listener_.pos);
     const float d = glm::length(to);
-    const float g = v.gain * distanceGain(d, v.reach);
+    const float g = v.gain * distanceGain(d, v.reach, v.radius);
                                                                                         
     const float side = d > 0.5f ? std::clamp(glm::dot(to / d, listener_.right), -1.0f, 1.0f) : 0.0f;
     const float a = (side + 1.0f) * 0.25f * 3.14159265f;
