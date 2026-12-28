@@ -90,7 +90,7 @@ TEST_CASE("replay arrows while paused permanently shift the aircraft chase in wo
     CHECK_FALSE(d.advance(.5f, arrows));
     d.place(c, plane, {1, 0, 0}, hit, land);
     const auto adjusted = c.precisePosition();
-    CHECK(glm::distance(horizontal(adjusted - start), 250. * glm::normalize(direction)) < .001);
+    CHECK(glm::distance(horizontal(adjusted - start), 125. * glm::normalize(direction)) < .001);
     CHECK(adjusted.y == doctest::Approx(land.ground(horizontal(adjusted)) + 60.));
     CHECK(d.time() == 0.);
 
@@ -173,11 +173,13 @@ TEST_CASE("replay vertical controls maintain a chosen ground clearance even when
     keys.pause=true;
     keys.up=1.f;
     d.advance(.5f,keys);
-    CHECK(d.height()==95.);
+    CHECK(d.height()==77.5);
     keys={};
     d.advance(.2f,keys);
-    CHECK(d.height()==95.);
+    CHECK(d.height()==77.5);
     keys.up=-1.f;
+    d.advance(.5f,keys);
+    CHECK(d.height()==60.);
     d.advance(3.f,keys);
     CHECK(d.height()==2.);
     d.start(0.,10.,{},true);

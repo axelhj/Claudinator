@@ -46,8 +46,8 @@ public:
         const double seconds = std::isfinite(dt) ? std::max(double(dt), 0.) : 0.;
         // The operator moves in real time, even at quarter speed or paused.
         const glm::dvec2 axes(unit(input.right), unit(input.forward));
-        height_ = std::clamp(height_ + unit(input.up) * 70. * seconds, 2., 3000.);
-        travel_ += axes * (seconds * 500. / std::max(1., glm::length(axes)));
+        height_ = std::clamp(height_ + unit(input.up) * 35. * seconds, 2., 3000.);
+        travel_ += axes * (seconds * 250. / std::max(1., glm::length(axes)));
         if (std::isfinite(input.mouse.x) && std::isfinite(input.mouse.y))
             look_ += glm::dvec2(input.mouse) * double(Camera::kMouseSensitivity);
         if (std::isfinite(input.wheel))

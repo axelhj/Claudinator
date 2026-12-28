@@ -75,9 +75,10 @@ follows the fighter 60 m above the ground or the attack helicopter 10 m
 above the ground, lifting over roofs. It picks a starting offset for the
 most recent strike and slows to quarter speed near bomb and missile impacts.
 
-- **Arrow keys** or **WASD** move horizontally at 500 m/s. Release them to
+- **Arrow keys** or **WASD** move horizontally at 250 m/s. Release them to
   keep following from the new offset, even when the aircraft turns.
-- **E** raises the camera and **Q** lowers it. The selected ground clearance persists.
+- **E** raises the camera and **Q** lowers it at 35 m/s. The selected
+  ground clearance persists.
 - Move the mouse to take over aiming. Use the wheel to zoom.
 - **Space** pauses or resumes. **[** and **]** seek one second at a time.
 - **R** or **Esc** returns to the live flight. Playback also ends automatically.
