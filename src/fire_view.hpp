@@ -43,6 +43,15 @@ inline View groveView(View view,const town::Plan& plan,Game* stage) {
     }
     if (best<=-1.e6) return view;
     const auto at=tree.at();
+    if (std::string_view(view.name).starts_with("canopy-")) {
+        const auto axis=std::string_view(view.name)=="canopy-sun" ?
+            glm::dvec3(.45,.8,.3) : glm::dvec3(-.25,1.,-.12);
+        const auto aim=at+glm::dvec3(0,tree.trunk.tip()*.68,0);
+        const auto from=aim-axis*((aim.y-at.y-1.7)/axis.y);
+        view.pos={float(from.x),1.7f,float(from.z)};
+        view.target={float(aim.x),float(aim.y-plan.island().ground({aim.x,aim.z})),float(aim.z)};
+        return view;
+    }
     view.pos={float(eye.x),4.6f,float(eye.z)};
     view.target={float(at.x),tree.trunk.tip()*.4f,float(at.z)};
     if (stage) {

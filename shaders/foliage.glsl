@@ -194,6 +194,18 @@ bool insideCrownCard(uint id, vec3 delta, float shade) {
     return d2<radius*radius;
 }
 
+// Leaf backs are thin, pigmented surfaces. The normal of a two-sided
+// spray can point away from the viewer even when viewed square on.
+// Limit the white reflection and transmit a little colour near the sun.
+bool canopyLeaf(uint id) {
+    uint kind=id & 15u;
+    return kind!=4u && kind!=5u && kind!=11u;
+}
+vec3 canopyHighlight(vec3 spec,vec3 base,float alignment) {
+    float beam=smoothstep(.991,.9998,alignment);
+    return min(.18*spec,base*.045)+base*vec3(.18,.15,.08)*beam;
+}
+
 float foliageLeaf(uint id, vec2 uv) {
     uint kind = id & 15u, seed = id >> 8;
     if (kind == 0u) return 1.0;

@@ -6,12 +6,10 @@
 #include "impostor.glsl"
 #include "lod_fade.glsl"
 #include "sign.glsl"
-const uint kCarPaintMaterial = 19u;
-const uint kCorrugatedMaterial = 7u;
+const uint kCarPaintMaterial = 19u, kCorrugatedMaterial = 7u;
 const uint kLampMaterial = 28u, kCarGlassMaterial = 29u;
 const uint kCropMaterial = 15u;
-const uint kSkinMaterial = 21u;
-const uint kClothMaterial = 22u, kPlaidMaterial = 24u;
+const uint kSkinMaterial = 21u, kClothMaterial = 22u, kPlaidMaterial = 24u;
 const uint kHairStrand = 1u << 30;
 const float kLampGlow = 2.5;
 #include "clouds.glsl"
@@ -319,14 +317,16 @@ void shadeMain() {
     }
     float a = roughness * roughness;
     vec3 diffuseColor = base * (1.0 - metallic);
-    float NdotV = max(dot(n, v), 1e-4);
+    bool canopy = leaf && canopyLeaf(vWindowId);
+    float NdotV = canopy ? max(.24, abs(dot(n, v))) : max(dot(n, v), 1e-4);
     vec3 l = kSunDir;
-    vec3 h = normalize(l + v);
+    vec3 h = normalize(l + v + vec3(1e-7));
     float NdotL = leaf ? max((dot(n, l) + 0.5) / 1.5, 0.0) : max(dot(n, l), 0.0);
     float NdotH = max(dot(n, h), 0.0);
     vec3 F = fresnelSchlick(max(dot(v, h), 0.0), f0);
     vec3 spec = F * distributionGGX(NdotH, a) * visibilitySmith(NdotL, NdotV, a);
-    vec3 diffuse = (1.0 - F) * diffuseColor / PI;
+    if (canopy) spec = canopyHighlight(spec,base,dot(-v,l));
+    vec3 diffuse = (1.0 - (canopy ? min(F,vec3(.06)) : F)) * diffuseColor / PI;
     const vec3 kWrap = vec3(0.5, 0.25, 0.18);
     vec3 diffuseL = skin ? max((dot(n, l) + kWrap) / (1.0 + kWrap), 0.0) : vec3(NdotL);
     if (fabric && !hair) diffuseL = vec3(max((dot(n,l) + .21) / 1.21, 0.0));
@@ -347,7 +347,7 @@ void shadeMain() {
     }
     vec3 r = reflect(-v, n);
     vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;
-    vec3 envF = envBRDF(f0, roughness, NdotV);
+    vec3 envF = envBRDF(f0, roughness, NdotV) * (canopy ? .18 : 1.);
     if (road && uWeather.y > .001) {
         float film = uWeather.y * (1. - smoothstep(.12, .39, roughness));
         envSpec = mix(envSpec, vec3(.38,.43,.48), film * smoothstep(-.07,.2,r.y));
