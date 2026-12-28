@@ -265,6 +265,7 @@ TEST_CASE("metro: the downtown can be built even when the preferred site is moun
 }
 TEST_CASE("metro: compact cities retain usable residential capacity" * doctest::test_suite("full")) {
     const town::Plan& plan = planOf(town::catalogue(42)[1]);
+    CHECK(plan.showrooms().size()>=.8*plan.airfields().size());
     const auto& layout = plan.metro();
     std::array<std::vector<std::uint64_t>, std::size_t(town::District::Count)> districts;
     for (const auto& [key, tile] : layout.districts())
