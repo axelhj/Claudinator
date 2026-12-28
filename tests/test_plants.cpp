@@ -56,8 +56,8 @@ TEST_CASE("every plant model has a near mesh standing on the origin") {
         CHECK(hi > (Model(m) == Model::CropHead ? 0.12f : tuft ? 0.22f : 0.3f));
         CHECK(v.size() % 3 == 0);
         if (tuft) {
-            REQUIRE(v.size() == 126);
-            for (std::size_t i = 0; i < 18; ++i)
+            REQUIRE(v.size() == gen::grassIndices(0.f).count);
+            for (std::size_t i = 0; i < gen::grassIndices(gen::kGrassOuterEnd).count; ++i)
                 CHECK(v[i].pos.z == doctest::Approx(.18f * (int(i / 6) - 1)));
             for (const auto& blade : v) CHECK((blade.windowId & 15u) == 11u);
             CHECK(gen::plantMesh(Model(m), 1).size() == 6);

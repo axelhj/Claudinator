@@ -130,7 +130,7 @@ TEST_CASE("grass close to the camera has seven times the strands with bounded st
         for (std::size_t k=0; k<mesh.size(); k+=6) {
             const auto& a=mesh[k];
             const auto& b=mesh[k+2];
-            const auto tier=k<18 ? 0u : k<72 ? gen::kGrassOuter : gen::kGrassInner;
+            const auto tier=k<original.count ? 0u : k<4*original.count ? gen::kGrassOuter : gen::kGrassInner;
             CHECK((a.windowId&255u) == (11u|tier));
             CHECK(planes.insert(a.pos.z).second);
             for (auto i=k; i<k+6; ++i) {

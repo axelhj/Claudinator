@@ -277,7 +277,7 @@ TEST_CASE("grass height and coverage vary without changing the model or card cou
     for (auto style : {G::Pitch, G::Park, G::Tall, G::Dry, G::Medium}) {
         CHECK(gen::grassCoverage(style, 0) >= .89f);
         const auto p = gen::grassPlant(style, r, {1,1,1}, 0);
-        CHECK(gen::plantMesh(p.model,0).size() == 18);
+        CHECK(gen::plantMesh(p.model,0).size() == gen::grassIndices(0.f).count);
         if (style == G::Pitch) CHECK(p.scale < .2f);
         if (style == G::Tall) CHECK(p.scale > 1.7f);
         if (style == G::Dry) CHECK(p.tint.r > p.tint.g * 1.5f);
