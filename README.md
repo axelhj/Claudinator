@@ -37,6 +37,19 @@ Use `--view lake-cottage` for the porch and `--view lake-cottage-high` for
 the shoreline on seed 42. Press **E** near slow traffic to take a car or bike.
 Look for the Saetta V8 in coastal traffic and upscale driveways.
 
+Motorcycles steer directly at low speed and lean into turns as speed rises
+through 20 km/h. For a wheelie, start upright on level ground at 20 km/h or
+slower. Give full throttle and tap **Down** or **Up + Down** together.
+**Up** alone, braking or easing the throttle lowers the front wheel. Release
+**Down** before starting another lift. The same inputs work during automated
+driving.
+
+On seed 42, use `--view archipelago` for the chain of inhabited islands,
+`--view island-quay` for the waterfront or `--view island-marina` for the
+boat berths. Other repeatable viewpoints include `beach-village`,
+`stone-quarter`, `city-pond`, `interchange`, `underpass`, `railbridge`,
+`foundation` and `roof-entry`.
+
 Run `python3 scripts/season_gallery.py --game ./build/release/town` to capture
 the seasons, streets and rider lineup. Open `docs/season-gallery.html` and
 press **C** to compare matching views, then drag the divider.

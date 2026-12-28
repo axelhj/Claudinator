@@ -2,6 +2,10 @@
 #include "views.hpp"
 #include "plan.hpp"
 #include "gen/cell.hpp"
+#include "gen/interior.hpp"
+#include "stone_view.hpp"
+#include "pond_view.hpp"
+#include "archipelago_view.hpp"
 
 namespace views {
 inline View beachVillageView(View v, const town::Plan& plan) {
@@ -20,6 +24,78 @@ inline View beachVillageView(View v, const town::Plan& plan) {
         v.target={float(h.centre.x),2.f,float(h.centre.y)};
     }
     return best>0. ? v : ridgeCountryView(v,land);
+}
+
+inline View railBridgeView(View v, const town::Plan& plan) {
+    const auto& rail=plan.railway();
+    if (!rail.empty()) for (std::size_t r=0;r<plan.roads().roads.size();++r) {
+        const auto& road=plan.roads().roads[r];
+        if (road.slip || road.dirt || road.width<6.) continue;
+        for (std::size_t k=1;k<road.pts.size();++k) {
+            const auto start=road.pts[k-1], span=road.pts[k]-start;
+            const auto len=glm::length(span);
+            if (len<12. || glm::length(start)>24000.) continue;
+            const auto direction=span/len;
+            for (double d=0.;d<len;d+=3.) {
+                const auto p=start+d*direction;
+                const double s=rail.arcNear(p,1.6);
+                if (s<0. || !rail.bridgeAt(s) || std::abs(glm::dot(rail.dir(s),direction))>.48) continue;
+                const auto eye=p+(d>=len*.5 ? -17. : 17.)*direction;
+                const auto y=town::surfaceHeight(plan.island(),plan.roads(),int(r),eye);
+                if (rail.heightAt(s)>y+14.) continue;
+                const auto target=rail.at(s+6.);
+                v.pos={float(eye.x),float(y-plan.island().ground(eye)+1.85),float(eye.y)};
+                v.target={float(target.x),float(rail.heightAt(s)-plan.island().ground(target)-2.5),float(target.y)};
+                return v;
+            }
+        }
+    }
+    return v;
+}
+
+inline bool siteCamera(std::string_view name) {
+    return name=="beach-village" || name=="roof-entry" || name=="foundation" || name=="railbridge" ||
+           name=="stone-quarter" || name=="city-pond" || name=="archipelago" || name=="island-quay" || name=="island-marina";
+}
+
+inline View siteView(View v, const town::Plan& plan) {
+    const std::string_view name(v.name);
+    if (name=="archipelago" || name=="island-quay" || name=="island-marina") return archipelago(v,plan);
+    if (name=="stone-quarter") return stoneQuarter(v,plan);
+    if (name=="city-pond") return pondView(v,plan);
+    if (name=="beach-village") return beachVillageView(v,plan);
+    if (name=="railbridge") return railBridgeView(v,plan);
+    const auto above=[&](glm::dvec3 p) {
+        return glm::vec3(p.x,p.y-plan.island().ground({p.x,p.z}),p.z);
+    };
+    float best=1.2f;
+    for (int z=-5; z<5; ++z) for (int x=-6; x<=1; ++x) {
+        const grid::CellCoord cell{x,z};
+        for (const auto& b:gen::planCell(plan,cell)) {
+            const bool roof=name=="roof-entry";
+            if (roof ? b.type!=gen::BuildingType::Office :
+                (b.type!=gen::BuildingType::Villa || b.base-b.footing<=best)) continue;
+            const auto p=gen::interiorPlan(b,grid::cellOrigin(cell));
+            if (!p) continue;
+            if (roof) {
+                if (!p->stairs || !p->roofParapet || p->switchback) continue;
+                const auto x0=p->stairs->centre().x, z0=p->stairs->max.y, y=p->floors.back().top;
+                v.pos=above(p->world({x0-.28f,y+1.52f,z0+2.35f}));
+                v.target=above(p->world({x0,y+.53f,z0-1.6f}));
+                return v;
+            }
+            const auto& box=p->floors.front().bounds;
+            for (float side : {box.min.x,box.max.x}) {
+                const auto eye=p->world({side,.2f,box.max.y+7.f});
+                const auto h=plan.island().ground({eye.x,eye.z});
+                if (eye.y<h+.4 || eye.y>h+3.) continue;
+                v.pos=above(eye);
+                v.target=above(p->world({box.centre().x,.46f,box.max.y}));
+                best=b.base-b.footing;
+            }
+        }
+    }
+    return best>1.2f ? v : ridgeCountryView(v,plan.island());
 }
 
 inline View lakeCottageView(View view, const town::Plan& plan) {
