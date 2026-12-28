@@ -79,7 +79,7 @@ TEST_CASE("replay arrows while paused permanently shift the aircraft chase in wo
     CHECK(offset.x < -55.);
     CHECK(std::abs(offset.y) > 30.);
     CHECK(std::abs(glm::length(offset) - 75.) < 1.);
-    CHECK(start.y == doctest::Approx(land.ground(horizontal(start)) + 10.));
+    CHECK(start.y == doctest::Approx(land.ground(horizontal(start)) + 60.));
     CHECK(glm::dot(glm::dvec3(c.forward()), glm::normalize(hit - start)) > .99999);
 
     replay::Controls arrows;
@@ -90,8 +90,8 @@ TEST_CASE("replay arrows while paused permanently shift the aircraft chase in wo
     CHECK_FALSE(d.advance(.5f, arrows));
     d.place(c, plane, {1, 0, 0}, hit, land);
     const auto adjusted = c.precisePosition();
-    CHECK(glm::distance(horizontal(adjusted - start), 50. * glm::normalize(direction)) < .001);
-    CHECK(adjusted.y == doctest::Approx(land.ground(horizontal(adjusted)) + 10.));
+    CHECK(glm::distance(horizontal(adjusted - start), 250. * glm::normalize(direction)) < .001);
+    CHECK(adjusted.y == doctest::Approx(land.ground(horizontal(adjusted)) + 60.));
     CHECK(d.time() == 0.);
 
     replay::Controls resume;
@@ -101,7 +101,7 @@ TEST_CASE("replay arrows while paused permanently shift the aircraft chase in wo
     d.place(c, moved, {0, -.5f, -1}, hit, land);
     const auto eye = c.precisePosition();
     CHECK(glm::distance(horizontal(eye - moved), horizontal(adjusted - plane)) < 1e-8);
-    CHECK(eye.y == doctest::Approx(land.ground(horizontal(eye)) + 10.));
+    CHECK(eye.y == doctest::Approx(land.ground(horizontal(eye)) + 60.));
     CHECK(glm::dot(glm::dvec3(c.forward()), glm::normalize(hit - eye)) > .99999);
 }
 
@@ -139,7 +139,7 @@ TEST_CASE("replay handles vertical flight, invalid input, coincident targets, wa
     terrain::Island land(42);
     land.setGroundProfile([](std::uint64_t, glm::dvec2) { return -50.; });
     replay::Director d;
-    d.start(0., 8., {std::numeric_limits<double>::quiet_NaN()});
+    d.start(0., 8., {std::numeric_limits<double>::quiet_NaN()}, true);
     const float bad = std::numeric_limits<float>::quiet_NaN();
     replay::Controls in;
     in.forward = in.right = in.wheel = bad;
@@ -163,4 +163,23 @@ TEST_CASE("replay handles vertical flight, invalid input, coincident targets, wa
     CHECK(c.precisePosition().y == 44.5);
     CHECK(std::isfinite(c.yaw));
     CHECK(std::abs(c.pitch) <= Camera::kMaxPitch);
+}
+
+TEST_CASE("replay vertical controls maintain a chosen ground clearance even when paused") {
+    replay::Director d;
+    d.start(0.,10.,{});
+    CHECK(d.height()==60.);
+    replay::Controls keys;
+    keys.pause=true;
+    keys.up=1.f;
+    d.advance(.5f,keys);
+    CHECK(d.height()==95.);
+    keys={};
+    d.advance(.2f,keys);
+    CHECK(d.height()==95.);
+    keys.up=-1.f;
+    d.advance(3.f,keys);
+    CHECK(d.height()==2.);
+    d.start(0.,10.,{},true);
+    CHECK(d.height()==10.);
 }

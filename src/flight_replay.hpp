@@ -12,6 +12,7 @@ namespace replay {
 
 class FlightReplay {
     Tape tape_;
+    bool helicopter_=false;
     Director director_;
     Camera camera_;
     Controls input_;
@@ -50,7 +51,7 @@ class FlightReplay {
     void hud() const {
         auto* list=ImGui::GetForegroundDrawList();
         const auto screen=ImGui::GetIO().DisplaySize;
-        const char* controls="Arrows move   Mouse aim   Wheel zoom   Space pause   [ ] seek   R exit";
+        const char* controls="WASD / arrows move   E up   Q down   Mouse aim   Wheel zoom   Space pause   [ ] seek   R exit";
         const float full=ImGui::CalcTextSize(controls).x+32;
         const float w=std::min(screen.x-24.f,full), x=(screen.x-w)*.5f;
         const float h=ImGui::GetFontSize(), bottom=screen.y-19.f, top=bottom-2*h-36;
@@ -58,8 +59,8 @@ class FlightReplay {
         list->AddRectFilled({x,top},{x+w,bottom},IM_COL32(8,15,23,206),8);
         char line[128];
         const char* status=warming_ ? "Loading" : director_.paused() ? "Paused" : "Playing";
-        std::snprintf(line,sizeof line,"FLIGHT REPLAY     %s    %.2fx      -%.1f s",status,
-                      director_.speed(),tape_.last()-director_.time());
+        std::snprintf(line,sizeof line,"FLIGHT REPLAY     %s    %.2fx      -%.1f s     %.0f m",status,
+                      director_.speed(),tape_.last()-director_.time(),director_.height());
         list->AddText({x+14,top+8},white,line);
         const auto mark=[&](double time) {
             return x+14+(w-28)*float((time-tape_.first())/(tape_.last()-tape_.first()));
@@ -69,7 +70,7 @@ class FlightReplay {
         list->AddLine({x+14,y},{mark(director_.time()),y},white,3);
         for (double t:tape_.slowTimes()) list->AddCircleFilled({mark(t),y},3.5f,amber);
         list->AddCircleFilled({mark(director_.time()),y},4.5f,white);
-        list->AddText({x+14,y+9},white,w<full ? "Arrows move   Space pause   R exit" : controls);
+        list->AddText({x+14,y+9},white,w<full ? "WASD / arrows   E up   Q down   Space pause   R exit" : controls);
     }
 
     void presentFrame(Renderer& r,const Sample& s) {
@@ -122,6 +123,7 @@ public:
         f.time=p.time();
         f.light=light;
         f.water=water;
+        helicopter_=p.plane()->heli();
         f.aircraft=p.plane()->precisePosition();
         f.forward=p.plane()->forward();
         f.military=game.battle.hardware();
@@ -141,7 +143,7 @@ public:
 
     bool start() {
         if (tape_.last()<=tape_.first()) return false;
-        director_.start(tape_.first(),tape_.last(),tape_.slowTimes());
+        director_.start(tape_.first(),tape_.last(),tape_.slowTimes(),helicopter_);
         const auto* hit=tape_.focus(tape_.last());
         const auto anchor=tape_.sample(hit ? hit->time : tape_.first());
         if (hit) director_.anchor(anchor.aircraft(),hit->at);
@@ -202,12 +204,13 @@ public:
                 const Camera& live,float dt,double now,bool tint) {
         frozen_+=dt;
         if (chooseView_) {
-            heading_=strikeHeading(world.plan(),tape_,*tape_.focus(tape_.last()));
+            heading_=strikeHeading(world.plan(),tape_,*tape_.focus(tape_.last()),director_.height());
             chooseView_=false;
         }
         const auto* keys=SDL_GetKeyboardState(nullptr);
-        input_.forward=keys[SDL_SCANCODE_UP]-keys[SDL_SCANCODE_DOWN];
-        input_.right=keys[SDL_SCANCODE_RIGHT]-keys[SDL_SCANCODE_LEFT];
+        input_.forward=(keys[SDL_SCANCODE_UP] || keys[SDL_SCANCODE_W])-(keys[SDL_SCANCODE_DOWN] || keys[SDL_SCANCODE_S]);
+        input_.right=(keys[SDL_SCANCODE_RIGHT] || keys[SDL_SCANCODE_D])-(keys[SDL_SCANCODE_LEFT] || keys[SDL_SCANCODE_A]);
+        input_.up=keys[SDL_SCANCODE_E]-keys[SDL_SCANCODE_Q];
         if (input_.scrub) { warming_=true; waiting_=0.; }
         if (!leaving_ && director_.advance(warming_ ? 0.f : dt,input_)) {
             leaving_=true;

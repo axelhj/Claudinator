@@ -8,7 +8,7 @@ namespace replay {
 // Search only once on entry. Test the line to the blast at contact and
 // shortly afterwards, when a fast aircraft may already have moved 80 m.
 // Keep the correction constant for the entire replay, even during seeks.
-inline glm::vec3 strikeHeading(const town::Plan& plan,const Tape& tape,const Impact& hit) {
+inline glm::vec3 strikeHeading(const town::Plan& plan,const Tape& tape,const Impact& hit,double clearance) {
     const auto at=tape.sample(hit.time);
     const auto after=tape.sample(hit.time+.27).aircraft()-at.aircraft();
     const glm::dvec2 travel(after.x,after.z);
@@ -39,7 +39,7 @@ inline glm::vec3 strikeHeading(const town::Plan& plan,const Tape& tape,const Imp
         const auto p=centre+offset;
         const double range=glm::length(offset);
         if (range<22.) return 80.;
-        const double eye=10.+std::max(land.ground(p),land.inlandWaterLevel(p).value_or(0.));
+        const double eye=clearance+std::max({0.,land.ground(p),land.inlandWaterLevel(p).value_or(0.)});
         const auto height=[&](double f){return std::lerp(hit.at.y+3.,eye,f);};
         double penalty=std::max(0.,range-92.)*.04;
         for (int i=1;i<12;++i) {

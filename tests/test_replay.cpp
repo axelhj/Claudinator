@@ -77,8 +77,8 @@ TEST_CASE("replay anchors the camera to a distant strike without losing the pilo
     d.anchor(plane,hit);
     d.place(c,plane,{0,0,-1},hit,land);
     const auto eye=c.precisePosition();
-    CHECK(glm::distance(eye,hit)<80.);
-    CHECK(eye.y==doctest::Approx(31.));
+    CHECK(glm::distance(glm::dvec2(eye.x,eye.z),glm::dvec2(hit.x,hit.z))==doctest::Approx(std::hypot(65.,38.)));
+    CHECK(eye.y==doctest::Approx(81.));
     d.place(c,plane+glm::dvec3(73.,80.,-5.),{1,0,0},hit,land);
     CHECK(glm::distance(c.precisePosition(),eye+glm::dvec3(73.,0.,-5.))<1.e-5);
 }

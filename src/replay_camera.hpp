@@ -15,15 +15,16 @@ namespace replay {
 
 struct Controls {
     glm::vec2 mouse{};
-    float wheel = 0, forward = 0, right = 0;
+    float wheel = 0, forward = 0, right = 0, up = 0;
     bool pause = false;  // key down edge
     float scrub = 0;     // signed recording seconds
 };
 
 class Director {
 public:
-    void start(double first, double last, std::vector<double> impacts) {
+    void start(double first, double last, std::vector<double> impacts, bool helicopter=false) {
         *this = Director{};
+        height_ = helicopter ? 10. : 60.;
         first_ = time_ = std::isfinite(first) ? first : 0.;
         last_ = std::isfinite(last) ? std::max(first_, last) : first_;
         std::erase_if(impacts, [&](double t) {
@@ -32,6 +33,8 @@ public:
         std::sort(impacts.begin(), impacts.end());
         impacts_ = std::move(impacts);
     }
+
+    double height() const { return height_; }
 
     // Calibrate once against the aircraft at the recorded strike. A bomb
     // may land well behind a fast jet or a missile far ahead of a helicopter.
@@ -43,7 +46,8 @@ public:
         const double seconds = std::isfinite(dt) ? std::max(double(dt), 0.) : 0.;
         // The operator moves in real time, even at quarter speed or paused.
         const glm::dvec2 axes(unit(input.right), unit(input.forward));
-        travel_ += axes * (seconds * 100. / std::max(1., glm::length(axes)));
+        height_ = std::clamp(height_ + unit(input.up) * 70. * seconds, 2., 3000.);
+        travel_ += axes * (seconds * 500. / std::max(1., glm::length(axes)));
         if (std::isfinite(input.mouse.x) && std::isfinite(input.mouse.y))
             look_ += glm::dvec2(input.mouse) * double(Camera::kMouseSensitivity);
         if (std::isfinite(input.wheel))
@@ -100,7 +104,7 @@ public:
         const auto p = base + offset_;
         const double terrainY = ground.ground(p);
         const double water = ground.inlandWaterLevel(p).value_or(0.);
-        double y = 10. + std::max({0., terrainY, water});
+        double y = height_ + std::max({0., terrainY, water});
         if (surface) {
             const double roof = surface(p, terrainY);
             if (std::isfinite(roof)) y = std::max(y, roof + 1.5);
@@ -145,6 +149,7 @@ private:
     }
 
     std::vector<double> impacts_;
+    double height_ = 60.;
     double first_ = 0., time_ = 0., last_ = 0.;
     bool paused_ = false, placed_ = false, manual_ = false;
     glm::dvec3 lastAircraft_{0.};
