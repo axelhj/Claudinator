@@ -318,3 +318,25 @@ TEST_CASE("historic: the live city has multiple rows of individually enterable a
     CHECK(homes.size() >= 10);
     CHECK(pairs >= 4);
 }
+
+TEST_CASE("a town collector stops on the near bank before a highway can snap to its tip") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t, glm::dvec2) { return 12.; });
+    std::vector<Neighbourhood> hoods(2);
+    hoods[0].centre = {3000., 0.};
+    hoods[1].zone = grid::Zone::Office;
+    std::optional<SquareSite> square;
+    const auto dry = buildStreets(land, hoods, 1, square);
+    REQUIRE_FALSE(dry.empty());
+    const auto& road = dry.front();
+    REQUIRE(road.kind == RoadKind::Collector);
+    REQUIRE(road.pts.back().x > 150.);
+    // The channel is narrower than one 16 m growth step.
+    land.setWatershed(terrain::Watershed({{1, {{115., -600.}, 12., 3.}, {{115., 600.}, 11., 3.}}}));
+    square.reset();
+    const auto streets = buildStreets(land, hoods, 1, square);
+    REQUIRE_FALSE(streets.empty());
+    const auto& collector = streets.front();
+    CHECK(collector.pts.back().x > 72.);
+    CHECK(collector.pts.back().x + collector.halfCorridor() <= 112.);
+}

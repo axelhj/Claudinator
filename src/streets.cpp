@@ -102,6 +102,7 @@ Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& 
         const auto& place = c.hoods[std::size_t(c.hood)];
         if (place.town > 0 || place.village || place.suburb) heading = contour(c.island, p, heading);
         const glm::dvec2 q = p + kStep * glm::dvec2(std::cos(heading), std::sin(heading));
+        if (c.island.nearRiver(q, road.halfCorridor()) || c.island.nearRiver((p + q) * .5, road.halfCorridor())) break;
         if (const auto hit = crossing(c.streets, p, q, len == 0.0)) {
             road.pts.push_back(insertPoint(c.streets[hit->road], hit->seg, hit->at));
             joined = true;
@@ -129,8 +130,7 @@ Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& 
         }
         road.pts.push_back(q);
         p = q, len += kStep;
-        if (len < 2.0 * kStep) continue;
-        joined = joinNear();
+        if (len >= 2.0 * kStep) joined = joinNear();
     }
     road.deadEnd = !joined;
     if (len + (joined ? kStep : 0.0) < 40.0) road.pts.clear();
