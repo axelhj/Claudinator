@@ -1,6 +1,8 @@
 #pragma once
 #include "gen/building_condition.hpp"
 
+#include <cmath>
+
 namespace gen {
 
 // Follow the actual low edges of a pitched roof. A hip has four gutters,
@@ -40,17 +42,54 @@ inline Rect entrance(const Wall& wall,const FacadeSpec& s) {
     return openingIn({{left,0},{left+bays.step,s.groundHeight}},s.doorSpec);
 }
 
-inline void porchLight(MeshBuilder& m,const Wall& wall,const FacadeSpec& s,int lod) {
+// Bake the projection of the lantern into the metre-space UVs of adjacent
+// faces. It then follows the house through placement, rotation and rebasing.
+// The three distances fit into 10 + 9 + 5 bits in sixteenths of a metre.
+inline void porchSpill(std::vector<Vertex>& vertices, std::size_t first, glm::vec3 light) {
+    for (auto k=first; k+2<vertices.size(); k+=3) {
+        auto& a=vertices[k];
+        if (a.windowId || a.material<unsigned(Material::Concrete) || a.material>unsigned(Material::Aluminum))
+            continue;
+        auto& b=vertices[k+1];
+        auto& c=vertices[k+2];
+        if (b.windowId || c.windowId || b.material!=a.material || c.material!=a.material) continue;
+        const auto lo=glm::min(a.pos,glm::min(b.pos,c.pos)), hi=glm::max(a.pos,glm::max(b.pos,c.pos));
+        const auto gap=glm::clamp(light,lo,hi)-light;
+        if (glm::dot(gap,gap)>3.4f) continue;
+        const auto delta=light-a.pos;
+        const float depth=glm::dot(delta,a.normal);
+        if (depth<=0.f) continue;
+        const auto u=b.pos-a.pos, v=c.pos-a.pos;
+        const auto s=b.uv-a.uv, t=c.uv-a.uv;
+        const float area=glm::dot(glm::cross(u,v),a.normal);
+        if (area<1e-6f || std::abs(std::abs(s.x*t.y-s.y*t.x)-area)>.002f) continue;
+        const float x=glm::dot(glm::cross(delta,v),a.normal)/area;
+        const float y=glm::dot(glm::cross(u,delta),a.normal)/area;
+        const auto centre=glm::round((a.uv+x*s+y*t+glm::vec2(16,8))*16.f);
+        if (centre.x<0 || centre.x>=1024 || centre.y<0 || centre.y>=512) continue;
+        const auto offset=std::max(1u,unsigned(std::round(depth*16.f)));
+        a.windowId=b.windowId=c.windowId=0x5D000000u | (unsigned(centre.x)<<14)
+                                      | (unsigned(centre.y)<<5) | offset;
+    }
+}
+
+inline void porchLight(MeshBuilder& m,const Wall& wall,const FacadeSpec& s,int lod,
+                       std::size_t first,bool active) {
     if (lod || !s.door) return;
     const auto opening=entrance(wall,s);
     const float x=opening.min.x-.22f;
     if (x<.3f) return;
     const auto& f=wall.frame;
+    if (active) porchSpill(m.vertices(),first,f.at(x,1.732f,.18f));
     m.surface={Material::Aluminum,{.15f,.14f,.126f}};
     m.block(f,{{x-.105f,1.54f},{x+.105f,1.94f}},0,.08f);
     for (float h : {1.56f,1.86f})
         m.block(f,{{x-.102f,h},{x+.102f,h+.044f}},.075f,.236f);
-    m.surface={Material::TrimPaint,{1.14f,.97f,.71f}};
+    for (const float side : {-1.f,1.f}) {
+        const float a = x + side * .081f;
+        m.block(f,{{a-.009f,1.604f},{a+.009f,1.86f}},.198f,.217f);
+    }
+    m.surface={active ? Material::Lamp : Material::TrimPaint,{1.f,.72f,.41f}};
     m.block(f,{{x-.079f,1.604f},{x+.079f,1.86f}},.08f,.21f);
 }
 
@@ -70,7 +109,7 @@ inline void lobbyPortal(MeshBuilder& m,const Wall& wall,const FacadeSpec& s,int 
         if (!lod) {
             m.surface={Material::Aluminum,{.087f,.09f,.096f}};
             m.block(f,{{x-half+.04f,y-.083f},{x+half-.04f,y}},0,.83f);
-            m.surface={Material::TrimPaint,{1.1f,1.f,.82f}};
+            m.surface={Material::Lamp,{1.f,.9f,.72f}};
             m.block(f,{{x-half+.21f,y-.099f},{x+half-.21f,y-.082f}},.61f,.694f);
         }
     }

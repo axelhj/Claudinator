@@ -33,3 +33,44 @@ inline void checkWindowGardens() {
     }
     CHECK(gardens > 10);
 }
+
+inline void checkPorchProjection() {
+    for (const auto& wall : footprintWalls({-14,-7}, {10,6}, .5f)) {
+        const auto& f = wall.frame;
+        std::vector<Vertex> vertices;
+        MeshBuilder m(vertices);
+        const auto face = [&] { m.face(f, {{0,0}, {3,3}}); };
+        face(); // neighbouring building already in this mesh
+        face();
+        m.windowId = 39;
+        face();
+        m.windowId = 0;
+        m.face(f, {{5,0}, {8,3}});
+        m.surface = {Material::Glass};
+        face();
+        gen::porchSpill(vertices, 6, f.at(1.375f, 1.6875f, .1875f));
+        constexpr unsigned light = 0x5D000000u | (278u << 14) | (155u << 5) | 3u;
+        REQUIRE(vertices.size() == 30);
+        for (unsigned i = 0; i < vertices.size(); ++i) {
+            const unsigned expected = i/6 == 1 ? light : i/6 == 2 ? 39u : 0u;
+            CHECK(vertices[i].windowId == expected);
+        }
+    }
+
+    for (int lod : {0, 1, 2}) {
+        for (auto type : {gen::BuildingType::Villa, gen::BuildingType::Victorian}) {
+            unsigned seed = 42;
+            while (gen::buildingCondition(type, seed) != gen::Condition::Maintained) ++seed;
+            std::vector<Vertex> vertices;
+            MeshBuilder m(vertices);
+            gen::generateBuilding(m, type, seed, {{-13,-13}, {13,13}}, 0, lod);
+            int lamps = 0, spill = 0;
+            for (const auto& v : vertices) {
+                lamps += v.material == unsigned(Material::Lamp);
+                spill += (v.windowId >> 24) == 0x5Du;
+            }
+            CHECK((lamps > 0) == (lod == 0));
+            CHECK((spill > 0) == (lod == 0));
+        }
+    }
+}

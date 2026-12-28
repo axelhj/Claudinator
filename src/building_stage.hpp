@@ -38,7 +38,8 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
             if (!lab.capture(front,std::string(e.name)+(lod?"-mid":""),lab.now)) return false;
             const auto entrance = std::string(e.name) + "-detail";
             if (!lod && !lab.capture(detail, entrance, lab.now)) return false;
-            if (!lod && (e.type == T::Loft || e.type == T::Villa || e.type == T::Office)) {
+            if (!lod && (e.type == T::Loft || e.type == T::Villa ||
+                         e.type == T::Victorian || e.type == T::Office)) {
                 lab.renderer.setDaylight(dayclock::at(dayclock::kDay + 60.));
                 if (!lab.capture(detail, entrance + "-night", lab.now)) return false;
                 lab.renderer.setDaylight(dayclock::at(0.));

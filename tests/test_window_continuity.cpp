@@ -11,6 +11,10 @@
 #include "shop_windows.hpp"
 #include "entrance_details.hpp"
 
+TEST_CASE("lantern spill follows nearby house surfaces without touching other materials or buildings") {
+    checkPorchProjection();
+}
+
 TEST_CASE("window boxes carry flower and leaf sprays only at close range") {
     checkWindowGardens();
 }

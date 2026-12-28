@@ -36,7 +36,11 @@ void main() {
     vUv = (vNdc * .5 + .5) * uFade;
     vWorldPos = vec3(vUv * vec2(4, 3), 0);
     vec3 n = vec3(0, 0, 1), base = vec3(0), f0 = vec3(.04), emissive = vec3(0);
-    if (uLayer > 0) {
+    if (uLayer > 35) {
+        vMaterial = 2u;
+        vWindowId = uint(uLayer);
+        base = vec3(1);
+    } else if (uLayer > 0) {
         vMaterial = kSignMaterial;
         vWindowId = kShopSign;
         base = vec3(shopLetter(uint(uLayer), vNdc * 8. + vec2(4., 6.), .3));
@@ -52,7 +56,7 @@ void main() {
     const auto pipeline = vk::GraphicsPipeline::create(context.device(), {target->renderPass(), bindings->layout(),
         shader.vertex, shader.fragment, {}, {}});
     const auto render = [&](glm::vec3 view, unsigned flags, float uvScale = 1.0f, float glow = 0.0f,
-                            VkExtent2D viewport = {}, int glyph = 0) {
+                            VkExtent2D viewport = {}, int layer = 0) {
         bindings->reset();
         bindings->setDaylight({1, glow, glow, 0});
         vk::submitImmediate(context, [&](VkCommandBuffer commands) {
@@ -62,7 +66,7 @@ void main() {
                 uniforms.uTint = view;
                 uniforms.uDebugOff = flags;
                 uniforms.uFade = uvScale;
-                uniforms.uLayer = glyph;
+                uniforms.uLayer = layer;
                 bindings->bind(cmd, uniforms);
                 vkCmdDraw(cmd, 3, 1, 0, 0);
             });
@@ -72,6 +76,17 @@ void main() {
         std::memcpy(pixels.data(), readback->view().data(), sizeof(pixels));
         return pixels;
     };
+    // The projected lamp at (2,2) should illuminate the wall around it
+    // at night. Check that the falloff ends before the edge of this wall.
+    constexpr int lantern = 0x5D000000 | (288 << 14) | (160 << 5) | 3;
+    const auto porch = render({0, 0, 1}, 0, 4, 1, {}, lantern);
+    const auto sunlit = render({0, 0, 1}, 0, 4, 0, {}, lantern);
+    const auto centre = 16 * size.width + 16;
+    const auto warm = glm::unpackHalf4x16(porch[centre]);
+    const auto side = glm::unpackHalf4x16(porch[centre + 5]);
+    if (!(warm.r > .25f && warm.b < warm.r && side.r > .01f && side.r < warm.r &&
+          glm::unpackHalf4x16(porch.front()).r == 0 && glm::unpackHalf4x16(sunlit[centre]).r == 0))
+        throw std::runtime_error("Porch lamp projection, falloff or night response is incorrect");
     // Each shop capital needs solid strokes and partial edge coverage.
     // Read back night emission separately from the albedo in alpha.
     for (int glyph = 10; glyph < 36; ++glyph) {

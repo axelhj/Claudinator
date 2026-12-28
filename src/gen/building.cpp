@@ -212,18 +212,20 @@ static void exteriorFinish(std::vector<Vertex>& vertices,std::size_t start,Build
     }
 }
 
-static void residentialDetails(MeshBuilder& m,const BuildingParams& p,int lod) {
+static void residentialDetails(MeshBuilder& m,const BuildingParams& p,int lod,std::size_t first) {
     if (lod>=2) return;
     if (p.type==BuildingType::Villa) {
         const auto& v=p.villa;
         if (v.pitch>0.f)
             roofDrainage(m,v.box,facadeHeight(v.facade),.5f,v.front,v.hip,v.cottage,v.seed,lod);
-        porchLight(m,footprintWalls(v.box.min,v.box.max,0)[v.front],v.facade,lod);
+        porchLight(m,footprintWalls(v.box.min,v.box.max,0)[v.front],v.facade,lod,first,
+                   buildingCondition(p.type,v.seed)==Condition::Maintained);
     } else if (p.type==BuildingType::Victorian) {
         const auto& v=p.victorian;
         roofDrainage(m,v.box,.5f+facadeHeight(v.facade),.4f,v.front,v.roof==VictorianRoof::Hip,
                      v.roof==VictorianRoof::FrontGable,v.seed,lod);
-        porchLight(m,footprintWalls(v.box.min,v.box.max,.5f)[v.front],v.facade,lod);
+        porchLight(m,footprintWalls(v.box.min,v.box.max,.5f)[v.front],v.facade,lod,first,
+                   buildingCondition(p.type,v.seed)==Condition::Maintained);
     }
 }
 
@@ -241,7 +243,7 @@ void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod) {
         case BuildingType::Flex: generateFlex(m, p.flex, lod); break;
         default: generateOffice(m, p.office, lod); break;
     }
-    residentialDetails(m,p,lod);
+    residentialDetails(m,p,lod,first);
     const auto seed=[&]() {
         switch (p.type) {
             case BuildingType::Villa: return p.villa.seed;

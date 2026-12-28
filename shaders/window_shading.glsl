@@ -1,6 +1,16 @@
 #include "city_lights.glsl"
 void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float roughness,
                   inout vec3 f0, inout float metallic, inout float occlusion, inout vec3 n, inout vec3 emissive) {
+    // Mirror porchSpill's UV projection. The normal distance supplies the
+    // cosine falloff and a small source radius keeps the fixture finite.
+    if ((vWindowId >> 24u) == 0x5Du && vMaterial >= 2u && vMaterial <= 9u) {
+        vec2 centre = vec2((vWindowId >> 14u) & 1023u, (vWindowId >> 5u) & 511u) / 16. - vec2(16.,8.);
+        vec3 delta = vec3(centre - vUv, float(vWindowId & 31u) / 16.);
+        float d2 = dot(delta, delta);
+        float spill = (1. - smoothstep(1.,3.4,d2)) * delta.z * inversesqrt(d2 + .08) / (d2 + .2);
+        emissive = base * vec3(.27,.151,.068) * spill * uDaylight.z;
+        return;
+    }
     if (vMaterial == kSignMaterial && (vWindowId & 15u) == kShopSign) {
         emissive = base * vec3(.44, .36, .29) * uDaylight.z;
         return;
