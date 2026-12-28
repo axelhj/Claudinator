@@ -16,8 +16,9 @@ void checkWindowInteriors(const vk::Context& context, const ShaderLoader& load) 
 #include "window.glsl"
 layout(location = 0) in vec2 vNdc;
 layout(location = 0) out vec4 oColor;
-const uint kSignMaterial = 27u, kFenceMaterial = 13u;
-const uint vMaterial = kGlassMaterial, vWindowId = (kGlassShop << 28) | 1u;
+#include "sign.glsl"
+const uint kFenceMaterial = 13u;
+uint vMaterial = kGlassMaterial, vWindowId = (kGlassShop << 28) | 1u;
 const vec3 vColor = vec3(1);
 vec2 vUv;
 vec3 vWorldPos;
@@ -35,10 +36,15 @@ void main() {
     vUv = (vNdc * .5 + .5) * uFade;
     vWorldPos = vec3(vUv * vec2(4, 3), 0);
     vec3 n = vec3(0, 0, 1), base = vec3(0), f0 = vec3(.04), emissive = vec3(0);
+    if (uLayer > 0) {
+        vMaterial = kSignMaterial;
+        vWindowId = kShopSign;
+        base = vec3(shopLetter(uint(uLayer), vNdc * 8. + vec2(4., 6.), .3));
+    }
     float roughness = .09, metallic = 0, occlusion = 1;
     shadeWindows(normalize(uTint), vec3(0, 0, 1), false, base, roughness, f0,
                  metallic, occlusion, n, emissive);
-    oColor = vec4(emissive, officeVisibility(vec3(0, 0, 1)));
+    oColor = vec4(emissive, uLayer > 0 ? base.r : officeVisibility(vec3(0, 0, 1)));
 }
 )glsl";
     };
@@ -46,7 +52,7 @@ void main() {
     const auto pipeline = vk::GraphicsPipeline::create(context.device(), {target->renderPass(), bindings->layout(),
         shader.vertex, shader.fragment, {}, {}});
     const auto render = [&](glm::vec3 view, unsigned flags, float uvScale = 1.0f, float glow = 0.0f,
-                            VkExtent2D viewport = {}) {
+                            VkExtent2D viewport = {}, int glyph = 0) {
         bindings->reset();
         bindings->setDaylight({1, glow, glow, 0});
         vk::submitImmediate(context, [&](VkCommandBuffer commands) {
@@ -56,6 +62,7 @@ void main() {
                 uniforms.uTint = view;
                 uniforms.uDebugOff = flags;
                 uniforms.uFade = uvScale;
+                uniforms.uLayer = glyph;
                 bindings->bind(cmd, uniforms);
                 vkCmdDraw(cmd, 3, 1, 0, 0);
             });
@@ -65,6 +72,21 @@ void main() {
         std::memcpy(pixels.data(), readback->view().data(), sizeof(pixels));
         return pixels;
     };
+    // Each shop capital needs solid strokes and partial edge coverage.
+    // Read back night emission separately from the albedo in alpha.
+    for (int glyph = 10; glyph < 36; ++glyph) {
+        const auto letters = render({0, 0, 1}, 0, 1, 1, {}, glyph);
+        int solid = 0, edge = 0;
+        for (auto pixel : letters) {
+            const auto ink = glm::unpackHalf4x16(pixel);
+            if (!(ink.a >= 0.f && ink.a <= 1.f && std::abs(ink.r - ink.a * .44f) < .001f))
+                throw std::runtime_error("Invalid shop lettering coverage or lighting");
+            solid += ink.a > .95f;
+            edge += ink.a > .05f && ink.a < .95f;
+        }
+        if (solid < 40 || solid > 240 || edge < 12)
+            throw std::runtime_error("Missing or aliased shop letter");
+    }
     // Looking straight through a pane must hit the room behind it. Exact
     // zeros in a lateral direction used to cause a division by zero.
     const auto direct = render({0, 0, 1}, 0);
@@ -101,4 +123,5 @@ void main() {
     }
     if (brightest < .05f || parallax < .03f || disabledLight > .001f)
         throw std::runtime_error("Window interior radiance or view-dependent parallax is missing");
-}}
+}
+}

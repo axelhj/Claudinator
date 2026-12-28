@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace gen {
 
@@ -20,6 +21,24 @@ void sheet(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
     const glm::vec2 t0(0.0f), t1(glm::length(b - a), 0.0f), t2(glm::length(b - a), glm::length(c - b)), t3(0.0f, glm::length(c - b));
     m.quad(a, b, c, d, t0, t1, t2, t3);
     m.quad(a, d, c, b, t0, t3, t2, t1);
+}
+
+// Cut one scallop per stripe. A fan anchored at the top corner keeps the
+// fabric grain vertical and adds just three triangles on each side.
+void scallop(MeshBuilder& m, const Frame& frame, float x0, float x1, float y) {
+    const auto top = frame.at(x0, y, kReach);
+    const glm::vec2 uv{x0, kValance};
+    glm::vec2 ta{x0, .081f};
+    auto a = frame.at(x0, y - kValance + ta.y, kReach);
+    const glm::vec2 hem[]{{glm::mix(x0, x1, .2f), .017f}, {(x0 + x1) * .5f, 0.f},
+                          {glm::mix(x0, x1, .8f), .017f}, {x1, .081f}, {x1, kValance}};
+    for (const auto tb : hem) {
+        const auto b = frame.at(tb.x, y - kValance + tb.y, kReach);
+        m.tri(top, a, b, uv, ta, tb);
+        m.tri(top, b, a, uv, tb, ta);
+        a = b;
+        ta = tb;
+    }
 }
 
 }              
@@ -46,8 +65,12 @@ void shopfront(MeshBuilder& m, const Wall& w, const FacadeSpec& f, std::uint64_t
         const float sw = std::min((x1 - x0) * 0.8f, 6.0f), sx = (x0 + x1 - sw) * 0.5f, sy = fasciaLo + (kFascia - kSignHeight) * 0.5f;
         const glm::vec3 q[4] = {w.frame.at(sx, sy, 0.125f), w.frame.at(sx + sw, sy, 0.125f), w.frame.at(sx + sw, sy + kSignHeight, 0.125f),
                                 w.frame.at(sx, sy + kSignHeight, 0.125f)};
-        const glm::vec2 t[4] = {{0.0f, 0.0f}, {sw, 0.0f}, {sw, kSignHeight}, {0.0f, kSignHeight}};
-        const std::uint32_t id = 4u | std::uint32_t(std::lround(sw * 10.0f)) << 4 | name << 12;
+        // The shader receives width in decimetres. Use exactly the same
+        // width for the texture so even narrow borders meet both edges.
+        const auto dm = std::uint32_t(std::lround(sw * 10.0f));
+        const float tw = float(dm) * .1f;
+        const glm::vec2 t[4] = {{0.0f, 0.0f}, {tw, 0.0f}, {tw, kSignHeight}, {0.0f, kSignHeight}};
+        const std::uint32_t id = 4u | dm << 4 | name << 12;
         for (const int i : {0, 1, 2, 0, 2, 3})
             m.vertices().push_back({q[i], w.frame.out, t[i], board, std::uint32_t(Material::Sign), id});
                                                                                                    
@@ -61,7 +84,9 @@ void shopfront(MeshBuilder& m, const Wall& w, const FacadeSpec& f, std::uint64_t
                 const glm::vec3 p0 = w.frame.at(b0, y, 0.0f), p1 = w.frame.at(b1, y, 0.0f);
                 const glm::vec3 p2 = w.frame.at(b1, y - kDrop, kReach), p3 = w.frame.at(b0, y - kDrop, kReach);
                 sheet(m, p3, p2, p1, p0);
-                sheet(m, w.frame.at(b0, y - kDrop - kValance, kReach), w.frame.at(b1, y - kDrop - kValance, kReach), p2, p3);
+                if (!lod) scallop(m, w.frame, b0, b1, y - kDrop);
+                else sheet(m, w.frame.at(b0, y - kDrop - kValance, kReach),
+                           w.frame.at(b1, y - kDrop - kValance, kReach), p2, p3);
             }
         }
         bay += n;

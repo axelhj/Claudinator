@@ -3,7 +3,7 @@
 #include <doctest.h>
 
 inline void checkShopSigns() {
-    const Wall wall{Frame{}, 36.f};
+    const Wall wall{Frame{}, 35.6f};
     gen::FacadeSpec f;
     f.groundOwn = f.door = true;
     f.doorSpec = f.ground = gen::defaultWindow(gen::WindowKind::Storefront);
@@ -24,6 +24,8 @@ inline void checkShopSigns() {
                 if (sign.material != unsigned(Material::Sign)) continue;
                 // The board is centred over this run of bays.
                 const float right = sign.pos.x + vertices[i+1].pos.x - left;
+                const float width = float((sign.windowId >> 4) & 255u) * .1f;
+                CHECK(vertices[i+1].uv.x == doctest::Approx(width));
                 const auto shop = (sign.windowId >> 12) & 31u;
                 for (const auto& pane : vertices) {
                     if (pane.material != unsigned(Material::Glass) || pane.pos.x < left || pane.pos.x > right) continue;
@@ -33,6 +35,10 @@ inline void checkShopSigns() {
                 left = right;
                 i += 5;
             }
+            int cloth = 0;
+            for (const auto& v : vertices) cloth += v.material == unsigned(Material::Cloth);
+            if (lod) CHECK(cloth == 12 * 8 * 3);
+            else CHECK(cloth > 12 * 8 * 3);
             CHECK(left == doctest::Approx(wall.width));
             CHECK(panes == 12 * 6);
         }
