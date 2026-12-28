@@ -371,7 +371,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         const auto* burn=damage ? damage->find(p.seed) : nullptr;
         const bool ruin=burn && burn->ruined();
         if (ruin) drawRuin(m,p,*burn,lod);
-        else if (p.dealership()) drawShowroom(m,p,lod,damage);
+        else if (p.dealership()) { drawShowroom(m,p,lod,damage); showroomRamp(m,p); }
         else if (p.fuel) drawForecourt(m, p, lod);
         else {
             auto building = p.model();

@@ -3,6 +3,7 @@
 #include "gen/city_ground.hpp"
 #include "gen/field_mesh.hpp"
 #include "gen/forecourt.hpp"
+#include "gen/showroom.hpp"
 #include "gen/square.hpp"
 #include "gen/terrain_mesh.hpp"
 
@@ -264,7 +265,8 @@ TEST_CASE("buildings: what stands on the ground lies in the footprint (the pad i
             for (const Placement& p : planCell(plan, {x, z})) {
                 std::vector<Vertex> v;
                 MeshBuilder m(v);
-                if (p.fuel) drawForecourt(m, p, 0);
+                if (p.dealership()) drawShowroom(m,p,0,nullptr);
+                else if (p.fuel) drawForecourt(m, p, 0);
                 else generateBuilding(m, p.model(), 0);
                 float out = 0.0f;                                                    
                 for (const Vertex& q : v)

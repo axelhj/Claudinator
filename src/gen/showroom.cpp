@@ -113,10 +113,14 @@ void drawShowroom(MeshBuilder& m,const Placement& p,int lod,const fire::Cell* da
     m.windowId=0;
     for (std::size_t i=0;i<parts.size()-2;++i) {
         const auto& box=parts[i];
-        m.surface=i==0 ? Surface{Material::FloorTile,{.58f,.61f,.64f}} : i==5 ? graphite : shell;
-        m.box((box.min+box.max)*.5f,(box.max-box.min)*.5f);
+        const auto centre=(box.min+box.max)*.5f,half=(box.max-box.min)*.5f;
+        m.surface=i==5 ? graphite : shell;
+        m.box(centre,half,i ? kAllFaces : kAllFaces & ~kTop);
+        if (!i) {
+            m.surface={Material::FloorTile,{.58f,.61f,.64f}};
+            m.box(centre,half,kTop);
+        }
     }
-    showroomRamp(m,p);
     for (int pane:{0,1}) {
         if (missingPane(damage,p,pane)) continue;
         const auto c=paneCentre(p,pane);

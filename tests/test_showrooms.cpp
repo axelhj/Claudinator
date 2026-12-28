@@ -195,6 +195,7 @@ TEST_CASE("showrooms: a shot from the street opens one pane and riding out break
             std::vector<Vertex> mesh;
             MeshBuilder builder(mesh);
             gen::drawShowroom(builder,b,lod,broken ? play.fires().changes(shop.cell()) : nullptr);
+            gen::showroomRamp(builder,b);
             mesh_checks::checkValid(mesh);
             const auto glass=std::count_if(mesh.begin(),mesh.end(),[](auto& v) {
                 return v.material==unsigned(Material::CarGlass);
