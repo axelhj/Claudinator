@@ -369,14 +369,19 @@ void main() {
         bakeFloor(p);
         return;
     }
-    Surface s = material(uMaterial, p);
-
-                                                                            
+    // Keep the large material program in one loop body. Inlining it
+    // five times made cold Metal pipeline creation prohibitively slow.
+    // Flat sign and lamp layers need only the centre sample.
+    const vec2 taps[5] = vec2[5](vec2(0),vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1));
     float e = kMaterialTile / float(uSize);
-    float dx = material(uMaterial, p + vec2(e, 0)).height - material(uMaterial, p - vec2(e, 0)).height;
-    float dy = material(uMaterial, p + vec2(0, e)).height - material(uMaterial, p - vec2(0, e)).height;
-    vec3 n = normalize(vec3(-dx, -dy, 2.0 * e));
-
-    oAlbedo = vec4(s.albedo, s.roughness);
-    oDetail = vec4(n.xy * 0.5 + 0.5, s.ao, s.metallic);
+    int count = (uMaterial == SIGN || uMaterial == LAMP) ? 1 : 5;
+    vec2 slope = vec2(0.);
+    for (int i=0; i<count; ++i) {
+        Surface s = material(uMaterial,p + e*taps[i]);
+        if (i == 0) {
+            oAlbedo = vec4(s.albedo, s.roughness);
+            oDetail.zw = vec2(s.ao, s.metallic);
+        } else slope += s.height*taps[i];
+    }
+    oDetail.xy = normalize(vec3(-slope, 2.*e)).xy*.5+.5;
 }

@@ -30,14 +30,17 @@ void forestFloor(inout TerrainSurface t, vec2 local, mat3 frame, vec2 dx, vec2 d
     float moss = smoothstep(.29,.54,hummock) * mix(.18,1.,pine);
     vec3 velvet = mix(vec3(.033,.073,.018),vec3(.143,.205,.038),smoothstep(.19,.85,pattern.r));
     velvet *= (.84+.28*grain) * (1.-.24*bare);
-    vec3 soil = vec3(.091,.059,.030)*(.56+.48*pattern.r+.43*grain);
+    vec3 soil = vec3(.141,.094,.051)*(.68+.36*pattern.r+.35*grain);
     vec3 floorTone = mix(soil,velvet,moss);
+    // Keep weeds and the original meadow colour between leaf drifts.
+    float clearing = (1.-pine)*(.17+.37*smoothstep(.35,.76,clump));
+    floorTone = mix(floorTone,t.albedo,clearing);
 
     // In autumn connected drifts spread out from the patches of older litter.
     float fallen = .46*drifts + .29*grain + .25*clump + .21*autumn + .11*bare;
     float drift = smoothstep(.36,.60,fallen) * (1.-.92*pine);
     vec3 ochre = mix(vec3(.079,.029,.010),vec3(.32,.174,.046),pattern.b);
-    vec3 fresh = mix(vec3(.22,.035,.008),vec3(.56,.33,.041),smoothstep(.09,.92,pattern.b));
+    vec3 fresh = mix(vec3(.25,.055,.011),vec3(.54,.32,.061),smoothstep(.09,.92,pattern.b));
     vec3 leaf = mix(ochre,fresh,.88*autumn) * (.44+1.16*pattern.g) * (1.-.26*bare);
     float cover = drift * pattern.a;
     vec2 tilt = mix(moss * rise,curl,cover);

@@ -1,52 +1,59 @@
-// Bake a repeating 3.2 m patch. Two independent scatters overlap, with
-// neighbours wrapped before hashing so a clipped leaf continues on the
-// opposite edge. The close camera pays only for filtered texture lookups.
+// Three overlapping leaf scatters over a recurring 3.2 m tile. The radius
+// includes the petiole, so one jittered candidate per layer suffices.
 void scatterLitter(vec2 uv, int cells, int seed, inout vec3 leaf, inout vec2 slope) {
-    vec2 g = uv * float(cells);
-    ivec2 base = ivec2(floor(g)), period = ivec2(cells);
-    for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i) {
-        ivec2 c = base + ivec2(i,j);
-        vec2 delta = g - vec2(c) - vec2(hash(c,period,seed), hash(c,period,seed+1));
-        if (dot(delta,delta) > .67) continue;
-        float angle = 2.*PI * hash(c,period,seed+2);
-        vec2 axis = vec2(cos(angle),sin(angle)), side = vec2(-axis.y,axis.x);
-        float size = .30 + .29 * hash(c,period,seed+3);
-        float shape = hash(c,period,seed+4);
-        vec2 p = vec2(dot(delta,axis),dot(delta,side)) / (size * vec2(1.,.34+.31*shape));
-        p.y += .21 * (p.x*p.x-.35);
-        float lobes = shape>.5 ? .86 + .15*cos(10.*p.x) : .98 + .04*sin(32.*p.x);
-        float edge = abs(p.y) - lobes*pow(max(0.,1.-p.x*p.x),.76)*(.96-.22*p.x);
-        float body = 1.-smoothstep(-.06,.06,max(edge,abs(p.x)-1.));
-        float stem = 1.-smoothstep(.04,.11,max(abs(p.y),abs(p.x+1.01)-.25));
-        float mask = max(body,stem);
-        if (mask<=0.) continue;
-        float rib = 1.-smoothstep(.025,.11,abs(p.y));
-        float veins = abs(fract(4.*p.x - 1.1*abs(p.y) + .5)-.5);
-        float fold = .16*abs(p.y) + .12*p.y;
-        float shade = .41 + fold + .20*rib + .10*(1.-smoothstep(.01,.14,veins));
-        float hue = hash(c,period,seed+5);
-        leaf.xy = mix(leaf.xy,vec2(shade,hue),mask);
-        leaf.z += (1.-leaf.z)*mask;
-        slope = mix(slope, axis*(.09*p.x) - side*(.19*sign(p.y)+.08*p.y),mask);
-    }
+    vec2 g = uv * float(cells) + float(seed) * vec2(.37,.73);
+    ivec2 c = ivec2(floor(g)) % cells;
+    uint id = mixBits(uint(c.x + cells*c.y) + uint(seed)*1597334677u);
+    vec4 random = unpackUnorm4x8(id);
+    float size = .22 + .18 * random.x;
+    vec2 delta = fract(g) - .5 + (.5-1.25*size)*(random.yz*2.-1.);
+    float angle = 2.*PI * random.w;
+    vec2 axis = vec2(cos(angle),sin(angle)), side = vec2(-axis.y,axis.x);
+    vec2 style = unpackUnorm4x8(mixBits(id)).xy;
+    float shape = style.x;
+    vec2 p = vec2(dot(delta,axis),dot(delta,side)) / (size * vec2(1.,.34+.31*shape));
+    p.y += .21 * (p.x*p.x-.35);
+    float lobes = shape>.5 ? .86 + .15*cos(10.*p.x) : .98 + .04*sin(32.*p.x);
+    float edge = abs(p.y) - lobes*pow(max(0.,1.-p.x*p.x),.76)*(.96-.22*p.x);
+    float body = 1.-smoothstep(-.06,.06,max(edge,abs(p.x)-1.));
+    float stem = 1.-smoothstep(.04,.11,max(abs(p.y),abs(p.x+.94)-.18));
+    float mask = max(body,stem);
+    if (mask<=0.) return;
+    float rib = 1.-smoothstep(.025,.11,abs(p.y));
+    float veins = abs(fract(4.*p.x - 1.1*abs(p.y) + .5)-.5);
+    float fold = .16*abs(p.y) + .12*p.y;
+    float shade = .41 + fold + .20*rib + .10*(1.-smoothstep(.01,.14,veins));
+    float hue = style.y;
+    leaf.xy = mix(leaf.xy,vec2(shade,hue),mask);
+    leaf.z += (1.-leaf.z)*mask;
+    slope = mix(slope, axis*(.09*p.x) - side*(.19*sign(p.y)+.08*p.y),mask);
 }
 
-float mossHeight(vec2 p) {
-    float tuft = noise(p,24,410);
-    float buds = noise(p,63,411);
-    float fibre = noise(p,178,412);
-    return .45*smoothstep(.15,.80,tuft) + .32*buds + .23*fibre;
+// Value and analytic gradient of a smooth periodic noise octave. A mask
+// with power-of-two periods handles wrapped corners without division.
+vec3 cushion(vec2 uv, int cells, uint salt) {
+    vec2 g = uv * float(cells), f = fract(g);
+    ivec2 c = ivec2(floor(g));
+    ivec4 xz = ivec4(c,c+1) & (cells-1);
+    uvec4 h = uvec4(xz.xzxz + xz.yyww*cells) + salt;
+    h = (h ^ (h>>16)) * 0x7feb352du;
+    h = (h ^ (h>>15)) * 0x846ca68bu;
+    vec4 v = vec4(h) / 4294967296.;
+    vec2 w = f*f*(3.-2.*f);
+    vec2 d = vec2(mix(v.y-v.x,v.w-v.z,w.y),mix(v.z-v.x,v.w-v.y,w.x));
+    float value = mix(mix(v.x,v.y,w.x),mix(v.z,v.w,w.x),w.y);
+    return vec3(6.*f*(1.-f)*d * float(cells)/float(uSize),value);
 }
 
 void bakeFloor(vec2 p) {
-    float e = kMaterialTile / float(uSize);
-    vec2 dx = vec2(e,0.), dy = dx.yx;
-    vec2 moss = vec2(mossHeight(p-dx)-mossHeight(p+dx), mossHeight(p-dy)-mossHeight(p+dy));
+    vec2 uv = p/kMaterialTile;
+    vec3 moss = .41*cushion(uv,32,413u) + .32*cushion(uv,64,7013u)
+                + .27*cushion(uv,256,27491u);
     vec3 leaf = vec3(.5,.5,0.);
     vec2 slope = vec2(0.);
-    scatterLitter(p/kMaterialTile,18,430,leaf,slope);
-    scatterLitter(p/kMaterialTile,23,440,leaf,slope);
-    // Keep both height gradients independent when the two materials mix.
-    oAlbedo = vec4(mossHeight(p),leaf);
-    oDetail = .5 + .5*vec4(moss*1.35,slope);
+    scatterLitter(uv,13,431,leaf,slope);
+    scatterLitter(uv,19,449,leaf,slope);
+    scatterLitter(uv,24,459,leaf,slope);
+    oAlbedo = vec4(moss.z,leaf);
+    oDetail = .5 + .5*vec4(moss.xy*-2.1,slope);
 }
