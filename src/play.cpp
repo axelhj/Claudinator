@@ -9,9 +9,7 @@
 using grid::key;
 
 Play::Play(const town::Plan& plan, const People* people)
-    : plan_(plan),
-      people_(people),
-      traffic_(world_, plan.seed()) {
+    : plan_(plan), people_(people), traffic_(world_, plan.seed()) {
     for (const auto& table : supplies_.tables) addWeaponTableCollider(table);
     if (people) animator_.emplace(people->rig(0)), crowd_.emplace(*people, world_, plan.seed());
     if (crowd_) crowd_->setBusy([&plan](glm::dvec2 p) { return crowd::footfall(plan, p); });
@@ -347,7 +345,7 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
             carCam_.updateFlyBy(body, spec.wingHalf.x, velocity, 0.0f, cast);
         }
     } else {
-        carCam_.update(body, half, velocity, look, dt, cast, eye);
+        carCam_.update(body, half, velocity, look, dt, cast, eye, gen::isBike(cars_.drivenModel()));
     }
     camera.place(followOrigin_ + glm::dvec3(carCam_.pos)); camera.yaw = carCam_.yaw; camera.pitch = carCam_.pitch;
 }

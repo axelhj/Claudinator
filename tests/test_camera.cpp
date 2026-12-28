@@ -1,4 +1,5 @@
 #include "camera.hpp"
+#include "gen/car.hpp"
 #include "road_demo.hpp"
 #include "shared_plan.hpp"
 
@@ -156,6 +157,35 @@ TEST_CASE("vehicle cameras: first person at the given eye (a cockpit, a cab), tu
     c.update(body, {0.9f, 0.8f, 7.4f}, {0.0f, 50.0f, 86.0f}, {}, 0.016f, {}, glm::vec3(0.0f, 2.3f, 4.7f));
     CHECK(near(c.pos, glm::vec3(body * glm::vec4(0.0f, 2.3f, 4.7f, 1.0f))));
     CHECK(c.pitch == doctest::Approx(0.5235988f).epsilon(0.01));                                  
+}
+
+TEST_CASE("both motorcycle grips stay in view and show the lean against a level horizon") {
+    for (auto model : {gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike})
+    for (float lean : {-.785f,0.f,.785f}) {
+        CAPTURE(model); CAPTURE(lean);
+        const auto body = glm::rotate(glm::mat4(1), lean, glm::vec3(0,0,1));
+        CarCamera cam;
+        cam.select(CarCamera::View::FirstPerson);
+        cam.update(body,gen::carHalfExtents(model),{},{},.016f,{},gen::carEye(model),true);
+        Camera view;
+        view.place(cam.pos);
+        view.yaw=cam.yaw;
+        view.pitch=cam.pitch;
+        view.fovY=CarCamera::kBikeFov;
+        const auto projection=view.proj(16.f/9.f)*view.view()*body;
+        const bool low=model==gen::Model::CruiserBike;
+        const auto grip=[&](float side) {
+            const auto clip=projection*glm::vec4(side*.374f,low ? 1.234f : 1.05f,low ? .211f : .288f,1);
+            CHECK(clip.w>Camera::kNear);
+            CHECK(std::abs(clip.x)<clip.w);
+            CHECK(std::abs(clip.y)<clip.w);
+            return clip.y/clip.w;
+        };
+        const float delta=grip(1)-grip(-1);
+        if (lean==0.f) CHECK(std::abs(delta)<.01f);
+        else CHECK(delta*lean>.45f);
+        CHECK(std::abs(cam.pitch)<.5f*view.fovY);
+    }
 }
 
 TEST_CASE("follow camera, manual (first person on foot): moving sideways doesn't swing it") {

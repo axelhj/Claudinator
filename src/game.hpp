@@ -111,7 +111,9 @@ struct Game {
                                                glm::length(missions.missions()[std::size_t(f)].start - s.at) < missions::Director::kFareReach)
             missions.start(f);
         glm::dvec3 eye, target;
-        camera.fovY = glm::radians(givers.shot(eye, target) ? 32.0f : 60.0f);
+        const bool bike = play.vehicleView()==CarCamera::View::FirstPerson && play.driving() &&
+                          gen::isBike(play.car()->spec().model);
+        camera.fovY = givers.shot(eye, target) ? glm::radians(32.f) : bike ? CarCamera::kBikeFov : glm::radians(60.f);
         if (givers.talking() >= 0) camera.pos = glm::vec3(eye), camera.lookAt(glm::vec3(target));
     }
                                                                    

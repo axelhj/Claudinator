@@ -18,6 +18,7 @@
 
 struct CarCamera {
     enum class View { Roadside, FirstPerson, Behind, Side, BehindFar };
+    static constexpr float kBikeFov = glm::radians(76.f);
     static constexpr float kNearRange = 7.5f, kFarRange = 12.5f;
     bool behind() const { return view == View::Behind || view == View::BehindFar; }
     float range() const { return view == View::BehindFar ? kFarRange : kNearRange; }
@@ -50,7 +51,7 @@ struct CarCamera {
                                                                                          
                                                       
     void update(const glm::mat4& body, glm::vec3 half, glm::vec3 velocity, glm::vec2 look, float dt, const Cast& cast,
-                std::optional<glm::vec3> eye = std::nullopt) {
+                std::optional<glm::vec3> eye = std::nullopt, bool bike = false) {
         const glm::vec3 at(body[3]), right(body[0]), up(body[1]), ahead(body[2]);
         switch (view) {
             case View::BehindFar:
@@ -64,11 +65,16 @@ struct CarCamera {
                     const float k = std::exp(-kLookBack * dt);
                     lookYaw *= k, lookPitch *= k;
                 }
+                // Frame the bars from behind the visor. The viewpoint banks
+                // with the rider while the horizon stays level, making lean
+                // legible even when the actual steering angle is tiny.
+                if (bike) eye = glm::vec3(0,1.50f,-.285f);
                 pos = eye ? glm::vec3(body * glm::vec4(*eye, 1.0f))
                           : at + right * (half.x * 0.35f) + up * (half.y * 1.5f) + ahead * (half.z * 0.05f);
                                                                                                      
                 const glm::vec3 flat = ahead * std::cos(lookYaw) - right * std::sin(lookYaw);
                 aim(flat * std::cos(lookPitch) + up * std::sin(lookPitch));
+                if (bike) pitch = std::max(-1.55f, pitch - glm::radians(15.f));
                 return;
             }
             case View::Side:

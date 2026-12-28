@@ -42,7 +42,7 @@ std::array<glm::mat4, 4> restingWheels(gen::Model m) {
     std::array<glm::mat4, 4> w{};
     for (int i = 0; i < 4; ++i) {
         const bool left = i % 2 == 0;
-        const glm::vec3 at(left ? s.track : -s.track, s.wheelR, i < 2 ? s.wheelbase * 0.5f : -s.wheelbase * 0.5f);
+        const glm::vec3 at(gen::isBike(m) ? 0.f : left ? s.track : -s.track, s.wheelR, i < 2 ? s.wheelbase * 0.5f : -s.wheelbase * 0.5f);
         w[std::size_t(i)] = glm::translate(glm::mat4(1.0f), at) *
                             (left ? glm::mat4(1.0f) : glm::rotate(glm::mat4(1.0f), std::numbers::pi_v<float>, glm::vec3(0, 1, 0)));
     }
