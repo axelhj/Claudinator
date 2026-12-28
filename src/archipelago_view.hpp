@@ -8,6 +8,36 @@ inline View archipelago(View v, const town::Plan& plan) {
     const auto at = [&](glm::dvec2 p,double level) {
         return glm::vec3(float(p.x),float(level-plan.island().ground(p)),float(p.y));
     };
+    const auto name=std::string_view(v.name);
+    const auto& docks=plan.island().islets().docks();
+    if (!docks.empty() && (name=="island-chain" || name=="island-pier" || name=="island-homestead")) {
+        const auto& dock=docks[docks.size()/2];
+        const auto out=dock.out, side=glm::dvec2(out.y,-out.x);
+        if (name=="island-chain") {
+            const auto& islands=plan.island().islets().all();
+            const auto nearest=std::min_element(islands.begin(),islands.end(),[&](const auto& a,const auto& b) {
+                return glm::distance(a.centre,dock.house)<glm::distance(b.centre,dock.house);
+            });
+            if (nearest==islands.end()) return v;
+            glm::dvec2 centre(0.);
+            int count=0;
+            for (const auto& island : islands) if (island.chain==nearest->chain) {
+                centre+=island.centre;
+                ++count;
+            }
+            centre/=double(count);
+            const auto axis=nearest->axis;
+            v.pos=at(centre+axis*1780.+glm::dvec2(axis.y,-axis.x)*680.,1040.);
+            v.target=at(centre+axis*250.,2.);
+        } else if (name=="island-pier") {
+            v.pos=at(dock.pier+out*23.+side*10.,3.7);
+            v.target=at(dock.pier+out*3.,1.35);
+        } else {
+            v.pos=at(dock.pier+out*32.-side*48.,19.);
+            v.target=at(dock.pier-out*13.,2.);
+        }
+        return v;
+    }
     for (const auto& city : plan.towns()) {
         if (city.hoods < 3 || !plan.hoods().at(city.firstHood).archipelago) continue;
         if (std::string_view(v.name) == "island-marina") {

@@ -55,12 +55,12 @@ inline View railBridgeView(View v, const town::Plan& plan) {
 
 inline bool siteCamera(std::string_view name) {
     return name=="beach-village" || name=="roof-entry" || name=="foundation" || name=="railbridge" ||
-           name=="stone-quarter" || name=="city-pond" || name=="archipelago" || name=="island-quay" || name=="island-marina";
+           name=="stone-quarter" || name=="city-pond" || name=="archipelago" || name.starts_with("island-");
 }
 
 inline View siteView(View v, const town::Plan& plan) {
     const std::string_view name(v.name);
-    if (name=="archipelago" || name=="island-quay" || name=="island-marina") return archipelago(v,plan);
+    if (name=="archipelago" || name.starts_with("island-")) return archipelago(v,plan);
     if (name=="stone-quarter") return stoneQuarter(v,plan);
     if (name=="city-pond") return pondView(v,plan);
     if (name=="beach-village") return beachVillageView(v,plan);

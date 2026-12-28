@@ -37,6 +37,12 @@ Use `--view lake-cottage` for the porch and `--view lake-cottage-high` for
 the shoreline on seed 42. Press **E** near slow traffic to take a car or bike.
 Look for the Saetta V8 in coastal traffic and upscale driveways.
 
+On foot, press **1** for knife or bare hands, **2** for pistols,
+**3** for automatic weapons and shotguns, or **4** for the rocket launcher,
+flamethrower and minigun. Press the same key again to cycle through
+equipment you own. **5–8** select cameras. Gunfire, flames and rockets
+can destroy aircraft parked in hangars.
+
 Motorcycles steer directly at low speed and lean into turns as speed rises
 through 20 km/h. For a wheelie, start upright on level ground at 20 km/h or
 slower. Give full throttle and tap **Down** or **Up + Down** together.
@@ -46,7 +52,13 @@ driving.
 
 On seed 42, use `--view archipelago` for the chain of inhabited islands,
 `--view island-quay` for the waterfront or `--view island-marina` for the
-boat berths. Other repeatable viewpoints include `beach-village`,
+boat berths. Follow the offshore groups with `--view island-chain`,
+`--view island-homestead` and `--view island-pier`. Walk down a jetty and
+press **E** beside the boat to take it out. Use `--view pine-floor` for moss
+or `--view leaf-floor --tree-season autumn` for woodland litter. The
+`heath` and `scrub` views show shrub groups at two distances.
+
+Other repeatable viewpoints include `beach-village`,
 `stone-quarter`, `city-pond`, `interchange`, `underpass`, `railbridge`,
 `foundation` and `roof-entry`.
 

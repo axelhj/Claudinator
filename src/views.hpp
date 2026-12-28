@@ -138,6 +138,8 @@ constexpr View kViews[] = {
     {"farm", {-1470.0f, 45.0f, -450.0f}, {-1380.0f, 0.0f, -310.0f}},                              
     {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},                                          
     {"sports-pitch",{}, {},65.f}, {"grass-park",{}, {},65.f}, {"grass-dense", {-700.0f, 1.72f, -560.0f}, {-680.0f, 0.4f, -580.0f}},
+    {"heath", {-39296.f,5.5f,-4224.f}, {-39254.f,1.f,-4213.f}, 60.f},
+    {"scrub", {-39214.f,2.1f,-4204.f}, {-39195.f,.9f,-4190.f}, 52.f},
     {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},                                         
     {"inland", {-3200.0f, 500.0f, 2600.0f}, {-14000.0f, 200.0f, 9000.0f}},                                           
     {"ridge-country", {}, {}, 62.0f}, {"country-lane", {}, {}, 64.0f}, {"forest-flight", {}, {}, 22.f}, {"county-village", {}, {}, 60.f},
@@ -148,7 +150,11 @@ constexpr View kViews[] = {
     {"interchange",{}, {},58.f}, {"underpass",{}, {},72.f}, {"motorway-plan", {-3418.f, 141.f, 4519.f}, {-3418.f, 0.f, 4518.f}, 55.f},
     {"motorway-bend", {-3353.f, 20.f, 4523.f}, {-3403.f, 5.f, 4545.f}, 65.f},
     {"motorway-grade", {-3391.f, 24.f, 4530.f}, {-3431.f, 4.f, 4484.f}, 60.f},
-    {"lake-country", {}, {}, 58.0f}, {"beach-village", {}, {}, 55.0f}, {"archipelago", {}, {}, 57.f}, {"island-quay", {}, {}, 53.f}, {"island-marina", {}, {}, 56.f},
+    {"lake-country", {}, {}, 58.0f}, {"beach-village", {}, {}, 55.0f},
+    {"archipelago", {}, {}, 57.f}, {"island-quay", {}, {}, 53.f}, {"island-marina", {}, {}, 56.f},
+    {"pine-floor",{-48127.1f,2.1f,-5244.f},{-48124.4f,.12f,-5242.4f},61.f},
+    {"leaf-floor",{-2305.f,1.29f,-1148.f},{-2304.f,.04f,-1149.f},55.f},
+    {"island-chain", {}, {}, 57.f}, {"island-pier", {}, {}, 54.f}, {"island-homestead", {}, {}, 53.f},
     {"roof-entry", {}, {}, 72.f}, {"foundation", {}, {}, 68.f}, {"stone-quarter", {}, {}, 61.f}, {"city-pond", {}, {}, 61.f},
     {"lake-cottage", {}, {}, 49.0f}, {"lake-cottage-high", {}, {}, 55.0f},
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},                              
@@ -172,7 +178,6 @@ constexpr View kViews[] = {
     {"clouds", {590.0f, 1.8f, -60.0f}, {1400.0f, 700.0f, 500.0f}},                                                                         
 };
 inline bool isMegacity(std::string_view name) { return name == "megacity" || name.starts_with("megacity-"); }
-
 inline std::optional<View> metroParkView(View view, const town::Plan& plan) {
     const std::string_view name(view.name);
     if (!name.starts_with("megacity-parks-")) return std::nullopt;
@@ -191,7 +196,6 @@ inline std::optional<View> metroParkView(View view, const town::Plan& plan) {
     view.target = {float(target.x), 0.0f, float(target.y)};
     return view;
 }
-
 inline View ridgeCountryView(View view, const terrain::Island& land) {
     glm::dvec2 summit = land.mainCentre();
     double summitHeight = 0.0;
@@ -219,7 +223,6 @@ inline View ridgeCountryView(View view, const terrain::Island& land) {
     }
     return view;
 }
-
 inline View cropRowsView(View view, const town::Plan& plan) {
     const glm::dvec2 origin(view.pos.x, view.pos.z);
     const auto home = grid::cellAt(origin.x, origin.y);
@@ -239,7 +242,6 @@ inline View cropRowsView(View view, const town::Plan& plan) {
             });
     return view;
 }
-
 inline View warehouseView(View view, const town::Plan& plan) {
     const glm::dvec2 anchor(view.target.x, view.target.z);
     std::vector<glm::dvec2> sites;
@@ -277,7 +279,6 @@ inline View warehouseView(View view, const town::Plan& plan) {
     }
     return view;
 }
-
 inline View mountainView(View view, const terrain::Island& land) {
     const auto& mountain = land.massif();
     if (!mountain.placed) return ridgeCountryView(view, land);
@@ -297,7 +298,6 @@ inline View mountainView(View view, const terrain::Island& land) {
     view.target = {float(target.x), 0.0f, float(target.y)};
     return view;
 }
-
 inline View riverView(View view, const town::Plan& plan) {
     const auto& land = plan.island();
     if (std::string_view(view.name) == "river-crossing") {
