@@ -34,6 +34,9 @@ Contact::Body& Contact::sync(Key k,Shape shape,glm::dvec3 at,glm::vec3 up,float 
                     JPH::Quat::sRotation(JPH::Vec3::sAxisY(),heading);
     const auto centre=at+glm::dvec3(up)*double(h);
     auto& bi=world_.bodies();
+    // Keep actual displacement since the previous contact pass. A new
+    // body (including a passenger dismounting) has no path to sweep.
+    b.movement = !b.id.IsInvalid() && b.shape == shape ? glm::vec3(centre - b.centre) : glm::vec3(0.f);
     if (!b.id.IsInvalid() && b.shape!=shape) destroy(b);
     if (b.id.IsInvalid()) {
         JPH::RefConst<JPH::Shape> collider;
@@ -62,6 +65,7 @@ Contact::Body& Contact::sync(Key k,Shape shape,glm::dvec3 at,glm::vec3 up,float 
         JPH::BodyCreationSettings settings(collider,phys::toJoltPos(centre),turn,
             JPH::EMotionType::Kinematic,phys::layers::kMoving);
         settings.mUserData=phys::tag::kMilitary|k;
+        if (shape==Shape::Standing || shape==Shape::Crouching) settings.mUserData|=phys::tag::kFootTroop;
         b.id=bi.CreateAndAddBody(settings,JPH::EActivation::DontActivate);
     } else {
         bi.SetPositionAndRotationWhenChanged(b.id,phys::toJoltPos(centre),turn,JPH::EActivation::DontActivate);
@@ -73,7 +77,7 @@ Contact::Body& Contact::sync(Key k,Shape shape,glm::dvec3 at,glm::vec3 up,float 
 }
 
 void Contact::add(Person& p) {
-    if (!p.key || p.posture==Posture::Fallen) return;
+    if (!p.key || p.posture==Posture::Fallen || health(p.key)<=0.f) return;
     auto& b=sync(p.key,p.posture==Posture::Seated ? Shape::Seated :
         p.posture==Posture::Crouching ? Shape::Crouching : Shape::Standing,p.at,p.up,p.heading);
     b.rifle=p.posture!=Posture::Seated && (p.kind==Kind::Infantry || p.kind==Kind::Ops || p.kind==Kind::Crew);
@@ -92,6 +96,17 @@ void Contact::add(MilitaryDraw& unit) {
     }
 }
 
+void Contact::pushFences(phys::Fences& fences) const {
+    for (const auto& [key, b] : bodies_) {
+        if (!b.seen || b.shape == Shape::Seated || b.shape == Shape::Bank || b.shape == Shape::Wreck) continue;
+        const auto d = b.movement;
+        // Real path steps are below two metres. Skip teleports and
+        // changes in ground height without any horizontal travel.
+        if (d.x*d.x + d.z*d.z < 1e-10f || glm::dot(d, d) > 64.f) continue;
+        fences.pushThrough(b.id, d, b.shape >= Shape::Tank);
+    }
+}
+
 void Contact::finish(Play& play,float dt) {
     for (auto i=bodies_.begin();i!=bodies_.end();) {
         if (!i->second.seen) {
@@ -105,6 +120,7 @@ void Contact::finish(Play& play,float dt) {
         rounds_.clear();
     }
     if (dt<=0) return;
+    pushFences(play.fences_);
     advance(play,dt);
     if (play.spawned() && !play.spawnPending_ && play.health()>0.f) respond(play,dt);
 }
@@ -114,12 +130,24 @@ float Contact::health(Key k) const {
     return found==health_.end() ? 1.f : found->second;
 }
 
-void Contact::damage(Key k,float fraction) {
+void Contact::damage(Key k,float fraction,bool player) {
     if (fraction<=0 || health(k)<=0) return;
-    enemies_|=1<<sideOf(k);
+    if (player) enemies_|=1<<sideOf(k);
     auto& hp=health_.try_emplace(k,1.f).first->second;
     hp=std::max(0.f,hp-fraction);
     if (hp<=0) losses_.push_back(k);
+}
+
+void Contact::runOver(JPH::BodyID driver) {
+    for (const auto& hit:world_.takeTroopHits()) {
+        auto it=bodies_.find(hit.key);
+        if (it==bodies_.end() || health(hit.key)<=0.f) continue;
+        damage(hit.key,1.f,hit.car==driver);
+        destroy(it->second);
+        bodies_.erase(it);
+        auto& bodies=world_.bodies();
+        bodies.AddLinearVelocity(hit.car,-.035f*bodies.GetLinearVelocity(hit.car));
+    }
 }
 
 void Contact::hit(Key k,const weapons::Spec& spec,bool flame) {

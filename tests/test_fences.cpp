@@ -1,3 +1,4 @@
+#include "battle_contact.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/airfield.hpp"
 #include "fences.hpp"
@@ -208,4 +209,103 @@ TEST_CASE("dropped bomb knocks down fence panels and wakes parked cars within it
     cars.update({950,10,1100});
     CHECK_FALSE(cars.enter({10,0,5}));
     CHECK(cars.enter({10,0,31}));
+}
+
+TEST_CASE("battle fences: an infantry crossing breaks one sleeping panel and the hole survives streaming") {
+    phys::World world;
+    floor(world);
+    phys::Fences fences(world);
+    const std::vector<gen::FencePanel> panels = {
+        {{9,0,20}, {11,0,20}}, {{12,0,20}, {14,0,20}}, {{9,4,20}, {11,4,20}}
+    };
+    fences.add({}, panels);
+    battle::Contact forces(world);
+    battle::Person soldier{battle::Kind::Infantry, {10.,0.,19.3}, 0,1,0,true,battle::key(9,1,9,1)};
+    const auto move = [&](double z) {
+        soldier.at.z = z;
+        forces.begin();
+        forces.add(soldier);
+        forces.pushFences(fences);
+    };
+    move(19.3);
+    CHECK(fences.takeKnocks().empty());
+    move(20.7); // neither endpoint touches the fence
+    REQUIRE(fences.takeKnocks().size() == 1);
+    move(25.);
+    CHECK(fences.takeKnocks().empty());
+
+    // Unload while the panel is still moving. It should finish falling
+    // under normal physics and retain its final pose on the next visit.
+    fences.remove({});
+    fences.add({}, panels);
+    const glm::vec3 eye(10,0,20);
+    for (int i = 0; i < 120; ++i) {
+        world.step();
+        fences.update(eye);
+    }
+    std::vector<phys::FenceDraw> pieces;
+    std::vector<phys::FenceHole> holes;
+    fences.draws(eye, pieces, holes);
+    REQUIRE(holes.size() == 1);
+    CHECK(holes[0].a == glm::dvec3(9,0,20));
+    REQUIRE(pieces.size() == 1);
+    CHECK(pieces[0].origin.z > 20.2);
+    CHECK(std::abs(pieces[0].rot[1].y) < .5f);
+    const auto fallen = pieces[0].origin;
+    fences.remove({});
+    fences.add({}, panels);
+    pieces.clear();
+    holes.clear();
+    fences.draws(eye, pieces, holes);
+    REQUIRE(pieces.size() == 1);
+    CHECK(glm::distance(pieces[0].origin, fallen) < .001);
+    CHECK(fences.takeKnocks().empty());
+}
+
+TEST_CASE("battle fences: the front corners of moving vehicles knock down panels once") {
+    for (const auto kind : {MilitaryKind::Transport, MilitaryKind::Tank}) {
+        CAPTURE(kind);
+        phys::World world;
+        phys::Fences fences(world);
+        fences.add({}, {{{18.9f,0,20}, {19.4f,0,20}}, {{20.6f,0,20}, {21.1f,0,20}},
+                        {{22.5f,0,20}, {24,0,20}}});
+        battle::Contact forces(world);
+        MilitaryDraw unit{kind, {20.,0.,15.4}, 0};
+        unit.key = battle::key(9,1,14);
+        const auto move = [&](double z) {
+            unit.at.z = z;
+            forces.begin();
+            forces.add(unit);
+            forces.pushFences(fences);
+        };
+        move(15.4);
+        CHECK(fences.takeKnocks().empty());
+        move(17.);
+        CHECK(fences.takeKnocks().size() == 2);
+        move(18.);
+        CHECK(fences.takeKnocks().empty());
+    }
+}
+
+TEST_CASE("battle fences: passengers, parked wrecks and teleports leave panels alone") {
+    phys::World world;
+    phys::Fences fences(world);
+    fences.add({}, {{{9,0,20}, {11,0,20}}});
+    battle::Contact forces(world);
+    battle::Person soldier{battle::Kind::Infantry, {10,0,10},0,1,0,true,battle::key(9,1,9,1)};
+    battle::Person passenger{battle::Kind::Crew, {10,0,19},0,1,0,false,battle::key(9,1,14,1),battle::Posture::Seated};
+    MilitaryDraw wreck{MilitaryKind::Tank, {10,0,16}, 0};
+    wreck.key = battle::key(9,1,12);
+    wreck.wreck = true;
+    for (int i = 0; i < 2; ++i) {
+        forces.begin();
+        forces.add(soldier);
+        forces.add(passenger);
+        forces.add(wreck);
+        forces.pushFences(fences);
+        soldier.at.z += 20.;
+        passenger.at.z += 2.;
+        wreck.at.z += 2.;
+    }
+    CHECK(fences.takeKnocks().empty());
 }

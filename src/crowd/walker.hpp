@@ -20,6 +20,8 @@
 
 #include <glm/glm.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <vector>
@@ -37,6 +39,16 @@ struct Threats {
     glm::vec2 alarm{1e9f};                                                
     float y = 0.0f;                                                                         
     std::function<bool(glm::vec2)> blocked;
+    std::function<bool(glm::vec2, glm::vec2)> obstructed;
+    bool clear(glm::vec2 from, glm::vec2 to) const {
+        if (from == to) return true;
+        if (obstructed && obstructed(from, to)) return false;
+        if (!blocked) return true;
+        const int steps = std::max(1, int(std::ceil(glm::distance(from, to) / .1f)));
+        for (int i = 1; i <= steps; ++i)
+            if (blocked(glm::mix(from, to, float(i) / float(steps)))) return false;
+        return true;
+    }
 };
 
 class Walker {
@@ -73,6 +85,8 @@ public:
 
 private:
     void walk(const Threats& t, float dt);
+    void turnAround(glm::vec2 forward);
+    void follow(const Threats& t, const traffic::Lane& lane, float step);
     void moveFree(glm::vec2 dir, float speed, const Threats& t, float dt);
                                                       
     bool carComing(glm::vec2 a, glm::vec2 b, float seconds, const Threats& t) const;
@@ -90,6 +104,9 @@ private:
     WalkerState state_ = WalkerState::Walk;
     float timer_ = 0.0f, dodge_ = 0.0f;
     glm::vec2 pos_{0.0f}, vel_{0.0f}, away_{0.0f}, offset_{0.0f};
+    glm::vec2 shove_{}, detour_{}, freeSide_{};
+    bool reversing_ = false, sidestepping_ = false;
+    float holdSide_ = 0.f;
     float yaw_ = 0.0f;
     bool knocked_ = false, front_ = false;
 };

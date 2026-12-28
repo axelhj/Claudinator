@@ -190,3 +190,104 @@ TEST_CASE("hostile crowd approaches a car door steadily and impact cancels its a
     CHECK(people.walker(0).pos() == contact);
     CHECK_FALSE(people.carInteraction());
 }
+
+TEST_CASE("walker takes a narrow gap without advancing along the path through a barrier") {
+    const auto graph = walk();
+    crowd::Walker walker(graph, 0, 4., 42);
+    crowd::Threats threats;
+    threats.blocked = [](glm::vec2 p) {
+        return p.x >= 8.f && p.x <= 11.f && p.y >= -.72f;
+    };
+    float minSide = 0.f, longestStep = 0.f;
+    for (int i = 0; i < 390; ++i) {
+        const auto before = walker.pos();
+        walker.update(threats, 1.f / 30.f);
+        REQUIRE_FALSE(threats.blocked(walker.pos()));
+        minSide = std::min(minSide, walker.pos().y);
+        longestStep = std::max(longestStep, glm::distance(before, walker.pos()));
+    }
+    CHECK(minSide < -.72f);
+    CHECK(walker.pos().x > 12.f);
+    CHECK(walker.pos().y > 0.f);
+    CHECK(longestStep < .11f);
+}
+
+TEST_CASE("walker turns onto the reverse walkway when a wall blocks both sides") {
+    auto graph = walk();
+    auto reverse = graph.lanes.front();
+    std::reverse(reverse.pts.begin(), reverse.pts.end());
+    traffic::measure(reverse);
+    graph.lanes.push_back(reverse);
+    graph.byCell[grid::key({0, 0})].push_back(1);
+    crowd::Walker walker(graph, 0, 4., 42);
+    crowd::Threats threats;
+    threats.blocked = [](glm::vec2 p) { return p.x >= 8.f; };
+    for (int i = 0; i < 180; ++i) {
+        walker.update(threats, 1.f / 30.f);
+        REQUIRE(walker.pos().x < 8.f);
+    }
+    CHECK(walker.lane() == 1);
+    CHECK(walker.pos().x < 6.f);
+    CHECK(walker.velocity().x < -1.f);
+}
+
+TEST_CASE("crowd steps onto a kerb, walks around solid obstacles and stays on the ground") {
+    static const People variants(42);
+    phys::World world;
+    const auto box = [&](JPH::RVec3 at, JPH::Vec3 half) {
+        JPH::BodyCreationSettings body(new JPH::BoxShape(half), at, JPH::Quat::sIdentity(),
+                                       JPH::EMotionType::Static, phys::layers::kStatic);
+        world.bodies().CreateAndAddBody(body, JPH::EActivation::DontActivate);
+    };
+    box({0, -1, 0}, {50, 1, 50});
+    box({5.9, .08, 0}, {.48f, .08f, 3});
+    SUBCASE("a low wall cannot become the new floor") {
+        box({8, .36, 1.1}, {.14f, .36f, 1.55f});
+    }
+    SUBCASE("a raised rail cannot be passed through") {
+        box({8, 1.25, 1.1}, {.08f, .08f, 1.55f});
+    }
+    SUBCASE("a tall wall cannot be missed by starting a ground ray inside it") {
+        box({8, 3., 1.1}, {.08f, 3.f, 1.55f});
+    }
+    crowd::Crowd people(variants, world, 42);
+    people.setWalks(std::make_shared<traffic::Lanes>(walk()));
+    people.stepOut({4, 0, 0}, 0, 1);
+    std::vector<traffic::Obstacle> positions;
+    float highest = 0.f;
+    bool passed = false;
+    for (int i = 0; i < 720; ++i) {
+        people.update({35, 0, 35}, {}, {}, [](glm::dvec2) { return true; }, {}, phys::World::kStep, true);
+        positions.clear();
+        people.obstacles(positions);
+        REQUIRE(positions.size() == 1);
+        const auto p = positions.front();
+        highest = std::max(highest, p.y);
+        if (std::abs(p.pos.x - 8.f) < .07f) {
+            REQUIRE(p.pos.y < -.68f);
+            passed = true;
+        }
+    }
+    CHECK(passed);
+    CHECK(highest == doctest::Approx(.16f));
+    CHECK(people.walker(0).pos().x > 11.f);
+}
+
+TEST_CASE("crowd turns back at an unsupported drop instead of walking on air") {
+    static const People variants(42);
+    phys::World world;
+    JPH::BodyCreationSettings floor(new JPH::BoxShape(JPH::Vec3(8, 1, 50)), JPH::RVec3(0, -1, 0),
+                                    JPH::Quat::sIdentity(), JPH::EMotionType::Static, phys::layers::kStatic);
+    world.bodies().CreateAndAddBody(floor, JPH::EActivation::DontActivate);
+    crowd::Crowd people(variants, world, 42);
+    people.setWalks(std::make_shared<traffic::Lanes>(walk()));
+    people.stepOut({4, 0, 0}, 0, 1);
+    float furthest = 0.f;
+    for (int i = 0; i < 420; ++i) {
+        people.update({35, 0, 35}, {}, {}, [](glm::dvec2) { return true; }, {}, phys::World::kStep, true);
+        furthest = std::max(furthest, people.walker(0).pos().x);
+    }
+    CHECK(furthest > 7.8f);
+    CHECK(furthest <= 8.01f);
+    CHECK(people.walker(0).pos().x < 6.f);
+}

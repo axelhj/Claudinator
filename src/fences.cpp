@@ -1,6 +1,9 @@
 #include "fences.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyFilter.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 
 #include <glm/gtc/quaternion.hpp>
@@ -31,6 +34,8 @@ void Fences::add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panel
     const glm::dvec2 o = grid::cellOrigin(cell);
     const glm::vec3 offset(float(o.x), 0.0f, float(o.y));
     JPH::BodyInterface& bi = world_.bodies();
+    const auto old = fallen_.find(key(cell));
+    std::size_t next = 0;
     for (const gen::FencePanel& f : panels) {
         const float len = length(f);
         if (len < 0.2f) continue;
@@ -45,18 +50,78 @@ void Fences::add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panel
         s.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
         s.mMassPropertiesOverride.mMass = kMass;
         s.mFriction = 0.6f;
-        p.body = bi.CreateAndAddBody(s, JPH::EActivation::DontActivate);                     
+        auto activation = JPH::EActivation::DontActivate;
+        if (old != fallen_.end() && next < old->second.size() && old->second[next].index == out.size()) {
+            const auto& pose = old->second[next++];
+            if (pose.rest == p.rest) {
+                s.mPosition = pose.at;
+                s.mRotation = pose.rotation;
+                s.mLinearVelocity = pose.linear;
+                s.mAngularVelocity = pose.angular;
+                if (pose.active) activation = JPH::EActivation::Activate;
+                p.knocked = true;
+            }
+        }
+        p.body = bi.CreateAndAddBody(s, activation);
         out.push_back(p);
     }
+    if (old != fallen_.end()) fallen_.erase(old);
+    for (auto& p : out) byBody_.emplace(p.body.GetIndexAndSequenceNumber(), &p);
 }
 
 void Fences::remove(grid::CellCoord cell) {
     const auto it = cells_.find(key(cell));
     if (it == cells_.end()) return;
     std::vector<JPH::BodyID> ids;
-    for (const Panel& p : it->second) ids.push_back(p.body);
+    const auto& bi = world_.bodies();
+    for (const Panel& p : it->second) {
+        // Save only damaged panels. Deterministic cell generation restores
+        // their slots and even a fall interrupted by streaming can finish.
+        if (p.knocked)
+            fallen_[it->first].push_back({ids.size(), p.rest, bi.GetPosition(p.body), bi.GetRotation(p.body),
+                                          bi.GetLinearVelocity(p.body), bi.GetAngularVelocity(p.body), bi.IsActive(p.body)});
+        byBody_.erase(p.body.GetIndexAndSequenceNumber());
+        ids.push_back(p.body);
+    }
     world_.remove(ids);
     cells_.erase(it);
+}
+
+void Fences::pushThrough(JPH::BodyID mover, glm::vec3 movement, bool vehicle) {
+    if (byBody_.empty() || mover.IsInvalid()) return;
+    const glm::vec3 flat(movement.x, 0.f, movement.z);
+    const float distance = glm::length(flat);
+    if (!(distance > 0.f)) return;
+    const auto* body = world_.system().GetBodyLockInterfaceNoLock().TryGetBody(mover);
+    if (!body) return;
+
+    // Kinematic formation updates leave sleeping panels untouched. Sweep
+    // from the previous location in the direction of travel. Casting out
+    // of an already overlapping hull would discard front-edge hits.
+    struct Filter final : JPH::BodyFilter {
+        using Lookup = std::unordered_map<std::uint32_t, Panel*>;
+        const Lookup& lookup;
+        explicit Filter(const Lookup& bodies) : lookup(bodies) {}
+        bool ShouldCollide(const JPH::BodyID& id) const override {
+            return lookup.contains(id.GetIndexAndSequenceNumber());
+        }
+    };
+    const auto previous = body->GetCenterOfMassPosition() - toJoltPos(glm::dvec3(movement));
+    const auto start = JPH::RMat44::sRotationTranslation(body->GetRotation(), previous);
+    const JPH::RShapeCast path(body->GetShape(), JPH::Vec3::sReplicate(1.f), start, toJolt(movement));
+    JPH::AllHitCollisionCollector<JPH::CastShapeCollector> hits;
+    world_.system().GetNarrowPhaseQuery().CastShape(path, {}, JPH::RVec3::sZero(), hits, {},
+        JPH::SpecifiedObjectLayerFilter(layers::kMoving), Filter(byBody_));
+    if (!hits.HadHit()) return;
+    const glm::vec3 kick = (flat / distance) * (vehicle ? 6.f : 2.4f) + glm::vec3(0, .45f, 0);
+    for (const auto& hit : hits.mHits) {
+        auto& p = *byBody_.at(hit.mBodyID2.GetIndexAndSequenceNumber());
+        if (p.knocked) continue; // compound vehicles can touch one fence more than once
+        p.knocked = true;
+        knocks_.push_back(p.rest);
+        const auto high = glm::dvec3(p.rest) + glm::dvec3(0, .32 * p.spec.height, 0);
+        world_.bodies().AddImpulse(p.body, toJolt(kMass * kick), toJoltPos(high));
+    }
 }
 
 void Fences::blast(glm::vec3 at,float radius) {

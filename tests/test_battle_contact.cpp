@@ -224,3 +224,40 @@ TEST_CASE("battle casualties cannot return from a prefetched worker snapshot" * 
             return p.key==seat.key && p.posture==Posture::Seated;}));
     }
 }
+
+TEST_CASE("battle a moving car runs over exposed troops without hitting an immovable wall") {
+    phys::World world;
+    gen::CellColliders floor;
+    floor.boxes.push_back({{45,-.5f,45},{20,.5f,20}});
+    world.addStatic(floor);
+    Contact contact(world);
+    Person soldier{Kind::Infantry,{40,0,40},0,1,0,false,key(9,1,9,1)};
+    bool player=true,slow=false;
+    SUBCASE("standing soldier") {}
+    SUBCASE("crouching soldier") { soldier.posture=Posture::Crouching; }
+    SUBCASE("a traffic strike is not blamed on the player") { player=false; }
+    SUBCASE("walking speed contact remains solid") { slow=true; }
+    contact.add(soldier);
+    phys::Vehicle car(world,gen::carSpec(gen::Model::Sedan),{40,.3,35},0.f);
+    world.bodies().SetLinearVelocity(car.id(),{0,0,slow ? 3.f : 19.f});
+    for (int i=0;i<(slow ? 100 : 30);++i) {
+        car.drive({},phys::World::kStep);
+        world.step();
+        contact.runOver(player ? car.id() : JPH::BodyID());
+        car.afterStep();
+    }
+    const auto lost=contact.takeLosses(9);
+    CHECK(lost.size()==(slow ? 0u : 1u));
+    CHECK(contact.hostile(1)==(player && !slow));
+    CHECK(contact.health(soldier.key)==(slow ? 1.f : 0.f));
+    CHECK(contact.takeLosses(9).empty());
+    if (slow) CHECK(car.position().z<40);
+    else {
+        CHECK(car.position().z>42);
+        CHECK(car.forwardSpeed()>14.f);
+        contact.add(soldier);
+        JPH::BodyID id;
+        glm::vec3 point;
+        CHECK_FALSE(world.castRay({37,1,40},{1,0,0},6,id,point));
+    }
+}

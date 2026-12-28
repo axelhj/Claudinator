@@ -1,4 +1,5 @@
 #include "crowd/crowd.hpp"
+#include "crowd/clearance.hpp"
 
 #include "spawn_view.hpp"
 
@@ -110,10 +111,8 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
         }
         const float y = p.y;
         t.y = y;
-        t.blocked = [&](glm::vec2 q) {
-            const float g = world_.groundBelow(q.x, q.y, y + 3.0f, y - 6.0f);
-            return g > y + 0.6f;
-        };
+        Clearance path(world_, kRadius, kTall, y, p.grounded);
+        t.obstructed = [&](glm::vec2 from, glm::vec2 to) { return path.obstructed(from, to); };
         if (p.walker.state() == WalkerState::Down || p.walker.impact(t)) {
             if (p.walker.knockedThisFrame() && glm::length(p.blow) == 0) {
                 const auto velocity = p.walker.velocity();
@@ -135,8 +134,7 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
             continue;
         }
         const glm::vec2 q = p.walker.pos();
-        const float g = world_.groundBelow(q.x, q.y, p.y + 1.5f, p.y - 6.0f);
-        if (g > p.y - 5.9f) p.y = g;
+        path.settle(q, p.y, p.grounded);
         auto motion = p.walker.motion();
         if (p.carResponse.sequence()) {
             const auto pose = p.carResponse.sequence()->player();
@@ -278,7 +276,9 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         const traffic::Lane& l = walks_->lanes[std::size_t(lane)];
         if (l.length() < 4.0) continue;
         const double s = double(r.uniform(1.0f, float(l.length()) - 1.0f));
-        const glm::dvec2 p = l.point(s);
+        // The walker is offset from the lane centre. Test the actual spawn
+        // footprint so a bollard on that side cannot trap the new pedestrian.
+        const glm::dvec2 p(Walker(*walks_, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))).pos());
         const float dist = glm::distance(glm::vec2(p), glm::vec2(player.x, player.z));
         const float minimum = view && view->unrestricted() ? 6.0f : kSpawnNear;
         if (dist < minimum || dist > kSpawnFar || !loaded(p)) continue;
@@ -287,10 +287,14 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         for (const Person& o : people_) clear = clear && glm::distance(o.walker.pos(), glm::vec2(p)) > (strolling?1.95f:3.f);
         if (!clear) continue;
         const auto h = walks_->height(lane, p);                                     
-        const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)
-                          : world_.groundBelow(float(p.x), float(p.y), player.y + 100.0f, player.y - 100.0f);
+        const float expected = h ? float(*h) : player.y;
+        const float y = world_.groundBelow(p.x, p.y, expected + 1.f, expected - 3.f);
+        if (y < expected - 2.95f || y > expected + .48f) continue;
+        Clearance spawn(world_, kRadius, kTall, y, true);
+        if (spawn.obstructed(glm::vec2(p), glm::vec2(p))) continue;
         if (view && !view->unrestricted() && !view->hidden({float(p.x), y, float(p.y)}, 1.5f)) continue;
         add(lane, s, p, y, 1 + int(r.below(std::uint32_t(People::kVariants - 1))));
+        people_.back().grounded = true;
         return;
     }
 }

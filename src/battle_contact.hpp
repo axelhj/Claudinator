@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 class Play;
+namespace phys { class Fences; }
 
 namespace battle {
 
@@ -24,6 +25,8 @@ public:
     void add(Person& soldier);
     void add(MilitaryDraw& unit);
     void finish(Play& play,float dt);
+    void pushFences(phys::Fences& fences) const;
+    void runOver(JPH::BodyID driver);
     void hit(Key key,const weapons::Spec& spec,bool flame);
     void blast(glm::dvec3 at,float radius,float strength);
     void demolish(glm::dvec3 at,float radius);
@@ -38,6 +41,7 @@ private:
         JPH::BodyID id;
         Shape shape;
         glm::dvec3 centre{};
+        glm::vec3 movement{0.f};
         bool seen=false, rifle=false;
         float aimed=0, yaw=0, pitch=0, flash=0;
     };
@@ -49,7 +53,7 @@ private:
     };
     Body& sync(Key key,Shape shape,glm::dvec3 at,glm::vec3 up,float heading);
     void destroy(Body& body);
-    void damage(Key key,float fraction);
+    void damage(Key key,float fraction,bool player=true);
     void respond(Play& play,float dt);
     void advance(Play& play,float dt);
     phys::World& world_;

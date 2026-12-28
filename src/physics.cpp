@@ -75,9 +75,23 @@ public:
                                                                         
 struct World::Crashes final : public JPH::ContactListener {
     void OnContactAdded(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& m,
-                        JPH::ContactSettings&) override {
+                        JPH::ContactSettings& settings) override {
         const std::uint64_t ka = a.GetUserData() & tag::kKind, kb = b.GetUserData() & tag::kKind;
         const bool carA = ka == tag::kCar, carB = kb == tag::kCar;
+        // The infantry capsules are kinematic so a pedestrian cannot
+        // push them. A vehicle hitting one at speed must not resolve the
+        // soldier as an infinite-mass wall. Defer roster changes to Play.
+        if ((carA && kb==tag::kMilitary) || (carB && ka==tag::kMilitary)) {
+            const auto& car=carA ? a : b;
+            const auto target=(carA ? b : a).GetUserData();
+            if ((target&tag::kFootTroop) && !car.IsStatic() &&
+                (a.GetLinearVelocity()-b.GetLinearVelocity()).Dot(m.mWorldSpaceNormal)>=kCrashSpeed) {
+                settings.mIsSensor=true;
+                std::lock_guard lock(mutex);
+                troops.push_back({car.GetID(),std::uint32_t(target)});
+            }
+            return;
+        }
         const bool hardA = carA || b.IsStatic(), hardB = carB || a.IsStatic();               
         if (!(carA && hardA) && !(carB && hardB)) return;
         const JPH::Vec3 n = m.mWorldSpaceNormal;
@@ -90,6 +104,7 @@ struct World::Crashes final : public JPH::ContactListener {
     }
     std::mutex mutex;
     std::vector<Crash> list;
+    std::vector<TroopHit> troops;
 };
 
 struct World::Layers {
@@ -112,6 +127,11 @@ World::World() {
 }
 
 World::~World() { system_->SetContactListener(nullptr); }
+
+std::vector<World::TroopHit> World::takeTroopHits() {
+    // All Jolt contact workers have joined when step() returns.
+    return std::exchange(crashes_->troops, {});
+}
 
 std::vector<Crash> World::takeCrashes() {
     std::lock_guard lock(crashes_->mutex);

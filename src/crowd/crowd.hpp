@@ -98,7 +98,7 @@ private:
         float lying = 0.0f, burning = 0.0f, burnDamage = 0.0f;
         weapons::Id weapon = weapons::Id::Count;
         float hostility = 0.0f, nextShot = 0.0f, recoil = 0.0f;
-        bool tookCar = false, incapacitated = false;
+        bool tookCar = false, incapacitated = false, grounded = false;
         CarResponse carResponse{};
         float punch = 0;
         glm::vec3 blow{0.0f}, blowAt{0.0f};                                               

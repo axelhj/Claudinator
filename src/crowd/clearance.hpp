@@ -1,0 +1,62 @@
+#pragma once
+
+#include "physics.hpp"
+
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
+
+namespace crowd {
+
+// Only the feet can clear a kerb. Sweep the rest of the standing body
+// against the static world, including thin rails and overhead obstacles.
+class Clearance {
+public:
+    static constexpr float kStep = .26f;
+    Clearance(phys::World& world, float radius, float height, float feet, bool grounded)
+        : world_(world), body_((height - kStep) * .5f - radius, radius),
+          centre_(feet + (height + kStep) * .5f), feet_(feet), grounded_(grounded) {
+        body_.SetEmbedded();
+    }
+
+    bool obstructed(glm::vec2 from, glm::vec2 to) {
+        const auto delta = to - from;
+        const JPH::RShapeCast path(&body_, JPH::Vec3::sReplicate(1.f),
+            JPH::RMat44::sTranslation(JPH::RVec3(from.x, centre_, from.y)),
+            JPH::Vec3(delta.x, from == to ? .001f : 0.f, delta.y));
+        JPH::AnyHitCollisionCollector<JPH::CastShapeCollector> hit;
+        world_.system().GetNarrowPhaseQuery().CastShape(path, JPH::ShapeCastSettings{}, JPH::RVec3::sZero(), hit,
+            JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(phys::layers::kStatic)),
+            JPH::SpecifiedObjectLayerFilter(phys::layers::kStatic));
+        if (hit.HadHit()) return true;
+        const auto y = floor(to);
+        return y > feet_ + kStep || (grounded_ && y < feet_ - .45f);
+    }
+
+    // Reuse the accepted step's support ray. Probing a possible detour
+    // must not change the walker's actual elevation.
+    void settle(glm::vec2 at, float& y, bool& grounded) {
+        const auto height = floor(at);
+        if (height <= feet_ + kStep && height >= feet_ - .45f) {
+            grounded = true;
+            y = height;
+        }
+    }
+
+private:
+    float floor(glm::vec2 at) {
+        if (at != sampled_) {
+            sampled_ = at;
+            ground_ = world_.groundBelow(at.x, at.y, feet_ + .38f, feet_ - .65f);
+        }
+        return ground_;
+    }
+    phys::World& world_;
+    JPH::CapsuleShape body_;
+    float centre_, feet_;
+    bool grounded_;
+    glm::vec2 sampled_{1e9f};
+    float ground_ = 0.f;
+};
+
+}

@@ -32,6 +32,7 @@ public:
     void remove(grid::CellCoord cell);
                                                                            
     void blast(glm::vec3 at,float radius);
+    void pushThrough(JPH::BodyID mover, glm::vec3 movement, bool vehicle);
     void update(glm::vec3 focus);
     void draws(glm::vec3 focus, std::vector<FenceDraw>& out, std::vector<FenceHole>& holes) const;
     std::size_t count() const;
@@ -45,8 +46,19 @@ private:
         glm::vec3 rest{0.0f};                           
         bool knocked = false;
     };
+    struct Fallen {
+        std::size_t index;
+        glm::vec3 rest;
+        JPH::RVec3 at;
+        JPH::Quat rotation;
+        JPH::Vec3 linear, angular;
+        bool active;
+    };
     World& world_;
     std::unordered_map<std::uint64_t, std::vector<Panel>> cells_;
+    // Panel vectors are immutable between cell add and remove.
+    std::unordered_map<std::uint32_t, Panel*> byBody_;
+    std::unordered_map<std::uint64_t, std::vector<Fallen>> fallen_;
     std::vector<glm::vec3> knocks_;
 };
 
