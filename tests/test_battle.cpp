@@ -114,6 +114,25 @@ TEST_CASE("battle fronts use independent openings and preserve all five distant 
     }
     campaign.stage(play,55.,true);
     const auto hits=play.detonations().size();
+    const battle::MapUnit edge{{-150000.,0.},battle::Kind::Pilot,1};
+    CHECK(edge.inRange({}));
+    CHECK_FALSE(edge.inRange({.01,0.}));
+    const auto units=campaign.mapUnits({});
+    MESSAGE("Map units across five fronts ",units.size());
+    CHECK(units.size()>2000);
+    for (int side : {1,2}) {
+        for (auto kind : {battle::Kind::Infantry,battle::Kind::Tank,battle::Kind::Jet})
+            CHECK(std::any_of(units.begin(),units.end(),[&](const auto& u){return u.side==side && u.kind==kind;}));
+    }
+    const glm::dvec2 observer(140000.,0.);
+    const auto count=std::count_if(units.begin(),units.end(),[&](const auto& u) {
+        return glm::distance(observer,u.at)<=150000.;
+    });
+    CHECK(count>0);
+    CHECK(std::size_t(count)<units.size());
+    CHECK(campaign.mapUnits(observer).size()==std::size_t(count));
+    CHECK(campaign.mapUnits({300000.,0.}).empty());
+    CHECK(campaign.mapUnits({}).size()==units.size());
     for (const auto& site:fronts) {
         CAPTURE(site.opening.seed);
         const auto cell=grid::cellAt(site.centre.x,site.centre.y);
@@ -155,6 +174,14 @@ TEST_CASE("battle worker holds a completed strike until its turn reaches impact"
     };
     for (int i=0;i<19;++i) field.update(play,eye,.1f);
     CHECK(worker.busy()==0);
+    // Inspect the opening during the stagger delay, without starting the attack.
+    std::vector<battle::MapUnit> markers;
+    field.mapUnits({},markers);
+    drain();
+    markers.clear();
+    REQUIRE(field.mapUnits({},markers));
+    CHECK_FALSE(markers.empty());
+    CHECK(play.detonations().empty());
     field.update(play,eye,.1f);
     drain();
     field.update(play,eye,.1f);

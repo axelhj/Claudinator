@@ -1,6 +1,6 @@
 #pragma once
 
-#include "battle_host.hpp"
+#include "battle_map.hpp"
 #include "battle_site.hpp"
 #include "military_draw.hpp"
 #include "vehicle_draw.hpp"
@@ -27,6 +27,7 @@ public:
     void update(Play& play,glm::dvec3 eye,float seconds);
     void drawPeople(const People& people,std::vector<int>& variants,std::vector<glm::dvec3>& feet,
                     std::vector<glm::mat4>& joints) const;
+    bool mapUnits(Point player,std::vector<MapUnit>& out);
     void drawPlanes(std::vector<AircraftDraw>& out) const;
     void stage(Play& play,double seconds);
     void inspection(bool troops) { inspection_=troops ? 1 : 2; }
@@ -61,9 +62,11 @@ private:
     int inspection_=0;
     static std::vector<Wall> streets(const town::Plan& plan,const Site& site);
     void submit();
+    bool initialize();
     void settle(Play& play,const Completed* work);
     void advance(Play& play,double seconds);
     void render(glm::dvec3 eye);
+    Point soldierPosition(const Unit& unit,Point p) const;
     Point clear(Point p,double radius) const;
     void showKit();
 };

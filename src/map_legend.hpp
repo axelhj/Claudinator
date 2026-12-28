@@ -1,5 +1,6 @@
 #pragma once
 
+#include "battle_map.hpp"
 #include "hud.hpp"
 #include "map_places.hpp"
 
@@ -17,6 +18,25 @@ inline constexpr ImU32 kHighway = IM_COL32(242, 128, 20, 255);
 inline constexpr ImU32 kBridge = IM_COL32(255, 200, 64, 255);
 inline constexpr ImU32 kGravel = IM_COL32(241, 183, 109, 250);
 
+inline constexpr ImU32 kOrange=IM_COL32(255,131,55,255),kBlue=IM_COL32(75,193,255,255);
+
+inline void unit(ImDrawList* dl,ImVec2 p,battle::Kind kind,int side,double mpp) {
+    using K=battle::Kind;
+    const auto ink=side==1 ? kOrange : kBlue;
+    const float r=std::clamp(float(3.2/mpp),1.25f,3.8f);
+    const auto shape=[&](float size,ImU32 color) {
+        if (kind==K::Jet || kind==K::Quad || kind==K::Wing) {
+            const float edge=1.5f*size;
+            dl->AddTriangleFilled({p.x,p.y-edge},{p.x+edge,p.y+size},{p.x-edge,p.y+size},color);
+        } else if (kind==K::Gun || kind==K::Tank || kind==K::Truck || kind==K::AA) {
+            const float h=size*1.35f;
+            dl->AddRectFilled({p.x-h,p.y-h},{p.x+h,p.y+h},color);
+        } else dl->AddCircleFilled(p,size,color,8);
+    };
+    shape(r+.85f,IM_COL32(16,21,28,232));
+    shape(r,ink);
+}
+
 inline void battlefield(ImDrawList* dl, ImVec2 p, float r) {
     const auto xy=[&](float x,float y){ return ImVec2(p.x+x*r,p.y+y*r); };
     dl->AddCircleFilled(p,r*1.14f,IM_COL32(23,18,24,248),32);
@@ -27,6 +47,21 @@ inline void battlefield(ImDrawList* dl, ImVec2 p, float r) {
         dl->AddLine(xy(-s*.56f,.2f),xy(-s*.18f,.59f),IM_COL32(255,191,85,255),r*.12f);
         dl->AddQuadFilled(xy(-s*.39f,.31f),xy(s*.44f,-.61f),xy(s*.64f,-.66f),xy(-s*.27f,.44f),IM_COL32_WHITE);
     }
+}
+
+// Keep the centre of each engagement visible. Use the same offset
+// for the right-click target as for the badge.
+inline double frontLift(double mpp) {
+    return std::clamp(36. + 80./mpp,36.,56.);
+}
+
+inline void front(ImDrawList* dl, ImVec2 street, double mpp) {
+    const ImVec2 badge(street.x,street.y-float(frontLift(mpp)));
+    if (badge.y<street.y) {
+        dl->AddLine(street,badge,IM_COL32(23,18,24,235),3.f);
+        dl->AddLine(street,badge,IM_COL32(255,191,85,255),1.f);
+    }
+    battlefield(dl,badge,20.f);
 }
 
 inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces& places, bool harbours, bool battle) {
@@ -109,6 +144,12 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
             const auto p=symbol();
             if (paint) battlefield(dl,p,.54f*px);
             text("Next front B");
+            const auto a=symbol(), b=symbol();
+            if (paint) {
+                dl->AddCircleFilled(a,.35f*px,kOrange);
+                dl->AddCircleFilled(b,.35f*px,kBlue);
+            }
+            text("Units");
         }
         if (!places.overseas.empty()) text("Overseas Shift+C");
         width = std::max(width, x);

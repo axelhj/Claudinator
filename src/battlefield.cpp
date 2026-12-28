@@ -142,8 +142,23 @@ void Field::stage(Play& play,double seconds) {
     settle(play,nullptr);
 }
 
+// Even a paused map can retrieve the first snapshot. Only advance()
+// resolves live turns or emits their effects.
+bool Field::initialize() {
+    if (view_.turn()) return true;
+    if (!worker_) return false;
+    if (!pending_.valid()) submit();
+    if (pending_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return false;
+    auto work=pending_.get();
+    walls_=std::move(work->walls);
+    sim_=std::move(work->sim);
+    view_=*sim_;
+    return true;
+}
+
 void Field::advance(Play& play,double seconds) {
     if (!worker_) return stage(play,seconds);
+    if (!initialize()) return;
     if (!pending_.valid()) submit();
     remaining_+=seconds;
     const auto elapsed=std::min(remaining_,view_.untilImpact());
@@ -151,10 +166,6 @@ void Field::advance(Play& play,double seconds) {
     remaining_-=elapsed;
     if (view_.untilImpact()>0. || pending_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
     auto work=pending_.get();
-    if (!view_.turn()) {
-        walls_=std::move(work->walls);
-        remaining_=0.;
-    }
     sim_=std::move(work->sim);
     settle(play,work.get());
     if (!view_.ended()) submit();
@@ -184,6 +195,32 @@ void Field::update(Play& play,glm::dvec3 eye,float seconds) {
         if (!view_.ended()) advance(play,dt*rate);
     }
     if (view_.turn()) render(eye);
+}
+
+Point Field::soldierPosition(const Unit& u,Point p) const {
+    if (u.group==3) {
+        const auto& a=plan_.airfields()[site_->fields[u.side-1]];
+        const auto billet=gen::barracksOf(a)[(u.id-1)%2];
+        p=a.at(billet.x+(u.id-10)*.78,billet.y-7.-(u.id%3)*1.6);
+    } else {
+        const double angle=u.id*2.399963;
+        p+=Point(std::cos(angle),std::sin(angle))*std::sqrt(double(u.id))*1.6;
+    }
+    return clear(p,.6);
+}
+
+bool Field::mapUnits(Point player,std::vector<MapUnit>& out) {
+    if (!site_) return true;
+    if (!initialize()) return false;
+    for (const auto& u:view_.units()) {
+        auto p=site_->project(glm::mix(u.from,u.to,view_.fraction()),view_.bases());
+        if (u.id) p=soldierPosition(u,p);
+        else if (u.kind==Kind::Jet && !u.flying) p=site_->aprons[u.side-1];
+        else if (!u.flying) p=clear(p,3.);
+        const MapUnit unit{p,u.kind,u.side};
+        if (unit.inRange(player)) out.push_back(unit);
+    }
+    return true;
 }
 
 void Field::render(glm::dvec3 eye) {
@@ -218,14 +255,7 @@ void Field::render(glm::dvec3 eye) {
             continue;
         }
         if (human) {
-            const double angle=u.id*2.399963;
-            const double spacing=std::sqrt(double(u.id))*1.6;
-            p+=Point(std::cos(angle),std::sin(angle))*spacing;
-            if (u.group==3) {
-                const auto billet=gen::barracksOf(a)[(u.id-1)%2];
-                p=a.at(billet.x+(u.id-10)*.78,billet.y-7.-(u.id%3)*1.6);
-            }
-            p=clear(p,.6);
+            p=soldierPosition(u,p);
             if (land.reservesWater(p,.4)) continue;
             const bool walking=glm::length(movement)>.01;
             const auto phase=float(clock_*(walking ? 6. : .63)+u.id*1.7);

@@ -56,8 +56,8 @@ public:
         }
     }
 
-
-    void draw(glm::dvec2 player, glm::vec2 facing, const std::vector<missions::Blip>& blips) {
+    void draw(glm::dvec2 player, glm::vec2 facing, const std::vector<missions::Blip>& blips,
+              const std::vector<battle::MapUnit>& units) {
         if (!open_) return;
         ImGuiIO& io = ImGui::GetIO();
         const ImVec2 size = io.DisplaySize;
@@ -107,7 +107,7 @@ public:
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
         if (overMap && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
             teleport_ = town::mapDestination(world(io.MousePos), plan_.bounds());
-            const auto click=*teleport_;
+            const auto click=world(io.MousePos)+glm::dvec2(0.,mapkey::frontLift(mpp_)*mpp_);
             double nearest=23.*mpp_;
             for (const auto& site:sites_) {
                 const double distance=glm::distance(click,site.centre);
@@ -138,7 +138,6 @@ public:
                     if (road.major == bool(pass) && intersects(road.a, road.b, lo, hi))
                         dl->AddLine(screen(road.a), screen(road.b), roadColour(road.major, road.dirt), roadWidth(road.major));
         }
-
 
         const float wide = mpp_ > 250.0 ? 1.7f : 2.5f;
         for (int pass = 0; pass < 2; ++pass)
@@ -204,6 +203,11 @@ public:
             dl->AddCircleFilled(p, radius + 1.5f, IM_COL32(23, 27, 35, 245));
             dl->AddCircleFilled(p, radius, mapkey::kCity);
         }
+        for (const auto& s:sites_) if (visible(screen(s.centre))) mapkey::front(dl,screen(s.centre),mpp_);
+        for (const auto& unit:units) {
+            const auto p=screen(unit.at);
+            if (visible(p)) mapkey::unit(dl,p,unit.kind,unit.side,mpp_);
+        }
         if (pin_) hud::drawPin(dl, screen(*pin_), 1.0f, kPinColour);
         const float f = glm::length(facing);
         hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
@@ -213,10 +217,8 @@ public:
             if (!visible(p)) continue;
             hud::militaryMarker(dl, p, 8.5f);
         }
-        for (const auto& s:sites_) if (visible(screen(s.centre))) mapkey::battlefield(dl,screen(s.centre),20.f);
         mapkey::draw(dl, size, mpp_, places, !harbours.empty(),!sites_.empty());
     }
-
 
     void mini(ImDrawList* dl, ImVec2 c, float r, glm::dvec2 player, float yaw, double range) {
         glm::dvec2 origin;

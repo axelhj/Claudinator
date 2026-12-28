@@ -14,6 +14,10 @@ third-person game: walking, driving, traffic, pedestrians and shooting, with mis
 
 Press **M** to open the map. On the home island, **B** cycles through five fronts.
 Right-click any red crossed swords to arrive in the street beside that battle.
+The map plots each military unit within 150 km of you or the free camera.
+Orange and blue show the two sides. Dots mark personnel, squares mark ground
+equipment and triangles mark aircraft and drones. Zoom in to separate overlapping
+markers. Panning leaves the 150 km radius centered on you.
 A cycles civilian airports, Shift+A cycles Miljet bases,
 H cycles harbours, C cycles cities and Shift+C cycles overseas cities. Zoom in
 to see country roads, then local streets and farm tracks. Gravel roads appear in ochre.

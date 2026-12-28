@@ -12,6 +12,7 @@ Campaign::Campaign(const town::Plan& plan) : sites_(locateAll(plan)) {
 }
 
 void Campaign::update(Play& play,glm::dvec3 eye,float seconds) {
+    if (seconds>0.f) mapAt_.reset();
     jet_.reset();
     hardware_.clear();
     gunfire_.clear();
@@ -28,6 +29,16 @@ void Campaign::update(Play& play,glm::dvec3 eye,float seconds) {
     }
 }
 
+const std::vector<MapUnit>& Campaign::mapUnits(Point player) {
+    // Panning a paused map does not move the observer or the units.
+    if (mapAt_ && *mapAt_==player) return map_;
+    map_.clear();
+    bool ready=true;
+    for (auto& f:fields_) ready &= f.mapUnits(player,map_);
+    if (ready) mapAt_=player;
+    return map_;
+}
+
 void Campaign::incoming(std::vector<weapons::Draw>& out,glm::dvec3 eye) const {
     for (const auto& f:fields_) f.incoming(out,eye);
 }
@@ -42,6 +53,7 @@ void Campaign::drawPlanes(std::vector<AircraftDraw>& out) const {
 }
 
 void Campaign::stage(Play& play,double seconds,bool all) {
+    mapAt_.reset();
     for (auto& f:fields_) {
         f.stage(play,seconds);
         if (!all) break;

@@ -14,6 +14,7 @@ public:
     const auto& gunfire() const { return gunfire_; }
     const auto& jetPosition() const { return jet_; }
     void update(Play& play,glm::dvec3 eye,float seconds);
+    const std::vector<MapUnit>& mapUnits(Point player);
     void incoming(std::vector<weapons::Draw>& out,glm::dvec3 eye) const;
     void drawPeople(const People& people,std::vector<int>& variants,std::vector<glm::dvec3>& feet,
                     std::vector<glm::mat4>& joints) const;
@@ -24,6 +25,8 @@ private:
     std::vector<Site> sites_;
     std::vector<Field> fields_;
     std::vector<MilitaryDraw> hardware_;
+    std::vector<MapUnit> map_;
+    std::optional<Point> mapAt_;
     std::vector<glm::dvec3> gunfire_;
     std::optional<glm::dvec3> jet_;
     bool inspecting_=false;
