@@ -370,11 +370,15 @@ TEST_CASE("fighter power remains audible through the mixer from the cockpit and 
     const auto highWind = rms(bed, audio::kRate, audio::kRate);
     MESSAGE("fighter cockpit idle/power ", cabinIdle, " / ", cabinPower, ", chase idle/power ",
             chaseIdle, " / ", chasePower, ", 1300 km/h power/coast/wind ", fast, " / ", coast, " / ", highWind);
-    CHECK(chaseIdle > .1f);
+    CHECK(cabinIdle > .23f);
+    CHECK(chaseIdle > .17f);
     CHECK(chaseIdle > .7f * cabinIdle);
     CHECK(chaseIdle < cabinIdle);
     CHECK(chasePower > 1.65f * chaseIdle);
-    CHECK(cabinPower < .37f);
+    CHECK(cabinPower > .41f);
+    CHECK(cabinPower < .53f);
+    CHECK(chasePower > .315f);
+    CHECK(level(14, 1, 0) > .35f);
     CHECK(fast > 1.35f * coast);
     // At full wind, compare power and idle through the actual limiter.
     // The engine should remain distinct without overpowering the wind.
@@ -382,6 +386,9 @@ TEST_CASE("fighter power remains audible through the mixer from the cockpit and 
     MESSAGE("chase in full wind, power/idle ",windyPower," / ",windyIdle);
     CHECK(windyPower>1.10f*windyIdle);
     CHECK(windyPower>highWind);
-    CHECK(level(100, 1, 0) < .3f * chasePower);
+    const auto distant = level(100, 1, 1300);
+    MESSAGE("fighter at 100 m, engine with airframe buffet ", distant);
+    CHECK(distant < .3f * chasePower);
+    CHECK(distant < .30f * highWind);
     CHECK(level(850, 1, 0) == 0.f);
 }
