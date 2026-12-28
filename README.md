@@ -74,6 +74,13 @@ open at different times across the home island. Orange and blue stripes on
 sleeves, chest panels and vehicles identify each side. A direct heavy bomb
 destroys the building it hits. Smaller strikes and near misses can start fires.
 
+Look for passengers in transports and soldiers crouching behind field
+defences. Troops and vehicles can push past you. Soldiers may fire harmless
+warning shots into the ground near civilians. Damage a unit and that side's
+riflemen and tanks can return fire until you respawn. These reactions use
+no Battle ammunition. Kills remove people from Battle and leave bodies
+where they fell.
+
 Listen for the delay between seeing an explosion and hearing its rumble.
 Sound takes about three seconds per kilometre. Heavy blasts can carry up to
 30 km and smaller ones up to 16 km. Smoke from vehicles, people, trees,
@@ -84,7 +91,8 @@ Use `--view battle-front` to watch the opening or `--view battle-after`
 to inspect the street after the first bombing. Use `--view battle-horizon`
 for a valley panorama or add `--play --act map` for the whole region.
 The `battle-troops` and `battle-motor` views line up the uniforms and equipment
-on the runway.
+on the runway. Use `battle-transport`, `battle-cover` and `battle-losses`
+to inspect passengers, defences and casualties on seed 42.
 
 Fire can jump between trees. In summer, watch for embers creeping along
 the ground after the trunks have burnt. Burning rooms light up windows,

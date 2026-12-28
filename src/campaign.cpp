@@ -1,4 +1,5 @@
 #include "campaign.hpp"
+#include "play.hpp"
 
 namespace battle {
 
@@ -11,7 +12,9 @@ Campaign::Campaign(const town::Plan& plan) : sites_(locateAll(plan)) {
         fields_.emplace_back(plan,sites_[i],worker_.get(),offsets[i]);
 }
 
-void Campaign::update(Play& play,glm::dvec3 eye,float seconds) {
+void Campaign::update(Play& play,glm::dvec3 eye,float seconds,bool playing) {
+    auto& contacts=play.forces();
+    contacts.begin();
     if (seconds>0.f) mapAt_.reset();
     jet_.reset();
     hardware_.clear();
@@ -19,6 +22,10 @@ void Campaign::update(Play& play,glm::dvec3 eye,float seconds) {
     if (worker_) worker_->setFocus({eye.x,eye.z});
     for (auto& f:fields_) {
         f.update(play,eye,seconds);
+        if (playing && !inspecting_) {
+            for (auto& p:f.soldiers_) contacts.add(p);
+            for (auto& v:f.hardware_) if (glm::distance(v.at,eye)<415.) contacts.add(v);
+        }
         const auto& vehicles=f.hardware();
         hardware_.insert(hardware_.end(),vehicles.begin(),vehicles.end());
         const auto& shots=f.gunfire();
@@ -27,6 +34,7 @@ void Campaign::update(Play& play,glm::dvec3 eye,float seconds) {
         if (jet && (!jet_ || glm::distance(*jet,eye)<glm::distance(*jet_,eye))) jet_=jet;
         if (inspecting_) break;
     }
+    contacts.finish(play,playing ? std::clamp(seconds,0.f,.1f) : 0.f);
 }
 
 const std::vector<MapUnit>& Campaign::mapUnits(Point player) {

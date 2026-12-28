@@ -108,7 +108,10 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
         return;
     }
     const std::uint64_t kind = world_.userData(id) & phys::tag::kKind;
-    if ((kind == phys::tag::kPerson || kind == phys::tag::kLimb) && crowd_) {
+    if (kind==phys::tag::kMilitary) {
+        forces_.hit(battle::Key(world_.userData(id)),spec,flame);
+        if (!flame) particles_.impact(glm::dvec3(point),dir);
+    } else if ((kind == phys::tag::kPerson || kind == phys::tag::kLimb) && crowd_) {
         if (flame) crowd_->ignite(id, from);
         else {
             const bool bullet = !spec.melee();
@@ -194,6 +197,7 @@ void Play::updateWeapons(float dt) {
             // Keep the splash origin just outside the impacted wall so
             // that an intact hangar can shield planes on the far side.
             planes_.blast(at-r.dir*.06f,kBlastReach,body);
+            forces_.blast(at,kBlastReach,1.f);
             rocketBurst(at);
             r.remaining = 0.0f;
         } else {
@@ -218,6 +222,7 @@ void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bo
                            glm::rotate(glm::mat4(1.0f), float(time_), glm::vec3(0, 1, 0))});
     }
     if (!playing) return;
+    forces_.tracers(out);
     for (const Rocket& r : rockets_) {
         const glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), r.dir, std::abs(r.dir.y) < .99f ?
                                                        glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0)));

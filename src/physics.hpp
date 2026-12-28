@@ -32,6 +32,7 @@ inline constexpr JPH::ObjectLayer kStatic = 0, kMoving = 1, kPeople = 2, kWheel 
                                                                       
 namespace tag {
 inline constexpr std::uint64_t kCar = 1ull << 56, kPerson = 2ull << 56, kLimb = 3ull << 56;
+inline constexpr std::uint64_t kMilitary = 5ull << 56;
 inline constexpr std::uint64_t kKind = 0xFFull << 56;
 }                  
 

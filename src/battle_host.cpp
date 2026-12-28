@@ -15,14 +15,28 @@ constexpr const char* modules[]={
 #include "battle_modules.inc"
 };
 
-// Host glue only. All decisions, trajectories, casualties and hit rolls
-// belong to the unmodified upstream modules in package.preload.
+// Battle owns all orders and combat rolls. Explicit losses inflicted by
+// the player enter through this bridge between worker turns.
 constexpr char bridge[]=R"lua(
 local B=require "battle"
 local Air=require "aircraft"
 local Drone=require "drones"
 local g=B.new(scenarioSeed)
 for i=1,openingTurns do B.step(g) end
+function externalLoss(side,group,id)
+    local team=g.teams[side]
+    local u=team.units[group]
+    for _,p in ipairs(u.people) do
+        if p.alive and (id==0 or p.id==id) then
+            p.alive,p.cause,p.lost=false,"Combat",g.turn
+            u.n=u.n-1
+            u.rifles=math.min(u.rifles,u.n)
+            team.total=team.total-1
+            g.voters=g.voters-1
+        end
+    end
+    B.validate(g)
+end
 local function fire(events,incoming)
     for _,s in ipairs(events) do
         if not s.intercept and not s.target.air then
@@ -47,8 +61,12 @@ function nextFrame()
         for _,u in ipairs(team.units) do
             if u.n>0 then
                 if u.vehicle then
+                    local seats=0
+                    for _,p in ipairs(u.people) do
+                        if p.alive then seats=seats+2^(p.id-1) end
+                    end
                     unit(u.id==14 and "truck" or "tank",side,u.id,0,
-                        u.px,u.py,u.x,u.y,u.vehicle.heading)
+                        u.px,u.py,u.x,u.y,u.vehicle.heading,false,seats)
                 else
                     local angle=side==1 and 0 or math.pi
                     if u.role=="aa" or u.role=="tube" then
@@ -60,7 +78,9 @@ function nextFrame()
                             if role=="aa" or role=="tube" or ((role=="drone" or role=="plane") and p.id>2) then
                                 role="crew"
                             end
-                            unit(role,side,u.id,p.id,p.px,p.py,p.x,p.y,p.heading or angle)
+                            unit(role,side,u.id,p.id,p.px,p.py,p.x,p.y,p.heading or angle,false,0,
+                                 u.dug and not u.moving,
+                                 u.hidden or u.sheltered or p.state=="hide" or p.state=="cover")
                         end
                     end
                 end
@@ -129,7 +149,8 @@ Host::Host(int seed,int warmup) : state_(std::make_unique<State>()) {
     });
     bind("unit",[](lua_State* l) {
         State::self(l).units_.push_back({kind(lua_tostring(l,1)),number(l,2),number(l,3),number(l,4),
-            pair(l,5),pair(l,7),lua_tonumber(l,9),flag(l,10)});
+            pair(l,5),pair(l,7),lua_tonumber(l,9),flag(l,10),
+            Key(lua_tointeger(l,11)),flag(l,12),flag(l,13)});
         return 0;
     });
     bind("event",[](lua_State* l) {
@@ -154,6 +175,31 @@ void Host::readTurn() {
     duration_=lua_tonumber(l,2);
     ended_=flag(l,3);
     lua_settop(l,0);
+}
+
+void Turn::retire(Key who) {
+    const auto member=[&](const Unit& u){return u.side==sideOf(who) && u.group==groupOf(who);};
+    const int id=personOf(who);
+    std::erase_if(units_,[&](Unit& u){
+        if (!member(u)) return false;
+        if (u.crew && id) {
+            u.crew&=~seat(id);
+            return !u.crew;
+        }
+        return !id || u.id==id;
+    });
+    if (std::none_of(units_.begin(),units_.end(),[&](const Unit& u){return member(u) && u.id;}))
+        std::erase_if(units_,[&](const Unit& u){return member(u) && (u.kind==Kind::Gun || u.kind==Kind::AA);});
+}
+
+void Host::remove(Key who) {
+    auto* l=state_->lua;
+    lua_getglobal(l,"externalLoss");
+    lua_pushinteger(l,sideOf(who));
+    lua_pushinteger(l,groupOf(who));
+    lua_pushinteger(l,personOf(who));
+    checked(l,lua_pcall(l,3,0,0));
+    retire(who);
 }
 
 void Host::advance(double seconds) {

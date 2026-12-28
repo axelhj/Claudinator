@@ -1,5 +1,6 @@
 #pragma once
 #include "fire.hpp"
+#include "battle_contact.hpp"
 #include "detonation.hpp"
 #include "smoke.hpp"
 
@@ -37,6 +38,8 @@
 #include <ranges>
 #include <unordered_map>
 #include <vector>
+
+namespace battle { class Field; }
 
 class Play {
 public:
@@ -223,6 +226,9 @@ public:
     float speed() const;                                                                      
     std::size_t colliderCells() const { return cells_.size(); }
     phys::World& world() { return world_; }
+    battle::Contact& forces() { return forces_; }
+    friend class battle::Contact;
+    friend class battle::Field;
 
 private:
     struct Cell {
@@ -305,6 +311,7 @@ private:
     const town::Plan& plan_;
     const People* people_;
     phys::World world_;
+    battle::Contact forces_{world_};
     std::unique_ptr<phys::Player> player_;
     Cars cars_{world_};                                      
     Planes planes_{world_, plan_};

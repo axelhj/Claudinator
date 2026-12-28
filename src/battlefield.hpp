@@ -1,6 +1,9 @@
 #pragma once
 
 #include "battle_map.hpp"
+#include "battle_contact.hpp"
+#include "grid.hpp"
+#include <unordered_set>
 #include "battle_site.hpp"
 #include "military_draw.hpp"
 #include "vehicle_draw.hpp"
@@ -21,6 +24,7 @@ public:
     Field(const town::Plan& plan,std::optional<Site> site,Workers* worker,double delay);
     const auto& site() const { return site_; }
     const auto& hardware() const { return hardware_; }
+    const auto& soldiers() const { return soldiers_; }
     void incoming(std::vector<weapons::Draw>& out,glm::dvec3 eye) const;
     const auto& gunfire() const { return gunfire_; }
     const auto& jetPosition() const { return jet_; }
@@ -32,15 +36,28 @@ public:
     void stage(Play& play,double seconds);
     void inspection(bool troops) { inspection_=troops ? 1 : 2; }
 private:
-    struct Person {
-        Kind kind;
-        glm::dvec3 at;
-        float heading;
-        int side;
-        float phase;
-        bool moving;
-    };
-    struct Wall { Point centre,front,size; };
+    friend class Campaign;
+    struct Wall { Point centre,front,size; grid::CellCoord cell; std::uint64_t seed; bool ruined=false; };
+    struct Path { Point at; double last; };
+    struct Fallen { Person person; double when; };
+    std::vector<Fallen> fallen_;
+    std::vector<MilitaryDraw> wrecks_;
+    std::vector<Key> deferred_;
+    std::uint64_t revision_=0;
+    std::unordered_set<std::uint64_t> districts_;
+    std::unordered_map<Key,Path> paths_;
+    void acceptLosses(Play& play);
+    void remember(const Turn& next);
+    void aftermath(glm::dvec3 eye);
+    void passengers(const Unit& u,const MilitaryDraw& truck);
+    void soldier(const Unit& u,Point p,float heading,bool moving,Play& play);
+    void refreshGround(Play& play,Point here);
+    Point route(Key k,Point destination,double radius);
+    Point tracked(Key k,Point fallback) const;
+    bool blocked(Point a,Point b,double radius,const Wall** obstacle=nullptr) const;
+    static double radius(Kind kind);
+    glm::vec3 normal(Point p,double span) const;
+    double floor(Play& play,Point p) const;
     const town::Plan& plan_;
     std::optional<Site> site_;
     std::unique_ptr<Host> sim_;
@@ -65,7 +82,7 @@ private:
     bool initialize();
     void settle(Play& play,const Completed* work);
     void advance(Play& play,double seconds);
-    void render(glm::dvec3 eye);
+    void render(Play& play,glm::dvec3 eye);
     Point soldierPosition(const Unit& unit,Point p) const;
     Point clear(Point p,double radius) const;
     void showKit();

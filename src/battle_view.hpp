@@ -20,6 +20,36 @@ inline View battleView(View view,const Game& game,Game* stage=nullptr) {
         }
         return view;
     }
+    if (stage && (name=="battle-transport" || name=="battle-cover" || name=="battle-losses")) {
+        const bool cover=name=="battle-cover",lost=name=="battle-losses";
+        stage->battle.stage(stage->play,lost ? 650. : 0.);
+        auto aim=site.approach;
+        if (cover) {
+            battle::Host order(site.opening.seed,site.opening.warmup);
+            for (auto& u:order.units()) if (u.dug && u.id) {
+                aim=site.project(u.from,order.bases());
+                break;
+            }
+        }
+        stage->battle.update(stage->play,{aim.x,game.world.island().ground(aim),aim.y},0.f,false);
+        if (lost) {
+            stage->world.applyDamage(stage->play.fires().takeUpdates());
+            for (auto& p:stage->battle.first().soldiers()) if (p.posture==battle::Posture::Fallen) {
+                aim={p.at.x,p.at.z};
+                view.pos=place(aim+glm::dvec2(4.,-3.),3.8);
+                view.target=place(aim,.18);
+                return view;
+            }
+        } else for (auto& m:stage->battle.hardware()) {
+            if (m.kind!=(cover ? MilitaryKind::Earthwork : MilitaryKind::Transport)) continue;
+            const glm::dvec2 f(std::sin(m.yaw),std::cos(m.yaw));
+            aim={m.at.x,m.at.z};
+            view.pos=place(aim+f*(cover ? 6. : -7.3),cover ? 3.2 : 2.56);
+            view.target=place(aim,cover ? .76 : 2.21);
+            view.fov=cover ? 57.f : 48.f;
+            return view;
+        }
+    }
     if (name=="battle-troops" || name=="battle-motor") {
         const auto& field=game.world.plan().airfields()[site.fields[0]];
         const bool troops=name=="battle-troops";

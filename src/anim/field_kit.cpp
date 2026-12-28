@@ -297,6 +297,8 @@ private:
 
 }
 
+glm::vec3 rifleAxis() { return muzzle; }
+
 glm::vec3 grip(Type t, float side) {
     if (t == Type::Radio) return controller + vec3(side*.12f,0,.033f);
     return receiver + rifle * (side > 0 ? vec3(0,-.06f,.01f) : vec3(0,-.029f,-.232f));

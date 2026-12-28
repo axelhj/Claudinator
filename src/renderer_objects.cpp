@@ -155,10 +155,10 @@ void Renderer::setMilitary(const std::vector<MilitaryDraw>& draws, glm::dvec3 ey
         const double range = glm::distance(eye, unit.at);
         const bool drone = unit.kind == MilitaryKind::Quad || unit.kind == MilitaryKind::Wing;
         const bool detailed = range < (drone ? 75. : 170.);
-        auto [it, created] = b.militaryModels.try_emplace({unit.kind, unit.side, detailed});
+        auto [it, created] = b.militaryModels.try_emplace({unit.kind, unit.wreck ? 0 : unit.side, detailed});
         auto& parts = it->second;
         if (created) {
-            const auto meshes = gen::militaryMeshes(unit.kind, unit.side, detailed);
+            const auto meshes = gen::militaryMeshes(unit.kind, unit.wreck ? 0 : unit.side, detailed);
             for (std::size_t i = 0; i < meshes.size(); ++i)
                 if (!meshes[i].empty()) parts[i] = upload(meshes[i]);
         }

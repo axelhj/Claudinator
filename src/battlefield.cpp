@@ -67,24 +67,10 @@ std::vector<Field::Wall> Field::streets(const town::Plan& plan,const Site& site)
         for (auto& b:gen::planCell(plan,cell)) {
             const Point p=grid::cellOrigin(cell)+Point(b.centre),f(b.forward);
             const Point c(b.footprint.centre());
-            walls.push_back({p+f*c.y+right(f)*c.x,f,Point(b.footprint.size())*.5});
+            walls.push_back({p+f*c.y+right(f)*c.x,f,Point(b.footprint.size())*.5,cell,b.seed});
         }
     }
     return walls;
-}
-
-// Battle has no knowledge of the town's individual lots. Project a body
-// overlapping a house to the closest free side without moving the blast.
-Point Field::clear(Point p,double radius) const {
-    for (auto& b:walls_) {
-        const auto d=p-b.centre;
-        if (glm::dot(d,d)>6400.) continue;
-        const double x=glm::dot(d,right(b.front)),z=glm::dot(d,b.front);
-        const double dx=b.size.x+radius-std::abs(x),dz=b.size.y+radius-std::abs(z);
-        if (dx<=0 || dz<=0) continue;
-        p+=dx<dz ? right(b.front)*std::copysign(dx,x) : b.front*std::copysign(dz,z);
-    }
-    return p;
 }
 
 // A single worker owns each Lua state until it returns a complete turn.
@@ -115,6 +101,9 @@ void Field::submit() {
 }
 
 void Field::settle(Play& play,const Completed* work) {
+    for (Key k:deferred_) sim_->remove(k);
+    deferred_.clear();
+    remember(*sim_);
     view_=*sim_;
     if (view_.events().empty()) return;
     volley_=view_.events();
@@ -137,9 +126,16 @@ void Field::stage(Play& play,double seconds) {
     if (!sim_) {
         sim_=std::make_unique<Host>(site_->opening.seed,site_->opening.warmup);
         walls_=streets(plan_,*site_);
+        view_=*sim_;
     }
-    sim_->advance(seconds);
-    settle(play,nullptr);
+    // A long inspection jump still records each loss at its own turn.
+    do {
+        const double step=sim_->ended() ? seconds : std::min(seconds,sim_->untilImpact());
+        if (worker_) clock_+=step;
+        sim_->advance(step);
+        settle(play,nullptr);
+        seconds-=step;
+    } while (seconds>1.e-8);
 }
 
 // Even a paused map can retrieve the first snapshot. Only advance()
@@ -173,11 +169,12 @@ void Field::advance(Play& play,double seconds) {
 
 void Field::update(Play& play,glm::dvec3 eye,float seconds) {
     gunfire_.clear();
-    hardware_.clear();
-    soldiers_.clear();
     planes_.clear();
     jet_.reset();
     if (!site_) return;
+    acceptLosses(play);
+    hardware_.clear();
+    soldiers_.clear();
     if (inspection_) return showKit();
     const auto& s=*site_;
     const auto here=xz(eye);
@@ -194,7 +191,7 @@ void Field::update(Play& play,glm::dvec3 eye,float seconds) {
         const double rate=contact<=0 ? 1.5 : contact<176 ? 5. : 18.;
         if (!view_.ended()) advance(play,dt*rate);
     }
-    if (view_.turn()) render(eye);
+    if (view_.turn()) render(play,eye);
 }
 
 Point Field::soldierPosition(const Unit& u,Point p) const {
@@ -216,14 +213,15 @@ bool Field::mapUnits(Point player,std::vector<MapUnit>& out) {
         auto p=site_->project(glm::mix(u.from,u.to,view_.fraction()),view_.bases());
         if (u.id) p=soldierPosition(u,p);
         else if (u.kind==Kind::Jet && !u.flying) p=site_->aprons[u.side-1];
-        else if (!u.flying) p=clear(p,3.);
+        else if (!u.flying) p=clear(p,radius(u.kind));
+        if (u.id || (!u.flying && u.kind!=Kind::Jet)) p=tracked(u.identity(site_->opening.seed),p);
         const MapUnit unit{p,u.kind,u.side};
         if (unit.inRange(player)) out.push_back(unit);
     }
     return true;
 }
 
-void Field::render(glm::dvec3 eye) {
+void Field::render(Play& play,glm::dvec3 eye) {
     const auto& land=plan_.island();
     const auto& s=*site_;
     const auto here=xz(eye);
@@ -231,6 +229,7 @@ void Field::render(glm::dvec3 eye) {
     const auto axis=glm::normalize(s.aprons[1]-s.aprons[0]);
     const auto down=-right(axis);
     const double t=view_.fraction();
+    bool refreshed=false;
     for (auto& u:view_.units()) {
         auto p=project(glm::mix(u.from,u.to,t));
         const double range=glm::distance(here,p);
@@ -254,28 +253,29 @@ void Field::render(glm::dvec3 eye) {
             if (u.flying && (!jet_ || glm::distance(eye,at)<glm::distance(eye,*jet_))) jet_=at;
             continue;
         }
+        if (!refreshed && !u.flying) { refreshGround(play,here); refreshed=true; }
         if (human) {
-            p=soldierPosition(u,p);
-            if (land.reservesWater(p,.4)) continue;
-            const bool walking=glm::length(movement)>.01;
-            const auto phase=float(clock_*(walking ? 6. : .63)+u.id*1.7);
-            soldiers_.push_back({u.kind,{p.x,land.ground(p)+.018,p.y},heading,u.side,phase,walking});
+            soldier(u,p,heading,glm::length(movement)>.01,play);
             continue;
         }
+        const Key k=u.identity(s.opening.seed);
         if (!u.flying) {
-            p=clear(p,3.);
-            for (auto& other:hardware_) {
-                const auto delta=p-xz(other.at);
-                if (glm::length(delta)<9.) p=clear(xz(other.at)+right(dir)*10.,3.);
+            const double r=radius(u.kind);
+            p=clear(p,r);
+            for (const auto& other:hardware_) {
+                if (other.kind==MilitaryKind::Earthwork) continue;
+                if (glm::distance(p,xz(other.at))<9.) p=clear(xz(other.at)+right(dir)*10.,r);
             }
-            if (land.reservesWater(p,1.)) continue;
+            p=route(k,p,r);
+            if (land.reservesWater(p,1.) || blocked(p,p,r)) continue;
         }
-        const double height=u.flying ? (u.kind==Kind::Quad ? 52. : 120.) : .1;
-        MilitaryDraw modelDraw{model(u.kind),{p.x,land.ground(p)+height,p.y},heading,u.side};
+        const double height=u.flying ? land.ground(p)+(u.kind==Kind::Quad ? 52. : 120.) : floor(play,p)+.08;
+        MilitaryDraw modelDraw{model(u.kind),{p.x,height,p.y},heading,u.side};
+        modelDraw.key=k;
         modelDraw.phase=float(clock_);
         if (!u.flying) {
-            const auto slope=[&](Point off){ return (land.ground(p-off)-land.ground(p+off))*.25; };
-            modelDraw.up=glm::normalize(glm::vec3(slope({2,0}),1,slope({0,2})));
+            modelDraw.up=normal(p,2.);
+            if (u.kind==Kind::Truck && glm::distance(here,p)<207.) passengers(u,modelDraw);
             for (auto& shot:volley_) {
                 if (shot.side!=u.side || !shot.heavy || shot.bomb || glm::distance(shot.from,p)>25.) continue;
                 modelDraw.aim=yaw(shot.at-p)-heading;
@@ -284,6 +284,7 @@ void Field::render(glm::dvec3 eye) {
         }
         hardware_.push_back(modelDraw);
     }
+    aftermath(eye);
 }
 
 // Preview the shot reserved by B.begin. Only B.complete can apply
@@ -316,7 +317,7 @@ void Field::incoming(std::vector<weapons::Draw>& out,glm::dvec3 eye) const {
 void Field::drawPeople(const People& people,std::vector<int>& variants,std::vector<glm::dvec3>& feet,
                        std::vector<glm::mat4>& joints) const {
     for (auto& p:soldiers_)
-        military::append(people,p.at,p.heading,p.side,role(p.kind),p.phase,p.moving,variants,feet,joints);
+        military::append(people,p.at,p.heading,p.side,role(p.kind),p.phase,p.moving,variants,feet,joints,p.posture,p.up,p.aim);
 }
 
 void Field::drawPlanes(std::vector<AircraftDraw>& out) const {

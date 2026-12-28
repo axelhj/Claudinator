@@ -1,6 +1,7 @@
 #include "military_people.hpp"
 
 #include "anim/field_kit.hpp"
+#include "anim/poser.hpp"
 #include "rng.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -94,14 +95,43 @@ int variant(int side, Role role) {
 }
 
 void append(const People& people, glm::dvec3 feet, float yaw, int side, Role role, float phase, bool walking,
-            std::vector<int>& variants, std::vector<glm::dvec3>& positions, std::vector<glm::mat4>& joints) {
+            std::vector<int>& variants, std::vector<glm::dvec3>& positions, std::vector<glm::mat4>& joints,
+            battle::Posture posture,glm::vec3 up,std::optional<float> aim) {
     const int id = variant(side, role);
     const auto& rig = people.rig(id);
-    const auto& clip = rig.clips[std::size_t(rig.clip(walking ? "Walking" : "Idle"))];
-    auto pose = anim::restPose(rig);
-    anim::sample(clip, phase * clip.duration / (2.f * pi), true, pose);
-    hold(pose, kit::type(id - first));
-    const auto turn = glm::rotate(glm::mat4(1), yaw + pi, glm::vec3(0,1,0));
+    using P=battle::Posture;
+    const bool fallen=posture==P::Fallen;
+    const bool prone=fallen && std::cos(yaw*17.f)<-.25f;
+    const char* action=fallen ? (prone ? "GetUpFront" : "Death") : posture==P::Seated ? "Sit" : walking ? "Walking" : "Idle";
+    const auto& clip=rig.clips[std::size_t(rig.clip(action))];
+    auto pose=anim::restPose(rig);
+    if (posture==P::Crouching) {
+        anim::posing::Poser p(rig,{});
+        p.hips({0,-.46f,.09f},anim::posing::euler(0));
+        p.torso(.24f,.08f*std::sin(phase),-.08f);
+        p.feet(.04f);
+        pose=std::move(p.pose);
+    } else if (prone) anim::sample(clip,std::max(0.f,clip.duration-phase*1.8f),false,pose);
+    else if (fallen) anim::sample(clip,std::min(phase,clip.duration),false,pose);
+    else anim::sample(clip,phase*clip.duration/(2.f*pi),true,pose);
+    if (posture==P::Seated || posture==P::Crouching) {
+        const float turn=.24f*std::sin(phase*1.71f)+.19f*std::sin(phase*.61f);
+        pose[anim::bone::Chest].r*=anim::posing::euler(-.12f+.09f*std::cos(phase),turn*.44f);
+        pose[anim::bone::Head].r*=anim::posing::euler(.17f*std::sin(phase*1.26f),turn);
+    }
+    if (!fallen) hold(pose,kit::type(id-first));
+    if (aim && !fallen) {
+        // The carried rifle is bound to the chest. Rotate the torso from
+        // low ready onto the actual firing line, keeping both hand grips.
+        const auto raised=align(kit::rifleAxis(),{0,std::sin(*aim),-std::cos(*aim)});
+        const auto hips=pose[anim::bone::Hips].r;
+        const auto torso=glm::slerp(glm::quat(1,0,0,0),raised,.5f);
+        pose[anim::bone::Spine].r=glm::inverse(hips)*torso;
+        pose[anim::bone::Chest].r=torso;
+        pose[anim::bone::Neck].r=glm::inverse(torso);
+        pose[anim::bone::Head].r=glm::inverse(torso)*anim::posing::euler(*aim);
+    }
+    const auto turn=glm::rotate(glm::mat4_cast(align({0,1,0},up)),yaw+pi,glm::vec3(0,1,0));
     const auto global = anim::globals(rig, pose);
     for (const auto& joint : rig.joints)
         joints.push_back(turn * global[std::size_t(joint.node)] * joint.inverseBind);

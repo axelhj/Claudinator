@@ -90,10 +90,12 @@ void Play::updateAirWeapons(float dt) {
                     detonations_.push_back({hit,round.weapon==weapons::AirWeapon::Bomb});
                 } else if (round.weapon==weapons::AirWeapon::Bomb) {
                     planes_.blast(point-dir*.06f,kBlastReach,body);
+                    forces_.blast(hit,19.f,2.f);
                     battleImpact(at,true,true);
-                } else incendiaryBurst(hit);
+                } else { forces_.blast(hit,kBlastReach,.75f); incendiaryBurst(hit); }
             } else if (round.powered()) {
                 planes_.blast(point - dir * .06f, kBlastReach, body);
+                forces_.blast(hit,kBlastReach,1.f);
                 rocketBurst(point);
             } else {
                 if (!body.IsInvalid()) {

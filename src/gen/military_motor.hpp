@@ -26,6 +26,7 @@ struct Kit {
         dark = {Material::TrimPaint, field.tint * .60f};
         canvas = {Material::Cloth, field.tint * 1.16f};
         band = {Material::TrimPaint, ::military::stripe(side)};
+        if (side==0) field=dark=band=canvas={Material::Rubber,{.08f,.068f,.058f}};
     }
 };
 

@@ -282,7 +282,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const bool active=sceneVisible && !menu.open && !tickets.open() && !game->map.open() &&
                           (opt.shot.empty() || street || fly==Fly::Flying);
         if (active && (fly==Fly::Flying || (demo && savedPlay))) play.spectatorFires(camera.precisePosition(),dt);
-        game->battle.update(play,camera.precisePosition(),active ? dt : 0.f);
+        game->battle.update(play,camera.precisePosition(),active ? dt : 0.f,playing);
         drawCharacters(*game,renderer,camera,opt,*view,viewCamera.yaw,playing,float(now));
         feedRenderer(renderer, *game, playing, camera, float(now), dt);
         const bool loadingInitialFrame = !sceneVisible;

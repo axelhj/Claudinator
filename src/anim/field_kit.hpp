@@ -13,6 +13,7 @@ anim::Look uniform(std::uint64_t seed, int index);
 std::vector<anim::SkinVertex> dressed(const anim::Look& look, int index, bool close);
 
 // Equipment is rigid in chest space. The left and right grips drive the arms.
+glm::vec3 rifleAxis();
 glm::vec3 grip(Type t, float side);
 
 }

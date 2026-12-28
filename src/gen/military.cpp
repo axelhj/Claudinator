@@ -156,6 +156,24 @@ MilitaryMeshes militaryMeshes(MilitaryKind kind, int side, bool detailed) {
     auto& rotor=part(MilitaryPart::Rotor);
     const military::Kit kit(detailed,side);
     switch (kind) {
+    case MilitaryKind::Earthwork: {
+        using namespace military;
+        armour(body,{-.37f,-.5f,.62f,1.56f,1.34f},{.34f,-.19f,.32f,1.11f,1.06f},
+               {Material::DirtTrack,{.39f,.294f,.20f}});
+        // A flattened sack bulges in the middle and tapers at the seams.
+        for (int row=0;row<3;++row) for (int i=0;i<5-row%2;++i) {
+            const float x=(i-2.f+.5f*(row%2))*.48f, seed=float(5*row+i);
+            const float y=.325f+.16f*row+.012f*std::sin(seed*2.7f);
+            const float z=.04f*std::cos(seed*1.6f);
+            const float tone=1.f-.044f*((i*2+row)%5);
+            const Surface fabric{Material::Cloth,glm::vec3(.373f,.331f,.204f)*tone};
+            const auto start=body.size();
+            armour(body,{y-.082f,z-.134f,z+.14f,.207f,.219f},{y,z-.18f,z+.18f,.249f,.247f},fabric);
+            armour(body,{y,z-.18f,z+.18f,.249f,.247f},{y+.089f,z-.123f,z+.127f,.18f,.167f},fabric);
+            for (auto v=start;v<body.size();++v) body[v].pos.x+=x+.01f*std::sin(seed);
+        }
+        break;
+    }
     case MilitaryKind::Transport: military::transport(body,kit); break;
     case MilitaryKind::Tank: military::tank(body,mount,kit); break;
     case MilitaryKind::AntiAir:
@@ -174,8 +192,13 @@ MilitaryPose militaryPose(const MilitaryDraw& draw) {
     const glm::mat4 body(glm::vec4(right,0),glm::vec4(up,0),glm::vec4(glm::cross(right,up),0),{0,0,0,1});
     MilitaryPose pose{};
     const auto add=[&](MilitaryPart part,const glm::mat4& m) { pose.joints[pose.count++]={part,m}; };
+    if (draw.wreck) {
+        add(MilitaryPart::Body,glm::scale(glm::rotate(body,.105f,{0,0,1}),{1,.61f,1}));
+        return pose;
+    }
     add(MilitaryPart::Body,body);
     switch (draw.kind) {
+    case MilitaryKind::Earthwork:
     case MilitaryKind::Transport: break;
     case MilitaryKind::Quad:
         for (int i=0; i<4; ++i) {
