@@ -6,7 +6,7 @@
 
 TEST_CASE("motorcycle launches meter full throttle to avoid rear wheelspin") {
     for (const auto& spec : {gen::carSpec(gen::Model::CruiserBike), gen::carSpec(gen::Model::CafeBike),
-                             gen::carSpec(gen::Model::CafeBike, gen::kCrimson)}) {
+                             gen::carSpec(gen::Model::CafeBike, gen::kCrimson), gen::carSpec(gen::Model::SuperBike)}) {
         for (const bool paved : {true, false}) {
             CAPTURE(spec.torqueNm); CAPTURE(paved);
             phys::World world;
@@ -62,7 +62,7 @@ TEST_CASE("motorcycle engines settle against drag in top gear on level asphalt")
     struct Case { gen::Model model; glm::vec3 paint; float target; };
     for (const auto& test : {Case{gen::Model::CruiserBike,gen::kScarlet,180},
                              Case{gen::Model::CafeBike,{},230},
-                             Case{gen::Model::CafeBike,gen::kCrimson,280}}) {
+                             Case{gen::Model::CafeBike,gen::kCrimson,280}, Case{gen::Model::SuperBike,{},320}}) {
         phys::World world;
         steering_test::runway(world);
         const auto spec=gen::carSpec(test.model,test.paint);
@@ -79,12 +79,89 @@ TEST_CASE("motorcycle engines settle against drag in top gear on level asphalt")
                 " km/h, rpm ",bike.rpm(),", road load ",phys::resistanceForce(spec,kph/3.6f,true)*kph/3600.f," kW");
         CHECK(hundred>0.f);
         if (test.target==280) CHECK((hundred>=4.f && hundred<=4.5f));
+        if (test.target==320) {
+            CHECK(spec.mass==190.f);
+            CHECK(spec.torqueNm*.9f*spec.maxRpm*glm::two_pi<float>()/60.f/745.699872f == doctest::Approx(160.f));
+            CHECK((hundred>=2.8f && hundred<=3.25f));
+        }
         CHECK(std::abs(kph-test.target)<3.f);
         CHECK(std::abs(kph-previous)<1.f);
         CHECK(bike.rpm()<.99f*spec.maxRpm);
         CHECK(bike.wheelsOnGround()==4);
         vehicle_test::run(world,bike,{},1);
         CHECK(bike.forwardSpeed()*3.6f<kph-5.f);
+    }
+}
+
+TEST_CASE("motorcycle service brakes stop from 100 km/h on asphalt") {
+    for (auto model : {gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike}) {
+        CAPTURE(model);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model),{0,.25f,0},0.f);
+        steering_test::accelerate(world,bike,100.f/3.6f);
+        const auto start=bike.position();
+        for (int tick=0;tick<240 && bike.forwardSpeed()>.1f;++tick)
+            steering_test::step(world,bike,{.keys=true,.brake=true});
+        const float distance=glm::distance(start,bike.position());
+        MESSAGE("100-0 km/h bike ",int(model)," distance ",distance," m, residual speed ",bike.forwardSpeed());
+        CHECK(std::abs(bike.forwardSpeed())<.2f);
+        CHECK_FALSE(bike.bikeDown());
+        CHECK(distance<31.f);
+    }
+}
+
+TEST_CASE("Up and brake hold a stoppie on real front contacts and lower the rear again") {
+    for (auto model : {gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike})
+    for (int control=0; control<3; ++control) {
+        CAPTURE(model); CAPTURE(control);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model),{0,.25f,0},0.f);
+        steering_test::accelerate(world,bike,control==2 ? 15.f : 29.f);
+        float highest=0.f;
+        int lifted=0,airborne=0,last=0;
+        for (int tick=0;tick<200;++tick) {
+            const bool held=control!=1 || tick<35;
+            steering_test::step(world,bike,{.throttle=control==0 ? -1.f : 0.f,.handbrake=control==1 && held,
+                                           .keys=true,.brake=control==2,.pitch=phys::bikePitch(held,false)});
+            const auto body=bike.body(1.f);
+            const auto wheels=bike.wheels();
+            const float front=(body*wheels[0][3]).y-bike.spec().wheelR;
+            const float rear=(body*wheels[2][3]).y-bike.spec().wheelR;
+            if (rear>.1f && front<.08f && bike.wheelsOnGround()==2) {
+                ++lifted;
+                last=tick;
+            }
+            highest=std::max(highest,rear);
+            airborne+=bike.wheelsOnGround()==0;
+        }
+        MESSAGE("stoppie rear clearance ",highest,", lifted ",lifted,", last tick ",last,", airborne ",airborne);
+        CHECK(highest>.22f);
+        CHECK(highest<.78f);
+        CHECK(lifted>10);
+        CHECK(airborne==0);
+        CHECK(last<(control==1 ? 80 : 110));
+        CHECK_FALSE(bike.bikeDown());
+        CHECK(bike.wheelsOnGround()==4);
+        CHECK(std::abs(bike.body(1.f)[2].y)<.09f);
+        if (control==1) CHECK(bike.forwardSpeed()>12.f);
+        else CHECK(std::abs(bike.forwardSpeed())<.2f);
+    }
+}
+
+TEST_CASE("a motorcycle needs both forward pressure and braking at speed for a stoppie") {
+    for (int scenario=0;scenario<5;++scenario) {
+        CAPTURE(scenario);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(gen::Model::SuperBike),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,scenario==0 ? 6.f : 39.f);
+        if (scenario==4) bike.puncture(0);
+        for (int tick=0;tick<120;++tick) {
+            steering_test::step(world,bike,{.keys=true,.brake=scenario!=1,.pitch=phys::bikePitch(scenario!=2,scenario==3)});
+            CHECK(bike.body(1.f)[2].y>-.17f);
+        }
     }
 }
 
@@ -196,7 +273,7 @@ TEST_CASE("a broadside motorcycle rolls before separating the rider and stays do
 
 TEST_CASE("full throttle in a sustained asphalt bend keeps rear grip through upshifts") {
     for (auto spec:{gen::carSpec(gen::Model::CafeBike,gen::kScarlet),gen::carSpec(gen::Model::CafeBike),
-                   gen::carSpec(gen::Model::CruiserBike)}) {
+                   gen::carSpec(gen::Model::CruiserBike),gen::carSpec(gen::Model::SuperBike)}) {
         for (auto speed:{15.f,27.f,42.f}) for (auto dir:{1.f,-1.f}) {
             CAPTURE(spec.torqueNm); CAPTURE(speed); CAPTURE(dir);
             phys::World world;
@@ -266,7 +343,7 @@ TEST_CASE("the asphalt cornering reserve does not protect a powered turn on loos
 }
 
 TEST_CASE("paved motorcycle reversals tolerate a short brake tap without breaking away") {
-    for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike})
+    for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike})
     for (float speed:{12.f,20.f,27.f,42.f}) for (int n:{0,7,12}) {
         phys::World world;
         steering_test::runway(world);

@@ -10,6 +10,13 @@ inline CarSpec spec(Model model, glm::vec3 paint = {}) {
     const bool low = model == Model::CruiserBike;
     const float base = low ? 1.59f : 1.44f;
     const float length = base + .67f;
+    if (model == Model::SuperBike) {
+        // The broad map carries 90% torque at redline, where shaft power peaks.
+        constexpr float rpm = 13800.f;
+        constexpr float torque = 160.f * 745.699872f * 60.f / (.9f * 2.f * study::pi * rpm);
+        return {length, .88f, .335f, base, .25f, .07f, 190.f, {.44f, .69f, length * .5f},
+                torque, rpm, .262f, .012f, true, model};
+    }
     // The paired suspension rays are a narrow virtual track for low-speed balance.
     return {length, .88f, .335f, base, .25f, .07f, low ? 355.f : 288.f,
             {.44f, .69f, length * .5f}, low ? 86.f : sport ? 95.f : 74.f,
@@ -36,9 +43,9 @@ inline glm::vec3 eye(Model model) {
     return model == Model::CruiserBike ? glm::vec3(0,1.55f,-.055f) : glm::vec3(0,1.62f,.104f);
 }
 
-inline Out mesh(Model model, bool wheels) {
+inline Out mesh(Model model, bool wheels, bool detailed = false) {
     const bool low = model == Model::CruiserBike;
-    auto out = study::motorcycle(low ? 1 : 0, wheels);
+    auto out = study::motorcycle(low ? 1 : model == Model::SuperBike ? 4 : 0, wheels, detailed);
     for (auto& v : out) {
         if (low) v.pos.z -= .075f; // Align the raked fork and rear axle symmetrically around the origin.
         if (v.material == std::uint32_t(Material::CarPaint)) {
@@ -52,7 +59,8 @@ inline Out mesh(Model model, bool wheels) {
 inline Out wheel(Model model, bool rear = false) {
     Out out;
     const float width = rear ? (model == Model::CruiserBike ? .091f : .079f) : .064f;
-    study::bikeWheel(out, {}, .335f, width, true, false, false,
+    const bool race = model == Model::SuperBike;
+    study::bikeWheel(out, {}, .335f, width, !race, false, race,
                      model == Model::CruiserBike ? study::steel : study::dark);
     return out;
 }

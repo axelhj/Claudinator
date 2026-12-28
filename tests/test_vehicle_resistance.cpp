@@ -219,7 +219,7 @@ TEST_CASE("motorcycle wheelies lift real front contacts and land with automated 
     CHECK(phys::bikePitch(false, true) == BikePitch::Lift);
     CHECK(phys::bikePitch(true, false) == BikePitch::Lower);
     CHECK(phys::bikePitch(false, false) == BikePitch::Neutral);
-    for (auto model : {gen::Model::CafeBike, gen::Model::CruiserBike}) {
+    for (auto model : {gen::Model::CafeBike, gen::Model::CruiserBike, gen::Model::SuperBike}) {
         CAPTURE(model);
         for (bool autoThrottle : {false, true}) {
             CAPTURE(autoThrottle);

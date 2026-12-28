@@ -140,39 +140,57 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
 
 void Vehicle::balanceBike(const DriveInput& in, float speed, float dt) {
     constexpr float hold = 1.10f, end = 1.75f;
-    if (in.pitch != BikePitch::Lift) rider_.latched = false;
-    const bool power = in.throttle >= .99f && !in.handbrake && !in.brake && !flat_[0] && !flat_[2];
-    float& time = rider_.wheelie;
-    if (time == 0.f && (!power || in.pitch != BikePitch::Lift || rider_.latched ||
-                        speed < -.25f || speed > 20.f / 3.6f || wheelsOnGround() != 4)) return;
-
-    const glm::vec3 forward = cur_.rot * glm::vec3(0, 0, 1);
-    const float pitch = std::asin(std::clamp(forward.y, -1.f, 1.f));
+    if (in.pitch != rider_.latched) rider_.latched = BikePitch::Neutral;
+    const bool power = in.throttle >= .99f && !in.handbrake && !in.brake;
+    const bool braking = serviceBrake_ && in.pitch == BikePitch::Lower;
+    float& time = rider_.liftTime;
     if (time == 0.f) {
-        if (std::abs(pitch) > .21f || std::abs(rider_.lean) > .22f) return;
-        rider_.latched = true;
+        if (in.pitch == BikePitch::Neutral || rider_.latched != BikePitch::Neutral ||
+            flat_[0] || flat_[2] || wheelsOnGround()!=4 || std::abs(rider_.lean)>.22f) return;
+        rider_.stoppie = in.pitch == BikePitch::Lower;
+        if (rider_.stoppie ? (!braking || speed < 8.f)
+                           : (!power || speed < -.25f || speed > 20.f / 3.6f)) return;
+    }
+    const float sign = rider_.stoppie ? -1.f : 1.f;
+    const glm::vec3 forward = cur_.rot * glm::vec3(0, 0, 1);
+    const float pitch = sign * std::asin(std::clamp(forward.y, -1.f, 1.f));
+    if (time == 0.f) {
+        if (std::abs(pitch) > .21f) return;
+        rider_.latched = in.pitch;
         rider_.startPitch = pitch;
     }
-    // A tap initiates one assisted lift. Up, brakes or easing off the
-    // throttle set the front down early. Never torque a bike in free fall.
-    if (time < hold && (!power || in.pitch == BikePitch::Lower)) {
+    // A wheelie can be tapped. A stoppie needs continuous forward pressure
+    // and braking. Start lowering the rear as the bike comes to a stop.
+    const bool lower = rider_.stoppie ? (!braking || speed<4.f) : (!power || in.pitch==BikePitch::Lower);
+    if (time < hold && lower) {
         const float fraction = std::min(time / .43f, 1.f);
         time = std::lerp(end - .08f, hold, fraction);
     }
     time += dt;
-    if (time >= end || !(constraint_->GetWheel(2)->HasContact() || constraint_->GetWheel(3)->HasContact())) {
+    const int pivot = rider_.stoppie ? 0 : 2;
+    if (time >= end || !(constraint_->GetWheel(pivot)->HasContact() || constraint_->GetWheel(pivot+1)->HasContact())) {
         time = 0.f;
         return;
     }
     const float lift = glm::smoothstep(.0f, .43f, time) * (1.f - glm::smoothstep(hold, end - .08f, time));
     const float target = std::min(.44f, rider_.startPitch + .38f * lift);
-    const glm::vec3 axis = cur_.rot * glm::vec3(-1, 0, 0);
-    const float rate = glm::dot(toGlm(world_.bodies().GetAngularVelocity(body_)), axis);
-    // React against the rear tyre. Balance gravity about its contact and
-    // damp pitch velocity so the front tyre rolls back onto the road.
+    const glm::vec3 axis = cur_.rot * glm::vec3(-sign, 0, 0);
+    const auto omega = toGlm(world_.bodies().GetAngularVelocity(body_));
+    const float rate = glm::dot(omega, axis);
+    if (rider_.stoppie && speed>1.f) {
+        // With the rear airborne there is no trailing contact to keep
+        // the frame aligned behind the front tyre. Counter the yaw with
+        // the rider's weight and bar pressure until the rear lands.
+        const auto side = cur_.rot * glm::vec3(1,0,0);
+        const float slip = std::atan2(glm::dot(velocity(),side), speed);
+        const float yaw = std::clamp(170.f*slip - 14.f*omega.y,-5.f,5.f);
+        world_.bodies().AddTorque(body_, JPH::Vec3(0,spec_.mass*yaw,0));
+    }
+    // Balance about the loaded tyre. Mirror the pitch axis for front
+    // braking and account for the greater load transfer under braking.
     const float arm = .5f * spec_.wheelbase;
     const float inertia = arm * arm + spec_.length * spec_.length / 12.f;
-    const float support = 9.81f * (arm * std::cos(pitch) - .19f * std::sin(pitch)) - .8f;
+    const float support = 9.81f * (arm * std::cos(pitch) - .19f * std::sin(pitch)) - (rider_.stoppie ? 2.f : .8f);
     const float drive = support + inertia * (95.f * (target - pitch) - 17.f * rate);
     const float ease = glm::smoothstep(0.f, .14f, time) * (1.f - glm::smoothstep(end - .25f, end, time));
     const float torque = spec_.mass * std::clamp(drive, -4.f, 14.f) * ease;

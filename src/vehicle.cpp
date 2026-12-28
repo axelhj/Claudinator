@@ -94,7 +94,8 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
             w->mAngularDamping = .01f;
         }
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
-        w->mMaxBrakeTorque = spec.mass * 9.81f * spec.wheelR * 0.55f;
+        const float braking = bike ? (i<2 ? .80f : .22f) : .55f;
+        w->mMaxBrakeTorque = spec.mass * 9.81f * spec.wheelR * braking;
         w->mMaxHandBrakeTorque = i < 2 ? 0.0f : 4000.0f;
         setLongitudinalGrip(i);
         vehicle.mWheels.push_back(w);
@@ -202,21 +203,28 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const bool surfaceChanged = std::exchange(paved_, in.asphalt) != in.asphalt;
     float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = in.brake ? 1.0f : 0.0f;
     if (forward * speed < 0.0f && std::abs(speed) > 1.0f) forward = 0.0f, brake = 1.0f;                           
+    // Up transfers braking to the front. Hold the brake through the stop
+    // even when S would ordinarily shift into reverse, or Space lock the rear.
+    const bool frontBrake = gen::isBike(spec_.model) && in.pitch == BikePitch::Lower &&
+                            (in.brake || in.handbrake || in.throttle < 0.f);
+    if (frontBrake) forward = 0.f, brake = 1.f;
     if (serviceBrake_ != (brake > 0.0f) || (gen::isBike(spec_.model) && surfaceChanged)) {
         serviceBrake_ = brake > 0.0f;
         for (int i = 0; i < int(wheelSettings_.size()); ++i) setLongitudinalGrip(i);
     }
     auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
     if (gen::isBike(spec_.model)) {
-        // Progressive lever squeeze on the road. The rear lock control
-        // stays immediate and full service brake is available after 0.2 s.
-        if (in.asphalt && speed>3.f) brake*=std::min(1.f,.14f+4.3f*braking_);
+        // Squeeze progressively when banked, faster with the chassis upright.
+        if (in.asphalt && speed>3.f) {
+            const float lean = glm::smoothstep(.08f,.52f,std::abs(rider_.lean));
+            brake *= std::min(1.f, .14f + std::lerp(9.f,3.8f,lean)*braking_);
+        }
         steerBike(in, speed, dt);
         balanceBike(in, speed, dt);
         forward = bikeGrip(in, speed, dt, forward);
-        forward = bikeClutch(*c, spec_, in, speed, forward, steer_);
+        forward = bikeClutch(*c, spec_, in, speed, forward, steer_, serviceBrake_);
     } else steerCar(in, speed, dt);
-    c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);
+    c->SetDriverInput(forward, steer_, brake, in.handbrake && !frontBrake ? 1.0f : 0.0f);
     braking_ = brake > 0.0f && std::abs(speed) > 3.0f ? braking_ + dt : 0.0f;
     const auto smooth = [](float x) {
         x = std::clamp(x, 0.0f, 1.0f);

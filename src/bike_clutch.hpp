@@ -6,7 +6,13 @@ inline constexpr float kBikeFirst = 2.45f;
 inline float bikeFinalDrive(gen::Model model) { return model == gen::Model::CruiserBike ? 4.25f : 5.1f; }
 inline constexpr float kClutch = 40.f;
 inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::CarSpec& spec, const DriveInput& in,
-                 float speed, float forward, float steer) {
+                 float speed, float forward, float steer, bool braking) {
+    // A brake tap in a bend must not dump the free-revving engine
+    // through the rear tyre. A slipper clutch decouples it on the brakes.
+    if (braking) {
+        controller.GetTransmission().mClutchStrength=.01f;
+        return 0.f;
+    }
     // Below the idle speed in first, an engaged clutch drives the rear
     // tyre even at zero throttle. Feed in clutch torque as the wheel catches up.
     // Match revs in the engaged gear on asphalt. Assuming first gear at
@@ -21,7 +27,8 @@ inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::Ca
     if (in.asphalt && !in.handbrake && !in.brake && in.throttle>.75f && gear>=kBikeFirst-.001f &&
         speed>=0.f && speed<30.f && turn<.2f && slip>0.f) {
         const float bite=glm::smoothstep(.06f,.27f,rpm/spec.maxRpm);
-        const float target=spec.mass*9.81f*spec.wheelR/ratio*std::lerp(.32f,.79f,bite);
+        const float launchG=spec.model==gen::Model::SuperBike ? 1.17f : .79f;
+        const float target=spec.mass*9.81f*spec.wheelR/ratio*std::lerp(.32f,launchG,bite);
         const float torque=std::min(target,spec.torqueNm*forward);
         controller.GetTransmission().mClutchStrength=std::clamp(torque/slip,.01f,kClutch);
         const float revs=rpm/spec.maxRpm;

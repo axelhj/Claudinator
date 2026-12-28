@@ -155,8 +155,9 @@ private:
     bool serviceBrake_ = false, paved_ = true;
     struct Riding {
         float pressure = 0.f, rate = 0.f, lean = 0.f;
-        float wheelie = 0.f, startPitch = 0.f, slide = 0.f, unbalanced = 0.f;
-        bool latched = false, released = false;
+        float liftTime = 0.f, startPitch = 0.f, slide = 0.f, unbalanced = 0.f;
+        BikePitch latched = BikePitch::Neutral;
+        bool stoppie = false, released = false;
         float fallTime = 0.f, driveLimit = 2.f;
         JPH::RefConst<JPH::Shape> ridingShape;
     } rider_;

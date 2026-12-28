@@ -17,7 +17,7 @@ inline void bikeWheel(Out& out, glm::vec3 hub, float r, float rubber, bool class
     }
 }
 
-inline Out motorcycle(int version, bool wheels = true) {
+inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
     const bool cafe=version==0, cruiser=version==1, race=version==2||version>=4, trail=version==3;
     const bool classic=cafe||cruiser;
     const float rake=cruiser?.87f:trail?.785f:.72f;
@@ -69,9 +69,9 @@ inline Out motorcycle(int version, bool wheels = true) {
     }
     const float seat=cruiser?.663f:trail?.91f:.795f;
     tube(out,{{-.81f,.833f,.046f,.044f},{-.58f,.817f,.173f,.086f},{-.33f,seat,.179f,.05f},
-              {-.115f,seat,.144f,.062f}},saddle,16);
+              {-.115f,seat,.144f,.062f}},saddle,detailed ? 36 : 16);
     tube(out,{{-.23f,seat-.058f,.121f,.106f},{.025f,.84f,.222f,.16f},{.26f,.855f,.216f,.162f},
-              {.42f,.854f,.136f,.09f}},paint,20);
+              {.42f,.854f,.136f,.09f}},paint,detailed ? 40 : 20);
     axle(out,{0,.445f,.01f},.164f,.19f,dark);
     axle(out,{0,.445f,.01f},.108f,.204f,trim);
     for (float s : {-1.f,1.f}) {
@@ -88,7 +88,7 @@ inline Out motorcycle(int version, bool wheels = true) {
         bar({s*.14f,.37f,.01f},{s*.21f,.226f,.017f},.021f,trim);
         const float mirrorY=cruiser?1.346f:trail?1.32f:1.168f;
         bar({s*.298f,mirrorY-.14f,.316f},{s*.368f,mirrorY,.42f},.009f,trim);
-        tube(out,{{.39f,mirrorY,.063f,.041f,s*.38f},{.434f,mirrorY,.056f,.032f,s*.38f}},trim,10);
+        tube(out,{{.39f,mirrorY,.063f,.041f,s*.38f},{.434f,mirrorY,.056f,.032f,s*.38f}},trim,detailed ? 24 : 10);
         const float peg = cruiser ? -.05f : -.19f;
         bar({s*.17f,.362f,peg},{s*.31f,.362f,peg},.017f,tire);
         if (cruiser||trail) {

@@ -47,7 +47,17 @@ void Vehicle::setLongitudinalGrip(int wheel) {
     // to zero each time the wheel catches up causes wheelspin every other
     // tick and prevents the automatic transmission from shifting up.
     const bool roadBike=gen::isBike(spec_.model) && paved_ && !serviceBrake_ && wheel>=2;
-    curve.AddPoint(0.f, roadBike ? 2.42f : gen::isBike(spec_.model) ? 1.65f : 0.f);
+    const bool sport=spec_.model==gen::Model::SuperBike;
+    if (gen::isBike(spec_.model) && paved_ && serviceBrake_) {
+        // Keep the front contact effective at high brake pressure. Bias
+        // towards the loaded tyre and keep a peak near 8% longitudinal slip.
+        const float grip=(sport ? 2.77f : 2.43f)*(wheel<2 ? 1.f : .84f);
+        curve.AddPoint(0.f,grip);
+        curve.AddPoint(.08f,1.12f*grip);
+        curve.AddPoint(1.f,.97f*grip);
+        return;
+    }
+    curve.AddPoint(0.f, roadBike ? (sport ? 4.7f : 2.42f) : gen::isBike(spec_.model) ? 1.65f : 0.f);
     curve.AddPoint(0.08f, serviceBrake_ ? kDryGrip : roadBike ? 2.1f : 1.8f);
     curve.AddPoint(0.25f, serviceBrake_ ? 2.05f : 1.4f);
     curve.AddPoint(1.0f, serviceBrake_ ? 1.8f : 1.0f);
@@ -191,7 +201,8 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
         rider_.driveLimit=kBikeAsphalt*std::sqrt(std::max(.14f,1.f-turn*turn*.88f));
     // Meter the engine slightly below that limit at full lean.
     if (throttle <= 0.f) return throttle;
-    const float budget = in.asphalt ? 1.16f-.82f*glm::smoothstep(.2f,.95f,turn)
+    const float straight = spec_.model==gen::Model::SuperBike ? 1.68f : 1.16f;
+    const float budget = in.asphalt ? straight-(straight-.34f)*glm::smoothstep(.2f,.95f,turn)
                                     : .8f-.42f*glm::smoothstep(.2f,.95f,turn);
     const float spin = bikeWheelspin();
     const float rate = 3.5f * (budget - rearEffort) - 4.f * glm::smoothstep(.10f, .75f, spin);
