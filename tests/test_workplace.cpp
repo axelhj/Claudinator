@@ -1,4 +1,5 @@
 #include "gen/interior.hpp"
+#include "gen/airfield.hpp"
 #include "gen/office_floor.hpp"
 #include "gen/office_roof.hpp"
 #include "gen/cell.hpp"
@@ -312,4 +313,73 @@ TEST_CASE("tower floor heights and deck openings match the exterior including se
     CHECK(landmarks > 0);
     CHECK(modest > 0);
     CHECK(shop > 0);
+}
+
+TEST_CASE("facilities retain their sites and have occupiable rooms and stairs" * doctest::test_suite("full")) {
+    using namespace gen;
+    const auto& plan = plan42();
+    int walked = 0;
+    const auto inspect = [&](glm::dvec2 at, glm::dvec2 forward, Facility facility, double base, int category) {
+        INFO("Site " << at.x << ", " << at.y << " group " << category);
+        const auto cell = grid::cellAt(at.x,at.y);
+        const auto origin = grid::cellOrigin(cell);
+        const auto buildings = planCell(plan,cell);
+        const auto hit = [&](const Placement& b) {
+            return b.facility == facility && glm::distance(at,origin+glm::dvec2(b.centre))<.001;
+        };
+        REQUIRE(std::count_if(buildings.begin(),buildings.end(),hit)==1);
+        const auto& b = *std::find_if(buildings.begin(),buildings.end(),hit);
+        CHECK(glm::dot(b.forward,glm::vec2(forward))>.9999f);
+        if (base>0.) CHECK(std::abs(b.base-base)<.001f);
+        else CHECK(b.walk.width>0);
+        const auto collision = buildingBoxes(b);
+        REQUIRE(!collision.empty());
+        const auto p = interiorPlan(b,origin);
+        REQUIRE(p);
+        REQUIRE(p->stairs);
+        REQUIRE(p->floors.size()==2);
+        CHECK(std::abs(p->door.x)<.001f);
+        const bool studio = facility==Facility::Newsroom;
+        if (studio) {
+            CHECK(p->floors.back().top==doctest::Approx(town::Station::kHeight));
+            CHECK(collision.front().centre.y+collision.front().half.y==doctest::Approx(b.base+town::Station::kHeight));
+        }
+        const auto upper = interiorLayout(*p,1);
+        REQUIRE(!upper.rooms.empty());
+        CHECK(upper.rooms.front().use==(studio ? RoomUse::Dispatch : RoomUse::Bedroom));
+        CHECK(upper.parts.size()>60);
+        if (walked & category) return;
+        walked |= category;
+        auto shell = interiorShell(*p);
+        const auto entry = p->world(p->door+glm::vec3(0,-.1f,1.f));
+        shell.collision.boxes.push_back({{float(entry.x-origin.x),float(entry.y),float(entry.z-origin.y)},
+                                         {1.f,.10f,1.14f},p->front});
+        phys::World world;
+        world.addStatic(shell.collision);
+        phys::Player player(world,p->world(p->door+glm::vec3(0,.1f,1.f)));
+        const auto walk = [&](glm::vec2 dir,float z) {
+            for (int i=0;i<900;++i) {
+                player.step({.move=dir,.walk=true},phys::World::kStep);
+                world.step();
+                if ((p->local(player.position()).z-z)*glm::dot(dir,p->front)>0) return true;
+            }
+            return false;
+        };
+        REQUIRE(walk(-p->front,p->door.z-1.42f));
+        player.teleport(p->world({p->stairs->centre().x,p->door.y+.04f,p->stairs->min.y-.58f}));
+        REQUIRE(walk(p->front,p->stairs->max.y+.36f));
+        CHECK(std::abs(p->local(player.position()).y-p->floors[1].base)<.13f);
+    };
+    for (const auto& s : plan.studios()) inspect(s.centre,s.front,Facility::Newsroom,s.base,1);
+    for (const auto& a : plan.airfields()) if (a.military)
+        for (auto v : barracksOf(a)) inspect(a.at(v.x,v.y),-a.side,Facility::Barracks,a.height+kApronLift,2);
+    MESSAGE(plan.outposts().size()," remote barracks, ",plan.studios().size()," newsrooms");
+    REQUIRE(plan.outposts().size()>=4);
+    for (const auto& cabin : plan.outposts()) {
+        CHECK_FALSE(plan.onAirfield(cabin.centre,1500.));
+        CHECK_FALSE(plan.waterReserved(cabin.centre,11.));
+        if (!(walked&4)) MESSAGE("Remote barracks at ",cabin.centre.x,", ",cabin.centre.y," facing ",cabin.front.x,", ",cabin.front.y);
+        inspect(cabin.centre,cabin.front,Facility::Barracks,0.,4);
+    }
+    CHECK(walked==7);
 }

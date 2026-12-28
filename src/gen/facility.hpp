@@ -47,6 +47,8 @@ inline BuildingParams facilityModel(const Placement& placement) {
     f.corner = .45f;
     f.bay = (p.box.size().x - 2.f*f.corner) / 5.f;
     f.door = true;
+    f.doorSpec.width = news ? 1.55f : 1.28f;
+    if (!news) f.doorSpec.frameSurface = {Material::TrimPaint,{.18f,.24f,.18f}};
     f.a = defaultWindow(news ? WindowKind::Ribbon : WindowKind::Casement);
     f.a.height = news ? 2.15f : 1.52f;
     f.a.sill = news ? .83f : .89f;

@@ -1,5 +1,6 @@
 #include "gen/interior.hpp"
 #include "gen/estate_rooms.hpp"
+#include "gen/facility_rooms.hpp"
 #include "gen/workplace.hpp"
 #include "gen/office_lobby.hpp"
 #include "gen/house_access.hpp"
@@ -90,7 +91,7 @@ void planInteriorCore(InteriorPlan& p) {
         p.switchback=true;
         p.enclosed=p.reverse=false;
     }
-    planAtrium(p);
+    if (p.facility == Facility::None) planAtrium(p);
     if (p.use==InteriorUse::Tower && !planLift(p,core) && p.atrium) {
         p.atrium.reset();
         p.atriumStoreys=0;
@@ -122,6 +123,7 @@ std::vector<InteriorPart> interiorStairs(const InteriorPlan& p, int from) {
 }
 
 InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
+    if (p.facility != Facility::None) return facilityRooms(p,index);
     InteriorLayout out;
     const auto& f = p.floors[std::size_t(index)];
     const Footprint b = f.bounds.inset(.31f);
