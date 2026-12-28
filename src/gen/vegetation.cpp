@@ -351,10 +351,12 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     access.clear(c.out);
     const Banks banks(plan,cell,roads);
     const auto stops=activeStops(plan,cell,65.);
+    const bool rail=!plan.railway().segmentsIn(cell).empty();
     std::erase_if(c.out,[&](const Plant& t){
         const auto p=c.origin+glm::dvec2(t.pos.x,t.pos.z);
         for(const auto* stop:stops) if(stop->contains(p,6.)) return true;
-        return hasImpostor(t.model) && banks.covers(p,.65);
+        return hasImpostor(t.model) && (banks.covers(p,.65) || (rail && plan.nearRail(p,5.)) ||
+                                         plan.island().ponds().at(p,1.));
     });
     const auto kept = c.out.size();
     if (lod < 2) {                                 

@@ -1,11 +1,9 @@
 #include "gen/interior.hpp"
+#include "interior_draw.hpp"
 #include "physics.hpp"
 #include "player.hpp"
-
 #include <doctest.h>
-
 namespace {
-
 gen::InteriorPlan sample(gen::BuildingType type, std::uint64_t seed) {
     gen::Placement building;
     building.type = type;
@@ -13,9 +11,7 @@ gen::InteriorPlan sample(gen::BuildingType type, std::uint64_t seed) {
     building.lot = {{-25, -24}, {25, 24}};
     return *gen::interiorPlan(building, {0, 0});
 }
-
 }              
-
 TEST_CASE("interior floor finishes cover only the walking surface with continuous UVs") {
     const auto check = [](const gen::InteriorPlan& plan) {
         const auto shell = gen::interiorShell(plan);
@@ -42,7 +38,6 @@ TEST_CASE("interior floor finishes cover only the walking surface with continuou
     }
     CHECK((concrete && tile && timber));
 }
-
 TEST_CASE("room layouts stay inside the floor and stairs reach its next storey") {
     for (const auto type : {gen::BuildingType::Victorian, gen::BuildingType::Villa, gen::BuildingType::Loft,
                             gen::BuildingType::Office, gen::BuildingType::HighRise}) {
@@ -66,7 +61,6 @@ TEST_CASE("room layouts stay inside the floor and stairs reach its next storey")
         }
     }
 }
-
 TEST_CASE("bedroom partitions meet the interior face of both outside walls") {
     auto plan = sample(gen::BuildingType::Victorian, 42);
     plan.stairs.reset();                                                                            
@@ -83,7 +77,6 @@ TEST_CASE("bedroom partitions meet the interior face of both outside walls") {
     CHECK(left);
     CHECK(right);
 }
-
 TEST_CASE("a player climbs the stairs into the next storey") {
     const auto plan = sample(gen::BuildingType::Office, 42);
     REQUIRE(plan.stairs);
@@ -105,7 +98,6 @@ TEST_CASE("a player climbs the stairs into the next storey") {
     CHECK(player.feet().z > stair.max.y);
     world.remove(bodies);
 }
-
 TEST_CASE("selected towers have two or three storey atriums with a real floor void") {
     int doubleHeight = 0, tripleHeight = 0;
     for (std::uint64_t seed = 0; seed < 100; ++seed) {
@@ -126,7 +118,6 @@ TEST_CASE("selected towers have two or three storey atriums with a real floor vo
     CHECK(doubleHeight > 0);
     CHECK(tripleHeight > 0);
 }
-
 TEST_CASE("a roof stair opens onto the deck and a player can return") {
     auto p = sample(gen::BuildingType::Office,0);
     for (int seed = 1; seed < 80 && !p.roofParapet; ++seed) p = sample(gen::BuildingType::Office,seed);
@@ -149,7 +140,6 @@ TEST_CASE("a roof stair opens onto the deck and a player can return") {
     }
     world.remove(bodies);
 }
-
 TEST_CASE("a shot opens only the hit window and a player can jump through") {
     auto p = sample(gen::BuildingType::Office,0);
     for (int seed = 1; seed < 100 && p.floors.front().facade.a.kind != gen::WindowKind::CurtainWall; ++seed)
@@ -179,7 +169,6 @@ TEST_CASE("a shot opens only the hit window and a player can jump through") {
     CHECK(player.feet().z > f.bounds.max.y+.4f);
     world.remove(bodies);
 }
-
 TEST_CASE("house layouts vary while reserving stairs and one cooking area") {
     int least = 10000, most = 0;
     for (int seed = 0; seed < 40; ++seed) {
@@ -214,6 +203,8 @@ TEST_CASE("exterior trim and terraces leave the interior stairwell open") {
             MeshBuilder m(vertices);
             gen::generateBuilding(m, type, seed, {{-25, -24}, {25, 24}}, 0, 0);
             const auto centre = p.stairs->centre();
+            vk::DrawUniforms u{};
+            interiorOpenings(u,p,p.origin,{},int(p.floors.size())-1,1.f);
             const auto cross = [](glm::vec2 a, glm::vec2 b) { return a.x * b.y - a.y * b.x; };
             for (std::size_t i = 0; i < vertices.size(); i += 3) {
                 const auto& v = vertices[i];
@@ -225,7 +216,16 @@ TEST_CASE("exterior trim and terraces leave the interior stairwell open") {
                 };
                 const auto a = at(0), b = at(1), c = at(2);
                 const float ab = cross(a,b), bc = cross(b,c), ca = cross(c,a);
-                REQUIRE((std::min({ab,bc,ca}) < 0.f && std::max({ab,bc,ca}) > 0.f));
+                if (std::min({ab,bc,ca}) < 0.f && std::max({ab,bc,ca}) > 0.f) continue;
+                // Only the roof deck may cover the centre, and the active
+                // stair opening has to discard that fragment in pbr.glsl.
+                REQUIRE(v.pos.y==doctest::Approx(p.floors.back().top));
+                REQUIRE(u.uOpeningCount==2);
+                const auto hole=u.uOpenings[2].value, plane=u.uOpenings[3].value;
+                REQUIRE(std::abs(centre.x-hole.x)<hole.w);
+                REQUIRE(std::abs(centre.y-hole.z)<plane.w);
+                REQUIRE(v.pos.y-hole.y>=-.02f);
+                REQUIRE(v.pos.y-hole.y<plane.z);
             }
         }
     }

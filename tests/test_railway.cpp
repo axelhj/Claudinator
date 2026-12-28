@@ -1,5 +1,6 @@
 #include "gen/colliders.hpp"
 #include "gen/railway.hpp"
+#include "gen/vegetation.hpp"
 #include "mesh_checks.hpp"
 #include "physics.hpp"
 #include "railway_curve.hpp"
@@ -330,4 +331,26 @@ TEST_CASE("tickets: raised station platforms have closed ends and undersides cle
             CHECK(matches == 1);
         }
     }
+}
+
+TEST_CASE("railway: street tree crowns leave a clear corridor at city bridges") {
+    const auto& plan=plan42();
+    const auto& rail=plan.railway();
+    int cells=0, trees=0;
+    for (std::size_t k=0;k<rail.pts.size() && cells<12;k+=7) {
+        const auto p=rail.pts[k];
+        if (!rail.bridge[k] || glm::length(p)>12000.) continue;
+        const auto cell=grid::cellAt(p.x,p.y);
+        const auto origin=grid::cellOrigin(cell);
+        const auto plants=gen::plantCell(plan,cell,1);
+        for (const auto& g:plants.groups) if (gen::hasImpostor(g.model))
+            for (std::uint32_t j=g.first;j<g.first+g.count;++j) {
+                const auto& x=plants.data[j].pos;
+                CHECK_FALSE(plan.nearRail(origin+glm::dvec2(x.x,x.z),5.));
+                ++trees;
+            }
+        ++cells;
+    }
+    CHECK(cells>0);
+    CHECK(trees>0);
 }
