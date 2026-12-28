@@ -90,6 +90,8 @@ void Field::step(Play& play,double seconds) {
         shot.at=site_->project(shot.at,sim_->bases());
         shot.from=site_->project(shot.from,sim_->bases());
         if (shot.heavy) play.battleImpact(shot.at,shot.bomb,shot.direct);
+        if (!shot.bomb && shot.at!=shot.from)
+            gunfire_.emplace_back(shot.from.x,plan_.island().ground(shot.from)+1.4,shot.from.y);
     }
 }
 
@@ -100,6 +102,7 @@ void Field::stage(Play& play,double seconds) {
 }
 
 void Field::update(Play& play,glm::dvec3 eye,float seconds) {
+    gunfire_.clear();
     hardware_.clear();
     soldiers_.clear();
     planes_.clear();
@@ -196,6 +199,33 @@ void Field::render(glm::dvec3 eye) {
             }
         }
         hardware_.push_back(modelDraw);
+    }
+}
+
+// Preview the shot reserved by B.begin. Only B.complete can apply
+// damage. Rifle and gun tracers share the aircraft tracer mesh.
+void Field::incoming(std::vector<weapons::Draw>& out,glm::dvec3 eye) const {
+    if (!sim_ || inspection_) return;
+    const auto& land=plan_.island();
+    for (auto& shot:sim_->incoming()) {
+        const double left=sim_->untilImpact();
+        const double duration=shot.bomb ? 2. : shot.heavy ? 1. : .45;
+        if (left>duration) continue;
+        const auto start=site_->project(shot.from,sim_->bases());
+        const auto end=site_->project(shot.at,sim_->bases());
+        const double t=1.-left/duration;
+        const auto p=glm::mix(start,end,t);
+        if (glm::distance(p,xz(eye))>1400.) continue;
+        const double from=land.ground(start)+(shot.bomb ? 128. : 1.6);
+        const double to=land.ground(end)+(shot.bomb ? 0. : 1.);
+        const auto height=glm::mix(from,to,shot.bomb ? t*t : t);
+        auto dir=glm::vec3(end.x-start.x,(to-from)*(shot.bomb ? 2.*t : 1.),end.y-start.y);
+        if (glm::dot(dir,dir)<.001f) continue;
+        dir=glm::normalize(dir);
+        const auto up=std::abs(dir.y)<.98f ? glm::vec3(0,1,0) : glm::vec3(1,0,0);
+        const auto pose=glm::inverse(glm::lookAt(glm::vec3(0),dir,up));
+        const auto model=shot.bomb ? weapons::Visual::Bomb : weapons::Visual::Tracer;
+        out.push_back({weapons::Id::Count,{p.x,height,p.y},pose,0.f,model});
     }
 }
 

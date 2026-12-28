@@ -4,6 +4,7 @@
 #include "battle_site.hpp"
 #include "military_draw.hpp"
 #include "vehicle_draw.hpp"
+#include "weapons.hpp"
 
 #include <future>
 #include <optional>
@@ -18,6 +19,8 @@ public:
     explicit Field(const town::Plan& plan);
     const auto& site() const { return site_; }
     const auto& hardware() const { return hardware_; }
+    void incoming(std::vector<weapons::Draw>& out,glm::dvec3 eye) const;
+    const auto& gunfire() const { return gunfire_; }
     const auto& jetPosition() const { return jet_; }
     void update(Play& play,glm::dvec3 eye,float seconds);
     void drawPeople(const People& people,std::vector<int>& variants,std::vector<glm::dvec3>& feet,
@@ -45,6 +48,7 @@ private:
     std::optional<glm::dvec3> jet_;
     std::vector<Wall> walls_;
     std::vector<Event> volley_;
+    std::vector<glm::dvec3> gunfire_;
     double clock_=0.;
     float recoil_=0;
     int inspection_=0;

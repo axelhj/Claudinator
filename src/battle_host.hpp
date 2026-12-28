@@ -36,6 +36,8 @@ public:
     const auto& units() const { return units_; }
     const auto& bases() const { return bases_; }
     const auto& events() const { return events_; }
+    const auto& incoming() const { return incoming_; }
+    double untilImpact() const { return duration_-elapsed_; }
     double fraction() const { return ended_ ? 1. : elapsed_/duration_; }
     bool ended() const { return ended_; }
     int turn() const { return turn_; }
@@ -44,7 +46,7 @@ private:
     std::unique_ptr<State> state_;
     std::array<glm::dvec2,2> bases_{};
     std::vector<Unit> units_;
-    std::vector<Event> events_;
+    std::vector<Event> events_, incoming_;
     int turn_=0;
     double duration_=0, elapsed_=0;
     bool ended_=false;

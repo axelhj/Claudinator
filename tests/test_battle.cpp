@@ -72,7 +72,14 @@ TEST_CASE("battle opening plays through to the same destroyed building in the ga
     std::vector<glm::mat4> joints;
     field.drawPeople(people,variants,positions,joints);
     CHECK(positions.size()>10);
-    for (int i=0;i<334;++i) field.update(play,eye,.1f);
+    bool seen=false;
+    for (int i=0;i<334;++i) {
+        field.update(play,eye,.1f);
+        std::vector<weapons::Draw> rounds;
+        field.incoming(rounds,eye);
+        for (auto& r:rounds) if (r.visual==weapons::Visual::Bomb) seen=true;
+    }
+    CHECK(seen);
     CHECK(std::any_of(plots.begin(),plots.end(),[&](const auto& plot){
         const auto* damage=play.fires().state(cell,plot.seed);
         return damage && damage->stage==fire::Stage::Rubble;

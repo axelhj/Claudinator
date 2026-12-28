@@ -227,6 +227,7 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     g.play.boats(camera.precisePosition(), seconds, boats);
     std::vector<weapons::Draw> weapons;
     g.play.weaponDraws(camera, weapons, playing);
+    g.battle.incoming(weapons,camera.precisePosition());
     r.setVehicles(cars, planes, trains, boats, weapons, g.play.weaponTables(), camera.precisePosition());
     r.setMilitary(g.battle.hardware(),camera.precisePosition());
     r.setBoatWake(g.play.wake());

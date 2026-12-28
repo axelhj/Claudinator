@@ -57,6 +57,9 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
         else m.play(std::make_unique<audio::Gunshot>(seed(), weapons::spec(id).soundPitch), at, 1.0f, 600.0f);
     }
     shots_ = play.shotsFired();
+    for (auto at:game.battle.gunfire())
+        if (glm::distance(at,camera.precisePosition())<600.)
+            m.play(std::make_unique<audio::Gunshot>(seed(),.82f),at,1.f,600.f);
     for (const auto& shot : hostileShots)
         m.play(std::make_unique<audio::Gunshot>(seed(), weapons::spec(shot.id).soundPitch), shot.at, .9f, 600.0f);
     for (; blasts_ < play.blasts().size(); ++blasts_)

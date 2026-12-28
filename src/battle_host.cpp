@@ -23,10 +23,10 @@ local Air=require "aircraft"
 local Drone=require "drones"
 local g=B.new(9)
 for i=1,485 do B.step(g) end
-local function fire(events)
+local function fire(events,incoming)
     for _,s in ipairs(events) do
         if not s.intercept and not s.target.air then
-            event(s.x,s.y,s.tx,s.ty,s.side,s.heavy,s.role=="plane",s.hit)
+            event(s.x,s.y,s.tx,s.ty,s.side,s.heavy,s.role=="plane",s.hit,incoming)
         end
     end
 end
@@ -36,7 +36,7 @@ function nextFrame()
         fire(g.shots)
         fire(g.impacts)
     end
-    if not g.result then B.begin(g) end
+    if not g.result then B.begin(g); fire(g.shots,true) end
     for side,team in ipairs(g.teams) do
         local a=team.aircraft
         base(side,a.base.x,a.base.y)
@@ -129,7 +129,9 @@ Host::Host() : state_(std::make_unique<State>()) {
         return 0;
     });
     bind("event",[](lua_State* l) {
-        State::self(l).events_.push_back({pair(l,1),pair(l,3),number(l,5),flag(l,6),flag(l,7),flag(l,8)});
+        auto& sim=State::self(l);
+        auto& events=flag(l,9) ? sim.incoming_ : sim.events_;
+        events.push_back({pair(l,1),pair(l,3),number(l,5),flag(l,6),flag(l,7),flag(l,8)});
         return 0;
     });
     for (auto* module:modules) checked(l,luaL_dostring(l,module));
@@ -140,6 +142,7 @@ Host::Host() : state_(std::make_unique<State>()) {
 Host::~Host()=default;
 void Host::readTurn() {
     units_.clear();
+    incoming_.clear();
     auto* l=state_->lua;
     lua_getglobal(l,"nextFrame");
     checked(l,lua_pcall(l,0,3,0));
