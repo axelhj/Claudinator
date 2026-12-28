@@ -20,6 +20,12 @@ int Mixer::play(std::unique_ptr<Source> s, float gain) {
     return voices_.back().id;
 }
 
+int Mixer::playHeadset(std::unique_ptr<Source> s) {
+    if (headset_) stop(headset_);
+    headset_ = play(std::move(s));
+    return headset_;
+}
+
 int Mixer::play(std::unique_ptr<Source> s, glm::dvec3 pos, float gain, float reach, float radius) {
     const int id = play(std::move(s), gain);
     Voice& v = voices_.back();
@@ -42,6 +48,7 @@ void Mixer::setGain(int id, float gain) {
 }
 
 void Mixer::stop(int id) {
+    if (id == headset_) headset_ = 0;
     std::erase_if(voices_, [&](const Voice& v) { return v.id == id; });
 }
 
@@ -69,7 +76,12 @@ void Mixer::render(float* stereo, int frames) {
     if (frames <= 0) return;
     std::fill(stereo, stereo + 2 * frames, 0.0f);
     scratch_.resize(std::size_t(frames));
+    Voice* headset = nullptr;
     for (Voice& v : voices_) {
+        if (v.id == headset_) {
+            headset = &v;
+            continue;
+        }
         float l1 = 0.0f, r1 = 0.0f;
         targets(v, l1, r1);
         if (v.fresh) v.l = l1, v.r = r1, v.fresh = false;
@@ -84,11 +96,28 @@ void Mixer::render(float* stereo, int frames) {
         }
         v.l = l1, v.r = r1;
     }
-    std::erase_if(voices_, [](const Voice& v) { return v.src->done(); });
     for (int i = 0; i < 2 * frames; ++i) {                           
         const float x = stereo[i], a = std::abs(x);
         if (a > 0.8f) stereo[i] = std::copysign(0.8f + 0.2f * std::tanh((a - 0.8f) / 0.2f), x);
     }
+    // Insert the pilot's feed after the world limiter so loud engines cannot
+    // flatten it. Follow the actual pulses with a fast attack and 50 ms decay.
+    if (headset || duck_ > 0.f) {
+        std::fill(scratch_.begin(), scratch_.end(), 0.f);
+        if (headset) headset->src->render(scratch_.data(), frames);
+        const float gain = headset ? headset->gain : 0.f;
+        for (int i = 0; i < frames; ++i) {
+            const float tone = std::clamp(scratch_[i] * gain, -1.f, 1.f);
+            const float level = std::min(1.f, std::abs(tone) * 12.f);
+            duck_ += (level - duck_) * (level > duck_ ? .014f : .00042f);
+            if (duck_ < .00001f) duck_ = 0.f;
+            const float world = 1.f - std::max(.56f * duck_, std::abs(tone));
+            stereo[2 * i] = stereo[2 * i] * world + tone;
+            stereo[2 * i + 1] = stereo[2 * i + 1] * world + tone;
+        }
+        if (headset && headset->src->done()) headset_ = 0;
+    }
+    std::erase_if(voices_, [](const Voice& v) { return v.src->done(); });
 }
 
 }                    

@@ -127,7 +127,7 @@ void Aircraft::fly(const FlightInput& in, float dt) {
     }
     throttle_ = crashed_ ? 0.0f : std::clamp(throttle_ + in.throttle * 0.5f * dt, 0.0f, 1.0f);
     const bool backing = !crashed_ && throttle_ < .005f && wheels_ >= 2 && in_.throttle < -.1f &&
-                         glm::length(velocity()) < 11.0f && !in_.brake;
+                         glm::dot(velocity(),forward()) < .12f && glm::length(velocity()) < 11.0f && !in_.brake;
     reverse_ = backing ? .10f : 0.0f;
     gear_ = std::clamp(gear_ + (gearDown_ ? dt : -dt) / kGearTime, 0.0f, 1.0f);
     if (spec_.prop.y > 0.0f) prop_ = std::fmod(prop_ + (8.0f + 40.0f * throttle_) * dt * float(!crashed_), 6.2831853f);
@@ -165,6 +165,10 @@ void Aircraft::gearForces() {
     fwd = glm::normalize(fwd);
     const float speed = glm::length(velocity());
     const float steer = heli() ? 0.0f : -in_.rudder * .74f / (1.0f + (speed / 19.0f) * (speed / 19.0f));                     
+    // S reduces power first, then brakes the mains until the plane has
+    // stopped. Neutral coasts. Space is the airborne speed brake.
+    const bool braking = in_.throttle < -.1f && throttle_ < .015f && reverse_ == 0.f;
+    const float mainRoll = braking ? (craft_ == gen::Craft::Cessna ? .46f : .55f) : .023f;
     for (int i = 0; i < gen::kCraftWheels; ++i) {
         const Leg& l = legs[i];
         const float sag = flat(i) ? gen::craftWheel(spec_, i).radius * (1.0f - kFlatRadius) : 0.0f;
@@ -176,14 +180,18 @@ void Aircraft::gearForces() {
         const glm::vec3 vp = toGlm(bi.GetPointVelocity(body_, JPH::RVec3(top.x, top.y, top.z)));
         if (c > spec_.strut * 0.98f && vp.y < -kCrashSink) crashed_ = true;
         const float k = l.share * m * kG / rest, damp = 1.4f * std::sqrt(k * l.share * m);
-        const float n = std::max(0.0f, k * c - damp * vp.y);
+        // The high-wing prop plane transfers substantial load to its short
+        // nose strut. Stiffen the compression stroke beyond static sag and
+        // increase damping by roughly the square root of the spring ratio.
+        const bool support = l.nose && craft_ == gen::Craft::Cessna && c > rest;
+        const float spring = k * (c + (support ? 6.f * (c - rest) : 0.f));
+        const float n = std::max(0.f, spring - damp * vp.y * (support ? 2.5f : 1.f));
         const glm::vec3 fw = l.nose ? glm::vec3(fwd.x * std::cos(steer) + fwd.z * std::sin(steer), 0.0f, fwd.z * std::cos(steer) - fwd.x * std::sin(steer)) : fwd;
         const glm::vec3 lw(fw.z, 0.0f, -fw.x);
         const float grip = l.share * m / dt * 0.5f;
         const float sideGrip = n * (flat(i) ? .22f : heli() ? .85f : .63f);
         const float lat = std::clamp(-glm::dot(vp, lw) * grip, -sideGrip, sideGrip);
-        const float braking = in_.brake ? .74f : reverse_ == 0.0f && throttle_ < .015f ? .46f : .023f;
-        const float roll = flat(i) ? .16f : heli() ? .6f : l.nose ? .023f : braking;
+        const float roll = flat(i) ? .16f : heli() ? .6f : l.nose ? .023f : mainRoll;
         const float lon = std::clamp(-glm::dot(vp, fw) * grip, -roll * n, roll * n);
         const glm::vec3 f = glm::vec3(0.0f, n, 0.0f) + lw * lat + fw * lon;
         bi.AddForce(body_, toJolt(f), JPH::RVec3(top.x, h, top.z));

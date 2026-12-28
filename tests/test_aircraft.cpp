@@ -311,7 +311,7 @@ TEST_CASE("low-speed aircraft chase camera keeps its heading and precise positio
     CHECK(glm::distance(*doorPosition, expected) < 0.001);
 }
 
-TEST_CASE("a plane taxis upright, brakes at idle and backs up only on its wheels") {
+TEST_CASE("a plane taxis upright, brakes on reverse and backs up only on its wheels") {
     const auto& plan = plan42();
     const auto& a = *std::find_if(plan.airfields().begin(), plan.airfields().end(),
                                  [](const town::Airfield& field) { return field.military; });
@@ -329,8 +329,9 @@ TEST_CASE("a plane taxis upright, brakes at idle and backs up only on its wheels
     CHECK(plane.body(1.0f)[1].y > .89f);
     CHECK(plane.onGround());
     CHECK(glm::dot(nose, plane.forward()) < .93f);
-    REQUIRE(run(world, plane, {.throttle = -1.0f}, .58f));
-    REQUIRE(run(world, plane, {}, 6.0f));
+    for (int i = 0; i < 90 && glm::length(plane.velocity()) > .3f; ++i)
+        REQUIRE(run(world, plane, {.throttle = -1.0f}, 4.f * phys::World::kStep));
+    REQUIRE(run(world, plane, {}, .6f));
     CHECK(plane.throttle() == 0.0f);
     CHECK(glm::length(plane.velocity()) < .4f);
     REQUIRE(run(world, plane, {.throttle = -1.0f}, 3.5f));

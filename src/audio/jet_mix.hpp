@@ -106,7 +106,8 @@ public:
         if (fighter) exhaust_ = startExhaust(mixer,key,at);
         inlet_ = startTurbine(mixer,key,at,fighter);
     }
-    void follow(Mixer& mixer,glm::dvec3 at,float throttle,float pilotKph = 0.f) const {
+    void follow(Mixer& mixer,glm::dvec3 at,float throttle,float pilotKph = 0.f,bool fighterCabin=false) const {
+        if (exhaust_) mixer.setGain(inlet_,fighterCabin ? 2.35f : 1.f);
         for (int id : {engine_,exhaust_,inlet_}) if (id) mixer.move(id,at);
         if (auto* engine = static_cast<JetEngine*>(mixer.source(engine_))) engine->set(throttle,pilotKph);
         if (auto* motor = static_cast<FighterExhaust*>(mixer.source(exhaust_))) motor->set(throttle);

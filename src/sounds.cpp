@@ -4,6 +4,7 @@
 #include "audio/babble.hpp"
 #include "audio/effects.hpp"
 #include "audio/jet_mix.hpp"
+#include "audio/flight_warning.hpp"
 #include "game.hpp"
 
 #include <algorithm>
@@ -68,6 +69,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
 
     car(play, m);
     pilotEngine(play, m);
+    flightInstruments(play,game.world.island(),active ? dt : 0.f,m);
     nearbyJet(game, m);
     std::vector<traffic::Obstacle> cars;
     play.traffic().obstacles(cars);
@@ -103,7 +105,7 @@ void Sounds::ambience(const Game& game, glm::vec3 at, bool night, float rain, au
 void Sounds::quiet(audio::Mixer& m) {
     pilotJet_.stop(m);
     outsideJet_.stop(m);
-    for (int* id : {&engine_, &squeal_, &pilotEngine_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
+    for (int* id : {&engine_, &squeal_, &pilotEngine_, &warning_, &heliInlet_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
     for (int& id : ambience_) m.stop(id), id = 0;
     last_.clear();
     footfalls_ = -1;
@@ -147,6 +149,37 @@ void Sounds::nearbyJet(const Game& game, audio::Mixer& m) {
     outsideJet_.follow(m,*at,throttle);
 }
 
+void Sounds::flightInstruments(const Play& play,const terrain::Island& land,float dt,audio::Mixer& m) {
+    const auto* a=play.plane();
+    if (!a || a->crashed()) {
+        for (auto* id:{&warning_,&heliInlet_}) if (*id) m.stop(*id),*id=0;
+        nextAlert_=0;
+        return;
+    }
+    if (a->heli() && play.cameraInCabin()) {
+        if (!m.playing(heliInlet_))
+            heliInlet_=m.play(std::make_unique<audio::Turbine>(seed()),1.f);
+        auto* turbine=as<audio::Turbine>(m,heliInlet_);
+        turbine->set(a->throttle()*(.65f+.35f*a->power()));
+        m.setGain(heliInlet_,1.55f*a->throttle());
+    } else if (heliInlet_) m.stop(heliInlet_),heliInlet_=0;
+    nextAlert_-=dt;
+    if (dt<=0.f || (nextAlert_>0.f && !a->onGround())) return;
+    nextAlert_=.1f;
+    const auto frame=glm::mat3(a->body(1.f));
+    const auto v=a->velocity();
+    const audio::FlightState state{a->precisePosition(),v,glm::transpose(frame)*v,
+        a->spec().vTakeoff,a->throttle(),frame[1].y,a->heli(),a->onGround(),a->gear()>.95f};
+    const auto alert=audio::flightAlert(state,[&](glm::dvec2 p){
+        return std::max({land.ground(p),0.,land.inlandWaterLevel(p).value_or(0.)});
+    });
+    if (!m.playing(warning_)) {
+        if (alert==audio::Alert::Clear) return;
+        warning_=m.playHeadset(std::make_unique<audio::FlightWarning>());
+    }
+    as<audio::FlightWarning>(m,warning_)->set(alert);
+}
+
 void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
     glm::dvec3 at(0.0);
     float rpm = 0.0f, load = 0.0f, range = 300.0f, gain = 0.76f;
@@ -157,7 +190,7 @@ void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
         at = aircraft->worldPoint(aircraft->spec().hullCentre);
         const bool fighter=aircraft->craft()==gen::Craft::Fighter;
         if (!pilotJet_.running(m,fighter)) pilotJet_.start(m,seed(),at,fighter);
-        pilotJet_.follow(m,at,aircraft->throttle(),glm::length(aircraft->velocity()) * 3.6f);
+        pilotJet_.follow(m,at,aircraft->throttle(),glm::length(aircraft->velocity()) * 3.6f,play.cameraInCabin());
         return;
     }
     pilotJet_.stop(m);

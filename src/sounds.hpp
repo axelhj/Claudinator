@@ -43,7 +43,9 @@ private:
     int shots_ = 0;
     audio::BlastArrivals arrivals_;
     int engine_ = 0, squeal_ = 0;                     
-    int pilotEngine_ = 0;
+    int pilotEngine_ = 0, heliInlet_ = 0, warning_ = 0;
+    float nextAlert_=0.f;
+    void flightInstruments(const Play& play,const terrain::Island& land,float dt,audio::Mixer& m);
     audio::JetMix pilotJet_, outsideJet_;
     int train_ = 0;                                      
     std::array<int, 5> ambience_{};
