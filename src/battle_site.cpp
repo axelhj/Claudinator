@@ -2,6 +2,7 @@
 
 #include "gen/cell.hpp"
 #include "plan.hpp"
+#include "rng.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -29,15 +30,8 @@ struct District {
     double score=0.;
     Site site{};
 };
-}
 
-std::vector<Site> locateAll(const town::Plan& plan) {
-    if (!plan.frame().home() || plan.showcase()!=town::Showcase::None) return {};
-    std::vector<int> strips;
-    const auto& fields=plan.airfields();
-    for (int i=0;i<int(fields.size());++i)
-        if (fields[i].military) strips.push_back(i);
-    if (strips.size()<2) return {};
+std::map<std::uint64_t,District> districts(const town::Plan& plan) {
     // Count permanent plots first. Only the best candidates need a
     // detailed building plan. Avoid the starting neighbourhood.
     std::map<std::uint64_t,District> districts;
@@ -48,8 +42,55 @@ std::vector<Site> locateAll(const town::Plan& plan) {
         d.cell=c;
         ++d.count;
     }
+    return districts;
+}
+
+double terrainScore(const town::Plan& plan,District& d,Point at) {
+    auto& site=d.site;
+    const auto& land=plan.island();
+    const double h=land.ground(at);
+    double lo=h,hi=h,local=0.;
+    for (int j=0;j<12;++j) {
+        const Point dir(std::cos(j*.523599),std::sin(j*.523599));
+        for (double r:{185.,600.}) {
+            const double y=land.ground(at+dir*r);
+            if (y<2.) continue;
+            lo=std::min(lo,y);
+            hi=std::max(hi,y);
+            if (r<200.) local=std::max(local,std::abs(y-h));
+        }
+    }
+    site.centre=at;
+    site.relief=hi-lo;
+    return std::min(24,d.count)*2.+std::min(55.,site.relief)+std::min(18.,local)*2.5;
+}
+
+bool anchor(const town::Plan& plan,District& d) {
+    const auto plots=gen::planCell(plan,d.cell);
+    auto& site=d.site;
+    site.buildings=int(plots.size());
+    for (auto& p:plots) {
+        if (p.fuel || p.facility!=gen::Facility::None || p.walk.width<=0 ||
+            (p.type!=gen::BuildingType::Victorian && p.type!=gen::BuildingType::Villa)) continue;
+        const auto origin=grid::cellOrigin(d.cell)+Point(p.centre);
+        const Point f(p.forward),r(f.y,-f.x),c(p.footprint.centre());
+        site.centre=origin+r*c.x+f*c.y;
+        site.approach=origin+Point(p.walk.at(1.))+f*(p.walk.verge+2.);
+        return true;
+    }
+    return false;
+}
+}
+
+std::vector<Site> locateAll(const town::Plan& plan) {
+    if (!plan.frame().home() || plan.showcase()!=town::Showcase::None) return {};
+    std::vector<int> strips;
+    const auto& fields=plan.airfields();
+    for (int i=0;i<int(fields.size());++i)
+        if (fields[i].military) strips.push_back(i);
+    if (strips.size()<2) return {};
     std::vector<District> choices;
-    for (auto& [key,d]:districts) {
+    for (auto& [key,d]:districts(plan)) {
         if (d.count<8) continue;
         const auto at=grid::cellOrigin(d.cell)+grid::kCellSize*.5;
         auto& site=d.site;
@@ -69,22 +110,7 @@ std::vector<Site> locateAll(const town::Plan& plan) {
                 site.fields=da<db ? std::array{a,b} : std::array{b,a};
             }
         }
-        const auto& land=plan.island();
-        const double h=land.ground(at);
-        double lo=h,hi=h,local=0.;
-        for (int j=0;j<12;++j) {
-            const Point dir(std::cos(j*.523599),std::sin(j*.523599));
-            for (double r:{185.,600.}) {
-                const double y=land.ground(at+dir*r);
-                if (y<2.) continue;
-                lo=std::min(lo,y);
-                hi=std::max(hi,y);
-                if (r<200.) local=std::max(local,std::abs(y-h));
-            }
-        }
-        site.centre=at;
-        site.relief=hi-lo;
-        d.score=std::min(24,d.count)*2.+std::min(55.,site.relief)+std::min(18.,local)*2.5-penalty*.0045;
+        d.score=terrainScore(plan,d,at)-penalty*.0045;
         choices.push_back(d);
     }
     std::stable_sort(choices.begin(),choices.end(),[](auto& a,auto& b){ return a.score>b.score; });
@@ -115,16 +141,8 @@ std::vector<Site> locateAll(const town::Plan& plan) {
         if (!best) break;
         auto& d=*best;
         d.count=0;
-        const auto plots=gen::planCell(plan,d.cell);
-        auto& site=d.site;
-        site.buildings=int(plots.size());
-        for (auto& p:plots) {
-            if (p.fuel || p.facility!=gen::Facility::None || p.walk.width<=0 ||
-                (p.type!=gen::BuildingType::Victorian && p.type!=gen::BuildingType::Villa)) continue;
-            const auto origin=grid::cellOrigin(d.cell)+Point(p.centre);
-            const Point f(p.forward),r(f.y,-f.x),c(p.footprint.centre());
-            site.centre=origin+r*c.x+f*c.y;
-            site.approach=origin+Point(p.walk.at(1.))+f*(p.walk.verge+2.);
+        if (anchor(plan,d)) {
+            auto& site=d.site;
             // Shared runways always belong to the same team. Draw their
             // garrison once even if they service several engagements.
             if (!fronts.empty()) {
@@ -146,7 +164,6 @@ std::vector<Site> locateAll(const town::Plan& plan) {
             }
             site.opening=openings[fronts.size()];
             fronts.push_back(site);
-            break;
         }
       }
       if (fronts.size()==kFronts) break;
@@ -158,6 +175,67 @@ std::optional<Site> locate(const town::Plan& plan) {
     auto fronts=locateAll(plan);
     if (fronts.empty()) return std::nullopt;
     return fronts.front();
+}
+
+Site relocate(const town::Plan& plan,const std::vector<Site>& active,std::size_t index,int seed) {
+    const auto& old=active.at(index);
+    const auto gap=[&](Point p) {
+        double nearest=glm::distance(old.centre,p);
+        for (const auto& other:active) nearest=std::min(nearest,glm::distance(other.centre,p));
+        return nearest;
+    };
+    // Do the expensive plot and elevation work on the battle worker.
+    // Favour a well separated town, but allow a smaller village on a
+    // sparsely settled island. Rank anew for every engagement.
+    auto candidates=districts(plan);
+    for (bool sparse:{false,true}) {
+        std::vector<District*> ranked;
+        for (auto& [key,d]:candidates) {
+            if ((d.count<8)!=sparse) continue;
+            const auto at=grid::cellOrigin(d.cell)+grid::kCellSize*.5;
+            const auto distance=gap(at);
+            if (distance<950.) continue;
+            d.site=old;
+            const double variety=double(rng::hash(plan.seed(),seed,key)%10000)*.006;
+            const double range=std::max(glm::distance(at,old.aprons[0]),glm::distance(at,old.aprons[1]));
+            d.score=terrainScore(plan,d,at)+variety+std::min(distance,12000.)*.004
+                   -std::max(0.,range-30000.)*.003;
+            if (distance<6550.) d.score-=500.;
+            if (d.site.relief<10.) d.score-=100.;
+            ranked.push_back(&d);
+        }
+        std::stable_sort(ranked.begin(),ranked.end(),[](auto* a,auto* b){ return a->score>b->score; });
+        for (auto* d:ranked) {
+            if (anchor(plan,*d) && gap(d->site.centre)>600.) return d->site;
+        }
+    }
+
+    // No qualifying house remains. Try dry ground around the old town
+    // with a finite search even if the coast surrounds it on three sides.
+    Site site=old;
+    site.buildings=0;
+    site.relief=0.;
+    const auto phase=double(rng::hash(plan.seed(),seed)%360)*glm::radians(1.);
+    for (double range:{9000.,6200.,3800.,1800.,600.,300.,100.,40.}) {
+        for (int i=0;i<32;++i) {
+            const double a=phase+i*glm::radians(11.25);
+            const Point dir(std::cos(a),std::sin(a));
+            const Point at=old.centre+dir*range;
+            if (!plan.bounds().contains(grid::cellAt(at.x,at.y)) || gap(at)<.95*range ||
+                plan.onAirfield(at,40.) || plan.onHarbour(at,40.) || plan.nearRail(at,20.) ||
+                plan.waterReserved(at,30.) || plan.island().ground(at)<3.) continue;
+            site.centre=at;
+            site.approach=at-dir*15.;
+            return site;
+        }
+    }
+    // Isolated islands still have two land connections to the strips.
+    const auto& a=plan.airfields()[old.fields[0]];
+    const auto& b=plan.airfields()[old.fields[1]];
+    const auto& strip=gap(a.accessEnd())>gap(b.accessEnd()) ? a : b;
+    site.centre=strip.accessEnd();
+    site.approach=site.centre-strip.side*15.;
+    return site;
 }
 
 Point Site::project(Point p,const std::array<Point,2>& bases) const {

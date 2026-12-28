@@ -8,9 +8,7 @@
 #include "missions/director.hpp"
 
 #include <imgui.h>
-
 #include <glm/glm.hpp>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -21,8 +19,8 @@
 
 class MapView {
 public:
-    explicit MapView(const town::Plan& plan, std::vector<battle::Site> sites={})
-        : plan_(plan), sites_(std::move(sites)), worldHalf_(plan.bounds().mapHalf()), planHalf_(plan.bounds().half()),
+    explicit MapView(const town::Plan& plan)
+        : plan_(plan), worldHalf_(plan.bounds().mapHalf()), planHalf_(plan.bounds().half()),
           highways_(town::mapHighways(plan)) {
 
         for (std::size_t i = 0; i < highways_.size(); i += kBatch) {
@@ -57,7 +55,7 @@ public:
     }
 
     void draw(glm::dvec2 player, glm::vec2 facing, const std::vector<missions::Blip>& blips,
-              const std::vector<battle::MapUnit>& units) {
+              const std::vector<battle::MapUnit>& units,const std::vector<battle::Site>& sites) {
         if (!open_) return;
         ImGuiIO& io = ImGui::GetIO();
         const ImVec2 size = io.DisplaySize;
@@ -99,9 +97,9 @@ public:
                 mpp_ = city->radius * (io.KeyShift ? 5.2 : 2.2) / height;
             }
         }
-        if (!sites_.empty() && ImGui::IsKeyPressed(ImGuiKey_B,false)) {
-            centre_=sites_[nextFront_].centre;
-            nextFront_=(nextFront_+1)%sites_.size();
+        if (!sites.empty() && ImGui::IsKeyPressed(ImGuiKey_B,false)) {
+            centre_=sites[nextFront_%sites.size()].centre;
+            nextFront_=(nextFront_+1)%sites.size();
             mpp_=1500./height;
         }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
@@ -109,7 +107,7 @@ public:
             teleport_ = town::mapDestination(world(io.MousePos), plan_.bounds());
             const auto click=world(io.MousePos)+glm::dvec2(0.,mapkey::frontLift(mpp_)*mpp_);
             double nearest=23.*mpp_;
-            for (const auto& site:sites_) {
+            for (const auto& site:sites) {
                 const double distance=glm::distance(click,site.centre);
                 if (distance<=nearest) { nearest=distance; teleport_=site.approach; }
             }
@@ -203,7 +201,7 @@ public:
             dl->AddCircleFilled(p, radius + 1.5f, IM_COL32(23, 27, 35, 245));
             dl->AddCircleFilled(p, radius, mapkey::kCity);
         }
-        for (const auto& s:sites_) if (visible(screen(s.centre))) mapkey::front(dl,screen(s.centre),mpp_);
+        for (const auto& s:sites) if (visible(screen(s.centre))) mapkey::front(dl,screen(s.centre),mpp_);
         for (const auto& unit:units) {
             const auto p=screen(unit.at);
             if (visible(p)) mapkey::unit(dl,p,unit.kind,unit.side,mpp_);
@@ -217,10 +215,11 @@ public:
             if (!visible(p)) continue;
             hud::militaryMarker(dl, p, 8.5f);
         }
-        mapkey::draw(dl, size, mpp_, places, !harbours.empty(),!sites_.empty());
+        mapkey::draw(dl, size, mpp_, places, !harbours.empty(),!sites.empty());
     }
 
-    void mini(ImDrawList* dl, ImVec2 c, float r, glm::dvec2 player, float yaw, double range) {
+    void mini(ImDrawList* dl, ImVec2 c, float r, glm::dvec2 player, float yaw, double range,
+              const std::vector<battle::MapUnit>& units) {
         glm::dvec2 origin;
         double half;
         const MapTileImage* image = tiles_.minimap(plan_, player, range, origin, half);
@@ -299,6 +298,8 @@ public:
         }
         if (nearest > edge && nearest < kLandmarkRange)
             airportMarker(dl, screen(player + direction * (edge / nearest)), nearestLarge);
+        for (const auto& unit:units) if (unit.inRange(player,range))
+            mapkey::unit(dl,screen(unit.at),unit.kind,unit.side,range/r);
         if (pin_) {
             const auto delta = *pin_ - player;
             const double distance = glm::length(delta);
@@ -316,7 +317,6 @@ public:
 private:
     MapTiles tiles_;
     const town::Plan& plan_;
-    std::vector<battle::Site> sites_;
     std::size_t nextFront_=0;
     const double worldHalf_;
     const glm::dvec2 planHalf_;

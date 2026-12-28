@@ -194,7 +194,7 @@ void Field::update(Play& play,glm::dvec3 eye,float seconds) {
     if (view_.turn()) render(play,eye);
 }
 
-Point Field::soldierPosition(const Unit& u,Point p) const {
+Point Field::formation(const Unit& u,Point p) const {
     if (u.group==3) {
         const auto& a=plan_.airfields()[site_->fields[u.side-1]];
         const auto billet=gen::barracksOf(a)[(u.id-1)%2];
@@ -203,18 +203,30 @@ Point Field::soldierPosition(const Unit& u,Point p) const {
         const double angle=u.id*2.399963;
         p+=Point(std::cos(angle),std::sin(angle))*std::sqrt(double(u.id))*1.6;
     }
-    return clear(p,.6);
+    return p;
 }
 
 bool Field::mapUnits(Point player,std::vector<MapUnit>& out) {
     if (!site_) return true;
     if (!initialize()) return false;
+    // Most formations are outside the streamed blocks. Bound the same
+    // expanded footprints that clear() tests, including the widest truck.
+    Point lo(1.e20),hi(-1.e20);
+    for (const auto& b:walls_) if (!b.ruined) {
+        const auto size=b.size+radius(Kind::Truck);
+        const auto half=glm::abs(right(b.front))*size.x+glm::abs(b.front)*size.y;
+        lo=glm::min(lo,b.centre-half);
+        hi=glm::max(hi,b.centre+half);
+    }
     for (const auto& u:view_.units()) {
         auto p=site_->project(glm::mix(u.from,u.to,view_.fraction()),view_.bases());
         if (const auto* d=dugout(u.work)) p=crew_.map(*d,u);
-        else if (u.id) p=soldierPosition(u,p);
         else if (u.kind==Kind::Jet && !u.flying) p=site_->aprons[u.side-1];
-        else if (!u.flying) p=clear(p,radius(u.kind));
+        else if (!u.flying) {
+            if (u.id) p=formation(u,p);
+            if (p.x>=lo.x && p.x<=hi.x && p.y>=lo.y && p.y<=hi.y)
+                p=clear(p,u.id ? .6 : radius(u.kind));
+        }
         if (u.id || (!u.flying && u.kind!=Kind::Jet)) p=tracked(u.identity(site_->opening.seed),p);
         const MapUnit unit{p,u.kind,u.side};
         if (unit.inRange(player)) out.push_back(unit);

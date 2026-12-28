@@ -22,7 +22,7 @@ local B=require "battle"
 local Air=require "aircraft"
 local Drone=require "drones"
 local g=B.new(scenarioSeed)
-for i=1,openingTurns do B.step(g) end
+for i=1,openingTurns do if g.result then break end B.step(g) end
 function externalLoss(side,group,id)
     local team=g.teams[side]
     local u=team.units[group]

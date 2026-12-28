@@ -40,6 +40,8 @@ public:
     void inspection(bool troops) { inspection_=troops ? 1 : 2; }
 private:
     friend class Campaign;
+    bool retired_=false;
+    void retire(Play& play);
     Crew crew_;
     std::unordered_map<int,Dugout> dugouts_;
     std::unordered_set<int> surveyed_;
@@ -90,7 +92,7 @@ private:
     void settle(Play& play,const Completed* work);
     void advance(Play& play,double seconds);
     void render(Play& play,glm::dvec3 eye);
-    Point soldierPosition(const Unit& unit,Point p) const;
+    Point formation(const Unit& unit,Point p) const;
     Point clear(Point p,double radius) const;
     void showKit();
 };

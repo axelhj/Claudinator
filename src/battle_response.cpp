@@ -106,7 +106,7 @@ void Contact::respond(Play& play,float dt) {
                 play.particles_.impact(c.to,glm::vec3(dir));
             }
         }
-        rounds_.push_back({c.from,c.to,0,tank ? c.range/165. : .095,tank,b.id});
+        rounds_.push_back({c.from,c.to,0,tank ? c.range/165. : .095,tank,b.id,c.k});
     };
     shoot(warn,warning_,7.f,false,true);
     shoot(fire,rifle_,.75f,false,false);

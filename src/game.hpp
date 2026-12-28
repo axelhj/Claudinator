@@ -35,7 +35,7 @@ struct Game {
     LiftPanel lift;
     Game(const town::RegionFrame& frame, int threads, std::future<People> characters, bool profile)
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, true, profile), people(characters.get()), play(world.plan(), &people), missions(world.plan(), progressFile()),
-          map(world.plan(),battle.sites()) {}
+          map(world.plan()) {}
 
     void toggleMap(glm::dvec2 at, bool free) {
         const auto* tile = world.plan().metro().tile(town::layoutAt(at));
@@ -44,7 +44,7 @@ struct Game {
     }
     Game(const town::RegionFrame& frame, int threads, town::Showcase showcase)
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, showcase), people(seed),
-          play(world.plan(), &people), missions(world.plan(), {}), map(world.plan(),battle.sites()) {}
+          play(world.plan(), &people), missions(world.plan(), {}), map(world.plan()) {}
 
     void teleport(glm::dvec2 at, Camera& camera, bool free) {
         if (free) {
@@ -151,19 +151,20 @@ struct Game {
         if (base) blips.insert(blips.begin(), {base->gate(), hud::kAirbaseBlack, false, true});
         if (!free)
             if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
-        if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips, battle.mapUnits(here));
+        if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips, battle.mapUnits(here),battle.sites());
         const auto* district = world.plan().metro().tile(town::layoutAt(here));
         const float flyingRange = district ? 9000.0f : 5000.0f;
+        const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) {
+            map.mini(dl,c,r,here,cam.yaw,miniRange_,battle.miniUnits(here));
+        };
         if (free) {
             miniRange_ += (flyingRange - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
-            const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) { map.mini(dl, c, r, here, cam.yaw, miniRange_); };
             return hud::draw(cam, here, cam.pos.y, blips, missions.run(), missions.percent(), mini, miniRange_);
         }
         if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
                                                                                 
         const float want = play.flying() ? flyingRange : play.driving() ? (district ? 650.0f : 450.0f) : 200.0f;
         miniRange_ += (want - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
-        const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) { map.mini(dl, c, r, at(), cam.yaw, miniRange_); };
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent(), mini, miniRange_);
         hud::health(play.health(), play.deathFade());
         lift.draw(play);

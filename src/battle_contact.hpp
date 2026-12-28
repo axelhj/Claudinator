@@ -22,6 +22,7 @@ public:
     Contact& operator=(const Contact&)=delete;
 
     void begin();
+    void retire(int seed);
     void add(Person& soldier);
     bool ladderBusy(std::uint32_t key) const;
     void add(MilitaryDraw& unit);
@@ -52,6 +53,7 @@ private:
         double age,duration;
         bool shell;
         JPH::BodyID source;
+        Key shooter;
     };
     Body& sync(Key key,Shape shape,glm::dvec3 at,glm::vec3 up,float heading);
     void destroy(Body& body);

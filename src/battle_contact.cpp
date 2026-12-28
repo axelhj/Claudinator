@@ -19,6 +19,15 @@ void Contact::destroy(Body& b) {
     b.id=JPH::BodyID();
 }
 
+void Contact::retire(int seed) {
+    // The top two bits distinguish wrecks and parapets from live units.
+    const auto belongs=[&](Key k){return int((k>>16)&0x3fff)==seed;};
+    std::erase_if(losses_,belongs);
+    std::erase_if(health_,[&](const auto& entry){return belongs(entry.first);});
+    std::erase_if(rounds_,[&](const Round& r){return belongs(r.shooter);});
+    // finish() drops unseen bodies after the other fronts have registered.
+}
+
 void Contact::begin() {
     for (auto& [k,b]:bodies_) b.seen=false;
 }

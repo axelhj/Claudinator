@@ -3,6 +3,7 @@
 #include <glm/glm.hpp>
 
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <vector>
 
@@ -31,5 +32,8 @@ struct Site {
 inline constexpr int kFronts=5;
 std::vector<Site> locateAll(const town::Plan& plan);
 std::optional<Site> locate(const town::Plan& plan);
+// Keep the slot's two runways and team assignments. The caller supplies
+// the new Battle opening after the host has located its first engagement.
+Site relocate(const town::Plan& plan,const std::vector<Site>& active,std::size_t index,int seed);
 
 }

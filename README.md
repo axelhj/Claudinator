@@ -105,7 +105,10 @@ resume manual flight.
 
 [Battle](https://github.com/axelhj/battle/tree/c2e976bb0d687dbf7531219f709d65eb14bfda3c)
 runs both forces, including their aircraft and drones. Five independent battles
-open at different times across the home island. Orange and blue stripes on
+open at different times across the home island. When one ends, its troops and
+works clear out and a new battle starts in another district. Damage to the
+town remains. The minimap shows the same units as the large map within
+the current minimap radius. Orange and blue stripes on
 sleeves, chest panels and vehicles identify each side. A direct heavy bomb
 destroys the building it hits. Smaller strikes and near misses can start fires.
 

@@ -119,6 +119,19 @@ TEST_CASE("battle fronts use independent openings and preserve all five distant 
     CHECK_FALSE(edge.inRange({.01,0.}));
     const auto units=campaign.mapUnits({});
     MESSAGE("Map units across five fronts ",units.size());
+    const auto t=std::chrono::steady_clock::now();
+    for (int i=0;i<20;++i) campaign.mapUnits({1.+i,0.});
+    MESSAGE("Roster projection ms ",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count()/20.);
+    const auto& mini=campaign.miniUnits(fronts.front().centre);
+    REQUIRE(mini.size()==units.size());
+    for (std::size_t i=0;i<mini.size();++i) {
+        CHECK(mini[i].at==units[i].at);
+        CHECK(mini[i].side==units[i].side);
+        CHECK(mini[i].kind==units[i].kind);
+    }
+    const battle::MapUnit corner{{70.,80.},battle::Kind::Tank,2};
+    CHECK_FALSE(corner.inRange({},100.));
+    CHECK(corner.inRange({70.,-20.},100.));
     CHECK(units.size()>2000);
     for (int side : {1,2}) {
         for (auto kind : {battle::Kind::Infantry,battle::Kind::Tank,battle::Kind::Jet})
@@ -198,4 +211,55 @@ TEST_CASE("battle worker holds a completed strike until its turn reaches impact"
     drain();
     for (int i=0;i<10;++i) field.update(play,eye,0.f);
     CHECK(play.detonations().size()==1);
+}
+
+TEST_CASE("a finished engagement retires cleanly and launches a fresh seed in another town" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    auto sites=battle::locateAll(plan);
+    REQUIRE(sites.size()==5);
+    const auto old=sites.front();
+    sites[0].opening.warmup=100000; // Stop at Battle's actual result.
+    Play play(plan,nullptr);
+    battle::Campaign campaign(plan,sites);
+    campaign.stage(play,0.,true);
+    const auto at=glm::dvec3(old.centre.x,plan.island().ground(old.centre)+10.,old.centre.y);
+    // Pause cannot roll the campaign forward.
+    campaign.update(play,at,0.f,false);
+    CHECK(campaign.sites().size()==5);
+    const auto before=campaign.miniUnits(old.centre).size();
+    auto& contacts=play.forces();
+    const auto key=battle::key(old.opening.seed,1,1,1);
+    battle::Person target{battle::Kind::Infantry,at,0,1,0,false,key};
+    contacts.add(target);
+    contacts.hit(key,weapons::spec(weapons::Id::Machine),false);
+    REQUIRE(contacts.health(key)<1.f);
+    campaign.update(play,at,.01f,false);
+    REQUIRE(campaign.sites().size()==4);
+    CHECK(contacts.health(key)==1.f);
+    CHECK(contacts.takeLosses(old.opening.seed).empty());
+    CHECK(campaign.miniUnits(old.centre).size()<before);
+    for (const auto& live:campaign.sites()) CHECK(live.opening.seed!=old.opening.seed);
+    const auto start=std::chrono::steady_clock::now();
+    while (campaign.sites().size()<5 && std::chrono::steady_clock::now()-start<std::chrono::seconds(60)) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+        campaign.update(play,{300000.,0.,300000.},.01f,false);
+    }
+    REQUIRE(campaign.sites().size()==5);
+    const auto& fresh=campaign.sites().front();
+    MESSAGE("New seed ",fresh.opening.seed,", turn ",fresh.opening.contact,", moved ",glm::distance(old.centre,fresh.centre)," m");
+    CHECK(fresh.opening.seed>0);
+    CHECK(fresh.opening.seed<16384);
+    CHECK(fresh.fields==old.fields);
+    CHECK(fresh.staff==old.staff);
+    for (const auto& site:sites) {
+        CHECK(site.opening.seed!=fresh.opening.seed);
+        CHECK(glm::distance(fresh.centre,site.centre)>600.);
+    }
+    for (std::size_t i=1;i<sites.size();++i)
+        CHECK(campaign.sites()[i].opening.seed==sites[i].opening.seed);
+    REQUIRE(campaign.first().site()->opening.seed==fresh.opening.seed);
+    const auto& mini=campaign.miniUnits(fresh.centre);
+    CHECK(std::any_of(mini.begin(),mini.end(),[&](const auto& u){return u.inRange(fresh.centre,1500.);}));
+    campaign.update(play,{fresh.centre.x,0.,fresh.centre.y},.05f,false);
+    CHECK_FALSE(campaign.first().soldiers().empty());
 }

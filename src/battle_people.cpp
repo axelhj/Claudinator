@@ -21,7 +21,7 @@ void Field::soldier(const Unit& u,Point p,float heading,bool moving,Play& play) 
         return;
     }
     const auto was=paths_.find(k);
-    const auto goal=soldierPosition(u,p);
+    const auto goal=clear(formation(u,p),.6);
     const auto last=was==paths_.end() ? goal : was->second.at;
     p=route(k,goal,.52);
     if (blocked(p,p,.52) || plan_.island().reservesWater(p,.4)) return;
@@ -85,7 +85,7 @@ void Field::remember(const Turn& next) {
         const Key k=u.identity(s.opening.seed);
         auto p=s.project(glm::mix(u.from,u.to,view_.fraction()),view_.bases());
         if (const auto* d=dugout(u.work)) p=crew_.map(*d,u);
-        else p=u.id ? soldierPosition(u,p) : clear(p,radius(u.kind));
+        else p=u.id ? clear(formation(u,p),.6) : clear(p,radius(u.kind));
         p=tracked(k,p);
         const auto& land=plan_.island();
         if (!u.id && !alive) {
