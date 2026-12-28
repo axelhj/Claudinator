@@ -92,6 +92,27 @@ inline View settlementView(View v, const town::Plan& plan) {
         v.target={float(target.x),y,float(target.y)};
         return v;
     };
+    if (name=="costa-shore") {
+        // Follow the warm coast from a real city to the waterline. The
+        // regular beach and pier views are on the cooler side of the sea.
+        const auto out=land.beachDir();
+        const glm::dvec2 side(out.y,-out.x);
+        for (const auto& city:plan.metro().metros()) {
+            if (town::mediterraneanSun(plan,city.centre)<.95f) continue;
+            const auto from=city.centre;
+            double hi=0.;
+            while (hi<120000. && land.ground(from+out*hi)>=0.) hi+=180.;
+            if (hi<=0. || hi>=120000.) continue;
+            double lo=hi-180.;
+            for (int i=0;i<16;++i) {
+                const double t=.5*(lo+hi);
+                if (land.ground(from+out*t)<0.) hi=t; else lo=t;
+            }
+            const auto eye=from+out*(hi+23.), target=from+out*(hi+3.)+side*35.;
+            if (land.ground(eye)>-1.) continue;
+            return frame(eye,target,float(9.-land.ground(eye)),float(.4-land.ground(target)));
+        }
+    }
     if (name=="costa-capital" || name=="costa-village" || name=="costa-business") {
         for (const auto& city : plan.metro().metros()) {
             if (city.population<1000000 || town::mediterraneanSun(plan,city.centre)<.95f) continue;

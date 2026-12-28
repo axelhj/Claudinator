@@ -159,7 +159,7 @@ void main() {
                                                                                  
                                                                                            
     float grazing = 1.0 - smoothstep(0.02, 0.28, v.y);
-    vec3 reflectionNormal = normalize(mix(n, vec3(0.0, 1.0, 0.0), (.40 + .55 * smoothstep(.35, 3.5, footprint)) * grazing));
+    vec3 reflectionNormal = normalize(mix(n, vec3(0.0, 1.0, 0.0), (.36 + .42 * smoothstep(.35, 4.5, footprint)) * grazing));
     float cosView = clamp(dot(reflectionNormal, v), 0.0, 1.0);
     vec3 r = reflect(-v, reflectionNormal);
     float skyVisibility = mix(smoothstep(-0.15, 0.08, r.y), 1.0, grazing);
@@ -199,16 +199,21 @@ void main() {
 
     // Break the shore wash into irregular tongues and bubble rafts.
     float froth = anchoredNoise(local - vec2(.53, .25) * uTime + .48 * s, 2, 5);
-    float phase = depth * 1.32 + uTime * .18 + .73 * current + .28 * froth;
+    // Keep the front attached to the coast while wind and smaller breakers
+    // disrupt the bathymetric contours, especially on straight beaches.
+    float phase = depth * 1.19 + uTime * .18 + .76 * current + .43 * froth
+                + .19 * (grain - .5) + .09 * compression;
     float crest = abs(fract(phase-.45)-.5);
-    float surf = (1. - smoothstep(.04, .20 + blur, crest)) * (1. - smoothstep(.45, 2.3, depth));
+    float surf = (1. - smoothstep(.026, .174 + blur, crest)) * (1. - smoothstep(.45, 2.3, depth));
     surf *= (1. - smoothstep(.08, .24, blur)) * smoothstep(.14, .58, froth);
     float specks = mix(anchoredNoise(local + .12 * s - uTime * vec2(.21, .08), 14, 1), .5,
                        smoothstep(.02, .10, footprint));
     float lace = .44 * grain + .28 * froth + .28 * specks;
     float breakers = smoothstep(.42, .73, compression + .48 * (lace - .5) + .11 * uWeather.y);
-    float bubbles = smoothstep(.34, .61, lace + .15 * (specks - .5));
-    float foam = max(.74 * rim * smoothstep(.18, .62, lace),
+    float bubbles = smoothstep(.36, .65, lace + .27 * (specks - .5));
+    float spray = 1. - smoothstep(.11,.47,footprint);
+    bubbles *= mix(1.,.52+.48*smoothstep(.22,.74,fine),spray);
+    float foam = max(.62 * rim * smoothstep(.22, .61, lace),
                      bubbles * max(.84 * surf, .56 * breakers));
     foam *= 1. - smoothstep(.7, 3.2, footprint);
     if (uWakeCount > 0) foam = max(foam, wakeFoam(vWorldPos.xz, footprint) * smoothstep(0.2, 0.62, grain));
@@ -226,7 +231,11 @@ void main() {
     vec3 surface = nightLight(mix(color, fogRadiance(-v, dist), fog));
     vec4 foreground = foregroundAlpha(ivec2(gl_FragCoord.xy), gl_FragCoord.z);
 
-    vec3 opacity = 1.0 - (1.0 - fog) * through;
+    // Let the last few centimetres of wash drain into the sand. A hard
+    // opaque foam edge would outline each triangle of the shallow seabed.
+    float wash = smoothstep(0., .022 + .066*froth + .024*grain, depth);
+    surface *= wash;
+    vec3 opacity = wash * (1.0 - (1.0 - fog) * through);
 #ifdef OCEAN_SINGLE_OUTPUT
     float coverage = dot(opacity, vec3(.2126, .7152, .0722));
     oColor = vec4(surface * (1.0 - foreground.a) + foreground.rgb * coverage, coverage);
