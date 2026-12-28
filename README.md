@@ -41,7 +41,28 @@ On foot, press **1** for knife or bare hands, **2** for pistols,
 **3** for automatic weapons and shotguns, or **4** for the rocket launcher,
 flamethrower and minigun. Press the same key again to cycle through
 equipment you own. **5–8** select cameras. Gunfire, flames and rockets
-can destroy aircraft parked in hangars.
+can destroy aircraft parked in hangars. Caches supply 600 rounds for each
+ordinary firearm and 3,000 for each military weapon. Carrying military
+ammunition adds a field pack.
+
+At a military airfield, fly the fighter or the attack helicopter. Hold the
+**left mouse button** or **Z** for the cannon and the **right mouse button**
+or **X** for powered missiles. Both have unlimited ammunition. The cockpit
+sight follows the nose. Allow for the cannon rounds dropping and slowing
+over distance.
+
+Fire can jump between trees. In summer, watch for embers creeping along
+the ground after the trunks have burnt. Burning rooms light up windows,
+then vent smoke and flames after about a minute. A house may lose its
+roof after two hours of simulation time. A direct explosion can leave
+the foundation and rubble. Damage lasts for the current game session.
+
+For repeatable captures use seed 42 with `--view fire-before`, `fire-room`,
+`fire-vent`, `fire-collapse` or `fire-rubble`. Use `fire-char` for a house
+that burnt out, `fire-office` for a local floor fire, and `fire-grove` or
+`fire-snag` for a woodland fire. Use `--view attack-heli --play --act watch`
+for the helicopter on its pad, or `--view bunks --play --act enter` to see
+inside a remote barracks.
 
 Motorcycles steer directly at low speed and lean into turns as speed rises
 through 20 km/h. For a wheelie, start upright on level ground at 20 km/h or
@@ -54,7 +75,9 @@ On seed 42, use `--view archipelago` for the chain of inhabited islands,
 `--view island-quay` for the waterfront or `--view island-marina` for the
 boat berths. Follow the offshore groups with `--view island-chain`,
 `--view island-homestead` and `--view island-pier`. Walk down a jetty and
-press **E** beside the boat to take it out. Use `--view pine-floor` for moss
+press **E** beside the boat to take it out. See `--view island-cliffs`,
+`island-concrete` and `island-boathouse` for cliff coasts and sheltered
+landings. Use `--view pine-floor` for moss
 or `--view leaf-floor --tree-season autumn` for woodland litter. The
 `heath` and `scrub` views show shrub groups at two distances.
 

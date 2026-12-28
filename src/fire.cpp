@@ -32,7 +32,7 @@ void windows(Building& b,const gen::Placement& p) {
         if (glm::length(glm::cross(a-v.pos,c-v.pos))<.09f) continue;
         panes.push_back({mid,v.normal,d});
     }
-    std::sort(panes.begin(),panes.end(),[](auto& a,auto& c){ return a.size<c.size; });
+    std::sort(panes.begin(),panes.end(),[](auto& a,auto& c){ return a.distance<c.distance; });
     for (const auto& pane:panes) {
         if (std::none_of(b.vents.begin(),b.vents.end(),[&](auto& other) {
                 return glm::distance(other.centre,pane.centre)<1.4f;
@@ -105,12 +105,12 @@ void Building::sources(std::vector<fx::Source>& out,double now) const {
         if (n>=6 || out.size()>=26) break;
         if (!view.affected(pane.centre)) continue;
         const auto dir=rotate(front,pane.normal);
-        const float intensity=.9f+.1f*std::sin(float(now)*3.f+pane.size);
+        const float intensity=.9f+.1f*std::sin(float(now)*3.f+pane.distance);
         out.push_back({world(pane.centre+pane.normal*(open ? .32f : -.58f)),
                        dir*(open ? 2.8f : 0.f),open ? 1.f : 0.f,open ? intensity : .29f});
         ++n;
     }
-    if (!n && !view.house) out.push_back({world(view.hit),{},open ? .85f : 0.f,open ? .9f : .22f});
+    if (!n && !view.house && open && out.size()<26) out.push_back({world(view.hit),{},.85f,.9f});
 }
 
 glm::dvec3 Tree::at() const { return offset(cell)+glm::dvec3(trunk.base); }
@@ -262,7 +262,8 @@ void Scene::spread(const Ember& e,double radius,bool creep) {
     });
 }
 
-void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vector<fx::Source>& out) {
+void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vector<fx::Source>& out,
+                   const terrain::Island* ground) {
     now_+=dt;
     for (auto& b:buildings_) {
         const bool visible=glm::distance(focus,b.world(b.view.hit))<420.;
@@ -303,7 +304,14 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
             const double d=std::min(3.,(age-75.)/35.);
             for (int j=0;j<3;++j) {
                 const double angle=.49*at.x+2.0944*j+.09*std::sin(age*.36+j);
-                out.push_back({at+glm::dvec3(d*std::sin(angle),.05,d*std::cos(angle)),{},.18f,.34f});
+                auto patch=at+glm::dvec3(d*std::sin(angle),.05,d*std::cos(angle));
+                if (ground) {
+                    const glm::dvec2 xz(patch.x,patch.z);
+                    patch.y=ground->ground(xz)+.05;
+                    if (patch.y<=.05 || std::abs(patch.y-at.y)>d+.5 ||
+                        ground->inlandWaterLevel(xz).value_or(0.)>patch.y) continue;
+                }
+                out.push_back({patch,{},.18f,.34f});
             }
         }
     }

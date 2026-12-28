@@ -70,8 +70,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     TicketMenu tickets;
     const bool ticketAct = opt.act == "tickets" || opt.act == "travel";
     MapScript mapScript;
-    bool mapLoading = false;
-    bool sceneVisible = showImmediately, playing = opt.play, travelled = false;
+    bool mapLoading = false, sceneVisible = showImmediately, playing = opt.play, travelled = false;
     if (playing && ticketAct && game->mainStation() >= 0) game->arrive(game->mainStation(), camera);
     else if (street) {
         float yaw = camera.yaw;
@@ -118,7 +117,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     for (long frame = 0; running && frame != opt.frames; frame += sceneVisible) {
         const auto workStarted = std::chrono::steady_clock::now();
         World& world = game->world;
-        Play& play = game->play; play.fires().summer=opt.treeLook.season==gen::TreeSeason::Summer;
+        Play& play = game->play;
+        play.fires().summer=opt.treeLook.season==gen::TreeSeason::Summer;
         glm::vec2 mouseDelta{0.0f};
         std::optional<TicketDestination> destination;
         SDL_Event event;

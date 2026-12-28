@@ -66,8 +66,11 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast) {
                 const auto d=hit-box.centre;
                 const auto f=box.forward;
                 const glm::vec3 local(d.x*f.y-d.z*f.x,d.y,d.x*f.x+d.z*f.y);
-                if (glm::length(glm::max(glm::abs(local)-box.half,glm::vec3(0.f)))>radius) continue;
-                fires_.light(p,c,point,blast);
+                const auto outside=local-glm::clamp(local,-box.half,box.half);
+                if (glm::length(outside)>radius) continue;
+                const glm::dvec3 excess(f.y*outside.x+f.x*outside.z,outside.y,
+                                        f.y*outside.z-f.x*outside.x);
+                fires_.light(p,c,point-excess,blast);
                 break;
             }
         };
@@ -87,7 +90,7 @@ void Play::updateFires(std::vector<fx::Source>& sources,float dt) {
         nextHeat_=fires_.seconds()+.5;
         for (const auto& s:sources) if (s.fire>.52f) igniteNear(s.at,1.35f);
     }
-    fires_.update(dt,focus_,particles_,sources);
+    fires_.update(dt,focus_,particles_,sources,&plan_.island());
     if (fireRevision_!=fires_.revision()) {
         fireRevision_=fires_.revision();
         for (auto& [id,cell]:cells_) if (cell.loaded) applyRuins(cell);
@@ -101,10 +104,10 @@ void Play::updateFires(std::vector<fx::Source>& sources,float dt) {
 void Play::stageFire(double elapsed,glm::dvec3 focus) {
     std::vector<fx::Source> sources;
     const auto warm=std::min(3.,elapsed);
-    fires_.update(elapsed-warm,focus,particles_,sources);
+    fires_.update(elapsed-warm,focus,particles_,sources,&plan_.island());
     for (int i=0;i<int(warm*60.);++i) {
         sources.clear();
-        fires_.update(1./60.,focus,particles_,sources);
+        fires_.update(1./60.,focus,particles_,sources,&plan_.island());
         particles_.update(sources,kWind,1.f/60.f);
     }
 }

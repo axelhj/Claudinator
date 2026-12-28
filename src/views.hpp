@@ -14,6 +14,7 @@ namespace views {
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
+    {"fire-before",{},{}}, {"fire-room",{},{}}, {"fire-vent",{},{}}, {"fire-collapse",{},{}}, {"fire-rubble",{},{}}, {"fire-char",{},{}}, {"fire-office",{},{}},
     {"town-hall", {}, {}, 74.f}, {"warehouse-inside", {}, {}, 74.f}, {"workshop", {}, {}, 74.f}, {"remote-barracks", {}, {}, 58.f}, {"bunks", {}, {}, 76.f}, {"news-studio", {}, {}, 74.f},
     {"auto-front",{}, {},42.f}, {"auto-tail",{}, {},42.f}, {"auto-classic",{}, {},42.f},
     {"office-shared", {}, {}, 78.f}, {"office-open", {}, {}, 78.f}, {"lift-lobby", {}, {}, 78.f}, {"house-stairs",{-1612.f,1.7f,-823.f},{},70.f},
@@ -26,8 +27,7 @@ constexpr View kViews[] = {
     {"costa-garden",{}, {},68.f}, {"costa-paseo",{}, {},66.f}, {"costa-avenue",{}, {},68.f},
     {"costa",{}, {},65.f}, {"costa-street",{}, {},70.f}, {"costa-wide",{}, {},64.f},
     {"costa-business",{}, {},56.f}, {"costa-capital",{}, {},56.f}, {"costa-village",{}, {},58.f},
-    {"landmark-range",{}, {},27.f},
-    {"estate",{}, {},58.f}, {"grand-estate",{}, {},58.f}, {"grand-hall",{}, {},72.f}, {"landmark",{}, {},65.f},
+    {"landmark-range",{}, {},27.f}, {"estate",{}, {},58.f}, {"grand-estate",{}, {},58.f}, {"grand-hall",{}, {},72.f}, {"landmark",{}, {},65.f},
     {"driveways",{-2547.f,9.f,-712.f},{-2562.f,.4f,-710.f},59.f},
     {"driveway-pavers",{-2026.f,5.6f,2595.f},{-2037.f,.7f,2589.f},57.f},
     {"front-walk",{}, {},63.f}, {"loading-yard",{}, {},63.f}, {"outer-suburb",{}, {},61.f},
@@ -136,7 +136,7 @@ constexpr View kViews[] = {
     {"farm-track", {-1470.0f, 1.8f, -450.0f}, {-1380.0f, 0.4f, -310.0f}},
     {"crop-rows", {-1470.0f, 1.7f, -450.0f}, {-1380.0f, 0.7f, -310.0f}, 62.0f},
     {"farm", {-1470.0f, 45.0f, -450.0f}, {-1380.0f, 0.0f, -310.0f}},                              
-    {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},                                          
+    {"fire-grove",{},{}}, {"fire-snag",{},{}}, {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},
     {"sports-pitch",{}, {},65.f}, {"grass-park",{}, {},65.f}, {"grass-dense", {-700.0f, 1.72f, -560.0f}, {-680.0f, 0.4f, -580.0f}},
     {"heath", {-39296.f,5.5f,-4224.f}, {-39254.f,1.f,-4213.f}, 60.f},
     {"scrub", {-39214.f,2.1f,-4204.f}, {-39195.f,.9f,-4190.f}, 52.f},

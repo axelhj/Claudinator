@@ -1,0 +1,95 @@
+#pragma once
+
+#include "game.hpp"
+#include "views.hpp"
+
+namespace views {
+
+inline View groveView(View view,const town::Plan& plan,Game* stage) {
+    const auto cell=grid::cellAt(-48127.1,-5244.);
+    auto data=gen::cellColliders(plan,cell);
+    if (data.trees.empty()) return view;
+    fire::Tree tree{};
+    glm::dvec3 eye{};
+    double best=-1.e6;
+    const auto origin=grid::cellOrigin(cell);
+    for (const auto& candidate:data.trees) {
+        const fire::Tree root{cell,candidate};
+        const auto at=root.at();
+        const double range=std::clamp(candidate.tip()*1.34,12.,24.);
+        for (int i=0;i<8;++i) {
+            const auto back=glm::dvec3(std::sin(i*.7854),0,std::cos(i*.7854));
+            const auto camera=at+back*range;
+            const auto local=glm::dvec2(camera.x,camera.z)-origin;
+            if (std::min({local.x,local.y,256.-local.x,256.-local.y})<13.) continue;
+            const double ground=plan.island().ground({camera.x,camera.z});
+            double score=-std::abs(ground-at.y)-.45*std::abs(12.-candidate.tip());
+            for (const auto& other:data.trees) {
+                if (other.base==candidate.base) continue;
+                auto delta=glm::dvec3(other.base-candidate.base);
+                if (glm::length(delta)<candidate.crown+other.crown+2.) score+=5.;
+                delta.y=0.;
+                const auto t=glm::dot(delta,back);
+                const double r=glm::length(delta-back*glm::clamp(t,0.,range));
+                if (t>1. && r<other.crown*1.93+1.5) score-=95.;
+                if (glm::length(delta-back*range)<std::max(7.,2.2*other.crown)) score-=500.;
+            }
+            if (score>best) {
+                tree=root;
+                eye=camera;
+                best=score;
+            }
+        }
+    }
+    if (best<=-1.e6) return view;
+    const auto at=tree.at();
+    view.pos={float(eye.x),4.6f,float(eye.z)};
+    view.target={float(at.x),tree.trunk.tip()*.4f,float(at.z)};
+    if (stage) {
+        auto& fires=stage->play.fires();
+        fires.load(cell,std::move(data.trees));
+        fires.light(tree);
+        stage->play.stageFire(std::string_view(view.name)=="fire-grove" ? 16. : 97.,at);
+        stage->world.applyDamage(fires.takeUpdates());
+    }
+    return view;
+}
+
+// Choose real, enterable buildings. All stages except the failed burn use
+// exactly the same corner and camera, and follow the normal damage path.
+inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
+    const std::string_view name=v.name;
+    if (name=="fire-grove" || name=="fire-snag") return groveView(v,plan,stage);
+    const bool office=name=="fire-office",failed=name=="fire-char";
+    for (auto& plot:plan.plots()) {
+        if (office ? plot.zone!=grid::Zone::Office : plot.zone!=grid::Zone::Residential) continue;
+        const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+        for (auto& p:gen::planCell(plan,cell)) {
+            if (p.type!=(office ? gen::BuildingType::Office : gen::BuildingType::Victorian) || p.fuel) continue;
+            const auto context=gen::interiorPlan(p,grid::cellOrigin(cell));
+            if (!context || context->floors.size()<(office ? 4u : 2u)) continue;
+            const auto& face=context->floors[office ? 1 : 0];
+            const auto at=context->world({face.bounds.min.x+2.6f,face.base+1.6f,face.bounds.max.y});
+            const auto burn=fire::ignite(p,cell,at,0.);
+            if (burn.vents.size()<4 || (!office && (failed ? burn.catches : !burn.falls))) continue;
+            const auto pose=[&](glm::vec3 local) {
+                const auto a=context->world(local);
+                return glm::vec3(a.x,a.y-plan.island().ground({a.x,a.z}),a.z);
+            };
+            const auto& f=face.bounds;
+            v.pos=pose({f.centre().x-6.f,office ? 10.f : 5.2f,f.max.y+(office ? 21.f : 14.f)});
+            v.target=pose({f.centre().x,office ? 7.f : 3.2f,f.max.y-2.2f});
+            if (stage && name!="fire-before" && !stage->play.fires().state(cell,p.seed)) {
+                auto& fires=stage->play.fires();
+                fires.light(p,cell,at,name=="fire-rubble");
+                const double elapsed=name=="fire-room" ? 22. : name=="fire-collapse" ? 7201. :
+                                     failed ? 185. : 74.;
+                stage->play.stageFire(elapsed,at);
+                stage->world.applyDamage(fires.takeUpdates());
+            }
+            return v;
+        }
+    }
+    return v;
+}
+}

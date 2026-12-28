@@ -2,6 +2,7 @@
 #include "png.hpp"
 #include "flyover.hpp"
 #include "game.hpp"
+#include "fire_view.hpp"
 #include "gen/airfield.hpp"
 #include "terrain_outer.hpp"
 #include "missions/generate.hpp"
@@ -91,6 +92,7 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 }
 inline views::View regionalView(const Game& game, const views::View& view) {
     const std::string_view name = view.name;
+    if (name.starts_with("fire-")) return views::fireView(view,game.world.plan());
     if (views::workplaceView(name)) return views::workplaceEntrance(view, game.world.plan());
     if (name == "base-equipment" && !game.play.weaponTables().empty())
         return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
@@ -289,7 +291,8 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     camera = Camera{};
     camera.ground = &island;
     camera.travelHalf = game.world.plan().bounds().half();
-    views::placeView(camera, regionalView(game, view), island);
+    const bool burn=std::string_view(view.name).starts_with("fire-");
+    views::placeView(camera,burn ? views::fireView(view,game.world.plan(),&game) : regionalView(game,view),island);
 }
 inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup, town::Showcase showcase, float drawDistanceScale) {
     const auto started = std::chrono::steady_clock::now();

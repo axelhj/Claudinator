@@ -233,7 +233,8 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
     r.setHiddenCars(g.play.hiddenCars());
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});
-    r.setParticles(playing || g.play.fires().revision() ? g.play.particles() : std::vector<fx::Particle>{});
+    const bool showFire=g.play.fires().revision() || !g.play.fires().embers().empty();
+    r.setParticles(playing || showFire ? g.play.particles() : std::vector<fx::Particle>{});
     std::vector<phys::FenceDraw> panels;
     std::vector<phys::FenceHole> holes;
     if (playing) g.play.fences(panels, holes);

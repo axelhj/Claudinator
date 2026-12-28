@@ -10,7 +10,7 @@ namespace fire {
 
 struct Pane {
     glm::vec3 centre, normal;
-    float size=0;
+    float distance=0;
 };
 
 struct Building {
@@ -55,7 +55,8 @@ public:
     void unload(grid::CellCoord c);
     void heat(glm::dvec3 at, double radius);
     void flame(glm::dvec3 start,glm::dvec3 end,double reach=.8);
-    void update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vector<fx::Source>& out);
+    void update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vector<fx::Source>& out,
+                const terrain::Island* ground=nullptr);
     std::vector<Snapshot> takeUpdates();
     const auto& active() const { return buildings_; }
     const auto& embers() const { return embers_; }
