@@ -257,7 +257,7 @@ private:
     std::uint64_t fireRevision_=0;
     void advanceFireScene(double dt,glm::dvec3 focus,std::vector<fx::Source>& sources);
     void updateFires(float dt, bool spectator=false);
-    void igniteNear(glm::dvec3 point, float radius, bool blast = false);
+    void igniteNear(glm::dvec3 point, float radius, bool blast = false, bool direct = false);
     void closeInterior();
     void rebuildInterior(int floor);
     bool openInterior(glm::vec2 input);

@@ -78,7 +78,7 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
     }
     b.catches=s.house && rng::hash(p.seed,0xF1AE)%10<7;
     b.falls=b.catches && rng::hash(p.seed,0xB34A)%3!=0;
-    if (s.house) { s.bottom=-20; b.nextFloor=s.top=200; }
+    if (s.house) b.nextFloor=200;
     b.extent=s.house ? 200.f : 11.f;
     s.radius=2.8f;
     if (findWindows) windows(b,p);
@@ -94,7 +94,11 @@ bool Building::advance(double now) {
     else if (age>=60.) view.stage=Stage::Vented;
     else if (age>=35.) view.stage=Stage::Spread;
     else if (age>=15.) view.stage=Stage::Room;
-    if (age>=35.) { view.top=nextFloor; view.radius=extent; }
+    if (age>=35.) {
+        if (view.house) view.bottom=-20;
+        view.top=nextFloor;
+        view.radius=extent;
+    }
     else if (age>=15.) view.radius=6.5f;
     return previous!=view.stage;
 }
@@ -104,7 +108,7 @@ void Building::sources(std::vector<fx::Source>& out,double now) const {
     if (view.house && out.size()<26) out.push_back({world(view.hit),{},.64f,.95f});
     unsigned n=0;
     for (const auto& pane:vents) {
-        if (n>=6 || out.size()>=26) break;
+        if (n>=(slot ? 2u : 6u) || out.size()>=26) break;
         if (!view.affected(pane.centre)) continue;
         const auto dir=rotate(front,pane.normal);
         const float intensity=.9f+.1f*std::sin(float(now)*3.f+pane.distance);
@@ -144,20 +148,41 @@ std::vector<Snapshot> Scene::takeUpdates() {
 void Scene::publish(const Building& b) {
     ++revision_;
     auto& cell=edit(b.cell);
-    auto view=b.view;
-    if (view.stage>=Stage::Vented && !view.ruined())
-        for (auto& pane:b.vents) if (view.affected(pane.centre))
-            view.broken.push_back(pane.centre-pane.normal*.03f);
-    for (auto& s:cell.buildings)
-        if (s.seed==view.seed) { s=std::move(view); return; }
-    cell.buildings.push_back(std::move(view));
+    const auto& view=b.view;
+    auto it=std::find_if(cell.buildings.begin(),cell.buildings.end(),[&](const auto& old) {
+        return old.seed==view.seed;
+    });
+    if (it==cell.buildings.end()) it=cell.buildings.insert(it,view);
+    else if (view.ruined()) *it=view;
+    else if (!b.slot) static_cast<BurnArea&>(*it)=view;
+    else if (b.slot>it->extra.size()) it->extra.push_back(view);
+    else it->extra[b.slot-1]=view;
+    if (view.stage<Stage::Vented || view.ruined()) return;
+    for (const auto& pane:b.vents) if (view.affected(pane.centre)) {
+        const auto glass=pane.centre-pane.normal*.03f;
+        if (it->broken.size()>=gen::kMaxBrokenPanes) break;
+        if (std::find(it->broken.begin(),it->broken.end(),glass)==it->broken.end()) it->broken.push_back(glass);
+    }
 }
 
 void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool explosive) {
     if (p.fuel) return;
     const auto* s=state(c,p.seed);
-    if (s && (!explosive || !s->house || s->ruined())) return;
+    if (s && (s->ruined() || (explosive && !s->house))) return;
+    if (s && !explosive) {
+        // A stream casts several rays per frame. Merge repeated hits before
+        // generating any geometry, including after the fire has spread.
+        const auto local=rotate({-p.forward.x,p.forward.y},glm::vec3(hit-offset(c))-
+                                glm::vec3(p.centre.x,p.base,p.centre.y));
+        const auto same=[&](const BurnArea& a){ return glm::distance(a.hit,local)<2.1f; };
+        if (same(*s) || std::any_of(s->extra.begin(),s->extra.end(),same)) return;
+        if (const auto* a=s->area(local); a && a->stage==Stage::Scorched) return;
+    }
     auto b=ignite(p,c,hit,now_);
+    if (s && !explosive) {
+        b.slot=s->extra.size()+1;
+        b.bottleDelay=0.; // Only one gas bottle and one structural clock per shed.
+    }
     if (explosive && b.view.house) {
         b.view.stage=Stage::Rubble;
         std::erase_if(buildings_,[&](const auto& a){ return a.cell==c && a.view.seed==p.seed; });
@@ -168,7 +193,7 @@ void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool 
 
 bool Scene::shatter(gen::InteriorPlan& plan,grid::CellCoord c) const {
     const auto* s=state(c,plan.seed);
-    if (!s || s->stage<Stage::Vented || s->ruined()) return false;
+    if (!s || s->broken.empty() || s->ruined()) return false;
     const auto count=plan.broken.size();
     for (auto opening:s->broken) plan.breakWindow(plan.world(opening));
     return plan.broken.size()!=count;
@@ -270,6 +295,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
                    const terrain::Island* ground) {
     now_+=dt;
     for (auto& b:buildings_) {
+        if (b.slot && state(b.cell,b.view.seed)->ruined()) { b.view.stage=Stage::Rubble; continue; }
         const bool visible=glm::distance(focus,b.world(b.view.hit))<420.;
         if (b.advance(now_)) {
             if (b.view.stage==Stage::Rubble) bottleBlasts_.push_back(b.world(b.bottle));

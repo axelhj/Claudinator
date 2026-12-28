@@ -14,20 +14,35 @@ namespace fire {
 
 enum class Stage : std::uint8_t { Ignition, Room, Spread, Vented, Scorched, Collapsed, Rubble };
 
-struct Structure {
-    std::uint64_t seed{};
+struct BurnArea {
     Stage stage=Stage::Ignition;
     glm::vec3 hit{}; // local to the building
     float bottom=0, top=0, radius=0;
-    int floors=1;
-    bool house=false;
-    std::vector<glm::vec3> broken{};
-    bool ruined() const { return stage==Stage::Collapsed || stage==Stage::Rubble; }
-    bool burning() const { return stage<=Stage::Vented; }
-    bool affected(glm::vec3 local) const {
+    bool covers(glm::vec3 local) const {
         return local.y>=bottom-.04f && local.y<=top+.04f &&
                glm::distance(glm::vec2(local.x,local.z),glm::vec2(hit.x,hit.z))<=radius;
     }
+};
+
+// The first ignition owns the structure. New hits only add local damage,
+// preserving the other rooms' timers, broken glass and scorch marks.
+struct Structure : BurnArea {
+    std::uint64_t seed{};
+    int floors=1;
+    bool house=false;
+    std::vector<glm::vec3> broken{};
+    std::vector<BurnArea> extra;
+    bool ruined() const { return stage==Stage::Collapsed || stage==Stage::Rubble; }
+    bool burning() const {
+        return stage<=Stage::Vented || std::any_of(extra.begin(),extra.end(),
+            [](const auto& a){return a.stage<=Stage::Vented;});
+    }
+    const BurnArea* area(glm::vec3 local) const {
+        const BurnArea* result=covers(local) ? this : nullptr;
+        for (const auto& a:extra) if (a.covers(local) && (!result || a.stage>result->stage)) result=&a;
+        return result;
+    }
+    bool affected(glm::vec3 local) const { return area(local)!=nullptr; }
 };
 
 struct Trunk {

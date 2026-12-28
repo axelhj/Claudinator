@@ -165,7 +165,7 @@ void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,
     });
 }
 
-void Play::igniteNear(glm::dvec3 point,float radius,bool blast) {
+void Play::igniteNear(glm::dvec3 point,float radius,bool blast,bool direct) {
     fires_.heat(point,radius);
     const auto here=grid::cellAt(point.x,point.z);
     for (int z=here.z-1;z<=here.z+1;++z) for (int x=here.x-1;x<=here.x+1;++x) {
@@ -176,7 +176,7 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast) {
         auto test=[&](const gen::Placement& p) {
             if (p.fuel || hit.y<p.footing-radius) return;
             const auto* old=fires_.state(c,p.seed);
-            if (old && (!blast || !old->house || old->ruined())) return;
+            if (old && (old->ruined() || (!direct && (!blast || !old->house)))) return;
             const auto dx=glm::vec2(hit.x,hit.z)-p.centre;
             const glm::vec2 q(glm::dot(dx,glm::vec2(p.forward.y,-p.forward.x)),glm::dot(dx,p.forward));
             if (glm::distance(q,glm::clamp(q,p.footprint.min,p.footprint.max))>radius+1.f) return;
@@ -258,7 +258,7 @@ std::vector<smoke::Source> Play::smokeSources() const {
     std::vector<smoke::Source> smoke;
     smoke.reserve(mobileSmoke_.size()+fires_.active().size()+fires_.embers().size()+firePatches_.size()+plumes_.size());
     smoke.insert(smoke.end(),mobileSmoke_.begin(),mobileSmoke_.end());
-    // One plume per structure, independent of how many windows or particles
+    // One plume per ignition, independent of how many windows or particles
     // are close enough for detailed rendering.
     for (const auto& b:fires_.active()) {
         if (!b.view.burning()) continue;

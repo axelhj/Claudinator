@@ -320,3 +320,42 @@ TEST_CASE("fire: a burning gas shed triggers a single audible blast and permanen
     }
     FAIL("no bottle among garden sheds");
 }
+
+TEST_CASE("fire: a stream can light a second wall and the floor above without resetting the first room") {
+    const grid::CellCoord cell{-4,13};
+    const auto p=placement(gen::BuildingType::Victorian);
+    auto plan=*gen::interiorPlan(p,grid::cellOrigin(cell));
+    REQUIRE(plan.floors.size()>=2);
+    const auto& base=plan.floors[0];
+    const auto& upper=plan.floors[1];
+    const glm::vec3 a(0,base.base+1.6f,base.bounds.max.y);
+    const glm::vec3 b(0,upper.base+1.6f,upper.bounds.max.y);
+    const glm::vec3 c(0,a.y,base.bounds.min.y);
+    Fixture f;
+    const auto state=[&]() -> const auto& {return *f.scene.state(cell,p.seed);};
+    f.scene.light(p,cell,plan.world(a));
+    CHECK_FALSE(state().affected(b));
+    CHECK_FALSE(state().affected(c));
+    f.update(12.,plan.world(a));
+    auto previous=f.scene.takeUpdates();
+    for (auto at:{b,c}) for (int i=0;i<20;++i) f.scene.light(p,cell,plan.world(at));
+    CHECK(f.scene.revision()==3);
+    CHECK(f.scene.active().size()==3);
+    CHECK_FALSE(previous.front()->find(p.seed)->affected(b));
+    REQUIRE(state().affected(a));
+    REQUIRE(state().affected(b));
+    REQUIRE(state().affected(c));
+    f.update(4.,plan.world(a));
+    CHECK(state().area(a)->stage==fire::Stage::Room);
+    CHECK(state().area(b)->stage==fire::Stage::Ignition);
+    for (auto at:{a,b,c}) CHECK(std::any_of(f.out.begin(),f.out.end(),[&](const auto& source) {
+        return source.fire>0 && glm::distance(source.at,plan.world(at))<.1;
+    }));
+    f.update(45.,plan.world(a));
+    CHECK(state().stage==fire::Stage::Vented);
+    CHECK(state().extra.front().stage==fire::Stage::Spread);
+    f.scene.light(p,cell,plan.world(a),true);
+    CHECK(state().ruined());
+    CHECK(state().extra.empty());
+    CHECK(f.scene.active().empty());
+}

@@ -91,21 +91,23 @@ void placeBuilding(std::vector<Vertex>& v,std::size_t first,const Placement& p) 
 }
 
 void burnFacade(std::vector<Vertex>& v,std::size_t first,const fire::Structure& s) {
-    const bool black=s.stage==fire::Stage::Scorched;
-    const bool broken=s.stage>=fire::Stage::Vented;
     for (std::size_t i=first;i+2<v.size();i+=3) {
         const bool glass=v[i].material==unsigned(Material::Glass) || v[i].material==unsigned(Material::CarGlass);
         const auto mid=(glm::min(v[i].pos,glm::min(v[i+1].pos,v[i+2].pos))+
                         glm::max(v[i].pos,glm::max(v[i+1].pos,v[i+2].pos)))*.5f;
-        const bool window=glass && s.affected(mid);
+        const auto* window=glass ? s.area(mid) : nullptr;
         for (std::size_t j=i;j<i+3;++j) {
             auto& x=v[j];
+            const auto* area=window ? window : s.area(x.pos);
+            if (!area) continue;
+            const bool black=area->stage==fire::Stage::Scorched;
+            const bool broken=area->stage>=fire::Stage::Vented;
             if (window) {
                 if (broken) x.pos-=.08f*x.normal;
                 x.material=unsigned(black ? Material::Concrete : Material::Lamp);
                 x.color=black ? glm::vec3(.045f) : broken ? glm::vec3(.49f,.065f,.008f) : glm::vec3(1,.31f,.043f);
                 x.windowId=black ? 0u : 0x46495245u;
-            } else if (s.affected(x.pos)) {
+            } else {
                 const float patch=.5f+.5f*std::sin(1.12f*x.pos.x+.93f*x.pos.z+1.31f*x.pos.y);
                 x.color*=black ? .08f+.16f*patch : broken ? .23f+.29f*patch : .67f;
                 if (black && x.material==unsigned(Material::Lamp)) x.material=unsigned(Material::Concrete);

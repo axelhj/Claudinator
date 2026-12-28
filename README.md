@@ -142,7 +142,8 @@ to inspect passengers, defences and casualties on seed 42. The views
 `battle-ladder` and `battle-dugout` show the hatch and room at the same site.
 
 Fire can jump between trees. In summer, watch for embers creeping along
-the ground after the trunks have burnt. Burning rooms light up windows,
+the ground after the trunks have burnt. Sweep the flamethrower along a wall
+or aim upstairs to ignite more rooms. Burning rooms light up windows,
 then vent smoke and flames after about a minute. A house may lose its
 roof after two hours of simulation time. A direct explosion can leave
 the foundation and rubble. About half the garden sheds store gas bottles

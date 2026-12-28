@@ -20,6 +20,7 @@ struct Building {
     glm::vec2 front;
     Structure view;
     std::vector<Pane> vents;
+    std::size_t slot=0;
     double start=0.;
     float extent=0, nextFloor=0;
     bool catches=false, falls=false;
