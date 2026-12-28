@@ -1,9 +1,12 @@
 #include "gen/river_surface.hpp"
+#include "gen/pond_surface.hpp"
+#include "gen/trails.hpp"
 #include "terrain.hpp"
 #include "roads.hpp"
 #include "gen/colliders.hpp"
 #include "player.hpp"
 #include "shared_plan.hpp"
+#include "pond_drives.hpp"
 #include "vehicle.hpp"
 #include "watershed.hpp"
 
@@ -317,4 +320,80 @@ TEST_CASE("a broad channel meets the bank continuously through the terrain grid"
     CHECK(h(119.)<19.9);
     CHECK(h(121.)>20.04);
     CHECK(water.shapeGround({50.,120.}, 5.)==5.);
+}
+
+TEST_CASE("ponds along roads have real depth, bank clearance and clipped water meshes") {
+    const auto& plan=plan42();
+    const auto& land=plan.island();
+    const auto& ponds=land.ponds();
+    int urban=0,large=0,gardens=0;
+    for (const auto& lake:ponds.all()) {
+        const auto p=lake.centre;
+        CAPTURE(p.x);
+        CAPTURE(p.y);
+        urban+=lake.urban;
+        large+=lake.half.x>=80.;
+        if (const auto* park=plan.metroPark(town::layoutAt(p))) {
+            ++gardens;
+            CHECK_FALSE(park->onPitch(p,lake.reach()));
+            CHECK_FALSE(gen::onTrail(park,p,lake.reach()));
+        }
+        CHECK(ponds.at(p)==&lake);
+        CHECK(plan.lakeDepth(p)==doctest::Approx(lake.depth));
+        CHECK(land.groundBeforeRoadCuts(p)==doctest::Approx(lake.surface-lake.depth));
+        CHECK(land.inlandWaterLevel(p)==lake.surface);
+        CHECK_FALSE(plan.nearRail(p,lake.reach()));
+        CHECK_FALSE(plan.onAirfield(p,lake.reach()));
+        CHECK_FALSE(plan.onHarbour(p,lake.reach()));
+        const auto dry=lake.edge({1.,0.})+lake.axis*3.;
+        CHECK_FALSE(plan.waterReserved(dry));
+        CHECK(plan.waterReserved(dry,5.));
+        CHECK(land.groundBeforeRoadCuts(dry)>lake.surface);
+        const auto origin=grid::cellOrigin(grid::cellAt(p.x,p.y));
+        std::vector<Vertex> water;
+        gen::addPondSurface(water,ponds,origin,grid::kCellSize);
+        REQUIRE_FALSE(water.empty());
+        const auto valid=[&](const Vertex& v) {
+            return v.pos.x>=-.001f && v.pos.x<=grid::kCellSize+.001 &&
+                   v.pos.z>=-.001f && v.pos.z<=grid::kCellSize+.001 &&
+                   v.material==std::uint32_t(Material::LakeWater);
+        };
+        CHECK(std::all_of(water.begin(),water.end(),valid));
+    }
+    MESSAGE("seed 42 ponds=",ponds.all().size()," urban=",urban," park=",gardens,
+            " semi-major axis >=80 m=",large);
+    CHECK(urban>5);
+    CHECK(gardens>0);
+    CHECK(large>0);
+}
+
+TEST_CASE("ponds leave all permanent roads, tracks, plots and stops clear") {
+    const auto& plan=plan42();
+    const auto& ponds=plan.island().ponds();
+    const auto clear=[&](glm::dvec2 a,glm::dvec2 b,double radius) {
+        const int steps=std::max(1,int(std::ceil(glm::distance(a,b)/256.)));
+        for (int i=0;i<steps;++i) {
+            for (const auto j:ponds.near(glm::mix(a,b,(i+.5)/steps))) {
+                const auto& lake=ponds.all()[j];
+                if (town::segmentDistance(lake.centre,a,b)<radius+lake.reach()) return false;
+            }
+        }
+        return true;
+    };
+    int conflicts=0;
+    const auto& rail=plan.railway();
+    for (std::size_t k=0;k<rail.pts.size();++k)
+        conflicts+=!clear(rail.pts[k],rail.pts[rail.next(k)],town::kRailHalf);
+    for (const auto& road:plan.roads().roads) for (std::size_t j=1;j<road.pts.size();++j)
+        conflicts+=!clear(road.pts[j-1],road.pts[j],road.halfCorridor());
+    for (const auto& t:plan.tracks()) for (std::size_t j=1;j<t.pts.size();++j)
+        conflicts+=!clear(t.pts[j-1],t.pts[j],town::kTrackHalf);
+    for (const auto& p:plan.plots()) conflicts+=!clear(p.centre,p.centre,glm::length(p.size)*.5);
+    for (const auto& s:plan.stops()) conflicts+=!clear(s.centre,s.centre,50.);
+    CHECK(conflicts==0);
+}
+
+TEST_CASE("ponds encountered while driving on the demo route") {
+    pond_drives::checkBank(plan42());
+    pond_drives::measure(plan42());
 }

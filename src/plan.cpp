@@ -5,6 +5,7 @@
 #include "archipelago.hpp"
 #include "intercity.hpp"
 #include "service_sites.hpp"
+#include "pond_sites.hpp"
 #include "road_finalize.hpp"
 #include "rng.hpp"
 #include <algorithm>
@@ -84,7 +85,6 @@ void addContinentalRoads(RoadNet& net, const terrain::Island& land, const std::v
         junctions.push_back(a);
     }
 }
-
 }
 Plan::Plan(std::uint64_t seed) : Plan(RegionFrame{.worldSeed = seed, .terrainSeed = seed}) {}
 Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
@@ -202,6 +202,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     for (auto& plot : plots_)
         if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
     stops_=serviceSites(*this);
+    island_.setPonds(placePonds(*this));
 }
 Land Plan::land(glm::dvec2 p) const {
     if (showcase_ != Showcase::None) return {.cultivation = 0.0};
@@ -226,7 +227,6 @@ Land Plan::land(glm::dvec2 p) const {
     }
     return cover;
 }
-
 bool Plan::farmstead(const Farm& f) const {
     if (farmsteads_.contains(grid::pack(f.i, f.j))) return true;
     const auto tile = layoutAt(f.site);

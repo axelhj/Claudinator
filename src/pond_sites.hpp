@@ -1,0 +1,247 @@
+#pragma once
+
+#include "plan.hpp"
+#include "rng.hpp"
+
+#include <numbers>
+
+namespace town::pond_sites {
+
+// Build once, after authored layouts, grading, parking and road stops. A
+// trial must leave its entire cut (including the dry bank) clear of them.
+class Clearances {
+    struct Obstacle { glm::dvec2 a,b; double radius; };
+    std::unordered_map<std::uint64_t,std::vector<Obstacle>> index_;
+
+    static glm::ivec2 bin(glm::dvec2 p) { return glm::ivec2(glm::floor(p/512.)); }
+    void add(glm::dvec2 a,glm::dvec2 b,double radius) {
+        const auto lo=bin(glm::min(a,b)-radius), hi=bin(glm::max(a,b)+radius);
+        if ((hi.x-lo.x+1)*(hi.y-lo.y+1)>36 && glm::distance(a,b)>512.) {
+            const auto mid=(a+b)*.5;
+            add(a,mid,radius);
+            add(mid,b,radius);
+            return;
+        }
+        for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x)
+            index_[grid::pack(x,z)].push_back({a,b,radius});
+    }
+    void path(const std::vector<glm::dvec2>& pts,double radius) {
+        for (std::size_t k=1;k<pts.size();++k) add(pts[k-1],pts[k],radius);
+    }
+public:
+    explicit Clearances(const Plan& plan) {
+        for (const auto& road:plan.roads().roads) path(road.pts,road.halfCorridor()+10.);
+        for (const auto& road:plan.metro().roads()) add(road.a,road.b,26.);
+        // The normal point query only carries a 64 m halo at the cell
+        // edge. Wide basins can reach a whole cell beyond their centre.
+        const auto& rail=plan.railway();
+        for (std::size_t k=0;k<rail.pts.size();++k) add(rail.pts[k],rail.pts[rail.next(k)],39.);
+        for (const auto& plot:plan.plots()) add(plot.centre,plot.centre,glm::length(plot.size)*.5+7.);
+        for (const auto& sq:plan.roads().squares) {
+            add(sq.centre,sq.centre,glm::length(sq.size)*.5+10.);
+            add(sq.civic,sq.civic,glm::length(sq.civicSize)*.5+10.);
+        }
+        for (const auto& stop:plan.stops()) add(stop.centre,stop.centre,62.);
+        for (const auto& t:plan.tracks()) if (!t.pts.empty()) {
+            path(t.pts,9.);
+            add(t.pts.front(),t.pts.front(),80.);
+        }
+    }
+    bool clear(glm::dvec2 p,double radius) const {
+        const auto lo=bin(p-radius), hi=bin(p+radius);
+        for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x) {
+            const auto it=index_.find(grid::pack(x,z));
+            if (it==index_.end()) continue;
+            for (const auto& o:it->second)
+                if (segmentDistance(p,o.a,o.b)<radius+o.radius) return false;
+        }
+        return true;
+    }
+};
+
+// Both the multi-kilometre open road spacing and the shorter gaps on
+// town approaches can be checked in a constant number of buckets.
+class Distribution {
+    std::unordered_map<std::uint64_t,std::vector<glm::dvec2>> towns_,ponds_;
+    static glm::ivec2 bin(glm::dvec2 p) { return glm::ivec2(glm::floor(p/5500.)); }
+    static bool near(const auto& index,glm::dvec2 p,double radius) {
+        const auto lo=bin(p-radius),hi=bin(p+radius);
+        for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x) {
+            const auto it=index.find(grid::pack(x,z));
+            if (it==index.end()) continue;
+            for (const auto q:it->second) if (glm::dot(p-q,p-q)<radius*radius) return true;
+        }
+        return false;
+    }
+    static void add(auto& index,glm::dvec2 p) {
+        const auto b=bin(p);
+        index[grid::pack(b.x,b.y)].push_back(p);
+    }
+public:
+    explicit Distribution(const Plan& plan) {
+        for (const auto& t:plan.towns()) add(towns_,t.centre);
+    }
+    void plant(glm::dvec2 p) { add(ponds_,p); }
+    bool nearTown(glm::dvec2 p) const { return near(towns_,p,4200.); }
+    bool tooClose(glm::dvec2 p,double r) const { return near(ponds_,p,r); }
+};
+
+inline bool ruralTile(const Plan& plan,glm::dvec2 p,double radius) {
+    // Stay out of lazily populated neighbourhoods. Future country lanes
+    // and isolated houses also check the finished water reservations.
+    const auto lo=layoutAt(p-radius), hi=layoutAt(p+radius);
+    for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x) {
+        const glm::ivec2 tile(x,z);
+        if (plan.metro().tile(tile) || plan.metroPark(tile) ||
+            settlementDistrict(plan,tile)!=District::Rural) return false;
+    }
+    return true;
+}
+
+// A second pass may use a gap within an already urbanised tile, but
+// only after checking its actual local street network, yards and squares.
+inline bool availableGap(const Plan& plan,glm::dvec2 p,double radius) {
+    const auto cell=layoutAt(p);
+    if (layoutAt(p-radius)!=cell || layoutAt(p+radius)!=cell || plan.metroPark(cell)) return false;
+    const auto streets=plan.roadLayout(cell);
+    if (!streets) return true;
+    for (const auto& road:streets->roads)
+        for (std::size_t k=1;k<road.pts.size();++k)
+            if (segmentDistance(p,road.pts[k-1],road.pts[k])<radius+road.halfCorridor()+8.) return false;
+    const auto tile=plan.layout(cell);
+    for (const auto& plot:tile->plots)
+        if (glm::distance(p,plot.centre)<radius+glm::length(plot.size)*.5+7.) return false;
+    for (const auto& square:tile->streets.squares) {
+        if (glm::distance(p,square.centre)<radius+glm::length(square.size)*.5+10. ||
+            glm::distance(p,square.civic)<radius+glm::length(square.civicSize)*.5+10.) return false;
+    }
+    return true;
+}
+
+inline bool excavate(const Plan& plan,terrain::Pond& lake) {
+    const auto& land=plan.island();
+    const auto p=lake.centre;
+    const double r=lake.reach();
+    if (glm::length(p)<r+380. || land.massif().reserves(p,r) || land.shore(p)<r+54. ||
+        plan.onAirfield(p,r+140.) || plan.onHarbour(p,r+110.) || plan.waterReserved(p,r+28.)) return false;
+    if (const auto& old=plan.lake();old && glm::all(glm::greaterThan(p+r+150.,old->lo)) &&
+        glm::all(glm::lessThan(p-r-150.,old->hi))) return false;
+    // Roads already have a reserved corridor. Read undisturbed heights
+    // here so testing a remote bank needn't construct its deferred cut.
+    double lo=land.groundBeforeRoadCuts(p),hi=lo;
+    for (int i=0;i<16;++i) {
+        const double a=i*(std::numbers::pi/8.);
+        const auto q=lake.edge({std::cos(a),std::sin(a)});
+        if (plan.waterReserved(q,lake.blend+14.)) return false;
+        const double h=land.groundBeforeRoadCuts(q);
+        lo=std::min(lo,h);
+        hi=std::max(hi,h);
+        if (lo<3.2 || hi-lo>lake.blend*.34) return false;
+    }
+    lake.surface=float(glm::mix(lo,hi,.34)-.36);
+    lake.depth=std::min(lake.depth,lake.surface-1.25f);
+    return true;
+}
+
+inline terrain::Pond make(Rng& rng,glm::dvec2 axis,double major,bool urban) {
+    terrain::Pond lake;
+    lake.axis=axis;
+    lake.half={major,major*rng.uniform(.63f,.93f)};
+    lake.depth=std::clamp(float(lake.half.y)*.105f,1.8f,10.f);
+    lake.blend=urban ? 11. : std::clamp(.24*major,16.,29.);
+    lake.urban=urban;
+    lake.bend=rng.uniform(-.103f,.103f);
+    lake.scallop=rng.uniform(-.052f,.052f);
+    return lake;
+}
+
+} // namespace town::pond_sites
+
+namespace town {
+
+inline std::vector<terrain::Pond> placePonds(const Plan& plan) {
+    using namespace pond_sites;
+    const Clearances mask(plan);
+    Distribution spacing(plan);
+    std::vector<terrain::Pond> ponds;
+
+    // Park ponds fit between the two axial paths and inside the loop
+    // (minimum normalised loop radius .515), clear of the sports pitch.
+    for (const auto& park:plan.parks()) {
+        const double radius=std::min(park.radius.x,park.radius.y);
+        if (radius<310. || !park.promenade.empty()) continue;
+        const auto tile=layoutAt(park.centre);
+        Rng rng(rng::hash(plan.seed(),0xCA11, tile.x,tile.y));
+        const auto side=glm::dvec2(-park.along.y,park.along.x);
+        for (int j=0;j<4;++j) {
+            auto lake=make(rng,park.along,std::min(radius*.092,double(rng.uniform(29,61))),true);
+            lake.centre=park.centre+park.along*(park.radius.x*(j%2 ? .215 : -.215))
+                       +side*(park.radius.y*(j<2 ? .215 : -.215));
+            const auto p=lake.centre;
+            const double r=lake.reach();
+            if (park.onPitch(p,r+8.) || !mask.clear(p,r) || !excavate(plan,lake)) continue;
+            const auto roads=plan.roadsNear(p-r-36.,p+r+36.);
+            bool clear=true;
+            for (const auto& ref:roads.roads) {
+                const auto& pts=ref.road->pts;
+                for (std::size_t k=1;k<pts.size();++k)
+                    if (segmentDistance(p,pts[k-1],pts[k])<r+ref.road->halfCorridor()+9.) clear=false;
+            }
+            if (!clear) continue;
+            ponds.push_back(lake);
+            spacing.plant(p);
+            break;
+        }
+    }
+
+    // Sample by arc length, independent of how finely the polyline was
+    // tessellated. Keep busier neighbourhoods and the open road distinct.
+    const auto& roads=plan.roads().roads;
+    // Fill long dry approaches with smaller ponds only where no existing
+    // basin is nearby. A separate pass leaves the first choices untouched.
+    for (const bool fill:{false,true}) for (std::size_t i=0;i<roads.size();++i) {
+        const auto& road=roads[i];
+        if (road.slip || road.dirt || road.pts.size()<2 || !plan.roadHasAccess(i)) continue;
+        const bool urban=road.hood>=0;
+        if (fill && (road.continental || road.kind==RoadKind::Street)) continue;
+        const auto start=grid::cellAt(road.pts.front().x,road.pts.front().y);
+        Rng rng(rng::hash(plan.seed(),0xF15A,start.x,start.z,int(road.pts.front().x),int(road.pts.front().y)));
+        const double step=fill ? 152. : (urban ? 69. : (!road.continental ? 245. : 600.));
+        double next=rng.uniform()*step;
+        for (std::size_t k=1;k<road.pts.size();++k) {
+            const auto d=road.pts[k]-road.pts[k-1];
+            const double length=glm::length(d);
+            for (;next<length;next+=step*rng.uniform(.73f,1.27f)) {
+                const auto along=d/length;
+                const auto anchor=road.pts[k-1]+along*next;
+                const bool outskirts=spacing.nearTown(anchor);
+                const double gap=fill ? (outskirts ? 1730. : 5250.) : (urban ? 535. : (outskirts ? 1450. : 4640.));
+                if (spacing.tooClose(anchor,gap)) continue;
+                const double major=fill ? rng.uniform(18,30) : urban ? rng.uniform(20,40) :
+                    (outskirts && rng.below(4)!=0 ? rng.uniform(22,52) :
+                    (rng.below(5)==0 ? rng.uniform(83,171) : rng.uniform(31,80)));
+                auto lake=make(rng,along,major,urban);
+                const double r=lake.reach();
+                const auto side=glm::dvec2(-along.y,along.x)*(rng.below(2) ? -1. : 1.);
+                const double distance=r+road.halfCorridor()+(urban ? rng.uniform(17,57) : rng.uniform(12,26));
+                for (const double sign:{-1.,1.}) {
+                    lake.centre=anchor+side*(distance*sign);
+                    const auto p=lake.centre;
+                    if (!mask.clear(p,r)) continue;
+                    const bool rural=ruralTile(plan,p,r+16.);
+                    if ((!rural && !fill) || !excavate(plan,lake)) continue;
+                    if (!rural && !availableGap(plan,p,r+12.)) continue;
+                    if (!rural) lake.urban=true;
+                    if (major>=53. && plan.farmland(p)) continue;
+                    ponds.push_back(lake);
+                    spacing.plant(p);
+                    break;
+                }
+            }
+            next-=length;
+        }
+    }
+    return ponds;
+}
+
+} // namespace town

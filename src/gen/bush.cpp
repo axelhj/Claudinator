@@ -146,10 +146,21 @@ std::vector<Vertex> reedClump(std::uint64_t seed, int lod) {
         v.color *= glm::vec3(0.71f, 0.99f, 0.69f);
     }
     const Brush head{Material::Leaves, {0.63f, 0.40f, 0.20f}, kSolid | 32u};
+    const Brush stem{Material::Leaves, {0.81f, 0.90f, 0.42f}, kSolid | 32u};
     for (int i = 0; i < 6; ++i) {
         const float x = r.uniform(-0.15f, 0.15f), z = r.uniform(-0.15f, 0.15f);
         const glm::vec3 low(x, r.uniform(0.69f, 1.02f), z);
         const glm::vec3 high = low + glm::vec3(0.025f, r.uniform(0.11f, 0.19f), 0.01f);
+        // Keep the spike attached when the fine cutout leaves disappear.
+        const glm::vec3 base(x*.56f,-.085f,z*.56f);
+        tube(reeds,base,low+.09f*(high-low),.013f,.009f,3,stem);
+        for (int j=0;j<2;++j) {
+            const float a=2.4f*float(i)+float(j)*kPi;
+            const glm::vec3 lean(std::cos(a),0.f,std::sin(a));
+            const glm::vec3 side(-lean.z*.023f,0.f,lean.x*.023f);
+            const auto peak=base+lean*bladeRng.uniform(.15f,.34f)+glm::vec3(0,bladeRng.uniform(.51f,.83f),0);
+            for (const auto q:{base-side,base+side,peak}) vertex(reeds,q,{0,1,0},{},stem);
+        }
         for (const glm::vec3 side : {glm::vec3(0.018f, 0, 0), glm::vec3(0, 0, 0.018f)}) {
             const glm::vec3 q[4] = {low - side, low + side, high + side, high - side};
             for (const int k : {0, 1, 2, 0, 2, 3}) vertex(reeds, q[k], {0, 1, 0}, {}, head);

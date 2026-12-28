@@ -26,7 +26,7 @@ void tri(std::vector<Vertex>& out, const Vertex& a, Vertex b, Vertex c, glm::vec
 int terrainQuads(int lod) { return kQuads[std::size_t(std::clamp(lod, 0, 2))]; }
 float skirtDepth(int lod) { return kSkirt[std::size_t(std::clamp(lod, 0, 2))]; }
 
-int cellTerrainQuads(const terrain::Island& island, grid::CellCoord cell, int lod) {
+static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int lod, int pondLod) {
     const auto origin = grid::cellOrigin(cell);
     const auto& water = island.watershed();
     const double size = grid::kCellSize;
@@ -42,8 +42,10 @@ int cellTerrainQuads(const terrain::Island& island, grid::CellCoord cell, int lo
     const auto mid=origin+size*.5;
     for (const auto i:island.ponds().near(mid)) {
         const auto& lake=island.ponds().all()[i];
-        const auto delta=glm::abs(mid-lake.centre);
-        if (std::max(delta.x,delta.y)<=size*.5+lake.reach()) return lod<=1 ? 64 : 32;
+        // The extra 4 m shoreline samples only matter near the viewer.
+        // A road cut can request an 8 m grid even in a distant cell.
+        if (glm::distance(lake.centre,glm::clamp(lake.centre,origin,origin+size))<=lake.reach())
+            return pondLod==0 ? 64 : 32;
     }
 
     // Keep pitch changes to a factor of two on steep ground. The outer
@@ -63,10 +65,14 @@ int cellTerrainQuads(const terrain::Island& island, grid::CellCoord cell, int lo
     return terrainQuads(lod);
 }
 
+int cellTerrainQuads(const terrain::Island& island, grid::CellCoord cell, int lod) {
+    return patchQuads(island,cell,lod,lod);
+}
+
 void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
                 int lod, const CityGround* city, TerrainSurface* surface) {
     const int groundLod = island.nearCut(cell) || (city && city->nearHighway()) ? 0 : lod;
-    const int quads = cellTerrainQuads(island, cell, groundLod);
+    const int quads = patchQuads(island, cell, groundLod, lod);
     addTerrainPatch(out, island, grid::cellOrigin(cell), grid::kCellSize, quads, skirtDepth(lod),
                     lod > 0 ? 4.0 : 0.0, city, true, surface, std::max(1, quads / grid::kCellTiles),
                     lod>=0 && lod<=2 && quads==(64>>lod) && (!city || !city->nearHighway()) &&
