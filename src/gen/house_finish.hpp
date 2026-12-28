@@ -1,5 +1,8 @@
 #pragma once
 #include "gen/building.hpp"
+#include "gen/plant_parts.hpp"
+
+#include <algorithm>
 
 namespace gen {
 
@@ -54,14 +57,41 @@ inline void windowGarden(MeshBuilder& m,const Frame& f,Rect cell,const WindowSpe
     if (base<cell.min.y+.26f || !r.chance(.53f)) return;
     m.surface={Material::TrimPaint,w.shutterTint};
     m.block(f,{{x-half,base-.25f},{x+half,base-.07f}},.08f,.42f);
-    m.surface={Material::Hedge,{.81f,1.14f,.69f}};
-    m.block(f,{{x-half+.03f,base-.075f},{x+half-.03f,base+.008f}},.16f,.45f);
-    if (lod) return;
-    constexpr glm::vec3 blooms[]={{1.f,.055f,.076f},{1.25f,.76f,.19f},{.92f,.38f,.76f},{1.f,.96f,.9f}};
-    m.surface={Material::TrimPaint,r.pick(blooms)};
-    for (int i=0;i<7;++i) {
-        const float u=x+half*(i-3)/3.7f, h=base+r.uniform(.014f,.073f);
-        m.block(f,{{u-.062f,h-.047f},{u+.062f,h+.047f}},.36f,.483f);
+    if (!lod) {
+        m.surface.tint *= 1.24f;
+        m.block(f,{{x-half-.018f,base-.102f},{x+half+.018f,base-.052f}},.045f,.445f);
+        m.surface={Material::Aluminum,{.12f,.117f,.10f}};
+        for (const float side : {-1.f,1.f}) {
+            const float a=x+side*half*.72f;
+            m.block(f,{{a-.024f,base-.29f},{a+.024f,base-.247f}},0,.365f);
+        }
     }
+    m.surface={Material::Hedge,{.81f,1.14f,.69f}};
+    m.block(f,{{x-half+.03f,base-.075f},{x+half-.03f,base+.008f}},.16f,lod ? .45f : .34f);
+    if (lod) return;
+
+    constexpr glm::vec3 blooms[]={{1.f,.055f,.076f},{1.25f,.76f,.19f},{.92f,.38f,.76f},{1.f,.96f,.9f}};
+    const auto colour=r.pick(blooms);
+    const int count=std::clamp(int(opening.w()/.215f),4,9);
+    const auto savedId=m.windowId;
+    // Cross the sprays above the planter lip so the flowers are visible
+    // both from the street below and from the window above.
+    const auto spray=[&](glm::vec3 centre, float radius, float tilt, plant::Pattern pattern) {
+        const auto u=f.right*radius+f.out*r.uniform(-.031f,.031f);
+        const auto v=f.up*radius+f.out*tilt;
+        m.windowId=pattern | (r.below(16)<<8);
+        m.quad(centre-u-v,centre+u-v,centre+u+v,centre-u+v,{0,0},{1,0},{1,1},{0,1});
+    };
+    for (int i=0;i<count;++i) {
+        const float u=x-half+opening.w()*(i+r.uniform(.36f,.64f))/float(count);
+        const float h=base+r.uniform(.025f,.085f);
+        m.surface={Material::Leaves,{.86f,1.18f,.71f}};
+        spray(f.at(u,h,.21f),.15f,-.085f,plant::kSmallLeaves);
+        spray(f.at(u,h-.025f,.365f),.144f,.087f,plant::kSmallLeaves);
+        m.surface.tint=colour*r.uniform(.8f,1.1f);
+        spray(f.at(u-.025f,h+.065f,.29f),.11f,-.09f,plant::kFlowers);
+        spray(f.at(u+.034f,h+.01f,.4f),.093f,.055f,plant::kFlowers);
+    }
+    m.windowId=savedId;
 }
 }

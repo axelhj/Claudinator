@@ -9,6 +9,11 @@
 #include <doctest.h>
 #include <set>
 #include "shop_windows.hpp"
+#include "entrance_details.hpp"
+
+TEST_CASE("window boxes carry flower and leaf sprays only at close range") {
+    checkWindowGardens();
+}
 
 TEST_CASE("storefront windows match the sign above every run of bays at both nearby levels") {
     checkShopSigns();
