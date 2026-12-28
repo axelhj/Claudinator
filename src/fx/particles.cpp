@@ -26,6 +26,12 @@ void Particles::spawn(const Source& s, Kind k) {
         p.grow = -0.6f;
         p.shade = rng_.uniform(0.7f, 1.0f);
     }
+    if (s.ceiling != 0.) {
+        p.ceiling = s.ceiling;
+        p.pos += glm::dvec3(.39f*jitter.x,0.f,.39f*jitter.z);
+        p.size *= k == Kind::Smoke ? 1.65f : 1.85f;
+        if (k == Kind::Smoke) p.life *= .67f;
+    }
     p_.push_back(p);
 }
 
@@ -154,9 +160,14 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
         }
                                                                                       
         const float drag = p.kind == Kind::Smoke ? 0.8f : 0.4f, lift = p.kind == Kind::Smoke ? 0.35f : p.kind == Kind::Jet ? 8.f : 1.5f;
-        p.vel += (w - p.vel) * std::min(drag * dt, 1.0f) * glm::vec3(1.0f, 0.5f, 1.0f) + glm::vec3(0.0f, lift * dt, 0.0f);
+        const auto drift = p.ceiling != 0. ? glm::vec3(0.f) : w;
+        p.vel += (drift - p.vel) * std::min(drag * dt, 1.0f) * glm::vec3(1.0f, 0.5f, 1.0f) + glm::vec3(0.0f, lift * dt, 0.0f);
         p.pos += glm::dvec3(p.vel * dt);
         p.size = std::max(p.size + p.grow * dt, 0.05f);
+        if (p.ceiling != 0. && p.pos.y > p.ceiling - .38 * p.size) {
+            p.pos.y = p.ceiling - .38 * p.size;
+            p.vel.y = 0.f;
+        }
     }
     std::erase_if(p_, [](const Particle& p) { return p.age >= p.life; });
 }

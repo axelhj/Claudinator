@@ -359,3 +359,38 @@ TEST_CASE("fire: a stream can light a second wall and the floor above without re
     CHECK(state().extra.empty());
     CHECK(f.scene.active().empty());
 }
+
+TEST_CASE("fire: a vented office keeps a smoky burning interior on its affected floor") {
+    const auto p=placement(gen::BuildingType::Office);
+    const auto plan=*gen::interiorPlan(p,{});
+    const auto& level=plan.floors.front();
+    const auto c=level.bounds.centre();
+    const auto at=plan.world({c.x,level.base+1.4f,c.y});
+    Fixture f;
+    f.scene.light(p,{},at);
+    f.update(61.,at);
+    std::vector<fx::Source> indoor;
+    for (const auto& source:f.out) if (source.ceiling!=0.) {
+        const auto q=plan.local(source.at);
+        CHECK(q.y>level.base);
+        CHECK(q.y<level.top);
+        CHECK(source.smoke>.5f);
+        CHECK(source.fire>.6f);
+        CHECK(f.scene.state({},p.seed)->affected(q));
+        indoor.push_back(source);
+    }
+    REQUIRE(indoor.size()>=4);
+    CHECK(indoor.size()<=12);
+    fx::Particles cloud;
+    for (int i=0;i<180;++i) cloud.update(indoor,{12,5},1.f/60.f);
+    int smoke=0,flames=0;
+    for (const auto& particle:cloud.all()) {
+        CHECK(particle.pos.y<=p.base+level.top);
+        smoke+=particle.kind==fx::Kind::Smoke;
+        flames+=particle.kind==fx::Kind::Fire;
+    }
+    CHECK(smoke>50);
+    CHECK(flames>50);
+    f.update(180.,at);
+    CHECK(f.out.empty());
+}

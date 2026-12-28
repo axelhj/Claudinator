@@ -23,6 +23,7 @@ struct Particle {
     float shade = 1.0f;                                                                   
     Kind kind = Kind::Smoke;
     float phase = 0.f;
+    double ceiling = 0.;
     float fade() const { return age / life; }           
 };
 
@@ -31,6 +32,7 @@ struct Source {
     glm::dvec3 at{0.0};
     glm::vec3 vel{0.0f};                             
     float smoke = 0.0f, fire = 0.0f;
+    double ceiling = 0.; // Nonzero for indoor smoke pooling under a slab.
 };
 
 class Particles {

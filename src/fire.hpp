@@ -20,6 +20,9 @@ struct Building {
     glm::vec2 front;
     Structure view;
     std::vector<Pane> vents;
+    struct Level { gen::Footprint bounds; float base, top; };
+    std::vector<Level> levels;
+    void indoorSources(std::vector<fx::Source>& out, glm::dvec3 focus, double now) const;
     std::size_t slot=0;
     double start=0.;
     float extent=0, nextFloor=0;

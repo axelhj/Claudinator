@@ -70,7 +70,13 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
         s.top=plan->floors[level].top;
         const bool climbs=rng::hash(p.seed,0x511)%2 && level+1<plan->floors.size();
         b.nextFloor=climbs ? plan->floors[level+1].top : s.top;
+        for (const auto& f:plan->floors)
+            if (s.house || (f.base>=s.bottom && f.top<=b.nextFloor))
+                b.levels.push_back({f.bounds,f.base,f.top});
+        if (plan->hall && plan->hall->officeFace>=0)
+            b.levels.push_back({plan->hall->bounds,0.f,plan->hall->height});
     }
+    if (b.levels.empty()) b.levels.push_back({p.footprint,s.bottom,s.top});
     if (p.type==gen::BuildingType::Shed && !p.model().shed.garage && rng::hash(p.seed,0x6A50)%2) {
         b.bottleDelay=40.+rng::hash(p.seed,0x6A51)%51;
         const auto c=p.footprint.centre();
@@ -304,7 +310,17 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
                 for (auto& pane:b.vents) if (b.view.affected(pane.centre))
                     particles.shatter(b.world(pane.centre),rotate(b.front,pane.normal));
         }
-        if (visible) b.sources(out,now_);
+    }
+    // Reserve close particles for the occupied storey before window jets
+    // and outdoor sources can fill the budget.
+    for (const auto& b:buildings_) {
+        if (out.size()>=14) break;
+        if (b.view.stage==Stage::Spread || b.view.stage==Stage::Vented)
+            b.indoorSources(out,focus,now_);
+    }
+    for (const auto& b:buildings_) {
+        if (out.size()>=26) break;
+        if (glm::distance(focus,b.world(b.view.hit))<420.) b.sources(out,now_);
     }
     std::erase_if(buildings_,[](auto& b){ return !b.view.burning(); });
     const auto count=embers_.size();
