@@ -24,15 +24,17 @@ T* as(audio::Mixer& m, int id) {
 
 }              
 
-void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bool night, float rain, audio::Mixer& m) {
+void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bool night, float rain, bool active, audio::Mixer& m) {
     if (&game != game_) {
         m.stopAll();
         *this = Sounds();
         game_ = &game;
         shots_ = game.play.shotsFired();
-        blasts_ = game.play.blasts().size();
+        arrivals_.reset(m,game.play.detonations().size(),game.seed);
     }
     m.setListener({camera.precisePosition(), camera.right()});
+    // A free camera also hears the front, independently of player vehicle audio.
+    arrivals_.update(m,game.play.detonations(),dt,active);
     std::vector<glm::vec3> knocks = game.play.takeKnocks();
     const auto hostileShots = game.play.takeHostileShots();
 
@@ -62,8 +64,6 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
             m.play(std::make_unique<audio::Gunshot>(seed(),.82f),at,1.f,600.f);
     for (const auto& shot : hostileShots)
         m.play(std::make_unique<audio::Gunshot>(seed(), weapons::spec(shot.id).soundPitch), shot.at, .9f, 600.0f);
-    for (; blasts_ < play.blasts().size(); ++blasts_)
-        m.play(std::make_unique<audio::Blast>(seed()), play.blasts()[blasts_] + glm::dvec3(0.0, 1.0, 0.0), 1.0f, 1200.0f);
     for (const glm::vec3 at : knocks) m.play(std::make_unique<audio::Knock>(seed()), at, 1.0f, 120.0f);
 
     car(play, m);

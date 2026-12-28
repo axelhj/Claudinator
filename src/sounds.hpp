@@ -9,6 +9,7 @@
                                                                                
 #pragma once
 
+#include "audio/distant_blast.hpp"
 #include "audio/jet_mix.hpp"
 #include "camera.hpp"
 #include "rng.hpp"
@@ -23,7 +24,7 @@ class Play;
 
 class Sounds {
 public:
-    void update(Game& game, bool playing, const Camera& camera, float dt, bool night, float rain, audio::Mixer& m);
+    void update(Game& game, bool playing, const Camera& camera, float dt, bool night, float rain, bool active, audio::Mixer& m);
 
 private:
     void car(const Play& play, audio::Mixer& m);
@@ -40,7 +41,7 @@ private:
     const Game* game_ = nullptr;
     int talker_ = -1, babble_ = 0;
     int shots_ = 0;
-    std::size_t blasts_ = 0;                     
+    audio::BlastArrivals arrivals_;
     int engine_ = 0, squeal_ = 0;                     
     int pilotEngine_ = 0;
     audio::JetMix pilotJet_, outsideJet_;

@@ -279,7 +279,9 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             // Preserve a paused driver's vehicle and collider island while touring.
             if (opt.shot.empty() && !opt.lineup && !(demo && savedPlay)) play.debugFlight(camera, dt);
         }
-        const bool active=sceneVisible && !menu.open && !tickets.open() && !game->map.open() && opt.shot.empty();
+        const bool active=sceneVisible && !menu.open && !tickets.open() && !game->map.open() &&
+                          (opt.shot.empty() || street || fly==Fly::Flying);
+        if (active && (fly==Fly::Flying || (demo && savedPlay))) play.spectatorFires(camera.precisePosition(),dt);
         game->battle.update(play,camera.precisePosition(),active ? dt : 0.f);
         drawCharacters(*game,renderer,camera,opt,*view,viewCamera.yaw,playing,float(now));
         feedRenderer(renderer, *game, playing, camera, float(now), dt);
@@ -318,7 +320,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const bool cabin = playing && play.cameraInCabin();
         climate.update(light, weather::forecast(opt.treeLook.season, opt.weatherMode, game->seed, dayClock), dt, camera.pos.y, playing && play.insideBuilding(), cabin);
         speaker.pause(menu.open || tickets.open());
-        speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, dayclock::isNight(dayClock), light.weather.y * weather::audibility(light), m); });
+        speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, dayclock::isNight(dayClock), light.weather.y * weather::audibility(light), active, m); });
         speaker.pump(dt);
         menu.trophy = game->missions.progress().trophy(game->seed);
         const auto action=boot.action();
