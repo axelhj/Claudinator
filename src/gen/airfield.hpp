@@ -16,6 +16,9 @@
 namespace gen {
 
 inline constexpr float kApronLift = 0.025f;
+// Match pbr_coverage.glsl. Both asphalt and concrete tarmac track the
+// terrain underneath when a different streaming level takes over.
+inline constexpr std::uint32_t kAirfieldPavement = 0x4150524eu;
 
                                                                                                      
 struct Hangar {

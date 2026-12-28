@@ -1,3 +1,5 @@
+const uint kAirfieldPavement = 0x4150524eu; // gen/airfield.hpp
+
 float surfaceRank(uint salt) {
     uvec2 pixel = uvec2(gl_FragCoord.xy);
     return float(foliageHash(pixel.x ^ foliageHash(pixel.y) ^ salt) >> 8) * (1.0 / 16777216.0);
@@ -14,12 +16,13 @@ void applyCoverage() {
 #else
 
     if (vMaterial == 33u && vWindowId == 1u) fragmentAlpha *= smoothstep(0.25, 1.15, vWorldPos.y);
-    bool pavement = vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial;
-
-
-    bool surface = vMaterial == kGroundMaterial || pavement;
+    // Tarmac follows the exact ground triangles at every far level.
+    // Use their complementary pixel masks even on concrete aprons.
+    bool tarmac = vWindowId == kAirfieldPavement && (vMaterial == kAsphaltMaterial || vMaterial == kConcreteLayer);
+    bool pavement = !tarmac && (vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial);
+    bool ground = vMaterial == kGroundMaterial || tarmac;
+    bool surface = ground || pavement;
     vec2 sampleAt = farCoveragePosition(vWorldPos.xz, surface);
-    bool ground = vMaterial == kGroundMaterial;
     float opacity = farTileOpacity(sampleAt + uRenderOrigin, pavement);
     if (ground && farTilePhase >= 0) {
         // Use the same pixel ordering on both opaque meshes. Liquid and
@@ -32,7 +35,7 @@ void applyCoverage() {
     if (!ground) fragmentAlpha *= lodOpacity(vFade);
 
 
-    if (uCellLodPair && !(ground && uTerrainMorph >= 0.)) {
+    if (uCellLodPair && !(vMaterial == kGroundMaterial && uTerrainMorph >= 0.)) {
         float rank = surfaceRank(0u);
         float incoming = uTransitionSide == 0 ? uCellOpacity : 1.0 - uCellOpacity;
         if ((rank < incoming) != (uTransitionSide == 0)) discard;

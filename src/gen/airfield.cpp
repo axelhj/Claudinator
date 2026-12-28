@@ -11,7 +11,6 @@ namespace gen {
 namespace {
 
 constexpr float kRunwayLift = 0.03f, kPaintLift = 0.045f;
-constexpr double kTile = 50.0;                                       
 constexpr double kJunctionUv = 1000.0;                                                   
 const Surface kWhitePaint{Material::TrimPaint, {0.92f, 0.92f, 0.9f}};
 const Surface kYellowPaint{Material::TrimPaint, {0.95f, 0.72f, 0.1f}};
@@ -38,7 +37,7 @@ void drapedPavement(std::vector<Vertex>& out, const town::Airfield& a, glm::dvec
             const auto uv = a.local(p + origin);
             return Vertex{{float(p.x), float(y), float(p.y)}, normal,
                 runway ? runwayUv(a, uv.x, uv.y) : glm::vec2(uv),
-                surface.tint, std::uint32_t(surface.material), 0};
+                surface.tint, std::uint32_t(surface.material), kAirfieldPavement};
         });
     };
     pavement(-half, half, -width, width, runwaySurface(a), true);
@@ -62,13 +61,32 @@ struct Ctx {
                                                                                                
     template <typename UV>
     void flat(double u0, double u1, double v0, double v1, float lift, const Surface& s, UV&& uvAt) const {
-        if (!owns((u0 + u1) * 0.5, (v0 + v1) * 0.5)) return;
-        const double us[4] = {u0, u1, u1, u0}, vs[4] = {v0, v0, v1, v1};
-        glm::vec3 p[4];
-        for (int i = 0; i < 4; ++i) p[i] = local(us[i], vs[i], lift);
-        const bool up = glm::cross(p[1] - p[0], p[2] - p[0]).y > 0.0f;
-        for (const int i : up ? std::initializer_list<int>{0, 1, 2, 0, 2, 3} : std::initializer_list<int>{0, 2, 1, 0, 3, 2})
-            out.push_back({p[i], {0.0f, 1.0f, 0.0f}, uvAt(us[i], vs[i]), s.tint, std::uint32_t(s.material), 0});
+        // A centre-owned quad can straddle a cell that independently switched
+        // to draped pavement. Clip both paint and tarmac to that same border.
+        const auto mid = a.at((u0 + u1) * .5, (v0 + v1) * .5) - origin;
+        const auto extent = (glm::abs(a.along) * (u1 - u0) + glm::abs(a.side) * (v1 - v0)) * .5;
+        constexpr double size = grid::kCellSize;
+        if (mid.x < -extent.x || mid.y < -extent.y || mid.x > size + extent.x || mid.y > size + extent.y) return;
+        std::vector<glm::dvec2> poly{a.at(u0, v0) - origin, a.at(u1, v0) - origin,
+                                     a.at(u1, v1) - origin, a.at(u0, v1) - origin};
+        const glm::dvec2 corners[] = {{0, 0}, {size, 0}, {size, size}, {0, size}};
+        for (int i = 0; i < 4 && poly.size() >= 3; ++i)
+            poly = drape::clip(poly, corners[i], corners[(i + 1) % 4], 1.);
+        if (poly.size() < 3) return;
+        const auto vertex = [&](glm::dvec2 p) {
+            const auto uv = a.local(p + origin);
+            return Vertex{{float(p.x), float(a.height + lift), float(p.y)}, {0, 1, 0},
+                          uvAt(uv.x, uv.y), s.tint, std::uint32_t(s.material),
+                          s.material == Material::TrimPaint ? 0u : kAirfieldPavement};
+        };
+        const Vertex first = vertex(poly[0]);
+        for (std::size_t i = 1; i + 1 < poly.size(); ++i) {
+            auto b = vertex(poly[i]), c = vertex(poly[i + 1]);
+            const float winding = glm::cross(b.pos - first.pos, c.pos - first.pos).y;
+            if (std::abs(winding) < 1e-7f) continue;
+            if (winding < 0.f) std::swap(b, c);
+            out.insert(out.end(), {first, b, c});
+        }
     }
     void paint(double u0, double u1, double v0, double v1, const Surface& s = kWhitePaint) const {
         flat(u0, u1, v0, v1, kPaintLift, s, [](double u, double v) { return glm::vec2(float(v), float(u)); });
@@ -78,16 +96,11 @@ struct Ctx {
 void runway(const Ctx& c, int lod) {
     const town::Airfield& a = c.a;
     const double half = a.length * 0.5, w = a.width * 0.5;
-    const Surface surface = runwaySurface(a);
-    for (double u = -half; u < half - 1e-6; u += kTile)
-        for (const double v0 : {-w, 0.0})
-            c.flat(u, std::min(u + kTile, half), v0, v0 + w, kRunwayLift, surface, [&](double pu, double pv) {
-                return runwayUv(a, pu, pv);
-            });
+    c.flat(-half, half, -w, w, kRunwayLift, runwaySurface(a),
+           [&](double u, double v) { return runwayUv(a, u, v); });
     if (lod >= 2) return;
-                                                                                           
-    for (double u = -half; u < half - 1e-6; u += kTile)
-        for (const double s : {-1.0, 1.0}) c.paint(u, std::min(u + kTile, half), s * (w - 1.2) - 0.45, s * (w - 1.2) + 0.45);
+    for (const double side : {-1.0, 1.0})
+        c.paint(-half, half, side * (w - 1.2) - 0.45, side * (w - 1.2) + 0.45);
     const double threshold = std::min(140.0, half * 0.42);
     for (double u = -half + threshold; u + 30.0 <= half - threshold; u += 50.0)
         c.paint(u, u + 30.0, -0.45, 0.45);
@@ -107,10 +120,8 @@ void runway(const Ctx& c, int lod) {
 
 void apron(const Ctx& c, const Hangar& h, int lod) {
     const town::Airfield& a = c.a;
-    for (double u = -town::kApronHalf; u < town::kApronHalf - 1e-6; u += kTile)
-        for (double v = a.apronFrom(); v < a.apronTo() - 1e-6; v += kTile)
-            c.flat(u, std::min(u + kTile, town::kApronHalf), v, std::min(v + kTile, a.apronTo()), kApronLift, kApron,
-                   [](double pu, double pv) { return glm::vec2(float(pu), float(pv)); });
+    c.flat(-town::kApronHalf, town::kApronHalf, a.apronFrom(), a.apronTo(), kApronLift, kApron,
+           [](double u, double v) { return glm::vec2(float(u), float(v)); });
     if (lod >= 2) return;
                                                                              
     if (a.military) {
@@ -122,7 +133,7 @@ void apron(const Ctx& c, const Hangar& h, int lod) {
         }
         c.paint(x - 1.36, x + 1.36, y - .36, y + .36);
     }
-    for (double v = 1.0; v < h.front - 1e-6; v += kTile) c.paint(h.u - 0.3, h.u + 0.3, v, std::min(v + kTile, h.front), kYellowPaint);
+    c.paint(h.u - 0.3, h.u + 0.3, 1., h.front, kYellowPaint);
 }
 
                                                                              

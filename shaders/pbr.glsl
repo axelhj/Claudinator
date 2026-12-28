@@ -278,7 +278,7 @@ void shadeMain() {
     if (vMaterial == kPavingMaterial) paving(vUv, geomN, vWorldPos, base, roughness, occlusion, n);
     else if (vMaterial == kAsphaltMaterial) {
         asphalt(vUv, base, roughness, occlusion, metallic);
-        if (uFarTileLevel >= 0 && vWindowId != 0u) farRoadPaint(vUv, vWindowId, base);
+        if (uFarTileLevel >= 0 && vWindowId != 0u && vWindowId != kAirfieldPavement) farRoadPaint(vUv, vWindowId, base);
     }
     else if (vMaterial == kKerbMaterial) base *= 1.0 - 0.6 * kerbJoints(vUv.x, max(fwidth(vUv.x), 1e-4));
     else if (vMaterial == kDirtTrackMaterial) dirtFinish(vWorldPos.xz + uRenderOrigin, vColor, base, roughness);

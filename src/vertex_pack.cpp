@@ -1,4 +1,5 @@
 #include "vertex_pack.hpp"
+#include "gen/airfield.hpp"
 #include "gen/interior.hpp"
 
 #include <algorithm>
@@ -117,7 +118,8 @@ Mesh indexedCell(const std::vector<Vertex>& triangles) {
         const auto material = Material(triangles[i + 2].material);                          
         if (material == Material::Ground) {
             ground.insert(ground.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
-        } else if (material == Material::Asphalt || material == Material::DirtTrack) {
+        } else if (material == Material::Asphalt || material == Material::DirtTrack ||
+                   (material == Material::Concrete && triangles[i + 2].windowId == gen::kAirfieldPavement)) {
             pavement.insert(pavement.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
         } else if (material == Material::Leaves) {
             cutouts.insert(cutouts.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);

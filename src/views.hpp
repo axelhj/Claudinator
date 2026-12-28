@@ -20,7 +20,7 @@ constexpr View kViews[] = {
     {"auto-front",{}, {},42.f}, {"auto-tail",{}, {},42.f}, {"auto-classic",{}, {},42.f},
     {"office-shared", {}, {}, 78.f}, {"office-open", {}, {}, 78.f}, {"lift-lobby", {}, {}, 78.f}, {"house-stairs",{-1612.f,1.7f,-823.f},{},70.f},
     {"corporate", {}, {}, 71.f}, {"lift-steel", {}, {}, 68.f}, {"tower-deck", {}, {}, 71.f}, {"port-city",{}, {},56.f}, {"port-terminal",{}, {},58.f},
-    {"airport-gate",{}, {},63.f}, {"base-gate",{}, {},63.f}, {"distant-town",{}, {},55.f}, {"distant-airport",{}, {},55.f},
+    {"airport-gate",{}, {},63.f}, {"base-gate",{}, {},63.f}, {"runway-approach",{}, {},42.f}, {"distant-town",{}, {},55.f}, {"distant-airport",{}, {},55.f},
     {"hillside",{}, {},54.f}, {"hillside-road",{}, {},62.f}, {"hillside-far",{}, {},47.f},
     {"waterfront",{}, {},54.f}, {"fuel",{}, {},63.f},
     {"villa-lawn",{}, {},65.f}, {"pool",{}, {},60.f}, {"patio",{}, {},62.f}, {"terrace",{}, {},60.f},

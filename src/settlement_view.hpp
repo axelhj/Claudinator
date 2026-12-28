@@ -206,6 +206,10 @@ inline View settlementView(View v, const town::Plan& plan) {
     if (name=="port-terminal") for (const auto& a : plan.airfields()) {
         if (a.length>=3000.) return frame(a.at(58.,-14.),a.at(-14.,122.),32.f,7.f);
     }
+    if (name=="runway-approach") {
+        for (const auto& a:plan.airfields()) if (a.military)
+            return frame(a.at(a.length*.5+1200.,500.),a.centre,320.f,3.f);
+    }
     if (name=="distant-town" || name=="distant-airport") {
         glm::dvec2 p(0.);
         const auto farther = [&](glm::dvec2 q) { if (glm::length(q)>glm::length(p)) p=q; };

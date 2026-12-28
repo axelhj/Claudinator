@@ -1,8 +1,10 @@
+#include "gen/airfield.hpp"
 #include "gen/cell.hpp"
 #include "gen/forest.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "shared_plan.hpp"
+#include "vertex_pack.hpp"
 
 #include <doctest.h>
 
@@ -133,6 +135,56 @@ TEST_CASE("terrain mesh: overlays follow the actual terrain triangles on a stitc
             return q.pos.x == p.x && q.pos.z == p.z && std::abs(q.pos.y - p.y - lift) < .001f;
         };
         CHECK(std::any_of(v.begin() + std::ptrdiff_t(start), v.end(), matched));
+    }
+}
+
+TEST_CASE("airfield tarmac covers the same area in each cell at every detail level") {
+    const auto& plan = plan42();
+    const auto& fields = plan.airfields();
+    for (bool military : {false, true}) {
+        CAPTURE(military);
+        const auto field = std::find_if(fields.begin(), fields.end(), [&](const town::Airfield& a) {
+            return military ? a.military : town::largeAirport(a);
+        });
+        REQUIRE(field != fields.end());
+        const auto& a = *field;
+        const double reach = a.length * .5 + a.apronTo();
+        const auto lo = grid::cellAt(a.centre.x - reach, a.centre.y - reach);
+        const auto hi = grid::cellAt(a.centre.x + reach, a.centre.y + reach);
+        double total = 0.;
+        for (int z = lo.z; z <= hi.z; ++z) for (int x = lo.x; x <= hi.x; ++x) {
+            const grid::CellCoord cell{x, z};
+            if (!a.paved(grid::cellOrigin(cell) + grid::kCellSize * .5, grid::kCellSize * .71)) continue;
+            CAPTURE(x);
+            CAPTURE(z);
+            double reference = 0.;
+            for (int lod = 0; lod < kLodCount; ++lod) {
+                CAPTURE(lod);
+                std::vector<Vertex> ground, mesh;
+                TerrainSurface surface(ground, terrainQuads(lod), grid::kCellSize);
+                if (lod >= 2) addTerrain(ground, plan.island(), cell, lod, nullptr, &surface);
+                addAirfields(mesh, plan, cell, lod, &surface);
+                double area = 0.;
+                std::size_t count = 0;
+                bool inside = true;
+                for (std::size_t i = 0; i + 2 < mesh.size(); i += 3) {
+                    if (mesh[i].windowId != kAirfieldPavement) continue;
+                    for (std::size_t j = i; j < i + 3; ++j) {
+                        const auto p = mesh[j].pos;
+                        inside &= std::min(p.x, p.z) >= -.001 && std::max(p.x, p.z) <= grid::kCellSize + .001;
+                    }
+                    const auto p = mesh[i].pos;
+                    area += .5 * glm::cross(mesh[i + 1].pos - p, mesh[i + 2].pos - p).y;
+                    count += 3;
+                }
+                CHECK(inside);
+                CHECK(pack::indexedCell(mesh).surfaceIndices == count);
+                if (lod == 0) reference = area;
+                else CHECK(std::abs(area - reference) < .05);
+            }
+            total += reference;
+        }
+        CHECK(std::abs(total - a.width * a.length - 2. * town::kApronHalf * town::kApronDepth) < .1);
     }
 }
 
