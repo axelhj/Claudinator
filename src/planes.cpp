@@ -72,7 +72,7 @@ bool Planes::enter(glm::dvec3 feet) {
         if (a.crashed() || glm::length(a.door() - feet) > kReach) continue;
         flown_ = int(i);
         camSnap_ = true;
-        lookYaw_ = lookPitch_ = 0.0f;
+        lookYaw_ = lookPitch_ = lookHold_ = 0.0f;
         return true;
     }
     return false;
@@ -235,9 +235,17 @@ void Planes::camera(float alpha, glm::vec2 look, float dt, Camera& camera) {
     }
     camPitch_ += (0.8f * pitch - camPitch_) * ease;
     camSnap_ = false;
-    lookYaw_ = wrap(lookYaw_ + look.x * Camera::kMouseSensitivity);
-    lookPitch_ = std::clamp(lookPitch_ - look.y * Camera::kMouseSensitivity, -1.2f, 1.2f);
-    if (look == glm::vec2(0.0f)) lookYaw_ *= 1.0f - std::min(1.0f, dt), lookPitch_ *= 1.0f - std::min(1.0f, dt);
+    if (look != glm::vec2(0.0f)) {
+        lookYaw_ = wrap(lookYaw_ + look.x * Camera::kMouseSensitivity);
+        lookPitch_ = std::clamp(lookPitch_ - look.y * Camera::kMouseSensitivity, -1.2f, 1.2f);
+        lookHold_ = 15.0f;
+    } else {
+        const float held = std::min(dt, lookHold_);
+        lookHold_ -= held;
+        const float decay = std::exp(-(dt - held));
+        lookYaw_ *= decay;
+        lookPitch_ *= decay;
+    }
     const float y = camYaw_ + lookYaw_, p = std::clamp(camPitch_ + lookPitch_ - 0.12f, -1.4f, 1.4f);
     const glm::vec3 dir(std::sin(y) * std::cos(p), std::sin(p), -std::cos(y) * std::cos(p));
     const float size = a->craft() == gen::Craft::Cessna || a->heli() ? 1.0f : 1.6f;

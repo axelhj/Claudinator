@@ -65,6 +65,10 @@ unlimited ammunition and share a cooldown between missile and payload
 releases. The cockpit sight follows the nose. Allow for the cannon rounds
 dropping and slowing over distance.
 
+In the chase view of any plane or helicopter, move the mouse to look
+around. The view holds that angle relative to the aircraft for 15 seconds
+after the last mouse movement, then eases back behind it.
+
 Press **R** in the fighter or attack helicopter to replay up to the last
 15 seconds. The flight and battle pause while the replay runs. The camera
 follows the recorded aircraft about 10 m above the ground, lifting over

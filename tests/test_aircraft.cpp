@@ -361,3 +361,35 @@ TEST_CASE("releasing either rudder preserves the direction of yaw initially") {
         }
     }
 }
+
+TEST_CASE("aircraft chase holds both angles for fifteen seconds from the last mouse movement") {
+    const auto& plan = plan42();
+    const auto& fields = plan.airfields();
+    const auto field = std::find_if(fields.begin(), fields.end(), [](const auto& a) { return a.military; });
+    REQUIRE(field != fields.end());
+    phys::World world;
+    Planes planes(world, plan);
+    for (bool rotor : {false, true}) {
+        const auto stand = rotor ? gen::attackStand(*field) : gen::aircraftStand(*field);
+        const glm::dvec3 at(stand.x, field->height + 1.0, stand.y);
+        planes.update(at, [](auto) { return true; });
+        REQUIRE(planes.enter(at));
+        REQUIRE(planes.flown()->heli() == rotor);
+        Camera camera;
+        planes.camera(1, {}, 0, camera);
+        const auto base = glm::vec2(camera.yaw, camera.pitch);
+        const auto offset = [&] { return glm::vec2(camera.yaw, camera.pitch) - base; };
+        planes.camera(1, {200, -80}, .01f, camera);
+        planes.camera(1, {}, 14, camera);
+        CHECK(glm::distance(offset(), glm::vec2(.5f, .2f)) < .0001f);
+        planes.camera(1, {40, 0}, .01f, camera);
+        const auto held = offset();
+        for (int i = 0; i < 119; ++i) planes.camera(1, {}, .125f, camera);
+        CHECK(glm::distance(offset(), held) < .0001f);
+        planes.camera(1, {}, .25f, camera);
+        CHECK(glm::distance(offset(), held * std::exp(-.125f)) < .0001f);
+        planes.camera(1, {}, 7, camera);
+        CHECK(glm::length(offset()) < .001f);
+        planes.leave();
+    }
+}

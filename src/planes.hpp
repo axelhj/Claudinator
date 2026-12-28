@@ -76,5 +76,6 @@ private:
     int flown_ = -1;
     phys::FlightInput input_;
     float camYaw_ = 0.0f, camPitch_ = 0.0f, lookYaw_ = 0.0f, lookPitch_ = 0.0f;
+    float lookHold_ = 0.0f;
     bool camSnap_ = true;
 };
