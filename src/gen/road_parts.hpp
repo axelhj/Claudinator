@@ -79,6 +79,7 @@ class StreetSurface {
         const town::Road* road;
         glm::dvec2 a, axis;
         double length, arc;
+        bool first, last;
     };
     const town::RoadNet& net;
     std::vector<Segment> segments;
@@ -95,7 +96,7 @@ public:
             const double length = glm::distance(a, b);
             if (length > .001 && glm::all(glm::greaterThanEqual(glm::max(a, b), lo)) &&
                 glm::all(glm::lessThanEqual(glm::min(a, b), hi)))
-                segments.push_back({&road, a, (b - a) / length, length, arc});
+                segments.push_back({&road, a, (b - a) / length, length, arc, k == 1, k + 1 == road.pts.size()});
             arc += length;
         }
     }
@@ -114,8 +115,12 @@ public:
         double edge = 18., along = 0.;
         for (const auto& seg : segments) {
             const auto d = p - seg.a;
-            const double t = std::clamp(glm::dot(d, seg.axis), 0., seg.length);
-            const double gap = glm::length(d - t * seg.axis) - seg.road->width * .5;
+            const double u = glm::dot(d, seg.axis), t = std::clamp(u, 0., seg.length);
+            double gap = glm::length(d - t * seg.axis) - seg.road->width * .5;
+            // A wide road ends at its stop line. Its grade must not extend
+            // in a semicircle across another junction behind it.
+            if (seg.first) gap = std::max(gap, -u);
+            if (seg.last) gap = std::max(gap, u - seg.length);
             if (gap >= edge) continue;
             bool raised = false;
             for (const auto& deck : net.viaducts)

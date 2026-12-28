@@ -83,6 +83,28 @@ inline void checkRoadBends() {
         CHECK(roadEnd(c, near, branch, 1) == EndCap::Loose);
     }
 
+    SUBCASE("road meshes: a highway grade stops at its end before the next junction") {
+        using namespace gen::roadparts;
+        terrain::Island land(42);
+        land.setGroundProfile([](std::uint64_t, glm::dvec2 p) { return 20. + .07 * p.x; });
+        for (bool reverse : {false, true}) {
+            town::RoadNet net;
+            net.roads.push_back({town::RoadKind::Highway, 24., 0., -1, false, {{80., 90.}, {170., 90.}}});
+            net.roads.push_back({town::RoadKind::Arterial, 8., 0., -1, false, {{72., 40.}, {72., 140.}}});
+            auto& highway = net.roads.front();
+            if (reverse) std::reverse(highway.pts.begin(), highway.pts.end());
+            town::gradeRoads(net, land);
+            StreetSurface both(net, {}), crossing(net, {});
+            both.add(highway);
+            both.add(net.roads.back());
+            crossing.add(net.roads.back());
+            for (double x : {70., 72., 74.}) {
+                const glm::dvec2 p(x, 90.);
+                CHECK(both.height(p, 20., 0., 0.) == doctest::Approx(crossing.height(p, 20., 0., 0.)));
+            }
+        }
+    }
+
     SUBCASE("road meshes: the elevated rim of a junction cap closes to the terrain") {
         using namespace gen::roadparts;
         terrain::Island hill(42), valley(42);
