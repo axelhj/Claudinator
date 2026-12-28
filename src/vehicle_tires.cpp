@@ -72,6 +72,57 @@ void Vehicle::setGrip(int wheel, float scale, bool surfaceChanged) {
     }
 }
 
+// Measure course error in the horizontal plane. Rear contact slip
+// also includes yaw in a tight turn and is not the rider's travel angle.
+void Vehicle::bikeFall() {
+    const auto up=cur_.rot*glm::vec3(0,1,0);
+    if (bikeDown()) {
+        rider_.fallTime+=World::kStep;
+        // Transfer the drawn cornering lean to the rolling chassis.
+        rider_.lean*=std::exp(-World::kStep*6.f);
+        if (rider_.fallTime>=.15f && up.y<.5f) rider_.released=true;
+        return;
+    }
+    const auto v=velocity(),forward=cur_.rot*glm::vec3(0,0,1);
+    const glm::vec2 travel(v.x,v.z),axis(forward.x,forward.z);
+    const float sideways=travel.x*axis.y-travel.y*axis.x;
+    const bool sidewaysSkid=glm::length(travel)>8.f && wheelsOnGround() &&
+        std::abs(sideways)>=std::abs(glm::dot(travel,axis)) && glm::length(axis)>.5f;
+    rider_.unbalanced=sidewaysSkid ? rider_.unbalanced+World::kStep : 0.f;
+    if (rider_.unbalanced<.05f && up.y>.48f) return;
+
+    // Release the virtual tyre supports. A full-height collision hull takes
+    // over so that handlebar, frame and wheel ends can strike the ground.
+    // Once down, only the rigid body's actual contacts can change its roll.
+    auto& bi=world_.bodies();
+    rider_.ridingShape=bi.GetShape(body_);
+    world_.system().RemoveStepListener(constraint_);
+    world_.system().RemoveConstraint(constraint_);
+    bi.SetShape(body_,carCollisionShape(spec_,0.f),false,JPH::EActivation::Activate);
+    load_=0.f;
+    if (sidewaysSkid) {
+        const auto omega=toGlm(bi.GetAngularVelocity(body_));
+        // The tyres catch on the leading side. Bound the momentum transfer
+        // by lateral speed and retain any roll already imparted by the road.
+        const float side=std::copysign(1.f,sideways);
+        const float roll=std::min(5.8f,std::abs(sideways)*.47f);
+        const float add=std::max(0.f,roll+side*glm::dot(omega,forward));
+        bi.AddLinearAndAngularVelocity(body_,JPH::Vec3::sZero(),toJolt(-forward*side*add));
+    }
+}
+
+// Lifting a fallen motorcycle is a deliberate action on re-entry.
+bool Vehicle::remount() {
+    if (!bikeDown()) return true;
+    if (glm::length(velocity())>2.f) return false;
+    auto p=precisePosition();
+    const float ground=world_.groundBelow(p.x,p.z,float(p.y+1.),float(p.y-2.));
+    if (ground<=p.y-1.99) return false;
+    p.y=ground+.10;
+    teleport(p);
+    return true;
+}
+
 float Vehicle::bikeWheelspin() const {
     // Each rear contact represents half of one tyre.
     float tread = 0.f;
@@ -92,11 +143,6 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
         rider_.slide=std::min(1.f,rider_.slide+dt*7.f);
     else if (v<4.f || (rear && slip<.028f && !in.handbrake && std::abs(in.throttle)<.45f))
         rider_.slide=std::max(0.f,rider_.slide-dt*(v<4.f ? 4.f : .8f));
-
-    // A brief rear twitch can be caught. Sustained sideways travel with
-    // the rear sliding at road speed takes the rider off the saddle.
-    const bool sideways = v>8.f && rear && rider_.slide>.7f && v*std::sin(slip)>2.7f;
-    rider_.unbalanced = std::clamp(rider_.unbalanced+(sideways ? dt : -2.f*dt),0.f,.5f);
 
     // Each axle shares a friction circle. A slide loses much of the rear
     // cornering force until the tyre is pointed along the road again.

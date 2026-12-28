@@ -92,7 +92,9 @@ public:
     float load() const { return load_; }                                    
     float steering() const { return steer_; }
     float bikeSlide() const { return rider_.slide; }
-    bool riderFalls() const { return rider_.unbalanced>=.23f; }
+    bool bikeDown() const { return rider_.ridingShape!=nullptr; }
+    bool riderFalls() const { return rider_.released; }
+    bool remount();
     float bikeWheelspin() const; // rear tread overspeed in m/s
     JPH::BodyID id() const { return body_; }
                                                                                   
@@ -154,9 +156,12 @@ private:
     struct Riding {
         float pressure = 0.f, rate = 0.f, lean = 0.f;
         float wheelie = 0.f, startPitch = 0.f, slide = 0.f, unbalanced = 0.f;
-        bool latched = false;
+        bool latched = false, released = false;
+        float fallTime = 0.f;
+        JPH::RefConst<JPH::Shape> ridingShape;
     } rider_;
     void steerCar(const DriveInput& input, float speed, float dt);
+    void bikeFall();
     void steerBike(const DriveInput& input, float speed, float dt);
     void balanceBike(const DriveInput& input, float speed, float dt);
     KeyboardSteering roadKeys_;

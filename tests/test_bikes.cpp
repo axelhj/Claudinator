@@ -117,7 +117,7 @@ TEST_CASE("motorcycle authority opens to one g with small bar angles at speed") 
     }
 }
 
-TEST_CASE("motorcycle rear breakaway persists after unlocking the brake and clears at walking pace") {
+TEST_CASE("motorcycle rear breakaway persists after unlocking the brake and becomes a fall") {
     phys::World world;
     steering_test::runway(world);
     phys::Vehicle bike(world,gen::carSpec(gen::Model::CafeBike),{0,.25,0},0.f);
@@ -127,11 +127,67 @@ TEST_CASE("motorcycle rear breakaway persists after unlocking the brake and clea
     vehicle_test::run(world,bike,{.steer=1.f,.handbrake=true,.keys=true},.26f);
     vehicle_test::run(world,bike,{.keys=true},.45f);
     CHECK(bike.bikeSlide()>.7f);
-    CHECK(bike.riderFalls());
+    CHECK_FALSE(bike.riderFalls());
     CHECK(bike.grip(2)<.5f);
     CHECK(std::abs(glm::dot(bike.velocity(),glm::vec3(bike.body(1.f)[0])))>3.f);
+    CHECK(bike.bikeDown());
     vehicle_test::run(world,bike,{.keys=true,.brake=true},10.f);
-    CHECK(glm::length(bike.velocity())<4.f);
-    CHECK(bike.bikeSlide()==0.f);
-    CHECK_FALSE(bike.riderFalls());
+    CHECK(bike.riderFalls());
+    CHECK(glm::length(bike.velocity())<2.f);
+    CHECK(bike.body(1.f)[1].y<.5f);
+}
+
+TEST_CASE("a broadside motorcycle rolls before separating the rider and stays down until remounted") {
+    for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike})
+    for (float speed:{8.6f,22.f,50.f}) for (int sign:{-1,1}) {
+        CAPTURE(model); CAPTURE(sign); CAPTURE(speed);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model),{0,.25,0},0.f);
+        vehicle_test::run(world,bike,{},1);
+        auto slip=[&](float angle,float magnitude){
+            const auto body=bike.body(1.f);
+            const auto v=(glm::vec3(body[2])*std::cos(angle)+glm::vec3(body[0])*(sign*std::sin(angle)))*magnitude;
+            world.bodies().SetLinearVelocity(bike.id(),phys::toJolt(v));
+            steering_test::step(world,bike,{});
+        };
+        for (int i=0;i<8;++i) slip(.95f,4.f);
+        REQUIRE_FALSE(bike.bikeDown());
+        for (int i=0;i<20;++i) slip(.56f,22.f);
+        REQUIRE_FALSE(bike.bikeDown());
+        for (int i=0;i<12 && !bike.bikeDown();++i) slip(.82f,speed);
+        REQUIRE(bike.bikeDown());
+        CHECK_FALSE(bike.remount());
+        CHECK_FALSE(bike.riderFalls());
+        float lowest=1;
+        int release=0;
+        // Keep countersteering until settled. A high-speed crash may
+        // still be sliding well after the rider has come off.
+        for (int tick=1;tick<=1200;++tick) {
+            steering_test::step(world,bike,{.throttle=1.f,.steer=float(-sign),.keys=true});
+            const float up=bike.body(1.f)[1].y;
+            lowest=std::min(lowest,up);
+            if (tick==600 && glm::length(bike.velocity())>2.f) {
+                MESSAGE("Still sliding at 10 s, ",glm::length(bike.velocity())," m/s");
+                CHECK_FALSE(bike.remount());
+            }
+            if (!release && bike.riderFalls()) {
+                release=tick;
+                CHECK(up<.5f);
+            }
+        }
+        MESSAGE("speed ",speed,", release tick ",release,", lowest up ",lowest,", settled up ",bike.body(1.f)[1].y);
+        CHECK(release>=9);
+        CHECK(release<60);
+        CHECK(lowest<.2f);
+        CHECK(bike.body(1.f)[1].y<.5f);
+        CHECK(bike.wheelsOnGround()==0);
+        REQUIRE(glm::length(bike.velocity())<.2f);
+        REQUIRE(bike.remount());
+        CHECK_FALSE(bike.bikeDown());
+        CHECK_FALSE(bike.riderFalls());
+        vehicle_test::run(world,bike,{.throttle=1.f},2);
+        CHECK(bike.wheelsOnGround()==4);
+        CHECK(bike.forwardSpeed()>4.f);
+    }
 }

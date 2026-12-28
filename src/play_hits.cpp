@@ -76,14 +76,24 @@ void Play::explosions() {
 void Play::updateDoll(float dt) {
     if (driving() && !down() && cars_.driven()->riderFalls() && player_ && people_ && animator_) {
         const auto& bike=*cars_.driven();
-        const auto velocity=bike.velocity();
-        const auto side=glm::vec3(bike.body(1.f)[0]);
-        const float sign=glm::dot(side,velocity)>0 ? 1.f : -1.f;
-        const auto feet=bike.precisePosition()+glm::dvec3(side)*(.75*sign)+glm::dvec3(0,.35,0);
+        // Start from the rolled saddle and inherit its point velocity.
+        // Using the standing pose here would pop the rider upright again.
+        const auto origin=bike.precisePosition();
+        const auto basis=glm::mat3(bike.visualBody(1.f,origin));
+        const auto seat=origin+glm::dvec3(basis*gen::carCabin(bike.spec().model).seat);
+        const auto omega=phys::toGlm(world_.bodies().GetAngularVelocity(bike.id()));
+        const auto velocity=phys::toGlm(world_.bodies().GetPointVelocity(bike.id(),phys::toJoltPos(seat)));
+        auto nodes=sitting(0).nodes;
+        const auto rotation=glm::rotate(glm::mat4(basis),glm::pi<float>(),glm::vec3(0,1,0));
+        for (auto& node:nodes) node=rotation*node;
         cars_.leave();
         clearBoarding();
-        player_->teleport(feet,velocity);
-        knockPlayer(velocity+side*sign*1.6f+glm::vec3(0,1.3f,0));
+        player_->teleport(seat,velocity);
+        doll_=std::make_unique<phys::Ragdoll>(world_,people_->rig(0),people_->look(0).build,nodes,
+                                             velocity,phys::tag::kLimb,seat);
+        doll_->tumble(omega);
+        dollTime_=fallPeak_=0.f;
+        aiming_=false;
     }
     if (!doll_ || health_ <= 0.0f) return;
     const auto hips = doll_->preciseHips();

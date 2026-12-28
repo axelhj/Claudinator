@@ -269,6 +269,7 @@ std::optional<Traffic::Taken> Traffic::takeCar(glm::vec3 feet, float reach) {
     }
     if (pick < 0) return std::nullopt;
     Car& c = cars_[std::size_t(pick)];
+    if (!c.vehicle->remount()) return {};
     const glm::mat4 b = c.vehicle->body(1.0f);
                                                                  
     const glm::vec3 door = glm::vec3(b[3]) + glm::vec3(b[0]) * (gen::carHalfExtents(c.model).x + 0.6f);
@@ -347,7 +348,7 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
         d.model = c.model;
         d.paint = c.paint;
         d.burnt = c.burning >= 8.0f;
-        d.rider = gen::isBike(c.model) && !d.burnt;
+        d.rider = gen::isBike(c.model) && !d.burnt && !c.vehicle->riderFalls();
         d.origin = c.vehicle->precisePosition(alpha);
         glm::mat4 body = c.vehicle->body(alpha, d.origin);
         body[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);

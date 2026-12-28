@@ -95,7 +95,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     body_ = bi.CreateAndAddBody(body, JPH::EActivation::Activate);
 
     JPH::VehicleConstraintSettings vehicle;
-    vehicle.mMaxPitchRollAngle = bike ? .54f : JPH::JPH_PI;
+    vehicle.mMaxPitchRollAngle = JPH::JPH_PI;
     const float fz = spec.wheelbase * 0.5f;
     const JPH::Vec3 at[4] = {{spec.track, 0.0f, fz}, {-spec.track, 0.0f, fz},
                              {spec.track, 0.0f, -fz}, {-spec.track, 0.0f, -fz}};
@@ -184,8 +184,10 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
 
 Vehicle::~Vehicle() {
     if (hitch_) world_.system().RemoveConstraint(hitch_);
-    world_.system().RemoveStepListener(constraint_);
-    world_.system().RemoveConstraint(constraint_);
+    if (!bikeDown()) {
+        world_.system().RemoveStepListener(constraint_);
+        world_.system().RemoveConstraint(constraint_);
+    }
     world_.bodies().RemoveBody(body_);
     world_.bodies().DestroyBody(body_);
 }
@@ -207,12 +209,14 @@ float Vehicle::heading() const {
 }
 
 int Vehicle::wheelsOnGround() const {
+    if (bikeDown()) return 0;
     int n = 0;
     for (JPH::uint i = 0; i < 4; ++i) n += constraint_->GetWheel(i)->HasContact() ? 1 : 0;
     return n;
 }
 
 void Vehicle::drive(const DriveInput& in, float dt) {
+    if (bikeDown()) return;
     if (trailer_) trailer_->drive({.handbrake=in.handbrake, .brake=in.brake || in.throttle*forwardSpeed()<-.2f},dt);
     const float speed = forwardSpeed();
     const bool surfaceChanged = std::exchange(paved_, in.asphalt) != in.asphalt;
@@ -256,6 +260,10 @@ void Vehicle::afterStep() {
     if (trailer_) trailer_->afterStep();
     prev_ = cur_;
     cur_ = read();
+    if (gen::isBike(spec_.model)) {
+        bikeFall();
+        if (bikeDown()) return;
+    }
     landed_ = wheelsOnGround() == 0 ? kLanded : std::max(landed_ - World::kStep, 0.0f);
     trip();
     const glm::vec3 v = velocity();
@@ -356,6 +364,11 @@ void Vehicle::trip() {
 }
 
 void Vehicle::teleport(glm::dvec3 at) {
+    if (bikeDown()) {
+        world_.bodies().SetShape(body_,rider_.ridingShape,false,JPH::EActivation::Activate);
+        world_.system().AddConstraint(constraint_);
+        world_.system().AddStepListener(constraint_);
+    }
     const auto f = cur_.rot * glm::vec3(0, 0, 1);
     world_.relocate(body_, at, std::atan2(f.x, f.z));
     if (trailer_) alignTrailer(at,std::atan2(f.x,f.z));
@@ -370,7 +383,7 @@ void Vehicle::teleport(glm::dvec3 at) {
 
 bool Vehicle::flip() {
     const glm::vec3 up = cur_.rot * glm::vec3(0, 1, 0);
-    if (up.y > kUpset || glm::length(velocity()) > 5.0f) return false;
+    if (bikeDown() || up.y > kUpset || glm::length(velocity()) > 5.0f) return false;
     glm::vec3 axis = glm::cross(up, glm::vec3(0, 1, 0));
     axis = glm::length(axis) > 1e-3f ? glm::normalize(axis) : cur_.rot * glm::vec3(0, 0, 1);
     const float angle = std::acos(std::clamp(up.y, -1.0f, 1.0f)), hop = 5.0f;

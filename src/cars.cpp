@@ -126,6 +126,7 @@ bool Cars::enter(glm::vec3 feet, float reach) {
             if (g < best) best = g, bestParked = &p, bestDriven = -1;
         }
     if (bestParked) bestDriven = promote(*bestParked);
+    if (bestDriven>=0 && !driven_[bestDriven].vehicle->remount()) return false;
     driving_ = bestDriven;
     return driving();
 }
