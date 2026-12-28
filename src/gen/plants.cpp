@@ -180,7 +180,7 @@ Instances packPlants(std::vector<Plant> plants) {
         ++g->count;
         g->lo = glm::min(g->lo, p.pos);
         g->hi = glm::max(g->hi, p.pos);
-        g->maxScale = std::max(g->maxScale, p.scale);
+        g->maxScale = isCar(p.model) ? 1.f : std::max(g->maxScale, p.scale);
         if (p.model == Model::GrassA || p.model == Model::GrassB) g->maxScale = std::max(1.f, g->maxScale);
         out.data.push_back({p.pos, p.yaw, p.tint, isCar(p.model) ? p.packedTilt() : p.scale});
     }

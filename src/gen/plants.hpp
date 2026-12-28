@@ -81,7 +81,7 @@ inline bool isGrass(Model m) { return m >= Model::GrassA && m <= Model::CropHead
 
                                                              
 // Both slope angles occupy the former pitch word. Two signed 12-bit
-// values also fit exactly in the GPU instance scale field as an integer.
+// values fit exactly in the fractional part of the unit instance scale.
 struct ParkAngle {
     std::int16_t steps;
     ParkAngle(float radians = 0.f) : steps(std::int16_t(std::round(glm::clamp(radians*2048.f,-2048.f,2047.f)))) {}
@@ -95,7 +95,7 @@ struct Plant {
     float scale = 1.0f;
     glm::vec3 tint{1.0f};
     ParkAngle pitch{}, roll{};
-    float packedTilt() const { return float(pitch.steps + 2048 + (roll.steps + 2048)*4096); }
+    float packedTilt() const { return float(pitch.steps + 2048 + (roll.steps + 2048)*4096)*0x1p-24f; }
 };
 
                                                           

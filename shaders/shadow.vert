@@ -67,7 +67,8 @@ void main() {
         }
         if (uParkedCar) {
             // Signed 12-bit pitch and roll in the otherwise unused instance scale.
-            vec2 angle = (vec2(mod(scale,4096.),floor(scale/4096.))-2048.)/2048.;
+            float packedTilt = scale*16777216.;
+            vec2 angle = (vec2(mod(packedTilt,4096.),floor(packedTilt/4096.))-2048.)/2048.;
             vec2 c = cos(angle), s = sin(angle);
             mat2 roll = mat2(c.y,s.y,-s.y,c.y), pitch = mat2(c.x,s.x,-s.x,c.x);
             pos.xy = roll * pos.xy;

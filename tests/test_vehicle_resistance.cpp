@@ -300,7 +300,7 @@ TEST_CASE("parked cars retain both grades and stay planted on entry") {
                 return floor(float(32 + x*std::cos(p.yaw)+z*std::sin(p.yaw)),
                              float(32 - x*std::sin(p.yaw)+z*std::cos(p.yaw)));
             });
-            const float scale = gen::packPlants({p}).data.front().scale;
+            const float scale = gen::packPlants({p}).data.front().scale * 0x1p24f;
             CHECK((std::fmod(scale,4096.f)-2048.f)/2048.f == float(p.pitch));
             CHECK((std::floor(scale/4096.f)-2048.f)/2048.f == float(p.roll));
             const auto parked = p;
