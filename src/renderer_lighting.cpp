@@ -20,6 +20,7 @@ Renderer::Backend::~Backend() {
     groundBackupPipeline.reset();
     skinPipeline.reset();
     skinShadowPipeline.reset();
+    contacts.reset();
     alphaComposite.reset();
     atlasOpaque.reset();
     atlasAlpha.reset();
@@ -288,7 +289,6 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
         const auto& target = *shadows[i];
         target.record(commands, {}, [&](VkCommandBuffer cmd) {
             if (debugOff & Renderer::kNoShadows) return;
-
 
             const float near = shadow::kSplits[i] * (i == 0 ? 1.0f : .85f);
             const float farDepth = shadow::kSplits[i + 1];

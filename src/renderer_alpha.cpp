@@ -2,6 +2,7 @@
 
 #include "app_window.hpp"
 #include "vulkan_context.hpp"
+#include "vulkan_draw.hpp"
 #include "vulkan_shader.hpp"
 
 #include <stdexcept>
@@ -127,15 +128,30 @@ void Renderer::Backend::initAlpha(const ShaderLoader& load, const ShaderSource& 
         footprint.vertex, footprint.fragment, plantBindings, plantAttributes, true, nullptr, vk::Blend::opaque, 2});
     const auto compositeVertex = expandIncludes("fullscreen.vert", load, log);
     if (!compositeVertex) throw std::runtime_error(log);
-    const auto compositeFragment = expandIncludes("alpha_composite.frag", load, log);
-    if (!compositeFragment) throw std::runtime_error(log);
-    const auto composite = vk::compileProgram(*compositeVertex, *compositeFragment, log);
-    if (!composite) throw std::runtime_error(log);
-    alphaComposite = vk::GraphicsPipeline::create(shadowDevice, {scene, alphaPipelineLayout,
-        composite.vertex, composite.fragment, {}, {}, false, nullptr, vk::Blend::premultiplied});
+    const auto overlay = [&](const char* name, VkPipelineLayout layout) {
+        const auto src = expandIncludes(name, load, log);
+        if (!src) throw std::runtime_error(log);
+        const auto shaders = vk::compileProgram(*compositeVertex, *src, log);
+        if (!shaders) throw std::runtime_error(log);
+        return vk::GraphicsPipeline::create(shadowDevice, {scene, layout,
+            shaders.vertex, shaders.fragment, {}, {}, false, nullptr, vk::Blend::premultiplied});
+    };
+    contacts = overlay("contact_shade.frag", bindings->layout());
+    alphaComposite = overlay("alpha_composite.frag", alphaPipelineLayout);
 }
 
-void Renderer::Backend::drawAlphaComposite(VkCommandBuffer commands) {
+void Renderer::Backend::drawAlphaComposite(VkCommandBuffer commands, const glm::mat4& projection) {
+    // Shade the opaque scene before glass, particles and cloud layers cover it.
+    if (!(debugOff & Renderer::kNoShadows)) {
+        vk::DrawUniforms u{};
+        u.uViewProj = projection;
+        u.uSceneSize = size;
+        contacts->bind(commands, appSceneTarget().extent());
+        vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(), 0, 1,
+                                &shadowSet, 0, nullptr);
+        bindings->bindScene(commands, u);
+        vkCmdDraw(commands, 3, 1, 0, 0);
+    }
     alphaComposite->bind(commands, appSceneTarget().extent());
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, alphaPipelineLayout, 0, 1,
                             &alphaSet, 0, nullptr);

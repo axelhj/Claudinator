@@ -142,6 +142,7 @@ TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
     constexpr Files programs[] = {
         {"pbr.vert", "pbr.frag"}, {"pbr.vert", "tree_footprint.frag"}, {"tile_bounds.vert", "tile_bounds.frag"},
         {"pbr.vert", "tile_bounds.frag"}, {"fullscreen.vert", "alpha_composite.frag"},
+        {"fullscreen.vert", "contact_shade.frag"},
         {"pbr.vert", "pbr_solid.frag"}, {"pbr.vert", "pbr_depth.frag"},
         {"fullscreen.vert", "sky.frag"}, {"fullscreen.vert", "clouds.frag"},
         {"fullscreen.vert", "cloud_blur.frag"}, {"fullscreen.vert", "cloud_up.frag"},

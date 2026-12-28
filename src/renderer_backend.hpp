@@ -119,7 +119,7 @@ struct Renderer::Backend {
     std::array<std::unique_ptr<vk::BakeTarget>, kCabinGlassPhase + 1> alphaTargets;
     std::array<bool, kCabinGlassPhase + 1> alphaNeedsClear{};
     std::unique_ptr<vk::GraphicsPipeline> atlasOpaque, atlasAlpha;
-    std::unique_ptr<vk::GraphicsPipeline> alphaMesh, alphaPlant, alphaRoots, alphaComposite;
+    std::unique_ptr<vk::GraphicsPipeline> alphaMesh, alphaPlant, alphaRoots, alphaComposite, contacts;
     VkDescriptorSetLayout alphaLayout = VK_NULL_HANDLE;
     VkDescriptorPool alphaPool = VK_NULL_HANDLE;
     VkPipelineLayout alphaPipelineLayout = VK_NULL_HANDLE;
@@ -129,7 +129,7 @@ struct Renderer::Backend {
                    std::span<const VkVertexInputBindingDescription> plantBindings,
                    std::span<const VkVertexInputAttributeDescription> attributes,
                    std::span<const VkVertexInputAttributeDescription> plantAttributes);
-    void drawAlphaComposite(VkCommandBuffer commands);
+    void drawAlphaComposite(VkCommandBuffer commands, const glm::mat4& projection);
     VkImageView lastSceneDepth = VK_NULL_HANDLE;
     void initOcean(const ShaderLoader& load);
     void drawOcean(VkCommandBuffer commands, const glm::mat4& viewProj, glm::vec3 localEye,

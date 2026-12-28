@@ -19,7 +19,6 @@
 namespace {
 constexpr VkExtent2D extent{2, 2};
 constexpr int phases = 4;
-
 using RGB = std::array<float, 3>;
 struct Layer {
     RGB rgb;
@@ -247,6 +246,7 @@ void main() {
 }
 
 #include "vulkan_weather.hpp"
+#include "vulkan_contacts.hpp"
 
 void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load) {
     const ShaderLoader shaders = [&](const std::string& name) -> std::optional<std::string> {
@@ -395,4 +395,5 @@ void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load
     if (!passed) throw std::runtime_error("Vulkan transition pixels differ from expected colors");
     checkWindowInteriors(context, load);
     checkWeatherSurfaces(context, load);
+    checkContactShade(context, load);
 }
