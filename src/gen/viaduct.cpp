@@ -1,6 +1,6 @@
 #include "gen/viaduct.hpp"
 
-#include "gen/road_mesh.hpp"
+#include "gen/road_parts.hpp"
 #include "mesh.hpp"
 
 #include <algorithm>
@@ -81,15 +81,12 @@ struct Builder {
     MeshBuilder m;
 
     glm::vec3 local(glm::dvec2 p, double y) const { return {float(p.x - origin.x), float(y), float(p.y - origin.y)}; }
-    double lodLift() const {
-        if (plan.roads().roads[v.road].kind == town::RoadKind::Highway) return 0;
-        return lod == 0 ? 0.0 : lod == 1 ? 0.25 : 0.9;
-    }
     double top(const Station& q, double off) const {
         const auto& road = plan.roads().roads[v.road];
-        if (road.grade) return road.gradeAt(q.s) + lodLift() + town::kLayerLift * road.layer +
-                              (road.kind == town::RoadKind::Highway ? .075 : .045);
-        return deckHeight(plan.island(), v, q.s, q.c + q.n * off) + lodLift();
+        const double pavement = road.grade ? road.gradeAt(q.s)
+            : v.top(q.s,roadHeight(plan.island(),q.c + q.n*off));
+        const double lift = roadparts::liftOf(road.kind) + town::kLayerLift*road.layer;
+        return pavement + lift + (road.highwayRoute() ? 0. : roadparts::roadLodLift(lod));
     }
     double ground(glm::dvec2 p) const { return plan.island().ground(p) - kSink; }
     bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }

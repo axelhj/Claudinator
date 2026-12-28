@@ -361,3 +361,35 @@ TEST_CASE("road meshes: highway pavement meets across cells with different detai
 TEST_CASE("road meshes: streamed streets meet the graded avenue downtown on seed 42") { checkDistrictStreets(); }
 TEST_CASE("downtown and waterfront parks on seed 42") { checkCityParks(); }
 #include "sidewalk_checks.hpp"
+
+TEST_CASE("river bridges stay dry across shallow crossings and short approaches") {
+    for (bool shallow : {false,true}) for (bool graded : {false,true}) {
+        INFO("shallow " << shallow << " graded " << graded);
+        terrain::Island land(shallow ? 1 : 0);
+        // Custom profiles bypass terrain carving. Model the bed explicitly.
+        land.setGroundProfile([](std::uint64_t skew, glm::dvec2 p) {
+            return std::abs(skew ? .14834*p.x-.98894*p.y : p.x) < 42. ? 16.45 : 20.;
+        });
+        const double x = shallow ? 600. : 0.;
+        land.setWatershed(terrain::Watershed({{91,{{-x,-90.},19.,42.},{{x,90.},19.,42.}}}));
+        town::RoadNet net;
+        const double extent = shallow ? 600. : 72.;
+        auto& road = net.roads.emplace_back();
+        road.pts = {{-extent,0.},{extent,0.}};
+        if (graded) town::gradeRoads(net,land);
+        CHECK(town::surfaceHeight(land,net,0,{0.,0.}) < 19.);
+        town::addRiverBridges(net,land);
+        REQUIRE(net.viaducts.size()==1);
+        CHECK(net.viaducts.front().river);
+        CHECK(net.viaducts.front().clearUnder(extent));
+        for (double t=-extent;t<=extent;t+=4.) for (double lane : {-5.,0.,5.}) {
+            const glm::dvec2 p(t,lane);
+            const auto water = land.watershed().sample(p);
+            if (!water || water->signedBankDistance>=0.) continue;
+            const double level = town::surfaceHeight(land,net,0,p);
+            CHECK(level >= water->surface+.7);
+        }
+        town::addRiverBridges(net,land);
+        CHECK(net.viaducts.size()==1);
+    }
+}

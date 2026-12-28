@@ -225,14 +225,14 @@ TEST_CASE("seed 42 bridge supports a player and car on the streamed collision de
         }
     world.step();
 
-    const auto height = [&](glm::dvec2 p) {
-        return town::surfaceHeight(plan.island(), roads, int(bridge->road), p);
-    };
+    const auto height = [&](glm::dvec2 p) { return town::surfaceHeight(plan.island(),roads,int(bridge->road),p); };
     const auto ground = [&](glm::dvec2 p) { return world.groundBelow(p.x, p.y, height(p) + 3.0, height(p) - 8.0); };
     for (double s = bridge->a0; s <= bridge->a1; s += 4.0) {
         const auto p = lane(s);
         const double expected = height(p);
         const auto hit = ground(p);
+        if (const auto water = plan.island().watershed().sample(p); water && water->signedBankDistance<0.)
+            CHECK(hit>water->surface+.6);
         if (std::abs(hit - expected) >= 0.18)
             MESSAGE("bridge lane at ", p.x, ", ", p.y, " expected ", expected, " island ", plan.island().ground(p),
                     " collision ", hit);

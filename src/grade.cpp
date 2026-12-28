@@ -60,7 +60,8 @@ struct LazyGrade {
 double Road::gradeAt(double s) const {
     if (!grade) return 0.0;
     const auto& data = profile();
-    double h = data.baseHeight(s);
+    const double base = data.baseHeight(s);
+    double h = base;
     const auto& pins = data.pins;
 
     const auto b = std::upper_bound(pins.begin(), pins.end(), s, [](double v, glm::dvec2 p) { return v < p.x; });
@@ -82,6 +83,12 @@ double Road::gradeAt(double s) const {
     }
     if (b != pins.begin()) h += pull(*(b - 1), gap);
     if (b != pins.end()) h += pull(*b, gap);
+    // The correction that ties an approach to a junction can extend past
+    // the bank. Fade any downward pull out over the ramp, preserving the
+    // planned channel clearance at every sample of the open span.
+    if (h < base)
+        for (const auto& deck : grade->spans)
+            if (deck.river && deck.over(s)) return glm::mix(h,base,deck.ease(s));
     return h;
 }
 
