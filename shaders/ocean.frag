@@ -21,8 +21,11 @@ layout(location = 0, index = 0) out vec4 oColor;
 layout(location = 0, index = 1) out vec4 oOpacity;
 #endif
 
-const vec3 kExtinction = vec3(0.32, 0.075, 0.06);                           
-const vec3 kScatter = vec3(0.012, 0.045, 0.05);                                               
+// Warm offshore provinces share the sky's continuous regional blend.
+vec3 waterScatter(float warm, float sediment) {
+    vec3 cold = mix(vec3(.003, .013, .018), vec3(.022, .027, .016), sediment);
+    return mix(cold, vec3(.009, .052, .057), warm);
+}
 
 float hash2(ivec2 c) {                                              
     uint h = uint(c.x) * 0x8da6b343u ^ uint(c.y) * 0xd8163841u;
@@ -50,9 +53,10 @@ float anchoredNoise(vec2 local, int numerator, int denominator) {
 
                                                                                                
                                                          
-vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost) {
+vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost, out float compression) {
     vec2 slope = vec2(0.0);
     lost = uChopTotal;
+    compression = 0.0;
     vec2 drift = 26.0 * (vec2(anchoredNoise(p,1,97), anchoredNoise(p + vec2(71.0,37.0)*89.0,1,89)) - 0.5);
     float gust = mix(0.65, 1.28, anchoredNoise(p - vec2(1.7,0.4)*uTime,1,58));
     for (int i = 0; i < kWaves; ++i) {
@@ -65,6 +69,8 @@ vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost) {
         lost -= w.w * fade;
         if (fade > 0.0) {
             float phase = dot(w.xy, p + drift) + uChopPhase[i/4][i%4];
+            // Positive orbital convergence marks the advancing wave crest.
+            compression += w.w * fade * sin(phase);
             slope += w.xy * (len / (2.0 * PI) * w.w * fade * cos(phase));
         }
     }
@@ -81,6 +87,18 @@ vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost) {
         slope += 0.05 * fade * g;
         lost += 0.05 * (1.0 - fade);
     }
+    // Short, wind-driven capillary waves break up the mirror-like patches
+    // between swells. Filter each scale separately as the footprint grows.
+    for (int octave = 0; octave < 3; ++octave) {
+        int frequency = octave == 0 ? 2 : octave == 1 ? 6 : 17;
+        float scale = 1. / float(frequency);
+        float weight = 1. - smoothstep(.3, 1.2, footprint / scale);
+        if (weight <= 0.) break;
+        vec2 q = p + .04 * drift - vec2(.62,.27) * (uTime * sqrt(scale));
+        vec2 ripple = vec2(anchoredNoise(q, frequency, 1), anchoredNoise(q+17.3, frequency, 1)) - .5;
+        slope += weight * vec2(.38, .29) * ripple;
+    }
+    compression *= gust;
     return slope * gust;
 }
 
@@ -117,12 +135,12 @@ void main() {
     vec3 v = toCam / dist;
     float footprint = max(length(fwidth(vWorldPos.xz)), 1e-3);
 
-    float lost;
+    float lost, compression;
     vec2 dx = dFdx(vWorldPos.xz), dy = dFdy(vWorldPos.xz);
-    vec2 s = waveSlope(vWorldPos.xz, dx, dy, footprint, lost) + swellSlope(vWorldPos.xz, toCam.xz);
-    vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
+    vec2 s = waveSlope(vWorldPos.xz, dx, dy, footprint, lost, compression) + swellSlope(vWorldPos.xz, toCam.xz);
     if (uWeather.y > 0.) s += .13 * rainSlope(world, footprint, uTime);
-    float roughness = clamp(0.06 + 0.6 * lost, 0.06, 0.45);
+    vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
+    float roughness = clamp(.13 + .34 * lost + .08 * uWeather.y, .13, .48);
 
                                                                                       
     vec3 scene = scenePosition();
@@ -130,12 +148,18 @@ void main() {
     float depth = max(vWorldPos.y - scene.y, 0.0);
                                                                                        
     float distant = smoothstep(8.0, 36.0, footprint);
-    vec3 T = exp(-kExtinction * thickness) * (1.0 - distant);
+    vec2 local = vWorldPos.xz;
+    float warm = uDaylight.w;
+    float current = anchoredNoise(local - vec2(.37, .16) * uTime, 1, 46);
+    float silt = smoothstep(.32, .94, .72 * current + .28 * anchoredNoise(local + s * 3., 1, 9));
+    vec3 extinction = mix(vec3(.57, .33, .29) + silt * vec3(.19, .23, .42),
+                          vec3(.32, .075, .06), warm);
+    vec3 T = exp(-extinction * thickness) * (1.0 - distant);
 
                                                                                  
                                                                                            
     float grazing = 1.0 - smoothstep(0.02, 0.28, v.y);
-    vec3 reflectionNormal = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.94 * grazing));
+    vec3 reflectionNormal = normalize(mix(n, vec3(0.0, 1.0, 0.0), (.40 + .55 * smoothstep(.35, 3.5, footprint)) * grazing));
     float cosView = clamp(dot(reflectionNormal, v), 0.0, 1.0);
     vec3 r = reflect(-v, reflectionNormal);
     float skyVisibility = mix(smoothstep(-0.15, 0.08, r.y), 1.0, grazing);
@@ -160,26 +184,33 @@ void main() {
 
                                                   
     vec3 light = kSunColor * kSunIlluminance * cloud * kSunDir.y + PI * skyRadiance(vec3(0.0, 1.0, 0.0));
-    vec3 body = kScatter * light / PI;
+    vec3 body = waterScatter(warm, silt) * light / PI;
 
                                                                                                 
                                                                     
                                                                                              
-    vec2 local = vWorldPos.xz;
     float coarse = anchoredNoise(local+vec2(uTime*(.15/1.3),0),13,10);
     float fine = anchoredNoise(local-vec2(0,uTime*(.2/4.1)),41,10);
     float grain = 0.6 * mix(coarse, 0.5, smoothstep(0.2, 0.7, footprint)) +
                   0.4 * mix(fine, 0.5, smoothstep(0.06, 0.2, footprint));
     float blur = min(.24, .5*fwidth(depth));
-    float rim = 1.0 - smoothstep(0.0, .06+.1*grain+blur, depth);
+    float rim = 1.0 - smoothstep(.01, .045 + .13 * grain + blur, depth);
 
 
-    float phase = depth*2.2 + uTime*.12 + .3*anchoredNoise(local,1,50);
+    // Break the shore wash into irregular tongues and bubble rafts.
+    float froth = anchoredNoise(local - vec2(.53, .25) * uTime + .48 * s, 2, 5);
+    float phase = depth * 1.32 + uTime * .18 + .73 * current + .28 * froth;
     float crest = abs(fract(phase-.45)-.5);
-    float surf = (1.-smoothstep(.02,.135+blur,crest))*(1.-smoothstep(.3,1.5,depth));
-    surf *= (1.-smoothstep(.035,.18,blur))*smoothstep(.35,.65,anchoredNoise(local+uTime*.4,1,20));
-    float foam = clamp(rim * smoothstep(0.2, 0.5, grain) + surf * smoothstep(0.4, 0.75, grain),
-                       0.0, 1.0) * 0.9;
+    float surf = (1. - smoothstep(.04, .20 + blur, crest)) * (1. - smoothstep(.45, 2.3, depth));
+    surf *= (1. - smoothstep(.08, .24, blur)) * smoothstep(.14, .58, froth);
+    float specks = mix(anchoredNoise(local + .12 * s - uTime * vec2(.21, .08), 14, 1), .5,
+                       smoothstep(.02, .10, footprint));
+    float lace = .44 * grain + .28 * froth + .28 * specks;
+    float breakers = smoothstep(.42, .73, compression + .48 * (lace - .5) + .11 * uWeather.y);
+    float bubbles = smoothstep(.34, .61, lace + .15 * (specks - .5));
+    float foam = max(.74 * rim * smoothstep(.18, .62, lace),
+                     bubbles * max(.84 * surf, .56 * breakers));
+    foam *= 1. - smoothstep(.7, 3.2, footprint);
     if (uWakeCount > 0) foam = max(foam, wakeFoam(vWorldPos.xz, footprint) * smoothstep(0.2, 0.62, grain));
     vec3 foamColor = vec3(0.85) * (kSunColor * kSunIlluminance * cloud * max(dot(n, kSunDir), 0.0) +
                                    PI * skyRadiance(vec3(0.0, 1.0, 0.0))) / PI;
