@@ -36,7 +36,7 @@ struct Renderer::Backend {
         glm::dvec3 origin;
         cull::Aabb bounds;
         std::vector<gen::InstanceGroup> groups;
-        std::vector<glm::vec3> treeRoots;
+        std::vector<glm::vec4> treeRoots; // Local root and scale.
         std::unique_ptr<vk::UploadBuffer> instances;
         int lod;
         std::uint32_t firstScorch=0, scorches=0;
@@ -187,10 +187,10 @@ struct Renderer::Backend {
         cull::Aabb bounds;
         cull::Aabb instanceBounds(const gen::InstanceGroup& group, glm::vec2 bend = {}) const;
     };
-    // Dense model IDs, with one extra slot for the additive close mesh at -1.
-    std::array<std::array<PlantModel,gen::kPlantLods+1>,gen::kModelCount> plantModels;
+    // Dense model IDs, with two additive detail layers preceding the base tree.
+    std::array<std::array<PlantModel,gen::kPlantLods+2>,gen::kModelCount> plantModels;
     PlantModel& plantModel(gen::Model model,int lod) {
-        return plantModels.at(std::size_t(model)).at(std::size_t(lod+1));
+        return plantModels.at(std::size_t(model)).at(std::size_t(lod+2));
     }
     std::map<std::tuple<gen::Model, bool, bool, bool>, std::array<std::unique_ptr<vk::PackedMesh>, 5>> carModels;
     std::map<std::pair<gen::Craft, bool>, std::vector<std::unique_ptr<vk::PackedMesh>>> aircraftModels;
@@ -250,7 +250,8 @@ struct Renderer::Backend {
     Stats stats;
     dayclock::Light light;
     TreeDetail trees;
-    float crownFlight = 0.f;
+    std::optional<glm::dvec3> treeViewer;
+    float treeAltitude = 0.f;
     glm::ivec2 size{};
     std::size_t farBytes = 0;
     float health = 1.0f;

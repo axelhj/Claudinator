@@ -111,7 +111,7 @@ void spray(std::vector<Vertex>& v, glm::vec3 a, glm::vec3 b, float width,
     }
 }
 
-std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook look, std::vector<Vertex>* close) {
+std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook look, TreeLayers layers) {
     Rng r(seed), leaves(rng::hash(seed,4));
     const bool young=look.young(), old=look.old();
     const float growth=young ? .61f : old ? 1.035f : 1.f;
@@ -125,8 +125,9 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
     const auto centre = up * height*.61f;
     const Brush bark{Material::Bark,glm::vec3(oak ? .84f : 1.f),0};
     std::vector<Vertex> v;
-    std::optional<CloseGrowth> detail;
-    if (close) detail.emplace(*close,seed);
+    std::optional<CloseGrowth> detail,inside;
+    if (layers.close) detail.emplace(*layers.close,seed);
+    if (layers.inside) inside.emplace(*layers.inside,seed,true);
     detailedStem(v,-.4f*up,fork,radius,radius*.79f,bark,6,10);
     if (detail) detail->roots(-.4f*up,fork,radius,bark);
     const auto crook = glm::mix(fork,leader,.42f)+horizontal(seed)*height*(young ? .024f : old ? .109f : oak ? .092f : .054f);
@@ -147,11 +148,12 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
                 const auto dir=glm::normalize(horizontal(a)+up*shoots.uniform(-.38f,1.8f));
                 const auto joint=tip+dir*(size*shoots.uniform(.35f,.7f));
                 const float width=std::clamp(.024f*size,.021f,.078f);
-                if (detail && j<2 && tip.y<12.f) detail->shoot(joint,joint+dir*.27f,glm::vec3(1),bark,true);
+                if (detail && j==0) detail->shoot(joint,joint+dir*.27f,glm::vec3(1),bark,true);
                 tube(v,tip,joint,width,width*.59f,3,bark);
                 for (float sign : {-1.f,1.f}) {
                     const auto end=joint+(dir+horizontal(a+sign*1.35f)*.7f+up*.48f)*size*shoots.uniform(.21f,.54f);
                     tube(v,joint,end,width*.71f,width*.25f,3,bark);
+                    if (inside) inside->shoot(end,end+dir*.33f,glm::vec3(1),bark,true);
                 }
             }
             return;
@@ -168,7 +170,8 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
             auto d = glm::normalize(horizontal(a)+up*leaves.uniform(-1.f,1.25f))*extent;
             const auto end = tip+d*leaves.uniform(1.12f,1.38f);
             auto side = glm::normalize(horizontal(a+kPi*.5f)+up*leaves.uniform(-.72f,.72f));
-            if (detail && j%3==0 && tip.y<12.f) detail->shoot(tip,end,tint,bark);
+            if (detail && j==0) detail->shoot(tip,end,tint,bark);
+            if (inside && (grand ? j==3 || j==7 : j%2==1)) inside->shoot(tip,end,tint,bark);
             spray(v,tip+.26f*d,end,size*(oak ? .93f : .64f),side,
                   {Material::Leaves,tint,kTwig | (leaves.below(1u<<20)<<8)});
         }
@@ -193,7 +196,7 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
         limb(v,start,joint,sway-up*width*.69f,width,width*.74f,5,bark);
         limb(v,joint,elbow,-.64f*sway+up*width*.28f,width*.78f,width*.5f,4,bark);
         knot(v,joint,.79f*width,bark);
-        if (detail && joint.y<10.f) {
+        if (detail) {
             detail->collar(start,joint,1.12f*width,bark);
             detail->collar(joint,elbow,.85f*width,bark);
             detail->collar(elbow,joint,.53f*width,bark);
@@ -227,7 +230,7 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
             }
         }
     }
-    if (close) {
+    for (auto close:{layers.close,layers.inside}) if (close) {
         crownLight(*close,height,spread*(oak ? .64f : 1.f),phase);
         seasonalColour(*close,look,oak ? Habit::LiveOak : Habit::Deciduous,height,seed);
     }
@@ -237,17 +240,18 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
 }
 }
 
-std::vector<Vertex> broadleafTree(std::uint64_t seed,bool grand,TreeLook look, std::vector<Vertex>* close) { return hardwood(seed,false,grand,look,close); }
-std::vector<Vertex> liveOak(std::uint64_t seed,TreeLook look, std::vector<Vertex>* close) { return hardwood(seed,true,false,look,close); }
+std::vector<Vertex> broadleafTree(std::uint64_t seed,bool grand,TreeLook look, TreeLayers layers) { return hardwood(seed,false,grand,look,layers); }
+std::vector<Vertex> liveOak(std::uint64_t seed,TreeLook look, TreeLayers layers) { return hardwood(seed,true,false,look,layers); }
 
-std::vector<Vertex> palmTree(std::uint64_t seed,TreeLook look, std::vector<Vertex>* close) {
+std::vector<Vertex> palmTree(std::uint64_t seed,TreeLook look, TreeLayers layers) {
     Rng r(seed);
     const float height = r.uniform(7.0f,12.0f)*(look.young() ? .45f : look.old() ? 1.09f : 1.f);
     const float trunkR = r.uniform(.19f,.25f)*(look.young() ? .65f : look.old() ? 1.23f : 1.f);
     const glm::vec3 lean = horizontal(r.uniform(0.0f, 2.0f * kPi)) * r.uniform(0.4f, 1.8f)*(look.young() ? .27f : look.old() ? 1.38f : 1.f);
     std::vector<Vertex> v;
-    std::optional<CloseGrowth> detail;
-    if (close) detail.emplace(*close,seed);
+    std::optional<CloseGrowth> detail,inside;
+    if (layers.close) detail.emplace(*layers.close,seed);
+    if (layers.inside) inside.emplace(*layers.inside,seed,true);
     const Brush bark{Material::Bark, {1.5f, 1.35f, 1.15f}, 0};
     const int segs = 9, sides = 10;
     auto at = [&](float t) { return glm::vec3(0, (height + 0.4f) * t - 0.4f, 0) + lean * t * t; };
@@ -286,6 +290,7 @@ std::vector<Vertex> palmTree(std::uint64_t seed,TreeLook look, std::vector<Verte
             const float t0 = float(i) / n, t1 = float(i + 1) / n;
             const glm::vec3 a0 = point(t0), a1 = point(t1);
             if (detail) detail->palm(a0,a1,side,.5f*(t0+t1),b.tint);
+            if (inside) inside->palm(a0,a1,side,.5f*(t0+t1),b.tint);
             const glm::vec3 nrm = glm::normalize(glm::cross(side, a1-a0) + glm::vec3(0, 0.4f, 0));
             const glm::vec3 fold(0, -.41f*w, 0);
 
@@ -301,12 +306,12 @@ std::vector<Vertex> palmTree(std::uint64_t seed,TreeLook look, std::vector<Verte
             }
         }
     }
-    if (close) seasonalColour(*close,look,Habit::Palm,height,seed);
+    for (auto close:{layers.close,layers.inside}) if (close) seasonalColour(*close,look,Habit::Palm,height,seed);
     seasonalColour(v,look,Habit::Palm,height,seed);
     return v;
 }
 
-std::vector<Vertex> pineTree(std::uint64_t seed,bool grand,TreeLook look, std::vector<Vertex>* close) {
+std::vector<Vertex> pineTree(std::uint64_t seed,bool grand,TreeLook look, TreeLayers layers) {
     Rng r(seed);
     float h = grand ? 31.f : r.uniform(12,17), base = h*r.uniform(.16f,.28f);
     float spread = grand ? 5.2f : h*r.uniform(.16f,.22f);
@@ -316,8 +321,9 @@ std::vector<Vertex> pineTree(std::uint64_t seed,bool grand,TreeLook look, std::v
     const glm::vec3 green = seed==41 ? glm::vec3(.62f,.9f,1.22f) :
         seed==42 ? glm::vec3(.86f,.91f,.64f) : glm::vec3(.65f,.85f,.9f);
     std::vector<Vertex> v;
-    std::optional<CloseGrowth> detail;
-    if (close) detail.emplace(*close,seed);
+    std::optional<CloseGrowth> detail,inside;
+    if (layers.close) detail.emplace(*layers.close,seed);
+    if (layers.inside) inside.emplace(*layers.inside,seed,true);
     detailedStem(v,-.4f*up,up*(h-.52f),(grand ? .59f : .26f)*(look.young() ? .43f : look.old() ? 1.54f : 1.f),.035f,bark,8,10);
     if (detail) detail->roots(-.4f*up,up*(h-.52f),
         (grand ? .59f : .26f)*(look.young() ? .43f : look.old() ? 1.54f : 1.f),bark);
@@ -346,9 +352,11 @@ std::vector<Vertex> pineTree(std::uint64_t seed,bool grand,TreeLook look, std::v
                     spray(v,hinge,hinge+side*sign*reach*.4f-up*.7f,.78f,horizontal(a),
                           {Material::Leaves,colour,kNeedles|(r.below(1u<<20)<<8)});
             } else tube(v,root,end,.061f-.036f*t,.012f,3,bark);
-            if (detail && i<8) {
-                const auto start=grand ? glm::mix(root,end,.48f)-up*(1-t)*.65f : root;
-                detail->needles(start,end,side,colour,bark);
+            const auto start=grand ? glm::mix(root,end,.48f)-up*(1-t)*.65f : root;
+            if (detail && i%2==0) detail->needles(start,end,side,colour,bark);
+            if (inside) {
+                inside->needles(start,end,-side,colour,bark);
+                inside->needles(start,glm::mix(start,end,.68f),side,colour,bark);
             }
             auto point = end + .16f*reach*horizontal(a)+up*.37f;
             float w = .32f+reach*.37f;
@@ -363,7 +371,7 @@ std::vector<Vertex> pineTree(std::uint64_t seed,bool grand,TreeLook look, std::v
         }
     }
     shell(v,up*(h-.47f),{.32f,.74f,.32f},0,.31f,r,up*(h-1),{Material::Leaves,green,kNeedleShell});
-    if (close) {
+    for (auto close:{layers.close,layers.inside}) if (close) {
         crownLight(*close,h,spread,float(seed),true);
         seasonalColour(*close,look,Habit::Pine,h,seed);
     }

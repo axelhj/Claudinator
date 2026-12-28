@@ -44,6 +44,10 @@ inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::pat
         for (int i=0;i<2;++i) r.stream(100000000,now+=1.,{128,128});
     };
     auto record = [&](Camera c,std::string name) {
+        // This stand sits on a 20 m floor. Feed the true height above it
+        // through the same low-flight blend used by the streaming world.
+        const auto eye=c.precisePosition();
+        r.stream(0,now,{eye.x,eye.z},float(eye.y-20.));
         for (int i=-8;i<=16;++i) {
             SDL_Event e;
             while (SDL_PollEvent(&e)) if (e.type==SDL_EVENT_QUIT) return false;
@@ -92,6 +96,13 @@ inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::pat
         }
     } else if (study == "forest") {
         load(stands(floor));
+        for (int height : {50,100,115}) {
+            Camera c;
+            c.fovY=glm::radians(59.f);
+            c.place({128,20.+height,148});
+            c.lookAt({128,28,128});
+            if (!record(c,"above-"+std::to_string(height))) return false;
+        }
         for (int angle : {15,40,75}) {
             Camera c;
             float a=glm::radians(float(angle));
@@ -103,14 +114,15 @@ inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::pat
     } else {
         for (int m=0;m<gen::kFirstBush;++m) {
             load(gen::packPlants({{gen::Model(m),{128,20,128},0.f}}));
-            for (int d : {3,4,7,11}) {
+            for (int d : {3,4,7,11,20}) {
                 Camera c;
                 // Inspect the crown from below as well as standing at trunk height.
-                c.fovY=glm::radians(d==4 ? 39.f : 59.f);
-                c.place({128,21.65f,128.f+d});
                 const bool tall=m>=int(gen::Model::GrandHardwood);
+                c.fovY=glm::radians(d==4 ? 39.f : tall && d==20 ? 79.f : 59.f);
+                c.place({128,21.65f,128.f+d});
                 const float crown=tall ? 10.f : m>=int(gen::Model::PalmA) && m<=int(gen::Model::PalmC) ? 8.f : 5.2f;
-                c.lookAt({128,20.f+(d==4 ? crown : d==3 ? 2.45f : 4.2f),128});
+                const float target=d==20 ? (tall ? 13.f : crown) : d==4 ? crown : d==3 ? 2.45f : 4.2f;
+                c.lookAt({128,20.f+target,128});
                 if (!record(c,std::to_string(m)+"-"+std::to_string(d))) return false;
             }
         }

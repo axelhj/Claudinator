@@ -2,7 +2,10 @@
 
 #include "app_window.hpp"
 #include "tree_batch.hpp"
+#include "gen/tree.hpp"
 #include "vulkan_context.hpp"
+
+void Renderer::setTreeViewer(glm::dvec3 at) { backend_->treeViewer = at; }
 
 void Renderer::updateTreeDetail(float cpuMs, float seconds) {
     if (!std::isfinite(seconds) || seconds <= 0.0f) return;
@@ -91,7 +94,7 @@ void Renderer::evictFar(std::uint64_t key) {
 
 void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGround) {
     auto& b = *backend_;
-    b.crownFlight = tree_batch::flightBlend(aboveGround);
+    b.treeAltitude = aboveGround;
     b.now = now;
     std::erase_if(b.leaving, [&](const auto& item) {
         if (now - *item.second.fadeStart < Backend::kFadeSeconds) return false;
@@ -160,12 +163,12 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
                                                        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
             instances->write(std::as_bytes(std::span(item.plants.data)));
             cull::Aabb plantBounds;
-            std::vector<glm::vec3> roots;
+            std::vector<glm::vec4> roots;
             const bool closeEnabled = !(b.debugOff & kNoTreeClose);
             for (const auto& group : item.plants.groups) {
                 const bool tree = gen::hasImpostor(group.model);
                 if (tree && closeEnabled && lod==0)
-                    for (auto i=group.first;i<group.first+group.count;++i) roots.push_back(item.plants.data[i].pos);
+                    for (auto i=group.first;i<group.first+group.count;++i) roots.emplace_back(item.plants.data[i].pos,item.plants.data[i].scale);
                 const bool small = gen::smallProp(group.model) || gen::shrub(group.model);
                 const int levels = tree ? gen::kPlantLods : small ? 2 : lod+1;
                 for (int detail = tree || small ? 0 : lod; detail < levels; ++detail) {
@@ -197,14 +200,17 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
 }
 
 void Renderer::Backend::loadPlant(gen::Model model, int detail) {
-    std::vector<Vertex> extra;
-    const auto mesh = pack::indexedCell(gen::plantMesh(model, detail, treeLook,
-        gen::hasImpostor(model) && detail==0 && !(debugOff & kNoTreeClose) ? &extra : nullptr));
-    if (!extra.empty()) {
-        const auto close=pack::indexedCell(extra);
-        plantModel(model,tree_batch::kCloseMesh) = {
-            vk::PackedMesh::create(appGraphicsContext(),close),cull::bounds(close.vertices)};
-    }
+    std::vector<Vertex> close,inside;
+    const bool layered=gen::hasImpostor(model) && detail==0 && !(debugOff & kNoTreeClose);
+    const auto mesh=pack::indexedCell(layered ? gen::treeMesh(model,treeLook,{&close,&inside}) :
+                                              gen::plantMesh(model,detail,treeLook));
+    const auto add=[&](int lod,const std::vector<Vertex>& layer) {
+        if (layer.empty()) return;
+        const auto geometry=pack::indexedCell(layer);
+        plantModel(model,lod)={vk::PackedMesh::create(appGraphicsContext(),geometry),cull::bounds(geometry.vertices)};
+    };
+    add(tree_batch::kCloseMesh,close);
+    add(tree_batch::kInsideMesh,inside);
     plantModel(model,detail) = {
         vk::PackedMesh::create(appGraphicsContext(), mesh), cull::bounds(mesh.vertices)};
 }
@@ -216,7 +222,7 @@ void Renderer::setSeason(gen::TreeSeason season) {
     b.treeLook.season = season;
     b.bakeTrees(appShaderLoader(b.shaderDir));
     b.shadowSamples = {};
-    // Keep roots, batches and streamed cells. Detail zero also replaces the close mesh.
+    // Keep roots, batches and streamed cells. Detail zero rebuilds both additive layers.
     for (int i=0;i<gen::kFirstBush;++i)
         for (int lod=0;lod<gen::kPlantLods;++lod)
             if (b.plantModel(gen::Model(i),lod).mesh) b.loadPlant(gen::Model(i),lod);

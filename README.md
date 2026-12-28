@@ -124,6 +124,12 @@ landings. Use `--view pine-floor` for moss
 or `--view leaf-floor --tree-season autumn` for woodland litter. The
 `heath` and `scrub` views show shrub groups at two distances.
 
+On foot, trees gain extra branches and foliage within 20 m and individual
+leaf and needle geometry within 7 m. Flying up to 100 m above ground keeps
+3D trees in a 50–100 m radius depending on frame time. Try `--view canopy-50m`
+and `--view woods` to compare heights. For pavement across terrain detail
+levels, use `--view runway-approach` or `--view distant-airport`.
+
 Other repeatable viewpoints include `beach-village`,
 `stone-quarter`, `city-pond`, `interchange`, `underpass`, `railbridge`,
 `foundation` and `roof-entry`.

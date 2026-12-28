@@ -53,8 +53,13 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
     // Limit the overlap where both complete crowns are drawn and blended.
     const float band = 16.0f * vegetationScale;
     const bool alpha = phase >= 0;
-    const float near = trees.nearDistance() * vegetationScale;
-    const float far = trees.farDistance() * vegetationScale;
+    stats.treeMeshRadius=trees.meshRadius(vegetationScale,treeAltitude);
+    const float near=stats.treeMeshRadius+band;
+    const auto crownFlight=tree_batch::flightBlend(treeAltitude);
+    const auto viewer=treeViewer ? glm::vec3(*treeViewer-origin) : eye;
+    // Even the very short forest trial must finish the mesh fade before
+    // starting the transition between the two cached views.
+    const float far=std::max(trees.farDistance()*vegetationScale,near+2.f*band);
     uniforms.uNearTreeFade = {near - band, near + band};
     uniforms.uCrownFlight = crownFlight;
     const tree_batch::CrownRange crown{crownFlight,near+band};
@@ -81,6 +86,14 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             constexpr VkDeviceSize offset = 0;
             vkCmdBindVertexBuffers(commands, 1, 1, &instances, &offset);
             const glm::vec3 localEye = eye - uniforms.uOffset;
+            const auto localViewer=viewer-uniforms.uOffset;
+            const auto treeRoot=[&](std::uint32_t i) {
+                if (!plant.treeRoots.empty()) return plant.treeRoots[i];
+                // Coarse cells can arrive first during fast flight.
+                gen::Instance instance;
+                std::memcpy(&instance,plant.instances->view().data()+i*sizeof(gen::Instance),sizeof(instance));
+                return glm::vec4(instance.pos,instance.scale);
+            };
             const glm::vec2 eyeXZ(localEye.x, localEye.z);
             if (phase==2 && plant.scorches && visibility>0.f) {
                 uniforms.uFadeMode=7; // Ground burns use the same depth reconstruction as roots.
@@ -138,8 +151,12 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     uniforms.uMidTree = draw.lod == 1;
                     uniforms.uFadeMode = draw.mode;
                     uniforms.uFadeRange = draw.mode ? glm::vec2(draw.edge-band,draw.edge+band) : glm::vec2(0);
-                    if (draw.lod==tree_batch::kCloseMesh)
-                        uniforms.uFadeRange={tree_batch::kCloseFull,tree_batch::kCloseEnd};
+                    uniforms.uTreeViewer={viewer-eye,0.f};
+                    if (draw.lod<0) {
+                        const auto fade=tree_batch::overlay(draw.lod);
+                        uniforms.uFadeRange={fade.full,fade.end};
+                        uniforms.uTreeViewer.w=plantModel(draw.model,0).bounds.max.y;
+                    }
                     bindings->bindScene(commands,uniforms);
                     bound = draw;
                 }
@@ -272,6 +289,17 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     }
                     if (first == mesh.count()) return;
                     if (tree) {
+                        if (lod==0 && mode==1) {
+                            // A 64 m chunk can straddle the full near ring. Cull
+                            // individual roots before submitting full 3D geometry.
+                            const tree_batch::Band fade{near-band,near+band};
+                            for (auto i=group.first;i<group.first+group.count;++i) {
+                                if (!fade.visible(crown.project(localViewer-glm::vec3(treeRoot(i))),phase)) continue;
+                                batch.append({group.model,lod,mode,edge,first,count},i,1,emit);
+                                if (!alpha) { ++stats.plants[0]; stats.triangles[0]+=count/3; }
+                            }
+                            return;
+                        }
                         batch.append({group.model,lod,mode,mode ? edge : 0.f,first,count},group.first,group.count,emit);
                     } else if (shrub || blades) {
                         if (blades && !lod) {
@@ -316,26 +344,27 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     draw(stageLod, 0, 0.f);
                     continue;
                 }
-                const auto closest = localEye-glm::clamp(localEye,group.lo,group.hi);
-                const auto extent = glm::max(glm::abs(localEye-group.lo),glm::abs(localEye-group.hi));
+                const auto closest = localViewer-glm::clamp(localViewer,group.lo,group.hi);
+                const auto extent = glm::max(glm::abs(localViewer-group.lo),glm::abs(localViewer-group.hi));
                 const float treeDistance = glm::length(crown.project(closest));
                 const float treeEnd = glm::length(crown.project(extent));
                 const bool detailed = treeDistance < near + band;
                 const bool medium = treeEnd > near - band && treeDistance < far + band;
                 const bool coarse = treeEnd > far - band;
                 if (detailed) draw(0, medium ? 1 : 0, near);
-                if (treeDistance<tree_batch::kCloseEnd && !(debugOff & kNoTreeClose) && phase<=0) {
-                    const auto& model=plantModel(group.model,tree_batch::kCloseMesh);
-                    if (model.mesh && cull::visible(frustum,model.instanceBounds(group).offset(uniforms.uOffset))) {
+                if (treeDistance<tree_batch::kClose.end && !(debugOff & kNoTreeClose) && phase<=0) {
+                    const float height=plantModel(group.model,0).bounds.max.y;
+                    for (int lod:{tree_batch::kCloseMesh,tree_batch::kInsideMesh}) {
+                        const auto fade=tree_batch::overlay(lod);
+                        if (treeDistance>=fade.end) continue;
+                        const auto& model=plantModel(group.model,lod);
+                        if (!model.mesh || !cull::visible(frustum,model.instanceBounds(group).offset(uniforms.uOffset))) continue;
                         for (auto i=group.first;i<group.first+group.count;++i) {
-                            // Coarse cells can arrive first on a fast pass. Their
-                            // immutable host-mapped instances already hold the roots.
-                            glm::vec3 root;
-                            if (!plant.treeRoots.empty()) root=plant.treeRoots[i];
-                            else std::memcpy(&root,plant.instances->view().data()+i*sizeof(gen::Instance),sizeof(root));
-                            if (!tree_batch::closeVisible(crown.project(localEye-root),phase)) continue;
+                            const auto root=treeRoot(i);
+                            const auto delta=tree_batch::toCrown(localViewer-glm::vec3(root),height*root.w);
+                            if (!fade.visible(delta,phase)) continue;
                             const auto n=model.mesh->count();
-                            batch.append({group.model,tree_batch::kCloseMesh,1,tree_batch::kCloseEnd,0,n},i,1,emit);
+                            batch.append({group.model,lod,1,fade.end,0,n},i,1,emit);
                             if (!alpha) stats.triangles[0]+=n/3;
                         }
                     }

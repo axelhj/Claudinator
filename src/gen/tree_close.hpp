@@ -9,6 +9,7 @@ namespace gen::plant {
 class CloseGrowth {
     std::vector<Vertex>& out;
     Rng rng;
+    bool dense;
     static constexpr glm::vec3 up{0,1,0};
 
     // Two folded halves with a lighter ridge along the centre vein.
@@ -20,6 +21,18 @@ class CloseGrowth {
             const auto n=glm::normalize(up+.66f*sign*glm::normalize(wing));
             const Brush leaf{Material::Leaves,tint*glm::vec3(.85f,.97f,.88f),kSolid};
             const Brush rib{Material::Leaves,tint*1.28f,kSolid};
+            // The nearest tier gets a rounded outline and a bent tip,
+            // not a scaled image. Each half has four separate triangles.
+            if (dense) {
+                const auto shoulder=start+.23f*axis+sign*.82f*wing;
+                const auto point=start+.71f*axis+sign*.64f*wing-up*(.2f*glm::length(wing));
+                for (auto p:{start,mid,shoulder,mid,edge,shoulder,mid,point,edge,mid,tip,point}) {
+                    const bool ridge=p==mid || p==start || p==tip;
+                    const float u=glm::dot(p-start,axis)/glm::dot(axis,axis);
+                    vertex(out,p,glm::normalize(n+up*(.47f-u)),{u,ridge ? .5f : sign*.5f+.5f},ridge ? rib : leaf);
+                }
+                continue;
+            }
             for (auto p : {start,mid,edge,mid,tip,edge}) {
                 const bool centre=p==mid;
                 vertex(out,p,n,{p==start ? 0.f : p==tip ? 1.f : .45f,p==edge ? sign*.5f+.5f : .5f},
@@ -29,7 +42,8 @@ class CloseGrowth {
     }
 
 public:
-    CloseGrowth(std::vector<Vertex>& v,std::uint64_t seed) : out(v),rng(rng::hash(seed,712)) {}
+    CloseGrowth(std::vector<Vertex>& v,std::uint64_t seed,bool inside=false)
+        : out(v),rng(rng::hash(seed,inside ? 713 : 712)),dense(inside) {}
 
     // Raised, tapered root flares continue into the stem below eye height.
     void roots(glm::vec3 base, glm::vec3 top, float radius, const Brush& bark) {
@@ -54,10 +68,10 @@ public:
         // Sink the small end rings into the parent and child. An open
         // bottom ring can otherwise be seen when looking straight up.
         const auto lower=root-axis*(.24f*radius);
-        tube(out,bottom,lower,.09f*radius,.96f*radius,11,bark);
-        tube(out,lower,ridge,.96f*radius,1.10f*radius,11,bark,.44f*radius);
-        tube(out,ridge,end,1.10f*radius,.60f*radius,11,bark,radius);
-        tube(out,end,glm::mix(end,limb,.10f),.60f*radius,.04f*radius,11,bark,
+        tube(out,bottom,lower,.09f*radius,.96f*radius,6,bark);
+        tube(out,lower,ridge,.96f*radius,1.10f*radius,6,bark,.44f*radius);
+        tube(out,ridge,end,1.10f*radius,.60f*radius,6,bark,radius);
+        tube(out,end,glm::mix(end,limb,.10f),.60f*radius,.04f*radius,6,bark,
              radius+glm::length(end-ridge));
     }
 
@@ -88,8 +102,9 @@ public:
         const auto start=glm::mix(root,end,.74f);
         const auto tip=end+side*.35f+glm::normalize(end-root)*.25f-up*.22f;
         tube(out,start,tip,.012f,.004f,3,bark);
-        for (int j=0;j<19;++j) {
-            const auto p=glm::mix(start,tip,float(j)/19.f);
+        const int count=dense ? 36 : 19;
+        for (int j=0;j<count;++j) {
+            const auto p=glm::mix(start,tip,float(j)/count);
             const auto dir=up*std::cos(j*2.4f)+side*std::sin(j*2.4f);
             const auto v=glm::normalize(dir+.58f*glm::normalize(tip-start));
             const auto across=glm::normalize(glm::cross(v,tip-start));
@@ -104,9 +119,11 @@ public:
     void palm(glm::vec3 from,glm::vec3 to,glm::vec3 side,float t,glm::vec3 tint) {
         const auto dir=glm::normalize(to-from);
         const float reach=.10f+.85f*std::sin(t*3.141593f);
-        for (float sign : {-1.f,1.f}) for (float f : {.25f,.75f}) {
-            blade(glm::mix(from,to,f),reach*(sign*side+.25f*dir-.52f*up),
-                  .039f*dir,tint*rng.uniform(.74f,1.32f));
+        for (float sign : {-1.f,1.f}) for (int i=0;i<(dense ? 4 : 2);++i) {
+            const auto f=dense ? .08f+i*.25f : .25f+i*.5f;
+            const float fall=dense ? rng.uniform(.26f,.58f) : .52f;
+            blade(glm::mix(from,to,f),reach*(sign*side+.25f*dir-fall*up),
+                  (dense ? .024f : .039f)*dir,tint*rng.uniform(.74f,1.32f));
         }
     }
 };

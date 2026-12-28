@@ -76,6 +76,7 @@ public:
     void setPlazaHeight(double y);
     const TreeDetail& treeDetail() const;
     float drawDistanceScale() const;
+    void setTreeViewer(glm::dvec3 at);
     void updateTreeDetail(float cpuMs, float seconds);
 
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8, kNoCloudShadows = 16, kNoForestShade = 32,
@@ -99,6 +100,7 @@ public:
         std::array<long long, kPasses> triangles{};                              
         std::array<long long, kPasses> plants{};                       
         int treeDraws = 0, rootDraws = 0;
+        float treeMeshRadius = 0.f;
         double treeSetupMs = 0, treeBakeMs = 0;
         int total = 0;                                                          
         std::size_t streamedBytes = 0;                                                            

@@ -209,8 +209,8 @@ void shadeMain() {
         leafUv.x = clamp(leafUv.x + 0.006 * leafUv.y * leafUv.y * breeze, 0.0, 1.0);
     }
     float leafShade = leaf ? foliageLeaf(vWindowId, leafUv) : 1.0;
-    if (leafShade <= 0.0) discard;
-    if (leaf && foliageAlpha < 0.5) discard;
+    if (leafShade <= 0.0 || (leaf && foliageAlpha < 0.5)) discard;
+    if (leaf && (uDebugOff&128u)==0u && insideCrownCard(vWindowId,uCameraPos-vWorldPos,leafShade)) discard;
     if (leaf && (vWindowId & 32u) != 0u) leafShade = max(leafShade, 1.15);
 #ifdef DEPTH_ONLY
     oColor = vec4(0.0);

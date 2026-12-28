@@ -2,14 +2,29 @@
 #include "gen/plants.hpp"
 
 namespace tree_batch {
-// The additive mesh has its own cache slot. It never replaces a tree LOD.
-inline constexpr int kCloseMesh = -1;
-inline constexpr float kCloseFull = 5.f, kCloseEnd = 10.f;
-// Ground distance keeps tall crowns in detail from a chase camera or a
-// low flyover. By 100 m AGL the root distance is at least the end of the
-// adaptive 3D fade, even when a neighbouring hillside rises towards the eye.
+// Two separately batched layers add detail to the shared 3D scaffold.
+// CPU and GPU both use distance to the tree's vertical extent for these
+// layers. Flying far above a root need not submit thousands of tiny leaves.
+inline constexpr int kCloseMesh = -1, kInsideMesh = -2;
+struct Band {
+    float full, end;
+    bool visible(glm::vec3 d,int phase) const {
+        const float d2=glm::dot(d,d);
+        // Straddle the shader's .999 opaque boundary to allow for rounding.
+        const float solid=full+.025f*(end-full);
+        return phase<0 ? d2<solid*solid : phase==0 && d2>=full*full && d2<end*end;
+    }
+};
+inline constexpr Band kClose{20.f,24.f}, kInside{7.f,9.f};
+inline constexpr Band overlay(int lod) { return lod==kInsideMesh ? kInside : kClose; }
+inline glm::vec3 toCrown(glm::vec3 d,float height) {
+    d.y-=glm::clamp(d.y,0.f,height);
+    return d;
+}
+// Keep the base tree in full 3D by horizontal distance through 100 m AGL,
+// then smoothly relinquish it to the cached overhead and side views.
 inline float flightBlend(float aboveGround) {
-    return glm::smoothstep(90.f,100.f,aboveGround);
+    return glm::smoothstep(100.f,115.f,aboveGround);
 }
 struct CrownRange {
     float flight, nearEnd;
@@ -19,13 +34,6 @@ struct CrownRange {
         return delta;
     }
 };
-inline bool closeVisible(glm::vec3 d, int phase) {
-    const float d2 = glm::dot(d,d);
-    // Let the shader partition the .999 opacity boundary of smoothstep.
-    // The overlap avoids rounding gaps between CPU and GPU eye positions.
-    constexpr float opaqueLimit=kCloseFull+.025f*(kCloseEnd-kCloseFull);
-    return phase<0 ? d2<opaqueLimit*opaqueLimit : phase==0 && d2>=kCloseFull*kCloseFull && d2<kCloseEnd*kCloseEnd;
-}
 // The cell bounds include all tree cards and the roots. Beyond the last
 // mesh fade, phase 2 can only contain footprints. Below the elevation fade,
 // phase 1 has no overhead view and phase 0 only fades into terrain.
@@ -55,7 +63,8 @@ struct Draw {
     std::uint32_t first = 0, indices = 0;
     bool operator==(const Draw&) const = default;
     bool sameUniforms(const Draw& other) const {
-        return (lod==1)==(other.lod==1) && (lod==kCloseMesh)==(other.lod==kCloseMesh)
+        if (lod<0 || other.lod<0) return lod==other.lod && model==other.model && mode==other.mode;
+        return (lod==1)==(other.lod==1)
             && mode==other.mode && edge==other.edge;
     }
 };

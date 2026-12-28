@@ -1,4 +1,5 @@
 #include "gen/plants.hpp"
+#include "gen/tree.hpp"
 #include "gen/plant_parts.hpp"
 #include "tree_detail.hpp"
 #include "tree_batch.hpp"
@@ -213,6 +214,14 @@ TEST_CASE("tree batching keeps culling gaps, LOD transitions and top slices sepa
     CHECK_FALSE(calls[4].draw.sameUniforms(calls[3].draw));
     CHECK(calls[5].draw.sameUniforms(calls[4].draw));
     CHECK_FALSE(calls[6].draw.sameUniforms(calls[5].draw));
+    // Height and fade intervals are uniforms of each additive layer.
+    Draw close{gen::Model::PineA,kCloseMesh,1,kClose.end,0,6};
+    auto changed=close;
+    changed.model=gen::Model::GrandPine;
+    CHECK_FALSE(close.sameUniforms(changed));
+    changed=close;
+    changed.lod=kInsideMesh;
+    CHECK_FALSE(close.sameUniforms(changed));
 }
 
 TEST_CASE("tree cells skip only passes outside both fade bands and all prop distances") {
@@ -257,47 +266,63 @@ TEST_CASE("evergreen proxy preserves age and season independently") {
 TEST_CASE("a raised camera sees crown detail by ground distance until the high flight fade") {
     using namespace tree_batch;
     for (const float nearEnd : {21.9f,111.f}) {
-        for (const float height : {1.8f,5.f,12.f,28.f,72.f,90.f}) {
+        for (const float height : {1.8f,5.f,12.f,28.f,72.f,90.f,100.f}) {
             const CrownRange crown{flightBlend(height),nearEnd};
             // The camera is above mountain terrain. The tree sits farther
             // downhill and is over ten metres away even at walking height.
             const glm::vec3 eye(0,735.f+height,0), root(-3,713.f,-3);
-            CHECK(closeVisible(crown.project(eye-root),-1));
-            CHECK(closeVisible(crown.project(eye-root+glm::vec3(3,0,0)),0));
-            CHECK_FALSE(closeVisible(crown.project(eye-root+glm::vec3(8,0,0)),0));
+            CHECK(glm::length(crown.project(eye-root))<nearEnd);
             CHECK(glm::length(crown.project({nearEnd-1,height,0}))<nearEnd);
             CHECK(glm::length(crown.project({nearEnd+1,height,0}))>nearEnd);
         }
         float previous=0;
         for (int step=0; step<=100; ++step) {
-            const float altitude=90.f+.1f*step;
+            const float altitude=100.f+.15f*step;
             const CrownRange crown{flightBlend(altitude),nearEnd};
             const float distance=glm::length(crown.project({0,altitude,0}));
             CHECK(distance>=previous);
             CHECK(distance-previous<1.8f);
             previous=distance;
         }
-        for (const float height : {100.f,101.f,500.f}) {
+        for (const float height : {115.f,116.f,500.f}) {
             const CrownRange crown{flightBlend(height),nearEnd};
             for (float dy : {2.f,height,height+60.f}) {
                 const auto d=crown.project({0,dy,0});
                 CHECK(glm::length(d)>=nearEnd);
-                CHECK_FALSE(closeVisible(d,-1));
-                CHECK_FALSE(closeVisible(d,0));
+                CHECK_FALSE(kInside.visible(d,-1));
+                CHECK_FALSE(kInside.visible(d,0));
             }
         }
     }
 }
 
+TEST_CASE("tree 3D coverage survives simultaneous frame time and draw distance pressure") {
+    using namespace tree_batch;
+    TreeDetail detail;
+    CHECK(detail.meshRadius(1.f,50.f)==doctest::Approx(100.f));
+    for (int i=0;i<1200;++i) detail.sample(35.f,1.f/60);
+    for (float scale:{.3f,.6f,1.f}) {
+        CHECK(detail.meshRadius(scale,1.8f)>=kClose.end);
+        for (float altitude:{18.f,50.f,100.f})
+            CHECK(detail.meshRadius(scale,altitude)==doctest::Approx(50.f));
+    }
+    // A pilot crossing a tall crown sees the individual leaves. Looking
+    // down on the same tree from 50 m only needs the scaffold at its root.
+    CHECK(kInside.visible(toCrown({7,27,0},31),-1));
+    CHECK_FALSE(kInside.visible(toCrown({0,50,0},31),0));
+    CHECK_FALSE(kClose.visible(toCrown({0,50,0},21),-1));
+}
+
 TEST_CASE("personal tree detail preserves the scaffold and only enters the close passes") {
     using namespace gen;
-    for (float d : {0.f,4.9f,5.f,5.04f,5.10f,6.f,9.98f,10.f,11.f}) {
-        const float opacity=1.f-glm::smoothstep(5.f,10.f,d);
+    for (auto band:{tree_batch::kInside,tree_batch::kClose}) for (int i=0;i<2600;++i) {
+        const float d=i*.01f;
+        const float opacity=1.f-glm::smoothstep(band.full,band.end,d);
         for (int phase : {-1,0,1,2}) {
-            bool visible=tree_batch::closeVisible({d,0,0},phase);
+            bool visible=band.visible({d,0,0},phase);
             if (phase<0 && opacity>=.999f) CHECK(visible);
             if (phase==0 && opacity>.001f && opacity<.999f) CHECK(visible);
-            if (d>=10 || phase>0 || (phase==0 && d<5)) CHECK_FALSE(visible);
+            if (d>=band.end || phase>0 || (phase==0 && d<band.full)) CHECK_FALSE(visible);
         }
     }
     for (int m=0;m<kFirstBush;++m) for (auto age : {TreeAge::Mature,TreeAge::Young,TreeAge::Old})
@@ -305,24 +330,29 @@ TEST_CASE("personal tree detail preserves the scaffold and only enters the close
             CAPTURE(m);
             TreeLook look{age,season};
             auto base=plantMesh(Model(m),0,look);
-            std::vector<Vertex> detail;
-            auto same=plantMesh(Model(m),0,look,&detail);
+            std::vector<Vertex> detail,inside;
+            auto same=treeMesh(Model(m),look,{&detail,&inside});
             REQUIRE(base.size()==same.size());
             CHECK(std::equal(base.begin(),base.end(),same.begin(),[](const Vertex& a,const Vertex& b){
                 return a.pos==b.pos && a.color==b.color && a.normal==b.normal &&
                        a.uv==b.uv && a.material==b.material && a.windowId==b.windowId;
             }));
-            REQUIRE(!detail.empty());
-            CHECK(detail.size()%3==0);
-            CHECK(detail.size()/3<30000);
-            bool leaves=false, valid=true;
-            for (auto& v:detail) {
-                leaves |= v.material==std::uint32_t(Material::Leaves);
-                valid &= std::abs(glm::length(v.normal)-1.f)<.001f && glm::length(v.pos)<60.f;
+            const bool grand=Model(m)==Model::GrandHardwood;
+            CHECK(detail.size()/3<(grand ? 10000 : 5000));
+            CHECK(inside.size()/3<24000);
+            CHECK(inside.size()>detail.size());
+            const bool bare=season==TreeSeason::Winter && (Model(m)<=Model::BroadleafC || grand);
+            for (auto layer : {&detail,&inside}) {
+                REQUIRE(!layer->empty());
+                CHECK(layer->size()%3==0);
+                bool leaves=false, valid=true;
+                for (auto& v:*layer) {
+                    leaves |= v.material==std::uint32_t(Material::Leaves);
+                    valid &= std::abs(glm::length(v.normal)-1.f)<.001f && glm::length(v.pos)<60.f;
+                }
+                CHECK(valid);
+                CHECK(leaves==!bare);
             }
-            CHECK(valid);
-            const bool bare=season==TreeSeason::Winter && (Model(m)<=Model::BroadleafC || Model(m)==Model::GrandHardwood);
-            CHECK(leaves==!bare);
         }
 }
 

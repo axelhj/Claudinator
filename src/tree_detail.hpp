@@ -1,5 +1,5 @@
 #pragma once
-#include "gen/plants.hpp"
+#include "tree_batch.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -49,6 +49,14 @@ public:
         else if (average_ < 8.5f) scale_ = std::min(1.f, scale_ + .025f * seconds);
     }
     float nearDistance() const { return gen::kTreeNear * scale_; }
+    float meshRadius(float vegetationScale, float aboveGround) const {
+        // Adaptive tree detail and general draw distance can both contract.
+        // Never let their product overtake the walking layers. Low flight
+        // trades a 100 m radius for 50 m under sustained frame pressure.
+        const float ground=std::max(tree_batch::kClose.end,(nearDistance()-16.f)*vegetationScale);
+        const float aerial=50.f+50.f*std::clamp((scale_-.6f)/.4f,0.f,1.f);
+        return std::lerp(ground,aerial,glm::smoothstep(4.f,18.f,aboveGround));
+    }
     float farDistance() const { return gen::kTreeFar * scale_; }
 private:
     float average_ = 10, scale_ = 1;

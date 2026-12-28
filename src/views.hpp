@@ -158,6 +158,7 @@ constexpr View kViews[] = {
     {"island-chain", {}, {}, 57.f}, {"island-pier", {}, {}, 54.f}, {"island-homestead", {}, {}, 53.f},
     {"roof-entry", {}, {}, 72.f}, {"foundation", {}, {}, 68.f}, {"stone-quarter", {}, {}, 61.f}, {"city-pond", {}, {}, 61.f},
     {"lake-cottage", {}, {}, 49.0f}, {"lake-cottage-high", {}, {}, 55.0f},
+    {"canopy-50m",{-1360.f,50.f,-1030.f},{-1346.f,0.f,-1002.f},67.f},
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},                              
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},                                                  
     {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},                                             

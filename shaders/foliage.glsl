@@ -180,6 +180,20 @@ float bakedShell(int layer, uint seed, vec2 uv, float pixel, float len, float co
     return bakedLeaf(layer, (uv + shift) / kShellTile, far, cover, 1.0);
 }
 
+// The inside of a crown uses folded leaves and twigs. Peel back the
+// enclosing shell first, then its sprays at the eye. Use the baked leaf
+// shading for a stable ragged edge, shared by the depth and colour passes.
+bool insideCrownCard(uint id, vec3 delta, float shade) {
+    uint kind=id & 15u;
+    bool shell=kind==9u || kind==10u;
+    if (!shell && kind!=12u && kind!=3u) return false;
+    float d2=dot(delta,delta);
+    if (d2>25.) return false;
+    float edge=clamp(shade-.48,0.,1.);
+    float radius=shell ? mix(4.7,2.4,edge) : mix(2.8,.85,edge);
+    return d2<radius*radius;
+}
+
 float foliageLeaf(uint id, vec2 uv) {
     uint kind = id & 15u, seed = id >> 8;
     if (kind == 0u) return 1.0;

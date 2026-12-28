@@ -287,6 +287,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         feedRenderer(renderer, *game, playing, camera, float(now), dt);
         const bool loadingInitialFrame = !sceneVisible;
         if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt);
+        renderer.setTreeViewer(playing && (play.onFoot() || play.driving()) ? glm::dvec3(play.focus()) : camera.precisePosition());
         streamWorld(world, renderer, camera, !sceneVisible);
         if (!sceneVisible) {
             if (loadingInitialFrame) reportFarCoverage(world, loggedFar, initialStreaming);
