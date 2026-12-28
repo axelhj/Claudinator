@@ -1,5 +1,6 @@
 #include "air_round.hpp"
 #include "gen/airfield.hpp"
+#include "gen/colliders.hpp"
 #include "gen/weapon.hpp"
 #include "mesh_checks.hpp"
 #include "people.hpp"
@@ -156,4 +157,55 @@ TEST_CASE("aircrew can fire both weapons without spending infantry ammunition" *
         CHECK_FALSE(play.inventory().owns(weapons::Id::Rocket));
         CHECK_FALSE(play.plane()->crashed());
     }
+}
+
+TEST_CASE("home airfields have three bases, civilian strips and jets at both new hubs") {
+    const auto& plan = plan42();
+    int bases = 0, civilian = 0, jets = 0;
+    for (const auto& a : plan.airfields()) {
+        if (a.military) {
+            ++bases;
+            for (const auto at : gen::barracksOf(a)) {
+                const auto world = a.at(at.x, at.y);
+                CHECK(a.paved(world));
+                CHECK(a.apronTo() - at.y < 15.0);
+                CHECK(std::abs(at.x) + 10.0 < town::kApronHalf);
+                const auto cell = grid::cellAt(world.x, world.y);
+                const auto data=gen::cellColliders(plan,cell);
+                const auto local = world - grid::cellOrigin(cell);
+                const auto b=std::find_if(data.buildings.begin(),data.buildings.end(),[&](const auto& building) {
+                    return building.facility==gen::Facility::Barracks &&
+                           glm::distance(glm::dvec2(building.centre),local)<.02;
+                });
+                REQUIRE(b!=data.buildings.end());
+                const auto& box=data.boxes.at(std::size_t(b-data.buildings.begin()));
+                CHECK(glm::distance(glm::dvec2(box.centre.x,box.centre.z),local)<.02);
+                CHECK(std::count_if(data.boxes.begin(),data.boxes.end(),[&](const auto& other) {
+                    return glm::distance(glm::dvec2(other.centre.x,other.centre.z),local)<.02;
+                })==1);
+            }
+        } else ++civilian;
+        if (town::largeAirport(a)) {
+            phys::World world;
+            Planes planes(world,plan);
+            planes.update({a.centre.x,a.height,a.centre.y},[](auto){return true;});
+            std::vector<AircraftDraw> draws;
+            planes.draws(1.f,draws);
+            REQUIRE(int(draws.size())==(a.length>=3600. ? 5 : 4));
+            for (int i=0;i<int(draws.size());++i) {
+                CHECK(draws[i].craft==gen::Craft::Jet);
+                const auto p=gen::aircraftStand(a,i);
+                CHECK(a.paved(p,-8.));
+                for (int j=0;j<i;++j) CHECK(glm::distance(p,gen::aircraftStand(a,j))>20.);
+            }
+        } else CHECK(gen::aircraftCount(a)==1);
+        if (a.businessJet) {
+            ++jets;
+            CHECK_FALSE(a.military);
+        }
+    }
+    MESSAGE(bases << " military airfields and " << civilian << " civilian");
+    CHECK(bases == town::kMilitaryBases);
+    CHECK(civilian >= town::kExtraCivilianStrips + 1);
+    CHECK(jets == 3);
 }

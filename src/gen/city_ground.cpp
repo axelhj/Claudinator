@@ -10,7 +10,7 @@
 namespace gen {
 
 bool isPark(const town::Plot& plot) {
-    if (plot.parking != town::ParkingUse::None) return false;
+    if (plot.news || plot.parking != town::ParkingUse::None) return false;
     if (plot.park) return true;
     if (plot.site!=town::PublicSite::None) return false;
     return plot.zone == grid::Zone::Downtown && !plot.civic && !plot.flex && float(rng::hash(plot.seed, 0x9A4C) % 1000) < kParkShare * 1000.0f;

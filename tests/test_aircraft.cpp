@@ -262,51 +262,6 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
     CHECK(h.onGround());
     CHECK_FALSE(h.crashed());
 }
-TEST_CASE("home airfields have three bases, civilian strips and jets at both new hubs") {
-    const auto& plan = plan42();
-    int bases = 0, civilian = 0, jets = 0;
-    for (const auto& a : plan.airfields()) {
-        if (a.military) {
-            ++bases;
-            for (const auto at : gen::barracksOf(a)) {
-                const auto world = a.at(at.x, at.y);
-                CHECK(a.paved(world));
-                CHECK(a.apronTo() - at.y < 15.0);
-                CHECK(std::abs(at.x) + 10.0 < town::kApronHalf);
-                const auto cell = grid::cellAt(world.x, world.y);
-                std::vector<gen::ColliderBox> boxes;
-                gen::airfieldBoxes(boxes, plan, cell);
-                const auto local = world - grid::cellOrigin(cell);
-                CHECK(std::any_of(boxes.begin(), boxes.end(), [&](const gen::ColliderBox& box) {
-                    return glm::distance(glm::dvec2(box.centre.x, box.centre.z), local) < .02;
-                }));
-            }
-        } else ++civilian;
-        if (town::largeAirport(a)) {
-            phys::World world;
-            Planes planes(world,plan);
-            planes.update({a.centre.x,a.height,a.centre.y},[](auto){return true;});
-            std::vector<AircraftDraw> draws;
-            planes.draws(1.f,draws);
-            REQUIRE(int(draws.size())==(a.length>=3600. ? 5 : 4));
-            for (int i=0;i<int(draws.size());++i) {
-                CHECK(draws[i].craft==gen::Craft::Jet);
-                const auto p=gen::aircraftStand(a,i);
-                CHECK(a.paved(p,-8.));
-                for (int j=0;j<i;++j) CHECK(glm::distance(p,gen::aircraftStand(a,j))>20.);
-            }
-        } else CHECK(gen::aircraftCount(a)==1);
-        if (a.businessJet) {
-            ++jets;
-            CHECK_FALSE(a.military);
-        }
-    }
-    MESSAGE(bases << " military airfields and " << civilian << " civilian");
-    CHECK(bases == town::kMilitaryBases);
-    CHECK(civilian >= town::kExtraCivilianStrips + 1);
-    CHECK(jets == 3);
-}
-
 TEST_CASE("low-speed aircraft chase camera keeps its heading and precise position near a regional edge") {
     const auto& plan = plan42();
     REQUIRE(plan.station().has_value());
