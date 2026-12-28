@@ -92,6 +92,8 @@ public:
     float load() const { return load_; }                                    
     float steering() const { return steer_; }
     float bikeSlide() const { return rider_.slide; }
+    bool riderFalls() const { return rider_.unbalanced>=.23f; }
+    float bikeWheelspin() const; // rear tread overspeed in m/s
     JPH::BodyID id() const { return body_; }
                                                                                   
     int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const;
@@ -128,7 +130,7 @@ private:
     bool firstFrame_ = true;
     std::optional<float> rollingAngle(float speed,int axle) const;
     float keyAuthority(const DriveInput& input,float speed,float dt,float range,float normal);
-    void bikeGrip(const DriveInput& input,float speed,float dt);
+    float bikeGrip(const DriveInput& input, float speed, float dt, float throttle);
 
     void hitch(glm::dvec3 at, float yaw);
     void alignTrailer(glm::dvec3 at, double yaw);
@@ -151,7 +153,7 @@ private:
     bool serviceBrake_ = false, paved_ = true;
     struct Riding {
         float pressure = 0.f, rate = 0.f, lean = 0.f;
-        float wheelie = 0.f, startPitch = 0.f, slide = 0.f;
+        float wheelie = 0.f, startPitch = 0.f, slide = 0.f, unbalanced = 0.f;
         bool latched = false;
     } rider_;
     void steerCar(const DriveInput& input, float speed, float dt);

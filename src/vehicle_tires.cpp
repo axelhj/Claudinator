@@ -72,7 +72,17 @@ void Vehicle::setGrip(int wheel, float scale, bool surfaceChanged) {
     }
 }
 
-void Vehicle::bikeGrip(const DriveInput& in,float speed,float dt) {
+float Vehicle::bikeWheelspin() const {
+    // Each rear contact represents half of one tyre.
+    float tread = 0.f;
+    for (int i : {2, 3}) {
+        const auto* wheel = constraint_->GetWheel(i);
+        if (wheel->HasContact()) tread = std::max(tread, std::abs(wheel->GetAngularVelocity()) * spec_.wheelR);
+    }
+    return std::max(0.f, tread - std::abs(forwardSpeed()));
+}
+
+float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throttle) {
     // Use rear contact velocity, including yaw, so a tight turn with a
     // rolling rear tyre is distinct from the tail stepping out.
     const float v=glm::length(velocity());
@@ -83,8 +93,14 @@ void Vehicle::bikeGrip(const DriveInput& in,float speed,float dt) {
     else if (v<4.f || (rear && slip<.028f && !in.handbrake && std::abs(in.throttle)<.45f))
         rider_.slide=std::max(0.f,rider_.slide-dt*(v<4.f ? 4.f : .8f));
 
+    // A brief rear twitch can be caught. Sustained sideways travel with
+    // the rear sliding at road speed takes the rider off the saddle.
+    const bool sideways = v>8.f && rear && rider_.slide>.7f && v*std::sin(slip)>2.7f;
+    rider_.unbalanced = std::clamp(rider_.unbalanced+(sideways ? dt : -2.f*dt),0.f,.5f);
+
     // Each axle shares a friction circle. A slide loses much of the rear
     // cornering force until the tyre is pointed along the road again.
+    float rearEffort = 0.f;
     for (int axle : {0,2}) {
         float drive=0,load=0;
         for (int i=axle;i<axle+2;++i) {
@@ -94,6 +110,7 @@ void Vehicle::bikeGrip(const DriveInput& in,float speed,float dt) {
             load+=std::max(0.f,wheel->GetSuspensionLambda());
         }
         const float effort=drive/std::max(.01f,load*(in.asphalt ? 1.11f : .70f));
+        if (axle == 2) rearEffort = effort;
         float grip=std::max(.06f,1.f-effort*effort);
         // Once broadside, both tyres slide. Keeping the front hooked up
         // while the rear is sliding would turn the bike into a pivot.
@@ -101,6 +118,16 @@ void Vehicle::bikeGrip(const DriveInput& in,float speed,float dt) {
         else grip*=1.f-.64f*rider_.slide*rider_.slide;
         grip_[axle]=grip_[axle+1]=grip;
     }
+
+    // Roll on progressively, holding back some of the friction circle for
+    // cornering. React to measured axle load so both trims and loose surfaces
+    // work without a speed cap or artificially increasing tyre friction.
+    if (throttle <= 0.f || in.handbrake || in.brake || flat_[2]) return throttle;
+    const float turn = speed * speed * std::abs(std::tan(steer_ * kMaxSteer)) / (9.81f * spec_.wheelbase);
+    const float budget = (in.asphalt ? .94f : .8f) - .42f * glm::smoothstep(.2f, .95f, turn);
+    const float spin = bikeWheelspin();
+    const float rate = 3.5f * (budget - rearEffort) - 4.f * glm::smoothstep(.10f, .75f, spin);
+    return std::clamp(load_ + dt * std::clamp(rate, -8.f, 4.f), 0.f, throttle);
 }
 
 void Vehicle::puncture(int wheel) {

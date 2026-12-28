@@ -74,6 +74,17 @@ void Play::explosions() {
 
                                                                       
 void Play::updateDoll(float dt) {
+    if (driving() && !down() && cars_.driven()->riderFalls() && player_ && people_ && animator_) {
+        const auto& bike=*cars_.driven();
+        const auto velocity=bike.velocity();
+        const auto side=glm::vec3(bike.body(1.f)[0]);
+        const float sign=glm::dot(side,velocity)>0 ? 1.f : -1.f;
+        const auto feet=bike.precisePosition()+glm::dvec3(side)*(.75*sign)+glm::dvec3(0,.35,0);
+        cars_.leave();
+        clearBoarding();
+        player_->teleport(feet,velocity);
+        knockPlayer(velocity+side*sign*1.6f+glm::vec3(0,1.3f,0));
+    }
     if (!doll_ || health_ <= 0.0f) return;
     const auto hips = doll_->preciseHips();
     player_->teleport(hips);

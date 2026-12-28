@@ -22,22 +22,34 @@ namespace phys {
 
 namespace {
 
+constexpr float kBikeFirst = 2.45f;
+float bikeFinalDrive(gen::Model model) { return model == gen::Model::CruiserBike ? 4.25f : 5.1f; }
+constexpr float kClutch = 40.f;
+float bikeClutch(JPH::WheeledVehicleController& controller, const gen::CarSpec& spec, const DriveInput& in,
+                 float speed, float forward) {
+    // Below the idle speed in first, an engaged clutch drives the rear
+    // tyre even at zero throttle. Feed in clutch torque as the wheel catches up.
+    const float ratio = kBikeFirst * bikeFinalDrive(spec.model);
+    const float slip = controller.GetEngine().GetCurrentRPM() * (glm::two_pi<float>() / 60.f) - speed * ratio / spec.wheelR;
+    const float idle = controller.GetEngine().mMinRPM * (glm::two_pi<float>() / 60.f) * spec.wheelR / ratio;
+    const float engage = glm::smoothstep(.88f * idle, 1.3f * idle, speed);
+    const float launch = spec.mass * 9.81f * (in.asphalt ? .55f : .33f) * spec.wheelR / ratio;
+    const float limit = std::lerp(launch, spec.torqueNm, engage);
+    forward = std::min(forward, 1.13f * limit / spec.torqueNm);
+    const float torque = std::min(forward * spec.torqueNm, limit);
+    const bool engaging = in.throttle >= 0.f && (speed < idle || slip > 2.f);
+    controller.GetTransmission().mClutchStrength = engaging
+        ? std::clamp(torque / std::max(.01f, slip), .01f, kClutch) : kClutch;
+    return forward;
+}
+
 constexpr float kSuspensionMin = 0.05f, kSuspensionMax = 0.3f;      
 constexpr float kRestLength = 0.23f;                                                          
-                                                                                               
-                                                                                              
-                                                                                              
-                                                                                              
 constexpr float kComHeight = 0.45f;                       
 constexpr float kDownforce = 0.2f;
 constexpr float kAirGravity = 1.5f;                                   
-                                                                                              
-                                                                                                   
 constexpr float kDamping = 0.8f;
 constexpr float kLanded = 0.3f;                                                                   
-                                                                                            
-                                                                                              
-                                                                               
 }              
 
 JPH::RefConst<JPH::Shape> carCollisionShape(const gen::CarSpec& spec, float bottom) {
@@ -62,7 +74,6 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
 
 Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Quat rotation)
     : world_(world), spec_(spec) {
-                                                                               
     const bool trailer = spec.model==gen::Model::FreightTrailer;
     const bool bike = gen::isBike(spec.model);
     const auto placed = carCollisionShape(spec, spec.wheelR);
@@ -140,16 +151,15 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
         controller->mEngine.mInertia = .10f;
         controller->mEngine.mAngularDamping = .02f;
         auto& box = controller->mTransmission;
-        box.mGearRatios = {2.45f,1.91f,1.57f,1.32f,1.13f,1.f};
+        box.mGearRatios = {kBikeFirst,1.91f,1.57f,1.32f,1.13f,1.f};
         box.mShiftUpRPM = .95f * spec.maxRpm;
         box.mShiftDownRPM = .47f * spec.maxRpm;
         box.mSwitchTime = .08f;
     }
-    controller->mTransmission.mClutchStrength = 40.0f;
+    controller->mTransmission.mClutchStrength = kClutch;
     controller->mDifferentials.resize(2);                                              
     for (int d = 0; d < 2; ++d) {
-        if (bike) controller->mDifferentials[d].mDifferentialRatio =
-            spec.model == gen::Model::CruiserBike ? 4.25f : 5.1f;
+        if (bike) controller->mDifferentials[d].mDifferentialRatio = bikeFinalDrive(spec.model);
         controller->mDifferentials[std::size_t(d)].mLeftWheel = 2 * d;
         controller->mDifferentials[std::size_t(d)].mRightWheel = 2 * d + 1;
         controller->mDifferentials[std::size_t(d)].mEngineTorqueRatio = bike ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
@@ -212,26 +222,25 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         serviceBrake_ = brake > 0.0f;
         for (int i = 0; i < int(wheelSettings_.size()); ++i) setLongitudinalGrip(i);
     }
+    auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
     if (gen::isBike(spec_.model)) {
         steerBike(in, speed, dt);
         balanceBike(in, speed, dt);
+        forward = bikeGrip(in, speed, dt, forward);
+        forward = bikeClutch(*c, spec_, in, speed, forward);
     } else steerCar(in, speed, dt);
-    auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
-                                                                                              
     c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);
-                                                                                             
     braking_ = brake > 0.0f && std::abs(speed) > 3.0f ? braking_ + dt : 0.0f;
     const auto smooth = [](float x) {
         x = std::clamp(x, 0.0f, 1.0f);
         return x * x * (3.0f - 2.0f * x);
     };
     const float lock = in.asphalt ? 0.0f : smooth((braking_ - kLockAfter) / 1.5f), fast = smooth((std::abs(speed) - 38.0f) / 7.0f);
-                                                                                                     
     const float push = in.asphalt ? 1.0f : 1.0f - 0.35f * smooth((std::abs(speed) - 14.0f) / 32.0f);
     const float power = in.asphalt ? 1.0f : 1.0f - 0.35f * std::max(forward, 0.0f) * std::abs(steer_) * smooth((std::abs(speed) - 4.0f) / 6.0f);
     const float front = (1.0f - 0.55f * lock) * push, rear = (1.0f - lock * (0.2f + 0.6f * fast)) * power;
-    if (gen::isBike(spec_.model)) bikeGrip(in,speed,dt);
-    else for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear, surfaceChanged);
+    if (!gen::isBike(spec_.model))
+        for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear, surfaceChanged);
     load_ = std::abs(forward);
     const bool braking = brake != 0.f || in.handbrake;
     if (forward != 0.f || in.steer != 0.f || (braking && std::abs(speed) > .05f))
@@ -249,7 +258,6 @@ void Vehicle::afterStep() {
     cur_ = read();
     landed_ = wheelsOnGround() == 0 ? kLanded : std::max(landed_ - World::kStep, 0.0f);
     trip();
-                                                                                         
     const glm::vec3 v = velocity();
     const glm::vec3 horizontal(v.x, 0, v.z);
     const float roadSpeed = glm::length(horizontal);
@@ -285,7 +293,6 @@ glm::mat4 Vehicle::visualBody(float alpha, glm::dvec3 origin) const {
 std::array<glm::mat4, 4> Vehicle::wheels() const {
     std::array<glm::mat4, 4> out{};
     for (int i = 0; i < 4; ++i) {
-                                                                                               
         const JPH::Mat44 m = constraint_->GetWheelLocalTransform(
             JPH::uint(i), i % 2 == 0 ? -JPH::Vec3::sAxisX() : JPH::Vec3::sAxisX(), JPH::Vec3::sAxisY());
         glm::mat4 g;
@@ -327,10 +334,6 @@ int Vehicle::wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const {
     return best;
 }
 
-                                                                                            
-                                                                                             
-                                                                                              
-                                                                                        
 void Vehicle::trip() {
     const glm::vec3 right = cur_.rot * glm::vec3(1, 0, 0), up = cur_.rot * glm::vec3(0, 1, 0);
     const float lateral = glm::dot(velocity(), right);
@@ -341,7 +344,6 @@ void Vehicle::trip() {
         const float jolt = suspension_[std::size_t(i)] - length;
         suspension_[std::size_t(i)] = length;
         const float side = i % 2 == 0 ? 1.0f : -1.0f;                                    
-                                                                         
         if (jolt < 0.06f || side * lateral < kTripSpeed || tripped_ > 0.0f || landed_ > 0.0f || up.y < 0.7f) continue;
         tripped_ = 1.0f;
         const float speed = std::abs(lateral);
@@ -369,7 +371,6 @@ void Vehicle::teleport(glm::dvec3 at) {
 bool Vehicle::flip() {
     const glm::vec3 up = cur_.rot * glm::vec3(0, 1, 0);
     if (up.y > kUpset || glm::length(velocity()) > 5.0f) return false;
-                                                                               
     glm::vec3 axis = glm::cross(up, glm::vec3(0, 1, 0));
     axis = glm::length(axis) > 1e-3f ? glm::normalize(axis) : cur_.rot * glm::vec3(0, 0, 1);
     const float angle = std::acos(std::clamp(up.y, -1.0f, 1.0f)), hop = 5.0f;

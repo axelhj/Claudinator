@@ -4,6 +4,59 @@
 #include <doctest.h>
 #include <cmath>
 
+TEST_CASE("motorcycle launches meter full throttle to avoid rear wheelspin") {
+    for (const auto& spec : {gen::carSpec(gen::Model::CruiserBike), gen::carSpec(gen::Model::CafeBike),
+                             gen::carSpec(gen::Model::CafeBike, gen::kCrimson)}) {
+        for (const bool paved : {true, false}) {
+            CAPTURE(spec.torqueNm); CAPTURE(paved);
+            phys::World world;
+            steering_test::runway(world);
+            phys::Vehicle bike(world, spec, {0, .25f, 0}, 0.f);
+            vehicle_test::run(world, bike, {}, 1.f);
+            float peak = 0.f, mean = 0.f, slide = 0.f;
+            for (int tick = 0; tick < 180; ++tick) {
+                steering_test::step(world, bike, {.throttle=1.f, .keys=true, .asphalt=paved});
+                peak = std::max(peak, bike.bikeWheelspin());
+                mean += bike.bikeWheelspin() / 180.f;
+                slide = std::max(slide, bike.bikeSlide());
+            }
+            MESSAGE("launch ", spec.torqueNm, " Nm, paved ", paved, ", 3s ", bike.forwardSpeed(),
+                    " m/s, peak/mean wheelspin ", peak, " / ", mean, " m/s");
+            CHECK_FALSE(bike.riderFalls());
+            CHECK(peak < .25f);
+            CHECK(mean < .05f);
+            CHECK(slide == 0.f);
+            CHECK(bike.forwardSpeed() > (paved ? 9.f : 5.f));
+        }
+    }
+}
+
+TEST_CASE("motorcycle accelerator can be released and reapplied in a slow bend") {
+    for (const bool paved : {true, false}) {
+        for (const float coastAt : {1.f, 3.f, 7.f}) {
+            CAPTURE(paved); CAPTURE(coastAt);
+            phys::World world;
+            steering_test::runway(world);
+            phys::Vehicle bike(world, gen::carSpec(gen::Model::CafeBike, gen::kScarlet), {0,.25f,0}, 0.f);
+            vehicle_test::run(world, bike, {}, 1.f);
+            for (int tick = 0; tick < 240 && bike.forwardSpeed() < coastAt; ++tick)
+                steering_test::step(world, bike, {.throttle=1.f, .asphalt=paved});
+            REQUIRE(bike.forwardSpeed() >= coastAt);
+            const auto v = bike.forwardSpeed();
+            float peak = 0.f, slide = 0.f;
+            for (int tick = 0; tick < 120; ++tick) {
+                steering_test::step(world, bike, {.throttle=tick < 15 ? 0.f : 1.f, .steer=.23f, .asphalt=paved});
+                peak = std::max(peak, bike.bikeWheelspin());
+                slide = std::max(slide, bike.bikeSlide());
+            }
+            MESSAGE("reopen ", v, " paved ", paved, " peak ", peak, " slide ", slide, " end speed ", bike.forwardSpeed());
+            CHECK(peak < .75f);
+            CHECK(slide == 0.f);
+            CHECK(bike.forwardSpeed() > v + 2.f);
+        }
+    }
+}
+
 TEST_CASE("motorcycle engines settle against drag in top gear on level asphalt") {
     struct Case { gen::Model model; glm::vec3 paint; float target; };
     for (const auto& test : {Case{gen::Model::CruiserBike,gen::kScarlet,180},
@@ -74,9 +127,11 @@ TEST_CASE("motorcycle rear breakaway persists after unlocking the brake and clea
     vehicle_test::run(world,bike,{.steer=1.f,.handbrake=true,.keys=true},.26f);
     vehicle_test::run(world,bike,{.keys=true},.45f);
     CHECK(bike.bikeSlide()>.7f);
+    CHECK(bike.riderFalls());
     CHECK(bike.grip(2)<.5f);
     CHECK(std::abs(glm::dot(bike.velocity(),glm::vec3(bike.body(1.f)[0])))>3.f);
     vehicle_test::run(world,bike,{.keys=true,.brake=true},10.f);
     CHECK(glm::length(bike.velocity())<4.f);
     CHECK(bike.bikeSlide()==0.f);
+    CHECK_FALSE(bike.riderFalls());
 }
