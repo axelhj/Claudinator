@@ -124,6 +124,28 @@ TEST_CASE("heavy blasts have a longer reach and distant rolls lose level and hig
     CHECK(rms(report(30001.,true),1) == 0.);
 }
 
+TEST_CASE("distant blast lift preserves the first kilometre and keeps levels falling to silence") {
+    const audio::BlastProfile profile;
+    for (const bool bomb : {false,true}) {
+        const auto lift = [&](float metres) {
+            const float previous = (audio::Mixer::kNear/15.f)*std::pow(15.f/metres,bomb ? .27f : .35f);
+            return 20.f*std::log10(profile.gain(bomb,metres)/previous);
+        };
+        CHECK(lift(343.f) == 0.f);
+        CHECK(lift(1000.f) == 0.f);
+        CHECK(lift(4000.f) == doctest::Approx(2.f).epsilon(.005));
+        CHECK(lift(13000.f) == doctest::Approx(3.71f).epsilon(.005));
+        if (bomb) CHECK(lift(24010.f) == doctest::Approx(4.f).epsilon(.005));
+        float last = 1.f;
+        for (float d=100.f; d<=profile.reach(bomb); d+=100.f) {
+            const float gain = profile.gain(bomb,d)*audio::distanceGain(d,profile.reach(bomb),d);
+            REQUIRE(gain < last);
+            last = gain;
+        }
+        CHECK(last == 0.f);
+    }
+}
+
 TEST_CASE("blast queue honors custom reach, bounds overlapping reports and makes room for close blasts") {
     Sky sky;
     sky.arrivals = audio::BlastArrivals({.soundSpeed=100.,.shellReach=1000.f});

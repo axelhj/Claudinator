@@ -25,7 +25,11 @@ struct BlastProfile {
     float gain(bool bomb, float distance) const {
         const float knee = std::max(Mixer::kNear,nearLimit);
         if (distance <= knee) return Mixer::kNear / std::max(distance,Mixer::kNear);
-        return (Mixer::kNear/knee) * std::pow(knee/distance,bomb ? bombFalloff : shellFalloff);
+        const float level = (Mixer::kNear/knee) * std::pow(knee/distance,bomb ? bombFalloff : shellFalloff);
+        // Keep the close mix. Beyond 1 km ease the falloff by 1 dB per
+        // doubling, up to 4 dB. The mixer still fades to silence at reach.
+        const float km = std::clamp(distance * .001f,1.f,16.f);
+        return level * std::pow(km,1.f/6.f);
     }
 };
 
