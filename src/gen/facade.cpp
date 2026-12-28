@@ -1,5 +1,6 @@
 #include "gen/facade.hpp"
 #include "gen/house_finish.hpp"
+#include "gen/shopfront.hpp"
 #include "gen/building_condition.hpp"
 #include "gen/mediterranean.hpp"
 
@@ -159,6 +160,9 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
                         (s.a.kind == WindowKind::CurtainWall || s.a.kind == WindowKind::Ribbon);
                                                                                             
     const int detail = std::min(s.detailFloors, s.floors);
+    auto stores = shopRng(s.seed);
+    int end = 0;
+    std::uint32_t name = 0;
     if (lod == 0 && detail < s.floors) {
         m.surface = s.wall;
         m.face(f, {{c, storeyY(s, detail)}, {w - c, H}});
@@ -178,7 +182,17 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
         for (int i = 0; i < rep.count; ++i) {
             const Rect cell{{c + rep.step * float(i), y0}, {c + rep.step * float(i + 1), y1}};
             const WindowSpec& spec = windowAt(s, floor, i, rep.count, front);
-            const std::uint32_t id = paneId(s, face, floor, i, spec.glass);
+            auto id = paneId(s, face, floor, i, spec.glass);
+            if (front && floor == 0 && s.groundOwn && s.ground.glass == Glass::Shop) {
+                if (i == end) {
+                    const auto store = nextShop(stores, rep.count, rep.count - i, s.frenchBalconies);
+                    name = store.name;
+                    end += store.bays;
+                }
+                // Store the sign index in the random part of the window ID.
+                // Keep the circuit, glazing class and nonzero bit intact.
+                if (spec.glass == Glass::Shop) id = (id & ~0x3eu) | (name << 1);
+            }
             if (spec.kind == WindowKind::Bay) addBay(m, f, cell, spec, wallS, spec.trimSurface, id, modLod);
             else addWindowModule(m, f, cell, spec, wallS, id, modLod);
             if (s.frenchBalconies && floor>0 && (front || face==2))

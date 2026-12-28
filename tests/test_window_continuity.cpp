@@ -8,6 +8,12 @@
 #include "gen/distant_building.hpp"
 #include <doctest.h>
 #include <set>
+#include "shop_windows.hpp"
+
+TEST_CASE("storefront windows match the sign above every run of bays at both nearby levels") {
+    checkShopSigns();
+}
+
 TEST_CASE("near and middle facade windows retain identical room identities") {
     gen::FacadeSpec facade; facade.seed = 42; facade.floors = 8;
     facade.a = facade.b = gen::defaultWindow(gen::WindowKind::Punched);

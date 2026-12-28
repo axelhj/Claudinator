@@ -24,18 +24,22 @@ void sheet(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
 
 }              
 
+Shop nextShop(Rng& random, int total, int remaining, bool spanish) {
+    const int bays = std::min(remaining, total <= 3 ? total : random.chance(.5f) ? 2 : 3);
+    return {bays, random.pick(kBoards), random.pick(kCanvas),
+            random.below(kShopNames) + (spanish ? kShopNames : 0)};
+}
+
 void shopfront(MeshBuilder& m, const Wall& w, const FacadeSpec& f, std::uint64_t seed, int lod) {
     if (lod >= 2 || w.width < 4.0f) return;
     const float usable = w.width - 2.0f * f.corner;
     const Repeat bays = repeatAlong(usable, f.bay);
     const float top = f.groundHeight - 0.15f, fasciaLo = top - kFascia;
-    Rng r(rng::hash(seed, 0x5809));
+    auto r = shopRng(seed);
     int bay = 0;
     while (bay < bays.count) {
-        const int n = std::min(bays.count - bay, bays.count <= 3 ? bays.count : r.chance(0.5f) ? 2 : 3);
+        const auto [n, board, canvas, name] = nextShop(r, bays.count, bays.count - bay, f.frenchBalconies);
         const float x0 = f.corner + float(bay) * bays.step, x1 = x0 + float(n) * bays.step;
-        const glm::vec3 board = r.pick(kBoards), canvas = r.pick(kCanvas);
-        const std::uint32_t name = r.below(kShopNames) + (f.frenchBalconies ? kShopNames : 0);
                                    
         m.surface = {Material::TrimPaint, board * 0.8f};
         m.block(w.frame, {{x0 + 0.05f, fasciaLo}, {x1 - 0.05f, top}}, 0.0f, 0.12f);

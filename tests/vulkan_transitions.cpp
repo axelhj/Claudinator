@@ -151,100 +151,10 @@ layout(location = 0) out vec4 oColor;
 void main() { oColor = texelFetch(uBase, ivec2(gl_FragCoord.xy), 0); }
 )glsl";
 
-void checkWindowInteriors(const vk::Context& context, const ShaderLoader& load) {
-    constexpr VkExtent2D size{32, 32};
-    constexpr std::array formats{VK_FORMAT_R16G16B16A16_SFLOAT};
-    constexpr VkDeviceSize bytes = size.width * size.height * sizeof(glm::uint64);
-    const auto target = vk::BakeTarget::create(context, size, 1, 1, formats, VK_IMAGE_VIEW_TYPE_2D);
-    const auto readback = vk::UploadBuffer::create(context, bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
-    const auto bindings = vk::DrawBindings::create(context, 1);
-    const ShaderLoader shaders = [&](const std::string& name) -> std::optional<std::string> {
-        if (name != "window_interior_test.frag") return load(name);
-        return R"glsl(#version 460 core
-#include "draw.glsl"
-#include "common.glsl"
-#include "window.glsl"
-layout(location = 0) in vec2 vNdc;
-layout(location = 0) out vec4 oColor;
-const uint kSignMaterial = 27u, kFenceMaterial = 13u;
-const uint vMaterial = kGlassMaterial, vWindowId = (kGlassShop << 28) | 1u;
-const vec3 vColor = vec3(1);
-vec2 vUv;
-vec3 vWorldPos;
-vec3 metroCover(vec2 p, vec2 dx, vec2 dy) { return vec3(0); }
-void uvTangents(vec3 p, vec2 uv, out vec3 dpdu, out vec3 dpdv) {
-    dpdu = vec3(4, 0, 0);
-    dpdv = vec3(0, 3, 0);
+
 }
 
-void stripMullions(uint id, vec2 uv, vec2 size, vec3 t, vec3 b, vec3 normal, vec3 tint,
-                   inout vec3 base, inout float roughness, inout float metallic, inout vec3 f0,
-                   inout float occlusion, inout vec3 n, inout vec3 emissive) {}
-#include "window_shading.glsl"
-void main() {
-    vUv = (vNdc * .5 + .5) * uFade;
-    vWorldPos = vec3(vUv * vec2(4, 3), 0);
-    vec3 n = vec3(0, 0, 1), base = vec3(0), f0 = vec3(.04), emissive = vec3(0);
-    float roughness = .09, metallic = 0, occlusion = 1;
-    shadeWindows(normalize(uTint), vec3(0, 0, 1), false, base, roughness, f0,
-                 metallic, occlusion, n, emissive);
-    oColor = vec4(emissive, officeVisibility(vec3(0, 0, 1)));
-}
-)glsl";
-    };
-    const auto shader = compile(shaders, "fullscreen.vert", "window_interior_test.frag");
-    const auto pipeline = vk::GraphicsPipeline::create(context.device(), {target->renderPass(), bindings->layout(),
-        shader.vertex, shader.fragment, {}, {}});
-    const auto render = [&](glm::vec3 view, unsigned flags, float uvScale = 1.0f, float glow = 0.0f,
-                            VkExtent2D viewport = {}) {
-        bindings->reset();
-        bindings->setDaylight({1, glow, glow, 0});
-        vk::submitImmediate(context, [&](VkCommandBuffer commands) {
-            target->record(commands, [&](VkCommandBuffer cmd, std::uint32_t) {
-                pipeline->bind(cmd, viewport.width ? viewport : size);
-                vk::DrawUniforms uniforms{};
-                uniforms.uTint = view;
-                uniforms.uDebugOff = flags;
-                uniforms.uFade = uvScale;
-                bindings->bind(cmd, uniforms);
-                vkCmdDraw(cmd, 3, 1, 0, 0);
-            });
-            target->read(commands, 0, readback->handle());
-        });
-        std::array<glm::uint64, size.width * size.height> pixels{};
-        std::memcpy(pixels.data(), readback->view().data(), sizeof(pixels));
-        return pixels;
-    };
-    const auto first = render({.25f, .15f, 1}, 0);
-    const auto second = render({-.35f, .15f, 1}, 0);
-    const auto disabled = render({.25f, .15f, 1}, 4);
-    const auto distantDay = render({.25f, .15f, 1}, 0, 32);
-    const auto distantNight = render({.25f, .15f, 1}, 0, 32, 1);
-    if (std::abs(glm::unpackHalf4x16(distantDay.front()).a - .50f) > .001f ||
-        std::abs(glm::unpackHalf4x16(distantNight.front()).a - .94f) > .001f)
-        throw std::runtime_error("Office visibility did not follow daylight");
-    constexpr VkExtent2D reduced{23, 23};
-    const auto smaller = render({.25f, .15f, 1}, 0, 32, 1, reduced);
-    float brightest = 0, parallax = 0, disabledLight = 0;
-    for (std::size_t i = 0; i < first.size(); ++i) {
-        const auto a = glm::vec3(glm::unpackHalf4x16(first[i]));
-        const auto b = glm::vec3(glm::unpackHalf4x16(second[i]));
-        brightest = std::max(brightest, glm::length(a));
-        parallax = std::max(parallax, glm::length(a - b));
-        disabledLight = std::max(disabledLight, glm::length(glm::vec3(glm::unpackHalf4x16(disabled[i]))));
-        // The shop lamps stay on. Only the ambient term drops from .027 to .004.
-        const auto day = glm::vec3(glm::unpackHalf4x16(distantDay[i]));
-        const auto night = glm::vec3(glm::unpackHalf4x16(distantNight[i]));
-        if (glm::length(night) < .05f || glm::length(day - night - glm::vec3(.023f)) > .001f)
-            throw std::runtime_error("Distant shop lost its lamps or ambient lighting");
-        if (i % size.width < reduced.width && i / size.width < reduced.height && smaller[i] != distantNight[i])
-            throw std::runtime_error("Reduced viewport changed distant shop lighting");
-    }
-    if (brightest < .05f || parallax < .03f || disabledLight > .001f)
-        throw std::runtime_error("Window interior radiance or view-dependent parallax is missing");
-}
-}
-
+#include "vulkan_interiors.hpp"
 #include "vulkan_weather.hpp"
 #include "vulkan_contacts.hpp"
 

@@ -59,10 +59,15 @@ Room roomFor(uint cls, uint room, vec2 size, vec2 span) {
                                                                                               
                                                                                            
                                        
-vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lamp) {
+#include "window_display.glsl"
+
+vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lamp, float pixel) {
     if (p.y < r.lo.y || p.y > r.hi.y)                                                          
         return vec3(0.004);
-    dir = vec3(sign(dir.xy) * max(abs(dir.xy), vec2(1e-4)), max(dir.z, 1e-3));
+    // A view perpendicular to the window has zero lateral components.
+    // sign(0) would select the near wall and divide by zero.
+    vec2 side = mix(vec2(-1.), vec2(1.), greaterThanEqual(dir.xy, vec2(0)));
+    dir = vec3(side * max(abs(dir.xy), vec2(1e-4)), max(dir.z, 1e-3));
     vec3 far = vec3(dir.x > 0.0 ? r.hi.x : r.lo.x, dir.y > 0.0 ? r.hi.y : r.lo.y, r.depth);
     vec3 ts = (far - p) / dir;
     float t = min(min(ts.x, ts.y), ts.z);
@@ -88,22 +93,27 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
         else albedo = vec3(0.16, 0.17, 0.2);           
     }
                                                                                      
+    uint style = cls == kGlassShop ? shopStyle(room) : kDesk;
     float fz = r.depth * mix(0.3, 0.65, windowRand(room, 13u));
-    float fh = cls == kGlassShop ? 1.6 : mix(0.7, 1.0, windowRand(room, 14u));
+    float fh = cls == kGlassShop ? (style == kShelf ? 1.32 : 1.14) : mix(0.7, 1.0, windowRand(room, 14u));
     float w = r.hi.x - r.lo.x;
     float fx0 = r.lo.x + w * mix(0.0, 0.4, windowRand(room, 15u));
     float fx1 = fx0 + w * mix(0.35, 0.6, windowRand(room, 16u));
     float tf = (fz - p.z) / dir.z;
     vec3 hf = p + dir * tf;
-    if (tf < t && hf.y < r.lo.y + fh && hf.x > fx0 && hf.x < fx1) {
+    bool furniture = tf < t && hf.y < r.lo.y + fh && hf.x > fx0 && hf.x < fx1;
+    if (furniture) {
         t = tf;
         h = hf;
         ceiling = false;
         albedo = kFurniture[int(windowRand(room, 17u) * 3.99)];
-        if (cls == kGlassShop)                     
-            albedo = kRoomWalls[int(windowRand(uint(h.y * 3.0) + uint(h.x * 2.0 + 1024.0) * 7u, room) * 5.99)] *
-                     (0.5 + 0.5 * step(0.15, fract((h.y - r.lo.y) * 2.5)));
         edge = min(min(hf.x - fx0, fx1 - hf.x), r.lo.y + fh - hf.y);
+    }
+    if ((cls == kGlassShop || cls == kGlassHome) && (furniture || t != ts.y)) {
+        float aa = max(.003, pixel * (1. + .15*t));
+        vec2 face = vec2(furniture ? h.x - fx0 : t == ts.z ? h.x - r.lo.x : h.z, h.y - r.lo.y);
+        float extent = furniture ? fx1 - fx0 : t == ts.z ? w : r.depth;
+        albedo = roomFinish(cls, room, style, face, extent, aa, furniture, fh, albedo);
     }
     float ao = mix(0.55, 1.0, smoothstep(0.0, 0.5, edge));
     float day = 0.1 * mix(1.0, 0.35, h.z / r.depth) * (ceiling ? 0.6 : 1.0);
@@ -114,12 +124,14 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
             vec3 l = vec3(0.5 * (r.lo.x + r.hi.x), r.hi.y - 0.2, 0.5 * r.depth) - h;
             lamps = 1.6 / (1.0 + dot(l, l) * 0.5);
         } else {
-            lamps = cls == kGlassShop ? 0.25 : 0.4;
+            lamps = cls == kGlassShop ? .34 + .14 * smoothstep(0.,2.8,h.y-r.lo.y) : .4;
         }
         light += lit * lamp * lamps;
         if (ceiling && cls != kGlassHome) {                                         
-            vec2 g = fract(vec2(h.x, h.z) / vec2(2.4, 2.4));
-            float panel = step(0.25, g.x) * step(g.x, 0.75) * step(0.4, g.y) * step(g.y, 0.6);
+            vec2 g = abs(fract(vec2(h.x-r.lo.x, h.z) / 2.4) - .5) - vec2(.25,.10);
+            float aa = max(.002, pixel * (1. + .15*t) / 2.4);
+            float panel = 1. - smoothstep(-aa, aa, max(g.x,g.y));
+            panel = mix(panel, .10, smoothstep(.06,.20,aa));
             return lamp * panel * lit * 1.5 + albedo * light * ao;
         }
     }
@@ -190,7 +202,8 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
     }
 
     Room r = roomFor(cls, room, size, span);
-    vec3 inside = interior(cls, room, r, vec3(uv * size, 0.0), dir, lit, lamp);
+    float pixel = pixelSpan * max(size.x,size.y);
+    vec3 inside = interior(cls, room, r, vec3(uv * size, 0.0), dir, lit, lamp, pixel);
     base = vec3(0.0);
     roughness = mix(0.02, 0.08, windowRand(id, 3u));
     f0 = cls == kGlassCurtain ? tint * mix(0.12, 0.25, windowRand(id, 4u))
