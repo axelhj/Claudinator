@@ -80,7 +80,7 @@ TEST_CASE("indexed meshes: same triangles, each packed vertex once") {
 TEST_CASE("cell indices separate opaque, binary-cutout and translucent triangles") {
     std::vector<Vertex> triangles;
     for (const Material material : {Material::Fence, Material::Brick, Material::CarGlass, Material::Concrete, Material::Leaves,
-                                     Material::DirtTrack, Material::Ground, Material::Asphalt}) {
+                                     Material::DirtTrack, Material::Ground, Material::Asphalt, Material::Crop}) {
         for (const glm::vec3 p : {glm::vec3(0, 0, 0), glm::vec3(1, 0, 0), glm::vec3(0, 1, 0)})
             triangles.push_back({p, {0, 0, 1}, {}, glm::vec3(1), std::uint32_t(material)});
     }
@@ -91,7 +91,8 @@ TEST_CASE("cell indices separate opaque, binary-cutout and translucent triangles
     CHECK(cell.opaqueIndices == 15);
     CHECK(cell.translucentOffset == 18);
     const auto flat = pack::vertices(triangles);
-    const std::size_t source[] = {18, 15, 21, 3, 9, 12, 0, 6};
+    // Field overlays fade even in steady cells and need the translucent pass.
+    const std::size_t source[] = {18, 15, 21, 3, 9, 12, 0, 6, 24};
     for (std::size_t i = 0; i < cell.indices.size(); ++i)
         CHECK(std::memcmp(&cell.vertices[cell.indices[i]], &flat[source[i / 3] + i % 3], sizeof(PackedVertex)) == 0);
 }

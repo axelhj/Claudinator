@@ -42,8 +42,10 @@ void applyCoverage() {
     } else if (ground && uFarMask.z == 0 && uFieldProxyWeight > 0.) {
         if (surfaceRank(93u) < uFieldProxyWeight && distance(uCameraPos,vWorldPos) > 160.) discard;
     } else if (!ground && !pavement) fragmentAlpha *= uCellOpacity;
-    if (vMaterial == kCropMaterial &&
-        surfaceRank(37u) < smoothstep(600.,1750.,distance(uCameraPos,vWorldPos))) discard;
+    // Field overlays have solid terrain underneath. Blend continuously
+    // over the distant crop tint as it comes in over the same range in pbr.vert.
+    if (vMaterial == kCropMaterial)
+        fragmentAlpha *= 1. - smoothstep(600., 1750., distance(uCameraPos, vWorldPos));
     if (uFarMask.z != 0) {
         uint cover = nearCellCoverage(sampleAt);
         if ((cover & 256u) != 0u) {
