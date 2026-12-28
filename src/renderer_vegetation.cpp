@@ -1,7 +1,7 @@
 #include "renderer_backend.hpp"
 
 #include "app_window.hpp"
-#include "gen/car.hpp"
+#include "renderer_parked.hpp"
 #include "gen/grass.hpp"
 #include "tree_batch.hpp"
 #include "vulkan_draw.hpp"
@@ -224,18 +224,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 uniforms.uPlantVisibility = shrub ? glm::vec2(320.0f, 450.0f) : glm::vec2(0.0f);
                 if (gen::isGrass(group.model) && !crop)
                     uniforms.uPlantVisibility = glm::vec2(32.f,gen::kGrassFar);
-                uniforms.uHiddenSlotCount = 0;
-                uniforms.uParkedCar = gen::isCar(group.model);
-                if (uniforms.uParkedCar) {
-                    const auto groupOrigin = plant.origin;
-                    for (const auto& hidden : hiddenCars) {
-                        const auto slot = glm::vec3(hidden - groupOrigin);
-                        if (glm::any(glm::lessThan(slot, group.lo - glm::vec3(.4f)))
-                            || glm::any(glm::greaterThan(slot, group.hi + glm::vec3(.4f)))) continue;
-                        uniforms.uHiddenSlots[uniforms.uHiddenSlotCount++].value = {glm::vec3(hidden - origin), 0.0f};
-                        if (std::size_t(uniforms.uHiddenSlotCount) == uniforms.uHiddenSlots.size()) break;
-                    }
-                }
+                parkedSlots(uniforms,group,plant.origin,origin,hiddenCars);
 
                 glm::vec2 bendMargin(0.0f);
                 if (shrub) {

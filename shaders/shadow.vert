@@ -66,6 +66,12 @@ void main() {
             scale = 1.;
         }
         if (uParkedCar) {
+            for (int i=0; i<uHiddenSlotCount; ++i) {
+                if (distance(iPosYaw.xyz+uOffset,uHiddenSlots[i].xyz)<.4) {
+                    gl_Position = vec4(2.,0.,0.,1.);
+                    return;
+                }
+            }
             // Signed 12-bit pitch and roll in the otherwise unused instance scale.
             float packedTilt = scale*16777216.;
             vec2 angle = (vec2(mod(packedTilt,4096.),floor(packedTilt/4096.))-2048.)/2048.;

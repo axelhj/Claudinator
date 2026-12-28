@@ -1,4 +1,4 @@
-#include "gen/car.hpp"
+#include "renderer_parked.hpp"
 #include "renderer_backend.hpp"
 #include "app_window.hpp"
 #include "vulkan_context.hpp"
@@ -377,7 +377,6 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                 vkCmdBindVertexBuffers(cmd, 1, 1, &instances, &offset);
                 for (const auto& group : cell.groups) {
                     if (!gen::castsShadow(group.model)) continue;
-                    uniforms.uParkedCar = gen::isCar(group.model);
                     const bool small = gen::smallProp(group.model) || gen::shrub(group.model);
                     const auto eye = localEye - uniforms.uOffset;
                     const float distance = glm::distance(eye, glm::clamp(eye, group.lo, group.hi));
@@ -388,6 +387,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                     const auto& mesh = *model.mesh;
                     if (!mesh.count() || !cull::visible(frustum, model.instanceBounds(group).offset(uniforms.uOffset)))
                         continue;
+                    parkedSlots(uniforms,group,cell.origin,origin,hiddenCars);
                     bindings->bindScene(cmd, uniforms);
                     mesh.draw(cmd, 0, mesh.count(), group.count, group.first);
                     stats.plants[1 + i] += group.count;

@@ -1,5 +1,6 @@
 #include "gen/motorcycle.hpp"
 #include "cars.hpp"
+#include "renderer_parked.hpp"
 #include "mesh_checks.hpp"
 
 #include <doctest.h>
@@ -49,6 +50,14 @@ TEST_CASE("a taken display bike hides just its own parked slot at both detail le
     REQUIRE(cars.enter({24,.2f,24}));
     REQUIRE(cars.hidden().size()==1);
     CHECK(cars.hidden().front()==glm::dvec3(24,0,24));
+    vk::DrawUniforms uniforms{};
+    const glm::dvec3 origin(20,0,20);
+    for (const auto& group : instances.groups) {
+        parkedSlots(uniforms,group,{},origin,cars.hidden());
+        CHECK(uniforms.uParkedCar);
+        CHECK(uniforms.uHiddenSlotCount==int(group.lo.x==24.f));
+        if (uniforms.uHiddenSlotCount) CHECK(uniforms.uHiddenSlots.front().value==glm::vec4(4,0,4,0));
+    }
     std::vector<VehicleDraw> draws;
     cars.draws(1,draws);
     REQUIRE(draws.size()==1);

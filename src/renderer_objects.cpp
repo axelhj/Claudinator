@@ -212,7 +212,11 @@ void Renderer::setFences(const std::vector<phys::FenceDraw>& panels, const std::
 }
 
 void Renderer::setBoatWake(const std::vector<BoatWake>& wake) { backend_->wake = wake; }
-void Renderer::setHiddenCars(const std::vector<glm::dvec3>& slots) { backend_->hiddenCars = slots; }
+void Renderer::setHiddenCars(const std::vector<glm::dvec3>& slots) {
+    if (backend_->hiddenCars == slots) return;
+    backend_->hiddenCars = slots;
+    backend_->shadowSamples = {};
+}
 void Renderer::setBends(const std::vector<phys::BushBend>& bends) { backend_->bends = bends; }
 void Renderer::setMarkers(std::vector<missions::Marker> markers) { backend_->markers = std::move(markers); }
 void Renderer::setParticles(const std::vector<fx::Particle>& particles) { backend_->particles = particles; }
