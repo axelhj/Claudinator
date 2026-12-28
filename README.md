@@ -88,9 +88,15 @@ that burnt out, `fire-office` for a local floor fire, and `fire-grove` or
 for the helicopter on its pad, or `--view bunks --play --act enter` to see
 inside a remote barracks.
 
-Motorcycles steer directly at low speed and lean into turns as speed rises
-through 20 km/h. For a wheelie, start upright on level ground at 20 km/h or
-slower. Give full throttle and tap **Down** or **Up + Down** together.
+The cruiser reaches about 180 km/h on level asphalt. The café bike reaches
+230 km/h, or 280 km/h in either of the two red sport finishes. Both bikes
+use six-speed automatic gearboxes. They steer directly at low speed and
+lean into turns as speed rises through 20 km/h. Hold a turn to build up
+to about 1 g on pavement. Hard braking or acceleration while leaned over
+can break rear grip and leave the bike sliding even after you ease off.
+
+For a wheelie, start upright on level ground at 20 km/h or slower.
+Give full throttle and tap **Down** or **Up + Down** together.
 **Up** alone, braking or easing the throttle lowers the front wheel. Release
 **Down** before starting another lift. The same inputs work during automated
 driving.

@@ -156,8 +156,8 @@ void addBox(MeshBuilder& m, const Shape& s, int lod) {
 }
 std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors = nullptr, bool detailed = false, int study = 1);
 }              
-CarSpec carSpec(Model m) {
-    if (isBike(m)) return bike::spec(m);
+CarSpec carSpec(Model m, glm::vec3 paint) {
+    if (isBike(m)) return bike::spec(m,paint);
     const Shape s = shapeOf(m);
     const auto spec = [&](float mass, float torque, float rpm, float drag, bool broad = false) {
         return CarSpec{s.length,s.width,s.wheelR,s.wheelbase,s.width*.5f-kWheelInset,kWheelHalfWidth,

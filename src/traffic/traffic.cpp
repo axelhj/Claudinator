@@ -243,7 +243,7 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
                 return glm::distance(glm::vec2(rear),o.pos)<o.halfLength+7.f;
             })) model=gen::Model::Semi;
         }
-        const gen::CarSpec spec = gen::carSpec(model);
+        const gen::CarSpec spec = gen::carSpec(model,paint);
         cars_.push_back({std::make_unique<phys::Vehicle>(world_, spec, glm::dvec3(p.x, y + 0.1f, p.y),
                                                          float(std::atan2(d.x, d.y))),
                          Driver(*lanes_, lane, s, spec.wheelbase, rng::hash(seed_, 0xD21E, std::int64_t(spawned_))),

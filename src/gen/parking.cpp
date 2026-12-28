@@ -40,8 +40,8 @@ glm::vec3 pickPaint(Rng& r, Model m) {
         {0.6f, 0.05f, 0.03f}, {0.02f, 0.22f, 0.6f}, {0.75f, 0.42f, 0.02f}, {0.05f, 0.4f, 0.12f},
         {0.42f, 0.05f, 0.35f}, {0.02f, 0.42f, 0.45f}};
     if (m == Model::Saetta || isBike(m)) {
-        constexpr glm::vec3 lacquer[] = {{.82f,.028f,.014f},{.93f,.52f,.018f},{.027f,.18f,.31f},
-                                       {.055f,.064f,.078f},{.89f,.85f,.81f},{.64f,.016f,.008f}};
+        constexpr glm::vec3 lacquer[] = {kScarlet,{.93f,.52f,.018f},{.027f,.18f,.31f},
+                                       {.055f,.064f,.078f},{.89f,.85f,.81f},kCrimson};
         return r.pick(lacquer);
     }
     if (m == Model::BoxVan) return r.pick(kVivid);

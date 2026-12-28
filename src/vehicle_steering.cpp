@@ -2,7 +2,7 @@
 
 namespace phys {
 
-std::optional<float> Vehicle::frontRollingAngle(float speed) const {
+std::optional<float> Vehicle::rollingAngle(float speed,int axle) const {
     const auto& bodies = world_.bodies();
     const auto center = bodies.GetCenterOfMassPosition(body_);
     const glm::vec3 linear = velocity();
@@ -13,7 +13,7 @@ std::optional<float> Vehicle::frontRollingAngle(float speed) const {
     int contacts = 0;
 
 
-    for (JPH::uint index = 0; index < 2; ++index) {
+    for (int index = axle; index < axle+2; ++index) {
         const auto* wheel = constraint_->GetWheel(index);
         if (!wheel->HasContact()) continue;
 
@@ -32,6 +32,19 @@ std::optional<float> Vehicle::frontRollingAngle(float speed) const {
     }
 
     return contacts > 0 ? std::optional<float>(angle / float(contacts)) : std::nullopt;
+}
+
+// The same contact estimate, key hold, opening and recovery times govern
+// both vehicles. A bike opens to the bars' balanced range at this speed.
+float Vehicle::keyAuthority(const DriveInput& in,float speed,float dt,float range,float normal) {
+    const bool slow=std::abs(speed)<(in.asphalt ? 1.f : 10.f/3.6f);
+    const auto angle=!slow && !steeringAuthority_.unlocked ? rollingAngle(speed,0) : std::nullopt;
+    if (slow && wheelsOnGround()>0) steeringGrip_={};
+    steeringGrip_=estimateSteeringGrip(steeringGrip_,angle,dt);
+    const float precision=tapSteering(speed,spec_.wheelbase,range);
+    const float ordinary=slow ? 1.f : std::min(normal,steeringGripLimit(steeringGrip_,in.steer,range,precision));
+    steeringAuthority_=steeringAuthority(steeringAuthority_,in.steer,ordinary,dt);
+    return steeringAuthority_.limit;
 }
 
 void Vehicle::steerCar(const DriveInput& in, float speed, float dt) {
@@ -58,16 +71,7 @@ void Vehicle::steerCar(const DriveInput& in, float speed, float dt) {
         response = 1 - std::exp(-(want == 0 ? 10.5f : 8.0f) * dt);
     }
     if (in.keys) {
-        constexpr float slowUnpaved = 10.0f / 3.6f;
-        const bool belowGripSpeed = std::abs(speed) < (in.asphalt ? 1.0f : slowUnpaved);
-        const auto rollingAngle = !belowGripSpeed && !steeringAuthority_.unlocked
-            ? frontRollingAngle(speed) : std::nullopt;
-        if (belowGripSpeed && wheelsOnGround() > 0) steeringGrip_ = {};
-        steeringGrip_ = estimateSteeringGrip(steeringGrip_, rollingAngle, dt);
-        const float precision = tapSteering(speed, spec_.wheelbase, kMaxSteer);
-        const float ordinaryLimit = belowGripSpeed ? 1.0f : steeringGripLimit(steeringGrip_, in.steer, kMaxSteer, precision);
-        steeringAuthority_ = steeringAuthority(steeringAuthority_, in.steer, ordinaryLimit, dt);
-        const float keyLock = steeringAuthority_.limit;
+        const float keyLock=keyAuthority(in,speed,dt,kMaxSteer,1.f);
         const float roadSteer = roadKeys_.update(in.steer, speed, spec_.wheelbase, kMaxSteer, dt, steer_, keyLock);
         if (in.asphalt || steeringAuthority_.unlocked) steer_ = roadSteer;
         else {
@@ -87,9 +91,20 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
     // around 20 km/h. A brief push now leaves a little momentum on release.
     const float v = std::abs(speed);
     const float balance = glm::smoothstep(10.f / 3.6f, 24.f / 3.6f, v);
-    const float input = std::clamp(in.steer, -1.f, 1.f);
+    // At one g the turn radius is v²/g. Open the rider's lean range,
+    // keeping the actual steering angle small even with full authority.
+    const float curvature = 9.81f * spec_.wheelbase / std::max(9.f,v*v);
+    const float range = std::lerp(.86f*kMaxSteer,std::atan(curvature),balance);
+    float input = std::clamp(in.steer,-1.f,1.f);
+    if (in.keys) {
+        const float authority=keyAuthority(in,speed,dt,range,std::lerp(1.f,.72f,balance));
+        input=std::clamp(input,-authority,authority);
+    } else {
+        steeringAuthority_={};
+        steeringGrip_={};
+    }
     const float inertia = (spec_.mass / 288.f) * (spec_.wheelbase / 1.44f);
-    const float rate = (in.keys ? std::lerp(17.f, 8.5f, balance) : 17.f) / std::sqrt(inertia);
+    const float rate = (in.keys ? std::lerp(17.f, 10.5f, balance) : 17.f) / std::sqrt(inertia);
     // Exact critically damped response for a constant handlebar force over dt.
     const float delta = rider_.pressure - input;
     const float impulse = rider_.rate + rate * delta;
@@ -97,11 +112,9 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
     rider_.pressure = input + (delta + impulse * dt) * decay;
     rider_.rate = (rider_.rate - rate * impulse * dt) * decay;
 
-    const float lean = rider_.pressure * (in.asphalt ? .49f : .39f);
+    const float lean = in.keys ? std::atan(rider_.pressure) : rider_.pressure*.49f;
     rider_.lean = lean * glm::smoothstep(.5f, 6.f, v);
-    // tan(lean) = v² / (g R). A sustained key press never unlocks the
-    // car's full-lock steering at speed. Lane followers supply analogue lock.
-    const float turn = std::atan(9.81f * spec_.wheelbase * std::tan(lean) / std::max(9.f, v * v));
+    const float turn = std::atan(curvature * rider_.pressure);
     const float target = in.keys ? std::lerp(.86f * rider_.pressure, turn / kMaxSteer, balance)
                                  : rider_.pressure * roadSteeringLimit(v, spec_.wheelbase);
     const float step = std::lerp(5.f, 1.f, balance) * dt;

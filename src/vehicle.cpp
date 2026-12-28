@@ -97,6 +97,11 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
         w->mSuspensionSpring.mDamping = kDamping;
         w->mRadius = spec.wheelR;
         w->mWidth = 2.0f * spec.wheelHalfWidth;
+        if (bike) {
+            // Two contacts share each wheel. Road resistance is applied at the body.
+            w->mInertia = .32f;
+            w->mAngularDamping = .01f;
+        }
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
         w->mMaxBrakeTorque = spec.mass * 9.81f * spec.wheelR * 0.55f;
         w->mMaxHandBrakeTorque = i < 2 ? 0.0f : 4000.0f;
@@ -131,9 +136,20 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
         curve.AddPoint(.85f, 1.0f);
         curve.AddPoint(1.0f, .9f);
     }
+    if (bike) {
+        controller->mEngine.mInertia = .10f;
+        controller->mEngine.mAngularDamping = .02f;
+        auto& box = controller->mTransmission;
+        box.mGearRatios = {2.45f,1.91f,1.57f,1.32f,1.13f,1.f};
+        box.mShiftUpRPM = .95f * spec.maxRpm;
+        box.mShiftDownRPM = .47f * spec.maxRpm;
+        box.mSwitchTime = .08f;
+    }
     controller->mTransmission.mClutchStrength = 40.0f;
     controller->mDifferentials.resize(2);                                              
     for (int d = 0; d < 2; ++d) {
+        if (bike) controller->mDifferentials[d].mDifferentialRatio =
+            spec.model == gen::Model::CruiserBike ? 4.25f : 5.1f;
         controller->mDifferentials[std::size_t(d)].mLeftWheel = 2 * d;
         controller->mDifferentials[std::size_t(d)].mRightWheel = 2 * d + 1;
         controller->mDifferentials[std::size_t(d)].mEngineTorqueRatio = bike ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
@@ -214,7 +230,8 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const float push = in.asphalt ? 1.0f : 1.0f - 0.35f * smooth((std::abs(speed) - 14.0f) / 32.0f);
     const float power = in.asphalt ? 1.0f : 1.0f - 0.35f * std::max(forward, 0.0f) * std::abs(steer_) * smooth((std::abs(speed) - 4.0f) / 6.0f);
     const float front = (1.0f - 0.55f * lock) * push, rear = (1.0f - lock * (0.2f + 0.6f * fast)) * power;
-    for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear, surfaceChanged);
+    if (gen::isBike(spec_.model)) bikeGrip(in,speed,dt);
+    else for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear, surfaceChanged);
     load_ = std::abs(forward);
     const bool braking = brake != 0.f || in.handbrake;
     if (forward != 0.f || in.steer != 0.f || (braking && std::abs(speed) > .05f))
@@ -240,7 +257,7 @@ void Vehicle::afterStep() {
         const float resistance = std::min(resistanceForce(spec_, roadSpeed, wheelsOnGround() > 0), spec_.mass * roadSpeed / World::kStep);
         world_.bodies().AddForce(body_, toJolt(-horizontal * (resistance / roadSpeed)));
     }
-    const float push = spec_.model==gen::Model::Saetta ? wingLoad(forwardSpeed())
+    const float push = gen::isBike(spec_.model) ? 0.f : spec_.model==gen::Model::Saetta ? wingLoad(forwardSpeed())
         : kDownforce * 9.81f * spec_.mass * glm::dot(v, v) / (30.0f * 30.0f);
     const float fall = wheelsOnGround() == 0 ? kAirGravity * 9.81f * spec_.mass : 0.0f;
     if (fall > 0.0f) world_.bodies().AddForce(body_, JPH::Vec3(0.0f, -fall, 0.0f));
@@ -343,6 +360,9 @@ void Vehicle::teleport(glm::dvec3 at) {
     for (JPH::uint i = 0; i < 4; ++i) constraint_->GetWheel(i)->SetAngularVelocity(0.0f);
     steer_ = load_ = braking_ = held_ = tripped_ = 0.0f;
     rider_ = {};
+    steeringAuthority_ = {};
+    steeringGrip_ = {};
+    roadKeys_.reset();
     prev_ = cur_ = read();
 }
 

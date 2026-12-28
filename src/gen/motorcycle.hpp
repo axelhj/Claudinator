@@ -5,14 +5,16 @@
 
 namespace gen::bike {
 
-inline CarSpec spec(Model model) {
+inline CarSpec spec(Model model, glm::vec3 paint = {}) {
+    const bool sport = model == Model::CafeBike && (paint == kScarlet || paint == kCrimson);
     const bool low = model == Model::CruiserBike;
     const float base = low ? 1.59f : 1.44f;
     const float length = base + .67f;
     // The paired suspension rays are a narrow virtual track for low-speed balance.
     return {length, .88f, .335f, base, .25f, .07f, low ? 355.f : 288.f,
-            {.44f, .69f, length * .5f}, low ? 89.f : 65.f, low ? 6700.f : 8200.f,
-            low ? .56f : .45f, .012f, true, model};
+            {.44f, .69f, length * .5f}, low ? 86.f : sport ? 95.f : 74.f,
+            low ? 6700.f : sport ? 12400.f : 10200.f,
+            low ? .64f : sport ? .35f : .40f, .012f, true, model};
 }
 
 inline std::array<std::vector<glm::vec3>, 3> hull(Model model, float bottom) {

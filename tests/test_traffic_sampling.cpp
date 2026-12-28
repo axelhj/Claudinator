@@ -352,8 +352,8 @@ TEST_CASE("traffic motorcycles carry one rider, use the lane graph and can be ta
     camera.place({0, 3, 0});
     camera.lookAt({100, 0, 0});
     const SpawnView view(camera, 1.77f, SpawnView::Mode::Arrival);
-    int bikes = 0, autos = 0;
-    for (unsigned seed=0; seed<16; ++seed) {
+    int bikes = 0, autos = 0, sport = 0, standard = 0;
+    for (unsigned seed=0; seed<128; ++seed) {
         traffic::Traffic flow(world, seed);
         flow.setLanes(lanes);
         flow.populate({0,0,0}, [](glm::dvec2) { return true; }, {}, view, 48);
@@ -371,10 +371,19 @@ TEST_CASE("traffic motorcycles carry one rider, use the lane graph and can be ta
             CHECK(taken->model == d.model);
             CHECK(taken->vehicle->spec().model == d.model);
             CHECK(taken->paint == d.paint);
+            if (d.model==gen::Model::CafeBike) {
+                const bool red=d.paint==gen::kScarlet || d.paint==gen::kCrimson;
+                CHECK(taken->vehicle->spec().maxRpm==(red ? 12400.f : 10200.f));
+                if (red) ++sport;
+                else ++standard;
+            }
         }
         CHECK(seats.size() + riders == draws.size());
         bikes += riders;
     }
+    MESSAGE("traffic bikes ",bikes,", café standard ",standard,", sport ",sport);
     CHECK(bikes > 0);
+    CHECK(sport > 0);
+    CHECK(standard > 0);
     CHECK(autos > 50);
 }

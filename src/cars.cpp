@@ -143,7 +143,7 @@ int Cars::promote(Parked p) {
     bi.DestroyBody(p.body);
     taken_.insert(slotKey(p.slot));
     const glm::dvec3 at(pos.GetX(), moved ? pos.GetY() : pose.pos.y, pos.GetZ());
-    auto vehicle = std::make_unique<phys::Vehicle>(world_,gen::carSpec(p.plant.model),at,
+    auto vehicle = std::make_unique<phys::Vehicle>(world_,gen::carSpec(p.plant.model,p.plant.tint),at,
                                                   moved ? rotation : parkedRotation(pose));
     if (moved) bi.SetLinearAndAngularVelocity(vehicle->id(),linear,angular);
     driven_.push_back({std::move(vehicle),p.plant.model,p.plant.tint,slotKey(p.slot),p.slot,p.plant,p.cell});

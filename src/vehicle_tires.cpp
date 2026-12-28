@@ -21,6 +21,13 @@ constexpr std::pair<float, float> kSlipCurve[] = {
 void Vehicle::configureTireFriction() {
     constraint_->SetCombineFriction([this](JPH::uint wheel, float& longitudinal, float& lateral,
                                           const JPH::Body& ground, const JPH::SubShapeID&) {
+        if (gen::isBike(spec_.model) && !flat_[wheel]) {
+            // bikeGrip already budgets the lateral force against measured drive/brake impulse.
+            const float surface=ground.GetFriction();
+            longitudinal=std::sqrt(longitudinal*surface)*(paved_ ? 1.f : .66f);
+            lateral=std::sqrt(lateral*surface*grip_[wheel])*(paved_ ? 1.f : .633f);
+            return;
+        }
         const float budget = flat_[wheel] ? kFlatGrip : paved_ ? kDryGrip : kLooseGrip;
 
 
@@ -34,7 +41,10 @@ void Vehicle::setLongitudinalGrip(int wheel) {
     if (flat_[wheel]) return;
     auto& curve = wheelSettings_[wheel]->mLongitudinalFriction;
     curve.Clear();
-    curve.AddPoint(0.0f, 0.0f);
+    // A rolling contact must transmit torque even at zero slip. Dropping
+    // to zero each time the wheel catches up causes wheelspin every other
+    // tick and prevents the automatic transmission from shifting up.
+    curve.AddPoint(0.0f, gen::isBike(spec_.model) ? 1.65f : 0.f);
     curve.AddPoint(0.08f, serviceBrake_ ? kDryGrip : 1.8f);
     curve.AddPoint(0.25f, serviceBrake_ ? 2.05f : 1.4f);
     curve.AddPoint(1.0f, serviceBrake_ ? 1.8f : 1.0f);
@@ -47,10 +57,49 @@ void Vehicle::setGrip(int wheel, float scale, bool surfaceChanged) {
     const float pavedPeak = wheel < 2 ? 2.42f : kDryGrip;
     auto& curve = wheelSettings_[wheel]->mLateralFriction;
     curve.Clear();
+    if (gen::isBike(spec_.model)) {
+        constexpr float peak = 1.54f;
+        curve.AddPoint(0.f,peak);
+        curve.AddPoint(3.f,peak);
+        curve.AddPoint(10.f,.58f*peak);
+        curve.AddPoint(35.f,.35f*peak);
+        return;
+    }
     for (const auto [deg, grip] : kSlipCurve) {
 
         const float dryBite = paved_ ? 1.0f - glm::smoothstep(5.0f, 30.0f, deg) : 0.0f;
         curve.AddPoint(deg, std::lerp(loosePeak, pavedPeak, dryBite) * scale * grip);
+    }
+}
+
+void Vehicle::bikeGrip(const DriveInput& in,float speed,float dt) {
+    // Use rear contact velocity, including yaw, so a tight turn with a
+    // rolling rear tyre is distinct from the tail stepping out.
+    const float v=glm::length(velocity());
+    const auto rear=rollingAngle(speed,2);
+    const float slip=std::abs(rear.value_or(0.f));
+    if (rear && v>5.f && slip>.055f && v*std::sin(slip)>1.f)
+        rider_.slide=std::min(1.f,rider_.slide+dt*7.f);
+    else if (v<4.f || (rear && slip<.028f && !in.handbrake && std::abs(in.throttle)<.45f))
+        rider_.slide=std::max(0.f,rider_.slide-dt*(v<4.f ? 4.f : .8f));
+
+    // Each axle shares a friction circle. A slide loses much of the rear
+    // cornering force until the tyre is pointed along the road again.
+    for (int axle : {0,2}) {
+        float drive=0,load=0;
+        for (int i=axle;i<axle+2;++i) {
+            const auto* wheel=constraint_->GetWheel(i);
+            if (!wheel->HasContact()) continue;
+            drive+=std::abs(wheel->GetLongitudinalLambda());
+            load+=std::max(0.f,wheel->GetSuspensionLambda());
+        }
+        const float effort=drive/std::max(.01f,load*(in.asphalt ? 1.11f : .70f));
+        float grip=std::max(.06f,1.f-effort*effort);
+        // Once broadside, both tyres slide. Keeping the front hooked up
+        // while the rear is sliding would turn the bike into a pivot.
+        if (axle==2) grip*=in.handbrake ? .02f : 1.f-.76f*rider_.slide;
+        else grip*=1.f-.64f*rider_.slide*rider_.slide;
+        grip_[axle]=grip_[axle+1]=grip;
     }
 }
 

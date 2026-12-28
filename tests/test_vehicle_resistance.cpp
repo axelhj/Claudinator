@@ -170,10 +170,7 @@ TEST_CASE("motorcycle controls smooth taps and reversals through the transition 
             phys::World w;
             steering_test::runway(w);
             phys::Vehicle bike(w, gen::carSpec(model), {0,.25f,0}, 0);
-            steering_test::accelerate(w, bike, std::min(speed, 18.f));
-            // The café bike tops out below 30 m/s on this runway. Start
-            // the high-speed coast at the requested speed on settled tyres.
-            if (speed > 18.f) w.bodies().SetLinearVelocity(bike.id(), JPH::Vec3(0, 0, speed));
+            steering_test::accelerate(w, bike, speed);
             const auto turn = [&](float side) {
                 steering_test::step(w, bike, {.steer = side, .keys = true});
             };
