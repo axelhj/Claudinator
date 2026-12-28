@@ -65,6 +65,22 @@ unlimited ammunition and share a cooldown between missile and payload
 releases. The cockpit sight follows the nose. Allow for the cannon rounds
 dropping and slowing over distance.
 
+Press **R** in the fighter or attack helicopter to replay up to the last
+15 seconds. The flight and battle pause while the replay runs. The camera
+follows the recorded aircraft about 10 m above the ground, lifting over
+roofs. It picks a starting offset for the most recent strike and slows to
+quarter speed near bomb and missile impacts.
+
+- **Arrow keys** move the camera horizontally at 100 m/s. Release them to
+  keep following from the new offset, even when the aircraft turns.
+- Move the mouse to take over aiming. Use the wheel to zoom.
+- **Space** pauses or resumes. **[** and **]** seek one second at a time.
+- **R** or **Esc** returns to the live flight. Playback also ends automatically.
+
+For a repeatable strike and resume check use
+`--view pilot --play --act fly-replay --shot replay.png` or replace
+`pilot` with `attack-heli`.
+
 In either helicopter use **W/S** for collective, **Up/Down** for pitch,
 **Left/Right** for roll and **A/D** for yaw. Tilting the rotor trades lift
 for acceleration. Counter the bank and add collective to hold your height.
@@ -84,7 +100,9 @@ defences. Troops and vehicles can push past you. Soldiers may fire harmless
 warning shots into the ground near civilians. Damage a unit and that side's
 riflemen and tanks can return fire until you respawn. These reactions use
 no Battle ammunition. Kills remove people from Battle and leave bodies
-where they fell.
+where they fell. Moving troops and military vehicles knock down breakable
+fence panels. Hitting an exposed soldier with a car at a closing speed of
+at least 18 km/h counts as a casualty and makes that side hostile.
 
 Listen for the delay between seeing an explosion and hearing its rumble.
 Sound takes about three seconds per kilometre. Heavy blasts can carry up to
@@ -120,6 +138,8 @@ use six-speed automatic gearboxes. They steer directly at low speed and
 lean into turns as speed rises through 20 km/h. Hold a turn to build up
 to about 1 g on pavement. Hard braking or acceleration while leaned over
 can break rear grip and leave the bike sliding even after you ease off.
+The clutch meters power on launch. A sustained sideways skid at road
+speed can throw the rider from the saddle.
 
 For a wheelie, start upright on level ground at 20 km/h or slower.
 Give full throttle and tap **Down** or **Up + Down** together.

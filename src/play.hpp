@@ -159,6 +159,7 @@ public:
     bool armedAircraft() const;
     bool fireAircraft(weapons::AirWeapon weapon);
     bool firePayload();
+    const auto& airHits() const { return airHits_; }
     std::size_t activeAirRounds() const { return airShots_.size(); }
     void trigger(bool held) { trigger_ = held; }
     void equipFlamethrower() { inventory_.receive(weapons::Id::Flame); equipped_ = true; }
@@ -375,6 +376,7 @@ private:
     std::vector<Rocket> rockets_;
     struct AirShot { weapons::AirRound flight; JPH::BodyID source; };
     std::vector<AirShot> airShots_;
+    std::vector<weapons::AirHit> airHits_;
     struct FirePatch { glm::dvec3 at; double start,end; };
     std::vector<FirePatch> firePatches_;
     float missileCooldown_ = 0, cannonCooldown_ = 0;

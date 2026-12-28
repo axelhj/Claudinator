@@ -6,7 +6,7 @@
 #include "missions/givers.hpp"
 #include "camera.hpp"
 #include "campaign.hpp"
-#include "smoke.hpp"
+#include "replay_tape.hpp"
 #include "hud.hpp"
 #include "interior_ui.hpp"
 #include "map_view.hpp"
@@ -215,21 +215,17 @@ inline void collectCharacters(Game& game, bool playing, bool watch, std::vector<
     if (playing) game.givers.draws(variants, positions, joints);
 }
 
-inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camera, float seconds, float dt) {
+inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camera, float seconds, float dt,
+                         replay::Frame& draw) {
     g.world.applyDamage(g.play.fires().takeUpdates());
-    std::vector<VehicleDraw> cars;
-    std::vector<AircraftDraw> planes;
-    std::vector<TrainDraw> trains;
-    g.play.vehicles(cars);
-    if (playing) g.play.planes(planes);
-    g.battle.drawPlanes(planes);
-    g.play.trains(glm::dvec3(g.at().x, 0.0, g.at().y), trains);
-    std::vector<BoatDraw> boats;
-    g.play.boats(camera.precisePosition(), seconds, boats);
-    std::vector<weapons::Draw> weapons;
-    g.play.weaponDraws(camera, weapons, playing);
-    g.battle.incoming(weapons,camera.precisePosition());
-    r.setVehicles(cars, planes, trains, boats, weapons, g.play.weaponTables(), camera.precisePosition());
+    g.play.vehicles(draw.cars);
+    if (playing) g.play.planes(draw.planes);
+    g.battle.drawPlanes(draw.planes);
+    g.play.trains(glm::dvec3(g.at().x, 0.0, g.at().y), draw.trains);
+    g.play.boats(camera.precisePosition(), seconds, draw.boats);
+    g.play.weaponDraws(camera, draw.weapons, playing);
+    g.battle.incoming(draw.weapons,camera.precisePosition());
+    r.setVehicles(draw.cars, draw.planes, draw.trains, draw.boats, draw.weapons, g.play.weaponTables(), camera.precisePosition());
     r.setMilitary(g.battle.hardware(),camera.precisePosition());
     r.setBoatWake(g.play.wake());
     float visible=0.f;
@@ -240,13 +236,14 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
     r.setHiddenCars(g.play.hiddenCars());
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});
-    auto particles=g.play.particles();
-    smoke::append(particles,g.play.smokeSources(),camera.precisePosition(),g.play.fires().seconds());
-    r.setParticles(particles);
-    std::vector<phys::FenceDraw> panels;
-    std::vector<phys::FenceHole> holes;
-    if (playing) g.play.fences(panels, holes);
-    r.setFences(panels, holes);
+    draw.particles=g.play.particles();
+    draw.smoke=g.play.smokeSources();
+    draw.smokeTime=g.play.fires().seconds();
+    smoke::append(draw.particles,draw.smoke,camera.precisePosition(),draw.smokeTime);
+    r.setParticles(draw.particles);
+    draw.particles.resize(g.play.particles().size());
+    if (playing) g.play.fences(draw.panels, draw.holes);
+    r.setFences(draw.panels, draw.holes);
     r.setMarkers(playing ? g.missions.markers(g.at(), g.play.inTaxi()) : std::vector<missions::Marker>{});
 }
 

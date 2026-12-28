@@ -39,6 +39,7 @@ bool Play::fireAircraft(weapons::AirWeapon weapon) {
 }
 
 void Play::updateAirWeapons(float dt) {
+    airHits_.clear();
     missileCooldown_ = std::max(0.f, missileCooldown_ - dt);
     cannonCooldown_ = std::max(0.f, cannonCooldown_ - dt);
     if (airShots_.empty()) return;
@@ -80,6 +81,7 @@ void Play::updateAirWeapons(float dt) {
                     particles_.stream(start, dir, float(glm::length(delta)));
                 continue;
             }
+            airHits_.push_back({hit,round.weapon});
             const auto point = glm::vec3(hit);
             if (round.weapon==weapons::AirWeapon::Incendiary || round.weapon==weapons::AirWeapon::Bomb) {
                 const glm::dvec2 at(hit.x,hit.z);
@@ -116,11 +118,6 @@ void Play::drawAirWeapons(std::vector<weapons::Draw>& out) const {
         const auto dir = glm::vec3(glm::length(round.velocity)>.01 ? glm::normalize(round.velocity) : round.axis);
         const auto up = std::abs(dir.y) < .99f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
         const auto rotation = glm::inverse(glm::lookAt(glm::vec3(0), dir, up));
-        using weapons::AirWeapon;
-        using weapons::Visual;
-        const auto model = round.weapon==AirWeapon::Bomb ? Visual::Bomb :
-                           round.weapon==AirWeapon::Incendiary ? Visual::Incendiary :
-                           round.powered() ? Visual::Missile : Visual::Tracer;
-        out.push_back({weapons::Id::Count, round.position, rotation, 0.f, model});
+        out.push_back({weapons::Id::Count, round.position, rotation, 0.f, weapons::airVisual(round.weapon)});
     }
 }

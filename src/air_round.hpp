@@ -1,5 +1,7 @@
 #pragma once
 
+#include "weapons.hpp"
+
 #include <glm/glm.hpp>
 
 #include <algorithm>
@@ -8,6 +10,13 @@
 namespace weapons {
 
 enum class AirWeapon { Cannon, Missile, Incendiary, Bomb };
+
+struct AirHit { glm::dvec3 at; AirWeapon weapon; };
+
+constexpr Visual airVisual(AirWeapon weapon) {
+    return weapon==AirWeapon::Bomb ? Visual::Bomb : weapon==AirWeapon::Incendiary ? Visual::Incendiary :
+           weapon==AirWeapon::Missile ? Visual::Missile : Visual::Tracer;
+}
 
 // Game-space projectiles. Each visible round retains the aircraft's launch
 // velocity, then moves independently of later steering and camera changes.

@@ -42,11 +42,11 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
               [](const FarMesh& a, const FarMesh& b) { return a.tile.level > b.tile.level; });
     std::sort(changes.farEvictions.begin(), changes.farEvictions.end(),
               [](const world::FarTile& a, const world::FarTile& b) { return a.level > b.level; });
-    for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile, m.mesh, bool(m.ruins));
+    for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile, m.mesh, m.changed || bool(m.ruins));
     for (const world::FarTile& t : changes.farEvictions) renderer.evictFar(t.key());
     for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
     for (CellMesh& m : changes.uploads)
-        renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants), m.replacesFar, !warming);
+        renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants), m.replacesFar, !warming, m.replaySwap);
     renderer.stream(budget, double(SDL_GetTicks()) / 1000.0, at, float(aboveGround));
 }
 struct MetroCrossing { glm::dvec2 at, into; };
@@ -93,6 +93,7 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 inline views::View regionalView(const Game& game, const views::View& view, Game* stage=nullptr) {
     const std::string_view name = view.name;
     if (name.starts_with("battle-")) return views::battleView(view,game,stage);
+    if (name.starts_with("canopy-")) return views::groveView(view,game.world.plan(),nullptr);
     if (name.starts_with("fire-")) return views::fireView(view,game.world.plan(),stage);
     if (views::workplaceView(name)) return views::workplaceEntrance(view, game.world.plan());
     if (name == "base-equipment" && !game.play.weaponTables().empty())
@@ -389,11 +390,4 @@ inline void playerWheel(Play& play, Camera& camera, bool playing, float y) {
 inline void populateScene(Play& play, const Camera& camera, float dt, bool loading = false) {
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     if (size.y > 0.0f) play.populate(camera, size.x / size.y, dt, loading);
-}
-inline bool trainHere(const Play& play) {
-    for (const Trains::Train& t : play.trains().trains())
-        if (t.stopped >= 0 && glm::length(glm::vec2(play.trains().car(t, 4).pos.x, play.trains().car(t, 4).pos.z) -
-                                          glm::vec2(play.focus().x, play.focus().z)) < 150.0f)
-            return true;
-    return false;
 }

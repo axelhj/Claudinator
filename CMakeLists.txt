@@ -201,7 +201,8 @@ town_options(town_vulkan_shaders)
 
 # ---- Tests -----------------------------------------------------------------
 enable_testing()
-set(TOWN_TEST_FILES tests/test_bikes.cpp tests/test_distant_audio.cpp tests/test_smoke.cpp tests/test_plumes.cpp
+set(TOWN_TEST_FILES tests/test_replay.cpp tests/test_replay_damage.cpp tests/test_replay_camera.cpp tests/test_replay_audio.cpp
+    tests/test_bikes.cpp tests/test_distant_audio.cpp tests/test_smoke.cpp tests/test_plumes.cpp
     tests/test_turbine.cpp tests/test_battle_contact.cpp tests/test_battle.cpp tests/test_battle_damage.cpp tests/test_hardware.cpp tests/test_uniforms.cpp tests/test_camera.cpp tests/test_shader_src.cpp
     tests/test_shadow.cpp tests/test_sh.cpp tests/test_rng.cpp
     tests/test_grid.cpp tests/test_regions.cpp tests/test_harbour.cpp tests/test_boats.cpp tests/test_world.cpp tests/test_stream_policy.cpp tests/test_far.cpp tests/test_wild.cpp tests/test_towns.cpp tests/test_railway.cpp tests/test_trains.cpp tests/test_cull.cpp
@@ -221,7 +222,7 @@ town_options(town_tests)
 set(TOWN_PLAN_core map wild towns railway trains neighbourhood roads)
 set(TOWN_PLAN_geometry cell cell_detail crops terrain_mesh road_mesh parking plants tree_lod highway motorway)
 set(TOWN_PLAN_gameplay battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft rotor traffic crowd fences missions mission_play audio vertex)
-set(TOWN_PLAN_regions regions far world stream_policy watershed)
+set(TOWN_PLAN_regions replay_damage regions far world stream_policy watershed)
 set(TOWN_GROUPED)
 foreach(group core geometry gameplay regions)
   set(filters)

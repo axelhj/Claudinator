@@ -124,7 +124,7 @@ inline void setFlightControls(Play& play, const Options& opt) {
     if (opt.act == "eyes" || opt.act == "knife") play.cameraKey(CarCamera::View::FirstPerson);
     if (opt.act == "fly-cockpit") play.setCarView(CarCamera::View::FirstPerson);
     if (opt.act.starts_with("knife") && play.inventory().selected() != weapons::Id::Knife) play.selectWeapon(1);
-    if (opt.act == "fly" || opt.act == "fly-cockpit") {
+    if (opt.act.starts_with("fly")) {
         if (!play.flying() && play.settled()) play.toggleCar();
         flight.throttle = 1.0f;
         const phys::Aircraft* a = play.plane();
@@ -134,6 +134,10 @@ inline void setFlightControls(Play& play, const Options& opt) {
             flight.roll = std::clamp(-2.f * a->body(1.f)[0].y, -1.f, 1.f);
         } else if (a) {
             flight.pitch = a->altitude() < 60.f && glm::length(a->velocity()) > 60.f ? .6f : 0.f;
+            if (opt.act=="fly-replay" && glm::length(a->velocity())>65.f) {
+                const float climb=std::clamp((115.f-a->altitude())*.003f,-.08f,.23f);
+                flight.pitch=std::clamp(2.f*(climb-a->forward().y),-.7f,.7f);
+            }
             flight.roll = std::clamp(-3.f * a->body(1.f)[0].y, -1.f, 1.f);
         }
     }

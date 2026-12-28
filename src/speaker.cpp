@@ -27,6 +27,29 @@ Speaker::~Speaker() {
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
 
+void Speaker::clearQueued(std::unique_lock<std::mutex>& lock) {
+    if (!stream_) return;
+    // SDL can hold its stream lock while calling feed. Release the mixer
+    // lock first, and keep both sample clocks still until old audio is gone.
+    clearing_=true;
+    lock.unlock();
+    SDL_ClearAudioStream(stream_);
+    lock.lock();
+    clearing_=false;
+}
+
+void Speaker::replay(std::span<const replay::Sound> events,double time,audio::Listener listener,bool paused) {
+    std::unique_lock lock(mutex_);
+    if (playback_.update(events,time,listener,paused)) clearQueued(lock);
+}
+
+void Speaker::live() {
+    if (!playback_.active()) return; // Only the game thread switches modes.
+    std::unique_lock lock(mutex_);
+    playback_.live();
+    clearQueued(lock);
+}
+
 void Speaker::pause(bool paused) {
     if (!stream_ || paused == paused_) return;
     paused_ = paused;
@@ -38,7 +61,8 @@ void Speaker::pump(float dt) {
     if (stream_) return;
     const int frames = std::clamp(int(dt * float(audio::kRate)), 0, audio::kRate / 4);
     sink_.resize(std::size_t(2 * frames));
-    with([&](audio::Mixer& m) { m.render(sink_.data(), frames); });
+    const std::lock_guard lock(mutex_);
+    playback_.render(mixer_,sink_.data(),frames);
 }
 
 void SDLCALL Speaker::feed(void* self, SDL_AudioStream* stream, int additional, int) {
@@ -48,7 +72,8 @@ void SDLCALL Speaker::feed(void* self, SDL_AudioStream* stream, int additional, 
     s.buffer_.resize(std::size_t(2 * frames));
     {
         const std::lock_guard lock(s.mutex_);
-        s.mixer_.render(s.buffer_.data(), frames);
+        if (s.clearing_) std::fill(s.buffer_.begin(),s.buffer_.end(),0.f);
+        else s.playback_.render(s.mixer_,s.buffer_.data(),frames);
     }
     SDL_PutAudioStreamData(stream, s.buffer_.data(), frames * int(2 * sizeof(float)));
 }

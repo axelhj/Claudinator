@@ -112,10 +112,11 @@ inline void airWeapons(const Camera& camera, glm::vec3 bore, bool cockpit, bool 
     const auto line = ImGui::GetTextLineHeight();
     const ImVec2 a(size.x - 190.f, 40.f + 4.f * line);
     const auto green = IM_COL32(173, 255, 157, 241);
-    dl->AddRectFilled(a, {size.x - 24.f, a.y + 3 * line + 12.f}, IM_COL32(15, 20, 15, 176));
+    dl->AddRectFilled(a, {size.x - 24.f, a.y + 4 * line + 12.f}, IM_COL32(15, 20, 15, 176));
     dl->AddText({a.x + 8, a.y + 6}, green, "11 mm    LMB / Z\nMissile  RMB / X");
     dl->AddText({a.x + 8, a.y + 6 + 2*line}, IM_COL32(255,198,105,255),
                 helicopter ? "Fire missile   C" : "Gravity bomb   C");
+    dl->AddText({a.x + 8, a.y + 6 + 3*line}, green, "Flight replay  R");
     if (!cockpit) return;
     // Keep the cross on the bore line even when looking around the canopy.
     const auto forward = camera.forward(), right = camera.right();

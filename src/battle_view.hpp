@@ -81,10 +81,10 @@ inline View battleView(View view,const Game& game,Game* stage=nullptr) {
 // Keep regular pedestrian, mission, inspection and battle poses in one
 // upload, with the camera-relative precision used by the rest of the town.
 inline void drawCharacters(Game& game,Renderer& renderer,const Camera& camera,const Options& opt,
-                           const views::View& view,float yaw,bool playing,float now) {
-    std::vector<glm::mat4> joints;
-    std::vector<glm::dvec3> feet;
-    std::vector<int> variants;
+                           const views::View& view,float yaw,bool playing,float now,replay::Frame& draw) {
+    auto& joints=draw.joints;
+    auto& feet=draw.feet;
+    auto& variants=draw.variants;
     collectCharacters(game,playing,opt.act=="watch",variants,feet,joints);
     if (opt.lineup)
         lineup(game.people,{view.target.x,game.world.island().ground({view.target.x,view.target.z}),view.target.z},
