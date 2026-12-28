@@ -9,9 +9,44 @@
 
 namespace gen {
 
-WeaponParts weaponParts(weapons::Id id) {
+WeaponParts weaponParts(weapons::Id id, weapons::Visual visual) {
     using weapons::Id;
     WeaponParts parts;
+    if (visual == weapons::Visual::MilitaryBag) {
+        MeshBuilder m(parts.body);
+        const Surface canvas{Material::Cloth, {.20f, .24f, .12f}};
+        const Surface webbing{Material::Cloth, {.098f, .122f, .062f}};
+        const Surface steel{Material::Aluminum, {.31f, .31f, .25f}};
+        m.surface = canvas;
+        m.box({0, 0, .015f}, {.143f, .165f, .07f});
+        m.box({0, -.047f, .094f}, {.118f, .073f, .025f});
+        m.box({0, .134f, .055f}, {.146f, .04f, .045f});
+        for (float side : {-1.f, 1.f}) {
+            const float x = side * .103f;
+            m.surface = webbing;
+            m.box({x, .028f, .118f}, {.014f, .118f, .006f});
+            m.box({side * .15f, -.06f, .022f}, {.023f, .079f, .047f});
+            rod(parts.body, {x,.088f,.04f}, {x,.22f,-.11f}, .018f, webbing);
+            rod(parts.body, {x,.22f,-.11f}, {x,.175f,-.232f}, .018f, webbing);
+            m.surface = steel;
+            m.box({x, .052f, .127f}, {.019f, .015f, .006f});
+        }
+        return parts;
+    }
+    if (visual == weapons::Visual::Tracer) {
+        tube(parts.body, {{0, 0, .025f, .025f}, {3.f, 0, .012f, .012f}},
+             {Material::Lamp,{1.f,.63f,.19f}}, 6);
+        return parts;
+    }
+    if (visual == weapons::Visual::Missile) {
+        const Surface paint{Material::TrimPaint,{.61f,.63f,.59f}};
+        tube(parts.body, {{-1.22f,0,.026f,.026f}, {-.92f,0,.105f,.105f}, {1.16f,0,.105f,.105f}}, paint, 10);
+        MeshBuilder m(parts.body);
+        m.surface = paint;
+        m.box({0,0,.94f},{.32f,.015f,.18f});
+        m.box({0,0,.94f},{.015f,.32f,.18f});
+        return parts;
+    }
     if (id == Id::Hands) {
         // First-person punch. In third person the animated rig already has hands.
         const Surface skin{Material::Skin, {.66f, .42f, .30f}};

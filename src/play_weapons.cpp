@@ -1,5 +1,6 @@
 #include "play.hpp"
 #include "anim/knife_pose.hpp"
+#include "anim/human.hpp"
 
 #include "rng.hpp"
 
@@ -36,6 +37,7 @@ void Play::addWeaponTableCollider(const weapons::Table& table) {
 }
 
 bool Play::shoot(const Camera& camera, bool held) {
+    if (flying()) return fireAircraft(false);
     if (!onFoot() || (!aiming_ && !(equipped_ && weapons::spec(inventory_.selected()).melee()))) return false;
     const glm::vec3 dir = camera.forward();
     const glm::vec3 from = player_->feet() + glm::vec3(0, 1.4f, 0) + dir * 0.35f;
@@ -92,7 +94,10 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
             return;
         }
     }
-    if (!any) return;
+    if (any) resolveStrike(id, point, from, dir, spec, flame);
+}
+
+void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame) {
     if (interior_ && !flame && !spec.melee() &&
         std::find(interior_->bodies.begin(),interior_->bodies.end(),id) != interior_->bodies.end() &&
         interior_->plan.breakWindow(glm::dvec3(point))) {
@@ -162,6 +167,7 @@ void Play::rocketBurst(glm::vec3 at) {
 }
 
 void Play::updateWeapons(float dt) {
+    updateAirWeapons(dt);
     inventory_.update(dt, trigger_ && onFoot() && aiming_);
     barrelAngle_ = std::fmod(barrelAngle_ + dt * inventory_.spin() * 45.0f, 6.2831853f);
     if (onFoot())
@@ -207,6 +213,15 @@ void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bo
         const glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), r.dir, std::abs(r.dir.y) < .99f ?
                                                        glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0)));
         out.push_back({weapons::Id::Rocket, glm::dvec3(r.at), glm::scale(pose, glm::vec3(.23f))});
+    }
+    drawAirWeapons(out);
+    if (!firstPerson() && inventory_.carriesBag() && !driving()) {
+        std::vector<glm::mat4> joints;
+        glm::dvec3 feet;
+        if (body(feet, joints) && joints.size() > anim::bone::Chest) {
+            const auto pose = glm::translate(joints[anim::bone::Chest], glm::vec3(0, 1.27f, .156f));
+            out.push_back({weapons::Id::Count, feet, pose, 0.f, weapons::Visual::MilitaryBag});
+        }
     }
     if (!onFoot() || (!aiming_ && !equipped_)) return;
     const bool hands = inventory_.selected() == weapons::Id::Hands;

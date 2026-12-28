@@ -129,6 +129,17 @@ bool World::castRay(glm::vec3 from, glm::vec3 dir, float maxDist, JPH::BodyID& b
     return true;
 }
 
+bool World::sweepRound(glm::dvec3 from, glm::dvec3 to, JPH::BodyID ignore,
+                       JPH::BodyID& body, glm::dvec3& point) const {
+    const JPH::RRayCast ray(toJoltPos(from), toJolt(glm::vec3(to - from)));
+    JPH::RayCastResult hit;
+    const JPH::IgnoreSingleBodyFilter skip(ignore);
+    if (!system_->GetNarrowPhaseQuery().CastRay(ray, hit, {}, {}, skip)) return false;
+    body = hit.mBodyID;
+    point = glm::mix(from, to, double(hit.mFraction));
+    return true;
+}
+
 int World::due(float dt) {
     clock_ += dt;
     int n = 0;

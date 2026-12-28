@@ -15,6 +15,7 @@ namespace weapons {
 
 enum class Id : std::uint8_t { Knife, Pistol, HeavyPistol, Compact, Machine, Pump, Auto, Rocket, Flame, Rotary, Hands, Count };
 inline constexpr int kCount = int(Id::Count);
+inline constexpr int kNormalAmmo = 600, kMilitaryAmmo = 3000;
 
 struct Spec {
     const char* name;
@@ -39,6 +40,7 @@ public:
     bool owns(Id id) const { return ammo(id) >= 0; }
     float panel() const { return panel_; }
     int unavailable() const { return unavailable_; }
+    bool carriesBag() const { return ammo(Id::Rocket) > 0 || ammo(Id::Flame) > 0 || ammo(Id::Rotary) > 0; }
     float punch() const;
     float kick() const { return kick_; }
     float slash() const { return slash_; }
@@ -50,14 +52,21 @@ public:
     bool fire(bool held);
 private:
     bool choose(Id id);
-    std::array<int, kCount> ammo_{0, 60, -1, -1, -1, -1, -1, -1, -1, -1, 0};
+    std::array<int, kCount> ammo_{0, kNormalAmmo, -1, -1, -1, -1, -1, -1, -1, -1, 0};
     int unavailable_ = 0;
     Id selected_ = Id::Pistol;
     float panel_ = 0.0f, cooldown_ = 0.0f, kick_ = 0.0f, slash_ = 1.0f, spin_ = 0.0f;
 };
 
 struct Fired { Id id; glm::vec3 at, dir; };
-struct Draw { Id id; glm::dvec3 at; glm::mat4 pose; float barrel = 0.0f; };
+enum class Visual : std::uint8_t { Item, MilitaryBag, Tracer, Missile };
+struct Draw {
+    Id id;
+    glm::dvec3 at;
+    glm::mat4 pose;
+    float barrel = 0.0f;
+    Visual visual = Visual::Item;
+};
 struct Pickup { Id id; glm::dvec3 at; bool taken = false; std::optional<float> tableYaw; };
 struct Table {
     glm::dvec3 base;

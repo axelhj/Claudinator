@@ -198,7 +198,7 @@ struct Renderer::Backend {
     struct WeaponModel {
         std::unique_ptr<vk::PackedMesh> body, barrels;
     };
-    std::map<weapons::Id, WeaponModel> weaponModels;
+    std::map<std::pair<weapons::Id, weapons::Visual>, WeaponModel> weaponModels;
     std::unique_ptr<vk::PackedMesh> tableModel;
     struct Headlights {
         glm::dvec3 origin;

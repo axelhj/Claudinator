@@ -15,7 +15,9 @@
 
 namespace gen {
 
-enum class Craft : std::uint8_t { Cessna, Jet, Fighter, Heli, Count };
+enum class Craft : std::uint8_t { Cessna, Jet, Fighter, Heli, AttackHeli, Count };
+constexpr bool helicopter(Craft c) { return c == Craft::Heli || c == Craft::AttackHeli; }
+constexpr bool armed(Craft c) { return c == Craft::Fighter || c == Craft::AttackHeli; }
 
 struct CraftSpec {
     float mass = 1100.0f;                      

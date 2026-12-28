@@ -36,6 +36,8 @@ inline glm::dvec2 aircraftStand(const town::Airfield& a, int index=0) {
     const auto h = hangarOf(a);
     return a.at(h.u,a.military ? h.front-25. : (h.front+h.back)*.5+1.);
 }
+inline constexpr double kAttackU = -94., kAttackV = 48.;
+inline glm::dvec2 attackStand(const town::Airfield& a) { return a.at(kAttackU, a.apronFrom() + kAttackV); }
 std::array<glm::dvec2, 2> barracksOf(const town::Airfield& a);
 
 struct TerrainSurface;

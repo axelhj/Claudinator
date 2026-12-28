@@ -12,7 +12,7 @@ struct WeaponParts {
     std::vector<Vertex> barrels;
 };
 
-WeaponParts weaponParts(weapons::Id id);
+WeaponParts weaponParts(weapons::Id id, weapons::Visual visual = weapons::Visual::Item);
 glm::mat4 barrelPose(const weapons::Draw& item);
 std::vector<Vertex> weaponTable();
 

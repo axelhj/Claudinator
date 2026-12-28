@@ -113,6 +113,15 @@ void apron(const Ctx& c, const Hangar& h, int lod) {
                    [](double pu, double pv) { return glm::vec2(float(pu), float(pv)); });
     if (lod >= 2) return;
                                                                              
+    if (a.military) {
+        const double x = kAttackU, y = a.apronFrom() + kAttackV;
+        for (double side : {-1., 1.}) {
+            c.paint(x + side*8.6 - .16, x + side*8.6 + .16, y - 8.44, y + 8.44, kYellowPaint);
+            c.paint(x - 8.76, x + 8.76, y + side*8.6 - .16, y + side*8.6 + .16, kYellowPaint);
+            c.paint(x + side*1.72 - .36, x + side*1.72 + .36, y - 2.48, y + 2.48);
+        }
+        c.paint(x - 1.36, x + 1.36, y - .36, y + .36);
+    }
     for (double v = 1.0; v < h.front - 1e-6; v += kTile) c.paint(h.u - 0.3, h.u + 0.3, v, std::min(v + kTile, h.front), kYellowPaint);
 }
 

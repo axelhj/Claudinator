@@ -25,6 +25,10 @@ Planes::Planes(phys::World& world, const town::Plan& plan) : world_(world), plan
             s.pos = {at.x, a.height + gen::kApronLift, at.y};
             slots_.push_back(s);
         }
+        if (a.military) {
+            const auto at = gen::attackStand(a);
+            slots_.push_back({{at.x, a.height + gen::kApronLift, at.y}, s.yaw, gen::Craft::AttackHeli});
+        }
     }
     for (const auto& station : plan.studios()) {
         const glm::dvec2 pad = station.pad();

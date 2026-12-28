@@ -80,7 +80,7 @@ public:
         if (impact_>=kBlastJ) crashed_=true;
     }
     float altitude() const { return altitude_; }                               
-    bool heli() const { return craft_ == gen::Craft::Heli; }
+    bool heli() const { return gen::helicopter(craft_); }
     float propAngle() const { return prop_; }
     glm::dvec3 worldPoint(glm::vec3 local) const { return cur_.pos + glm::dvec3(cur_.rot * local); }
     glm::dvec3 door() const;                                                                        

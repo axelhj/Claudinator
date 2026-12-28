@@ -43,6 +43,7 @@ CraftSpec craftSpec(Craft c) {
             s.door = {2.0f, 0.0f, 3.5f}, s.eye = {0.0f, 2.75f, 3.4f};
             s.probes = {{0, 1.9f, 7.6f}, {0, 1.4f, -7.4f}, {4.75f, 1.8f, -3.3f}, {-4.75f, 1.8f, -3.3f}, {0, 1.0f, 1.5f}, {2.8f, 1.85f, -6.8f}, {-2.8f, 1.85f, -6.8f}};
             return s;
+        case Craft::AttackHeli:
         case Craft::Heli:                                                            
             s.mass = 2200.0f, s.vMax = 67.0f, s.vTakeoff = 20.0f, s.accel = 0.0f;
             s.rollRate = 1.5f, s.pitchRate = 1.2f, s.yawRate = 1.3f;
@@ -96,6 +97,12 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
             break;
         }
         case Craft::Fighter: {
+            for (float x : {-2.85f, 2.85f}) {
+                rod(out, {x,1.28f,-.56f}, {x,1.8f,-.56f}, .084f, kGrey);
+                tube(out, {{-1.85f,1.28f,.11f,.11f,x}, {.33f,1.28f,.11f,.11f,x},
+                           {.62f,1.28f,.028f,.028f,x}}, kWhite);
+            }
+            tube(out, {{4.25f,1.67f,.06f,.06f,.39f}, {6.27f,1.67f,.06f,.06f,.39f}}, kDark);
             const Canopy canopy{2.63f, 5.25f, kCanopyGlass, detailed, brow};
             tube(out, {{-7.4f, 1.95f, 0.55f, 0.55f}, {-6.5f, 1.95f, 0.65f, 0.62f}, {-4.5f, 1.95f, 0.85f, 0.75f},
                        {2.63f, 1.95f, 0.81f, 0.75f}, {3.04f, 1.95f, 0.65f, 1.04f}, {4.0f, 1.95f, 0.61f, 1.02f},
@@ -109,22 +116,37 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
             panel(out, {{0.0f, 1.85f}, {2.8f, 1.85f}, {-5.0f, -7.3f}, {-6.2f, -7.4f}, 0.1f, 0.06f}, kGrey);
             break;
         }
+        case Craft::AttackHeli:
         case Craft::Heli: {
-            const Surface blue{Material::TrimPaint, {0.12f, 0.3f, 0.62f}};
+            const bool armedHeli = c == Craft::AttackHeli;
+            const Surface fuselage = armedHeli ? Surface{Material::TrimPaint, {.16f,.19f,.11f}} : kWhite;
+            const Surface trim = armedHeli ? kDark : Surface{Material::TrimPaint, {.12f,.3f,.62f}};
             const Canopy canopy{-0.57f, 2.5f, kCanopyGlass, detailed, brow};
             tube(out, {{-2.3f, 1.55f, 0.3f, 0.35f}, {-1.6f, 1.45f, 0.7f, 0.75f}, {-0.57f, 1.4f, 0.82f, 0.85f},
                        {0.45f, 1.36f, 0.82f, 0.85f}, {1.0f, 1.3f, 0.8f, 0.83f}, {2.5f, 1.05f, 0.4f, 0.42f},
-                       {2.75f, 1.0f, 0.08f, 0.1f}}, kWhite, 16, &canopy);
-            tube(out, {{-1.6f, 1.05f, 0.72f, 0.12f}, {1.3f, 1.05f, 0.72f, 0.12f}}, blue, 12);
-            tube(out, {{-7.0f, 1.75f, 0.1f, 0.12f}, {-4.0f, 1.65f, 0.18f, 0.2f}, {-2.2f, 1.6f, 0.3f, 0.3f}}, blue, 12);
+                       {2.75f, 1.0f, 0.08f, 0.1f}}, fuselage, 16, &canopy);
+            tube(out, {{-1.6f, 1.05f, 0.72f, 0.12f}, {1.3f, 1.05f, 0.72f, 0.12f}}, trim, 12);
+            tube(out, {{-7.0f, 1.75f, 0.1f, 0.12f}, {-4.0f, 1.65f, 0.18f, 0.2f}, {-2.2f, 1.6f, 0.3f, 0.3f}}, trim, 12);
             hexa(out, {glm::vec3(0.5f, 2.0f, 0.9f), {0.5f, 2.0f, -1.4f}, {-0.5f, 2.0f, -1.4f}, {-0.5f, 2.0f, 0.9f},
-                       {0.4f, 2.45f, 0.6f}, {0.4f, 2.45f, -1.2f}, {-0.4f, 2.45f, -1.2f}, {-0.4f, 2.45f, 0.6f}}, kWhite);                    
+                       {0.4f, 2.45f, 0.6f}, {0.4f, 2.45f, -1.2f}, {-0.4f, 2.45f, -1.2f}, {-0.4f, 2.45f, 0.6f}}, fuselage);
             rod(out, {0.0f, 2.4f, 0.2f}, {0.0f, 2.62f, 0.2f}, 0.08f, kMetal);             
-            panel(out, {{0.0f, 1.7f}, {0.0f, 2.7f}, {-6.3f, -7.1f}, {-6.8f, -7.25f}, 0.1f, 0.06f, true}, blue, false);
-            panel(out, {{0.0f, 1.7f}, {1.0f, 1.7f}, {-5.6f, -6.2f}, {-5.7f, -6.1f}, 0.06f, 0.05f}, blue);
+            panel(out, {{0.0f, 1.7f}, {0.0f, 2.7f}, {-6.3f, -7.1f}, {-6.8f, -7.25f}, 0.1f, 0.06f, true}, trim, false);
+            panel(out, {{0.0f, 1.7f}, {1.0f, 1.7f}, {-5.6f, -6.2f}, {-5.7f, -6.1f}, 0.06f, 0.05f}, trim);
             for (const float a : {0.0f, 1.5708f}) {                                            
                 const glm::vec3 c(-0.14f, 2.3f, -6.9f), d(0.0f, 0.65f * std::cos(a), 0.65f * std::sin(a));
                 rod(out, c - d, c + d, 0.035f, kDark);
+            }
+            if (armedHeli) {
+                panel(out, {{.56f,1.36f}, {1.98f,1.31f}, {.58f,-.78f}, {.4f,-.5f}, .085f,.046f}, fuselage);
+                for (float x : {-1.58f,1.58f}) {
+                    tube(out, {{-.95f,1.05f,.22f,.22f,x}, {.98f,1.05f,.22f,.22f,x}}, trim, 12);
+                    for (float shift : {-.092f,.092f})
+                        for (float lift : {-.09f,.09f})
+                            tube(out, {{.95f,1.05f+lift,.07f,.07f,x+shift},
+                                       {1.1f,1.05f+lift,.07f,.07f,x+shift}}, kMetal, 8);
+                }
+                tube(out, {{1.55f,.71f,.22f,.195f}, {2.35f,.71f,.21f,.18f}}, trim);
+                tube(out, {{2.25f,.66f,.06f,.06f}, {3.38f,.66f,.06f,.06f}}, kMetal);
             }
             break;
         }
@@ -154,7 +176,7 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
 
     MeshBuilder cockpit(out);
     const bool fighter = c == Craft::Fighter, jet = c == Craft::Jet;
-    const float floor = fighter ? 1.57f : jet ? 1.40f : c == Craft::Heli ? 0.82f : 0.95f;
+    const float floor = fighter ? 1.57f : jet ? 1.40f : helicopter(c) ? 0.82f : 0.95f;
     const float back = eye.z - (fighter ? .78f : jet ? .48f : .65f);
     const float front = eye.z + (fighter || jet ? 1.28f : 1.12f);
     const float width = twinSeat ? panelWidth : spec.hullHalf.x * (fighter ? .45f : .60f);
@@ -231,7 +253,7 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
 
 std::vector<Vertex> craftProp(Craft c) {
     Out out;
-    if (c == Craft::Heli) {                                                              
+    if (helicopter(c)) {
         const glm::vec3 hub = craftSpec(c).prop;
         tube(out, {{hub.z - 0.25f, hub.y, 0.25f, 0.1f}, {hub.z + 0.25f, hub.y, 0.25f, 0.1f}}, kMetal, 10);
         for (const float s : {1.0f, -1.0f})
@@ -255,7 +277,7 @@ std::vector<Vertex> craftProp(Craft c) {
 std::vector<Vertex> craftGear(Craft c) {
     Out out;
     const CraftSpec s = craftSpec(c);
-    if (c == Craft::Heli) {                                  
+    if (helicopter(c)) {
         for (const float side : {1.0f, -1.0f}) {
             const float x = side * s.mainL.x;
             rod(out, {x, 0.05f, -1.4f}, {x, 0.05f, 1.6f}, 0.05f, kMetal);

@@ -84,6 +84,8 @@ public:
     std::uint64_t userData(JPH::BodyID id) const;
                                                                                           
     bool castRay(glm::vec3 from, glm::vec3 dir, float maxDist, JPH::BodyID& body, glm::vec3& point) const;
+    bool sweepRound(glm::dvec3 from, glm::dvec3 to, JPH::BodyID ignore,
+                    JPH::BodyID& body, glm::dvec3& point) const;
 
     JPH::PhysicsSystem& system() { return *system_; }
     JPH::BodyInterface& bodies() { return system_->GetBodyInterface(); }

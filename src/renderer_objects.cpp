@@ -102,7 +102,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             meshes.push_back(upload(gen::craftBody(plane.craft, plane.cockpit)));
             meshes.push_back(upload(gen::craftProp(plane.craft)));
             meshes.push_back(upload(gen::craftGear(plane.craft)));
-            if (plane.craft != gen::Craft::Heli) {
+            if (!gen::helicopter(plane.craft)) {
                 const auto spec = gen::craftSpec(plane.craft);
                 for (int i = 0; i < gen::kCraftWheels; ++i)
                     meshes.push_back(upload(gen::craftTyre(gen::craftWheel(spec, i))));
@@ -134,10 +134,10 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         add(it->second, boat.origin, boat.rotation, glm::vec3(1), false, boat.cockpit);
     }
     for (const auto& item : items) {
-        auto [it, created] = b.weaponModels.try_emplace(item.id);
+        auto [it, created] = b.weaponModels.try_emplace(std::pair(item.id, item.visual));
         auto& model = it->second;
         if (created) {
-            const auto parts = gen::weaponParts(item.id);
+            const auto parts = gen::weaponParts(item.id, item.visual);
             model.body = upload(parts.body);
             if (!parts.barrels.empty()) model.barrels = upload(parts.barrels);
         }
