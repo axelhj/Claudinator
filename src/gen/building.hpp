@@ -31,8 +31,10 @@ struct Footprint {
                                                                                        
                                                                                               
 enum class StoneHouse : std::uint8_t { None, Limestone, Brownstone };
+enum class Facility : std::uint8_t { None, Barracks, Newsroom };
 enum class OfficeStyle : std::uint8_t { Curtain, Ribbon, Punched, Loft };
 struct OfficeParams {
+    Facility facility = Facility::None;
     Footprint box;                             
     int front = 0;
     OfficeStyle style = OfficeStyle::Ribbon;

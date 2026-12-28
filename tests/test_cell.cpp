@@ -332,12 +332,6 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
         }
         std::vector<ColliderBox> boxes;
         airfieldBoxes(boxes, plan, cell);
-        std::size_t nearbyBarracks = 0;
-        if (a.military)
-            for (const auto p : barracksOf(a)) {
-                const auto at = a.at(p.x, p.y);
-                nearbyBarracks += grid::cellAt(at.x, at.y) == cell ? 1u : 0u;
-            }
         std::size_t terminal = 0;
         if (a.length >= 3000.) {
             const auto part = [&](double u, double offset) {
@@ -349,7 +343,7 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
             for (double gate : {-42.,-18.,6.})
                 for (double z : {21.,30.,28.}) part(gate,z);
         }
-        CHECK(boxes.size() == 8 + nearbyBarracks + terminal);
+        CHECK(boxes.size() == 8 + terminal);
         for (const double v : {(h.front + h.back) * 0.5, h.front + 0.15}) {
             const glm::dvec2 p = a.at(h.u, v) - grid::cellOrigin(cell);
             const glm::vec3 q(float(p.x), float(a.height + 2.0), float(p.y));

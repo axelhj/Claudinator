@@ -100,6 +100,7 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
     const auto b = p.model();
     const glm::dvec2 centre = cellOrigin + glm::dvec2(p.centre);
     InteriorPlan out{InteriorUse::House, p.seed, {centre.x, p.base, centre.y}, p.forward, {}, {}, {}, {}, {}, 0};
+    out.facility = p.facility;
     float floor = 0.0f;
     switch (p.type) {
         case BuildingType::Warehouse:

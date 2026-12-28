@@ -15,6 +15,7 @@
 #include "gen/parking_lots.hpp"
 #include "gen/airfield.hpp"
 #include "gen/news.hpp"
+#include "gen/facility.hpp"
 #include "gen/railway.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/field_mesh.hpp"
@@ -289,6 +290,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             }
         }
     }
+    baseBarracks(plan,cell,out);
     islandCottages(plan.island(),cell,fitPad,out);
     if (lakeBorderCell(plan,cell))
         if (auto house = lakeCottage(plan,cell,plots,fitPad)) out.push_back(*house);

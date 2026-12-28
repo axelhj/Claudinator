@@ -70,6 +70,12 @@ struct RoadStop {
     }
 };
 
+struct Outpost {
+    glm::dvec2 centre, front;
+    std::uint64_t seed;
+    double setback;
+};
+
 class Plan {
 public:
     explicit Plan(std::uint64_t seed);
@@ -144,6 +150,7 @@ public:
     bool nearRail(glm::dvec2 p, double margin) const { return rail_.distance(p, kRailHalf + margin) < kRailHalf + margin; }
     const std::vector<RoadStop>& stops() const { return stops_; }
     const std::vector<Plot>& plots() const { return plots_; }
+    const auto& outposts() const { return outposts_; }
     const auto& studios() const { return studios_; }
     const Station* studioAt(grid::CellCoord cell) const {
         for (const auto& s : studios_)
@@ -191,6 +198,7 @@ private:
     std::vector<Plot> plots_;
     std::vector<Track> tracks_;
     std::optional<Station> station_;
+    std::vector<Outpost> outposts_;
     std::vector<Station> studios_;
     std::unordered_map<std::uint64_t, int> villageIndex_;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> plotIndex_;

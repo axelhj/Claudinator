@@ -80,6 +80,7 @@ struct Placement {
     Patio patio{};
     bool mediterranean=false, avenue=false;
     bool cottage = false;
+    Facility facility = Facility::None;
     StoneHouse stone = StoneHouse::None;
     std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.
     BuildingParams model() const;
