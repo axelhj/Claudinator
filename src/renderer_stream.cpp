@@ -3,6 +3,7 @@
 #include "app_window.hpp"
 #include "tree_batch.hpp"
 #include "gen/tree.hpp"
+#include "gen/car.hpp"
 #include "vulkan_context.hpp"
 
 void Renderer::setTreeViewer(glm::dvec3 at) { backend_->treeViewer = at; }
@@ -183,7 +184,8 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
                     for (auto i=group.first;i<group.first+group.count;++i) roots.emplace_back(item.plants.data[i].pos,item.plants.data[i].scale);
                 const bool small = gen::smallProp(group.model) || gen::shrub(group.model);
                 const int levels = tree ? gen::kPlantLods : small ? 2 : lod+1;
-                for (int detail = tree || small ? 0 : lod; detail < levels; ++detail) {
+                const int first = gen::isBike(group.model) ? gen::kBikeDetailLod : tree || small ? 0 : lod;
+                for (int detail = first; detail < levels; ++detail) {
                     const auto& model = b.plantModel(group.model,detail);
                     if (!model.mesh) b.loadPlant(group.model,detail);
                     if (!model.mesh->count()) continue;

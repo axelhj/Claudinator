@@ -356,6 +356,7 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
         c.vehicle->wheelJoints(body, &d.joints[1]);
         d.sway = c.vehicle->renderSway();
         d.steer = c.vehicle->steering();
+        if (d.rider) d.speedKph = 3.6f*glm::length(c.vehicle->velocity());
         out.push_back(d);
         if (auto* t=c.vehicle->trailer()) {
             d.model=t->spec().model;

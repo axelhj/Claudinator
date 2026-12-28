@@ -1,5 +1,6 @@
 #pragma once
 #include "gen/car_study.hpp"
+#include "car_camera.hpp"
 #include "study_capture.hpp"
 #include "gen/interior.hpp"
 #include "gen/forecourt.hpp"
@@ -234,6 +235,7 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
     actor(M::Estate,-3.3f,-6,{.21f,.27f,.32f});
     actor(M::Van,-3.3f,-19,{.85f,.85f,.86f});
     actor(M::Sedan,0,-19,{.071f,.087f,.142f});
+    actor(M::SuperBike,3.3f,-5.f,{.905f,.087f,.025f});
     const auto shot=[&](glm::vec3 p, glm::vec3 target, float fov, const char* name) {
         lab.renderer.setVehicles(flow,{},{},{},{},{},centre+p);
         return lab.capture(view(p,target,fov),name,lab.now);
@@ -242,9 +244,27 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
         !shot({-2.9f,1.33f,1.32f},{0,.91f,0},42,"cafe") ||
         !shot({5.32f,1.23f,1.32f},{3.3f,.89f,-1.3f},40,"cruiser") ||
         !shot({0,3.8f,gen::kPlantNear+5.f},{1.6f,.91f,0},1.7f,"rider-range")) return false;
-    flow[1].cockpit=true;
-    const auto eye=glm::vec3(flow[1].origin)-centre+gen::carEye(M::CruiserBike);
-    return shot(eye,eye+glm::vec3(0,-.47f,1),76,"handlebars");
+    if (!shot({5.26f,1.12f,-3.9f},{3.3f,.775f,-5.f},43,"superbike")) return false;
+    const auto cockpit=[&](VehicleDraw& bike,const char* name) {
+        bike.cockpit=true;
+        bike.speedKph=115.f;
+        CarCamera cam;
+        cam.select(CarCamera::View::FirstPerson);
+        cam.update(sprungBody(bike.joints[0],bike.sway),gen::carHalfExtents(bike.model),{},{},.016f,{},gen::carEye(bike.model),true);
+        Camera view;
+        view.place(bike.origin+glm::dvec3(cam.pos));
+        view.yaw=cam.yaw;
+        view.pitch=cam.pitch;
+        view.fovY=CarCamera::kBikeFov;
+        lab.renderer.setVehicles(flow,{},{},{},{},{},view.precisePosition());
+        const bool ok=lab.capture(view,name,lab.now);
+        bike.cockpit=false;
+        return ok;
+    };
+    if (!cockpit(flow[1],"handlebars") || !cockpit(flow[0],"handlebars-cafe") ||
+        !cockpit(flow.back(),"handlebars-superbike")) return false;
+    flow.back().sway.y=.68f;
+    return cockpit(flow.back(),"handlebars-banked");
 }
 
 inline bool garage(SDL_Window* window, const std::string& path, const char* shaders, std::uint64_t) {

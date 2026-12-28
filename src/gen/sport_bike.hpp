@@ -35,7 +35,7 @@ inline void hoop(Out& out, glm::vec3 hub, float radius, float thickness, Surface
     }
 }
 
-inline void sportBody(Out& out, bool road) {
+inline void sportBody(Out& out, bool road, bool detailed = false) {
     MeshBuilder m(out);
     const Surface red{Material::CarPaint,{.77f,.043f,.018f}};
     const Surface shell{Material::CarPaint,road ? glm::vec3(.11f,.27f,.345f) : red.tint};
@@ -45,9 +45,9 @@ inline void sportBody(Out& out, bool road) {
     tube(out,{{-.91f,1.008f,.061f,.019f},{-.715f,.962f,.153f,.052f},{-.516f,.856f,.158f,.078f},
               {-.305f,.754f,.145f,.051f},{-.105f,.711f,.124f,.033f}},shell,18);
     tube(out,{{-.69f,1.002f,.098f,.013f},{-.484f,.894f,.143f,.029f},
-              {-.345f,.828f,.159f,.042f},{-.14f,.811f,.141f,.041f},{-.073f,.818f,.123f,.024f}},vinyl,16);
+              {-.345f,.828f,.159f,.042f},{-.14f,.811f,.141f,.041f},{-.073f,.818f,.123f,.024f}},vinyl,detailed ? 36 : 16);
     tube(out,{{-.174f,.806f,.131f,.065f},{-.054f,.92f,.167f,.132f},{.122f,.942f,.202f,.139f},
-              {.292f,.934f,.197f,.121f},{.372f,.891f,.116f,.088f}},shell,22);
+              {.292f,.934f,.197f,.121f},{.372f,.891f,.116f,.088f}},shell,detailed ? 40 : 22);
     tube(out,{{-.923f,1.006f,.065f,.012f},{-.899f,1.006f,.081f,.016f}},stop,12);
     m.surface=graphite;
     m.box({0,.566f,.021f},{.163f,.222f,.217f});
@@ -61,16 +61,18 @@ inline void sportBody(Out& out, bool road) {
         bar({s*.113f,.38f,-.258f},{s*.286f,.389f,-.273f},.019f,dark);
         bar({s*.246f,1.04f,.441f},{s*.368f,1.13f,.562f},.012f,graphite);
         tube(out,{{.533f,1.13f,.071f,.031f,s*.366f},{.58f,1.13f,.063f,.027f,s*.366f}},graphite,12);
-        // Paired front brake rotors and radial calipers.
-        const glm::vec3 centre(s*.082f,.335f,.72f);
-        axle(out,centre,.151f,.006f,steel);
-        axle(out,centre+glm::vec3(s*.009f,0,0),.108f,.005f,graphite);
-        for (int k=0;k<12;++k) {
-            const float a=2*pi*k/12;
-            axle(out,centre+glm::vec3(s*.006f,.13f*std::cos(a),.13f*std::sin(a)),.008f,.002f,dark);
+        if (!detailed) {
+            // Paired front brake rotors and radial calipers.
+            const glm::vec3 centre(s*.082f,.335f,.72f);
+            axle(out,centre,.151f,.006f,steel);
+            axle(out,centre+glm::vec3(s*.009f,0,0),.108f,.005f,graphite);
+            for (int k=0;k<12;++k) {
+                const float a=2*pi*k/12;
+                axle(out,centre+glm::vec3(s*.006f,.13f*std::cos(a),.13f*std::sin(a)),.008f,.002f,dark);
+            }
+            m.surface=gold;
+            m.box({s*.103f,.369f,.58f},{.025f,.067f,.028f});
         }
-        m.surface=gold;
-        m.box({s*.103f,.369f,.58f},{.025f,.067f,.028f});
         for (int j=0;j<2;++j) {
             const float x=s*(.036f+.067f*j);
             bar({x,.612f,.24f},{x,.24f,.199f},.028f,steel);

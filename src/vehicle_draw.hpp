@@ -30,6 +30,7 @@ struct VehicleDraw {
     std::array<float, 2> doors{};
     bool cockpit = false;
     bool rider = false;
+    float speedKph = 0.f;
 };
 
 inline glm::mat4 sprungBody(const glm::mat4& body, glm::vec2 sway) {

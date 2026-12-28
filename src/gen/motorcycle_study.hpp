@@ -52,8 +52,10 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
                 const glm::vec3 tip(x,trail?1.18f:1.04f,.43f);
                 bar(root,tip,.024f,steel);
                 bar(glm::mix(root,tip,.41f),tip,.033f,classic?steel:gold);
-                bar(tip,{side*.38f,cruiser?1.24f:tip.y,.29f},.018f,trim);
-                bar({side*.32f,cruiser?1.194f:tip.y+.03f,.32f},{side*.435f,cruiser?1.27f:tip.y,.25f},.026f,tire);
+                if (!detailed) {
+                    bar(tip,{side*.38f,cruiser?1.24f:tip.y,.29f},.018f,trim);
+                    bar({side*.32f,cruiser?1.194f:tip.y+.03f,.32f},{side*.435f,cruiser?1.27f:tip.y,.25f},.026f,tire);
+                }
                 bar({x,.92f,.473f},{x,.36f,.25f},.031f,dark);
                 bar({x,.92f,.473f},{x,.66f,-.41f},.036f,dark);
             } else {
@@ -64,7 +66,7 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
         }
     }
     if (version>=4) {
-        sportBody(out,version==5);
+        sportBody(out,version==5,detailed);
         return out;
     }
     const float seat=cruiser?.663f:trail?.91f:.795f;

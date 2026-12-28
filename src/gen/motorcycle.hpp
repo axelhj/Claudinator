@@ -2,6 +2,7 @@
 
 #include "gen/car.hpp"
 #include "gen/motorcycle_study.hpp"
+#include "gen/motorcycle_detail.hpp"
 
 namespace gen::bike {
 
@@ -45,7 +46,16 @@ inline glm::vec3 eye(Model model) {
 
 inline Out mesh(Model model, bool wheels, bool detailed = false) {
     const bool low = model == Model::CruiserBike;
-    auto out = study::motorcycle(low ? 1 : model == Model::SuperBike ? 4 : 0, wheels, detailed);
+    auto out = study::motorcycle(low ? 1 : model == Model::SuperBike ? 4 : 0, wheels && !detailed, detailed);
+    if (detailed) {
+        detail::bars(out,model,wheels);
+        detail::engine(out,model);
+        detail::saddleTrim(out,model);
+        if (wheels) {
+            detail::wheel(out,model,{0,.335f,low ? .87f : .72f},false);
+            detail::wheel(out,model,{0,.335f,-.72f},true);
+        }
+    }
     for (auto& v : out) {
         if (low) v.pos.z -= .075f; // Align the raked fork and rear axle symmetrically around the origin.
         if (v.material == std::uint32_t(Material::CarPaint)) {
@@ -56,8 +66,12 @@ inline Out mesh(Model model, bool wheels, bool detailed = false) {
     return out;
 }
 
-inline Out wheel(Model model, bool rear = false) {
+inline Out wheel(Model model, bool rear = false, bool detailed = false) {
     Out out;
+    if (detailed) {
+        detail::wheel(out,model,{},rear);
+        return out;
+    }
     const float width = rear ? (model == Model::CruiserBike ? .091f : .079f) : .064f;
     const bool race = model == Model::SuperBike;
     study::bikeWheel(out, {}, .335f, width, !race, false, race,
@@ -94,7 +108,7 @@ inline Out rider(Model model, bool cockpit = false) {
     const auto neck = head - glm::vec3(0,.167f,.062f);
     const auto hips = seat + glm::vec3(0,.103f,0);
     limb(hips-glm::vec3(0,.035f,0),hips+glm::vec3(0,.07f,.02f),.157f,.15f,jeans,.84f);
-    limb(hips+glm::vec3(0,.051f,0),neck,.158f,.21f,jacket,.72f);
+    if (!cockpit) limb(hips+glm::vec3(0,.051f,0),neck,.158f,.21f,jacket,.72f);
     if (!cockpit) limb(neck,head,.105f,.091f,boot);
     for (float s : {-1.f,1.f}) {
         const glm::vec3 knee(s*.262f, low ? .693f : .72f, low ? .076f : .094f);
@@ -107,11 +121,22 @@ inline Out rider(Model model, bool cockpit = false) {
 
         const glm::vec3 grip(s*.374f,low ? 1.234f : 1.05f,low ? .211f : .288f);
         const auto shoulder = neck + glm::vec3(s*.175f,-.037f,0);
-        const auto elbow = shoulder+glm::vec3(s*.147f,low ? -.186f : -.225f,.074f);
-        limb(shoulder,elbow,.089f,.069f,jacket);
-        limb(glm::mix(shoulder,elbow,.25f),glm::mix(shoulder,elbow,.33f),.086f,.085f,stripe);
+        const auto elbow = cockpit ? glm::vec3(s*.358f,low ? 1.08f : .976f,-.143f)
+                                   : shoulder+glm::vec3(s*.147f,low ? -.186f : -.225f,.074f);
+        if (!cockpit) {
+            limb(shoulder,elbow,.089f,.069f,jacket);
+            limb(glm::mix(shoulder,elbow,.25f),glm::mix(shoulder,elbow,.33f),.086f,.085f,stripe);
+        }
         limb(elbow,grip,.073f,.048f,jacket);
         limb(glm::mix(elbow,grip,.76f),grip+glm::vec3(0,.01f,.019f),.058f,.06f,boot);
+        if (cockpit) {
+            limb(glm::mix(elbow,grip,.69f),glm::mix(elbow,grip,.73f),.061f,.06f,stripe);
+            for (int j=0;j<4;++j) {
+                const auto p=grip+glm::vec3(s*(j-1.5f)*.023f,.046f,.026f);
+                limb(p,p+glm::vec3(0,-.045f,.026f),.014f,.012f,boot);
+                limb(p-.024f*glm::vec3(0,0,1),p,.015f,.014f,study::dark);
+            }
+        }
     }
     if (cockpit) return out;
     // Continuous full-face shell. Horizontal rings let the tinted visor wrap

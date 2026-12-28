@@ -181,7 +181,9 @@ Instances packPlants(std::vector<Plant> plants) {
     for (const Plant& p : plants) {
         const glm::ivec2 c = chunkOf(p.pos, p.model);
         InstanceGroup* g = out.groups.empty() ? nullptr : &out.groups.back();
-        if (!g || g->model != p.model || chunkOf(out.data[g->first].pos, p.model) != c) {
+        // Bikes are rare and can share a showroom. Keep their ranges
+        // independent so approaching one never upgrades the entire row.
+        if (!g || g->model != p.model || isBike(p.model) || chunkOf(out.data[g->first].pos, p.model) != c) {
             out.groups.push_back({p.model, std::uint32_t(out.data.size()), 0, p.pos, p.pos, 0.0f});
             g = &out.groups.back();
         }

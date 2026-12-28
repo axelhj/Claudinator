@@ -328,6 +328,10 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     const float range = glm::distance(localEye,glm::clamp(localEye,group.lo,group.hi));
                     const bool prop = gen::smallProp(group.model);
                     if ((prop && range>340.f) || (shrub && range>450.f)) continue;
+                    if (gen::isBike(group.model) && range<gen::kBikeDetailRange) {
+                        draw(gen::kBikeDetailLod,0,0.f);
+                        continue;
+                    }
                     if (prop) uniforms.uPlantVisibility = {255.f,340.f};
                     if (!prop && !shrub) {
                         draw(plant.lod, 0, 0.f);

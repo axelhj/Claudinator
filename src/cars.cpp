@@ -337,6 +337,7 @@ void Cars::draws(float alpha, std::vector<VehicleDraw>& out) const {
         out.back().burnt = d.burnt;
         out.back().sway = d.vehicle->renderSway();
         out.back().steer = d.vehicle->steering();
+        if (gen::isBike(d.model)) out.back().speedKph = 3.6f*glm::length(d.vehicle->velocity());
         d.vehicle->wheelJoints(out.back().joints[0], &out.back().joints[1]);               
     }
     for (const Driven& d : driven_) {

@@ -36,11 +36,13 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
     };
     for (const auto& car : vehicles) {
         const bool bike = gen::isBike(car.model);
-        const bool cabin = !bike && !car.burnt && glm::distance(car.origin, eye) < double(gen::kPlantNear);
-        auto [it, created] = b.carModels.try_emplace({car.model, cabin, car.burnt, car.cockpit});
+        const double distance = glm::distance(car.origin, eye);
+        const bool cabin = !bike && !car.burnt && distance < gen::kPlantNear;
+        const bool closeBike = bike && !car.burnt && (car.cockpit || distance < gen::kBikeDetailRange);
+        auto [it, created] = b.carModels.try_emplace({car.model, cabin || closeBike, car.burnt, car.cockpit});
         auto& meshes = it->second;
         if (created) {
-            auto parts = gen::carParts(car.model, cabin, car.cockpit);
+            auto parts = gen::carParts(car.model, cabin, closeBike || car.cockpit);
             auto uploadPart = [&](std::vector<Vertex> vertices) {
                 if (car.burnt) {
                     for (auto& vertex : vertices) {
@@ -55,18 +57,18 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                 return upload(vertices);
             };
             meshes[0] = uploadPart(std::move(parts.body));
-            meshes[1] = uploadPart(gen::carWheel(car.model));
+            meshes[1] = uploadPart(closeBike ? gen::bike::wheel(car.model,false,true) : gen::carWheel(car.model));
             if (bike) {
                 // Use the two door slots for the rider and wider rear tyre.
                 if (!car.burnt) meshes[2] = uploadPart(gen::bike::rider(car.model,car.cockpit));
-                meshes[3] = uploadPart(gen::bike::wheel(car.model, true));
+                meshes[3] = uploadPart(gen::bike::wheel(car.model,true,closeBike));
+                if (closeBike) meshes[4] = uploadPart(gen::bike::detail::needle());
             } else {
                 for (int side = 0; side < 2; ++side) meshes[2 + side] = uploadPart(std::move(parts.doors[side]));
                 meshes[4] = uploadPart(std::move(parts.steering));
             }
         }
         const auto body = sprungBody(car.joints[0], car.sway);
-        const double distance = glm::distance(car.origin, eye);
         const bool freight=car.model==gen::Model::FreightTrailer;
         if (!freight && !car.burnt && distance < 125.0) {
             const auto half = gen::carHalfExtents(car.model);
@@ -80,6 +82,10 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             if (car.rider && !car.burnt) add(meshes[2], car.origin, body);
             add(meshes[1], car.origin, wheelTransform(car.joints[1]));
             add(meshes[3], car.origin, wheelTransform(car.joints[3]));
+            if (closeBike) {
+                using namespace gen::bike::detail;
+                add(meshes[4],car.origin,glm::rotate(body*dial(car.model),dialAngle(car.speedKph),ahead));
+            }
         } else {
             if (!freight) add(meshes[4], car.origin, body * gen::carSteeringFrame(car.model, car.steer));
             for (int i = 1; i < 5; ++i)
