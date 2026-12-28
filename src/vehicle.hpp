@@ -68,6 +68,7 @@ public:
 
                                                                                             
     Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float yaw);
+    Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Quat rotation);
     ~Vehicle();
     Vehicle(const Vehicle&) = delete;
     Vehicle& operator=(const Vehicle&) = delete;
@@ -123,6 +124,7 @@ private:
         glm::quat rot{1.0f, 0.0f, 0.0f, 0.0f};
     };
     Pose read() const;
+    bool firstFrame_ = true;
     std::optional<float> frontRollingAngle(float speed) const;
 
     void hitch(glm::dvec3 at, float yaw);

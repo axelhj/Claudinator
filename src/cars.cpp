@@ -1,4 +1,5 @@
 #include "cars.hpp"
+#include "gen/parking_pose.hpp"
 #include "rng.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -13,6 +14,29 @@
 namespace {
 
                                                                                        
+JPH::Quat parkedRotation(const gen::Plant& p) {
+    return JPH::Quat::sRotation(JPH::Vec3::sAxisY(),p.yaw) *
+           JPH::Quat::sRotation(JPH::Vec3::sAxisX(),p.pitch) *
+           JPH::Quat::sRotation(JPH::Vec3::sAxisZ(),p.roll);
+}
+
+// The physics surface is triangulated and can differ slightly from the
+// procedural height, especially near a driveway lip. Only query on entry.
+gen::Plant supportedPose(const phys::World& world, gen::Plant p, glm::dvec3 slot) {
+    gen::Plant pose = p;
+    const auto front = glm::dvec2(std::sin(p.yaw),std::cos(p.yaw));
+    const auto orientation = parkedRotation(p);
+    bool supported = true;
+    gen::seatParkedCar(pose,[&](double x,double z) {
+        const auto q = glm::dvec2(slot.x,slot.z) + glm::dvec2(front.y,-front.x)*x + front*z;
+        const float h = p.pos.y + (orientation*JPH::Vec3(float(x),0,float(z))).GetY();
+        const float y = world.groundBelow(q.x,q.y,h+.31f,h-.31f);
+        if (y <= h-.31f) supported = false;
+        return y;
+    });
+    return supported ? pose : p;
+}
+
 std::array<glm::mat4, 4> restingWheels(gen::Model m) {
     const gen::CarSpec s = gen::carSpec(m);
     std::array<glm::mat4, 4> w{};
@@ -52,8 +76,7 @@ void Cars::addCell(const gen::CellColliders& c) {
         const gen::CarSpec s = gen::carSpec(plant.model);
         auto shape = phys::carCollisionShape(s, 0.0f);
         JPH::BodyCreationSettings b(shape, JPH::RVec3(slot.x, slot.y + 0.02, slot.z),
-                                    JPH::Quat::sRotation(JPH::Vec3::sAxisY(), plant.yaw) *
-                                    JPH::Quat::sRotation(JPH::Vec3::sAxisX(), plant.pitch),
+                                    parkedRotation(plant),
                                     JPH::EMotionType::Dynamic, phys::layers::kMoving);
         b.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
         b.mMassPropertiesOverride.mMass = s.mass;
@@ -111,14 +134,19 @@ int Cars::promote(Parked p) {
                                                                               
     JPH::BodyInterface& bi = world_.bodies();
     const auto pos = bi.GetPosition(p.body);
-    const glm::vec3 f = phys::toGlm(bi.GetRotation(p.body) * JPH::Vec3::sAxisZ());
+    const bool moved = p.moved || bi.IsActive(p.body);
+    const auto rotation = bi.GetRotation(p.body);
+    const auto linear = bi.GetLinearVelocity(p.body), angular = bi.GetAngularVelocity(p.body);
+    const auto pose = moved ? p.plant : supportedPose(world_,p.plant,p.slot);
     for (auto& [k, list] : cells_) std::erase_if(list, [&](const Parked& q) { return q.body == p.body; });
     bi.RemoveBody(p.body);
     bi.DestroyBody(p.body);
     taken_.insert(slotKey(p.slot));
-    driven_.push_back({std::make_unique<phys::Vehicle>(world_, gen::carSpec(p.plant.model),
-                                                       glm::dvec3(pos.GetX(), pos.GetY() + 0.1, pos.GetZ()), std::atan2(f.x, f.z)),
-                       p.plant.model, p.plant.tint, slotKey(p.slot), p.slot, p.plant, p.cell});
+    const glm::dvec3 at(pos.GetX(), moved ? pos.GetY() : pose.pos.y, pos.GetZ());
+    auto vehicle = std::make_unique<phys::Vehicle>(world_,gen::carSpec(p.plant.model),at,
+                                                  moved ? rotation : parkedRotation(pose));
+    if (moved) bi.SetLinearAndAngularVelocity(vehicle->id(),linear,angular);
+    driven_.push_back({std::move(vehicle),p.plant.model,p.plant.tint,slotKey(p.slot),p.slot,p.plant,p.cell});
     refreshHidden();
     return int(driven_.size()) - 1;
 }

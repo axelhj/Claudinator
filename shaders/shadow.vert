@@ -66,8 +66,12 @@ void main() {
             scale = 1.;
         }
         if (uParkedCar) {
-            float cp = cos(scale), sp = sin(scale);
-            pos.yz = mat2(cp, sp, -sp, cp) * pos.yz;
+            // Signed 12-bit pitch and roll in the otherwise unused instance scale.
+            vec2 angle = (vec2(mod(scale,4096.),floor(scale/4096.))-2048.)/2048.;
+            vec2 c = cos(angle), s = sin(angle);
+            mat2 roll = mat2(c.y,s.y,-s.y,c.y), pitch = mat2(c.x,s.x,-s.x,c.x);
+            pos.xy = roll * pos.xy;
+            pos.yz = pitch * pos.yz;
             scale = 1.0;
         }
         pos = bend(vec3(mat2(c, -s, s, c) * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);

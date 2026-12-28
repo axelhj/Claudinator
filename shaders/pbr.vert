@@ -191,9 +191,13 @@ void main() {
         mat2 turn = mat2(axis.x, -axis.y, axis.y, axis.x);
         float scale = iTintScale.w;
         if (uParkedCar) {
-            float c = cos(scale), s = sin(scale);
-            mat2 pitch = mat2(c, s, -s, c);
+            // Signed 12-bit pitch and roll in the otherwise unused instance scale.
+            vec2 angle = (vec2(mod(scale,4096.),floor(scale/4096.))-2048.)/2048.;
+            vec2 c = cos(angle), s = sin(angle);
+            mat2 roll = mat2(c.y,s.y,-s.y,c.y), pitch = mat2(c.x,s.x,-s.x,c.x);
+            pos.xy = roll * pos.xy;
             pos.yz = pitch * pos.yz;
+            normal.xy = roll * normal.xy;
             normal.yz = pitch * normal.yz;
             scale = 1.0;
         }

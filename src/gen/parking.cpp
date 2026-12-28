@@ -1,5 +1,6 @@
 #include "junction.hpp"
 #include "gen/parking.hpp"
+#include "gen/parking_pose.hpp"
 #include "gen/road_stop.hpp"
 #include "gen/works.hpp"
 
@@ -152,17 +153,15 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 const bool taxi = plan.zoneAt(p) == grid::Zone::Downtown &&
                                   rng::hash(plan.seed(), kSalt, 0x7A11, std::int64_t(ri), k, side) % 100 < 12;
                 const double lift = roadparts::liftOf(road.kind) + town::kLayerLift * road.layer;
-                const auto height = [&](double step) {
-                    const double at = s + glm::dot(along - p, dir) + step;
-                    const auto q = along + dir * step;
-                    return road.grade ? lift + road.gradeAt(at) : surface.height(q, roadHeight(plan.island(), q), lift, 0.);
-                };
+                const auto forward = dir*double(side);
                 const auto model = taxi ? Model::Taxi : m;
-                const double axle = carSpec(model).wheelbase * 0.5;
-                const double front = height(double(side) * axle), rear = height(-double(side) * axle);
-                out.push_back(car(model, along, dir * double(side), float((front + rear) * 0.5),
-                                  origin, taxi ? kTaxiPaint : paint));
-                out.back().pitch = float(-std::atan2(front - rear, 2.0 * axle));
+                out.push_back(car(model,along,forward,0.f,origin,taxi ? kTaxiPaint : paint));
+                seatParkedCar(out.back(),[&](double x,double z) {
+                    const double at = s + glm::dot(along-p,dir) + z*side;
+                    if (road.grade) return lift + road.gradeAt(at);
+                    const auto q = along + forward*z + glm::dvec2(forward.y,-forward.x)*x;
+                    return surface.height(q,roadHeight(plan.island(),q),lift,0.);
+                });
             }
         }
     }
@@ -176,10 +175,10 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
     for (const Placement& b : buildings) {
         Rng r(rng::hash(plan.seed(), kSalt, cell.x, cell.z, std::int64_t(b.seed)));
         const auto park=[&](Model model,glm::dvec2 p,glm::dvec2 dir) {
-            const double axle = carSpec(model).wheelbase * .5;
-            const float front = ground(p + dir*axle), rear = ground(p - dir*axle);
-            out.push_back(car(model, p, dir, (front+rear)*.5f, origin, pickPaint(r,model)));
-            out.back().pitch = float(-std::atan2(front-rear,2.*axle));
+            out.push_back(car(model,p,dir,0.f,origin,pickPaint(r,model)));
+            seatParkedCar(out.back(),[&](double x,double z) {
+                return ground(p + dir*z + glm::dvec2(dir.y,-dir.x)*x);
+            });
         };
         if (b.type == BuildingType::Victorian || b.type == BuildingType::Villa || b.type == BuildingType::Barn) {
             const auto& d = b.drive;

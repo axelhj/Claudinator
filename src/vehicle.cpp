@@ -58,6 +58,9 @@ JPH::RefConst<JPH::Shape> carCollisionShape(const gen::CarSpec& spec, float bott
 }
 
 Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float yaw)
+    : Vehicle(world,spec,pos,JPH::Quat::sRotation(JPH::Vec3::sAxisY(),yaw)) {}
+
+Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Quat rotation)
     : world_(world), spec_(spec) {
                                                                                
     const bool trailer = spec.model==gen::Model::FreightTrailer;
@@ -68,7 +71,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
             JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, com, 0.0f) - placed->GetCenterOfMass(), placed).Create().Get());
     };
     JPH::BodyCreationSettings body(withCom(bike ? .19f : kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
-                                   JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
+                                   rotation,
                                    JPH::EMotionType::Dynamic, layers::kMoving);
     const float lower = spec.wheelR, upper = gen::carInertiaHeight(spec.model);
     const JPH::BoxShape inertiaBody(JPH::Vec3(spec.half.x, (upper - lower) * 0.5f, spec.half.z), 0.05f);
@@ -147,7 +150,10 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
     world.system().AddConstraint(constraint_);
     world.system().AddStepListener(constraint_);
     prev_ = cur_ = read();
-    if (spec.model==gen::Model::Semi) hitch(pos,yaw);
+    if (spec.model==gen::Model::Semi) {
+        const auto forward = rotation * JPH::Vec3::sAxisZ();
+        hitch(pos,std::atan2(forward.GetX(),forward.GetZ()));
+    }
 }
 
 Vehicle::~Vehicle() {
@@ -220,6 +226,7 @@ float Vehicle::rpm() const {
 }
 
 void Vehicle::afterStep() {
+    firstFrame_ = false;
     if (trailer_) trailer_->afterStep();
     prev_ = cur_;
     cur_ = read();
@@ -267,6 +274,8 @@ std::array<glm::mat4, 4> Vehicle::wheels() const {
         glm::mat4 g;
         for (int c = 0; c < 4; ++c)
             for (int r = 0; r < 4; ++r) g[c][r] = m(JPH::uint(r), JPH::uint(c));
+        // Before the first collision query Jolt reports full droop.
+        if (firstFrame_) g[3].y = spec_.wheelR;
         out[std::size_t(i)] = g;
     }
     // Draw and ray-test one centred tyre per axle, averaging the two contact heights.

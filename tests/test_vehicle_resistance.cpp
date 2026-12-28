@@ -1,4 +1,6 @@
 #include "vehicle_test.hpp"
+#include "cars.hpp"
+#include "gen/parking_pose.hpp"
 #include "gen/motorcycle.hpp"
 #include "steering_scenarios.hpp"
 #include <doctest.h>
@@ -275,4 +277,74 @@ TEST_CASE("motorcycle wheelie assist rejects ordinary starts, partial throttle, 
         }
         CHECK(pitch < .14f);
     }
+}
+
+TEST_CASE("parked cars retain both grades and stay planted on entry") {
+    float maxRise = 0.f, maxSpeed = 0.f;
+    for (const auto model : {gen::Model::Sedan,gen::Model::Saetta,gen::Model::BoxVan}) {
+        for (const auto grade : {glm::vec2(.0f),glm::vec2(-.18f,.15f),glm::vec2(.12f,-.2f)}) {
+            INFO("Vehicle " << int(model) << " grades " << grade.x << ", " << grade.y);
+            phys::World world;
+            Cars cars(world);
+            gen::CellColliders cell;
+            cell.cell = {0,0};
+            const auto floor = [&](float x,float z) { return 12.f + (x-32.f)*grade.x + (z-32.f)*grade.y; };
+            for (float x : {0.f,64.f}) {
+                const float end = 64.f-x;
+                for (auto v : {glm::vec2(x,x),glm::vec2(x,end),glm::vec2(end,x)})
+                    cell.triangles.push_back({v.x,floor(v.x,v.y),v.y});
+            }
+            world.addStatic(cell);
+            gen::Plant p{model,{32,12,32},.47f};
+            gen::seatParkedCar(p,[&](double x,double z) {
+                return floor(float(32 + x*std::cos(p.yaw)+z*std::sin(p.yaw)),
+                             float(32 - x*std::sin(p.yaw)+z*std::cos(p.yaw)));
+            });
+            const float scale = gen::packPlants({p}).data.front().scale;
+            CHECK((std::fmod(scale,4096.f)-2048.f)/2048.f == float(p.pitch));
+            CHECK((std::floor(scale/4096.f)-2048.f)/2048.f == float(p.roll));
+            const auto parked = p;
+            if (model==gen::Model::BoxVan) { p.pos.y -= .085f; p.roll = 0.f; }
+            cell.cars.push_back(p);
+            cars.addCell(cell);
+            REQUIRE(cars.enter(p.pos+glm::vec3(1.37f,0,0)));
+            auto& vehicle = *cars.driven();
+            const auto body = vehicle.body(1);
+            CHECK(glm::distance(parked.pos,vehicle.position()) < .002f);
+            for (const auto& wheel : vehicle.wheels()) {
+                const auto at = body*(wheel[3]-glm::vec4(0,vehicle.spec().wheelR,0,0));
+                CHECK(std::abs(at.y-floor(at.x,at.z)) < .002f);
+            }
+            const auto normal = glm::normalize(glm::vec3(-grade.x,1.f,-grade.y));
+            for (int tick=0;tick<30;++tick) {
+                vehicle_test::run(world,vehicle,{.handbrake=true},phys::World::kStep);
+                maxRise = std::max(maxRise,glm::dot(vehicle.position()-parked.pos,normal));
+                maxSpeed = std::max(maxSpeed,glm::dot(vehicle.velocity(),normal));
+                REQUIRE(vehicle.wheelsOnGround() == 4);
+            }
+        }
+    }
+    MESSAGE("Parked activation peak rise ",maxRise," m, upward speed ",maxSpeed," m/s");
+    CHECK(maxRise < .02f);
+    CHECK(maxSpeed < .4f);
+}
+
+TEST_CASE("a knocked parked car keeps its rotation and motion when hit again") {
+    phys::World world;
+    Cars cars(world);
+    gen::CellColliders cell;
+    cell.cell = {0,0};
+    cell.cars.push_back({gen::Model::Sedan,{20,1,20}});
+    cars.addCell(cell);
+    JPH::BodyID id;
+    glm::vec3 point;
+    REQUIRE(world.castRay({20,5,20},{0,-1,0},10.f,id,point));
+    const auto rot = JPH::Quat::sRotation(JPH::Vec3::sAxisZ(),.61f);
+    world.bodies().SetRotation(id,rot,JPH::EActivation::Activate);
+    world.bodies().SetLinearAndAngularVelocity(id,{2.f,1.f,0.f},{0.f,0.f,.4f});
+    auto* car = cars.target(id);
+    REQUIRE(car);
+    CHECK(car->body(1)[1].x == doctest::Approx(-std::sin(.61f)));
+    CHECK(car->velocity() == glm::vec3(2,1,0));
+    CHECK(world.bodies().GetAngularVelocity(car->id()).GetZ() == doctest::Approx(.4f));
 }

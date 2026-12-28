@@ -9,6 +9,7 @@
 
 #include <glm/glm.hpp>
 
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -79,13 +80,22 @@ inline constexpr float kGrassFar = 49.0f;
 inline bool isGrass(Model m) { return m >= Model::GrassA && m <= Model::CropHead; }              
 
                                                              
+// Both slope angles occupy the former pitch word. Two signed 12-bit
+// values also fit exactly in the GPU instance scale field as an integer.
+struct ParkAngle {
+    std::int16_t steps;
+    ParkAngle(float radians = 0.f) : steps(std::int16_t(std::round(glm::clamp(radians*2048.f,-2048.f,2047.f)))) {}
+    operator float() const { return float(steps)/2048.f; }
+};
+
 struct Plant {
     Model model = Model::BroadleafA;
     glm::vec3 pos{0.0f};                                 
     float yaw = 0.0f;                        
     float scale = 1.0f;
     glm::vec3 tint{1.0f};
-    float pitch = 0.0f;
+    ParkAngle pitch{}, roll{};
+    float packedTilt() const { return float(pitch.steps + 2048 + (roll.steps + 2048)*4096); }
 };
 
                                                           
