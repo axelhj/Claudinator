@@ -5,8 +5,21 @@ namespace tree_batch {
 // The additive mesh has its own cache slot. It never replaces a tree LOD.
 inline constexpr int kCloseMesh = -1;
 inline constexpr float kCloseFull = 5.f, kCloseEnd = 10.f;
-inline bool closeVisible(glm::vec3 eye, glm::vec3 root, int phase) {
-    const auto d = eye-root;
+// Ground distance keeps tall crowns in detail from a chase camera or a
+// low flyover. By 100 m AGL the root distance is at least the end of the
+// adaptive 3D fade, even when a neighbouring hillside rises towards the eye.
+inline float flightBlend(float aboveGround) {
+    return glm::smoothstep(90.f,100.f,aboveGround);
+}
+struct CrownRange {
+    float flight, nearEnd;
+    // Keep this projection in sync with pbr.vert for both bounds and roots.
+    glm::vec3 project(glm::vec3 delta) const {
+        delta.y=flight*glm::max(nearEnd,glm::abs(delta.y));
+        return delta;
+    }
+};
+inline bool closeVisible(glm::vec3 d, int phase) {
     const float d2 = glm::dot(d,d);
     // Let the shader partition the .999 opacity boundary of smoothstep.
     // The overlap avoids rounding gaps between CPU and GPU eye positions.
@@ -24,7 +37,7 @@ inline bool needsGroups(int phase, glm::vec3 eye, glm::vec3 lo, glm::vec3 hi,
     if (run2 <= 450.f*450.f) return true;
     const auto range2 = glm::dot(closest,closest);
     if (range2 >= canopyEnd*canopyEnd) return false;
-    if (phase < 0 || range2 <= farEdge*farEdge) return true;
+    if (phase < 0 || run2 <= farEdge*farEdge) return true;
     if (phase == 2) return false;
     const float rise = glm::max(eye.y-lo.y,0.f);
     if (3.f*rise*rise >= run2) return true;

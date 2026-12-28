@@ -254,12 +254,47 @@ TEST_CASE("evergreen proxy preserves age and season independently") {
     }
 }
 
+TEST_CASE("a raised camera sees crown detail by ground distance until the high flight fade") {
+    using namespace tree_batch;
+    for (const float nearEnd : {21.9f,111.f}) {
+        for (const float height : {1.8f,5.f,12.f,28.f,72.f,90.f}) {
+            const CrownRange crown{flightBlend(height),nearEnd};
+            // The camera is above mountain terrain. The tree sits farther
+            // downhill and is over ten metres away even at walking height.
+            const glm::vec3 eye(0,735.f+height,0), root(-3,713.f,-3);
+            CHECK(closeVisible(crown.project(eye-root),-1));
+            CHECK(closeVisible(crown.project(eye-root+glm::vec3(3,0,0)),0));
+            CHECK_FALSE(closeVisible(crown.project(eye-root+glm::vec3(8,0,0)),0));
+            CHECK(glm::length(crown.project({nearEnd-1,height,0}))<nearEnd);
+            CHECK(glm::length(crown.project({nearEnd+1,height,0}))>nearEnd);
+        }
+        float previous=0;
+        for (int step=0; step<=100; ++step) {
+            const float altitude=90.f+.1f*step;
+            const CrownRange crown{flightBlend(altitude),nearEnd};
+            const float distance=glm::length(crown.project({0,altitude,0}));
+            CHECK(distance>=previous);
+            CHECK(distance-previous<1.8f);
+            previous=distance;
+        }
+        for (const float height : {100.f,101.f,500.f}) {
+            const CrownRange crown{flightBlend(height),nearEnd};
+            for (float dy : {2.f,height,height+60.f}) {
+                const auto d=crown.project({0,dy,0});
+                CHECK(glm::length(d)>=nearEnd);
+                CHECK_FALSE(closeVisible(d,-1));
+                CHECK_FALSE(closeVisible(d,0));
+            }
+        }
+    }
+}
+
 TEST_CASE("personal tree detail preserves the scaffold and only enters the close passes") {
     using namespace gen;
     for (float d : {0.f,4.9f,5.f,5.04f,5.10f,6.f,9.98f,10.f,11.f}) {
         const float opacity=1.f-glm::smoothstep(5.f,10.f,d);
         for (int phase : {-1,0,1,2}) {
-            bool visible=tree_batch::closeVisible({0,d,0},{0,0,0},phase);
+            bool visible=tree_batch::closeVisible({d,0,0},phase);
             if (phase<0 && opacity>=.999f) CHECK(visible);
             if (phase==0 && opacity>.001f && opacity<.999f) CHECK(visible);
             if (d>=10 || phase>0 || (phase==0 && d<5)) CHECK_FALSE(visible);

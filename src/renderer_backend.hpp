@@ -250,6 +250,7 @@ struct Renderer::Backend {
     Stats stats;
     dayclock::Light light;
     TreeDetail trees;
+    float crownFlight = 0.f;
     glm::ivec2 size{};
     std::size_t farBytes = 0;
     float health = 1.0f;

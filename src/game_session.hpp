@@ -47,7 +47,7 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
     for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
     for (CellMesh& m : changes.uploads)
         renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants), m.replacesFar, !warming);
-    renderer.stream(budget, double(SDL_GetTicks()) / 1000.0, at);
+    renderer.stream(budget, double(SDL_GetTicks()) / 1000.0, at, float(aboveGround));
 }
 struct MetroCrossing { glm::dvec2 at, into; };
 inline std::optional<MetroCrossing> metroCrossing(const town::Plan& plan, glm::dvec2 centre) {

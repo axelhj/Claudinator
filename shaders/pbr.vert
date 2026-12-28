@@ -137,17 +137,21 @@ void main() {
                 return;
             }
         }
+        // Match tree_batch::CrownRange for the leaf overlay, bark and both
+        // sides of each tree transition. Keep the true eye for billboard yaw.
+        vec3 lodDelta = uEye - iPosYaw.xyz - uOffset;
+        if (uTransitionSide < 0) lodDelta.y = uCrownFlight * max(abs(lodDelta.y),uNearTreeFade.y);
         // Bark IDs use only the low byte. Pass the same per-tree blend to
         // every limb without allocating a new varying or another draw.
         if (aMaterial==17u && uTransitionSide<0 && (uDebugOff&128u)==0u) {
-            float amount=1.-smoothstep(5.,10.,length(uEye-iPosYaw.xyz-uOffset));
+            float amount=1.-smoothstep(5.,10.,length(lodDelta));
             vWindowId |= uint(round(255.*amount))<<8u;
         }
         uvec3 key = floatBitsToUint(iPosYaw.xyz + uOffset);
         uint id = key.x * 0x9e3779b9u ^ key.z * 0x85ebca6bu ^ key.y;
         vTransitionId = (id & 0x7fffffffu) | 1u;
         if (uFadeRange.y > 0.0) {
-            float d = length(uEye - iPosYaw.xyz - uOffset);
+            float d = length(lodDelta);
             vFade = 1.0 - smoothstep(uFadeRange.x, uFadeRange.y, d);
             if (uFadeMode == 5) {
                 float incoming = smoothstep(uNearTreeFade.x, uNearTreeFade.y, d);

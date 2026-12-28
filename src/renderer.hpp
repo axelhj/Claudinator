@@ -44,7 +44,7 @@ public:
     bool cellCoverageComplete(grid::CellCoord cell) const;
     void uploadFar(const world::FarTile& tile, const pack::Mesh& mesh, bool changed=false);
     void evictFar(std::uint64_t key);
-    void stream(std::size_t budget, double seconds, glm::dvec2 camera);
+    void stream(std::size_t budget, double seconds, glm::dvec2 camera, float aboveGround = 0.f);
     bool fadingCells() const;
 
     static constexpr double kCloseRange = 15.0;

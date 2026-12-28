@@ -89,8 +89,9 @@ void Renderer::evictFar(std::uint64_t key) {
     b.farCoverageDirty = true;
 }
 
-void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
+void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGround) {
     auto& b = *backend_;
+    b.crownFlight = tree_batch::flightBlend(aboveGround);
     b.now = now;
     std::erase_if(b.leaving, [&](const auto& item) {
         if (now - *item.second.fadeStart < Backend::kFadeSeconds) return false;

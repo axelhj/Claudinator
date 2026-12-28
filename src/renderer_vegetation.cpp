@@ -7,6 +7,8 @@
 #include "vulkan_draw.hpp"
 #include "vulkan_scene_target.hpp"
 
+#include <cstring>
+
 cull::Aabb Renderer::Backend::PlantModel::instanceBounds(const gen::InstanceGroup& group, glm::vec2 bend) const {
     const auto extent = glm::max(glm::abs(bounds.min), glm::abs(bounds.max));
     const auto radius = glm::length(glm::vec2(extent.x, extent.z)) * group.maxScale + .05f;
@@ -54,6 +56,8 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
     const float near = trees.nearDistance() * vegetationScale;
     const float far = trees.farDistance() * vegetationScale;
     uniforms.uNearTreeFade = {near - band, near + band};
+    uniforms.uCrownFlight = crownFlight;
+    const tree_batch::CrownRange crown{crownFlight,near+band};
     uniforms.uInstanced = 1;
     const vk::GraphicsPipeline* boundPipeline=nullptr;
     const auto use=[&](const auto& pipeline) {
@@ -312,17 +316,24 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     draw(stageLod, 0, 0.f);
                     continue;
                 }
-                const float treeDistance = glm::distance(localEye,glm::clamp(localEye,group.lo,group.hi));
-                const float treeEnd = glm::length(glm::max(glm::abs(localEye-group.lo),glm::abs(localEye-group.hi)));
+                const auto closest = localEye-glm::clamp(localEye,group.lo,group.hi);
+                const auto extent = glm::max(glm::abs(localEye-group.lo),glm::abs(localEye-group.hi));
+                const float treeDistance = glm::length(crown.project(closest));
+                const float treeEnd = glm::length(crown.project(extent));
                 const bool detailed = treeDistance < near + band;
                 const bool medium = treeEnd > near - band && treeDistance < far + band;
                 const bool coarse = treeEnd > far - band;
                 if (detailed) draw(0, medium ? 1 : 0, near);
-                if (treeDistance<tree_batch::kCloseEnd && !plant.treeRoots.empty() && phase<=0) {
+                if (treeDistance<tree_batch::kCloseEnd && !(debugOff & kNoTreeClose) && phase<=0) {
                     const auto& model=plantModel(group.model,tree_batch::kCloseMesh);
                     if (model.mesh && cull::visible(frustum,model.instanceBounds(group).offset(uniforms.uOffset))) {
                         for (auto i=group.first;i<group.first+group.count;++i) {
-                            if (!tree_batch::closeVisible(localEye,plant.treeRoots[i],phase)) continue;
+                            // Coarse cells can arrive first on a fast pass. Their
+                            // immutable host-mapped instances already hold the roots.
+                            glm::vec3 root;
+                            if (!plant.treeRoots.empty()) root=plant.treeRoots[i];
+                            else std::memcpy(&root,plant.instances->view().data()+i*sizeof(gen::Instance),sizeof(root));
+                            if (!tree_batch::closeVisible(crown.project(localEye-root),phase)) continue;
                             const auto n=model.mesh->count();
                             batch.append({group.model,tree_batch::kCloseMesh,1,tree_batch::kCloseEnd,0,n},i,1,emit);
                             if (!alpha) stats.triangles[0]+=n/3;
