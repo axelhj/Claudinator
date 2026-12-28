@@ -36,6 +36,8 @@ void Campaign::update(Play& play,glm::dvec3 eye,float seconds,bool playing) {
         f.update(play,eye,seconds);
         if (playing && !inspecting_) {
             for (auto& p:f.soldiers_) contacts.add(p);
+            for (const auto& jet:f.planes_)
+                contacts.addJet(jet.key,jet.draw.origin,jet.heading);
             for (auto& v:f.hardware_) if (glm::distance(v.at,eye)<415.) contacts.add(v);
         }
         const auto& vehicles=f.hardware();

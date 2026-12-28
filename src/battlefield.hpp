@@ -56,7 +56,7 @@ private:
     std::unordered_set<std::uint64_t> districts_;
     std::unordered_map<Key,Path> paths_;
     void acceptLosses(Play& play);
-    void remember(const Turn& next);
+    void remember(Play& play,const Turn& next);
     void aftermath(glm::dvec3 eye);
     void passengers(const Unit& u,const MilitaryDraw& truck);
     void soldier(const Unit& u,Point p,float heading,bool moving,Play& play);
@@ -78,7 +78,8 @@ private:
     double remaining_=0.;
     std::vector<MilitaryDraw> hardware_;
     std::vector<Person> soldiers_;
-    std::vector<AircraftDraw> planes_;
+    struct Jet { Key key; AircraftDraw draw; float heading; bool flying; };
+    std::vector<Jet> planes_;
     std::optional<glm::dvec3> jet_;
     std::vector<Wall> walls_;
     std::vector<Event> volley_;

@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 class Play;
+namespace fx { struct Source; }
 namespace phys { class Fences; }
 
 namespace battle {
@@ -26,6 +27,10 @@ public:
     void add(Person& soldier);
     bool ladderBusy(std::uint32_t key) const;
     void add(MilitaryDraw& unit);
+    void addJet(Key key,glm::dvec3 at,float heading);
+    void lostJet(Key key);
+    void heat(glm::dvec3 at,float reach);
+    void fires(std::vector<fx::Source>& out) const;
     void finish(Play& play,float dt);
     void pushFences(phys::Fences& fences) const;
     void runOver(JPH::BodyID driver);
@@ -38,7 +43,7 @@ public:
     void tracers(std::vector<weapons::Draw>& out) const;
 
 private:
-    enum class Shape { Standing, Crouching, Seated, Tank, Truck, Gun, Bank, Wreck };
+    enum class Shape { Standing, Crouching, Seated, Tank, Truck, Gun, Jet, Bank, Wreck };
     struct Body {
         JPH::BodyID id;
         Shape shape;
@@ -48,6 +53,14 @@ private:
         std::uint32_t ladder=0;
         float aimed=0, yaw=0, pitch=0, flash=0;
     };
+    struct Burn {
+        glm::dvec3 at;
+        bool jet;
+        float remaining;
+    };
+    void ignite(Key key,const Body& body);
+    void burn(float dt);
+    std::unordered_map<Key,Burn> burning_;
     struct Round {
         glm::dvec3 from, to;
         double age,duration;

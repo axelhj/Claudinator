@@ -25,6 +25,13 @@ local g=B.new(scenarioSeed)
 for i=1,openingTurns do if g.result then break end B.step(g) end
 function externalLoss(side,group,id)
     local team=g.teams[side]
+    if group==3 and id==0 then
+        -- A fighter is a separate asset. Its ground staff remain on duty.
+        local a=team.aircraft
+        a.lost,a.loaded,a.route,a.spotted,a.state=true,false,nil,nil,"lost"
+        B.validate(g)
+        return
+    end
     local u=team.units[group]
     for _,p in ipairs(u.people) do
         if p.alive and (id==0 or p.id==id) then
@@ -196,6 +203,7 @@ void Turn::retire(Key who) {
     const int id=personOf(who);
     std::erase_if(units_,[&](Unit& u){
         if (!member(u)) return false;
+        if (!id && u.group==3) return u.kind==Kind::Jet;
         if (u.crew && id) {
             u.crew&=~seat(id);
             return !u.crew;

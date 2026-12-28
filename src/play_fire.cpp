@@ -135,7 +135,11 @@ void Play::battleImpact(glm::dvec2 at,bool bomb,bool direct,bool effects,const P
     const auto& ground=plan_.island();
     const double height=prepared ? prepared->height : ground.ground(at);
     strikeArea(at,height,bomb ? kBombHeat : kShellHeat,bomb && direct,prepared);
-    if (effects) blastWave({at.x,height+.45,at.y},bomb ? Explosion::Heavy : Explosion::Normal);
+    if (effects) {
+        const glm::dvec3 centre(at.x,height+.45,at.y);
+        forces_.heat(centre,bomb ? 7.f : 3.5f);
+        blastWave(centre,bomb ? Explosion::Heavy : Explosion::Normal);
+    }
 }
 
 void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,const PreparedBlast* prepared,bool dropped) {
@@ -328,9 +332,11 @@ void Play::updateFires(float dt,bool spectator) {
     collect(cars_,1.f);
     collect(traffic_,1.2f);
     collect(planes_,2.45f);
+    collect(forces_,1.f);
     if (crowd_) collect(*crowd_,.32f);
     groundFires(firePatches_,fires_.seconds(),debugEye_.value_or(focus_),sources);
-    if (!sources.empty() && fires_.seconds()>=nextHeat_) {
+    const bool heat=fires_.seconds()>=nextHeat_;
+    if (heat) {
         nextHeat_=fires_.seconds()+.5;
         for (const auto& s:sources) if (s.fire>.52f) igniteNear(s.at,1.35f);
     }
@@ -339,6 +345,8 @@ void Play::updateFires(float dt,bool spectator) {
         fireRevision_=fires_.revision();
         for (auto& [id,cell]:cells_) if (cell.loaded) applyRuins(cell);
     }
+    if (!spectator && heat)
+        for (const auto& source:sources) if (source.fire>.52f) forces_.heat(source.at,1.9f);
     if (!spectator) updateFireDamage(sources,dt);
     particles_.update(sources,kWind,dt);
 }

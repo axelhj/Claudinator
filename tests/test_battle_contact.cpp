@@ -265,3 +265,77 @@ TEST_CASE("battle a moving car runs over exposed troops without hitting an immov
         CHECK_FALSE(world.castRay({37,1,40},{1,0,0},6,id,point));
     }
 }
+
+TEST_CASE("battle jet loss removes the airframe alone, including during a live sortie") {
+    Host host(9,0);
+    for (int i=0;i<650 && !host.ended();++i) {
+        const auto flying=std::find_if(host.units().begin(),host.units().end(),
+            [](const Unit& u){return u.kind==Kind::Jet && u.flying;});
+        if (flying==host.units().end()) { host.advance(host.untilImpact()); continue; }
+        const int side=flying->side;
+        const auto count=[&](bool plane) {
+            return std::count_if(host.units().begin(),host.units().end(),[&](const Unit& u) {
+                return u.side==side && u.group==3 && (u.kind==Kind::Jet)==plane;
+            });
+        };
+        const auto people=count(false);
+        REQUIRE(people>0);
+        host.remove(flying->identity(9));
+        CHECK(count(true)==0);
+        CHECK(count(false)==people);
+        host.advance(130.);
+        CHECK(count(true)==0);
+        return;
+    }
+    FAIL("no active fighter found");
+}
+
+TEST_CASE("battle fire follows moving troops and fighters, damages them and retires with the front") {
+    Play play(plan42(),nullptr);
+    auto& c=play.forces();
+    const auto jet=key(9,2,3);
+    Person soldier{Kind::Infantry,{40,0,40},0,1,0,false,key(9,1,9,1)};
+    const auto add=[&](double z) {
+        c.begin();
+        soldier.at.z=z;
+        c.add(soldier);
+        c.addJet(jet,{80,10,z},0.f);
+        c.finish(play,.05f);
+    };
+    add(40);
+    JPH::BodyID id;
+    glm::dvec3 point;
+    REQUIRE(play.world().sweepRound({84,16,39},{84,9,39},{},id,point));
+    CHECK(Key(play.world().userData(id))==jet);
+    c.hit(soldier.key,weapons::spec(weapons::Id::Flame),true);
+    c.heat({80,12,35},1.95f);
+    add(43);
+    std::vector<fx::Source> out;
+    c.fires(out);
+    REQUIRE(out.size()==2);
+    for (auto& s:out) {
+        CHECK(s.fire>.5f);
+        CHECK(s.smoke>0.f);
+        CHECK(s.at.z==doctest::Approx(s.at.x<60. ? 43. : 38.2));
+    }
+    CHECK(c.hostile(1));
+    CHECK_FALSE(c.hostile(2));
+    for (int i=0;i<43;++i) add(43);
+    CHECK(c.health(soldier.key)==0.f);
+    CHECK(c.health(jet)>0.f);
+    CHECK(c.health(jet)<1.f);
+    CHECK(c.takeLosses(9)==std::vector<Key>{soldier.key});
+    soldier.posture=Posture::Fallen;
+    add(44);
+    out.clear();
+    c.fires(out);
+    REQUIRE(out.size()==2);
+    for (auto& s:out) if (s.at.x<60.) CHECK(s.at.y<.3);
+    for (int i=0;i<72;++i) add(45);
+    CHECK(c.takeLosses(9)==std::vector<Key>{jet});
+    c.retire(9);
+    out.clear();
+    c.fires(out);
+    CHECK(out.empty());
+    CHECK(c.health(jet)==1.f);
+}

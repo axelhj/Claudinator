@@ -68,8 +68,22 @@ void Field::passengers(const Unit& u,const MilitaryDraw& truck) {
 
 // Compare complete rosters, never the distance-culled render list. This
 // also retains losses when the fighting was outside the player's view.
-void Field::remember(const Turn& next) {
+void Field::remember(Play& play,const Turn& next) {
     if (!view_.turn()) return;
+    std::erase_if(planes_,[&](const auto& jet) {
+        const auto alive=[&](const Unit& u){return u.kind==Kind::Jet && u.side==sideOf(jet.key);};
+        if (std::none_of(next.units().begin(),next.units().end(),alive)) {
+            const auto at=jet.draw.origin+glm::dvec3(0,1.95,0);
+            play.forces().lostJet(jet.key);
+            play.blastWave(at);
+            if (!jet.flying) {
+                play.firePatches_.push_back({jet.draw.origin,play.fires_.seconds(),play.fires_.seconds()+18.});
+                play.igniteNear(at,4.f);
+            }
+            return true;
+        }
+        return false;
+    });
     std::array<std::array<Key,64>,3> survivors{};
     for (auto& u:next.units()) {
         auto& mask=survivors[u.side][u.group];
@@ -135,7 +149,7 @@ void Field::acceptLosses(Play& play) {
         if (sim_) sim_->remove(k);
         else deferred_.push_back(k);
     }
-    remember(next);
+    remember(play,next);
     view_=std::move(next);
 }
 

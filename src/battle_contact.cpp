@@ -23,6 +23,7 @@ void Contact::retire(int seed) {
     // The top two bits distinguish wrecks and parapets from live units.
     const auto belongs=[&](Key k){return int((k>>16)&0x3fff)==seed;};
     std::erase_if(losses_,belongs);
+    std::erase_if(burning_,[&](const auto& entry){return belongs(entry.first);});
     std::erase_if(health_,[&](const auto& entry){return belongs(entry.first);});
     std::erase_if(rounds_,[&](const Round& r){return belongs(r.shooter);});
     // finish() drops unseen bodies after the other fronts have registered.
@@ -37,6 +38,7 @@ Contact::Body& Contact::sync(Key k,Shape shape,glm::dvec3 at,glm::vec3 up,float 
     const bool person=shape<=Shape::Seated;
     const float h=shape==Shape::Standing ? .9f : shape==Shape::Crouching ? .66f :
                   shape==Shape::Seated ? .46f : shape==Shape::Bank ? .31f :
+                  shape==Shape::Jet ? gen::craftSpec(gen::Craft::Fighter).hullCentre.y :
                   shape==Shape::Wreck ? .65f : shape==Shape::Gun ? .79f : 1.15f;
     const auto normal=phys::toJolt(up);
     const auto turn=JPH::Quat::sFromTo(JPH::Vec3::sAxisY(),normal) *
@@ -50,7 +52,15 @@ Contact::Body& Contact::sync(Key k,Shape shape,glm::dvec3 at,glm::vec3 up,float 
     if (b.id.IsInvalid()) {
         JPH::RefConst<JPH::Shape> collider;
         if (person) collider=new JPH::CapsuleShape(h-.25f,.25f);
-        else if (shape==Shape::Truck) {
+        else if (shape==Shape::Jet) {
+            const auto& spec=gen::craftSpec(gen::Craft::Fighter);
+            JPH::StaticCompoundShapeSettings fighter;
+            fighter.AddShape(JPH::Vec3::sZero(),JPH::Quat::sIdentity(),
+                             new JPH::BoxShapeSettings(phys::toJolt(spec.hullHalf),.05f));
+            fighter.AddShape(phys::toJolt(spec.wingCentre-spec.hullCentre),JPH::Quat::sIdentity(),
+                             new JPH::BoxShapeSettings(phys::toJolt(spec.wingHalf),.05f));
+            collider=fighter.Create().Get();
+        } else if (shape==Shape::Truck) {
             // The bed, sides and cab are solid. Leave the back open to
             // rays above the tailgate, where the seated riders are visible.
             JPH::StaticCompoundShapeSettings truck;
@@ -86,7 +96,14 @@ Contact::Body& Contact::sync(Key k,Shape shape,glm::dvec3 at,glm::vec3 up,float 
 }
 
 void Contact::add(Person& p) {
-    if (!p.key || p.posture==Posture::Fallen || health(p.key)<=0.f) return;
+    if (p.posture==Posture::Fallen) {
+        if (auto i=burning_.find(p.key); i!=burning_.end()) {
+            i->second.at=p.at+glm::dvec3(0,.18,0);
+            health_[p.key]=0.f;
+        }
+        return;
+    }
+    if (!p.key || health(p.key)<=0.f) return;
     auto& b=sync(p.key,p.posture==Posture::Seated ? Shape::Seated :
         p.posture==Posture::Crouching ? Shape::Crouching : Shape::Standing,p.at,p.up,p.heading);
     b.ladder=p.ladder;
@@ -113,9 +130,64 @@ void Contact::add(MilitaryDraw& unit) {
     }
 }
 
+void Contact::addJet(Key k,glm::dvec3 at,float heading) {
+    if (health(k)>0.f) sync(k,Shape::Jet,at,{0,1,0},heading).yaw=heading;
+}
+
+void Contact::lostJet(Key k) {
+    burning_.erase(k);
+    health_[k]=0.f;
+}
+
+void Contact::ignite(Key k,const Body& b) {
+    const bool jet=b.shape==Shape::Jet;
+    if (!jet && b.shape>Shape::Seated) return;
+    burning_.try_emplace(k,Burn{b.centre,jet,jet ? 7.f : 5.f});
+}
+
+void Contact::heat(glm::dvec3 at,float reach) {
+    for (const auto& [k,b]:bodies_) {
+        if (b.shape>Shape::Seated && b.shape!=Shape::Jet) continue;
+        if (burning_.contains(k) || health(k)<=0.f) continue;
+        auto point=b.centre;
+        if (b.shape==Shape::Jet) {
+            const glm::dvec3 axis(std::sin(b.yaw),0,std::cos(b.yaw));
+            point+=axis*std::clamp(glm::dot(at-point,axis),-6.,6.);
+        }
+        const auto delta=at-point;
+        if (glm::dot(delta,delta)>reach*reach) continue;
+        JPH::BodyID hit;
+        glm::dvec3 stop;
+        if (world_.sweepRound(at,point,{},hit,stop) && hit!=b.id) continue;
+        ignite(k,b);
+    }
+}
+
+void Contact::burn(float dt) {
+    for (auto& [k,fire]:burning_) {
+        fire.remaining-=dt;
+        const auto it=bodies_.find(k);
+        if (it!=bodies_.end() && health(k)>0.f) {
+            const auto& b=it->second;
+            fire.at=b.centre;
+            if (fire.jet) fire.at+=glm::dvec3(-4.8*std::sin(b.yaw),.66,-4.8*std::cos(b.yaw));
+        }
+        damage(k,(fire.jet ? .19f : .45f)*dt,false);
+    }
+    std::erase_if(burning_,[](const auto& entry){return entry.second.remaining<=0.f;});
+}
+
+void Contact::fires(std::vector<fx::Source>& out) const {
+    for (const auto& [k,fire]:burning_) {
+        if (fire.jet && !bodies_.contains(k)) continue;
+        const float strength=std::min(fire.remaining,1.f);
+        out.push_back({fire.at,{},(fire.jet ? 1.5f : .28f)*strength,(fire.jet ? 1.7f : .75f)*strength});
+    }
+}
+
 void Contact::pushFences(phys::Fences& fences) const {
     for (const auto& [key, b] : bodies_) {
-        if (!b.seen || b.shape == Shape::Seated || b.shape == Shape::Bank || b.shape == Shape::Wreck) continue;
+        if (!b.seen || b.shape == Shape::Seated || b.shape >= Shape::Jet) continue;
         const auto d = b.movement;
         // Real path steps are below two metres. Skip teleports and
         // changes in ground height without any horizontal travel.
@@ -137,6 +209,7 @@ void Contact::finish(Play& play,float dt) {
         rounds_.clear();
     }
     if (dt<=0) return;
+    burn(dt);
     pushFences(play.fences_);
     advance(play,dt);
     if (play.spawned() && !play.spawnPending_ && play.health()>0.f) respond(play,dt);
@@ -173,16 +246,23 @@ void Contact::hit(Key k,const weapons::Spec& spec,bool flame) {
     const auto shape=it->second.shape;
     if (shape==Shape::Bank || shape==Shape::Wreck) return;
     const float joules=std::max(0,spec.joules);
+    if (flame) ignite(k,it->second);
     if (shape<=Shape::Seated) {
         const float amount=spec.melee() ? .48f*spec.oomph : flame ? .12f : joules/1250.f;
         damage(k,amount);
-    } else damage(k,flame ? .012f : joules/(shape==Shape::Tank ? 145000.f : 32000.f));
+    } else {
+        damage(k,flame ? .012f : joules/(shape==Shape::Tank ? 145000.f : 32000.f));
+        if (shape==Shape::Jet && health(k)<.45f) ignite(k,it->second);
+    }
 }
 
 void Contact::demolish(glm::dvec3 at,float radius) {
     for (const auto& [k,b]:bodies_) {
         if (b.shape==Shape::Bank || b.shape==Shape::Wreck) continue;
-        if (glm::distance(b.centre,at)<=radius) damage(k,1.f);
+        if (glm::distance(b.centre,at)<=radius) {
+            ignite(k,b);
+            damage(k,1.f);
+        }
     }
 }
 
@@ -200,6 +280,7 @@ void Contact::blast(glm::dvec3 at,float radius,float strength) {
             if (cover!=bodies_.end() && cover->second.shape==Shape::Bank) continue;
         }
         const float factor=b.shape<=Shape::Seated ? 3.f : b.shape==Shape::Tank ? .86f : 1.9f;
+        if (reach<.8f*radius) ignite(k,b);
         damage(k,factor*strength*(1.f-reach/radius));
     }
 }

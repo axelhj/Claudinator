@@ -103,7 +103,7 @@ void Field::submit() {
 void Field::settle(Play& play,const Completed* work) {
     for (Key k:deferred_) sim_->remove(k);
     deferred_.clear();
-    remember(*sim_);
+    remember(play,*sim_);
     view_=*sim_;
     if (view_.events().empty()) return;
     volley_=view_.events();
@@ -169,18 +169,17 @@ void Field::advance(Play& play,double seconds) {
 
 void Field::update(Play& play,glm::dvec3 eye,float seconds) {
     gunfire_.clear();
-    planes_.clear();
     jet_.reset();
     if (!site_) return;
     acceptLosses(play);
     hardware_.clear();
     soldiers_.clear();
-    if (inspection_) return showKit();
+    if (inspection_) { planes_.clear(); return showKit(); }
     const auto& s=*site_;
     const auto here=xz(eye);
     const double d=glm::distance(s.centre,here);
     const double apron=std::min(glm::distance(s.aprons[0],here),glm::distance(s.aprons[1],here));
-    if (d>42000. && apron>3200.) return;
+    if (d>42000. && apron>3200.) { planes_.clear(); return; }
     const double dt=std::clamp(seconds,0.f,.1f);
     if (dt>0.) {
         delay_=d<1300. ? 0. : std::max(0.,delay_-dt);
@@ -191,6 +190,7 @@ void Field::update(Play& play,glm::dvec3 eye,float seconds) {
         const double rate=contact<=0 ? 1.5 : contact<176 ? 5. : 18.;
         if (!view_.ended()) advance(play,dt*rate);
     }
+    planes_.clear();
     if (view_.turn()) render(play,eye);
 }
 
@@ -265,7 +265,7 @@ void Field::render(Play& play,glm::dvec3 eye) {
             if (!u.flying) p=a.at(0.,a.apronFrom()+24.);
             const double altitude=glm::mix(a.height+.08,land.ground(p)+128.,f);
             const glm::dvec3 at(p.x,altitude,p.y);
-            planes_.push_back(fighter(at,yaw(direction),f>.25));
+            planes_.push_back({u.identity(s.opening.seed),fighter(at,yaw(direction),f>.25),yaw(direction),u.flying});
             if (u.flying && (!jet_ || glm::distance(eye,at)<glm::distance(eye,*jet_))) jet_=at;
             continue;
         }
@@ -337,7 +337,7 @@ void Field::drawPeople(const People& people,std::vector<int>& variants,std::vect
 }
 
 void Field::drawPlanes(std::vector<AircraftDraw>& out) const {
-    out.insert(out.end(),planes_.begin(),planes_.end());
+    for (const auto& jet:planes_) out.push_back(jet.draw);
 }
 
 // Inspection views use the same equipment, shaders, poses and lighting as

@@ -102,7 +102,12 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
             if (stage && name!="fire-before" && !stage->play.fires().state(cell,p.seed)) {
                 auto& fires=stage->play.fires();
                 fires.light(p,cell,at,name=="fire-rubble");
-                const double elapsed=name=="fire-room" ? 22. : name=="fire-collapse" ? 7201. :
+                if (name=="fire-rooms") {
+                    stage->play.stageFire(12.,at);
+                    const auto& above=context->floors[1];
+                    fires.light(p,cell,context->world({above.bounds.max.x-2.f,above.base+1.6f,above.bounds.max.y}));
+                }
+                const double elapsed=name=="fire-rooms" ? 10. : name=="fire-room" ? 22. : name=="fire-collapse" ? 7201. :
                                      failed ? 185. : 74.;
                 stage->play.stageFire(elapsed,at);
                 stage->world.applyDamage(fires.takeUpdates());
