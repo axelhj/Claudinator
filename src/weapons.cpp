@@ -18,11 +18,12 @@ constexpr std::array<Spec, kCount> kSpecs{{
     {"Heavy pistol",    2,  32, .36f, .003f, .13f, 140.0f, 1.4f, 1, false, false,  .8f, 1000},
     {"Compact SMG",     3,  90, .10f, .04f, .05f,  90.0f,  .8f, 1, true,  false, 1.2f, 500},
     {"Machine gun",     3, 100, .13f, .03f, .08f, 160.0f, 1.1f, 1, true,  true,   .9f, 2500},
-    {"Pump shotgun",    4,  24, .82f, .10f, .19f,  48.0f,  .6f, 7, false, true,   .7f, 450},
-    {"Auto shotgun",    4,  30, .30f, .12f, .12f,  42.0f,  .5f, 6, true,  true,   .76f, 400},
-    {"Rocket launcher", 5,   8, .96f, .02f, .14f, 180.0f, 1.0f, 1, false, true,   .6f},
-    {"Flamethrower",    5, 120, .08f, .07f, .02f,  18.0f,  .0f, 3, true,  true,   .5f},
-    {"Minigun",         5, 180, .06f, .07f, .06f, 130.0f, 1.0f, 1, true,  true,  1.1f, 3500},
+    {"Pump shotgun",    3,  24, .82f, .10f, .19f,  48.0f,  .6f, 7, false, true,   .7f, 450},
+    {"Auto shotgun",    3,  30, .30f, .12f, .12f,  42.0f,  .5f, 6, true,  true,   .76f, 400},
+    {"Rocket launcher", 4,   8, .96f, .02f, .14f, 180.0f, 1.0f, 1, false, true,   .6f},
+    {"Flamethrower",    4, 120, .08f, .07f, .02f,  18.0f,  .0f, 3, true,  true,   .5f},
+    {"Minigun",         4, 180, .06f, .07f, .06f, 130.0f, 1.0f, 1, true,  true,  1.1f, 3500},
+    {"Bare hands",      1,   0, .38f, .00f, .00f,   1.0f, .42f, 1, false, false, 1.0f},
 }};
 
 void addTablePickups(std::vector<Pickup>& out, const Table& table, int first, int end) {
@@ -50,7 +51,7 @@ glm::vec3 spreadRay(glm::vec3 direction, float spread, Rng& random) {
 const Spec& spec(Id id) { return kSpecs[std::size_t(id)]; }
 
 const char* category(int group) {
-    constexpr std::array names{"Melee", "Light", "Automatic", "Shotguns", "Special"};
+    constexpr std::array names{"1  Melee", "2  Handguns", "3  Auto / heavy", "4  Military"};
     return names[std::size_t(group - 1)];
 }
 
@@ -58,16 +59,20 @@ bool Inventory::choose(Id id) {
     if (!owns(id)) return false;
     if (selected_ != id) spin_ = 0.0f, kick_ = 0.0f, slash_ = 1.0f;
     selected_ = id;
+    unavailable_ = 0;
     panel_ = 2.0f;
     return true;
 }
 
 bool Inventory::select(int group) {
+    if (group < 1 || group > 4) return false;
     const int first = spec(selected_).group == group ? int(selected_) + 1 : 0;
     for (int n = 0; n < kCount; ++n) {
         const Id id = Id((first + n) % kCount);
         if (spec(id).group == group && choose(id)) return true;
     }
+    unavailable_ = group;
+    panel_ = 2.0f;
     return false;
 }
 
@@ -85,6 +90,7 @@ void Inventory::receive(Id id) {
     int& count = ammo_[int(id)];
     count = std::min(std::max(count, 0) + spec(id).pickupAmmo, 999);
     if (newItem) choose(id);
+    unavailable_ = 0;
     panel_ = 2.0f;
 }
 
@@ -92,17 +98,25 @@ void Inventory::update(float dt, bool held) {
     panel_ = std::max(0.0f, panel_ - dt);
     cooldown_ -= dt;
     kick_ *= std::exp(-15.0f * dt);
-    slash_ = std::min(1.0f, slash_ + dt / spec(Id::Knife).interval);
+    if (slash_ < 1.0f) slash_ = std::min(1.0f, slash_ + dt / spec(selected_).interval);
     const bool winding = selected_ == Id::Rotary && held && ammo(selected_) > 0;
     spin_ = winding ? std::min(1.0f, spin_ + dt / .46f) : std::max(0.0f, spin_ - dt / .34f);
+}
+
+float Inventory::punch() const {
+    if (selected_ != Id::Hands || slash_ >= 1.0f) return 0.0f;
+    // Reach full extension a third of the way through the strike and ease back.
+    const float t = std::min(3.0f * slash_, 1.5f * (1.0f - slash_));
+    return t * t * (3.0f - 2.0f * t);
 }
 
 bool Inventory::fire(bool held) {
     const Spec& s = spec(selected_);
     if (held && !s.repeat) return false;
+    unavailable_ = 0;
     panel_ = 2.0f;
     if (cooldown_ > 0.0f || (selected_ == Id::Rotary && spin_ < 1.0f)) return false;
-    if (selected_ == Id::Knife) slash_ = 0.0f;
+    if (s.melee()) slash_ = 0.0f;
     else if (ammo(selected_) > 0) --ammo_[int(selected_)];
     else return false;
     cooldown_ = s.interval + (held ? std::max(cooldown_, -.04f) : 0.0f);
@@ -131,7 +145,7 @@ Supply supplies(const town::Plan& plan) {
         const float yaw = float(std::atan2(a.side.x, a.side.y));
         const Table table{{at.x, a.height + gen::kApronLift, at.y}, yaw};
         out.tables.push_back(table);
-        addTablePickups(out.pickups, table, int(Id::Rocket), kCount);
+        addTablePickups(out.pickups, table, int(Id::Rocket), int(Id::Rotary) + 1);
     }
     return out;
 }

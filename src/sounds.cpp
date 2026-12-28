@@ -51,7 +51,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
     for (; shots_ < play.shotsFired(); ++shots_) {
         const auto id = play.lastWeapon();
         const glm::vec3 at = play.focus() + glm::vec3(0.0f, 1.4f, 0.0f);
-        if (id == weapons::Id::Knife) m.play(std::make_unique<audio::Knock>(seed()), at, .5f, 12.0f);
+        if (weapons::spec(id).melee()) m.play(std::make_unique<audio::Knock>(seed()), at, .5f, 12.0f);
         else if (id == weapons::Id::Flame) m.play(std::make_unique<audio::FlameJet>(seed()), at, .8f, 85.0f);
         else m.play(std::make_unique<audio::Gunshot>(seed(), weapons::spec(id).soundPitch), at, 1.0f, 600.0f);
     }

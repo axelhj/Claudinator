@@ -63,6 +63,9 @@ struct Menu {
             ImGui::TextDisabled("Esc   Menu     Tab   Walk / fly");
             ImGui::TextDisabled("M     Map      O     Season");
             ImGui::TextDisabled("I     Day/night    P   Weather");
+            ImGui::TextDisabled("On foot   Tap again to cycle");
+            ImGui::TextDisabled("1     Knife / hands    2   Handguns");
+            ImGui::TextDisabled("3     Auto / heavy     4   Military");
         }
         ImGui::End();
         return action;

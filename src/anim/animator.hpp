@@ -44,7 +44,7 @@ struct MotionInput {
     Arms arms = Arms::Holstered;
     Act act = Act::None;
     float phase = 0.0f;                                           
-    float weaponKick = 0.0f, weaponSlash = 1.0f;
+    float weaponKick = 0.0f, weaponSlash = 1.0f, punch = 0.0f;
     bool weaponHeavy = false, weaponKnife = false;
     float steer = 0.0f;                                                 
 };
@@ -92,7 +92,7 @@ private:
     Pose from_, pose_;
     Arms arms_ = Arms::Holstered;
     bool knife_ = false;
-    float aim_ = 0.0f, lean_ = 0.0f, kick_ = 0.0f, slash_ = 1.0f, heavy_ = 0.0f;
+    float aim_ = 0.0f, lean_ = 0.0f, kick_ = 0.0f, slash_ = 1.0f, heavy_ = 0.0f, punch_ = 0.0f;
     int footfalls_ = 0;
 };
 

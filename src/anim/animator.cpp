@@ -107,6 +107,7 @@ void Animator::update(const MotionInput& in, float dt) {
     arms_ = in.arms;
     kick_ = in.weaponKick;
     slash_ = in.weaponSlash;
+    punch_ = in.punch;
     knife_ = in.weaponKnife;
     heavy_ = in.weaponHeavy ? 1.0f : 0.0f;
     aim_ += ((arms_ == Arms::Aiming ? 1.0f : 0.0f) - aim_) * (1.0f - std::exp(-12.0f * dt));
@@ -170,11 +171,11 @@ Pose Animator::evaluate() const {
             if (const Clip* c = clip(reachClip_)) sample(*c, actPhase_ * c->duration, false, p);
             break;
     }
-    if (aim_ > 0.001f)
+    if (std::max(aim_, punch_) > 0.001f)
         if (const Clip* c = clip(aimClip_)) {
             Pose arm = restPose(*rig_);
             sample(*c, kAimPose, false, arm);
-            blend(p, arm, aim_, armMask_);
+            blend(p, arm, std::max(aim_, punch_), armMask_);
         }
                                                                                              
                                      
@@ -188,6 +189,8 @@ Pose Animator::evaluate() const {
         turn(chestNode_,-drive_*free,{1,0,0});
         turn(headNode_,.6f*drive_*free,{1,0,0});
     }
+    turn(chestNode_, .28f * punch_, {0, 1, 0});
+    turn(armNodes_[1], .75f * punch_, {1, 0, 0});
     const float slash = knife_ ? knifePose(slash_).pitch : 0.0f;
     turn(armNodes_[2], kick_ + .75f * slash - .28f * heavy_ * aim_, {1, 0, 0});
     turn(armNodes_[2], knife_ ? knifePose(slash_).roll : 0.0f, {0, 0, 1});

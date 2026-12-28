@@ -20,7 +20,8 @@ TEST_CASE("weapon selection cycles owned items and spends ammo at the configured
     weapons::Inventory inv;
     CHECK(inv.owns(Id::Knife));
     CHECK(inv.selected() == Id::Pistol);
-    CHECK_FALSE(inv.select(5));
+    CHECK_FALSE(inv.select(4));
+    CHECK(inv.unavailable() == 4);
     const int ammo = inv.ammo(Id::Pistol);
     REQUIRE(inv.fire(false));
     CHECK(inv.ammo(Id::Pistol) == ammo - 1);
@@ -39,6 +40,49 @@ TEST_CASE("weapon selection cycles owned items and spends ammo at the configured
     inv.update(2.1f, false);
     CHECK(inv.panel() == 0.0f);
     CHECK(inv.slash() == 1.0f);
+}
+
+TEST_CASE("weapon keys 1 to 4 cycle owned members of each group and skip missing pickups") {
+    weapons::Inventory inv;
+    CHECK_FALSE(inv.select(3));
+    CHECK(inv.unavailable() == 3);
+    CHECK(inv.selected() == Id::Pistol);
+    REQUIRE(inv.select(1));
+    CHECK(inv.unavailable() == 0);
+    CHECK(inv.selected() == Id::Knife);
+    REQUIRE(inv.select(1));
+    REQUIRE(inv.selected() == Id::Hands);
+    CHECK(inv.fire(false));
+    CHECK_FALSE(inv.fire(true));
+    inv.update(weapons::spec(Id::Hands).interval / 3.f, false);
+    CHECK(inv.punch() == doctest::Approx(1.f));
+    inv.update(.4f, false);
+    CHECK(inv.punch() == 0.f);
+    CHECK(inv.fire(false));
+    CHECK(inv.ammo(Id::Hands) == 0);
+    REQUIRE(inv.select(1));
+    CHECK(inv.selected() == Id::Knife);
+    REQUIRE(inv.select(2));
+    CHECK(inv.selected() == Id::Pistol);
+    inv.receive(Id::Pump);
+    inv.receive(Id::Machine);
+    REQUIRE(inv.select(3));
+    CHECK(inv.selected() == Id::Pump);
+    REQUIRE(inv.select(3));
+    CHECK(inv.selected() == Id::Machine);
+    REQUIRE_FALSE(inv.select(4));
+    CHECK(inv.selected() == Id::Machine);
+    for (int i = 0; i < weapons::kCount; ++i) inv.receive(Id(i));
+    for (auto id : {Id::Pistol, Id::HeavyPistol, Id::Pistol, Id::Compact, Id::Machine, Id::Pump,
+                    Id::Auto, Id::Compact, Id::Rocket, Id::Flame, Id::Rotary, Id::Rocket}) {
+        const int group = id <= Id::HeavyPistol ? 2 : id <= Id::Auto ? 3 : 4;
+        REQUIRE(inv.select(group));
+        CHECK(inv.selected() == id);
+    }
+    CHECK_FALSE(inv.select(5));
+    CHECK(inv.selected() == Id::Rocket);
+    REQUIRE(inv.cycle(1));
+    CHECK(inv.selected() == Id::Flame);
 }
 
 TEST_CASE("minigun spins up before firing and winds down when released") {
@@ -124,10 +168,10 @@ TEST_CASE("knife cut travels diagonally between wind-up and follow-through") {
 TEST_CASE("weapon models keep the original profiles, grips and finishes") {
 
 
-    constexpr std::array<float, weapons::kCount> reach{
+    constexpr std::array<float, int(Id::Hands)> reach{
         .34f, .1955f, .1955f, .34f, .544f, .544f, .544f, .714f, 1.10f, 1.17f
     };
-    for (int i = 0; i < weapons::kCount; ++i) {
+    for (int i = 0; i < int(Id::Hands); ++i) {
         CAPTURE(i);
         const auto id = Id(i);
         const auto model = gen::weaponParts(id);
@@ -152,6 +196,11 @@ TEST_CASE("weapon models keep the original profiles, grips and finishes") {
         if (id == Id::Flame) CHECK(width == doctest::Approx(.095f));
         if (id == Id::Rotary) CHECK(width == doctest::Approx(.13f));
     }
+    const auto fist = gen::weaponParts(Id::Hands);
+    mesh_checks::checkValid(fist.body, 0.5f);
+    CHECK(fist.barrels.empty());
+    for (const auto& v : fist.body)
+        CHECK((v.material == std::uint32_t(Material::Skin) || v.material == std::uint32_t(Material::Plaid)));
     const auto table = gen::weaponTable();
     mesh_checks::checkValid(table);
     CHECK(table.front().material == std::uint32_t(Material::FloorBoards));
@@ -192,7 +241,7 @@ TEST_CASE("military table pickups reach both held weapon views with live spin" *
     REQUIRE(play.settled());
     for (const auto id : {Id::Rocket, Id::Flame, Id::Rotary}) {
         REQUIRE(play.inventory().owns(id));
-        play.selectWeapon(5);
+        play.selectWeapon(4);
         REQUIRE(play.inventory().selected() == id);
         for (const auto view : {CarCamera::View::Behind, CarCamera::View::FirstPerson}) {
             play.cameraKey(view);
@@ -209,4 +258,21 @@ TEST_CASE("military table pickups reach both held weapon views with live spin" *
             else CHECK(glm::distance(held.at, glm::dvec3(play.drawnFeet())) < .05);
         }
     }
+    play.trigger(false);
+    play.setAiming(false);
+    play.selectWeapon(1);
+    REQUIRE(play.inventory().selected() == Id::Knife);
+    play.selectWeapon(1);
+    REQUIRE(play.inventory().selected() == Id::Hands);
+    REQUIRE(play.shoot(camera));
+    CHECK(play.lastWeapon() == Id::Hands);
+    for (int i = 0; i < 7; ++i) advance();
+    std::vector<weapons::Draw> draws;
+    play.weaponDraws(camera, draws, true);
+    REQUIRE_FALSE(draws.empty());
+    CHECK(draws.back().id == Id::Hands);
+    play.cameraKey(CarCamera::View::Behind);
+    draws.clear();
+    play.weaponDraws(camera, draws, true);
+    for (const auto& d : draws) CHECK(d.id != Id::Hands);
 }

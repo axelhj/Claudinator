@@ -12,6 +12,26 @@ namespace gen {
 WeaponParts weaponParts(weapons::Id id) {
     using weapons::Id;
     WeaponParts parts;
+    if (id == Id::Hands) {
+        // First-person punch. In third person the animated rig already has hands.
+        const Surface skin{Material::Skin, {.66f, .42f, .30f}};
+        const Surface cuff{Material::Plaid, {.31f, .024f, .022f}};
+        const Surface sleeve{Material::Plaid, {.40f, .030f, .030f}};
+        tube(parts.body, {{-.095f,.0f,.031f,.019f}, {-.079f,0,.043f,.027f},
+                          {-.042f,0,.042f,.025f}, {0,0,.031f,.021f}, {.045f,0,.03f,.025f}}, skin);
+        for (int i = 0; i < 4; ++i) {
+            const float x = .021f * (float(i) - 1.5f);
+            const float tip = -.109f + .0015f * float((i - 1) * (i - 1));
+            tube(parts.body, {{tip,-.006f,.009f,.009f,x}, {tip+.01f,-.006f,.011f,.023f,x},
+                              {-.072f,-.015f,.011f,.016f,x}, {-.063f,-.017f,.008f,.009f,x}}, skin, 10);
+        }
+        tube(parts.body, {{-.087f,-.027f,.009f,.008f,-.021f}, {-.068f,-.02f,.014f,.014f,-.035f},
+                          {-.037f,-.009f,.012f,.018f,-.033f}, {-.018f,0,.01f,.012f,-.025f}}, skin);
+        tube(parts.body, {{.009f,0,.036f,.029f}, {.014f,0,.038f,.032f}, {.054f,0,.038f,.033f}}, cuff);
+        tube(parts.body, {{.048f,0,.039f,.034f}, {.067f,0,.046f,.041f}, {.09f,0,.042f,.037f},
+                          {.115f,0,.048f,.041f}, {.31f,0,.06f,.057f}}, sleeve);
+        return parts;
+    }
     const bool rotary = id == Id::Rotary;
     MeshBuilder mesh(parts.body);
     const auto& spec = weapons::spec(id);

@@ -119,7 +119,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     }
     phys::PlayerInput in = input;
     if (down()) in = {}, aiming_ = false;
-    if (aiming_ || firstPerson()) in.face = true, in.faceYaw = camera.yaw;                                  
+    if (aiming_ || firstPerson() || inventory_.punch() > 0) in.face = true, in.faceYaw = camera.yaw;
     const phys::Vehicle* car = cars_.driven();
     const phys::Aircraft* plane = planes_.flown();
     const phys::Boat* boat = boats_.driven();
@@ -278,6 +278,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         m.weaponKick = inventory_.kick(), m.weaponSlash = inventory_.slash();
         m.weaponHeavy = weapons::spec(inventory_.selected()).heavy;
         m.weaponKnife = inventory_.selected() == weapons::Id::Knife;
+        m.punch = inventory_.punch();
         m.arms = aiming_ ? anim::Arms::Aiming : equipped_ ? anim::Arms::Equipped : anim::Arms::Holstered;
         if (getUp_ > 0.0f) m.act = upFront_ ? anim::Act::GetUpFront : anim::Act::GetUp, m.speed = 0.0f;
         getUp_ = std::max(getUp_ - dt, 0.0f);

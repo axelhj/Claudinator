@@ -339,7 +339,7 @@ inline bool captureScene(const std::string& path, int w, int h, long frame, cons
     return shotOk;
 }
 inline void playerNumberKey(Play& play, SDL_Keycode key) {
-    if (key >= SDLK_1 && key <= SDLK_5 && play.onFoot()) play.selectWeapon(int(key - SDLK_1) + 1);
+    if (key >= SDLK_1 && key <= SDLK_4 && play.onFoot()) play.selectWeapon(int(key - SDLK_1) + 1);
     else if (key >= SDLK_5 && key <= SDLK_8) play.cameraKey(CarCamera::View(int(key - SDLK_5)));
 }
 inline void scriptedWalk(const Options& opt, Camera& camera, phys::PlayerInput& input, float acted) {

@@ -226,9 +226,12 @@ inline void weapon(const weapons::Inventory& inventory) {
     const float x = ImGui::GetIO().DisplaySize.x - 212.0f;
     const float opacity = std::min(inventory.panel() * 4.0f, 1.0f);
     dl->AddRectFilled({x, 32}, {x + 188, 94}, colourOf({.06f, .08f, .1f}, .85f * opacity), 6.0f);
-    dl->AddText({x + 12, 39}, colourOf({.73f, .77f, .81f}, opacity), weapons::category(spec.group));
-    dl->AddText({x + 12, 65}, colourOf(glm::vec3(1), opacity), spec.name);
-    if (id != weapons::Id::Knife) {
+    const int missing = inventory.unavailable();
+    const char* title = weapons::category(missing ? missing : spec.group);
+    const char* hint = missing == 4 ? "Find at military bases" : "No weapons collected";
+    dl->AddText({x + 12, 39}, colourOf({.73f, .77f, .81f}, opacity), title);
+    dl->AddText({x + 12, 65}, colourOf(glm::vec3(1), opacity), missing ? hint : spec.name);
+    if (!missing && !spec.melee()) {
         char ammo[16];
         std::snprintf(ammo, sizeof ammo, "%d", inventory.ammo(id));
         dl->AddText({x + 176 - ImGui::CalcTextSize(ammo).x, 39}, colourOf(glm::vec3(1), opacity), ammo);

@@ -36,7 +36,7 @@ void Play::addWeaponTableCollider(const weapons::Table& table) {
 }
 
 bool Play::shoot(const Camera& camera, bool held) {
-    if (!onFoot() || (!aiming_ && !(equipped_ && inventory_.selected() == weapons::Id::Knife))) return false;
+    if (!onFoot() || (!aiming_ && !(equipped_ && weapons::spec(inventory_.selected()).melee()))) return false;
     const glm::vec3 dir = camera.forward();
     const glm::vec3 from = player_->feet() + glm::vec3(0, 1.4f, 0) + dir * 0.35f;
     JPH::BodyID body;
@@ -45,7 +45,7 @@ bool Play::shoot(const Camera& camera, bool held) {
     const auto& spec = weapons::spec(weapon);
     if (!world_.castRay(camera.pos, dir, spec.range, body, target))
         target = camera.pos + dir * spec.range;
-    if (spec.group > 1 && weapon != weapons::Id::Flame && weapon != weapons::Id::Rocket)
+    if (!spec.melee() && weapon != weapons::Id::Flame && weapon != weapons::Id::Rocket)
         if (const auto wheel = planes_.wheelOnRay(camera.pos, dir, glm::distance(camera.pos, target)))
             target = camera.pos + dir * (wheel->distance + 0.04f);
     return fire(from, glm::dot(target - from, dir) > 0.2f ? glm::normalize(target - from) : dir, held);
@@ -76,7 +76,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
     const bool any = world_.castRay(from, dir, spec.range, id, point);
     const float range = any ? glm::distance(from, point) : spec.range;
     if (flame && central && range > 0.6f) particles_.flameJet(glm::dvec3(from + dir * 0.6f), dir, range - 0.6f);
-    if (!flame && spec.group > 1) {
+    if (!flame && !spec.melee()) {
         const auto tyre = planes_.wheelOnRay(from, dir, range);
         std::vector<phys::Vehicle*> vs;
         cars_.vehicles(vs);
@@ -93,7 +93,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
         }
     }
     if (!any) return;
-    if (interior_ && !flame && lastWeapon_ != weapons::Id::Knife &&
+    if (interior_ && !flame && !spec.melee() &&
         std::find(interior_->bodies.begin(),interior_->bodies.end(),id) != interior_->bodies.end() &&
         interior_->plan.breakWindow(glm::dvec3(point))) {
         particles_.shatter(glm::dvec3(point),dir);
@@ -104,7 +104,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
     if ((kind == phys::tag::kPerson || kind == phys::tag::kLimb) && crowd_) {
         if (flame) crowd_->ignite(id, from);
         else {
-            const bool bullet = lastWeapon_ != weapons::Id::Knife;
+            const bool bullet = !spec.melee();
             if (crowd_->hit(id, point, dir * (kShotImpulse * spec.oomph), bullet) && bullet)
                 particles_.impact(glm::dvec3(point), dir);
         }
@@ -112,7 +112,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
         if (flame) {
             cars_.ignite(id);
             traffic_.ignite(id);
-        } else if (spec.group > 1) {
+        } else if (!spec.melee()) {
             bulletHit(id,point,dir,spec);
         }
     }
@@ -203,11 +203,21 @@ void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bo
         out.push_back({weapons::Id::Rocket, glm::dvec3(r.at), glm::scale(pose, glm::vec3(.23f))});
     }
     if (!onFoot() || (!aiming_ && !equipped_)) return;
+    const bool hands = inventory_.selected() == weapons::Id::Hands;
+    if (hands && (!firstPerson() || inventory_.punch() <= 0.0f)) return;
     const bool knife = inventory_.selected() == weapons::Id::Knife;
     if (firstPerson()) {
         const glm::vec3 f = camera.forward();
         const glm::vec3 up = glm::cross(camera.right(), f);
         glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), f, up));
+        if (hands) {
+            const float reach = inventory_.punch();
+            const auto wrist = glm::mix(glm::vec3(.22f, -.34f, -.24f), glm::vec3(.08f, -.06f, -.56f), reach);
+            pose = glm::rotate(pose, .22f * reach, glm::vec3(0, 1, 0));
+            const auto at = eye + glm::dvec3(camera.right() * wrist.x + up * wrist.y - f * wrist.z);
+            out.push_back({weapons::Id::Hands, at, glm::rotate(pose, .47f, glm::vec3(1, 0, 0))});
+            return;
+        }
         if (knife) {
             const auto cut = anim::knifePose(inventory_.slash());
             pose = glm::rotate(pose, .65f + cut.pitch, glm::vec3(1, 0, 0));
