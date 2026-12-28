@@ -5,6 +5,7 @@
 #include <glm/gtc/constants.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <optional>
@@ -25,6 +26,7 @@ public:
     void start(double first, double last, std::vector<double> impacts, bool helicopter=false) {
         *this = Director{};
         height_ = helicopter ? 10. : 60.;
+        spacing_ = helicopter ? 10. : 38.;
         first_ = time_ = std::isfinite(first) ? first : 0.;
         last_ = std::isfinite(last) ? std::max(first_, last) : first_;
         std::erase_if(impacts, [&](double t) {
@@ -104,7 +106,9 @@ public:
         const auto p = base + offset_;
         const double terrainY = ground.ground(p);
         const double water = ground.inlandWaterLevel(p).value_or(0.);
-        double y = height_ + std::max({0., terrainY, water});
+        const auto surfaceY = std::max({0., terrainY, water});
+        const double clearance = std::clamp(.4 * height_, 2., 24.);
+        double y = std::max(height_ + profile(ground,p), surfaceY + clearance);
         if (surface) {
             const double roof = surface(p, terrainY);
             if (std::isfinite(roof)) y = std::max(y, roof + 1.5);
@@ -131,6 +135,32 @@ public:
     }
 
 private:
+    // A cubic B-spline over a fixed world grid smooths vertical motion and
+    // starts the climb before a ridge. It reproduces a constant grade and
+    // gives the same pose on pause, reverse seek and slow-motion playback.
+    double profile(const terrain::Island& ground,glm::dvec2 p) {
+        const auto grid=p/spacing_;
+        const auto cell=glm::floor(grid);
+        if (!patch_ || *patch_!=cell) {
+            patch_=cell;
+            for (int z=0;z<4;++z) for (int x=0;x<4;++x) {
+                const auto q=(cell+glm::dvec2(x-1,z-1))*spacing_;
+                samples_[z][x]=std::max({0.,ground.ground(q),ground.inlandWaterLevel(q).value_or(0.)});
+            }
+        }
+        const auto weights=[](double t) {
+            const double a=1.-t;
+            return glm::dvec4(a*a*a,4.-6.*t*t+3.*t*t*t,4.-6.*a*a+3.*a*a*a,t*t*t)/6.;
+        };
+        const auto u=weights(grid.x-cell.x),v=weights(grid.y-cell.y);
+        double h=0.;
+        for (int z=0;z<4;++z) h+=v[z]*glm::dot(samples_[z],u);
+        return h;
+    }
+
+    std::optional<glm::dvec2> patch_;
+    std::array<glm::dvec4,4> samples_{};
+    double spacing_=38.;
     static double unit(float v) { return std::isfinite(v) ? std::clamp(v, -1.f, 1.f) : 0.; }
     static bool finite(glm::dvec3 v) {
         return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);

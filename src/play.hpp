@@ -125,6 +125,9 @@ public:
     void toggleGear() { planes_.toggleGear(); }                  
     const phys::Aircraft* plane() const { return planes_.flown(); }                           
     const phys::Aircraft* runningJet(glm::dvec3 near, double reach) const { return planes_.runningJet(near, reach); }
+    void spectatorPlanes(glm::dvec3 eye,std::vector<AircraftDraw>& out) const {
+        planes_.spectator(world_.alpha(),eye,out);
+    }
     void planes(std::vector<AircraftDraw>& out) const { planes_.draws(world_.alpha(), out, carCam_.view == CarCamera::View::FirstPerson); }
     bool flipCar() { return cars_.flip(); }                                               
     void cameraKey(CarCamera::View v) {

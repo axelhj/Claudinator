@@ -174,6 +174,11 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
         }
     }
 
+    // The pilot looks through clear panes. From outside, the same glass
+    // needs enough reflected sky to outline the closed bubble canopy.
+    if (!detailed) for (auto& vertex:out)
+        if (vertex.material==std::uint32_t(Material::CarGlass)) vertex.windowId=0;
+
     MeshBuilder cockpit(out);
     const bool fighter = c == Craft::Fighter, jet = c == Craft::Jet;
     const float floor = fighter ? 1.57f : jet ? 1.40f : helicopter(c) ? 0.82f : 0.95f;

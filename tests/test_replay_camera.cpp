@@ -185,3 +185,38 @@ TEST_CASE("replay vertical controls maintain a chosen ground clearance even when
     d.start(0.,10.,{},true);
     CHECK(d.height()==10.);
 }
+
+TEST_CASE("replay smooths mountain ridges without bobbing, clipping, or lag after a seek") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t,glm::dvec2 p) {
+        const double x=p.x;
+        return 800.+.15*x+5.*std::sin(.35*x)+std::max(0.,130.-.82*std::abs(x));
+    });
+    for (bool heli:{false,true}) {
+        replay::Director d;
+        d.start(0.,15.,{},heli);
+        Camera c;
+        const auto place=[&](double x) {
+            d.place(c,{x+65.,1400.,-38.},{1,0,0},std::nullopt,land);
+            return c.precisePosition();
+        };
+        double raw=0,filtered=0,previous=0,last=0,above=0;
+        for (int x=-250;x<=250;++x) {
+            const auto eye=place(x);
+            const auto h=land.ground(horizontal(eye));
+            CHECK(eye.y>=h+(heli ? 4. : 24.)-1.e-6);
+            if (x==0) above=eye.y;
+            if (x>-250) {
+                raw+=std::abs(h-previous);
+                filtered+=std::abs(eye.y-last);
+            }
+            previous=h;
+            last=eye.y;
+        }
+        MESSAGE("Replay vertical travel ",raw," m to ",filtered," m, heli ",heli);
+        CHECK(filtered<.65*raw);
+        seek(d,10.f);
+        CHECK(place(0.).y==doctest::Approx(above));
+        CHECK(place(0.).y==doctest::Approx(above));
+    }
+}

@@ -188,6 +188,21 @@ void Planes::fires(std::vector<fx::Source>& out) const {
     }
 }
 
+void Planes::spectator(float alpha,glm::dvec3 eye,std::vector<AircraftDraw>& out) const {
+    // Keep occupied, moved or burnt aircraft in their actual poses. A free
+    // camera can also reach a stand before its physics cell has streamed in.
+    draws(alpha,out,false);
+    for (std::size_t i=0;i<slots_.size();++i) {
+        const auto& slot=slots_[i];
+        if (glm::distance(slot.pos,eye)>kFar) continue;
+        if (std::any_of(planes_.begin(),planes_.end(),[&](const auto& p){return p.slot==int(i);})) continue;
+        auto& parked=out.emplace_back();
+        parked.origin=slot.pos;
+        parked.craft=slot.craft;
+        parked.joints.fill(glm::rotate(glm::mat4(1),slot.yaw,glm::vec3(0,1,0)));
+    }
+}
+
 void Planes::draws(float alpha, std::vector<AircraftDraw>& out, bool cockpit) const {
     for (const Plane& p : planes_) {
         const phys::Aircraft& a = *p.craft;

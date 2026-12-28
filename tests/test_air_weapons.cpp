@@ -238,3 +238,42 @@ TEST_CASE("air payloads use unpowered falls and powered incendiary flight") {
     for (auto v:{weapons::Visual::Bomb,weapons::Visual::Incendiary})
         CHECK_FALSE(gen::weaponParts(weapons::Id::Count,v).body.empty());
 }
+
+TEST_CASE("free flight sees the fighter and attack helicopter before and after the apron loads") {
+    const auto& plan=plan42();
+    phys::World world;
+    Planes planes(world,plan);
+    const auto air=std::find_if(plan.airfields().begin(),plan.airfields().end(),[](const auto& a){return a.military;});
+    REQUIRE(air!=plan.airfields().end());
+    const auto stand=gen::attackStand(*air);
+    const glm::dvec3 eye(stand.x,air->height+60.,stand.y);
+    for (bool loaded:{false,true}) {
+        if (loaded) planes.update(eye,[](glm::dvec2){return true;});
+        std::vector<AircraftDraw> draws;
+        planes.spectator(1.f,eye,draws);
+        const auto count=[&](gen::Craft craft,glm::dvec2 point) {
+            return std::count_if(draws.begin(),draws.end(),[&](const auto& d) {
+                return !d.cockpit && d.craft==craft && glm::distance(point,glm::dvec2(d.origin.x,d.origin.z))<1.;
+            });
+        };
+        CHECK(count(gen::Craft::AttackHeli,stand)==1);
+        CHECK(count(gen::Craft::Fighter,gen::aircraftStand(*air,0))==1);
+        if (!loaded) {
+            draws.clear();
+            planes.draws(1.f,draws);
+            CHECK(draws.empty());
+        }
+    }
+}
+
+TEST_CASE("military canopies use exterior glass in free flight and clear glass in the cockpit") {
+    for (auto type:{gen::Craft::AttackHeli,gen::Craft::Fighter}) for (bool cockpit:{true,false}) {
+        int glass=0;
+        for (const auto& vertex:gen::craftBody(type,cockpit)) {
+            if (vertex.material!=std::uint32_t(Material::CarGlass)) continue;
+            CHECK(vertex.windowId==(cockpit ? 1u : 0u));
+            ++glass;
+        }
+        CHECK(glass>0);
+    }
+}

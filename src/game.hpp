@@ -221,6 +221,7 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     g.world.applyDamage(g.play.fires().takeUpdates());
     g.play.vehicles(draw.cars);
     if (playing) g.play.planes(draw.planes);
+    else g.play.spectatorPlanes(camera.precisePosition(),draw.planes);
     g.battle.drawPlanes(draw.planes);
     g.play.trains(glm::dvec3(g.at().x, 0.0, g.at().y), draw.trains);
     g.play.boats(camera.precisePosition(), seconds, draw.boats);

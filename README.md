@@ -42,6 +42,8 @@ keeping the seasonal light and ground cover.
 Use `--view lake-cottage` for the porch and `--view lake-cottage-high` for
 the shoreline on seed 42. Press **E** near slow traffic to take a car or bike.
 Look for the Saetta V8 in coastal traffic and upscale driveways.
+On a bike, open the throttle on a straight paved road for a clutch-assisted
+launch. Steer into a developing skid to help the rear tyre regain grip.
 
 On foot, press **1** for knife or bare hands, **2** for pistols,
 **3** for automatic weapons and shotguns, or **4** for the rocket launcher,
@@ -71,14 +73,14 @@ after the last mouse movement, then eases back behind it.
 
 Press **R** in the fighter or attack helicopter to replay up to the last
 15 seconds. The flight and battle pause while the replay runs. The camera
-follows the fighter 60 m above the ground or the attack helicopter 10 m
-above the ground, lifting over roofs. It picks a starting offset for the
+follows a smoothed terrain profile, aiming for 60 m of clearance in the
+fighter and 10 m in the attack helicopter. It rises over roofs and sharp ridges. It picks a starting offset for the
 most recent strike and slows to quarter speed near bomb and missile impacts.
 
 - **Arrow keys** or **WASD** move horizontally at 250 m/s. Release them to
   keep following from the new offset, even when the aircraft turns.
 - **E** raises the camera and **Q** lowers it at 35 m/s. The selected
-  ground clearance persists.
+  height setting persists.
 - Move the mouse to take over aiming. Use the wheel to zoom.
 - **Space** pauses or resumes. **[** and **]** seek one second at a time.
 - **R** or **Esc** returns to the live flight. Playback also ends automatically.
@@ -122,7 +124,8 @@ Look for passengers in transports. Troops and vehicles can push past you.
 Soldiers may fire harmless warning shots into the ground near civilians.
 Damage a unit and that side's
 riflemen and tanks can return fire until you respawn. These reactions use
-no Battle ammunition. Kills remove people from Battle and leave bodies
+no Battle ammunition. Flames can catch on soldiers and fighters, including
+aircraft on the apron. Kills remove people from Battle and leave bodies
 where they fell. Moving troops and military vehicles knock down breakable
 fence panels. Hitting an exposed soldier with a car at a closing speed of
 at least 18 km/h counts as a casualty and makes that side hostile.
@@ -151,7 +154,8 @@ that can explode after 40–90 seconds of fire. Damage lasts for the current
 game session.
 
 For repeatable captures use seed 42 with `--view fire-before`, `fire-room`,
-`fire-vent`, `fire-collapse` or `fire-rubble`. Use `fire-char` for a house
+`fire-rooms`, `fire-vent`, `fire-collapse` or `fire-rubble`. Compare `fire-room`
+and `fire-rooms` to see a second hit upstairs. Use `fire-char` for a house
 that burnt out, `fire-office` for a local floor fire, and `fire-grove` or
 `fire-snag` for a woodland fire. Use `--view attack-heli --play --act watch`
 for the helicopter on its pad, or `--view bunks --play --act enter` to see
