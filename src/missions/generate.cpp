@@ -73,8 +73,14 @@ std::vector<int> connectedRoads(const town::RoadNet& net) {
             const auto [it, fresh] = at.try_emplace({std::llround(p.x * 100.0), std::llround(p.y * 100.0)}, int(i));
             if (!fresh) parent[std::size_t(find(int(i)))] = find(it->second);
         }
-    std::vector<int> size(roads.size(), 0);
-    for (std::size_t i = 0; i < roads.size(); ++i) ++size[std::size_t(find(int(i)))];
+    // Mission spots belong to town zero. On seed 50 a larger disconnected
+    // network contains no home roads, leaving the starting-point pool empty.
+    std::vector<std::pair<int,int>> size(roads.size());
+    for (std::size_t i = 0; i < roads.size(); ++i) {
+        auto& [home,total]=size[std::size_t(find(int(i)))];
+        if (roads[i].town==0) ++home;
+        ++total;
+    }
     const int best = int(std::max_element(size.begin(), size.end()) - size.begin());
     std::vector<int> out;
     for (std::size_t i = 0; i < roads.size(); ++i)
@@ -103,6 +109,7 @@ std::array<int, kSeries> seriesHomes(const town::Plan& plan) {
 std::vector<Mission> generateMissions(const town::Plan& plan) {
     if (!plan.frame().home()) return {};
     const std::vector<Spot> spots = roadSpots(plan);
+    if (spots.empty() || plan.hoods().empty()) return {};
     const std::array<int, kSeries> homes = seriesHomes(plan);
     std::vector<Mission> out;
     out.reserve(kMissions);

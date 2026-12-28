@@ -142,6 +142,20 @@ TEST_CASE("missions: series colours differ") {
 
 #include <set>
 
+TEST_CASE("missions: keep routes in the home town when a larger network is disconnected") {
+    town::RoadNet net;
+    CHECK(connectedRoads(net).empty());
+    for (int i=0;i<5;++i) {
+        town::Road road;
+        road.town=i<3 ? 1 : 0;
+        const double x=i*100.+road.town*1000.;
+        road.pts={{x,0.},{x+100.,0.}};
+        net.roads.push_back(road);
+    }
+    const std::vector<int> home{3,4};
+    CHECK(connectedRoads(net)==home);
+}
+
 TEST_CASE("missions: 5 x 15 per seed, deterministic, on connected roads, round their homes") {
     const town::Plan& plan = plan42();
     const std::vector<Mission> ms = generateMissions(plan);
