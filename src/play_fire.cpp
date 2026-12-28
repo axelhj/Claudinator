@@ -238,6 +238,16 @@ std::vector<smoke::Source> Play::smokeSources() const {
     return smoke;
 }
 
+void Play::advanceFireScene(double dt,glm::dvec3 focus,std::vector<fx::Source>& sources) {
+    fires_.update(dt,focus,particles_,sources,&plan_.island());
+    // Resolve secondary fires after the scene has finished iterating the
+    // burning structures, including when a distant shed has streamed out.
+    for (auto at:fires_.takeBottleBlasts()) {
+        igniteNear(at,4.f);
+        blastWave(at,false);
+    }
+}
+
 void Play::updateFires(float dt,bool spectator) {
     if (!spectator) debugEye_.reset();
     std::erase_if(plumes_,[&](const blast::Plume& p) {
@@ -270,7 +280,7 @@ void Play::updateFires(float dt,bool spectator) {
         nextHeat_=fires_.seconds()+.5;
         for (const auto& s:sources) if (s.fire>.52f) igniteNear(s.at,1.35f);
     }
-    fires_.update(dt,debugEye_.value_or(focus_),particles_,sources,&plan_.island());
+    advanceFireScene(dt,debugEye_.value_or(focus_),sources);
     if (fireRevision_!=fires_.revision()) {
         fireRevision_=fires_.revision();
         for (auto& [id,cell]:cells_) if (cell.loaded) applyRuins(cell);
@@ -285,10 +295,10 @@ void Play::stageFire(double elapsed,glm::dvec3 focus) {
     std::vector<fx::Source> sources;
     const auto warm=std::min(3.,elapsed);
     particles_.update({},kWind,float(elapsed-warm));
-    fires_.update(elapsed-warm,focus,particles_,sources,&plan_.island());
+    advanceFireScene(elapsed-warm,focus,sources);
     for (int i=0;i<int(warm*60.);++i) {
         sources.clear();
-        fires_.update(1./60.,focus,particles_,sources,&plan_.island());
+        advanceFireScene(1./60.,focus,sources);
         particles_.update(sources,kWind,1.f/60.f);
     }
 }

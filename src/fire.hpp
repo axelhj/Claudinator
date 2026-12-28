@@ -5,6 +5,7 @@
 #include "gen/interior.hpp"
 
 #include <unordered_map>
+#include <utility>
 
 namespace fire {
 
@@ -22,6 +23,8 @@ struct Building {
     double start=0.;
     float extent=0, nextFloor=0;
     bool catches=false, falls=false;
+    double bottleDelay=0.;
+    glm::vec3 bottle{};
 
     glm::dvec3 world(glm::vec3 q) const;
     bool advance(double now);
@@ -63,6 +66,7 @@ public:
     void update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vector<fx::Source>& out,
                 const terrain::Island* ground=nullptr);
     std::vector<Snapshot> takeUpdates();
+    auto takeBottleBlasts() { return std::exchange(bottleBlasts_,{}); }
     const auto& active() const { return buildings_; }
     const auto& embers() const { return embers_; }
     bool shatter(gen::InteriorPlan& plan,grid::CellCoord cell) const;
@@ -73,6 +77,7 @@ private:
     std::unordered_map<std::uint64_t,Grove> groves_;
     std::unordered_map<std::uint64_t,Cell> changes_;
     std::vector<Building> buildings_;
+    std::vector<glm::dvec3> bottleBlasts_;
     std::vector<Ember> embers_;
     std::vector<std::uint64_t> dirty_;
     Cell& edit(grid::CellCoord cell);

@@ -251,6 +251,7 @@ private:
     void refreshPosts(Cell& cell);
     void loadCombustibles(Cell& cell,gen::CellColliders& colliders);
     std::uint64_t fireRevision_=0;
+    void advanceFireScene(double dt,glm::dvec3 focus,std::vector<fx::Source>& sources);
     void updateFires(float dt, bool spectator=false);
     void igniteNear(glm::dvec3 point, float radius, bool blast = false);
     void closeInterior();

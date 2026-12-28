@@ -271,3 +271,52 @@ TEST_CASE("fire: a gap of two metres between crowns can carry fire but a cliff b
     }
     CHECK(lit>=32);
 }
+
+TEST_CASE("fire: only garden sheds can cook off and only once, including while streamed out") {
+    int sheds=0, bottles=0;
+    for (unsigned seed=1;seed<=160;++seed) {
+        const auto p=placement(gen::BuildingType::Shed,seed);
+        const auto b=fire::ignite(p,{0,0},{},0.,false);
+        if (p.model().shed.garage) { CHECK(b.bottleDelay==0.); continue; }
+        ++sheds;
+        if (!b.bottleDelay) continue;
+        ++bottles;
+        if (bottles>2) continue;
+        Fixture f;
+        const grid::CellCoord c{42,53};
+        f.scene.light(p,c,b.origin);
+        f.update(39.);
+        CHECK(f.scene.takeBottleBlasts().empty());
+        f.update(65.);
+        auto hits=f.scene.takeBottleBlasts();
+        REQUIRE(hits.size()==1);
+        CHECK(f.scene.state(c,p.seed)->stage==fire::Stage::Rubble);
+        CHECK(f.scene.active().empty());
+        f.scene.light(p,c,hits.front());
+        f.update(300.);
+        CHECK(f.scene.takeBottleBlasts().empty());
+    }
+    CHECK(bottles>sheds*.35);
+    CHECK(bottles<sheds*.65);
+}
+
+TEST_CASE("fire: a burning gas shed triggers a single audible blast and permanent rubble") {
+    Play play(plan42(),nullptr);
+    const grid::CellCoord cell{0,0};
+    for (unsigned seed=1;seed<100;++seed) {
+        const auto p=placement(gen::BuildingType::Shed,seed);
+        auto b=fire::ignite(p,cell,{},0.,false);
+        if (!b.bottleDelay) continue;
+        play.fires().light(p,cell,b.world(b.bottle));
+        play.stageFire(30.,b.origin);
+        CHECK(play.detonations().empty());
+        play.stageFire(71.,b.origin);
+        REQUIRE(play.detonations().size()==1);
+        CHECK(glm::distance(play.detonations().front().at,b.world(b.bottle))<.01);
+        CHECK(play.fires().state(cell,seed)->stage==fire::Stage::Rubble);
+        play.stageFire(120.,b.origin);
+        CHECK(play.detonations().size()==1);
+        return;
+    }
+    FAIL("no bottle among garden sheds");
+}

@@ -1,9 +1,7 @@
 #include "fire.hpp"
-
 #include "gen/colliders.hpp"
 #include "gen/forecourt.hpp"
 #include "mesh.hpp"
-
 #include <cmath>
 
 namespace fire {
@@ -12,7 +10,6 @@ glm::dvec3 offset(grid::CellCoord cell) {
     const auto o=grid::cellOrigin(cell);
     return {o.x,0.,o.y};
 }
-
 glm::vec3 rotate(glm::vec2 f,glm::vec3 q) {
     return {f.y*q.x+f.x*q.z,q.y,f.y*q.z-f.x*q.x};
 }
@@ -43,7 +40,6 @@ void windows(Building& b,const gen::Placement& p) {
         if (b.vents.size()==gen::kMaxBrokenPanes) break;
     }
 }
-
 template<class Fn> void nearby(glm::dvec3 at,double r,Fn visit) {
     const auto lo=grid::cellAt(at.x-r,at.z-r),hi=grid::cellAt(at.x+r,at.z+r);
     // A neighbouring cell may own a street tree outside its nominal bounds.
@@ -51,7 +47,6 @@ template<class Fn> void nearby(glm::dvec3 at,double r,Fn visit) {
         for (int x=lo.x-1;x<=hi.x+1;++x) visit(grid::CellCoord{x,z});
 }
 }
-
 glm::dvec3 Building::world(glm::vec3 q) const { return origin+glm::dvec3(rotate(front,q)); }
 
 Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,double now,bool findWindows) {
@@ -76,6 +71,11 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
         const bool climbs=rng::hash(p.seed,0x511)%2 && level+1<plan->floors.size();
         b.nextFloor=climbs ? plan->floors[level+1].top : s.top;
     }
+    if (p.type==gen::BuildingType::Shed && !p.model().shed.garage && rng::hash(p.seed,0x6A50)%2) {
+        b.bottleDelay=40.+rng::hash(p.seed,0x6A51)%51;
+        const auto c=p.footprint.centre();
+        b.bottle={c.x,.53f,c.y};
+    }
     b.catches=s.house && rng::hash(p.seed,0xF1AE)%10<7;
     b.falls=b.catches && rng::hash(p.seed,0xB34A)%3!=0;
     if (s.house) { s.bottom=-20; b.nextFloor=s.top=200; }
@@ -88,7 +88,8 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
 bool Building::advance(double now) {
     const auto age=now-start;
     const auto previous=view.stage;
-    if (age>=7200.) view.stage=falls ? Stage::Collapsed : Stage::Scorched;
+    if (bottleDelay && age>=bottleDelay) view.stage=Stage::Rubble;
+    else if (age>=7200.) view.stage=falls ? Stage::Collapsed : Stage::Scorched;
     else if (!catches && age>=180.) view.stage=Stage::Scorched;
     else if (age>=60.) view.stage=Stage::Vented;
     else if (age>=35.) view.stage=Stage::Spread;
@@ -97,7 +98,6 @@ bool Building::advance(double now) {
     else if (age>=15.) view.radius=6.5f;
     return previous!=view.stage;
 }
-
 void Building::sources(std::vector<fx::Source>& out,double now) const {
     if (!view.burning()) return;
     const bool open=view.stage==Stage::Vented;
@@ -345,6 +345,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
     for (auto& b:buildings_) {
         const bool visible=glm::distance(focus,b.world(b.view.hit))<420.;
         if (b.advance(now_)) {
+            if (b.view.stage==Stage::Rubble) bottleBlasts_.push_back(b.world(b.bottle));
             publish(b);
             if (visible && b.view.stage==Stage::Vented)
                 for (auto& pane:b.vents) if (b.view.affected(pane.centre))

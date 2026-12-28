@@ -90,7 +90,9 @@ Fire can jump between trees. In summer, watch for embers creeping along
 the ground after the trunks have burnt. Burning rooms light up windows,
 then vent smoke and flames after about a minute. A house may lose its
 roof after two hours of simulation time. A direct explosion can leave
-the foundation and rubble. Damage lasts for the current game session.
+the foundation and rubble. About half the garden sheds store gas bottles
+that can explode after 40–90 seconds of fire. Damage lasts for the current
+game session.
 
 For repeatable captures use seed 42 with `--view fire-before`, `fire-room`,
 `fire-vent`, `fire-collapse` or `fire-rubble`. Use `fire-char` for a house
