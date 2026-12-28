@@ -3,6 +3,7 @@
 #include "gen/building_mix.hpp"
 #include "gen/front_walk.hpp"
 #include "gen/cell.hpp"
+#include "gen/ruins.hpp"
 #include "gen/cottage_sites.hpp"
 #include "gen/hillside.hpp"
 #include "gen/forecourt.hpp"
@@ -318,7 +319,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
 std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod) {
     return generateCell(town::Plan(seed), cell, lod);
 }
-std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
+std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod, const fire::Cell* damage) {
     std::vector<Vertex> v;
     const CityGround city(plan, cell);
     TerrainSurface surface(v, terrainQuads(lod), grid::kCellSize);
@@ -346,11 +347,11 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addRuralFences(m, plan, cell, lod);
     if (plan.showcase() == town::Showcase::None) addCellFences(m, plan, cell, lod);
     addSigns(m, plan, cell, lod);
-    addCellBuildings(v, plan, cell, lod, false, false, &surface);
+    addCellBuildings(v, plan, cell, lod, false, false, &surface, damage);
     return v;
 }
 void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod,
-                      bool simplified, bool skylineOnly, const TerrainSurface* surface) {
+                      bool simplified, bool skylineOnly, const TerrainSurface* surface, const fire::Cell* damage) {
     MeshBuilder m(v);
     auto placements = planCell(plan, cell);
     const std::size_t towers = std::count_if(placements.begin(), placements.end(),
@@ -367,7 +368,10 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
     }
     for (const Placement& p : placements) {
         const std::size_t first = v.size();
-        if (p.fuel) drawForecourt(m, p, lod);
+        const auto* burn=damage ? damage->find(p.seed) : nullptr;
+        const bool ruin=burn && burn->ruined();
+        if (ruin) drawRuin(m,p,*burn,lod);
+        else if (p.fuel) drawForecourt(m, p, lod);
         else {
             auto building = p.model();
             if (simplified) addDistantBuilding(m, p, building);
@@ -380,19 +384,14 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
                 generateBuilding(m, building, lod);
             }
             foundation(m, p, building, lod, simplified, foundationBottom(p,surface)-p.base);
+            if (burn) burnFacade(v,first,*burn);
         }
         const std::size_t end = v.size();
-        if (lod < 2 && !simplified) { drawApproach(m,p); stone::stoop(m,p); }
-        if (p.patio.present() && !simplified) drawPatio(m,p,lod);
-        if (lod<2 && p.gatehouse() && !simplified) drawGatehouse(m,gatehouseBase(plan,cell,p),lod);
+        if (!ruin && lod < 2 && !simplified) { drawApproach(m,p); stone::stoop(m,p); }
+        if (!ruin && p.patio.present() && !simplified) drawPatio(m,p,lod);
+        if (!ruin && lod<2 && p.gatehouse() && !simplified) drawGatehouse(m,gatehouseBase(plan,cell,p),lod);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;
-        const glm::vec2 f = p.forward, r(f.y, -f.x);
-        for (std::size_t i = first; i < v.size(); ++i) {
-            const glm::vec3 q = v[i].pos, n = v[i].normal;
-            const glm::vec2 xz = p.centre + r * q.x + f * q.z;
-            v[i].pos = {xz.x, q.y, xz.y};
-            v[i].normal = {r.x * n.x + f.x * n.z, n.y, r.y * n.x + f.y * n.z};
-        }
+        placeBuilding(v,first,p);
     }
 }
 }

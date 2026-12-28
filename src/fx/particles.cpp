@@ -10,6 +10,7 @@ void Particles::spawn(const Source& s, Kind k) {
     Particle p;
     p.kind = k;
     const glm::vec3 jitter(rng_.uniform(-1.0f, 1.0f), rng_.uniform(-1.0f, 1.0f), rng_.uniform(-1.0f, 1.0f));
+    p.phase=31.f*jitter.x+13.f*jitter.z;
     p.pos = s.at + glm::dvec3(jitter * 0.25f);
     if (k == Kind::Smoke) {
         p.vel = s.vel * 0.5f + glm::vec3(jitter.x * 0.4f, 1.6f + 0.6f * rng_.uniform(0.0f, 1.0f), jitter.z * 0.4f);
@@ -34,6 +35,7 @@ void Particles::burst(glm::dvec3 at) {
         d = glm::normalize(d + glm::vec3(0.0f, 0.3f, 0.0f));
         Particle p;
         p.kind = k;
+        p.phase = 31.f*d.x+13.f*d.z;
         p.pos = at + glm::dvec3(d * 0.6f);
         p.vel = d * speed * rng_.uniform(0.5f, 1.0f) + glm::vec3(0.0f, up, 0.0f);
         p.size = size * rng_.uniform(0.7f, 1.2f);

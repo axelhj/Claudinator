@@ -1,11 +1,24 @@
 #include "world.hpp"
 
 #include "gen/airfield.hpp"
+#include "gen/ruins.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "terrain_lod.hpp"
 
 #include <cstdio>
+
+CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::Snapshot damage) {
+    auto vertices=gen::generateCell(plan,cell,lod,damage.get());
+    gen::Instances plants;
+    if (plan.showcase()==town::Showcase::None || plan.showcase()==town::Showcase::Farms ||
+        plan.showcase()==town::Showcase::Dirt) plants=gen::plantCell(plan,cell,lod);
+    if (damage) gen::burntTrees(vertices,plants,*damage,lod);
+    CellMesh mesh{cell,lod,pack::indexedCell(vertices),std::move(plants)};
+    mesh.terrainError=terrain::projectedErrorOfCell(plan.island(),cell);
+    mesh.damage=std::move(damage);
+    return mesh;
+}
 
 namespace {
 
@@ -18,11 +31,7 @@ public:
     bool urban(glm::dvec2 at) const override { return plan_.metro().tile(town::layoutAt(at)) != nullptr; }
 
     CellMesh makeCell(grid::CellCoord cell, int lod) const override {
-        CellMesh mesh{cell, lod, pack::indexedCell(gen::generateCell(plan_, cell, lod)), {}};
-        if (plan_.showcase() == town::Showcase::None || plan_.showcase() == town::Showcase::Farms ||
-            plan_.showcase() == town::Showcase::Dirt) mesh.plants = gen::plantCell(plan_, cell, lod);
-        mesh.terrainError = terrain::projectedErrorOfCell(plan_.island(), cell);
-        return mesh;
+        return damagedCell(plan_,cell,lod,{});
     }
 
     FarMesh makeFar(const world::FarTile& tile) const override {

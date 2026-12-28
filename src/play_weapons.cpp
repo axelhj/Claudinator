@@ -77,6 +77,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
     glm::vec3 point;
     const bool any = world_.castRay(from, dir, spec.range, id, point);
     const float range = any ? glm::distance(from, point) : spec.range;
+    if (flame && central) fires_.flame(from,from+dir*range);
     if (flame && central && range > 0.6f) particles_.flameJet(glm::dvec3(from + dir * 0.6f), dir, range - 0.6f);
     if (!flame && !spec.melee()) {
         const auto tyre = planes_.wheelOnRay(from, dir, range);
@@ -98,6 +99,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
 }
 
 void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame) {
+    if (flame) igniteNear(point,.82f);
     if (interior_ && !flame && !spec.melee() &&
         std::find(interior_->bodies.begin(),interior_->bodies.end(),id) != interior_->bodies.end() &&
         interior_->plan.breakWindow(glm::dvec3(point))) {
@@ -143,6 +145,7 @@ void Play::bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapo
 }
 
 void Play::rocketBurst(glm::vec3 at) {
+    igniteNear(at,5.5f,true);
     particles_.burst(glm::dvec3(at));
     blasts_.push_back(at);
     if (crowd_) crowd_->blast(at, kBlastReach);

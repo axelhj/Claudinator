@@ -7,6 +7,7 @@
                                                                                              
                                                                  
 #pragma once
+#include "damage.hpp"
 
 #include "gen/cell.hpp"
 #include "gen/far_terrain.hpp"
@@ -61,11 +62,14 @@ struct CellMesh {
     gen::Instances plants;                              
     bool replacesFar = false;
     float terrainError = 0.0f;
+    fire::Snapshot damage{};
     std::size_t bytes() const { return mesh.bytes() + plants.bytes(); }
 };
 
                                                                             
                                                              
+CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::Snapshot damage);
+
 class WorldContent {
 public:
     virtual ~WorldContent() = default;
@@ -111,6 +115,7 @@ public:
     bool startupReady() const { return startupReady_; }
                                                                                           
     bool idle() const { return idle_; }
+    void applyDamage(std::vector<fire::Snapshot> updates);
     int residentLod(grid::CellCoord c) const;
     const Stats& stats() const { return stats_; }
     const town::Plan& plan() const { return source_->plan(); }
@@ -122,7 +127,10 @@ private:
         int resident = world::kNone, target = world::kNone, requested = world::kNone;
         std::size_t bytes = 0;
         float terrainError = 0.0f;
+        bool dirty = false;
     };
+    std::unordered_map<std::uint64_t,fire::Snapshot> damage_;
+    fire::Snapshot damage(grid::CellCoord c) const;
     void request(State& s, int lod);
     void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double aboveGround, bool stage,
                    std::size_t budget, const CellCoverage& covered, double drawDistanceScale);

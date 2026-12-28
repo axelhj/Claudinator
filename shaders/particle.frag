@@ -19,11 +19,15 @@ float viewDistance(float depth) {
 }
 
 void main() {
-    if (vInfo.x > 3.5) {
-        float r2 = dot(vUv,vUv);
+    bool rising = vInfo.x == 1.;
+    if (vInfo.x > 3.5 || rising) {
+        vec2 uv=vUv;
+        if (rising) uv.x=uv.x*(1.15+.37*uv.y)+.16*sin(vInfo.w+uv.y*4.-vInfo.y*6.);
+        float r2 = dot(uv,uv);
         if (r2 >= 1.0) discard;
         float age = vInfo.y;
         vec2 flow = vUv * 2.25 + vec2(vInfo.w + age, -2.7 * age);
+        if (rising) flow.y-=vInfo.y*2.7;
         float curl = periodicNoise(flow,ivec2(64),17);
         float detail = periodicNoise(flow * 2.6 + vec2(curl,age*3.0),ivec2(64),23);
         float field = 0.72 - r2 + .76 * (curl - .5) + .38 * (detail - .5);
@@ -35,8 +39,10 @@ void main() {
         float density = lengthInside / vRadius * smoothstep(.05,.4,field)
                       * (1.0-smoothstep(.25,1.0,age)) * smoothstep(.25,.95,here);
         float heat = clamp(vInfo.z + .42 * (detail-.5) - .55*age - .45*r2,0.0,1.0);
+        if (rising) heat = clamp(heat+.07-.17*uv.y,0.,1.);
         vec3 fire = mix(vec3(.65,.025,.002),vec3(3.2,.43,.018),smoothstep(.0,.54,heat));
         fire = mix(fire,vec3(6.8,4.6,1.45),smoothstep(.46,1.0,heat));
+        if (rising) density*=.78*smoothstep(0.,.1,age);
         float alpha = 1.0 - exp(-.48*density);
         fragColor = vec4(fire*alpha,alpha);
         return;
@@ -66,13 +72,6 @@ void main() {
     float here = viewDistance(gl_FragCoord.z);
     float soft = clamp((scene - here) / 0.5, 0.0, 1.0) * clamp((here - 0.5) / 2.5, 0.0, 1.0);                     
     float fade = vInfo.y;
-    if (vInfo.x > 0.5) {                                                                  
-        float heat = vInfo.z * (1.0 - fade) * (1.0 - 0.6 * r2);
-        vec3 c = mix(vec3(1.0, 0.25, 0.04), vec3(1.0, 0.75, 0.35), heat) * (6.0 * heat + 1.0);
-        float a = puff * soft * smoothstep(0.0, 0.1, fade) * (1.0 - fade) * 0.6;
-        fragColor = vec4(c * a, 0.0);
-        return;
-    }
     vec3 toEye = normalize(uEye - vWorldPos);
     vec3 n = normalize(uRight * vUv.x + uUp * vUv.y + toEye * sqrt(max(1.0 - r2, 0.0)));
     vec3 albedo = vec3(0.025 + 0.4 * vInfo.z * vInfo.z);                       

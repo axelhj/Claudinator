@@ -15,6 +15,7 @@ const uint kClothMaterial = 22u, kPlaidMaterial = 24u;
 const uint kHairStrand = 1u << 30;
 const float kLampGlow = 2.5;
 #include "clouds.glsl"
+#include "fire_window.glsl"
 layout(location = 0) in vec3 vWorldPos;
 layout(location = 1) in vec3 vNormal;
 layout(location = 2) in vec2 vUv;
@@ -220,7 +221,6 @@ void shadeMain() {
     if (!gl_FrontFacing && vMaterial != kLeavesMaterial) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);
     if (impostor) {
-
         vec3 colour = vColor * impostorAlbedo.rgb * mix(1.0, cloud, 0.50);
         if (uWeather.x > .001) colour = frostedCrown(colour, impostorAlbedo.rgb);
         colour *= crownLight(vWindowId,vUv,geomN,v);
@@ -385,7 +385,7 @@ void shadeMain() {
                 occlusion * coatF * textureLod(uEnvMap, r, kCoat * kEnvMaxLod).rgb;
     }
     vec3 glow = emissive * (1.0 - envF) * (1.0 + uDaylight.z);
-    if (vMaterial == kLampMaterial) glow += vColor * (kLampGlow * uDaylight.z);
+    if (vMaterial == kLampMaterial) glow += vColor * (vWindowId == 0x46495245u ? fireLight(vUv,vWorldPos,uCloudTime) : kLampGlow * uDaylight.z);
     vec3 fogRay = vWorldPos - uCameraPos;
     if (road) color *= roadCloudShadow(cloud, fogRay.xz);
     float fog = fogAmount(uCameraPos, vWorldPos);

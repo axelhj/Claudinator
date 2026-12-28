@@ -12,6 +12,7 @@
                                                                                             
                  
 #pragma once
+#include "fire.hpp"
 
 #include "anim/animator.hpp"
 #include "boarding.hpp"
@@ -72,6 +73,8 @@ public:
     bool spawnAtStation(int station);
     bool atTicketMachine() const;
     bool toggleInterior();
+    fire::Scene& fires() { return fires_; }
+    void stageFire(double elapsed,glm::dvec3 focus);
     const gen::InteriorPlan* interior() const { return interior_ ? &interior_->plan : nullptr; }
     bool insideBuilding() const;
     const gen::InteriorPlan* lobby(glm::dvec3 eye, float dt, float& visibility);
@@ -219,6 +222,7 @@ private:
         std::vector<JPH::BodyID> bodies;
         std::vector<std::vector<JPH::BodyID>> buildingBodies;
         std::vector<gen::Placement> buildings;
+        std::vector<std::vector<JPH::BodyID>> extras{};
     };
     struct ActiveInterior {
         gen::InteriorPlan plan;
@@ -228,6 +232,13 @@ private:
         int floor = 0;
         std::optional<WindowJump> jump{};
     };
+    fire::Scene fires_;
+    double nextHeat_=0;
+    void applyRuins(Cell& cell);
+    void loadCombustibles(Cell& cell,gen::CellColliders& colliders);
+    std::uint64_t fireRevision_=0;
+    void updateFires(std::vector<fx::Source>& sources, float dt);
+    void igniteNear(glm::dvec3 point, float radius, bool blast = false);
     void closeInterior();
     void rebuildInterior(int floor);
     bool openInterior(glm::vec2 input);

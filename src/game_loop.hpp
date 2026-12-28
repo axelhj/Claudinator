@@ -118,7 +118,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     for (long frame = 0; running && frame != opt.frames; frame += sceneVisible) {
         const auto workStarted = std::chrono::steady_clock::now();
         World& world = game->world;
-        Play& play = game->play;
+        Play& play = game->play; play.fires().summer=opt.treeLook.season==gen::TreeSeason::Summer;
         glm::vec2 mouseDelta{0.0f};
         std::optional<TicketDestination> destination;
         SDL_Event event;

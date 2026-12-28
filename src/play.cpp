@@ -77,6 +77,7 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
             it->second.bodies = world_.addStatic(c, &it->second.buildingBodies);
             it->second.buildings = std::move(c.buildings);
             it->second.loaded = true;
+            loadCombustibles(it->second,c);
             cars_.addCell(c);
             fences_.add(c.cell, c.panels);
             bushes_.add(c.cell, c.bushes);
@@ -103,6 +104,7 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
         if (debug && player_ && std::max(std::abs(c.x - home.x), std::abs(c.z - home.z)) <= kColliderRing) return false;
         workers_.cancel(entry.first);
         if (interior_ && interior_->cell == c) closeInterior();
+        fires_.unload(c);
         world_.remove(entry.second.bodies);
         cars_.dropCell(c);
         fences_.remove(c);
@@ -221,6 +223,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         if (const auto crash = planes_.takeCrash()) {                                              
             focus = glm::vec3(*crash);
             hurtPlayer(1.0f);
+            igniteNear(*crash,6.f,true);
             particles_.burst(*crash);
             blasts_.push_back(*crash);
         }
@@ -231,7 +234,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         traffic_.fires(fires);
         planes_.fires(fires);
         if (crowd_) crowd_->fires(fires);
-        updateFireDamage(fires, dt); particles_.update(fires, kWind, dt);
+        updateFires(fires,dt);
         explosions();
         updateBoarding(dt);
         updateDoll(dt);

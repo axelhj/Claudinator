@@ -1,0 +1,77 @@
+#pragma once
+
+#include "damage.hpp"
+#include "fx/particles.hpp"
+#include "gen/interior.hpp"
+
+#include <unordered_map>
+
+namespace fire {
+
+struct Pane {
+    glm::vec3 centre, normal;
+    float size=0;
+};
+
+struct Building {
+    grid::CellCoord cell;
+    glm::dvec3 origin;
+    glm::vec2 front;
+    Structure view;
+    std::vector<Pane> vents;
+    double start=0.;
+    float extent=0, nextFloor=0;
+    bool catches=false, falls=false;
+
+    glm::dvec3 world(glm::vec3 q) const;
+    bool advance(double now);
+    void sources(std::vector<fx::Source>& out, double now) const;
+};
+
+Building ignite(const gen::Placement& p, grid::CellCoord cell, glm::dvec3 at, double now);
+
+struct Tree {
+    grid::CellCoord cell;
+    Trunk trunk;
+    glm::dvec3 at() const;
+};
+
+struct Ember {
+    Tree tree;
+    double start;
+    unsigned next=0;
+};
+
+class Scene {
+public:
+    bool summer=true;
+    std::uint64_t revision() const { return revision_; }
+    double seconds() const { return now_; }
+    const Structure* state(grid::CellCoord c,std::uint64_t seed) const;
+    const Cell* changes(grid::CellCoord c) const;
+    void light(const gen::Placement& house,grid::CellCoord c,glm::dvec3 at,bool explosive=false);
+    void light(const Tree& tree);
+    void load(grid::CellCoord c,std::vector<Trunk> trees);
+    void unload(grid::CellCoord c);
+    void heat(glm::dvec3 at, double radius);
+    void flame(glm::dvec3 start,glm::dvec3 end,double reach=.8);
+    void update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vector<fx::Source>& out);
+    std::vector<Snapshot> takeUpdates();
+    const auto& active() const { return buildings_; }
+    const auto& embers() const { return embers_; }
+    bool shatter(gen::InteriorPlan& plan,grid::CellCoord cell) const;
+private:
+    struct Grove { std::vector<Trunk> roots; bool loaded=true; };
+    std::uint64_t revision_=0;
+    double now_=0.;
+    std::unordered_map<std::uint64_t,Grove> groves_;
+    std::unordered_map<std::uint64_t,Cell> changes_;
+    std::vector<Building> buildings_;
+    std::vector<Ember> embers_;
+    std::vector<std::uint64_t> dirty_;
+    Cell& edit(grid::CellCoord cell);
+    void publish(const Building& fire);
+    void spread(const Ember& e,double radius,bool creep);
+};
+
+}

@@ -113,12 +113,30 @@ int World::residentLod(grid::CellCoord c) const {
     return it == cells_.end() ? kNone : it->second.resident;
 }
 
+fire::Snapshot World::damage(grid::CellCoord c) const {
+    const auto it=damage_.find(key(c));
+    return it==damage_.end() ? nullptr : it->second;
+}
+
+void World::applyDamage(std::vector<fire::Snapshot> updates) {
+    for (auto& snapshot:updates) {
+        const auto id=key(snapshot->coord);
+        damage_[id]=std::move(snapshot);
+        const auto it=cells_.find(id);
+        if (it==cells_.end()) continue;
+        auto& s=it->second;
+        if (s.requested!=kNone) workers_.cancel(id);
+        s.requested=kNone;
+        s.dirty=true;
+    }
+}
+
 void World::request(State& s, int lod) {
     if (s.requested != kNone) workers_.cancel(key(s.cell));
     s.requested = lod;
     const grid::CellCoord c = s.cell;
-    workers_.submit(key(c), cellCentre(c), [this, c, lod] {
-        CellMesh m = source_->makeCell(c, lod);
+    workers_.submit(key(c), cellCentre(c), [this, c, lod, state=damage(c)] {
+        CellMesh m = state ? damagedCell(source_->plan(),c,lod,state) : source_->makeCell(c, lod);
         std::lock_guard lock(doneMutex_);
         done_.push_back(std::move(m));
     });
@@ -198,10 +216,10 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         }
                                                                                                  
         const int next = s.target;
-        if (s.target == s.resident && s.requested != kNone) {
+        if (!s.dirty && s.target == s.resident && s.requested != kNone) {
             workers_.cancel(key(s.cell));                                      
             s.requested = kNone;
-        } else if ((!stage || neededAtStartup(s)) && s.target != s.resident && next != s.requested) {
+        } else if ((!stage || neededAtStartup(s)) && (s.dirty || s.target != s.resident) && next != s.requested) {
             if (coarseFirst && next == 2 && s.target == 2)
                 outer.emplace_back(priority(s.cell), &s);
             else request(s, next);
@@ -221,7 +239,8 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
                                                                                    
     std::erase_if(ready_, [this](const CellMesh& m) {
         const auto it = cells_.find(key(m.cell));
-        return it == cells_.end() || it->second.requested != m.lod || it->second.resident == m.lod;
+        return it == cells_.end() || it->second.requested != m.lod || damage(m.cell)!=m.damage ||
+               (!it->second.dirty && it->second.resident == m.lod);
     });
     std::sort(ready_.begin(), ready_.end(), [&](const CellMesh& a, const CellMesh& b) {
         const auto before = priority(a.cell), after = priority(b.cell);
@@ -236,6 +255,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         if (n > 0 && bytes + b > uploadBudget) break;
         bytes += b;
         m.replacesFar = !stage && s.resident == kNone && farCovers(m.cell);
+        s.dirty=false;
         s.resident = m.lod;
         s.requested = kNone;
         s.bytes = b;
@@ -259,8 +279,8 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
             stats_.bytes += s.bytes;
         }
         if (s.requested != kNone) ++stats_.pending;
-        settled = settled && s.resident == s.target && s.requested == kNone;
-        if (stage && neededAtStartup(s)) startupReady_ = startupReady_ && s.resident == s.target;
+        settled = settled && !s.dirty && s.resident == s.target && s.requested == kNone;
+        if (stage && neededAtStartup(s)) startupReady_ = startupReady_ && !s.dirty && s.resident == s.target;
     }
     idle_ = settled;
     if (!stage) startupReady_ = idle_;

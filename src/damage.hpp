@@ -1,0 +1,52 @@
+#pragma once
+
+#include "grid.hpp"
+
+#include <glm/glm.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace fire {
+
+enum class Stage : std::uint8_t { Ignition, Room, Spread, Vented, Scorched, Collapsed, Rubble };
+
+struct Structure {
+    std::uint64_t seed{};
+    Stage stage=Stage::Ignition;
+    glm::vec3 hit{}; // local to the building
+    float bottom=0, top=0, radius=0;
+    int floors=1;
+    bool house=false;
+    std::vector<glm::vec3> broken{};
+    bool ruined() const { return stage==Stage::Collapsed || stage==Stage::Rubble; }
+    bool burning() const { return stage<=Stage::Vented; }
+    bool affected(glm::vec3 local) const {
+        return local.y>=bottom-.04f && local.y<=top+.04f &&
+               glm::distance(glm::vec2(local.x,local.z),glm::vec2(hit.x,hit.z))<=radius;
+    }
+};
+
+struct Trunk {
+    glm::vec3 base;
+    float radius, height;
+    float crown=0, top=0; // Dense foliage radius and tip above root.
+    float tip() const { return top>0.f ? top : height*2.65f; }
+};
+
+// Immutable per-cell changes travel with each asynchronous mesh request.
+// Positions are relative to the owning cell, including trees along its edge.
+struct Cell {
+    grid::CellCoord coord{};
+    std::vector<Structure> buildings;
+    std::vector<Trunk> trees;
+    const Structure* find(std::uint64_t seed) const {
+        for (const auto& b:buildings) if (b.seed==seed) return &b;
+        return nullptr;
+    }
+};
+using Snapshot=std::shared_ptr<const Cell>;
+
+}

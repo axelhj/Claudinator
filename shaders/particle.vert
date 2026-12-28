@@ -21,6 +21,9 @@ void main() {
                                                                        
     float t = vInfo.w + vInfo.y * 0.8;
     vec2 c = mat2(cos(t), sin(t), -sin(t), cos(t)) * vUv;
+    // Buoyant tongues stretch up from the sill. Keep their noise moving
+    // inside the plume instead of spinning the entire billboard.
+    if (vInfo.x==1.) c=vec2(vUv.x*.95,vUv.y*1.72);
     vWorldPos = a.xyz + (uRight * c.x + uUp * c.y) * (0.5 * a.w);
     gl_Position = uViewProj * vec4(vWorldPos, 1.0);
 }

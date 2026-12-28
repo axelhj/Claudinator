@@ -49,6 +49,7 @@ bool Play::openInterior(glm::vec2 input) {
             const auto& c = entry->second;
             const glm::dvec2 o = grid::cellOrigin(coord);
             for (std::size_t k = 0; k < c.buildings.size(); ++k) {
+                if (c.buildingBodies[k].empty()) continue;
                 const auto& b = c.buildings[k];
                 const bool roof = feet.y > b.base + 2.0;
                 if (!roof && walking && glm::dot(input, b.forward) > -.2f) continue;
@@ -61,6 +62,7 @@ bool Play::openInterior(glm::vec2 input) {
                          : std::abs(forward - b.footprint.max.y) > reach) continue;
                 auto p = gen::interiorPlan(b, o);
                 if (!p) continue;
+                fires_.shatter(*p,coord);
                 if (roof) {
                     // Open the stairwell before a player arriving from above
                     // reaches its doorway. The outside collider caps the stairs.
@@ -180,6 +182,8 @@ const gen::InteriorPlan* Play::lobby(glm::dvec3 eye, float dt, float& visibility
         const auto o = grid::cellOrigin({x,z});
         for (const auto& b : it->second.buildings) {
             if (b.type != gen::BuildingType::HighRise) continue;
+            const auto* damage=fires_.state({x,z},b.seed);
+            if (damage && damage->affected({damage->hit.x,1.5f,damage->hit.z})) continue;
             const auto centre = o + glm::dvec2(b.centre);
             const glm::vec2 d(glm::dvec2(eye.x, eye.z) - centre);
             const glm::vec2 q(glm::dot(d, glm::vec2(b.forward.y, -b.forward.x)), glm::dot(d, b.forward));

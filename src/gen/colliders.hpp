@@ -7,6 +7,7 @@
                                                                                               
                                 
 #pragma once
+#include "damage.hpp"
 
 #include "gen/fence.hpp"
 #include "gen/plants.hpp"
@@ -39,6 +40,8 @@ struct CellColliders {
     std::vector<std::pair<std::size_t,std::size_t>> towerSections;
     std::vector<Placement> buildings;                                                   
     std::vector<Plant> cars;                       
+    std::vector<fire::Trunk> trees;
+    std::vector<std::pair<std::size_t,std::size_t>> extras;
     std::vector<ColliderPost> posts;            
     std::vector<ColliderPost> bushes;                                  
     std::vector<FencePanel> panels;                                                             

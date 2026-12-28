@@ -1,0 +1,273 @@
+#include "fire.hpp"
+#include "gen/ruins.hpp"
+#include "mesh.hpp"
+#include "play.hpp"
+#include "stream_fixture.hpp"
+
+#include <doctest.h>
+#include <cmath>
+
+namespace {
+gen::Placement placement(gen::BuildingType type,std::uint64_t seed=42) {
+    gen::Placement p;
+    p.type=type;
+    p.seed=seed;
+    p.lot={{-25,-24},{25,24}};
+    p.footprint=gen::footprintOf(p.model());
+    p.centre={40,81};
+    p.forward={.6f,.8f};
+    p.base=12;
+    p.footing=11;
+    return p;
+}
+
+struct Fixture {
+    fire::Scene scene;
+    fx::Particles fx;
+    std::vector<fx::Source> out;
+    void update(double dt,glm::dvec3 focus={}) {
+        out.clear();
+        scene.update(dt,focus,fx,out);
+    }
+};
+}
+
+TEST_CASE("fire: a hit grows from one room, shatters the real panes once, and survives a reload") {
+    const grid::CellCoord cell{-4,13};
+    const auto p=placement(gen::BuildingType::Victorian);
+    auto plan=*gen::interiorPlan(p,grid::cellOrigin(cell));
+    const auto hit=plan.world({0,1.9f,plan.floors.front().bounds.max.y});
+    Fixture f;
+    f.scene.light(p,cell,hit);
+    REQUIRE(f.scene.active().size()==1);
+    auto first=f.scene.takeUpdates();
+    REQUIRE(first.size()==1);
+    CHECK(glm::distance(first.front()->buildings.front().hit,plan.local(hit))<.001f);
+    CHECK(first.front()->buildings.front().stage==fire::Stage::Ignition);
+    f.update(15,hit);
+    CHECK(f.scene.state(cell,p.seed)->stage==fire::Stage::Room);
+    f.update(44.9,hit);
+    CHECK(f.scene.state(cell,p.seed)->stage==fire::Stage::Spread);
+    CHECK_FALSE(f.scene.shatter(plan,cell));
+    CHECK(f.fx.all().empty());
+    f.update(.1,hit);
+    CHECK(f.scene.state(cell,p.seed)->stage==fire::Stage::Vented);
+    CHECK_FALSE(f.fx.all().empty());
+    CHECK(f.scene.shatter(plan,cell));
+    CHECK_FALSE(f.scene.shatter(plan,cell));
+    CHECK(std::any_of(f.out.begin(),f.out.end(),[](auto& source) {
+        return source.smoke>=.95f && source.fire>.7f && glm::length(source.vel)>1.f;
+    }));
+    f.scene.unload(cell);
+    f.scene.load(cell,{});
+    CHECK(f.scene.state(cell,p.seed)->stage==fire::Stage::Vented);
+    CHECK(first.front()->buildings.front().stage==fire::Stage::Ignition);
+    CHECK(f.scene.takeUpdates().size()==1);
+    CHECK(f.scene.takeUpdates().empty());
+}
+
+TEST_CASE("fire: two hour collapse and a three minute charred house are distinct from instant rubble") {
+    bool foundBoth=false,collapsed=false,failed=false;
+    for (unsigned seed=0;seed<36 && !foundBoth;++seed) {
+        Fixture f;
+        const auto p=placement(gen::BuildingType::Victorian,seed);
+        const auto hit=glm::dvec3(40,13,81);
+        f.scene.light(p,{},hit);
+        auto state=[&](){ return *f.scene.state({},p.seed); };
+        const auto fall=f.scene.active().front().falls;
+        const auto catches=f.scene.active().front().catches;
+        f.update(179.99);
+        CHECK(state().burning());
+        f.update(.01);
+        CHECK(state().burning()==catches);
+        if (!catches) {
+            failed=true;
+            CHECK(state().stage==fire::Stage::Scorched);
+            CHECK(f.out.empty());
+            auto plan=*gen::interiorPlan(p,{});
+            CHECK(f.scene.shatter(plan,{}));
+        }
+        f.update(7019.99);
+        CHECK_FALSE(state().ruined());
+        f.update(.02);
+        CHECK(state().ruined()==fall);
+        if (fall) {
+            collapsed=true;
+            CHECK(state().stage==fire::Stage::Collapsed);
+            gen::CellColliders shell;
+            gen::ruinBoxes(shell,p,state());
+            CHECK(shell.boxes.size()>8);
+        } else {
+            f.scene.light(p,{},hit,true);
+            auto view=state();
+            REQUIRE(view.stage==fire::Stage::Rubble);
+            CHECK(f.scene.active().empty());
+            gen::CellColliders base;
+            gen::ruinBoxes(base,p,view);
+            REQUIRE(!base.boxes.empty());
+            for (auto& b:base.boxes) CHECK(b.centre.y+b.half.y<p.base+1.f);
+            std::vector<Vertex> one,many;
+            MeshBuilder a(one),b(many);
+            view.floors=1;
+            gen::drawRuin(a,p,view,0);
+            view.floors=6;
+            gen::drawRuin(b,p,view,0);
+            CHECK(one.size()<many.size());
+        }
+        foundBoth=collapsed && failed;
+    }
+    CHECK(foundBoth);
+}
+
+TEST_CASE("fire: office and industrial ignition remains local to at most two floors") {
+    for (auto type:{gen::BuildingType::HighRise,gen::BuildingType::Office,gen::BuildingType::Warehouse}) {
+        const auto p=placement(type);
+        auto plan=*gen::interiorPlan(p,{});
+        const auto& floor=plan.floors[plan.floors.size()/2];
+        const auto hit=plan.world({floor.bounds.centre().x,floor.base+1.5f,floor.bounds.max.y});
+        Fixture f;
+        f.scene.light(p,{},hit,true);
+        f.update(61.,hit);
+        const auto& view=*f.scene.state({},p.seed);
+        CHECK_FALSE(view.house);
+        CHECK(view.stage==fire::Stage::Vented);
+        CHECK(view.affected(plan.local(hit)));
+        CHECK_FALSE(view.affected(plan.local(hit)+glm::vec3(18,0,0)));
+        int hot=0;
+        for (auto& level:plan.floors)
+            if (view.affected({view.hit.x,level.base+1.5f,view.hit.z})) ++hot;
+        CHECK(hot>0);
+        CHECK(hot<=2);
+        f.update(7200.);
+        CHECK(f.scene.state({},p.seed)->stage==fire::Stage::Scorched);
+    }
+}
+
+TEST_CASE("fire: hot crowns cross a cell seam, summer embers reach three metres and leave solid snags") {
+    for (bool summer:{false,true}) {
+        int direct=0,slow=0;
+        for (unsigned i=1;i<=48;++i) {
+            Fixture f;
+            f.scene.summer=summer;
+            const fire::Trunk tree{{255,2,float(i)},.3f,3};
+            f.scene.load({}, {tree});
+            f.scene.load({1,0}, {{{.92f,2,float(i)},.3f,3}});
+            f.scene.flame({250,6,double(i)},{254.7,6,double(i)});
+            REQUIRE(f.scene.embers().size()==1);
+            f.update(7);
+            direct+=int(f.scene.embers().size()==2);
+            f.update(68);
+            auto cells=f.scene.takeUpdates();
+            REQUIRE(cells.size()==1);
+            REQUIRE(cells[0]->trees.size()==1);
+            gen::Instances instances;
+            instances.data={{tree.base,0,{1,1,1},1},{{255,2,70},0,{1,1,1},1}};
+            instances.groups={{gen::Model::PineA,0,2}};
+            std::vector<Vertex> mesh;
+            gen::burntTrees(mesh,instances,*cells[0],0);
+            REQUIRE(instances.data.size()==1);
+            CHECK(instances.groups.front().count==1);
+            CHECK_FALSE(mesh.empty());
+            f.scene.light({{},tree});
+            CHECK(f.scene.embers().size()<=2);
+            Fixture g;
+            g.scene.summer=summer;
+            g.scene.load({1,0},{{{1.95f,2,float(i)},.3f,3},{{2.05f,2,float(i)},.3f,3}});
+            g.scene.light({{},tree});
+            g.update(179.99);
+            CHECK(g.scene.embers().size()==1);
+            g.update(.01);
+            if (g.scene.embers().size()>1) {
+                ++slow;
+                CHECK(g.scene.embers().back().tree.trunk.base.x<2.f);
+            }
+        }
+        CHECK(direct>=37);
+        if (summer) CHECK(slow>=25);
+        else CHECK(slow==0);
+    }
+}
+
+TEST_CASE("fire: old queued meshes cannot replace fresh damage at the same detail level" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    auto source=std::make_shared<stream_test::Content>(1);
+    World world(source,2,false);
+    const glm::dvec2 at(128.);
+    auto placements=gen::planCell(plan,{});
+    REQUIRE(!placements.empty());
+    stream_test::until([&]{
+        world.update(at,1<<22);
+        return world.idle();
+    });
+    const auto resident=world.residentLod({});
+    Fixture f;
+    f.scene.light(placements.front(),{},glm::dvec3(128,4,128));
+    world.applyDamage(f.scene.takeUpdates());
+    world.update(at,0);
+    f.update(62.);
+    auto latest=f.scene.takeUpdates();
+    REQUIRE(!latest.empty());
+    world.applyDamage(latest);
+    int swaps=0;
+    stream_test::until([&]{
+        for (auto& m:world.update(at,1<<22).uploads) if (m.cell==grid::CellCoord{}) {
+            CHECK(m.damage==latest[0]);
+            CHECK(m.lod==resident);
+            ++swaps;
+        }
+        return world.idle();
+    });
+    CHECK(swaps==1);
+}
+
+TEST_CASE("fire: a home loses its roof collider on detonation and stays destroyed after streaming" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    for (const auto& plot:plan.plots()) {
+        if (plot.zone!=grid::Zone::Residential) continue;
+        const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+        for (const auto& b:gen::planCell(plan,cell)) {
+            if (b.type!=gen::BuildingType::Victorian) continue;
+            const auto context=gen::interiorPlan(b,grid::cellOrigin(cell));
+            if (!context) continue;
+            const auto front=context->world(context->door+glm::vec3(0,0,1.25f));
+            const auto mid=context->floors.front().bounds.centre();
+            const auto centre=context->world({mid.x,0.f,mid.y});
+            Play play(plan,nullptr);
+            Camera camera;
+            auto advance=[&](){ play.update({},{},1.f/60.f,camera); };
+            auto move=[&](glm::dvec2 at){
+                play.spawn(at,0);
+                advance();
+                stream_test::until([&] { advance(); return play.settled(); });
+            };
+            const auto height=[&]{
+                return play.world().groundBelow(centre.x,centre.z,b.base+25.f,b.base-1.f)-b.base;
+            };
+            move({front.x,front.z});
+            CHECK(height()>2.f);
+            play.fires().light(b,cell,centre,true);
+            advance();
+            CHECK(height()==doctest::Approx(.09f).epsilon(.02));
+            move({front.x+1800.,front.z});
+            move({front.x,front.z});
+            CHECK(height()==doctest::Approx(.09f).epsilon(.02));
+            return;
+        }
+    }
+    FAIL("No residential building in reference plan");
+}
+
+TEST_CASE("fire: a gap of two metres between crowns can carry fire but a cliff blocks it") {
+    int lit=0;
+    for (int i=0;i<40;++i) {
+        Fixture f;
+        f.scene.load({},{{{18,3,float(i)},.4f,4,3,11},{{10,24,float(i)},.4f,4,3,11}});
+        f.scene.light({{},{{10,3,float(i)},.4f,4,3,11}});
+        f.update(8.);
+        for (auto& fire:f.scene.embers()) {
+            CHECK(fire.tree.trunk.base.y==3.f);
+            if (fire.tree.trunk.base.x==18.f) ++lit;
+        }
+    }
+    CHECK(lit>=32);
+}

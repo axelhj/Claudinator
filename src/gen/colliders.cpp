@@ -151,20 +151,24 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     for (const Placement& p : buildings) {
         const std::vector<ColliderBox> b = buildingBoxes(p);
         c.boxes.push_back(b[0]);
-        if (p.type == BuildingType::HighRise)
-            for (std::size_t i = 1; i < b.size(); ++i)
-                c.towerSections.emplace_back(c.boxes.size()-1,buildings.size()+porches.size()+i-1);
+        for (std::size_t i = 1; i < b.size(); ++i)
+            (p.type == BuildingType::HighRise ? c.towerSections : c.extras).emplace_back(c.boxes.size()-1,buildings.size()+porches.size()+i-1);
         porches.insert(porches.end(), b.begin() + 1, b.end());
     }
     c.boxes.insert(c.boxes.end(), porches.begin(), porches.end());
     for (const auto& p : buildings)
         for (int i = 0; i < p.entry.count; ++i) {
             const auto b = p.entry.step(i);
+            c.extras.emplace_back(&p-buildings.data(),c.boxes.size());
             c.boxes.push_back(placeBox(p,b.min,b.max));
         }
     for (const auto& p : buildings) if (p.patio.present())
-        for (const auto& b : patioBoxes(p)) c.boxes.push_back(placeBox(p,b.min,b.max));
+        for (const auto& b : patioBoxes(p)) {
+            c.extras.emplace_back(&p-buildings.data(),c.boxes.size());
+            c.boxes.push_back(placeBox(p,b.min,b.max));
+        }
     for (const auto& p : buildings) if (p.gatehouse()) {
+        c.extras.emplace_back(&p-buildings.data(),c.boxes.size());
         auto base=gatehouseBase(plan,cell,p);
         base.y-=p.base;
         c.boxes.push_back(placeBox(p,base-glm::vec3(1.2f,.45f,1.35f),base+glm::vec3(1.2f,2.77f,1.35f)));
@@ -218,8 +222,12 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
             }
         float radius = 0.0f, height = 0.0f;
         if (!plantPost(g.model, radius, height)) continue;
+        const bool tree=hasImpostor(g.model);
+        const float crown=tree ? .52f*crownRadius(g.model) : 0.f;
+        const float top=tree ? 1.f/matureScale(g.model,1.f) : 0.f;
         for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
             const Instance& in = plants.data[i];
+            if (tree) c.trees.push_back({in.pos,radius*in.scale,height*in.scale,crown*in.scale,top*in.scale});
             (softPlant(g.model) ? c.bushes : c.posts).push_back({in.pos, radius * in.scale, height * in.scale});
         }
     }
