@@ -11,6 +11,10 @@
 #include "shop_windows.hpp"
 #include "entrance_details.hpp"
 
+TEST_CASE("recessed storefront thresholds cover the pavement and reach the frame") {
+    checkStorefrontThreshold();
+}
+
 TEST_CASE("lantern spill follows nearby house surfaces without touching other materials or buildings") {
     checkPorchProjection();
 }

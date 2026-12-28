@@ -98,6 +98,11 @@ void frameAndBars(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const Windo
         }
         case WindowKind::Storefront: {
             rectFrame(m, f, o, fw, zb, zf);
+            // At street level the bottom reveal lies exactly in the pavement.
+            // Cap the recess with a low metal threshold to prevent flickering.
+            if (s.sill == 0.f && zf < 0.f)
+                m.block(f, {o.min, {o.max.x, o.min.y + .014f}}, zf - .002f, .006f,
+                        kFront | kTop | kLeft | kRight);
             const float transom = std::min(o.min.y + 2.4f, o.max.y - 0.4f);
             m.block(f, {{in.min.x, transom - fw * 0.5f}, {in.max.x, transom + fw * 0.5f}}, zb, zf);
             const Repeat r = repeatAlong(in.w(), 1.6f);

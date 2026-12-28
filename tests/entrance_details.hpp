@@ -74,3 +74,21 @@ inline void checkPorchProjection() {
         }
     }
 }
+
+inline void checkStorefrontThreshold() {
+    const auto spec = gen::defaultWindow(gen::WindowKind::Storefront);
+    for (int lod : {0, 1}) {
+        std::vector<Vertex> vertices;
+        MeshBuilder m(vertices);
+        gen::addWindowModule(m, Frame{}, {{0, 0}, {3, 4}}, spec, {Material::Brick}, 1, lod);
+        bool lip = false, inset = false;
+        for (const auto& v : vertices) {
+            if (v.material != unsigned(Material::Aluminum) || v.normal.y < .99f ||
+                v.pos.y <= .001f || v.pos.y >= .025f) continue;
+            lip |= v.pos.z >= 0.f;
+            inset |= v.pos.z < -.05f;
+        }
+        CHECK(lip == (lod == 0));
+        CHECK(inset == (lod == 0));
+    }
+}
