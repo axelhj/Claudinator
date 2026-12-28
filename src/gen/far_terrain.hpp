@@ -25,6 +25,7 @@ struct FarTile {
                                                                                   
                                                                                              
 using Ruins = std::unordered_map<std::uint64_t,fire::Snapshot>;
+int farTerrainQuads(const terrain::Island& land, const FarTile& tile);
 std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const Ruins* ruins=nullptr);
                                                                                          
 std::optional<glm::vec3> farCropTint(const town::Plan& plan, glm::dvec2 p);

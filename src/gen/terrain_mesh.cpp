@@ -51,16 +51,16 @@ static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int l
     // Keep pitch changes to a factor of two on steep ground. The outer
     // cell then matches the 16 m massif mesh instead of coarsening on approach.
     if (lod >= 0 && lod <= 2) {
-        const double centre = island.ground(origin + size * .5);
-        if (centre >= 160.) {
-            double low = centre, high = centre;
-            for (int j : {0, 1}) for (int i : {0, 1}) {
-                const double y = island.ground(origin + glm::dvec2(i, j) * size);
-                low = std::min(low, y);
-                high = std::max(high, y);
-            }
-            if (high - low >= 40.) return 64 >> lod;
-        }
+        double low = island.ground(mid), high = low;
+        const auto probe = [&](double x, double z) {
+            const double y = island.ground(origin + glm::dvec2(x, z) * size);
+            low = std::min(low, y);
+            high = std::max(high, y);
+        };
+        for (int j : {0, 1}) for (int i : {0, 1}) probe(i, j);
+        if (high > 70. && (high < 145. || high - low < 35.))
+            for (int k : {0, 1}) { probe(.5, k); probe(k, .5); }
+        if (high >= 145. && high - low >= 35.) return 64 >> lod;
     }
     return terrainQuads(lod);
 }
@@ -105,8 +105,9 @@ GroundGrid::GroundGrid(const terrain::Island& island, glm::dvec2 origin, double 
 
 void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,
                      int n, float skirtDown, double fineStep, const CityGround* city, bool stitchCells,
-                     TerrainSurface* surface, int edgeStride, bool mountain) {
+                     TerrainSurface* surface, int edgeStride, bool mountain, double farEdgePitch) {
     const double step = size / n;
+    if (farEdgePitch > 0.) edgeStride = std::max(1, int(farEdgePitch / step));
     if (surface) {
         surface->n = n;
         surface->step = step;
@@ -159,7 +160,8 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
 
                                                                                   
                                                                                 
-    const int parts = stitchCells ? std::max(1, int(step / kTerrainEdgePitch)) : 1;
+    const double pitch = stitchCells ? kTerrainEdgePitch : farEdgePitch;
+    const int parts = pitch > 0. ? std::max(1, int(step / pitch)) : 1;
     const int stride = stitchCells ? int(grid::kCellSize / step) : n;
     const int samples = n * parts + 1;
     std::array<std::vector<float>, 2> edgeHeights;
@@ -170,7 +172,7 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
             for (int line = 0; line <= n / stride; ++line)
                 for (int k = 1; k < samples; ++k) {
                     if (k % parts == 0) continue;
-                    const double along = k * kTerrainEdgePitch, across = line * grid::kCellSize;
+                    const double along = k * pitch, across = line * stride * step;
                     const glm::dvec2 p = origin + (axis == 0 ? glm::dvec2(across, along) : glm::dvec2(along, across));
                     heights[std::size_t(line * samples + k)] = float(island.ground(p));
                 }
@@ -186,8 +188,8 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
         if (k == count) return b;
         Vertex v = mixVertex(a, b, float(k) / float(count));
         const int axis = a.pos.x == b.pos.x ? 0 : 1;
-        const int line = int((axis == 0 ? v.pos.x : v.pos.z) / grid::kCellSize);
-        const int along = int(v.pos[axis == 0 ? 2 : 0] / kTerrainEdgePitch);
+        const int line = int((axis == 0 ? v.pos.x : v.pos.z) / (stride * step));
+        const int along = int(v.pos[axis == 0 ? 2 : 0] / pitch);
         v.pos.y = edgeHeights[std::size_t(axis)][std::size_t(line * samples + along)];
         return v;
     };
@@ -219,10 +221,36 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
         for (int i = 0; i < n; ++i) {                                      
             if (surface) surface->quadOffsets.push_back(out.size());
             const Vertex &a = at(i, j), &b = at(i + 1, j), &c = at(i + 1, j + 1), &d = at(i, j + 1);
+            const int left = i % stride == 0 ? parts : 1, right = (i + 1) % stride == 0 ? parts : 1;
+            const int top = j % stride == 0 ? parts : 1, bottom = (j + 1) % stride == 0 ? parts : 1;
+            if (farEdgePitch > 0.) {
+                // Pick the diagonal that follows the crest. Add one centre
+                // sample only where both diagonals miss the actual relief.
+                const auto [low, high] = std::minmax({a.pos.y, b.pos.y, c.pos.y, d.pos.y});
+                if (high > 120.f && high - low > step * .15) {
+                    const double h = island.ground(origin + glm::dvec2(i + .5, j + .5) * step);
+                    const double ac = std::abs(h - .5 * (a.pos.y + c.pos.y));
+                    const double bd = std::abs(h - .5 * (b.pos.y + d.pos.y));
+                    if (std::min(ac, bd) > .04 * step) {
+                        auto mid = mixVertex(mixVertex(a, c, .5f), mixVertex(b, d, .5f), .5f);
+                        mid.pos.y = float(h);
+                        stitched({a, d, mid}, {left, 1, 1});
+                        stitched({d, c, mid}, {bottom, 1, 1});
+                        stitched({c, b, mid}, {right, 1, 1});
+                        stitched({b, a, mid}, {top, 1, 1});
+                        continue;
+                    }
+                    if (ac < bd) {
+                        stitched({a, d, c}, {left, bottom, 1});
+                        stitched({a, c, b}, {1, right, top});
+                        continue;
+                    }
+                }
+            }
             if (parts == 1) out.insert(out.end(), {a, d, b, b, d, c});
             else {
-                stitched({a, d, b}, {i % stride == 0 ? parts : 1, 1, j % stride == 0 ? parts : 1});
-                stitched({b, d, c}, {1, (j + 1) % stride == 0 ? parts : 1, (i + 1) % stride == 0 ? parts : 1});
+                stitched({a, d, b}, {left, 1, top});
+                stitched({b, d, c}, {1, bottom, right});
             }
         }
     if (surface) surface->quadOffsets.push_back(out.size());

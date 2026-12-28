@@ -1,6 +1,7 @@
 #include "gen/airfield.hpp"
 #include "gen/cell.hpp"
 #include "gen/forest.hpp"
+#include "gen/far_terrain.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "shared_plan.hpp"
@@ -43,6 +44,54 @@ TEST_CASE("refined mountain edges follow the adjacent coarse tile") {
         const float base = std::min(768.f, 256.f * std::floor(z / 256.f));
         CHECK(y == doctest::Approx(glm::mix(neighbour.at(base), neighbour.at(base + 256.f), (z - base) / 256.f)));
     }
+}
+
+TEST_CASE("a ridge entering at the middle of a cell edge receives the steep terrain mesh") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t, glm::dvec2 p) {
+        const auto d = (p - glm::dvec2(128., 0.)) / glm::dvec2(16., 80.);
+        return 100. + 120. * std::exp(-glm::dot(d, d));
+    });
+    for (int lod = 0; lod < 3; ++lod) {
+        CHECK(cellTerrainQuads(land, {0, 0}, lod) == (64 >> lod));
+        CHECK(cellTerrainQuads(land, {2, 0}, lod) == terrainQuads(lod));
+    }
+}
+
+TEST_CASE("distant coastal ridges follow actual crest heights and stitch to coarse neighbours") {
+    const terrain::Island land(42);
+    const world::FarTile ridge{0, -2, 1};
+    const int n = world::farTerrainQuads(land, ridge);
+    REQUIRE(n >= 128);
+    CHECK(world::farTerrainQuads(land, {1, -1, 0}) >= 64);
+    CHECK(world::farTerrainQuads(land, {2, -1, 0}) >= 64);
+    const double size = world::kFarTile[0];
+    std::vector<Vertex> mesh;
+    TerrainSurface surface(mesh, n, size);
+    addTerrainPatch(mesh, land, ridge.origin(), size, n, 60.f, 0., nullptr, true, &surface, 1, false, 8.);
+    double area = 0.;
+    std::size_t extra = 0;
+    for (std::size_t k = 0; k < surface.quadOffsets.back(); k += 3) {
+        const auto a = mesh[k].pos, b = mesh[k + 1].pos, c = mesh[k + 2].pos;
+        const double twice = glm::cross(b - a, c - a).y;
+        REQUIRE(twice > 0.);
+        area += .5 * twice;
+        const auto q = glm::dvec2(a.x, a.z) / surface.step;
+        if (glm::fract(q) != glm::dvec2(.5)) continue;
+        const auto at = ridge.origin() + glm::dvec2(a.x, a.z);
+        CHECK(std::abs(a.y - land.ground(at)) < .001);
+        ++extra;
+    }
+    CHECK(area == doctest::Approx(size * size));
+    CHECK(extra > 50);
+    const double span = world::kFarTile[1];
+    const auto origin = glm::dvec2(-span, 0.);
+    std::vector<Vertex> left, right;
+    addTerrainPatch(left, land, origin, span, 32, 60.f, 0., nullptr, false, nullptr, 1, false, 64.);
+    addTerrainPatch(right, land, {0., 0.}, span, 128, 60.f, 0., nullptr, false, nullptr, 1, false, 64.);
+    const auto edge = edgeHeights(left, float(span));
+    CHECK(edge.size() == 129);
+    CHECK(edge == edgeHeights(right, 0.f));
 }
 
 TEST_CASE("near steep cells use a smooth 4 metre mesh with the same heights for grass and physics") {

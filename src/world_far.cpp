@@ -167,37 +167,51 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
     return tint;
 }
 
+int farTerrainQuads(const terrain::Island& land, const FarTile& t) {
+    if (t.level > 2) return kFarQuads;
+    const auto lo = t.origin();
+    const double size = kFarTile[std::size_t(t.level)];
+    const auto hi = lo + size;
+    if (t.level <= 1) {
+        const auto& mountain = land.massif();
+        if (mountain.placed) {
+            const double range = glm::distance(mountain.summit, glm::clamp(mountain.summit, lo, hi));
+            if (range < terrain::Massif::kReach) return kFarQuads * (t.level == 1 && range < 4200. ? 8 : 4);
+        }
+        for (const auto& r : land.watershed().reaches()) {
+            const double margin = r.from.halfWidth + 100.;
+            if (glm::distance(r.from.position, glm::clamp(r.from.position, lo, hi)) <= margin) return kFarQuads * 4;
+        }
+    }
+
+    // A ridge can pass between the centre and the corners of an 8 km
+    // tile. Probe the intervening slopes and refine for local relief,
+    // including the lower coastal ridges well below the alpine peaks.
+    double low = 1e9, high = -1e9;
+    const int steps = t.level == 0 ? 4 : 8;
+    for (int j = 0; j <= steps; ++j) for (int i = 0; i <= steps; ++i) {
+        const double y = land.ground(lo + glm::dvec2(i, j) * (size / steps));
+        low = std::min(low, y);
+        high = std::max(high, y);
+    }
+    const double relief = high - low;
+    if (t.level == 2) return high > 350. && relief > 350. ? 2 * kFarQuads : kFarQuads;
+    // Keep broad upland plateaus cheap. Reserve the densest grid for
+    // ranges that rise abruptly from low ground and tall distant peaks.
+    if (relief > size * .15 && (t.level || low < high * .2)) return 4 * kFarQuads;
+    if (high > 450. || (high > 160. && relief > (t.level ? 300. : 140.))) return 2 * kFarQuads;
+    return kFarQuads;
+}
+
 std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const Ruins* ruins) {
     std::vector<Vertex> out;
     const double size = kFarTile[std::size_t(t.level)], step = size / kFarQuads;
-
-    int quads = kFarQuads;
-    if (t.level <= 1) {
-        const auto& land = plan.island();
-        const auto lo = t.origin(), hi = lo + size;
-        const auto& mountain = land.massif();
-        bool highland = mountain.placed &&
-            glm::distance(mountain.summit, glm::clamp(mountain.summit, lo, hi)) < terrain::Massif::kReach;
-        const bool alpine = highland;
-        for (int j = 0; j < 3 && !highland; ++j)
-            for (int i = 0; i < 3 && !highland; ++i)
-                highland = land.ground(lo + glm::dvec2(i, j) * (size * .5)) > 450.0;
-        if (highland) quads *= alpine ? 4 : 2;
-        if (alpine && t.level == 1 &&
-            glm::distance(mountain.summit, glm::clamp(mountain.summit, lo, hi)) < 4200.) quads *= 2;
-
-        if (quads < kFarQuads * 4) {
-            for (const auto& r : land.watershed().reaches()) {
-                const double margin = r.from.halfWidth + 100.;
-                if (glm::distance(r.from.position, glm::clamp(r.from.position, lo, hi)) > margin) continue;
-                quads = kFarQuads * 4;
-                break;
-            }
-        }
-    }
+    const int quads = farTerrainQuads(plan.island(), t);
+    // Adjacent tiles share edge samples even when their interiors differ.
+    constexpr double pitch[] = {gen::kTerrainEdgePitch, 64., 512., 0.};
     gen::TerrainSurface surface(out, quads, size);
-    gen::addTerrainPatch(out, plan.island(), t.origin(), size, quads, t.level ? 200.0f : 60.0f,
-                         0.0, nullptr, t.level == 0, &surface, t.level == 0 ? 1 : quads / kFarQuads);
+    gen::addTerrainPatch(out, plan.island(), t.origin(), size, quads, t.level ? 200.f : 60.f,
+                         0., nullptr, !t.level, &surface, 1, false, pitch[t.level]);
     if (out.empty()) return out;
                                                                       
     struct Look {
