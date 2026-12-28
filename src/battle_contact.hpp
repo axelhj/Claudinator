@@ -23,6 +23,7 @@ public:
 
     void begin();
     void add(Person& soldier);
+    bool ladderBusy(std::uint32_t key) const;
     void add(MilitaryDraw& unit);
     void finish(Play& play,float dt);
     void pushFences(phys::Fences& fences) const;
@@ -43,6 +44,7 @@ private:
         glm::dvec3 centre{};
         glm::vec3 movement{0.f};
         bool seen=false, rifle=false;
+        std::uint32_t ladder=0;
         float aimed=0, yaw=0, pitch=0, flash=0;
     };
     struct Round {

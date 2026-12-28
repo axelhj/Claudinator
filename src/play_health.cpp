@@ -66,6 +66,7 @@ void Play::updateFireDamage(const std::vector<fx::Source>& fires, float dt) {
 }
 
 void Play::stepPlayer(const phys::PlayerInput& input) {
+    if (stepLadder()) return;
     const bool grounded = player_->onGround();
     const float fall = -player_->velocity().y;
     const auto at = player_->position();

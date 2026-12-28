@@ -1,6 +1,8 @@
 #include "world.hpp"
 
 #include "gen/airfield.hpp"
+#include "gen/dugout.hpp"
+#include "gen/dugout_cut.hpp"
 #include "gen/ruins.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -115,6 +117,19 @@ CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::S
     if (plan.showcase()==town::Showcase::None || plan.showcase()==town::Showcase::Farms ||
         plan.showcase()==town::Showcase::Dirt) plants=gen::plantCell(plan,cell,lod);
     if (damage) gen::burntTrees(vertices,plants,*damage,lod);
+    if (damage) for (const auto& d:damage->excavations) {
+        gen::cutDugout(vertices,cell,d);
+        if (grid::cellAt(d.centre.x,d.centre.z)!=cell) continue;
+        const auto first=vertices.size();
+        gen::addDugout(vertices,d,lod);
+        const auto origin=grid::cellOrigin(cell);
+        for (auto i=first;i<vertices.size();++i) {
+            auto& v=vertices[i];
+            v.pos=glm::vec3(d.world(v.pos)-glm::dvec3(origin.x,0,origin.y));
+            auto n=d.right()*double(v.normal.x)+d.front*double(v.normal.z);
+            v.normal={n.x,v.normal.y,n.y};
+        }
+    }
     CellMesh mesh{cell,lod,pack::indexedCell(vertices),std::move(plants)};
     mesh.terrainError=terrain::projectedErrorOfCell(plan.island(),cell);
     mesh.damage=std::move(damage);

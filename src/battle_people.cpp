@@ -13,6 +13,13 @@ constexpr Key kDefence=1u<<30, kWreck=1u<<31;
 
 void Field::soldier(const Unit& u,Point p,float heading,bool moving,Play& play) {
     const auto k=u.identity(site_->opening.seed);
+    const auto* dug=dugout(u.work);
+    const bool climbing=play.climbing(dug ? dug->key : crew_.lastSite(k));
+    if (auto placed=crew_.place(u,k,dug,clock_,view_.units(),climbing)) {
+        paths_[k]={xz(placed->at),clock_};
+        soldiers_.push_back(*placed);
+        return;
+    }
     const auto was=paths_.find(k);
     const auto goal=soldierPosition(u,p);
     const auto last=was==paths_.end() ? goal : was->second.at;
@@ -77,7 +84,9 @@ void Field::remember(const Turn& next) {
         if (!lost) continue;
         const Key k=u.identity(s.opening.seed);
         auto p=s.project(glm::mix(u.from,u.to,view_.fraction()),view_.bases());
-        p=tracked(k,u.id ? soldierPosition(u,p) : clear(p,radius(u.kind)));
+        if (const auto* d=dugout(u.work)) p=crew_.map(*d,u);
+        else p=u.id ? soldierPosition(u,p) : clear(p,radius(u.kind));
+        p=tracked(k,p);
         const auto& land=plan_.island();
         if (!u.id && !alive) {
             MilitaryDraw wreck{u.kind==Kind::Tank ? MilitaryKind::Tank : MilitaryKind::Transport,
@@ -99,10 +108,17 @@ void Field::remember(const Turn& next) {
             if (land.reservesWater(q,.25)) continue;
             Person dead{u.id ? u.kind : Kind::Crew,{q.x,land.ground(q)+.025,q.y},
                         float(u.heading+id*.53),u.side,0,false,k|Key(id),Posture::Fallen,normal(q,.8)};
-            for (auto& old:soldiers_) if (old.key==dead.key && old.posture!=Posture::Seated) {
+            if (const auto* d=dugout(u.work)) {
+                auto local=d->local(dead.at);
+                local.y=local.z< -1.f && d->shelter ? -4.53f : d->floor(local.x)+.02f;
+                dead.at=d->world(local);
+                dead.up={0,1,0};
+            }
+            for (auto& old:soldiers_) if (old.key==dead.key && (u.id || old.posture!=Posture::Seated)) {
                 dead.at=old.at;
                 dead.heading=old.heading;
             }
+            if (u.id) crew_.casualty(dead);
             fallen_.push_back({dead,clock_});
         }
     }

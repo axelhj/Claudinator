@@ -105,7 +105,31 @@ void append(const People& people, glm::dvec3 feet, float yaw, int side, Role rol
     const char* action=fallen ? (prone ? "GetUpFront" : "Death") : posture==P::Seated ? "Sit" : walking ? "Walking" : "Idle";
     const auto& clip=rig.clips[std::size_t(rig.clip(action))];
     auto pose=anim::restPose(rig);
-    if (posture==P::Crouching) {
+    if (posture==P::Climbing) {
+        anim::posing::Poser p(rig,{});
+        p.hips({0,-.08f,0},anim::posing::euler(0));
+        p.torso(.14f,.07f*std::cos(phase),.24f);
+        for (int side=0;side<2;++side) {
+            const float stride=(side ? 1.f : -1.f)*std::sin(phase);
+            auto foot=p.joint(side ? anim::bone::FootR : anim::bone::FootL);
+            foot.y+=.21f+.16f*stride;
+            foot.z-=.33f;
+            p.leg(side,foot,.06f);
+            p.arm(side,1.76f-.48f*stride,.13f,.64f);
+        }
+        pose=std::move(p.pose);
+    } else if (posture==P::Seated && role==Role::Infantry) {
+        // The seated clip is a vehicle pose with feet on the pedals.
+        // Dugout chairs stand 46 cm over the floor, with room for boots.
+        anim::posing::Poser p(rig,{});
+        p.hips({0,.10f-p.joint(anim::bone::Hips).y,0},anim::posing::euler(.08f));
+        p.torso(.12f,0,-.05f);
+        for (int side=0;side<2;++side) {
+            const auto foot=p.joint(side ? anim::bone::FootR : anim::bone::FootL);
+            p.leg(side,{foot.x*1.7f,foot.y-.46f,side ? -.53f : -.44f},0);
+        }
+        pose=std::move(p.pose);
+    } else if (posture==P::Crouching) {
         anim::posing::Poser p(rig,{});
         p.hips({0,-.46f,.09f},anim::posing::euler(0));
         p.torso(.24f,.08f*std::sin(phase),-.08f);
@@ -119,8 +143,8 @@ void append(const People& people, glm::dvec3 feet, float yaw, int side, Role rol
         pose[anim::bone::Chest].r*=anim::posing::euler(-.12f+.09f*std::cos(phase),turn*.44f);
         pose[anim::bone::Head].r*=anim::posing::euler(.17f*std::sin(phase*1.26f),turn);
     }
-    if (!fallen) hold(pose,kit::type(id-first));
-    if (aim && !fallen) {
+    if (!fallen && posture!=P::Climbing) hold(pose,kit::type(id-first));
+    if (aim && !fallen && posture!=P::Climbing) {
         // The carried rifle is bound to the chest. Rotate the torso from
         // low ready onto the actual firing line, keeping both hand grips.
         const auto raised=align(kit::rifleAxis(),{0,std::sin(*aim),-std::cos(*aim)});

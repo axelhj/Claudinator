@@ -10,7 +10,7 @@
 void Play::loadCombustibles(Cell& c,gen::CellColliders& data) {
     fires_.load(c.cell,std::move(data.trees));
     if (const auto* damage=fires_.changes(c.cell))
-        std::erase_if(data.cars,[&](const auto& p){return damage->bombed(p.pos);});
+        std::erase_if(data.cars,[&](const auto& p){return damage->bombed(p.pos) || damage->cut(p.pos,3.f);});
     c.extras.resize(c.buildings.size());
     if (!data.extras.empty()) {
         // The terrain mesh is optional. Boxes follow it in generator order.
@@ -28,14 +28,15 @@ void Play::refreshPosts(Cell& cell) {
     world_.remove(cell.postBodies);
     gen::CellColliders remaining;
     remaining.cell=cell.cell;
-    if (const auto* damage=fires_.changes(cell.cell)) {
-        cell.missingTrees=damage->uprooted.size();
-        if (cell.missingTrees)
-            std::erase_if(cell.posts,[&](auto& p){return damage->missing(p.base);});
-    }
-    remaining.posts.swap(cell.posts);
+    const auto* damage=fires_.changes(cell.cell);
+    cell.missingTrees=damage ? damage->uprooted.size() : 0;
+    const bool filter=cell.missingTrees || (damage && !damage->excavations.empty());
+    if (filter) {
+        for (auto& p:cell.posts)
+            if (!damage->missing(p.base) && !damage->cut(p.base,1.45f)) remaining.posts.push_back(p);
+    } else remaining.posts.swap(cell.posts);
     cell.postBodies=world_.addStatic(remaining);
-    remaining.posts.swap(cell.posts);
+    if (!filter) remaining.posts.swap(cell.posts);
 }
 
 void Play::applyRuins(Cell& cell) {
@@ -69,7 +70,14 @@ void Play::applyRuins(Cell& cell) {
         gen::CellColliders ruin;
         ruin.cell=cell.cell;
         gen::ruinBoxes(ruin,p,*damage);
+        for (const auto& d:changes->excavations) {
+            std::erase_if(ruin.boxes,[&](const auto& box) {
+                const auto at=grid::cellOrigin(cell.cell)+glm::dvec2(box.centre.x,box.centre.z);
+                return d.intersects(at,box.forward,{box.half.x,box.half.z});
+            });
+        }
         auto ids=world_.addStatic(ruin);
+        if (damage->stage==fire::Stage::Rubble) cell.rubble.emplace(k,ids);
         if (damage->stage==fire::Stage::Collapsed) cell.shells.emplace(k,ids);
         cell.bodies.insert(cell.bodies.end(),ids.begin(),ids.end());
     }

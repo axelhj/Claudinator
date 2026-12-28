@@ -1,6 +1,8 @@
 #pragma once
 
 #include "battle_map.hpp"
+#include "battle_crew.hpp"
+#include "dugout.hpp"
 #include "battle_contact.hpp"
 #include "grid.hpp"
 #include <unordered_set>
@@ -24,6 +26,7 @@ public:
     Field(const town::Plan& plan,std::optional<Site> site,Workers* worker,double delay);
     const auto& site() const { return site_; }
     const auto& hardware() const { return hardware_; }
+    const Dugout* dugout(int workId) const;
     const auto& soldiers() const { return soldiers_; }
     void incoming(std::vector<weapons::Draw>& out,glm::dvec3 eye) const;
     const auto& gunfire() const { return gunfire_; }
@@ -37,6 +40,10 @@ public:
     void inspection(bool troops) { inspection_=troops ? 1 : 2; }
 private:
     friend class Campaign;
+    Crew crew_;
+    std::unordered_map<int,Dugout> dugouts_;
+    std::unordered_set<int> surveyed_;
+    void works(Play& play,Point here);
     struct Wall { Point centre,front,size; grid::CellCoord cell; std::uint64_t seed; bool ruined=false; };
     struct Path { Point at; double last; };
     struct Fallen { Person person; double when; };

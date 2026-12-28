@@ -137,9 +137,9 @@ std::vector<fire::Trunk> treeTrunks(const Instances& plants) {
     return roots;
 }
 
-CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
-    CellColliders c;
-    c.cell = cell;
+std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord cell,
+                                        const std::vector<Placement>& buildings) {
+    std::vector<glm::vec3> triangles;
     std::vector<Vertex> v;
     addTerrain(v, plan.island(), cell, 0);
     addRoads(v, plan, cell, 0, false);
@@ -147,10 +147,8 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     addMonument(v, plan, cell, 0);
     addSquares(v, plan, cell, 0);
     addRailway(v, plan, cell, 0, true);
-    c.triangles.reserve(v.size());
-    for (const Vertex& x : v) c.triangles.push_back(x.pos);
-    c.buildings = planCell(plan, cell);
-    const auto& buildings = c.buildings;
+    triangles.reserve(v.size());
+    for (const Vertex& x : v) triangles.push_back(x.pos);
     for(const auto& b:buildings) if(b.services) {
         v.clear();
         MeshBuilder m(v);
@@ -158,9 +156,18 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
         for(const auto& vertex:v) {
             const auto q=vertex.pos;
             const auto xz=b.centre+b.forward*q.z+glm::vec2(b.forward.y,-b.forward.x)*q.x;
-            c.triangles.emplace_back(xz.x,b.base+q.y,xz.y);
+            triangles.emplace_back(xz.x,b.base+q.y,xz.y);
         }
     }
+    return triangles;
+}
+
+CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
+    CellColliders c;
+    c.cell = cell;
+    c.buildings = planCell(plan, cell);
+    const auto& buildings = c.buildings;
+    c.triangles=collisionSurface(plan,cell,buildings);
     std::vector<ColliderBox> porches;                                               
     for (const Placement& p : buildings) {
         const std::vector<ColliderBox> b = buildingBoxes(p);
@@ -201,7 +208,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
 
                                                                              
     std::vector<FencePanel> panels;
-    v.clear();
+    std::vector<Vertex> v;
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, 1, &panels);
     addCellFences(m, plan, cell, 1, &panels);

@@ -80,8 +80,16 @@ void Contact::add(Person& p) {
     if (!p.key || p.posture==Posture::Fallen || health(p.key)<=0.f) return;
     auto& b=sync(p.key,p.posture==Posture::Seated ? Shape::Seated :
         p.posture==Posture::Crouching ? Shape::Crouching : Shape::Standing,p.at,p.up,p.heading);
-    b.rifle=p.posture!=Posture::Seated && (p.kind==Kind::Infantry || p.kind==Kind::Ops || p.kind==Kind::Crew);
-    if (b.aimed>0) { p.heading=b.yaw; p.aim=b.pitch; }
+    b.ladder=p.ladder;
+    b.rifle=p.posture!=Posture::Seated && p.posture!=Posture::Climbing &&
+            (p.kind==Kind::Infantry || p.kind==Kind::Ops || p.kind==Kind::Crew);
+    if (b.rifle && b.aimed>0) { p.heading=b.yaw; p.aim=b.pitch; }
+}
+
+bool Contact::ladderBusy(std::uint32_t key) const {
+    for (const auto& [id,b]:bodies_)
+        if (b.seen && b.ladder==key && health(id)>0.f) return true;
+    return false;
 }
 
 void Contact::add(MilitaryDraw& unit) {

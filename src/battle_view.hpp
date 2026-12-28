@@ -20,17 +20,34 @@ inline View battleView(View view,const Game& game,Game* stage=nullptr) {
         }
         return view;
     }
-    if (stage && (name=="battle-transport" || name=="battle-cover" || name=="battle-losses")) {
-        const bool cover=name=="battle-cover",lost=name=="battle-losses";
+    if (stage && (name=="battle-cover" || name=="battle-ladder" || name=="battle-dugout")) {
+        stage->battle.stage(stage->play,0.);
+        battle::Host order(site.opening.seed,site.opening.warmup);
+        const auto& land=game.world.island();
+        for (auto& w:order.works()) {
+            if (!w.complete || !w.shelter) continue;
+            const auto c=site.project(w.at,order.bases());
+            stage->battle.update(stage->play,{c.x,land.ground(c),c.y},0.f,false);
+            const auto* d=stage->battle.first().dugout(w.id);
+            if (!d) continue;
+            stage->world.applyDamage(stage->play.fires().takeUpdates());
+            const auto position=[&](glm::vec3 local) {
+                const auto p=d->world(local);
+                return glm::vec3(p.x,p.y-land.ground({p.x,p.z}),p.z);
+            };
+            const bool room=name=="battle-dugout",shaft=name=="battle-ladder";
+            view.pos=position(room ? glm::vec3(.2f,-2.99f,.34f) :
+                              shaft ? glm::vec3(1.48f,.78f,-.89f) : glm::vec3(7.5f,6.1f,-8.4f));
+            view.target=position(room ? glm::vec3(0,-3.44f,-4.32f) :
+                                 shaft ? glm::vec3(0,-2.2f,0) : glm::vec3(0,-.8f,0));
+            view.fov=room ? 77.f : 61.f;
+            return view;
+        }
+    }
+    if (stage && (name=="battle-transport" || name=="battle-losses")) {
+        const bool lost=name=="battle-losses";
         stage->battle.stage(stage->play,lost ? 650. : 0.);
         auto aim=site.approach;
-        if (cover) {
-            battle::Host order(site.opening.seed,site.opening.warmup);
-            for (auto& u:order.units()) if (u.dug && u.id) {
-                aim=site.project(u.from,order.bases());
-                break;
-            }
-        }
         stage->battle.update(stage->play,{aim.x,game.world.island().ground(aim),aim.y},0.f,false);
         if (lost) {
             stage->world.applyDamage(stage->play.fires().takeUpdates());
@@ -41,12 +58,12 @@ inline View battleView(View view,const Game& game,Game* stage=nullptr) {
                 return view;
             }
         } else for (auto& m:stage->battle.hardware()) {
-            if (m.kind!=(cover ? MilitaryKind::Earthwork : MilitaryKind::Transport)) continue;
+            if (m.kind!=MilitaryKind::Transport) continue;
             const glm::dvec2 f(std::sin(m.yaw),std::cos(m.yaw));
             aim={m.at.x,m.at.z};
-            view.pos=place(aim+f*(cover ? 6. : -7.3),cover ? 3.2 : 2.56);
-            view.target=place(aim,cover ? .76 : 2.21);
-            view.fov=cover ? 57.f : 48.f;
+            view.pos=place(aim-f*7.3,2.56);
+            view.target=place(aim,2.21);
+            view.fov=48.f;
             return view;
         }
     }

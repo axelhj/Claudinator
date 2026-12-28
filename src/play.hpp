@@ -50,15 +50,11 @@ public:
     static constexpr float kShotRange = 150.0f;      
     static constexpr float kShotImpulse = 45.0f;                                            
 
-                                                                                             
     Play(const town::Plan& plan, const People* people);
     ~Play();
 
-                                                                                             
-                                                                                          
     static glm::dvec2 onSidewalk(const town::Plan& plan, glm::dvec2 p, float& yaw);
 
-                                                                                        
     void teleport(glm::dvec2 at, Camera& camera);
     void spawn(glm::dvec2 xz, float yaw);
     bool spawnStarter();
@@ -66,6 +62,11 @@ public:
     bool spawnAtStation(int station);
     bool atTicketMachine() const;
     bool toggleInterior();
+    bool atLadder() const;
+    bool climbing(std::uint32_t key) const { return climb_ && climb_->pit.key==key; }
+    bool sheltered(double y) const { const auto* d=trench(); return d && y<d->centre.y-1.6; }
+    bool inTrench(const battle::Dugout& d) const;
+    const battle::Dugout* trench() const;
     fire::Scene& fires() { return fires_; }
     struct PreparedBlast {
         struct Site {
@@ -90,26 +91,18 @@ public:
     int interiorFloor() const { return interior_ ? interior_->floor : 0; }
     bool atLift() const;
     bool takeLift(int floor);
-                                                                                          
-                                                                                              
     void update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera& camera);
-                                                                         
     void populate(const Camera& camera, float aspect, float dt, bool loading = false);
     void debugFlight(const Camera& camera, float dt);
     void spectatorFires(glm::dvec3 eye,float dt) { debugEye_=eye; updateFires(dt,true); }
     void landFromDebugFlight(const Camera& camera, bool resumeMission = false);
-                                                               
     void toggleHolster() { equipped_ = !equipped_; }
     void setAiming(bool aiming) { aiming_ = aiming && !cars_.driving() && !boating() && !down(); }
     bool aiming() const { return aiming_; }
-                                                                                  
-                                                                                         
-                                            
     bool toggleCar(float reach = Cars::kReach);
     bool boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
     bool hijackBoat() { return boats_.hijack(waterTime_.value_or(float(time_))); }
     const phys::Boat* boat() const { return boats_.driven(); }
-                                                                                        
     bool boarding() const { return board_ && !board_->seated(); }
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
     bool driving() const { return cars_.driving() && !boarding(); }
@@ -148,12 +141,11 @@ public:
         footFirstPerson_ = from.footFirstPerson_;
         carCam_.select(from.vehicleView());
     }
-    bool firstPerson() const { return onFoot() && (footFirstPerson_ || insideBuilding()); }
+    bool firstPerson() const { return onFoot() && (footFirstPerson_ || insideBuilding() || trench()); }
     static constexpr float kEyeHeight = 1.62f;                    
     bool inTaxi() const { return cars_.drivenModel() == gen::Model::Taxi; }
     std::uint64_t carId() const { return cars_.drivenId(); }                        
     float carDamage(std::uint64_t id) const { return cars_.damage(id); }
-                                                                     
     bool onFoot() const { return player_ && !spawnPending_ && !cars_.driving() && !flying() && !boating() && !riding() && !down(); }
     bool shoot(const Camera& camera, bool held = false);
     bool armedAircraft() const;
@@ -169,11 +161,8 @@ public:
     void inheritInventory(const Play& from) { inventory_ = from.inventory_; }
     void weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing) const;
     weapons::Id lastWeapon() const { return lastWeapon_; }
-                                                                                         
     bool shootNearest();
-                                                                          
     void knockPlayer(glm::vec3 vel);
-                                                    
     bool down() const { return doll_ != nullptr || getUp_ > 0.0f || health_ <= 0.0f; }
     float health() const { return health_; }
     float deathFade() const;
@@ -182,24 +171,20 @@ public:
     bool hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage, weapons::Id weapon = weapons::Id::Pistol);
     int shotsFired() const { return shots_; }
     std::vector<weapons::Fired> takeHostileShots() { return std::exchange(hostileShots_, {}); }
-                                                                                            
     void vehicles(std::vector<VehicleDraw>& out) const;
     const traffic::Traffic& traffic() const { return traffic_; }
     int pedestrianCount() const { return crowd_ ? crowd_->count() : 0; }
     void setChase(bool on) { traffic_.setChase(on); }                                  
-                                                                       
     void fences(std::vector<phys::FenceDraw>& out, std::vector<phys::FenceHole>& holes) const {
         fences_.draws(focus_, out, holes);
     }
     std::size_t fencePanels() const { return fences_.count(); }
-                                               
     const std::vector<fx::Particle>& particles() const { return particles_.all(); }
     static constexpr float kBlastReach = 9.0f;                                               
     static constexpr auto kWind=smoke::kWind;
     const std::vector<blast::Event>& detonations() const { return detonations_; }
     auto blasts() const { return detonations_ | std::views::transform([](const auto& e){return e.at;}); }
     int blownUp() const { return blownUp_; }
-                                                               
     std::vector<phys::BushBend> bends() const {
         std::vector<phys::BushBend> out;
         bushes_.bends(focus_, 8, out);
@@ -207,19 +192,15 @@ public:
     }
     std::vector<glm::vec3> takeKnocks() { return fences_.takeKnocks(); }                            
     const phys::Vehicle* car() const { return cars_.driven(); }                                    
-                                                                                             
-                                                
     void walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const;
     static constexpr float kDriversShown = 80.0f;
     const crowd::Crowd* crowd() const { return crowd_ ? &*crowd_ : nullptr; }
     const std::vector<glm::dvec3>& hiddenCars() const { return cars_.hidden(); }
-                                                                                         
     bool body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
     const anim::Animator* animator() const { return animator_ ? &*animator_ : nullptr; }
 
     bool spawned() const { return player_ != nullptr; }
     bool onGround() const { return player_ && player_->onGround(); }
-                                                                          
     bool settled() const;
     bool controllable() const;
     glm::vec3 drawnFeet() const;
@@ -243,6 +224,9 @@ private:
         std::vector<gen::ColliderPost> posts{};
         std::vector<JPH::BodyID> postBodies{};
         std::size_t missingTrees=0;
+        std::vector<glm::vec3> ground{};
+        std::vector<JPH::BodyID> surface{};
+        std::unordered_map<std::size_t,std::vector<JPH::BodyID>> rubble{};
         std::unordered_map<std::size_t,std::vector<JPH::BodyID>> shells{};
     };
     struct ActiveInterior {
@@ -253,6 +237,17 @@ private:
         int floor = 0;
         std::optional<WindowJump> jump{};
     };
+    struct Climb {
+        battle::Dugout pit;
+        glm::vec3 start;
+        bool up=false;
+        float elapsed=0;
+    };
+    std::optional<Climb> climb_;
+    void excavate(const battle::Dugout& d,bool open,bool newSite);
+    void rebuildGround(Cell& c);
+    bool useLadder();
+    bool stepLadder();
     fire::Scene fires_;
     std::optional<glm::dvec3> debugEye_;
     double nextHeat_=0;
@@ -290,7 +285,6 @@ private:
     void updateFireDamage(const std::vector<fx::Source>& fires, float dt);
     void stepPlayer(const phys::PlayerInput& input);
     void hitByCar(const std::vector<traffic::Obstacle>& moving);
-                                                                                         
     void pushBushes(const std::vector<traffic::Obstacle>& moving, const phys::Vehicle* car, float dt);
     void updateDoll(float dt);
     void explosions();                                                                
@@ -298,7 +292,6 @@ private:
     void updateGraphs(glm::dvec2 at);
     void populateAround(glm::vec3 focus, const SpawnView& view, float dt);
     void updateBoarding(float dt);                   
-                                                                                                 
     static void inCar(const glm::mat4& body, const boarding::Person& p, const std::vector<glm::mat4>& pose,
                       glm::dvec3& feet, std::vector<glm::mat4>& out);
     struct SittingPose {

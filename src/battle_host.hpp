@@ -23,6 +23,14 @@ constexpr int personOf(Key k) { return k&63; }
 constexpr Key seat(int id) { return Key(1)<<(id-1); }
 enum class Kind { Infantry, Ops, Operator, Pilot, Crew, Tank, Truck, Gun, AA, Quad, Wing, Jet };
 
+// One-based index into Battle's append-only works table. The owner
+// and built parts remain valid after the squad has moved on.
+struct Work {
+    int id,side,group;
+    glm::dvec2 at;
+    bool complete,ditch,wall,bags,plate,shelter;
+};
+
 struct Unit {
     Kind kind;
     int side, group, id;
@@ -31,9 +39,11 @@ struct Unit {
     bool flying;
     Key crew=0;
     bool dug=false, hidden=false;
+    int work=0;
+    bool sheltered=false;
     Key identity(int seed) const { return key(seed,side,group,id); }
 };
-enum class Posture { Standing, Crouching, Seated, Fallen };
+enum class Posture { Standing, Crouching, Seated, Fallen, Climbing };
 struct Person {
     Kind kind;
     glm::dvec3 at;
@@ -45,6 +55,7 @@ struct Person {
     Posture posture=Posture::Standing;
     glm::vec3 up{0,1,0};
     std::optional<float> aim{};
+    std::uint32_t ladder=0; // Held through the approach and both landings.
 };
 
 struct Event {
@@ -57,6 +68,7 @@ struct Event {
 // state or mutable gameplay objects cross the worker boundary.
 class Turn {
 public:
+    const auto& works() const { return works_; }
     const auto& units() const { return units_; }
     const auto& bases() const { return bases_; }
     const auto& events() const { return events_; }
@@ -69,6 +81,7 @@ public:
     void interpolate(double dt) { elapsed_+=std::min(dt,untilImpact()); }
 protected:
     std::array<glm::dvec2,2> bases_{};
+    std::vector<Work> works_;
     std::vector<Unit> units_;
     std::vector<Event> events_, incoming_;
     int turn_=0;

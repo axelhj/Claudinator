@@ -93,6 +93,7 @@ bool Play::openInterior(glm::vec2 input) {
 }
 
 bool Play::toggleInterior() {
+    if (useLadder()) return true;
     // Walking across a studio threshold opens its lobby. E at the lift
     // remains the shortcut to the roof, even with the lobby already open.
     if (onFoot() && player_ && planes_.lift(player_->feet())) return false;
@@ -128,6 +129,8 @@ void Play::rebuildInterior(int floor) {
 }
 
 void Play::updateInterior(const phys::PlayerInput& input) {
+    if (!onFoot()) climb_.reset();
+    if (climb_) return;
     if (interior_) {
         if (spawnPending_ || !player_) {
             closeInterior();

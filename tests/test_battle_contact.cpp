@@ -82,14 +82,18 @@ TEST_CASE("battle field seats actual passengers, preserves casualties and unlist
     Host h;
     auto dug=std::find_if(h.units().begin(),h.units().end(),[](auto& u){return u.dug && u.id;});
     REQUIRE(dug!=h.units().end());
-    const auto where=site.project(dug->from,h.bases());
+    REQUIRE(dug->work>0);
+    const auto where=site.project(h.works().at(dug->work-1).at,h.bases());
     Field defence(plan);
     defence.stage(play,0.);
     defence.update(play,{where.x,plan.island().ground(where),where.y},0.f);
-    CHECK(std::any_of(defence.soldiers().begin(),defence.soldiers().end(),
-                      [](auto& p){return p.posture==Posture::Crouching;}));
-    CHECK(std::any_of(defence.hardware().begin(),defence.hardware().end(),
-                      [](auto& v){return v.kind==MilitaryKind::Earthwork;}));
+    const auto* position=defence.dugout(dug->work);
+    REQUIRE(position);
+    CHECK(std::any_of(defence.soldiers().begin(),defence.soldiers().end(),[&](const auto& p) {
+        const auto local=position->local(p.at);
+        return std::abs(local.x)<10 && std::abs(local.z)<1 && local.y<-.4f &&
+               (p.posture==Posture::Crouching || p.posture==Posture::Standing);
+    }));
 }
 
 TEST_CASE("battle contacts physically stop a walking player without yielding to them") {

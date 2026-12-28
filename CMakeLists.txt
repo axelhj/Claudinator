@@ -121,7 +121,7 @@ add_library(town_generation STATIC
     src/gen/forest.cpp src/gen/grass.cpp src/gen/windows.cpp src/gen/windows_compound.cpp src/gen/facade.cpp
     src/gen/building.cpp src/gen/office.cpp src/gen/highrise.cpp src/gen/victorian.cpp src/gen/barn.cpp
     src/gen/shed.cpp src/gen/warehouse.cpp src/gen/civic.cpp src/gen/villa.cpp src/gen/flex.cpp
-    src/gen/viaduct.cpp)
+    src/gen/dugout.cpp src/gen/dugout_cut.cpp src/gen/viaduct.cpp)
 target_include_directories(town_generation PUBLIC src)
 target_link_libraries(town_generation PUBLIC glm::glm)
 town_options(town_generation)
@@ -154,6 +154,7 @@ endforeach()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/battle_modules.inc" CONTENT "${battle_preload}")
 
 add_library(townlib STATIC
+    src/battle_dig.cpp src/play_dugout.cpp src/battle_crew.cpp
     src/battle_contact.cpp src/battle_ground.cpp src/battle_people.cpp src/battle_response.cpp
     src/battlefield.cpp src/campaign.cpp src/battle_site.cpp src/battle_host.cpp src/shipping.cpp src/boats.cpp
     src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp src/vehicle_trailer.cpp src/vehicle_steering.cpp src/vehicle_tires.cpp
@@ -202,6 +203,7 @@ town_options(town_vulkan_shaders)
 # ---- Tests -----------------------------------------------------------------
 enable_testing()
 set(TOWN_TEST_FILES tests/test_replay.cpp tests/test_replay_damage.cpp tests/test_replay_camera.cpp tests/test_replay_audio.cpp
+    tests/test_air_brakes.cpp tests/test_dugout.cpp tests/test_dugout_cut.cpp tests/test_dugout_mesh.cpp tests/test_battle_crew.cpp tests/test_flight_warning.cpp
     tests/test_bikes.cpp tests/test_distant_audio.cpp tests/test_smoke.cpp tests/test_plumes.cpp
     tests/test_turbine.cpp tests/test_battle_contact.cpp tests/test_battle.cpp tests/test_battle_damage.cpp tests/test_hardware.cpp tests/test_uniforms.cpp tests/test_camera.cpp tests/test_shader_src.cpp
     tests/test_shadow.cpp tests/test_sh.cpp tests/test_rng.cpp
@@ -221,7 +223,7 @@ town_options(town_tests)
 # retain individual CTest names; every group has case-level fast and full selections.
 set(TOWN_PLAN_core map wild towns railway trains neighbourhood roads)
 set(TOWN_PLAN_geometry cell cell_detail crops terrain_mesh road_mesh parking plants tree_lod highway motorway)
-set(TOWN_PLAN_gameplay battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft rotor traffic crowd fences missions mission_play audio vertex)
+set(TOWN_PLAN_gameplay air_brakes dugout battle_crew battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft rotor traffic crowd fences missions mission_play audio vertex)
 set(TOWN_PLAN_regions replay_damage regions far world stream_policy watershed)
 set(TOWN_GROUPED)
 foreach(group core geometry gameplay regions)

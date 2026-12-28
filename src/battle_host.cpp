@@ -51,6 +51,12 @@ function nextFrame()
         fire(g.impacts)
     end
     if not g.result then B.begin(g); fire(g.shots,true) end
+    local workIds={}
+    for i,w in ipairs(g.works) do
+        workIds[w]=i
+        local p=w.parts
+        work(i,w.side,w.crew,w.x,w.y,w.complete,p.ditch,p.wall,p.bags,p.plate,p.shelter)
+    end
     for side,team in ipairs(g.teams) do
         local a=team.aircraft
         base(side,a.base.x,a.base.y)
@@ -69,6 +75,8 @@ function nextFrame()
                         u.px,u.py,u.x,u.y,u.vehicle.heading,false,seats)
                 else
                     local angle=side==1 and 0 or math.pi
+                    local dug=u.dug and not u.moving
+                    local position=dug and workIds[u.site] or 0
                     if u.role=="aa" or u.role=="tube" then
                         unit(u.role,side,u.id,0,u.px,u.py,u.x,u.y,angle)
                     end
@@ -79,8 +87,8 @@ function nextFrame()
                                 role="crew"
                             end
                             unit(role,side,u.id,p.id,p.px,p.py,p.x,p.y,p.heading or angle,false,0,
-                                 u.dug and not u.moving,
-                                 u.hidden or u.sheltered or p.state=="hide" or p.state=="cover")
+                                 dug,u.hidden or u.sheltered or p.state=="hide" or p.state=="cover",
+                                 position,p.state=="shelter")
                         end
                     end
                 end
@@ -147,10 +155,15 @@ Host::Host(int seed,int warmup) : state_(std::make_unique<State>()) {
         State::self(l).bases_[number(l,1)-1]=pair(l,2);
         return 0;
     });
+    bind("work",[](lua_State* l) {
+        State::self(l).works_.push_back({number(l,1),number(l,2),number(l,3),pair(l,4),
+            flag(l,6),flag(l,7),flag(l,8),flag(l,9),flag(l,10),flag(l,11)});
+        return 0;
+    });
     bind("unit",[](lua_State* l) {
         State::self(l).units_.push_back({kind(lua_tostring(l,1)),number(l,2),number(l,3),number(l,4),
             pair(l,5),pair(l,7),lua_tonumber(l,9),flag(l,10),
-            Key(lua_tointeger(l,11)),flag(l,12),flag(l,13)});
+            Key(lua_tointeger(l,11)),flag(l,12),flag(l,13),number(l,14),flag(l,15)});
         return 0;
     });
     bind("event",[](lua_State* l) {
@@ -166,6 +179,7 @@ Host::Host(int seed,int warmup) : state_(std::make_unique<State>()) {
 
 Host::~Host()=default;
 void Host::readTurn() {
+    works_.clear();
     units_.clear();
     incoming_.clear();
     auto* l=state_->lua;

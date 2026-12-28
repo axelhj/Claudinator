@@ -56,6 +56,8 @@ inline bool softPlant(Model m) { return m >= Model::BushA && m <= Model::AzaleaB
 struct Placement;
 std::vector<ColliderBox> buildingBoxes(const Placement& p);
 
+std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord cell,
+                                        const std::vector<Placement>& buildings);
 CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell);
 
 }                  

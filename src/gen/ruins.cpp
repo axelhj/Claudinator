@@ -115,7 +115,7 @@ void burnFacade(std::vector<Vertex>& v,std::size_t first,const fire::Structure& 
 }
 
 void burntTrees(std::vector<Vertex>& mesh,Instances& plants,const fire::Cell& cell,int lod) {
-    if (cell.trees.empty() && cell.uprooted.empty() && cell.marks.empty()) return;
+    if (cell.trees.empty() && cell.uprooted.empty() && cell.marks.empty() && cell.excavations.empty()) return;
     // Solid hedges share their collider with the remaining burnt stems.
     // Char the hedge and its leaf clumps together across plot boundaries.
     if (std::any_of(cell.marks.begin(),cell.marks.end(),[](auto& mark){return mark.dropped;}))
@@ -128,6 +128,7 @@ void burntTrees(std::vector<Vertex>& mesh,Instances& plants,const fire::Cell& ce
         g.first=dst;
         for (auto i=begin;i<end;++i) {
             const auto& instance=plants.data[i];
+            if (cell.cut(instance.pos,1.45f)) continue;
             if (hasImpostor(g.model) && (cell.missing(instance.pos) ||
                 std::any_of(cell.trees.begin(),cell.trees.end(),[&](auto& t){return t.base==instance.pos;}))) continue;
             if ((isCar(g.model) || shrub(g.model) || isGrass(g.model)) && cell.bombed(instance.pos)) continue;

@@ -211,7 +211,8 @@ bool Field::mapUnits(Point player,std::vector<MapUnit>& out) {
     if (!initialize()) return false;
     for (const auto& u:view_.units()) {
         auto p=site_->project(glm::mix(u.from,u.to,view_.fraction()),view_.bases());
-        if (u.id) p=soldierPosition(u,p);
+        if (const auto* d=dugout(u.work)) p=crew_.map(*d,u);
+        else if (u.id) p=soldierPosition(u,p);
         else if (u.kind==Kind::Jet && !u.flying) p=site_->aprons[u.side-1];
         else if (!u.flying) p=clear(p,radius(u.kind));
         if (u.id || (!u.flying && u.kind!=Kind::Jet)) p=tracked(u.identity(site_->opening.seed),p);
@@ -228,12 +229,15 @@ void Field::render(Play& play,glm::dvec3 eye) {
     const auto project=[&](Point p){ return s.project(p,view_.bases()); };
     const auto axis=glm::normalize(s.aprons[1]-s.aprons[0]);
     const auto down=-right(axis);
+    works(play,here);
     const double t=view_.fraction();
     bool refreshed=false;
     for (auto& u:view_.units()) {
         auto p=project(glm::mix(u.from,u.to,t));
-        const double range=glm::distance(here,p);
         const bool human=u.id!=0;
+        const auto* trench=dugout(u.work);
+        const auto focus=trench ? xz(trench->centre) : human ? tracked(u.identity(s.opening.seed),p) : p;
+        const double range=glm::distance(here,focus);
         if (range>(human ? 235. : u.kind==Kind::Jet ? 3200. : 1400.)) continue;
         const Point dir=axis*std::cos(u.heading)+down*std::sin(u.heading);
         const auto movement=project(u.to)-project(u.from);

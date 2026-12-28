@@ -71,12 +71,13 @@ after the last mouse movement, then eases back behind it.
 
 Press **R** in the fighter or attack helicopter to replay up to the last
 15 seconds. The flight and battle pause while the replay runs. The camera
-follows the recorded aircraft about 10 m above the ground, lifting over
-roofs. It picks a starting offset for the most recent strike and slows to
-quarter speed near bomb and missile impacts.
+follows the fighter 60 m above the ground or the attack helicopter 10 m
+above the ground, lifting over roofs. It picks a starting offset for the
+most recent strike and slows to quarter speed near bomb and missile impacts.
 
-- **Arrow keys** move the camera horizontally at 100 m/s. Release them to
+- **Arrow keys** or **WASD** move horizontally at 500 m/s. Release them to
   keep following from the new offset, even when the aircraft turns.
+- **E** raises the camera and **Q** lowers it. The selected ground clearance persists.
 - Move the mouse to take over aiming. Use the wheel to zoom.
 - **Space** pauses or resumes. **[** and **]** seek one second at a time.
 - **R** or **Esc** returns to the live flight. Playback also ends automatically.
@@ -84,6 +85,14 @@ quarter speed near bomb and missile impacts.
 For a repeatable strike and resume check use
 `--view pilot --play --act fly-replay --shot replay.png` or replace
 `pilot` with `attack-heli`.
+
+Fixed-wing aircraft coast on the runway at idle. Hold **S** to reduce
+power, brake the wheels and eventually reverse. **Space** adds air drag.
+Pilot alerts play directly through the headset, briefly lowering other sounds
+during each pulse. A single repeating beep signals excessive descent.
+A two-tone call warns of a wing stall or loss of rotor lift.
+A rapid high beep takes priority
+when the projected flight path meets terrain or water.
 
 In either helicopter use **W/S** for collective, **Up/Down** for pitch,
 **Left/Right** for roll and **A/D** for yaw. Tilting the rotor trades lift
@@ -99,9 +108,15 @@ open at different times across the home island. Orange and blue stripes on
 sleeves, chest panels and vehicles identify each side. A direct heavy bomb
 destroys the building it hits. Smaller strikes and near misses can start fires.
 
-Look for passengers in transports and soldiers crouching behind field
-defences. Troops and vehicles can push past you. Soldiers may fire harmless
-warning shots into the ground near civilians. Damage a unit and that side's
+Walk down either ramp of a completed trench. At a ladder, press **E** to
+climb down or back up. Guards take turns in the underground rooms, with
+five or seven seats around a field desk. Wait for a soldier to clear the
+ladder before following. Battle determines which sites have a shelter,
+parapet, sandbags or armour. Excavations clear intersecting houses.
+
+Look for passengers in transports. Troops and vehicles can push past you.
+Soldiers may fire harmless warning shots into the ground near civilians.
+Damage a unit and that side's
 riflemen and tanks can return fire until you respawn. These reactions use
 no Battle ammunition. Kills remove people from Battle and leave bodies
 where they fell. Moving troops and military vehicles knock down breakable
@@ -119,7 +134,8 @@ to inspect the street after the first bombing. Use `--view battle-horizon`
 for a valley panorama or add `--play --act map` for the whole region.
 The `battle-troops` and `battle-motor` views line up the uniforms and equipment
 on the runway. Use `battle-transport`, `battle-cover` and `battle-losses`
-to inspect passengers, defences and casualties on seed 42.
+to inspect passengers, defences and casualties on seed 42. The views
+`battle-ladder` and `battle-dugout` show the hatch and room at the same site.
 
 Fire can jump between trees. In summer, watch for embers creeping along
 the ground after the trunks have burnt. Burning rooms light up windows,
@@ -142,8 +158,9 @@ use six-speed automatic gearboxes. They steer directly at low speed and
 lean into turns as speed rises through 20 km/h. Hold a turn to build up
 to about 1 g on pavement. Hard braking or acceleration while leaned over
 can break rear grip and leave the bike sliding even after you ease off.
-The clutch meters power on launch. A sustained sideways skid at road
-speed can throw the rider from the saddle.
+The clutch meters power on launch. At road speed, a sustained skid of
+about 45 degrees tips the bike over. The rider separates as the bike
+rolls. Once it settles, press **E** nearby to lift it and ride again.
 
 For a wheelie, start upright on level ground at 20 km/h or slower.
 Give full throttle and tap **Down** or **Up + Down** together.

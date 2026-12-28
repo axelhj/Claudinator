@@ -1,6 +1,7 @@
 #pragma once
 
 #include "grid.hpp"
+#include "dugout.hpp"
 
 #include <glm/glm.hpp>
 
@@ -52,6 +53,14 @@ struct Cell {
     std::vector<Trunk> trees;
     std::vector<glm::vec3> uprooted{};
     std::vector<Scorch> marks{};
+    std::vector<battle::Dugout> excavations{};
+    bool cut(glm::vec3 local,float margin=0.f) const {
+        if (excavations.empty()) return false;
+        const auto o=grid::cellOrigin(coord);
+        const glm::dvec3 p(o.x+local.x,local.y,o.y+local.z);
+        for (auto& d:excavations) if (d.near(p,margin)) return true;
+        return false;
+    }
     // Also used for a strike that arrived before the parked cars and
     // ground cover in this cell streamed into the physics world.
     bool bombed(glm::vec3 centre) const {

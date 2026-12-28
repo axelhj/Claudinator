@@ -56,7 +56,7 @@ glm::dvec2 Play::onSidewalk(const town::Plan& plan, glm::dvec2 p, float& yaw) {
 
 void Play::spawn(glm::dvec2 xz, float yaw) {
     mapArrival_ = false;
-    spawnPending_ = true;
+    climb_.reset(); spawnPending_ = true;
     debugLanding_ = false;
     spawnAt_ = xz;
     spawnYaw_ = yaw;
@@ -75,6 +75,7 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
             const auto it = cells_.find(key(c.cell));
             if (it == cells_.end() || it->second.loaded) continue;                      
             it->second.posts.swap(c.posts);
+            it->second.ground.swap(c.triangles); rebuildGround(it->second);
             it->second.bodies = world_.addStatic(c, &it->second.buildingBodies);
             it->second.buildings = std::move(c.buildings);
             it->second.loaded = true;
@@ -106,6 +107,7 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
         workers_.cancel(entry.first);
         if (interior_ && interior_->cell == c) closeInterior();
         fires_.unload(c);
+        world_.remove(entry.second.surface);
         world_.remove(entry.second.bodies);
         world_.remove(entry.second.postBodies);
         cars_.dropCell(c);
@@ -298,7 +300,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     camera.pitch = follow_.pitch + (aiming_ ? inventory_.kick() * 0.25f : 0.0f);
     if (firstPerson()) camera.place(walkPose + glm::dvec3(std::sin(follow_.yaw) * 0.12f, kEyeHeight, -std::cos(follow_.yaw) * 0.12f));
     vehicleCamera(look, dt, cast, camera);
-    if (!insideBuilding()) camera.keepAboveGround(plan_.island());
+    if (!insideBuilding() && !trench()) camera.keepAboveGround(plan_.island());
 }
 
 void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, Camera& camera) {
