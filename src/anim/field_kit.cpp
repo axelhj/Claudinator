@@ -1,5 +1,6 @@
 #include "anim/field_kit.hpp"
 
+#include "military_colors.hpp"
 #include "rng.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -72,7 +73,7 @@ public:
           web{green ? vec3(.108f,.11f,.058f) : vec3(.044f,.047f,.052f), Material::Cloth},
           panel{green ? vec3(.061f,.081f,.038f) : vec3(.017f,.021f,.029f), Material::TrimPaint},
           edge{web.color * 1.65f,Material::Cloth} {
-        harness();
+        harness({stripe(green ? 2 : 1),Material::Cloth});
         helmet();
         if (pilot) mask();
         else if (t == Type::Radio) handset();
@@ -96,7 +97,7 @@ private:
         box((a+z)*.5f,{w,glm::length(z-a)*.5f,depth},paint,joint,{side,axis,glm::cross(side,axis)});
     }
 
-    void harness() {
+    void harness(Paint tape) {
         // A contoured vest, strapped at each shoulder, over the jacket.
         b.tube({{{0,1.084f,0},.166f,.123f,bind(bone::Spine)},
                 {{0,1.15f,0},.176f,.135f,bind(bone::Spine)},
@@ -128,9 +129,12 @@ private:
                 if (fine) box({x,1.201f,-.19f},{.007f,.007f,.003f},gunmetal,bind(bone::Spine));
             }
         }
+        // Sewn above the weapon across the carrier, with matching sleeve
+        // bands that follow the upper arms even when aiming or walking.
+        box({0,1.385f,armored ? -.167f : -.143f},{.074f,.021f,.005f},tape);
         if (fine) {
             // Stitched tabs and a pair of steel fasteners below the collar.
-            box({.054f,1.386f,-.146f},{.036f,.011f,.004f},web);
+            box({.054f,1.42f,-.129f},{.036f,.011f,.004f},web);
             for (float s : {-1.f,1.f})
                 box({s*.03f,1.4f,-.147f},{.006f,.005f,.006f},clip);
         }
@@ -145,10 +149,13 @@ private:
             const auto forearm = bind(s < 0 ? bone::LowerArmL : bone::LowerArmR);
             box({s*.216f,.909f,.002f},{.044f,.017f,.04f},rubber,forearm);
             if (fine) box({s*.259f,.909f,.002f},{.004f,.012f,.02f},gunmetal,forearm);
+            b.tube({{{s*.215f,1.226f,0},.06f,.068f,arm},
+                    {{s*.215f,1.294f,0},.064f,.072f,arm}},X,Z,fine ? 16 : 9,
+                   [&](vec3,float){return tape;},false,false);
             if (!armored) {
                 box({s*.248f,1.37f,.018f},{.009f,.044f,.04f},panel,arm);
                 for (float dy : {-.01f,.01f})
-                    box({s*.258f,1.37f+dy,.018f},{.002f,.004f,.027f},edge,arm);
+                    box({s*.258f,1.37f+dy,.018f},{.002f,.004f,.027f},tape,arm);
             }
             box({.11f*s,1.372f,-.132f},{.026f,.017f,.008f},clip);
             box({.175f*s,.746f,.006f},{.029f,.085f,.059f},web,leg);
@@ -159,7 +166,7 @@ private:
             if (armored) {
                 pad({s*.228f,1.37f,.01f},{.045f,.095f,.078f},panel,arm);
                 box({s*.089f,.358f,-.068f},{.043f,.088f,.013f},panel,knee);
-                box({s*.269f,1.365f,.01f},{.005f,.011f,.039f},edge,arm);
+                box({s*.269f,1.365f,.01f},{.005f,.016f,.039f},tape,arm);
             }
             if (fine) {
                 box({s*.19f,.96f,.0f},{.029f,.064f,.045f},panel,waist);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "military_colors.hpp"
+
 #include "gen/military.hpp"
 #include "gen/shapes.hpp"
 #include "mesh.hpp"
@@ -23,7 +25,7 @@ struct Kit {
         field = {Material::TrimPaint, side == 1 ? glm::vec3(.225f,.244f,.243f) : glm::vec3(.314f,.34f,.203f)};
         dark = {Material::TrimPaint, field.tint * .60f};
         canvas = {Material::Cloth, field.tint * 1.16f};
-        band = {Material::TrimPaint, side == 1 ? glm::vec3(.72f,.24f,.105f) : glm::vec3(.18f,.49f,.69f)};
+        band = {Material::TrimPaint, ::military::stripe(side)};
     }
 };
 

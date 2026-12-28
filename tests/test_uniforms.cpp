@@ -1,5 +1,6 @@
 #include "anim/field_kit.hpp"
 #include "military_people.hpp"
+#include "military_colors.hpp"
 
 #include <doctest.h>
 
@@ -29,8 +30,13 @@ TEST_CASE("military uniforms stay outside civilian pools and grip equipment on b
             CHECK(rig.vertices.size() / 3 < 9000);
             for (const auto* mesh : {&rig.vertices,&close}) {
                 int woodland = 0, visor = 0, monitor = 0, muzzle = 0, hose = 0;
-                bool valid = true;
+                bool valid = true, left = false, right = false, chest = false;
                 for (const auto& v : *mesh) {
+                    if (v.material == Material::Cloth && v.color == stripe(side)) {
+                        left |= v.joints.x == anim::bone::UpperArmL;
+                        right |= v.joints.x == anim::bone::UpperArmR;
+                        chest |= v.joints.x == anim::bone::Chest;
+                    }
                     const auto w = v.weights;
                     valid &= std::abs(w.x+w.y+w.z+w.w-1.f) < 1e-4f &&
                              glm::length(v.pos) < 2.f && std::abs(glm::length(v.normal)-1.f) < 1e-3f;
@@ -44,6 +50,9 @@ TEST_CASE("military uniforms stay outside civilian pools and grip equipment on b
                         v.joints.y == anim::bone::Chest && w.y > .1f && w.y < .9f) ++hose;
                 }
                 CHECK(valid);
+                CHECK(left);
+                CHECK(right);
+                CHECK(chest);
                 CHECK((woodland > 0) == (side == 2));
                 CHECK((visor > 0) == (role != Role::Infantry));
                 CHECK((monitor > 0) == (role == Role::Drone));
