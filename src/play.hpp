@@ -33,6 +33,7 @@
 #include "traffic/traffic.hpp"
 #include "workers.hpp"
 #include "weapons.hpp"
+#include "air_round.hpp"
 #include "gen/interior.hpp"
 #include "window_jump.hpp"
 
@@ -140,6 +141,9 @@ public:
                                                                      
     bool onFoot() const { return player_ && !spawnPending_ && !cars_.driving() && !flying() && !boating() && !riding() && !down(); }
     bool shoot(const Camera& camera, bool held = false);
+    bool armedAircraft() const;
+    bool fireAircraft(bool missile);
+    std::size_t activeAirRounds() const { return airShots_.size(); }
     void trigger(bool held) { trigger_ = held; }
     void equipFlamethrower() { inventory_.receive(weapons::Id::Flame); equipped_ = true; }
     void selectWeapon(int group) { if (onFoot() && inventory_.select(group)) equipped_ = true; }
@@ -237,6 +241,9 @@ private:
     void addWeaponTableCollider(const weapons::Table& table);
     void bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapons::Spec& spec);
     void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool central);
+    void resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame);
+    void updateAirWeapons(float dt);
+    void drawAirWeapons(std::vector<weapons::Draw>& out) const;
     void updateWeapons(float dt);
     void updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt);
     void rocketBurst(glm::vec3 at);
@@ -325,6 +332,10 @@ private:
     std::optional<weapons::Starter> starter_;
     struct Rocket { glm::vec3 at, dir; float remaining; };
     std::vector<Rocket> rockets_;
+    struct AirShot { weapons::AirRound flight; JPH::BodyID source; };
+    std::vector<AirShot> airShots_;
+    float missileCooldown_ = 0, cannonCooldown_ = 0;
+    bool leftRail_ = true;
     std::vector<weapons::Fired> hostileShots_;
     bool trigger_ = false;
     float barrelAngle_ = 0.0f;
