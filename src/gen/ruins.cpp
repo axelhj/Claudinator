@@ -164,6 +164,12 @@ void burnFacade(std::vector<Vertex>& v,std::size_t first,const fire::Structure& 
         const bool glass=v[i].material==unsigned(Material::Glass) || v[i].material==unsigned(Material::CarGlass);
         const auto mid=(glm::min(v[i].pos,glm::min(v[i+1].pos,v[i+2].pos))+
                         glm::max(v[i].pos,glm::max(v[i+1].pos,v[i+2].pos)))*.5f;
+        // The breach pass removes the intersecting part of the glass.
+        // Leave the rest of a long window ribbon at its original depth
+        // and material, even if its triangle centre lies inside the blast.
+        if (glass && std::any_of(s.breaches.begin(),s.breaches.end(),[&](const auto& b) {
+            return b.covers(mid) || b.covers(v[i].pos) || b.covers(v[i+1].pos) || b.covers(v[i+2].pos);
+        })) continue;
         const auto* window=glass ? s.area(mid) : nullptr;
         for (std::size_t j=i;j<i+3;++j) {
             auto& x=v[j];

@@ -49,6 +49,15 @@ void main() {
     vWindowId = aWindowId;
     uint aMaterial = aNormalMaterial >> 24;
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
+    // Only the active building replaces its inward-facing blast lining
+    // with furnished rooms, stairs, and real window openings.
+    if (aMaterial == 2u && (aWindowId >> 24u) == 0x56u && uLobbyWindow.zw != vec2(0.)) {
+        float id = float(aWindowId & 0xffffffu);
+        if (uLobbyWindow.x == id || uLobbyWindow.x == -1. - id) {
+            gl_Position = vec4(2.,0.,0.,1.);
+            return;
+        }
+    }
     if (aMaterial == 0u) {
         if ((aWindowId >> 28u) == 6u) {
             if (uTerrainMorph >= 0.) {

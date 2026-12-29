@@ -43,7 +43,11 @@ inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, gl
     // Towers have tagged lobby glass. Other buildings keep the original
     // window IDs (room lights, shop signs, glass tint) and use local bounds.
     const bool tower=p.use==gen::InteriorUse::Tower;
-    u.uLobbyWindow={tower ? float(p.seed&0xffffffu) : -1.f,visibility,p.front};
+    // A negative ID still selects street glass. Also identify the damaged
+    // building whose temporary shell the loaded interior now replaces.
+    const float id=float(p.seed&0xffffffu);
+    const float street=p.breaches.empty() ? -1.f : -1.f-id;
+    u.uLobbyWindow={tower ? id : street,visibility,p.front};
     const auto mid=ground.bounds.centre();
     const auto at=p.world({mid.x,ground.base,mid.y})-origin;
     u.uLobbyBounds={float(at.x),float(at.z),ground.bounds.size()*.5f};
