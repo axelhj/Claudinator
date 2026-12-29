@@ -52,11 +52,26 @@ Sequence Sequence::in(gen::Model m, glm::vec3 from, bool jack) {
     const glm::vec3 h = gen::carHalfExtents(m);
     const float end = (from.z >= 0.0f ? 1.0f : -1.0f) * (h.z + 0.6f), side = h.x + 0.6f;
     from.y = 0.0f;
+    // Round both bumper corners within the 60 cm clearance. A driver
+    // already beyond the bumper can go straight to the far corner.
+    std::vector<glm::vec3> waypoints{from};
+    if (from.x < -.6f*h.x && std::abs(from.z)<std::abs(end)) waypoints.push_back({-side,0,end});
+    if (from.x < .6f*h.x) waypoints.push_back({side,0,end});
+    waypoints.push_back(s.stand_);
     s.path_.push_back(from);
-    if (from.x < -0.6f * h.x) s.path_.push_back({-side, 0.0f, end});                               
-    if (from.x < 0.6f * h.x) s.path_.push_back({side, 0.0f, end});
+    for (std::size_t i=1;i+1<waypoints.size();++i) {
+        const auto corner=waypoints[i];
+        const auto before=waypoints[i-1]-corner, after=waypoints[i+1]-corner;
+        const float reach=std::min({.78f,.48f*glm::length(before),.48f*glm::length(after)});
+        if (reach<.001f) continue;
+        const auto a=corner+glm::normalize(before)*reach, b=corner+glm::normalize(after)*reach;
+        for (int j=0;j<=10;++j) {
+            const float t=j*.1f;
+            s.path_.push_back(glm::mix(glm::mix(a,corner,t),glm::mix(corner,b,t),t));
+        }
+    }
     s.path_.push_back(s.stand_);
-    for (std::size_t i = 1; i < s.path_.size(); ++i) s.pathLength_ += glm::distance(s.path_[i - 1], s.path_[i]);
+    for (std::size_t i=1;i<s.path_.size();++i) s.pathLength_+=glm::distance(s.path_[i-1],s.path_[i]);
     if (s.pathLength_ < 0.05f) s.next();
     return s;
 }
@@ -93,14 +108,27 @@ void Sequence::next() {
     }
 }
 
-void Sequence::update(float dt) {
-    if (stage_ == Stage::Seated || stage_ == Stage::Done) return;
-    t_ += dt;
-    while (stage_ != Stage::Seated && stage_ != Stage::Done && t_ >= span()) {
-        const float over = t_ - span();
+void Sequence::update(float dt,bool sprint) {
+    // Walk time measures distance at the base pace. Only the time left
+    // after reaching the handle advances the door and boarding animation.
+    speed_=sprint ? kRun : kWalk;
+    while (stage_!=Stage::Seated && stage_!=Stage::Done) {
+        const float rate=stage_==Stage::Walk ? speed_/kWalk : 1.f;
+        const float remaining=(span()-t_)/rate;
+        if (dt<remaining) { t_+=dt*rate; return; }
+        dt-=remaining;
         next();
-        t_ = over;
     }
+}
+
+glm::vec3 Sequence::onPath(float metres) const {
+    for (std::size_t i=1;i<path_.size();++i) {
+        const float len=glm::distance(path_[i-1],path_[i]);
+        if (metres<=len && len>.0001f)
+            return glm::mix(path_[i-1],path_[i],std::max(0.f,metres/len));
+        metres-=len;
+    }
+    return stand_;
 }
 
 float Sequence::door() const {
@@ -120,21 +148,17 @@ Person Sequence::player() const {
     Person p;
     switch (stage_) {
         case Stage::Walk: {
-            float d = u * pathLength_;
-            for (std::size_t i = 1; i < path_.size(); ++i) {
-                const float len = glm::distance(path_[i - 1], path_[i]);
-                if (d <= len || i + 1 == path_.size()) {
-                    p.at = glm::mix(path_[i - 1], path_[i], len > 1e-4f ? std::min(d / len, 1.0f) : 1.0f);
-                    p.yaw = facing(path_[i] - path_[i - 1]);
-                    if (bike_ && i+1==path_.size()) {
-                        const float end=jack_ ? kFaceCar : kFaceAhead;
-                        p.yaw+=std::remainder(end-p.yaw,2.f*kPi)*ease(1.f-(len-d)/.45f);
-                    }
-                    break;
-                }
-                d -= len;
-            }
-            p.speed = kWalk;
+            const float d=u*pathLength_;
+            p.at=onPath(d);
+            // Look a stride ahead and blend into the final reach before
+            // stopping. Sample in metres so Shift cannot change the yaw.
+            const float turn=std::min(.84f,pathLength_);
+            const float at=std::min(d,pathLength_-turn);
+            const auto heading=onPath(at+.45f)-onPath(at-.38f);
+            const float end=bike_ && !jack_ ? kFaceAhead : kFaceCar;
+            p.yaw=facing(heading);
+            p.yaw+=std::remainder(end-p.yaw,2.f*kPi)*ease(1.f-(pathLength_-d)/turn);
+            p.speed=speed_;
             return p;
         }
         case Stage::Open: case Stage::PullOut:

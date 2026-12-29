@@ -241,7 +241,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         cars_.hurt(kicks_.crashes(), dt);
         updateFires(dt);
         explosions();
-        updateBoarding(dt);
+        updateBoarding(dt,in.sprint);
         updateDoll(dt);
         fences_.update(focus);
         focus_ = focus;

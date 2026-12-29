@@ -31,7 +31,7 @@ struct Person {
     float phase = 0.0f, speed = 0.0f;
 };
 
-inline constexpr float kWalk = 1.9f;                                                   
+inline constexpr float kWalk = 1.9f, kRun = 5.f;
 inline constexpr float kOpen = 0.45f, kStep = 0.8f, kShut = 0.35f, kPull = 0.8f;      
 
 class Sequence {
@@ -42,7 +42,7 @@ public:
                                                                     
     static Sequence seated(gen::Model m);
 
-    void update(float dt);
+    void update(float dt, bool sprint = false);
     Stage stage() const { return stage_; }
     bool seated() const { return stage_ == Stage::Seated; }
     bool done() const { return stage_ == Stage::Done; }
@@ -63,7 +63,8 @@ private:
     float span() const;                              
 
     Stage stage_ = Stage::Seated;
-    float t_ = 0.0f;
+    float t_ = 0.0f, speed_ = kWalk;
+    glm::vec3 onPath(float metres) const;
     bool bike_ = false, jack_ = false, handed_ = false, pending_ = false;
     std::vector<glm::vec3> path_;                               
     float pathLength_ = 0.0f;

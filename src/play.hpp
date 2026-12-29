@@ -299,7 +299,7 @@ private:
     void clearBoarding();
     void updateGraphs(glm::dvec2 at);
     void populateAround(glm::vec3 focus, const SpawnView& view, float dt);
-    void updateBoarding(float dt);                   
+    void updateBoarding(float dt, bool sprint);
     static void inCar(const glm::mat4& body, const boarding::Person& p, const std::vector<glm::mat4>& pose,
                       glm::dvec3& feet, std::vector<glm::mat4>& out);
     struct SittingPose {

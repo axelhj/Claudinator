@@ -116,7 +116,7 @@ void Play::clearBoarding() {
     jacked_ = -1;
 }
 
-void Play::updateBoarding(float dt) {
+void Play::updateBoarding(float dt, bool sprint) {
     if (!board_) return;
     const phys::Vehicle& car = *cars_.driven();
     const glm::mat4 body = car.body(world_.alpha());
@@ -130,7 +130,7 @@ void Play::updateBoarding(float dt) {
         }
     }
     const bool bike=gen::isBike(car.spec().model);
-    board_->update(dt);
+    board_->update(dt,sprint);
     if (bike && (board_->stage()==boarding::Stage::In || board_->seated()))
         outfit_=car.spec().model==gen::Model::CruiserBike ? People::kLeather : People::kJacket;
     if (const auto p = board_->takeDriverOut()) {

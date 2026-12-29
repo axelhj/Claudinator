@@ -237,3 +237,33 @@ TEST_CASE("helmeted traffic riders fall off the far side even without a pavement
         CHECK(feet.front().x> -3.);
     }
 }
+
+TEST_CASE("boarding: Shift changes pace mid-approach without speeding up the door or snapping at bumpers") {
+    for (const auto m:{Model::Sedan,Model::BoxVan,Model::Saetta,Model::Suv})
+        for (const float side:{-1.f,1.f}) {
+            const auto h=gen::carHalfExtents(m);
+            const glm::vec3 from{-h.x-.9f,0,side*.4f};
+            auto walk=Sequence::in(m,from,false),fast=walk;
+            int frames=0;
+            while (fast.stage()==Stage::Walk && ++frames<600) {
+                auto p=fast.player();
+                const bool shift=frames>10 && frames%40!=0;
+                fast.update(1.f/60.f,shift);
+                walk.update(1.f/60.f);
+                auto q=fast.player();
+                CHECK(glm::distance(p.at,q.at)<.085f);
+                CHECK(std::abs(std::remainder(p.yaw-q.yaw,6.2831853f))<.32f);
+                if (fast.stage()==Stage::Walk) {
+                    CHECK(outside(q.at,h,.3f));
+                    CHECK(q.speed==(shift ? boarding::kRun : boarding::kWalk));
+                }
+            }
+            REQUIRE(fast.stage()==Stage::Open);
+            CHECK(walk.stage()==Stage::Walk);
+            auto copy=fast;
+            fast.update(.22f,true);
+            copy.update(.22f,false);
+            CHECK(copy.door()==fast.door());
+            CHECK(fast.door()==doctest::Approx(.5f).epsilon(.12f));
+        }
+}
