@@ -72,6 +72,8 @@ void Play::applyRuins(Cell& cell) {
             if (damage->ruined()) closeInterior();
             else if (fires_.shatter(interior_->plan,cell.cell)) rebuildInterior(interior_->floor);
         }
+        if (outsideRoom_ && outsideRoom_->cell==cell.cell && outsideRoom_->plan.seed==p.seed &&
+            (damage->ruined() || fires_.shatter(outsideRoom_->plan,cell.cell))) closeInterior();
         if (!damage->ruined()) continue;
         if (lobby_ && lobby_->seed==p.seed) { lobby_.reset(); lobbyBlend_=0.f; }
         auto& extra=cell.extras[k];

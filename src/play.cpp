@@ -103,7 +103,7 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
         const auto home = grid::cellAt(focus_.x, focus_.z);
         if (debug && player_ && std::max(std::abs(c.x - home.x), std::abs(c.z - home.z)) <= kColliderRing) return false;
         workers_.cancel(entry.first);
-        if (interior_ && interior_->cell == c) closeInterior();
+        if ((interior_ && interior_->cell == c) || (outsideRoom_ && outsideRoom_->cell == c)) closeInterior();
         fires_.unload(c);
         world_.remove(entry.second.surface);
         world_.remove(entry.second.bodies);

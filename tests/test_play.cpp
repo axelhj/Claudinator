@@ -7,7 +7,7 @@
 #include "play.hpp"
 #include "player.hpp"
 #include "shared_plan.hpp"
-
+#include "shot_windows.hpp"
 #include <doctest.h>
 
 #include <chrono>
@@ -336,6 +336,10 @@ TEST_CASE("start: the player is put on the sidewalk nearest the plaza, off every
     }
 }
 
+TEST_CASE("exposed rooms retain their floor and furniture outside") {
+    checkExposedFloors();
+}
+
 TEST_CASE("play opens a real building's front door and restores outside collision on exit") {
     const town::Plan& plan = plan42();
     std::optional<gen::InteriorPlan> building;
@@ -383,17 +387,13 @@ TEST_CASE("play opens a real building's front door and restores outside collisio
         play.setAiming(false);
         REQUIRE(play.toggleInterior());
         line({},90);
+        checkShotWindow(play,camera,p,settle);
     }
     SUBCASE("walk back through the door") {
         line(-p.front,84);
         CHECK(play.insideBuilding());
         CHECK(glm::abs(play.drawnFeet().y-float(p.origin.y+p.door.y))<.2f);
         line(p.front,150);
+        checkClosedEntrance(play,p);
     }
-    CHECK_FALSE(play.insideBuilding());
-    CHECK(play.interior()==nullptr);
-    JPH::BodyID body;
-    glm::vec3 hit;
-    const glm::vec3 from(p.world(p.door + glm::vec3(0, 1.15f, 1.0f)));
-    CHECK(play.world().castRay(from, {-p.front.x, 0, -p.front.y}, 2.0f, body, hit));
 }

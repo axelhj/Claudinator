@@ -185,8 +185,18 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         }
         if (p.hall->officeFace == -1) return out;
     }
+    // Exterior views need the lobby and every exposed storey, including
+    // isolated upper floors whose slab normally belongs to the level below.
+    bool below=false;
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
-        if (detail<0 && i>=std::size_t(std::max(1,p.atriumStoreys))) break;
+        const bool exposed=std::any_of(p.broken.begin(),p.broken.end(),[&](const auto& pane) {
+            return pane.floor==int(i);
+        });
+        if (detail<0 && !exposed && i>=std::size_t(std::max(1,p.atriumStoreys))) {
+            below=false;
+            continue;
+        }
+        const bool furnished = exposed || std::abs(int(i)-detail)<=1;
         const auto& f = p.floors[i];
         const float x0 = f.bounds.min.x + .05f, x1 = f.bounds.max.x - .05f;
         const float z0 = f.bounds.min.y + .05f, z1 = f.bounds.max.y - .05f;
@@ -199,7 +209,8 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         const bool grand = !i && (p.use == InteriorUse::Office || p.use == InteriorUse::Tower) &&
                            y1 - y0 > 5.25f && std::min(x1 - x0, z1 - z0) > 16.52f;
         constexpr Surface polished{Material::Paving, {.84f, .81f, .75f}};
-        if (i == 0 || !sameBounds(i - 1)) slabWithVoids(area, int(i), y0 - .12f, y0, grand ? &polished : &floor);
+        if (!below || !sameBounds(i - 1)) slabWithVoids(area, int(i), y0 - .12f, y0, grand ? &polished : &floor);
+        below=true;
         const bool shared = i + 1 < p.floors.size() && sameBounds(i + 1);
         slabWithVoids(area, int(i) + 1, y1, shared ? f.top : f.top - .02f, shared ? &floor : nullptr);
         const bool toRoof = p.roofParapet > 0 && i+1 == p.floors.size();
@@ -225,7 +236,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             for (float x : {x0,x1-.25f}) block({x,h,z0},{x+.25f,top,z1},guard,true,false);
             for (float z : {z0,z1-.25f}) block({x0,h,z},{x1,top,z+.25f},guard,true,false);
         }
-        buildVerticalCore(m,p,int(i),y0,y1,std::abs(int(i)-detail)<=1,block);
+        buildVerticalCore(m,p,int(i),y0,y1,furnished,block);
         if (p.atrium && i > 0 && int(i) < p.atriumStoreys) {
             const auto& a = *p.atrium;
             for (const float x : {a.min.x, a.max.x}) {
@@ -245,7 +256,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 }
             }
         }
-        if (std::abs(int(i) - detail) <= 1) {
+        if (furnished) {
             const auto layout = interiorLayout(p, int(i));
             if (grand) out.reception = layout.reception;
             for (const auto& part : layout.parts) block(part.lo, part.hi, part.surface, part.solid);
@@ -306,7 +317,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 if (hi - lo < .45f || top - bottom < .42f || lo < cursor) continue;
                 part(cursor, lo, y0, y1, false);
                 part(lo, hi, y0, bottom, false);
-                if (!door && std::abs(int(i)-detail) <= 1) {
+                if (!door && furnished) {
                     const auto a = side.frame.at(lo-.04f,bottom-f.base-.06f,-.21f);
                     const auto b = side.frame.at(hi+.04f,bottom-f.base,-.31f);
                     block(glm::min(a,b),glm::max(a,b),slab,false);
@@ -331,7 +342,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                     }
                 }
                 part(lo, hi, top, y1, false);
-                if (!door && std::abs(int(i)-detail) <= 1 &&
+                if (!door && furnished &&
                     std::none_of(exits.begin(),exits.end(),[&](Rect r) { return r.min.x == lo; })) {
                     const float x = (lo+hi)*.5f;
                     const auto a = side.frame.at(x-.018f,bottom-f.base,-.20f);
@@ -341,7 +352,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 cursor = hi;
             }
             part(cursor, side.width, y0, y1, false);
-            if (std::abs(int(i)-detail) <= 1) {
+            if (furnished) {
                 const auto trim = [&](float a, float b) {
                     if (b-a < .05f) return;
                     const auto l = side.frame.at(a,y0-f.base,-.225f);

@@ -41,22 +41,24 @@ inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, gl
         u.uOpenings[2*i+1].value = {normal,height,depth};
     };
     if (p.use==gen::InteriorUse::Tower) u.uLobbyWindow={float(p.seed&0xffffffu),visibility};
-    if (detail<0) return;
-    add(p.door,p.front,p.aperture.x,p.aperture.y,p.aperture.z);
     const glm::vec2 right(p.front.y,-p.front.x);
-    if (p.hall && p.hall->officeFace >= 0)
-        add(p.hall->opening, p.hall->officeFace == 2 ? p.front : right, .91f, 2.45f, .55f);
-    // The distant lobby preview has no stairs. Real interiors render the
-    // main staircase within one floor of its landing, and the hall at all levels.
-    const auto uncover = [&](const gen::Footprint& stairs, float height) {
-        const auto c = stairs.centre(), half = stairs.size() * .5f;
-        add({c.x,height,c.y}, p.front, half.x, .01f, half.y);
-    };
-    const bool hallOnly = p.hall && p.hall->officeFace < 0;
-    if (!hallOnly && p.stairs && p.roofParapet > 0 && detail + 2 >= int(p.floors.size()))
-        uncover(*p.stairs, p.floors.back().top);
-    if (p.hall && !p.hall->workshop)
-        uncover(gen::hallStairs(p.hall->bounds), p.hall->height);
+    // Outside, only broken windows stay open. The entrance and roof close.
+    if (detail>=0) {
+        add(p.door,p.front,p.aperture.x,p.aperture.y,p.aperture.z);
+        if (p.hall && p.hall->officeFace >= 0)
+            add(p.hall->opening, p.hall->officeFace == 2 ? p.front : right, .91f, 2.45f, .55f);
+        // The distant lobby preview has no stairs. Real interiors render the
+        // main staircase within one floor of its landing, and the hall at all levels.
+        const auto uncover = [&](const gen::Footprint& stairs, float height) {
+            const auto c = stairs.centre(), half = stairs.size() * .5f;
+            add({c.x,height,c.y}, p.front, half.x, .01f, half.y);
+        };
+        const bool hallOnly = p.hall && p.hall->officeFace < 0;
+        if (!hallOnly && p.stairs && p.roofParapet > 0 && detail + 2 >= int(p.floors.size()))
+            uncover(*p.stairs, p.floors.back().top);
+        if (p.hall && !p.hall->workshop)
+            uncover(gen::hallStairs(p.hall->bounds), p.hall->height);
+    }
     for (const auto& pane : p.broken) {
         const auto& f = p.floors[std::size_t(pane.floor)];
         const auto frame = footprintWalls(f.bounds.min,f.bounds.max,f.base)[std::size_t(pane.face)].frame;

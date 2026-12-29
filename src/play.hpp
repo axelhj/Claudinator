@@ -26,9 +26,7 @@
 #include "air_round.hpp"
 #include "gen/interior.hpp"
 #include "window_jump.hpp"
-
 #include <glm/glm.hpp>
-
 #include <cstdint>
 #include <future>
 #include <memory>
@@ -50,7 +48,6 @@ public:
 
     Play(const town::Plan& plan, const People* people);
     ~Play();
-
     static glm::dvec2 onSidewalk(const town::Plan& plan, glm::dvec2 p, float& yaw);
 
     void teleport(glm::dvec2 at, Camera& camera);
@@ -268,10 +265,13 @@ private:
     void updateFires(float dt, bool spectator=false);
     void igniteNear(glm::dvec3 point, float radius, bool blast = false, bool direct = false);
     void closeInterior();
+    void updateOutsideRoom(glm::dvec3 feet);
     void rebuildInterior(int floor);
     bool openInterior(glm::vec2 input);
     void updateInterior(const phys::PlayerInput& input);
-    std::optional<ActiveInterior> interior_;
+    std::optional<ActiveInterior> interior_, outsideRoom_;
+    using ShotPanes = std::unordered_map<std::uint64_t,std::vector<gen::BrokenPane>>;
+    std::unordered_map<std::uint64_t,ShotPanes> shotPanes_; // owning cell, then building seed
     std::optional<gen::InteriorPlan> lobby_;
     float lobbyBlend_ = 0.f;
     void streamColliders(glm::dvec2 at, bool debug = false);

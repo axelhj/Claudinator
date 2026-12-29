@@ -5,23 +5,24 @@
 #include <cmath>
 
 void Play::closeInterior() {
-    if (!interior_) return;
-    world_.remove(interior_->bodies);
-    for (auto id : interior_->replaced) world_.bodies().AddBody(id, JPH::EActivation::DontActivate);
+    auto& room = interior_ ? interior_ : outsideRoom_;
+    if (!room) return;
+    world_.remove(room->bodies);
+    for (auto id : room->replaced) world_.bodies().AddBody(id, JPH::EActivation::DontActivate);
     lobbyBlend_ = 0.f;
-    if (interior_->plan.use == gen::InteriorUse::Tower && interior_->floor == 0) {
-        lobby_ = std::move(interior_->plan);
+    if (room->plan.use == gen::InteriorUse::Tower && room->floor == 0 && room->plan.broken.empty()) {
+        lobby_ = std::move(room->plan);
         lobbyBlend_ = 1.f;
     }
-    interior_.reset();
+    room.reset();
 }
 
 bool Play::insideBuilding() const {
     if (!player_) return false;
+    // While driving, the on-foot body stays at the boarding position.
+    const auto feet=cars_.driving() ? cars_.driven()->precisePosition() : player_->position();
     if (!interior_) {
         if (inSandwichShop()) return true;
-        // While driving, the on-foot body stays at the boarding position.
-        const auto feet=cars_.driving() ? cars_.driven()->precisePosition() : player_->position();
         for (const auto& [id,c]:cells_) if (c.showroom>=0 && !c.buildingBodies[c.showroom].empty()) {
             const auto& b=c.buildings[c.showroom];
             const auto d=glm::vec2(glm::dvec2(feet.x,feet.z)-grid::cellOrigin(c.cell))-b.centre;
@@ -32,7 +33,7 @@ bool Play::insideBuilding() const {
         return false;
     }
     const auto& p = interior_->plan;
-    const glm::vec3 at = p.local(player_->position());
+    const glm::vec3 at = p.local(feet);
     if (p.hall && at.y >= -.3f && at.y < p.hall->height + (p.hall->workshop ? 0.f : 4.5f)) {
         const auto& b = p.hall->bounds;
         if (at.x >= b.min.x && at.x <= b.max.x && at.z >= b.min.y && at.z <= b.max.y) return true;
@@ -76,6 +77,10 @@ bool Play::openInterior(glm::vec2 input) {
                          : std::abs(forward - b.footprint.max.y) > reach) continue;
                 auto p = gen::interiorPlan(b, o);
                 if (!p) continue;
+                if (auto shots=shotPanes_.find(entry->first); shots!=shotPanes_.end()) {
+                    auto panes=shots->second.find(b.seed);
+                    if (panes!=shots->second.end()) p->broken=panes->second;
+                }
                 fires_.shatter(*p,coord);
                 if (roof) {
                     // Open the stairwell before a player arriving from above
@@ -99,6 +104,7 @@ bool Play::openInterior(glm::vec2 input) {
             }
         }
     if (!find) return false;
+    if (outsideRoom_) closeInterior();
     auto geometry = gen::interiorShell(find->plan,find->floor);
     find->bodies = world_.addStatic(geometry.collision);
     for (auto id : find->replaced) world_.bodies().RemoveBody(id);
@@ -161,13 +167,26 @@ void Play::rebuildInterior(int floor) {
 void Play::updateInterior(const phys::PlayerInput& input) {
     if (!onFoot()) climb_.reset();
     if (climb_) return;
-    if (interior_) {
-        if (spawnPending_ || !player_) {
-            closeInterior();
-            return;
+    if (spawnPending_ || !player_ || flying() || riding() || boating()) {
+        closeInterior();
+        return;
+    }
+    const auto feet=cars_.driving() ? cars_.driven()->precisePosition() : player_->position();
+    if (outsideRoom_ && onFoot()) {
+        // A player can jump back through a low broken pane without using E.
+        const auto& p=outsideRoom_->plan;
+        const auto at=p.local(feet);
+        const int level=p.floorAt(at.y);
+        const auto& f=p.floors[std::size_t(level)];
+        const glm::vec2 xz(at.x,at.z);
+        if (at.y>=f.base-.3f && at.y<f.top && xz==glm::clamp(xz,f.bounds.min,f.bounds.max)) {
+            interior_.swap(outsideRoom_);
+            rebuildInterior(level);
         }
+    }
+    if (interior_) {
         const auto& plan = interior_->plan;
-        const auto at = plan.local(player_->position());
+        const auto at = plan.local(feet);
         if (insideBuilding()) {
             const int floor = plan.floorAt(at.y);
             if (floor != interior_->floor) rebuildInterior(floor);
@@ -181,6 +200,57 @@ void Play::updateInterior(const phys::PlayerInput& input) {
     } else if (glm::dot(input.move, input.move) > .01f) {
         openInterior(input.move);
     }
+    if (!interior_ && !shotPanes_.empty()) updateOutsideRoom(feet);
+}
+
+// Keep one real shell near the player. A closed entrance still behaves like
+// a door, while rays through a shot pane can reach the room behind it.
+void Play::updateOutsideRoom(glm::dvec3 feet) {
+    const auto here=grid::cellAt(feet.x,feet.z);
+    const Cell* selected=nullptr;
+    std::size_t index=0;
+    float best=kShotRange;
+    for (int z=here.z-1;z<=here.z+1;++z) for (int x=here.x-1;x<=here.x+1;++x) {
+        const grid::CellCoord coord{x,z};
+        const auto shots=shotPanes_.find(grid::key(coord));
+        if (shots==shotPanes_.end()) continue;
+        const auto it=cells_.find(shots->first);
+        if (it==cells_.end() || !it->second.loaded) continue;
+        const auto& c=it->second;
+        const glm::vec2 at(glm::dvec2(feet.x,feet.z)-grid::cellOrigin(coord));
+        for (std::size_t k=0;k<c.buildings.size();++k) {
+            const auto& b=c.buildings[k];
+            if (c.buildingBodies[k].empty() || !shots->second.contains(b.seed)) continue;
+            const auto d=at-b.centre;
+            const glm::vec2 q(glm::dot(glm::vec2(b.forward.y,-b.forward.x),d),glm::dot(b.forward,d));
+            const float distance=glm::distance(q,glm::clamp(q,b.footprint.min,b.footprint.max));
+            const bool same=outsideRoom_ && outsideRoom_->cell==coord && outsideRoom_->plan.seed==b.seed;
+            const float score=distance-(same ? 2.f : 0.f);
+            if (score>=best) continue;
+            best=score;
+            selected=&c;
+            index=k;
+        }
+    }
+    if (outsideRoom_) {
+        if (selected && selected->cell==outsideRoom_->cell && selected->buildings[index].seed==outsideRoom_->plan.seed)
+            return;
+        closeInterior();
+    }
+    if (!selected) return;
+    const auto coord=selected->cell;
+    auto p=gen::interiorPlan(selected->buildings[index],grid::cellOrigin(coord));
+    if (!p) return;
+    p->broken=shotPanes_.at(grid::key(coord)).at(p->seed);
+    fires_.shatter(*p,coord);
+    auto shell=gen::interiorShell(*p,0);
+    const auto o=grid::cellOrigin(shell.collision.cell);
+    const auto door=p->world(p->door+glm::vec3(0,p->aperture.y*.5f,-.1f));
+    shell.collision.boxes.push_back({{float(door.x-o.x),float(door.y),float(door.z-o.y)},
+                                     {p->aperture.x,p->aperture.y*.5f,.1f},p->front});
+    outsideRoom_=ActiveInterior{std::move(*p),selected->buildingBodies[index],world_.addStatic(shell.collision),coord};
+    for (auto id:outsideRoom_->replaced) world_.bodies().RemoveBody(id);
+    lobbyBlend_=0.f;
 }
 
 bool Play::atTicketMachine() const {
@@ -195,13 +265,17 @@ bool Play::atTicketMachine() const {
     return false;
 }
 
-// Only draw the nearest real ground floor. Looking through the glass must
-// never change the external colliders, unlock a door or select a lift.
+// Broken rooms take priority over an intact lobby across the street.
+// An ordinary lobby preview never changes colliders or unlocks a lift.
 const gen::InteriorPlan* Play::lobby(glm::dvec3 eye, float dt, float& visibility) {
     visibility = 0.f;
     if (interior_ || flying() || riding() || boating()) {
         lobbyBlend_ = 0.f;
         return nullptr;
+    }
+    if (outsideRoom_) {
+        visibility=1.f;
+        return &outsideRoom_->plan;
     }
     const auto here = grid::cellAt(eye.x, eye.z);
     const float reach = lobby::range(speed());
