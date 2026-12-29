@@ -93,11 +93,11 @@ inline void outcome(const missions::Outcome& o, glm::vec3 colour) {
 }
 
                                                                                                
-inline void parachute(const char* hint,double height,float sink) {
+inline void parachute(const char* hint,double height,float airspeedKmh) {
     auto* list=ImGui::GetForegroundDrawList();
     const auto size=ImGui::GetIO().DisplaySize;
     char line[116];
-    std::snprintf(line,sizeof line,"%.0f m    %.1f m/s %s    %s",height,std::abs(sink),sink>=0.f?"down":"up",hint);
+    std::snprintf(line,sizeof line,"%.0f m    Airspeed %.0f km/h    %s",height,airspeedKmh,hint);
     const auto span=ImGui::CalcTextSize(line);
     const ImVec2 p((size.x-span.x)*.5f,size.y-52.f);
     list->AddRectFilled({p.x-12,p.y-7},{p.x+span.x+12,p.y+span.y+7},IM_COL32(10,18,24,186),5.f);

@@ -199,9 +199,10 @@ struct Game {
             using P=phys::Descent::Phase;
             const auto hint=d.phase==P::Queued ? "Deploying after tumble" :
                             d.phase==P::Opening ? "Opening    F  Cut away" :
-                            d.phase==P::Gliding ? "Arrows  Steer / dive / flare    F  Cut away" :
-                            d.phase==P::Cut ? "Arrows  Steer / dive    Chute released" : "Arrows  Steer / dive    F  Deploy parachute";
-            hud::parachute(hint,std::max(0.,play.focus().y-h),-velocity.y);
+                            d.phase==P::Gliding ? "F  Cut away" :
+                            d.phase==P::Cut ? "Chute released" : "F  Deploy parachute";
+            const glm::vec3 wind(Play::kWind.x,0.f,Play::kWind.y);
+            hud::parachute(hint,std::max(0.,play.focus().y-h),glm::length(velocity-wind)*3.6f);
         }
         if (play.armedAircraft()) hud::airWeapons(cam, play.plane()->forward(), play.cameraInCabin(), play.plane()->heli());
         if (missions.outcome().id >= 0) hud::outcome(missions.outcome(), colour(missions.outcome().id));
