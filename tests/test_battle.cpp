@@ -84,7 +84,7 @@ TEST_CASE("battle opening plays through to the same destroyed building in the ga
     CHECK(seen);
     CHECK(std::any_of(plots.begin(),plots.end(),[&](const auto& plot){
         const auto* damage=play.fires().state(cell,plot.seed);
-        return damage && damage->stage==fire::Stage::Rubble;
+        return damage && (damage->ruined() || !damage->breaches.empty());
     }));
     CHECK_FALSE(play.particles().empty());
 }
@@ -152,7 +152,7 @@ TEST_CASE("battle fronts use independent openings and preserve all five distant 
         const auto buildings=gen::planCell(plan,cell);
         CHECK(std::any_of(buildings.begin(),buildings.end(),[&](const auto& b){
             const auto* damage=play.fires().state(cell,b.seed);
-            return damage && damage->stage==fire::Stage::Rubble;
+            return damage && (damage->ruined() || !damage->breaches.empty());
         }));
         CHECK(std::any_of(play.detonations().begin(),play.detonations().end(),[&](const auto& event) {
             return event.heavy && glm::distance(site.centre,glm::dvec2(event.at.x,event.at.z))<1.;

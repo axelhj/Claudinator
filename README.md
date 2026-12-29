@@ -206,14 +206,17 @@ open at different times across the home island. When one ends, its troops and
 works clear out and a new battle starts in another district. Damage to the
 town remains. The minimap shows the same units as the large map within
 the current minimap radius. Orange and blue stripes on
-sleeves, chest panels and vehicles identify each side. A direct heavy bomb
-destroys the building it hits. Smaller strikes and near misses can start fires.
+sleeves, chest panels and vehicles identify each side. Heavy impacts breach
+individual bays of framed buildings. Glass falls out, and blackened beams,
+rubble and blocked stairs remain on the stricken floor. Industrial sites show
+torn metal cladding. Each storey can burn independently. Dropped bombs also
+leave shallow craters in soil clear of foundations and transport surfaces.
 
 Walk down either ramp of a completed trench. At a ladder, press **F** to
 climb down or back up. Guards take turns in the underground rooms, with
 five or seven seats around a field desk. Wait for a soldier to clear the
 ladder before following. Battle determines which sites have a shelter,
-parapet, sandbags or armour. Excavations clear intersecting houses.
+parapet, sandbags or armour. Excavations clear intersecting houses and avoid steel frames.
 
 Look for passengers in transports. Troops and vehicles can push past you.
 Soldiers may fire harmless warning shots into the ground near civilians.
@@ -243,13 +246,16 @@ Fire can jump between trees. In summer, watch for embers creeping along
 the ground after the trunks have burnt. Sweep the flamethrower along a wall
 or aim upstairs to ignite more rooms. Burning rooms light up windows,
 then vent smoke and flames after about a minute. A house may lose its
-roof after two hours of simulation time. A direct explosion can leave
-the foundation and rubble. About half the garden sheds store gas bottles
+roof after two hours of simulation time. A direct explosion can start the
+same collapse immediately. The roof caves in first, two walls and upper
+floors fall away, then only a mound of rubble and low wall fragments remain. About half the garden sheds store gas bottles
 that can explode after 40–90 seconds of fire.
 
 For repeatable captures use seed 42 with `--view fire-before`, `fire-room`,
-`fire-rooms`, `fire-vent`, `fire-collapse` or `fire-rubble`. Compare `fire-room`
-and `fire-rooms` to see a second hit upstairs. Use `fire-char` for a house
+`fire-rooms`, `fire-vent`, `fire-collapse`, `fire-shell` or `fire-rubble`. Compare `fire-room`
+and `fire-rooms` to see a second hit upstairs. See `fire-glass` at impact and `fire-bank` after the fire.
+Use `fire-steel` for industrial damage and `fire-crater` for a hillside strike.
+Use `fire-char` for a house
 that burnt out, `fire-office` for a local floor fire, and `fire-grove` or
 `fire-snag` for a woodland fire. Use `--view attack-heli --play --act watch`
 for the helicopter on its pad, or `--view bunks --play --act enter` to see

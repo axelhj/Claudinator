@@ -283,7 +283,7 @@ private:
     void incendiaryBurst(glm::dvec3 at);
     enum class Explosion { Normal, Heavy, FighterBomb };
     void blastWave(glm::dvec3 centre,Explosion kind=Explosion::Normal);
-    void strikeArea(glm::dvec2 at,double height,float radius,bool destructive,const PreparedBlast* prepared,bool dropped=false);
+    void strikeArea(glm::dvec2 at,double height,float radius,bool destructive,const PreparedBlast* prepared,std::optional<double> contact={});
     void updateHealth(float dt);
     void updateFireDamage(const std::vector<fx::Source>& fires, float dt);
     void stepPlayer(const phys::PlayerInput& input);

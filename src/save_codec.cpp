@@ -64,8 +64,9 @@ struct Archive {
             (*this)(v.coord,v.buildings,v.showroomGlass,v.trees,v.uprooted,v.marks,v.burntFences,v.excavations);
         else if constexpr (std::is_base_of_v<fire::BurnArea,T>) {
             (*this)(v.stage,v.hit,v.bottom,v.top,v.radius);
-            if constexpr (std::is_same_v<T,fire::Structure>) (*this)(v.seed,v.floors,v.house,v.broken,v.extra);
-        } else if constexpr (std::is_same_v<T,fire::Trunk>) (*this)(v.base,v.radius,v.height,v.crown,v.top);
+            if constexpr (std::is_same_v<T,fire::Structure>) (*this)(v.seed,v.floors,v.house,v.broken,v.extra,v.steel,v.industrial,v.breaches);
+        } else if constexpr (std::is_same_v<T,fire::Breach>) (*this)(v.hit,v.bottom,v.top,v.radius);
+        else if constexpr (std::is_same_v<T,fire::Trunk>) (*this)(v.base,v.radius,v.height,v.crown,v.top);
         else if constexpr (std::is_same_v<T,fire::Scorch>) (*this)(v.centre,v.slope,v.radius,v.ownsDecal,v.dropped);
         else if constexpr (std::is_same_v<T,battle::Dugout>)
             (*this)(v.key,v.centre,v.front,v.seats,v.shelter,v.wall,v.bags,v.plate);
@@ -73,7 +74,7 @@ struct Archive {
         else if constexpr (std::is_same_v<T,fire::Building>) {
             auto slot=std::uint32_t(v.slot);
             (*this)(v.cell,v.origin,v.front,v.view,v.vents,v.levels,slot,v.start,v.extent,v.nextFloor,
-                    v.catches,v.falls,v.bottleDelay,v.bottle);
+                    v.catches,v.falls,v.collapse,v.bottleDelay,v.bottle);
             if constexpr (reading) v.slot=slot;
         } else if constexpr (std::is_same_v<T,fire::Pane>) (*this)(v.centre,v.normal,v.distance);
         else if constexpr (std::is_same_v<T,fire::Building::Level>) (*this)(v.bounds.min,v.bounds.max,v.base,v.top);

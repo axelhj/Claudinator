@@ -111,7 +111,7 @@ add_library(town_generation STATIC
     src/plots.cpp src/parking_sites.cpp src/fields.cpp src/tracks.cpp src/wild.cpp
     src/route.cpp src/intercity.cpp src/country_roads.cpp src/country_links.cpp src/towns.cpp src/metro.cpp src/layout.cpp src/regions.cpp
     src/plan.cpp src/showrooms.cpp src/lakes.cpp src/news.cpp src/railway.cpp src/terrain_cut.cpp src/airfields.cpp
-    src/harbour.cpp src/gen/interior.cpp src/gen/interior_plan.cpp src/gen/interior_layout.cpp src/gen/colliders.cpp src/gen/ruins.cpp src/gen/car.cpp
+    src/harbour.cpp src/gen/interior.cpp src/gen/interior_plan.cpp src/gen/interior_layout.cpp src/gen/colliders.cpp src/gen/craters.cpp src/gen/ruins.cpp src/gen/car.cpp
     src/gen/car_body.cpp src/gen/car_interior.cpp src/gen/parking.cpp src/gen/parking_lots.cpp src/gen/signs.cpp
     src/gen/airfield.cpp src/gen/airport_carts.cpp src/gen/harbour.cpp src/gen/boat.cpp src/gen/aircraft.cpp src/gen/shapes.cpp
     src/gen/shopfront.cpp src/gen/showroom.cpp src/gen/train.cpp src/gen/news.cpp src/gen/railway.cpp src/gen/cell.cpp src/gen/distant_building.cpp
@@ -162,7 +162,7 @@ add_library(townlib STATIC
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp
     src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/crowd/hostility.cpp src/play.cpp
     src/play_board.cpp src/play_population.cpp src/aircraft.cpp src/rotor_trees.cpp src/planes.cpp src/trains.cpp
-    src/play_hits.cpp src/play_health.cpp src/play_descent.cpp src/parachute_draw.cpp src/play_camera.cpp src/play_interior.cpp src/play_showroom.cpp src/play_weapons.cpp src/play_air_weapons.cpp src/play_fire.cpp src/fire.cpp src/fire_indoor.cpp src/fire_blast.cpp src/weapons.cpp src/gen/weapon.cpp
+    src/play_hits.cpp src/play_health.cpp src/play_descent.cpp src/parachute_draw.cpp src/play_camera.cpp src/play_interior.cpp src/play_showroom.cpp src/play_weapons.cpp src/play_air_weapons.cpp src/play_fire.cpp src/play_ruins.cpp src/fire.cpp src/fire_indoor.cpp src/fire_blast.cpp src/weapons.cpp src/gen/weapon.cpp
     src/crash.cpp src/fences.cpp src/bushes.cpp src/fx/particles.cpp
     src/military_people.cpp src/anim/animator.cpp src/people.cpp
     src/ragdoll.cpp src/missions/mission.cpp src/missions/generate.cpp src/missions/progress.cpp src/missions/director.cpp
@@ -208,6 +208,7 @@ enable_testing()
 set(TOWN_TEST_FILES tests/test_replay.cpp tests/test_replay_damage.cpp tests/test_replay_camera.cpp tests/test_replay_audio.cpp
     tests/test_air_brakes.cpp tests/test_dugout.cpp tests/test_dugout_cut.cpp tests/test_dugout_mesh.cpp tests/test_battle_crew.cpp tests/test_flight_warning.cpp
     tests/test_widebody.cpp tests/test_cargo_ports.cpp
+    tests/test_craters.cpp tests/test_blast_facade.cpp tests/test_ruin_stages.cpp
     tests/test_save_game.cpp tests/test_ground_floor.cpp tests/test_continental.cpp tests/test_airport_carts.cpp tests/test_tree_strike.cpp tests/test_road_cover.cpp tests/test_swimming.cpp tests/test_parachute.cpp tests/test_air_water_pose.cpp
     tests/test_bikes.cpp tests/test_bike_launch.cpp tests/test_bike_models.cpp tests/test_bike_stability.cpp tests/test_showrooms.cpp tests/test_distant_audio.cpp tests/test_smoke.cpp tests/test_plumes.cpp
     tests/test_turbine.cpp tests/test_battle_contact.cpp tests/test_battle.cpp tests/test_battle_damage.cpp tests/test_hardware.cpp tests/test_uniforms.cpp tests/test_camera.cpp tests/test_shader_src.cpp
@@ -228,7 +229,7 @@ town_options(town_tests)
 # retain individual CTest names; every group has case-level fast and full selections.
 set(TOWN_PLAN_core map wild towns railway trains neighbourhood roads)
 set(TOWN_PLAN_geometry cell cell_detail crops terrain_mesh road_mesh road_cover parking driveways plants tree_lod highway motorway)
-set(TOWN_PLAN_gameplay save_game ground_floor continental airport_carts tree_strike parachute widebody cargo_ports showrooms air_brakes dugout battle_crew battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft beach_planes rotor traffic crowd fences missions mission_play audio vertex)
+set(TOWN_PLAN_gameplay craters blast_facade ruin_stages save_game ground_floor continental airport_carts tree_strike parachute widebody cargo_ports showrooms air_brakes dugout battle_crew battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft beach_planes rotor traffic crowd fences missions mission_play audio vertex)
 set(TOWN_PLAN_regions replay_damage regions far world stream_policy watershed)
 set(TOWN_GROUPED)
 foreach(group core geometry gameplay regions)

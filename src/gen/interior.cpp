@@ -1,5 +1,6 @@
 #include "gen/interior.hpp"
 #include "gen/interior_core.hpp"
+#include "gen/interior_wreck.hpp"
 #include "gen/outbuilding_preview.hpp"
 #include "gen/lobby_tree.hpp"
 #include "gen/workplace.hpp"
@@ -122,13 +123,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     const Surface floor = floorFinish(p);
     constexpr Surface slab{Material::TrimPaint, {.68f, .68f, .65f}};
     constexpr Surface light{Material::TrimPaint, {2.1f, 1.9f, 1.45f}};
-    const auto holesAt = [&](int floor) {
-        std::vector<Footprint> holes;
-        if (floor <= 0 || floor >= int(p.floors.size()) + int(p.roofParapet > 0)) return holes;
-        if (p.stairs) holes.push_back(*p.stairs);
-        if (p.atrium && floor < p.atriumStoreys) holes.push_back(*p.atrium);
-        return holes;
-    };
+    const auto holesAt = [&](int floor) { return slabOpenings(p,floor); };
     const auto slabWithVoids = [&](Footprint bounds, int floorIndex, float low, float high, const Surface* finish = nullptr) {
         std::vector<Footprint> pieces{bounds};
         for (const Footprint& hole : holesAt(floorIndex)) {
@@ -174,7 +169,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             service.stairs = s;
             service.enclosed = service.switchback = true;
             service.roofParapet = .7f;
-            buildVerticalCore(m, service, 0, 0, h - .16f, true, block);
+            if (p.hall->officeFace>=0 || p.breaches.empty()) buildVerticalCore(m,service,0,0,h-.16f,true,block);
             const auto a = bounds.min, b = bounds.max;
             const auto deck = [&](float x0, float x1, float z0, float z1) {
                 block({x0, h - .16f, z0}, {x1, h - .02f, z1}, slab);
@@ -194,15 +189,18 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     // isolated upper floors whose slab normally belongs to the level below.
     bool below=false;
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
-        const bool exposed=std::any_of(p.broken.begin(),p.broken.end(),[&](const auto& pane) {
+        const auto& f = p.floors[i];
+        const bool wrecked=std::any_of(p.breaches.begin(),p.breaches.end(),[&](const auto& b) {
+            return b.bottom==f.base && b.top==f.top;
+        });
+        const bool exposed=wrecked || std::any_of(p.broken.begin(),p.broken.end(),[&](const auto& pane) {
             return pane.floor==int(i);
         });
         if (detail<0 && !exposed && i>=std::size_t(std::max(1,p.atriumStoreys))) {
             below=false;
             continue;
         }
-        const bool furnished = exposed || std::abs(int(i)-detail)<=1;
-        const auto& f = p.floors[i];
+        const bool furnished = !wrecked && (exposed || std::abs(int(i)-detail)<=1);
         const float x0 = f.bounds.min.x + .05f, x1 = f.bounds.max.x - .05f;
         const float z0 = f.bounds.min.y + .05f, z1 = f.bounds.max.y - .05f;
         const float y0 = i == 0 ? p.door.y : f.base, y1 = f.top - .16f;
@@ -241,8 +239,9 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             for (float x : {x0,x1-.25f}) block({x,h,z0},{x+.25f,top,z1},guard,true,false);
             for (float z : {z0,z1-.25f}) block({x0,h,z},{x1,top,z+.25f},guard,true,false);
         }
-        buildVerticalCore(m,p,int(i),y0,y1,furnished,block);
-        if (p.atrium && i > 0 && int(i) < p.atriumStoreys) {
+        if (wrecked) wreckFloor(p,int(i),y0,y1,block);
+        else buildVerticalCore(m,p,int(i),y0,y1,furnished,block);
+        if (!wrecked && p.atrium && i > 0 && int(i) < p.atriumStoreys) {
             const auto& a = *p.atrium;
             for (const float x : {a.min.x, a.max.x}) {
                 block({x - .045f, y0, a.min.y}, {x + .045f, y0 + 1.07f, a.max.y}, guard, true, false);
@@ -272,16 +271,18 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         for (int face = 0; face < 4; ++face) {
             const Wall& side = walls[std::size_t(face)];
             if (p.hall && p.hall->officeFace == face) {
-                hallWall(side, y0, y1, i == 0 ? &p.hall->opening : nullptr, .91f, 2.45f, block);
+                hallWall(p,side, y0, y1, i == 0 ? &p.hall->opening : nullptr, .91f, 2.45f, block);
                 continue;
             }
             const auto part = [&](float a, float b, float bottom, float top, bool collision) {
                 if (b <= a || top <= bottom) return;
                 // Keep the decorative lining behind the recessed lobby panes.
                 const float inset = !collision && !i ? .18f : .05f;
-                const auto lo = side.frame.at(a, bottom - f.base, -inset);
-                const auto hi = side.frame.at(b, top - f.base, -kInteriorWallDepth);
-                block(glm::min(lo, hi), glm::max(lo, hi), wall, collision, !collision);
+                intactWall(p,side,(y0+y1)*.5f,a,b,[&](float start,float end) {
+                    const auto lo = side.frame.at(start, bottom - f.base, -inset);
+                    const auto hi = side.frame.at(end, top - f.base, -kInteriorWallDepth);
+                    block(glm::min(lo, hi), glm::max(lo, hi), wall, collision, !collision);
+                });
             };
             const float edge = std::min(f.facade.corner, side.width * .25f);
             const Repeat bays = repeatAlong(side.width - 2.0f * edge, f.facade.bay);
@@ -371,6 +372,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 } else trim(0,side.width);
             }
         }
+        if (wrecked) continue;
         if (i == 0) {
             const float a = p.door.x - p.aperture.x;
             constexpr Surface door{Material::TrimPaint, {.24f, .16f, .11f}};

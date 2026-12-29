@@ -136,6 +136,27 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
             }
         }
         if (breakGlass(point,dir,id)) return;
+        // A cannon projectile can open a single bay. Confirm ownership by
+        // collider so a passing round cannot ignite nearby buildings.
+        if (spec.joules>=7000) {
+            for (const auto& [key,c]:cells_) {
+                if (!c.loaded) continue;
+                for (std::size_t k=0;k<c.buildings.size();++k) {
+                    const auto& p=c.buildings[k];
+                    const auto& bodies=c.buildingBodies[k];
+                    const auto room=[&](const auto& r) {
+                        return r && r->cell==c.cell && r->plan.seed==p.seed &&
+                            std::find(r->bodies.begin(),r->bodies.end(),id)!=r->bodies.end();
+                    };
+                    if (std::find(bodies.begin(),bodies.end(),id)==bodies.end() &&
+                        !room(interior_) && !room(outsideRoom_)) continue;
+                    if (fire::ignite(p,c.cell,point,0.,false).view.steel) {
+                        fires_.light(p,c.cell,point,true,3.8f);
+                        return;
+                    }
+                }
+            }
+        }
     }
     if (interior_ && !flame && !spec.melee() &&
         std::find(interior_->bodies.begin(),interior_->bodies.end(),id) != interior_->bodies.end() &&

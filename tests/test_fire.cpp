@@ -31,7 +31,6 @@ struct Fixture {
     }
 };
 }
-
 TEST_CASE("fire: a hit grows from one room, shatters the real panes once, and survives a reload") {
     const grid::CellCoord cell{-4,13};
     const auto p=placement(gen::BuildingType::Victorian);
@@ -65,8 +64,7 @@ TEST_CASE("fire: a hit grows from one room, shatters the real panes once, and su
     CHECK(f.scene.takeUpdates().size()==1);
     CHECK(f.scene.takeUpdates().empty());
 }
-
-TEST_CASE("fire: two hour collapse and a three minute charred house are distinct from instant rubble") {
+TEST_CASE("fire: two hour collapse and a three minute charred house are distinct from blast collapse") {
     bool foundBoth=false,collapsed=false,failed=false;
     for (unsigned seed=0;seed<36 && !foundBoth;++seed) {
         Fixture f;
@@ -99,13 +97,15 @@ TEST_CASE("fire: two hour collapse and a three minute charred house are distinct
             CHECK(shell.boxes.size()>8);
         } else {
             f.scene.light(p,{},hit,true);
+            CHECK(state().stage==fire::Stage::Collapsed);
+            f.update(3.3);
             auto view=state();
             REQUIRE(view.stage==fire::Stage::Rubble);
             CHECK(f.scene.active().empty());
             gen::CellColliders base;
             gen::ruinBoxes(base,p,view);
             REQUIRE(!base.boxes.empty());
-            for (auto& b:base.boxes) CHECK(b.centre.y+b.half.y<p.base+1.f);
+            for (auto& b:base.boxes) CHECK(b.centre.y+b.half.y<p.base+3.1f);
             std::vector<Vertex> one,many;
             MeshBuilder a(one),b(many);
             view.floors=1;
@@ -118,8 +118,7 @@ TEST_CASE("fire: two hour collapse and a three minute charred house are distinct
     }
     CHECK(foundBoth);
 }
-
-TEST_CASE("fire: office and industrial ignition remains local to at most two floors") {
+TEST_CASE("fire: office and industrial ignition remains on the struck floor") {
     for (auto type:{gen::BuildingType::HighRise,gen::BuildingType::Office,gen::BuildingType::Warehouse}) {
         const auto p=placement(type);
         auto plan=*gen::interiorPlan(p,{});
@@ -136,13 +135,11 @@ TEST_CASE("fire: office and industrial ignition remains local to at most two flo
         int hot=0;
         for (auto& level:plan.floors)
             if (view.affected({view.hit.x,level.base+1.5f,view.hit.z})) ++hot;
-        CHECK(hot>0);
-        CHECK(hot<=2);
+        CHECK(hot==1);
         f.update(7200.);
         CHECK(f.scene.state({},p.seed)->stage==fire::Stage::Scorched);
     }
 }
-
 TEST_CASE("fire: hot crowns cross a cell seam, summer embers reach three metres and leave solid snags") {
     for (bool summer:{false,true}) {
         int direct=0,slow=0;
@@ -247,10 +244,12 @@ TEST_CASE("fire: a home loses its roof collider on detonation and stays destroye
             CHECK(height()>2.f);
             play.fires().light(b,cell,centre,true);
             advance();
-            CHECK(height()==doctest::Approx(.09f).epsilon(.02));
+            CHECK(height()<1.2f);
+            play.stageFire(3.3,centre); advance();
+            const auto peak=height(); CHECK(peak>1.);
             move({front.x+1800.,front.z});
             move({front.x,front.z});
-            CHECK(height()==doctest::Approx(.09f).epsilon(.02));
+            CHECK(height()==doctest::Approx(peak).epsilon(.02));
             return;
         }
     }
@@ -357,7 +356,7 @@ TEST_CASE("fire: a stream can light a second wall and the floor above without re
     f.scene.light(p,cell,plan.world(a),true);
     CHECK(state().ruined());
     CHECK(state().extra.empty());
-    CHECK(f.scene.active().empty());
+    CHECK(f.scene.active().size()==1);
 }
 
 TEST_CASE("fire: a vented office keeps a smoky burning interior on its affected floor") {

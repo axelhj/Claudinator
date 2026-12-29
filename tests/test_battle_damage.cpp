@@ -23,7 +23,7 @@ gen::Placement target(gen::BuildingType type) {
 
 }
 
-TEST_CASE("battle damage: direct bombs destroy occupied footprints, misses and smaller charges start fires") {
+TEST_CASE("battle damage: direct bombs breach frames and collapse houses, misses and smaller charges start fires") {
     const grid::CellCoord c{91,-35};
     for (auto type:{gen::BuildingType::Office,gen::BuildingType::HighRise,
                     gen::BuildingType::Warehouse,gen::BuildingType::Victorian}) {
@@ -39,8 +39,13 @@ TEST_CASE("battle damage: direct bombs destroy occupied footprints, misses and s
         CHECK(fires.state(c,p.seed)->burning());
         REQUIRE(fires.active().size()==1);
         fires.impact(p,c,centre,14.f,true);
-        CHECK(fires.state(c,p.seed)->stage==fire::Stage::Rubble);
-        CHECK(fires.active().empty());
+        const auto& damage=*fires.state(c,p.seed);
+        if (type==gen::BuildingType::Victorian) CHECK(damage.stage==fire::Stage::Collapsed);
+        else {
+            CHECK(damage.steel);
+            CHECK_FALSE(damage.ruined());
+            CHECK(damage.breaches.size()==1);
+        }
         auto revision=fires.revision();
         fires.impact(p,c,centre,14.f,true);
         fires.impact(p,c,centre,7.5f,false);
@@ -158,7 +163,8 @@ TEST_CASE("battle damage: strikes outside the loaded ring persist for cell gener
     REQUIRE(play.fires().state({},building.seed));
     CHECK(play.fires().state({},building.seed)->burning());
     play.battleImpact(hit,true,true);
-    CHECK(play.fires().state({},building.seed)->stage==fire::Stage::Rubble);
+    const auto& hitState=*play.fires().state({},building.seed);
+    CHECK((hitState.steel ? hitState.breaches.size()==1 : hitState.stage==fire::Stage::Collapsed));
     CHECK(play.colliderCells()==0);
 }
 
@@ -235,8 +241,13 @@ TEST_CASE("dropped bomb checks the nearest wall for demolition and ignition") {
         strike(10.2f);
         CHECK(fires.state(c,p.seed)->burning());
         strike(10.f);
-        CHECK(fires.state(c,p.seed)->stage==fire::Stage::Rubble);
-        CHECK(fires.active().empty());
+        const auto& damage=*fires.state(c,p.seed);
+        if (type==gen::BuildingType::Victorian) CHECK(damage.stage==fire::Stage::Collapsed);
+        else {
+            CHECK(damage.steel);
+            CHECK_FALSE(damage.ruined());
+            CHECK(damage.breaches.size()==1);
+        }
     }
 }
 
@@ -284,7 +295,8 @@ TEST_CASE("dropped bomb applies a 20 m blast and a single report even away from 
     REQUIRE(play.detonations().size()==1);
     CHECK(play.detonations()[0].heavy);
     REQUIRE(play.fires().state({},plots.front().seed));
-    CHECK(play.fires().state({},plots.front().seed)->stage==fire::Stage::Rubble);
+    const auto& impact=*play.fires().state({},plots.front().seed);
+    CHECK((impact.steel ? impact.breaches.size()==1 : impact.stage==fire::Stage::Collapsed));
     const auto* damage=play.fires().changes({});
     REQUIRE(damage);
     REQUIRE_FALSE(damage->marks.empty());

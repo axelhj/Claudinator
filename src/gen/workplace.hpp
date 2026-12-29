@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/interior.hpp"
+#include "gen/interior_wreck.hpp"
 #include "gen/office_roof.hpp"
 #include "rng.hpp"
 
@@ -9,13 +10,20 @@ namespace gen {
 
 
 template<class Block>
-void hallWall(const Wall& wall, float low, float high, const glm::vec3* opening,
+void hallWall(const InteriorPlan& plan,const Wall& wall, float low, float high, const glm::vec3* opening,
               float half, float height, Block block) {
     const auto part = [&](float a, float b, float bottom) {
         const auto& f = wall.frame;
-        const auto lo = f.at(a, bottom - f.origin.y, -.045f);
-        const auto hi = f.at(b, high - f.origin.y, -.19f);
-        block(glm::min(lo, hi), glm::max(lo, hi), {Material::Concrete, {.62f, .65f, .64f}});
+        std::vector<float> bands{bottom,high};
+        for (const auto& breach:plan.breaches)
+            for (float h:{breach.bottom,breach.top}) if (h>bottom && h<high) bands.push_back(h);
+        std::sort(bands.begin(),bands.end());
+        for (std::size_t i=1;i<bands.size();++i)
+            intactWall(plan,wall,.5f*(bands[i-1]+bands[i]),a,b,[&](float start,float end) {
+                const auto lo=f.at(start,bands[i-1]-f.origin.y,-.045f);
+                const auto hi=f.at(end,bands[i]-f.origin.y,-.19f);
+                block(glm::min(lo,hi),glm::max(lo,hi),{Material::Concrete,{.62f,.65f,.64f}});
+            });
     };
     if (!opening) return part(0, wall.width, low);
     const float x = glm::dot(*opening - wall.frame.origin, wall.frame.right);
@@ -34,7 +42,7 @@ void buildHall(const InteriorPlan& p, Block block) {
     const int door = standalone ? 0 : (hall.officeFace + 2) % 4;
     const auto walls = footprintWalls(hall.bounds.min, hall.bounds.max, 0);
     for (int i = 0; i < 4; ++i)
-        hallWall(walls[i], 0, y, i == door ? &hall.opening : nullptr,
+        hallWall(p,walls[i], 0, y, i == door ? &hall.opening : nullptr,
                  standalone ? p.aperture.x : .91f, standalone ? p.aperture.y : 2.45f, block);
     constexpr Surface steel{Material::Aluminum, {.22f, .26f, .31f}};
     constexpr Surface slab{Material::Concrete, {.45f, .47f, .46f}};
@@ -42,6 +50,10 @@ void buildHall(const InteriorPlan& p, Block block) {
     constexpr Surface lit{Material::TrimPaint, {2.1f, 2.05f, 1.94f}};
     block({a.x, -.14f, a.y}, {b.x, 0, b.y}, slab);
     if (hall.workshop) block({a.x, y, a.y}, {b.x, y + .14f, b.y}, steel);
+    if (standalone && !p.breaches.empty()) {
+        wreckFloor(p,0,0,y,block);
+        return;
+    }
     const auto service = hallStairs(hall.bounds);
     const auto size = bounds.size();
     if (hall.workshop) {

@@ -30,6 +30,9 @@ struct Building {
     double start=0.;
     float extent=0, nextFloor=0;
     bool catches=false, falls=false;
+    // A falling roof and the remaining walls use the same local clock across streaming.
+    double collapse=-1.;
+    bool burst=false; // one-shot glass event, intentionally absent from checkpoints
     double bottleDelay=0.;
     glm::vec3 bottle{};
 
@@ -64,14 +67,14 @@ public:
     double seconds() const { return now_; }
     const Structure* state(grid::CellCoord c,std::uint64_t seed) const;
     const Cell* changes(grid::CellCoord c) const;
-    void light(const gen::Placement& house,grid::CellCoord c,glm::dvec3 at,bool explosive=false);
+    void light(const gen::Placement& house,grid::CellCoord c,glm::dvec3 at,bool explosive=false,float reach=7.f);
     void light(const Tree& tree);
     void changed(grid::CellCoord c) { saveDirty_.insert(grid::key(c)); }
     void burnFence(grid::CellCoord cell,glm::vec2 midpoint);
     void breakDisplay(grid::CellCoord cell,int pane);
     void excavate(grid::CellCoord cell,const battle::Dugout& d,bool open);
     void demolish(grid::CellCoord cell,const gen::Placement& p);
-    void impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,float radius,bool destructive,float core=0.f);
+    void impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,float radius,bool destructive,float core=0.f,std::optional<double> altitude={});
     void scorch(grid::CellCoord cell,const Scorch& mark,bool destructive);
     bool hasGrove(grid::CellCoord c) const { return groves_.contains(grid::key(c)); }
     const std::vector<Trunk>* grove(grid::CellCoord c) const {

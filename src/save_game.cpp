@@ -53,7 +53,8 @@ bool WorldSave::restore(const town::Plan& plan,saves::Snapshot& s) {
         fences.burning_.push_back({b.cell,b.index,b.local,b.at,b.age,b.duration});
     for (auto& b:r.fires) {
         const auto* structure=scene.state(b.cell,b.view.seed);
-        if (structure && !structure->ruined() && b.slot<=structure->extra.size())
+        if (structure && (!structure->ruined() || (b.collapse>=0. && !b.slot && structure->stage==b.view.stage)) &&
+            b.slot<=structure->extra.size())
             scene.buildings_.push_back(std::move(b));
     }
     scene.embers_=std::move(r.embers);
@@ -87,7 +88,7 @@ saves::Snapshot WorldSave::capture() {
         if (auto it=scene.changes_.find(id);it!=scene.changes_.end()) cell.damage=it->second;
         else cell.damage.coord={int(std::uint32_t(id>>32)),int(std::uint32_t(id))};
         if (auto it=play_.shotPanes_.find(id);it!=play_.shotPanes_.end())
-            for (const auto& [seed,panes]:it->second) cell.glass.push_back({seed,panes});
+            for (const auto& [seed,panes]:it->second) if (!panes.empty()) cell.glass.push_back({seed,panes});
         const auto add=[&](const phys::Fences::Fallen& p) {
             auto q=p.rotation;
             cell.panels.push_back({std::uint32_t(p.index),p.rest,phys::toGlm(p.linear),phys::toGlm(p.angular),

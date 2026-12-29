@@ -192,3 +192,128 @@ TEST_CASE("world save: resumed fight keeps its site and current turn without fir
         CHECK(play.detonations().empty());
     }
 }
+
+TEST_CASE("world save: resume the roof impact and independent high-rise fires without replaying debris") {
+    Folder folder;
+    const auto& plan=plan42();
+    const grid::CellCoord c{1,1};
+    const auto origin=grid::cellOrigin(c);
+    gen::Placement tower;
+    tower.type=gen::BuildingType::HighRise;
+    tower.seed=42;
+    tower.forward={.6f,.8f};
+    tower.centre={112,120};
+    tower.lot={{-25,-24},{25,24}};
+    tower.footprint=gen::footprintOf(tower.model());
+    tower.base=30;
+    tower.footing=29;
+    auto rooms=*gen::interiorPlan(tower,origin);
+    REQUIRE(rooms.floors.size()>=4);
+    const auto wall=[&](int i,float x) {
+        const auto& floor=rooms.floors[i];
+        return rooms.world({floor.bounds.centre().x+x,floor.base+1.6f,floor.bounds.max.y});
+    };
+    auto house=tower;
+    house.seed=43;
+    house.type=gen::BuildingType::Victorian;
+    house.centre={56,60};
+    house.footprint=gen::footprintOf(house.model());
+    const auto houseHit=glm::dvec3(origin.x+56.,31.,origin.y+60.);
+    const auto hit=wall(1,-4);
+    fx::Particles fx;
+    std::vector<fx::Source> out;
+    {
+        Play play(plan,nullptr);
+        battle::Campaign campaign(plan,{});
+        WorldSave save(folder.path,plan,play,campaign);
+        auto& f=play.fires();
+        f.impact(tower,c,{hit.x,hit.z},20.f,true,10.f,hit.y);
+        f.update(.1,hit,fx,out);
+        REQUIRE(f.state(c,42));
+        const auto& state=*f.state(c,42);
+        REQUIRE(state.breaches.size()==1);
+        CHECK(state.breaches[0].bottom==rooms.floors[1].base);
+        CHECK(state.breaches[0].top==rooms.floors[1].top);
+        CHECK_FALSE(state.affected(rooms.local(wall(0,-4))));
+        CHECK_FALSE(state.affected(rooms.local(wall(2,-4))));
+        CHECK(fx.takeGlassBreaks().size()==1);
+        CHECK(std::any_of(fx.all().begin(),fx.all().end(),[](const auto& p) {
+            return p.kind==fx::Kind::Glass && p.size>.4f;
+        }));
+        f.update(72.,hit,fx,out);
+        f.light(tower,c,wall(3,4),true,4.f);
+        f.light(tower,c,wall(3,-4),true,4.f);
+        f.light(tower,c,wall(3,-4),true,4.f);
+        f.light(house,c,houseHit,true);
+        f.update(.7,hit,fx,out);
+        CHECK(f.state(c,43)->stage==fire::Stage::Collapsed);
+        save.tick(1.,102.);
+    }
+    {
+        Play play(plan,nullptr);
+        battle::Campaign campaign(plan,{});
+        WorldSave save(folder.path,plan,play,campaign);
+        REQUIRE(save.loaded());
+        auto& f=play.fires();
+        fx.clear();
+        f.update(.6,hit,fx,out);
+        CHECK(fx.takeGlassBreaks().empty());
+        REQUIRE(f.state(c,43));
+        CHECK(f.state(c,43)->stage==fire::Stage::Shell);
+        f.update(2.,hit,fx,out);
+        CHECK(f.state(c,43)->stage==fire::Stage::Rubble);
+        REQUIRE(f.state(c,42));
+        const auto& state=*f.state(c,42);
+        REQUIRE(state.breaches.size()==3);
+        CHECK(f.shatter(rooms,c));
+        CHECK_FALSE(f.shatter(rooms,c));
+        CHECK(rooms.breaches.size()==3);
+        f.update(51.,hit,fx,out);
+        CHECK(state.stage==fire::Stage::Scorched);
+        CHECK(state.burning());
+        CHECK_FALSE(state.ruined());
+        f.update(80.,hit,fx,out);
+        CHECK_FALSE(state.burning());
+        CHECK_FALSE(state.ruined());
+        CHECK(state.breaches.size()==3);
+    }
+}
+
+TEST_CASE("tower floor: hit opens the exterior and plugs only the damaged stair landing") {
+    gen::Placement p;
+    p.type=gen::BuildingType::HighRise;
+    p.seed=42;
+    p.forward={.6f,.8f};
+    p.centre={112,120};
+    p.lot={{-25,-24},{25,24}};
+    p.footprint=gen::footprintOf(p.model());
+    p.base=30;
+    p.footing=29;
+    auto rooms=*gen::interiorPlan(p,{});
+    REQUIRE(rooms.floors.size()>=4);
+    REQUIRE(rooms.stairs);
+    const auto& f=rooms.floors[1];
+    const auto at=rooms.world({f.bounds.centre().x,f.base+1.6f,f.bounds.max.y});
+    fire::Scene fires;
+    fires.light(p,{},at,true,6.5f);
+    REQUIRE(fires.shatter(rooms,{}));
+    auto shell=gen::interiorShell(rooms,1);
+    phys::World world;
+    auto bodies=world.addStatic(shell.collision);
+    world.step();
+    JPH::BodyID body;
+    glm::vec3 point;
+    const auto blocked=[&](int level,float offset) {
+        const auto& g=rooms.floors[level];
+        const auto origin=rooms.world({g.bounds.centre().x+offset,g.base+1.6f,g.bounds.max.y+.55f});
+        return world.castRay(glm::vec3(origin),{-p.forward.x,0,-p.forward.y},1.15f,body,point);
+    };
+    CHECK_FALSE(blocked(1,0));
+    CHECK(blocked(1,3.2f));
+    CHECK(blocked(2,0));
+    const auto middle=rooms.stairs->centre();
+    const auto above=rooms.world({middle.x,f.top-.28f,middle.y});
+    REQUIRE(world.castRay(glm::vec3(above),{0,-1,0},f.top-f.base,body,point));
+    CHECK(point.y>p.base+f.base+(f.top-f.base)*.6f);
+    world.remove(bodies);
+}

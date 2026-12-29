@@ -89,7 +89,9 @@ TEST_CASE("a dig respects angled foundations and publishes persistent rubble and
     const grid::CellCoord cell{0,0};
     const auto houses=gen::planCell(plan,cell);
     REQUIRE_FALSE(houses.empty());
-    const auto& p=houses.front();
+    auto p=houses.front();
+    p.type=gen::BuildingType::Victorian;
+    p.footprint=gen::footprintOf(p.model());
     battle::Dugout d;
     const glm::dvec2 f(p.forward), r(f.y,-f.x);
     const auto mid=p.footprint.centre();

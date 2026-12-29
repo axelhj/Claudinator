@@ -215,6 +215,7 @@ void Renderer::setInterior(const gen::InteriorPlan* plan, int detail,float visib
     }
     if (b.interiorPlan && b.interiorPlan->seed == plan->seed
         && b.interiorPlan->origin == plan->origin && detail == b.interiorDetail
+        && b.interiorPlan->breaches.size()==plan->breaches.size()
         && b.interiorPlan->broken.size() == plan->broken.size()) return;
     b.interiorPlan = *plan;
     b.interiorDetail = detail;

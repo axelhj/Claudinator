@@ -1,0 +1,76 @@
+#pragma once
+
+#include "gen/interior.hpp"
+#include "gen/blast_openings.hpp"
+#include "rng.hpp"
+
+namespace gen {
+
+inline std::vector<Footprint> slabOpenings(const InteriorPlan& p,int floor) {
+    std::vector<Footprint> holes;
+    if (floor <= 0 || floor >= int(p.floors.size()) + int(p.roofParapet > 0)) return holes;
+    if (p.stairs) holes.push_back(*p.stairs);
+    if (p.atrium && floor < p.atriumStoreys) holes.push_back(*p.atrium);
+    return holes;
+}
+
+// Clip both interior lining and wall collision to the same horizontal circles
+// used by the exterior. Subtract intervals in turn so overlapping hits never
+// leave an invisible barrier down the middle of an opening.
+template<class Emit>
+void intactWall(const InteriorPlan& p,const Wall& wall,float level,float a,float b,const Emit& emit) {
+    if (p.breaches.empty()) return emit(a,b);
+    std::vector<glm::vec2> intervals{{a,b}};
+    for (const auto& breach:p.breaches) {
+        if (level<=breach.bottom || level>=breach.top) continue;
+        const auto d=breach.hit-wall.frame.origin;
+        const float gap=glm::dot(d,wall.frame.out);
+        if (std::abs(gap)>=breach.radius) continue;
+        const float width=std::sqrt(breach.radius*breach.radius-gap*gap);
+        const float x=glm::dot(d,wall.frame.right);
+        std::vector<glm::vec2> kept;
+        for (auto v:intervals) {
+            if (v.x<x-width) kept.push_back({v.x,std::min(v.y,x-width)});
+            if (v.y>x+width) kept.push_back({std::max(v.x,x+width),v.y});
+        }
+        intervals.swap(kept);
+    }
+    for (auto v:intervals) emit(v.x,v.y);
+}
+
+// Keep the slabs. The blast leaves debris in place of partitions, equipment
+// and furniture. The stair enclosure fills with solid rubble on this level.
+template<class Block>
+void wreckFloor(const InteriorPlan& p,int level,float base,float ceiling,Block block) {
+    const auto& bounds=p.floors[level].bounds;
+    Rng r(rng::hash(p.seed,level,0xCE11));
+    const auto size=bounds.size();
+    constexpr Surface ash{Material::Concrete,{.23f,.20f,.17f}};
+    constexpr Surface rust{Material::Brick,{.27f,.15f,.09f}};
+    blast::supports(p,level,[&](glm::vec3 lo,glm::vec3 hi){block(lo,hi,ash,true,false);});
+    if (p.stairs) {
+        const auto& h=*p.stairs;
+        const auto low=h.min+.015f,high=h.max-.015f;
+        const float step=(high.x-low.x)/5.f;
+        for (int i=0;i<5;++i) {
+            const float top=glm::mix(base,ceiling,r.uniform(.68f,.95f));
+            block({low.x+step*i,base-.12f,low.y},{low.x+step*(i+1),top,high.y},ash);
+        }
+        for (int i=0;i<55;++i) {
+            const auto v=glm::mix(low,high,glm::vec2(r.uniform(0,1),r.uniform(0,1)));
+            const float h=r.uniform(base+.18f,ceiling-.18f);
+            block({v.x-.32f,h-.15f,v.y-.32f},{v.x+.32f,h+.16f,v.y+.32f},i%3 ? ash : rust,false);
+        }
+    }
+    for (int i=0,n=std::clamp(int(size.x*size.y*.4f),35,380);i<n;++i) {
+        const auto at=glm::mix(bounds.min+.85f,bounds.max-.85f,glm::vec2(r.uniform(0,1),r.uniform(0,1)));
+        if (p.atrium && level<p.atriumStoreys && at==glm::clamp(at,p.atrium->min,p.atrium->max)) continue;
+        const float w=r.uniform(.09f,.48f),d=r.uniform(.08f,.52f);
+        const float height=r.uniform(.04f,.28f);
+        Surface chunk=i%5 ? ash : rust;
+        chunk.tint*=r.uniform(.35f,1.3f);
+        block({at.x-w,base,at.y-d},{at.x+w,base+height,at.y+d},chunk,false);
+    }
+}
+
+}

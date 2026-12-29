@@ -12,7 +12,7 @@ namespace saves {
 namespace {
 // Bump for incompatible generator or wire layout changes. The other
 // inputs catch large layout changes even if nobody updates this number.
-constexpr unsigned version=1;
+constexpr unsigned version=2;
 
 std::uint64_t fingerprint(const town::Plan& p) {
     auto h=rng::hash(p.frame().worldSeed,version,p.frame().id,p.seed(),

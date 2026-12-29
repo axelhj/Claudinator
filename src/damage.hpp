@@ -12,7 +12,7 @@
 
 namespace fire {
 
-enum class Stage : std::uint8_t { Ignition, Room, Spread, Vented, Scorched, Collapsed, Rubble };
+enum class Stage : std::uint8_t { Ignition, Room, Spread, Vented, Scorched, Collapsed, Shell, Rubble };
 
 struct BurnArea {
     Stage stage=Stage::Ignition;
@@ -24,6 +24,17 @@ struct BurnArea {
     }
 };
 
+// The aperture outlives the fire and does not widen as smoke spreads.
+// All coordinates are building-local, including stepped tower setbacks.
+struct Breach {
+    glm::vec3 hit{};
+    float bottom{}, top{}, radius{};
+    bool covers(glm::vec3 p) const {
+        const glm::vec2 d(p.x-hit.x,p.z-hit.z);
+        return p.y>=bottom && p.y<=top && glm::dot(d,d)<=radius*radius;
+    }
+};
+
 // The first ignition owns the structure. New hits only add local damage,
 // preserving the other rooms' timers, broken glass and scorch marks.
 struct Structure : BurnArea {
@@ -32,7 +43,9 @@ struct Structure : BurnArea {
     bool house=false;
     std::vector<glm::vec3> broken{};
     std::vector<BurnArea> extra;
-    bool ruined() const { return stage==Stage::Collapsed || stage==Stage::Rubble; }
+    bool steel=false, industrial=false;
+    std::vector<Breach> breaches;
+    bool ruined() const { return stage>=Stage::Collapsed; }
     bool burning() const {
         return stage<=Stage::Vented || std::any_of(extra.begin(),extra.end(),
             [](const auto& a){return a.stage<=Stage::Vented;});

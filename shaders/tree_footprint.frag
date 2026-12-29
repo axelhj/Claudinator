@@ -21,8 +21,12 @@ float rootShadow(vec3 root,vec2 size,vec3 projected) {
         // Anchor the burn to the local ground plane. Reject vertical walls
         // and elevated surfaces, while following stepped paving and banks.
         vec3 n=cross(dFdx(delta),dFdy(delta));
-        float distanceFromGround=abs(delta.y-dot(projected.xy,delta.xz));
-        float tolerance=.45+.16*length(delta.xz);
+        float offset=delta.y-dot(projected.xy,delta.xz);
+        float distanceFromGround=abs(offset);
+        // Keep the soot continuous down the bowl of a dropped bomb. Leave
+        // the tighter rejection above grade on roofs and overpasses.
+        float bowl=step(19.9,radius)*(1.-smoothstep(.0,.30,length(q)));
+        float tolerance=.45+.16*length(delta.xz)+(offset<0. ? 2.2*bowl : 0.);
         float receive=(1.-smoothstep(.48*tolerance,tolerance,distanceFromGround))
             *smoothstep(.25,.65,abs(n.y)/max(1.e-10,length(n)));
         float r=length(q);
@@ -31,7 +35,7 @@ float rootShadow(vec3 root,vec2 size,vec3 projected) {
         float rough=periodicNoise(st*.5,ivec2(128),17)-.5;
         float grain=periodicNoise(st*4.,ivec2(1024),23)-.5;
         float edge=1.-smoothstep(.29,.91,r+.32*rough+.15*grain);
-        return projected.z*receive*edge*(.92+.10*grain);
+        return projected.z*receive*edge*(.92+.10*grain-.27*bowl);
     }
     float height=abs(delta.y)/radius;
     float contact=.29*(1.-smoothstep(0.,1.,length(q)))*(1.-smoothstep(.12,.38,height));

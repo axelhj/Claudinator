@@ -133,6 +133,19 @@ void Particles::shatter(glm::dvec3 at, glm::vec3 dir) {
     }
 }
 
+void Particles::cladding(glm::dvec3 centre,glm::vec3 normal,bool sound) {
+    if (sound && glassBreaks_.size()<16) glassBreaks_.push_back(centre);
+    const glm::vec3 side(normal.z,0,-normal.x);
+    const float yaw=std::atan2(side.z,side.x);
+    for (int i=0;i<17 && p_.size()<kMax;++i) {
+        const auto offset=normal*.17f+side*rng_.uniform(-.65f,.65f)+glm::vec3(0,rng_.uniform(-.78f,.78f),0);
+        const auto velocity=normal*rng_.uniform(1.7f,6.8f)+offset*3.f+glm::vec3(0,1.4f,0);
+        const float size=i<3 ? rng_.uniform(.5f,1.05f) : rng_.uniform(.055f,.24f);
+        p_.push_back({centre+glm::dvec3(offset),velocity,0.f,rng_.uniform(1.5f,2.7f),
+                      size,0.f,rng_.uniform(.65f,1.f),Kind::Glass,yaw});
+    }
+}
+
 void Particles::shatterPane(glm::dvec3 centre,glm::dvec3 right,glm::vec2 half,
                              glm::dvec3 hit,glm::vec3 velocity) {
     // One positional sound for the pane, even if a fire has filled the particle pool.

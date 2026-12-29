@@ -50,53 +50,6 @@ void Play::refreshPosts(Cell& cell) {
     if (!filter) remaining.posts.swap(cell.posts);
 }
 
-void Play::applyRuins(Cell& cell) {
-    const auto* changes=fires_.changes(cell.cell);
-    if (!changes) return;
-    if (changes->uprooted.size()!=cell.missingTrees || changes->trees.size()!=cell.bareTrees) refreshPosts(cell);
-    if (cell.showroom>=0) syncGlass(cell);
-    if (changes->buildings.empty()) return;
-    for (std::size_t k=0;k<cell.buildings.size();++k) {
-        const auto& p=cell.buildings[k];
-        const auto* damage=changes->find(p.seed);
-        auto& bodies=cell.buildingBodies[k];
-        if (!damage) continue;
-        if (bodies.empty()) {
-            // Demolition can turn a previously collapsed shell into rubble.
-            if (damage->stage!=fire::Stage::Rubble || !cell.shells.contains(k)) continue;
-            bodies=std::move(cell.shells.at(k));
-            cell.shells.erase(k);
-        }
-        if (interior_ && interior_->cell==cell.cell && interior_->plan.seed==p.seed) {
-            if (damage->ruined()) closeInterior();
-            else if (fires_.shatter(interior_->plan,cell.cell)) rebuildInterior(interior_->floor);
-        }
-        if (outsideRoom_ && outsideRoom_->cell==cell.cell && outsideRoom_->plan.seed==p.seed &&
-            (damage->ruined() || fires_.shatter(outsideRoom_->plan,cell.cell))) closeInterior();
-        if (!damage->ruined()) continue;
-        if (lobby_ && lobby_->seed==p.seed) { lobby_.reset(); lobbyBlend_=0.f; }
-        auto& extra=cell.extras[k];
-        bodies.insert(bodies.end(),extra.begin(),extra.end());
-        extra.clear();
-        world_.remove(bodies);
-        std::erase_if(cell.bodies,[&](auto id){return std::find(bodies.begin(),bodies.end(),id)!=bodies.end();});
-        bodies.clear();
-        gen::CellColliders ruin;
-        ruin.cell=cell.cell;
-        gen::ruinBoxes(ruin,p,*damage);
-        for (const auto& d:changes->excavations) {
-            std::erase_if(ruin.boxes,[&](const auto& box) {
-                const auto at=grid::cellOrigin(cell.cell)+glm::dvec2(box.centre.x,box.centre.z);
-                return d.intersects(at,box.forward,{box.half.x,box.half.z});
-            });
-        }
-        auto ids=world_.addStatic(ruin);
-        if (damage->stage==fire::Stage::Rubble) cell.rubble.emplace(k,ids);
-        if (damage->stage==fire::Stage::Collapsed) cell.shells.emplace(k,ids);
-        cell.bodies.insert(cell.bodies.end(),ids.begin(),ids.end());
-    }
-}
-
 namespace {
 constexpr float kBombHeat=14.f, kShellHeat=7.5f, kTrunkMargin=18.f;
 
@@ -156,7 +109,8 @@ void Play::battleImpact(glm::dvec2 at,bool bomb,bool direct,bool effects,const P
     }
 }
 
-void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,const PreparedBlast* prepared,bool dropped) {
+void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,const PreparedBlast* prepared,std::optional<double> contact) {
+    const bool dropped=contact.has_value();
     fences_.ignite({at.x,height+.45,at.y},radius);
     const auto owner=grid::cellAt(at.x,at.y);
     const auto gradient=prepared ? prepared->slope : blastSlope(plan_.island(),at);
@@ -165,7 +119,7 @@ void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,
         if (prepared) for (const auto& candidate:prepared->sites)
             if (candidate.cell==c) { site=&candidate; break; }
         const auto apply=[&](const auto& buildings) {
-            for (const auto& b:buildings) fires_.impact(b,c,at,radius,destructive,dropped ? blast::FighterBomb::core : 0.f);
+            for (const auto& b:buildings) fires_.impact(b,c,at,radius,destructive,dropped ? blast::FighterBomb::core : 0.f,contact);
         };
         // A cell can have streamed in since preparation began. Live geometry
         // and existing fire history always take precedence.
@@ -179,6 +133,8 @@ void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,
             if (temporary) fires_.load(c,site ? site->trees : trunks(plan_,c));
             fires_.scorch(c,{{local.x,float(height),local.y},gradient,radius,c==owner,dropped},destructive);
             if (temporary) fires_.unload(c);
+            if (loaded && dropped && glm::distance(local,glm::clamp(local,glm::vec2(0),glm::vec2(grid::kCellSize)))<=radius)
+                rebuildGround(it->second);
         }
         if (loaded) applyRuins(it->second);
     });
@@ -196,7 +152,7 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast,bool direct) {
         auto test=[&](const gen::Placement& p) {
             if (p.fuel || hit.y<p.footing-radius) return;
             const auto* old=fires_.state(c,p.seed);
-            if (old && (old->ruined() || (!direct && (!blast || !old->house)))) return;
+            if (old && (old->ruined() || (!direct && !blast))) return;
             const auto dx=glm::vec2(hit.x,hit.z)-p.centre;
             const glm::vec2 q(glm::dot(dx,glm::vec2(p.forward.y,-p.forward.x)),glm::dot(dx,p.forward));
             if (glm::distance(q,glm::clamp(q,p.footprint.min,p.footprint.max))>radius+1.f) return;
@@ -209,7 +165,7 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast,bool direct) {
                 if (glm::length(outside)>radius) continue;
                 const glm::dvec3 excess(f.y*outside.x+f.x*outside.z,outside.y,
                                         f.y*outside.z-f.x*outside.x);
-                fires_.light(p,c,point-excess,blast);
+                fires_.light(p,c,point-excess,blast,radius*1.65f);
                 break;
             }
         };
@@ -233,7 +189,7 @@ void Play::bombBurst(glm::dvec3 at,glm::vec3 direction,JPH::BodyID direct) {
     const auto origin=glm::vec3(at)-direction*.06f;
     planes_.blast(origin,blast::FighterBomb::radius,direct);
     forces_.demolish(at,blast::FighterBomb::radius);
-    strikeArea(xz,height,blast::FighterBomb::radius,true,nullptr,true);
+    strikeArea(xz,height,blast::FighterBomb::radius,true,nullptr,at.y);
     blastWave(at+glm::dvec3(0,.35,0),Explosion::FighterBomb);
     // The explosion and its sound belong at contact. A demolished rooftop
     // cannot support a lingering column, so root just the soot at the crater.
@@ -257,8 +213,8 @@ void Play::incendiaryBurst(glm::dvec3 at) {
     const auto& land=plan_.island();
     // Disperse burning fuel, never invoke direct demolition. Retain the
     // impact at the actual height of an upper-storey or canopy strike.
-    battleImpact(centre,true,false,false);
-    igniteNear(at,6.f);
+    if (at.y<land.ground(centre)+3.) battleImpact(centre,true,false,false);
+    igniteNear(at,6.f,false,true);
     blastWave(at);
     for (int i=0;i<11;++i) {
         const auto p=centre+std::sqrt(i*9.)*glm::dvec2(std::cos(i*2.4),std::sin(i*2.4));

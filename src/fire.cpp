@@ -76,7 +76,7 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
         const auto level=std::size_t(plan->floorAt(s.hit.y));
         s.bottom=plan->floors[level].base;
         s.top=plan->floors[level].top;
-        const bool climbs=rng::hash(p.seed,0x511)%2 && level+1<plan->floors.size();
+        const bool climbs=s.house && level+1<plan->floors.size();
         b.nextFloor=climbs ? plan->floors[level+1].top : s.top;
         for (const auto& f:plan->floors)
             if (s.house || (f.base>=s.bottom && f.top<=b.nextFloor))
@@ -84,6 +84,12 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
         if (plan->hall && plan->hall->officeFace>=0)
             b.levels.push_back({plan->hall->bounds,0.f,plan->hall->height});
     }
+    using T=gen::BuildingType;
+    s.industrial=p.type==T::Warehouse || p.type==T::Flex;
+    const auto size=p.footprint.size();
+    const bool frame=s.industrial || p.type==T::Office || p.type==T::HighRise ||
+                     p.type==T::Civic || p.type==T::Loft || p.dealership();
+    s.steel=frame && !s.house && (s.floors>1 || size.x*size.y>=115.f);
     if (p.dealership()) {
         s.bottom=0.f;
         s.top=b.nextFloor=gen::kShowHeight;
@@ -106,8 +112,14 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
 bool Building::advance(double now) {
     const auto age=now-start;
     const auto previous=view.stage;
-    if (bottleDelay && age>=bottleDelay) view.stage=Stage::Rubble;
-    else if (age>=7200.) view.stage=falls ? Stage::Collapsed : Stage::Scorched;
+    if (bottleDelay && age>=bottleDelay) collapse=start+bottleDelay;
+    if (collapse>=0. || (age>=7200. && falls)) {
+        if (collapse<0.) collapse=start+7200.;
+        const double elapsed=now-collapse;
+        view.stage=elapsed>=3.2 ? Stage::Rubble : elapsed>=1.2 ? Stage::Shell : Stage::Collapsed;
+        return previous!=view.stage;
+    }
+    else if (age>=7200.) view.stage=Stage::Scorched;
     else if (!catches && age>=180.) view.stage=Stage::Scorched;
     else if (age>=60.) view.stage=Stage::Vented;
     else if (age>=35.) view.stage=Stage::Spread;
@@ -187,9 +199,12 @@ void Scene::publish(const Building& b) {
     if (it==cell.buildings.end()) it=cell.buildings.insert(it,view);
     else if (view.ruined()) *it=view;
     else if (!b.slot) static_cast<BurnArea&>(*it)=view;
-    else if (b.slot>it->extra.size()) it->extra.push_back(view);
+    else if (b.slot>it->extra.size()) {
+        it->extra.push_back(view);
+        it->breaches.insert(it->breaches.end(),view.breaches.begin(),view.breaches.end());
+    }
     else it->extra[b.slot-1]=view;
-    if (view.stage<Stage::Vented || view.ruined()) return;
+    if (view.stage<Stage::Vented || view.ruined() || !view.breaches.empty()) return;
     for (const auto& pane:b.vents) if (view.affected(pane.centre)) {
         const auto glass=pane.centre-pane.normal*.03f;
         if (it->broken.size()>=gen::kMaxBrokenPanes) break;
@@ -197,38 +212,14 @@ void Scene::publish(const Building& b) {
     }
 }
 
-void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool explosive) {
-    if (p.fuel) return;
-    const auto* s=state(c,p.seed);
-    if (s && (s->ruined() || (explosive && !s->house))) return;
-    if (s && !explosive) {
-        // A stream casts several rays per frame. Merge repeated hits before
-        // generating any geometry, including after the fire has spread.
-        const auto local=rotate({-p.forward.x,p.forward.y},glm::vec3(hit-offset(c))-
-                                glm::vec3(p.centre.x,p.base,p.centre.y));
-        const auto same=[&](const BurnArea& a){ return glm::distance(a.hit,local)<2.1f; };
-        if (same(*s) || std::any_of(s->extra.begin(),s->extra.end(),same)) return;
-        if (const auto* a=s->area(local); a && a->stage==Stage::Scorched) return;
-    }
-    auto b=ignite(p,c,hit,now_);
-    if (s && !explosive) {
-        b.slot=s->extra.size()+1;
-        b.bottleDelay=0.; // Only one gas bottle and one structural clock per shed.
-    }
-    if (explosive && b.view.house) {
-        b.view.stage=Stage::Rubble;
-        std::erase_if(buildings_,[&](const auto& a){ return a.cell==c && a.view.seed==p.seed; });
-    }
-    publish(b);
-    if (b.view.burning()) buildings_.push_back(std::move(b));
-}
-
 bool Scene::shatter(gen::InteriorPlan& plan,grid::CellCoord c) const {
     const auto* s=state(c,plan.seed);
-    if (!s || s->broken.empty() || s->ruined()) return false;
+    if (!s || s->ruined()) return false;
+    const bool changed=plan.breaches.size()!=s->breaches.size();
+    if (changed) plan.breaches=s->breaches;
     const auto count=plan.broken.size();
     for (auto opening:s->broken) plan.breakWindow(plan.world(opening));
-    return plan.broken.size()!=count;
+    return changed || plan.broken.size()!=count;
 }
 
 void Scene::load(grid::CellCoord c,std::vector<Trunk> trees) {
@@ -329,8 +320,18 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
     for (auto& b:buildings_) {
         if (b.slot && state(b.cell,b.view.seed)->ruined()) { b.view.stage=Stage::Rubble; continue; }
         const bool visible=glm::distance(focus,b.world(b.view.hit))<420.;
+        if (std::exchange(b.burst,false) && visible && !b.view.industrial) {
+            bool first=true;
+            for (const auto& pane:b.vents) if (b.view.breaches.front().covers(pane.centre)) {
+                particles.cladding(b.world(pane.centre),rotate(b.front,pane.normal),first);
+                first=false;
+            }
+        }
         if (b.advance(now_)) {
-            if (b.view.stage==Stage::Rubble) bottleBlasts_.push_back(b.world(b.bottle));
+            if (b.view.ruined() && b.bottleDelay) {
+                bottleBlasts_.push_back(b.world(b.bottle));
+                b.bottleDelay=0.;
+            }
             publish(b);
             if (visible && b.view.stage==Stage::Vented)
                 for (auto& pane:b.vents) if (b.view.affected(pane.centre))
@@ -348,7 +349,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         if (out.size()>=26) break;
         if (glm::distance(focus,b.world(b.view.hit))<420.) b.sources(out,now_);
     }
-    std::erase_if(buildings_,[](auto& b){ return !b.view.burning(); });
+    std::erase_if(buildings_,[](auto& b){ return !b.view.burning() && (!b.view.ruined() || b.view.stage==Stage::Rubble); });
     const auto count=embers_.size();
     for (std::size_t i=0;i<embers_.size();++i) {
         const auto e=embers_[i]; // Spread may grow the vector.

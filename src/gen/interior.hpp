@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/colliders.hpp"
+#include "damage.hpp"
 #include "gen/placement.hpp"
 
 #include <optional>
@@ -50,6 +51,7 @@ struct InteriorPlan {
     std::optional<IndustrialHall> hall{};
     std::uint8_t partyWalls = 0;
     Facility facility = Facility::None;
+    std::vector<fire::Breach> breaches{};
     bool breakWindow(glm::dvec3 hit);
     int floorAt(float localY) const;
     glm::vec3 liftAt(int floor) const;

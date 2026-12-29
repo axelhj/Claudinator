@@ -10,7 +10,7 @@ void Play::closeInterior() {
     world_.remove(room->bodies);
     for (auto id : room->replaced) world_.bodies().AddBody(id, JPH::EActivation::DontActivate);
     lobbyBlend_ = 0.f;
-    if (room->floor == 0 && room->plan.broken.empty()) {
+    if (room->floor == 0 && room->plan.broken.empty() && room->plan.breaches.empty()) {
         lobby_ = std::move(room->plan);
         lobbyBlend_ = 1.f;
     }
@@ -246,7 +246,8 @@ void Play::updateOutsideRoom(glm::dvec3 feet) {
     auto shell=gen::interiorShell(*p,0);
     const auto o=grid::cellOrigin(shell.collision.cell);
     const auto door=p->world(p->door+glm::vec3(0,p->aperture.y*.5f,-.1f));
-    shell.collision.boxes.push_back({{float(door.x-o.x),float(door.y),float(door.z-o.y)},
+    if (std::none_of(p->breaches.begin(),p->breaches.end(),[&](const auto& b){return b.covers(p->local(door));}))
+        shell.collision.boxes.push_back({{float(door.x-o.x),float(door.y),float(door.z-o.y)},
                                      {p->aperture.x,p->aperture.y*.5f,.1f},p->front});
     outsideRoom_=ActiveInterior{std::move(*p),selected->buildingBodies[index],world_.addStatic(shell.collision),coord};
     for (auto id:outsideRoom_->replaced) world_.bodies().RemoveBody(id);
