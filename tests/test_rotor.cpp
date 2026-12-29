@@ -155,3 +155,44 @@ TEST_CASE("helicopter flight hold trims altitude, ground speed and heading until
         CHECK_FALSE(h.flightHold());
     }
 }
+
+TEST_CASE("helicopter skids settle after sideways touchdown and respect down collective on roof pads") {
+    const terrain::Island land(42);
+    for (auto type:{gen::Craft::Heli,gen::Craft::AttackHeli})
+    for (float slope:{0.f,.04f,-.04f}) for (float drift:{-1.3f,1.3f}) {
+        CAPTURE(type); CAPTURE(slope); CAPTURE(drift);
+        const float y=float(std::max(0.,land.ground({0,0})))+(type==gen::Craft::Heli ? 10.f : 65.f);
+        for (float down:{-1.f,0.f}) {
+            CAPTURE(down);
+            phys::World w;
+            gen::CellColliders floor;
+            floor.cell={};
+            const auto corner=[&](float x,float z){return glm::vec3(x,y+slope*x,z);};
+            const auto a=corner(-25,-25),b=corner(-25,25),c=corner(25,25),d=corner(25,-25);
+            floor.triangles={a,b,d,d,b,c};
+            w.addStatic(floor);
+            phys::Aircraft h(w,type,land,{0,y+.55,0},0.f);
+            h.teleport({0,y+.55,0});
+            w.bodies().SetLinearVelocity(h.id(),JPH::Vec3(drift,-1.65f,0));
+            const phys::FlightInput input{.throttle=down,.piloted=true};
+            for (int i=0;i<60 && !h.onGround();++i) REQUIRE(run(w,h,input,phys::World::kStep));
+            REQUIRE(h.onGround());
+            const auto contact=h.position();
+            REQUIRE(run(w,h,input,3.f));
+            const auto settled=h.position();
+            CHECK(std::abs(settled.x-contact.x)<.45f);
+            CHECK(std::abs(h.body(1.f)[0].y)<.06f);
+            CHECK(glm::length(h.velocity())<.025f);
+            REQUIRE(run(w,h,input,1.f));
+            CHECK(h.onGround());
+            CHECK(glm::distance(h.position(),settled)<.01f);
+            if (slope==0.f) {
+                if (down<0.f) CHECK(h.position().y<y);
+                else CHECK(h.position().y>y+.04f);
+            }
+            REQUIRE(run(w,h,{.throttle=1.f,.piloted=true},1.5f));
+            CHECK_FALSE(h.onGround());
+            CHECK(h.position().y>y+1.f);
+        }
+    }
+}

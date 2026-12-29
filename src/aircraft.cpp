@@ -151,7 +151,8 @@ void Aircraft::afterStep(const fire::Scene* trees) {
     if (world_.postStrike(body_) > kCrashStop || glm::length(v - lastVel_ - glm::vec3(0.0f, -kG * World::kStep, 0.0f)) > kCrashStop) crashed_ = true;
     altitude_ = cur_.pos.y - std::max(float(island_.ground({cur_.pos.x, cur_.pos.z})), 0.0f);
     wheels_ = 0;
-    if (altitude_ < 40.0f) {
+    // A roof pad can be much higher than the terrain underneath it.
+    if (altitude_ < 40.f || (heli() && cur_.pos.y-groundAt(cur_.pos)<4.0)) {
         if (gear_ > 0.99f && !crashed_) gearForces();
         probes();
     }
@@ -199,7 +200,10 @@ void Aircraft::gearForces() {
         const float n = std::max(0.f, spring - damp * vp.y * (support ? 2.5f : 1.f));
         const glm::vec3 fw = l.nose ? glm::vec3(fwd.x * std::cos(steer) + fwd.z * std::sin(steer), 0.0f, fwd.z * std::cos(steer) - fwd.x * std::sin(steer)) : fwd;
         const glm::vec3 lw(fw.z, 0.0f, -fw.x);
-        const float grip = l.share * m / dt * 0.5f;
+        // The narrow skid stance and high centre of mass amplify a
+        // lateral impulse into roll. Bleed off slip over several steps
+        // so the two skids don't overcorrect in alternating directions.
+        const float grip = l.share * m / dt * (heli() ? .14f : .5f);
         const float sideGrip = n * (flat(i) ? .22f : heli() ? .85f : .63f);
         const float lat = std::clamp(-glm::dot(vp, lw) * grip, -sideGrip, sideGrip);
         const float roll = flat(i) ? .16f : heli() ? .6f : l.nose ? .023f : mainRoll;
@@ -325,75 +329,6 @@ void Aircraft::aero() {
         bi.SetAngularVelocity(body_, toJolt(q * w));
     }
     bi.AddForce(body_, toJolt(f));
-}
-
-void Aircraft::rotor() {
-    auto& bi = world_.bodies();
-    const auto q = cur_.rot;
-    const auto up = q * glm::vec3(0,1,0);
-    const auto v = velocity();
-    const glm::vec3 horizontal(v.x,0,v.z);
-    const float upright = std::max(0.f,up.y);
-    // Force per unit mass. At the existing cruise speed, a 0.5 rad tilt
-    // and enough collective to stay level exactly balance the air drag.
-    constexpr float linear = .01f, cruiseTilt = .5f;
-    const float cd = (kG * std::tan(cruiseTilt) - linear * spec_.vMax) / (spec_.vMax * spec_.vMax);
-    const auto drag = [&](glm::vec3 speed) { return speed * (linear + cd * glm::length(speed)); };
-    // Skids and rotor disc present less area in an edge-on dive.
-    constexpr float climb = 1.35f, descent = .50f, verticalCd = .006f;
-    constexpr float raise = kHeliClimb * (climb + verticalCd * kHeliClimb);
-    constexpr float lower = kHeliSink * (descent + verticalCd * kHeliSink);
-    const float resistance = v.y * ((v.y > 0 ? climb : descent) * upright * upright + verticalCd * std::abs(v.y));
-    const auto acceleration = drag(horizontal) + glm::vec3(0,resistance,0);
-
-    const float command = collective_ * 2.f - 1.f;
-    float thrust = kG + command * (command > 0 ? raise : lower);
-    glm::vec3 target;
-    if (hold_.active && !wheels_) {
-        // Retain the ground velocity vector, even in sideways flight.
-        // Height is measured from sea level so hills do not cause pitch changes.
-        auto correction = (hold_.velocity - horizontal) * .92f;
-        correction *= std::min(1.f, 6.f / std::max(.01f,glm::length(correction)));
-        const float heightError = float(hold_.height - cur_.pos.y);
-        const float vertical = kG + std::clamp(1.7f * heightError - 2.3f * v.y, -6.f, 9.f);
-        auto demand = correction + acceleration + glm::vec3(0,vertical,0);
-        // A fast descent can supply all the required lift through drag.
-        // Keep the requested disc direction upright during recovery.
-        demand.y = std::max(1.f,demand.y);
-        const auto tilt = glm::cross(up, glm::normalize(demand));
-        const auto f = forward();
-        const float yaw = std::remainder(hold_.heading - std::atan2(f.x,f.z), 6.2831853f);
-        const glm::vec3 limit(spec_.pitchRate,spec_.yawRate,spec_.rollRate);
-        target = glm::clamp(glm::conjugate(q) * (tilt * 3.2f + glm::vec3(0,2.4f*yaw,0)), -limit, limit);
-        thrust = std::clamp(demand.y / std::max(.48f, upright), 0.f, kG + raise);
-        collective_ = std::clamp(.5f + .5f * (thrust-kG) / (thrust > kG ? raise : lower), 0.f, 1.f);
-    } else {
-        const float rate = (1.f + .22f * (1.f-upright)) * (in_.aerobatic ? 1.25f : 1.f);
-        // Keep fine pedal control in a hover, including vertical takeoff and descent.
-        const float groundKmh = glm::length(horizontal) * 3.6f;
-        const float yawScale = glm::mix(.35f, .60f, glm::smoothstep(4.f, 20.f, groundKmh));
-        target = {-in_.pitch * spec_.pitchRate * rate, -in_.rudder * spec_.yawRate * yawScale, in_.roll * spec_.rollRate * rate};
-        // A bank or pitch left uncorrected deepens with the same sign on
-        // either axis. Ignore tiny skid angles on departure from a pad.
-        const auto fall = glm::cross(glm::conjugate(q) * glm::vec3(0,1,0),glm::vec3(0,1,0));
-        target += fall * (.14f * glm::smoothstep(.04f,.16f,glm::length(fall)));
-        if (wheels_ && command <= .02f) thrust = .74f * kG;
-        else if (command < 0 && altitude_ < 45 && upright > .94f) {
-            const float room = float(cur_.pos.y) - groundAt(cur_.pos);
-            const float limit = .6f + std::sqrt(6.6f * std::max(0.f,room-.6f));
-            thrust = std::max(thrust, std::min(kG+raise,kG+resistance-2.f*(v.y+limit)));
-        }
-    }
-    // Only the component parallel to world up supports the aircraft.
-    const auto force = (up * (thrust * throttle_ * throttle_) - acceleration) * spec_.mass;
-    bi.AddForce(body_,toJolt(force));
-    if (wheels_) return;
-
-    auto w = glm::conjugate(q) * toGlm(bi.GetAngularVelocity(body_));
-    const float cyclic = hold_.active ? 9.f : 7.8f;
-    const float yaw = hold_.active || std::abs(in_.rudder) > .01f ? 7.f : 1.35f;
-    w += (target - w) * glm::vec3(cyclic,yaw,cyclic) * World::kStep;
-    bi.SetAngularVelocity(body_,toJolt(q * w));
 }
 
 }
