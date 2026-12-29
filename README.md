@@ -18,14 +18,43 @@ The map plots each military unit within 150 km of you or the free camera.
 Orange and blue show the two sides. Dots mark personnel, squares mark ground
 equipment and triangles mark aircraft and drones. Zoom in to separate overlapping
 markers. Panning leaves the 150 km radius centered on you.
-A cycles civilian airports, Shift+A cycles Miljet bases,
-H cycles harbours, C cycles cities and Shift+C cycles overseas cities. Zoom in
+**J** cycles jet airports starting near home. Yellow marks large airports and
+red marks widebody airports with 4,400 m runways. Right-click either icon to
+arrive at the gate. **A** cycles all civilian airports, including blue airstrips.
+**Shift+A** cycles Miljet bases. **H** cycles harbours, **S** cycles showrooms,
+**C** cycles cities and **Shift+C** cycles overseas cities. Zoom in
 to see country roads, then local streets and farm tracks. Gravel roads appear in ochre.
 Drag to pan, scroll to zoom and left-click to place a pin. Right-click to travel
 and close the map. In debug flight the camera keeps its height above the surface.
 Cars and boats travel with you and stop. Aircraft arrive in level flight.
 On foot or by car, a click on open water seeks dry land. A bridge remains a valid
 destination. Travelling from a train leaves you on foot.
+
+Airport, harbour and showroom markers appear when the map opens. Terrain
+tiles, local roads and smaller village markers fill in as you pan and zoom.
+On seed 42, use `--view airport-gate --play --act map` for the first jet airport
+or `--view runway-approach --play --act map` for the second. Replace `map`
+with `map-travel` to test landing at the gate.
+
+## Shops and health
+
+Look for the **Sandwiches** sign on the airport tower facing the runway or
+behind the fuel pumps at a service station. Walk inside and press **E** at
+the counter. Each $5 sandwich restores up to half your health. Cash is unlimited.
+
+Showrooms have an open entrance between two breakable glass displays.
+You can ride through a display or shoot it out. Inside an office lobby,
+press **E** beside your motorcycle to get back on.
+
+Windows shot out from indoors stay broken for the session, even after
+you leave the area and return. While on foot or driving, you can see
+into the exposed rooms of the nearest damaged building within 150 m.
+
+## Fences
+
+Walking into a fence stops you. Vehicles, soldiers and gunfire can knock
+down light panels and their frames. Wooden fences and hedges can catch fire,
+spread it to adjacent sections and burn away.
 
 ## Seasons and traffic
 
@@ -171,11 +200,20 @@ The cruiser reaches about 180 km/h on level asphalt. The café bike reaches
 230 km/h, or 280 km/h in either of the two red sport finishes. The supersport
 reaches 320 km/h. All three have six-speed automatic gearboxes.
 
+The bars, fork and front mudguard follow the front wheel in every camera.
 At walking speed the bars turn a long way with little lean. Banking builds
 from about 17 km/h and reaches its full range by 30 km/h. Tap **A** or **D**
 for up to 150 ms to make a small correction. Hold to build up to about 1 g
 on pavement. After 0.4 seconds, switch sides for rapid countersteering.
-The bike eases the throttle in fast turns to leave grip for cornering.
+The bike eases the throttle as it tips in. Hold **W** through the bend to
+accelerate gently. Once banked at speed, it uses 5–15% of the power left
+after maintaining speed, subject to rear tyre grip.
+
+Full throttle on pavement brings the supersport and red café bikes to
+about 4,000 RPM as the clutch engages. On any bike, hold **S** through
+a stop, then release and press it again to reverse. Below about 22 km/h,
+**Space** uses both brakes unless already sliding. At higher speeds it
+locks the rear wheel.
 
 Hard braking or acceleration while leaned over can break rear grip.
 If the rear steps out, ease off the brake and steer into the slide.

@@ -44,9 +44,9 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
                 if (!lab.capture(detail, entrance + "-night", lab.now)) return false;
                 lab.renderer.setDaylight(dayclock::at(0.));
             }
-            if (e.type != T::HighRise) continue;
+            if (e.type != T::HighRise && e.type != T::Office) continue;
             if (lod) {
-                if (!lab.capture(detail, entrance + "-mid", lab.now)) return false;
+                if (e.type==T::HighRise && !lab.capture(detail, entrance + "-mid", lab.now)) return false;
                 continue;
             }
             gen::Placement building;
@@ -56,8 +56,24 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
             building.footprint = box;
             building.centre = {vehicle_lab::centre.x, vehicle_lab::centre.z};
             building.base = vehicle_lab::centre.y;
-            const auto plan = gen::interiorPlan(building, {0,0});
+            auto plan = gen::interiorPlan(building, {0,0});
             if (!plan) return false;
+            if (e.type==T::Office) {
+                // Same sightline before and after a shot from the upper office.
+                const auto& f=plan->floors[std::min<std::size_t>(1,plan->floors.size()-1)];
+                const auto wall=footprintWalls(f.bounds.min,f.bounds.max,f.base)[0];
+                const float edge=std::min(f.facade.corner,wall.width*.25f);
+                const auto bays=repeatAlong(wall.width-2.f*edge,f.facade.bay);
+                const float x=edge+bays.centre(std::max(0,bays.count/2-1));
+                const auto pane=wall.frame.at(x,1.4f,-.1f);
+                if (!plan->breakWindow(plan->world(pane))) return false;
+                const auto street=vehicle_lab::view(pane+glm::vec3(-.72f,.95f,3.8f),pane+glm::vec3(0,.14f,0),49.f);
+                if (!lab.capture(street,"office-glass",lab.now)) return false;
+                lab.renderer.setInterior(&*plan,-1,1.f);
+                if (!lab.capture(street,"office-broken",lab.now)) return false;
+                lab.renderer.setInterior(nullptr,0);
+                continue;
+            }
             float blend = 0.f;
             for (int frame = 1; frame <= 30; ++frame) {
                 blend = lobby::advance(blend, 1.f, 1.f / 60.f);
