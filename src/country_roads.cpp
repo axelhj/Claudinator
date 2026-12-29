@@ -167,8 +167,8 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
             if (glm::distance(at, town.centre) < (town.city ? 14000.0 : 5200.0)) { settled = true; break; }
     const bool lakeside = plan.lake() && inBox(at, plan.lake()->lo - 3000.0, plan.lake()->hi + 3000.0);
     const double activity = noise::fbm(rng::hash(plan.seed(), 0xC012), at / 16400.0, 3);
-    const double density = settled || lakeside ? 0.98 : mountains ? 0.67 + activity : 0.87 + activity;
-    if (!settled && !lakeside && activity < -0.29) return {};
+    const double density = settled || lakeside ? 0.98 : mountains ? 0.78 + activity : 0.87 + activity;
+    if (!settled && !lakeside && activity < -0.35) return {};
     return {at, std::clamp(density, 0.25, 0.99), existing, mountains, settled || lakeside, access, index};
 }
 
@@ -218,7 +218,12 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
         Rng rng(rng::hash(plan.seed(), 0xC013, cell.x, cell.y, delta.x, delta.y));
         const double weight = 1.0 - 0.55 * glm::smoothstep(1650.0, 3450.0, length);
         const double activity = (a.density + b.density) * 0.5;
-        if (rng.uniform() > activity * weight * (diagonal ? 0.83 : 0.76)) continue;
+        // Remote districts have no local streets to fill gaps when a
+        // new ridge cuts a route. Try more cardinal links there, keeping
+        // every existing path and the same slope and crossing limits.
+        const bool remote=!a.settled && !b.settled && !a.existing && !b.existing;
+        const double chance=remote ? (diagonal ? .89 : .95) : (diagonal ? .83 : .76);
+        if (rng.uniform() > activity * weight * chance) continue;
         const auto other = Point(cell + delta) * kLayoutSize;
         const Corridor corridor(plan, glm::min(lo, other), glm::max(lo, other) + kLayoutSize);
         const bool pass = a.mountain || b.mountain;

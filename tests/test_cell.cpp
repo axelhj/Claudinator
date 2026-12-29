@@ -3,6 +3,7 @@
 #include "gen/city_ground.hpp"
 #include "gen/field_mesh.hpp"
 #include "gen/forecourt.hpp"
+#include "gen/sandwich.hpp"
 #include "gen/showroom.hpp"
 #include "gen/square.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -345,7 +346,10 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
             for (double gate : {-42.,-18.,6.})
                 for (double z : {21.,30.,28.}) part(gate,z);
         }
-        CHECK(boxes.size() == 8 + terminal);
+        // Seven hangar panels, plus the walk-in kiosk and cab if the tower belongs to this cell.
+        const auto centre = towerCentre(a);
+        const auto tower = a.at(centre.x,centre.y);
+        CHECK(boxes.size() == 7 + terminal + (grid::cellAt(tower.x,tower.y) == cell ? 10 : 0));
         for (const double v : {(h.front + h.back) * 0.5, h.front + 0.15}) {
             const glm::dvec2 p = a.at(h.u, v) - grid::cellOrigin(cell);
             const glm::vec3 q(float(p.x), float(a.height + 2.0), float(p.y));
