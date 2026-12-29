@@ -149,6 +149,25 @@ void finishHighway(RoadNet& net) {
                 }
             }
         }
+        // A winding street can occupy the entire search radius at the
+        // nominal support. Rebalance the open span between its neighbours
+        // without touching the intentionally clear spans over waterways.
+        if (v.bridge || v.river || v.crossing) continue;
+        for (std::size_t i=0;i<=v.piers.size();++i) {
+            const double left=i ? v.piers[i-1] : from;
+            const double right=i<v.piers.size() ? v.piers[i] : to;
+            if (right-left<1.6*kPierSpacing) continue;
+            const double centre=.5*(left+right);
+            for (double d=0.;d<centre-left-12.;d+=.5) {
+                double s=centre+d;
+                if (!clear(s)) {
+                    s=centre-d;
+                    if (d==0. || !clear(s)) continue;
+                }
+                v.piers.insert(v.piers.begin()+std::ptrdiff_t(i),s);
+                break;
+            }
+        }
     }
 }
 

@@ -5,7 +5,7 @@
 #include "neighbourhood.hpp"
 #include "noise.hpp"
 
-#include "rng.hpp"
+#include "road_bends.hpp"
 #include "roads.hpp"
 #include "terrain.hpp"
 #include "towns.hpp"
@@ -98,14 +98,19 @@ std::vector<glm::dvec2> corridor(const terrain::Island& land, glm::dvec2 a, glm:
     const double grade = kind == MetroRoadKind::Arterial ? kMetroArterialGrade : kMetroHighwayGrade;
     Rng r(rng::hash(land.seed(), 0xC022, int(a.x), int(a.y), int(b.x), int(b.y)));
     const double localBend = r.uniform(-0.09f, 0.09f);
+    const auto turns=bends(length,r,kind==MetroRoadKind::Arterial ? kMetroBends : kTrunkBends);
     const int segments = std::clamp(int(std::ceil(length / 700.0)), 3, 32);
     const auto offsets = std::array{localBend, 0.0, -0.13, 0.13, -0.24, 0.24};
     for (std::size_t k = 0; k < (allowDetour ? offsets.size() : 2); ++k) {
         std::vector<glm::dvec2> points{a};
         const double bend = std::clamp(offsets[k] * length, -2200.0, 2200.0);
+        const bool open=outerStreet(land,a) && outerStreet(land,b) && length>1800.;
         for (int i = 1; i <= segments; ++i) {
             const double t = double(i) / segments;
-            const glm::dvec2 p = glm::mix(a, b, t) + side * (4.0 * t * (1.0 - t) * bend);
+            // Add variation only to the initial survey. Keep the straight
+            // and the wide obstacle detours as original fallback alignments.
+            const double sweep=k==0 && open ? bendOffset(turns,length*t) : 0.;
+            const glm::dvec2 p = glm::mix(a, b, t) + side * (4.0 * t * (1.0 - t) * bend+sweep);
             if (!buildable(land, points.back(), p, grade, fields)) break;
             points.push_back(p);
         }

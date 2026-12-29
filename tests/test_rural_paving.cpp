@@ -4,6 +4,8 @@
 #include "gen/terrain_mesh.hpp"
 #include "gen/track_approach.hpp"
 #include "road_surface.hpp"
+#include "road_bends.hpp"
+#include "mountain_grade.hpp"
 #include "rural_surface.hpp"
 #include "shared_plan.hpp"
 
@@ -64,11 +66,69 @@ struct Bends {
         std::sort(severity.begin(),severity.end());
         const auto n=shares.size();
         MESSAGE(std::string(type)," ",n," routes ",length/1000.," km, ",100.*turning/length,"% turning (p10/p50/p90 ",
-                shares[n/10],"/",shares[n/2],"/",shares[9*n/10],"), ",degrees/turning,
+                shares[n/10],"/",shares[n/2],"/",shares[9*n/10],"), ",(turning>0. ? degrees/turning : 0.),
                 " deg/20 m in turns (p10/p50/p90 ",severity[n/10],"/",severity[n/2],"/",severity[9*n/10],
                 "), ",100.*tight/length,"% tight, ",rightAngles," turns of 70-110 degrees");
     }
 };
+
+TEST_CASE("road bend profiles vary both sharpness and time in curves without introducing sudden turns") {
+    using namespace town;
+    for (const auto& style : {kStreetBends,kCountryBends,kMountainBends,kArterialBends,kMotorwayBends,kMetroBends,kTrunkBends}) {
+        constexpr int count=24;
+        const double length=count*style.region;
+        const auto turns=bends(length,Rng(1234),style);
+        REQUIRE(!turns.empty());
+        double shortest=1e9,longest=0.,previous=0.;
+        double covered[count]{};
+        for (const auto& turn:turns) {
+            REQUIRE(turn.span>0.);
+            CHECK(turn.start>=previous);
+            previous=turn.start+turn.span;
+            CHECK(previous<=length);
+            CHECK(std::abs(turn.at(turn.start))<1e-8);
+            CHECK(std::abs(turn.at(previous))<1e-8);
+            CHECK(bendOffset(turns,turn.start+turn.span*.5)==doctest::Approx(turn.offset));
+            const double radius=turn.span*turn.span/(24.*std::abs(turn.offset));
+            shortest=std::min(shortest,radius);
+            longest=std::max(longest,radius);
+            const int section=int(turn.start/style.region);
+            REQUIRE(section<count);
+            covered[section]+=turn.span/style.region;
+        }
+        const auto [low,high]=std::minmax_element(std::begin(covered),std::end(covered));
+        CHECK(*low>=style.fraction.x);
+        CHECK(*high<=style.fraction.y);
+        CHECK(*high-*low>.14);
+        CHECK(shortest>=style.minimum-.001);
+        CHECK(longest>shortest*1.35);
+    }
+    CHECK(kMotorwayBends.minimum>=600.);
+    CHECK(kMountainBends.minimum<50.);
+}
+
+TEST_CASE("generated road bend coverage by road class, including constraints at joins") {
+    using namespace town;
+    Bends street,collector,arterial,motorway,mountain,intercity;
+    for (const auto& road:plan42().roads().roads) {
+        if (road.slip || road.pts.size()<3 || glm::distance(road.pts.front(),road.pts.back())<100.) continue;
+        if (mountainRoad(road)) { mountain.survey(road.pts); continue; }
+        if (road.intercity) { intercity.survey(road.pts); continue; }
+        if (road.kind==RoadKind::Street) street.survey(road.pts);
+        if (road.kind==RoadKind::Collector) collector.survey(road.pts);
+        if (road.kind==RoadKind::Arterial) arterial.survey(road.pts);
+        if (road.kind==RoadKind::Highway) motorway.survey(road.pts);
+    }
+    street.report("Street");
+    collector.report("Collector");
+    arterial.report("Arterial");
+    motorway.report("Regional motorway");
+    intercity.report("Intercity");
+    mountain.report("Mountain pass");
+    CHECK(motorway.tight/motorway.length<.05);
+    CHECK(intercity.tight/intercity.length<.05);
+    CHECK(collector.turning/collector.length>motorway.turning/motorway.length);
+}
 
 TEST_CASE("long farm approaches turn across the fields and avoid steep climbs") {
     const auto& plan=plan42();

@@ -32,7 +32,7 @@ inline void coverage(const town::RoadNet& net, const traffic::Lanes& graph) {
         } else if (n.ends && n.through) ++tees;
         else if (n.ends>1) ++ends;
     }
-    struct Access { int incoming=0, outgoing=0, exits=0, entries=0; };
+    struct Access { int incoming=0, outgoing=0, exits=0, entries=0; bool city=false; };
     std::vector<Access> path(net.roads.size());
     for (const auto& a:graph.lanes) {
         if (a.link) continue;
@@ -44,14 +44,16 @@ inline void coverage(const town::RoadNet& net, const traffic::Lanes& graph) {
             if (from.slip && !to.slip) {
                 ++path[a.road].outgoing;
                 path[a.road].entries+=to.kind==Kind::Highway;
+                path[a.road].city|=to.crosstown;
             }
             if (!from.slip && to.slip) {
                 ++path[b.road].incoming;
                 path[b.road].exits+=from.kind==Kind::Highway;
+                path[b.road].city|=from.crosstown;
             }
         }
     }
-    int leaves=0, on=0, off=0;
+    int leaves=0, diamonds=0, cityRamps=0, on=0, off=0;
     for (std::size_t i=0;i<net.roads.size();++i) if (net.roads[i].slip) {
         CAPTURE(i);
         const auto& a=path[i];
@@ -60,7 +62,13 @@ inline void coverage(const town::RoadNet& net, const traffic::Lanes& graph) {
         CHECK(a.exits<=1);
         CHECK(a.entries<=1);
         CHECK(a.entries+a.exits>=1);
-        leaves+=a.entries && a.exits;
+        // A crosstown diamond can connect two divided highways. Both
+        // endpoints are motorway lanes even though it has just four ramps.
+        if (a.entries && a.exits && !a.city) ++leaves;
+        else {
+            ++diamonds;
+            if (a.entries && a.exits) ++cityRamps;
+        }
         on+=a.entries;
         off+=a.exits;
     }
@@ -68,7 +76,10 @@ inline void coverage(const town::RoadNet& net, const traffic::Lanes& graph) {
     CHECK(on>=200);
     CHECK(leaves>=8);
     CHECK(leaves%8==0);
-    MESSAGE(on," entries and ",off," exits, ",leaves/8," cloverleaves, ",(on-leaves)/2," diamonds");
+    CHECK(diamonds%4==0);
+    CHECK(cityRamps%4==0);
+    MESSAGE(on," entries and ",off," exits, ",leaves/8," cloverleaves, ",diamonds/4,
+            " diamonds including ",cityRamps/4," between divided city highways");
     MESSAGE(cross," remaining through crossings at grade, ",highway," motorway/motorway, ",walk,
             " with sidewalk, ",narrow," narrow, ",tees," T junctions, ",ends," end meets, ",ramps," ramp mouths");
 }

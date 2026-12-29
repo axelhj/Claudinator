@@ -5,7 +5,7 @@
 #include "mountain_grade.hpp"
 #include "noise.hpp"
 #include "plan.hpp"
-#include "rng.hpp"
+#include "road_bends.hpp"
 #include "route.hpp"
 #include "rural_surface.hpp"
 #include "terrain_outer.hpp"
@@ -22,49 +22,6 @@ bool inBox(Point p, Point lo, Point hi) {
     return p.x >= lo.x && p.y >= lo.y && p.x < hi.x && p.y < hi.y;
 }
 
-
-// Choose the fraction devoted to linked turns independently from their
-// sharpness. One survey covers roughly 1-2 km. Within it, change the length,
-// spacing, handedness and radius of each bend. The polynomial and its first
-// two derivatives vanish at both ends, including at a change of survey.
-struct Bend {
-    double start, span, offset;
-    double at(double distance) const {
-        const double t=glm::clamp((distance-start)/span,0.,1.);
-        const double q=4.*t*(1.-t);
-        return offset*q*q*q;
-    }
-};
-
-std::vector<Bend> bends(double length,Rng rng) {
-    std::vector<Bend> result;
-    double sign=rng.chance(.5f) ? 1. : -1.;
-    const int regions=std::max(1,int(std::round(length/1700.)));
-    const double region=length/regions;
-    for (int section=0;section<regions;++section) {
-        const double fraction=rng.uniform(.42f,.99f);
-        const double radius=glm::mix(82.,246.,double(rng.uniform()));
-        const double typical=glm::clamp(2.6*radius,235.,485.);
-        const int count=std::max(1,int(std::round(region*fraction/typical)));
-        double remaining=region*fraction, gap=region-remaining;
-        double pos=section*region;
-        for (int i=count;i>0;--i) {
-            const double space=gap/(i+1)*rng.uniform(.35f,1.65f);
-            pos+=space;
-            gap-=space;
-            const double span=remaining/i*(i==1 ? 1. : rng.uniform(.73f,1.28f));
-            remaining-=span;
-            // At the apex curvature is 24*offset/span^2. Limit the
-            // approach angle too, even on a particularly long bend.
-            const double r=std::max(72.,radius*rng.uniform(.64f,1.29f));
-            const double amplitude=std::min(.164*span,span*span/(24.*r));
-            result.push_back({pos,span,sign*amplitude});
-            pos+=span;
-            if (rng.chance(.74f)) sign=-sign;
-        }
-    }
-    return result;
-}
 
 struct Corridor {
     const Plan& plan;
@@ -146,13 +103,11 @@ struct Corridor {
         std::vector<Point> road;
         for (const double sideScale : {1.,-.82,.48}) {
             road={a};
-            std::size_t next=0;
             for (int i=1;i<steps;++i) {
                 const double t=double(i)/steps;
                 const double envelope=std::sin(std::numbers::pi*t);
                 const double at=t*length;
-                while (next+1<turns.size() && at>turns[next].start+turns[next].span) ++next;
-                const double bend=.66*sway*envelope*envelope+turns[next].at(at);
+                const double bend=.66*sway*envelope*envelope+bendOffset(turns,at);
                 road.push_back(glm::mix(a,b,t)+side*(sideScale*bend));
             }
             road.push_back(b);
@@ -243,8 +198,10 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
             if (glm::distance(at, town.centre) < (town.city ? 14000.0 : 5200.0)) { settled = true; break; }
     const bool lakeside = plan.lake() && inBox(at, plan.lake()->lo - 3000.0, plan.lake()->hi + 3000.0);
     const double activity = noise::fbm(rng::hash(plan.seed(), 0xC012), at / 16400.0, 3);
-    const double density = settled || lakeside ? 0.98 : mountains ? 0.78 + activity : 0.87 + activity;
-    if (!settled && !lakeside && activity < -0.35) return {};
+    // Give remote ridges and lake districts alternative junctions when
+    // water or a steep crossing rules out the most direct route.
+    const double density = settled || lakeside ? 0.98 : mountains ? 0.89 + activity : 0.93 + activity;
+    if (!settled && !lakeside && activity < -0.43) return {};
     return {at, std::clamp(density, 0.25, 0.99), existing, mountains, settled || lakeside, access, index};
 }
 
@@ -292,12 +249,12 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
             if (c.density > 0 && d.density > 0 && glm::distance(c.at, d.at) < length) continue;
         }
         Rng rng(rng::hash(plan.seed(), 0xC013, cell.x, cell.y, delta.x, delta.y));
-        const double weight = 1.0 - 0.55 * glm::smoothstep(1650.0, 3450.0, length);
         const double activity = (a.density + b.density) * 0.5;
         // Remote districts have no local streets to fill gaps when a
         // new ridge cuts a route. Try more cardinal links there, keeping
         // every existing path and the same slope and crossing limits.
         const bool remote=!a.settled && !b.settled && !a.existing && !b.existing;
+        const double weight=1.-(remote ? .38 : .55)*glm::smoothstep(1650.,3450.,length);
         const double chance=remote ? (diagonal ? .94 : .99) : (diagonal ? .83 : .76);
         // Give adjoining districts a second way round more often. Each
         // extra route must still reach a surveyed junction at both ends.

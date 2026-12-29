@@ -3,7 +3,7 @@
 #include "interchange_paths.hpp"
 #include "intercity.hpp"
 #include "plan.hpp"
-#include "rng.hpp"
+#include "road_bends.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -54,6 +54,33 @@ inline bool connects(const Plan& plan,Point pivot,const Arm& arm,std::vector<Poi
     return true;
 }
 
+// The interchange, slips and final city tie-in stay on their surveyed
+// tangents. Use only unconstrained stretches of long arms for variation.
+// Reject the whole change if a street or a steep bank lies in the way.
+inline void sweep(const Plan& plan,const std::vector<const MetroRoad*>& city,const Arm& arm,
+                  bool local,std::vector<Point>& points) {
+    constexpr double lead=680., exit=230.;
+    if (arm.length<lead+exit+620.) return;
+    const auto normal=interchange::right(glm::normalize(arm.end-points.front()));
+    const auto seed=rng::hash(plan.seed(),0xCA11,int(arm.end.x),int(arm.end.y));
+    const auto turns=bends(arm.length-lead-exit,Rng(seed),local ? kArterialBends : kMotorwayBends);
+    const auto& land=plan.island();
+    auto path=points;
+    for (std::size_t k=1;k+1<path.size();++k) {
+        const double s=arm.length*k/(path.size()-1);
+        path[k]+=normal*bendOffset(turns,s-lead);
+        if (path[k]==points[k] && path[k-1]==points[k-1]) continue;
+        const auto p=path[k];
+        const double h=land.ground(p),len=glm::distance(p,path[k-1]);
+        if (h<3. || std::abs(h-land.ground(path[k-1]))>len*kMetroHighwayGrade ||
+            land.shore(p)<28. || plan.waterReserved(p,21.) || plan.onAirfield(p,45.) ||
+            plan.onHarbour(p,32.) || plan.nearRail(p,30.)) return;
+        for (const auto* road:city)
+            if (segmentDistance(p,road->a,road->b)<36.) return;
+    }
+    points.swap(path);
+}
+
 inline void add(const Plan& plan,RoadNet& net) {
     const auto& cities=plan.metro().metros();
     const auto existing=net.roads.size();
@@ -101,9 +128,11 @@ inline void add(const Plan& plan,RoadNet& net) {
                 })) break;
                 std::vector<Point> left,right;
                 if (!connects(plan,p,a,left) || !connects(plan,p,b,right)) continue;
+                const bool local=site.motorway && salt%3==0;
+                sweep(plan,streets,a,local,left);
+                sweep(plan,streets,b,local,right);
                 std::reverse(left.begin(),left.end());
                 left.insert(left.end(),right.begin()+1,right.end());
-                const bool local=site.motorway && salt%3==0;
                 Road link{local ? RoadKind::Arterial : RoadKind::Highway,
                           local ? kIntercityArterialWidth : kHighwayWidth,0.,-1,false,std::move(left),0,-1};
                 link.continental=link.intercity=link.crosstown=true;

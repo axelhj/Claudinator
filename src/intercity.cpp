@@ -3,6 +3,7 @@
 
 #include "plan.hpp"
 #include "noise.hpp"
+#include "road_bends.hpp"
 #include "road_components.hpp"
 
 #include <algorithm>
@@ -73,6 +74,40 @@ std::vector<Point> corridor(const terrain::Island& land, Point a, Point b) {
     return {};
 }
 
+// Lay broad, slow sweeps over the surveyed alignment without moving its
+// contacts with cities. Keep the existing samples to bound the cost on
+// thousand-kilometre motorways. Retain the survey if a bend enters a reserve.
+void continentalSweeps(const Plan& plan,std::vector<Point>& line) {
+    std::vector<double> arc{0.};
+    for (std::size_t i=1;i<line.size();++i) arc.push_back(arc.back()+glm::distance(line[i-1],line[i]));
+    if (arc.back()<7400.) return;
+    const auto a=line.front(),b=line.back();
+    const auto turns=bends(arc.back()-3000.,Rng(rng::hash(plan.seed(),0x501D,int(a.x),int(a.y),int(b.x),int(b.y))),kTrunkBends);
+    const auto& land=plan.island();
+    const auto base=line;
+    for (const auto& turn:turns) {
+        const double start=1500.+turn.start;
+        const auto first=std::size_t(std::lower_bound(arc.begin(),arc.end(),start)-arc.begin());
+        const auto last=std::size_t(std::lower_bound(arc.begin(),arc.end(),start+turn.span)-arc.begin());
+        if (last-first<5 || last>=arc.size()) continue;
+        for (auto k=first;k<=last;++k) {
+            if (k<last) {
+                const auto d=base[k+1]-base[k-1];
+                if (glm::length(d)>.1)
+                    line[k]+=glm::normalize(Point(-d.y,d.x))*turn.at(arc[k]-1500.);
+            }
+            const auto mid=(line[k]+line[k-1])*.5;
+            const double reach=glm::distance(line[k],mid)+24.;
+            if (land.shore(mid)<reach || plan.onAirfield(mid,reach) ||
+                plan.onHarbour(mid,reach) || plan.nearRail(mid,reach) ||
+                land.reservesWater(line[k],36.) || std::abs(land.ground(line[k])-land.ground(line[k-1]))>2.*reach*kMetroHighwayGrade) {
+                std::copy(base.begin()+first,base.begin()+last,line.begin()+first);
+                break;
+            }
+        }
+    }
+}
+
 std::vector<Point> alignment(const Plan& plan, Point a, Point b) {
     const auto& land = plan.island();
     auto way = corridor(land, a, b);
@@ -132,6 +167,7 @@ std::vector<Point> alignment(const Plan& plan, Point a, Point b) {
         }
     }
     line.back() = b;
+    continentalSweeps(plan,line);
     return line;
 }
 
