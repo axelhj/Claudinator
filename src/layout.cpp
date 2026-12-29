@@ -7,6 +7,7 @@
 #include "parking_sites.hpp"
 #include "rng.hpp"
 #include "outlying_streets.hpp"
+#include "rural_surface.hpp"
 #include "country_homes.hpp"
 #include "street_setback.hpp"
 #include "village_tile.hpp"
@@ -193,15 +194,20 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     }
     if (use == District::Farmstead) {
         const auto farm = plan.farmAt(layoutCentre(cell));
-        const auto a = farm.site + farm.v * 44.0, b = a + farm.v * 135.0;
-        if (layoutAt(a) == cell && layoutAt(b) == cell && plan.island().shore(b) > 160.0 &&
+        const auto a=farm.site+farm.v*44., b=a+farm.v*135., gate=farm.site+farm.v*18.;
+        if (layoutAt(gate)==cell && layoutAt(a)==cell && layoutAt(b)==cell && plan.island().shore(b)>160. &&
             slopeAt(plan.island(), a) < .10 && slopeAt(plan.island(), b) < .10) {
             net.roads.push_back({RoadKind::Collector, 4.2, 0.0, -1, false, {a, b}, 0, 0});
-            net.roads.back().dirt = true;
+            net.roads.back().dirt = dirtAccess(plan,farm.site,farm.seed);
         }
         if (!connectOutlyingStreets(net, plan, cell, first, true)) {
             net.roads.resize(first);
             out.use = District::Rural;
+        } else {
+            // Keep the junction outside the farmyard and continue in a
+            // straight line to the concrete lane between the two doors.
+            auto& lane=net.roads[first].pts;
+            lane.insert(lane.begin(),gate);
         }
     } else if (use != District::Rural && use != District::Docks && use != District::Airport) {
         auto seams = metroSeams(plan, cell);

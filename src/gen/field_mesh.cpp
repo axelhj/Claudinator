@@ -1,5 +1,8 @@
 #include "gen/stop_clearance.hpp"
 #include "gen/field_mesh.hpp"
+#include "gen/front_walk.hpp"
+#include "gen/track_approach.hpp"
+#include "rural_surface.hpp"
 #include "gen/far_terrain.hpp"
 #include <glm/gtc/packing.hpp>
 
@@ -289,6 +292,7 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
                const TerrainSurface& surface) {
     const P2 o = grid::cellOrigin(cell), mx = o + grid::kCellSize;
     if (plan.metro().tile(town::layoutAt(o + grid::kCellSize * .5))) return;
+    yardApron(out,plan,o,surface,lod);
     const double lift = lod == 0 ? 0.05 : lod == 1 ? 0.12 : 0.32;                              
     constexpr double half = town::kTrackHalf;
     const auto normal = [](P2 d) {
@@ -299,11 +303,16 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
         if (glm::any(glm::lessThan(t.hi + half, o)) || glm::any(glm::greaterThan(t.lo - half, mx))) continue;
         const auto seed = rng::hash(plan.seed(), t.farmI, t.farmJ);
         const auto surfaceKind = seed%5;
+        const bool dirt=town::dirtTrack(plan,t);
+        const TrackApproach approach(plan,t.pts.back(),o);
+        double length=0.;
         const glm::vec3 soil = surfaceKind == 2 ? glm::vec3(1.4f,1.48f,1.64f) :
                                surfaceKind == 3 ? glm::vec3(.64f,.58f,.52f) :
                                surfaceKind == 4 ? glm::vec3(1.25f,.91f,.76f) : glm::vec3(1);
         for (std::size_t k = 1; k < t.pts.size(); ++k) {
             const P2 a = t.pts[k - 1], b = t.pts[k], side = normal(b - a);
+            const double arc=length;
+            length+=glm::distance(a,b);
             if (glm::dot(side, side) < 0.5 || glm::any(glm::lessThan(glm::max(a, b) + half, o)) ||
                 glm::any(glm::greaterThan(glm::min(a, b) - half, mx))) continue;
                                                                                                  
@@ -313,25 +322,34 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
             };
             const P2 first = k > 1 ? joined(a - t.pts[k - 2]) : side;
             const P2 last = k + 1 < t.pts.size() ? joined(t.pts[k + 1] - b) : side;
-            const int steps = lod == 0 ? int(std::ceil(glm::length(b - a) / 8.0)) : 1;
+            const bool ramp=approach.road && town::segmentDistance(approach.gate,a,b)<90.;
+            const int steps=ramp ? int(std::ceil(glm::distance(a,b)/2.5)) :
+                lod==0 ? int(std::ceil(glm::distance(a,b)/8.)) : 1;
             const auto section = [&](int j, int sign) {
                 const double u = double(j) / steps;
                 const P2 p = glm::mix(a, b, u), across = glm::mix(first, last, u);
                 const double fade = surfaceKind < 2 ? 1. : 1.-.24*(double(k-1)+u)/double(t.pts.size()-1);
-                const double outer = fade*(half-.1+.13*noise::gradient(seed,p/12.+double(sign)));
+                const double flare=.32*(1.-glm::smoothstep(3.,16.,glm::distance(p,approach.gate)));
+                const double outer=flare+(dirt ? fade*(half-.1+.13*noise::gradient(seed,p/12.+double(sign))) : half+.22);
                 const double inner = 0.56 + 0.23 * noise::gradient(seed, p / 9.0 + P2(5.2 * sign, 7.3));
                 return std::pair{p + across * (sign * outer) - o, p + across * (sign * inner) - o};
             };
-            const auto draw = [&](std::vector<P2> local) {
+            const auto draw = [&](const std::vector<P2>& band) {
+                auto local=band;
                 for (const auto& [e0, e1] : {std::pair{P2(0, 0), P2(0, 1)}, std::pair{P2(0, 1), P2(1, 1)},
                                              std::pair{P2(1, 1), P2(1, 0)}, std::pair{P2(1, 0), P2(0, 0)}})
                     if (local.size() >= 3) local = clip(local, e0 * grid::kCellSize, e1 * grid::kCellSize, -1.0);
                 if (local.size() < 3) return;
                 drape::polygon(out, surface, local, lift, [&](P2 p, double y, glm::vec3 n) {
                     const P2 w = p + o;
-                    const float tint = 0.88f + 0.25f * float(noise::gradient(seed, w / 22.0));
-                    return Vertex{{float(p.x), float(y), float(p.y)}, n, glm::vec2(w), soil*tint,
-                                  std::uint32_t(Material::DirtTrack), 0};
+                    if (ramp) y=approach.height(w,y,lod);
+                    const float tint=.88f+.25f*float(noise::gradient(seed,w/22.));
+                    const glm::vec2 uv(glm::dot(w-a,side),arc+glm::dot(w-a,P2(side.y,-side.x)));
+                    return Vertex{{float(p.x),float(y),float(p.y)},n,dirt ? glm::vec2(w) : uv,
+                                  (dirt ? soil : glm::vec3(1.07f))*tint,
+                                  std::uint32_t(dirt ? Material::DirtTrack : Material::Asphalt),0};
+                },[&](const auto& x,const auto& y) {
+                    if (ramp) driveWall(out,x,y,band,false,false);
                 });
             };
             for (int j = 0; j < steps; ++j) {
@@ -339,7 +357,7 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
                 const auto [left1, leftInner1] = section(j + 1, -1);
                 const auto [right0, rightInner0] = section(j, 1);
                 const auto [right1, rightInner1] = section(j + 1, 1);
-                if (lod == 0 && surfaceKind < 2) {
+                if (dirt && lod==0 && surfaceKind<2 && glm::distance(a,approach.gate)>35.) {
                     draw({left0, left1, leftInner1, leftInner0});
                     draw({rightInner0, rightInner1, right1, right0});
                 } else draw({left0, left1, right1, right0});

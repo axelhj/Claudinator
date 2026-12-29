@@ -237,7 +237,7 @@ bool Plan::farmstead(const Farm& f) const {
     if (metro_.tile(tile) || f != farmAt(layoutCentre(tile)) || settlementDistrict(*this, tile) != District::Farmstead ||
         landAt(island_, roads_, f.site).cultivation > .5) return false;
     const auto access = roadLayout(tile);
-    return access && std::any_of(access->roads.begin(), access->roads.end(), [](const Road& road) { return road.dirt; });
+    return access && std::any_of(access->roads.begin(), access->roads.end(), [](const Road& r) { return r.kind==RoadKind::Collector && r.hood<0 && r.sidewalk==0.; });
 }
 const std::vector<std::uint32_t>& Plan::plotsIn(grid::CellCoord c) const {
     static const std::vector<std::uint32_t> kNone;

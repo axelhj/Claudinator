@@ -13,7 +13,7 @@ std::uint32_t roadPaint(town::RoadKind kind, double width, bool exterior) {
     constexpr std::uint32_t highway = 1u, ring = 2u, centre = 4u;
     if (kind == town::RoadKind::Highway) return highway;
     const auto stripe = kind == town::RoadKind::Ring ? ring : width >= 11.0 ? centre : 0u;
-    const auto edge = exterior ? std::uint32_t(std::lround((width * 0.5 - 0.4) * 100.0)) : 0u;
+    const auto edge = exterior && width>=6. ? std::uint32_t(std::lround((width * 0.5 - 0.4) * 100.0)) : 0u;
     return stripe | (edge << 3);
 }
 

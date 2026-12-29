@@ -1,4 +1,5 @@
 #include "map_image.hpp"
+#include "rural_surface.hpp"
 
 #include "terrain.hpp"
 
@@ -129,10 +130,11 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         if (texel <= 12.0)
             for (const auto& track : plan.tracks()) {
                 if (!visible(track.lo, track.hi)) continue;
+                const auto colour=dirtTrack(plan,track) ? gravel : glm::dvec3(.89,.87,.80);
                 for (std::size_t k = 1; k < track.pts.size(); ++k) {
                     const auto a = track.pts[k - 1], b = track.pts[k];
                     if (!plan.metro().tile(layoutAt((a + b) * .5)))
-                        stroke(a, b, 0.28, [&](glm::dvec2) { return gravel; });
+                        stroke(a, b, 0.28, [&](glm::dvec2) { return colour; });
                 }
             }
     }

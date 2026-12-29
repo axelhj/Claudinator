@@ -1,4 +1,5 @@
 #include "tracks.hpp"
+#include "district_junctions.hpp"
 #include "planning_batch.hpp"
 
 #include <algorithm>
@@ -9,7 +10,7 @@
 namespace town {
 namespace {
 
-constexpr double kCorner = 7.0;                                         
+constexpr double kCorner = 15.0;
 
                                                                                             
                                                                                   
@@ -34,7 +35,7 @@ std::vector<glm::dvec2> nearestRoads(const RoadNet& net, glm::dvec2 p) {
             const glm::dvec2 x = closestOnSegment(p, r.pts[k - 1], r.pts[k]);
             if (glm::length(x - p) < best) best = glm::length(x - p), at = x;
         }
-        if (r.pts.empty()) continue;
+        if (r.pts.size()<2 || !atGrade(net,i,at)) continue;
         (r.hood < 0 ? main : out).push_back(at);
         if (r.hood >= 0) {
             found.push_back(best), std::push_heap(found.begin(), found.end());
@@ -67,11 +68,12 @@ std::vector<glm::dvec2> route(const Farm& f, glm::dvec2 t, bool direct) {
 }
 
                                                                                 
-void endAtRoad(const RoadNet& net, std::vector<glm::dvec2>& pts) {
+bool endAtRoad(const RoadNet& net, std::vector<glm::dvec2>& pts) {
     double walked = 0.0;
     for (std::size_t i = 1; i < pts.size(); ++i) {
         const glm::dvec2 p = pts[i - 1], q = pts[i];
         double bestT = 2.0;
+        std::size_t owner=0;
         const glm::dvec2 lo = glm::min(p, q), hi = glm::max(p, q);
         for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
             const Road& r = net.roads[ri];
@@ -80,15 +82,16 @@ void endAtRoad(const RoadNet& net, std::vector<glm::dvec2>& pts) {
             for (std::size_t k = 1; k < r.pts.size(); ++k)
                 if (const auto x = segmentCross(p, q, r.pts[k - 1], r.pts[k]); x && x->x < bestT &&
                                                                                 walked + x->x * glm::length(q - p) > 10.0)
-                    bestT = x->x;
+                    bestT = x->x, owner=ri;
         }
         walked += glm::length(q - p);
         if (bestT <= 1.0) {
             pts[i] = p + (q - p) * bestT;
             pts.resize(i + 1);
-            return;
+            return !net.roads[owner].slip && atGrade(net,owner,pts.back());
         }
     }
+    return true;
 }
 
                                                                                          
@@ -142,8 +145,9 @@ std::vector<glm::dvec2> rounded(const std::vector<glm::dvec2>& pts) {
             continue;
         }
         const glm::dvec2 p0 = pts[i] - a / la * cut, p1 = pts[i] + b / lb * cut;
-        for (int k = 0; k <= 4; ++k) {                                          
-            const double t = k / 4.0;
+        const int steps=std::max(4,int(std::ceil(turn/.23)));
+        for (int k = 0; k <= steps; ++k) {
+            const double t = double(k) / steps;
             out.push_back((1 - t) * (1 - t) * p0 + 2 * t * (1 - t) * pts[i] + t * t * p1);
         }
     }
@@ -208,7 +212,7 @@ std::vector<Track> buildTracks(const terrain::Island& island, const std::vector<
         for (const bool direct : {false, true})
             for (std::size_t k = 0; k < targets.size() && !done; ++k) {
                 std::vector<glm::dvec2> pts = route(f, targets[k], direct);
-                endAtRoad(roads, pts);
+                if (!endAtRoad(roads,pts)) continue;
                 if (pts.size() < 2 || !fits(coverage, island, hoods, pts)) continue;
                 Track tr{i, j, rounded(pts)};
                 tr.lo = tr.hi = tr.pts[0];

@@ -1,11 +1,11 @@
 #pragma once
-
 #include "hud.hpp"
 #include "battle_site.hpp"
 #include "map_tiles.hpp"
 #include "map_fuel.hpp"
 #include "map_places.hpp"
 #include "map_legend.hpp"
+#include "rural_surface.hpp"
 #include "missions/director.hpp"
 
 #include <imgui.h>
@@ -374,14 +374,15 @@ private:
                 for (std::size_t i = 1; i < road.pts.size(); ++i) {
                     const auto a = road.pts[i - 1], b = road.pts[i];
                     if (intersects(a, b, lo, hi))
-                        result.segments.push_back({a, b, !road.dirt && road.kind != town::RoadKind::Street, road.dirt});
+                        result.segments.push_back({a, b, !road.dirt && road.width>=6. && road.kind != town::RoadKind::Street, road.dirt});
                 }
             }
             for (const auto& track : plan->tracks()) {
                 if (!intersects(track.lo, track.hi, lo, hi)) continue;
+                const bool dirt=town::dirtTrack(*plan,track);
                 for (std::size_t k = 1; k < track.pts.size(); ++k)
                     if (intersects(track.pts[k - 1], track.pts[k], lo, hi))
-                        result.segments.push_back({track.pts[k - 1], track.pts[k], false, true});
+                        result.segments.push_back({track.pts[k - 1], track.pts[k], false, dirt});
             }
             return result;
         });

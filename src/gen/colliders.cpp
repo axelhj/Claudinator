@@ -15,6 +15,7 @@
 #include "gen/parking.hpp"
 #include "gen/parking_lots.hpp"
 #include "gen/road_mesh.hpp"
+#include "gen/field_mesh.hpp"
 #include "gen/signs.hpp"
 #include "gen/viaduct.hpp"
 #include "gen/rural.hpp"
@@ -155,6 +156,7 @@ std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord c
     std::vector<Vertex> v;
     TerrainSurface surface(v,terrainQuads(0),grid::kCellSize);
     addCellTerrain(v,plan,cell,0,nullptr,surface,damage);
+    addTracks(v,plan,cell,0,surface);
     addRoads(v, plan, cell, 0, false);
     addViaducts(v, plan, cell, 0);
     addMonument(v, plan, cell, 0);

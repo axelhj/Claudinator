@@ -1,11 +1,13 @@
 #include "country_roads.hpp"
 
 #include "country_homes.hpp"
+#include "district_junctions.hpp"
 #include "mountain_grade.hpp"
 #include "noise.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
 #include "route.hpp"
+#include "rural_surface.hpp"
 #include "terrain_outer.hpp"
 
 #include <algorithm>
@@ -134,6 +136,7 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
         for (const auto p : road.pts) {
             const double d = glm::distance(p, wish);
             if (d >= best || clear.blocked(p) || plan.waterReserved(p, 65.0) || land.shore(p) < 40.0) continue;
+            if (!atGrade(net,i,p)) continue;
             best = d;
             access = p;
             index = i;
@@ -221,9 +224,13 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
         const bool pass = a.mountain || b.mountain;
         auto path = corridor.connect(a.at, b.at, rng, pass);
         if (path.empty()) continue;
-        const bool gravel = rng.chance(a.settled || b.settled ? 0.29f : pass ? 0.56f : 0.44f);
-        routes.push_back({RoadKind::Collector, gravel ? 5.6 : 7.2, 0.0, -1, false, std::move(path), diagonal ? 4 : delta.x, -1});
-        routes.back().dirt = gravel;
+        // Preserve the winding alignment and width of the older lanes.
+        // Paving a road should not move its house lots or change its links.
+        const bool settled=a.settled || b.settled;
+        const float pick=rng.uniform();
+        const bool narrow=pick<(settled ? .29f : pass ? .56f : .44f);
+        routes.push_back({RoadKind::Collector, narrow ? 5.6 : 7.2, 0.0, -1, false, std::move(path), diagonal ? 4 : delta.x, -1});
+        routes.back().dirt=pick<(settled ? .055f : pass ? .135f : .10f);
     }
     if (routes.empty() && !a.existing) return;
     Rng rng(rng::hash(plan.seed(), 0xC014, cell.x, cell.y));
@@ -251,7 +258,7 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
     auto spur = corridor.connect(start, end, rng, false);
     if (spur.empty()) return;
     routes.push_back({RoadKind::Collector, 3.9, 0.0, -1, true, std::move(spur), 2, -1});
-    routes.back().dirt = true;
+    routes.back().dirt = dirtAccess(plan,end,rng::hash(plan.seed(),0xC01A,cell.x,cell.y));
 }
 
 void CountryRoads::settle(const Plan& plan, glm::ivec2 cell, Survey& tile) const {

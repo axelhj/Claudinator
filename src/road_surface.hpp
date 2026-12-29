@@ -1,6 +1,7 @@
 #pragma once
 #include "plan.hpp"
 #include "parking_sites.hpp"
+#include "rural_surface.hpp"
 namespace town {
 inline bool pavedForDriving(const Plan& plan, glm::vec3 at) {
     const glm::dvec2 p(at.x, at.z);
@@ -13,6 +14,13 @@ inline bool pavedForDriving(const Plan& plan, glm::vec3 at) {
                 const double y = !road.grade ? plan.island().ground(p) : road.gradeAt(arcLength(road, p));
                 if (std::abs(y - at.y) < 3) return true;
             }
+    }
+    constexpr double reach=kTrackHalf+.4;
+    for (const auto& track:plan.tracks()) {
+        if (glm::any(glm::lessThan(p,track.lo-reach)) || glm::any(glm::greaterThan(p,track.hi+reach))) continue;
+        if (dirtTrack(plan,track) || plan.metro().tile(layoutAt(p))) continue;
+        for (std::size_t k=1;k<track.pts.size();++k)
+            if (segmentDistance(p,track.pts[k-1],track.pts[k])<=reach) return true;
     }
     const auto lots = plan.plotsAt(cell);
     for (const auto& ref : lots.plots) {

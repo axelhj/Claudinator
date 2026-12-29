@@ -256,7 +256,8 @@ TEST_CASE("country roads: connected roads, remote homes, passes and undeveloped 
     CHECK(served > dry * 0.55);
     CHECK(served < dry * 0.96);
     CHECK(paved > 100);
-    CHECK(gravel > 80);
+    CHECK(gravel > 8);
+    CHECK(gravel * 4 < paved);
     CHECK(spurs > 15);
     CHECK(cabins > 0);
     CHECK(shared > paved + gravel);

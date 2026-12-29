@@ -211,7 +211,7 @@ inline bool findTerminalMouths(const Ctx& c, const Near& near, TerminalJunction&
         if (r->pts.size() < 2) continue;
         const auto vertex = std::find(r->pts.begin(), r->pts.end(), node);
         if (vertex == r->pts.end()) continue;
-        if (r->dirt || near.hasBulb(r)) return false;
+        if (r->dirt || (r->kind==RoadKind::Collector && r->width<5.) || near.hasBulb(r)) return false;
         // A road passing through the node has two mouths. Trim both
         // strips so their shared bend cannot cut across the junction.
         const bool through = vertex != r->pts.begin() && vertex != r->pts.end() - 1;
