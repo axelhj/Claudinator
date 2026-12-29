@@ -136,7 +136,12 @@ inline void setFlightControls(Play& play, const Options& opt) {
         const phys::Aircraft* a = play.plane();
         if (a && a->heli()) {
             // Fly the scripted capture with the same controls as the pilot.
-            flight.pitch = std::clamp(-2.f * (a->forward().y + (a->altitude()>40.f ? .35f : 0.f)), -1.f, 1.f);
+            const bool hover=opt.act=="fly-hover";
+            if (hover && (a->altitude()>35.f || a->flightHold())) {
+                if (!a->flightHold()) play.toggleHover();
+                flight.throttle=0.f;
+            }
+            flight.pitch = std::clamp(-2.f * (a->forward().y + (!hover && a->altitude()>40.f ? .35f : 0.f)), -1.f, 1.f);
             flight.roll = std::clamp(-2.f * a->body(1.f)[0].y, -1.f, 1.f);
         } else if (a) {
             flight.pitch = a->altitude() < 60.f && glm::length(a->velocity()) > 60.f ? .6f : 0.f;

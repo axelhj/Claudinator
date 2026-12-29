@@ -10,6 +10,7 @@
 #include "hud.hpp"
 #include "interior_ui.hpp"
 #include "map_view.hpp"
+#include "minimap_range.hpp"
 #include "trophy_draw.hpp"
 #include "people.hpp"
 #include "play.hpp"
@@ -156,20 +157,28 @@ struct Game {
         if (base) blips.insert(blips.begin(), {base->gate(), hud::kAirbaseBlack, false, true});
         if (!free)
             if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
+        const float dt = ImGui::GetIO().DeltaTime;
+        glm::vec3 velocity = free ? glm::vec3(0.f) : play.airVelocity();
+        if (free) {
+            const int frame = ImGui::GetFrameCount();
+            if (frame == freeFrame_ + 1 && dt > 0.f) {
+                const auto v = (here - freePosition_) / double(dt);
+                velocity = {float(v.x), 0.f, float(v.y)};
+            }
+            freePosition_ = here;
+            freeFrame_ = frame;
+        }
         if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips, battle.mapUnits(here),battle.sites());
-        const auto* district = world.plan().metro().tile(town::layoutAt(here));
-        const float flyingRange = district ? 9000.0f : 5000.0f;
+        if (!free && givers.talking() >= 0) return hud::offer(colour(givers.talking()));
+        const bool metro = world.plan().metro().tile(town::layoutAt(here)) != nullptr;
+        const bool airborne = free || play.flying() || play.descent().active();
+        const float want = airborne ? hud::flightRange(velocity, metro) :
+                           play.driving() ? (metro ? 650.f : 450.f) : 200.f;
+        miniRange_ = hud::smoothRange(miniRange_, want, dt);
         const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) {
             map.mini(dl,c,r,here,cam.yaw,miniRange_,battle.miniUnits(here));
         };
-        if (free) {
-            miniRange_ += (flyingRange - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
-            return hud::draw(cam, here, cam.pos.y, blips, missions.run(), missions.percent(), mini, miniRange_);
-        }
-        if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
-                                                                                
-        const float want = play.flying() ? flyingRange : play.driving() ? (district ? 650.0f : 450.0f) : 200.0f;
-        miniRange_ += (want - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
+        if (free) return hud::draw(cam, here, cam.pos.y, blips, missions.run(), missions.percent(), mini, miniRange_);
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent(), mini, miniRange_);
         hud::health(play.health(), play.deathFade());
         if (play.inSandwichShop(true)) hud::sandwich(play.health(),ImGui::GetTime()<sandwichUntil_);
@@ -220,6 +229,8 @@ private:
     glm::dvec2 respawnAt_{0.0};
     glm::dvec2 last_{0.0};
     std::uint64_t kept_ = Cars::kNone;                                           
+    int freeFrame_ = -2;
+    glm::dvec2 freePosition_{};
     float miniRange_ = 200.0f;                                              
 };
 
