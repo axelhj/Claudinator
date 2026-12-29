@@ -52,11 +52,27 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
     }
 }
 
-}              
+// Match the ungraded street's round asphalt cap, including the part past
+// the last centreline point. The terrain beneath the cap may be in a
+// different cell from the one which owns the visible road mesh.
+void streetCap(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 p, double radius) {
+    if (glm::any(glm::lessThan(p, glm::dvec2(-radius))) ||
+        glm::any(glm::greaterThan(p, glm::dvec2(grid::kCellSize + radius)))) return;
+    const int sides = radius > 4. ? 16 : 12;
+    std::vector<glm::dvec2> ring;
+    ring.reserve(sides);
+    for (int i = 0; i < sides; ++i) {
+        const double a = 2. * roadparts::kPi * i / sides;
+        ring.push_back(p + radius * glm::dvec2(std::cos(a), std::sin(a)));
+    }
+    drape::polygon(out, surface, ring, .075, [&](glm::dvec2 at, double y, glm::vec3 normal) {
+        return Vertex{{float(at.x), float(y), float(at.y)}, normal,
+                      glm::vec2(at-p) + glm::vec2(roadparts::kJunctionUv, 0.f),
+                      glm::vec3(.79f), std::uint32_t(Material::Asphalt), 0};
+    });
+}
 
-
-
-
+}
 
 void addRoadBed(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell,
                 const TerrainSurface& surface, const town::RoadView& view) {
@@ -64,8 +80,19 @@ void addRoadBed(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
     const auto& net = plan.roads();
     for (const auto& ref : view.roads) {
         const auto& r = *ref.road;
-        if (r.hood >= 0 || r.sidewalk > 0.0 || r.kind == town::RoadKind::Street) continue;
         const double half = r.width * 0.5;
+        // A span can start or end partway along a much longer road segment.
+        // Leave the actual underpass open, retaining both grounded approaches.
+        std::vector<std::pair<double,double>> spans;
+        if (ref.seedId < net.roads.size()) {
+            for (const auto& deck : net.viaducts)
+                if (deck.road == ref.seedId) spans.emplace_back(deck.s0, deck.s1);
+            std::sort(spans.begin(), spans.end());
+        }
+        if (r.sidewalk > 0. && !r.grade && !r.dirt && r.pts.size() >= 2 && spans.empty()) {
+            streetCap(out, surface, r.pts.front() - origin, half);
+            streetCap(out, surface, r.pts.back() - origin, half);
+        }
         double arc = 0.0;
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
             const auto a = r.pts[k - 1] - origin, b = r.pts[k] - origin;
@@ -74,11 +101,25 @@ void addRoadBed(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
             if (glm::any(glm::greaterThan(glm::min(a, b), glm::dvec2(grid::kCellSize + half))) ||
                 glm::any(glm::lessThan(glm::max(a, b), glm::dvec2(-half)))) continue;
 
-            if (ref.seedId < net.roads.size() && std::any_of(net.viaducts.begin(), net.viaducts.end(),
-                [&](const auto& v) { return v.road == ref.seedId && v.s0 < arc && v.s1 > start; })) continue;
-            roadRibbon(out, surface, a, b, r.width, r.highwayRoute(), 0, start,
-                       roadparts::halfTurn(r, k - 1), -roadparts::halfTurn(r, k),
-                       r.dirt ? Material::DirtTrack : Material::Asphalt, 0.075);
+            // Ungraded streets can dip below a coarse ground triangle too.
+            // Drape their carriageway only, with each cell owning its own bed.
+            const auto bed = [&](double from, double to) {
+                if (to - from < .01) return;
+                const auto p = from == start ? a : glm::mix(a,b,(from-start)/(arc-start));
+                const auto q = to == arc ? b : glm::mix(a,b,(to-start)/(arc-start));
+                roadRibbon(out, surface, p, q, r.width, r.highwayRoute(), 0, from,
+                           from == start ? roadparts::halfTurn(r, k - 1) : 0.,
+                           to == arc ? -roadparts::halfTurn(r, k) : 0.,
+                           r.dirt ? Material::DirtTrack : Material::Asphalt, .075);
+            };
+            double from = start;
+            for (const auto& [lo,hi] : spans) {
+                if (lo >= arc) break;
+                if (hi <= from) continue;
+                bed(from,lo);
+                from = hi;
+            }
+            bed(from,arc);
         }
     }
 }

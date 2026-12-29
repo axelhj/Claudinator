@@ -334,8 +334,10 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     if (std::any_of(near.roads.begin(), near.roads.end(), [](const auto* road) { return road->sidewalk > 0.; })) {
         for (const auto* road : near.roads) surface.add(*road);
         c.surface = &surface;
-        if(lod<2) c.clearance=&clearance;
     }
+    // Even an unkerbed junction can have a wide grass bank reaching
+    // across a neighbouring lane. Highways keep their banks at every LOD.
+    if (lod < 2 || city.nearHighway()) c.clearance = &clearance;
     near.collectBulbs();
     if (lod < 2) addCorners(c, near);
     const auto terminals = terminalJunctions(c, near);

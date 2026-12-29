@@ -18,6 +18,21 @@ struct WalkClearance {
     static int bin(float x) { return std::clamp(int((x+32.f)/16.f),0,side-1); }
     static glm::vec2 flat(glm::vec3 p) { return {p.x,p.z}; }
     void add(glm::vec3 a,glm::vec3 b,glm::vec3 c,glm::vec3 d) {
+        // On very short links the mitred sides can cross. A half-plane
+        // clip needs convex faces, so follow the paving's triangle diagonal.
+        const auto turn = [](auto x, auto y, auto z) { return glm::cross(z-x,y-x).y; };
+        if (turn(a,b,c)>0.f && turn(b,c,d)>0.f && turn(c,d,a)>0.f && turn(d,a,b)>0.f)
+            return addConvex(a,b,c,d);
+        const auto triangle = [&](auto x, auto y, auto z) {
+            const float area = turn(x,y,z);
+            if (std::abs(area) < 1.e-6f) return;
+            if (area < 0.f) std::swap(y,z);
+            addConvex(x,y,z,(x+z)*.5f);
+        };
+        triangle(a,b,c);
+        triangle(a,c,d);
+    }
+    void addConvex(glm::vec3 a,glm::vec3 b,glm::vec3 c,glm::vec3 d) {
         StripFace f{{flat(a),flat(b),flat(c),flat(d)},flat(a),flat(a),a.y,a.y};
         for(auto p:{b,c,d}) {
             f.lo=glm::min(f.lo,flat(p)); f.hi=glm::max(f.hi,flat(p));
@@ -104,7 +119,9 @@ struct WalkClearance {
         std::vector<const StripFace*> cuts;
         for(auto k=first;k<count;k+=3) {
             const auto mat=Material(v[k].material);
-            if(mat==Material::Kerb || mat==Material::Paving) {
+            // This range contains only the road mesh. Its ground triangles
+            // are embankments, whose toes can extend beyond a junction mouth.
+            if(mat==Material::Kerb || mat==Material::Paving || mat==Material::Ground) {
                 const auto a=v[k].pos,b=v[k+1].pos,c=v[k+2].pos;
                 const auto lo=flat(glm::min(a,glm::min(b,c))),hi=flat(glm::max(a,glm::max(b,c)));
                 const float top=std::max({a.y,b.y,c.y});

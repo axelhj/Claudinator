@@ -106,7 +106,8 @@ inline void disc(Ctx& c, glm::dvec2 p, double r, double lift, const town::Road& 
         return glm::vec2(kJunctionUv + float(rr * std::cos(a)), float(rr * std::sin(a)));
     };
     const glm::vec3 centre = c.local(p, height(p));
-    if(c.clearance && !bank && !road.grade) for(int k=0;k<seg;k+=2)
+    // A loose cap also needs clearance from the sidewalk's end bank.
+    if(c.clearance && !road.grade) for(int k=0;k<seg;k+=2)
         c.clearance->add(centre,at(rings,k),at(rings,k+1),at(rings,k+2));
     for (int k = 0; k < seg; ++k) {
         c.m.tri(centre, at(1, k + 1), at(1, k), uv(0, 0), uv(1, k + 1), uv(1, k));
