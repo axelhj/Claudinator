@@ -30,7 +30,7 @@ constexpr View kViews[] = {
     {"costa",{}, {},65.f}, {"costa-street",{}, {},70.f}, {"costa-wide",{}, {},64.f},
     {"costa-business",{}, {},56.f}, {"costa-capital",{}, {},56.f}, {"costa-village",{}, {},58.f}, {"costa-shore",{}, {},63.f},
     {"landmark-range",{}, {},27.f}, {"estate",{}, {},58.f}, {"grand-estate",{}, {},58.f}, {"grand-hall",{}, {},72.f}, {"landmark",{}, {},65.f},
-    {"driveways",{-2547.f,9.f,-712.f},{-2562.f,.4f,-710.f},59.f},
+    {"driveways",{-2547.f,9.f,-712.f},{-2562.f,.4f,-710.f},59.f}, {"farm-entrance",{-462.f,21.f,8591.f},{-471.9f,0.f,8578.8f},65.f},
     {"driveway-pavers",{-2026.f,5.6f,2595.f},{-2037.f,.7f,2589.f},57.f},
     {"front-walk",{}, {},63.f}, {"loading-yard",{}, {},63.f}, {"outer-suburb",{}, {},61.f},
     {"airport-city",{}, {},62.f}, {"inland-city",{}, {},62.f}, {"inland-suburb",{}, {},62.f},

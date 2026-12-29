@@ -70,6 +70,8 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
 // Catch the moving subject during a specific part of its descent. The
 // next world cell may still be streaming after the pilot leaves a jet.
 inline bool captureAction(const Options& opt,const Play& play,bool settled) {
+    if (opt.act=="fly-hover" && play.plane() && play.plane()->heli())
+        return play.plane()->flightHold() && glm::length(play.plane()->velocity())<.2f;
     if (opt.act=="parachute") return play.descent().elapsed>4.5f;
     if (opt.act=="freefall") return play.descent().elapsed>1.8f;
     return settled;

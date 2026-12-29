@@ -148,6 +148,10 @@ inline views::View regionalView(const Game& game, const views::View& view, Game*
             at.target = pose(at.target);
         }
     }
+    if (const auto& station=game.world.plan().station(); name=="newsroof" && station) {
+        const auto p=station->pad(), eye=p-station->right()*2.7-station->front*.6;
+        return {view.name,{float(eye.x),10.1f,float(eye.y)},{float(p.x),10.f,float(p.y)}};
+    }
     if (name == "pilot" || name == "business-jet" || name == "base-barracks" || name == "attack-heli") {
         for (const auto& a : game.world.plan().airfields()) {
             if (name == "business-jet" ? !a.businessJet : !a.military) continue;

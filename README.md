@@ -20,7 +20,9 @@ equipment and triangles mark aircraft and drones. Zoom in to separate overlappin
 markers. Panning leaves the 150 km radius centered on you.
 **J** cycles jet airports starting near home. Yellow marks large airports and
 red marks widebody airports with 4,400 m runways. Right-click either triangle to
-arrive at the gate. **A** cycles all civilian airports, including blue airstrips.
+arrive at the gate. Look for a go-kart and an electric golf cart in the yellow
+bays beside each red airport gate. Walk up and press **F** to drive either.
+**A** cycles all civilian airports, including blue airstrips.
 **Shift+A** cycles Miljet bases. **H** cycles harbours, **S** cycles showrooms,
 **C** cycles cities and **Shift+C** cycles overseas cities. Zoom in
 to see country roads, then local streets and farm tracks. Gravel roads appear in ochre.
@@ -30,9 +32,16 @@ Cars and boats travel with you and stop. Aircraft arrive in level flight.
 On foot or by car, a click on open water seeks dry land. A bridge remains a valid
 destination. Travelling from a train leaves you on foot.
 
+In flight, under a parachute and in the free camera, the minimap smoothly
+zooms with horizontal speed. Hover or climb vertically for a 200 m radius
+with street detail. The expanded map keeps its own zoom controls.
+
 Airport, harbour and showroom markers appear when the map opens.
 Mint triangles mark showrooms. Hover over one for the showroom type. Terrain
 tiles, local roads and smaller village markers fill in as you pan and zoom.
+On seed 42, `--view farm-entrance` shows the shared drive and tyre tracks
+by the farm at X −472, Z 8579. Grass and shrubs leave the paths clear.
+
 On seed 42, use `--view airport-gate --play --act map` for the first jet airport
 or `--view runway-approach --play --act map` for the second. Replace `map`
 with `map-travel` to test landing at the gate.
@@ -60,7 +69,9 @@ into the exposed rooms of the nearest damaged building within 150 m.
 
 Walking into a fence stops you. Vehicles, soldiers and gunfire can knock
 down light panels and their frames. Wooden fences and hedges can catch fire,
-spread it to adjacent sections and burn away.
+spread it to adjacent sections and burn away. Shots leave splinters in
+wood, sparks on metal, pale chips on masonry and black scraps on tyres.
+Breaking windows still scatter reflective shards.
 
 ## Seasons and traffic
 
@@ -80,8 +91,8 @@ the shoreline on seed 42. Press **F** near slow traffic to take a car or bike.
 Look for the Saetta V8 in coastal traffic and upscale driveways.
 On a bike, open the throttle on a straight paved road for a clutch-assisted
 launch. Steer into a developing skid to help the rear tyre regain grip.
-The supersport runs through six gears. Listen for a brief ignition cut and
-a drop in pitch on each upshift.
+Listen for a brief ignition cut and a drop in pitch on each upshift.
+The cruiser has the longest pause between gears.
 
 On foot, press **1** for knife or bare hands, **2** for pistols,
 **3** for automatic weapons and shotguns, or **4** for the rocket launcher,
@@ -168,6 +179,12 @@ With the rotor up to speed, release the controls in level flight and press
 Watch for rising terrain. Press **H** again or move a flight control to
 resume manual flight.
 
+Watch the wingtips near trees. A fast strike against a trunk, even high
+in the crown, can bring down a plane. In a helicopter, brushing foliage
+slows the rotor and reduces lift. Clear the branches to recover speed.
+Hitting a trunk with a spinning blade can stop the rotor entirely.
+Use `--view newsroof --play --act fly-hover` to see the minimap in a hover.
+
 [Battle](https://github.com/axelhj/battle/tree/c2e976bb0d687dbf7531219f709d65eb14bfda3c)
 runs both forces, including their aircraft and drones. Five independent battles
 open at different times across the home island. When one ends, its troops and
@@ -226,7 +243,9 @@ inside a remote barracks.
 
 The cruiser reaches about 180 km/h on level asphalt. The café bike reaches
 230 km/h, or 280 km/h in either of the two red sport finishes. The supersport
-reaches 320 km/h. All three have six-speed automatic gearboxes.
+reaches 320 km/h. The cruiser shifts through four gears and the standard
+café bike through five. The red sport variants and supersport have six.
+All shift automatically.
 
 The bars, fork and front mudguard follow the front wheel in every camera.
 At walking speed the bars turn a long way with little lean. Banking builds
