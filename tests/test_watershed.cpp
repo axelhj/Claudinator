@@ -7,6 +7,7 @@
 #include "player.hpp"
 #include "shared_plan.hpp"
 #include "pond_drives.hpp"
+#include "stream_survey.hpp"
 #include "vehicle.hpp"
 #include "watershed.hpp"
 #include <doctest.h>
@@ -390,9 +391,8 @@ TEST_CASE("ponds leave all permanent roads, tracks, plots and stops clear") {
     for (const auto& s:plan.stops()) conflicts+=!clear(s.centre,s.centre,50.);
     CHECK(conflicts==0);
 }
-
 TEST_CASE("lake islands have dry cottage pads and swimmable channels below ridges") { pond_drives::checkIslands(plan42()); }
-
+TEST_CASE("woodland streams wind downhill to pools") { stream_survey::check(plan42()); }
 TEST_CASE("ponds encountered while driving on the demo route") {
     pond_drives::checkBank(plan42());
     pond_drives::measure(plan42());

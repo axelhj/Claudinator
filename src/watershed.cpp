@@ -32,9 +32,9 @@ std::optional<RiverSample> sampleReach(const RiverReach& reach, const std::array
     const double width = glm::dot(edge, normal);
     const double overflow = std::abs(arc - t * length);
     const double distance = glm::length(glm::dvec2(x, overflow)) - width;
-    if (distance >= Watershed::kMaxBankReach) return std::nullopt;
+    if (distance >= (reach.kind==Watercourse::Stream ? 56. : Watershed::kMaxBankReach)) return std::nullopt;
     return RiverSample{reach.id, glm::mix(reach.from.surface, reach.to.surface, t), distance,
-                       Watershed::channelDepth(reach.kind, width, distance), width, axis};
+                       Watershed::channelDepth(reach.kind, width, distance), width, axis, reach.kind};
 }
 
 }              
@@ -42,7 +42,8 @@ std::optional<RiverSample> sampleReach(const RiverReach& reach, const std::array
 Watershed::Watershed(std::vector<RiverReach> reaches) : reaches_(std::move(reaches)) {
     for (std::size_t i = 0; i < reaches_.size(); ++i) {
         const auto& r = reaches_[i];
-        const double radius = std::max(r.from.halfWidth, r.to.halfWidth) + kMaxBankReach;
+        const double radius = std::max(r.from.halfWidth, r.to.halfWidth) +
+                              (r.kind==Watercourse::Stream ? 56. : kMaxBankReach);
         const auto low = glm::min(r.from.position, r.to.position) - radius;
         const auto high = glm::max(r.from.position, r.to.position) + radius;
         lo_ = i == 0 ? low : glm::min(lo_, low);
@@ -92,6 +93,8 @@ double Watershed::channelDepth(Watercourse kind, double width, double signedBank
 
 
     const double t = glm::clamp(-signedBankDistance / (.6 * width), 0., 1.);
+    if (kind==Watercourse::Stream)
+        return (.67+.72*glm::smoothstep(4.4,8.,width))*t*(2.-t);
     return scale * (.65 + .045 * width) * t * (2.-t);
 }
 
@@ -108,10 +111,15 @@ std::optional<RiverSample> Watershed::sample(glm::dvec2 point) const {
 double Watershed::shapeGround(glm::dvec2 point, double original) const {
     double shaped = original;
     double shelf = -1.;
+    std::optional<RiverSample> stream;
     for (const auto i : reachesNear(point)) {
         const auto hit = sampleReach(reaches_[i], banks_[i], point);
         if (!hit) continue;
         const double bank = hit->signedBankDistance;
+        if (hit->kind==Watercourse::Stream) {
+            if (bank<17. && (!stream || bank<stream->signedBankDistance)) stream=hit;
+            continue;
+        }
         if (bank <= 0.) {
             shaped = std::min(shaped, hit->surface - hit->depth);
             continue;
@@ -126,6 +134,14 @@ double Watershed::shapeGround(glm::dvec2 point, double original) const {
 
 
         shaped = std::min(shaped, glm::mix(profile, original, glm::smoothstep(0.,reach,bank)));
+    }
+    // Short reaches may drop significantly over one bend. Use the closest
+    // bank instead of letting the low tail cut a trench beneath the spring.
+    if (stream) {
+        const double bank=stream->signedBankDistance;
+        if (bank<=0.) return stream->surface-stream->depth;
+        const double berm=stream->surface+std::min(.72,.18*bank);
+        return glm::mix(berm,shaped,glm::smoothstep(2.,17.,bank));
     }
     return shaped;
 }

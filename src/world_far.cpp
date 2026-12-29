@@ -11,6 +11,7 @@
 #include "rng.hpp"
 
 #include "gen/forest.hpp"
+#include "gen/meadow.hpp"
 #include "gen/terrain_drape.hpp"
 #include "noise.hpp"
 
@@ -150,7 +151,8 @@ std::optional<glm::vec3> farCropTint(const town::Plan& plan, glm::dvec2 p) {
 }
 
 glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pitch) {
-    forest = gen::canopyCoverage(plan, p);
+    const auto site = gen::canopyAt(plan, p);
+    forest = site.density;
     if (pitch > 64.0) {
                                                                              
                                                                        
@@ -161,7 +163,7 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
     }
     glm::vec3 tint = glm::mix(glm::vec3(1.0f), gen::kHeathTint, float(plan.land(p).heath));
     if (const auto crop = farCropTint(plan, p)) tint = *crop;
-    else tint *= gen::regionalTint(plan,p);
+    else tint *= gen::regionalTint(plan,p) * gen::meadowTint(site.opening);
     if (plan.island().nearRiver(p, 48.0))
         tint *= gen::riverbankTint(plan.island().watershed(), p, plan.island().ground(p));
     return tint;

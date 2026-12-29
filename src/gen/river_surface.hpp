@@ -114,26 +114,34 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
     auto from = section(0.0);
 
 
-    const auto near = water.reachesNear(r.from.position);
-    if (r.kind == terrain::Watercourse::River && std::none_of(near.begin(), near.end(), [&](auto j) {
-            return reaches[j].to.position == r.from.position;
-        })) {
-        auto previous = from;
-        for (int j = 1; j <= 10; ++j) {
-            auto row = from;
-            const double angle = .15707963267948966 * j;
-            for (auto& v : row) {
-                const auto p = glm::dvec2(v.position.x, v.position.z) - r.from.position;
-                const auto q = p * std::cos(angle) - direction * (std::sin(angle) * (r.from.halfWidth + 2.));
-                const auto at = r.from.position + q;
-                v = {{at.x, r.from.surface, at.y},
-                     terrain::Watershed::channelDepth(r.kind,r.from.halfWidth,glm::length(q)-r.from.halfWidth)};
+    const auto cap=[&](const terrain::RiverPoint& endPoint,bool spring) {
+        const auto adjacent=water.reachesNear(endPoint.position);
+        if (std::any_of(adjacent.begin(),adjacent.end(),[&](auto j) {
+            const auto& next=reaches[j];
+            return (spring ? next.to.position : next.from.position)==endPoint.position;
+        })) return;
+        const auto start=section(spring ? 0. : 1.);
+        const auto outward=spring ? -direction : direction;
+        auto previous=start;
+        for (int j=1;j<=10;++j) {
+            auto row=start;
+            const double angle=.15707963267948966*j;
+            for (auto& v:row) {
+                const auto p=glm::dvec2(v.position.x,v.position.z)-endPoint.position;
+                const auto q=p*std::cos(angle)+outward*(std::sin(angle)*(endPoint.halfWidth+2.));
+                const auto at=endPoint.position+q;
+                v={{at.x,endPoint.surface,at.y},
+                   terrain::Watershed::channelDepth(r.kind,endPoint.halfWidth,glm::length(q)-endPoint.halfWidth)};
             }
-            for (std::size_t b = 1; b < row.size(); ++b)
-                emit(row[b-1], row[b], previous[b-1], previous[b]);
-            previous = row;
+            for (std::size_t b=1;b<row.size();++b) {
+                if (spring) emit(row[b-1],row[b],previous[b-1],previous[b]);
+                else emit(previous[b-1],previous[b],row[b-1],row[b]);
+            }
+            previous=row;
         }
-    }
+    };
+    if (r.kind==terrain::Watercourse::River || r.kind==terrain::Watercourse::Stream) cap(r.from,true);
+    if (r.kind==terrain::Watercourse::Stream) cap(r.to,false);
     for (int k = 1; k <= steps; ++k) {
         const auto to = section(double(k) / steps);
 

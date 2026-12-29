@@ -5,6 +5,9 @@
 #include "gen/interior.hpp"
 #include "stone_view.hpp"
 #include "pond_view.hpp"
+#include "stream_view.hpp"
+#include "meadow_view.hpp"
+#include "remote_view.hpp"
 #include "mountain_grade.hpp"
 #include "lake_island_view.hpp"
 #include "archipelago_view.hpp"
@@ -108,13 +111,17 @@ inline View headlands(View v,const town::Plan& plan) {
 }
 
 inline bool siteCamera(std::string_view name) {
-    return name=="lake-island" || name=="mountain-lake" || name=="coastal-range" || name=="high-traverse" ||
+    return name=="remote-field" || name=="woodland-stream" || name=="stream-bank" || name=="lake-meadow" ||
+           name=="lake-island" || name=="mountain-lake" || name=="coastal-range" || name=="high-traverse" ||
            name=="county-drive" || name=="beach-village" || name=="roof-entry" || name=="foundation" || name=="railbridge" ||
            name=="stone-quarter" || name=="city-pond" || name=="archipelago" || name.starts_with("island-");
 }
 
 inline View siteView(View v, const town::Plan& plan) {
     const std::string_view name(v.name);
+    if (name=="woodland-stream" || name=="stream-bank") return streamView(v,plan);
+    if (name=="remote-field") return remoteField(v,plan);
+    if (name=="lake-meadow") return meadowView(v,plan);
     if (name=="coastal-range") return headlands(v,plan);
     if (name=="high-traverse") return hillside(v,plan);
     if (name=="mountain-lake" || name=="lake-island") return lakeIslandView(v,plan);

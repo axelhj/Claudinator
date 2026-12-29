@@ -7,6 +7,7 @@
 #include "people.hpp"
 #include "play.hpp"
 #include "shared_plan.hpp"
+#include "road_components.hpp"
 
 #include <doctest.h>
 
@@ -217,7 +218,10 @@ TEST_CASE("home airfields have regional and battlefield bases, civilian strips a
         }
     }
     MESSAGE(bases << " military airfields and " << civilian << " civilian");
-    CHECK(bases == town::kMilitaryBases);
+    const auto home=std::count_if(plan.airfields().begin(),plan.airfields().end(),
+                                  [](const auto& a){return a.military && a.town>=0;});
+    CHECK(home == town::kMilitaryBases);
+    CHECK(bases >= home+12);
     CHECK(civilian >= town::kExtraCivilianStrips + 1);
     CHECK(jets == 3);
 }
@@ -339,4 +343,42 @@ TEST_CASE("cold air rounds hit the correct tower storey before and between Jolt 
     CHECK(damage->breaches.front().radius==doctest::Approx(1.8f));
     for (int i=0;i<100;++i) round.advance(1./90.);
     CHECK_FALSE(round.breaksCladding());
+}
+
+TEST_CASE("remote military airfields and roadside barracks span the backcountry") {
+    const auto& plan=plan42();
+    town::RoadComponents network(plan.roads());
+    int nearby=0, distant=0, remotePosts=0;
+    for (const auto& a:plan.airfields()) {
+        if (!a.military || a.town>=0) continue;
+        CHECK(a.length==town::kBaseLength);
+        CHECK(a.width==town::kBaseWidth);
+        CHECK(plan.metro().district(a.centre)==town::District::Rural);
+        CHECK(glm::length(a.centre)>80000.);
+        const auto root=network.rootAt(a.gate());
+        REQUIRE(root);
+        CHECK(std::any_of(plan.airfields().begin(),plan.airfields().end(),[&](const auto& field){
+            return !field.military && network.rootAt(field.gate())==root;
+        }));
+        for (const auto& hood:plan.hoods())
+            REQUIRE(glm::distance(hood.centre,a.centre)>hood.reach+3000.);
+        for (const auto& b:plan.airfields()) if (b.military && &a!=&b)
+            REQUIRE(glm::distance(a.centre,b.centre)>=65000.);
+        if (glm::length(a.centre)>500000.) ++distant;
+        else ++nearby;
+    }
+    const auto& posts=plan.outposts();
+    REQUIRE(posts.size()%2==0);
+    for (std::size_t i=0;i<posts.size();i+=2) {
+        const auto p=posts[i].centre;
+        CHECK(glm::distance(p,posts[i+1].centre)==doctest::Approx(24.));
+        if (glm::length(p)>100000.) ++remotePosts;
+        for (std::size_t j=0;j<i;j+=2) CHECK(glm::distance(p,posts[j].centre)>9900.);
+    }
+    MESSAGE(nearby," regional, ",distant," distant military runways, ",posts.size()/2,
+            " roadside barracks pairs, ",remotePosts," beyond 100 km");
+    CHECK(nearby>=6);
+    CHECK(distant>=6);
+    CHECK(posts.size()>=48);
+    CHECK(remotePosts>=10);
 }

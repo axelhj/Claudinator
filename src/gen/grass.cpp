@@ -1,5 +1,6 @@
 #include "gen/trails.hpp"
 #include "gen/grass.hpp"
+#include "gen/meadow.hpp"
 #include "gen/rural.hpp"
 #include "gen/field_mesh.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -125,12 +126,14 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     const std::uint64_t seed = plan.seed();
     const int n = 320;
     const bool nearPond = !island.ponds().near(origin + grid::kCellSize * .5).empty();
-    // The slow moisture field is shared by adjacent tufts, including across chunk seams.
-    std::array<float, (kBlocks + 1) * (kBlocks + 1)> wet{};
-    const auto at = [&](int x, int z) -> float& { return wet[std::size_t(z * (kBlocks + 1) + x)]; };
+    // Interpolate moisture and meadow cover together, once per 4 m rather
+    // than querying the lake index and forest noise at every grass root.
+    std::array<glm::vec2, (kBlocks + 1) * (kBlocks + 1)> wet{};
+    const auto at = [&](int x, int z) -> glm::vec2& { return wet[std::size_t(z * (kBlocks + 1) + x)]; };
     for (int j = 0; j <= kBlocks; ++j) for (int i = 0; i <= kBlocks; ++i) {
         const auto p = origin + glm::dvec2(i, j) * block;
-        at(i,j) = float(noise::fbm(seed + 0x6B, p / 88., 2) + .75 * terrain::outer::province(seed, p));
+        at(i,j) = {float(noise::fbm(seed + 0x6B, p / 88., 2) + .75 * terrain::outer::province(seed, p)),
+                   meadowAt(island,p).opening};
     }
     const glm::ivec2 base = glm::ivec2(cell.x, cell.z) * n;
     for (int j = 0; j < n; ++j)
@@ -156,7 +159,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const double patch = noise::fbm(seed + 0x6A, p / 23.0, 2);
             const glm::ivec2 k(q / block);
             const glm::vec2 t(glm::fract(q / block));
-            const float meadow = glm::mix(glm::mix(at(k.x,k.y), at(k.x+1,k.y), t.x),
+            const auto cover = glm::mix(glm::mix(at(k.x,k.y), at(k.x+1,k.y), t.x),
                                           glm::mix(at(k.x,k.y+1), at(k.x+1,k.y+1), t.x), t.y);
             const float worn = (m & 2) != 0 ? 0.12f : 0.0f;
             const float clumps = float(noise::gradient(seed + 0x6C, p / 4.5));
@@ -188,6 +191,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             }
             if (inside) continue;
             const auto river = island.watershed().sample(p);
+            if (river && river->kind == terrain::Watercourse::Stream && river->signedBankDistance < .6) continue;
             const float damp = river ? riverMoisture(*river, y) : 0.0f;
             const bool wetReeds = pond || (river && (m & 15) == 1 && river->signedBankDistance >= 0.0 &&
                                             river->signedBankDistance < 8.0 && damp > 0.65f);
@@ -196,15 +200,25 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                r.uniform(0.85f, 1.35f), {1.0f, 1.0f, 1.0f}});
                 continue;
             }
-            if (river && river->signedBankDistance < 6. && damp > .72f && patch < .43) continue;
-            const float dry = std::clamp(float(0.50 - 1.0 * patch) - 0.55f * meadow - 0.70f * damp +
-                                         0.7f * slope + r.uniform(-0.15f, 0.15f), 0.0f, 1.0f);
+            const float stream = river ? streamBank(*river) : 0.f;
+            if (river && stream == 0.f && river->signedBankDistance < 6. && damp > .72f && patch < .43) continue;
+            const bool natural = (m & ~32u) == 1 && y < 670.f && !lawn;
+            const float meadow = natural ? std::max(cover.y, stream) : 0.f;
+            const float dry = std::clamp(.50f - float(patch) - .55f * cover.x - .70f * damp +
+                                         .70f * slope + r.uniform(-.15f, .15f), 0.f, 1.f) * (1.f - .86f * meadow);
             const bool pitch = trail && trail->onPitch(p, 2.);
             const auto style = grassStyle(pitch || lawn, m & 8, (m & 22) != 0 || y > 670.f, dry, damp);
-            const bool meadowInterior = (m & ~32u) == 1 && y < 670.f && !lawn && !pond && !river;
+            const bool meadowInterior = natural && ((!pond && !river) || meadow > .5f);
             if (!r.chance(grassCoverage(style, .23f * clumps + .12f * float(patch) - worn, meadowInterior))) continue;
             const bool stripe = pitch && (int(std::floor(glm::dot(p - *trail->pitch, trail->along) / 4.)) & 1);
-            out.push_back(grassPlant(style, r, {f.x, y, f.y}, clumps, stripe));
+            auto grass = grassPlant(style, r, {f.x, y, f.y}, clumps, stripe);
+            // Sunlit seed heads come in little drifts among the greener tufts.
+            if (meadow > 0.f && style == GrassStyle::Tall) {
+                const float gold = meadow * glm::smoothstep(-.42f, .28f, clumps - float(patch));
+                grass.tint *= glm::mix(glm::vec3(1.f), glm::vec3(1.64f, 1.09f, .88f), gold);
+                grass.scale *= 1.f + .18f * meadow;
+            }
+            out.push_back(grass);
         }
 }
 

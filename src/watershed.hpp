@@ -20,7 +20,7 @@ struct RiverPoint {
     double halfWidth;
 };
 
-enum class Watercourse : std::uint8_t { River, LakeOutlet, Wetland };
+enum class Watercourse : std::uint8_t { River, LakeOutlet, Wetland, Stream };
 
 struct RiverReach {
     std::uint64_t id;
@@ -32,6 +32,7 @@ struct RiverSample {
     std::uint64_t id;
     double surface, signedBankDistance, depth, halfWidth;
     glm::dvec2 direction;
+    Watercourse kind=Watercourse::River;
 };
 
 class Watershed {

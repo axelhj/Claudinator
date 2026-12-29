@@ -2,6 +2,7 @@
 
 #include "plan.hpp"
 #include "parking_sites.hpp"
+#include "rng.hpp"
 
 namespace town {
 
@@ -15,11 +16,12 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
     const auto seed = rng::hash(plan.seed(),0xB44A);
     if (net.roads.empty()) return sites;
     const auto available = [&](glm::dvec2 c, glm::dvec2 front, glm::dvec2 right, double setback) {
+        const double spacing=glm::length(c)>100000. ? 32000. : 10000.;
+        for (const auto& other : sites) if (glm::distance(c,other.centre)<spacing) return false;
         if (glm::length(c)<11000. || plan.metro().district(c)!=District::Rural ||
             plan.onAirfield(c,1800.) || plan.onHarbour(c,640.) || plan.nearRail(c,80.) ||
             plan.waterReserved(c,45.) || land.shore(c)<85. || plan.land(c).cultivation>.48 ||
             trackDistance(plan.tracks(),c)<38. || glm::distance(c, plan.farmAt(c).site)<80.) return false;
-        for (const auto& other : sites) if (glm::distance(c,other.centre)<10000.) return false;
         for (const auto& hood : plan.hoods()) if (glm::distance(c,hood.centre)<hood.reach+1800.) return false;
         for (const auto& stop : plan.stops()) if (glm::distance(c,stop.centre)<1200.) return false;
         // A whole station has to fit, with the entrances level enough for stairs.
@@ -41,17 +43,32 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
                 if (glm::distance(c,plot.centre)<110.+glm::length(plot.size)*.5) return false;
         return true;
     };
-    for (std::size_t k=0; k<net.roads.size() && sites.size()<24; ++k) {
-        const auto id = (seed%net.roads.size()+k)%net.roads.size();
+    // Roads are stored by settlement. Shuffle the eligible frontages so
+    // the first few districts cannot exhaust the whole region's allowance.
+    std::vector<std::size_t> roads;
+    for (std::size_t id=0;id<net.roads.size();++id) {
+        const auto& road=net.roads[id];
+        if (road.hood>=0 || road.slip || road.dirt || road.sidewalk>0. ||
+            road.pts.size()<2 || !plan.roadHasAccess(id)) continue;
+        if (road.kind==RoadKind::Arterial || (road.kind==RoadKind::Highway && road.continental))
+            roads.push_back(id);
+    }
+    // Start with country roads. The least populated regions often have
+    // only the intercity route, so allow its level, unbuilt verges too.
+    std::stable_sort(roads.begin(),roads.end(),[&](auto a,auto b){
+        if (net.roads[a].kind!=net.roads[b].kind) return net.roads[a].kind==RoadKind::Arterial;
+        return rng::hash(seed,a)<rng::hash(seed,b);
+    });
+    for (const auto id:roads) {
+        if (sites.size()>=96) break;
         const auto& road = net.roads[id];
-        if (road.hood>=0 || road.kind!=RoadKind::Arterial || road.slip || road.dirt ||
-            road.highwayRoute() || road.sidewalk>0. || road.pts.size()<2) continue;
         const auto offset = rng::hash(seed,id)%(road.pts.size()-1);
         for (std::size_t j=0; j<road.pts.size()-1; ++j) {
             const auto i = (offset+j)%(road.pts.size()-1);
             const auto a = road.pts[i], b = road.pts[i+1];
             if (glm::distance(a,b)<49.) continue;
             const auto mid = (a+b)*.5, side = glm::normalize(b-a);
+            if (road.kind==RoadKind::Highway && glm::length(mid)<100000.) continue;
             const double distance = road.halfCorridor()+16.;
             const auto key = rng::hash(seed,id,i);
             const auto front = glm::dvec2(-side.y,side.x) * (key%2 ? -1. : 1.);
@@ -61,6 +78,7 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
             if (std::any_of(net.viaducts.begin(),net.viaducts.end(),[&](const auto& v) {
                 return v.road==id && (v.over(arc) || v.over(arc-24.) || v.over(arc+24.));
             })) continue;
+            if (std::abs(surfaceHeight(land,net,int(id),mid)-land.ground(c+front*16.))>.85) continue;
             for (int n : {-1,1})
                 sites.push_back({c+side*(n*12.),front,rng::hash(key,n),16.});
             break;

@@ -87,7 +87,7 @@ std::vector<Site> locateAll(const town::Plan& plan) {
     std::vector<int> strips;
     const auto& fields=plan.airfields();
     for (int i=0;i<int(fields.size());++i)
-        if (fields[i].military) strips.push_back(i);
+        if (fields[i].military && fields[i].town>=0) strips.push_back(i);
     if (strips.size()<2) return {};
     std::vector<District> choices;
     for (auto& [key,d]:districts(plan)) {

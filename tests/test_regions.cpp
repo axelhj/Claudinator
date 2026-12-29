@@ -351,8 +351,8 @@ TEST_CASE("normal world has a reachable mainland metro and airports across its e
         int remoteAirports = 0;
         for (const auto& a : plan.airfields()) {
             if (a.town >= 0) continue;
-            ++remoteAirports;
-            CHECK_FALSE(a.military);
+            if (a.military) CHECK(a.length==town::kBaseLength);
+            else ++remoteAirports;
             CHECK(a.height == doctest::Approx(land.ground(a.centre)));
             CHECK(std::any_of(plan.roads().roads.begin(), plan.roads().roads.end(), [&](const town::Road& r) {
                 return !r.pts.empty() && r.pts.back() == a.gate();

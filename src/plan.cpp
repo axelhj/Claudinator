@@ -1,5 +1,6 @@
 #include "plan.hpp"
 #include "parking_sites.hpp"
+#include "backcountry_bases.hpp"
 #include "beach_villages.hpp"
 #include "regional_cities.hpp"
 #include "archipelago.hpp"
@@ -8,7 +9,7 @@
 #include "service_sites.hpp"
 #include "outposts.hpp"
 #include "mountain_roads.hpp"
-#include "pond_sites.hpp"
+#include "woodland_streams.hpp"
 #include "road_finalize.hpp"
 #include "rng.hpp"
 #include <algorithm>
@@ -145,6 +146,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     nodeCrossings(roads_);
     if (frame.home()) { settleDeadEnds(roads_); nodeCrossings(roads_); }
     if (frame.home()) archipelago::add(*this,island_,roads_,hoods_,towns_,plots_,harbours_);
+    addBackcountryBases(*this,island_,roads_,airfields_);
     finalizeRoads(roads_, island_, towns_.size(), true);
     addRiverBridges(roads_, island_);
     addInterchanges(roads_, *this);
@@ -199,7 +201,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     for (auto& plot : plots_)
         if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
     stops_=serviceSites(*this);
-    island_.setPonds(placePonds(*this));
+    streams::survey(*this,island_);
     if (frame.home()) archipelago::scatter(*this,island_);
     outposts_=remoteBarracks(*this);
     planShowrooms();

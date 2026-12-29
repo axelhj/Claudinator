@@ -293,7 +293,7 @@ TEST_CASE("airfields: the home strip, regional strips and bases are level, clear
         CHECK(big1 <= town::kBaseTo);
         for (std::size_t k = 2; k < fields.size(); ++k) {
             if (fields[k].town >= 0) CHECK_FALSE(plan.towns()[std::size_t(fields[k].town)].village);
-            else CHECK_FALSE(fields[k].military);
+            else CHECK(glm::length(fields[k].centre)>80000.);
             for (std::size_t o = 0; o < k; ++o) {
                 const double spacing = fields[k].military && fields[o].military ? 8000.0 : 4400.0;
                 CHECK(glm::length(fields[k].centre - fields[o].centre) > spacing);

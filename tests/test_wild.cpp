@@ -11,6 +11,7 @@
 #include "gen/lake_surface.hpp"
 #include "plan.hpp"
 #include "shared_plan.hpp"
+#include "meadows.hpp"
 
 #include <doctest.h>
 
@@ -389,4 +390,10 @@ TEST_CASE("short turf follows a villa across cell edges and clears its patio and
     }
     CHECK(cut > 100);
     CHECK(uncut > 100);
+}
+TEST_CASE("meadows open irregular woodland glades and most rural lakeshores") {
+    meadow_tests::openings(plan42());
+}
+TEST_CASE("meadows grow tall tufts, low shrubs and leafy stream banks" * doctest::test_suite("full")) {
+    meadow_tests::banks(plan42());
 }

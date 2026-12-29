@@ -113,7 +113,7 @@ TEST_CASE("map tiles cover close, regional and distant views with aligned fallba
 TEST_CASE("map places: separate, complete cycles independent of player distance") {
     const auto& plan = plan42();
     MapPlaces places(plan);
-    REQUIRE(places.bases.size() == kMilitaryBases);
+    REQUIRE(places.bases.size() >= kMilitaryBases + 12);
     REQUIRE(!places.airports.empty());
     town::Airfield strip;
     CHECK_FALSE(town::largeAirport(strip));

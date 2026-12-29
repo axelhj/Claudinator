@@ -222,9 +222,8 @@ inline void lakeDistricts(const Plan& plan,const Clearances& mask,Distribution& 
 
 namespace town {
 
-inline std::vector<terrain::Pond> placePonds(const Plan& plan) {
+inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Clearances& mask) {
     using namespace pond_sites;
-    Clearances mask(plan);
     Distribution spacing(plan);
     std::vector<terrain::Pond> ponds;
 

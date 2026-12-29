@@ -114,6 +114,12 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
                                                                                 
 
 
+    if (texel<=40.) for (const auto& r:plan.island().watershed().reaches()) {
+        if (r.kind!=terrain::Watercourse::Stream) continue;
+        const double width=.5*(r.from.halfWidth+r.to.halfWidth);
+        stroke(r.from.position,r.to.position,std::max(.23,width/texel),
+               [](glm::dvec2) { return glm::dvec3(.19,.53,.69); });
+    }
     const glm::dvec3 gravel(0.94, 0.72, 0.44);
     if (texel <= 72.0 && half <= 8500.0) {
         const auto low = origin - half - 2.0 * texel, high = origin + half + 2.0 * texel;

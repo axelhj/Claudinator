@@ -1,4 +1,5 @@
 #include "airfields.hpp"
+#include "backcountry_bases.hpp"
 
 #include "grid.hpp"
 #include "rng.hpp"
@@ -99,6 +100,13 @@ double rise(const terrain::Island& island, const Airfield& a, bool far, double l
 }
 
 }              
+
+bool backcountry::survey(const terrain::Island& land, Airfield& a) {
+    double height=0.;
+    if (rise(land,a,false,15.,height)>15.) return false;
+    a.height=std::max(3.,height);
+    return true;
+}
 
 std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                                      const std::vector<Town>& towns, bool home) {

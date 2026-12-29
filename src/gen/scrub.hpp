@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/plants.hpp"
+#include "gen/meadow.hpp"
 #include "noise.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
@@ -31,7 +32,10 @@ void addScrub(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         // Leave glades between stands. Wind-exposed high ground carries
         // lower, warmer scrub, and fewer shoots near the alpine limit.
         const auto patch = float(noise::fbm(seed, centre / 63., 2));
-        if (!r.chance(.08f + .66f * glm::smoothstep(-.28f, .29f, patch))) continue;
+        const auto water = island.watershed().sample(centre);
+        const float stream = water ? streamBank(*water) : 0.f;
+        const float chance = .08f + .66f * glm::smoothstep(-.28f, .29f, patch);
+        if (!r.chance(glm::mix(chance, .93f, stream))) continue;
         const bool garden = park && park->coverage(centre) > .18f;
         if (garden ? !r.chance(.33f) : plan.metro().district(centre) != town::District::Rural) continue;
         const double h = island.ground(centre);
@@ -45,10 +49,12 @@ void addScrub(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         if (grazed && !r.chance(.25f)) continue;
 
         const float low = std::max({exposure, float(land.heath) * .68f, grazed || garden ? .65f : 0.f});
-        const float size = r.uniform(1.05f, 2.53f) * (1.f - .39f * low);
+        const float clearing = garden ? 0.f : meadowAt(island, centre).opening;
+        const float compact = std::max(stream, clearing);
+        const float size = r.uniform(1.05f, 2.53f) * (1.f - .39f * std::max(compact, low));
         const float warm = std::clamp(r.uniform(-.24f,.75f) + .43f * low, 0.f, 1.f);
         const auto colour = glm::mix(glm::vec3(.76f,.91f,.86f), glm::vec3(1.24f,.96f,.63f), warm);
-        const int count = r.range(2, 5);
+        const int count = r.range(2, 5) + int(std::round(2.f * stream));
         const double bearing = r.uniform(0.f, 6.283185f);
         for (int k = 0; k < count; ++k) {
             // The dominant plant shades smaller, irregularly spaced shoots.
