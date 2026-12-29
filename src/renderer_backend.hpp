@@ -201,7 +201,7 @@ struct Renderer::Backend {
         using Part = std::unique_ptr<vk::PackedMesh>;
         Part body, wheel, steering;
         std::array<Part,2> doors;
-        Part rear, fork, axle, needle, rider, hands;
+        Part rear, fork, axle, needle, rider, torso, hands;
         std::array<Part,2> upper, lower;
     };
     std::map<std::tuple<gen::Model, bool, bool, bool>, CarModel> carModels;

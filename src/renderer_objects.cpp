@@ -68,6 +68,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                 if (!car.burnt) {
                     gen::bike::RiderArms arms;
                     meshes.rider=uploadPart(gen::bike::rider(car.model,car.cockpit,&arms));
+                    if (!car.cockpit) meshes.torso=uploadPart(std::move(arms.torso));
                     meshes.hands=uploadPart(std::move(arms.hands));
                     for (int i=0;i<2;++i) {
                         if (!car.cockpit) meshes.upper[i]=uploadPart(std::move(arms.upper[i]));
@@ -101,11 +102,13 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             add(meshes.wheel,car.origin,wheelTransform(front.wheel));
             add(meshes.rear,car.origin,wheelTransform(car.joints[3]));
             if (car.rider && !car.burnt) {
+                const auto torso=gen::bike::torsoPose(car.model,car.riderShift);
                 add(meshes.rider,car.origin,body);
+                if (!car.cockpit) add(meshes.torso,car.origin,body*torso);
                 add(meshes.hands,car.origin,bars);
                 for (int i=0;i<2;++i) {
                     const auto arm=gen::bike::arm(car.model,car.cockpit,i ? 1.f : -1.f);
-                    const auto pose=gen::bike::armPose(arm,front.bars,car.cockpit);
+                    const auto pose=gen::bike::armPose(arm,front.bars,car.cockpit,torso);
                     if (!car.cockpit) add(meshes.upper[i],car.origin,body*pose.upper);
                     add(meshes.lower[i],car.origin,body*pose.lower);
                 }

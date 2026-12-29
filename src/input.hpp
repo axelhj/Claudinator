@@ -83,6 +83,7 @@ inline phys::DriveInput readDriveInput() {
     in.steer = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
     in.handbrake = k[SDL_SCANCODE_SPACE];
     in.pitch = phys::bikePitch(k[SDL_SCANCODE_UP], k[SDL_SCANCODE_DOWN]);
+    in.leanSide = float(k[SDL_SCANCODE_LEFT]) - float(k[SDL_SCANCODE_RIGHT]);
     in.keys = true;
     return in;
 }

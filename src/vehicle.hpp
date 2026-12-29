@@ -35,6 +35,7 @@ struct DriveInput {
     bool brake = false;
     bool asphalt = true;                                                                                         
     BikePitch pitch = BikePitch::Neutral;
+    float leanSide = 0.f; // Positive towards the rider's left (local +X).
 };
 
                                                                                        
@@ -92,6 +93,7 @@ public:
     float rpm() const;                                      
     float load() const { return load_; }                                    
     float steering() const { return steer_; }
+    glm::vec2 riderShift(float alpha=1.f) const { return glm::mix(rider_.priorShift,rider_.shift,alpha); }
     float bikeSlide() const { return rider_.slide; }
     bool bikeDown() const { return rider_.ridingShape!=nullptr; }
     bool riderFalls() const { return rider_.released; }
@@ -160,6 +162,8 @@ private:
             float side = 0.f, held = 0.f, gap = 0.f;
             bool reversing = false;
         } keys;
+        glm::vec2 priorShift{0.f}, shift{0.f}; // Across and forward from the saddle.
+        float launchLean = 0.f;
         float pressure = 0.f, rate = 0.f, lean = 0.f;
         float liftTime = 0.f, startPitch = 0.f, slide = 0.f, unbalanced = 0.f;
         float liftTarget = 0.f, bumpTime = 0.f;
@@ -175,6 +179,7 @@ private:
     void bikeFall();
     void slowFallenBike();
     void steerBike(const DriveInput& input, float speed, float dt);
+    void moveRider(const DriveInput& input, float dt);
     void trimWheelie(const DriveInput& input, bool power, float dt, float& throttle);
     void balanceBike(const DriveInput& input, float speed, float dt, float& throttle);
     KeyboardSteering roadKeys_;

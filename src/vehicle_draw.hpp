@@ -30,6 +30,7 @@ struct VehicleDraw {
     std::array<float, 2> doors{};
     bool cockpit = false;
     bool rider = false;
+    glm::vec2 riderShift{0.f};
     float speedKph = 0.f;
 };
 

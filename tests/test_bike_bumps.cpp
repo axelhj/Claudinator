@@ -108,3 +108,54 @@ TEST_CASE("a real drop leaves motorcycle suspension fully extended until landing
     CHECK(airborne>=17);
     CHECK(lowest<-1.85f);
 }
+
+namespace {
+struct Flight {
+    float pitch;
+    glm::vec2 shift;
+    glm::vec3 velocity;
+};
+
+Flight crest(phys::BikePitch approach,phys::BikePitch air) {
+    phys::World world;
+    gen::CellColliders road;
+    road.cell={};
+    const auto section=[&](float a,float y,float b,float h) {
+        const glm::vec3 p(-10,y,a),q(-10,h,b),r(10,h,b),s(10,y,a);
+        road.triangles.insert(road.triangles.end(),{p,q,s,s,q,r});
+    };
+    section(-40,0,-12,0);
+    section(-12,0,0,.6f);
+    section(0,.6f,30,-12);
+    world.addStatic(road);
+    phys::Vehicle bike(world,gen::carSpec(gen::Model::SuperBike),{0,.25,-18},0.f);
+    steering_test::accelerate(world,bike,0.f);
+    world.bodies().SetLinearVelocity(bike.id(),JPH::Vec3(0,0,34.f));
+    for (int i=0;i<60 && bike.wheelsOnGround();++i)
+        steering_test::step(world,bike,{.keys=true,.pitch=approach});
+    REQUIRE(bike.position().z>0.f);
+    REQUIRE(bike.wheelsOnGround()==0);
+    for (int i=0;i<18;++i) {
+        steering_test::step(world,bike,{.keys=true,.pitch=air});
+        REQUIRE(bike.wheelsOnGround()==0);
+    }
+    REQUIRE_FALSE(bike.bikeDown());
+    return {std::asin(bike.body(1.f)[2].y),bike.riderShift(),bike.velocity()};
+}
+}
+
+TEST_CASE("a crest carries the grounded rider's pitch into the jump without midair control") {
+    using enum phys::BikePitch;
+    const auto flat=crest(Neutral,Neutral);
+    const auto forward=crest(Lower,Lower),back=crest(Lift,Lift);
+    const auto reverse=crest(Lower,Lift),late=crest(Neutral,Lower);
+    MESSAGE("pitch after 300 ms, forward/neutral/back: ",glm::degrees(forward.pitch)," / ",
+            glm::degrees(flat.pitch)," / ",glm::degrees(back.pitch));
+    CHECK(forward.pitch<flat.pitch-.08f);
+    CHECK(back.pitch>flat.pitch+.08f);
+    CHECK(reverse.shift.y<-.8f);
+    CHECK(late.shift.y>.8f);
+    CHECK(std::abs(reverse.pitch-forward.pitch)<.0001f);
+    CHECK(std::abs(late.pitch-flat.pitch)<.0001f);
+    CHECK(glm::distance(back.velocity,forward.velocity)<.001f);
+}

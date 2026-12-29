@@ -178,6 +178,20 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
     steer_ += std::clamp(target - steer_, -step, step);
 }
 
+void Vehicle::moveRider(const DriveInput& in,float dt) {
+    // Wheelies and stoppies own the pitch controls until touchdown.
+    glm::vec2 target(0.f);
+    if (!rider_.liftTime) {
+        target.x=in.leanSide;
+        target.y=in.pitch==BikePitch::Lower ? 1.f : in.pitch==BikePitch::Lift ? -1.f : 0.f;
+        target/=std::max(1.f,glm::length(target));
+    }
+    rider_.priorShift=rider_.shift;
+    rider_.shift=glm::mix(rider_.shift,target,1.f-std::exp(-11.f*dt));
+    // Only the posture supported by the road can set pitch at takeoff.
+    rider_.launchLean=!rider_.liftTime && !rider_.slide && !landed_ && wheelsOnGround() ? rider_.shift.y : 0.f;
+}
+
 void Vehicle::trimWheelie(const DriveInput& in, bool power, float dt, float& throttle) {
     const bool brake = serviceBrake_ || in.handbrake || in.throttle<0.f;
     if (brake || flat_[2] || in.pitch==BikePitch::Lower) rider_.landing=true;

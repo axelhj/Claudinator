@@ -51,7 +51,8 @@ struct CarCamera {
                                                                                          
                                                       
     void update(const glm::mat4& body, glm::vec3 half, glm::vec3 velocity, glm::vec2 look, float dt, const Cast& cast,
-                std::optional<glm::vec3> eye = std::nullopt, bool bike = false) {
+                std::optional<glm::vec3> eye = std::nullopt, bool bike = false,
+                glm::vec3 riderOffset = {}) {
         const glm::vec3 at(body[3]), right(body[0]), up(body[1]), ahead(body[2]);
         switch (view) {
             case View::BehindFar:
@@ -68,7 +69,9 @@ struct CarCamera {
                 // Frame the bars from behind the visor. The viewpoint banks
                 // with the rider while the horizon stays level, making lean
                 // legible even when the actual steering angle is tiny.
-                if (bike) eye = glm::vec3(0,1.50f,-.285f);
+                // Ease head travel at full bank so the downhill grip remains visible.
+                if (bike) eye = glm::vec3(0,1.50f,-.285f) +
+                    riderOffset * (1.f-.5f*glm::smoothstep(.3f,.72f,std::abs(right.y)));
                 pos = eye ? glm::vec3(body * glm::vec4(*eye, 1.0f))
                           : at + right * (half.x * 0.35f) + up * (half.y * 1.5f) + ahead * (half.z * 0.05f);
                                                                                                      

@@ -159,3 +159,47 @@ TEST_CASE("live motorcycle steering reaches the handlebars in both directions") 
         CHECK(glm::distance(pose.wheel[3],wheels[0][3])<.0001f);
     }
 }
+
+TEST_CASE("rider shifts keep the jacket on the saddle and both hands on the grips") {
+    using namespace gen::bike;
+    for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike}) {
+        RiderArms parts;
+        const auto seated=rider(model,false,&parts);
+        CHECK(verticesNear(seated,riderHead(model),.18f)==0);
+        CHECK(verticesNear(parts.torso,riderHead(model),.18f)>0);
+        const auto waist=glm::vec4(saddle(model)+glm::vec3(0,.154f,0),1);
+        for (auto shift:{glm::vec2{1,0},glm::vec2{-1,0},glm::vec2{0,1},glm::vec2{0,-1}}) {
+            const auto pose=torsoPose(model,shift);
+            CHECK(glm::distance(pose*waist,waist)<.0001f);
+            const auto offset=viewShift(model,shift);
+            CHECK(offset.x*shift.x+offset.z*shift.y>.075f);
+            for (float side:{-1.f,1.f}) for (bool cockpit:{true,false}) {
+                const auto armBind=arm(model,cockpit,side);
+                const auto bars=glm::rotate(glm::mat4(1),side*.4f,glm::vec3(0,1,0));
+                const auto joints=armPose(armBind,bars,cockpit,pose);
+                const glm::vec4 wrist(armBind.wrist(),1),elbow(armBind.elbow,1),shoulder(armBind.shoulder,1);
+                CHECK(glm::distance(joints.lower*wrist,bars*wrist)<.0001f);
+                if (cockpit) continue;
+                CHECK(glm::distance(joints.lower*elbow,joints.upper*elbow)<.0001f);
+                CHECK(glm::distance(joints.upper*shoulder,pose*shoulder)<.0001f);
+            }
+        }
+    }
+}
+
+TEST_CASE("lateral rider weight shifts move independently from steering and ease back to centre") {
+    phys::World world;
+    steering_test::runway(world);
+    phys::Vehicle bike(world,gen::carSpec(gen::Model::CafeBike),{0,.25,0},0.f);
+    steering_test::accelerate(world,bike,15.f);
+    for (float side:{1.f,-1.f,0.f}) {
+        const auto start=bike.riderShift();
+        steering_test::step(world,bike,{.keys=true,.leanSide=side});
+        CHECK(bike.riderShift(0)==start);
+        CHECK(std::abs(bike.riderShift().x-side)>.5f);
+        for (int i=0;i<24;++i) steering_test::step(world,bike,{.keys=true,.leanSide=side});
+        CHECK(std::abs(bike.riderShift().x-side)<.03f);
+        CHECK(bike.steering()==0.f);
+        CHECK(bike.renderSway().y==0.f);
+    }
+}

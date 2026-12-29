@@ -1,5 +1,6 @@
 #include "camera.hpp"
 #include "gen/car.hpp"
+#include "gen/motorcycle_pose.hpp"
 #include "gen/aircraft.hpp"
 #include "road_demo.hpp"
 #include "shared_plan.hpp"
@@ -162,12 +163,14 @@ TEST_CASE("vehicle cameras: first person at the given eye (a cockpit, a cab), tu
 
 TEST_CASE("both motorcycle grips stay in view and show the lean against a level horizon") {
     for (auto model : {gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike})
-    for (float lean : {-.785f,0.f,.785f}) {
-        CAPTURE(model); CAPTURE(lean);
+    for (float lean : {-.81f,-.785f,0.f,.785f,.81f})
+    for (auto shift:{glm::vec2{0,0},glm::vec2{0,1},glm::vec2{0,-1},glm::vec2{-1,0},glm::vec2{1,0},
+                    glm::vec2{-.707f,.707f},glm::vec2{.707f,.707f}}) {
+        CAPTURE(model); CAPTURE(lean); CAPTURE(shift.x); CAPTURE(shift.y);
         const auto body = glm::rotate(glm::mat4(1), lean, glm::vec3(0,0,1));
         CarCamera cam;
         cam.select(CarCamera::View::FirstPerson);
-        cam.update(body,gen::carHalfExtents(model),{},{},.016f,{},gen::carEye(model),true);
+        cam.update(body,gen::carHalfExtents(model),{},{},.016f,{},gen::carEye(model),true,gen::bike::viewShift(model,shift));
         Camera view;
         view.place(cam.pos);
         view.yaw=cam.yaw;

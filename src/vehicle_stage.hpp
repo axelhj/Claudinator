@@ -1,6 +1,7 @@
 #pragma once
 #include "gen/car_study.hpp"
 #include "car_camera.hpp"
+#include "gen/motorcycle_pose.hpp"
 #include "study_capture.hpp"
 #include "gen/interior.hpp"
 #include "gen/forecourt.hpp"
@@ -273,7 +274,8 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
         bike.speedKph=kph;
         CarCamera cam;
         cam.select(CarCamera::View::FirstPerson);
-        cam.update(sprungBody(bike.joints[0],bike.sway),gen::carHalfExtents(bike.model),{},{},.016f,{},gen::carEye(bike.model),true);
+        cam.update(sprungBody(bike.joints[0],bike.sway),gen::carHalfExtents(bike.model),{},{},.016f,{},gen::carEye(bike.model),true,
+                   gen::bike::viewShift(bike.model,bike.riderShift));
         Camera view;
         view.place(bike.origin+glm::dvec3(cam.pos));
         view.yaw=cam.yaw;
@@ -286,6 +288,16 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
     };
     if (!cockpit(flow[1],"handlebars") || !cockpit(flow[0],"handlebars-cafe") ||
         !cockpit(flow.back(),"handlebars-superbike")) return false;
+    auto& sport=flow.back();
+    for (float side:{-1.f,1.f}) {
+        sport.riderShift={side,0};
+        if (!shot({3.3f,1.3f,-8.5f},{3.3f,1.05f,-5.f},35,side>0 ? "lean-left" : "lean-right") ||
+            !cockpit(sport,side>0 ? "visor-left" : "visor-right")) return false;
+        sport.riderShift={0,side};
+        if (!shot({6.35f,1.21f,-5.f},{3.3f,.93f,-5.f},40,side>0 ? "lean-forward" : "lean-back") ||
+            !cockpit(sport,side>0 ? "visor-forward" : "visor-back")) return false;
+    }
+    sport.riderShift={};
     // Hold the camera fixed across both locks. Only the front wheel
     // joint is steered, just as in gameplay. Include the cheaper mesh.
     const auto turn=[&](VehicleDraw& bike,float angle) {

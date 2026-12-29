@@ -47,12 +47,31 @@ inline FrontPose frontPose(Model model, const glm::mat4& body, const glm::mat4& 
     return {bars,fork,axle,tyre};
 }
 
+inline glm::vec3 saddle(Model model) {
+    return model == Model::CruiserBike ? glm::vec3(0,.71f,-.345f) : glm::vec3(0,.844f,-.27f);
+}
 inline glm::vec3 eye(Model model) {
     return model == Model::CruiserBike ? glm::vec3(0,1.55f,-.055f) : glm::vec3(0,1.62f,.104f);
 }
 
 inline glm::vec3 riderHead(Model model) { return eye(model)-glm::vec3(0,.037f,.043f); }
 inline glm::vec3 riderNeck(Model model) { return riderHead(model)-glm::vec3(0,.167f,.062f); }
+
+// The trouser seat and boots stay planted. Rotate the jacket and helmet
+// together from the waist, independently of the motorcycle's cornering bank.
+inline glm::mat4 torsoPose(Model model,glm::vec2 shift) {
+    const auto waist=saddle(model)+glm::vec3(0,.154f,0);
+    auto pose=glm::translate(glm::mat4(1),waist);
+    pose=glm::rotate(pose,-.46f*shift.x,glm::vec3(0,0,1));
+    pose=glm::rotate(pose,.36f*shift.y,glm::vec3(1,0,0));
+    return glm::translate(pose,-waist);
+}
+
+inline glm::vec3 viewShift(Model model,glm::vec2 shift) {
+    // Follow part of the head travel so the grips stay in view.
+    const auto eyes=eye(model);
+    return .48f*(glm::vec3(torsoPose(model,shift)*glm::vec4(eyes,1))-eyes);
+}
 
 struct Arm {
     glm::vec3 shoulder, elbow, grip;
@@ -82,14 +101,17 @@ inline glm::mat4 sleeve(glm::vec3 a, glm::vec3 b, glm::vec3 from, glm::vec3 to) 
 
 struct ArmPose { glm::mat4 upper, lower; };
 
-inline ArmPose armPose(const Arm& bind, const glm::mat4& bars, bool cockpit) {
+inline ArmPose armPose(const Arm& bind, const glm::mat4& bars, bool cockpit,
+                       const glm::mat4& torso=glm::mat4(1)) {
+    const auto shoulder=glm::vec3(torso*glm::vec4(bind.shoulder,1));
+    const auto move=shoulder-bind.shoulder;
     const auto wrist=glm::vec3(bars*glm::vec4(bind.wrist(),1));
     // The shoulder stays on the jacket. The elbow follows the hand
     // partway and swings outwards as the bars come towards the rider.
-    const auto delta=wrist-bind.wrist();
-    auto elbow=bind.elbow+delta*(cockpit ? .75f : .48f);
+    const auto delta=wrist-bind.wrist()-move;
+    auto elbow=bind.elbow+move+delta*(cockpit ? .75f : .48f);
     elbow.x+=std::copysign(.28f*std::max(0.f,-delta.z),bind.elbow.x);
-    return {cockpit ? glm::mat4(1) : sleeve(bind.shoulder,bind.elbow,bind.shoulder,elbow),
+    return {cockpit ? glm::mat4(1) : sleeve(bind.shoulder,bind.elbow,shoulder,elbow),
             sleeve(bind.elbow,bind.wrist(),elbow,wrist)};
 }
 

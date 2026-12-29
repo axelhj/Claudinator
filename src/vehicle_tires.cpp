@@ -131,6 +131,14 @@ void Vehicle::bikeFall() {
         if (rider_.fallTime>=.15f && up.y<.5f) rider_.released=true;
         return;
     }
+    // Transfer the last grounded weight shift to pitch once as both
+    // tyres leave the crest. Preserve the ramp's existing rotation.
+    if (rider_.launchLean!=0.f && !wheelsOnGround() && up.y>.65f) {
+        const float rate=.40f*rider_.launchLean*glm::smoothstep(5.f,14.f,forwardSpeed());
+        const auto axis=cur_.rot*glm::vec3(1,0,0);
+        world_.bodies().AddLinearAndAngularVelocity(body_,JPH::Vec3::sZero(),toJolt(axis*rate));
+        rider_.launchLean=0.f;
+    }
     const auto v=velocity(),forward=cur_.rot*glm::vec3(0,0,1);
     const glm::vec2 travel(v.x,v.z),axis(forward.x,forward.z);
     const float sideways=travel.x*axis.y-travel.y*axis.x;

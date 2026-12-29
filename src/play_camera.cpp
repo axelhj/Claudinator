@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "gen/motorcycle_pose.hpp"
 
 void Play::updateCamera(glm::vec2 look,float dt,Camera& camera) {
     const auto* plane=planes_.flown();
@@ -73,10 +74,12 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
     glm::mat4 body(1.0f);
     glm::vec3 half(0.0f), velocity(0.0f);
     std::optional<glm::vec3> eye;
+    glm::vec3 riderOffset(0.f);
     if (boarding()) return;
     const auto* plane = planes_.flown();
     if (const phys::Vehicle* car = cars_.driven()) {
         body = car->visualBody(alpha, followOrigin_), half = car->spec().half, velocity = car->velocity(), eye = gen::carEye(cars_.drivenModel());
+        if (gen::isBike(car->spec().model)) riderOffset=gen::bike::viewShift(car->spec().model,car->riderShift(alpha));
     } else if (plane) {
         const gen::CraftSpec& s = plane->spec();
         body = plane->body(alpha), half = s.hullHalf, velocity = plane->velocity(), eye = s.eye;
@@ -112,7 +115,7 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
             carCam_.updateFlyBy(body, spec.wingHalf.x, velocity, 0.0f, cast);
         }
     } else {
-        carCam_.update(body, half, velocity, look, dt, cast, eye, gen::isBike(cars_.drivenModel()));
+        carCam_.update(body, half, velocity, look, dt, cast, eye, gen::isBike(cars_.drivenModel()), riderOffset);
     }
     camera.place(followOrigin_ + glm::dvec3(carCam_.pos)); camera.yaw = carCam_.yaw; camera.pitch = carCam_.pitch;
 }

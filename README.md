@@ -292,9 +292,9 @@ reaches 320 km/h. The cruiser shifts through four gears and the standard
 café bike through five. The red sport variants and supersport have six.
 All shift automatically.
 
-The bars, fork and front mudguard follow the front wheel in every camera.
-The suspension settles after small road edges at speed. Larger drops,
-deliberate slides and one-wheel riding still change tyre contact.
+The bars, fork and front mudguard follow the front wheel. The suspension settles over small bumps.
+Use the **arrow keys** to lean left, right, forward or back. At a crest, **Up** tips the nose down
+and **Down** tips it up. Once airborne, shifting your weight changes only the rider’s pose.
 At walking speed the bars turn a long way with little lean. Banking builds
 from about 17 km/h and reaches its full range by 30 km/h. Tap **A** or **D**
 for up to 150 ms to make a small correction. Hold to build up to about 1 g

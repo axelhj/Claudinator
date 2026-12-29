@@ -218,10 +218,11 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         }
         steerBike(in, speed, dt);
         const float fast=serviceBrake_ ? 0.f : glm::smoothstep(26.f,38.f,speed);
-        if ((rider_.bumpTime>0.f || fast>0.f) && !rider_.liftTime && in.pitch==BikePitch::Neutral && speed>9.f &&
+        balanceBike(in, speed, dt, forward);
+        if ((rider_.bumpTime>0.f || fast>0.f) && !rider_.liftTime && speed>9.f &&
             !in.handbrake && in.asphalt && !flat_[0] && !flat_[2] && !rider_.slide && wheelsOnGround())
             settleBike(world_,*this,speed,rider_.bumpTime,*constraint_,fast);
-        balanceBike(in, speed, dt, forward);
+        moveRider(in,dt);
         forward = bikeGrip(in, speed, dt, forward);
         forward = bikeClutch(*c, spec_, in, speed, forward, steer_, serviceBrake_);
     } else steerCar(in, speed, dt);
@@ -240,8 +241,7 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     }
     load_ = std::abs(forward);
     const bool braking = brake != 0.f || in.handbrake;
-    if (forward != 0.f || in.steer != 0.f || (braking && std::abs(speed) > .05f))
-        world_.bodies().ActivateBody(body_);
+    if (forward!=0.f || in.steer!=0.f || (braking && std::abs(speed)>.05f)) world_.bodies().ActivateBody(body_);
 }
 
 int Vehicle::gear() const {
