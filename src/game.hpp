@@ -118,6 +118,7 @@ struct Game {
     }
                                                                    
     void interact() {
+        if (play.descent().active() || play.flying()) { play.toggleCar(); return; }
         if (accept()) return;
         if (play.buySandwich()) sandwichUntil_=ImGui::GetTime()+1.6;
         else if (!lift.show(play) && !play.toggleInterior()) play.toggleCar();
@@ -177,6 +178,20 @@ struct Game {
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
         if (const phys::Aircraft* a = play.plane())
             hud::flight(glm::length(a->velocity()) * 3.6f, a->altitude(), a->power(), a->heli() ? -1.0f : a->gear(), a->flightHold());
+        if (play.descent().active()) {
+            const auto& d=play.descent();
+            const auto& land=world.plan().island();
+            const auto h=std::max(land.ground(here),land.inlandWaterLevel(here).value_or(0.));
+            using P=phys::Descent::Phase;
+            const auto hint=d.phase==P::Queued ? "Deploying after tumble" :
+                            d.phase==P::Opening ? "Opening    F  Cut away" :
+                            d.phase==P::Gliding ? "Arrows  Steer / dive / flare    F  Cut away" :
+                            d.phase==P::Cut ? "Freefall    Chute released" : "F  Deploy parachute";
+            hud::parachute(hint,std::max(0.,play.focus().y-h));
+        } else if (const auto* a=play.plane(); a && !a->onGround() && !a->crashed() && a->altitude()>.8f) {
+            if (a->craft()==gen::Craft::Fighter) hud::parachute("F  Eject");
+            if (a->craft()==gen::Craft::Jet) hud::parachute("F  Jump with parachute");
+        }
         if (play.armedAircraft()) hud::airWeapons(cam, play.plane()->forward(), play.cameraInCabin(), play.plane()->heli());
         if (missions.outcome().id >= 0) hud::outcome(missions.outcome(), colour(missions.outcome().id));
         hud::award(missions.trophyAge());
@@ -235,7 +250,16 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     g.battle.incoming(draw.weapons,camera.precisePosition());
     r.setVehicles(draw.cars, draw.planes, draw.trains, draw.boats, draw.weapons, g.play.weaponTables(), camera.precisePosition());
     r.setMilitary(g.battle.hardware(),camera.precisePosition());
-    r.setBoatWake(g.play.wake());
+    if (playing && g.play.swimming()) {
+        auto wake=g.play.wake();
+        const auto swimmer=g.play.drawnFeet();
+        // A negative strength selects the narrow, short wake of a swimmer.
+        if (wake.size()>=kWakeSamples) wake.erase(wake.begin());
+        const float yaw=g.play.yaw();
+        wake.push_back({{swimmer.x,swimmer.z},{std::sin(yaw),-std::cos(yaw)},seconds,
+                        -glm::smoothstep(.45f,phys::Player::kFastSwimSpeed,g.play.speed())});
+        r.setBoatWake(wake);
+    } else r.setBoatWake(g.play.wake());
     float visible=0.f;
     if (playing && !g.play.interior()) {
         auto lobby=g.play.lobby(camera.precisePosition(), dt, visible);

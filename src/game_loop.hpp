@@ -235,7 +235,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             continue;
         }
         const double sceneTime=replay.sceneTime(now);
-        play.setWaterTime(float(sceneTime));
+        play.setWaterTime(float(opt.shot.empty() || street ? sceneTime : 0.0));
         if (sceneVisible) stats.add(dt * 1000.0f);
         if (opt.profileView && settled==30) gameplay=FrameTimeReport{};
         if ((opt.profileView && settled>=30) || (opt.frames > 0 && frame >= opt.frames / 2 && sceneVisible))
@@ -370,8 +370,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);
         const bool streetDone = street && street->done();
         const bool mapReady = mapScript.ready(*game, opt) || shotTimeout;
-        const bool takeShot = !opt.shot.empty() && mapReady
-                           && (street ? streetDone : demo ? frame>=100 : opt.profileView ? settled>=210 : settled >= kShotSettleFrames || shotTimeout);
+        const bool takeShot = !opt.shot.empty() && mapReady && (street ? streetDone : demo ? frame>=100 :
+            opt.profileView ? settled>=210 : captureAction(opt,play,settled>=kShotSettleFrames) || shotTimeout);
         if (opt.profileView && shotTimeout && !takeShot) { std::fprintf(stderr,"view did not settle\n"); return false; }
         if (takeShot && opt.act=="fly-replay") return false;
         if (takeShot || (opt.captureFades && fly == Fly::Flying)) requestFrameCapture();

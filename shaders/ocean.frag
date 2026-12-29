@@ -110,6 +110,15 @@ float wakeFoam(vec2 xz, float footprint) {
         float age = uWakeData[i].x;
         float longitudinal = abs(dot(d, forward));
         float lateral = abs(dot(d, vec2(forward.y, -forward.x)));
+        if (uWakeData[i].y < 0.0) {
+            // Froth from the shoulders narrows at the feet, then disperses.
+            float back = -dot(d, forward);
+            float extent = smoothstep(-.86, -.33, back) * (1.0 - smoothstep(.72, 2.45, back));
+            float width = .30 - .18 * smoothstep(.0, .9, back);
+            float bubbles = 1.0 - smoothstep(.045, .21 + footprint, abs(lateral - width));
+            wake = max(wake, -.68 * uWakeData[i].y * extent * bubbles);
+            continue;
+        }
         float spread = 0.70 + 0.42 * age * uWakeData[i].y;
         float arm = 1.0 - smoothstep(0.13, 0.45 + footprint, abs(lateral - spread));
         float end = 1.0 - smoothstep(0.7, 2.8, longitudinal);

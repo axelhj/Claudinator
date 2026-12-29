@@ -1,5 +1,6 @@
                                                                           
 #include "play.hpp"
+#include "swimming.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -40,6 +41,7 @@ void Play::hitByCar(const std::vector<traffic::Obstacle>& moving) {
 
 void Play::knockPlayer(glm::vec3 vel) {
     if (!player_ || !animator_ || !people_ || doll_ || cars_.driving() || flying() || boating()) return;
+    descent_={};
     const anim::Rig& rig = people_->rig(0);
     std::vector<glm::mat4> nodes = anim::globals(rig, animator_->pose());
     const glm::mat4 at = glm::rotate(glm::mat4(1.0f), -player_->yaw(), glm::vec3(0, 1, 0));
@@ -98,8 +100,16 @@ void Play::updateDoll(float dt) {
     if (!doll_ || health_ <= 0.0f) return;
     const auto hips = doll_->preciseHips();
     player_->teleport(hips);
-    if (hips.y < -2.f && (!plan_.bounds().contains(grid::cellAt(hips.x, hips.z)) ||
-        plan_.island().shore({hips.x, hips.z}) < 0.0)) hurtPlayer(1.f);
+    const auto surface=phys::swimSurface(plan_.island(),{hips.x,hips.z},waterTime_.value_or(float(time_)));
+    if (surface && hips.y<=*surface) {
+        const float impact=std::max(fallPeak_,doll_->fallSpeed());
+        doll_.reset();
+        fallPeak_=dollTime_=0.f;
+        player_->teleport({hips.x,*surface-phys::Player::kSwimDepth,hips.z});
+        phys::stepSwimmer(*player_,{},phys::World::kStep,surface,particles_);
+        hurtPlayer(std::max(0.f,impact-14.f)*.05f);
+        return;
+    }
     dollTime_ += dt;
     if (fallPeak_ > 0) {
         const float speed = doll_->fallSpeed();

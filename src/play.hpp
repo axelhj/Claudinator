@@ -20,6 +20,8 @@
 #include "planes.hpp"
 #include "trains.hpp"
 #include "player.hpp"
+#include "play_cell.hpp"
+#include "parachute.hpp"
 #include "traffic/traffic.hpp"
 #include "workers.hpp"
 #include "weapons.hpp"
@@ -93,8 +95,8 @@ public:
     void debugFlight(const Camera& camera, float dt);
     void spectatorFires(glm::dvec3 eye,float dt) { debugEye_=eye; updateFires(dt,true); }
     void landFromDebugFlight(const Camera& camera, bool resumeMission = false);
-    void toggleHolster() { equipped_ = !equipped_; }
-    void setAiming(bool aiming) { aiming_ = aiming && !cars_.driving() && !boating() && !down(); }
+    void toggleHolster() { if (onFoot()) equipped_ = !equipped_; }
+    void setAiming(bool aiming) { aiming_ = aiming && onFoot(); }
     bool aiming() const { return aiming_; }
     bool toggleCar(float reach = Cars::kReach);
     bool boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
@@ -128,7 +130,7 @@ public:
     void planes(std::vector<AircraftDraw>& out) const { planes_.draws(world_.alpha(), out, carCam_.view == CarCamera::View::FirstPerson); }
     bool flipCar() { return cars_.flip(); }                                               
     void cameraKey(CarCamera::View v) {
-        if (onFoot()) footFirstPerson_ = v == CarCamera::View::FirstPerson;
+        if (unmounted()) footFirstPerson_ = v == CarCamera::View::FirstPerson;
         else if (cars_.driving() || flying() || boating() || riding()) carCam_.press(v, driving());
     }
     void setCarView(CarCamera::View v) { carCam_.select(v); }
@@ -141,12 +143,15 @@ public:
         footFirstPerson_ = from.footFirstPerson_;
         carCam_.select(from.vehicleView());
     }
-    bool firstPerson() const { return onFoot() && (footFirstPerson_ || insideBuilding() || trench()); }
+    bool firstPerson() const { return unmounted() && (footFirstPerson_ || insideBuilding() || trench()); }
     static constexpr float kEyeHeight = 1.62f;                    
     bool inTaxi() const { return cars_.drivenModel() == gen::Model::Taxi; }
     std::uint64_t carId() const { return cars_.drivenId(); }                        
     float carDamage(std::uint64_t id) const { return cars_.damage(id); }
-    bool onFoot() const { return player_ && !spawnPending_ && !cars_.driving() && !flying() && !boating() && !riding() && !down(); }
+    bool onFoot() const { return unmounted() && !player_->swimming() && !descent_.active(); }
+    bool swimming() const { return unmounted() && player_->swimming(); }
+    const phys::Descent& descent() const { return descent_; }
+    bool unmounted() const { return player_ && !spawnPending_ && !cars_.driving() && !flying() && !boating() && !riding() && !down(); }
     bool shoot(const Camera& camera, bool held = false);
     bool armedAircraft() const;
     bool fireAircraft(weapons::AirWeapon weapon);
@@ -215,24 +220,7 @@ public:
     friend class battle::Field;
 
 private:
-    struct Cell {
-        grid::CellCoord cell;
-        bool loaded = false;
-        std::vector<JPH::BodyID> bodies;
-        std::vector<std::vector<JPH::BodyID>> buildingBodies;
-        std::vector<gen::Placement> buildings;
-        std::vector<std::vector<JPH::BodyID>> extras{};
-        std::vector<gen::ColliderPost> posts{};
-        std::vector<JPH::BodyID> postBodies{};
-        int showroom=-1;
-        std::vector<std::size_t> towers{};
-        std::array<JPH::BodyID,2> glass{};
-        std::size_t missingTrees=0;
-        std::vector<glm::vec3> ground{};
-        std::vector<JPH::BodyID> surface{};
-        std::unordered_map<std::size_t,std::vector<JPH::BodyID>> rubble{};
-        std::unordered_map<std::size_t,std::vector<JPH::BodyID>> shells{};
-    };
+    using Cell = PlayCell;
     struct ActiveInterior {
         gen::InteriorPlan plan;
         std::vector<JPH::BodyID> replaced;
@@ -293,6 +281,11 @@ private:
     void updateHealth(float dt);
     void updateFireDamage(const std::vector<fx::Source>& fires, float dt);
     void stepPlayer(const phys::PlayerInput& input);
+    phys::Descent descent_;
+    void stepDescent(glm::vec2 arrows);
+    void eject(const phys::Aircraft& plane,glm::dvec3 door);
+    void drawDescent(std::vector<weapons::Draw>& out) const;
+    void updateCamera(glm::vec2 look,float dt,Camera& camera);
     void hitByCar(const std::vector<traffic::Obstacle>& moving);
     void pushBushes(const std::vector<traffic::Obstacle>& moving, const phys::Vehicle* car, float dt);
     void updateDoll(float dt);

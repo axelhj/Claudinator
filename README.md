@@ -127,6 +127,28 @@ For a repeatable strike and resume check use
 `--view pilot --play --act fly-replay --shot replay.png` or replace
 `pilot` with `attack-heli`.
 
+### Swimming and parachutes
+
+Walk or jump into deep water to swim. Use **WASD** and hold **Shift** for
+a faster crawl. Release the controls to tread water. You can board a slow
+boat with **F** and walk out of the shallows.
+
+In the air, press **F** to eject from a fighter or jump from the small
+civilian jet. Press **F** again to deploy your parachute. You tumble for
+about 1.5 seconds and turn into the airflow. Pulling during the tumble
+queues deployment. Without a pull, you stay in freefall. The wing takes
+about a second to inflate, or half a second at high airspeed.
+
+Use **Left/Right** to turn, **Up** to dive and **Down** to flare for a
+slower landing. You always lose altitude. Pressing **F** once the wing
+starts opening cuts it away for the rest of that jump. A gentle water
+landing leads straight into swimming. A hard impact can kill you.
+
+For repeatable views use `--view pilot --play --act parachute` or replace
+`parachute` with `freefall`. Use `--view beach --play --act swim` to see the crawl.
+
+### Aircraft controls
+
 Look for small, single-seat prop planes on open stretches of beach. Press
 **F** to board one. They face along a clear run of sand for takeoff.
 

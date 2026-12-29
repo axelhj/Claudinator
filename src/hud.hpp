@@ -93,6 +93,18 @@ inline void outcome(const missions::Outcome& o, glm::vec3 colour) {
 }
 
                                                                                                
+inline void parachute(const char* hint,double height=-1.) {
+    auto* list=ImGui::GetForegroundDrawList();
+    const auto size=ImGui::GetIO().DisplaySize;
+    char line[116];
+    if (height>=0.) std::snprintf(line,sizeof line,"%.0f m    %s",height,hint);
+    else std::snprintf(line,sizeof line,"%s",hint);
+    const auto span=ImGui::CalcTextSize(line);
+    const ImVec2 p((size.x-span.x)*.5f,size.y-52.f);
+    list->AddRectFilled({p.x-12,p.y-7},{p.x+span.x+12,p.y+span.y+7},IM_COL32(10,18,24,186),5.f);
+    list->AddText(p,IM_COL32(255,255,255,248),line);
+}
+
 inline void flight(float kmh, float height, float throttle, float gear, bool hold) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;

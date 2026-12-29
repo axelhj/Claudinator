@@ -78,7 +78,7 @@ inline constexpr const char* kUsage =
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
     "  --off shadows,cloud-shadows,forest-shade,forest-view,tree-close,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
-    "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|flame|drive|drive-far|shoot|knock|enter|watch|talk|fly|fly-cockpit|fly-replay|train|boat|eyes|knife|knife-third|tickets|travel|map|map-travel  --mission N  --time S  --no-menu  --help\n"
+    "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|flame|drive|drive-far|shoot|knock|enter|watch|talk|fly|fly-cockpit|fly-replay|freefall|parachute|swim|train|boat|eyes|knife|knife-third|tickets|travel|map|map-travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
                                                                        
@@ -203,6 +203,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
                      o.act == "knock" || o.act == "enter" || o.act == "watch" || o.act == "talk" || o.act == "map" || o.act == "map-travel" ||
                      o.act == "roadside" || o.act == "cockpit" || o.act == "side" || o.act == "fly" || o.act == "train" ||                                     
                      o.act == "boat" || o.act == "eyes" || o.act == "fly-cockpit" || o.act == "fly-replay" || o.act == "tickets" || o.act == "travel" ||
+                     o.act == "parachute" || o.act == "swim" || o.act == "freefall" ||
                      o.act == "flame" || o.act == "knife" || o.act == "knife-third";
             } else if (const std::optional<unsigned> off = parseDebugOff(v)) o.debugOff |= *off;
             else ok = false;

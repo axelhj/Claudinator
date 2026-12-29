@@ -1,5 +1,6 @@
 #include "play.hpp"
 #include "gen/sandwich.hpp"
+#include "swimming.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -90,19 +91,24 @@ void Play::updateFireDamage(const std::vector<fx::Source>& fires, float dt) {
 }
 
 void Play::stepPlayer(const phys::PlayerInput& input) {
+    if (descent_.active()) return stepDescent(input.move);
     if (stepLadder()) return;
     const bool grounded = player_->onGround();
     const float fall = -player_->velocity().y;
     const auto at = player_->position();
-    if (at.y < -2.0 && (!plan_.bounds().contains(grid::cellAt(at.x, at.z)) ||
-                        plan_.island().shore({at.x, at.z}) < 0.0)) hurtPlayer(1.0f);
+    const auto surface=phys::swimSurface(plan_.island(),{at.x,at.z},waterTime_.value_or(float(time_)));
     const bool guided=interior_ && interior_->jump && interior_->jump->step(*player_,interior_->plan);
     if (!guided) {
         if (interior_ && interior_->jump) interior_->jump.reset();
-        player_->step(input,phys::World::kStep);
+        phys::stepSwimmer(*player_,input,phys::World::kStep,surface,particles_);
+        if (player_->swimming()) {
+            aiming_=false;
+            if (fall>14.f) hurtPlayer((fall-14.f)*.05f);
+            return;
+        }
     }
     const auto v = player_->velocity();
-    if (!player_->onGround() && v.y < -6.25f && !doll_) {
+    if (!surface && !player_->onGround() && v.y < -6.25f && !doll_) {
         knockPlayer(v);
         if (doll_) {
             fallPeak_ = -v.y;

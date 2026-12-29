@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "parachute_draw.hpp"
 
 #include "gen/car.hpp"
 #include "gen/car_driver.hpp"
@@ -18,6 +19,7 @@ const crowd::CarInteraction* Play::carAssault() const {
 bool Play::toggleCar(float reach) {
     const bool exitWreck = flying() && planes_.flown()->crashed();
     if (!player_ || (down() && !exitWreck) || boarding()) return false;
+    if (descent_.active()) { descent_.pull(player_->position()); return true; }
     if (riding_ >= 0) {
         const auto& train = trains_.trains()[std::size_t(riding_)];
         glm::vec3 feet = trains_.door(riding_) + glm::vec3(0.0f, 0.05f, 0.0f);
@@ -37,15 +39,20 @@ bool Play::toggleCar(float reach) {
         if (feet) player_->teleport(*feet, velocity);
         return feet.has_value();
     }
-    if (!cars_.driving() && !planes_.flying() && boats_.enter(player_->position(), waterTime_.value_or(float(time_)))) {
+    auto feetAtWater=player_->position();
+    if (swimming()) feetAtWater.y+=phys::Player::kSwimDepth;
+    if (!cars_.driving() && !planes_.flying() && boats_.enter(feetAtWater, waterTime_.value_or(float(time_)))) {
         aiming_ = false;
         return true;
     }
     if (!cars_.driving() && !planes_.flying() && board(4.0f)) return true;
     if (planes_.flying()) {
-        const glm::vec3 velocity = planes_.flown()->velocity();
+        const auto& plane=*planes_.flown();
         const auto feet = planes_.leave();
-        if (feet) player_->teleport(*feet + glm::dvec3(0.0, 0.05, 0.0), velocity);
+        if (feet && !plane.crashed() && !plane.onGround() && plane.altitude()>.8f &&
+            (plane.craft()==gen::Craft::Jet || plane.craft()==gen::Craft::Fighter))
+            eject(plane,*feet);
+        else if (feet) player_->teleport(*feet + glm::dvec3(0.0, 0.05, 0.0),plane.velocity());
         return feet.has_value();
     }
     if (!cars_.driving() && planes_.enter(player_->position())) return true;
@@ -355,7 +362,15 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     // A fully compressed spring arm can put the eye inside the player's head.
     const auto offset = followOrigin_ + glm::dvec3(follow_.eye()) - feet;
     if (follow_.placed && offset.y < 2. && glm::length(glm::dvec2(offset.x, offset.z)) < .36) return false;
-    animator_->skin(player_->yaw(), joints);
+    if (swimming()) {
+        const auto v=player_->velocity();
+        const float stroke=glm::smoothstep(.1f,2.4f,glm::length(glm::vec2(v.x,v.z)));
+        const float seconds=float(time_)*.42f+.32f*player_->swimDistance();
+        feet.y+=phys::Player::kSwimDepth;
+        anim::airWaterSkin(people_->rig(0),{true,seconds,stroke},player_->yaw(),joints);
+    } else if (descent_.active()) {
+        anim::airWaterSkin(people_->rig(0),descentPose(descent_,player_->velocity()),player_->yaw(),joints);
+    } else animator_->skin(player_->yaw(), joints);
     return true;
 }
 

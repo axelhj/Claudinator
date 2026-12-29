@@ -243,7 +243,8 @@ void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bo
         out.push_back({weapons::Id::Rocket, glm::dvec3(r.at), glm::scale(pose, glm::vec3(.23f))});
     }
     drawAirWeapons(out);
-    if (!firstPerson() && inventory_.carriesBag() && !driving()) {
+    if (descent_.active()) drawDescent(out);
+    if (!firstPerson() && inventory_.carriesBag() && !driving() && !descent_.active() && !swimming()) {
         std::vector<glm::mat4> joints;
         glm::dvec3 feet;
         if (body(feet, joints) && joints.size() > anim::bone::Chest) {

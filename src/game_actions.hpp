@@ -12,6 +12,16 @@ inline void startScene(Game& game,Camera& camera,const Options& opt,const std::o
         float yaw = camera.yaw;
         const auto at = Play::onSidewalk(game.world.plan(), street->focus(), yaw);
         game.play.spawn(at, yaw);
+    } else if (playing && opt.act=="swim") {
+        const auto& land=game.world.plan().island();
+        const auto out=land.beachDir();
+        const auto home=glm::dvec2(camera.pos.x,camera.pos.z);
+        for (int metres=0;metres<=4000;++metres) {
+            const auto p=home+out*double(metres);
+            if (land.shore(p)<0. && land.ground(p)<-2.5)
+                return game.play.spawn(p,float(std::atan2(-out.x,out.y)));
+        }
+        game.play.spawn(home,camera.yaw);
     } else if (playing && opt.act == "watch") spawnWatcher(game.play,camera,opt);
     else if (playing && !(opt.mission >= 0 && game.begin(opt.mission)) &&
                !(opt.view == "default" && game.play.spawnStarter())) {
@@ -25,9 +35,26 @@ inline void startScene(Game& game,Camera& camera,const Options& opt,const std::o
 inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,float acted,bool& aimOn,
                          bool captured,glm::vec2 look) {
     auto& play=game.play;
-    phys::PlayerInput in = game.lift.open() ? phys::PlayerInput{} : readPlayerInput(camera.yaw);
+    phys::PlayerInput in = game.lift.open() ? phys::PlayerInput{} : readPlayerInput(camera.yaw,play.descent().active());
     scriptedWalk(opt, camera, in, acted);
-    if (play.driving() || play.flying() || play.boating() || play.down()) aimOn = false;
+    if (opt.act=="swim") {
+        const auto n=game.world.plan().island().beachDir();
+        in.move=glm::vec2(n.y,-n.x);
+        in.sprint=true;
+    }
+    if (opt.act=="parachute" || opt.act=="freefall") {
+        const auto& descent=play.descent();
+        if (descent.active()) {
+            if (opt.act=="parachute" && descent.elapsed>=2.f && descent.phase==phys::Descent::Phase::Falling)
+                game.interact();
+            if (descent.fill==1.f) in.move.x=.64f;
+        } else if (play.flying() && play.controllable() && play.plane()->altitude()>100.f) {
+            game.interact();
+        } else if (!play.flying() && play.settled() && play.toggleCar() && play.flying()) {
+            play.teleport(game.at(),camera);
+        }
+    }
+    if (!play.onFoot()) aimOn = false;
     updateTrigger(play, camera, captured, aimOn, opt.act);
     if (opt.act == "shoot" && acted > 0.3f * float(play.shotsFired() + 1) && play.shotsFired() < 5) play.shootNearest();
     if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
@@ -38,6 +65,14 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
         play.firePayload();
     play.update(in, look, dt, camera);
     game.updateMissions(dt, camera);
+}
+
+// Catch the moving subject during a specific part of its descent. The
+// next world cell may still be streaming after the pilot leaves a jet.
+inline bool captureAction(const Options& opt,const Play& play,bool settled) {
+    if (opt.act=="parachute") return play.descent().elapsed>4.5f;
+    if (opt.act=="freefall") return play.descent().elapsed>1.8f;
+    return settled;
 }
 
 inline bool trainHere(const Play& play) {
