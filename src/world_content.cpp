@@ -86,18 +86,19 @@ void World::updateSkyline(const fire::Cell& cell) {
     const auto old = damage(cell.coord);
     const auto changed = [&](const auto& building) {
         const auto* previous = old ? old->find(building.seed) : nullptr;
-        return building.ruined() && (!previous || previous->stage != building.stage);
+        return (building.ruined() && (!previous || previous->stage != building.stage)) ||
+            (!building.breaches.empty() && (!previous || previous->breaches.size()!=building.breaches.size()));
     };
     const auto removed = [&](const auto& building) {
-        if (!building.ruined()) return false;
+        if (!building.ruined() && building.breaches.empty()) return false;
         const auto* current = cell.find(building.seed);
-        return !current || !current->ruined();
+        return !current || (!current->ruined() && current->breaches.empty());
     };
     if (std::none_of(cell.buildings.begin(), cell.buildings.end(), changed) &&
         (!old || std::none_of(old->buildings.begin(), old->buildings.end(), removed))) return;
     auto destroyed = std::make_shared<fire::Cell>();
     destroyed->coord = cell.coord;
-    for (const auto& b : cell.buildings) if (b.ruined()) destroyed->buildings.push_back(b);
+    for (const auto& b : cell.buildings) if (b.ruined() || !b.breaches.empty()) destroyed->buildings.push_back(b);
     const auto origin = grid::cellOrigin(cell.coord);
     for (int level = 0; level < 2; ++level) {
         const auto coord = glm::ivec2(glm::floor(origin / world::kFarTile[level]));

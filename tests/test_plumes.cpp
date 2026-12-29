@@ -75,6 +75,19 @@ TEST_CASE("plumes: the smoke list outlives cell unload and bypasses the nearby p
     REQUIRE(play.smokeSources().size()==1);
     play.stageFire(7200.,{});
     CHECK(play.smokeSources().empty());
+    auto tower=home;
+    tower.type=gen::BuildingType::HighRise;
+    tower.seed=43;
+    tower.footprint=gen::footprintOf(tower.model());
+    const auto plan=gen::interiorPlan(tower,origin);
+    REQUIRE(plan);
+    const auto& top=plan->floors.back();
+    const auto at=plan->world({top.bounds.centre().x,top.base+1.6f,top.bounds.max.y});
+    fires.light(tower,cell,at,true);
+    const auto elevated=play.smokeSources();
+    REQUIRE(elevated.size()==1);
+    CHECK(elevated.front().at.y==doctest::Approx(at.y));
+    CHECK(elevated.front().baseDrop==0.f);
 }
 
 TEST_CASE("plumes: async terrain queries apply real damage without replaying a distant detonation" * doctest::test_suite("full")) {

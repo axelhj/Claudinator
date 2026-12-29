@@ -25,6 +25,7 @@ struct Building {
     std::vector<Pane> vents;
     struct Level { gen::Footprint bounds; float base, top; };
     std::vector<Level> levels;
+    void fragments(fx::Particles&,const Breach&) const;
     void indoorSources(std::vector<fx::Source>& out, glm::dvec3 focus, double now) const;
     std::size_t slot=0;
     double start=0.;
@@ -55,7 +56,23 @@ struct Ember {
     Tree tree;
     double start;
     unsigned next=0;
+    // Brief flame on the struck bark or leaves. Only the ongoing burn
+    // and its original ignition time belong in a checkpoint.
+    glm::vec3 contact{};
+    double lastJet=-10.;
+
+    bool jetSource(double now,glm::dvec3 focus,std::vector<fx::Source>& out) const {
+        const double age=now-lastJet;
+        if (age>=7. || now-start>=kSnagAge) return false;
+        const auto at=tree.at()+glm::dvec3(contact);
+        if (glm::distance(at,focus)>45.) return false;
+        const float strength=1.f-glm::smoothstep(4.f,7.f,float(age));
+        out.push_back({at,{},.52f*strength,1.35f*strength});
+        return true;
+    }
 };
+
+enum class Payload { Standard, Missile, Napalm };
 
 class Scene {
     friend class ::WorldSave;
@@ -67,14 +84,14 @@ public:
     double seconds() const { return now_; }
     const Structure* state(grid::CellCoord c,std::uint64_t seed) const;
     const Cell* changes(grid::CellCoord c) const;
-    void light(const gen::Placement& house,grid::CellCoord c,glm::dvec3 at,bool explosive=false,float reach=7.f);
+    void light(const gen::Placement& house,grid::CellCoord c,glm::dvec3 at,bool explosive=false,float reach=7.f,Payload payload=Payload::Standard);
     void light(const Tree& tree);
     void changed(grid::CellCoord c) { saveDirty_.insert(grid::key(c)); }
     void burnFence(grid::CellCoord cell,glm::vec2 midpoint);
     void breakDisplay(grid::CellCoord cell,int pane);
     void excavate(grid::CellCoord cell,const battle::Dugout& d,bool open);
     void demolish(grid::CellCoord cell,const gen::Placement& p);
-    void impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,float radius,bool destructive,float core=0.f,std::optional<double> altitude={});
+    void impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,float radius,bool destructive,float core=0.f,std::optional<double> altitude={},Payload payload=Payload::Standard);
     void scorch(grid::CellCoord cell,const Scorch& mark,bool destructive);
     bool hasGrove(grid::CellCoord c) const { return groves_.contains(grid::key(c)); }
     const std::vector<Trunk>* grove(grid::CellCoord c) const {
@@ -104,6 +121,7 @@ private:
     std::vector<std::uint64_t> dirty_;
     Cell& edit(grid::CellCoord cell);
     void publish(const Building& fire);
+    void erode(const Building& fire,double dt,fx::Particles* particles);
     void spread(const Ember& e,double radius,bool creep);
 };
 

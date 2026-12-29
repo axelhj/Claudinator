@@ -81,21 +81,26 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
         return {v.name,{eye.x,h+8.-plan.island().ground(eye),eye.y},{at.x,-.4,at.y},59.f};
     }
     if (name=="fire-grove" || name=="fire-snag") return groveView(v,plan,stage);
+    const bool high=name=="fire-highrise" || name=="fire-highrise-after";
     const bool industrial=name=="fire-steel";
     const bool breach=name=="fire-glass" || name=="fire-bank" || industrial;
-    const bool office=name=="fire-office" || breach,failed=name=="fire-char";
-    for (auto& plot:plan.plots()) {
-        if (plot.zone!=(industrial ? grid::Zone::Industrial : office ? grid::Zone::Office : grid::Zone::Residential)) continue;
-        const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+    const bool office=name=="fire-office" || breach || high,failed=name=="fire-char";
+    std::vector<grid::CellCoord> candidates;
+    if (high) candidates={{0,-2},{-1,-2}};
+    else for (const auto& plot:plan.plots())
+        if (plot.zone==(industrial ? grid::Zone::Industrial : office ? grid::Zone::Office : grid::Zone::Residential))
+            candidates.push_back(grid::cellAt(plot.centre.x,plot.centre.y));
+    for (const auto cell:candidates) {
         for (auto& p:gen::planCell(plan,cell)) {
-            if (p.type!=(industrial ? gen::BuildingType::Warehouse : office ? gen::BuildingType::Office : gen::BuildingType::Victorian) || p.fuel) continue;
+            if (p.type!=(high ? gen::BuildingType::HighRise : industrial ? gen::BuildingType::Warehouse : office ? gen::BuildingType::Office : gen::BuildingType::Victorian) || p.fuel) continue;
             const auto context=gen::interiorPlan(p,grid::cellOrigin(cell));
             if (!context || context->floors.size()<(industrial ? 1u : office ? 4u : 2u)) continue;
             if (industrial && (!context->hall || context->hall->officeFace>=0)) continue;
-            const auto& face=context->floors[office && !industrial ? 1 : 0];
+            if (high && context->floors.size()!=35) continue;
+            const auto& face=context->floors[high ? 24 : office && !industrial ? 1 : 0];
             const auto at=context->world({breach ? face.bounds.centre().x-3.f : face.bounds.min.x+2.6f,face.base+1.6f,face.bounds.max.y});
             const auto burn=fire::ignite(p,cell,at,0.);
-            if ((!industrial && burn.vents.size()<4) || (!office && (failed ? burn.catches : !burn.falls))) continue;
+            if ((!industrial && !high && burn.vents.size()<4) || (!office && (failed ? burn.catches : !burn.falls))) continue;
             const auto pose=[&](glm::vec3 local) {
                 const auto a=context->world(local);
                 return glm::vec3(a.x,a.y-plan.island().ground({a.x,a.z}),a.z);
@@ -103,6 +108,28 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
             const auto& f=face.bounds;
             v.pos=pose({f.centre().x-6.f,office ? 10.f : 5.2f,f.max.y+(office ? 21.f : 14.f)});
             v.target=pose({f.centre().x,office ? 7.f : 3.2f,f.max.y-2.2f});
+            if (high || name=="fire-napalm" || name=="fire-inside") {
+                const auto hit=context->world({f.centre().x,face.base+1.6f,f.max.y});
+                if (high) {
+                    v.pos=pose({f.centre().x-13.f,face.base+6.f,f.max.y+29.f});
+                    v.target=pose({f.centre().x,face.base+1.f,f.max.y-1.f});
+                    v.fov=52.f;
+                }
+                if (stage && !stage->play.fires().state(cell,p.seed)) {
+                    const auto strike=[&] {
+                        stage->play.fires().impact(p,cell,{hit.x,hit.z},6.f,true,6.f,hit.y,fire::Payload::Napalm);
+                    };
+                    strike();
+                    if (high) {
+                        stage->play.stageFire(.73,hit);
+                        strike();
+                    }
+                    stage->play.stageFire(high ? (name=="fire-highrise" ? .33 : 122.) :
+                                          (name=="fire-napalm" ? 2. : 8.),hit);
+                    stage->world.applyDamage(stage->play.fires().takeUpdates());
+                }
+                return v;
+            }
             if (breach) {
                 v.pos=pose({f.centre().x-12.f,industrial ? 6.f : 10.f,f.max.y+24.f});
                 v.target=pose({f.centre().x-2.f,face.base+1.f,f.max.y-1.f});

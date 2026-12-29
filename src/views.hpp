@@ -16,6 +16,7 @@ inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}
 constexpr View kViews[] = {
     {"battle-transport",{},{}}, {"battle-cover",{},{}}, {"battle-ladder",{},{}}, {"battle-dugout",{},{}}, {"battle-losses",{},{}},
     {"battle-horizon",{},{}}, {"battle-front",{},{}}, {"battle-after",{},{}}, {"battle-troops",{},{}}, {"battle-motor",{},{}},
+    {"fire-highrise",{},{}}, {"fire-highrise-after",{},{}}, {"fire-napalm",{},{}}, {"fire-inside",{},{}},
     {"fire-glass",{},{}}, {"fire-bank",{},{}}, {"fire-steel",{},{}}, {"fire-shell",{},{}}, {"fire-crater",{},{}}, {"fire-bomb",{},{}}, {"fire-bomb-after",{},{}}, {"fire-before",{},{}}, {"fire-room",{},{}}, {"fire-rooms",{},{}}, {"fire-vent",{},{}}, {"fire-collapse",{},{}}, {"fire-rubble",{},{}}, {"fire-char",{},{}}, {"fire-office",{},{}},
     {"town-hall", {}, {}, 74.f}, {"warehouse-inside", {}, {}, 74.f}, {"workshop", {}, {}, 74.f}, {"remote-barracks", {}, {}, 58.f}, {"bunks", {}, {}, 76.f}, {"news-studio", {}, {}, 74.f},
     {"auto-front",{}, {},42.f}, {"auto-tail",{}, {},42.f}, {"auto-classic",{}, {},42.f},

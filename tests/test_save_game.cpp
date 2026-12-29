@@ -220,6 +220,7 @@ TEST_CASE("world save: resume the roof impact and independent high-rise fires wi
     house.footprint=gen::footprintOf(house.model());
     const auto houseHit=glm::dvec3(origin.x+56.,31.,origin.y+60.);
     const auto hit=wall(1,-4);
+    std::size_t savedOpenings=0;
     fx::Particles fx;
     std::vector<fx::Source> out;
     {
@@ -246,6 +247,8 @@ TEST_CASE("world save: resume the roof impact and independent high-rise fires wi
         f.light(tower,c,wall(3,-4),true,4.f);
         f.light(house,c,houseHit,true);
         f.update(.7,hit,fx,out);
+        savedOpenings=f.state(c,42)->breaches.size();
+        CHECK(savedOpenings>3);
         CHECK(f.state(c,43)->stage==fire::Stage::Collapsed);
         save.tick(1.,102.);
     }
@@ -264,10 +267,10 @@ TEST_CASE("world save: resume the roof impact and independent high-rise fires wi
         CHECK(f.state(c,43)->stage==fire::Stage::Rubble);
         REQUIRE(f.state(c,42));
         const auto& state=*f.state(c,42);
-        REQUIRE(state.breaches.size()==3);
+        REQUIRE(state.breaches.size()==savedOpenings);
         CHECK(f.shatter(rooms,c));
         CHECK_FALSE(f.shatter(rooms,c));
-        CHECK(rooms.breaches.size()==3);
+        CHECK(rooms.breaches.size()==savedOpenings);
         f.update(51.,hit,fx,out);
         CHECK(state.stage==fire::Stage::Scorched);
         CHECK(state.burning());
@@ -275,7 +278,7 @@ TEST_CASE("world save: resume the roof impact and independent high-rise fires wi
         f.update(80.,hit,fx,out);
         CHECK_FALSE(state.burning());
         CHECK_FALSE(state.ruined());
-        CHECK(state.breaches.size()==3);
+        CHECK(state.breaches.size()>savedOpenings);
     }
 }
 

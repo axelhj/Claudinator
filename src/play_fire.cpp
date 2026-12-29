@@ -153,28 +153,18 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast,bool direct) {
             if (p.fuel || hit.y<p.footing-radius) return;
             const auto* old=fires_.state(c,p.seed);
             if (old && (old->ruined() || (!direct && !blast))) return;
-            const auto dx=glm::vec2(hit.x,hit.z)-p.centre;
-            const glm::vec2 q(glm::dot(dx,glm::vec2(p.forward.y,-p.forward.x)),glm::dot(dx,p.forward));
-            if (glm::distance(q,glm::clamp(q,p.footprint.min,p.footprint.max))>radius+1.f) return;
-            // Boxes include annexes and stepped tower setbacks. Check height too.
-            for (const auto& box:gen::buildingBoxes(p)) {
-                const auto d=hit-box.centre;
-                const auto f=box.forward;
-                const glm::vec3 local(d.x*f.y-d.z*f.x,d.y,d.x*f.x+d.z*f.y);
-                const auto outside=local-glm::clamp(local,-box.half,box.half);
-                if (glm::length(outside)>radius) continue;
-                const glm::dvec3 excess(f.y*outside.x+f.x*outside.z,outside.y,
-                                        f.y*outside.z-f.x*outside.x);
-                fires_.light(p,c,point-excess,blast,radius*1.65f);
-                break;
-            }
+            // Direct incendiary bursts ignite small buildings from the
+            // outside. Both types of missile can break a steel facade.
+            const auto payload=!blast ? fire::Payload::Standard :
+                               direct ? fire::Payload::Napalm : fire::Payload::Missile;
+            fires_.impact(p,c,{point.x,point.z},radius,blast,radius,point.y,payload);
         };
         if (it!=cells_.end() && it->second.loaded) {
             for (auto& p:it->second.buildings) test(p);
         } else if (blast && plan_.bounds().contains(c)) {
             // Missiles can outrun the physics ring.
             const auto q=glm::dvec2(hit.x,hit.z);
-            if (glm::distance(q,glm::clamp(q,glm::dvec2(0.),glm::dvec2(grid::kCellSize)))<=radius+48.)
+            if (glm::distance(q,glm::clamp(q,glm::dvec2(0.),glm::dvec2(grid::kCellSize)))<=radius+weapons::AirBuildings::margin)
                 for (auto& p:gen::planCell(plan_,c)) test(p);
         }
     }
@@ -211,11 +201,11 @@ void Play::bombBurst(glm::dvec3 at,glm::vec3 direction,JPH::BodyID direct) {
 void Play::incendiaryBurst(glm::dvec3 at) {
     const glm::dvec2 centre(at.x,at.z);
     const auto& land=plan_.island();
-    // Disperse burning fuel, never invoke direct demolition. Retain the
-    // impact at the actual height of an upper-storey or canopy strike.
-    if (at.y<land.ground(centre)+3.) battleImpact(centre,true,false,false);
-    igniteNear(at,6.f,false,true);
+    igniteNear(at,6.f,true,true);
     blastWave(at);
+    // Fuel striking the upper facade stays up there. Do not start
+    // another independent incendiary attack on the pavement below.
+    if (at.y>=land.ground(centre)+3.) return;
     for (int i=0;i<11;++i) {
         const auto p=centre+std::sqrt(i*9.)*glm::dvec2(std::cos(i*2.4),std::sin(i*2.4));
         const double h=land.ground(p);
@@ -240,8 +230,8 @@ std::vector<smoke::Source> Play::smokeSources() const {
         if (!b.view.burning()) continue;
         const float growth=float(glm::smoothstep(0.,60.,now-b.start));
         const float peak=b.view.house ? (b.view.floors>=3 ? 3.f : 2.f) : 1.65f;
-        smoke.push_back({b.world(b.view.hit),glm::mix(.42f,peak,growth),float(now-b.start),
-                         1.f,std::max(0.f,b.view.hit.y)});
+        smoke.push_back({b.world(b.view.hit),glm::mix(.42f,peak,growth),float(std::max(0.,now-b.start)),
+                         1.f,b.view.steel ? 0.f : std::max(0.f,b.view.hit.y)});
     }
     for (const auto& e:fires_.embers()) {
         const double age=now-e.start;

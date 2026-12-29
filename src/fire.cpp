@@ -1,4 +1,5 @@
 #include "fire.hpp"
+#include "tree_fire.hpp"
 #include "gen/colliders.hpp"
 #include "gen/showroom.hpp"
 #include "gen/forecourt.hpp"
@@ -132,23 +133,6 @@ bool Building::advance(double now) {
     else if (age>=15.) view.radius=6.5f;
     return previous!=view.stage;
 }
-void Building::sources(std::vector<fx::Source>& out,double now) const {
-    if (!view.burning()) return;
-    const bool open=view.stage==Stage::Vented;
-    if (view.house && out.size()<26) out.push_back({world(view.hit),{},.64f,.95f});
-    unsigned n=0;
-    for (const auto& pane:vents) {
-        if (n>=(slot ? 2u : 6u) || out.size()>=26) break;
-        if (!view.affected(pane.centre)) continue;
-        const auto dir=rotate(front,pane.normal);
-        const float intensity=.9f+.1f*std::sin(float(now)*3.f+pane.distance);
-        out.push_back({world(pane.centre+pane.normal*(open ? .32f : -.58f)),
-                       dir*(open ? 2.8f : 0.f),open ? 1.f : 0.f,open ? intensity : .29f});
-        ++n;
-    }
-    if (!n && !view.house && open && out.size()<26) out.push_back({world(view.hit),{},.85f,.9f});
-}
-
 glm::dvec3 Tree::at() const { return offset(cell)+glm::dvec3(trunk.base); }
 
 const Cell* Scene::changes(grid::CellCoord c) const {
@@ -254,32 +238,21 @@ void Scene::light(const Tree& t) {
 void Scene::heat(glm::dvec3 at,double r) { flame(at,at,r); }
 
 void Scene::flame(glm::dvec3 start,glm::dvec3 end,double reach) {
-    const auto ray=end-start;
-    const auto flat=glm::dvec2(ray.x,ray.z);
-    const double len=std::max(1e-10,glm::dot(flat,flat));
-    nearby((start+end)*.5,glm::length(ray)*.5+reach,[&](auto c){
+    const TreeFlame stream{end-start,reach,glm::distance(start,end)};
+    nearby((start+end)*.5,stream.length*.5+stream.width(stream.length),[&](auto c){
         const auto it=groves_.find(grid::key(c));
         if (it==groves_.end()) return;
-        for (auto& trunk:it->second.roots) {
-            Tree t{c,trunk};
-            const auto base=t.at();
-            const auto delta=base-start;
-            const double closest=glm::dot(glm::dvec2(delta.x,delta.z),flat)/len;
-            const auto touches=[&](double low,double high,double radius) {
-                double from=0.,to=1.;
-                if (std::abs(ray.y)<1e-9) {
-                    if (-delta.y<low-reach || -delta.y>high+reach) return false;
-                } else {
-                    const double a=(delta.y+low-reach)/ray.y,b=(delta.y+high+reach)/ray.y;
-                    from=std::max(0.,std::min(a,b));
-                    to=std::min(1.,std::max(a,b));
-                    if (from>to) return false;
-                }
-                const auto d=delta-ray*std::clamp(closest,from,to);
-                return d.x*d.x+d.z*d.z<=(reach+radius)*(reach+radius);
-            };
-            if (touches(0.,trunk.height,trunk.radius) ||
-                touches(.84*trunk.height,trunk.tip(),trunk.crown>0.f ? trunk.crown : 4.*trunk.radius)) light(t);
+        for (const auto& trunk:it->second.roots) {
+            const Tree t{c,trunk};
+            const auto hit=stream.contact(start-t.at(),trunk);
+            if (!hit) continue;
+            light(t);
+            if (!stream.jet()) continue;
+            for (auto& e:embers_) if (e.tree.cell==c && e.tree.trunk.base==trunk.base) {
+                e.contact=*hit;
+                e.lastJet=now_;
+                break;
+            }
         }
     });
 }
@@ -319,15 +292,15 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
     now_+=dt;
     for (auto& b:buildings_) {
         if (b.slot && state(b.cell,b.view.seed)->ruined()) { b.view.stage=Stage::Rubble; continue; }
-        const bool visible=glm::distance(focus,b.world(b.view.hit))<420.;
-        if (std::exchange(b.burst,false) && visible && !b.view.industrial) {
-            bool first=true;
-            for (const auto& pane:b.vents) if (b.view.breaches.front().covers(pane.centre)) {
-                particles.cladding(b.world(pane.centre),rotate(b.front,pane.normal),first);
-                first=false;
-            }
-        }
-        if (b.advance(now_)) {
+        const auto distance=glm::distance(focus,b.world(b.view.hit));
+        const bool visible=distance<420.;
+        if (std::exchange(b.burst,false) && distance<900. && !b.view.breaches.empty())
+            b.fragments(particles,b.view.breaches.front());
+        if (b.view.steel && !b.view.industrial && b.view.floors>1)
+            erode(b,dt,distance<900. ? &particles : nullptr);
+        const bool inside=b.view.house && b.view.radius==0.f && now_>=b.start;
+        if (inside) b.view.radius=2.8f;
+        if (b.advance(now_) || inside) {
             if (b.view.ruined() && b.bottleDelay) {
                 bottleBlasts_.push_back(b.world(b.bottle));
                 b.bottleDelay=0.;
@@ -350,6 +323,12 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         if (glm::distance(focus,b.world(b.view.hit))<420.) b.sources(out,now_);
     }
     std::erase_if(buildings_,[](auto& b){ return !b.view.burning() && (!b.view.ruined() || b.view.stage==Stage::Rubble); });
+    // Keep a small allowance for fresh jet contacts even in a forest
+    // already filling the particle budget. The main burn climbs from the
+    // roots, which can be several storeys below the struck branch.
+    int contacts=0;
+    for (auto it=embers_.rbegin();it!=embers_.rend() && contacts<3;++it)
+        if (it->jetSource(now_,focus,out)) ++contacts;
     const auto count=embers_.size();
     for (std::size_t i=0;i<embers_.size();++i) {
         const auto e=embers_[i]; // Spread may grow the vector.
