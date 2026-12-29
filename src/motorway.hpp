@@ -7,6 +7,27 @@
 
 namespace town {
 
+// An airport road cutting across the last few metres of a highway can
+// cross its feeder too. Use the existing junction instead of three pins
+// inside one patch of pavement. Keep both ends of the airport route.
+template<class Clear>
+void alignMotorwayJunction(const Road& road, std::vector<glm::dvec2>& path, const Clear& clear) {
+    if (road.kind != RoadKind::Highway || road.pts.size() < 2) return;
+    const double reach = road.width * .5;
+    for (bool start : {true, false}) {
+        const auto node = start ? road.pts.front() : road.pts.back();
+        const auto next = start ? road.pts[1] : road.pts[road.pts.size() - 2];
+        for (std::size_t k = 1; k < path.size(); ++k) {
+            const auto a = path[k - 1], b = path[k];
+            const auto x = segmentCross(node, next, a, b);
+            if (!x || x->x * glm::distance(node, next) > reach) continue;
+            if (std::min(glm::distance(node, a), glm::distance(node, b)) < 3. * reach) continue;
+            if (clear(a, node, b)) path.insert(path.begin() + std::ptrdiff_t(k), node);
+            break;
+        }
+    }
+}
+
 // Keep the full lateral width even when a short approach cannot fit a
 // mitre. The two clipped sections leave a sector for the outside bend.
 inline double clippedMitre(double turn, double width, double length) {

@@ -42,8 +42,12 @@ struct Strip {
             // without projecting one stripe across the opposite carriageway.
             const double start = mitre[0] * s > 0. ? inner[0] : mitre[0];
             const double end = mitre[1] * s < 0. ? inner[1] : mitre[1];
-            const double f = (t - trimStart) / (len - trimStart - trimEnd);
-            t += glm::mix(start, end, f) * s;
+            // Keep each mouth perpendicular and recover the original
+            // section before the strip can cross a cell boundary.
+            double shift = glm::mix(start, end, t / len);
+            if (trimStart > 0.) shift *= std::clamp((t - trimStart) / kRoadPiece, 0., 1.);
+            if (trimEnd > 0.) shift *= std::clamp((len - trimEnd - t) / kRoadPiece, 0., 1.);
+            t += shift * s;
         } else if (t <= 1e-9) t += mitre[0] * s;
         else if (t >= len - 1e-9) t += mitre[1] * s;
         return o + a * t + b() * s;
@@ -185,19 +189,22 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
         k = end;
     }
 }
-void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
+void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i, glm::dvec2 trim) {
     const glm::dvec2 p = r.pts[i], q = r.pts[i + 1];
     const double hw = r.width * 0.5, sw = r.sidewalk, len = glm::length(q - p);
     const double m0 = halfTurn(r, i), m1 = -halfTurn(r, i + 1);
     const bool in0 = i > 0, in1 = i + 2 < r.pts.size();                                     
     const glm::dvec2 a = (q - p) / len;
     for (const double s : {-1.0, 1.0}) {
-        double last = 0.;
+        double last = trim.x;
         const auto fill = [&](double stop) {
             for (double t=last; t<stop-1e-5; t+=kRoadPiece)
                 fillWalk(c,near,r,p+a*t,a,s,std::min(stop-t,kRoadPiece));
         };
-        for (const auto [t0, t1] : sidewalkRuns(near, r, i, s)) {
+        for (auto [t0, t1] : sidewalkRuns(near, r, i, s)) {
+            t0 = std::max(t0, trim.x);
+            t1 = std::min(t1, len - trim.y);
+            if (t0 >= t1) continue;
             fill(t0);
             last = t1;
             const std::vector<double> offs = s < 0 ? std::vector<double>{-hw - sw, -hw}
@@ -209,7 +216,7 @@ void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
             if (t1 == len && in1) w.mitre[1] = m1, w.joined[1] = true;
             emitStrip(c, w);
         }
-        fill(len);
+        fill(len - trim.y);
     }
 }
 void bulbWalk(Ctx& c, const town::Road& r) {
@@ -229,7 +236,7 @@ void bulbWalk(Ctx& c, const town::Road& r) {
         emitStrip(c, w);
     }
 }
-void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim) {
+void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vector<TerminalJunction>& terminals) {
     const double hw = r.width * 0.5;
     const double lift = liftOf(r.kind) + town::kLayerLift * r.layer;
     const double reach = r.halfCorridor() + 12.0;
@@ -260,7 +267,8 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim)
     double at = 0.0;                         
     for (std::size_t i = 0; i < r.pts.size(); ++i) {
         const glm::dvec2 p = r.pts[i];
-        const bool trimmed = (i == 0 && trim.x > 0.0) || (i + 1 == r.pts.size() && trim.y > 0.0);
+        const auto cuts = terminalTrim(terminals, r, p);
+        const bool trimmed = cuts.x > 0. || cuts.y > 0.;
         if (!trimmed && c.owns(p)) {
             const auto* deck = near.deckOf(&r, at, at);
             if (!i || i + 1 == r.pts.size()) {
@@ -280,14 +288,8 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim)
         const double len = glm::length(q - p);
         if (len <= 1e-9) continue;
         const bool highway = r.kind == RoadKind::Highway;                                
-        Strip road{p, (q - p) / len, len, pavementOffsets(r),
-                   highway ? std::vector<Band>{Band::Road, Band::Road, Band::Road} : std::vector<Band>{Band::Road, Band::Road}, lift};
-        if (!highway && !r.grade && c.surface && c.surface->nearby(town::closestOnSegment(c.origin + grid::kCellSize * .5, p, q), len + 24.)) {
-            const int bands = int(std::ceil(hw / 2.));
-            road.offsets.clear();
-            for (int j = -bands; j <= bands; ++j) road.offsets.push_back(hw * j / bands);
-            road.bands.assign(2 * bands, Band::Road);
-        }
+        Strip road{p, (q - p) / len, len, pavementOffsets(c, r, p, q), {}, lift};
+        road.bands.assign(road.offsets.size() - 1, Band::Road);
         road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};                                 
         road.deck = near.deckOf(&r, segStart + 1e-6, at - 1e-6), road.s = segStart;
@@ -297,12 +299,12 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim)
             road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};
             if (r.sidewalk <= 0.) road.inner = {halfTurn(r, i, true), -halfTurn(r, i + 1, true)};
         }
-        if (i == 0) road.trimStart = trim.x;
-        if (i + 2 == r.pts.size()) road.trimEnd = trim.y;
+        road.trimStart = cuts.x;
+        road.trimEnd = terminalTrim(terminals, r, q).y;
         if (r.grade) road.graded = &r;
         if (!joins.empty()) road.joins = &joins;
         emitStrip(c, road, lines);
-        if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i);
+        if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i, {road.trimStart, road.trimEnd});
     }
     if (near.hasBulb(&r) && c.owns(r.pts.back())) {
         const bool walk = r.sidewalk > 0.0 && c.lod < 2;
@@ -339,7 +341,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     const auto terminals = terminalJunctions(c, near);
     for (const town::Road* r : near.roads) {
         c.lod = r->highwayRoute() ? 0 : lod;
-        addPolyline(c, near, *r, terminalTrim(terminals, r));
+        addPolyline(c, near, *r, terminals);
     }
     c.lod = lod;
     for (const auto& junction : terminals) addTerminalPavement(c, near, junction);

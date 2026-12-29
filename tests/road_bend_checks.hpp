@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/road_bend.hpp"
+#include "route.hpp"
 #include "gen/signs.hpp"
 #include "road_mesh_samples.hpp"
 
@@ -10,6 +11,121 @@
 namespace road_mesh_test {
 
 inline void checkRoadBends() {
+    SUBCASE("motorway: snapped town approaches clear the entire reversal on either bank") {
+        terrain::Island land(42);
+        land.setGroundProfile([](std::uint64_t, glm::dvec2) { return 40.; });
+        // Seed 50 relative to the collector. The old route crossed this
+        // channel twice on overlapping decks before leaving town.
+        land.setWatershed(terrain::Watershed({{1, {{-80., 80.}, 36., 7.}, {{60., -180.}, 35., 7.}}}));
+        using P = glm::dvec2;
+        const std::vector<P> route{{0., 0.}, {-124., -87.}, {-78., -85.}, {-35., -71.},
+                                   {102., -2.}, {122., 6.}, {141., 9.}, {160., 8.}, {220., 0.}};
+        for (bool reverse : {false, true}) {
+            auto path = route;
+            if (reverse) std::reverse(path.begin(), path.end());
+            // Only the final shortcut is permitted.
+            town::fitMotorwayEnds(path, land, town::kHighwayWidth, [](P a, P b) { return a.x >= 0. && b.x >= 0.; });
+            if (reverse) std::reverse(path.begin(), path.end());
+            REQUIRE(path.size() >= 3);
+            CHECK(path.front() == route.front());
+            CHECK(path.back() == route.back());
+            for (std::size_t k = 1; k < path.size(); ++k) {
+                CHECK(path[k].x > path[k - 1].x);
+                CHECK_FALSE(land.nearRiver(path[k], town::kHighwayWidth * .5));
+                if (k + 1 == path.size()) break;
+                const auto a = glm::normalize(path[k] - path[k - 1]), b = glm::normalize(path[k + 1] - path[k]);
+                CHECK(glm::dot(a, b) > .94);
+            }
+            town::RoadNet net;
+            net.roads.push_back({town::RoadKind::Highway, town::kHighwayWidth, 0., -1, false, path});
+            town::addRiverBridges(net, land);
+            CHECK(net.viaducts.empty());
+        }
+        auto blocked = route;
+        town::fitMotorwayEnds(blocked, land, town::kHighwayWidth, [](P, P) { return false; });
+        CHECK(blocked == route);
+    }
+
+    SUBCASE("motorway: a diagonal airport approach shares the terminal junction") {
+        using P = glm::dvec2;
+        for (bool reverse : {false, true}) {
+            town::Road highway{town::RoadKind::Highway, town::kHighwayWidth, 0., -1, false,
+                               {{0., 0.}, {96., -2.}}};
+            if (reverse) std::reverse(highway.pts.begin(), highway.pts.end());
+            const std::vector<P> access{{-76., 116.}, {1999., -2737.}};
+            auto path = access;
+            town::alignMotorwayJunction(highway, path, [](P, P, P) { return false; });
+            CHECK(path == access);
+            const auto open = [](P, P, P) { return true; };
+            town::alignMotorwayJunction(highway, path, open);
+            town::alignMotorwayJunction(highway, path, open);
+            REQUIRE(path.size() == 3);
+            CHECK(path.front() == access.front());
+            CHECK(path[1] == P(0.));
+            CHECK(path.back() == access.back());
+            town::RoadNet net;
+            net.roads = {highway, {town::RoadKind::Collector, 12., 3., 0, false, {{0., 0.}, {5., 15.}}},
+                         {town::RoadKind::Arterial, 8., 0., -1, false, path}};
+            town::nodeCrossings(net, false);
+            CHECK(net.roads[0].pts == highway.pts);
+            CHECK(net.roads[1].pts.size() == 2);
+            CHECK(net.roads[2].pts == path);
+            std::vector<P> middle{{55., 100.}, {55., -100.}};
+            town::alignMotorwayJunction(highway, middle, open);
+            CHECK(middle.size() == 2);
+        }
+    }
+
+    SUBCASE("motorway: one continuous surface joins a crossroad and a short city block") {
+        using namespace gen::roadparts;
+        terrain::Island land(42);
+        land.setGroundProfile([](std::uint64_t, glm::dvec2 q) { return 40. + .05*(q.y - 128.); });
+        town::RoadNet net;
+        const glm::dvec2 p(128, 128);
+        net.roads = {
+            {town::RoadKind::Highway, 24., 0., -1, false, {p, {224., 126.}}},
+            {town::RoadKind::Collector, 12., 3., 0, false, {p, {133.30, 143.10}, {138.66, 158.17}}},
+            {town::RoadKind::Arterial, 8., 0., -1, false, {{52., 244.}, p, {228., -10.}}}
+        };
+        town::gradeRoads(net, land);
+        std::vector<Vertex> mesh;
+        Ctx c{land, {0, 0}, {}, 0, MeshBuilder(mesh)};
+        Near near;
+        near.net = &net;
+        for (const auto& road : net.roads) near.roads.push_back(&road);
+        const auto joins = terminalJunctions(c, near);
+        REQUIRE(joins.size() == 1);
+        CHECK(joins[0].arms.size() == 4);
+        const auto cross = terminalTrim(joins, net.roads[2], p);
+        CHECK(cross.x > 12.);
+        CHECK(cross.y > 4.);
+        CHECK(terminalTrim(joins, net.roads[1], p).x > 12.);
+        addTerminalPavement(c, near, joins.front());
+        float minUp = 1.f;
+        glm::vec3 centreNormal{};
+        for (std::size_t i = 0; i < mesh.size(); i += 3) {
+            if (mesh[i].material != unsigned(Material::Asphalt)) continue;
+            const auto v = mesh[i].pos;
+            const auto n = glm::normalize(glm::cross(mesh[i + 1].pos - v, mesh[i + 2].pos - v));
+            minUp = std::min(minUp, n.y);
+            if (centreNormal.y == 0.f) centreNormal = mesh[i].normal;
+            CHECK(centreNormal == mesh[i].normal);
+        }
+        CHECK(minUp > .96f);
+        for (const auto& arm : joins.front().arms) {
+            for (double side : {-1., 1.}) {
+                const auto edge = p + arm.along*arm.cut + arm.left()*(arm.road->width*.5*side);
+                CHECK(std::any_of(mesh.begin(), mesh.end(), [&](const auto& v) {
+                    return v.material == unsigned(Material::Asphalt) &&
+                           glm::distance(edge, glm::dvec2(v.pos.x, v.pos.z)) < 1e-4;
+                }));
+            }
+        }
+        // Never trim a second junction into an already short segment.
+        net.roads[1].pts[1] = p + glm::dvec2(4.,12.);
+        CHECK(terminalJunctions(c, near).empty());
+    }
+
     SUBCASE("road meshes: clipped outside bends have asphalt and continuous earth down to grade") {
         using namespace gen::roadparts;
         // Force a high fill and inspect both handednesses and a very short link.

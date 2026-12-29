@@ -116,10 +116,18 @@ inline double stripHeight(const Ctx& c, const town::Road* graded, const town::Vi
     return (joins ? junctionHeight(*joins, s, p, base, c) : base) + c.lodLift();
 }
 
-inline std::vector<double> pavementOffsets(const town::Road& r) {
+// The junction and incoming strip must sample the same cross-section,
+// including the finer street mesh used next to a graded road.
+inline std::vector<double> pavementOffsets(const Ctx& c, const town::Road& r, glm::dvec2 p, glm::dvec2 q) {
     const double half = r.width * 0.5;
-    return r.kind == RoadKind::Highway ? std::vector<double>{-half, -1.5, 1.5, half}
-                                       : std::vector<double>{-half, 0.0, half};
+    if (r.kind == RoadKind::Highway) return {-half, -1.5, 1.5, half};
+    if (r.grade || !c.surface || !c.surface->nearby(
+            town::closestOnSegment(c.origin + grid::kCellSize * .5, p, q), glm::distance(p, q) + 24.))
+        return {-half, 0., half};
+    const int bands = int(std::ceil(half / 2.));
+    std::vector<double> offsets;
+    for (int j = -bands; j <= bands; ++j) offsets.push_back(half * j / bands);
+    return offsets;
 }
 
 template<class Blocked, class Emit>
@@ -183,7 +191,7 @@ struct TerminalArm {
     const town::Road* road;
     glm::dvec2 along;
     double length, angle;
-    bool first;
+    bool forward;
     double cut = 0.0;
 
     glm::dvec2 left() const { return {-along.y, along.x}; }
@@ -203,13 +211,21 @@ inline bool findTerminalMouths(const Ctx& c, const Near& near, TerminalJunction&
         if (r->pts.size() < 2) continue;
         const auto vertex = std::find(r->pts.begin(), r->pts.end(), node);
         if (vertex == r->pts.end()) continue;
-        const bool first = vertex == r->pts.begin();
-        if ((!first && vertex != r->pts.end() - 1) || r->dirt || near.hasBulb(r)) return false;
-        const glm::dvec2 axis = (first ? vertex[1] : vertex[-1]) - node;
-        const double len = glm::length(axis);
-        if (len <= kRoadPiece) return false;
-        const auto d = axis / len;
-        arms.push_back({r, d, len, std::atan2(d.y, d.x), first});
+        if (r->dirt || near.hasBulb(r)) return false;
+        // A road passing through the node has two mouths. Trim both
+        // strips so their shared bend cannot cut across the junction.
+        const bool through = vertex != r->pts.begin() && vertex != r->pts.end() - 1;
+        if (through && (r->kind == RoadKind::Highway || r->sidewalk > 0.)) return false;
+        if (through && std::abs(halfTurn(*r, std::size_t(vertex - r->pts.begin()), true))*r->width > kRoadPiece)
+            return false;
+        for (const bool forward : {false, true}) {
+            if (forward ? vertex == r->pts.end() - 1 : vertex == r->pts.begin()) continue;
+            const auto axis = vertex[forward ? 1 : -1] - node;
+            const double len = glm::length(axis);
+            if (len <= kRoadPiece) return false;
+            const auto d = axis / len;
+            arms.push_back({r, d, len, std::atan2(d.y, d.x), forward});
+        }
     }
     if (arms.size() < 3) return false;
     std::sort(arms.begin(), arms.end(), [](const auto& a, const auto& b) { return a.angle < b.angle; });
@@ -238,10 +254,15 @@ inline bool findTerminalMouths(const Ctx& c, const Near& near, TerminalJunction&
         junction.corners.emplace_back(corner, corner);
     }
     for (TerminalArm& a : arms) {
-        a.cut += 1.0;
-        if (a.cut > kMaxTerminalTrim || 2.0 * a.cut >= a.length) return false;
+        // Give the crown room to meet the outer shoulder on a slope.
+        // A one-metre leftover triangle at a skew approach can be almost vertical.
+        a.cut += a.road->sidewalk > 0. ? 1. : 4.;
+        // A short urban block can end just outside the intersection.
+        // Leave the half-segment limit in place for mitred countryside roads.
+        const double room = a.road->sidewalk > 0. && a.road->pts.size() > 2 ? a.length - .25 : .5 * a.length;
+        if (a.cut > kMaxTerminalTrim || a.cut >= room) return false;
         const double arc = town::arcLength(*a.road, node);
-        const double mouth = arc + (a.first ? a.cut : -a.cut);
+        const double mouth = arc + (a.forward ? a.cut : -a.cut);
         if (near.deckOf(a.road, std::min(arc, mouth), std::max(arc, mouth))) return false;
 
         for (const double sign : {-1.0, 1.0})
@@ -265,11 +286,13 @@ inline std::vector<TerminalJunction> terminalJunctions(const Ctx& c, const Near&
     return junctions;
 }
 
-inline glm::dvec2 terminalTrim(const std::vector<TerminalJunction>& junctions, const town::Road* road) {
+inline glm::dvec2 terminalTrim(const std::vector<TerminalJunction>& junctions, const town::Road& road, glm::dvec2 node) {
     glm::dvec2 trim(0.0);
-    for (const auto& junction : junctions)
+    for (const auto& junction : junctions) {
+        if (junction.node != node) continue;
         for (const TerminalArm& a : junction.arms)
-            if (a.road == road) trim[a.first ? 0 : 1] = a.cut;
+            if (a.road == &road) trim[a.forward ? 0 : 1] = a.cut;
+    }
     return trim;
 }
 
@@ -279,23 +302,26 @@ inline void addTerminalPavement(Ctx& c, const Near& near, const TerminalJunction
     std::vector<std::vector<std::pair<glm::dvec2, double>>> mouths;
     for (const TerminalArm& a : junction.arms) {
         auto arm = c;
-        if (a.road->kind == RoadKind::Highway) arm.lod = 0;
+        if (a.road->highwayRoute()) arm.lod = 0;
         const auto joins = junctionGrades(arm, near, *a.road);
-        const double arc = a.first ? a.cut : town::arcLength(*a.road, node) - a.cut;
+        const double arc = town::arcLength(*a.road, node) + (a.forward ? a.cut : -a.cut);
         const auto* deck = near.deckOf(a.road, arc, arc);
         const double lift = liftOf(a.road->kind) + town::kLayerLift * a.road->layer;
         auto& mouth = mouths.emplace_back();
-        for (const double offset : pavementOffsets(*a.road)) {
+        for (const double offset : pavementOffsets(arm, *a.road, node, node + a.along * a.length)) {
             const auto p = node + a.along * a.cut + a.left() * offset;
             const double height = stripHeight(arm, a.road->grade ? a.road : nullptr, deck, &joins, arc, p, lift);
             mouth.emplace_back(p, height);
         }
     }
+    std::vector<std::size_t> fan;
     const auto fill = [&](const auto& a, const auto& b) {
         const auto uv = [&](glm::dvec2 p) { return glm::vec2(p - node) + glm::vec2(kJunctionUv, 0.0f); };
         c.m.surface = kAsphalt;
+        const auto start = c.m.size();
         c.m.tri(c.local(node, level), c.local(b.first, b.second), c.local(a.first, a.second),
                 uv(node), uv(b.first), uv(a.first));
+        if (c.m.size() > start) fan.push_back(start);
     };
     for (std::size_t i = 0; i < mouths.size(); ++i) {
         const auto& mouth = mouths[i];
@@ -304,9 +330,15 @@ inline void addTerminalPavement(Ctx& c, const Near& near, const TerminalJunction
         const auto& a = junction.arms[i];
         const auto& b = junction.arms[next];
         const auto& [left, right] = junction.corners[i];
-        double leftY = glm::mix(level, mouth.back().second, glm::dot(left - node, a.along) / a.cut);
-        double rightY = glm::mix(level, mouths[next].front().second, glm::dot(right - node, b.along) / b.cut);
-        if (left == right) leftY = rightY = (leftY + rightY) * 0.5;
+        const double u = glm::dot(left - node, a.along), v = glm::dot(right - node, b.along);
+        double leftY = glm::mix(level, mouth.back().second, u / a.cut);
+        double rightY = glm::mix(level, mouths[next].front().second, v / b.cut);
+        if (left == right) {
+            // Share the height mismatch in proportion to triangle area so
+            // the two transverse gradients at this corner stay balanced.
+            const double areaA = (a.cut - u) * a.road->width, areaB = (b.cut - v) * b.road->width;
+            leftY = rightY = glm::mix(leftY, rightY, areaA / (areaA + areaB));
+        }
         const bool bank = a.road->sidewalk == 0.0 && b.road->sidewalk == 0.0;
         const auto side = [&](const auto& p, const auto& q) {
             if (p.first == q.first) return;
@@ -320,6 +352,22 @@ inline void addTerminalPavement(Ctx& c, const Near& near, const TerminalJunction
         side(mouth.back(), l);
         side(l, r);
         side(r, mouths[next].front());
+    }
+    // The junction is one continuous surface. Blend only the asphalt fan
+    // so small shoulder triangles don't leave dark wedges across it.
+    auto& vertices = c.m.vertices();
+    const auto weighted = [&](std::size_t i) {
+        const auto p = vertices[i].pos;
+        return glm::cross(vertices[i + 1].pos - p, vertices[i + 2].pos - p);
+    };
+    glm::vec3 sum(0.f);
+    for (auto i : fan) sum += weighted(i);
+    if (sum.y <= 1e-5f) return;
+    for (std::size_t k = 0; k < fan.size(); ++k) {
+        const auto i = fan[k], next = fan[(k + 1) % fan.size()];
+        vertices[i].normal = glm::normalize(sum);
+        const auto edge = weighted(i) + weighted(next);
+        if (edge.y > 1e-5f) vertices[i + 1].normal = vertices[next + 2].normal = glm::normalize(edge);
     }
 }
 

@@ -7,6 +7,7 @@
 
 #include "rng.hpp"
 #include "route.hpp"
+#include "motorway.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -329,6 +330,14 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
                     }
                 }
                 if (path.size() < 2 || !clear(path, slope)) continue;
+                for (std::size_t i = 0; i < net.roads.size(); ++i) {
+                    const auto& road = net.roads[i];
+                    if (road.kind != RoadKind::Highway || i == j.road) continue;
+                    if (std::any_of(net.viaducts.begin(), net.viaducts.end(), [i](const auto& v) { return v.road == i; })) continue;
+                    alignMotorwayJunction(road, path, [&](auto p, auto node, auto q) {
+                        return clear({p, node, q}, slope);
+                    });
+                }
                 if (!snapFirst && !snapLast) pts.insert(pts.begin() + std::ptrdiff_t(j.segment), at);
                 path.push_back(gate);
                 Road road{RoadKind::Arterial, kCountryWidth, 0.0, -1, false, std::move(path)};

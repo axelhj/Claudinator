@@ -200,14 +200,25 @@ void fitMotorwayEnds(std::vector<glm::dvec2>& path, const terrain::Island& islan
     const auto fit = [&] {
         if (path.size() < 4) return;
         const auto start = path[0];
-        if (glm::distance(start, path[2]) < glm::distance(start, path[1]) &&
-            allowed(start, path[2]) && clear(island, start, path[2])) path.erase(path.begin() + 1);
+        // A town street may reach past several samples of a rounded bend.
+        // Look through the entire reversal before picking the splice. An
+        // intermediate chord can cross a river even when the final one is dry.
+        std::size_t join = 1;
+        for (std::size_t i = 1; i + 2 < path.size(); ++i) {
+            const auto in = path[i] - start, out = path[i + 1] - path[i];
+            const double length = glm::length(in), next = glm::distance(start, path[i + 1]);
+            const bool backwards = glm::dot(in, out) < -.5 * length * glm::length(out);
+            if (next >= length && !backwards) break;
+            if (next > 2. * kRoutePitch && (i > 1 || next >= length)) break;
+            if (next > 5. && allowed(start, path[i + 1]) && clear(island, start, path[i + 1])) join = i + 1;
+        }
+        path.erase(path.begin() + 1, path.begin() + std::ptrdiff_t(join));
         const auto pivot = path[1];
         const auto a = pivot - start, b = path[2] - pivot;
         const double la = glm::length(a), lb = glm::length(b);
         if (std::min(la, lb) < 1e-6) return;
         const double angle = std::acos(std::clamp(glm::dot(a / la, b / lb), -1., 1.));
-        if (.5 * width * std::tan(.5 * angle) <= .45 * std::min(la, lb)) return;
+        if ((join == 1 || angle < .25) && .5 * width * std::tan(.5 * angle) <= .45 * std::min(la, lb)) return;
         std::size_t end = 2;
         while (end + 2 < path.size() && glm::distance(path[end], pivot) < 2. * width) {
             const auto next = path[end + 1] - pivot;
