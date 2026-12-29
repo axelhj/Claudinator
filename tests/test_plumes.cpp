@@ -96,8 +96,17 @@ TEST_CASE("plumes: async terrain queries apply real damage without replaying a d
     using Millis=std::chrono::duration<double,std::milli>;
     MESSAGE("blast preparation incl Play setup ",Millis(ready-begin).count(),
             " ms, scene application ",Millis(end-ready).count()," ms");
-    REQUIRE(play.fires().state({},target.seed));
-    CHECK(play.fires().state({},target.seed)->ruined());
+    const auto* damage=play.fires().state({},target.seed);
+    REQUIRE(damage);
+    // Seed 42 starts with a framed building. The prepared hit has to
+    // remove its cladding and ignite only the struck floor, even before
+    // collision for the district is loaded.
+    REQUIRE(damage->steel);
+    CHECK_FALSE(damage->ruined());
+    CHECK(damage->stage==fire::Stage::Vented);
+    REQUIRE(damage->breaches.size()==1);
+    CHECK(damage->breaches.front().covers(damage->hit));
+    CHECK(damage->extra.empty());
     CHECK(play.colliderCells()==0);
     CHECK(play.detonations().size()==1);
     CHECK(play.particles().empty());

@@ -18,6 +18,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdarg>
+#include <cstdio>
 #include <mutex>
 #include <utility>
 
@@ -26,9 +28,20 @@ namespace phys {
 namespace {
 
                                                                                               
+// Jolt's default debug trace trips a breakpoint even for recoverable
+// diagnostics such as a fallback partition of coincident triangles.
+void logPhysics(const char* format,...) {
+    std::va_list args;
+    va_start(args,format);
+    std::vfprintf(stderr,format,args);
+    va_end(args);
+    std::fputc('\n',stderr);
+}
+
 void registerJolt() {
     static std::once_flag once;
     std::call_once(once, [] {
+        JPH::Trace=logPhysics;
         JPH::RegisterDefaultAllocator();
         JPH::Factory::sInstance = new JPH::Factory();
         JPH::RegisterTypes();

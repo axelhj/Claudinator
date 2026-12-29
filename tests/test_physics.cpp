@@ -101,7 +101,13 @@ TEST_CASE("cell colliders: ground triangles and the primary box of each building
     for (std::size_t i = 0; i < placements.size(); ++i) {
         const gen::ColliderBox& b = c.boxes[i];
         CHECK(b.half.x > 0.5f);                                           
-        CHECK(b.half.z > 0.5f);
+        if (placements[i].fuel && !placements[i].services) {
+            // The walk-in kiosk's primary collider is its solid back
+            // wall. Extending it across the shop would block the counter.
+            CHECK(b.half.x == doctest::Approx(4.3f));
+            CHECK(b.half.z == doctest::Approx(.1f));
+            CHECK(b.centre.y+b.half.y == doctest::Approx(placements[i].base+3.83f));
+        } else CHECK(b.half.z > 0.5f);
         CHECK(b.centre.y - b.half.y == doctest::Approx(placements[i].footing));
         if (placements[i].dealership()) {
             CHECK(b.centre.y + b.half.y == doctest::Approx(placements[i].base));
