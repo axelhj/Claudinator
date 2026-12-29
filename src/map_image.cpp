@@ -86,7 +86,10 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             for (int x = std::max(0, int(std::floor(lo.x))); x <= std::min(size - 1, int(std::ceil(hi.x))); ++x) {
                 const glm::dvec2 q = a.local(mapWorld({x + 0.5, y + 0.5}, size));
                 const double slack = texel * 0.5;
-                if (std::abs(q.x) <= a.length * 0.5 && std::abs(q.y) <= a.width * 0.5 + slack) blend(x, y, glm::dvec3(0.3), 1.0);
+                const bool cross=a.widebodyAirport() && std::abs(q.x-hub::crossU)<=hub::halfWidth+slack &&
+                                 std::abs(q.y)<=hub::halfLength;
+                if (cross || (std::abs(q.x) <= a.length * 0.5 && std::abs(q.y) <= a.width * 0.5 + slack)) blend(x, y, glm::dvec3(0.3), 1.0);
+                else if (a.widebodyAirport() && hub::paved(q,0.)) blend(x,y,glm::dvec3(.62,.61,.58),.9);
                 else if (std::abs(q.x) <= a.apronHalf() && q.y > a.apronFrom() && q.y <= a.apronTo()) blend(x, y, glm::dvec3(0.8, 0.79, 0.75), 0.9);
             }
     }

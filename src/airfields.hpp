@@ -2,6 +2,7 @@
                                                                                         
 #pragma once
 
+#include "hub_layout.hpp"
 #include "neighbourhood.hpp"
 #include "terrain.hpp"
 #include "towns.hpp"
@@ -46,14 +47,22 @@ struct Airfield {
     double apronTo() const { return apronFrom() + apronDepth(); }
     glm::dvec2 gate() const { return at(kGateU, apronTo() - 6.0); }                          
     glm::dvec2 accessEnd() const { return at(kGateU + 220.0, apronTo() + 450.0); }
+    double padFront() const { return widebodyAirport() ? hub::front : -width*.5-kPadSide; }
     terrain::Pad pad() const;
+    terrain::Pad crossPad() const;
+    bool onCrossPad(glm::dvec2 q, double margin = 0.) const {
+        return widebodyAirport() && q.x>=hub::left-margin && q.x<=hub::right+margin &&
+               std::abs(q.y)<=hub::halfLength+kPadEnd+margin;
+    }
                                     
     bool covers(glm::dvec2 p, double margin = 0.0) const;
                                                               
     bool paved(glm::dvec2 p, double margin = 0.0) const {
         const glm::dvec2 q = local(p);
         return (std::abs(q.x) <= length * 0.5 + margin && std::abs(q.y) <= width * 0.5 + margin) ||
-               (std::abs(q.x) <= apronHalf() + margin && q.y >= apronFrom() - margin && q.y <= apronTo() + margin);
+               (std::abs(q.x) <= apronHalf() + margin && q.y >= apronFrom() - margin && q.y <= apronTo() + margin) ||
+               (widebodyAirport() && std::abs(q.x)<=length*.5+margin &&
+                std::abs(q.y)<=hub::halfLength+margin && hub::paved(q,margin));
     }
 };
 

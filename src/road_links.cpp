@@ -267,7 +267,8 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
         std::vector<Join> joins;
         const auto penalty = [&](glm::dvec2 p) {
             for (const Airfield& field : airfields)
-                if (field.covers(p, 32.0) && (&field != &a || field.local(p).y < a.apronFrom() + 15.0))
+                if (field.covers(p,32.) && (&field!=&a || field.local(p).y<a.apronFrom()+15. ||
+                    field.onCrossPad(field.local(p),32.)))
                     return 120.0;
             return 0.0;
         };

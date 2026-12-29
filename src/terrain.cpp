@@ -167,18 +167,19 @@ double Island::sampleGround(glm::dvec2 xz, bool roadCuts) const {
         if (h <= 0.0 || h >= kCoastalClearance) return h;
         return glm::mix(h, kCoastalClearance, glm::smoothstep(0.0, kWetFringe, h));
     };
+    // Crossing runways share one grade. Blend only outside both pads.
+    double level=0., blend=1.;
     for (const Pad& p : padsAt(xz)) {
+        if (blend<1. && level!=p.height) continue;
         const glm::dvec2 d = xz - p.centre;
-        const double reach = p.half.x + p.half.y + p.blend;
-        if (std::max(std::abs(d.x), std::abs(d.y)) >= reach) continue;
+        if (std::max(std::abs(d.x),std::abs(d.y))>=p.half.x+p.half.y+p.blend) continue;
         const glm::dvec2 out = glm::max(glm::abs(glm::dvec2(glm::dot(d, p.axis), d.x * p.axis.y - d.y * p.axis.x)) - p.half, 0.0);
-        if (out.x >= p.blend || out.y >= p.blend) continue;
-        const double t = glm::length(out);
-        if (t <= 0.0) return p.height;
-        if (t < p.blend) {
-            const double h = glm::mix(p.height, coastGround(), glm::smoothstep(0.0, p.blend, t));
-            return cut_.empty() ? h : cut_.apply(xz, h);
-        }
+        if (out==glm::dvec2(0)) return p.height;
+        if (p.blend>0.) level=p.height, blend=std::min(blend,glm::length(out)/p.blend);
+    }
+    if (blend<1.) {
+        const double y=glm::mix(level,coastGround(),glm::smoothstep(0.,1.,blend));
+        return cut_.empty() ? y : cut_.apply(xz,y);
     }
     const double h = glm::mix(plaza_, coastGround(), glm::smoothstep(kPadRadius, kPadRadius + kPadBlend, r));
     const double banks = watershed_.shapeGround(xz, h);
@@ -210,7 +211,6 @@ Island::Weighted Island::homeWeights(Shared& s) const {
     for (int i = 0; i < out.n; ++i) out.w[std::size_t(i)] /= total;
     return out;
 }
-                                       
 Island::Weighted Island::mainWeights(Shared& s) const {
     constexpr double kMainBlend = 1500.0;
     const glm::dvec2 p2 = s.xz / 12000.0;
@@ -246,7 +246,6 @@ double Island::landHeight(const Site& site, Shared& s) const {
         case Landscape::Plain:
             if (std::isnan(s.plain)) {
                 s.plain = 4.0 + 3.0 * noise::fbm(rng::hash(seed_, 10), xz / 1800.0, 3);
-                                                                 
                 const double away = glm::smoothstep(kPlainHillsFrom, kPlainHillsFrom + 2000.0, glm::length(xz));
                 if (away > 0.0) {
                     const double n = noise::fbm(rng::hash(seed_, 17), xz / 1300.0, 4);

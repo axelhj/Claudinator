@@ -157,11 +157,14 @@ public:
                 if (w > 3.0f) dl->AddCircleFilled(b, w * 0.5f, c);
             }
         for (const auto& field : airfields) {
-            const ImVec2 a = screen(field.at(-field.length * 0.5, 0.0));
-            const ImVec2 b = screen(field.at(field.length * 0.5, 0.0));
-            const float width = std::max(2.0f, float(field.width / mpp_));
-            dl->AddLine(a, b, IM_COL32(23, 27, 35, 255), width + 2.0f);
-            dl->AddLine(a, b, IM_COL32(183, 190, 197, 255), width);
+            const auto strip=[&](glm::dvec2 p,glm::dvec2 q,double metres) {
+                const float width=std::max(2.f,float(metres/mpp_));
+                dl->AddLine(screen(p),screen(q),IM_COL32(23,27,35,255),width+2.f);
+                dl->AddLine(screen(p),screen(q),IM_COL32(183,190,197,255),width);
+            };
+            if (field.widebodyAirport()) strip(field.at(town::hub::crossU,-town::hub::halfLength),
+                field.at(town::hub::crossU,town::hub::halfLength),2.*town::hub::halfWidth);
+            strip(field.at(-field.length*.5,0.),field.at(field.length*.5,0.),field.width);
         }
         if (mpp_ >= 28.0)
             for (const auto& place : plan_.towns()) {

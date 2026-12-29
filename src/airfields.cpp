@@ -13,14 +13,19 @@
 namespace town {
 
 terrain::Pad Airfield::pad() const {
-    const double v0 = -width * 0.5 - kPadSide, v1 = apronTo() + kPadBack;
+    const double v0 = padFront(), v1 = apronTo() + kPadBack;
     return {at(0.0, (v0 + v1) * 0.5), along, {length * 0.5 + kPadEnd, (v1 - v0) * 0.5}, height, 80.0};
+}
+
+terrain::Pad Airfield::crossPad() const {
+    return {at((hub::left+hub::right)*.5,0.), side,
+            {hub::halfLength+kPadEnd,(hub::right-hub::left)*.5}, height, 80.};
 }
 
 bool Airfield::covers(glm::dvec2 p, double margin) const {
     const glm::dvec2 q = local(p);
-    return std::abs(q.x) <= length * 0.5 + kPadEnd + margin && q.y >= -width * 0.5 - kPadSide - margin &&
-           q.y <= apronTo() + kPadBack + margin;
+    return (std::abs(q.x) <= length * 0.5 + kPadEnd + margin && q.y >= padFront() - margin &&
+            q.y <= apronTo() + kPadBack + margin) || onCrossPad(q,margin);
 }
 
 namespace {
@@ -58,9 +63,22 @@ template <typename F>
 bool eachSample(const Airfield& a, F&& f) {
     const double half = a.length * 0.5 + kPadEnd;
     const int n = int(std::ceil(2.0 * half / 100.0));
-    for (const double v : {-a.width * 0.5 - kPadSide, 0.0, (a.apronFrom() + a.apronTo()) * 0.5, a.apronTo() + kPadBack})
+    for (const double v : {a.padFront(), 0.0, (a.apronFrom() + a.apronTo()) * 0.5, a.apronTo() + kPadBack})
         for (int i = 0; i <= n; ++i)
             if (!f(a.at(-half + 2.0 * half * i / n, v), v)) return false;
+    if (a.widebodyAirport()) {
+        // Sample both the taxiway and the runway reserves, including the
+        // four approaches, before committing to this heading and elevation.
+        for (int i=0;i<=n;++i)
+            if (!f(a.at(-half+2.*half*i/n,hub::taxiV*.65),hub::taxiV*.65)) return false;
+        const double end=hub::halfLength+kPadEnd;
+        const int steps=int(std::ceil(end/50.));
+        for (double u : {hub::left,hub::crossU,hub::crossU+85.,hub::taxiU,hub::right})
+            for (int i=0;i<=steps;++i) {
+                const double v=-end+2.*end*i/steps;
+                if (!f(a.at(u,v),v)) return false;
+            }
+    }
     return true;
 }
 
@@ -151,6 +169,7 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
         }
         if (best.height <= 0.0) return;
         island.level(best.pad());
+        if (best.widebodyAirport()) island.level(best.crossPad());
         out.push_back(best);
     };
     place(false, 0, kStripFrom, kStripTo);
