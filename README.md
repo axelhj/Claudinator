@@ -293,8 +293,8 @@ café bike through five. The red sport variants and supersport have six.
 All shift automatically.
 
 The bars, fork and front mudguard follow the front wheel. The suspension settles over small bumps.
-Use the **arrow keys** to lean left, right, forward or back. At a crest, **Up** tips the nose down
-and **Down** tips it up. Once airborne, shifting your weight changes only the rider’s pose.
+Use the **arrow keys** to lean in any direction. In first person the camera follows your head and stays level unless you look around.
+At a crest, **Up** tips the nose down and **Down** tips it up. Once airborne, leaning only changes your pose.
 At walking speed the bars turn a long way with little lean. Banking builds
 from about 17 km/h and reaches its full range by 30 km/h. Tap **A** or **D**
 for up to 150 ms to make a small correction. Hold to build up to about 1 g
@@ -317,7 +317,7 @@ about 45 degrees tips the bike over. The rider separates as the bike
 rolls. The fallen bike slides for up to about 30 metres on the ground.
 Once it settles, press **F** nearby to lift it and ride again.
 
-For a wheelie, start upright on level ground at up to **250 km/h** on the
+For a wheelie, start upright at up to **250 km/h** on the
 supersport or **100 km/h** on the other bikes, including the red café.
 The starting limit scales with peak power per kilogram. You can keep a
 wheelie going past that speed. If you try above the limit, release **Down**

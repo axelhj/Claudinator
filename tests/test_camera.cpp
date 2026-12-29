@@ -163,11 +163,13 @@ TEST_CASE("vehicle cameras: first person at the given eye (a cockpit, a cab), tu
 
 TEST_CASE("both motorcycle grips stay in view and show the lean against a level horizon") {
     for (auto model : {gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike})
-    for (float lean : {-.81f,-.785f,0.f,.785f,.81f})
+    for (float grade : {-.06f,0.f,.06f})
+    for (float lean : {-.81f,-.785f,-.5f,-.25f,0.f,.25f,.5f,.785f,.81f})
     for (auto shift:{glm::vec2{0,0},glm::vec2{0,1},glm::vec2{0,-1},glm::vec2{-1,0},glm::vec2{1,0},
-                    glm::vec2{-.707f,.707f},glm::vec2{.707f,.707f}}) {
-        CAPTURE(model); CAPTURE(lean); CAPTURE(shift.x); CAPTURE(shift.y);
-        const auto body = glm::rotate(glm::mat4(1), lean, glm::vec3(0,0,1));
+                    glm::vec2{-.707f,.707f},glm::vec2{.707f,.707f},glm::vec2{-.707f,-.707f},glm::vec2{.707f,-.707f}}) {
+        CAPTURE(model); CAPTURE(grade); CAPTURE(lean); CAPTURE(shift.x); CAPTURE(shift.y);
+        const auto road=glm::rotate(glm::mat4(1),grade,glm::vec3(1,0,0));
+        const auto body = glm::rotate(road, lean, glm::vec3(0,0,1));
         CarCamera cam;
         cam.select(CarCamera::View::FirstPerson);
         cam.update(body,gen::carHalfExtents(model),{},{},.016f,{},gen::carEye(model),true,gen::bike::viewShift(model,shift));
@@ -177,9 +179,8 @@ TEST_CASE("both motorcycle grips stay in view and show the lean against a level 
         view.pitch=cam.pitch;
         view.fovY=CarCamera::kBikeFov;
         const auto projection=view.proj(16.f/9.f)*view.view()*body;
-        const bool low=model==gen::Model::CruiserBike;
         const auto grip=[&](float side) {
-            const auto clip=projection*glm::vec4(side*.374f,low ? 1.234f : 1.05f,low ? .211f : .288f,1);
+            const auto clip=projection*glm::vec4(gen::bike::arm(model,true,side).grip,1);
             CHECK(clip.w>Camera::kNear);
             CHECK(std::abs(clip.x)<clip.w);
             CHECK(std::abs(clip.y)<clip.w);
@@ -187,8 +188,35 @@ TEST_CASE("both motorcycle grips stay in view and show the lean against a level 
         };
         const float delta=grip(1)-grip(-1);
         if (lean==0.f) CHECK(std::abs(delta)<.01f);
-        else CHECK(delta*lean>.45f);
-        CHECK(std::abs(cam.pitch)<.5f*view.fovY);
+        else CHECK(delta/lean>.8f); // Projected grip separation per radian of bank.
+        CHECK(cam.pitch==0.f);
+    }
+}
+
+TEST_CASE("motorcycle visor follows a tuck and a lean back without nodding over a crest") {
+    const auto model=gen::Model::SuperBike;
+    const auto turn=glm::rotate(glm::mat4(1),.6f,glm::vec3(0,1,0));
+    for (float angle:{-.55f,-.2f,0.f,.2f,.55f}) {
+        const auto body=glm::rotate(turn,angle,glm::vec3(1,0,0));
+        CarCamera cam;
+        cam.select(CarCamera::View::FirstPerson);
+        const auto pose=[&](float shift,glm::vec2 look={}) {
+            cam.update(body,gen::carHalfExtents(model),{},look,.016f,{},gen::carEye(model),true,
+                       gen::bike::viewShift(model,{0,shift}));
+            return glm::transpose(glm::mat3(body))*cam.pos;
+        };
+        const auto back=pose(-1.f);
+        const auto still=pose(0.f);
+        const auto tuck=pose(1.f);
+        CHECK(tuck.z>still.z+.05f);
+        CHECK(back.z<still.z-.05f);
+        CHECK(tuck.y<back.y);
+        CHECK(cam.pitch==0.f);
+        CHECK(cam.yaw==doctest::Approx(glm::pi<float>()-.6f));
+        pose(1.f,{80,-40});
+        pose(-1.f);
+        CHECK(cam.pitch==doctest::Approx(.1f));
+        CHECK(cam.yaw==doctest::Approx(glm::pi<float>()-.4f));
     }
 }
 

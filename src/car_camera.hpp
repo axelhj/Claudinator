@@ -18,7 +18,7 @@
 
 struct CarCamera {
     enum class View { Roadside, FirstPerson, Behind, Side, BehindFar };
-    static constexpr float kBikeFov = glm::radians(76.f);
+    static constexpr float kBikeFov = glm::radians(80.f);
     static constexpr float kNearRange = 7.5f, kFarRange = 12.5f;
     bool behind() const { return view == View::Behind || view == View::BehindFar; }
     float range() const { return view == View::BehindFar ? kFarRange : kNearRange; }
@@ -66,18 +66,22 @@ struct CarCamera {
                     const float k = std::exp(-kLookBack * dt);
                     lookYaw *= k, lookPitch *= k;
                 }
-                // Frame the bars from behind the visor. The viewpoint banks
-                // with the rider while the horizon stays level, making lean
-                // legible even when the actual steering angle is tiny.
-                // Ease head travel at full bank so the downhill grip remains visible.
-                if (bike) eye = glm::vec3(0,1.50f,-.285f) +
-                    riderOffset * (1.f-.5f*glm::smoothstep(.3f,.72f,std::abs(right.y)));
+                if (bike) {
+                    // Follow the visor, easing head travel at full bank to keep
+                    // the downhill grip in frame. Only mouse look tilts the gaze.
+                    const float bank=glm::smoothstep(.08f,.68f,std::abs(right.y));
+                    const glm::vec3 visor(0,1.46f-.08f*bank,-.47f);
+                    pos=glm::vec3(body*glm::vec4(visor+riderOffset*(1.f-.5f*bank),1));
+                    const auto heading=std::abs(ahead.y)<.999f ? ahead : glm::cross(right,glm::vec3(0,1,0));
+                    yaw=std::atan2(heading.x,-heading.z)+lookYaw;
+                    pitch=lookPitch;
+                    return;
+                }
                 pos = eye ? glm::vec3(body * glm::vec4(*eye, 1.0f))
                           : at + right * (half.x * 0.35f) + up * (half.y * 1.5f) + ahead * (half.z * 0.05f);
                                                                                                      
                 const glm::vec3 flat = ahead * std::cos(lookYaw) - right * std::sin(lookYaw);
                 aim(flat * std::cos(lookPitch) + up * std::sin(lookPitch));
-                if (bike) pitch = std::max(-1.55f, pitch - glm::radians(15.f));
                 return;
             }
             case View::Side:
