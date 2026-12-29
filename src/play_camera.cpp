@@ -127,4 +127,3 @@ void Play::trainCamera(glm::vec2 look, float dt, Camera& camera) {
     camera.pos = glm::vec3(p.pos) + glm::vec3(0.0f, 3.0f, 0.0f) - dir * 38.0f;
     camera.yaw = yaw, camera.pitch = pitch;
 }
-
