@@ -145,11 +145,12 @@ TEST_CASE("airport wire surrounds the pad but leaves the access road clear") {
     a.along={.6,.8};
     a.side={.8,-.6};
     a.centre={112.,-95.};
-    for (int site=0;site<3;++site) {
+    for (int site=0;site<4;++site) {
         a.military=site==1;
-        a.length=site==2 ? 3200. : town::kStripLength;
+        a.length=site==3 ? town::kHubLength : site==2 ? 3200. : town::kStripLength;
+        a.width=site==3 ? town::kHubWidth : town::kStripWidth;
         double length=0;
-        for (int x=-7;x<=7;++x) for (int z=-7;z<=7;++z) {
+        for (int x=-10;x<=10;++x) for (int z=-10;z<=10;++z) {
             const grid::CellCoord cell{x,z};
             std::vector<Vertex> v;
             MeshBuilder m(v);
@@ -165,7 +166,7 @@ TEST_CASE("airport wire surrounds the pad but leaves the access road clear") {
                 CHECK_FALSE((mid.y>a.apronTo() && std::abs(mid.x-town::kGateU)<9.));
             }
         }
-        const double perimeter=2*(a.length+112.+a.width+town::kApronDepth+32.)-18.;
+        const double perimeter=2*(a.length+112.+a.width+a.apronDepth()+32.)-18.;
         CHECK(length==doctest::Approx(site==0 ? 0. : perimeter).epsilon(.00001));
     }
 }
