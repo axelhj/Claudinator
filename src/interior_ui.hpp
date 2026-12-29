@@ -39,7 +39,9 @@ public:
             if (open_) {
                 int top = int(play.interior()->floors.size());
                 ImGui::Text("Elevator   Floors 1–%d", top);
-                if (floor_ > 0) ImGui::Text("Destination %d%s", floor_, floor_ > top ? "  (unavailable)" : "");
+                const auto& p=*play.interior();
+                const bool missing=floor_>0 && floor_<=top && fire::slabGone(p.breaches,p.floors[floor_-1].base);
+                if (floor_ > 0) ImGui::Text("Destination %d%s", floor_, floor_ > top || missing ? "  (unavailable)" : "");
                 else ImGui::TextUnformatted("Enter a floor number");
                 ImGui::TextUnformatted("Enter travel   Esc close");
             } else ImGui::TextUnformatted("F   Elevator");

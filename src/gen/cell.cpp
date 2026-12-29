@@ -387,7 +387,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
             }
             foundation(m, p, building, lod, simplified, foundationBottom(p,surface)-p.base);
         }
-        if (burn && !ruin) { burnFacade(v,first,*burn); blastFacade(m,first,p,*burn,simplified ? 2 : lod); }
+        if (burn && !ruin) { burnFacade(v,first,*burn); blastFacade(m,first,p,*burn,simplified ? 2 : lod,&plan.island(),grid::cellOrigin(cell)); }
         const std::size_t end = v.size();
         if (!ruin && lod < 2 && !simplified) { drawApproach(m,p); stone::stoop(m,p); }
         if (!ruin && p.patio.present() && !simplified) drawPatio(m,p,lod);

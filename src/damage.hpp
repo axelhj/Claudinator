@@ -29,11 +29,26 @@ struct BurnArea {
 struct Breach {
     glm::vec3 hit{};
     float bottom{}, top{}, radius{};
+    // A missile through an already open bay can load the deck without
+    // removing any more wall. That impact has a zero wall radius.
+    bool heavy=false;
+    bool airborne=false; // Transient only. Restored debris is already on the ground.
     bool covers(glm::vec3 p) const {
+        if (radius<=0.f) return false;
         const glm::vec2 d(p.x-hit.x,p.z-hit.z);
         return p.y>=bottom && p.y<=top && glm::dot(d,d)<=radius*radius;
     }
 };
+
+inline constexpr int kSlabFailureHits=4;
+inline int deckHits(const std::vector<Breach>& cuts,float base,bool settledOnly=false) {
+    return int(std::count_if(cuts.begin(),cuts.end(),[&](const auto& cut) {
+        return cut.heavy && cut.bottom==base && (!settledOnly || !cut.airborne);
+    }));
+}
+inline bool slabGone(const std::vector<Breach>& cuts,float base) {
+    return base>0.f && deckHits(cuts,base)>=kSlabFailureHits;
+}
 
 // The first ignition owns the structure. New hits only add local damage,
 // preserving the other rooms' timers, broken glass and scorch marks.
@@ -45,6 +60,9 @@ struct Structure : BurnArea {
     std::vector<BurnArea> extra;
     bool steel=false, industrial=false;
     std::vector<Breach> breaches;
+    std::size_t settled() const {
+        return std::count_if(breaches.begin(),breaches.end(),[](const auto& cut){return !cut.airborne;});
+    }
     bool ruined() const { return stage>=Stage::Collapsed; }
     bool burning() const {
         return stage<=Stage::Vented || std::any_of(extra.begin(),extra.end(),

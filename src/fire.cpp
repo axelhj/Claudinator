@@ -180,6 +180,7 @@ void Scene::publish(const Building& b) {
     auto it=std::find_if(cell.buildings.begin(),cell.buildings.end(),[&](const auto& old) {
         return old.seed==view.seed;
     });
+    const auto previous=it==cell.buildings.end() ? 0u : it->breaches.size();
     if (it==cell.buildings.end()) it=cell.buildings.insert(it,view);
     else if (view.ruined()) *it=view;
     else if (!b.slot) static_cast<BurnArea&>(*it)=view;
@@ -188,6 +189,7 @@ void Scene::publish(const Building& b) {
         it->breaches.insert(it->breaches.end(),view.breaches.begin(),view.breaches.end());
     }
     else it->extra[b.slot-1]=view;
+    for (auto i=previous;i<it->breaches.size();++i) drop(b.cell,*it,i,now_);
     if (view.stage<Stage::Vented || view.ruined() || !view.breaches.empty()) return;
     for (const auto& pane:b.vents) if (view.affected(pane.centre)) {
         const auto glass=pane.centre-pane.normal*.03f;
@@ -290,12 +292,18 @@ void Scene::spread(const Ember& e,double radius,bool creep) {
 void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vector<fx::Source>& out,
                    const terrain::Island* ground) {
     now_+=dt;
+    land();
     for (auto& b:buildings_) {
         if (b.slot && state(b.cell,b.view.seed)->ruined()) { b.view.stage=Stage::Rubble; continue; }
         const auto distance=glm::distance(focus,b.world(b.view.hit));
         const bool visible=distance<420.;
         if (std::exchange(b.burst,false) && distance<900. && !b.view.breaches.empty())
             b.fragments(particles,b.view.breaches.front());
+        if (std::exchange(b.floorBurst,false) && distance<900. && !b.levels.empty()) {
+            const auto& floor=b.levels.front();
+            for (const auto& [face,width]:footprintWalls(floor.bounds.min,floor.bounds.max,floor.base))
+                particles.wallDebris(b.world(face.at(width*.5f,.3f)),rotate(b.front,face.out),width,1.8f,b.origin.y);
+        }
         if (b.view.steel && !b.view.industrial && b.view.floors>1)
             erode(b,dt,distance<900. ? &particles : nullptr);
         const bool inside=b.view.house && b.view.radius==0.f && now_>=b.start;
@@ -315,8 +323,9 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
     // and outdoor sources can fill the budget.
     for (const auto& b:buildings_) {
         if (out.size()>=14) break;
-        if (b.view.stage==Stage::Spread || b.view.stage==Stage::Vented)
-            b.indoorSources(out,focus,now_);
+        if (b.view.stage!=Stage::Spread && b.view.stage!=Stage::Vented) continue;
+        if (b.view.steel && slabGone(state(b.cell,b.view.seed)->breaches,b.view.bottom)) continue;
+        b.indoorSources(out,focus,now_);
     }
     for (const auto& b:buildings_) {
         if (out.size()>=26) break;

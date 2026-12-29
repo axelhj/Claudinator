@@ -79,14 +79,23 @@ void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool 
                 repeated=true;
                 open|=hole.covers(v.hit);
             }
+            // Sustained fire and ordinary cladding damage never drop a slab.
+            const int hits=s ? deckHits(s->breaches,v.bottom) : 0;
+            const bool heavy=payload!=Payload::Standard && !v.industrial && v.floors>1 &&
+                             v.bottom>0.f && hits<kSlabFailureHits &&
+                             (p.type!=gen::BuildingType::Civic || v.bottom>p.model().civic.plinth);
             Breach panel{v.hit,v.bottom,v.top,reach};
             if (open) {
                 if (payload==Payload::Standard || v.industrial || v.floors<2) return;
                 const auto next=nextPanel(b,*s,false);
-                if (!next) return;
-                panel=*next;
-                v.hit=panel.hit;
+                if (next) {
+                    panel=*next;
+                    v.hit=panel.hit;
+                } else if (heavy) panel.radius=0.f;
+                else return;
             }
+            panel.heavy=heavy;
+            b.floorBurst=heavy && hits+1==kSlabFailureHits;
             v.breaches.push_back(panel);
             b.burst=true;
             b.extent=v.radius=std::max(2.8f,panel.radius);
@@ -166,6 +175,30 @@ void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,fl
     light(p,cell,{origin.x+contact.x,height,origin.y+contact.y},ruin,reach,kind);
 }
 
+// The deck and wall open immediately. Only their share of the street pile
+// waits for the fall, even if the particle pool fills or the cell streams out.
+void Scene::drop(grid::CellCoord cell,Structure& s,std::size_t index,double when) {
+    if (s.industrial || s.floors<2) return;
+    auto& cut=s.breaches[index];
+    const double lands=when+std::sqrt(std::max(0.f,cut.hit.y)*2./9.81);
+    if (lands<=now_) return;
+    cut.airborne=true;
+    falling_.push_back({cell,s.seed,index,lands});
+}
+
+void Scene::land() {
+    std::erase_if(falling_,[&](const auto& event) {
+        if (event.lands>now_) return false;
+        auto& cell=edit(event.cell);
+        for (auto& s:cell.buildings) if (s.seed==event.seed && event.index<s.breaches.size()) {
+            s.breaches[event.index].airborne=false;
+            ++revision_;
+            break;
+        }
+        return true;
+    });
+}
+
 // Crossing these times works for ordinary ticks, time skips and reloads.
 // Only the cell owns the accumulated cuts, so a later stage transition
 // cannot restore cladding or replay fragments.
@@ -182,6 +215,7 @@ void Scene::erode(const Building& b,double dt,fx::Particles* particles) {
         auto it=std::find_if(cell.buildings.begin(),cell.buildings.end(),
             [&](const auto& a){return a.seed==b.view.seed;});
         it->breaches.push_back(*panel);
+        drop(b.cell,*it,it->breaches.size()-1,b.start+80.+i*4.);
         ++revision_;
         if (particles && dt<1.) b.fragments(*particles,*panel);
     }

@@ -111,7 +111,7 @@ add_library(town_generation STATIC
     src/plots.cpp src/parking_sites.cpp src/fields.cpp src/tracks.cpp src/wild.cpp
     src/route.cpp src/intercity.cpp src/country_roads.cpp src/country_links.cpp src/towns.cpp src/metro.cpp src/layout.cpp src/regions.cpp
     src/plan.cpp src/showrooms.cpp src/lakes.cpp src/news.cpp src/railway.cpp src/terrain_cut.cpp src/airfields.cpp
-    src/harbour.cpp src/gen/interior.cpp src/gen/interior_plan.cpp src/gen/interior_layout.cpp src/gen/colliders.cpp src/gen/craters.cpp src/gen/ruins.cpp src/gen/car.cpp
+    src/harbour.cpp src/gen/interior.cpp src/gen/interior_plan.cpp src/gen/interior_layout.cpp src/gen/colliders.cpp src/gen/craters.cpp src/gen/ruins.cpp src/gen/rubble_wall.cpp src/gen/car.cpp
     src/gen/car_body.cpp src/gen/car_interior.cpp src/gen/parking.cpp src/gen/parking_lots.cpp src/gen/signs.cpp
     src/gen/airfield.cpp src/gen/airport_carts.cpp src/gen/harbour.cpp src/gen/boat.cpp src/gen/aircraft.cpp src/gen/shapes.cpp
     src/gen/shopfront.cpp src/gen/showroom.cpp src/gen/train.cpp src/gen/news.cpp src/gen/railway.cpp src/gen/cell.cpp src/gen/distant_building.cpp

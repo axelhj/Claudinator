@@ -34,6 +34,7 @@ struct Building {
     // A falling roof and the remaining walls use the same local clock across streaming.
     double collapse=-1.;
     bool burst=false; // one-shot glass event, intentionally absent from checkpoints
+    bool floorBurst=false; // single shower of concrete on deck failure
     double bottleDelay=0.;
     glm::vec3 bottle{};
 
@@ -115,6 +116,10 @@ private:
     double now_=0.;
     std::unordered_map<std::uint64_t,Grove> groves_;
     std::unordered_map<std::uint64_t,Cell> changes_;
+    struct Falling { grid::CellCoord cell; std::uint64_t seed; std::size_t index; double lands; };
+    std::vector<Falling> falling_;
+    void drop(grid::CellCoord cell,Structure& s,std::size_t index,double when);
+    void land();
     std::vector<Building> buildings_;
     std::vector<glm::dvec3> bottleBlasts_;
     std::vector<Ember> embers_;

@@ -1,5 +1,10 @@
 #include "fire.hpp"
 #include "gen/interior.hpp"
+#include "gen/ruins.hpp"
+#include "gen/blast_facade.hpp"
+#include "physics.hpp"
+#include "save_data.hpp"
+#include "mesh_checks.hpp"
 
 #include <doctest.h>
 
@@ -138,4 +143,141 @@ TEST_CASE("a single missile on a tower setback never burns through to adjacent s
         CHECK(cut.bottom==f.base);
         CHECK(cut.top==f.top);
     }
+}
+
+namespace {
+gen::CellColliders streetDebris(const gen::Placement& p,const fire::Structure& s,const gen::InteriorPlan& plan) {
+    gen::CellColliders pile;
+    pile.cell={};
+    gen::rubbleWall(nullptr,&pile,p,s,plan,2);
+    return pile;
+}
+float crest(const gen::CellColliders& debris) {
+    float peak=0.f;
+    for (auto v:debris.triangles) peak=std::max(peak,v.y);
+    return peak;
+}
+}
+
+TEST_CASE("four direct hits open the deck through the ceiling below and add a permanent street pile") {
+    const auto p=tower35();
+    auto plan=*gen::interiorPlan(p,{});
+    const auto& f=plan.floors[24];
+    const auto at=plan.world({f.bounds.centre().x,f.base+1.6f,f.bounds.max.y});
+    const auto below=f.bounds.min+glm::vec2(2.1f,2.4f);
+    fire::Scene scene;
+    phys::World world;
+    const auto deck=[&](int level,int detail) {
+        const auto room=gen::interiorShell(plan,detail);
+        auto ids=world.addStatic(room.collision);
+        world.step();
+        const auto origin=plan.world({below.x,plan.floors[level].base+.48f,below.y});
+        JPH::BodyID id;
+        glm::vec3 hit;
+        const bool solid=world.castRay(glm::vec3(origin),{0,-1,0},.80f,id,hit);
+        world.remove(ids);
+        return solid;
+    };
+    fx::Particles effects;
+    std::vector<fx::Source> sources;
+    float peak=0;
+    for (int i=1;i<=4;++i) {
+        CAPTURE(i);
+        scene.impact(p,{}, {at.x,at.z},6.f,true,6.f,at.y,fire::Payload::Missile);
+        REQUIRE(scene.shatter(plan,{}));
+        const auto& damage=*scene.state({},p.seed);
+        REQUIRE_FALSE(damage.ruined());
+        CHECK(fire::deckHits(damage.breaches,f.base)==i);
+        CHECK(deck(24,24)==(i<4));
+        CHECK(deck(24,-1)==(i<4));
+        CHECK(deck(23,24));
+        CHECK(deck(25,24));
+        if (i==1) CHECK(streetDebris(p,damage,plan).triangles.empty());
+        const auto fall=std::sqrt(2.*(f.base+1.6f)/9.81);
+        sources.clear();
+        scene.update(fall+.25,at,effects,sources);
+        const auto pile=streetDebris(p,damage,plan);
+        REQUIRE_FALSE(pile.triangles.empty());
+        const float h=crest(pile)-p.base;
+        if (i==4) CHECK(h>peak+.29f);
+        peak=h;
+    }
+    const auto& s=*scene.state({},p.seed);
+    const auto pile=streetDebris(p,s,plan);
+    const auto edge=plan.floors.front().bounds;
+    auto ids=world.addStatic(pile);
+    REQUIRE(ids.size()==1);
+    world.step();
+    for (auto [wall,width]:footprintWalls(edge.min,edge.max,0)) {
+        const auto origin=plan.world(wall.at(width*.5f,6.f,.65f));
+        JPH::BodyID body;
+        glm::vec3 hit;
+        REQUIRE(world.castRay(glm::vec3(origin),{0,-1,0},6.f,body,hit));
+        CHECK(hit.y>p.base+.50f);
+    }
+    world.remove(ids);
+    saves::Cell c,restored;
+    c.damage=*scene.changes({});
+    REQUIRE(saves::decode(saves::encode(c),restored));
+    auto* saved=restored.damage.find(p.seed);
+    REQUIRE(saved);
+    CHECK(fire::slabGone(saved->breaches,f.base));
+    CHECK(streetDebris(p,*saved,plan).triangles==pile.triangles);
+    const auto old=s.breaches.size();
+    scene.impact(p,{}, {at.x,at.z},6.f,true,6.f,at.y,fire::Payload::Missile);
+    CHECK(fire::deckHits(scene.state({},p.seed)->breaches,f.base)==4);
+    CHECK(scene.state({},p.seed)->breaches.size()<=old+1);
+}
+
+TEST_CASE("rubble follows actual wall damage at every detail, including setbacks and overlapping cuts") {
+    const auto p=tower35();
+    const auto plan=*gen::interiorPlan(p,{});
+    const auto& f=plan.floors[24];
+    const auto& base=plan.floors.front().bounds;
+    fire::Structure damage;
+    damage.steel=true;
+    damage.seed=p.seed;
+    damage.floors=int(plan.floors.size());
+    const auto panel=[&](const gen::InteriorFloor& level) {
+        damage.breaches.push_back({{level.bounds.centre().x,level.base+1.6f,level.bounds.max.y},level.base,level.top,2.45f});
+    };
+    panel(f);
+    const auto one=streetDebris(p,damage,plan);
+    REQUIRE_FALSE(one.triangles.empty());
+    for (auto v:one.triangles) CHECK(plan.local(v).z>=base.max.y-.001f);
+    panel(f);
+    CHECK(streetDebris(p,damage,plan).triangles==one.triangles);
+    for (int i=20;i<24;++i) panel(plan.floors[i]);
+    const auto many=streetDebris(p,damage,plan);
+    CHECK(crest(many)>crest(one)+.48f);
+    CHECK_FALSE(fire::slabGone(damage.breaches,f.base));
+    for (int lod=0;lod<3;++lod) {
+        std::vector<Vertex> vertices;
+        MeshBuilder m(vertices);
+        gen::rubbleWall(&m,nullptr,p,damage,plan,lod);
+        mesh_checks::checkValid(vertices);
+        if (lod==2) {
+            REQUIRE(vertices.size()==many.triangles.size());
+            for (std::size_t j=0;j<vertices.size();++j)
+                CHECK(glm::distance(plan.local(many.triangles[j]),vertices[j].pos)<.0001f);
+        }
+    }
+}
+
+TEST_CASE("ordinary fire can strip many panels without dropping a floor") {
+    const auto p=tower35();
+    auto plan=*gen::interiorPlan(p,{});
+    const auto& f=plan.floors[24];
+    const auto at=plan.world({f.bounds.centre().x,f.base+1.6f,f.bounds.max.y});
+    fire::Scene scene;
+    scene.light(p,{},at);
+    fx::Particles effects;
+    std::vector<fx::Source> sources;
+    scene.update(181.,at,effects,sources);
+    const auto& s=*scene.state({},p.seed);
+    REQUIRE(s.breaches.size()>4);
+    CHECK_FALSE(fire::slabGone(s.breaches,f.base));
+    CHECK(crest(streetDebris(p,s,plan))>p.base);
+    for (int n=0;n<6;++n) scene.light(p,{},at,true,2.45f,fire::Payload::Missile);
+    CHECK(fire::slabGone(s.breaches,f.base));
 }

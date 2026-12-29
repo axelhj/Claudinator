@@ -261,7 +261,8 @@ or aim upstairs to ignite more rooms. Burning rooms light up windows,
 then vent smoke and flames after about a minute. A house may lose its
 roof after two hours of simulation time. A direct explosion can start the
 same collapse immediately. The roof caves in first, two walls and upper
-floors fall away, then only a mound of rubble and low wall fragments remain. About half the garden sheds store gas bottles
+floors fall away, then a mound grows with the number of fallen storeys.
+Low wall fragments remain. About half the garden sheds store gas bottles
 that can explode after 40–90 seconds of fire.
 
 For repeatable captures use seed 42 with `--view fire-before`, `fire-room`,
@@ -273,6 +274,8 @@ Missiles and heavy cannon hits tear away individual sections of tower walls.
 Repeated explosive hits on a floor can ignite the two adjacent storeys.
 Ordinary tower fires stay on one floor. Sustained heat can strip roughly
 half the glass and concrete around a burning floor, leaving the steel frame.
+Four missile or bomb hits on one upper storey drop the slab inside its steel rim.
+Fallen sections build a solid rubble bank below. Compare `fire-street`, `fire-wall` and `fire-deck`.
 Compare `--view fire-highrise` with `fire-highrise-after` on seed 42 for two
 strikes on floor 25 of a 35-storey tower. Compare `fire-napalm` with
 `fire-inside` for the four-second delay before a house fire moves inside.

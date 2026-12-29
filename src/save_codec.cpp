@@ -65,8 +65,19 @@ struct Archive {
         else if constexpr (std::is_base_of_v<fire::BurnArea,T>) {
             (*this)(v.stage,v.hit,v.bottom,v.top,v.radius);
             if constexpr (std::is_same_v<T,fire::Structure>) (*this)(v.seed,v.floors,v.house,v.broken,v.extra,v.steel,v.industrial,v.breaches);
-        } else if constexpr (std::is_same_v<T,fire::Breach>) (*this)(v.hit,v.bottom,v.top,v.radius);
-        else if constexpr (std::is_same_v<T,fire::Trunk>) (*this)(v.base,v.radius,v.height,v.crown,v.top);
+        } else if constexpr (std::is_same_v<T,fire::Breach>) {
+            // Old records have a nonnegative wall radius. A negative tag
+            // introduces a structural hit, followed by its actual cut size.
+            float size=v.heavy ? -1.f : v.radius;
+            (*this)(v.hit,v.bottom,v.top,size);
+            if constexpr (reading) {
+                if (size<0 && size!=-1.f) ok=false;
+                v.heavy=size==-1.f;
+                if (v.heavy) field(v.radius);
+                else v.radius=size;
+                if (v.radius<0) ok=false;
+            } else if (v.heavy) field(v.radius);
+        } else if constexpr (std::is_same_v<T,fire::Trunk>) (*this)(v.base,v.radius,v.height,v.crown,v.top);
         else if constexpr (std::is_same_v<T,fire::Scorch>) (*this)(v.centre,v.slope,v.radius,v.ownsDecal,v.dropped);
         else if constexpr (std::is_same_v<T,battle::Dugout>)
             (*this)(v.key,v.centre,v.front,v.seats,v.shelter,v.wall,v.bags,v.plate);

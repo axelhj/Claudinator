@@ -7,6 +7,9 @@
 
 namespace gen::blast {
 
+// The steel edge beam carries the remaining facade and a narrow rim.
+inline constexpr float rim=.82f;
+
 struct Opening {
     Frame frame;
     float wallWidth,depth,lo,hi,height;

@@ -9,6 +9,8 @@ namespace gen {
 inline std::vector<Footprint> slabOpenings(const InteriorPlan& p,int floor) {
     std::vector<Footprint> holes;
     if (floor <= 0 || floor >= int(p.floors.size()) + int(p.roofParapet > 0)) return holes;
+    if (floor<int(p.floors.size()) && fire::slabGone(p.breaches,p.floors[floor].base))
+        holes.push_back(p.floors[floor].bounds.inset(blast::rim));
     if (p.stairs) holes.push_back(*p.stairs);
     if (p.atrium && floor < p.atriumStoreys) holes.push_back(*p.atrium);
     return holes;
@@ -38,8 +40,7 @@ void intactWall(const InteriorPlan& p,const Wall& wall,float level,float a,float
     for (auto v:intervals) emit(v.x,v.y);
 }
 
-// Keep the slabs. The blast leaves debris in place of partitions, equipment
-// and furniture. The stair enclosure fills with solid rubble on this level.
+// Furniture and stairwell debris fall with the slab. The supports remain.
 template<class Block>
 void wreckFloor(const InteriorPlan& p,int level,float base,float ceiling,Block block) {
     const auto& bounds=p.floors[level].bounds;
@@ -48,6 +49,7 @@ void wreckFloor(const InteriorPlan& p,int level,float base,float ceiling,Block b
     constexpr Surface ash{Material::Concrete,{.23f,.20f,.17f}};
     constexpr Surface rust{Material::Brick,{.27f,.15f,.09f}};
     blast::supports(p,level,[&](glm::vec3 lo,glm::vec3 hi){block(lo,hi,ash,true,false);});
+    if (fire::slabGone(p.breaches,p.floors[level].base)) return;
     if (p.stairs) {
         const auto& h=*p.stairs;
         const auto low=h.min+.015f,high=h.max-.015f;

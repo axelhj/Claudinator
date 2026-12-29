@@ -81,7 +81,8 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
         return {v.name,{eye.x,h+8.-plan.island().ground(eye),eye.y},{at.x,-.4,at.y},59.f};
     }
     if (name=="fire-grove" || name=="fire-snag") return groveView(v,plan,stage);
-    const bool high=name=="fire-highrise" || name=="fire-highrise-after";
+    const bool street=name=="fire-street" || name=="fire-wall";
+    const bool high=name=="fire-highrise" || name=="fire-highrise-after" || name=="fire-deck" || street;
     const bool industrial=name=="fire-steel";
     const bool breach=name=="fire-glass" || name=="fire-bank" || industrial;
     const bool office=name=="fire-office" || breach || high,failed=name=="fire-char";
@@ -108,6 +109,35 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
             const auto& f=face.bounds;
             v.pos=pose({f.centre().x-6.f,office ? 10.f : 5.2f,f.max.y+(office ? 21.f : 14.f)});
             v.target=pose({f.centre().x,office ? 7.f : 3.2f,f.max.y-2.2f});
+            if (street || name=="fire-deck") {
+                const auto& base=context->floors.front().bounds;
+                const float front=base.max.y;
+                v.pos=pose({base.centre().x-12.f,5.4f,front+20.f});
+                v.target=pose({base.centre().x,1.9f,front+.7f});
+                v.fov=52.f;
+                if (!street) {
+                    v.pos=pose({f.centre().x-1.6f,face.base+2.5f,f.max.y+1.35f});
+                    v.target=pose({f.centre().x+1.15f,face.base-1.9f,f.max.y-4.8f});
+                    v.fov=69.f;
+                }
+                if (stage && !stage->play.fires().state(cell,p.seed)) {
+                    const auto salvo=[&](int level,int hits) {
+                        const auto& floor=context->floors[level];
+                        const auto hit=context->world({floor.bounds.centre().x,floor.base+1.6f,floor.bounds.max.y});
+                        for (int i=0;i<hits;++i)
+                            stage->play.fires().impact(p,cell,{hit.x,hit.z},6.f,true,6.f,hit.y,fire::Payload::Missile);
+                    };
+                    salvo(24,name=="fire-street" ? 1 : 4);
+                    if (name=="fire-wall") {
+                        salvo(17,4);
+                        salvo(7,4);
+                    }
+                    stage->play.stageFire(name=="fire-street" ? 17. : 132.,at);
+                    stage->play.stageFire(14.,at);
+                    stage->world.applyDamage(stage->play.fires().takeUpdates());
+                }
+                return v;
+            }
             if (high || name=="fire-napalm" || name=="fire-inside") {
                 const auto hit=context->world({f.centre().x,face.base+1.6f,f.max.y});
                 if (high) {

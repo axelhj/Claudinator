@@ -150,6 +150,7 @@ bool Play::atLift() const {
 
 bool Play::takeLift(int floor) {
     if (!atLift() || floor < 0 || floor >= int(interior_->plan.floors.size())) return false;
+    if (fire::slabGone(interior_->plan.breaches,interior_->plan.floors[floor].base)) return false;
     player_->teleport(interior_->plan.world(interior_->plan.liftAt(floor)));
     follow_.snap(glm::vec3(player_->position() - followOrigin_), player_->yaw());
     return true;

@@ -28,6 +28,29 @@ void Play::applyRuins(Cell& cell) {
         }
         if (outsideRoom_ && outsideRoom_->cell==cell.cell && outsideRoom_->plan.seed==p.seed &&
             (damage->ruined() || fires_.shatter(outsideRoom_->plan,cell.cell))) closeInterior();
+        // Keep this independent of the building shell. Entering the lobby
+        // removes the shell from Jolt, but must not remove the street debris.
+        if (damage->steel && !damage->industrial && !p.dealership() &&
+            (!damage->breaches.empty() || cell.debris.contains(k))) {
+            auto& pile=cell.debris[k];
+            const auto cuts=damage->ruined() ? 0u : damage->settled();
+            if (cuts!=pile.cuts) {
+                world_.remove(pile.bodies);
+                for (auto id:pile.bodies) std::erase(cell.bodies,id);
+                pile.bodies.clear();
+                pile.cuts=cuts;
+                if (cuts) {
+                    const auto plan=gen::interiorPlan(p,{});
+                    if (plan) {
+                        gen::CellColliders debris;
+                        debris.cell=cell.cell;
+                        gen::rubbleWall(nullptr,&debris,p,*damage,*plan,2,&plan_.island(),grid::cellOrigin(cell.cell));
+                        pile.bodies=world_.addStatic(debris);
+                        cell.bodies.insert(cell.bodies.end(),pile.bodies.begin(),pile.bodies.end());
+                    }
+                }
+            }
+        }
         if (!damage->ruined()) continue;
         if (lobby_ && lobby_->seed==p.seed) { lobby_.reset(); lobbyBlend_=0.f; }
         auto& extra=cell.extras[k];

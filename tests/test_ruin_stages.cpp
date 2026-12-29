@@ -148,6 +148,13 @@ TEST_CASE("ruin generation is stable when streamed again and accounts for fallen
     fire::Structure damage;
     damage.stage=Stage::Rubble;
     const Remains one(p,damage);
+    damage.floors=2;
+    const Remains two(p,damage);
+    damage.floors=3;
+    const Remains three(p,damage);
+    const auto mid=p.footprint.centre();
+    CHECK(two.heightAt(mid)>one.heightAt(mid)+.35f);
+    CHECK(three.heightAt(mid)>two.heightAt(mid)+.35f);
     damage.floors=6;
     const Remains six(p,damage);
     CHECK(six.near.size()>one.near.size());

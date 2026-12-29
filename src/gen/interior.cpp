@@ -185,15 +185,14 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         }
         if (p.hall->officeFace == -1) return out;
     }
-    // Exterior views need the lobby and every exposed storey, including
-    // isolated upper floors whose slab normally belongs to the level below.
+    // Also draw the room visible through a fallen deck above it.
     bool below=false;
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
         const auto& f = p.floors[i];
         const bool wrecked=std::any_of(p.breaches.begin(),p.breaches.end(),[&](const auto& b) {
             return b.bottom==f.base && b.top==f.top;
         });
-        const bool exposed=wrecked || std::any_of(p.broken.begin(),p.broken.end(),[&](const auto& pane) {
+        const bool exposed=wrecked || fire::slabGone(p.breaches,f.top) || std::any_of(p.broken.begin(),p.broken.end(),[&](const auto& pane) {
             return pane.floor==int(i);
         });
         if (detail<0 && !exposed && i>=std::size_t(std::max(1,p.atriumStoreys))) {

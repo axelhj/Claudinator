@@ -31,12 +31,16 @@ struct Heap {
         nx=std::clamp(int(size.x*.5f),2,n/2)*2;
         nz=std::clamp(int(size.y*.5f),2,n/2)*2;
         step=size/glm::vec2(nx,nz);
-        const float mass=std::clamp(.17f*s.damage.floors+.032f*std::min(size.x,size.y),.16f,1.52f);
-        const float peak=s.first() ? .34f+.18f*mass:s.rubble() ? 1.32f+mass:.62f+.48f*mass;
+        // A roof alone contributes little. Each fallen storey adds joists,
+        // partitions and masonry, with a broader crown as material builds up.
+        const float floors=float(std::clamp(s.damage.floors,1,12));
+        const float roof=.35f+.013f*std::min(size.x,size.y);
+        const float peak=s.first() ? roof : s.rubble() ? roof+.54f+.59f*floors : roof+.15f+.23f*floors;
+        const float spread=s.first() ? 1.f : 1.f+.09f*std::min(floors-1.f,5.f);
         Rng r(rng::hash(s.p.seed,0xF411));
         for (int z=0;z<=nz;++z) for (int x=0;x<=nx;++x) {
             const auto unit=glm::vec2(x*2.f/nx-1.f,z*2.f/nz-1.f);
-            const float taper=std::max(0.f,1.f-glm::dot(unit,unit));
+            const float taper=std::min(1.f,spread*std::max(0.f,1.f-glm::dot(unit,unit)));
             const float uneven=r.uniform(.71f,1.06f);
             heights[z][x]=ruins::slab+peak*taper*(x==nx/2 && z==nz/2 ? 1.f:uneven);
         }

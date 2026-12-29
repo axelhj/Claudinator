@@ -87,7 +87,8 @@ void World::updateSkyline(const fire::Cell& cell) {
     const auto changed = [&](const auto& building) {
         const auto* previous = old ? old->find(building.seed) : nullptr;
         return (building.ruined() && (!previous || previous->stage != building.stage)) ||
-            (!building.breaches.empty() && (!previous || previous->breaches.size()!=building.breaches.size()));
+            (!building.breaches.empty() && (!previous || previous->breaches.size()!=building.breaches.size() ||
+                previous->settled()!=building.settled()));
     };
     const auto removed = [&](const auto& building) {
         if (!building.ruined() && building.breaches.empty()) return false;
