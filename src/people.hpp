@@ -4,7 +4,7 @@
                                    
 #pragma once
 
-#include "anim/human_mesh.hpp"
+#include "anim/field_kit.hpp"
 
 #include <glm/glm.hpp>
 
@@ -16,6 +16,12 @@ public:
     static constexpr int kVariants = 24;
     static constexpr int kGivers = 5;                       
     static constexpr int giver(int series) { return kVariants + series; }
+
+    // Player clothes and helmeted road users follow the fixed NPC pools.
+    static constexpr int kPilot=kVariants+kGivers+military::kit::kLooks;
+    static constexpr int kJacket=kPilot+1, kLeather=kPilot+2, kRiding=kPilot+3;
+    static constexpr int kRiders=8;
+    static constexpr int rider(int id) { return kRiding+int(unsigned(id)%kRiders); }
 
     explicit People(std::uint64_t seed);
     const std::vector<anim::Rig>& rigs() const { return rigs_; }

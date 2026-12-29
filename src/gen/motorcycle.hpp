@@ -84,6 +84,36 @@ inline Out wheel(Model model, bool rear = false, bool detailed = false) {
     return out;
 }
 
+inline void fullFace(Out& helmet,glm::vec3 head,Surface enamel,Surface visor) {
+    // Continuous full-face shell. Horizontal rings let the tinted visor wrap
+    // around both temples without a second intersecting lens.
+    const auto start = helmet.size();
+    tube(helmet,{{-.157f,-.062f,.073f,.09f},{-.125f,-.044f,.122f,.142f},
+              {-.052f,-.018f,.14f,.155f},{-.026f,-.013f,.146f,.158f},
+              {.032f,-.008f,.146f,.167f},{.079f,.0f,.139f,.15f},
+              {.113f,.012f,.119f,.13f},{.147f,.017f,.081f,.098f},
+              {.163f,.021f,.034f,.046f}},enamel,24);
+    for (auto i=start;i<helmet.size();++i) {
+        auto& v=helmet[i];
+        v.pos = head+glm::vec3(v.pos.x,v.pos.z,-v.pos.y);
+        v.normal = {v.normal.x,v.normal.z,-v.normal.y};
+    }
+    for (auto i=start;i<helmet.size();i+=3) {
+        const auto mid=(helmet[i].pos+helmet[i+1].pos+helmet[i+2].pos)/3.f-head;
+        const bool glass=mid.z>.021f && mid.y>-.026f && mid.y<.079f;
+        const bool trim=(mid.z>.152f && mid.y<-.062f && std::abs(mid.x)<.064f) || mid.y<-.125f;
+        if (glass || trim) for (int j=0;j<3;++j) {
+            auto& v=helmet[i+j];
+            v.color=glass ? visor.tint * (1.f+3.1f*(v.pos.y-head.y)) : study::dark.tint;
+        }
+    }
+    for (float s : {-1.f,1.f}) {
+        const auto pivot=head+glm::vec3(s*.142f,.018f,.016f);
+        study::axle(helmet,pivot,.028f,.007f,study::dark);
+        study::axle(helmet,pivot,.013f,.009f,study::steel);
+    }
+}
+
 struct RiderArms {
     Out hands,torso;
     std::array<Out,2> upper, lower;
@@ -170,34 +200,7 @@ inline Out rider(Model model, bool cockpit = false, RiderArms* arms = nullptr) {
         }
     }
     if (cockpit) return out;
-    // Continuous full-face shell. Horizontal rings let the tinted visor wrap
-    // around both temples without a second intersecting lens.
-    auto& helmet=arms ? arms->torso : out;
-    const auto start = helmet.size();
-    tube(helmet,{{-.157f,-.062f,.073f,.09f},{-.125f,-.044f,.122f,.142f},
-              {-.052f,-.018f,.14f,.155f},{-.026f,-.013f,.146f,.158f},
-              {.032f,-.008f,.146f,.167f},{.079f,.0f,.139f,.15f},
-              {.113f,.012f,.119f,.13f},{.147f,.017f,.081f,.098f},
-              {.163f,.021f,.034f,.046f}},enamel,24);
-    for (auto i=start;i<helmet.size();++i) {
-        auto& v=helmet[i];
-        v.pos = head+glm::vec3(v.pos.x,v.pos.z,-v.pos.y);
-        v.normal = {v.normal.x,v.normal.z,-v.normal.y};
-    }
-    for (auto i=start;i<helmet.size();i+=3) {
-        const auto mid=(helmet[i].pos+helmet[i+1].pos+helmet[i+2].pos)/3.f-head;
-        const bool glass=mid.z>.021f && mid.y>-.026f && mid.y<.079f;
-        const bool trim=(mid.z>.152f && mid.y<-.062f && std::abs(mid.x)<.064f) || mid.y<-.125f;
-        if (glass || trim) for (int j=0;j<3;++j) {
-            auto& v=helmet[i+j];
-            v.color=glass ? visor.tint * (1.f+3.1f*(v.pos.y-head.y)) : boot.tint;
-        }
-    }
-    for (float s : {-1.f,1.f}) {
-        const auto pivot=head+glm::vec3(s*.142f,.018f,.016f);
-        study::axle(helmet,pivot,.028f,.007f,study::dark);
-        study::axle(helmet,pivot,.013f,.009f,study::steel);
-    }
+    fullFace(arms ? arms->torso : out,head,enamel,visor);
     return out;
 }
 

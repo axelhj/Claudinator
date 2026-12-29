@@ -3,6 +3,8 @@
 #include "gen/car_shape.hpp"
 #include "gen/car_driver.hpp"
 #include "people.hpp"
+#include "anim/mount.hpp"
+#include "crowd/crowd.hpp"
 
 #include <doctest.h>
 
@@ -179,5 +181,59 @@ TEST_CASE("boarding: all driver heads stay upright and clear of the headliner at
             });
             CHECK(clearance > .055f);
         }
+    }
+}
+
+TEST_CASE("a bike takeover has one shove, a leg over the saddle and no car doors") {
+    const People people(42);
+    for (auto m:{Model::CafeBike,Model::SuperBike,Model::CruiserBike}) for (bool occupied:{false,true}) {
+        auto seq=Sequence::in(m,{-1.6f,0,-.8f},occupied);
+        bool shove=false,clear=false,land=false;
+        int throws=0;
+        run(seq,[&](const Sequence& step) {
+            REQUIRE(step.door()==0.f);
+            if (step.driver()) shove=true;
+            if (seq.takeDriverOut()) { ++throws; CHECK(shove); }
+            if (step.stage()!=Stage::In) return;
+            const auto pose=anim::mount::nodes(m,people.look(0).build,step.player().phase);
+            const auto boot=glm::vec3(pose[anim::bone::FootR][3]);
+            if (std::abs(boot.x)<.12f && boot.y>gen::bike::saddle(m).y+.15f) clear=true;
+            if (boot.x<-.23f && boot.y<.5f) land=true;
+            for (const auto& joint:pose) REQUIRE(std::isfinite(glm::determinant(joint)));
+        });
+        CHECK(seq.seated());
+        CHECK(shove==occupied);
+        CHECK(throws==int(occupied));
+        CHECK(clear);
+        CHECK(land);
+    }
+}
+
+TEST_CASE("helmeted traffic riders fall off the far side even without a pavement") {
+    People people(42);
+    for (bool pavement:{false,true}) {
+        phys::World w;
+        crowd::Crowd riders(people,w,42);
+        auto walks=std::make_shared<traffic::Lanes>();
+        if (pavement) {
+            auto& lane=walks->lanes.emplace_back();
+            lane.pts={{-10,0},{10,0}};
+            lane.at={0,20};
+        }
+        riders.setWalks(walks);
+        const auto id=People::rider(4);
+        const auto pose=anim::mount::nodes(Model::CafeBike,people.look(id).build,1,1);
+        riders.throwRider(id,glm::mat4(1),pose,{});
+        REQUIRE(riders.ragdolls()==1);
+        for (int i=0;i<8;++i) w.step();
+        std::vector<int> variants;
+        std::vector<glm::dvec3> feet;
+        std::vector<glm::mat4> joints;
+        riders.draws(variants,feet,joints);
+        REQUIRE(variants.size()==1);
+        CHECK(variants.front()==id);
+        CHECK(int(joints.size())==people.joints());
+        CHECK(feet.front().x< -1.06);
+        CHECK(feet.front().x> -3.);
     }
 }

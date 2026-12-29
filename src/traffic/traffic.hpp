@@ -70,6 +70,7 @@ public:
         gen::Model model;
         glm::vec3 paint, door;
         int id;
+        bool occupied=true;
     };
                                                                                              
     std::optional<Taken> takeCar(glm::vec3 feet, float reach);
@@ -87,7 +88,7 @@ public:
         float steer;
         int variant = -1;
     };
-    void seats(float alpha, std::vector<Seat>& out) const;
+    void seats(float alpha, std::vector<Seat>& out,bool riders=false) const;
     void obstacles(std::vector<Obstacle>& out) const;
     void vehicles(std::vector<phys::Vehicle*>& out) {
         for (Car& c : cars_) out.push_back(c.vehicle.get());

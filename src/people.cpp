@@ -1,6 +1,7 @@
 #include "people.hpp"
 
 #include "anim/field_kit.hpp"
+#include "gen/motorcycle.hpp"
 #include "missions/mission.hpp"
 #include "rng.hpp"
 
@@ -21,7 +22,27 @@ anim::Look playerLook() {
     return l;
 }
 
-}              
+// The riding helmet shares its shell and visor with the articulated bike.
+// Characters face -Z in bind space. The shell covers the face.
+void helmet(std::vector<anim::SkinVertex>& mesh,const anim::Look& look,int id) {
+    constexpr glm::vec3 colours[]={{.81f,.82f,.75f},{.044f,.054f,.075f},{.65f,.067f,.028f},{.083f,.147f,.205f}};
+    const float h=look.build.height;
+    const auto head=glm::vec3(0,.935f*h,-.005f);
+    std::vector<Vertex> shell;
+    gen::bike::fullFace(shell,{}, {Material::TrimPaint,colours[id%4]}, {Material::TrimPaint,{.054f,.09f,.12f}});
+    const glm::vec3 size(-1,1,-1);
+    for (const auto& v:shell) {
+        anim::SkinVertex vertex;
+        vertex.pos=head+v.pos*size*(h/1.82f);
+        vertex.normal=v.normal*size;
+        vertex.color=v.color;
+        vertex.material=Material(v.material);
+        vertex.joints.x=anim::bone::Head;
+        mesh.push_back(vertex);
+    }
+}
+
+}
 
 People::People(std::uint64_t seed) {
     looks_.push_back(playerLook());
@@ -49,6 +70,40 @@ People::People(std::uint64_t seed) {
         auto& rig = rigs_.emplace_back(anim::humanRig(look.build));
         rig.vertices = military::kit::dressed(look, i, false);
         close_.push_back(military::kit::dressed(look, i, true));
+    }
+    auto pilot=military::kit::uniform(seed,3);
+    pilot.build=looks_[0].build;
+    pilot.skin=looks_[0].skin;
+    pilot.topColor={.105f,.147f,.091f};
+    pilot.bottomColor=pilot.topColor*.88f;
+    looks_.push_back(pilot);
+    for (auto color:{glm::vec3(.047f,.066f,.084f),glm::vec3(.205f,.09f,.048f)}) {
+        auto look=looks_[0];
+        look.top=anim::Top::TrackJacket;
+        look.topColor=color;
+        look.accent={.86f,.77f,.58f};
+        looks_.push_back(look);
+    }
+    for (int i=0;i<kRiders;++i) {
+        auto look=looks_[i+1];
+        look.hat=anim::Hat::None;
+        look.hair=anim::Hair::Bald;
+        look.beard=false;
+        if (look.top==anim::Top::Dress) look.top=anim::Top::Tee;
+        if (look.bottom==anim::Bottom::Skirt) look.bottom=anim::Bottom::Jeans;
+        looks_.push_back(look);
+    }
+    for (int i=kPilot;i<int(looks_.size());++i) {
+        const auto& look=looks_[i];
+        auto& rig=rigs_.emplace_back(anim::humanRig(look.build));
+        const auto make=[&](bool detail) {
+            if (i==kPilot) return military::kit::dressed(look,3,detail);
+            auto mesh=anim::humanMesh(look,detail ? kCloseDetail : 1);
+            if (i>=kRiding) helmet(mesh,look,i-kRiding);
+            return mesh;
+        };
+        rig.vertices=make(false);
+        close_.push_back(make(true));
     }
 }
 

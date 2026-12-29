@@ -33,6 +33,11 @@ glm::vec3 stepPath(glm::vec3 seat, glm::vec3 outside, float sillX, float u) {
 Sequence::Sequence(gen::Model m) {
     const gen::CarCabin c = gen::carCabin(m);
     seat_ = c.seat;
+    if ((bike_=gen::isBike(m))) {
+        stand_={.64f,0,seat_.z};
+        pulled_={-1.10f,0,seat_.z};
+        return;
+    }
     stand_ = {c.hinge.x + 0.5f, 0.0f, c.doorBack - 0.15f};                                                
     pulled_ = {c.hinge.x + 1.0f, 0.0f, c.seat.z};
 }
@@ -76,10 +81,10 @@ float Sequence::span() const {
 void Sequence::next() {
     t_ = 0.0f;
     switch (stage_) {
-        case Stage::Walk: stage_ = Stage::Open; break;
+        case Stage::Walk: stage_ = bike_ ? (jack_ ? Stage::PullOut : Stage::In) : Stage::Open; break;
         case Stage::Open: stage_ = jack_ ? Stage::PullOut : Stage::In; break;
         case Stage::PullOut: stage_ = Stage::In, pending_ = true; break;
-        case Stage::In: stage_ = Stage::Shut; break;
+        case Stage::In: stage_ = bike_ ? Stage::Seated : Stage::Shut; break;
         case Stage::Shut: stage_ = Stage::Seated; break;
         case Stage::OpenOut: stage_ = Stage::Out; break;
         case Stage::Out: stage_ = Stage::ShutOut; break;
@@ -99,6 +104,7 @@ void Sequence::update(float dt) {
 }
 
 float Sequence::door() const {
+    if (bike_) return 0.f;
     const float u = span() > 0.0f ? t_ / span() : 1.0f;
     switch (stage_) {
         case Stage::Open: case Stage::OpenOut: return ease(u);
@@ -120,6 +126,10 @@ Person Sequence::player() const {
                 if (d <= len || i + 1 == path_.size()) {
                     p.at = glm::mix(path_[i - 1], path_[i], len > 1e-4f ? std::min(d / len, 1.0f) : 1.0f);
                     p.yaw = facing(path_[i] - path_[i - 1]);
+                    if (bike_ && i+1==path_.size()) {
+                        const float end=jack_ ? kFaceCar : kFaceAhead;
+                        p.yaw+=std::remainder(end-p.yaw,2.f*kPi)*ease(1.f-(len-d)/.45f);
+                    }
                     break;
                 }
                 d -= len;
@@ -128,10 +138,16 @@ Person Sequence::player() const {
             return p;
         }
         case Stage::Open: case Stage::PullOut:
+            if (bike_) {
+                const float push=ease(u*4.f)*(1.f-ease((u-.53f)/.37f));
+                const auto at=stand_+glm::vec3(-.14f*push,-.055f*push,.09f*push);
+                return {at,glm::mix(kFaceCar,kFaceAhead,ease((u-.65f)/.35f)),anim::Act::Reach,push};
+            }
             p.at = stand_, p.yaw = kFaceCar, p.act = anim::Act::Reach, p.phase = stage_ == Stage::Open ? u : 1.0f;
             return p;
         case Stage::In: case Stage::Out: {
             const float a = stage_ == Stage::In ? u : 1.0f - u;                           
+            if (bike_) return {glm::mix(stand_,seat_,ease(a)),kFaceAhead,anim::Act::GetIn,a};
             p.at = stepPath(seat_, stand_, sill, 1.0f - a);
             p.yaw = stage_ == Stage::In ? glm::mix(kFaceCar, kFaceAhead, ease(a * 1.4f)) : glm::mix(kFaceOut, kFaceAhead, ease(a * 1.4f));
             p.act = anim::Act::GetIn, p.phase = a;
@@ -150,6 +166,7 @@ std::optional<Person> Sequence::driver() const {
     if (stage_ != Stage::PullOut) return std::nullopt;
     const float u = std::clamp(t_ / kPull, 0.0f, 1.0f);
     Person p;
+    if (bike_) return Person{glm::mix(seat_,pulled_,ease(u)),kFaceAhead,anim::Act::GetIn,1.f-u};
     p.at = stepPath(seat_, pulled_, stand_.x - 0.6f, u);
     p.yaw = glm::mix(kFaceAhead, kFaceOut, ease(u * 1.4f));
     p.act = anim::Act::GetIn, p.phase = 1.0f - u;

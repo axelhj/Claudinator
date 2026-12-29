@@ -208,8 +208,8 @@ public:
     const crowd::Crowd* crowd() const { return crowd_ ? &*crowd_ : nullptr; }
     const std::vector<glm::dvec3>& hiddenCars() const { return cars_.hidden(); }
     bool body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
+    int outfit() const { return outfit_; }
     const anim::Animator* animator() const { return animator_ ? &*animator_ : nullptr; }
-
     bool spawned() const { return player_ != nullptr; }
     bool onGround() const { return player_ && player_->onGround(); }
     bool settled() const;
@@ -388,7 +388,7 @@ private:
     float barrelAngle_ = 0.0f;
     std::optional<boarding::Sequence> board_;                                          
     bool boardingStarted_ = false;
-    int jacked_ = -1;                                                                     
+    int outfit_ = 0, jacked_ = -1;
     std::optional<anim::Animator> jackedAnim_;
     mutable std::vector<SittingPose> sitting_;
     phys::CrashKicks kicks_;

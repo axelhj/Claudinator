@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "anim/mount.hpp"
 #include "parachute_draw.hpp"
 
 #include "gen/car.hpp"
@@ -55,7 +56,10 @@ bool Play::toggleCar(float reach) {
         else if (feet) player_->teleport(*feet + glm::dvec3(0.0, 0.05, 0.0),plane.velocity());
         return feet.has_value();
     }
-    if (!cars_.driving() && planes_.enter(player_->position())) return true;
+    if (!cars_.driving() && planes_.enter(player_->position())) {
+        if (gen::armed(planes_.flown()->craft())) outfit_=People::kPilot;
+        return true;
+    }
     if (const auto to = cars_.driving() ? std::nullopt : planes_.lift(player_->feet())) {                            
         player_->teleport(*to + glm::vec3(0.0f, 0.05f, 0.0f));
         return true;
@@ -79,7 +83,7 @@ bool Play::toggleCar(float reach) {
     if (!cars_.enter(player_->feet(), reach)) {
         auto taken = traffic_.takeCar(player_->feet(), reach);
         if (!taken) return false;
-        jacked_ = driverLook(taken->id);
+        jacked_ = !taken->occupied ? -1 : gen::isBike(taken->model) ? People::rider(taken->id) : driverLook(taken->id);
         if (people_ && !gen::isBike(taken->model)) {
             jackedAnim_.emplace(people_->rig(jacked_));
             jackedAnim_->update({.act = anim::Act::Sit}, 0.15f);
@@ -87,7 +91,7 @@ bool Play::toggleCar(float reach) {
         cars_.adopt(std::move(taken->vehicle), taken->model, taken->paint);
     }
     const glm::mat4 body = cars_.driven()->body(1.0f);
-    if (gen::isBike(cars_.drivenModel()) || gen::isCart(cars_.drivenModel())) {
+    if (gen::isCart(cars_.drivenModel())) {
         if (jacked_ >= 0 && crowd_) {
             const glm::vec3 dir(body[0]);
             const auto at = glm::vec3(body[3]) + dir * 1.3f;
@@ -125,9 +129,15 @@ void Play::updateBoarding(float dt) {
             board_ = boarding::Sequence::in(cars_.drivenModel(), local, jacked_ >= 0);
         }
     }
+    const bool bike=gen::isBike(car.spec().model);
     board_->update(dt);
+    if (bike && (board_->stage()==boarding::Stage::In || board_->seated()))
+        outfit_=car.spec().model==gen::Model::CruiserBike ? People::kLeather : People::kJacket;
     if (const auto p = board_->takeDriverOut()) {
-        if (crowd_) {
+        if (bike && crowd_) {
+            auto pose=anim::mount::nodes(car.spec().model,people_->look(jacked_).build,1.f,1.f);
+            crowd_->throwRider(jacked_,body,std::move(pose),car.velocity());
+        } else if (crowd_) {
             const glm::vec3 at(body * glm::vec4(p->at, 1.0f));
             const glm::vec3 dir = glm::vec3(body[0]);
             const float floor = world_.groundBelow(at.x, at.z, at.y + 0.5f, at.y - 2.0f);
@@ -245,7 +255,7 @@ int Play::driverLook(int car) {
 }
 
 const Play::SittingPose& Play::sitting(int variant) const {
-    if (sitting_.empty()) sitting_.resize(People::kVariants);
+    if (sitting_.empty()) sitting_.resize(people_->rigs().size());
     auto& pose = sitting_[std::size_t(variant)];
     if (pose.nodes.empty()) {
         const auto& rig = people_->rig(variant);
@@ -287,44 +297,6 @@ void Play::atWheel(gen::Model model, float steer, int variant, const glm::mat4& 
     inCar(body, person, skin, feet, out);
 }
 
-void Play::walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const {
-    if (!people_) return;
-    if (crowd_) crowd_->draws(variants, feet, joints);
-    std::vector<traffic::Traffic::Seat> seats;
-    traffic_.seats(world_.alpha(), seats);
-    for (const auto& seat : seats) {
-        if (glm::distance(glm::vec3(seat.body[3]), focus_) > kDriversShown) continue;
-        const int variant = seat.variant >= 0 ? seat.variant : driverLook(seat.id);
-        variants.push_back(variant);
-        atWheel(seat.model, seat.steer, variant, seat.body, feet.emplace_back(), joints);
-    }
-    if (jackedAnim_) {
-        const auto driver = board_->driver();
-        if (!driver) {
-            const auto& car = *cars_.driven();
-            variants.push_back(jacked_);
-            atWheel(cars_.drivenModel(), car.steering(), jacked_, car.visualBody(world_.alpha()), feet.emplace_back(), joints);
-            return;
-        }
-        std::vector<glm::mat4> pose;
-        jackedAnim_->skin(0.0f, pose);
-        variants.push_back(jacked_);
-        inCar(cars_.driven()->visualBody(world_.alpha()), *driver, pose, feet.emplace_back(), joints);
-    }
-}
-
-void Play::vehicles(std::vector<VehicleDraw>& out) const {
-    const std::size_t start = out.size();
-    cars_.draws(world_.alpha(), out);
-    if (driving() && carCam_.view == CarCamera::View::FirstPerson)
-        out[start + std::size_t(cars_.drivingIndex())].cockpit = true;
-    if (driving() && gen::isBike(cars_.drivenModel()))
-        out[start + std::size_t(cars_.drivingIndex())].rider = true;
-    if (board_) out[start + std::size_t(cars_.drivingIndex())].doors[0] = board_->door();
-    if (const auto* assault = carAssault()) out[start + std::size_t(cars_.drivingIndex())].doors[0] = assault->door;
-    traffic_.draws(world_.alpha(), out);
-}
-
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     if (!player_ || !animator_ || planes_.flying() || riding_ >= 0 || firstPerson()) return false;
     joints.clear();
@@ -341,10 +313,16 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
         const auto& car = *cars_.driven();
         const glm::mat4 frame = car.visualBody(world_.alpha());
         if (driving() || board_->stage() == boarding::Stage::OpenOut) {
-            atWheel(cars_.drivenModel(), car.steering(), 0, frame, feet, joints);
+            atWheel(cars_.drivenModel(), car.steering(), outfit_, frame, feet, joints);
         } else {
             std::vector<glm::mat4> pose;
             const auto person = boardPose(frame);
+            if (gen::isBike(car.spec().model) && person.act==anim::Act::GetIn) {
+                feet=glm::dvec3(frame[3]);
+                anim::mount::draw(people_->rig(0),people_->look(0).build,car.spec().model,
+                                  frame,person.phase,0.f,car.steering(),joints);
+                return true;
+            }
             boardingSkin(person, pose);
             inCar(frame, person, pose, feet, joints);
         }

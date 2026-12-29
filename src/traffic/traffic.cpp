@@ -269,11 +269,12 @@ std::optional<Traffic::Taken> Traffic::takeCar(glm::vec3 feet, float reach) {
     }
     if (pick < 0) return std::nullopt;
     Car& c = cars_[std::size_t(pick)];
+    const bool occupied=!gen::isBike(c.model) || !c.vehicle->riderFalls();
     if (!c.vehicle->remount()) return {};
     const glm::mat4 b = c.vehicle->body(1.0f);
                                                                  
     const glm::vec3 door = glm::vec3(b[3]) + glm::vec3(b[0]) * (gen::carHalfExtents(c.model).x + 0.6f);
-    Taken t{std::move(c.vehicle), c.model, c.paint, glm::vec3(door.x, b[3].y, door.z), c.id};
+    Taken t{std::move(c.vehicle), c.model, c.paint, glm::vec3(door.x, b[3].y, door.z), c.id,occupied};
     for (auto it = held_.begin(); it != held_.end();) it = it->second == c.id ? held_.erase(it) : std::next(it);
     cars_.erase(cars_.begin() + pick);
     return t;
@@ -369,8 +370,8 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
     }
 }
 
-void Traffic::seats(float alpha, std::vector<Seat>& out) const {
-    for (const Car& c : cars_) if (!gen::isBike(c.model))
+void Traffic::seats(float alpha, std::vector<Seat>& out,bool riders) const {
+    for (const Car& c : cars_) if (!gen::isBike(c.model) || (riders && c.burning<8.f && !c.vehicle->riderFalls()))
         out.push_back({c.model, c.vehicle->visualBody(alpha), c.id, c.vehicle->steering(), c.hostileDriver});
 }
 

@@ -3,6 +3,7 @@
 #include "car_camera.hpp"
 #include "gen/motorcycle_pose.hpp"
 #include "study_capture.hpp"
+#include "character_stage.hpp"
 #include "gen/interior.hpp"
 #include "gen/forecourt.hpp"
 #include "gen/public_space.hpp"
@@ -298,6 +299,8 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
             !cockpit(sport,side>0 ? "visor-forward" : "visor-back")) return false;
     }
     sport.riderShift={};
+    if (!characters(lab,seed,sport,centre,[](auto eye,auto target,float fov) { return view(eye,target,fov); })) return false;
+    lab.renderer.setCharacters({},{},{},{});
     // Hold the camera fixed across both locks. Only the front wheel
     // joint is steered, just as in gameplay. Include the cheaper mesh.
     const auto turn=[&](VehicleDraw& bike,float angle) {

@@ -73,6 +73,7 @@ public:
     void blast(glm::vec3 at, float radius);
     void fires(std::vector<fx::Source>& out) const;
                                                                                          
+    void throwRider(int variant,const glm::mat4& bike,std::vector<glm::mat4> nodes,glm::vec3 velocity);
     void stepOut(glm::vec3 feet, float yaw, int variant = -1);                 
                                                                                            
                                                
@@ -104,7 +105,7 @@ private:
         glm::vec3 blow{0.0f}, blowAt{0.0f};                                               
     };
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded, const SpawnView* view);
-    void add(int lane, double s, glm::dvec2 p, float y, int variant);                             
+    void add(int lane,double s,glm::dvec2 p,float y,int variant,std::shared_ptr<const traffic::Lanes> paths={});
     void separate(glm::vec3 player, glm::vec3 playerVel);
     void updateHostility(Person& person, Threats& t, glm::vec3 player, float dt, traffic::Traffic* chase, const CarTarget* carTarget);
     std::vector<weapons::Fired> shots_;

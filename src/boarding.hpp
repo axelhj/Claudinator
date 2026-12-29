@@ -64,7 +64,7 @@ private:
 
     Stage stage_ = Stage::Seated;
     float t_ = 0.0f;
-    bool jack_ = false, handed_ = false, pending_ = false;
+    bool bike_ = false, jack_ = false, handed_ = false, pending_ = false;
     std::vector<glm::vec3> path_;                               
     float pathLength_ = 0.0f;
     glm::vec3 stand_{0.0f}, seat_{0.0f}, pulled_{0.0f};

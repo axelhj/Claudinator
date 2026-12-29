@@ -205,8 +205,11 @@ TEST_CASE("showrooms: a shot from the street opens one pane and riding out break
     walk(play,camera,-right,1.15f);
     CHECK_FALSE(play.toggleInterior());
     REQUIRE(play.toggleCar());
+    REQUIRE(play.boarding());
+    for (int i=0;i<480 && play.boarding();++i) play.update({},{},dt,camera);
     REQUIRE(play.driving());
     REQUIRE(play.car()->spec().model==M::SuperBike);
+    CHECK(play.outfit()==People::kJacket);
     driveOut(play,camera,shop);
     REQUIRE(play.fires().changes(shop.cell()));
     CHECK(play.fires().changes(shop.cell())->showroomGlass==3);
@@ -352,6 +355,8 @@ TEST_CASE("a bike left inside an office lobby can be mounted and dismounted with
     walk(play,camera,-f,7.7f);
     walk(play,camera,{-f.y,f.x},1.15f);
     REQUIRE(play.toggleCar());
+    REQUIRE(play.boarding());
+    for (int i=0;i<480 && play.boarding();++i) play.update({},{},dt,camera);
     REQUIRE(play.driving());
     REQUIRE(gen::isBike(play.car()->spec().model));
     const auto bike=play.car()->id();
@@ -378,6 +383,7 @@ TEST_CASE("a bike left inside an office lobby can be mounted and dismounted with
     play.world().relocate(bike,point(-1.1f,1.3f),yaw,{});
     for (int i=0;i<4;++i) play.update({},{},dt,camera);
     REQUIRE(play.toggleCar());
+    CHECK(play.outfit()==People::kJacket);
     REQUIRE(play.toggleInterior());
     REQUIRE(play.interior());
     play.world().relocate(bike,point(-1.1f,-2.5f),yaw,{});
@@ -386,6 +392,7 @@ TEST_CASE("a bike left inside an office lobby can be mounted and dismounted with
     for (int i=0;i<3;++i) {
         REQUIRE_FALSE(play.toggleInterior());
         REQUIRE(play.toggleCar());
+        for (int step=0;step<480 && play.boarding();++step) play.update({},{},dt,camera);
         CHECK(play.driving()==(i!=1));
         if (play.driving()) CHECK(play.car()->id()==bike);
     }

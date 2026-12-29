@@ -244,7 +244,7 @@ inline void collectCharacters(Game& game, bool playing, bool watch, std::vector<
     glm::dvec3 feet;
     if (playing && !watch && game.givers.talking() < 0 && game.play.body(feet, joints)) {
         positions.push_back(feet);
-        variants.push_back(0);
+        variants.push_back(game.play.outfit());
     }
     game.play.walkers(variants, positions, joints);
     game.battle.drawPeople(game.people,variants,positions,joints);

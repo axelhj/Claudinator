@@ -260,6 +260,7 @@ void jump(bool military,bool sea,bool cut) {
     REQUIRE(play.toggleCar());
     REQUIRE_FALSE(play.flying());
     REQUIRE(play.descent().active());
+    CHECK(play.outfit()==(military ? People::kPilot : 0));
     CHECK(play.speed()>85.f);
     for (int tick=0;tick<105;++tick) play.update({}, {},dt,camera);
     REQUIRE(play.descent().phase==Phase::Falling);

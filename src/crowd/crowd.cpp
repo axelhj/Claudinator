@@ -299,6 +299,33 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
     }
 }
 
+void Crowd::throwRider(int variant,const glm::mat4& bike,std::vector<glm::mat4> nodes,glm::vec3 velocity) {
+    for (auto& m:nodes) m=bike*m;
+    const auto at=glm::vec3(nodes[anim::bone::Hips][3]);
+    const auto push=-glm::vec3(bike[0]);
+    const float yaw=std::atan2(push.x,-push.z);
+    if (walks_ && !walks_->lanes.empty()) stepOut(at,yaw,variant);
+    else {
+        // Country roads may not have a sidewalk graph. Give the rider a
+        // short stretch of verge to walk along once back on their feet.
+        auto path=std::make_shared<traffic::Lanes>();
+        const glm::dvec2 foot(at.x,at.z),d(bike[2].x,bike[2].z);
+        auto& lane=path->lanes.emplace_back();
+        lane.pts={foot-15.*d,foot+15.*d};
+        lane.at={0.,30.};
+        ++spawned_;
+        add(0,15.,foot,at.y,variant,path);
+        people_.back().walker.stepOut(foot,yaw);
+    }
+    auto& p=people_.back();
+    const auto v=velocity+push*2.7f+glm::vec3(0,.55f,0);
+    p.walker.knock({v.x,v.z});
+    world_.bodies().RemoveBody(p.body);
+    p.doll=std::make_unique<phys::Ragdoll>(world_,variants_.rig(variant),variants_.look(variant).build,
+                                         nodes,v,phys::tag::kLimb | (p.id<<8));
+    p.doll->tumble(glm::vec3(bike[2])*2.f);
+}
+
 void Crowd::stepOut(glm::vec3 feet, float yaw, int variant) {
     if (!walks_ || walks_->lanes.empty()) return;
     double s = 0.0;
@@ -309,7 +336,8 @@ void Crowd::stepOut(glm::vec3 feet, float yaw, int variant) {
     people_.back().walker.stepOut({feet.x, feet.z}, yaw);
 }
 
-void Crowd::add(int lane, double s, glm::dvec2 p, float y, int variant) {
+void Crowd::add(int lane,double s,glm::dvec2 p,float y,int variant,std::shared_ptr<const traffic::Lanes> paths) {
+    if (!paths) paths=walks_;
     JPH::BodyCreationSettings body(
         JPH::RotatedTranslatedShapeSettings(JPH::Vec3(0.0f, 0.5f * kTall, 0.0f), JPH::Quat::sIdentity(),
                                             new JPH::CapsuleShape(0.5f * kTall - kRadius, kRadius))
@@ -319,7 +347,7 @@ void Crowd::add(int lane, double s, glm::dvec2 p, float y, int variant) {
         phys::layers::kPeople);
     body.mUserData = phys::tag::kPerson | spawned_;
     const JPH::BodyID id = world_.bodies().CreateAndAddBody(body, JPH::EActivation::DontActivate);
-    people_.push_back({walks_, Walker(*walks_, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))),
+    people_.push_back({paths, Walker(*paths, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))),
                        anim::Animator(variants_.rig(variant)), y, variant, spawned_, id, nullptr});
     const auto armed = rng::hash(seed_, spawned_, 0xA60) % 100;
     if (armed < 24)
