@@ -209,6 +209,10 @@ TEST_CASE("motorcycle rear breakaway persists after unlocking the brake and beco
     CHECK_FALSE(bike.riderFalls());
     CHECK(bike.grip(2)<.5f);
     CHECK(std::abs(glm::dot(bike.velocity(),glm::vec3(bike.body(1.f)[0])))>3.f);
+    // The skid is still catchable here. Without a correction the rear
+    // continues round and the bike must fall on its own.
+    CHECK_FALSE(bike.bikeDown());
+    for (int i=0; i<60 && !bike.bikeDown(); ++i) steering_test::step(world,bike,{.keys=true});
     CHECK(bike.bikeDown());
     vehicle_test::run(world,bike,{.keys=true,.brake=true},10.f);
     CHECK(bike.riderFalls());
@@ -308,7 +312,8 @@ TEST_CASE("only timely countersteering catches the same rear brake skid") {
         steering_test::accelerate(world,bike,27.f);
         vehicle_test::run(world,bike,{.steer=dir,.keys=true},1.5f);
         for (int i=0;i<5;++i) steering_test::step(world,bike,{.steer=dir,.handbrake=true,.keys=true});
-        vehicle_test::run(world,bike,{.keys=true},.2f);
+        // The slower breakaway leaves more time to react to the same skid.
+        vehicle_test::run(world,bike,{.keys=true},.26f);
         REQUIRE(bike.bikeSlide()>.8f);
         REQUIRE_FALSE(bike.bikeDown());
         float bar=0.f;

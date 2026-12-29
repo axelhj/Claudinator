@@ -142,3 +142,185 @@ TEST_CASE("high-speed bike reaches cornering grip promptly and rolls off as the 
         if (test.kmh==130) CHECK(std::abs(bike.forwardSpeed()*3.6f-test.kmh)<5.f);
     }
 }
+
+TEST_CASE("keyboard taps remain precise before a motorcycle banks into a held turn") {
+    for (auto model : {gen::Model::SuperBike,gen::Model::CafeBike,gen::Model::CruiserBike})
+    for (int ticks : {6,9}) {
+        CAPTURE(model); CAPTURE(ticks);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,(model==gen::Model::SuperBike ? 200.f : 130.f)/3.6f);
+        const auto start=bike.position();
+        float lean=0;
+        for (int tick=0; tick<60; ++tick) {
+            steering_test::step(world,bike,{.throttle=1.f,.steer=tick<ticks ? 1.f : 0.f,.keys=true});
+            lean=std::max(lean,glm::degrees(bike.renderSway().y));
+        }
+        const float delta=start.x-bike.position().x;
+        CHECK(delta>.06f);
+        CHECK(delta<(ticks==6 ? .23f : .34f));
+        CHECK(lean<13.f);
+        CHECK(bike.bikeSlide()==0.f);
+    }
+}
+
+TEST_CASE("reversing a committed turn crosses upright quickly and keeps equal cornering limits") {
+    for (auto model : {gen::Model::SuperBike,gen::Model::CafeBike,gen::Model::CruiserBike})
+    for (float side : {1.f,-1.f}) for (int gap : {0,3}) {
+        CAPTURE(model); CAPTURE(side); CAPTURE(gap);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,(model==gen::Model::SuperBike ? 200.f : 130.f)/3.6f);
+        const auto step=[&](float steer) {
+            const auto v=bike.velocity();
+            steering_test::step(world,bike,{.throttle=1.f,.steer=steer,.keys=true});
+            return -side*glm::dot(bike.velocity()-v,glm::vec3(bike.body(1.f)[0]))/(9.81f*phys::World::kStep);
+        };
+        // Exactly 0.4 s, including the case where the player releases A
+        // a few frames before pressing D.
+        for (int i=0;i<24;++i) step(side);
+        CHECK(side*bike.renderSway().y>.6f);
+        for (int i=0;i<gap;++i) step(0.f);
+        int reversed=0;
+        float first=0,second=0;
+        for (int i=1;i<=60;++i) {
+            const float g=step(-side);
+            if (!reversed && g<-.9f) reversed=i;
+            if (i>45) first-=g/15.f;
+        }
+        for (int i=1;i<=60;++i) {
+            const float g=step(side);
+            if (i>45) second+=g/15.f;
+        }
+        CHECK(reversed>=4);
+        CHECK(reversed<=15);
+        CHECK(first>.93f);
+        CHECK(first<1.08f);
+        CHECK(std::abs(first-second)<.04f);
+        CHECK(bike.bikeSlide()==0.f);
+        CHECK_FALSE(bike.bikeDown());
+    }
+}
+
+TEST_CASE("slow manoeuvres use bar lock and stay upright before banking at road speed") {
+    for (float kmh : {5.f,10.f,15.f,20.f,30.f,35.f}) {
+        CAPTURE(kmh);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(gen::Model::SuperBike),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,kmh/3.6f);
+        for (int tick=0;tick<60;++tick) {
+            const float power=std::clamp(.05f+1.3f*(kmh/3.6f-bike.forwardSpeed()),0.f,.5f);
+            steering_test::step(world,bike,{.throttle=power,.steer=1.f,.keys=true});
+        }
+        const float bars=glm::degrees(bike.steering()*phys::Vehicle::kMaxSteer);
+        const float lean=glm::degrees(bike.renderSway().y);
+        CHECK(std::abs(bike.forwardSpeed()*3.6f-kmh)<2.f);
+        if (kmh<=20.f) {
+            CHECK(bars>22.f);
+            CHECK(lean<(kmh<=15.f ? 3.f : 10.f));
+        } else {
+            CHECK(bars<14.f);
+            CHECK(lean>40.f);
+        }
+        CHECK(bike.bikeSlide()==0.f);
+    }
+}
+
+TEST_CASE("supersport sustains a powered wheelie through shifts and settles on release") {
+    for (float kmh : {0.f,50.f,95.f}) {
+        CAPTURE(kmh);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(gen::Model::SuperBike),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,kmh/3.6f);
+        int balanced=0,airborne=0;
+        for (int tick=0; tick<360; ++tick) {
+            steering_test::step(world,bike,{.throttle=1.f,.keys=true,.pitch=phys::BikePitch::Lift});
+            const auto body=bike.body(1.f);
+            const auto wheels=bike.wheels();
+            const auto front=(body*wheels[0][3]).y-bike.spec().wheelR;
+            const auto rear=(body*wheels[2][3]).y-bike.spec().wheelR;
+            if (tick>=60 && bike.wheelsOnGround()==2 && front>.2f && rear<.08f) ++balanced;
+            airborne+=bike.wheelsOnGround()==0;
+        }
+        CHECK(balanced==300);
+        CHECK(airborne==0);
+        CHECK(bike.gear()>=3);
+        CHECK(bike.forwardSpeed()>45.f);
+        for (int tick=0;tick<90;++tick) steering_test::step(world,bike,{.throttle=1.f,.keys=true});
+        CHECK(bike.wheelsOnGround()==4);
+        CHECK(std::abs(bike.body(1.f)[2].y)<.09f);
+        CHECK_FALSE(bike.bikeDown());
+    }
+}
+
+TEST_CASE("a locked rear takes time to swing round but still brings the bike down") {
+    for (auto model : {gen::Model::SuperBike,gen::Model::CafeBike,gen::Model::CruiserBike}) {
+        CAPTURE(model);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,97.f/3.6f);
+        for (int i=0;i<90;++i) steering_test::step(world,bike,{.steer=1.f,.keys=true});
+        int ticks=0;
+        while (!bike.bikeDown() && ticks<90) {
+            steering_test::step(world,bike,{.steer=1.f,.handbrake=true,.keys=true});
+            if (++ticks==17) {
+                const auto side=glm::vec3(bike.body(1.f)[0]);
+                const auto slip=glm::degrees(std::atan2(glm::dot(bike.velocity(),side),bike.forwardSpeed()));
+                CHECK(std::abs(slip)>4.f);
+                CHECK(std::abs(slip)<13.f);
+            }
+        }
+        CHECK(bike.bikeDown());
+        CHECK(ticks>=45);
+        CHECK(ticks<75);
+    }
+}
+
+TEST_CASE("a fallen motorcycle runs out of slide distance even on a frictionless surface") {
+    for (float speed : {50.f,85.f}) for (float friction : {0.f,.8f,1.5f}) {
+        CAPTURE(speed); CAPTURE(friction);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(gen::Model::SuperBike),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,0.f);
+        auto& bodies=world.bodies();
+        bodies.SetFriction(bike.id(),friction);
+        for (int i=0;i<10 && !bike.bikeDown();++i) {
+            const auto body=bike.body(1.f);
+            const auto axis=glm::vec3(body[2])*std::cos(.84f)+glm::vec3(body[0])*std::sin(.84f);
+            bodies.SetLinearVelocity(bike.id(),phys::toJolt(axis*speed));
+            steering_test::step(world,bike,{});
+        }
+        REQUIRE(bike.bikeDown());
+        float path=0;
+        for (int i=0;i<240;++i) {
+            const auto before=bike.position();
+            steering_test::step(world,bike,{});
+            const auto move=bike.position()-before;
+            path+=glm::length(glm::vec2(move.x,move.z));
+        }
+        CAPTURE(path);
+        CHECK(path>25.f);
+        CHECK(path<33.f);
+        CHECK(glm::length(bike.velocity())<.2f);
+        CHECK(bike.riderFalls());
+    }
+}
+
+TEST_CASE("a bike tumbling through the air keeps its forward momentum") {
+    phys::World world;
+    steering_test::runway(world);
+    const auto sideways=JPH::Quat::sRotation(JPH::Vec3::sAxisZ(),1.5f);
+    phys::Vehicle bike(world,gen::carSpec(gen::Model::SuperBike),{0,30,0},sideways);
+    world.bodies().SetLinearVelocity(bike.id(),JPH::Vec3(0,0,50));
+    for (int i=0;i<60;++i) steering_test::step(world,bike,{});
+    REQUIRE(bike.bikeDown());
+    CHECK(bike.position().z>49.f);
+    CHECK(bike.velocity().z>49.f);
+    CHECK(bike.velocity().y<-9.f);
+}

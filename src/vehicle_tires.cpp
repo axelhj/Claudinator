@@ -89,11 +89,38 @@ void Vehicle::setGrip(int wheel, float scale, bool surfaceChanged) {
     }
 }
 
+// Limit the ground run after a fall. Scale horizontal speed by the square
+// root of distance remaining (v² = 2 a s), without adding energy when the
+// surface has already slowed the bike. Keep vertical and angular motion free.
+void Vehicle::slowFallenBike() {
+    auto& bodies = world_.bodies();
+    const auto* body = world_.system().GetBodyLockInterfaceNoLock().TryGetBody(body_);
+    if (!body || rider_.skidLeft<0.f) return;
+    if (!body->IsActive()) {
+        rider_.skidLeft=-1.f; // Further impacts can move a resting wreck.
+        return;
+    }
+    const auto centre = body->GetCenterOfMassPosition();
+    const float bottom = body->GetWorldSpaceBounds().mMin.GetY();
+    const float floor = world_.groundBelow(centre.GetX(),centre.GetZ(),float(centre.GetY())+.15f,bottom-.25f);
+    if (bottom-floor>.15f) return;
+    const auto delta = cur_.pos-prev_.pos;
+    const float travel = float(glm::length(glm::dvec2(delta.x,delta.z)));
+    rider_.skidLeft = std::max(0.f,rider_.skidLeft-travel);
+    const float limit = rider_.skidSpeed*std::sqrt(rider_.skidLeft/Riding::skidRange);
+    const auto v = body->GetLinearVelocity();
+    const float speed = glm::length(glm::vec2(v.GetX(),v.GetZ()));
+    if (speed<=limit) return;
+    const float scale = limit/speed;
+    bodies.SetLinearVelocity(body_,JPH::Vec3(v.GetX()*scale,v.GetY(),v.GetZ()*scale));
+}
+
 // Measure course error in the horizontal plane. Rear contact slip
 // also includes yaw in a tight turn and is not the rider's travel angle.
 void Vehicle::bikeFall() {
     const auto up=cur_.rot*glm::vec3(0,1,0);
     if (bikeDown()) {
+        slowFallenBike();
         rider_.fallTime+=World::kStep;
         // Transfer the drawn cornering lean to the rolling chassis.
         rider_.lean*=std::exp(-World::kStep*6.f);
@@ -112,6 +139,7 @@ void Vehicle::bikeFall() {
     // over so that handlebar, frame and wheel ends can strike the ground.
     // Once down, only the rigid body's actual contacts can change its roll.
     auto& bi=world_.bodies();
+    rider_.skidSpeed=glm::length(travel);
     rider_.ridingShape=bi.GetShape(body_);
     world_.system().RemoveStepListener(constraint_);
     world_.system().RemoveConstraint(constraint_);
@@ -140,6 +168,28 @@ bool Vehicle::remount() {
     return true;
 }
 
+float Vehicle::forwardSpeed() const {
+    auto front = cur_.rot * glm::vec3(0,0,1);
+    // During a wheelie measure rolling speed along the road for the clutch
+    // and traction control. Pitching the frame up looks like wheelspin.
+    if (rider_.liftTime>0 && !rider_.stoppie && !bikeDown()) {
+        const auto* rear = constraint_->GetWheel(2);
+        if (rear->HasContact()) {
+            const auto normal = toGlm(rear->GetContactNormal());
+            const auto tangent = front-normal*glm::dot(front,normal);
+            if (glm::dot(tangent,tangent)>.01f) front=glm::normalize(tangent);
+        }
+    }
+    return glm::dot(velocity(),front);
+}
+
+int Vehicle::wheelsOnGround() const {
+    if (bikeDown()) return 0;
+    int n = 0;
+    for (JPH::uint i = 0; i < 4; ++i) n += constraint_->GetWheel(i)->HasContact() ? 1 : 0;
+    return n;
+}
+
 float Vehicle::bikeWheelspin() const {
     // Each rear contact represents half of one tyre.
     float tread = 0.f;
@@ -160,12 +210,26 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     // tap. A locked rear or loose surface still breaks away immediately.
     const bool rolling=in.asphalt && !in.handbrake;
     if (rear && v>5.f && slip>(rolling ? .08f : .055f) && v*std::sin(slip)>1.f)
-        rider_.slide=std::min(1.f,rider_.slide+dt*7.f);
+        rider_.slide=std::min(1.f,rider_.slide+dt*3.5f);
     // A rolling rear tyre on dry pavement bites again as it lines up.
     else if (rear && in.asphalt && !in.handbrake && !serviceBrake_ && slip<.045f)
         rider_.slide=std::max(0.f,rider_.slide-20.f*dt);
     else if (v<4.f || (rear && slip<.028f && !in.handbrake && std::abs(in.throttle)<.45f))
         rider_.slide=std::max(0.f,rider_.slide-dt*(v<4.f ? 4.f : .8f));
+
+    // During breakaway the rear contact loses lateral force first. Dampen
+    // the excess yaw while the skid grows, leaving the rider free to catch it.
+    if (rider_.slide>0.f && rear && wheelsOnGround()>=2 && speed>5.f) {
+        const float yaw = world_.bodies().GetAngularVelocity(body_).GetY();
+        const float turn = -speed*std::tan(steer_*kMaxSteer)/spec_.wheelbase;
+        const float error = yaw-turn;
+        if (error*(*rear)>0.f) {
+            const float resistance = (in.handbrake ? 18.f : 4.f)*(1.f-glm::smoothstep(.14f,.38f,slip));
+            const float damping = std::clamp(error*resistance,-9.f,9.f);
+            const float inertia = spec_.mass*(spec_.length*spec_.length+4.f*spec_.half.x*spec_.half.x)/12.f;
+            world_.bodies().AddTorque(body_,JPH::Vec3(0,-inertia*damping,0));
+        }
+    }
 
     // The driven tyre can transmit more force along the road than across it.
     // Using the lateral peak for both axes exhausted rear grip on small

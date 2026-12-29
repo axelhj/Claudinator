@@ -132,7 +132,7 @@ private:
     Pose read() const;
     bool firstFrame_ = true;
     std::optional<float> rollingAngle(float speed,int axle) const;
-    float keyAuthority(const DriveInput& input,float speed,float dt,float range,float normal);
+    float carKeyAuthority(const DriveInput& input,float speed,float dt);
     float bikeGrip(const DriveInput& input, float speed, float dt, float throttle);
 
     void hitch(glm::dvec3 at, float yaw);
@@ -155,15 +155,22 @@ private:
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
     bool serviceBrake_ = false, paved_ = true;
     struct Riding {
+        struct {
+            float side = 0.f, held = 0.f, gap = 0.f;
+            bool reversing = false;
+        } keys;
         float pressure = 0.f, rate = 0.f, lean = 0.f;
         float liftTime = 0.f, startPitch = 0.f, slide = 0.f, unbalanced = 0.f;
         BikePitch latched = BikePitch::Neutral;
         bool stoppie = false, released = false;
         float fallTime = 0.f, driveLimit = 2.f;
+        static constexpr float skidRange = 30.f;
+        float skidLeft = skidRange, skidSpeed = 0.f;
         JPH::RefConst<JPH::Shape> ridingShape;
     } rider_;
     void steerCar(const DriveInput& input, float speed, float dt);
     void bikeFall();
+    void slowFallenBike();
     void steerBike(const DriveInput& input, float speed, float dt);
     void balanceBike(const DriveInput& input, float speed, float dt);
     KeyboardSteering roadKeys_;

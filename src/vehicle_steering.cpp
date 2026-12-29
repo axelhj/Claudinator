@@ -34,15 +34,13 @@ std::optional<float> Vehicle::rollingAngle(float speed,int axle) const {
     return contacts > 0 ? std::optional<float>(angle / float(contacts)) : std::nullopt;
 }
 
-// The same contact estimate, key hold, opening and recovery times govern
-// both vehicles. A bike opens to the bars' balanced range at this speed.
-float Vehicle::keyAuthority(const DriveInput& in,float speed,float dt,float range,float normal) {
+float Vehicle::carKeyAuthority(const DriveInput& in,float speed,float dt) {
     const bool slow=std::abs(speed)<(in.asphalt ? 1.f : 10.f/3.6f);
     const auto angle=!slow && !steeringAuthority_.unlocked ? rollingAngle(speed,0) : std::nullopt;
     if (slow && wheelsOnGround()>0) steeringGrip_={};
     steeringGrip_=estimateSteeringGrip(steeringGrip_,angle,dt);
-    const float precision=tapSteering(speed,spec_.wheelbase,range);
-    const float ordinary=slow ? 1.f : std::min(normal,steeringGripLimit(steeringGrip_,in.steer,range,precision));
+    const float precision=tapSteering(speed,spec_.wheelbase,kMaxSteer);
+    const float ordinary=slow ? 1.f : steeringGripLimit(steeringGrip_,in.steer,kMaxSteer,precision);
     steeringAuthority_=steeringAuthority(steeringAuthority_,in.steer,ordinary,dt);
     return steeringAuthority_.limit;
 }
@@ -71,7 +69,7 @@ void Vehicle::steerCar(const DriveInput& in, float speed, float dt) {
         response = 1 - std::exp(-(want == 0 ? 10.5f : 8.0f) * dt);
     }
     if (in.keys) {
-        const float keyLock=keyAuthority(in,speed,dt,kMaxSteer,1.f);
+        const float keyLock=carKeyAuthority(in,speed,dt);
         const float roadSteer = roadKeys_.update(in.steer, speed, spec_.wheelbase, kMaxSteer, dt, steer_, keyLock);
         if (in.asphalt || steeringAuthority_.unlocked) steer_ = roadSteer;
         else {
@@ -87,33 +85,38 @@ void Vehicle::steerCar(const DriveInput& in, float speed, float dt) {
 }
 
 void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
-    // At walking pace the bars turn directly. Blend into balancing a lean
-    // around 20 km/h. A brief push now leaves a little momentum on release.
     const float v = std::abs(speed);
-    const float balance = glm::smoothstep(10.f / 3.6f, 24.f / 3.6f, v);
-    // At one g the turn radius is v²/g. Open the rider's lean range,
-    // keeping the actual steering angle small even with full authority.
+    // Direct bars when manoeuvring, then steer by asking for lateral g.
+    const float balance = glm::smoothstep(15.f/3.6f,30.f/3.6f,v);
     const float curvature = 9.81f * spec_.wheelbase / std::max(9.f,v*v);
-    const float range = std::lerp(.86f*kMaxSteer,std::atan(curvature),balance);
-    const float request=std::clamp(in.steer,-1.f,1.f);
-    float input=request;
-    if (in.keys) {
-        // At 90–130 km/h the ordinary hold delay costs many metres.
-        // Keep short taps precise, then open the lean range as the rider
-        // commits. The supersport can ask for 1.05 g on its road tyres.
-        const float fast=in.asphalt && !in.handbrake ? glm::smoothstep(25.f,36.f,speed) : 0.f;
-        const float held=request*steeringAuthority_.direction>0.f ? float(steeringAuthority_.hold) : 0.f;
-        const float pressure=fast*glm::smoothstep(kSteeringCommit,.32f,held);
-        const float normal=std::lerp(1.f,std::lerp(.72f,1.f,pressure),balance);
-        const float authority=keyAuthority(in,speed,dt,range,normal);
-        input=std::clamp(input,-authority,authority);
-        if (spec_.model==gen::Model::SuperBike) input*=1.f+.05f*fast;
-    } else {
-        steeringAuthority_={};
-        steeringGrip_={};
-    }
+    const float request = std::clamp(in.steer,-1.f,1.f);
+    auto& keys = rider_.keys;
+    float input = request;
+    if (in.keys && std::abs(request)>=.99f) {
+        // Allow a short neutral gap while moving between A and D. A reversal
+        // changes the response time only. Both directions have the same limit.
+        if (keys.side*request<=0.f || keys.gap>0.f) {
+            keys.reversing = keys.side*request<0.f && keys.held>=.4f && keys.gap<=.1f;
+            keys.held = 0.f;
+        }
+        keys.side = request;
+        keys.gap = 0.f;
+        keys.held = std::min(.5f,keys.held+dt);
+        const float fine = std::lerp(.55f,std::lerp(.25f,.20f,glm::smoothstep(13.f,30.f,v)),balance);
+        const float hold = glm::smoothstep(.15f,.21f,keys.held);
+        if (!keys.reversing) input *= std::lerp(fine,1.f,hold);
+    } else if (in.keys && request==0.f) {
+        keys.reversing = false;
+        keys.gap += dt;
+        if (keys.gap>.1f) keys = {};
+    } else keys = {};
+    if (in.keys && in.asphalt && !in.handbrake && spec_.model==gen::Model::SuperBike)
+        input *= 1.f+.05f*glm::smoothstep(25.f,36.f,speed);
+
     const float inertia = (spec_.mass / 288.f) * (spec_.wheelbase / 1.44f);
-    const float rate = (in.keys ? std::lerp(17.f, 10.5f, balance) : 17.f) / std::sqrt(inertia);
+    const float bankRate = spec_.model==gen::Model::SuperBike ? 19.f : std::lerp(12.f,14.7f,glm::smoothstep(20.f,35.f,v));
+    const float response = keys.reversing ? 24.f : std::lerp(17.f,bankRate,balance);
+    const float rate = (in.keys ? response : 17.f) / std::sqrt(inertia);
     // Exact critically damped response for a constant handlebar force over dt.
     const float delta = rider_.pressure - input;
     const float impulse = rider_.rate + rate * delta;
@@ -122,11 +125,13 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
     rider_.rate = (rider_.rate - rate * impulse * dt) * decay;
 
     const float lean = in.keys ? std::atan(rider_.pressure) : rider_.pressure*.49f;
-    rider_.lean = lean * glm::smoothstep(.5f, 6.f, v);
+    const float bank = .05f*glm::smoothstep(5.f,16.f,v*3.6f)+.95f*glm::smoothstep(17.f,30.f,v*3.6f);
+    rider_.lean = lean * bank;
     const float turn = std::atan(curvature * rider_.pressure);
-    float target = in.keys ? std::lerp(.86f * rider_.pressure, turn / kMaxSteer, balance)
+    const float direct = std::min(.86f*kMaxSteer,std::atan(curvature))*rider_.pressure;
+    float target = in.keys ? std::lerp(direct,turn,balance)/kMaxSteer
                            : rider_.pressure * roadSteeringLimit(v, spec_.wheelbase);
-    float barRate = std::lerp(5.f, 1.f, balance);
+    float barRate = std::lerp(5.f, keys.reversing ? 4.f : 2.f, balance);
     // A sliding front contact needs enough lock to point along its travel.
     // Only the rider steering into the skid can request this extra range.
     if (rider_.slide>0.f && speed>4.f) {
@@ -156,8 +161,9 @@ void Vehicle::balanceBike(const DriveInput& in, float speed, float dt) {
         if (in.pitch == BikePitch::Neutral || rider_.latched != BikePitch::Neutral ||
             flat_[0] || flat_[2] || wheelsOnGround()!=4 || std::abs(rider_.lean)>.22f) return;
         rider_.stoppie = in.pitch == BikePitch::Lower;
+        const float launch = (spec_.model==gen::Model::SuperBike ? 100.f : 20.f)/3.6f;
         if (rider_.stoppie ? (!braking || speed < 8.f)
-                           : (!power || speed < -.25f || speed > 20.f / 3.6f)) return;
+                           : (!power || speed < -.25f || speed > launch)) return;
     }
     const float sign = rider_.stoppie ? -1.f : 1.f;
     const glm::vec3 forward = cur_.rot * glm::vec3(0, 0, 1);
@@ -175,6 +181,11 @@ void Vehicle::balanceBike(const DriveInput& in, float speed, float dt) {
         time = std::lerp(end - .08f, hold, fraction);
     }
     time += dt;
+    // Keep balancing a powered supersport on its rear wheel through shifts.
+    // Tapping Down still gives a short lift. Never reverse a landing.
+    if (!rider_.stoppie && spec_.model == gen::Model::SuperBike && power &&
+        in.pitch == BikePitch::Lift && time <= hold+dt && !flat_[2])
+        time = std::min(time,hold);
     const int pivot = rider_.stoppie ? 0 : 2;
     if (time >= end || !(constraint_->GetWheel(pivot)->HasContact() || constraint_->GetWheel(pivot+1)->HasContact())) {
         time = 0.f;

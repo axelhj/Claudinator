@@ -138,12 +138,16 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
         box.mSwitchTime = .08f;
     }
     controller->mTransmission.mClutchStrength = kClutch;
-    controller->mDifferentials.resize(2);                                              
-    for (int d = 0; d < 2; ++d) {
-        if (bike) controller->mDifferentials[d].mDifferentialRatio = bikeFinalDrive(spec.model);
-        controller->mDifferentials[std::size_t(d)].mLeftWheel = 2 * d;
-        controller->mDifferentials[std::size_t(d)].mRightWheel = 2 * d + 1;
-        controller->mDifferentials[std::size_t(d)].mEngineTorqueRatio = bike ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
+    // The supersport must be able to shift with its front wheel in the air.
+    // Only the driven pair should participate in that gearbox's contact test.
+    const int first = spec.model==gen::Model::SuperBike ? 1 : 0;
+    controller->mDifferentials.resize(2-first);
+    for (int d = first; d < 2; ++d) {
+        auto& diff = controller->mDifferentials[std::size_t(d-first)];
+        if (bike) diff.mDifferentialRatio = bikeFinalDrive(spec.model);
+        diff.mLeftWheel = 2*d;
+        diff.mRightWheel = 2*d+1;
+        diff.mEngineTorqueRatio = bike ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
     }
     vehicle.mController = controller;
     vehicle.mAntiRollBars.resize(2);
@@ -182,18 +186,9 @@ Vehicle::Pose Vehicle::read() const {
 
 glm::vec3 Vehicle::velocity() const { return toGlm(world_.bodies().GetLinearVelocity(body_)); }
 
-float Vehicle::forwardSpeed() const { return glm::dot(velocity(), cur_.rot * glm::vec3(0, 0, 1)); }
-
 float Vehicle::heading() const {
     const glm::vec3 f = cur_.rot * glm::vec3(0, 0, 1);
     return std::atan2(f.x, -f.z);
-}
-
-int Vehicle::wheelsOnGround() const {
-    if (bikeDown()) return 0;
-    int n = 0;
-    for (JPH::uint i = 0; i < 4; ++i) n += constraint_->GetWheel(i)->HasContact() ? 1 : 0;
-    return n;
 }
 
 void Vehicle::drive(const DriveInput& in, float dt) {
