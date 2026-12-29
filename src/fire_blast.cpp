@@ -34,8 +34,6 @@ void Building::sources(std::vector<fx::Source>& out,double now) const {
     if (!n && !view.house && open && out.size()<26) out.push_back({world(view.hit),{},.85f,.9f});
 }
 
-
-
 void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool explosive,float reach,Payload payload) {
     if (p.fuel) return;
     const auto* s=state(c,p.seed);

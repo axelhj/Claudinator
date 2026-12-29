@@ -104,3 +104,38 @@ TEST_CASE("napalm burns outside a house before the room lights and does not demo
     CHECK_FALSE(s.ruined());
     CHECK(s.breaches.empty());
 }
+
+TEST_CASE("a single missile on a tower setback never burns through to adjacent storeys") {
+    gen::Placement p=tower35();
+    p.lot={{-25,-24},{25,24}};
+    for (p.seed=1;p.seed<300;++p.seed) {
+        p.footprint=gen::footprintOf(p.model());
+        if (gen::buildingBoxes(p).size()>1) break;
+    }
+    const auto plan=*gen::interiorPlan(p,{});
+    const auto& floors=plan.floors;
+    std::size_t index=1;
+    while (index<floors.size() && floors[index].bounds.max==floors.front().bounds.max) ++index;
+    REQUIRE(index+1<floors.size());
+    const auto& first=floors[index];
+    const auto& f=floors[index+1];
+    // This window is also within the blast radius of the lower, wider podium.
+    const auto local=glm::vec3(f.bounds.centre().x,f.base+.85f,f.bounds.max.y);
+    REQUIRE(local.y-first.base<5.5f);
+    const auto hit=plan.world(local);
+    fire::Scene scene;
+    scene.impact(p,{},{hit.x,hit.z},5.5f,true,5.5f,hit.y,fire::Payload::Missile);
+    const auto* s=scene.state({},p.seed);
+    REQUIRE(s);
+    REQUIRE(s->breaches.size()==1);
+    CHECK(s->breaches.front().covers(local));
+    fx::Particles fx;
+    std::vector<fx::Source> out;
+    scene.update(130.,hit,fx,out);
+    CHECK(s->extra.empty());
+    CHECK(coverage(*s,f)>.40);
+    for (const auto& cut:s->breaches) {
+        CHECK(cut.bottom==f.base);
+        CHECK(cut.top==f.top);
+    }
+}
