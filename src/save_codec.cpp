@@ -64,7 +64,17 @@ struct Archive {
             (*this)(v.coord,v.buildings,v.showroomGlass,v.trees,v.uprooted,v.marks,v.burntFences,v.excavations);
         else if constexpr (std::is_base_of_v<fire::BurnArea,T>) {
             (*this)(v.stage,v.hit,v.bottom,v.top,v.radius);
-            if constexpr (std::is_same_v<T,fire::Structure>) (*this)(v.seed,v.floors,v.house,v.broken,v.extra,v.steel,v.industrial,v.breaches);
+            if constexpr (std::is_same_v<T,fire::Structure>) {
+                // Older saves used this byte solely for the house flag.
+                // Keep their record shape until the first structural blast.
+                auto flags=std::uint8_t(unsigned(v.house) | (v.blastDamage>0.f ? 2u : 0u));
+                (*this)(v.seed,v.floors,flags,v.broken,v.extra,v.steel,v.industrial,v.breaches);
+                if (flags&2u) field(v.blastDamage);
+                if constexpr (reading) {
+                    v.house=bool(flags&1u);
+                    if (flags>3 || v.blastDamage<0.f || v.blastDamage>1.f) ok=false;
+                }
+            }
         } else if constexpr (std::is_same_v<T,fire::Breach>) {
             // Old records have a nonnegative wall radius. A negative tag
             // introduces a structural hit, followed by its actual cut size.

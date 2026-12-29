@@ -91,7 +91,9 @@ TEST_CASE("fire: two hour collapse and a three minute charred house are distinct
         CHECK(state().ruined()==fall);
         if (fall) {
             collapsed=true;
+            f.update(7200.);
             CHECK(state().stage==fire::Stage::Collapsed);
+            CHECK(f.scene.active().empty());
             gen::CellColliders shell;
             gen::ruinBoxes(shell,p,state());
             CHECK(shell.boxes.size()>8);
@@ -126,7 +128,7 @@ TEST_CASE("fire: office and industrial ignition remains on the struck floor") {
         const auto hit=plan.world({floor.bounds.centre().x,floor.base+1.5f,floor.bounds.max.y});
         Fixture f;
         f.scene.light(p,{},hit,true);
-        f.update(61.,hit);
+        f.update(76.,hit);
         const auto& view=*f.scene.state({},p.seed);
         CHECK_FALSE(view.house);
         CHECK(view.stage==fire::Stage::Vented);

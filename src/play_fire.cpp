@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "fire_panels.hpp"
 
 #include "gen/ruins.hpp"
 #include "gen/sandwich.hpp"
@@ -152,7 +153,7 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast,bool direct) {
         auto test=[&](const gen::Placement& p) {
             if (p.fuel || hit.y<p.footing-radius) return;
             const auto* old=fires_.state(c,p.seed);
-            if (old && (old->ruined() || (!direct && !blast))) return;
+            if (old && (old->stage==fire::Stage::Rubble || (!direct && !blast))) return;
             // Direct incendiary bursts ignite small buildings from the
             // outside. Both types of missile can break a steel facade.
             const auto payload=!blast ? fire::Payload::Standard :
@@ -193,8 +194,10 @@ void Play::bombBurst(glm::dvec3 at,glm::vec3 direction,JPH::BodyID direct) {
         const double r=blast::FighterBomb::radius*std::sqrt((i+.4)/9.);
         const auto p=xz+r*glm::dvec2(std::cos(a),std::sin(a));
         const double h=land.ground(p);
-        if (h>land.inlandWaterLevel(p).value_or(0.))
+        if (h>land.inlandWaterLevel(p).value_or(0.)) {
+            particles_.dust({p.x,h,p.y},{float(std::cos(a)),0,float(std::sin(a))},2.f);
             firePatches_.push_back({{p.x,h+.22,p.y},fires_.seconds(),fires_.seconds()+10.+(i*7)%13});
+        }
     }
 }
 
@@ -227,7 +230,7 @@ std::vector<smoke::Source> Play::smokeSources() const {
     // One plume per ignition, independent of how many windows or particles
     // are close enough for detailed rendering.
     for (const auto& b:fires_.active()) {
-        if (!b.view.burning()) continue;
+        if (!b.view.burning() || now<b.start-fire::kExteriorBurn) continue;
         const float growth=float(glm::smoothstep(0.,60.,now-b.start));
         const float peak=b.view.house ? (b.view.floors>=3 ? 3.f : 2.f) : 1.65f;
         smoke.push_back({b.world(b.view.hit),glm::mix(.42f,peak,growth),float(std::max(0.,now-b.start)),

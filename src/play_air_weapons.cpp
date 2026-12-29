@@ -1,5 +1,6 @@
 #include "play.hpp"
 #include "gen/cell.hpp"
+#include "gen/ruins.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -77,7 +78,15 @@ std::optional<AirBuildings::Hit> AirBuildings::trace(glm::dvec3 start,glm::dvec3
             const auto& p=plot.building;
             if (glm::any(glm::greaterThan(glm::abs(mid-p.centre),plot.reach+span))) continue;
             const auto* state=damage ? damage->find(p.seed) : nullptr;
-            if (state && state->ruined()) continue;
+            if (state && state->ruined()) {
+                // A second round can still hit a roofless wall beyond Jolt.
+                if (state->stage==fire::Stage::Rubble) continue;
+                gen::CellColliders shell;
+                gen::ruinBoxes(shell,p,*state);
+                for (const auto& box:shell.boxes)
+                    if (clipBox(from,delta,box,best)) result=Hit{cell,p,start+delta*best};
+                continue;
+            }
             if (plot.boxes.empty()) plot.boxes=gen::buildingBoxes(p);
             for (const auto& box:plot.boxes)
                 if (clipBox(from,delta,box,best)) result=Hit{cell,p,start+delta*best};

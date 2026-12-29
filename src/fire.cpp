@@ -1,4 +1,4 @@
-#include "fire.hpp"
+#include "fire_panels.hpp"
 #include "tree_fire.hpp"
 #include "gen/colliders.hpp"
 #include "gen/showroom.hpp"
@@ -102,7 +102,7 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
         b.bottle={c.x,.53f,c.y};
     }
     b.catches=s.house && rng::hash(p.seed,0xF1AE)%10<7;
-    b.falls=b.catches && rng::hash(p.seed,0xB34A)%3!=0;
+    b.falls=b.catches;
     if (s.house) b.nextFloor=200;
     b.extent=s.house ? 200.f : 11.f;
     s.radius=2.8f;
@@ -113,24 +113,27 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
 bool Building::advance(double now) {
     const auto age=now-start;
     const auto previous=view.stage;
-    if (bottleDelay && age>=bottleDelay) collapse=start+bottleDelay;
-    if (collapse>=0. || (age>=7200. && falls)) {
-        if (collapse<0.) collapse=start+7200.;
+    if (bottleDelay && age>=bottleDelay) { collapse=start+bottleDelay; view.blastDamage=1.f; }
+    if (collapse>=0.) {
         const double elapsed=now-collapse;
-        view.stage=elapsed>=3.2 ? Stage::Rubble : elapsed>=1.2 ? Stage::Shell : Stage::Collapsed;
+        view.stage=std::max(view.stage,Stage::Collapsed);
+        if (view.blastDamage>=1.f && elapsed>=3.2) view.stage=Stage::Rubble;
+        else if (view.blastDamage>=kWallFailure && elapsed>=1.2) view.stage=Stage::Shell;
+        if (view.stage==Stage::Rubble || view.blastDamage<kWallFailure ||
+            (view.stage==Stage::Shell && view.blastDamage<1.f)) collapse=-1.;
         return previous!=view.stage;
     }
-    else if (age>=7200.) view.stage=Stage::Scorched;
-    else if (!catches && age>=180.) view.stage=Stage::Scorched;
-    else if (age>=60.) view.stage=Stage::Vented;
+    if (age>=7200. && falls) view.stage=Stage::Collapsed;
+    else if (age>=7200. || (!catches && age>=180.)) view.stage=Stage::Scorched;
+    else if (age>=kVentAge) view.stage=Stage::Vented;
     else if (age>=35.) view.stage=Stage::Spread;
     else if (age>=15.) view.stage=Stage::Room;
-    if (age>=35.) {
+    if (age>=kVentAge) {
         if (view.house) view.bottom=-20;
         view.top=nextFloor;
         view.radius=extent;
-    }
-    else if (age>=15.) view.radius=6.5f;
+    } else if (age>=35.) view.radius=std::min(11.f,extent);
+    else if (age>=15.) view.radius=std::min(6.5f,extent);
     return previous!=view.stage;
 }
 glm::dvec3 Tree::at() const { return offset(cell)+glm::dvec3(trunk.base); }
@@ -181,6 +184,7 @@ void Scene::publish(const Building& b) {
         return old.seed==view.seed;
     });
     const auto previous=it==cell.buildings.end() ? 0u : it->breaches.size();
+    const float prior=it==cell.buildings.end() ? 0.f : it->blastDamage;
     if (it==cell.buildings.end()) it=cell.buildings.insert(it,view);
     else if (view.ruined()) *it=view;
     else if (!b.slot) static_cast<BurnArea&>(*it)=view;
@@ -189,8 +193,9 @@ void Scene::publish(const Building& b) {
         it->breaches.insert(it->breaches.end(),view.breaches.begin(),view.breaches.end());
     }
     else it->extra[b.slot-1]=view;
+    it->blastDamage=std::max(prior,view.blastDamage);
     for (auto i=previous;i<it->breaches.size();++i) drop(b.cell,*it,i,now_);
-    if (view.stage<Stage::Vented || view.ruined() || !view.breaches.empty()) return;
+    if (view.stage<Stage::Vented || view.ruined() || panelFloor(view) || !view.breaches.empty()) return;
     for (const auto& pane:b.vents) if (view.affected(pane.centre)) {
         const auto glass=pane.centre-pane.normal*.03f;
         if (it->broken.size()>=gen::kMaxBrokenPanes) break;
@@ -306,9 +311,8 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
             for (const auto& [face,width]:footprintWalls(floor.bounds.min,floor.bounds.max,floor.base))
                 particles.wallDebris(b.world(face.at(width*.5f,.3f)),rotate(b.front,face.out),width,1.8f,b.origin.y);
         }
-        if (b.view.steel && !b.view.industrial && b.view.floors>1)
-            erode(b,dt,distance<900. ? &particles : nullptr);
-        const bool inside=b.view.house && b.view.radius==0.f && now_>=b.start;
+        if (panelFloor(b.view)) erode(b,dt,distance<900. ? &particles : nullptr);
+        const bool inside=b.view.radius==0.f && now_>=b.start;
         if (inside) b.view.radius=2.8f;
         if (b.advance(now_) || inside) {
             if (b.view.ruined() && visible && dt<1.) b.collapseDust(particles);
@@ -316,17 +320,22 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
                 bottleBlasts_.push_back(b.world(b.bottle));
                 b.bottleDelay=0.;
             }
+            const auto* damage=state(b.cell,b.view.seed);
+            const auto old=damage->broken.size();
             publish(b);
-            if (visible && b.view.stage==Stage::Vented)
-                for (auto& pane:b.vents) if (b.view.affected(pane.centre))
-                    particles.shatter(b.world(pane.centre),rotate(b.front,pane.normal));
+            if (visible && b.view.stage==Stage::Vented && damage->broken.size()>old)
+                for (auto& pane:b.vents) {
+                    const auto& glass=damage->broken;
+                    if (std::find(glass.begin()+old,glass.end(),pane.centre-pane.normal*.03f)!=glass.end())
+                        particles.shatter(b.world(pane.centre),rotate(b.front,pane.normal));
+                }
         }
     }
     // Reserve close particles for the occupied storey before window jets
     // and outdoor sources can fill the budget.
     for (const auto& b:buildings_) {
         if (out.size()>=14) break;
-        if (b.view.stage!=Stage::Spread && b.view.stage!=Stage::Vented) continue;
+        if (!b.view.burning() || b.view.radius<=0.f) continue;
         if (b.view.steel && slabGone(state(b.cell,b.view.seed)->breaches,b.view.bottom)) continue;
         b.indoorSources(out,focus,now_);
     }
@@ -334,7 +343,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         if (out.size()>=26) break;
         if (glm::distance(focus,b.world(b.view.hit))<420.) b.sources(out,now_);
     }
-    std::erase_if(buildings_,[](auto& b){ return !b.view.burning() && (!b.view.ruined() || b.view.stage==Stage::Rubble); });
+    std::erase_if(buildings_,[](auto& b){ return !b.view.burning() && b.collapse<0.; });
     // Keep a small allowance for fresh jet contacts even in a forest
     // already filling the particle budget. The main burn climbs from the
     // roots, which can be several storeys below the struck branch.

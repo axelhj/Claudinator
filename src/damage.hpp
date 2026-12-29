@@ -19,7 +19,7 @@ struct BurnArea {
     glm::vec3 hit{}; // local to the building
     float bottom=0, top=0, radius=0;
     bool covers(glm::vec3 local) const {
-        return local.y>=bottom-.04f && local.y<=top+.04f &&
+        return radius>0.f && local.y>=bottom-.04f && local.y<=top+.04f &&
                glm::distance(glm::vec2(local.x,local.z),glm::vec2(hit.x,hit.z))<=radius;
     }
 };
@@ -60,6 +60,7 @@ struct Structure : BurnArea {
     std::vector<BurnArea> extra;
     bool steel=false, industrial=false;
     std::vector<Breach> breaches;
+    float blastDamage=0.f; // fraction of the damage needed to level an unframed building
     std::size_t settled() const {
         return std::count_if(breaches.begin(),breaches.end(),[](const auto& cut){return !cut.airborne;});
     }

@@ -127,6 +127,7 @@ private:
     std::vector<std::uint64_t> dirty_;
     Cell& edit(grid::CellCoord cell);
     void publish(const Building& fire);
+    void strike(const gen::Placement&,grid::CellCoord,glm::dvec3,bool explosive,float reach,Payload,bool exterior);
     void erode(const Building& fire,double dt,fx::Particles* particles);
     void spread(const Ember& e,double radius,bool creep);
 };

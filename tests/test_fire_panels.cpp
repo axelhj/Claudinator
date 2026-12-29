@@ -62,13 +62,30 @@ TEST_CASE("storey 25 of 35 loses wall sections independently before sustained he
         CHECK(coverage(s,f)<.18);
         for (int i:{23,25}) {
             CHECK(std::any_of(s.extra.begin(),s.extra.end(),[&](const auto& area) {
-                return area.bottom==plan.floors[i].base && area.stage==fire::Stage::Vented;
+                return area.bottom==plan.floors[i].base && area.stage==fire::Stage::Ignition && area.radius==0.f;
             }));
             CHECK(coverage(s,plan.floors[i])==0.);
         }
-        scene.update(130.,at,fx,out);
+        scene.update(14.,at,fx,out);
+        CHECK(s.radius==0.f);
+        scene.update(.4,at,fx,out);
+        CHECK(s.radius>0.f);
+        CHECK(s.radius<3.f);
+        CHECK(s.extra.front().radius==0.f);
+        scene.update(59.8,at,fx,out);
+        CHECK(s.breaches.size()==2);
+        fx.takeGlassBreaks();
+        scene.update(.2,at,fx,out);
+        CHECK(fx.takeGlassBreaks().size()==1);
+        CHECK(coverage(s,f)>.43);
+        CHECK(coverage(s,plan.floors[23])==0.);
+        const auto firstLoss=s.breaches.size();
+        scene.update(8.,at,fx,out);
+        CHECK(s.breaches.size()==firstLoss);
+        CHECK(fx.takeGlassBreaks().empty());
+        scene.update(1.,at,fx,out);
         CHECK_FALSE(s.ruined());
-        CHECK_FALSE(s.burning());
+        CHECK(s.burning());
         for (int level=0;level<35;++level) {
             const double fraction=coverage(s,plan.floors[level]);
             CAPTURE(level); CAPTURE(fraction);
@@ -79,35 +96,48 @@ TEST_CASE("storey 25 of 35 loses wall sections independently before sustained he
             } else CHECK(fraction==0.);
         }
         const auto count=s.breaches.size();
-        scene.update(100.,at,fx,out);
+        scene.update(125.,at,fx,out);
+        CHECK_FALSE(s.burning());
         CHECK(s.breaches.size()==count);
     }
 }
 
-TEST_CASE("napalm burns outside a house before the room lights and does not demolish it") {
-    gen::Placement p;
-    p.type=gen::BuildingType::Victorian;
-    p.seed=42;
-    p.lot={{-10,-9},{10,9}};
-    p.footprint=gen::footprintOf(p.model());
-    const auto plan=*gen::interiorPlan(p,{});
-    const auto& face=plan.floors.front().bounds;
-    const auto at=plan.world({face.centre().x,1.6f,face.max.y});
-    fire::Scene scene;
-    fx::Particles fx;
-    std::vector<fx::Source> out;
-    scene.impact(p,{},{at.x,at.z},6.f,true,6.f,at.y,fire::Payload::Napalm);
-    REQUIRE(scene.state({},p.seed));
-    const auto& s=*scene.state({},p.seed);
-    const auto room=plan.local(at)-glm::vec3(0,0,1.3f);
-    scene.update(3.9,at,fx,out);
-    CHECK_FALSE(s.affected(room));
-    REQUIRE_FALSE(out.empty());
-    for (const auto& source:out) CHECK(plan.local(source.at).z>=face.max.y-.15f);
-    scene.update(.2,at,fx,out);
-    CHECK(s.affected(room));
-    CHECK_FALSE(s.ruined());
-    CHECK(s.breaches.empty());
+TEST_CASE("repeated napalm and flame jets burn outside until the original ignition time") {
+    for (bool napalm:{true,false}) {
+        gen::Placement p;
+        p.type=gen::BuildingType::Victorian;
+        p.seed=42;
+        p.lot={{-10,-9},{10,9}};
+        p.footprint=gen::footprintOf(p.model());
+        const auto plan=*gen::interiorPlan(p,{});
+        const auto& face=plan.floors.front().bounds;
+        const auto at=plan.world({face.centre().x,1.6f,face.max.y});
+        fire::Scene scene;
+        fx::Particles fx;
+        std::vector<fx::Source> out;
+        const auto hit=[&] {
+            scene.impact(p,{},{at.x,at.z},6.f,napalm,6.f,at.y,napalm ? fire::Payload::Napalm : fire::Payload::Standard);
+        };
+        hit();
+        REQUIRE(scene.state({},p.seed));
+        const auto& s=*scene.state({},p.seed);
+        const auto room=plan.local(at)-glm::vec3(0,0,1.3f);
+        for (int i=0;i<14;++i) {
+            out.clear();
+            scene.update(1.,at,fx,out);
+            hit();
+        }
+        REQUIRE(scene.active().size()==1);
+        scene.update(.9,at,fx,out);
+        CHECK_FALSE(s.affected(s.hit));
+        CHECK_FALSE(s.affected(room));
+        REQUIRE_FALSE(out.empty());
+        for (const auto& source:out) CHECK(plan.local(source.at).z>=face.max.y-.15f);
+        scene.update(.2,at,fx,out);
+        CHECK(s.affected(room));
+        CHECK_FALSE(s.ruined());
+        CHECK(s.breaches.empty());
+    }
 }
 
 TEST_CASE("a single missile on a tower setback never burns through to adjacent storeys") {

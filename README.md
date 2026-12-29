@@ -257,12 +257,12 @@ to inspect passengers, defences and casualties on seed 42. The views
 The widening flamethrower jet can light bark or the outer leaves.
 Fire can jump between trees. In summer, watch for embers creeping along
 the ground after the trunks have burnt. Sweep the flamethrower along a wall
-or aim upstairs to ignite more rooms. Burning rooms light up windows,
-then vent smoke and flames after about a minute. A house may lose its
-roof after two hours of simulation time. A direct explosion can start the
-same collapse immediately. The roof caves in first, two walls and upper
-floors fall away, then a mound grows with the number of fallen storeys.
-Low wall fragments remain. About half the garden sheds store gas bottles
+or aim upstairs to ignite more rooms. Outside fires take about 15 seconds to spread
+inside. Panes turn grey, then red, then flicker yellow. After another minute,
+heat can blow out about half a floor’s wall sections together. Direct blasts
+open individual bays immediately. A severe house fire can cave in the roof
+after two hours. Only explosions bring down the walls and upper floors.
+Larger houses can withstand several hits. About half the garden sheds store gas bottles
 that can explode after 40–90 seconds of fire.
 
 For repeatable captures use seed 42 with `--view fire-before`, `fire-room`,
@@ -279,7 +279,7 @@ Fallen sections raise dust as they land, then leave solid rubble banks.
 Compare `fire-street`, `fire-dust`, `fire-wall` and `fire-deck`.
 Compare `--view fire-highrise` with `fire-highrise-after` on seed 42 for two
 strikes on floor 25 of a 35-storey tower. Compare `fire-napalm` with
-`fire-inside` for the four-second delay before a house fire moves inside.
+`fire-inside` for the 15-second delay before a house fire moves inside.
 
 Use `fire-char` for a house that burnt out, `fire-office` for a local floor fire, and `fire-grove` or
 `fire-snag` for a woodland fire. Use `--view attack-heli --play --act watch`

@@ -241,7 +241,12 @@ TEST_CASE("world save: resume the roof impact and independent high-rise fires wi
         CHECK(std::any_of(fx.all().begin(),fx.all().end(),[](const auto& p) {
             return p.kind==fx::Kind::Glass && p.size>.4f;
         }));
-        f.update(72.,hit,fx,out);
+        CHECK(state.radius==0.f);
+        f.update(74.,hit,fx,out);
+        CHECK(state.stage==fire::Stage::Spread);
+        REQUIRE(state.breaches.size()==1);
+        f.update(2.,hit,fx,out);
+        CHECK(state.stage==fire::Stage::Vented);
         f.light(tower,c,wall(3,4),true,4.f);
         f.light(tower,c,wall(3,-4),true,4.f);
         f.light(tower,c,wall(3,-4),true,4.f);
@@ -271,7 +276,10 @@ TEST_CASE("world save: resume the roof impact and independent high-rise fires wi
         CHECK(f.shatter(rooms,c));
         CHECK_FALSE(f.shatter(rooms,c));
         CHECK(rooms.breaches.size()==savedOpenings);
-        f.update(51.,hit,fx,out);
+        CHECK(state.extra.front().radius==0.f);
+        f.update(13.,hit,fx,out);
+        CHECK(state.extra.front().radius>0.f);
+        f.update(106.,hit,fx,out);
         CHECK(state.stage==fire::Stage::Scorched);
         CHECK(state.burning());
         CHECK_FALSE(state.ruined());
@@ -319,4 +327,63 @@ TEST_CASE("tower floor: hit opens the exterior and plugs only the damaged stair 
     REQUIRE(world.castRay(glm::vec3(above),{0,-1,0},f.top-f.base,body,point));
     CHECK(point.y>p.base+f.base+(f.top-f.base)*.6f);
     world.remove(bodies);
+}
+
+TEST_CASE("world save: a villa needs additional blasts after its roof fails") {
+    Folder folder;
+    const auto& plan=plan42();
+    gen::Placement small;
+    small.type=gen::BuildingType::Villa;
+    small.seed=42;
+    small.lot={{-11,-11},{11,11}};
+    small.footprint=gen::footprintOf(small.model());
+    auto large=small;
+    large.seed=43;
+    large.lot={{-52,-45},{52,45}};
+    large.footprint=gen::footprintOf(large.model());
+    fx::Particles fx;
+    std::vector<fx::Source> out;
+    float first=0.f;
+    {
+        Play play(plan,nullptr);
+        battle::Campaign campaign(plan,{});
+        WorldSave save(folder.path,plan,play,campaign);
+        auto& f=play.fires();
+        f.light(small,{}, {},true);
+        f.light(large,{}, {},true);
+        f.update(12.,{},fx,out);
+        REQUIRE(f.state({},small.seed));
+        CHECK(f.state({},small.seed)->stage==fire::Stage::Rubble);
+        REQUIRE(f.state({},large.seed));
+        CHECK(f.state({},large.seed)->stage==fire::Stage::Collapsed);
+        first=f.state({},large.seed)->blastDamage;
+        CHECK(first>0.f);
+        CHECK(first<.55f);
+        save.tick(1.,90.);
+        REQUIRE(save.flush());
+    }
+    {
+        Play play(plan,nullptr);
+        battle::Campaign campaign(plan,{});
+        WorldSave save(folder.path,plan,play,campaign);
+        REQUIRE(save.loaded());
+        auto& f=play.fires();
+        const auto* s=f.state({},large.seed);
+        REQUIRE(s);
+        CHECK(s->blastDamage==first);
+        f.light(large,{}, {},true,7.f,fire::Payload::Napalm);
+        f.update(8000.,{},fx,out);
+        CHECK(s->stage==fire::Stage::Collapsed);
+        CHECK(s->blastDamage==first);
+        f.light(large,{}, {},true);
+        f.update(4.,{},fx,out);
+        CHECK(s->stage==fire::Stage::Shell);
+        CHECK(s->blastDamage==doctest::Approx(first*2.f));
+        for (int i=0;i<4 && s->stage!=fire::Stage::Rubble;++i) {
+            f.light(large,{}, {},true);
+            f.update(4.,{},fx,out);
+        }
+        CHECK(s->stage==fire::Stage::Rubble);
+        CHECK(f.active().empty());
+    }
 }

@@ -1,40 +1,57 @@
 #pragma once
 
 #include "fire.hpp"
+#include <span>
 
 namespace fire {
 
-// Select the nearest intact wall section on the actual setback perimeter.
-// Use equal bays per face, including on concrete walls without any glazing.
-inline std::optional<Breach> nextPanel(const Building& b,const Structure& damage,bool thermal) {
+void panelDebris(const Building&,fx::Particles&,std::span<const Breach>);
+
+inline constexpr double kExteriorBurn=15., kVentAge=60.;
+inline constexpr float kRoofFailure=.18f, kWallFailure=.55f;
+inline bool panelFloor(const Structure& s) { return s.steel && !s.industrial && s.floors>1; }
+
+// Select bays along the actual setback perimeter, including concrete walls.
+// A direct hit opens the next nearby bay. Sustained heat releases a single
+// group, counting the width already missing from earlier impacts.
+inline std::vector<Breach> panels(const Building& b,const Structure& damage,bool thermal) {
     const auto& v=b.view;
     if (b.levels.empty()) return {};
     const auto& box=b.levels.front().bounds;
+    struct Bay { Breach hole; float distance,intact; };
+    std::vector<Bay> bays;
     float occupied=0.f,perimeter=0.f;
-    float best=thermal ? 1.e6f : 8.f;
-    std::optional<Breach> next;
+    const auto gone=[&](glm::vec3 at) {
+        return std::any_of(damage.breaches.begin(),damage.breaches.end(),
+            [&](const Breach& hole){return hole.covers(at);});
+    };
     for (const auto& [f,w]:footprintWalls(box.min,box.max,(v.bottom+v.top)*.5f)) {
         const int count=std::max(1,int(std::round(w/3.6f)));
         const float width=w/count;
         perimeter+=w;
         for (int i=0;i<count;++i) {
             const auto centre=f.at((i+.5f)*width,0);
-            const auto gone=[&](glm::vec3 at) {
-                return std::any_of(damage.breaches.begin(),damage.breaches.end(),
-                    [&](const Breach& hole){return hole.covers(at);});
-            };
-            // Sample the width as well as the centre. Two hits may share a bay.
-            for (float portion:{-.4f,-.2f,0.f,.2f,.4f})
-                if (gone(centre+f.right*(portion*width))) occupied+=width*.2f;
-            if (gone(centre)) continue;
             const float distance=glm::distance(centre,v.hit);
-            if (distance>=best) continue;
-            best=distance;
-            next=Breach{centre,v.bottom,v.top,width*.51f};
+            if (!thermal && distance>=8.f) continue;
+            const bool missing=gone(centre);
+            float used=missing ? width*.2f : 0.f;
+            if (thermal) {
+                for (float portion:{-.4f,-.2f,.2f,.4f})
+                    if (gone(centre+f.right*(portion*width))) used+=width*.2f;
+                occupied+=used;
+            }
+            if (!missing) bays.push_back({{centre,v.bottom,v.top,width*.51f},distance,width-used});
         }
     }
-    if (thermal && occupied>=perimeter*.48f) return {};
-    return next;
+    std::stable_sort(bays.begin(),bays.end(),[](auto& a,auto& b){return a.distance<b.distance;});
+    std::vector<Breach> selected;
+    for (const auto& bay:bays) {
+        if (thermal && occupied>=perimeter*.48f) break;
+        selected.push_back(bay.hole);
+        if (!thermal) break;
+        occupied+=bay.intact;
+    }
+    return selected;
 }
 
 } // namespace fire

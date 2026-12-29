@@ -116,7 +116,8 @@ TEST_CASE("plumes: async terrain queries apply real damage without replaying a d
     // collision for the district is loaded.
     REQUIRE(damage->steel);
     CHECK_FALSE(damage->ruined());
-    CHECK(damage->stage==fire::Stage::Vented);
+    CHECK(damage->stage==fire::Stage::Ignition);
+    CHECK(damage->radius==0.f);
     REQUIRE(damage->breaches.size()==1);
     CHECK(damage->breaches.front().covers(damage->hit));
     CHECK(damage->extra.empty());

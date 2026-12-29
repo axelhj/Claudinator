@@ -11,6 +11,7 @@ namespace fire {
 void Building::sources(std::vector<fx::Source>& out,double now) const {
     if (!view.burning()) return;
     if (now<start) {
+        if (now<start-kExteriorBurn) return; // heat through an adjoining slab is still travelling
         // Fuel burns against the exposed face before igniting the room.
         for (const auto& pane:vents) {
             if (pane.distance>3.5f || out.size()>=26) break;
@@ -35,9 +36,17 @@ void Building::sources(std::vector<fx::Source>& out,double now) const {
 }
 
 void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool explosive,float reach,Payload payload) {
+    // A manually lit room already contains burning material. All shots and
+    // external heat sources enter through impact(), including a flame jet.
+    strike(p,c,hit,explosive,reach,payload,explosive || payload!=Payload::Standard);
+}
+
+void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool explosive,
+                   float reach,Payload payload,bool exterior) {
     if (p.fuel) return;
     const auto* s=state(c,p.seed);
-    if (s && s->ruined()) return;
+    if (s && (s->stage==Stage::Rubble || s->blastDamage>=1.f ||
+              (s->ruined() && (!explosive || payload==Payload::Napalm)))) return;
     if (s && (!explosive || (payload==Payload::Napalm && !s->steel))) {
         const auto origin=grid::cellOrigin(c);
         const auto d=glm::vec3(hit-glm::dvec3(origin.x+p.centre.x,p.base,origin.y+p.centre.y));
@@ -51,21 +60,27 @@ void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool 
     }
     auto b=ignite(p,c,hit,now_);
     auto& v=b.view;
-    const bool napalm=payload==Payload::Napalm;
-    if (napalm && !v.steel) {
-        explosive=false;
-        if (v.house) {
-            b.start=now_+4.;
-            v.radius=0.f;
-        }
+    if (payload==Payload::Napalm && !v.steel) explosive=false;
+    if (explosive && !v.steel) {
+        // Gameplay blast units scale with the destructive reach. The load
+        // borne by the frame grows with its span and the upper storeys.
+        const auto size=p.footprint.size();
+        const float resistance=std::sqrt(std::max(16.f,size.x*size.y))*(1.f+.25f*(v.floors-1));
+        const float damage=std::max(0.f,reach)*3.2f/resistance;
+        v.blastDamage=std::min(1.f,(s ? s->blastDamage : 0.f)+damage);
+        if (v.blastDamage<kRoofFailure && (!s || !s->ruined())) explosive=false;
     }
     if (explosive && !v.steel) {
         b.collapse=now_;
         b.bottleDelay=0.;
-        v.stage=Stage::Collapsed;
+        v.stage=s && s->stage==Stage::Shell ? Stage::Shell : Stage::Collapsed;
         b.burst=true;
         std::erase_if(buildings_,[&](const auto& a){return a.cell==c && a.view.seed==p.seed;});
     } else {
+        if (exterior) {
+            b.start=now_+kExteriorBurn;
+            v.radius=0.f;
+        }
         if (s) {
             b.slot=s->extra.size()+1;
             b.bottleDelay=0.;
@@ -88,9 +103,9 @@ void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool 
             Breach panel{v.hit,v.bottom,v.top,reach};
             if (open) {
                 if (payload==Payload::Standard || v.industrial || v.floors<2) return;
-                const auto next=nextPanel(b,*s,false);
-                if (next) {
-                    panel=*next;
+                const auto next=panels(b,*s,false);
+                if (!next.empty()) {
+                    panel=next.front();
                     v.hit=panel.hit;
                 } else if (heavy) panel.radius=0.f;
                 else return;
@@ -99,9 +114,7 @@ void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool 
             b.floorBurst=heavy && hits+1==kSlabFailureHits;
             v.breaches.push_back(panel);
             b.burst=true;
-            b.extent=v.radius=std::max(2.8f,panel.radius);
-            b.start=now_-60.;
-            v.stage=Stage::Vented;
+            b.extent=std::max(b.extent,panel.radius);
             // A second detonation can send heat through the two adjacent
             // slabs. Each gets its own fire, never another explosion.
             if (repeated && payload!=Payload::Standard && !v.industrial && v.floors>1) {
@@ -116,11 +129,14 @@ void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool 
                     const int axis=inset.x<inset.y ? 0 : 1;
                     q[axis]=q[axis]<area.centre()[axis] ? area.min[axis] : area.max[axis];
                     const glm::vec3 local(q.x,(floor.base+floor.top)*.5f,q.y);
-                    if (s->area(local)) continue;
-                    auto neighbour=ignite(p,c,b.world(local),now_-60.);
+                    // Pending heat has radius zero, so a spatial test alone
+                    // would stack one new fire per rocket on this storey.
+                    const auto lit=[&](const BurnArea& a){return a.bottom==floor.base;};
+                    if (lit(*s) || std::any_of(s->extra.begin(),s->extra.end(),lit)) continue;
+                    auto neighbour=ignite(p,c,b.world(local),b.start+8.);
                     neighbour.slot=s->extra.size()+1;
-                    neighbour.view.stage=Stage::Vented;
-                    neighbour.view.radius=neighbour.extent=4.2f;
+                    neighbour.view.radius=0.f;
+                    neighbour.extent=4.2f;
                     publish(neighbour);
                     buildings_.push_back(std::move(neighbour));
                 }
@@ -137,7 +153,7 @@ void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool 
 void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,float radius,bool destructive,
                    float core,std::optional<double> altitude,Payload payload) {
     const auto* old=state(cell,p.seed);
-    if (old && ((!destructive && !altitude) || old->ruined())) return;
+    if (old && ((!destructive && !altitude) || old->stage==Stage::Rubble)) return;
     const auto origin=grid::cellOrigin(cell);
     const auto local=glm::vec2(at-origin);
     const auto d=local-p.centre;
@@ -173,7 +189,7 @@ void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,fl
     if (!touched || (!ruin && old && !altitude)) return;
     const auto kind=altitude && core>=blast::FighterBomb::core ? Payload::Missile : payload;
     const float reach=payload!=Payload::Standard ? 2.45f : core>0.f ? 14.f : 10.f;
-    light(p,cell,{origin.x+contact.x,height,origin.y+contact.y},ruin,reach,kind);
+    strike(p,cell,{origin.x+contact.x,height,origin.y+contact.y},ruin,reach,kind,true);
 }
 
 // The deck and wall open immediately. Only their share of the street pile
@@ -200,26 +216,28 @@ void Scene::land() {
     });
 }
 
-// Crossing these times works for ordinary ticks, time skips and reloads.
-// Only the cell owns the accumulated cuts, so a later stage transition
-// cannot restore cladding or replay fragments.
+// The first fire to vent on this storey releases all weakened bays together.
+// Record each fall against that instant, including when a time skip carries
+// us past both the blowout and the last piece landing. The following stage
+// publication exposes the entire change to the mesh and collision systems.
 void Scene::erode(const Building& b,double dt,fx::Particles* particles) {
-    const double age=now_-b.start;
-    if (age<80. || age-dt>=180.) return;
-    const auto step=[](double t){return std::clamp(int(std::floor((t-76.)/4.)),0,25);};
-    for (int i=step(age-dt);i<step(age);++i) {
-        const auto* s=state(b.cell,b.view.seed);
-        if (!s || s->ruined()) break;
-        const auto panel=nextPanel(b,*s,true);
-        if (!panel) break;
-        auto& cell=edit(b.cell);
-        auto it=std::find_if(cell.buildings.begin(),cell.buildings.end(),
-            [&](const auto& a){return a.seed==b.view.seed;});
-        it->breaches.push_back(*panel);
-        drop(b.cell,*it,it->breaches.size()-1,b.start+80.+i*4.);
-        ++revision_;
-        if (particles && dt<1.) b.fragments(*particles,*panel);
+    const double when=b.start+kVentAge;
+    if (now_<when || b.view.stage>=Stage::Vented) return;
+    const auto* s=state(b.cell,b.view.seed);
+    const auto spent=[&](const BurnArea& a) {
+        return a.bottom==b.view.bottom && a.stage>=Stage::Vented;
+    };
+    if (!s || s->ruined() || spent(*s) || std::any_of(s->extra.begin(),s->extra.end(),spent)) return;
+    const auto cuts=panels(b,*s,true);
+    if (cuts.empty()) return;
+    auto& cell=edit(b.cell);
+    auto& damage=*std::find_if(cell.buildings.begin(),cell.buildings.end(),
+        [&](const auto& a){return a.seed==b.view.seed;});
+    for (const auto& cut:cuts) {
+        damage.breaches.push_back(cut);
+        drop(b.cell,damage,damage.breaches.size()-1,when);
     }
+    if (particles && dt<1.) panelDebris(b,*particles,cuts);
 }
 
 void Scene::scorch(grid::CellCoord cell,const Scorch& mark,bool destructive) {
