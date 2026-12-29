@@ -7,7 +7,6 @@
 #include "gen/vegetation.hpp"
 #include "gen/interior.hpp"
 #include "gen/office_floor.hpp"
-
 namespace views {
 inline bool officeView(std::string_view name) {
     return name == "corporate" || name == "tower-deck" || name == "lift-steel" || name == "lift-lobby" || name == "office-open" || name == "office-shared";
@@ -220,12 +219,16 @@ inline View settlementView(View v, const town::Plan& plan) {
             }
         }
     }
-    if (name=="port-cargo" || name=="port-cranes") for (const auto& h : plan.harbours()) {
-        if (h.cargo()) return name=="port-cargo" ? frame(h.at(536.,497.),h.at(10.,-64.),238.f,12.f)
-                                                 : frame(h.at(174.,238.),h.at(-45.,-8.),59.f,26.f);
-    }
+    if (name=="port-cargo" || name=="port-cranes") for (const auto& h : plan.harbours()) if (h.cargo()) {
+        const bool wide=name=="port-cargo";
+        const auto eye=wide ? h.at(536.,497.) : h.at(174.,238.), aim=wide ? h.at(10.,-64.) : h.at(-45.,-8.);
+        return frame(eye,aim,float((wide ? 238. : 82.)-land.ground(eye)),float((wide ? 12. : 23.)-land.ground(aim))); }
     if (name=="port-city") for (const auto& h : plan.harbours()) {
         if (glm::length(h.shore)>900000.) return frame(h.at(590.,870.),h.at(0.,-2100.),330.f,8.f);
+    }
+    if (name=="airport-counter") for (const auto& a:plan.airfields()) if (a.widebodyAirport()) {
+        const auto q=gen::towerCentre(a);
+        return frame(a.at(q.x+.52,q.y-1.6),a.at(q.x,q.y+2.),1.69f,1.57f);
     }
     if (name=="airport-gate" || name=="base-gate") for (const auto& a : plan.airfields())
         if (name=="base-gate" ? a.military : town::largeAirport(a)) return frame(a.at(58.,a.apronTo()+19.),a.at(64.,a.apronTo()+8.),2.1f,1.8f);

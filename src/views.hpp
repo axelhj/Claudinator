@@ -23,7 +23,7 @@ constexpr View kViews[] = {
     {"corporate", {}, {}, 71.f}, {"lift-steel", {}, {}, 68.f}, {"tower-deck", {}, {}, 71.f}, {"port-city",{}, {},56.f}, {"port-cargo",{}, {},57.f}, {"port-cranes",{}, {},55.f}, {"port-terminal",{}, {},58.f},
     {"airport-gate",{}, {},63.f}, {"base-gate",{}, {},63.f}, {"runway-approach",{}, {},42.f}, {"distant-town",{}, {},55.f}, {"distant-airport",{}, {},55.f},
     {"hillside",{}, {},54.f}, {"hillside-road",{}, {},62.f}, {"hillside-far",{}, {},47.f},
-    {"waterfront",{}, {},54.f}, {"fuel",{}, {},63.f}, {"sandwiches",{}, {},56.f}, {"showroom",{}, {},68.f}, {"showroom-inside",{}, {},79.f}, {"showroom-classic",{}, {},66.f}, {"showroom-fire",{}, {},79.f},
+    {"waterfront",{}, {},54.f}, {"fuel",{}, {},63.f}, {"sandwiches",{}, {},56.f}, {"airport-counter",{}, {},58.f}, {"showroom",{}, {},68.f}, {"showroom-inside",{}, {},79.f}, {"showroom-classic",{}, {},66.f}, {"showroom-fire",{}, {},79.f},
     {"villa-lawn",{}, {},65.f}, {"pool",{}, {},60.f}, {"patio",{}, {},62.f}, {"terrace",{}, {},60.f},
     {"costa-arena",{}, {},62.f}, {"costa-mall",{}, {},66.f}, {"costa-plaza",{}, {},65.f},
     {"costa-garden",{}, {},68.f}, {"costa-paseo",{}, {},66.f}, {"costa-avenue",{}, {},68.f},
