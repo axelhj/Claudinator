@@ -1,5 +1,6 @@
 #include "vehicle.hpp"
 #include "bike_clutch.hpp"
+#include "cart_drive.hpp"
 
 #include "vehicle_draw.hpp"
 
@@ -56,12 +57,13 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     : world_(world), spec_(spec) {
     const bool trailer = spec.model==gen::Model::FreightTrailer;
     const bool bike = gen::isBike(spec.model);
+    const bool cart=gen::isCart(spec.model), kart=spec.model==gen::Model::GoKart;
     const auto placed = carCollisionShape(spec, spec.wheelR);
     const auto withCom = [&](float com) {
         return JPH::RefConst<JPH::Shape>(
             JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, com, 0.0f) - placed->GetCenterOfMass(), placed).Create().Get());
     };
-    JPH::BodyCreationSettings body(withCom(bike ? .19f : kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
+    JPH::BodyCreationSettings body(withCom(bike ? .19f : kart ? .21f : cart ? .36f : kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
                                    rotation,
                                    JPH::EMotionType::Dynamic, layers::kMoving);
     const float lower = spec.wheelR, upper = gen::carInertiaHeight(spec.model);
@@ -93,6 +95,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
             w->mInertia = .32f;
             w->mAngularDamping = .01f;
         }
+        if (cart) cartWheel(*w,kart);
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
         const float braking = bike ? (i<2 ? .80f : .22f) : .55f;
         w->mMaxBrakeTorque = spec.mass * 9.81f * spec.wheelR * braking;
@@ -129,17 +132,19 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
         curve.AddPoint(1.0f, .9f);
     }
     if (bike) bikeGearbox(*controller,spec);
+    if (cart) cartDrive(*controller,kart);
     controller->mTransmission.mClutchStrength = kClutch;
     // The supersport must be able to shift with its front wheel in the air.
     // Only the driven pair should participate in that gearbox's contact test.
-    const int first = spec.model==gen::Model::SuperBike ? 1 : 0;
+    const int first = cart || spec.model==gen::Model::SuperBike ? 1 : 0;
     controller->mDifferentials.resize(2-first);
     for (int d = first; d < 2; ++d) {
         auto& diff = controller->mDifferentials[std::size_t(d-first)];
         if (bike) diff.mDifferentialRatio = bikeFinalDrive(spec.model);
+        if (cart) diff.mDifferentialRatio = cartDriveRatio(spec);
         diff.mLeftWheel = 2*d;
         diff.mRightWheel = 2*d+1;
-        diff.mEngineTorqueRatio = bike ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
+        diff.mEngineTorqueRatio = (bike || cart) ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
     }
     vehicle.mController = controller;
     vehicle.mAntiRollBars.resize(2);

@@ -21,8 +21,9 @@ namespace gen {
 inline constexpr int kBikeDetailLod = -1;
 inline constexpr float kBikeDetailRange = 7.f;
 inline bool isBike(Model m) { return m == Model::CafeBike || m == Model::CruiserBike || m == Model::SuperBike; }
+inline bool isCart(Model m) { return m==Model::GoKart || m==Model::GolfCart; }
 inline bool isSaetta(Model m) { return m==Model::Saetta || m==Model::SaettaSport; }
-inline bool isCar(Model m) { return (m >= Model::Sedan && m <= Model::Saetta) || m == Model::Semi || m == Model::Roadster || m == Model::SaettaSport || isBike(m); }
+inline bool isCar(Model m) { return (m >= Model::Sedan && m <= Model::Saetta) || m == Model::Semi || m == Model::Roadster || m == Model::SaettaSport || isBike(m) || isCart(m); }
 inline constexpr glm::vec3 kTaxiPaint{0.9f, 0.55f, 0.02f};           
 std::vector<Vertex> carMesh(Model m, int lod);
                                                                                       
@@ -63,6 +64,7 @@ struct CarCabin {
 CarCabin carCabin(Model m);
 inline constexpr float kDoorOpen = 1.1f;                            
 inline constexpr float kSteeringRim = 0.19f;
+inline float steeringRim(Model m) { return m==Model::GoKart ? .135f : m==Model::GolfCart ? .162f : kSteeringRim; }
 inline constexpr float kWheelLock = 2.4f;                                              
                                                                                    
 glm::mat4 carSteeringFrame(Model m, float steer);

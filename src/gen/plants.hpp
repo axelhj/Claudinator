@@ -33,7 +33,7 @@ enum class Model : std::uint8_t {
     Sedan, Coupe, Suv, Van, BoxVan, Hatchback, Estate, Pickup, Executive, Taxi, HatchUpright, CoupeShort, Saetta,
                                                                                                 
     Bench, Mailbox, Hydrant, Bin, Cabinet, Pallet, Barrels, Bales, Trough, Timber, Planter, Transit, Lantern, Chevron, Semi, FreightTrailer,
-    CafeBike, CruiserBike, SuperBike, Roadster, SaettaSport,
+    CafeBike, CruiserBike, SuperBike, Roadster, SaettaSport, GoKart, GolfCart,
     Count
 };
 inline constexpr int kModelCount = int(Model::Count);

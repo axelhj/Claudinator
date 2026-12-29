@@ -37,11 +37,12 @@ inline void fitDriver(std::vector<glm::mat4>& pose, glm::vec3 hip, glm::vec3 hea
 
 // A bucket seat can be closer to the floor than the default seated pose.
 // Pivot each leg up as a unit so the heels cannot poke through the chassis.
-inline void fitLegs(std::vector<glm::mat4>& nodes, float floor) {
+// The open golf cart's tall bench also requires reaching down to its pedals.
+inline void fitLegs(std::vector<glm::mat4>& nodes, float floor, bool reachDown=false) {
     for (int thigh : {anim::bone::UpperLegL, anim::bone::UpperLegR}) {
         const glm::vec3 hip(nodes[thigh][3]), ankle(nodes[thigh+2][3]);
         const float rise = floor + .12f - ankle.y;
-        if (rise <= 0.f) continue;
+        if (rise <= 0.f && !reachDown) continue;
         const float pitch = std::atan2(rise, hip.z - ankle.z);
         auto lift = glm::rotate(glm::mat4(1.f), pitch, {1,0,0});
         lift[3] = glm::vec4(hip - glm::mat3(lift)*hip, 1.f);

@@ -1,4 +1,5 @@
 #include "gen/airfield.hpp"
+#include "gen/airport_carts.hpp"
 #include "gen/sandwich.hpp"
 
 #include "gen/terrain_drape.hpp"
@@ -137,6 +138,10 @@ void apron(const Ctx& c, const Hangar& h, int lod) {
     if (a.military) helipad({kAttackU, a.apronFrom() + kAttackV}, 8.6);
     for (int i = 0; i < heliCount(a); ++i) helipad(a.local(heliStand(a, i)), 13.);
     if (a.widebodyAirport()) {
+        const double y=a.apronTo()-6.;
+        for (double u:{cart::kBays-cart::kSpacing,cart::kBays,cart::kBays+cart::kSpacing})
+            c.paint(u-.045,u+.045,y-1.6,y+1.6,kYellowPaint);
+        c.paint(cart::kBays-cart::kSpacing,cart::kBays+cart::kSpacing,y+1.51,y+1.6,kYellowPaint);
         const auto lead = [&](glm::dvec2 p, double half, double nose) {
             const double x = p.x, y = p.y;
             c.paint(x - .22, x + .22, 1., y - nose, kYellowPaint);

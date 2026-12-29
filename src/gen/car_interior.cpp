@@ -1,6 +1,6 @@
-                                                                                               
-                                                                                 
 #include "gen/car_shape.hpp"
+#include "gen/airport_carts.hpp"
+#include "gen/motorcycle.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -228,4 +228,45 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
     }
 }
 
-}                              
+}
+
+namespace gen {
+using namespace car_detail;
+
+glm::vec3 carEye(Model model) {
+    if (isCart(model)) return cart::cabin(model).seat+glm::vec3(0,.84f,.035f);
+    if (isBike(model)) return bike::eye(model);
+    const Shape s = shapeOf(model);
+    const Cabin c = cabinOf(s);
+    const float z = c.frontBack + .19f - .35f * (c.recline - .23f);
+    const float ceiling = sectionAt(s, z).roof - .18f;
+    const float sight = std::max({c.seatTop + .8f, c.wheel.y + kSteeringRim + .09f, s.belt + .215f});
+    return {c.seatX - .055f, std::min(sight, ceiling), z};
+}
+CarCabin carCabin(Model model) {
+    if (isCart(model)) return cart::cabin(model);
+    if (isBike(model)) return {bike::saddle(model), {.43f,0,.3f}, -.4f, 1.1f};
+    const Shape s = shapeOf(model);
+    const Cabin c = cabinOf(s);
+    const DoorSpan d = doorSpan(s);
+    const bool van = model == Model::Van || model == Model::BoxVan;
+    const float z = c.frontBack + (van ? .26f : .245f);
+    // The head is above and behind the hip, clear of the sloping windscreen.
+    const float behind = van ? .16f : .39f;
+    const float roof = std::min(sectionAt(s, z - behind).roof, sectionAt(s, z + .08f).roof);
+    return {{c.seatX, c.seatTop, z}, {sectionAt(s, d.to).halfWidth, 0.f, d.to}, d.from, roof - c.seatTop - .065f, c.floor};
+}
+glm::mat4 carSteeringFrame(Model model, float steer) {
+    if (isCart(model)) return cart::steering(model,steer);
+    const glm::mat4 f = glm::rotate(glm::translate(glm::mat4(1.0f), cabinOf(shapeOf(model)).wheel), kWheelTilt, glm::vec3(1, 0, 0));
+    return glm::rotate(f, steer * kWheelLock, glm::vec3(0, 0, 1));
+}
+glm::mat4 carDoorFrame(Model model, int side, float open) {
+    glm::vec3 h = carCabin(model).hinge;
+    if (side != 0) h.x = -h.x;
+    const float a = (side == 0 ? -1.0f : 1.0f) * kDoorOpen * std::clamp(open, 0.0f, 1.0f);
+    return glm::translate(glm::mat4(1.0f), h) * glm::rotate(glm::mat4(1.0f), a, glm::vec3(0, 1, 0)) *
+           glm::translate(glm::mat4(1.0f), -h);
+}
+
+}

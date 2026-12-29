@@ -63,7 +63,7 @@ bool Play::toggleCar(float reach) {
     if (cars_.driving()) {
         const auto& car = *cars_.driven();
         const glm::vec3 velocity = car.velocity();
-        if (glm::length(velocity) >= 1.0f || gen::isBike(cars_.drivenModel())) {
+        if (glm::length(velocity) >= 1.0f || gen::isBike(cars_.drivenModel()) || gen::isCart(cars_.drivenModel())) {
             const glm::mat4 body = car.body(1.0f);
             const glm::vec3 feet(body * glm::vec4(car.spec().half.x + 0.8f, 0.35f, 0.4f, 1.0f));
             cars_.leave();
@@ -87,7 +87,7 @@ bool Play::toggleCar(float reach) {
         cars_.adopt(std::move(taken->vehicle), taken->model, taken->paint);
     }
     const glm::mat4 body = cars_.driven()->body(1.0f);
-    if (gen::isBike(cars_.drivenModel())) {
+    if (gen::isBike(cars_.drivenModel()) || gen::isCart(cars_.drivenModel())) {
         if (jacked_ >= 0 && crowd_) {
             const glm::vec3 dir(body[0]);
             const auto at = glm::vec3(body[3]) + dir * 1.3f;
@@ -279,8 +279,8 @@ void Play::atWheel(gen::Model model, float steer, int variant, const glm::mat4& 
     std::vector<glm::mat4> nodes = pose.nodes;
     gen::car_detail::fitDriver(nodes, glm::vec3(nodes[anim::bone::Hips][3]), glm::vec3(nodes[anim::bone::Head][3]),
                                pose.crown - cabin.headroom);
-    gen::car_detail::fitLegs(nodes, cabin.floor - cabin.seat.y);
-    gripWheel(nodes, wheel, gen::kSteeringRim);
+    gen::car_detail::fitLegs(nodes,cabin.floor-cabin.seat.y,gen::isCart(model));
+    gripWheel(nodes, wheel, gen::steeringRim(model));
     std::vector<glm::mat4> skin;
     anim::skinMatrices(people_->rig(variant), nodes, glm::mat4(1.0f), skin);
     skin.push_back(glm::mat4(0.0f));                              
