@@ -168,23 +168,34 @@ for the helicopter on its pad, or `--view bunks --play --act enter` to see
 inside a remote barracks.
 
 The cruiser reaches about 180 km/h on level asphalt. The café bike reaches
-230 km/h, or 280 km/h in either of the two red sport finishes. Both bikes
-use six-speed automatic gearboxes. They steer directly at low speed and
-lean into turns as speed rises through 20 km/h. Hold a turn to build up
-to about 1 g on pavement. Hard braking or acceleration while leaned over
-can break rear grip and leave the bike sliding even after you ease off.
-On dry asphalt the bike reserves grip for cornering under power.
+230 km/h, or 280 km/h in either of the two red sport finishes. The supersport
+reaches 320 km/h. All three have six-speed automatic gearboxes.
+
+At walking speed the bars turn a long way with little lean. Banking builds
+from about 17 km/h and reaches its full range by 30 km/h. Tap **A** or **D**
+for up to 150 ms to make a small correction. Hold to build up to about 1 g
+on pavement. After 0.4 seconds, switch sides for rapid countersteering.
+The bike eases the throttle in fast turns to leave grip for cornering.
+
+Hard braking or acceleration while leaned over can break rear grip.
 If the rear steps out, ease off the brake and steer into the slide.
 The bars have extra range until the tyres line up again. Loose ground
 still gives much less grip. At road speed, a sustained skid of
 about 45 degrees tips the bike over. The rider separates as the bike
-rolls. Once it settles, press **E** nearby to lift it and ride again.
+rolls. The fallen bike slides for up to about 30 metres on the ground.
+Once it settles, press **E** nearby to lift it and ride again.
 
-For a wheelie, start upright on level ground at 20 km/h or slower.
-Give full throttle and tap **Down** or **Up + Down** together.
-**Up** alone, braking or easing the throttle lowers the front wheel. Release
-**Down** before starting another lift. The same inputs work during automated
-driving.
+For a wheelie, start upright on level ground at up to 100 km/h on the
+supersport or 20 km/h on the other bikes. Hold **W** and tap **Down**
+(or **Up + Down** together) for a short lift. Hold **W + Down** and the
+bike can tip over backwards in about two seconds. To balance, keep **Down**
+held and briefly release **W** each time the front climbs too high.
+The rider keeps some power on until the front touches down.
+
+Release **Down** for a soft landing. Brake for a faster return that can
+bounce the front wheel. Release **Down** before starting another lift.
+For a stoppie above 30 km/h, hold **Up** with **S** or **Space** and
+release **Up** to ease the rear back down.
 
 On seed 42, use `--view archipelago` for the chain of inhabited islands,
 `--view island-quay` for the waterfront or `--view island-marina` for the

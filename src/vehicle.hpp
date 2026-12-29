@@ -161,6 +161,8 @@ private:
         } keys;
         float pressure = 0.f, rate = 0.f, lean = 0.f;
         float liftTime = 0.f, startPitch = 0.f, slide = 0.f, unbalanced = 0.f;
+        float liftTarget = 0.f;
+        bool lifted = false, landing = false, braked = false;
         BikePitch latched = BikePitch::Neutral;
         bool stoppie = false, released = false;
         float fallTime = 0.f, driveLimit = 2.f;
@@ -172,7 +174,8 @@ private:
     void bikeFall();
     void slowFallenBike();
     void steerBike(const DriveInput& input, float speed, float dt);
-    void balanceBike(const DriveInput& input, float speed, float dt);
+    void trimWheelie(const DriveInput& input, bool power, float dt, float& throttle);
+    void balanceBike(const DriveInput& input, float speed, float dt, float& throttle);
     KeyboardSteering roadKeys_;
     float held_ = 0.0f, heldSide_ = 0.0f;
     SteeringAuthority steeringAuthority_;

@@ -111,6 +111,29 @@ TEST_CASE("motorcycle service brakes stop from 100 km/h on asphalt") {
     }
 }
 
+TEST_CASE("wheelie assist releases on a downhill landing below the takeoff angle") {
+    for (auto model : {gen::Model::CafeBike,gen::Model::CruiserBike}) {
+        CAPTURE(model);
+        phys::World world;
+        gen::CellColliders floor;
+        floor.cell={0,0};
+        floor.triangles={{-100,0,-200},{-100,0,9},{100,0,-200},
+                         {100,0,-200},{-100,0,9},{100,0,9},
+                         {-100,0,9},{-100,-135,909},{100,0,9},
+                         {100,0,9},{-100,-135,909},{100,-135,909}};
+        world.addStatic(floor);
+        phys::Vehicle bike(world,gen::carSpec(model),{0,.25f,0},0.f);
+        steering_test::accelerate(world,bike,0.f);
+        for (int tick=0;tick<200;++tick) {
+            steering_test::step(world,bike,{.throttle=tick<88 ? 1.f : 0.f,.keys=true,.pitch=phys::BikePitch::Lift});
+            if (tick==87) REQUIRE(bike.body(1.f)[2].y>.75f);
+        }
+        CHECK(bike.body(1.f)[2].y<-.12f);
+        CHECK(bike.wheelsOnGround()==4);
+        CHECK(bike.load()==0.f);
+    }
+}
+
 TEST_CASE("Up and brake hold a stoppie on real front contacts and lower the rear again") {
     for (auto model : {gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike})
     for (int control=0; control<3; ++control) {

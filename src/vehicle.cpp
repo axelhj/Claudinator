@@ -215,7 +215,7 @@ void Vehicle::drive(const DriveInput& in, float dt) {
             brake *= std::min(1.f, .14f + std::lerp(9.f,3.8f,lean)*braking_);
         }
         steerBike(in, speed, dt);
-        balanceBike(in, speed, dt);
+        balanceBike(in, speed, dt, forward);
         forward = bikeGrip(in, speed, dt, forward);
         forward = bikeClutch(*c, spec_, in, speed, forward, steer_, serviceBrake_);
     } else steerCar(in, speed, dt);

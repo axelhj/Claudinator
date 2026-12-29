@@ -229,7 +229,7 @@ TEST_CASE("slow manoeuvres use bar lock and stay upright before banking at road 
     }
 }
 
-TEST_CASE("supersport sustains a powered wheelie through shifts and settles on release") {
+TEST_CASE("feathering the supersport holds a wheelie through shifts until the throttle stays off") {
     for (float kmh : {0.f,50.f,95.f}) {
         CAPTURE(kmh);
         phys::World world;
@@ -238,8 +238,11 @@ TEST_CASE("supersport sustains a powered wheelie through shifts and settles on r
         steering_test::accelerate(world,bike,kmh/3.6f);
         int balanced=0,airborne=0;
         for (int tick=0; tick<360; ++tick) {
-            steering_test::step(world,bike,{.throttle=1.f,.keys=true,.pitch=phys::BikePitch::Lift});
+            const bool trim=tick>=75 && (tick-75)%36<11;
+            steering_test::step(world,bike,{.throttle=trim ? 0.f : 1.f,.keys=true,.pitch=phys::BikePitch::Lift});
             const auto body=bike.body(1.f);
+            if (trim) CHECK(bike.load()>0.f);
+            if (tick>=90) CHECK(body[2].y<.85f);
             const auto wheels=bike.wheels();
             const auto front=(body*wheels[0][3]).y-bike.spec().wheelR;
             const auto rear=(body*wheels[2][3]).y-bike.spec().wheelR;
@@ -248,12 +251,72 @@ TEST_CASE("supersport sustains a powered wheelie through shifts and settles on r
         }
         CHECK(balanced==300);
         CHECK(airborne==0);
-        CHECK(bike.gear()>=3);
-        CHECK(bike.forwardSpeed()>45.f);
-        for (int tick=0;tick<90;++tick) steering_test::step(world,bike,{.throttle=1.f,.keys=true});
+        CHECK(bike.gear()>=(kmh>0.f ? 3 : 2));
+        CHECK(bike.forwardSpeed()>(kmh>0.f ? 44.f : 38.f));
+        for (int tick=0;tick<90;++tick) {
+            const bool raised=bike.wheelsOnGround()==2;
+            steering_test::step(world,bike,{.keys=true,.pitch=phys::BikePitch::Lift});
+            if (raised) CHECK(bike.load()>0.f);
+            else CHECK(bike.load()==0.f);
+        }
+        CHECK(bike.load()==0.f);
         CHECK(bike.wheelsOnGround()==4);
         CHECK(std::abs(bike.body(1.f)[2].y)<.09f);
         CHECK_FALSE(bike.bikeDown());
+    }
+}
+
+TEST_CASE("full power pitches the supersport past balance and a throttle tap buys time") {
+    for (float kmh : {0.f,50.f,95.f}) for (bool tap : {false,true}) {
+        CAPTURE(kmh); CAPTURE(tap);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(gen::Model::SuperBike),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,kmh/3.6f);
+        int ticks=0;
+        while (!bike.bikeDown() && ticks<210) {
+            const bool trim=tap && ticks>=80 && ticks<95;
+            steering_test::step(world,bike,{.throttle=trim ? 0.f : 1.f,.keys=true,.pitch=phys::BikePitch::Lift});
+            ++ticks;
+        }
+        REQUIRE(bike.bikeDown());
+        CHECK(ticks>(tap ? 140 : 98));
+        CHECK(ticks<(tap ? 190 : 130));
+        CHECK(bike.body(1.f)[2].y>.94f);
+        for (int i=0;i<15;++i) steering_test::step(world,bike,{});
+        CHECK(bike.riderFalls());
+    }
+}
+
+TEST_CASE("arrow release settles gently and only hard braked wheelies rebound on contact") {
+    enum class Input { ReleaseArrow, ReleaseThrottle, Brake };
+    struct Landing { Input action; int earliest, latest; };
+    for (auto test : {Landing{Input::ReleaseArrow,65,85},Landing{Input::ReleaseThrottle,45,60},
+                      Landing{Input::Brake,25,40}}) {
+        CAPTURE(test.action);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(gen::Model::SuperBike),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,0.f);
+        int touch=0;
+        float hop=0.f;
+        for (int i=0;i<205;++i) {
+            const bool soft=i>=88 && test.action==Input::ReleaseArrow;
+            const bool brake=i>=88 && test.action==Input::Brake;
+            const float throttle=i<88 || soft ? 1.f : brake ? -1.f : 0.f;
+            steering_test::step(world,bike,{.throttle=throttle,.keys=true,.pitch=phys::bikePitch(false,!soft)});
+            REQUIRE(bike.wheelsOnGround()>0);
+            if (i==87) REQUIRE(bike.body(1.f)[2].y>.80f);
+            if (i>=88 && !touch && bike.wheelsOnGround()==4) touch=i-87;
+            if (touch && bike.wheelsOnGround()==2)
+                hop=std::max(hop,(bike.body(1.f)*bike.wheels()[0][3]).y-bike.spec().wheelR);
+        }
+        CHECK(touch>test.earliest);
+        CHECK(touch<test.latest);
+        if (test.action==Input::Brake) CHECK(hop>.01f);
+        else CHECK(hop==0.f);
+        CHECK(hop<.09f);
+        CHECK(bike.wheelsOnGround()==4);
     }
 }
 

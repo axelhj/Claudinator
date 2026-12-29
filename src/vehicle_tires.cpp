@@ -133,7 +133,9 @@ void Vehicle::bikeFall() {
     const bool sidewaysSkid=glm::length(travel)>8.f && wheelsOnGround() &&
         std::abs(sideways)>=std::abs(glm::dot(travel,axis)) && glm::length(axis)>.5f;
     rider_.unbalanced=sidewaysSkid ? rider_.unbalanced+World::kStep : 0.f;
-    if (rider_.unbalanced<.05f && up.y>.48f) return;
+    const bool wheelie = rider_.liftTime>0 && !rider_.stoppie && forward.y>.5f;
+    const float limit = wheelie ? .27f : .48f;
+    if (rider_.unbalanced<.05f && up.y>limit) return;
 
     // Release the virtual tyre supports. A full-height collision hull takes
     // over so that handlebar, frame and wheel ends can strike the ground.
@@ -174,6 +176,7 @@ float Vehicle::forwardSpeed() const {
     // and traction control. Pitching the frame up looks like wheelspin.
     if (rider_.liftTime>0 && !rider_.stoppie && !bikeDown()) {
         const auto* rear = constraint_->GetWheel(2);
+        if (!rear->HasContact()) rear=constraint_->GetWheel(3);
         if (rear->HasContact()) {
             const auto normal = toGlm(rear->GetContactNormal());
             const auto tangent = front-normal*glm::dot(front,normal);
