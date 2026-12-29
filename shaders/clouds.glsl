@@ -107,6 +107,9 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     float cosTheta = dot(dir, kSunDir);
                                                                                                     
     float phase = 3.0 * mix(henyeyGreenstein(cosTheta, -0.2), henyeyGreenstein(cosTheta, 0.65), 0.6);
+    // Limit the forward scattering peak. Preserve the bright rim of a
+    // thin cloud while retaining self-shadowing through its thick centre.
+    phase /= 1. + .38 * phase;
     vec3 sun = kSunColor * kSunIlluminance;
     vec3 sky = PI * skyRadiance(vec3(0.0, 1.0, 0.0));
     vec3 light = vec3(0.0);
@@ -156,7 +159,7 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
         float nearDensity = cloudDensity(p + kSunDir * 55.0, seconds, true, max(footprint, 14.0), lightDark);
         float farDensity = cloudDensity(p + kSunDir * 170.0, seconds, max(footprint, 45.0));
         float od = extinction * (density * 32.0 + nearDensity * 90.0 + farDensity * 138.0);
-        float beer = mix(exp(-od), exp(-0.25 * od), 0.33);
+        float beer = mix(exp(-od), exp(-0.31 * od), 0.27);
         float powder = 1.0 - exp(-2.0 * sigma * 60.0);
         float h = (p.y - kCloudBase) / (kCloudTop - kCloudBase);
         vec3 ambient = sky * mix(0.08, 0.3, sqrt(h)) * (1.0 - 0.7 * dark);                               
@@ -186,5 +189,10 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
             transmittance *= stepT;
         }
     }
+    // Compress only bright cloud radiance, before haze and composition
+    // with the solar disc. Opacity stays independent of exposure.
+    float brightness = dot(light,vec3(.2126,.7152,.0722)) / max(1. - transmittance,.001);
+    float excess = max(0.,brightness - .85);
+    light *= (.85 + excess / (1. + .39 * excess)) / (.85 + excess);
     return vec4(light * haze, 1.0 - haze * (1.0 - transmittance));
 }

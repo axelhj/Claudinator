@@ -17,13 +17,30 @@ void surfaceWeather(vec3 up, inout vec3 base, inout float roughness, inout float
         if (vMaterial == kCarPaintMaterial) roughness = mix(roughness, .145, rain);
         return;
     }
-    if (vMaterial == kGroundMaterial) {
-        // Terrain already receives snow before the distant forest layer.
+    bool ground = vMaterial == kGroundMaterial;
+    bool field = vMaterial == kCropMaterial;
+    if (ground && rain < .001) return; // snow is already in terrainSurface
+    vec2 world = vWorldPos.xz + uRenderOrigin;
+    float footprint = max(length(dFdx(vWorldPos)), length(dFdy(vWorldPos)));
+    if ((ground || field) && rain > .001) {
+        // Water films collect in hollows between much rougher tufts. Keep
+        // their pattern fixed across field boundaries and terrain LODs.
         float wet = rain * (1. - .82 * snow);
-        base *= 1. - .24 * wet;
-        roughness = mix(roughness, .47, wet);
-        return;
+        vec2 q = mat2(.8,.6,-.6,.8) * world;
+        float hollow = terrainNoise(q / 17., footprint / 17.);
+        float clods = terrainNoise(world / 3.4, footprint / 3.4);
+        float tufts = terrainNoise(q * 1.7, footprint * 1.7);
+        float film = smoothstep(.44,.71,.39*hollow + .38*clods + .23*tufts);
+        film *= smoothstep(.74,.99,up.y);
+        // Keep variation in the underlying material. Distant fields lose
+        // their normal detail, so unresolved glints become a diffuse lobe.
+        float damp = mix(.77,.42,film) + .17*(roughness-.7);
+        base *= 1. - wet * (.17 + .14 * film);
+        roughness = mix(roughness, clamp(damp,.38,.9), wet);
+        vec2 slope = .28 * vec2(clods-tufts, hollow+tufts-1.);
+        n = normalize(n + vec3(slope.x,0.,slope.y) * wet);
     }
+    if (ground) return;
     if (vMaterial == kLeavesMaterial || vMaterial == 17u) {
         if (snow > 0.) {
             bool tuft = vMaterial == kLeavesMaterial && (vWindowId & 15u) == 11u;
@@ -37,20 +54,22 @@ void surfaceWeather(vec3 up, inout vec3 base, inout float roughness, inout float
     }
     bool road = vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial;
     bool paving = vMaterial == kPavingMaterial || vMaterial == kKerbMaterial || vMaterial == kConcreteLayer;
-    bool field = vMaterial == kCropMaterial;
     bool hedge = vMaterial == 14u;
     bool roof = vMaterial >= 3u && vMaterial <= 9u;
     if (!(road || paving || field || hedge || roof || vMaterial == kRockLayer || vMaterial == kSandLayer)) return;
 
-    vec2 world = vWorldPos.xz + uRenderOrigin;
-    float footprint = max(length(dFdx(vWorldPos)), length(dFdy(vWorldPos)));
     float levelness = smoothstep(.27, .84, up.y);
     float wet = rain * (.35 + .65 * levelness);
-    if (wet > 0.) {
-        base *= 1. - (road ? .43 : .23) * wet;
-        roughness = mix(roughness, road ? .27 : .39, wet);
+    if (wet > 0. && !field) {
+        vec2 plane = world + vec2(.63,-.78) * vWorldPos.y;
+        float patchiness = terrainNoise(plane * .49, footprint * .49);
+        float grit = terrainNoise(plane * 3.6, footprint * 3.6);
+        float film = .67 * patchiness + .33 * grit;
+        base *= 1. - ((road ? .35 : .16) + .14 * film) * wet;
+        float damp = (road ? .34 : .49) + .36 * (.5 - film);
+        roughness = mix(roughness, damp, wet);
         if ((road || paving) && up.y > .84) {
-            float pool = smoothstep(.48, .72, terrainNoise(world * .49, footprint * .49));
+            float pool = smoothstep(.52, .75, film);
             pool *= wet * smoothstep(.86, .998, up.y);
             vec2 ring = rainSlope(world, footprint, uCloudTime);
             n = normalize(mix(n, up + vec3(ring.x,0.,ring.y) * .12, .86 * pool));
