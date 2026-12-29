@@ -278,31 +278,38 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     const float turn = speed * speed * std::abs(std::tan(steer_ * kMaxSteer)) / (9.81f * spec_.wheelbase);
     const float fast=in.asphalt ? glm::smoothstep(25.f,36.f,speed) : 0.f;
     if (in.asphalt && turn>.2f) {
-        // Keep the conservative launch limit at low speed. At road speed
-        // use the same ellipse as the tyre solver, so easing into a turn
-        // doesn't abruptly cut available drive and spin up the rear wheel.
+        // At speed reserve lateral grip in the engine request. Applying the
+        // same reduction again at the contact patch makes the rear spin.
         const float launch=kBikeAsphalt*std::sqrt(std::max(.14f,1.f-turn*turn*.88f));
-        const float side=turn/kBikeAsphalt;
-        const float road=rearPeak*std::sqrt(std::max(.08f,1.f-side*side));
-        rider_.driveLimit=std::lerp(launch,road,fast);
+        rider_.driveLimit=std::lerp(launch,rearPeak,fast);
     }
     // Meter the engine slightly below that limit at full lean.
     if (throttle <= 0.f) return throttle;
     const float straight = spec_.model==gen::Model::SuperBike ? 1.68f : 1.16f;
     const float banked=std::lerp(.34f,.2f,fast);
-    const float budget=in.asphalt ? std::lerp(straight,banked,glm::smoothstep(.2f,.95f,turn))
-                                  : .8f-.42f*glm::smoothstep(.2f,.95f,turn);
+    float budget=in.asphalt ? std::lerp(straight,banked,glm::smoothstep(.2f,.95f,turn))
+                            : .8f-.42f*glm::smoothstep(.2f,.95f,turn);
     if (fast>0.f && turn>.10f) {
-        // Roll off towards the power needed to maintain speed (F v).
-        // Start with half the weight on the driven tyre. If its remaining
-        // drive cannot cover drag, let the bike slow naturally. Feedback
-        // below corrects for load transfer and actual engine torque.
+        // A banked bike gets 5-15% of the power left after rolling, aero and
+        // engine losses. Near top speed only a small surplus remains.
+        const auto& engine=static_cast<const JPH::WheeledVehicleController*>(constraint_->GetController())->GetEngine();
+        const float omega=rpm()*(glm::two_pi<float>()/60.f);
+        const float watts=std::max(1.f,spec_.torqueNm*engine.mNormalizedTorque.GetValue(rpm()/spec_.maxRpm)*omega);
+        const float losses=resistanceForce(spec_,speed,true)*speed+engine.mInertia*engine.mAngularDamping*omega*omega;
+        const float sparePower=std::lerp(.05f,.15f,glm::smoothstep(36.f,75.f,speed));
+        const float demand=losses+sparePower*std::max(0.f,watts-losses);
         const float relief=fast*glm::smoothstep(.10f,.75f,turn);
-        const float watts=spec_.torqueNm*rpm()*(glm::two_pi<float>()/60.f);
-        const float traction=.5f*spec_.mass*9.81f*kBikeAsphalt*budget;
-        const float roadLoad=std::min(traction,resistanceForce(spec_,speed,true))*speed;
-        const float hold=std::min(1.f,roadLoad/std::max(1.f,watts));
-        throttle=std::min(throttle,std::lerp(1.f,hold,relief));
+        const float rearLoad=.5f*spec_.mass*9.81f;
+        const float side=turn/kBikeAsphalt;
+        const float spare=std::sqrt(std::max(.08f,1.f-side*side));
+        const float traction=rearLoad*rider_.driveLimit*spare*.95f;
+        const float drive=std::min(demand/speed,traction);
+        // Ease the drive while tipping in near top speed. Restore the
+        // selected power as soon as the lean settles.
+        const float settle=glm::smoothstep(.15f,.9f,std::abs(rider_.rate))*glm::smoothstep(.68f,.84f,losses/watts);
+        throttle=std::min(throttle,std::lerp(1.f,std::min(1.f,drive*speed/watts)*(1.f-.31f*settle),relief));
+        // Keep the effort feedback from cutting power below the new target.
+        budget=std::max(budget,fast*drive/(rearLoad*kBikeAsphalt));
     }
     const float spin = bikeWheelspin();
     const float rate = 3.5f * (budget - rearEffort) - 4.f * glm::smoothstep(.10f, .75f, spin);

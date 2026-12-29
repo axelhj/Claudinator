@@ -95,7 +95,7 @@ TEST_CASE("supersport upshifts through six gears and sheds revs before taking up
     }
 }
 
-TEST_CASE("high-speed bike reaches cornering grip promptly and rolls off as the rider banks") {
+TEST_CASE("high-speed bike reaches grip promptly and accelerates gently at steady lean") {
     struct Run { gen::Model model; glm::vec3 paint; float kmh; };
     for (const auto& test : {Run{gen::Model::CruiserBike,{},155},Run{gen::Model::CafeBike,{},155},
                              Run{gen::Model::CafeBike,gen::kCrimson,230},Run{gen::Model::SuperBike,{},130},
@@ -134,12 +134,22 @@ TEST_CASE("high-speed bike reaches cornering grip promptly and rolls off as the 
         CHECK(steady<1.08f);
         CHECK(std::abs(steady-side*std::tan(bike.renderSway().y))<.03f);
         CHECK(load>.03f);
-        CHECK(load<.4f);
+        CHECK(load<.92f);
         CHECK(spin<.6f);
         CHECK_FALSE(bike.bikeDown());
         CHECK(bike.bikeSlide()==0.f);
-        if (test.kmh>=200) CHECK(bike.forwardSpeed()*3.6f<test.kmh-5.f);
-        if (test.kmh==130) CHECK(std::abs(bike.forwardSpeed()*3.6f-test.kmh)<5.f);
+        // Exclude the entry and check both seconds at steady lean. At
+        // 300 km/h drag leaves very little reserve, even in sixth gear.
+        const float gain=bike.forwardSpeed()*3.6f-speed;
+        MESSAGE("gain in the next 2 s ",gain," km/h");
+        CHECK(gain>.1f);
+        CHECK(gain<5.f);
+        if (sport && test.kmh<300) CHECK(gain>2.f);
+        if (test.kmh==300) CHECK(std::abs(bike.forwardSpeed()*3.6f-test.kmh)<2.f);
+        for (int tick=0;tick<30;++tick)
+            steering_test::step(world,bike,{.steer=side,.keys=true});
+        CHECK(bike.load()==0.f);
+        CHECK(bike.forwardSpeed()*3.6f<speed+gain);
     }
 }
 
