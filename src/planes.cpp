@@ -1,5 +1,6 @@
 #include "planes.hpp"
 
+#include "beach_planes.hpp"
 #include "gen/airfield.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -46,7 +47,33 @@ std::optional<glm::vec3> Planes::lift(glm::vec3 feet) const {
     return std::nullopt;
 }
 
+// Keep only the nearby coast in memory. A moved aircraft remembers its
+// exact home even after that beach has gone out of streaming range.
+void Planes::beachSlots(glm::dvec3 focus, double radius) const {
+    if (std::abs(focus.y)>radius+2.) return;
+    const auto centre = glm::ivec2(glm::round(glm::dvec2(focus.x,focus.z)/town::kBeachPlanePitch));
+    const int reach = int(std::ceil((radius+180.)/town::kBeachPlanePitch));
+    if (centre==beachCentre_ && reach==beachRadius_) return;
+    const auto inside = [](glm::ivec2 offset,int limit) {
+        return std::max(std::abs(offset.x),std::abs(offset.y))<=limit;
+    };
+    std::erase_if(slots_,[&](const Slot& s) {
+        return s.craft==gen::Craft::Ultralight && !inside(s.cell-centre,reach);
+    });
+    for (int z=-reach;z<=reach;++z) for (int x=-reach;x<=reach;++x) {
+        const auto cell=centre+glm::ivec2(x,z);
+        if (inside(cell-beachCentre_,beachRadius_)) continue;
+        if (const auto site=town::beachPlane(plan_,cell)) {
+            const auto dir = site->heading;
+            slots_.push_back({site->position,float(std::atan2(dir.x,dir.y)),gen::Craft::Ultralight,cell});
+        }
+    }
+    beachCentre_=centre;
+    beachRadius_=reach;
+}
+
 void Planes::update(glm::dvec3 focus, const std::function<bool(glm::dvec2)>& ready) {
+    beachSlots(focus,kNear);
     for (std::size_t i = 0; i < planes_.size();) {
         Plane& p = planes_[i];
         if (int(i) != flown_ && glm::length(p.craft->precisePosition() - focus) > kFar) {
@@ -57,11 +84,11 @@ void Planes::update(glm::dvec3 focus, const std::function<bool(glm::dvec2)>& rea
         }
     }
     for (std::size_t s = 0; s < slots_.size(); ++s) {
-        const bool there = std::any_of(planes_.begin(), planes_.end(), [&](const Plane& p) { return p.slot == int(s); });
+        const bool there = std::any_of(planes_.begin(), planes_.end(), [&](const Plane& p) { return p.home == slots_[s].pos; });
         if (there || glm::length(slots_[s].pos - focus) > kNear || !ready({slots_[s].pos.x, slots_[s].pos.z})) continue;
         Plane p;
         p.craft = std::make_unique<phys::Aircraft>(world_, slots_[s].craft, plan_.island(), slots_[s].pos, slots_[s].yaw);
-        p.slot = int(s);
+        p.home = slots_[s].pos;
         planes_.push_back(std::move(p));
     }
 }
@@ -191,11 +218,12 @@ void Planes::fires(std::vector<fx::Source>& out) const {
 void Planes::spectator(float alpha,glm::dvec3 eye,std::vector<AircraftDraw>& out) const {
     // Keep occupied, moved or burnt aircraft in their actual poses. A free
     // camera can also reach a stand before its physics cell has streamed in.
+    beachSlots(eye,kFar);
     draws(alpha,out,false);
     for (std::size_t i=0;i<slots_.size();++i) {
         const auto& slot=slots_[i];
         if (glm::distance(slot.pos,eye)>kFar) continue;
-        if (std::any_of(planes_.begin(),planes_.end(),[&](const auto& p){return p.slot==int(i);})) continue;
+        if (std::any_of(planes_.begin(),planes_.end(),[&](const auto& p){return p.home==slot.pos;})) continue;
         auto& parked=out.emplace_back();
         parked.origin=slot.pos;
         parked.craft=slot.craft;
@@ -263,7 +291,8 @@ void Planes::camera(float alpha, glm::vec2 look, float dt, Camera& camera) {
     }
     const float y = camYaw_ + lookYaw_, p = std::clamp(camPitch_ + lookPitch_ - 0.12f, -1.4f, 1.4f);
     const glm::vec3 dir(std::sin(y) * std::cos(p), std::sin(p), -std::cos(y) * std::cos(p));
-    const float size = a->craft() == gen::Craft::Cessna || a->heli() ? 1.0f : 1.6f;
+    const float size = a->craft() == gen::Craft::Ultralight ? .73f :
+                       gen::propPlane(a->craft()) || a->heli() ? 1.f : 1.6f;
     const glm::vec3 pivot = a->heli() ? glm::vec3(0.0f, 1.2f, 0.0f) : glm::mat3(b) * a->rollCentre();
     camera.place(a->precisePosition(alpha) + glm::dvec3(pivot - dir * (15.0f * size) + glm::vec3(0.0f, 2.3f * size, 0.0f)));
     camera.yaw = y;

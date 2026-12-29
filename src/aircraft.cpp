@@ -168,7 +168,7 @@ void Aircraft::gearForces() {
     // S reduces power first, then brakes the mains until the plane has
     // stopped. Neutral coasts. Space is the airborne speed brake.
     const bool braking = in_.throttle < -.1f && throttle_ < .015f && reverse_ == 0.f;
-    const float mainRoll = braking ? (craft_ == gen::Craft::Cessna ? .46f : .55f) : .023f;
+    const float mainRoll = braking ? (gen::propPlane(craft_) ? .46f : .55f) : .023f;
     for (int i = 0; i < gen::kCraftWheels; ++i) {
         const Leg& l = legs[i];
         const float sag = flat(i) ? gen::craftWheel(spec_, i).radius * (1.0f - kFlatRadius) : 0.0f;
@@ -183,7 +183,7 @@ void Aircraft::gearForces() {
         // The high-wing prop plane transfers substantial load to its short
         // nose strut. Stiffen the compression stroke beyond static sag and
         // increase damping by roughly the square root of the spring ratio.
-        const bool support = l.nose && craft_ == gen::Craft::Cessna && c > rest;
+        const bool support = l.nose && gen::propPlane(craft_) && c > rest;
         const float spring = k * (c + (support ? 6.f * (c - rest) : 0.f));
         const float n = std::max(0.f, spring - damp * vp.y * (support ? 2.5f : 1.f));
         const glm::vec3 fw = l.nose ? glm::vec3(fwd.x * std::cos(steer) + fwd.z * std::sin(steer), 0.0f, fwd.z * std::cos(steer) - fwd.x * std::sin(steer)) : fwd;
@@ -263,7 +263,7 @@ void Aircraft::aero() {
     const float thrust = throttle_ - (wheels_ >= 2 ? reverse_ : 0.0f);
     // Keep the clean-air drag calibration below. Only forward engine
     // thrust compensates for the light plane's permanently exposed wheels.
-    const float power = craft_ == gen::Craft::Cessna && thrust > 0 ? 1.f+kGearDrag : 1.f;
+    const float power = gen::propPlane(craft_) && thrust > 0 ? 1.f+kGearDrag : 1.f;
     glm::vec3 f = fwd * (spec_.accel * m * thrust * power);
     const glm::vec3 v = velocity();
     const float speed = glm::length(v);

@@ -25,6 +25,17 @@ const Surface kMetal{Material::Aluminum, {0.6f, 0.6f, 0.62f}};
 CraftSpec craftSpec(Craft c) {
     CraftSpec s;
     switch (c) {
+        case Craft::Ultralight:
+            s.mass = 335.f, s.vMax = 51.f, s.vTakeoff = 17.f, s.accel = 5.5f;
+            s.rollRate = 1.8f, s.pitchRate = .88f, s.yawRate = .6f;
+            s.nose = {0,0,1.63f}, s.mainL = {.91f,0,-.22f}, s.strut = .44f, s.wheelR = .26f;
+            s.hullCentre = {0,1.4f,-.41f}, s.hullHalf = {.41f,.57f,2.52f};
+            s.wingCentre = {0,2.08f,0}, s.wingHalf = {3.8f,.08f,.65f};
+            s.prop = {0,1.19f,2.16f};
+            s.door = {1.38f,0,.24f}, s.eye = {0,1.74f,0};
+            s.probes = {{0,.24f,2.16f}, {0,1.28f,-3.04f}, {3.8f,2.08f,0}, {-3.8f,2.08f,0},
+                        {0,.82f,1.12f}, {0,1,-1.7f}};
+            return s;
         case Craft::Jet:
             s.mass = 7000.0f, s.vMax = 250.0f, s.vTakeoff = 69.0f, s.accel = 8.0f;
             s.rollRate = 1.6f, s.pitchRate = 0.7f, s.yawRate = 0.4f;
@@ -74,6 +85,24 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
     const float panelWidth = spec.hullHalf.x * (twinSeat ? .86f : .63f);
     const glm::vec3 brow(panelWidth,eye.y-.165f,panelZ+.09f);
     switch (c) {
+        case Craft::Ultralight: {
+            const Surface yellow{Material::TrimPaint,{1.f,.64f,.035f}};
+            const Canopy canopy{-.51f,1.24f,kCanopyGlass,detailed,brow};
+            tube(out, {{-3.04f,1.5f,.07f,.09f}, {-1.64f,1.46f,.15f,.18f}, {-.51f,1.42f,.38f,.56f},
+                       {.42f,1.42f,.43f,.61f}, {1.24f,1.26f,.39f,.29f}, {1.83f,1.21f,.37f,.32f},
+                       {2.f,1.19f,.29f,.26f}}, yellow, 20, &canopy);
+            panel(out, {{0,2.08f},{3.47f,2.11f},{.65f,-.65f},{.58f,-.58f},.16f,.12f}, yellow);
+            panel(out, {{3.47f,2.11f},{3.8f,2.14f},{.58f,-.58f},{.52f,-.52f},.12f,.09f}, kNavy);
+            for (float side : {-1.f,1.f}) {
+                for (float z : {-.39f,.37f})
+                    rod(out, {side*.32f,1.12f,0}, {side*2.15f,2.06f,z}, .025f, kNavy);
+                rod(out, {side*.34f,1.14f,-.48f}, {side*.31f,2.06f,-.48f}, .026f, kNavy);
+                rod(out, {side*.34f,1.22f,1.12f}, {side*.29f,2.06f,.42f}, .023f, kNavy);
+            }
+            panel(out, {{0,1.47f},{1.17f,1.47f},{-2.27f,-3.02f},{-2.48f,-2.97f},.08f,.055f}, yellow);
+            panel(out, {{0,1.56f},{0,2.39f},{-2.06f,-3.07f},{-2.62f,-3.11f},.09f,.06f,true}, kNavy, false);
+            break;
+        }
         case Craft::Jet: {
             const Canopy canopy{4.36f, 6.40f, kCanopyGlass, detailed, brow};
             tube(out, {{-7.4f, 2.0f, 0.12f, 0.15f}, {-4.8f, 1.85f, 0.6f, 0.65f}, {-2.5f, 1.75f, 0.85f, 0.92f},
@@ -212,11 +241,12 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
         }
     }
     const Surface cushion{Material::Cloth, {0.15f, 0.17f, 0.19f}};
-    for (const float x : {fighter ? 0.0f : -.22f, fighter ? 0.0f : .22f}) {
+    const bool solo = fighter || c == Craft::Ultralight;
+    for (const float x : {solo ? 0.f : -.22f, solo ? 0.f : .22f}) {
         cockpit.surface = cushion;
         cockpit.box({x, floor + .20f, eye.z - .09f}, {.16f, .10f, .23f});
         cockpit.box({x, floor + .40f, eye.z - .29f}, {.16f, .25f, .06f});
-        if (fighter) break;
+        if (solo) break;
     }
     if (detailed) {
         cockpit.surface = kDark;
@@ -268,7 +298,7 @@ std::vector<Vertex> craftProp(Craft c) {
                  Surface{Material::Aluminum, {0.12f, 0.12f, 0.13f}});
         return out;
     }
-    if (c != Craft::Cessna) return out;
+    if (!propPlane(c)) return out;
     const glm::vec3 hub = craftSpec(c).prop;
     tube(out, {{hub.z - 0.15f, hub.y, 0.2f, 0.2f}, {hub.z + 0.1f, hub.y, 0.16f, 0.16f}, {hub.z + 0.3f, hub.y, 0.04f, 0.04f}}, kRed, 10);
     for (const float s : {1.0f, -1.0f})
@@ -291,10 +321,11 @@ std::vector<Vertex> craftGear(Craft c) {
         }
         return out;
     }
-    const float top = c == Craft::Cessna ? 0.85f : c == Craft::Jet ? 0.9f : 1.15f;
+    const float top = propPlane(c) ? 0.85f : c == Craft::Jet ? 0.9f : 1.15f;
     for (int i = 0; i < kCraftWheels; ++i) {
         const glm::vec3 axle = craftWheel(s, i).axle();
-        const float inboard = i == 0 ? 0.0f : i == 1 ? 0.5f : -0.5f;
+        const float mount = c == Craft::Ultralight ? .28f : .5f;
+        const float inboard = i == 0 ? 0.0f : i == 1 ? mount : -mount;
         rod(out, {inboard, top, axle.z}, axle, 0.05f, kMetal);
     }
     return out;
