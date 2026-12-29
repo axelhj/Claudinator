@@ -168,7 +168,7 @@ Ramps exits(const RoadNet& net, const terrain::Island& land, const Path& h, std:
         }
         return true;
     };
-    if (street.r.kind==RoadKind::Highway) {
+    if (street.r.kind==RoadKind::Highway && !street.r.crosstown) {
         if (minimum>248. || std::min(before,after)<415. || blocked(net,host,s-415.,s+415.) ||
             blocked(net,x.lower.road,t-320.,t+320.)) return {};
         auto ramps=cloverleaf(h,street,s,t,std::max(211.,minimum));
@@ -177,8 +177,10 @@ Ramps exits(const RoadNet& net, const terrain::Island& land, const Path& h, std:
     }
     // Try a shallower diamond when the usual 66 m setback conflicts with
     // an adjacent road. On a skew crossing allow a longer taper as well.
-    for (double offset:{66.,46.}) {
-        const double run=std::max(offset==66.?256.:223.,minimum+(offset==66.?51.:24.));
+    const bool urban=street.r.crosstown || h.r.crosstown;
+    for (double offset:{92.,66.,46.}) {
+        if (!urban && offset>66.) continue;
+        const double run=std::max(offset>66. ? 325. : offset==66. ? 256. : 223.,minimum+(offset>=66.?51.:24.));
         const auto a=std::min(before,run), b=std::min(after,run);
         if (blocked(net,host,s-a,s+b)) continue;
         auto ramps=diamond(h,street,s,t,a,b,offset);

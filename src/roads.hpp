@@ -67,6 +67,7 @@ struct Road {
     bool dirt = false;
     bool intercity = false;
     bool slip = false; // Points run in the permitted direction of travel.
+    bool crosstown = false; // Urban relief route, capable of terminating at arterial intersections.
     bool highwayRoute() const { return kind == RoadKind::Highway || intercity; }
     double gradeAt(double s) const;                  
                                                                 

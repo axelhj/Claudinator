@@ -90,7 +90,11 @@ struct TrackApproach {
         const double through=glm::mix(level(a),level(b),b>a ? (t-a)/(b-a) : 0.)
             +roadparts::liftOf(road->kind)+town::kLayerLift*road->layer
             +(road->highwayRoute() ? 0. : roadparts::roadLodLift(lod));
-        const double target=through-.012+.045*glm::smoothstep(-.1,.9,edge);
+        // At a bend, mitred highway sections shift the grade stations
+        // across the lanes. Sink only the buried part of the track so a
+        // draped triangle cannot project through a cambered carriageway.
+        const double bury=road->kind==town::RoadKind::Highway ? .14*glm::smoothstep(.2,3.8,-edge) : 0.;
+        const double target=through-.012-bury+.045*glm::smoothstep(-.1,.9,edge);
         // Keep the draped approach clear of the uphill verge, but tuck
         // its end beneath the carriageway, preserving through-road paint.
         if (edge<=0.) return target;

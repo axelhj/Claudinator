@@ -6,6 +6,8 @@
 #include "showroom_view.hpp"
 #include "gen/airfield.hpp"
 #include "terrain_outer.hpp"
+#include "rural_surface.hpp"
+#include "crosstown.hpp"
 #include "missions/generate.hpp"
 #include "options.hpp"
 #include "landscape_map.hpp"
@@ -96,6 +98,10 @@ inline views::View regionalView(const Game& game, const views::View& view, Game*
     const auto absolute=[&](glm::dvec2 p,double altitude) {
         return glm::vec3(p.x,altitude-game.world.island().ground(p),p.y);
     };
+    if (name=="crosstown") if (const auto p=town::crosstown::diamondCentre(game.world.plan().roads())) {
+        const double h=game.world.island().ground(*p);
+        return {view.name,absolute(*p+glm::dvec2(280.,310.),h+345.),absolute(*p,h),view.fov};
+    }
     if (name=="hill-pass")
         return {view.name,absolute({-31939.77,40438.48},138.16),absolute({-31900.81,40286.39},80.16),view.fov};
     if (name=="upland-pass")
@@ -226,7 +232,7 @@ inline views::View regionalView(const Game& game, const views::View& view, Game*
     if (name == "farm-track") {
         const glm::dvec2 anchor(view.pos.x, view.pos.z);
         double best = 1e18;
-        for (const auto& track : plan.tracks())
+        for (const auto& track : plan.tracks()) if (town::dirtTrack(plan,track))
             for (std::size_t k = 1; k < track.pts.size(); ++k) {
                 const auto a = track.pts[k - 1], b = track.pts[k];
                 if (glm::distance(a, b) < 30.0) continue;

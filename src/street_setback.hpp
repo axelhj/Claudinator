@@ -6,6 +6,11 @@
 
 namespace town {
 
+// Hillside roads can follow the block of slip roads in a finished plan.
+inline auto lastSlip(const RoadNet& net) {
+    return std::find_if(net.roads.rbegin(),net.roads.rend(),[](const auto& road){ return road.slip; });
+}
+
 // Keep later connector streets away from slip roads and the closed
 // approach walls. This also applies to streets entering from another tile.
 inline bool crossesInterchange(const RoadNet& net,glm::dvec2 a,glm::dvec2 b) {
@@ -14,8 +19,7 @@ inline bool crossesInterchange(const RoadNet& net,glm::dvec2 a,glm::dvec2 b) {
     if (length<.001) return false;
     const auto along=(b-a)/length;
     const glm::dvec2 half(10.,length*.5+10.);
-    // The planner appends all slip roads after the regional network.
-    for (auto r=net.roads.rbegin();r!=net.roads.rend() && r->slip;++r)
+    for (auto r=lastSlip(net);r!=net.roads.rend() && r->slip;++r)
         if (glm::distance(r->pts.front(),mid)<length*.5+450. && !footprintClearOfRoad(mid,along,half,*r)) return true;
     for (const auto& deck : net.viaducts) {
         if (!deck.crossing || !net.near(deck.road,mid,length*.5+30.)) continue;
@@ -38,7 +42,7 @@ inline bool crossesInterchange(const RoadNet& net,glm::dvec2 a,glm::dvec2 b) {
 inline void connectFrontages(RoadNet& district,const Plan& plan,glm::dvec2 lo,glm::dvec2 hi) {
     const auto& net=plan.roads();
     std::vector<const Road*> ramps;
-    for (auto r=net.roads.rbegin();r!=net.roads.rend() && r->slip;++r)
+    for (auto r=lastSlip(net);r!=net.roads.rend() && r->slip;++r)
         if (glm::distance(r->pts.front(),(lo+hi)*.5)<kLayoutSize+450.) ramps.push_back(&*r);
     if (ramps.empty() || district.roads.empty()) return;
     RoadComponents links(district);

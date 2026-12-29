@@ -62,6 +62,22 @@ inline void joinDistrict(RoadNet& district, const RoadNet& regional, glm::dvec2 
     for (std::size_t id = 0; id < regional.roads.size(); ++id) {
         if (!regional.near(id, centre, radius)) continue;
         const auto& route = regional.roads[id];
+        // Noding a collector can shift an arterial vertex by up to the
+        // district's 3 m snap tolerance. Keep a shared terminal on the
+        // original through street even if that moved it just out of reach.
+        if (route.crosstown) for (auto end:{route.pts.front(),route.pts.back()}) {
+            if (glm::any(glm::greaterThan(glm::abs(end-centre),glm::dvec2(radius)))) continue;
+            for (auto& street:district.roads) {
+                if (street.hood>=0 || street.kind==RoadKind::Collector || street.kind==RoadKind::Street) continue;
+                std::size_t nearest=0;
+                double best=3.001;
+                for (std::size_t k=1;k<street.pts.size();++k) {
+                    const double d=segmentDistance(end,street.pts[k-1],street.pts[k]);
+                    if (d<best) best=d,nearest=k;
+                }
+                if (nearest) insertNode(street,nearest,end);
+            }
+        }
         for (std::size_t k = 1; k < route.pts.size(); ++k) {
             const auto a = route.pts[k - 1], b = route.pts[k];
             const auto lo = glm::min(a, b), hi = glm::max(a, b);

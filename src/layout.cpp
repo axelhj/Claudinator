@@ -195,7 +195,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     if (use == District::Farmstead) {
         const auto farm = plan.farmAt(layoutCentre(cell));
         const auto a=farm.site+farm.v*44., b=a+farm.v*135., gate=farm.site+farm.v*18.;
-        if (layoutAt(gate)==cell && layoutAt(a)==cell && layoutAt(b)==cell && plan.island().shore(b)>160. &&
+        if (!crossesInterchange(plan.roads(),gate,b) && layoutAt(gate)==cell && layoutAt(a)==cell && layoutAt(b)==cell && plan.island().shore(b)>160. &&
             slopeAt(plan.island(), a) < .10 && slopeAt(plan.island(), b) < .10) {
             net.roads.push_back({RoadKind::Collector, 4.2, 0.0, -1, false, {a, b}, 0, 0});
             net.roads.back().dirt = dirtAccess(plan,farm.site,farm.seed);

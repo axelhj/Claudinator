@@ -1,4 +1,5 @@
 #include "intercity.hpp"
+#include "crosstown.hpp"
 
 #include "plan.hpp"
 #include "noise.hpp"
@@ -227,5 +228,6 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
         built.emplace_back(link.a,link.b);
         ++added;
     }
+    crosstown::add(plan,net);
 }
 }
