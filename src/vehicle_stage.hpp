@@ -1,5 +1,6 @@
 #pragma once
 #include "gen/car_study.hpp"
+#include "wheelie_stage.hpp"
 #include "car_camera.hpp"
 #include "gen/motorcycle_pose.hpp"
 #include "study_capture.hpp"
@@ -270,17 +271,15 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
         !shot({5.32f,1.23f,1.32f},{3.3f,.89f,-1.3f},40,"cruiser") ||
         !shot({0,3.8f,gen::kPlantNear+5.f},{1.6f,.91f,0},1.7f,"rider-range")) return false;
     if (!shot({5.76f,1.12f,-3.8f},{3.3f,.85f,-5.f},43,"superbike")) return false;
-    const auto cockpit=[&](VehicleDraw& bike,const char* name,float kph=115.f) {
+    const auto cockpit=[&](VehicleDraw& bike,const char* name,float kph=115.f,bool lifted=false) {
         bike.cockpit=true;
         bike.speedKph=kph;
         CarCamera cam;
         cam.select(CarCamera::View::FirstPerson);
         cam.update(sprungBody(bike.joints[0],bike.sway),gen::carHalfExtents(bike.model),{},{},.016f,{},gen::carEye(bike.model),true,
-                   gen::bike::viewShift(bike.model,bike.riderShift));
-        Camera view;
-        view.place(bike.origin+glm::dvec3(cam.pos));
-        view.yaw=cam.yaw;
-        view.pitch=cam.pitch;
+                   gen::bike::viewShift(bike.model,bike.riderShift)+(lifted ? gen::bike::wheelieVisor(bike.joints[0]) : glm::vec3(0)));
+        Camera view; view.place(bike.origin+glm::dvec3(cam.pos));
+        view.yaw=cam.yaw; view.pitch=cam.pitch;
         view.fovY=CarCamera::kBikeFov;
         lab.renderer.setVehicles(flow,{},{},{},{},{},view.precisePosition());
         const bool ok=lab.capture(view,name,lab.now);
@@ -299,6 +298,7 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
             !cockpit(sport,side>0 ? "visor-forward" : "visor-back")) return false;
     }
     sport.riderShift={};
+    if (!wheelieStudy(sport,cockpit)) return false;
     if (!characters(lab,seed,sport,centre,[](auto eye,auto target,float fov) { return view(eye,target,fov); })) return false;
     lab.renderer.setCharacters({},{},{},{});
     // Hold the camera fixed across both locks. Only the front wheel

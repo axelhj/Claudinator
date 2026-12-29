@@ -79,7 +79,10 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
     const auto* plane = planes_.flown();
     if (const phys::Vehicle* car = cars_.driven()) {
         body = car->visualBody(alpha, followOrigin_), half = car->spec().half, velocity = car->velocity(), eye = gen::carEye(cars_.drivenModel());
-        if (gen::isBike(car->spec().model)) riderOffset=gen::bike::viewShift(car->spec().model,car->riderShift(alpha));
+        if (gen::isBike(car->spec().model)) {
+            riderOffset=gen::bike::viewShift(car->spec().model,car->riderShift(alpha));
+            if (car->wheelie()) riderOffset+=gen::bike::wheelieVisor(body);
+        }
     } else if (plane) {
         const gen::CraftSpec& s = plane->spec();
         body = plane->body(alpha), half = s.hullHalf, velocity = plane->velocity(), eye = s.eye;

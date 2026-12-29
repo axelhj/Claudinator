@@ -186,6 +186,7 @@ void Vehicle::moveRider(const DriveInput& in,float dt) {
         target.y=in.pitch==BikePitch::Lower ? 1.f : in.pitch==BikePitch::Lift ? -1.f : 0.f;
         target/=std::max(1.f,glm::length(target));
     }
+    if (wheelie()) rider_.shift.y=std::max(0.f,rider_.shift.y);
     rider_.priorShift=rider_.shift;
     rider_.shift=glm::mix(rider_.shift,target,1.f-std::exp(-11.f*dt));
     // Only the posture supported by the road can set pitch at takeoff.

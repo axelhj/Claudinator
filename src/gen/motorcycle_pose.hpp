@@ -73,6 +73,13 @@ inline glm::vec3 viewShift(Model model,glm::vec2 shift) {
     return .48f*(glm::vec3(torsoPose(model,shift)*glm::vec4(eyes,1))-eyes);
 }
 
+// A raised nose carries the bars up into a level line of sight. The
+// rider looks over them by lifting the eyes vertically, even at high pitch.
+inline glm::vec3 wheelieVisor(const glm::mat4& body) {
+    const float lift=glm::smoothstep(.055f,.65f,body[2].y);
+    return glm::transpose(glm::mat3(body))*glm::vec3(0,.175f*lift,0);
+}
+
 struct Arm {
     glm::vec3 shoulder, elbow, grip;
     glm::vec3 wrist() const { return glm::mix(elbow,grip,.82f); }

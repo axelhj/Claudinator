@@ -252,6 +252,7 @@ TEST_CASE("feathering the supersport holds a wheelie through shifts until the th
             steering_test::step(world,bike,{.throttle=trim ? 0.f : 1.f,.keys=true,.pitch=phys::BikePitch::Lift});
             const auto body=bike.body(1.f);
             if (trim) CHECK(bike.load()>0.f);
+            if (bike.wheelie()) CHECK(bike.riderShift(.5f).y>=0.f);
             if (tick>=90) CHECK(body[2].y<.85f);
             const auto wheels=bike.wheels();
             const auto front=(body*wheels[0][3]).y-bike.spec().wheelR;

@@ -93,7 +93,12 @@ public:
     float rpm() const;                                      
     float load() const { return load_; }                                    
     float steering() const { return steer_; }
-    glm::vec2 riderShift(float alpha=1.f) const { return glm::mix(rider_.priorShift,rider_.shift,alpha); }
+    bool wheelie() const { return rider_.liftTime>0.f && !rider_.stoppie; }
+    glm::vec2 riderShift(float alpha=1.f) const {
+        auto shift=glm::mix(rider_.priorShift,rider_.shift,alpha);
+        if (wheelie()) shift.y=std::max(0.f,shift.y);
+        return shift;
+    }
     float bikeSlide() const { return rider_.slide; }
     bool bikeDown() const { return rider_.ridingShape!=nullptr; }
     bool riderFalls() const { return rider_.released; }
