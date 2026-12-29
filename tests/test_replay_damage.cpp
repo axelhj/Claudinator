@@ -1,5 +1,6 @@
 #include "stream_fixture.hpp"
 #include "world.hpp"
+#include "facade_fire.hpp"
 
 #include <doctest.h>
 
@@ -98,6 +99,7 @@ TEST_CASE("damage replay restores live cells immediately and rejects obsolete qu
             for (const auto& m : update.uploads) {
                 if (m.cell != grid::CellCoord{}) continue;
                 CHECK(m.damage == expected);
+                if (expected==live) CHECK(m.replaySwap);
                 CHECK(m.plants.scorches == (expected ? 1u : 0u));
                 CHECK(m.lod == 2);
                 ++count;
@@ -167,4 +169,42 @@ TEST_CASE("damage replay restores a shared skyline tile through the clean versio
     settle(0, true);
     world.endDamageReplay();
     settle(2, true);
+}
+
+TEST_CASE("a fresh blast hides the old pane immediately, independently of room heat") {
+    gen::Placement p;
+    p.type=gen::BuildingType::Office;
+    p.seed=42;
+    p.lot={{-25,-24},{25,24}};
+    p.footprint=gen::footprintOf(p.model());
+    p.centre={40,81};
+    p.forward={.6f,.8f};
+    p.base=12;
+    p.footing=11;
+    const grid::CellCoord cell{-8001,7012};
+    const auto origin=grid::cellOrigin(cell);
+    const auto plan=gen::interiorPlan(p,origin);
+    REQUIRE(plan);
+    const auto& floor=plan->floors.front();
+    const auto hit=plan->world({floor.bounds.centre().x,1.4f,floor.bounds.max.y});
+    fire::Scene scene;
+    scene.light(p,cell,hit,true,4.f,fire::Payload::Missile);
+    std::vector<fire::FacadeLight> panes;
+    fire::facadeLights(panes,scene,hit);
+    REQUIRE(panes.size()>=2);
+    CHECK(panes.front().radius<0.f);
+    CHECK(panes.back().age<0.f);
+    fire::FacadeBlock block;
+    block.pack(panes,hit);
+    CHECK(glm::length(glm::vec3(block.patches.front().centre))<.01f);
+    CHECK(block.patches.front().bounds.y==doctest::Approx(p.base+floor.top));
+    fx::Particles particles;
+    std::vector<fx::Source> sources;
+    scene.update(fire::kExteriorBurn+8.,hit,particles,sources);
+    fire::facadeLights(panes,scene,hit);
+    REQUIRE_FALSE(panes.empty());
+    CHECK(panes.front().age==doctest::Approx(8.));
+    CHECK(panes.front().radius>0.f);
+    fire::facadeLights(panes,scene,hit+glm::dvec3(5000,0,0));
+    CHECK(panes.empty());
 }

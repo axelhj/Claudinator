@@ -161,7 +161,7 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
                         strike();
                     }
                     stage->play.stageFire(high ? (name=="fire-highrise" ? .33 : 122.) :
-                                          (name=="fire-napalm" ? 2. : 8.),hit);
+                                          (name=="fire-napalm" ? 2. : 23.),hit);
                     stage->world.applyDamage(stage->play.fires().takeUpdates());
                 }
                 return v;

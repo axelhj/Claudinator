@@ -271,6 +271,7 @@ struct Renderer::Backend {
     bool stagePipeline = false;
     Stats stats;
     dayclock::Light light;
+    std::vector<fire::FacadeLight> facades;
     TreeDetail trees;
     std::optional<glm::dvec3> treeViewer;
     float treeAltitude = 0.f;

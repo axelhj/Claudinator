@@ -188,6 +188,9 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     }
     auto prepare = [&b, view, cascades, refresh](VkCommandBuffer commands) {
         b.bindings->reset();
+        fire::FacadeBlock facades;
+        facades.pack(b.facades,view.origin);
+        b.bindings->setDaylight(b.light.uniforms(),facades);
         if (b.stageQuery) vkCmdResetQueryPool(commands, b.stageQuery, 0, 1);
         b.recordCoverage(commands);
         if (const auto depth = appSceneTarget().depthSnapshot(); depth != b.lastSceneDepth) {
@@ -211,7 +214,6 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                          forward = camera.forward(), lodTint, cloudSeconds](VkCommandBuffer commands, int phase,
                                                            const std::function<void()>& begin = [] {}) {
         const bool alpha = phase >= 0, backup = phase == kGroundBackup, glass = phase == Backend::kCabinGlassPhase;
-        b.bindings->setDaylight(b.light.uniforms());
         vk::DrawUniforms uniforms{};
         uniforms.uSceneSize = b.size;
         uniforms.uInvViewProj = glm::inverse(viewProj);
@@ -392,5 +394,6 @@ bool Renderer::busy() const { return !backend_->pending.empty(); }
 int Renderer::uploadsQueued() const { return int(backend_->pending.size()); }
 bool Renderer::fadingCells() const { return backend_->nearFading || !backend_->leaving.empty(); }
 void Renderer::setHealthGrade(float health, float fade) { backend_->health = health; backend_->fade = fade; }
+void Renderer::setFacades(const std::vector<fire::FacadeLight>& patches) { backend_->facades=patches; }
 void Renderer::setDaylight(const dayclock::Light& light) { backend_->light = light; }
 void Renderer::setPlazaHeight(double) {}

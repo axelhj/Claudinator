@@ -51,7 +51,7 @@ void DrawBindings::initialize(const Context& context, std::uint32_t maxDraws,
     stride_ = static_cast<std::uint32_t>(stride);
     maxDraws_ = maxDraws;
 
-    daylight_ = UploadBuffer::create(context, sizeof(Daylight), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+    daylight_ = UploadBuffer::create(context, sizeof(Daylight)+sizeof(fire::FacadeBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
     setDaylight(dayclock::Light{}.uniforms());
     emptyStorage_ = UploadBuffer::create(context, 16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     constexpr std::array<std::byte, 16> empty{};
@@ -119,7 +119,7 @@ void DrawBindings::addPage() {
     write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
     write.pBufferInfo = &bufferInfo;
     vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
-    const VkDescriptorBufferInfo daylightInfo{daylight_->handle(), 0, sizeof(Daylight)};
+    const VkDescriptorBufferInfo daylightInfo{daylight_->handle(), 0, sizeof(Daylight)+sizeof(fire::FacadeBlock)};
     write.dstBinding = 7;
     write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     write.pBufferInfo = &daylightInfo;
@@ -152,8 +152,10 @@ void DrawBindings::writeStorage(VkDescriptorSet set, std::uint32_t binding, cons
     vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
 }
 
-void DrawBindings::setDaylight(const Daylight& values) {
-    daylight_->write(std::as_bytes(std::span(values)));
+void DrawBindings::setDaylight(const Daylight& values,const fire::FacadeBlock& facades) {
+    struct Lighting { Daylight sky; fire::FacadeBlock fires; };
+    const Lighting block{values,facades};
+    daylight_->write(std::as_bytes(std::span(&block,1)));
 }
 
 void DrawBindings::bind(VkCommandBuffer commands, const DrawUniforms& draw) {

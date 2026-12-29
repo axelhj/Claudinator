@@ -5,6 +5,7 @@
 #include "bushes.hpp"
 #include "camera.hpp"
 #include "daylight.hpp"
+#include "facade_light.hpp"
 #include "fence_draw.hpp"
 #include "fx/particles.hpp"
 #include "gen/interior.hpp"
@@ -83,6 +84,7 @@ public:
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8, kNoCloudShadows = 16, kNoForestShade = 32,
                                kNoForestView = 64, kNoTreeClose = 128 };
 
+    void setFacades(const std::vector<fire::FacadeLight>& patches);
     void setDaylight(const dayclock::Light& light);
 
     void draw(const Camera& camera, int width, int height, bool lodTint = false,

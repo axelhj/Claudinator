@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vulkan/vulkan.h>
+#include "facade_light.hpp"
 
 #include <array>
 #include <cstdint>
@@ -29,7 +30,7 @@ public:
     void setParkBounds(const UploadBuffer* buffer);
     void setSkinJoints(const UploadBuffer* buffer);
     using Daylight = std::array<float, 24>; // std140 block in daylight.glsl
-    void setDaylight(const Daylight& values);
+    void setDaylight(const Daylight& values,const fire::FacadeBlock& facades={});
     void bind(VkCommandBuffer commands, const DrawUniforms& draw);
 
     void bindScene(VkCommandBuffer commands, const DrawUniforms& draw);

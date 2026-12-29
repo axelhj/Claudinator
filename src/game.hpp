@@ -8,6 +8,7 @@
 #include "campaign.hpp"
 #include "save_game.hpp"
 #include "replay_tape.hpp"
+#include "facade_fire.hpp"
 #include "hud.hpp"
 #include "interior_ui.hpp"
 #include "map_view.hpp"
@@ -254,6 +255,8 @@ inline void collectCharacters(Game& game, bool playing, bool watch, std::vector<
 inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camera, float seconds, float dt,
                          replay::Frame& draw) {
     g.world.applyDamage(g.play.fires().takeUpdates());
+    fire::facadeLights(draw.facades,g.play.fires(),camera.precisePosition());
+    r.setFacades(draw.facades);
     g.play.vehicles(draw.cars);
     if (playing) g.play.planes(draw.planes);
     else g.play.spectatorPlanes(camera.precisePosition(),draw.planes);

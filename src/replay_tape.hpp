@@ -2,6 +2,7 @@
 
 #include "air_round.hpp"
 #include "daylight.hpp"
+#include "facade_light.hpp"
 #include "fence_draw.hpp"
 #include "military_draw.hpp"
 #include "replay_audio.hpp"
@@ -45,6 +46,7 @@ struct Frame {
     std::vector<smoke::Source> smoke;
     std::vector<phys::FenceDraw> panels;
     std::vector<phys::FenceHole> holes;
+    std::vector<fire::FacadeLight> facades;
     std::vector<int> variants;
     std::vector<glm::dvec3> feet;
     std::vector<glm::mat4> joints;
@@ -53,7 +55,7 @@ struct Frame {
     std::size_t bytes() const {
         const auto count=[](const auto&... a){ return ((a.capacity()*sizeof(a[0])) + ...); };
         return sizeof(*this)+count(cars,planes,trains,boats,weapons,tables,military,hidden,
-                                   particles,smoke,panels,holes,variants,feet,joints,contacts);
+                                   particles,smoke,panels,holes,facades,variants,feet,joints,contacts);
     }
 };
 

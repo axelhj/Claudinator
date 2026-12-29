@@ -48,7 +48,15 @@ void World::invalidateCell(std::uint64_t id, bool replay) {
     if (state.requested != world::kNone) workers_.cancel(id);
     state.requested = world::kNone;
     state.dirty = state.resident != world::kNone && state.version != damage_.get(id);
-    state.replaySwap = replay && state.dirty;
+    // An opening must replace the unbroken exterior atomically, just as
+    // a replay seek replaces a later version of the same building.
+    const auto next=damage_.get(id);
+    const bool breached=state.dirty && next && std::any_of(next->buildings.begin(),next->buildings.end(),[&](const auto& b) {
+        const auto* old=state.version ? state.version->find(b.seed) : nullptr;
+        return (b.ruined() && (!old || old->stage!=b.stage)) ||
+               b.breaches.size()>(old ? old->breaches.size() : 0u);
+    });
+    state.replaySwap = state.dirty && (replay || breached);
     idle_ = false;
 }
 

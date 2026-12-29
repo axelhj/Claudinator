@@ -90,6 +90,7 @@ class FlightReplay {
         r.setParticles(draw_.particles);
         draw_.light.precipitationNear=.85f;
         draw_.light.precipitationDensity=1.f;
+        r.setFacades(draw_.facades);
         r.setDaylight(draw_.light);
     }
 

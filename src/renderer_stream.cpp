@@ -142,7 +142,7 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
                 [](const auto& v){ return (v.normalMaterial>>24)==0u && (v.windowId>>28)!=6u; });
         }
         if (item.replaySwap) {
-            // A seek must never crossfade the old and new damage states.
+            // A seek or fresh breach must never crossfade damage states.
             // Replace both geometry and vegetation on the same upload.
             b.leaving.erase(key);
             b.leavingPlants.erase(key);

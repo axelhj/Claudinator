@@ -12,7 +12,6 @@ const uint kSkinMaterial = 21u, kClothMaterial = 22u, kPlaidMaterial = 24u;
 const uint kHairStrand = 1u << 30;
 const float kLampGlow = 2.5;
 #include "clouds.glsl"
-#include "fire_window.glsl"
 layout(location = 0) in vec3 vWorldPos;
 layout(location = 1) in vec3 vNormal;
 layout(location = 2) in vec2 vUv;
@@ -120,6 +119,7 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 #include "indoor.glsl"
 #include "bark.glsl"
 #include "window_shading.glsl"
+#include "fire_window.glsl"
 #include "pbr_coverage.glsl"
 vec3 headlightGlow(vec3 normal, vec3 albedo) {
     if (uDaylight.z < 0.01) return vec3(0.0);
@@ -385,7 +385,7 @@ void shadeMain() {
     }
     vec3 glow = emissive * (1.0 - envF) * (1.0 + uDaylight.z);
     if (uShowroom.w>0.) glow += displayLighting(vWorldPos,n,paint ? reflect(-v,geomN) : r,base,roughness,metallic,paint);
-    if (vMaterial == kLampMaterial) glow += vColor * (vWindowId == 0x46495245u ? fireLight(vUv,vWorldPos,uCloudTime) : kLampGlow * uDaylight.z);
+    facadeLighting(color,glow);
     vec3 fogRay = vWorldPos - uCameraPos;
     if (road) color *= roadCloudShadow(cloud, fogRay.xz);
     float fog = fogAmount(uCameraPos, vWorldPos);

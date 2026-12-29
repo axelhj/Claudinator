@@ -182,9 +182,11 @@ void burnFacade(std::vector<Vertex>& v,std::size_t first,const fire::Structure& 
             const bool black=area->stage==fire::Stage::Scorched;
             const bool broken=area->stage>=fire::Stage::Vented;
             if (window) {
-                if (broken) x.pos-=.08f*x.normal;
+                if (broken && !s.steel) x.pos-=.08f*x.normal;
                 x.material=unsigned(black ? Material::Concrete : Material::Lamp);
-                x.color=black ? glm::vec3(.045f) : broken ? glm::vec3(.49f,.065f,.008f) : glm::vec3(1,.31f,.043f);
+                // The shader reads the live room clock, including while a
+                // replacement cell is queued or a replay is running.
+                x.color=black ? glm::vec3(.045f) : glm::vec3(.13f,.12f,.115f);
                 x.windowId=black ? 0u : 0x46495245u;
             } else {
                 const float patch=.5f+.5f*std::sin(1.12f*x.pos.x+.93f*x.pos.z+1.31f*x.pos.y);

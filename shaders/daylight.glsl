@@ -10,6 +10,8 @@ layout(BUFFER_SET std140, binding = 7) uniform Daylight {
     vec4 uKeyLight;
     vec4 uSunDisk;
     vec4 uMoonDisk;
+    vec4 uFacadeCount;
+    vec4 uFacades[4 * 48];
 };
 
                                                                                              
