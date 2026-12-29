@@ -88,6 +88,7 @@ public:
     float forwardSpeed() const;                           
     float heading() const;                                             
     int wheelsOnGround() const;
+    int gear() const;
     float rpm() const;                                      
     float load() const { return load_; }                                    
     float steering() const { return steer_; }

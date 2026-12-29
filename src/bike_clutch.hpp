@@ -3,10 +3,14 @@
 
 namespace phys {
 inline constexpr float kBikeFirst = 2.45f;
+inline constexpr float kBikeDamping = .02f;
 inline float bikeFinalDrive(gen::Model model) { return model == gen::Model::CruiserBike ? 4.25f : 5.1f; }
 inline constexpr float kClutch = 40.f;
 inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::CarSpec& spec, const DriveInput& in,
                  float speed, float forward, float steer, bool braking) {
+    auto& engine=controller.GetEngine();
+    const bool sport=spec.model==gen::Model::SuperBike;
+    if (sport) engine.mAngularDamping=kBikeDamping;
     // A brake tap in a bend must not dump the free-revving engine
     // through the rear tyre. A slipper clutch decouples it on the brakes.
     if (braking) {
@@ -19,15 +23,22 @@ inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::Ca
     // every upshift can spin the lightly loaded rear tyre in a bend.
     const float gear = controller.GetTransmission().GetCurrentRatio();
     const float ratio = (in.asphalt && gear>0.f ? gear : kBikeFirst) * bikeFinalDrive(spec.model);
-    const float slip = controller.GetEngine().GetCurrentRPM() * (glm::two_pi<float>() / 60.f) - speed * ratio / spec.wheelR;
+    const float rpm=engine.GetCurrentRPM();
+    const float slip = rpm * (glm::two_pi<float>() / 60.f) - speed * ratio / spec.wheelR;
+    // During the 80 ms torque cut the unloaded engine used to hang near
+    // redline. Bleed off the speed difference to the new gear before the
+    // clutch bites. Leave the launch and downshifts alone.
+    if (sport && in.asphalt && gear>0.f && gear<kBikeFirst && controller.GetTransmission().IsSwitchingGear()) {
+        const float omega=rpm*(glm::two_pi<float>()/60.f);
+        engine.mAngularDamping+=std::clamp(28.f*slip/std::max(omega,1.f),0.f,3.8f);
+    }
     // Slip the clutch in first under a firm launch. Build revs before
     // transmitting all the requested torque, then couple as road speed rises.
-    const float rpm=controller.GetEngine().GetCurrentRPM();
     const float turn=speed*speed*std::abs(std::tan(steer*Vehicle::kMaxSteer))/(9.81f*spec.wheelbase);
     if (in.asphalt && !in.handbrake && !in.brake && in.throttle>.75f && gear>=kBikeFirst-.001f &&
         speed>=0.f && speed<30.f && turn<.2f && slip>0.f) {
         const float bite=glm::smoothstep(.06f,.27f,rpm/spec.maxRpm);
-        const float launchG=spec.model==gen::Model::SuperBike ? 1.17f : .79f;
+        const float launchG=sport ? 1.17f : .79f;
         const float target=spec.mass*9.81f*spec.wheelR/ratio*std::lerp(.32f,launchG,bite);
         const float torque=std::min(target,spec.torqueNm*forward);
         controller.GetTransmission().mClutchStrength=std::clamp(torque/slip,.01f,kClutch);

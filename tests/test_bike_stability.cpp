@@ -64,3 +64,33 @@ TEST_CASE("high-speed bike settles small disturbances but still falls on rear lo
     CHECK(bike.bikeDown());
     CHECK(bike.riderFalls());
 }
+
+TEST_CASE("supersport upshifts through six gears and sheds revs before taking up drive") {
+    phys::World world;
+    steering_test::runway(world);
+    phys::Vehicle bike(world,gen::carSpec(gen::Model::SuperBike),{0,.25f,0},0.f);
+    for (int tick=0;tick<60;++tick) steering_test::step(world,bike,{});
+
+    int tick=0;
+    float previous=0.f;
+    const auto accelerate=[&] {
+        steering_test::step(world,bike,{.throttle=1.f,.keys=true});
+        ++tick;
+    };
+    accelerate();
+    REQUIRE(bike.gear()==1);
+    for (int gear=2;gear<=6;++gear) {
+        CAPTURE(gear);
+        while (bike.gear()==gear-1 && tick<1200) accelerate();
+        REQUIRE(bike.gear()==gear);
+        const float speed=bike.forwardSpeed(),rpm=bike.rpm(),time=tick*phys::World::kStep;
+        for (int i=0;i<6;++i) accelerate(); // 100 ms covers the 80 ms torque cut.
+        MESSAGE("gear ",gear," at ",time," s, ",speed*3.6f," km/h, rpm ",rpm," -> ",bike.rpm());
+        CHECK(bike.gear()==gear);
+        CHECK(speed>previous+6.f);
+        CHECK(rpm-bike.rpm()>1200.f);
+        CHECK(rpm-bike.rpm()<3200.f);
+        CHECK(bike.bikeSlide()==0.f);
+        previous=speed;
+    }
+}

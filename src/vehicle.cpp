@@ -130,7 +130,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     }
     if (bike) {
         controller->mEngine.mInertia = .046f;
-        controller->mEngine.mAngularDamping = .02f;
+        controller->mEngine.mAngularDamping = kBikeDamping;
         auto& box = controller->mTransmission;
         box.mGearRatios = {kBikeFirst,1.91f,1.57f,1.32f,1.13f,1.f};
         box.mShiftUpRPM = .95f * spec.maxRpm;
@@ -240,6 +240,11 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const bool braking = brake != 0.f || in.handbrake;
     if (forward != 0.f || in.steer != 0.f || (braking && std::abs(speed) > .05f))
         world_.bodies().ActivateBody(body_);
+}
+
+int Vehicle::gear() const {
+    const auto* controller=static_cast<const JPH::WheeledVehicleController*>(constraint_->GetController());
+    return controller->GetTransmission().GetCurrentGear();
 }
 
 float Vehicle::rpm() const {
