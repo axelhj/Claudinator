@@ -251,9 +251,12 @@ about 45 degrees tips the bike over. The rider separates as the bike
 rolls. The fallen bike slides for up to about 30 metres on the ground.
 Once it settles, press **F** nearby to lift it and ride again.
 
-For a wheelie, start upright on level ground at up to 100 km/h on the
-supersport or 20 km/h on the other bikes. Hold **W** and tap **Down**
-(or **Up + Down** together) for a short lift. Hold **W + Down** and the
+For a wheelie, start upright on level ground at up to **250 km/h** on the
+supersport or **100 km/h** on the other bikes, including the red café.
+The starting limit scales with peak power per kilogram. You can keep a
+wheelie going past that speed. If you try above the limit, release **Down**
+and press again after slowing down. For a short lift, hold **W** and tap
+**Down** (or **Up + Down** together). Hold **W + Down** and the
 bike can tip over backwards in about two seconds. To balance, keep **Down**
 held and briefly release **W** each time the front climbs too high.
 The rider keeps some power on until the front touches down.

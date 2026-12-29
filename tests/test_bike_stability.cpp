@@ -240,7 +240,7 @@ TEST_CASE("slow manoeuvres use bar lock and stay upright before banking at road 
 }
 
 TEST_CASE("feathering the supersport holds a wheelie through shifts until the throttle stays off") {
-    for (float kmh : {0.f,50.f,95.f}) {
+    for (float kmh : {0.f,50.f,95.f,175.f,249.f}) {
         CAPTURE(kmh);
         phys::World world;
         steering_test::runway(world);
@@ -277,7 +277,7 @@ TEST_CASE("feathering the supersport holds a wheelie through shifts until the th
 }
 
 TEST_CASE("full power pitches the supersport past balance and a throttle tap buys time") {
-    for (float kmh : {0.f,50.f,95.f}) for (bool tap : {false,true}) {
+    for (float kmh : {0.f,50.f,95.f,175.f,249.f}) for (bool tap : {false,true}) {
         CAPTURE(kmh); CAPTURE(tap);
         phys::World world;
         steering_test::runway(world);

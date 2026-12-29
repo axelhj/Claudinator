@@ -175,6 +175,15 @@ void Vehicle::trimWheelie(const DriveInput& in, bool power, float dt, float& thr
     else if (!power) throttle=std::max(.28f,throttle);
 }
 
+// All bike torque curves retain 90% torque at redline, where power peaks.
+// Use rated power per kg so a gear change cannot interrupt the pull.
+// The current street bikes reach 153–386 W/kg and the supersport 628 W/kg.
+static float wheelieLaunchSpeed(const gen::CarSpec& spec) {
+    const float watts=.9f*spec.torqueNm*spec.maxRpm*(glm::two_pi<float>()/60.f);
+    const float fraction=std::clamp((watts/spec.mass-400.f)/(625.f-400.f),0.f,1.f);
+    return std::lerp(100.f,250.f,fraction)/3.6f;
+}
+
 void Vehicle::balanceBike(const DriveInput& in, float speed, float dt, float& throttle) {
     constexpr float hold = 1.10f, end = 1.75f;
     if (in.pitch != rider_.latched) rider_.latched = BikePitch::Neutral;
@@ -185,9 +194,13 @@ void Vehicle::balanceBike(const DriveInput& in, float speed, float dt, float& th
         if (in.pitch == BikePitch::Neutral || rider_.latched != BikePitch::Neutral ||
             flat_[0] || flat_[2] || wheelsOnGround()!=4 || std::abs(rider_.lean)>.22f) return;
         rider_.stoppie = in.pitch == BikePitch::Lower;
-        const float launch = (spec_.model==gen::Model::SuperBike ? 100.f : 20.f)/3.6f;
-        if (rider_.stoppie ? (!braking || speed < 8.f)
-                           : (!power || speed < -.25f || speed > launch)) return;
+        if (rider_.stoppie ? (!braking || speed < 8.f) : (!power || speed < -.25f)) return;
+        // A shift can briefly dip below the limit. Don't turn a rejected
+        // pull into a delayed wheelie without a fresh press.
+        if (!rider_.stoppie && speed > wheelieLaunchSpeed(spec_)) {
+            rider_.latched=in.pitch;
+            return;
+        }
     }
     const float sign = rider_.stoppie ? -1.f : 1.f;
     const glm::vec3 forward = cur_.rot * glm::vec3(0, 0, 1);

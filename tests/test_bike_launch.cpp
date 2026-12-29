@@ -45,3 +45,47 @@ TEST_CASE("sport bikes open the throttle immediately and bring the clutch in nea
     clutchLaunch(gen::carSpec(gen::Model::CafeBike,gen::kScarlet));
     clutchLaunch(gen::carSpec(gen::Model::CafeBike,gen::kCrimson));
 }
+
+TEST_CASE("wheelie starts scale with rated power per kilogram and stay balanced past the limit") {
+    const auto check=[](const gen::CarSpec& spec,float kmh,bool allowed) {
+        CAPTURE(spec.model); CAPTURE(spec.maxRpm); CAPTURE(kmh);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,spec,{0,.25,0},0.f);
+        const float speed=kmh/3.6f;
+        steering_test::accelerate(world,bike,speed);
+        // Set the exact test speed after accelerating into the appropriate gear.
+        const auto forward=glm::vec3(bike.body(1.f)[2]);
+        world.bodies().SetLinearVelocity(bike.id(),phys::toJolt(forward*speed));
+        REQUIRE(bike.forwardSpeed()==doctest::Approx(speed));
+        int lifted=0;
+        float peak=0.f;
+        for (int tick=0;tick<115;++tick) {
+            const auto pitch=tick<40 ? phys::BikePitch::Lift : phys::BikePitch::Neutral;
+            steering_test::step(world,bike,{.throttle=1.f,.keys=true,.pitch=pitch});
+            const auto body=bike.body(1.f);
+            const auto wheels=bike.wheels();
+            const auto front=(body*wheels[0][3]).y-spec.wheelR;
+            const auto rear=(body*wheels[2][3]).y-spec.wheelR;
+            peak=std::max(peak,front);
+            if (front>.2f && rear<.08f && bike.wheelsOnGround()==2) ++lifted;
+            REQUIRE_FALSE(bike.bikeDown());
+            REQUIRE(bike.wheelsOnGround()>0);
+        }
+        MESSAGE(kmh," km/h, ",lifted," ticks on rear, peak front clearance ",peak," m");
+        if (allowed) CHECK(lifted>=15);
+        else CHECK(peak<.08f);
+        CHECK(bike.wheelsOnGround()==4);
+        CHECK(std::abs(bike.body(1.f)[2].y)<.09f);
+    };
+    for (auto spec : {gen::carSpec(gen::Model::CruiserBike),gen::carSpec(gen::Model::CafeBike),
+                      gen::carSpec(gen::Model::CafeBike,gen::kScarlet),gen::carSpec(gen::Model::SuperBike)}) {
+        const float limit=spec.model==gen::Model::SuperBike ? 250.f : 100.f;
+        for (float kmh : {35.f,75.f,limit*.9f,limit}) check(spec,kmh,true);
+        check(spec,limit+1.f,false);
+    }
+    auto trim=gen::carSpec(gen::Model::SuperBike);
+    trim.torqueNm*=.81f; // 509 W/kg, between the factory models.
+    check(trim,170.f,true);
+    check(trim,175.f,false);
+}

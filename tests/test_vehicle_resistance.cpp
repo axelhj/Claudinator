@@ -267,7 +267,7 @@ TEST_CASE("motorcycle wheelie assist rejects ordinary starts, partial throttle, 
         steering_test::runway(w);
         const auto model = scenario == 4 ? gen::Model::Sedan : gen::Model::CafeBike;
         phys::Vehicle v(w, gen::carSpec(model), {0,.25f,0}, 0);
-        steering_test::accelerate(w, v, scenario == 3 ? 9.f : 0.f);
+        steering_test::accelerate(w, v, scenario == 3 ? 101.f/3.6f : 0.f);
         float pitch = 0;
         for (int i = 0; i < 95; ++i) {
             steering_test::step(w, v, {.throttle = scenario == 1 ? .75f : 1.f, .keys = true, .brake = scenario == 2,
