@@ -1,6 +1,7 @@
 #include "gen/harbour.hpp"
 
 #include "gen/boat.hpp"
+#include "gen/cargo_port.hpp"
 #include "mesh.hpp"
 #include "rng.hpp"
 
@@ -153,6 +154,43 @@ void terminal(const Scene& s, std::uint64_t seed) {
     s.box({0, y + 0.012f, -99.5f}, {6.5f, 0.012f, 41.45f}, {Material::Asphalt, glm::vec3(0.8f)}, false);
 }
 
+void cargoTerminal(const Scene& s,std::uint64_t seed) {
+    const float y=float(s.harbour.deck);
+    const auto key=rng::hash(seed,0xCE71,int(s.harbour.shore.x),int(s.harbour.shore.y));
+    // Keep ownership local even on long quays. Each slab lives with its
+    // wheel contact surface, close to the vehicle that streams it.
+    for (int i=-6;i<6;++i) {
+        const float u=72.f*i+36.f;
+        for (int j=0;j<5;++j) {
+            const float floor=j<4 ? -1.f : -10.f;
+            const float tone=.61f+.012f*float(rng::hash(key,i,j)%5);
+            s.box({u,(y+floor)*.5f,-235.f+64.f*j},{36.f,(y-floor)*.5f,32.f},
+                  {Material::Concrete,{tone,tone,tone*.94f}});
+        }
+        for (float v : {5.f,42.f}) s.box({u,y+.031f,v},{36.f,.031f,.155f},cargo::steel,false);
+        s.box({u,y+.012f,51.f},{36.f,.012f,.28f},cargo::warning,false);
+        for (int k=-2;k<2;++k) s.box({u+9.f+k*18.f,.8f,53.42f},{.85f,2.88f,.5f},cargo::rubber);
+    }
+    bollards(s,49.5f,y,48,18.f);
+    cargo::entrance(s,y);
+    Rng r(key);
+    const int empty=r.range(-2,2);
+    for (int i=-2;i<=2;++i) {
+        const float u=171.f*i;
+        const Surface paint{Material::TrimPaint,(i<1) ? glm::vec3(.72f,.19f,.075f) : glm::vec3(.045f,.38f,.46f)};
+        for (float dx : {-26.f,32.f}) cargo::gantry(s,u+dx,y,paint,i!=empty && dx>0);
+        if (i!=empty) s.boat({u,0,68},BoatKind::Freighter,true,rng::hash(key,i));
+    }
+    for (int sign : {-1,1}) {
+        for (int i=0;i<3;++i) {
+            const float x=sign*(77.f+134.f*i);
+            for (float z : {-72.f,-154.f}) cargo::stacks(s,x,y,z,rng::hash(key,sign,i,int(z)));
+            if (i==2) cargo::tankFarm(s,x,y);
+            else shed(s,x,-236.f,y,54.f,24.f,i==0 ? 13.f : 11.f,{.55f,.61f,.65f});
+        }
+    }
+}
+
 void marina(const Scene& s, std::uint64_t seed) {
     const float y = float(s.harbour.deck);
     constexpr float floatTop = 0.83f;
@@ -303,7 +341,8 @@ void harbourScene(std::vector<Vertex>* mesh, CellColliders* collision, const tow
         const glm::dvec2 rel = h.local(origin + grid::kCellSize * 0.5);
         if (std::abs(rel.x) > h.halfWidth + grid::kCellSize || std::abs(rel.y) > h.yardDepth + grid::kCellSize) continue;
         const Scene scene{h, cell, origin, lod, mesh, collision};
-        if (h.terminal()) terminal(scene, plan.seed());
+        if (h.cargo()) cargoTerminal(scene,plan.seed());
+        else if (h.terminal()) terminal(scene, plan.seed());
         else marina(scene, plan.seed());
     }
 }

@@ -17,8 +17,9 @@ struct Neighbourhood;
 struct RoadNet;
 struct Town;
 class MetroLayout;
+class Plan;
 
-enum class HarbourKind { Terminal, Marina };
+enum class HarbourKind { Terminal, Marina, Cargo };
 inline constexpr std::array<float, 4> kMarinaPiers{-52.0f, -19.0f, 17.0f, 52.0f};
 inline constexpr int kMarinaBerthRows = 4;
 constexpr float marinaFinger(int row) { return 29.5f + float(row) * 13.5f; }
@@ -29,7 +30,8 @@ struct Harbour {
     double halfWidth, yardDepth, deck;
     bool roadAccess = false;
 
-    bool terminal() const { return kind == HarbourKind::Terminal; }
+    bool terminal() const { return kind != HarbourKind::Marina; }
+    bool cargo() const { return kind == HarbourKind::Cargo; }
     glm::dvec2 along() const { return {sea.y, -sea.x}; }
     glm::dvec2 at(double u, double v) const { return shore + u * along() + v * sea; }
     glm::dvec2 local(glm::dvec2 p) const {
@@ -49,6 +51,7 @@ std::vector<Harbour> placeHarbours(terrain::Island& land, grid::Bounds bounds, c
 void addPortCities(terrain::Island& land, grid::Bounds bounds, const std::vector<Neighbourhood>& hoods,
                    const std::vector<Town>& towns, std::vector<Airfield>& fields, std::vector<Harbour>& ports,
                    MetroLayout& metro, RoadNet& net);
+void addCargoHarbours(const Plan& plan, terrain::Island& land, RoadNet& net, std::vector<Harbour>& ports);
 void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour>& harbours);
 
 }                   

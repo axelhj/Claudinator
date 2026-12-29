@@ -140,6 +140,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     addBeachVillages(*this, roads_, hoods_, towns_);
     if (frame.home()) connectRemoteCities(*this, roads_);
     villageAccess(*this,roads_);
+    addCargoHarbours(*this,island_,roads_,harbours_);
     nodeCrossings(roads_);
     if (frame.home()) { settleDeadEnds(roads_); nodeCrossings(roads_); }
     if (frame.home()) archipelago::add(*this,island_,roads_,hoods_,towns_,plots_,harbours_);
@@ -164,8 +165,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         villageIndex_.emplace(grid::pack(tile.x, tile.y), i);
     }
     tracks_ = tracks.get();
-    std::erase_if(tracks_, [&](const Track& t) {
-        return std::any_of(t.pts.begin(), t.pts.end(), [&](glm::dvec2 p) {
+    std::erase_if(tracks_, [&](const Track& t) { return std::any_of(t.pts.begin(), t.pts.end(), [&](glm::dvec2 p) {
             return onAirfield(p, 40.0) || onHarbour(p, 30.0) || nearRail(p, 25.0);
         });
     });

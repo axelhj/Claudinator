@@ -2,6 +2,7 @@
 
 #include "airfields.hpp"
 #include "metro.hpp"
+#include "continental_villages.hpp"
 #include "neighbourhood.hpp"
 #include "roads.hpp"
 #include "route.hpp"
@@ -172,6 +173,109 @@ void addPortCities(terrain::Island& land, grid::Bounds bounds, const std::vector
             add({a.accessEnd(),a.at(kGateU,a.apronTo()+180.),a.at(kGateU,a.apronTo()+40.),a.gate()});
             break;
         }
+    }
+}
+
+
+namespace {
+// Use several cross-shore profiles, not just the centre of a straight
+// quay. The wet fringe must climb out of the sandy belt within 55 m and
+// the whole berth and approach channel must open into the sea.
+std::optional<Harbour> cargoSite(const Plan& plan,glm::dvec2 p,double reach) {
+    const auto& land=plan.island();
+    const auto slope=[&](glm::dvec2 d) { return land.shore(p-d)-land.shore(p+d); };
+    const glm::dvec2 g(slope({reach,0.}),slope({0.,reach}));
+    if (glm::length(g)<80.) return {};
+    const auto sea=glm::normalize(g);
+    Harbour h{HarbourKind::Cargo,p+sea*188.,sea,432.,268.,4.2};
+    for (const auto& other : plan.harbours())
+        if (glm::distance(other.shore,h.shore)<6100.) return {};
+    for (const auto& hood : plan.hoods())
+        if (glm::distance(hood.centre,p)<hood.reach+(hood.seaside ? 2600. : 850.)) return {};
+    if (glm::length(p)<3800. || plan.onAirfield(p,850.) || plan.nearRail(p,680.) ||
+        plan.waterReserved(p,680.) || land.massif().reserves(p,700.)) return {};
+    for (int i=-6;i<=6;++i) {
+        const double x=i*72.;
+        const auto back=h.at(x,-h.yardDepth);
+        if (land.shore(back)<12. || land.shore(h.at(x,0.))>-65. || land.height(back)>21.) return {};
+        double lo=-h.yardDepth,hi=0.;
+        for (int j=0;j<7;++j) {
+            const double mid=(lo+hi)*.5;
+            (land.shore(h.at(x,mid))>0. ? lo : hi)=mid;
+        }
+        if (land.height(h.at(x,lo-55.))<2.5) return {};
+        for (double z : {-h.yardDepth,-110.,70.,240.}) {
+            const auto q=h.at(x,z);
+            const auto tile=layoutAt(q);
+            if (!plan.bounds().contains(grid::cellAt(q.x,q.y)) || plan.metro().tile(tile) ||
+                !plan.metro().roadsIn(tile).empty() || plan.waterReserved(q,110.) ||
+                (z>200. && land.height(q)>-8.)) return {};
+        }
+    }
+    if (land.shore(h.gate())<32. || land.height(h.gate())>10. || land.height(h.at(0.,-380.))>16. ||
+        land.height(h.at(0.,800.))>-15.) return {};
+    for (const auto& road : plan.roads().roads)
+        for (std::size_t k=1;k<road.pts.size();++k)
+            if (segmentDistance(p,road.pts[k-1],road.pts[k])<580.) return {};
+    return h;
+}
+}
+
+void addCargoHarbours(const Plan& plan,terrain::Island& land,RoadNet& net,std::vector<Harbour>& ports) {
+    if (net.roads.empty()) return;
+    RoadComponents network(net);
+    const auto main=mainlandBackbone(net,network);
+    std::vector<std::size_t> connected{main,network.root(0)};
+    for (const auto& field : plan.airfields())
+        if (const auto root=network.rootAt(field.gate())) connected.push_back(*root);
+    std::vector<glm::dvec2> links;
+    for (std::size_t i=0;i<net.roads.size();++i) {
+        const auto& r=net.roads[i];
+        if (r.hood>=0 || r.kind!=RoadKind::Arterial || r.intercity || r.layer ||
+            std::find(connected.begin(),connected.end(),network.root(i))==connected.end()) continue;
+        for (const auto p : r.pts) {
+            if (!links.empty() && glm::distance(p,links.back())<350.) continue;
+            if (land.shore(p)<14000. && continentalRoadClear(plan,p,30.) &&
+                std::none_of(plan.hoods().begin(),plan.hoods().end(),[&](const auto& hood) {
+                    return glm::distance(p,hood.centre)<hood.reach+60.;
+                })) links.push_back(p);
+        }
+    }
+    auto coast=sampleCoast(land,land.mainCentre(),land.mainlandRadius(),1200);
+    const auto far=sampleCoast(land,land.farCentre(),terrain::kFarIslandRadius,360);
+    coast.insert(coast.end(),far.begin(),far.end());
+    int added=0,attempts=0;
+    for (const auto p : distributeSettlementAnchors(land,coast)) {
+        auto site=cargoSite(plan,p,310.);
+        if (!site) site=cargoSite(plan,p,180.);
+        if (!site) continue;
+        auto& h=*site;
+        const auto approach=h.at(0.,-380.);
+        std::optional<glm::dvec2> anchor;
+        double nearest=14500.;
+        for (const auto link : links) {
+            const auto d=link-approach;
+            const double length=glm::length(d);
+            if (length<nearest && glm::dot(d,h.sea)<-.25*length)
+                anchor=link,nearest=length;
+        }
+        if (!anchor) continue;
+        if (++attempts>20) break;
+        const auto clear=[&](glm::dvec2 q) {
+            return !h.covers(q,30.) && continentalRoadClear(plan,q,30.) &&
+                   std::none_of(plan.hoods().begin(),plan.hoods().end(),[&](const auto& hood) {
+                       return glm::distance(q,hood.centre)<hood.reach+60.;
+                   });
+        };
+        auto spur=routeOverLand(land,*anchor,approach,[&](glm::dvec2 q) { return clear(q) ? 0. : 1000.; });
+        if (!continentalPathClear(plan,spur) || !std::all_of(spur.begin(),spur.end(),clear)) continue;
+        spur.push_back(h.gate());
+        net.roads.push_back({RoadKind::Arterial,kCountryWidth,0.,-1,false,std::move(spur),0,-1});
+        net.roads.back().continental=true;
+        h.roadAccess=true;
+        levelHarbour(land,h);
+        ports.push_back(h);
+        if (++added==4) return;
     }
 }
 

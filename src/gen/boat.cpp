@@ -221,7 +221,11 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool de
     if (cargo) {
         cabin(m, {0, 12.5f, -47}, {8.3f, 7.3f, 8});
         m.surface = {Material::TrimPaint, paint};
-        m.box({-3.5f, 16, -61}, {2.2f, 6, 2.2f});
+        // The funnel runs all the way down to the engine room aft of the bridge.
+        m.box({-3.5f, 13.6f, -61}, {2.2f, 8.4f, 2.2f});
+        m.surface = {Material::TrimPaint, {.085f, .095f, .11f}};
+        m.box({-3.5f, 21.3f, -61}, {2.27f, .76f, 2.27f});
+        for (float x : {-4.44f,-2.56f}) m.cylinder({x,22.f,-61.f},.68f,1.18f,8);
         for (int row = -2; row <= 2; ++row)
             for (int col = 0; col < 7; ++col)
                 for (unsigned tier = 0, top = 2 + r.below(3); tier < top; ++tier) {

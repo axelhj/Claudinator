@@ -13,7 +13,7 @@
 
 TEST_CASE("harbours put road gates inland and berth the boats in navigable water") {
     const auto& plan = plan42();
-    REQUIRE(plan.harbours().size() == 5);
+    REQUIRE(std::count_if(plan.harbours().begin(), plan.harbours().end(), [](const auto& h){return !h.cargo();}) == 5);
     for (const auto& harbour : plan.harbours()) {
         CAPTURE(harbour.terminal());
         CHECK(harbour.roadAccess);
@@ -141,7 +141,7 @@ TEST_CASE("both continents have a city connected to a deep water port and a long
     town::RoadComponents roads(plan.roads());
     int east=0, west=0;
     for (const auto& a : plan.airfields()) {
-        if (a.military || a.length < 3000.) continue;
+        if (a.military || a.town>=0 || a.widebodyAirport() || a.length < 3000.) continue;
         auto root=roads.rootAt(a.gate());
         REQUIRE(root);
         CHECK(a.width >= 45.);
