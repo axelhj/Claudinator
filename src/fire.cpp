@@ -297,9 +297,11 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         if (b.slot && state(b.cell,b.view.seed)->ruined()) { b.view.stage=Stage::Rubble; continue; }
         const auto distance=glm::distance(focus,b.world(b.view.hit));
         const bool visible=distance<420.;
-        if (std::exchange(b.burst,false) && distance<900. && !b.view.breaches.empty())
-            b.fragments(particles,b.view.breaches.front());
-        if (std::exchange(b.floorBurst,false) && distance<900. && !b.levels.empty()) {
+        if (std::exchange(b.burst,false) && distance<900. && dt<1.) {
+            if (b.view.ruined()) b.collapseDust(particles);
+            else if (!b.view.breaches.empty()) b.fragments(particles,b.view.breaches.front());
+        }
+        if (std::exchange(b.floorBurst,false) && distance<900. && dt<1. && !b.levels.empty()) {
             const auto& floor=b.levels.front();
             for (const auto& [face,width]:footprintWalls(floor.bounds.min,floor.bounds.max,floor.base))
                 particles.wallDebris(b.world(face.at(width*.5f,.3f)),rotate(b.front,face.out),width,1.8f,b.origin.y);
@@ -309,6 +311,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         const bool inside=b.view.house && b.view.radius==0.f && now_>=b.start;
         if (inside) b.view.radius=2.8f;
         if (b.advance(now_) || inside) {
+            if (b.view.ruined() && visible && dt<1.) b.collapseDust(particles);
             if (b.view.ruined() && b.bottleDelay) {
                 bottleBlasts_.push_back(b.world(b.bottle));
                 b.bottleDelay=0.;

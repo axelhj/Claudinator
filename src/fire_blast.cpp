@@ -63,6 +63,7 @@ void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool 
         b.collapse=now_;
         b.bottleDelay=0.;
         v.stage=Stage::Collapsed;
+        b.burst=true;
         std::erase_if(buildings_,[&](const auto& a){return a.cell==c && a.view.seed==p.seed;});
     } else {
         if (s) {

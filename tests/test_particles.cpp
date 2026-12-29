@@ -240,6 +240,12 @@ TEST_CASE("particles: high-rise wall sections and glass fall from the clipped ba
         p.update({},{},1.f/60.f);
         for (const auto& part:p.all()) CHECK(part.pos.y>=b.origin.y);
     }
+    REQUIRE_FALSE(p.all().empty());
+    for (const auto& part:p.all()) {
+        CHECK(part.kind==Kind::Dust);
+        CHECK(part.pos.y<b.origin.y+4.);
+    }
+    for (int i=0;i<360;++i) p.update({},{},1.f/60.f);
     CHECK(p.all().empty());
 }
 
@@ -263,4 +269,62 @@ TEST_CASE("particles: solid wall fragments survive a full fire budget without gl
         CHECK(part.pos.x>b.origin.x+16.);
     }
     CHECK(pieces>=2);
+}
+
+TEST_CASE("masonry dust travels along the ground in the wind and stays within the particle budget") {
+    Particles p(41);
+    const glm::dvec3 centre(11,14,12);
+    for (int i=0;i<550;++i) p.dust(centre,{1,0,0},1.6f);
+    CHECK(p.all().size()==Particles::kMax);
+    for (int i=0;i<180;++i) p.update({},{2,0},1.f/60.f);
+    double x=0;
+    for (const auto& part:p.all()) {
+        REQUIRE(part.kind==Kind::Dust);
+        CHECK(part.pos.y>centre.y);
+        CHECK(part.pos.y<centre.y+3.);
+        CHECK(part.size>2.f);
+        x+=part.pos.x-centre.x;
+    }
+    CHECK(x/p.all().size()>2.);
+    p.update({},{2,0},6.f);
+    CHECK(p.all().empty());
+}
+
+TEST_CASE("only a fresh collapse throws up house dust, with denser clouds for more storeys") {
+    gen::Placement p;
+    p.type=gen::BuildingType::Victorian;
+    p.seed=42;
+    p.lot={{-10,-9},{10,9}};
+    p.footprint=gen::footprintOf(p.model());
+    p.base=11.f;
+    const glm::dvec3 at(0,12,0);
+    fire::Scene scene;
+    Particles particles;
+    std::vector<Source> sources;
+    scene.light(p,{},at,true);
+    const auto dust=[&] {
+        return std::count_if(particles.all().begin(),particles.all().end(),
+                             [](const auto& q){return q.kind==Kind::Dust;});
+    };
+    scene.update(.05,at,particles,sources);
+    const auto roof=dust();
+    CHECK(roof>10);
+    particles.clear();
+    scene.update(.1,at,particles,sources);
+    CHECK(dust()==0);
+    scene.update(1.0,at,particles,sources);
+    scene.update(.18,at,particles,sources);
+    CHECK(dust()>roof);
+    particles.clear();
+    scene.update(20.,at,particles,sources);
+    CHECK(dust()==0);
+    auto house=fire::ignite(p,{},at,0.);
+    house.view.stage=fire::Stage::Rubble;
+    house.view.floors=1;
+    house.collapseDust(particles);
+    const auto one=dust();
+    particles.clear();
+    house.view.floors=4;
+    house.collapseDust(particles);
+    CHECK(dust()>one);
 }

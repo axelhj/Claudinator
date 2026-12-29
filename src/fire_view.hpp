@@ -81,7 +81,7 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
         return {v.name,{eye.x,h+8.-plan.island().ground(eye),eye.y},{at.x,-.4,at.y},59.f};
     }
     if (name=="fire-grove" || name=="fire-snag") return groveView(v,plan,stage);
-    const bool street=name=="fire-street" || name=="fire-wall";
+    const bool street=name=="fire-street" || name=="fire-wall" || name=="fire-dust";
     const bool high=name=="fire-highrise" || name=="fire-highrise-after" || name=="fire-deck" || street;
     const bool industrial=name=="fire-steel";
     const bool breach=name=="fire-glass" || name=="fire-bank" || industrial;
@@ -128,12 +128,18 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
                             stage->play.fires().impact(p,cell,{hit.x,hit.z},6.f,true,6.f,hit.y,fire::Payload::Missile);
                     };
                     salvo(24,name=="fire-street" ? 1 : 4);
-                    if (name=="fire-wall") {
+                    if (name=="fire-wall" || name=="fire-dust") {
                         salvo(17,4);
                         salvo(7,4);
                     }
-                    stage->play.stageFire(name=="fire-street" ? 17. : 132.,at);
-                    stage->play.stageFire(14.,at);
+                    if (name=="fire-dust") {
+                        // Advance in real time until the last deck reaches the street.
+                        stage->play.stageFire(2.85,at);
+                        stage->play.stageFire(2.85,at);
+                    } else {
+                        stage->play.stageFire(name=="fire-street" ? 17. : 132.,at);
+                        stage->play.stageFire(14.,at);
+                    }
                     stage->world.applyDamage(stage->play.fires().takeUpdates());
                 }
                 return v;

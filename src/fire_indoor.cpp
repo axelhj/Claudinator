@@ -40,6 +40,19 @@ void Building::fragments(fx::Particles& particles,const Breach& hole) const {
     }
 }
 
+void Building::collapseDust(fx::Particles& particles) const {
+    if (levels.empty()) return;
+    const auto& box=levels.front().bounds;
+    const float strength=view.stage==Stage::Collapsed ? .67f :
+                         (view.stage==Stage::Shell ? .91f : 1.21f)+.16f*std::min(view.floors,5);
+    for (const auto& [f,width]:footprintWalls(box.min,box.max,.12f)) {
+        const auto normal=glm::vec3(world(f.out)-origin);
+        const int n=std::clamp(int(std::ceil(width/3.f)),2,9);
+        for (int i=0;i<n;++i)
+            particles.dust(world(f.at((i+.5f)*width/n,0,.14f)),normal,strength);
+    }
+}
+
 void Building::indoorSources(std::vector<fx::Source>& out, glm::dvec3 focus, double now) const {
     const auto d=glm::vec3(focus-origin);
     const glm::vec2 eye(front.y*d.x-front.x*d.z,front.x*d.x+front.y*d.z);

@@ -26,6 +26,7 @@ struct Building {
     struct Level { gen::Footprint bounds; float base, top; };
     std::vector<Level> levels;
     void fragments(fx::Particles&,const Breach&) const;
+    void collapseDust(fx::Particles&) const;
     void indoorSources(std::vector<fx::Source>& out, glm::dvec3 focus, double now) const;
     std::size_t slot=0;
     double start=0.;
@@ -33,7 +34,7 @@ struct Building {
     bool catches=false, falls=false;
     // A falling roof and the remaining walls use the same local clock across streaming.
     double collapse=-1.;
-    bool burst=false; // one-shot glass event, intentionally absent from checkpoints
+    bool burst=false; // one-shot debris event, intentionally absent from checkpoints
     bool floorBurst=false; // single shower of concrete on deck failure
     double bottleDelay=0.;
     glm::vec3 bottle{};

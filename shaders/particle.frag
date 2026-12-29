@@ -51,6 +51,12 @@ vec4 plume() {
     vec3 n=normalize(uRight*vUv.x+uUp*vUv.y-normalize(vWorldPos)*chord);
     float edge=max(0.,dot(n,kSunDir))*(1.-.84*body)*(1.-.72*uWeather.z);
     vec3 soot=vec3(.016+.035*age+.027*curl+.123*edge)*vec3(1.,.98,.96);
+    if (vInfo.x==12.) {
+        // Pale aggregate rolling out from a collapse under the darker smoke.
+        float sun=max(dot(n,kSunDir),0.)*(1.-.75*uWeather.z);
+        soot=vec3(.39,.335,.268)*(.49+.43*curl+.16*detail+.48*sun+.21*edge);
+        density*=.94*(1.-smoothstep(.16,1.,age))*smoothstep(0.,.033,age);
+    }
     float distanceToEye=length(vWorldPos);
     // Match the rain curtain over the terrain. A storm hides the base
     // of a column sooner than the billows that have climbed above it.
@@ -106,7 +112,7 @@ void main() {
         fragColor=fallingSlab();
         return;
     }
-    if (vInfo.x==5.) {
+    if (vInfo.x==5. || vInfo.x==12.) {
         fragColor=plume();
         return;
     }

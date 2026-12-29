@@ -275,13 +275,13 @@ Repeated explosive hits on a floor can ignite the two adjacent storeys.
 Ordinary tower fires stay on one floor. Sustained heat can strip roughly
 half the glass and concrete around a burning floor, leaving the steel frame.
 Four missile or bomb hits on one upper storey drop the slab inside its steel rim.
-Fallen sections build a solid rubble bank below. Compare `fire-street`, `fire-wall` and `fire-deck`.
+Fallen sections raise dust as they land, then leave solid rubble banks.
+Compare `fire-street`, `fire-dust`, `fire-wall` and `fire-deck`.
 Compare `--view fire-highrise` with `fire-highrise-after` on seed 42 for two
 strikes on floor 25 of a 35-storey tower. Compare `fire-napalm` with
 `fire-inside` for the four-second delay before a house fire moves inside.
 
-Use `fire-char` for a house
-that burnt out, `fire-office` for a local floor fire, and `fire-grove` or
+Use `fire-char` for a house that burnt out, `fire-office` for a local floor fire, and `fire-grove` or
 `fire-snag` for a woodland fire. Use `--view attack-heli --play --act watch`
 for the helicopter on its pad, or `--view bunks --play --act enter` to see
 inside a remote barracks.

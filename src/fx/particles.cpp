@@ -170,6 +170,23 @@ void Particles::wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float 
     }
 }
 
+// A fast sideways surge loses momentum before the fine dust settles.
+// Keep the cloud close to the impact height, even in a strong crosswind.
+void Particles::dust(glm::dvec3 at,glm::vec3 outward,float strength) {
+    strength=std::clamp(strength,.38f,2.1f);
+    const int count=2+int(2.6f*strength);
+    roomFor(count);
+    for (int i=0;i<count;++i) {
+        const float angle=rng_.uniform(0.f,6.283185f);
+        const glm::vec3 spread(std::cos(angle),0,std::sin(angle));
+        const auto start=at+glm::dvec3(spread*rng_.uniform(.05f,.64f)+glm::vec3(0,.27f,0));
+        auto vel=spread*rng_.uniform(1.3f,4.6f)+outward*rng_.uniform(1.6f,4.2f);
+        vel.y=rng_.uniform(.38f,1.98f)*strength;
+        p_.push_back({start,vel,0.f,rng_.uniform(4.6f,7.3f),rng_.uniform(1.18f,2.1f)*strength,
+                      rng_.uniform(1.1f,2.4f)*strength,rng_.uniform(.68f,1.16f),Kind::Dust,angle,at.y});
+    }
+}
+
 void Particles::cladding(glm::dvec3 centre,glm::vec3 normal,bool sound,double ground) {
     roomFor(17);
     if (sound && glassBreaks_.size()<16) glassBreaks_.push_back(centre);
@@ -234,8 +251,18 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
             for (; owed >= 1.0f; owed -= 1.0f) spawn(sources[i], k);
         }
     const glm::vec3 w(wind.x, 0.0f, wind.y);
+    struct Landing { glm::dvec3 at; float strength; };
+    std::vector<Landing> impacts;
     for (Particle& p : p_) {
         p.age += dt;
+        if (p.kind==Kind::Dust) {
+            const float drag=1.f-std::exp(-1.48f*dt);
+            p.vel=glm::mix(p.vel,.29f*w-glm::vec3(0,.18f,0),drag);
+            p.pos+=glm::dvec3(p.vel*dt);
+            p.pos.y=std::max(p.surface+.16,p.pos.y);
+            p.size+=p.grow*dt/(1.f+1.6f*p.age);
+            continue;
+        }
         if (p.kind==Kind::Blast) {
             // Integrate an expanding, decelerating front independently
             // of frame time and wind. The rising core takes over above it.
@@ -253,6 +280,8 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
             p.pos += glm::dvec3(p.vel * dt);
             if (p.surface!=0. && p.pos.y<p.surface) {
                 p.pos.y=p.surface;
+                if (p.kind==Kind::Slab && p.vel.y< -4.f && p.age<=p.life)
+                    impacts.push_back({p.pos,.38f+p.size*.34f});
                 p.vel*=p.kind==Kind::Slab ? glm::vec3(.26f,-.055f,.26f) : glm::vec3(.62f,-.21f,.62f);
                 if (p.vel.y<.28f) p.vel=glm::vec3(0.f);
             }
@@ -271,6 +300,8 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
         }
     }
     std::erase_if(p_, [](const Particle& p) { return p.age >= p.life; });
+    // The effect can evict old particles, so emit only after iteration.
+    for (const auto& impact:impacts) dust(impact.at,{},impact.strength);
 }
 
 }                 

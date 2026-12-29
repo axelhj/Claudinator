@@ -26,7 +26,7 @@ void main() {
     // Buoyant tongues stretch up from the sill. Keep their noise moving
     // inside the plume instead of spinning the entire billboard.
     if (vInfo.x==1.) c=vec2(vUv.x*.95,vUv.y*1.72);
-    if (vInfo.x==5.) c=vUv; // Keep billow lighting aligned with the sun.
+    if (vInfo.x==5. || vInfo.x==12.) c=vUv; // Keep billow lighting aligned with the sun.
     vWorldPos = a.xyz + (uRight * c.x + uUp * c.y) * (0.5 * a.w);
     if (vInfo.x==8.) {
         vec2 streak=mat2(cos(t),sin(t),-sin(t),cos(t))*vec2(.13*vUv.x,1.35*vUv.y);
@@ -46,6 +46,8 @@ void main() {
         vSlabU=cos(spin)*span+sin(spin)*rise;
         vSlabV=cos(spin)*rise-sin(spin)*span;
         vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y);
+    } else if (vInfo.x==12.) {
+        vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y*mix(.68,1.,abs(uUp.y-1.)));
     } else if (vInfo.x==3. || (vInfo.x>=7. && vInfo.x!=8.)) {
         // The pane starts upright in world space. Individual shards
         // tumble about their own axes and settle flat on the pavement.
