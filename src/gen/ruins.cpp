@@ -1,13 +1,11 @@
 #include "gen/ruins.hpp"
 #include "gen/car.hpp"
+#include "gen/ruin_house.hpp"
 
 #include "mesh.hpp"
 
 namespace gen {
 namespace {
-
-constexpr Surface ash{Material::Concrete,{.17f,.15f,.14f}};
-constexpr Surface soot{Material::Brick,{.21f,.16f,.14f}};
 
 void timber(MeshBuilder& m,glm::vec3 a,glm::vec3 b,float r) {
     const auto d=glm::normalize(b-a);
@@ -16,68 +14,139 @@ void timber(MeshBuilder& m,glm::vec3 a,glm::vec3 b,float r) {
     m.beam(a-u-v,b-u-v,u*2.f,v*2.f);
 }
 
-// Use one recipe for the solid fragments in the rendered ruin and Jolt.
-template<class Emit>
-void remnants(const Placement& p,const fire::Structure& ruin,Emit emit) {
-    Rng rng(rng::hash(p.seed,0xBED));
-    const auto f=p.footprint;
-    const auto c=f.centre(),half=f.size()*.5f;
-    const bool shell=ruin.stage==fire::Stage::Collapsed;
-    const float h=.06f+std::max(.23f,(p.base-p.footing)*.5f);
-    emit(glm::vec3(c.x,.09f-h,c.y),glm::vec3(half.x,h,half.y),ash);
-    for (int face=0;face<4;++face) {
-        const bool along=face%2==0;
-        const float span=along ? half.x : half.y;
-        const int n=std::max(3,int(span*.84f));
-        const float w=span/float(n);
-        for (int i=0;i<n;++i) {
-            if ((!face && i==n/2) || (!shell && rng.chance(.42f))) continue;
-            const float edge=(face<2 ? 1.f : -1.f)*((along ? half.y : half.x)-.16f);
-            const float pos=w*float(i*2+1)-span;
-            const float top=shell ? rng.uniform(1.35f,3.8f) : rng.uniform(.14f,.66f);
-            const auto base=along ? glm::vec3(pos,top*.5f,edge) : glm::vec3(edge,top*.5f,pos);
-            const auto r=along ? glm::vec3(w,top*.5f,.16f) : glm::vec3(.16f,top*.5f,w);
-            emit(glm::vec3(c.x,0,c.y)+base,r,soot);
+// A low pile of broken roof tiles gives way to fallen floors, then a
+// complete heap. The backing mesh, solid core and visible loose fragments
+// all sample the same piecewise planar height field.
+struct Heap {
+    const ruins::Site& site;
+    Footprint area;
+    int nx,nz;
+    glm::vec2 step;
+    float heights[9][9]{};
+
+    explicit Heap(const ruins::Site& s) : site(s) {
+        area=(s.rubble() ? s.p.footprint:s.house.main).inset(s.rubble()?.17f:.42f);
+        const auto size=area.size();
+        const int n=s.first()?4:s.rubble()?8:6;
+        nx=std::clamp(int(size.x*.5f),2,n/2)*2;
+        nz=std::clamp(int(size.y*.5f),2,n/2)*2;
+        step=size/glm::vec2(nx,nz);
+        const float mass=std::clamp(.17f*s.damage.floors+.032f*std::min(size.x,size.y),.16f,1.52f);
+        const float peak=s.first() ? .34f+.18f*mass:s.rubble() ? 1.32f+mass:.62f+.48f*mass;
+        Rng r(rng::hash(s.p.seed,0xF411));
+        for (int z=0;z<=nz;++z) for (int x=0;x<=nx;++x) {
+            const auto unit=glm::vec2(x*2.f/nx-1.f,z*2.f/nz-1.f);
+            const float taper=std::max(0.f,1.f-glm::dot(unit,unit));
+            const float uneven=r.uniform(.71f,1.06f);
+            heights[z][x]=ruins::slab+peak*taper*(x==nx/2 && z==nz/2 ? 1.f:uneven);
         }
     }
+    glm::vec3 corner(int x,int z) const {
+        const auto p=area.min+step*glm::vec2(x,z);
+        return {p.x,heights[z][x],p.y};
+    }
+    glm::vec3 at(glm::vec2 q) const {
+        const auto d=(glm::clamp(q,area.min,area.max)-area.min)/step;
+        const int i=std::min(int(d.x),nx-1),j=std::min(int(d.y),nz-1);
+        const auto p=d-glm::vec2(i,j);
+        const float a=heights[j][i],b=heights[j][i+1],c=heights[j+1][i+1],e=heights[j+1][i];
+        const float h=p.x+p.y<=1.f ? a+(b-a)*p.x+(e-a)*p.y : c+(e-c)*(1.f-p.x)+(b-c)*(1.f-p.y);
+        return {q.x,h,q.y};
+    }
+    void core() const {
+        const auto tri=[&](glm::vec3 a,glm::vec3 b,glm::vec3 c,Surface material) {
+            if (!site.mesh || std::max({a.y,b.y,c.y})<=ruins::slab) return;
+            site.mesh->surface=material;
+            site.mesh->tri(a,b,c,{a.x,a.z},{b.x,b.z},{c.x,c.z});
+        };
+        Rng r(rng::hash(site.p.seed,0x3E21));
+        for (int z=0;z<nz;++z) for (int x=0;x<nx;++x) {
+            const auto a=corner(x,z),b=corner(x+1,z),c=corner(x+1,z+1),d=corner(x,z+1);
+            const auto mid=(a+b+c+d)*.25f;
+            if (mid.y>ruins::slab+.08f) site.solid({mid.x,.5f*mid.y,mid.z},{step.x*.5f,.5f*mid.y,step.y*.5f});
+            tri(a,d,b,ruins::darken(ruins::ash,r.uniform(.59f,.99f)));
+            tri(b,d,c,ruins::darken(ruins::ash,r.uniform(.63f,1.09f)));
+        }
+    }
+    void rafter(glm::vec3 a,const Frame& frame,Rng& r) const {
+        const auto side=frame.right;
+        const auto size=area.size();
+        const float reach=std::min(size.x*.67f,6.8f)*r.uniform(.69f,1.f);
+        const auto q=a-frame.out*reach+side*r.uniform(.2f,.94f);
+        const auto b=at({q.x,q.z});
+        site.beam(ruins::charred,a,b,.115f,.135f,true);
+        if (!site.mesh || site.lod>=2) return;
+        // Short runs of cladding cling to a few adjacent broken battens.
+        const auto edge=glm::normalize(glm::cross(side,b-a));
+        const auto up=edge.y<0.f ? -edge:edge;
+        const auto start=glm::mix(a,b,.12f),end=glm::mix(a,b,.54f);
+        site.beam(ruins::trim,start+side*.66f,end+side*.66f,.058f,.082f);
+        for (int i=0;i<5;++i) {
+            const auto from=glm::mix(start,end,float(i)*.24f)+up*.14f;
+            const auto finish=from+side*(i==2 ? .77f:1.04f);
+            site.beam(i==1 ? ruins::trim:ruins::charred,from-side*.16f,finish,.034f,.064f);
+        }
+        if (!site.lod) {
+            const auto broken=glm::mix(a,b,.13f);
+            site.beam(ruins::trim,broken,broken+up*.7f+side*.25f,.047f,.039f);
+        }
+    }
+    void fragments() const {
+        if (!site.mesh) return;
+        const auto size=area.size();
+        const float scale=site.first()?.78f:site.rubble()?1.28f:1.f;
+        const int floors=std::clamp(site.damage.floors,1,7);
+        const int count=std::clamp(int(size.x*size.y*scale*1.52f),44,460)+34*floors;
+        Rng r(rng::hash(site.p.seed,0x9ADE));
+        for (int i=0;i<count/(site.lod==0?1:site.lod==1?3:12);++i) {
+            const auto uv=glm::vec2{r.uniform(.045f,.955f),r.uniform(.045f,.955f)};
+            const auto q=area.min+size*uv;
+            const float angle=r.uniform(0.f,6.283f);
+            const auto direction=glm::vec2(std::cos(angle),std::sin(angle));
+            const bool slab=i%9==0, wood=!slab && i%4==0;
+            const float len=slab ? r.uniform(.48f,1.48f):wood ? r.uniform(.64f,1.95f):r.uniform(.18f,.67f);
+            const auto half=direction*len*.5f;
+            auto a=at(glm::clamp(q-half,area.min,area.max));
+            auto b=at(glm::clamp(q+half,area.min,area.max));
+            const float w=slab?r.uniform(.21f,.52f):r.uniform(.051f,.178f);
+            const float h=wood?.053f:r.uniform(.055f,.138f);
+            a.y+=h*.57f;
+            b.y+=h*r.uniform(.22f,1.68f);
+            constexpr Surface tile{Material::Shingles,{.39f,.18f,.096f}};
+            const auto finish=wood?ruins::charred:slab?ruins::ash:r.chance(.44f)?ruins::soot:tile;
+            site.beam(ruins::darken(finish,r.uniform(.48f,1.52f)),a,b,w,h);
+            if (!site.lod && slab) {
+                // A broken slab with exposed rods at its torn edge.
+                const auto rod=glm::vec3(direction.x,.14f,direction.y)*.37f;
+                const auto across=glm::vec3(-direction.y,0,direction.x)*w;
+                for (float j:{-.53f,0.f,.53f})
+                    site.beam(ruins::trim,b+across*j-rod*.16f,b+across*j+rod,.012f,.012f);
+            }
+        }
+    }
+};
+
+void remnants(const ruins::Site& s) {
+    if (glm::any(glm::lessThan(s.house.main.size(),glm::vec2(1.f)))) return;
+    ruins::foundation(s);
+    Heap debris(s);
+    debris.core();
+    const auto walls=footprintWalls(s.house.main.min,s.house.main.max,0);
+    Rng r(rng::hash(s.p.seed,0x24CE));
+    for (int face=0;face<4;++face)
+        ruins::Face{s,walls[face],face}.build([&](auto a,const auto& frame){debris.rafter(a,frame,r);});
+    debris.fragments();
 }
 
 }
 
 void drawRuin(MeshBuilder& m,const Placement& p,const fire::Structure& ruin,int lod) {
     m.windowId=0;
-    remnants(p,ruin,[&](auto c,auto h,Surface surface){ m.surface=surface; m.box(c,h); });
-    Rng rng(rng::hash(p.seed,0xF411));
-    const auto f=p.footprint;
-    const auto size=f.size(),c=f.centre();
-    const float area=size.x*size.y;
-    if (ruin.stage==fire::Stage::Collapsed) {
-        m.surface=ash;
-        for (int i=0;i<8;++i) {
-            const float z=f.min.y+size.y*(float(i)+.5f)/8.f;
-            const float x=i%2 ? f.min.x : f.max.x;
-            timber(m,{x,1.52f,z},{c.x,.16f,z+rng.uniform(-.64f,.64f)},.11f);
-        }
-    }
-    const int count=std::clamp(int(area*(.52f+.44f*ruin.floors)),22,540);
-    for (int i=0;i<count/(lod==0 ? 1 : lod==1 ? 3 : 8);++i) {
-        const auto d=glm::vec2(rng.uniform(-.47f,.47f),rng.uniform(-.47f,.47f));
-        const auto at=c+size*d;
-        const float w=rng.uniform(.072f,.25f),angle=rng.uniform(0.f,6.283f);
-        const float len=rng.uniform(.24f,1.62f);
-        const float height=rng.uniform(.04f,.6f)*(1.f-glm::length(d));
-        m.surface=rng.chance(.55f) ? ash : soot;
-        m.surface.tint*=rng.uniform(.5f,2.4f);
-        const glm::vec3 a(at.x,w+.07f,at.y);
-        timber(m,a,a+glm::vec3(len*std::cos(angle),height,len*std::sin(angle)),w);
-    }
+    remnants({p,ruin,&m,nullptr,lod});
 }
 
 void ruinBoxes(CellColliders& out,const Placement& p,const fire::Structure& ruin) {
-    remnants(p,ruin,[&](auto c,auto h,Surface) {
-        const auto xz=p.centre+c.x*glm::vec2(p.forward.y,-p.forward.x)+c.z*p.forward;
-        out.boxes.push_back({{xz.x,p.base+c.y,xz.y},h,p.forward});
-    });
+    remnants({p,ruin,nullptr,&out,2});
 }
 
 void placeBuilding(std::vector<Vertex>& v,std::size_t first,const Placement& p) {
