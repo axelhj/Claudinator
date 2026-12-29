@@ -56,16 +56,32 @@ public:
     }
 };
 
-// A sharp compression can briefly unload just one of the two virtual
-// supports under each tyre. Dampen the resulting roll and yaw oscillation
-// until the shocks settle. The steering request still sets corner radius.
-inline void settleBike(World& world,const Vehicle& bike,float speed,float remaining) {
+// Steering lean is modelled separately from the two virtual supports
+// under each tyre. A gentle crest can unload one side of the chassis
+// without a sharp bump. At speed, damp that rocking relative to the
+// pavement so successive steering reversals don't amplify it.
+inline void settleBike(World& world,const Vehicle& bike,float speed,float remaining,
+                       const JPH::VehicleConstraint& suspension,float fast) {
     const auto frame=bike.body(1.f);
     const auto right=glm::vec3(frame[0]),forward=glm::vec3(frame[2]);
     const auto spin=toGlm(world.bodies().GetAngularVelocity(bike.id()));
     const float slip=std::atan2(glm::dot(bike.velocity(),right),speed);
     if (std::abs(right.y)>.22f || std::abs(forward.y)>.22f || std::abs(slip)>.069f) return;
     const auto& spec=bike.spec();
+    if (fast>0.f) {
+        glm::vec3 normal(0.f);
+        for (int i=0;i<4;++i) {
+            const auto* w=suspension.GetWheel(i);
+            if (w->HasContact()) normal+=toGlm(w->GetContactNormal());
+        }
+        if (normal.y>.9f) {
+            const float tilt=glm::dot(right,glm::normalize(normal));
+            const float correction=std::clamp(-25.f*tilt-3.5f*glm::dot(spin,forward),-3.f,3.f);
+            world.bodies().AddTorque(bike.id(),toJolt(forward*(correction*spec.mass*fast)));
+        }
+    }
+    // A sharp compression also needs the short-lived yaw correction.
+    if (remaining<=0.f) return;
     const float target=-speed*std::tan(bike.steering()*Vehicle::kMaxSteer)/spec.wheelbase;
     const float yaw=std::clamp(80.f*slip-10.f*(spin.y-target),-4.1f,4.1f);
     const float roll=std::clamp(-14.f*right.y-3.f*glm::dot(spin,forward),-2.5f,2.5f);

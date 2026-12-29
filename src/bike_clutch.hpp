@@ -3,6 +3,8 @@
 
 namespace phys {
 inline constexpr float kBikeFirst = 2.45f;
+// Raise loose-surface drive traction and clutch bite together.
+inline constexpr float kLooseDriveGain = 1.18f;
 inline constexpr float kBikeDamping = .02f;
 inline float bikeFinalDrive(gen::Model model) { return model == gen::Model::CruiserBike ? 4.25f : 5.1f; }
 inline constexpr float kClutch = 40.f;
@@ -62,16 +64,16 @@ inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::Ca
     }
     // Below the idle speed in first, an engaged clutch drives the rear
     // tyre even at zero throttle. Feed in clutch torque as the wheel catches up.
-    // Match revs in the engaged gear on asphalt. Assuming first gear at
+    // Match revs in the engaged gear on every surface. Assuming first gear at
     // every upshift can spin the lightly loaded rear tyre in a bend.
     const float gear = box.GetCurrentRatio();
-    const float ratio = (in.asphalt && gear>0.f ? gear : kBikeFirst) * bikeFinalDrive(spec.model);
+    const float ratio = (gear>0.f ? gear : kBikeFirst) * bikeFinalDrive(spec.model);
     const float rpm=engine.GetCurrentRPM();
     const float slip = rpm * (glm::two_pi<float>() / 60.f) - speed * ratio / spec.wheelR;
     // Match the unloaded crank to the taller gear during the torque cut.
     // The cruiser has a longer interruption, so the same correction can be
     // spread over more ticks. Only positive slip needs this damping.
-    if (in.asphalt && gear>0.f && gear<kBikeFirst && box.IsSwitchingGear()) {
+    if (gear>0.f && gear<kBikeFirst && box.IsSwitchingGear()) {
         const float omega=rpm*(glm::two_pi<float>()/60.f);
         const float rate=cruiser ? 19.f : quick ? 28.f : 24.f;
         engine.mAngularDamping+=std::clamp(rate*slip/std::max(omega,1.f),0.f,3.8f);
@@ -95,7 +97,7 @@ inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::Ca
     }
     const float idle = controller.GetEngine().mMinRPM * (glm::two_pi<float>() / 60.f) * spec.wheelR / ratio;
     const float engage = glm::smoothstep(.88f * idle, 1.3f * idle, speed);
-    const float launch = spec.mass * 9.81f * (in.asphalt ? .55f : .33f) * spec.wheelR / ratio;
+    const float launch = spec.mass * 9.81f * (in.asphalt ? .55f : .33f*kLooseDriveGain) * spec.wheelR / ratio;
     const float limit = std::lerp(launch, spec.torqueNm, engage);
     forward = std::min(forward, 1.13f * limit / spec.torqueNm);
     const float torque = std::min(forward * spec.torqueNm, limit);

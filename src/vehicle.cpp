@@ -202,15 +202,14 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     if (bike && in.handbrake && std::abs(speed)<6.f && rider_.slide==0.f) brake=1.f;
     // Up transfers braking to the front. Hold the brake through the stop
     // even when S would ordinarily shift into reverse, or Space lock the rear.
-    const bool frontBrake = bike && in.pitch == BikePitch::Lower &&
-                            (in.brake || in.handbrake || in.throttle < 0.f);
+    const bool frontBrake=bike && in.pitch==BikePitch::Lower && (in.brake || in.handbrake || in.throttle<0.f);
     if (frontBrake) forward = 0.f, brake = 1.f;
     if (serviceBrake_ != (brake > 0.0f) || (gen::isBike(spec_.model) && surfaceChanged)) {
         serviceBrake_ = brake > 0.0f;
         for (int i = 0; i < int(wheelSettings_.size()); ++i) setLongitudinalGrip(i);
     }
     auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
-    if (gen::isBike(spec_.model)) {
+    if (bike) {
         // Squeeze progressively when banked, faster with the chassis upright.
         if (in.asphalt && speed>3.f) {
             const float lean = glm::smoothstep(.08f,.52f,std::abs(rider_.lean));
@@ -218,25 +217,27 @@ void Vehicle::drive(const DriveInput& in, float dt) {
             brake *= std::min(1.f, .14f + .62f*quick + std::lerp(9.f,3.8f,lean)*braking_);
         }
         steerBike(in, speed, dt);
-        if (rider_.bumpTime>0.f && !rider_.liftTime && in.pitch==BikePitch::Neutral && speed>9.f &&
+        const float fast=serviceBrake_ ? 0.f : glm::smoothstep(26.f,38.f,speed);
+        if ((rider_.bumpTime>0.f || fast>0.f) && !rider_.liftTime && in.pitch==BikePitch::Neutral && speed>9.f &&
             !in.handbrake && in.asphalt && !flat_[0] && !flat_[2] && !rider_.slide && wheelsOnGround())
-            settleBike(world_,*this,speed,rider_.bumpTime);
+            settleBike(world_,*this,speed,rider_.bumpTime,*constraint_,fast);
         balanceBike(in, speed, dt, forward);
         forward = bikeGrip(in, speed, dt, forward);
         forward = bikeClutch(*c, spec_, in, speed, forward, steer_, serviceBrake_);
     } else steerCar(in, speed, dt);
     c->SetDriverInput(forward, steer_, brake, in.handbrake && !frontBrake ? 1.0f : 0.0f);
     braking_ = brake > 0.0f && std::abs(speed) > 3.0f ? braking_ + dt : 0.0f;
-    const auto smooth = [](float x) { return glm::smoothstep(0.f,1.f,x); };
-    const float lock = in.asphalt ? 0.0f : smooth((braking_ - kLockAfter) / 1.5f), fast = smooth((std::abs(speed) - 38.0f) / 7.0f);
-    const float push = in.asphalt ? 1.0f : 1.0f - 0.35f * smooth((std::abs(speed) - 14.0f) / 32.0f);
-    const float power = in.asphalt ? 1.0f : 1.0f - 0.35f * std::max(forward, 0.0f) * std::abs(steer_) * smooth((std::abs(speed) - 4.0f) / 6.0f);
-    const auto grip=gen::isSaetta(spec_.model) && in.asphalt && !in.handbrake
-        ? saettaRoadGrip(speed,in.brake ? 0.f : forward,steer_,glm::dot(velocity(),cur_.rot*glm::vec3(1,0,0)))
-        : RoadGrip{(1.f-.55f*lock)*push,(1.f-lock*(.2f+.6f*fast))*power};
-    driveGrip_=grip.drive;
-    if (!bike) for (int i=0;i<4;++i)
-        setGrip(i,i<2 ? grip.front : in.handbrake ? std::min(grip.rear,.15f) : grip.rear,surfaceChanged);
+    if (!bike) {
+        const auto smooth = [](float x) { return glm::smoothstep(0.f,1.f,x); };
+        const float lock = in.asphalt ? 0.0f : smooth((braking_ - kLockAfter) / 1.5f), fast = smooth((std::abs(speed) - 38.0f) / 7.0f);
+        const float push = in.asphalt ? 1.0f : 1.0f - 0.35f * smooth((std::abs(speed) - 14.0f) / 32.0f);
+        const float power = in.asphalt ? 1.0f : 1.0f - 0.35f * std::max(forward, 0.0f) * std::abs(steer_) * smooth((std::abs(speed) - 4.0f) / 6.0f);
+        const auto grip=gen::isSaetta(spec_.model) && in.asphalt && !in.handbrake
+            ? saettaRoadGrip(speed,in.brake ? 0.f : forward,steer_,glm::dot(velocity(),cur_.rot*glm::vec3(1,0,0)))
+            : RoadGrip{(1.f-.55f*lock)*push,(1.f-lock*(.2f+.6f*fast))*power};
+        driveGrip_=grip.drive;
+        for (int i=0;i<4;++i) setGrip(i,i<2 ? grip.front : in.handbrake ? std::min(grip.rear,.15f) : grip.rear,surfaceChanged);
+    }
     load_ = std::abs(forward);
     const bool braking = brake != 0.f || in.handbrake;
     if (forward != 0.f || in.steer != 0.f || (braking && std::abs(speed) > .05f))

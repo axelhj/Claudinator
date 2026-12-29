@@ -34,7 +34,7 @@ void Vehicle::configureTireFriction() {
             // bikeGrip already budgets the lateral force against measured drive/brake impulse.
             const float surface=ground.GetFriction();
             longitudinal=kBikeGrip*std::sqrt(longitudinal*surface)*(paved_ ? 1.f : .66f);
-            if (wheel>=2) longitudinal=std::min(longitudinal,rider_.driveLimit);
+            if (wheel>=2) longitudinal=std::min(longitudinal*driveGrip_,rider_.driveLimit);
             lateral=kBikeGrip*std::sqrt(lateral*surface*grip_[wheel])*(paved_ ? 1.f : .633f);
             return;
         }
@@ -243,8 +243,14 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     // steering corrections under power. Match the contact solver's drive
     // peak here and keep the throttle controller in its original units.
     const float lateral=in.asphalt ? kBikeAsphalt : kBikeLoose;
+    // On loose ground give just the driven tyre more purchase. Fade the
+    // extra pull in a bend, leaving lateral grip and locked wheels alone.
+    const float turn = speed * speed * std::abs(std::tan(steer_ * kMaxSteer)) / (9.81f * spec_.wheelbase);
+    const float corner=glm::smoothstep(.2f,.95f,turn);
+    const bool powering=!in.asphalt && throttle>0.f && !in.handbrake && !serviceBrake_ && !flat_[0] && !flat_[2];
+    driveGrip_=powering ? std::lerp(kLooseDriveGain,1.f,corner) : 1.f;
     const float rearPeak=rolling && !serviceBrake_ && !flat_[2]
-        ? kBikeGrip*std::sqrt(bikeDrivePeak(spec_.model)*World::kGroundFriction) : lateral;
+        ? kBikeGrip*std::sqrt(bikeDrivePeak(spec_.model)*World::kGroundFriction) : lateral*driveGrip_;
     float rearEffort = 0.f;
     for (int axle : {0,2}) {
         float drive=0,load=0;
@@ -276,7 +282,6 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     // after a hard stop. Deliberate braking can still overwhelm the tyres.
     rider_.driveLimit=2.f*kBikeGrip;
     if (in.handbrake || serviceBrake_ || flat_[2]) return throttle;
-    const float turn = speed * speed * std::abs(std::tan(steer_ * kMaxSteer)) / (9.81f * spec_.wheelbase);
     const float fast=in.asphalt ? glm::smoothstep(25.f,36.f,speed) : 0.f;
     if (in.asphalt && turn>.2f) {
         // At speed reserve lateral grip in the engine request. Applying the
@@ -288,8 +293,8 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     if (throttle <= 0.f) return throttle;
     const float straight = spec_.model==gen::Model::SuperBike ? 1.68f : 1.16f;
     const float banked=std::lerp(.34f,.2f,fast);
-    float budget=in.asphalt ? std::lerp(straight,banked,glm::smoothstep(.2f,.95f,turn))
-                            : .8f-.42f*glm::smoothstep(.2f,.95f,turn);
+    float budget=in.asphalt ? std::lerp(straight,banked,corner)
+                            : std::lerp(.8f*driveGrip_,.38f,corner);
     if (fast>0.f && turn>.10f) {
         // A banked bike gets 5-15% of the power left after rolling, aero and
         // engine losses. Near top speed only a small surplus remains.
