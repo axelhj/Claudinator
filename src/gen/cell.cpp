@@ -323,7 +323,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     std::vector<Vertex> v;
     const CityGround city(plan, cell);
     TerrainSurface surface(v, terrainQuads(lod), grid::kCellSize);
-    addTerrain(v, plan.island(), cell, lod, &city, &surface);
+    addCellTerrain(v, plan, cell, lod, &city, surface, damage);
     tintGroundCover(v, plan, cell);
     if (plan.showcase() == town::Showcase::None) markFieldBackdrop(v, plan, cell);
     addLakeSurface(v, plan, grid::cellOrigin(cell), grid::kCellSize);

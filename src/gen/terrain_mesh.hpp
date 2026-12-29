@@ -13,6 +13,9 @@
 #include <cstddef>
 #include <vector>
 
+namespace town { class Plan; }
+namespace fire { struct Cell; }
+
 namespace gen {
 
                                                                                             
@@ -58,6 +61,8 @@ struct TerrainSurface {
 };
 
 class CityGround;
+void addCellTerrain(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
+                    const CityGround* city, TerrainSurface& surface, const fire::Cell* damage);
                                                                                         
 void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
                 int lod, const CityGround* city = nullptr, TerrainSurface* surface = nullptr);
