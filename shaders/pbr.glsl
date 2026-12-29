@@ -150,6 +150,7 @@ void shadeMain() {
         // Front safety glass and canopies stay clear except at grazing angles.
         float facing = abs(dot(normalize(vNormal),normalize(uCameraPos-vWorldPos)));
         if (vWindowId==0x58000000u) fragmentAlpha *= .17 + .53*pow(1.-min(facing,1.),3.);
+        else if (streetPane()) fragmentAlpha *= 1.-streetVisibility()*(.72-.65*pow(1.-min(facing,1.),2.));
         else if ((vWindowId>>24u)==0x57u) {
             float openLobby = float(vWindowId&0xffffffu)==uLobbyWindow.x ? uLobbyWindow.y : 0.;
             if (uOpeningCount == 0) openLobby *= officeVisibility(normalize(vNormal));
@@ -239,7 +240,7 @@ void shadeMain() {
     } else {
         vec2 materialUv = (vWindowId >> 31) != 0u && !leaf && abs(geomN.y) < .3
             ? vUv * vec2(3., 3.5) : vUv;
-        vec3 tc = vec3(materialUv / kMaterialTile, float(lobbyProxy ? kCarGlassMaterial : vMaterial));
+        vec3 tc = vec3(materialUv / kMaterialTile, float(lobbyProxy ? kCarGlassMaterial : streetPane() ? kGlassMaterial : vMaterial));
         vec4 albedoRough = texture(uAlbedo, tc);
         vec4 detail = texture(uDetail, tc);
         vec3 tn = vec3(detail.xy * 2.0 - 1.0, 0.0);
@@ -290,7 +291,6 @@ void shadeMain() {
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
     if (uDaylight.z > .001 && uFarMask.z >= 2 && vMaterial == kGroundMaterial) emissive = distantCityGlow(vWorldPos);
-
     if (vWindowId == 0x7FFFE131u && (vMaterial == 5u || vMaterial == 2u))
         emissive = base * vec3(.92, .99, 1.08) * (.16 + .53 * max(geomN.y, 0.0)) * uDaylight.z;
     else if (!lobbyProxy && vMaterial != kAsphaltMaterial) shadeWindows(v, geomN, leaf, base, roughness, f0, metallic, occlusion, n, emissive);
@@ -390,7 +390,7 @@ void shadeMain() {
     if (road) color *= roadCloudShadow(cloud, fogRay.xz);
     float fog = fogAmount(uCameraPos, vWorldPos);
     vec3 lit = fog > 0.0 ? mix(color, fogRadiance(normalize(fogRay), length(fogRay)), fog) : color;
-    float transmission = (vMaterial == kGlassMaterial || (vWindowId >> 31) != 0u || (vMaterial == kGroundMaterial && uFarMask.z >= 2)) ? exp(-length(fogRay) / 180000.0) : 1.0 - fog;
+    float transmission = (vMaterial == kGlassMaterial || streetPane() || (vWindowId >> 31) != 0u || (vMaterial == kGroundMaterial && uFarMask.z >= 2)) ? exp(-length(fogRay) / 180000.0) : 1.0 - fog;
     oColor = vec4(nightLight(lit) + transmission * (glow + headlightGlow(geomN, base)), 1.0);
 }
 void main() {

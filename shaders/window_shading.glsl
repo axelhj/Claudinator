@@ -1,4 +1,18 @@
 #include "city_lights.glsl"
+// Detailed street panes keep the facade's 30-bit window ID. Vehicle
+// glass uses 0/1 and the tower and showroom tags sit above this range.
+bool streetPane() {
+    return vMaterial == kCarGlassMaterial && vWindowId > 1u && vWindowId < kWindowStrip;
+}
+
+float streetVisibility() {
+    if (uLobbyWindow.x >= 0. || uLobbyWindow.y <= 0.) return 0.;
+    vec2 d=vWorldPos.xz-uLobbyBounds.xy, f=uLobbyWindow.zw;
+    vec2 at=abs(vec2(dot(d,vec2(f.y,-f.x)),dot(d,f)));
+    // Projecting bay windows extend by up to 75 cm.
+    return all(lessThanEqual(at,uLobbyBounds.zw+.76)) ? uLobbyWindow.y : 0.;
+}
+
 void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float roughness,
                   inout vec3 f0, inout float metallic, inout float occlusion, inout vec3 n, inout vec3 emissive) {
     // Mirror porchSpill's UV projection. The normal distance supplies the
@@ -15,7 +29,8 @@ void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float
         emissive = base * vec3(.44, .36, .29) * uDaylight.z;
         return;
     }
-    if (vWindowId != 0u && (vMaterial == kGlassMaterial || (vWindowId >> 31) != 0u) &&
+    bool windowGlass = vMaterial == kGlassMaterial || streetPane();
+    if (vWindowId != 0u && (windowGlass || (vWindowId >> 31) != 0u) &&
         vMaterial != kFenceMaterial && vMaterial != kSignMaterial && !leaf) {
                                                                                             
         vec3 dpdu, dpdv;
@@ -24,7 +39,7 @@ void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float
         vec2 uvFootprint = fwidth(vUv);
         vec3 ray = -view;
         vec3 dir = vec3(dot(ray, dpdu) / metres.x, dot(ray, dpdv) / metres.y, -dot(ray, geomN));
-        if (vMaterial == kGlassMaterial && (vWindowId >> 31) == 0u && (uDebugOff & 4u) == 0u) {
+        if (windowGlass && (vWindowId >> 31) == 0u && (uDebugOff & 4u) == 0u) {
                                                                                             
                                                                                               
                                                         
@@ -46,6 +61,12 @@ void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float
             float pixelSpan = max(uvFootprint.x, uvFootprint.y);
             emissive = windowLook(id, room, vec2(vUv.x - pane, vUv.y), metres, dir, span, vColor,
                                   pixelSpan, geomN, base, roughness, f0);
+            if (streetPane()) {
+                // Fade the simulated room as the actual furniture appears.
+                float amount=streetVisibility();
+                base=mix(base,vec3(.055,.078,.093),amount);
+                emissive *= 1.-amount;
+            }
             if ((vWindowId & kWindowStrip) != 0u)
                 emissive *= bayTransmission((id >> 20) & 255u, vUv.x, uvFootprint.x);
             if ((vWindowId & kWindowStrip) != 0u && (uDebugOff & 2u) == 0u)

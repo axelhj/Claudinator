@@ -40,7 +40,13 @@ inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, gl
         u.uOpenings[2*i].value = {glm::vec3(p.world(at)-origin),halfWidth};
         u.uOpenings[2*i+1].value = {normal,height,depth};
     };
-    if (p.use==gen::InteriorUse::Tower) u.uLobbyWindow={float(p.seed&0xffffffu),visibility};
+    // Towers have tagged lobby glass. Other buildings keep the original
+    // window IDs (room lights, shop signs, glass tint) and use local bounds.
+    const bool tower=p.use==gen::InteriorUse::Tower;
+    u.uLobbyWindow={tower ? float(p.seed&0xffffffu) : -1.f,visibility,p.front};
+    const auto mid=ground.bounds.centre();
+    const auto at=p.world({mid.x,ground.base,mid.y})-origin;
+    u.uLobbyBounds={float(at.x),float(at.z),ground.bounds.size()*.5f};
     const glm::vec2 right(p.front.y,-p.front.x);
     // Outside, only broken windows stay open. The entrance and roof close.
     if (detail>=0) {
