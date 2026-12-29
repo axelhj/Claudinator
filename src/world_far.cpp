@@ -140,7 +140,7 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
 }              
 
 std::optional<glm::vec3> farCropTint(const town::Plan& plan, glm::dvec2 p) {
-    if (!plan.farmland(p)) return std::nullopt;
+    if (plan.island().desert() || !plan.farmland(p)) return std::nullopt;
     const auto farm = plan.farmAt(p);
     const auto field = farm.fieldOf(p);
     const auto crop = town::cropOf(farm, field);
@@ -151,6 +151,13 @@ std::optional<glm::vec3> farCropTint(const town::Plan& plan, glm::dvec2 p) {
 }
 
 glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pitch) {
+    if (plan.island().desert()) {
+        forest=0.f;
+        auto tint=plan.island().desertTint(p);
+        // A single wet sample must not stain a kilometre-wide desert tile.
+        if (pitch>64.) tint.g*=float(64./pitch);
+        return tint;
+    }
     const auto site = gen::canopyAt(plan, p);
     forest = site.density;
     if (pitch > 64.0) {
@@ -197,6 +204,10 @@ int farTerrainQuads(const terrain::Island& land, const FarTile& t) {
         high = std::max(high, y);
     }
     const double relief = high - low;
+    // The lee face is only 70 m wide. Resolve it in the first distant
+    // ring, while preserving the cheap mesh offshore and on city flats.
+    if (land.desert() && t.level==0 && high>0. && low<920. && relief>6.)
+        return (relief>20. ? 4 : 2)*kFarQuads;
     if (t.level == 2) return high > 350. && relief > 350. ? 2 * kFarQuads : kFarQuads;
     // Keep broad upland plateaus cheap. Reserve the densest grid for
     // ranges that rise abruptly from low ground and tall distant peaks.
@@ -237,7 +248,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
         for (int i = 0; i <= kFarQuads; ++i) {
             const glm::dvec2 p = t.origin() + glm::dvec2(i, j) * step;
             float forest = 0.0f;
-            const glm::vec3 tint = plan.island().shore(p) > 0.0 ? farTint(plan, p, forest, step) : glm::vec3(1.0f);
+            const glm::vec3 tint = plan.island().desert() || plan.island().shore(p) > 0.0 ? farTint(plan, p, forest, step) : glm::vec3(1.0f);
             const double elevation = plan.island().ground(p);
             if (elevation < 2.5) forest = 0.0f;
             const float pave = elevation > 1.8 ? paving(p) : 0.0f;

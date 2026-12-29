@@ -62,7 +62,7 @@ inline void foundation(MeshBuilder& m, const Placement& p, const BuildingParams&
             if (b.min.y <= .001f)
                 slab({{b.min.x,b.min.z},{b.max.x,b.max.z}});
     };
-    if (simplified && !p.cottage && (p.type == BuildingType::Villa || p.type == BuildingType::Victorian ||
+    if (simplified && !p.cottage && !p.desert && (p.type == BuildingType::Villa || p.type == BuildingType::Victorian ||
                                     p.type == BuildingType::Warehouse || p.type == BuildingType::Flex)) {
         slab(p.footprint);
         return;
@@ -71,7 +71,7 @@ inline void foundation(MeshBuilder& m, const Placement& p, const BuildingParams&
         case BuildingType::Villa:
             slab(model.villa.box);
             support(villaBoxes(model.villa));
-            if (!p.cottage) supportPorch(m,model.villa,lod,bottom);
+            if (!p.cottage && !p.desert) supportPorch(m,model.villa,lod,bottom);
             break;
         case BuildingType::Victorian:
             slab(model.victorian.box.inset(-.05f));

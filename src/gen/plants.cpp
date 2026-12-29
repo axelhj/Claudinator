@@ -1,6 +1,7 @@
 #include "gen/plants.hpp"
 
 #include "gen/bush.hpp"
+#include "gen/cactus.hpp"
 #include "gen/props.hpp"
 #include "gen/car.hpp"
 #include "gen/plant_parts.hpp"
@@ -142,6 +143,7 @@ std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look, std::vector<Verte
     if (hasImpostor(m) && lod > 0) return billboard(m,lod,look);
     if (lod == 2) return {};
     if (isCar(m) || m==Model::FreightTrailer) return carMesh(m, lod);
+    if (cactus(m)) return cactusMesh(m,lod);
     if (m >= Model::Mailbox) return propMesh(m,lod);
     if (m == Model::Bench) {              
         std::vector<Vertex> out;

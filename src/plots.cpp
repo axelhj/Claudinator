@@ -29,6 +29,8 @@ constexpr Frontage kFrontage[4] = {{18.0, 34.0, 20.0, 34.0, 0.8f, 1.0, 4.0, 0.05
 constexpr Frontage kAvenue{18.,31.,23.,35.,.32f,.85,3.8,.04f};
 constexpr Frontage kOldTown{10.5,16.,13.,21.,.95f,.4,1.2,.015f};
 constexpr Frontage kSubdivision{15.5,23.,25.,34.,.57f,.8,2.4,.05f};
+// Include broad plots for walled courtyards among the narrow village houses.
+constexpr Frontage kDesertVillage{11.8, 26.5, 21., 34., .79f, .65, 2.4, .035f};
 constexpr Frontage kCottage{12.2, 19.5, 19., 31., .65f, 1., 4., .045f};
 constexpr Frontage kDense{11.0, 15.0, 22.0, 27.0, 0.75f, 1.0, 2.5, 0.04f};                         
 constexpr double kParkMin = 55.0, kParkMax = 90.0;                                
@@ -266,7 +268,8 @@ struct Builder {
             const bool cottage = hoods[std::size_t(hood)].village && zone == grid::Zone::Residential;
             const auto& nb = hoods[std::size_t(hood)];
             const bool subdivision = nb.suburb && nb.density>1.f && zone==grid::Zone::Residential;
-            const Frontage& f = nb.oldTown ? kOldTown : nb.avenue ? kAvenue : cottage ? kCottage : dense ? kDense : subdivision ? kSubdivision : kFrontage[std::size_t(zone)];
+            const Frontage& f = cottage && island.desert() ? kDesertVillage :
+                                nb.oldTown ? kOldTown : nb.avenue ? kAvenue : cottage ? kCottage : dense ? kDense : subdivision ? kSubdivision : kFrontage[std::size_t(zone)];
             if (r.chance(f.empty)) {
                 t += r.uniform(float(f.w0), float(f.w1)), touching = false;
                 continue;
@@ -276,7 +279,7 @@ struct Builder {
 
 
             auto seed = rng::hash(island.seed(),0x9108,ri,s>0.,n);
-            if (subdivision || nb.mediterranean) seed=rng::hash(seed,int(here.x),int(here.y));
+            if (subdivision || nb.mediterranean || island.desert()) seed=rng::hash(seed,int(here.x),int(here.y));
             Rng sites(rng::hash(seed,0xF107));
             const bool home=zone==grid::Zone::Residential;
             const bool centre=zone==grid::Zone::Downtown;

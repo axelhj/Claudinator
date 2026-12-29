@@ -378,3 +378,17 @@ TEST_CASE("vehicle shadows: cabin and trailer updates stay local to the near map
     poses.current[1].centre.z+=.03;
     CHECK(poses.moved(0,sample,maps[0]));
 }
+
+TEST_CASE("desert weather fronts mostly stay dry and preserve explicit overrides") {
+    using weather::Mode;
+    constexpr auto summer=gen::TreeSeason::Summer;
+    int storms=0;
+    for (int i=0;i<200;++i) {
+        const double t=210.*i+135.;
+        storms+=weather::forecast(summer,Mode::Auto,42,t,true).y>0.f;
+        for (auto mode:{Mode::Snow,Mode::Rain,Mode::Sunshine,Mode::Clear})
+            CHECK(weather::forecast(summer,mode,42,t,true)==weather::forecast(summer,mode,42,t));
+    }
+    CHECK(storms>0);
+    CHECK(storms<40);
+}

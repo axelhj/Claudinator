@@ -342,14 +342,21 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
             for (const std::uint32_t i : plan.plotsIn({cell.x + dx, cell.z + dz}))
                 if (plan.plots()[i].square) c.squares.push_back(plan.plots()[i]);
     c.bushes = lod < 2;                               
-    parkTrees(c);
-    avenueGroves(c);
-    gardens(c);
+    const bool arid=plan.island().desert();
+    if (!arid) {
+        parkTrees(c);
+        avenueGroves(c);
+        gardens(c);
+    }
     streetTrees(c, roads, lod);
     const auto nearby=buildingsAround(plan,cell);
-    if(c.bushes) verges(c,roads);
+    if(c.bushes && !arid) verges(c,roads);
+    if (arid) for (auto& t:c.out) if (hasImpostor(t.model) && (t.model<Model::PalmA || t.model>Model::PalmC)) {
+        t.model=Model(int(Model::PalmA)+int(t.model)%3);
+        t.scale=std::min(t.scale,1.35f);
+    }
     prunePlants(c.out,nearby);
-    lotTrees(c.out, plan, cell);
+    if (!arid) lotTrees(c.out, plan, cell);
     const Driveways access(plan,cell,nearby);
     access.clear(c.out);
     const Banks banks(plan,cell,roads);
@@ -379,7 +386,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
             return t.model <= Model::PalmettoB && (onTrail(park, p, 2.45) || park->onPitch(p, 6.));
         });
     }
-    if (lod < 2) {
+    if (!arid && lod < 2) {
         std::vector<CropField> planted;
         addCropPlants(c.out, plan, cell, c.roads, lod == 0 ? &planted : nullptr);
         if (lod == 0) addGrass(c.out, plan, cell, c.roads, nearby, &planted);

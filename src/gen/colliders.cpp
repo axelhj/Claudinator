@@ -91,11 +91,14 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
     if (p.type == BuildingType::Victorian) f = params.victorian.box;
     if (p.type == BuildingType::Civic) f = params.civic.box;
     if (p.type == BuildingType::Villa) f = params.villa.box;
-    std::vector<Vertex> v;
-    MeshBuilder m(v);
-    generateBuilding(m, params, 2);
     float top = 3.0f;
-    for (const Vertex& x : v) top = std::max(top, x.pos.y);
+    if (p.desert) top = facadeHeight(params.villa.facade);
+    else {
+        std::vector<Vertex> v;
+        MeshBuilder m(v);
+        generateBuilding(m, params, 2);
+        for (const Vertex& x : v) top = std::max(top, x.pos.y);
+    }
 
     const float footing = p.footing - p.base;                                                 
     std::vector<ColliderBox> out{placeBox(p, {f.min.x, footing, f.min.y}, {f.max.x, top, f.max.y})};
@@ -109,7 +112,10 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
         for (const LocalBox& b : carportBoxes(params.shed)) out.push_back(placeBox(p, b.min, b.max));
     }
     if (p.type == BuildingType::Villa)
-        for (const LocalBox& b : villaBoxes(params.villa)) out.push_back(placeBox(p, {b.min.x, footing, b.min.z}, b.max));
+        for (auto b : villaBoxes(params.villa)) {
+            if (b.min.y<=0.f) b.min.y=footing;
+            out.push_back(placeBox(p,b.min,b.max));
+        }
     if (p.type == BuildingType::Civic)
         for (LocalBox b : civicBoxes(params.civic)) {
             if (b.min.y <= 0.0f) b.min.y = footing;
@@ -123,6 +129,7 @@ bool plantPost(Model m, float& radius, float& height) {
     else if (m == Model::GrandHardwood || m == Model::GrandPine) radius = .72f, height = 7.f;
     else if (m >= Model::PalmA && m <= Model::PalmC) radius = 0.2f, height = 4.0f;
     else if (m >= Model::BushA && m <= Model::AzaleaB) radius = 0.55f, height = 0.9f;
+    else if (m == Model::Cactus) radius=.20f, height=3.54f;
     else if (m == Model::Hydrant || m == Model::Mailbox) radius = .16f, height = 1.15f;
     else if (m == Model::Cabinet || m == Model::Bin) radius = .38f, height = 1.25f;
     else if (m == Model::Lantern) radius=.10f, height=4.76f;

@@ -1,4 +1,5 @@
 #include "gen/cell.hpp"
+#include "desert_village.hpp"
 #include "gen/facade.hpp"
 #include "gen/windows.hpp"
 #include "mesh_checks.hpp"

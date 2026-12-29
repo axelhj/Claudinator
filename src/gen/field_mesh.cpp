@@ -71,6 +71,7 @@ bool nearTrack(const std::vector<town::Track>& tracks, const std::vector<P2>& po
 }              
 
 void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::function<void(const CropField&)>& fn) {
+    if (plan.island().desert()) return;
     const P2 o = grid::cellOrigin(cell), mx = o + grid::kCellSize;
 
 
@@ -186,6 +187,7 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
 }
 
 void markFieldBackdrop(std::vector<Vertex>& ground, const town::Plan& plan, grid::CellCoord cell) {
+    if (plan.island().desert()) return;
 
     constexpr double pitch = world::kFarTile[0] / world::kFarQuads;
     constexpr int quads = int(grid::kCellSize / pitch), side = quads + 1;

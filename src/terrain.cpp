@@ -360,8 +360,7 @@ std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre, 
         x = std::clamp(x, 0, size - 1), y = std::clamp(y, 0, size - 1);
         return samples[row(y) + x].height;
     };
-    constexpr std::array<glm::dvec3, kLandscapes> kLand{
-        {{0.60, 0.70, 0.38}, {0.36, 0.55, 0.28}, {0.52, 0.45, 0.38}}};
+    constexpr std::array<glm::dvec3, kLandscapes> kLand{{{0.60, 0.70, 0.38}, {0.36, 0.55, 0.28}, {0.52, 0.45, 0.38}}};
     const glm::dvec3 light = glm::normalize(glm::dvec3(-1.0, 1.5, -1.0));
     std::vector<std::uint8_t> rgb(std::size_t(size) * size * 3);
     for (int y = 0; y < size; ++y) {
@@ -380,7 +379,8 @@ std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre, 
                 const double slope = std::sqrt(gx * gx + gz * gz);
                 if (slope > 0.5) c = glm::dvec3(0.42, 0.40, 0.38);
                 else if (s.height < 2.5) c = glm::dvec3(0.88, 0.82, 0.62);
-                if (s.height > 175.) c = outer::mapElevation(c,s.height);
+                if (island.desert()) c=desert::mapTint(s.height,slope);
+                else if (s.height > 175.) c = outer::mapElevation(c,s.height);
                 const glm::dvec3 n = glm::normalize(glm::dvec3(-3.0 * gx, 1.0, -3.0 * gz));
                 c *= 0.45 + 0.75 * std::max(0.0, glm::dot(n, light));
                 const auto band = [texel](double v) { return std::floor(v / (texel > 1000. ? 250. : 50.)); };

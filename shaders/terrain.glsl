@@ -106,6 +106,8 @@ TerrainSurface pavedSlab(vec2 world, vec2 uv, mat3 frame) {
     return slab;
 }
 
+#include "desert.glsl"
+
 TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int farLayer) {
     bool farTile = farLayer > 0;
     float fineSlope = farTile ? 0.0 : ground.x;
@@ -115,6 +117,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     if (!farTile && paved >= 0.71 && pos.y < 980.0)
         return pavedSlab(world, pos.xz / kMaterialTile, cotangentFrame(geomN, pos, pos.xz));
     float noiseSpan = max(length(dFdx(world)), length(dFdy(world)));
+    if (tint.b<=.001 && tint.r>.95) return desertSurface(pos,geomN,world,noiseSpan,paved,tint.g);
     float heightSpan = max(abs(dFdx(pos.y)), abs(dFdy(pos.y)));
     if (((uDebugOff>>8u)&15u)==4u) {
         vec3 facet = normalize(cross(dFdx(pos),dFdy(pos)));

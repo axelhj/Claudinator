@@ -9,7 +9,7 @@
 
 namespace town {
 
-inline constexpr unsigned kRegionCount = 7, kMetroRegion = 1;
+inline constexpr unsigned kRegionCount = 8, kMetroRegion = 1, kDesertRegion = 7;
 
 struct RegionFrame {
     unsigned id = 0;
@@ -21,6 +21,7 @@ struct RegionFrame {
     int population = 0;                                                                    
 
     bool home() const { return id == 0; }
+    bool desert() const { return id == kDesertRegion; }
     grid::Bounds coreBounds() const {
         if (home()) return {};
         return {glm::max(bounds.halfCells / grid::kTravelScale, glm::ivec2(grid::kWorldCells / 2))};

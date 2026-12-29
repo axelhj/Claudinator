@@ -20,7 +20,7 @@ constexpr Mode nextMode(Mode mode) {
 
 // A front first covers the sun, then brings showers. Timings are attached to
 // world time so waiting through the night and changing regions stay coherent.
-inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed, double seconds) {
+inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed, double seconds, bool desert=false) {
     const bool winter = season == gen::TreeSeason::Winter;
     const bool autumn = season == gen::TreeSeason::Autumn;
     const bool spring = season == gen::TreeSeason::Spring;
@@ -33,6 +33,9 @@ inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed,
 
     const double t = seconds + (winter ? 80. : autumn ? 55. : spring ? 20. : 0.);
     const auto front = std::int64_t(std::floor(t / 210.));
+    // Most fronts pass over the dry interior without breaking. Keep the
+    // ordinary cloud and rain envelopes for the occasional passing shower.
+    if (desert && rng::hash(seed,front,0xA81D)%12!=0) return sky;
     const auto along = float(t - double(front) * 210.);
     Rng rng(rng::hash(seed, front, 0x5C0D));
     const float start = rng.uniform(110.f, 122.f);

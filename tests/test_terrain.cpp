@@ -2,6 +2,8 @@
 #include "rng.hpp"
 #include "sea.hpp"
 #include "terrain.hpp"
+#include "gen/vegetation.hpp"
+#include "shared_plan.hpp"
 #include "terrain_relief.hpp"
 
 #include <doctest.h>
@@ -317,4 +319,70 @@ TEST_CASE("exposed massif beds have local relief without steps at the lips of ri
     }
     CHECK(broken>150);
     CHECK(gentle>100);
+}
+
+TEST_CASE("desert dunes form a gentle windward slope with a steeper slip face and fade at pads") {
+    const auto face=terrain::desert::slipFace;
+    CHECK(face(0.)==0.);
+    CHECK(face(.73)==doctest::Approx(1.));
+    CHECK(face(-.1)==doctest::Approx(face(.9)));
+    CHECK(face(.73)-face(.87)>face(.73)-face(.59));
+    const auto relief=terrain::desert::relief;
+    double crest=0.;
+    for (int i=0;i<2048;++i) {
+        const glm::dvec2 p(3.1*i,2.9*i);
+        const double lift=relief(42,p,1200.,52.,1.);
+        crest=std::max(lift,crest);
+        CHECK(lift>=0.);
+        CHECK(relief(42,p,1200.,52.,0.)==0.);
+        CHECK(relief(42,p,0.,52.,1.)==0.);
+        CHECK(relief(42,p,1200.,52.,.5)==lift*.5);
+    }
+    CHECK(crest>15.);
+}
+
+TEST_CASE("desert cacti retain their silhouettes and fluted stems through both shrub detail levels") {
+    for (auto species:{gen::Model::Cactus,gen::Model::BarrelCactus}) {
+        const auto near=gen::plantMesh(species,0),far=gen::plantMesh(species,1);
+        CHECK(gen::shrub(species));
+        CHECK_FALSE(gen::smallProp(species));
+        CHECK(far.size()<near.size());
+        for (const auto* mesh:{&near,&far}) {
+            float top=0,base=0,reach=0;
+            for (const auto& v:*mesh) {
+                top=std::max(top,v.pos.y);
+                base=std::min(base,v.pos.y);
+                reach=std::max(reach,glm::length(glm::vec2(v.pos.x,v.pos.z)));
+                CHECK(glm::length(v.normal)==doctest::Approx(1.f));
+            }
+            CHECK(top>(species==gen::Model::Cactus ? 3.5f : .7f));
+            CHECK(base<0.f);
+            CHECK(reach>.5f);
+        }
+    }
+}
+
+TEST_CASE("desert spring-fed oases are clear of roads, swimmable and ringed by palms" * doctest::test_suite("full")) {
+    const auto& plan=planOf(town::catalogue(42)[town::kDesertRegion]);
+    const auto& land=plan.island();
+    REQUIRE(land.desert());
+    REQUIRE(land.ponds().all().size()>45);
+    int deep=0,palms=0;
+    for (const auto& lake:land.ponds().all()) {
+        CHECK(land.lakeDepth(lake.centre)==doctest::Approx(lake.depth));
+        CHECK(land.desertTint(lake.centre).g==1.f);
+        CHECK(land.desertTint(lake.edge({1.,0.})+lake.axis*54.).g==0.f);
+        CHECK_FALSE(plan.onAirfield(lake.centre,lake.reach()));
+        deep+=lake.depth>=1.8;
+    }
+    const auto& lake=land.ponds().all().front();
+    const auto at=grid::cellAt(lake.centre.x,lake.centre.y);
+    for (int z=-1;z<=1;++z) for (int x=-1;x<=1;++x) {
+        const auto plants=gen::plantCell(plan,{at.x+x,at.z+z},1);
+        for (const auto& g:plants.groups)
+            if (g.model>=gen::Model::PalmA && g.model<=gen::Model::PalmC) palms+=g.count;
+    }
+    MESSAGE(land.ponds().all().size()," oases, ",deep," deep pools, ",palms," palms at the first pool");
+    CHECK(deep>40);
+    CHECK(palms>=5);
 }

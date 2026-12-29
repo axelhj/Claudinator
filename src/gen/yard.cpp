@@ -141,7 +141,7 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
         if (plot.zone != grid::Zone::Residential && plot.zone != grid::Zone::Industrial) continue;
         if (plan.island().ground(plot.centre) < kMinPadGround) continue;
         const auto b = std::find_if(buildings.begin(), buildings.end(), [&](const Placement& p){return p.plot==ref.index;});
-        if (b != buildings.end() && b->fuel) continue;
+        if (b != buildings.end() && (b->fuel || b->desert)) continue;
         float gateX = 0;
         if (b != buildings.end() && b->walk.width > 0) {
             const auto delta = b->centre + b->walk.at(1.f) - glm::vec2(plot.centre-grid::cellOrigin(cell));

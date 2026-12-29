@@ -15,6 +15,7 @@
 #pragma once
 
 #include "terrain_cut.hpp"
+#include "terrain_desert.hpp"
 #include "terrain_massif.hpp"
 #include "terrain_relief.hpp"
 #include "terrain_islets.hpp"
@@ -72,14 +73,25 @@ class Island {
 public:
     explicit Island(std::uint64_t seed, grid::Bounds bounds = {}, double mainlandRadius = kMainlandRadius, bool variedPlains = true);
 
+    void setDesert() { desert_=true; }
+    bool desert() const { return desert_; }
     const IsletGroup& islets() const { return islets_; }
     void setIslets(IsletGroup islets) { islets_=std::move(islets); }
     Sample sample(glm::dvec2 xz) const {
         auto base=sampleBase(xz);
         if (islets_.near(xz)) islets_.shape(xz,base);
+        if (desert_ && base.height>0.)
+            base.height+=desert::relief(seed_,xz,base.shore,base.height,reliefMask_.weight(xz));
         return base;
     }
     double height(glm::dvec2 xz) const { return sample(xz).height; }
+    // A zero blue channel on desert ground identifies the biome for both
+    // terrain passes. Green carries moisture across the exact oasis rim.
+    glm::vec3 desertTint(glm::dvec2 p) const {
+        const auto* lake=ponds().at(p,42.);
+        const auto damp=lake ? 1.-glm::smoothstep(3.,42.,lake->bank(p)) : 0.;
+        return {1.f,float(damp),0.f};
+    }
     double shore(glm::dvec2 xz) const;
     double homeShore(glm::dvec2 xz) const;                            
     double mainShore(glm::dvec2 xz) const;                       
@@ -181,6 +193,7 @@ private:
     double outerShore(glm::dvec2 at) const;
     std::uint64_t seed_;
     GroundProfile groundProfile_ = nullptr;
+    bool desert_=false;
     bool connectedWorld_ = false, variedPlains_;
     double mainlandRadius_;
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};

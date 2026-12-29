@@ -1,6 +1,7 @@
 #include "gen/trails.hpp"
 #include "gen/park_trees.hpp"
 #include "gen/forest.hpp"
+#include "gen/desert_plants.hpp"
 #include "gen/meadow.hpp"
 #include "gen/scrub.hpp"
 #include "gen/grass_style.hpp"
@@ -74,6 +75,7 @@ glm::vec3 regionalTint(const town::Plan& plan, glm::dvec2 p) {
 }
 
 static ForestCover forestAt(const town::Plan& plan, glm::dvec2 p) {
+    if (plan.island().desert()) return {};
     const auto district = plan.metro().district(p);
     const auto* garden = plan.metroPark(town::layoutAt(p));
     if (garden && garden->onPitch(p, 7.)) return {};
@@ -175,6 +177,11 @@ float canopyCoverage(const town::Plan& plan, glm::dvec2 p) {
 
 void tintGroundCover(std::vector<Vertex>& vertices, const town::Plan& plan, grid::CellCoord cell) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
+    if (plan.island().desert()) {
+        for (auto& v:vertices) if (v.material==std::uint32_t(Material::Ground))
+            v.color=plan.island().desertTint(origin+glm::dvec2(v.pos.x,v.pos.z));
+        return;
+    }
     bool heath = false;
     for (const glm::dvec2 f : {glm::dvec2(0.0), glm::dvec2(1.0, 0.0), glm::dvec2(0.0, 1.0), glm::dvec2(1.0), glm::dvec2(0.5)})
         heath = heath || plan.land(origin + f * grid::kCellSize).cultivation < 1.0;
@@ -270,6 +277,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
         return true;
     };
 
+    if (plan.island().desert()) return desertPlants(out,plan,cell,lod,clear);
     if (lod < 2) addScrub(out, plan, cell, park, clear);
     Stands stands;
     const int n = int(grid::kCellSize / kForestPitch);

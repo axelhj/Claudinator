@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gen/building.hpp"
-#include "metro.hpp"
+#include "plan.hpp"
 
 #include <algorithm>
 #include <array>
@@ -36,6 +36,19 @@ inline Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     const float w = std::min(size.x, std::max(minimum, size.x * fw));
     const float d = std::min(std::max(minimum, size.y * fd), size.y - set);
     return {{-w * 0.5f, plot.max.y - set - d}, {w * 0.5f, plot.max.y - set}};
+}
+
+// The high-rise business districts and industrial parks stay modern.
+// Small settlements retain a few contemporary offices and workshops.
+inline bool desertResidence(const town::Plan& plan,const town::PlotRef& ref) {
+    const auto& plot=*ref.plot;
+    const auto district=plan.metro().district(plot.centre);
+    using D=town::District;
+    if (!ref.hood->village &&
+        (district==D::Downtown || district==D::Midtown || district==D::InnerResidential ||
+         district==D::Commercial || plot.zone==grid::Zone::Industrial ||
+         (ref.hood->town==0 && plot.zone!=grid::Zone::Residential))) return false;
+    return plot.zone==grid::Zone::Residential || plot.civic || rng::hash(plot.seed,0xC457)%16!=0;
 }
 
 struct Mix {

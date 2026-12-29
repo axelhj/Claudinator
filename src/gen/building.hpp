@@ -196,7 +196,9 @@ struct VillaParams {
     int garageSide = 1;                                                        
     bool chimney = false;
     std::uint64_t seed = 0;
-    bool cottage = false;
+    bool cottage = false, desert = false;
+    Footprint courtyard;
+    bool fortified() const { return courtyard.max.x > courtyard.min.x; }
 };
 VillaParams randomVilla(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void generateVilla(MeshBuilder& m, const VillaParams& p, int lod);

@@ -52,6 +52,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         for (int y = lo.y; y < hi.y; ++y) for (int x = lo.x; x < hi.x; ++x) {
             const auto bank = pond.bank(mapWorld({x + .5, y + .5}, size));
             if (bank < 0.) blend(x, y, {.19,.53,.69}, 1.);
+            else if (plan.island().desert() && bank<40.) blend(x,y,{.38,.49,.21},1.-glm::smoothstep(8.,40.,bank));
         }
     }
     const auto paintPlot = [&](const Plot& p) {

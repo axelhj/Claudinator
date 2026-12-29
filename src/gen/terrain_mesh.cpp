@@ -48,6 +48,8 @@ static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int l
             return pondLod==0 ? 64 : 32;
     }
 
+    if (island.desert() && island.reliefWeight(mid)>0. && island.shore(mid)>0.)
+        return 64 >> std::clamp(lod,0,2);
     // Keep pitch changes to a factor of two on steep ground. The outer
     // cell then matches the 16 m massif mesh instead of coarsening on approach.
     if (lod >= 0 && lod <= 2) {

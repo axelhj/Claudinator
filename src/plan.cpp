@@ -1,4 +1,5 @@
 #include "plan.hpp"
+#include "continental_links.hpp"
 #include "parking_sites.hpp"
 #include "backcountry_bases.hpp"
 #include "beach_villages.hpp"
@@ -10,91 +11,20 @@
 #include "outposts.hpp"
 #include "mountain_roads.hpp"
 #include "woodland_streams.hpp"
+#include "desert_oases.hpp"
 #include "road_finalize.hpp"
 #include "rng.hpp"
 #include <algorithm>
 #include <array>
 #include <future>
 namespace town {
-namespace {
-void addContinentalRoads(RoadNet& net, const terrain::Island& land, const std::vector<Airfield>& fields, const Railway& rail) {
-    std::vector<glm::dvec2> junctions, remote;
-    for (const Road& road : net.roads)
-        if (road.hood < 0 && road.kind == RoadKind::Arterial && !road.pts.empty() && glm::length(road.pts.front()) < 80000.0)
-            junctions.push_back(road.pts.front());
-    const auto append = [&](std::vector<glm::dvec2> path, bool highway = false) {
-        RoadNet::Box bounds{path.front(), path.front()};
-        for (const auto p : path) bounds.lo = glm::min(bounds.lo, p), bounds.hi = glm::max(bounds.hi, p);
-        net.lo = glm::min(net.lo, bounds.lo), net.hi = glm::max(net.hi, bounds.hi);
-        net.bounds.push_back(bounds);
-        net.roads.push_back({highway ? RoadKind::Highway : RoadKind::Arterial,
-                             highway ? kHighwayWidth : kCountryWidth, 0.0, -1, false, std::move(path)});
-        net.roads.back().town = -1;
-        net.roads.back().continental = true;
-    };
-    for (const Airfield& a : fields) {
-        if (a.town >= 0) continue;
-        const auto outside = a.accessEnd();
-        remote.push_back(outside);
-        append({outside, a.at(kGateU, a.apronTo() + 180.0), a.at(kGateU, a.apronTo() + 40.0), a.gate()});
-    }
-    std::stable_sort(remote.begin(), remote.end(), [](glm::dvec2 a, glm::dvec2 b) { return glm::length(a) < glm::length(b); });
-    for (const glm::dvec2 a : remote) {
-        auto near = junctions;
-        std::stable_sort(near.begin(), near.end(), [&](glm::dvec2 b, glm::dvec2 c) { return glm::distance(a, b) < glm::distance(a, c); });
-        bool joined = false;
-        for (std::size_t j = 0; j < std::min(std::size_t(8), near.size()) && !joined; ++j) {
-            const glm::dvec2 b = near[j], d = b - a;
-            const double length = glm::length(d);
-            if (length < 800.0 || length > 95000.0) continue;
-            const glm::dvec2 side(-d.y / length, d.x / length);
-            const int count = int(std::ceil(length / 340.0));
-            for (double bend : {0.045, -0.07, 0.13, -0.13, 0.0}) {
-                std::vector<glm::dvec2> path{a};
-                double previous = land.ground(a);
-                for (int i = 1; i <= count; ++i) {
-                    const double t = double(i) / count;
-                    const auto p = a + d * t + side * (length * bend * 4.0 * t * (1.0 - t));
-                    const double h = land.ground(p);
-                    if (land.shore(p) < 70.0 || std::abs(h - previous) > 0.09 * length / count) break;
-                    const auto mid = (path.back() + p) * 0.5;
-                    const double reach = glm::distance(path.back(), p) * 0.5 + 16.0;
-                    if (rail.distance(mid, reach) < reach || std::any_of(fields.begin(), fields.end(),
-                        [&](const Airfield& f) { return f.covers(mid, reach); })) break;
-                    path.push_back(p);
-                    previous = h;
-                }
-                if (path.size() != std::size_t(count + 1)) continue;
-                bool crossing = false;
-                for (std::size_t k = 1; k < path.size() && !crossing; ++k) {
-                    const auto p = path[k - 1], q = path[k], lo = glm::min(p, q), hi = glm::max(p, q);
-                    for (std::size_t j = 0; j < net.roads.size() && !crossing; ++j) {
-                        const auto& box = net.bounds[j];
-                        if (glm::any(glm::greaterThan(box.lo, hi)) || glm::any(glm::lessThan(box.hi, lo))) continue;
-                        const auto& pts = net.roads[j].pts;
-                        for (std::size_t n = 1; n < pts.size() && !crossing; ++n) {
-                            const auto hit = segmentCross(p, q, pts[n - 1], pts[n]);
-                            crossing = hit && hit->x > 1e-6 && hit->x < 1.0 - 1e-6 &&
-                                       hit->y > 1e-6 && hit->y < 1.0 - 1e-6;
-                        }
-                    }
-                }
-                if (crossing) continue;
-                append(std::move(path), true);
-                joined = true;
-                break;
-            }
-        }
-        junctions.push_back(a);
-    }
-}
-}
 Plan::Plan(std::uint64_t seed) : Plan(RegionFrame{.worldSeed = seed, .terrainSeed = seed}) {}
 Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     : cityPlan_(std::move(cityPlan)), frame_(frame),
       island_([&] {
           terrain::Island land(frame.terrainSeed, frame.coreBounds(),
                                frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius, frame.home());
+          if (frame.desert()) { land.setDesert(); return land; }
           if (frame.home()) land.placeMassif();
           auto basin = land;
           if (frame.home()) basin.extendMainland();
@@ -106,7 +36,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
       hoods_(placeNeighbourhoods(island_)),
       towns_(placeTowns(island_, hoods_, frame.population)),
       airfields_(placeAirfields(island_, hoods_, towns_, frame.home())),
-      metro_(frame.home() ? MetroLayout{} : buildMetros(island_, towns_, frame.bounds, airfields_)),
+      metro_(frame.home() || frame.desert() ? MetroLayout{} : buildMetros(island_, towns_, frame.bounds, airfields_)),
       harbours_(placeHarbours(island_, frame.bounds, hoods_, airfields_, towns_, metro_)),
       roads_(buildRoads(island_, hoods_, towns_, airfields_, &harbours_)) {
     addRiverBridges(roads_, island_);
@@ -119,17 +49,18 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
             if (nearRail(p.corner(k), 8.0) || waterReserved(p.corner(k), 14.0)) return true;
         return nearRail(p.centre, 8.0) || onHarbour(p.centre, 20.0) || waterReserved(p.centre, 14.0);
     });
-    if (frame.home()) island_.extendMainland();
-    const auto outerFields = placeContinentalAirfields(island_, frame.bounds, !frame.home());
+    const bool continental=frame.home() || frame.desert();
+    if (continental) island_.extendMainland();
+    const auto outerFields = placeContinentalAirfields(island_, frame.bounds, !continental);
     airfields_.insert(airfields_.end(), outerFields.begin(), outerFields.end());
     addContinentalRoads(roads_, island_, airfields_, rail_);
-    if (frame.home()) {
+    if (continental) {
         metro_ = connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 650000, island_.mainCentre());
         const auto inlandEdge = island_.mainCentre() - island_.beachDir() * 312000.0;
         metro_.append(connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 1250000, inlandEdge));
     }
     const int firstOuterHood = int(hoods_.size());
-    if (frame.home()) {
+    if (continental) {
         nodeCrossings(roads_);
         joinContinentalRoads(*this, roads_);
         addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_, this);
@@ -140,11 +71,11 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     addAirportVillages(*this, roads_, hoods_, towns_);
     addRiverVillages(*this, roads_, hoods_, towns_);
     addBeachVillages(*this, roads_, hoods_, towns_);
-    if (frame.home()) connectRemoteCities(*this, roads_);
+    if (continental) connectRemoteCities(*this, roads_);
     villageAccess(*this,roads_);
     addCargoHarbours(*this,island_,roads_,harbours_);
     nodeCrossings(roads_);
-    if (frame.home()) { settleDeadEnds(roads_); nodeCrossings(roads_); }
+    if (continental) { settleDeadEnds(roads_); nodeCrossings(roads_); }
     if (frame.home()) archipelago::add(*this,island_,roads_,hoods_,towns_,plots_,harbours_);
     addBackcountryBases(*this,island_,roads_,airfields_);
     finalizeRoads(roads_, island_, towns_.size(), true);
@@ -201,7 +132,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     for (auto& plot : plots_)
         if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
     stops_=serviceSites(*this);
-    streams::survey(*this,island_);
+    if (frame.desert()) desert::survey(*this,island_); else streams::survey(*this,island_);
     if (frame.home()) archipelago::scatter(*this,island_);
     outposts_=remoteBarracks(*this);
     planShowrooms();

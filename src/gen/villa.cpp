@@ -5,6 +5,7 @@
 #include "gen/building.hpp"
 #include "gen/facility.hpp"
 #include "gen/cottage.hpp"
+#include "gen/desert_architecture.hpp"
 #include "gen/stone_house.hpp"
 
 #include <algorithm>
@@ -104,6 +105,7 @@ LocalBox placed(const VillaParams& p, glm::vec3 lo, glm::vec3 hi) {
 
 BuildingParams Placement::model() const {
     if (facility != Facility::None) return facilityModel(*this);
+    if (desert) return gen::desert::house(*this);
     if (stone != StoneHouse::None) return gen::stone::house(*this);
     if (!cottage) return randomBuilding(type, seed, lot, 0, mediterranean, avenue);
     BuildingParams b;
@@ -209,6 +211,7 @@ VillaParams randomVilla(Rng& r, Footprint lot, int front, std::uint64_t seed) {
 }
 
 void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
+    if (p.desert) return desert::draw(m,p,lod);
     const std::size_t first = m.size();
     const Size s = houseSize(p);
     const FacadeSpec& f = p.facade;
@@ -348,6 +351,7 @@ Footprint villaFootprint(const VillaParams& p) {
 }
 
 std::vector<LocalBox> villaBoxes(const VillaParams& p) {
+    if (p.desert) return desert::boxes(p);
     if (p.cottage) return cottageBoxes(p);
     if (p.garageWidth <= 0.0f) return {};
     const Garage g = garageOf(p);

@@ -1,6 +1,7 @@
 #include "gen/ruins.hpp"
 #include "gen/car.hpp"
 #include "gen/ruin_house.hpp"
+#include "gen/desert_architecture.hpp"
 
 #include "mesh.hpp"
 
@@ -133,6 +134,18 @@ struct Heap {
 void remnants(const ruins::Site& s) {
     if (glm::any(glm::lessThan(s.house.main.size(),glm::vec2(1.f)))) return;
     ruins::foundation(s);
+    // The curtain wall and watchtowers stand on their own foundations.
+    // Losing the house roof removes the windcatcher but leaves the gate open.
+    if (s.p.desert && s.first()) {
+        const auto v=s.p.model().villa;
+        if (v.fortified()) {
+            if (s.mesh) desert::courtyard(*s.mesh,v,s.lod,true);
+            if (s.colliders) desert::pieces(v,[&](desert::Part part,LocalBox b) {
+                if (part==desert::Part::Vent || part==desert::Part::Parapet) return;
+                s.solid((b.max+b.min)*.5f,(b.max-b.min)*.5f);
+            });
+        }
+    }
     Heap debris(s);
     debris.core();
     const auto walls=footprintWalls(s.house.main.min,s.house.main.max,0);

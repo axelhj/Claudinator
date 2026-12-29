@@ -10,10 +10,10 @@ namespace town {
 RegionCatalogue catalogue(std::uint64_t seed) {
     RegionCatalogue out{};
     out[0] = {.worldSeed = seed, .terrainSeed = seed};
-    constexpr double turn = 2.0 * std::numbers::pi / double(kRegionCount - 1);
+    constexpr double turn = 2.0 * std::numbers::pi / double(kDesertRegion - 1);
     Rng orientation(rng::hash(seed, 0x7E610A));
     const double heading = orientation.uniform(0.0f, 6.2831853f);
-    for (unsigned i = 1; i < out.size(); ++i) {
+    for (unsigned i = 1; i < kDesertRegion; ++i) {
         Rng r(rng::hash(seed, 0x7E610B, i));
         const double a = heading + turn * double(i - 1) + r.uniform(-0.15f, 0.15f);
         const double distance = double(r.uniform(9000000.0f, 11400000.0f)) * grid::kTravelScale;
@@ -22,6 +22,10 @@ RegionCatalogue catalogue(std::uint64_t seed) {
                   distance * glm::dvec2(std::cos(a), std::sin(a)), {{halfX * grid::kTravelScale, halfZ * grid::kTravelScale}},
                   i == kMetroRegion ? 650000 : r.range(18, 60) * 10000};
     }
+    // Extend the chart beyond the first island without moving existing regions.
+    const auto direction=glm::normalize(out[1].origin);
+    out[kDesertRegion]={kDesertRegion,seed,rng::hash(seed,0x7E610C,kDesertRegion),
+                        out[1].origin+direction*94000000.,{{12600,9700}},1650000};
     return out;
 }
 

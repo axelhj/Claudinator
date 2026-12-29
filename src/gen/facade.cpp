@@ -197,7 +197,7 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
             else addWindowModule(m, f, cell, spec, wallS, id, modLod);
             if (s.frenchBalconies && floor>0 && (front || face==2))
                 juliet(m,f,openingIn(cell,spec),rng::hash(s.seed,face,floor,i,0x68A),lod);
-            else if (tended && s.floors<=3 && (front || face==2) &&
+            else if (s.windowGardens && tended && s.floors<=3 && (front || face==2) &&
                      spec.kind != WindowKind::Ribbon && spec.kind != WindowKind::CurtainWall &&
                      spec.kind != WindowKind::Storefront)
                 windowGarden(m,f,cell,spec,rng::hash(s.seed,face,floor,i,0xB100),lod);

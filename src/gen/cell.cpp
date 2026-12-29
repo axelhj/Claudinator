@@ -12,7 +12,7 @@
 #include "gen/foundation.hpp"
 #include "gen/distant_building.hpp"
 #include "gen/lake_surface.hpp"
-#include "gen/plant_parts.hpp"
+#include "gen/river_stones.hpp"
 #include "gen/river_surface.hpp"
 #include "gen/harbour.hpp"
 #include "gen/parking_lots.hpp"
@@ -61,35 +61,6 @@ bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p, floa
     p.footing = lo - 0.5f;
     return fitEntrance(island, origin, p, std::max(p.lot.max.y, plotFront));
 }
-void addRiverStones(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell) {
-    const auto& land = plan.island();
-    const auto& water = land.watershed();
-    const auto origin = grid::cellOrigin(cell);
-    const auto nearby = water.reachesNear(origin + grid::kCellSize * 0.5);
-    if (nearby.empty()) return;
-    const auto roads = plan.roadsNear(cell, 20.0);
-    for (const auto i : nearby) {
-        const auto& reach = water.reaches()[i];
-        if (reach.kind == terrain::Watercourse::Wetland) continue;
-        Rng rng(rng::hash(reach.id, 0x570E));
-        const double t = rng.uniform(0.13f, 0.87f);
-        const double sign = rng.chance(0.5f) ? -1.0 : 1.0;
-        const auto bank = glm::mix(reach.from.position, reach.to.position, t) + sign * water.bankOffset(i, t) * 1.05;
-        if (grid::cellAt(bank.x, bank.y) != cell || plan.nearRail(bank, 10.0)) continue;
-        const auto height = land.ground(bank);
-        const auto hit = water.sample(bank);
-        if (!hit || hit->signedBankDistance < 0.0 || height < hit->surface - 0.15 || height > hit->surface + 0.75) continue;
-        if (std::any_of(roads.roads.begin(), roads.roads.end(), [&](const auto& road) {
-            return !town::footprintClearOfRoad(bank, {1, 0}, glm::dvec2(6.0), *road.road);
-        })) continue;
-        const auto p = bank - origin;
-        const glm::vec3 centre(float(p.x), float(height) - 0.04f, float(p.y));
-        const float radius = rng.uniform(0.17f, 0.68f);
-        const float tone = rng.uniform(0.62f, 0.93f);
-        plant::blob(out, centre, radius * glm::vec3(1.0f, 0.55f, 0.85f), 0, 0.24f, rng, centre,
-                    {Material::Rock, tone * glm::vec3(1.0f, 0.94f, 0.86f)});
-    }
-}
 }              
 bool lowDowntown(const town::Plan& plan, glm::dvec2 p) {
     const double out = glm::length(p - grid::kTownCentre);
@@ -113,7 +84,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
     const auto overlapsRoad = [&](const Placement& p) {
         if (plan.showcase() != town::Showcase::None ||
             (p.type != BuildingType::Office && p.type != BuildingType::HighRise && p.type != BuildingType::Loft &&
-             !(p.type == BuildingType::Villa && p.lot.size().x >= 84.f))) return false;
+             !(p.type == BuildingType::Villa && (p.desert || p.lot.size().x >= 84.f)))) return false;
         if (!roads) roads.emplace(plan.roadsNear(cell, 112.0));
         const auto mid = glm::dvec2(p.footprint.centre());
         const glm::dvec2 front(p.forward), right(front.y, -front.x);
@@ -131,6 +102,23 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         }
         Rng r(plot.seed);
         if (plot.site!=town::PublicSite::None || plot.square || plot.news || plot.parking != town::ParkingUse::None) continue;
+        if (plan.frame().desert() && desertResidence(plan, ref)) {
+            if (isPark(plot) || plot.size.x<7.8 || plot.size.y<8.) continue;
+            Placement p;
+            p.plot=ref.index;
+            p.type=BuildingType::Villa;
+            p.desert=true;
+            p.seed=r.next();
+            p.lot={-glm::vec2(plot.size*.5),glm::vec2(plot.size*.5)};
+            p.centre=glm::vec2(plot.centre-origin);
+            p.forward=glm::vec2(plot.front);
+            p.footprint=footprintOf(p.model());
+            if (!overlapsRoad(p) && fitPad(plan.island(),origin,p)) {
+                planWalk(p,plot,origin);
+                out.push_back(p);
+            }
+            continue;
+        }
         if (plot.civic) {                                        
             Placement p;
             p.plot = ref.index;
@@ -282,7 +270,11 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             p.seed = r.next();
             const glm::vec2 half = type == BuildingType::Barn ? glm::vec2(12.0f, 15.0f) : glm::vec2(10.0f, 11.0f);
             p.lot = {-half, half};
-            p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
+            if (plan.frame().desert()) {
+                p.type=BuildingType::Villa;
+                p.desert=true;
+            }
+            p.footprint = footprintOf(p.model());
             const double offset = type == BuildingType::Barn ? -16.0 : 14.0;
             p.centre = glm::vec2(f.site + f.side * offset - origin);
             p.forward = glm::vec2(f.front);
