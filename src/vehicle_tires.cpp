@@ -17,6 +17,10 @@ constexpr std::pair<float, float> kSlipCurve[] = {
     {0.0f, 0.0f}, {5.0f, 1.0f}, {12.0f, 0.8f}, {30.0f, 0.55f}, {90.0f, 0.5f}
 };
 
+constexpr float bikeDrivePeak(gen::Model model) {
+    return model==gen::Model::SuperBike ? 4.7f : 2.42f;
+}
+
 }
 
 void Vehicle::configureTireFriction() {
@@ -57,7 +61,7 @@ void Vehicle::setLongitudinalGrip(int wheel) {
         curve.AddPoint(1.f,.97f*grip);
         return;
     }
-    curve.AddPoint(0.f, roadBike ? (sport ? 4.7f : 2.42f) : gen::isBike(spec_.model) ? 1.65f : 0.f);
+    curve.AddPoint(0.f, roadBike ? bikeDrivePeak(spec_.model) : gen::isBike(spec_.model) ? 1.65f : 0.f);
     curve.AddPoint(0.08f, serviceBrake_ ? kDryGrip : roadBike ? 2.1f : 1.8f);
     curve.AddPoint(0.25f, serviceBrake_ ? 2.05f : 1.4f);
     curve.AddPoint(1.0f, serviceBrake_ ? 1.8f : 1.0f);
@@ -163,8 +167,13 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     else if (v<4.f || (rear && slip<.028f && !in.handbrake && std::abs(in.throttle)<.45f))
         rider_.slide=std::max(0.f,rider_.slide-dt*(v<4.f ? 4.f : .8f));
 
-    // Each axle shares a friction circle. A slide loses much of the rear
-    // cornering force until the tyre is pointed along the road again.
+    // The driven tyre can transmit more force along the road than across it.
+    // Using the lateral peak for both axes exhausted rear grip on small
+    // steering corrections under power. Match the contact solver's drive
+    // peak here and keep the throttle controller in its original units.
+    const float lateral=in.asphalt ? kBikeAsphalt : kBikeLoose;
+    const float rearPeak=rolling && !serviceBrake_ && !flat_[2]
+        ? std::sqrt(bikeDrivePeak(spec_.model)*World::kGroundFriction) : lateral;
     float rearEffort = 0.f;
     for (int axle : {0,2}) {
         float drive=0,load=0;
@@ -174,9 +183,9 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
             drive+=std::abs(wheel->GetLongitudinalLambda());
             load+=std::max(0.f,wheel->GetSuspensionLambda());
         }
-        const float effort=drive/std::max(.01f,load*(in.asphalt ? kBikeAsphalt : kBikeLoose));
-        if (axle == 2) rearEffort = effort;
-        float grip=std::max(.06f,1.f-effort*effort);
+        if (axle==2) rearEffort=drive/std::max(.01f,load*lateral);
+        const float used=drive/std::max(.01f,load*(axle==2 ? rearPeak : lateral));
+        float grip=std::max(.06f,1.f-used*used);
         // Once broadside, both tyres slide. Keeping the front hooked up
         // while the rear is sliding would turn the bike into a pivot.
         if (axle==2) {
