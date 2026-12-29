@@ -206,13 +206,34 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     rider_.driveLimit=2.f;
     if (in.handbrake || serviceBrake_ || flat_[2]) return throttle;
     const float turn = speed * speed * std::abs(std::tan(steer_ * kMaxSteer)) / (9.81f * spec_.wheelbase);
-    if (in.asphalt && turn>.2f)
-        rider_.driveLimit=kBikeAsphalt*std::sqrt(std::max(.14f,1.f-turn*turn*.88f));
+    const float fast=in.asphalt ? glm::smoothstep(25.f,36.f,speed) : 0.f;
+    if (in.asphalt && turn>.2f) {
+        // Keep the conservative launch limit at low speed. At road speed
+        // use the same ellipse as the tyre solver, so easing into a turn
+        // doesn't abruptly cut available drive and spin up the rear wheel.
+        const float launch=kBikeAsphalt*std::sqrt(std::max(.14f,1.f-turn*turn*.88f));
+        const float side=turn/kBikeAsphalt;
+        const float road=rearPeak*std::sqrt(std::max(.08f,1.f-side*side));
+        rider_.driveLimit=std::lerp(launch,road,fast);
+    }
     // Meter the engine slightly below that limit at full lean.
     if (throttle <= 0.f) return throttle;
     const float straight = spec_.model==gen::Model::SuperBike ? 1.68f : 1.16f;
-    const float budget = in.asphalt ? straight-(straight-.34f)*glm::smoothstep(.2f,.95f,turn)
-                                    : .8f-.42f*glm::smoothstep(.2f,.95f,turn);
+    const float banked=std::lerp(.34f,.2f,fast);
+    const float budget=in.asphalt ? std::lerp(straight,banked,glm::smoothstep(.2f,.95f,turn))
+                                  : .8f-.42f*glm::smoothstep(.2f,.95f,turn);
+    if (fast>0.f && turn>.10f) {
+        // Roll off towards the power needed to maintain speed (F v).
+        // Start with half the weight on the driven tyre. If its remaining
+        // drive cannot cover drag, let the bike slow naturally. Feedback
+        // below corrects for load transfer and actual engine torque.
+        const float relief=fast*glm::smoothstep(.10f,.75f,turn);
+        const float watts=spec_.torqueNm*rpm()*(glm::two_pi<float>()/60.f);
+        const float traction=.5f*spec_.mass*9.81f*kBikeAsphalt*budget;
+        const float roadLoad=std::min(traction,resistanceForce(spec_,speed,true))*speed;
+        const float hold=std::min(1.f,roadLoad/std::max(1.f,watts));
+        throttle=std::min(throttle,std::lerp(1.f,hold,relief));
+    }
     const float spin = bikeWheelspin();
     const float rate = 3.5f * (budget - rearEffort) - 4.f * glm::smoothstep(.10f, .75f, spin);
     return std::clamp(load_ + dt * std::clamp(rate, -8.f, 4.f), 0.f, throttle);

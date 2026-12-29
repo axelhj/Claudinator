@@ -94,3 +94,51 @@ TEST_CASE("supersport upshifts through six gears and sheds revs before taking up
         previous=speed;
     }
 }
+
+TEST_CASE("high-speed bike reaches cornering grip promptly and rolls off as the rider banks") {
+    struct Run { gen::Model model; glm::vec3 paint; float kmh; };
+    for (const auto& test : {Run{gen::Model::CruiserBike,{},155},Run{gen::Model::CafeBike,{},155},
+                             Run{gen::Model::CafeBike,gen::kCrimson,230},Run{gen::Model::SuperBike,{},130},
+                             Run{gen::Model::SuperBike,{},200},Run{gen::Model::SuperBike,{},300}})
+    for (float side : {-1.f,1.f}) {
+        CAPTURE(test.model); CAPTURE(test.kmh); CAPTURE(side);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(test.model,test.paint),{0,.25f,0},0.f);
+        steering_test::accelerate(world,bike,test.kmh/3.6f);
+        const auto start=bike.position();
+        float response=0,offset=0,speed=0,steady=0,load=0,spin=0;
+        for (int tick=1;tick<=180;++tick) {
+            const auto v=bike.velocity();
+            steering_test::step(world,bike,{.throttle=1.f,.steer=side,.keys=true});
+            const auto right=glm::vec3(bike.body(1.f)[0]);
+            const float g=-side*glm::dot(bike.velocity()-v,right)/(9.81f*phys::World::kStep);
+            if (!response && g>.9f) response=tick*phys::World::kStep;
+            if (tick==60) {
+                offset=side*(start.x-bike.position().x);
+                speed=bike.forwardSpeed()*3.6f;
+            }
+            if (tick>60) {
+                steady+=g/120.f;
+                load+=bike.load()/120.f;
+            }
+            spin=std::max(spin,bike.bikeWheelspin());
+        }
+        MESSAGE(test.kmh," km/h, time to 0.9 g ",response," s, offset and speed after 1 s ",
+                offset," m and ",speed," km/h, steady ",steady," g, load ",load,", peak spin ",spin);
+        const bool sport=test.model==gen::Model::SuperBike;
+        CHECK(response>.2f);
+        CHECK(response<(sport ? .5f : .65f));
+        CHECK(offset>(sport ? 3.1f : 2.6f));
+        CHECK(steady>(sport ? 1.02f : .96f));
+        CHECK(steady<1.08f);
+        CHECK(std::abs(steady-side*std::tan(bike.renderSway().y))<.03f);
+        CHECK(load>.03f);
+        CHECK(load<.4f);
+        CHECK(spin<.6f);
+        CHECK_FALSE(bike.bikeDown());
+        CHECK(bike.bikeSlide()==0.f);
+        if (test.kmh>=200) CHECK(bike.forwardSpeed()*3.6f<test.kmh-5.f);
+        if (test.kmh==130) CHECK(std::abs(bike.forwardSpeed()*3.6f-test.kmh)<5.f);
+    }
+}

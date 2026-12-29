@@ -98,8 +98,16 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
     const float request=std::clamp(in.steer,-1.f,1.f);
     float input=request;
     if (in.keys) {
-        const float authority=keyAuthority(in,speed,dt,range,std::lerp(1.f,.72f,balance));
+        // At 90–130 km/h the ordinary hold delay costs many metres.
+        // Keep short taps precise, then open the lean range as the rider
+        // commits. The supersport can ask for 1.05 g on its road tyres.
+        const float fast=in.asphalt && !in.handbrake ? glm::smoothstep(25.f,36.f,speed) : 0.f;
+        const float held=request*steeringAuthority_.direction>0.f ? float(steeringAuthority_.hold) : 0.f;
+        const float pressure=fast*glm::smoothstep(kSteeringCommit,.32f,held);
+        const float normal=std::lerp(1.f,std::lerp(.72f,1.f,pressure),balance);
+        const float authority=keyAuthority(in,speed,dt,range,normal);
         input=std::clamp(input,-authority,authority);
+        if (spec_.model==gen::Model::SuperBike) input*=1.f+.05f*fast;
     } else {
         steeringAuthority_={};
         steeringGrip_={};
