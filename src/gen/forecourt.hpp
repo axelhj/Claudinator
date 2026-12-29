@@ -95,7 +95,7 @@ void forecourt(const Placement& p, int lod, Emit emit) {
             }
         }
     }
-    sandwichStand(lod,5.95f,[&](Surface s,glm::vec3 c,glm::vec3 half,bool solid) {
+    sandwichStand(lod,5.95f,ShopSign::Odd,[&](Surface s,glm::vec3 c,glm::vec3 half,bool solid) {
         emit(s,sandwichCounter(p)+c,half,solid);
     });
     if (lod<2) for (float h : {4.63f,5.35f,6.07f}) {

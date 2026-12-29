@@ -27,8 +27,10 @@ inline bool inShop(const Placement& p,glm::dvec2 origin,glm::dvec3 feet,bool cou
     return room.x>-8.9f && room.x<-.3f && room.y>-21.83f && room.y<-15.07f;
 }
 
+enum class ShopSign { Sandwiches, Odd };
+
 template<class Emit>
-void sandwichStand(int lod,float door,Emit emit) {
+void sandwichStand(int lod,float door,ShopSign sign,Emit emit) {
     constexpr Surface green{Material::TrimPaint,{.02f,.205f,.155f}},cream{Material::TrimPaint,{.97f,.92f,.72f}};
     constexpr Surface gold{Material::TrimPaint,{1.f,.55f,.054f}},light{Material::Lamp,{1.27f,1.08f,.75f}};
     constexpr Surface dark{Material::TrimPaint,{.048f,.07f,.064f}};
@@ -47,9 +49,11 @@ void sandwichStand(int lod,float door,Emit emit) {
         part(green,{side*1.335f,1.58f,-.28f},{.035f,.61f,.049f});
     if (lod) return;
 
-    // An illuminated sign over the entrance and a matching board inside.
-    part(green,{0,2.77f,door},{1.67f,.33f,.175f});
-    part(gold,{0,2.43f,door+.035f},{1.7f,.043f,.24f});
+    // The same counter board sits behind two different entrance signs.
+    // Clear the projecting fuel canopy fascia above the door.
+    const float board=door+(sign==ShopSign::Odd ? .13f : 0.f);
+    part(green,{0,2.77f,board},{1.67f,.33f,.175f});
+    part(gold,{0,2.43f,board+.035f},{1.7f,.043f,.24f});
     for (float side : {-1.f,1.f})
         part(green,{side*1.14f,1.2f,door},{.07f,1.2f,.15f});
     part(light,{0,3.04f,2.67f},{1.45f,.045f,.13f});
@@ -61,8 +65,19 @@ void sandwichStand(int lod,float door,Emit emit) {
         if (letters[i][y]&(16u>>x)) {
             const auto u=.309f*(i-4.5f)+.048f*(x-2),v=.06f*(3-y);
             part(light,{u,2.52f+v,-.078f},{.024f,.03f,.018f});
-            part(light,{u,2.77f+v,door+.187f},{.024f,.03f,.018f});
+            if (sign==ShopSign::Sandwiches)
+                part(light,{u,2.77f+v,board+.187f},{.024f,.03f,.018f});
         }
+    if (sign==ShopSign::Odd) {
+        constexpr unsigned upperO[]={14,17,17,17,17,17,14}, lowerD[]={1,1,15,17,17,17,15};
+        for (int i=0;i<3;++i) for (int y=0;y<7;++y) for (int x=0;x<5;++x) {
+            if (!((i ? lowerD : upperO)[y] & (16u>>x))) continue;
+            const auto u=.46f*(i-1)+.073f*(x-2),v=.067f*(3-y);
+            part(light,{u,2.77f+v,board+.187f},{.0365f,.0335f,.018f});
+        }
+        for (float side:{-1.f,1.f})
+            part(gold,{side*1.155f,2.77f,board+.187f},{.325f,.024f,.018f});
+    }
 
     // Paper trays, split rolls, lettuce, cheese and tomato in the serving window.
     constexpr Surface crust{Material::TrimPaint,{.83f,.385f,.088f}},bread{Material::TrimPaint,{1.f,.72f,.33f}};
@@ -111,7 +126,7 @@ void towerShop(const town::Airfield& a,int lod,Emit emit) {
     }
     emit(plaster,centre+glm::vec3(0,2.82f,-2.89f),{1.1f,.42f,.11f},true);
     const float sign=a.along.x*a.side.y-a.along.y*a.side.x<0 ? 1.f : -1.f;
-    sandwichStand(lod,5.08f,[&](Surface s,glm::vec3 q,glm::vec3 half,bool solid) {
+    sandwichStand(lod,5.08f,ShopSign::Sandwiches,[&](Surface s,glm::vec3 q,glm::vec3 half,bool solid) {
         emit(s,centre+glm::vec3(q.x*sign,q.y,2.f-q.z),half,solid);
     });
 }

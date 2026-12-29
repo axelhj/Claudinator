@@ -54,8 +54,8 @@ moves the camera up.
 
 ## Shops and health
 
-Look for the **Sandwiches** sign on the airport tower facing the runway or
-behind the fuel pumps at a service station. Walk inside and press **F** at
+Look for **Odd** behind the fuel pumps or **Sandwiches** on the runway
+side of the airport tower. Walk inside and press **F** at
 the counter. Each $5 sandwich restores up to half your health. Cash is unlimited.
 
 Showrooms have an open entrance between two breakable glass displays.
@@ -177,8 +177,8 @@ to tuck into a faster dive or **Down** to spread out and slow the fall.
 After inflation, tap **Up** for forward trim. Hold it for a steep dive
 that can reach 250 km/h downwind. **Down** flares the wing. Allow room to
 recover. In the dive test the pilot lost about 290 m reaching top speed
-and another 84 m slowing to 8.5 m/s down. The HUD shows the descent rate
-and height, with total speed in the top corner. The canopy always descends.
+and another 84 m slowing to 8.5 m/s down. The HUD shows height and airspeed
+relative to the wind. The top corner still shows speed relative to the world.
 Pressing **F** once it starts opening cuts it away for the rest of that jump.
 A gentle water landing leads straight into swimming. A hard impact can kill you.
 
