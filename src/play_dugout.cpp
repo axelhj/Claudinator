@@ -1,6 +1,7 @@
 #include "play.hpp"
 
 #include "gen/cell.hpp"
+#include "gen/craters.hpp"
 #include "gen/dugout.hpp"
 #include "gen/dugout_cut.hpp"
 
@@ -26,10 +27,19 @@ void Play::rebuildGround(Cell& cell) {
     ground.cell=cell.cell;
     const auto* damage=fires_.changes(cell.cell);
     const bool dug=damage && !damage->excavations.empty();
-    if (dug && cell.ground.empty()) cell.ground=gen::collisionSurface(plan_,cell.cell,cell.buildings);
-    if (!dug) ground.triangles.swap(cell.ground);
-    else {
+    const bool bombed=damage && std::any_of(damage->marks.begin(),damage->marks.end(),
+                                          [](const auto& mark){return mark.dropped;});
+    if (bombed) {
+        // Streaming installs ground before it transfers the building list.
+        // Recreate the clean surface each time so repeated hits cannot stack.
+        const auto& buildings=cell.loaded ? cell.buildings : gen::planCell(plan_,cell.cell);
+        ground.triangles=gen::collisionSurface(plan_,cell.cell,buildings,damage);
+        cell.ground.clear();
+    } else if (dug) {
+        if (cell.ground.empty()) cell.ground=gen::collisionSurface(plan_,cell.cell,cell.buildings);
         ground.triangles=cell.ground;
+    } else ground.triangles.swap(cell.ground);
+    if (dug) {
         const auto origin=grid::cellOrigin(cell.cell);
         for (auto& d:damage->excavations) {
             gen::cutDugout(ground.triangles,cell.cell,d);

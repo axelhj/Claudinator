@@ -1,4 +1,4 @@
-#include "gen/colliders.hpp"
+#include "gen/craters.hpp"
 #include "gen/showroom.hpp"
 #include "gen/works.hpp"
 #include "gen/front_walk.hpp"
@@ -146,10 +146,15 @@ std::vector<fire::Trunk> treeTrunks(const Instances& plants) {
 
 std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord cell,
                                         const std::vector<Placement>& buildings) {
+    return collisionSurface(plan,cell,buildings,nullptr);
+}
+
+std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord cell,
+                                        const std::vector<Placement>& buildings,const fire::Cell* damage) {
     std::vector<glm::vec3> triangles;
     std::vector<Vertex> v;
     TerrainSurface surface(v,terrainQuads(0),grid::kCellSize);
-    addTerrain(v, plan.island(), cell, 0, nullptr, &surface);
+    addCellTerrain(v,plan,cell,0,nullptr,surface,damage);
     addRoads(v, plan, cell, 0, false);
     addViaducts(v, plan, cell, 0);
     addMonument(v, plan, cell, 0);
