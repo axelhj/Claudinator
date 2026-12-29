@@ -108,11 +108,12 @@ public:
             mpp_=1500./height;
         }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
-        const auto* hover=overMap ? town::closestShowroom(plan_,world(io.MousePos),(mpp_>16. ? 7. : 11.)*mpp_) : nullptr;
+        const float shopRadius = mpp_ > 16. ? 5.f : 9.f;
+        const auto* hover = overMap ? town::closestShowroom(plan_, world(io.MousePos), (shopRadius + 2.f) * mpp_) : nullptr;
         if (overMap && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
             teleport_ = town::mapDestination(world(io.MousePos), plan_.bounds());
             if (hover) teleport_=hover->gate();
-            if (const auto* field=town::closestJetAirport(plan_,world(io.MousePos),13.*mpp_)) teleport_=field->gate();
+            if (const auto* field=town::closestJetAirport(plan_, world(io.MousePos), (mapkey::kJetRadius + 1.f) * mpp_)) teleport_=field->gate();
             const auto click=world(io.MousePos)+glm::dvec2(0.,mapkey::frontLift(mpp_)*mpp_);
             double nearest=23.*mpp_;
             for (const auto& site:sites) {
@@ -198,7 +199,7 @@ public:
         }
         for (const auto i : places.airports) {
             const auto p = screen(airfields[i].gate());
-            if (visible(p) && !town::largeAirport(airfields[i])) mapkey::airportMarker(dl, p, mapkey::kAirport);
+            if (visible(p) && !town::largeAirport(airfields[i])) mapkey::triangle(dl, p, mapkey::kAirport);
         }
         for (const auto& city : places.cities) {
             const auto p = screen(city.centre);
@@ -209,9 +210,8 @@ public:
         }
         for (const auto& shop:plan_.showrooms()) {
             const auto p=screen(shop.gate());
-            if (visible(p) && hover!=&shop) mapkey::showroom(dl,p,mpp_>16. ? 5.f : 9.f,shop.kind,mpp_<1.65);
+            if (visible(p)) mapkey::triangle(dl, p, mapkey::kShowroom, shopRadius);
         }
-        if (hover) mapkey::showroom(dl,screen(hover->gate()),9.f,hover->kind,true);
         for (const auto& s:sites) if (visible(screen(s.centre))) mapkey::front(dl,screen(s.centre),mpp_);
         for (const auto& unit:units) {
             const auto p=screen(unit.at);
@@ -228,9 +228,10 @@ public:
         }
         for (auto it = places.largeAirports.rbegin(); it != places.largeAirports.rend(); ++it) {
             const auto p = screen(airfields[*it].gate());
-            if (visible(p)) mapkey::jetAirport(dl, p, airfields[*it], mpp_);
+            if (visible(p)) mapkey::triangle(dl, p, mapkey::airportColour(airfields[*it]), mapkey::kJetRadius);
         }
         mapkey::draw(dl, size, mpp_, places, !harbours.empty(),!sites.empty());
+        if (hover) mapkey::showroomLabel(dl, screen(hover->gate()), shopRadius, hover->kind);
     }
 
     void mini(ImDrawList* dl, ImVec2 c, float r, glm::dvec2 player, float yaw, double range,
@@ -302,7 +303,7 @@ public:
         for (const auto& harbour : plan_.harbours()) mark(harbour.gate(), mapkey::kHarbour);
         const double edge = range * (1.0 - 8.0 / r);
         for (const auto& shop:plan_.showrooms())
-            if (glm::distance(shop.gate(),player)<edge) mapkey::showroom(dl,screen(shop.gate()),6.5f);
+            if (glm::distance(shop.gate(),player)<edge) mapkey::triangle(dl, screen(shop.gate()), mapkey::kShowroom, 6.5f);
         mapkey::nearbyAirports(dl, plan_, screen, player, edge, kLandmarkRange);
         for (const auto& unit:units) if (unit.inRange(player,range))
             mapkey::unit(dl,screen(unit.at),unit.kind,unit.side,range/r);

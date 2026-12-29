@@ -27,12 +27,13 @@ inline ImU32 colourOf(glm::vec3 c, float a = 1.0f) {
 }
 
                                                                      
-inline void arrow(ImDrawList* dl, ImVec2 p, glm::vec2 d, float s, ImU32 fill) {
+inline void arrow(ImDrawList* dl, ImVec2 p, glm::vec2 d, float s, ImU32 fill,
+                  ImU32 outline = IM_COL32(0, 0, 0, 200)) {
     const glm::vec2 n(-d.y, d.x);
     const auto at = [&](glm::vec2 q) { return ImVec2(p.x + q.x, p.y + q.y); };
     dl->AddTriangleFilled(at(d * s), at(-d * s * 0.5f + n * s * 0.6f), at(-d * s * 0.5f - n * s * 0.6f), fill);
     dl->AddTriangle(at(d * s), at(-d * s * 0.5f + n * s * 0.6f), at(-d * s * 0.5f - n * s * 0.6f),
-                    IM_COL32(0, 0, 0, 200), 1.5f);
+                    outline, 1.5f);
 }
 
                                                                                            
@@ -53,7 +54,7 @@ inline void drawPin(ImDrawList* dl, ImVec2 p, float scale, ImU32 colour) {
 }
 
 inline void militaryMarker(ImDrawList* dl, ImVec2 p, float radius) {
-    arrow(dl, p, {0.0f, -1.0f}, radius, colourOf(kAirbaseBlack));
+    arrow(dl, p, {0.0f, -1.0f}, radius, colourOf(kAirbaseBlack), IM_COL32(221, 227, 231, 218));
 }
 
 inline void offer(glm::vec3 colour) {
@@ -64,7 +65,7 @@ inline void offer(glm::vec3 colour) {
     dl->AddRectFilled({0.0f, y + 10.0f}, {size.x * 0.34f, y + 46.0f}, IM_COL32(15, 15, 20, 200));
     ImFont* font = ImGui::GetFont();
     const float px = ImGui::GetFontSize() * 1.6f;
-    dl->AddText(font, px, {24.0f, y + 16.0f}, IM_COL32(255, 255, 255, 240), "E  take the job");
+    dl->AddText(font, px, {24.0f, y + 16.0f}, IM_COL32(255, 255, 255, 240), "F  take the job");
 }
 
                                                                             
@@ -238,7 +239,7 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
 
 inline void sandwich(float health,bool bought) {
     const char* text=bought ? "Sandwich purchased    Health restored" :
-                     health>=1.f ? "Sandwiches    Health full" : "E    Buy sandwich    $5    +50 health";
+                     health>=1.f ? "Sandwiches    Health full" : "F    Buy sandwich    $5    +50 health";
     const auto size=ImGui::GetIO().DisplaySize;
     const auto extent=ImGui::CalcTextSize(text);
     const ImVec2 at(.5f*(size.x-extent.x),size.y-92.f);
