@@ -16,6 +16,7 @@
 #include "news.hpp"
 #include "plots.hpp"
 #include "railway.hpp"
+#include "local_rail.hpp"
 #include "regions.hpp"
 #include "roads.hpp"
 #include "showrooms.hpp"
@@ -147,8 +148,9 @@ public:
     }
     const RoadNet& roads() const { return roads_; }
     const Railway& railway() const { return rail_; }
+    const LocalRail& localRail() const { return localRail_; }
                                                                                          
-    bool nearRail(glm::dvec2 p, double margin) const { return rail_.distance(p, kRailHalf + margin) < kRailHalf + margin; }
+    bool nearRail(glm::dvec2 p, double margin) const { return rail_.distance(p, kRailHalf + margin) < kRailHalf + margin || localRail_.near(p,4.+margin); }
     const std::vector<RoadStop>& stops() const { return stops_; }
     const std::vector<Plot>& plots() const { return plots_; }
     const auto& outposts() const { return outposts_; }
@@ -200,6 +202,7 @@ private:
     RoadNet roads_;
     std::vector<bool> roadAccess_;
     Railway rail_;
+    LocalRail localRail_;
     std::vector<RoadStop> stops_;
     std::vector<Plot> plots_;
     std::vector<Track> tracks_;

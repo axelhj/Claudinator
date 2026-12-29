@@ -10,7 +10,7 @@
                                            
 #pragma once
 
-#include "railway.hpp"
+#include "local_rail.hpp"
 #include "vehicle_draw.hpp"
 
 #include <glm/glm.hpp>
@@ -31,14 +31,17 @@ public:
         int dir = 1;                                                   
         double head = 0.0;                     
         double speed = 0.0;         
-        int stopped = -1;                                       
+        int stopped = -1;
+        int line = -1;
+        int cars() const { return line<0 ? gen::kTrainCars : 2; }
+        double length() const { return cars()*(gen::kCarLength+gen::kCarGap)-gen::kCarGap; }
     };
     struct Pose {
         glm::dvec3 pos{0.0};                                            
         glm::mat3 rot{1.0f};                                                 
     };
 
-    explicit Trains(const town::Railway& rail);
+    explicit Trains(const town::Railway& rail,const town::LocalRail* local=nullptr);
     void update(double time);                                         
     const std::vector<Train>& trains() const { return trains_; }
     int perDirection(int dir) const { return count_[dir > 0 ? 0 : 1]; }
@@ -58,10 +61,15 @@ private:
         std::vector<double> v, arrive, leave;
         std::vector<int> station;                                                          
         double period = 0.0;
+        int count = 0;
+        const town::Railway* rail=nullptr;
     };
-    void build(int dir);
+    void build(Timetable& tt, const town::Railway& rail, int dir,bool local);
     double arcOf(const Timetable& tt, int dir, double tau, double& speed, int& stopped) const;
-    glm::dvec3 trackAt(double s, int dir) const;
+    glm::dvec3 trackAt(double s,const Train& t) const;
+    const town::Railway& route(const Train& t) const { return t.line<0 ? rail_ : *local_[t.line].rail; }
+    float platformSide(const Train& t,const Pose& car) const;
+    std::vector<Timetable> local_;
 
     const town::Railway& rail_;
     Timetable table_[2];

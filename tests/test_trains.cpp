@@ -2,6 +2,7 @@
 #include "shared_plan.hpp"
 
 #include "gen/train.hpp"
+#include "gen/railway.hpp"
 #include "trains.hpp"
 
 #include <doctest.h>
@@ -121,4 +122,106 @@ TEST_CASE("trains: cars follow the right-hand track, couple up, and a stopped tr
         }
     }
     CHECK(sawStop);
+}
+
+TEST_CASE("regional rail reaches villages, transfers to the express and grades crossings") {
+    const auto& plan=plan42();
+    const auto& rail=plan.localRail();
+    REQUIRE_FALSE(rail.lines.empty());
+    std::size_t villages=0,transfers=0,remote=0,crossings=0,bridges=0;
+    double km=0.,steepest=0.;
+    for (const auto& line:rail.lines) {
+        const auto& r=line.route;
+        REQUIRE(r.stations.size()>=2);
+        REQUIRE(r.pts.size()==r.height.size());
+        REQUIRE(r.pts.size()==r.bridge.size());
+        REQUIRE(r.pts.size()==line.crossing.size());
+        km+=r.length()*.001;
+        for (std::size_t i=0;i<r.pts.size();++i) {
+            steepest=std::max(steepest,std::abs(double(r.height[i]-r.height[r.next(i)]))/r.step);
+            bridges+=r.bridge[i]>0;
+        }
+        for (const auto& x:line.signs) {
+            ++crossings;
+            const auto s=r.arcNear(x.centre);
+            REQUIRE(s>=0.);
+            CHECK(std::abs(r.heightAt(s)+Trains::kRailTop-x.height)<.07);
+        }
+    }
+    for (const auto& st:rail.stations) {
+        const auto& r=rail.lines[st.line].route;
+        const auto p=r.at(st.s);
+        CHECK(plan.nearRail(p,.5));
+        CHECK(std::abs(r.heightAt(st.s)+town::kPlatformUp-st.platform.arrival.y)<.01);
+        CHECK(glm::distance(st.platform.arrival,st.platform.machine)<2.);
+        remote+=glm::length(p)>100000.;
+        if (st.town>=0 && plan.towns()[st.town].village) {
+            ++villages;
+            CHECK(glm::distance(p,plan.towns()[st.town].centre)<1200.);
+        }
+        if (st.interchange) {
+            ++transfers;
+            const auto& other=plan.railway();
+            REQUIRE(st.express>=0);
+            REQUIRE(std::size_t(st.express)<other.stations.size());
+            CHECK(glm::distance(p,other.at(other.stations[st.express].s))<45.);
+        }
+    }
+    MESSAGE(rail.lines.size()," local circuits, ",km," km, ",rail.stations.size()," stops, ",
+            villages," villages, ",transfers," interchanges, ",remote," stops beyond 100 km, ",
+            crossings," level crossings, ",bridges," bridge segments, max grade ",100.*steepest,"%");
+    CHECK(km>95.);
+    CHECK(steepest<.047);
+    CHECK(villages>5);
+    CHECK(transfers>0);
+    CHECK(remote>0);
+    CHECK(crossings>0);
+    CHECK(bridges>0);
+}
+
+TEST_CASE("local multiple units have boarding doors on the platform and clear the whole station") {
+    for (bool cab:{false,true}) mesh_checks::checkValid(gen::localCab(cab),.3f);
+    const auto& plan=plan42();
+    const auto& rail=plan.localRail();
+    Trains trains(plan.railway(),&rail);
+    REQUIRE_FALSE(rail.lines.empty());
+    std::size_t present=0;
+    for (std::size_t i=0;i<trains.trains().size();++i) {
+        const auto& t=trains.trains()[i];
+        if (t.line<0 || t.stopped!=0) continue;
+        ++present;
+        const auto& line=rail.lines[t.line];
+        const auto& st=rail.stations[line.firstStation];
+        CHECK(t.cars()==2);
+        CHECK(t.speed==0.);
+        const auto front=trains.car(t,0),rear=trains.car(t,1);
+        CHECK(glm::distance(front.pos,rear.pos)==doctest::Approx(gen::kCarLength+gen::kCarGap).epsilon(.003));
+        REQUIRE(trains.doorNear(glm::vec3(st.platform.arrival),4.f));
+        const auto door=trains.door(int(i));
+        const auto delta=glm::dvec2(door.x,door.z)-line.route.at(st.s);
+        CHECK(glm::dot(delta,st.platform.right)>1.65);
+        CHECK(std::abs(door.y-st.platform.arrival.y)<.06);
+        std::vector<TrainDraw> draws;
+        trains.draws(front.pos,160.,draws,int(i));
+        CHECK(std::any_of(draws.begin(),draws.end(),[](auto& d){return d.local && d.cockpit;}));
+    }
+    CHECK(present==rail.lines.size());
+    const auto& p=rail.stations.front().platform;
+    const auto cell=grid::cellAt(p.arrival.x,p.arrival.z);
+    for (bool collision:{true,false}) {
+        std::vector<Vertex> mesh;
+        gen::addRailway(mesh,plan,cell,0,collision);
+        mesh_checks::checkValid(mesh,.3f);
+    }
+    for (double t=1.;t<240.;t+=.8) {
+        trains.update(t);
+        for (const auto& train:trains.trains()) if (train.line>=0) {
+            CHECK(train.speed<=33.34);
+            CHECK(std::isfinite(train.head));
+            if (train.stopped>=0) {
+                const auto& r=rail.lines[train.line].route;
+                CHECK(glm::distance(r.at(train.head-train.length()*.5),r.at(r.stations[train.stopped].s))<.01);
+            }
+        }
+    }
 }

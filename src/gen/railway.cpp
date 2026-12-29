@@ -338,6 +338,8 @@ void pier(const Ctx& c, std::size_t i) {
 }
 
                                                                                              
+#include "gen/local_track.hpp"
+
 void portal(const Ctx& c, std::size_t i, float side) {
     c.m.surface = kDeck;
     const float floor = -float(kRailFloor);
@@ -350,6 +352,7 @@ void portal(const Ctx& c, std::size_t i, float side) {
 }              
 
 void addRailway(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool collide) {
+    localRailway(out,plan,cell,lod,collide);
     const town::Railway& rail = plan.railway();
     if (rail.empty()) return;
     MeshBuilder m(out);

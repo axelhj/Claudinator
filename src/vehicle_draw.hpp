@@ -76,6 +76,7 @@ struct TrainDraw {
     glm::dvec3 origin{0.0};
     std::array<glm::mat4, gen::kTrainCars> joints{};
     std::array<bool,gen::kTrainCars> underground{};
+    bool local=false;
     bool cockpit = false;
 };
 

@@ -177,6 +177,20 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
                [&](glm::dvec2) { return arterial ? glm::dvec3(0.82, 0.80, 0.72) : glm::dvec3(0.99, 0.64, 0.23); });
     }
                                                                                         
+    for (const auto& line:plan.localRail().lines) {
+        if (!visible(line.lo-20.,line.hi+20.)) continue;
+        const auto& route=line.route;
+        const std::size_t stride=std::size_t(std::clamp(texel/route.step,1.,15.));
+        for (std::size_t i=0;i<route.pts.size();i+=stride) {
+            const auto next=(i+stride>=route.pts.size() ? 0 : i+stride);
+            const auto color=(i/(stride*4))%2 ? glm::dvec3(.78,.89,.92) : glm::dvec3(.16,.27,.34);
+            stroke(route.pts[i],route.pts[next],std::max(.45,1.3/texel),[&](glm::dvec2){return color;});
+        }
+        for (const auto& st:route.stations) {
+            const auto p=route.at(st.s), delta=route.dir(st.s)*36.;
+            stroke(p-delta,p+delta,std::max(1.48,5./texel),[](glm::dvec2){return glm::dvec3(.08,.14,.21);});
+        }
+    }
     const Railway& rail = plan.railway();
     for (std::size_t i = 0; i < rail.pts.size(); ++i) {
         const glm::dvec3 c = rail.tunnel[i] ? glm::dvec3(0.55) : (i / 4) % 2 ? glm::dvec3(0.97) : glm::dvec3(0.25);

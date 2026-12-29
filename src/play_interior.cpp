@@ -258,6 +258,10 @@ void Play::updateOutsideRoom(glm::dvec3 feet) {
 bool Play::atTicketMachine() const {
     if (!player_ || spawnPending_ || cars_.driving() || down() || flying() || riding() || boating()) return false;
     const auto feet = player_->position();
+    for (const auto& stop:plan_.localRail().stations) {
+        const auto d=feet-stop.platform.machine;
+        if (std::abs(d.y)<.9 && glm::length(glm::dvec2(d.x,d.z))<2.) return true;
+    }
     const town::Railway& rail = plan_.railway();
     for (const auto& stop : rail.stations)
         for (const int side : {-1, 1}) {

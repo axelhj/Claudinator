@@ -361,7 +361,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     access.clear(c.out);
     const Banks banks(plan,cell,roads);
     const auto stops=activeStops(plan,cell,65.);
-    const bool rail=!plan.railway().segmentsIn(cell).empty();
+    const bool rail=!plan.railway().segmentsIn(cell).empty() || !plan.localRail().in(cell).empty();
     std::erase_if(c.out,[&](const Plant& t){
         const auto p=c.origin+glm::dvec2(t.pos.x,t.pos.z);
         for(const auto* stop:stops) if(stop->contains(p,6.)) return true;

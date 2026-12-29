@@ -322,7 +322,7 @@ private:
     Planes planes_{world_, plan_};
     sea::Boats boats_{world_, plan_};
     std::optional<float> waterTime_;
-    Trains trains_{plan_.railway()};
+    Trains trains_{plan_.railway(),&plan_.localRail()};
     std::uint64_t steps_=0;
     double time_ = 0.0;
     int riding_ = -1;                               

@@ -10,7 +10,7 @@ void Play::updateCamera(glm::vec2 look,float dt,Camera& camera) {
     const auto cameraTarget = car ? car->precisePosition(world_.alpha()) : walkPose;
     const auto cell = grid::cellOrigin(grid::cellAt(cameraTarget.x, cameraTarget.z));
     const bool walking = !car && !plane && !boat && !doll_ && !boarding() && !riding();
-    const glm::dvec3 localOrigin = walking || doll_ || boat || plane || (car && !boarding()) ? glm::dvec3(cell.x, 0.0, cell.y) : glm::dvec3(0);
+    const glm::dvec3 localOrigin = walking || riding() || doll_ || boat || plane || (car && !boarding()) ? glm::dvec3(cell.x, 0.0, cell.y) : glm::dvec3(0);
     const glm::vec3 shift(followOrigin_ - localOrigin);
     follow_.focus += shift;
     if (carCam_.roadside) *carCam_.roadside += shift;
@@ -54,7 +54,7 @@ void Play::updateCamera(glm::vec2 look,float dt,Camera& camera) {
         const boarding::Person p = board_->player();
         const glm::vec3 f = glm::mat3(body) * glm::vec3(-std::sin(p.yaw), 0.0f, -std::cos(p.yaw));
         follow_.update(drawnFeet(), glm::vec3(0.0f), std::atan2(f.x, -f.z), look, dt, cast);
-    } else follow_.update(walking ? glm::vec3(walkPose - followOrigin_) : drawnFeet(),
+    } else follow_.update(walking || riding() ? glm::vec3(walkPose - followOrigin_) : drawnFeet(),
                           player_->velocity(), player_->yaw(), look, dt, cast);
     camera.place(followOrigin_ + glm::dvec3(follow_.eye()));
     camera.yaw = follow_.yaw;
@@ -95,10 +95,10 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
     } else if (riding_ >= 0) {
         const Trains::Train& t = trains_.trains()[std::size_t(riding_)];
         const Trains::Pose p = trains_.car(t, 0);
-        body = glm::mat4(p.rot), body[3] = glm::vec4(glm::vec3(p.pos), 1.0f);
+        body = glm::mat4(p.rot), body[3] = glm::vec4(glm::vec3(p.pos-followOrigin_), 1.0f);
         half = {gen::kCarHalfWidth, 2.05f, gen::kCarLength * 0.5f};
         velocity = p.rot[2] * float(std::abs(t.speed));
-        eye = glm::vec3(0.42f, 2.90f, 5.85f);
+        eye = glm::vec3(0.42f, 2.90f, t.line>=0 ? 10.24f : 5.85f);
     } else {
         carCam_.roadside.reset();
         return;
@@ -131,6 +131,6 @@ void Play::trainCamera(glm::vec2 look, float dt, Camera& camera) {
     if (look == glm::vec2(0.0f)) rideLook_ *= 1.0f - std::min(1.0f, 0.5f * dt);
     const float yaw = std::atan2(fwd.x, -fwd.z) + rideLook_.x, pitch = -0.22f - rideLook_.y;
     const glm::vec3 dir(std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch));
-    camera.pos = glm::vec3(p.pos) + glm::vec3(0.0f, 3.0f, 0.0f) - dir * 38.0f;
+    camera.place(p.pos + glm::dvec3(0.,3.,0.)-glm::dvec3(dir)*38.);
     camera.yaw = yaw, camera.pitch = pitch;
 }

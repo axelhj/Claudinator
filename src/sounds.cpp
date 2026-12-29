@@ -267,7 +267,7 @@ void Sounds::trains(const Play& play, glm::vec3 near, audio::Mixer& m) {
     glm::vec3 at(0.0f);
     for (const Trains::Train& t : play.trains().trains()) {
         if (glm::distance(glm::vec3(play.trains().car(t, 0).pos), near) > kHear + float(Trains::kLength)) continue;
-        for (int c = 0; c < gen::kTrainCars; ++c) {
+        for (int c = 0; c < t.cars(); ++c) {
             const glm::vec3 p = glm::vec3(play.trains().car(t, c).pos) + glm::vec3(0.0f, 1.0f, 0.0f);
             if (const float d = glm::distance(p, near); d < best) best = d, at = p, speed = float(t.speed);
         }

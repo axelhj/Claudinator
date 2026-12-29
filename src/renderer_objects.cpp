@@ -161,6 +161,15 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         b.trainModels[2] = upload(gen::trainCar(true));
     }
     for (const auto& train : trains) {
+        if (train.local) {
+            for (int i=0;i<2;++i) {
+                const bool cab=i==0 && train.cockpit;
+                auto& mesh=b.trainModels[cab ? 5 : 4];
+                if (!mesh) mesh=upload(gen::localCab(cab));
+                add(mesh,train.origin,train.joints[i],glm::vec3(1),false,cab);
+            }
+            continue;
+        }
         if (train.cockpit && !b.trainModels[3]) b.trainModels[3] = upload(gen::trainHead(true));
         for (int i = 0; i < gen::kTrainCars; ++i)
             if (!train.underground[i]) add(b.trainModels[i == 0 && train.cockpit ? 3 : i == 0 || i == gen::kTrainCars - 1 ? 0 :
