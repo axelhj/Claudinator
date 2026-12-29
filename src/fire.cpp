@@ -356,6 +356,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         if (age>=kSnagAge && e.next<2) {
             embers_[i].next=2;
             edit(e.tree.cell).trees.push_back(e.tree.trunk);
+            ++revision_;
         }
         if (age>=180. && e.next<3) {
             embers_[i].next=3;

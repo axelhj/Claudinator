@@ -144,17 +144,18 @@ void Aircraft::fly(const FlightInput& in, float dt) {
     if (spec_.prop.y > 0.0f) prop_ = std::fmod(prop_ + (8.0f + 40.0f * throttle_) * dt * float(!crashed_), 6.2831853f);
 }
 
-void Aircraft::afterStep() {
+void Aircraft::afterStep(const fire::Scene* trees) {
     prev_ = cur_;
     cur_ = read();
     const glm::vec3 v = velocity();
-    if (glm::length(v - lastVel_ - glm::vec3(0.0f, -kG * World::kStep, 0.0f)) > kCrashStop) crashed_ = true;
+    if (world_.postStrike(body_) > kCrashStop || glm::length(v - lastVel_ - glm::vec3(0.0f, -kG * World::kStep, 0.0f)) > kCrashStop) crashed_ = true;
     altitude_ = cur_.pos.y - std::max(float(island_.ground({cur_.pos.x, cur_.pos.z})), 0.0f);
     wheels_ = 0;
     if (altitude_ < 40.0f) {
         if (gear_ > 0.99f && !crashed_) gearForces();
         probes();
     }
+    if (trees && heli() && !crashed_ && throttle_>0.f && altitude_<90.f) rotorTrees(*trees);
     if (!crashed_) heli() ? rotor() : aero();
     lastVel_ = velocity();
 }

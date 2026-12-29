@@ -28,11 +28,9 @@
 #include <array>
 #include <glm/gtc/quaternion.hpp>
 
-namespace phys {
+namespace fire { class Scene; }
 
-namespace tag {
-inline constexpr std::uint64_t kAircraft = 4ull << 56;
-}
+namespace phys {
 
 struct FlightInput {
     float throttle = 0.0f;                                         
@@ -58,7 +56,7 @@ public:
     Aircraft& operator=(const Aircraft&) = delete;
 
     void fly(const FlightInput& in, float dt);                                   
-    void afterStep();                                                                         
+    void afterStep(const fire::Scene* trees=nullptr);
     void teleport(glm::dvec3 at);
     void toggleGear();
     bool toggleHover();
@@ -105,6 +103,7 @@ private:
     float groundAt(glm::dvec3 p) const;                                                       
     void gearForces();
     void aero();
+    void rotorTrees(const fire::Scene& trees);
     void rotor();                        
     void probes();
     World& world_;

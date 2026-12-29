@@ -42,11 +42,10 @@ void Play::refreshPosts(Cell& cell) {
     remaining.cell=cell.cell;
     const auto* damage=fires_.changes(cell.cell);
     cell.missingTrees=damage ? damage->uprooted.size() : 0;
-    const bool filter=cell.missingTrees || (damage && !damage->excavations.empty());
-    if (filter) {
-        for (auto& p:cell.posts)
-            if (!damage->missing(p.base) && !damage->cut(p.base,1.45f)) remaining.posts.push_back(p);
-    } else remaining.posts.swap(cell.posts);
+    cell.bareTrees=damage ? damage->trees.size() : 0;
+    const bool filter=cell.missingTrees || cell.bareTrees || (damage && !damage->excavations.empty());
+    if (filter) cell.survivingPosts(*damage,remaining.posts);
+    else remaining.posts.swap(cell.posts);
     cell.postBodies=world_.addStatic(remaining);
     if (!filter) remaining.posts.swap(cell.posts);
 }
@@ -54,7 +53,7 @@ void Play::refreshPosts(Cell& cell) {
 void Play::applyRuins(Cell& cell) {
     const auto* changes=fires_.changes(cell.cell);
     if (!changes) return;
-    if (changes->uprooted.size()!=cell.missingTrees) refreshPosts(cell);
+    if (changes->uprooted.size()!=cell.missingTrees || changes->trees.size()!=cell.bareTrees) refreshPosts(cell);
     if (cell.showroom>=0) syncGlass(cell);
     if (changes->buildings.empty()) return;
     for (std::size_t k=0;k<cell.buildings.size();++k) {

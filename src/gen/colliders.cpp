@@ -255,9 +255,13 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
             }
         float radius = 0.0f, height = 0.0f;
         if (!plantPost(g.model, radius, height)) continue;
+        // The narrow solid stem reaches the visible tip. Keep the leafy
+        // volume separate so crossing the outer crown only loads a rotor.
+        const bool tree=hasImpostor(g.model);
+        if (tree) height=1.f/matureScale(g.model,1.f);
         for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
             const Instance& in = plants.data[i];
-            (softPlant(g.model) ? c.bushes : c.posts).push_back({in.pos, radius * in.scale, height * in.scale});
+            (softPlant(g.model) ? c.bushes : c.posts).push_back({in.pos, radius * in.scale, height * in.scale + (tree ? .2f : 0.f)});
         }
     }
     return c;

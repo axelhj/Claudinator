@@ -67,6 +67,10 @@ public:
     void impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,float radius,bool destructive,float core=0.f);
     void scorch(grid::CellCoord cell,const Scorch& mark,bool destructive);
     bool hasGrove(grid::CellCoord c) const { return groves_.contains(grid::key(c)); }
+    const std::vector<Trunk>* grove(grid::CellCoord c) const {
+        const auto it=groves_.find(grid::key(c));
+        return it!=groves_.end() && it->second.loaded ? &it->second.roots : nullptr;
+    }
     void load(grid::CellCoord c,std::vector<Trunk> trees);
     void unload(grid::CellCoord c);
     void heat(glm::dvec3 at, double radius);

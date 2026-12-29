@@ -144,8 +144,8 @@ void Planes::fly(float dt) {
     for (std::size_t i = 0; i < planes_.size(); ++i) planes_[i].craft->fly(int(i) == flown_ ? in : phys::FlightInput{}, dt);
 }
 
-void Planes::afterStep() {
-    for (Plane& p : planes_) p.craft->afterStep();
+void Planes::afterStep(const fire::Scene* trees) {
+    for (Plane& p : planes_) p.craft->afterStep(trees);
 }
 
 std::optional<Planes::WheelHit> Planes::wheelOnRay(glm::vec3 from, glm::vec3 dir, float distance) const {

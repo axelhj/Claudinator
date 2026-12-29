@@ -306,9 +306,9 @@ std::vector<Vertex> craftProp(Craft c) {
         const glm::vec3 hub = craftSpec(c).prop;
         tube(out, {{hub.z - 0.25f, hub.y, 0.25f, 0.1f}, {hub.z + 0.25f, hub.y, 0.25f, 0.1f}}, kMetal, 10);
         for (const float s : {1.0f, -1.0f})
-            hexa(out, {hub + glm::vec3(s * 0.2f, -0.02f, -0.15f), hub + glm::vec3(s * 5.0f, -0.02f, -0.12f), hub + glm::vec3(s * 5.0f, -0.02f, 0.12f),
-                       hub + glm::vec3(s * 0.2f, -0.02f, 0.15f), hub + glm::vec3(s * 0.2f, 0.03f, -0.15f), hub + glm::vec3(s * 5.0f, 0.02f, -0.12f),
-                       hub + glm::vec3(s * 5.0f, 0.02f, 0.12f), hub + glm::vec3(s * 0.2f, 0.03f, 0.15f)},
+            hexa(out, {hub + glm::vec3(s * 0.2f, -0.02f, -0.15f), hub + glm::vec3(s * kRotorRadius, -0.02f, -0.12f), hub + glm::vec3(s * kRotorRadius, -0.02f, 0.12f),
+                       hub + glm::vec3(s * 0.2f, -0.02f, 0.15f), hub + glm::vec3(s * 0.2f, 0.03f, -0.15f), hub + glm::vec3(s * kRotorRadius, 0.02f, -0.12f),
+                       hub + glm::vec3(s * kRotorRadius, 0.02f, 0.12f), hub + glm::vec3(s * 0.2f, 0.03f, 0.15f)},
                  Surface{Material::Aluminum, {0.12f, 0.12f, 0.13f}});
         return out;
     }

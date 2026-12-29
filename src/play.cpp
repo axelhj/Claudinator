@@ -224,7 +224,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             forces_.runOver(car ? car->id() : JPH::BodyID());
             cars_.afterStep();
             traffic_.afterStep();
-            planes_.afterStep();
+            planes_.afterStep(&fires_);
             boats_.afterStep(water);
             if (boat) player_->teleport(boat->precisePosition());
             settledSteps_ = car || plane || boat || riding_ >= 0 || player_->onGround() || swimming() || descent_.active() ? settledSteps_ + 1 : 0;

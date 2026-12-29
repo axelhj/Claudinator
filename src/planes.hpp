@@ -41,7 +41,7 @@ public:
     void toggleGear();
     bool toggleHover() { return flown() && flown()->toggleHover(); }
     void fly(float dt);                                
-    void afterStep();
+    void afterStep(const fire::Scene* trees=nullptr);
     struct WheelHit {
         phys::Aircraft* aircraft;
         int wheel;

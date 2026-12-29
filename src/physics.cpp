@@ -77,6 +77,19 @@ struct World::Crashes final : public JPH::ContactListener {
     void OnContactAdded(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& m,
                         JPH::ContactSettings& settings) override {
         const std::uint64_t ka = a.GetUserData() & tag::kKind, kb = b.GetUserData() & tag::kKind;
+        // A strike far out on a wing can go almost entirely into yaw.
+        // Measure the closing speed at the contact before Jolt resolves it.
+        if ((ka==tag::kAircraft && kb==tag::kPost) || (kb==tag::kAircraft && ka==tag::kPost)) {
+            const bool first=ka==tag::kAircraft;
+            const auto& plane=first ? a : b;
+            const auto point=first ? m.GetWorldSpaceContactPointOn1(0) : m.GetWorldSpaceContactPointOn2(0);
+            const float speed=plane.GetPointVelocity(point).Dot(m.mWorldSpaceNormal)*(first ? 1.f : -1.f);
+            if (speed>kCrashSpeed) {
+                std::lock_guard lock(mutex);
+                strikes.emplace_back(plane.GetID(),speed);
+            }
+            return;
+        }
         const bool carA = ka == tag::kCar, carB = kb == tag::kCar;
         // The infantry capsules are kinematic so a pedestrian cannot
         // push them. A vehicle hitting one at speed must not resolve the
@@ -104,6 +117,7 @@ struct World::Crashes final : public JPH::ContactListener {
     }
     std::mutex mutex;
     std::vector<Crash> list;
+    std::vector<std::pair<JPH::BodyID,float>> strikes;
     std::vector<TroopHit> troops;
 };
 
@@ -168,7 +182,18 @@ int World::due(float dt) {
     return n;
 }
 
-void World::step() { system_->Update(kStep, 1, temp_.get(), jobs_.get()); }
+// The simulation thread reads contacts only between completed physics steps.
+float World::postStrike(JPH::BodyID id) const {
+    float speed=0;
+    for (const auto& [body,closing]:crashes_->strikes)
+        if (body==id) speed=std::max(speed,closing);
+    return speed;
+}
+
+void World::step() {
+    crashes_->strikes.clear();
+    system_->Update(kStep, 1, temp_.get(), jobs_.get());
+}
 
 std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c, std::vector<std::vector<JPH::BodyID>>* buildings) {
     std::vector<JPH::BodyID> ids;
@@ -220,6 +245,7 @@ std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c, std::vect
             JPH::BodyCreationSettings s(r.Get(), origin, JPH::Quat::sIdentity(), JPH::EMotionType::Static,
                                         layers::kStatic);
             s.mFriction = World::kGroundFriction;
+            s.mUserData = tag::kPost;
             ids.push_back(bi.CreateAndAddBody(s, JPH::EActivation::DontActivate));
         }
     }
