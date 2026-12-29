@@ -1,9 +1,92 @@
 #include "play.hpp"
+#include "gen/cell.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
 #include <cmath>
+
+namespace weapons {
+
+AirBuildings::Block& AirBuildings::block(grid::CellCoord cell) {
+    constexpr std::size_t capacity=96;
+    auto [it,added]=cache_.try_emplace(grid::key(cell));
+    auto& result=it->second;
+    result.used=++clock_;
+    if (!added) return result;
+    if (cache_.size()>capacity) {
+        cache_.erase(std::min_element(cache_.begin(),cache_.end(),[](const auto& a,const auto& b) {
+            return a.second.used<b.second.used;
+        }));
+    }
+    for (const auto& p:gen::planCell(plan_,cell)) {
+        // Most plots are well off the ray. Delay generating sections and
+        // annexes until the sweep actually passes the footprint.
+        const auto half=glm::max(glm::abs(p.footprint.min),glm::abs(p.footprint.max));
+        const auto f=glm::abs(p.forward);
+        result.plots.push_back({p,half.x*glm::vec2(f.y,f.x)+half.y*f+8.f});
+    }
+    return result;
+}
+
+// Clip a short flight segment to the three slabs of the rotated collider.
+// The supplied endpoint is already limited by any closer ground or body.
+static bool clipBox(glm::dvec3 from,glm::dvec3 delta,const gen::ColliderBox& box,double& best) {
+    const auto f=glm::dvec2(box.forward);
+    const auto local=[&](glm::dvec3 v) {
+        return glm::dvec3(f.y*v.x-f.x*v.z,v.y,f.x*v.x+f.y*v.z);
+    };
+    const auto start=local(from-glm::dvec3(box.centre)), step=local(delta);
+    double enter=0.,leave=best;
+    for (int i=0;i<3;++i) {
+        const double half=box.half[i];
+        if (std::abs(step[i])<1.e-10) {
+            if (std::abs(start[i])>half) return false;
+            continue;
+        }
+        const double a=(-half-start[i])/step[i], b=(half-start[i])/step[i];
+        enter=std::max(enter,std::min(a,b));
+        leave=std::min(leave,std::max(a,b));
+        if (enter>leave) return false;
+    }
+    if (enter>=best) return false;
+    best=enter;
+    return true;
+}
+
+std::optional<AirBuildings::Hit> AirBuildings::trace(glm::dvec3 start,glm::dvec3 end,
+                                                    const Owners& owners,const fire::Scene& fires) {
+    // A tower may straddle a cell boundary. Include the owning plot on
+    // either side even when the point of contact is in a loaded cell.
+    const auto lo=grid::cellAt(std::min(start.x,end.x)-margin,std::min(start.z,end.z)-margin);
+    const auto hi=grid::cellAt(std::max(start.x,end.x)+margin,std::max(start.z,end.z)+margin);
+    const auto delta=end-start;
+    const auto span=glm::abs(glm::vec2(delta.x,delta.z))*.5f;
+    std::optional<Hit> result;
+    double best=1.;
+    for (int x=lo.x;x<=hi.x;++x) for (int z=lo.z;z<=hi.z;++z) {
+        const grid::CellCoord cell{x,z};
+        if (!plan_.bounds().contains(cell)) continue;
+        const auto live=owners.find(grid::key(cell));
+        if (live!=owners.end() && live->second.loaded) continue;
+        const auto origin=grid::cellOrigin(cell);
+        const auto from=start-glm::dvec3(origin.x,0,origin.y);
+        const glm::vec2 mid(from.x+.5*delta.x,from.z+.5*delta.z);
+        const auto* damage=fires.changes(cell);
+        for (auto& plot:block(cell).plots) {
+            const auto& p=plot.building;
+            if (glm::any(glm::greaterThan(glm::abs(mid-p.centre),plot.reach+span))) continue;
+            const auto* state=damage ? damage->find(p.seed) : nullptr;
+            if (state && state->ruined()) continue;
+            if (plot.boxes.empty()) plot.boxes=gen::buildingBoxes(p);
+            for (const auto& box:plot.boxes)
+                if (clipBox(from,delta,box,best)) result=Hit{cell,p,start+delta*best};
+        }
+    }
+    return result;
+}
+
+} // namespace weapons
 
 bool Play::armedAircraft() const {
     const auto* aircraft = plane();
@@ -64,7 +147,7 @@ void Play::updateAirWeapons(float dt) {
             const auto dir = glm::vec3(glm::normalize(delta));
             JPH::BodyID body;
             glm::dvec3 hit;
-            const bool solid = world_.sweepRound(start, round.position, shot.source, body, hit);
+            bool solid = world_.sweepRound(start, round.position, shot.source, body, hit);
             const auto end = solid ? hit : round.position;
             if (clearance(end) <= 0.) {
                 // Refine distant impacts to the slope and sea surface.
@@ -76,6 +159,12 @@ void Play::updateAirWeapons(float dt) {
                 }
                 hit = b;
                 body = JPH::BodyID();
+                solid = true;
+            }
+            const auto building=airBuildings_.trace(start,solid ? hit : round.position,cells_,fires_);
+            if (building) {
+                hit=building->point;
+                body=JPH::BodyID();
             } else if (!solid) {
                 if (round.powered() && round.age < 3.)
                     particles_.stream(start, dir, float(glm::length(delta)));
@@ -102,7 +191,10 @@ void Play::updateAirWeapons(float dt) {
                     auto cannon = weapons::spec(weapons::Id::Machine);
                     cannon.joules = round.joules();
                     cannon.oomph *= std::sqrt(float(cannon.joules) / weapons::AirRound::kMuzzleEnergy);
-                    resolveStrike(body, point, glm::vec3(start), dir, cannon, false);
+                    resolveStrike(body, point, glm::vec3(start), dir, cannon, false, round.breaksCladding());
+                } else if (building) {
+                    if (!round.breaksCladding() || !weapons::breachCladding(fires_,building->cell,building->building,hit))
+                        particles_.impact(hit,dir,fx::Kind::Chip);
                 } else {
                     const glm::dvec2 at(hit.x,hit.z);
                     if (island.ground(at)<island.inlandWaterLevel(at).value_or(0.)) particles_.splash(hit,false);

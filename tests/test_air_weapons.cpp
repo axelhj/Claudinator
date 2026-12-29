@@ -1,5 +1,6 @@
 #include "air_round.hpp"
 #include "gen/airfield.hpp"
+#include "gen/cell.hpp"
 #include "gen/colliders.hpp"
 #include "gen/weapon.hpp"
 #include "mesh_checks.hpp"
@@ -278,4 +279,64 @@ TEST_CASE("military canopies use exterior glass in free flight and clear glass i
         }
         CHECK(glass>0);
     }
+}
+
+TEST_CASE("cold air rounds hit the correct tower storey before and between Jolt loads") {
+    const auto& plan=plan42();
+    weapons::AirBuildings blocks(plan);
+    weapons::AirBuildings::Owners owners;
+    fire::Scene fires;
+    // The front of this two-tier 35-storey tower reaches across a cell
+    // boundary. The neighbour has finished loading before the actual owner.
+    constexpr grid::CellCoord cell{0,-2};
+    std::optional<gen::InteriorPlan> tower;
+    for (const auto& building:gen::planCell(plan,cell)) {
+        if (building.type!=gen::BuildingType::HighRise) continue;
+        const auto rooms=gen::interiorPlan(building,grid::cellOrigin(cell));
+        if (rooms && rooms->floors.size()==35) {
+            tower=rooms;
+            break;
+        }
+    }
+    REQUIRE(tower);
+    const auto& floor=tower->floors[24];
+    const auto wall=tower->world({floor.bounds.centre().x,(floor.base+floor.top)*.5f,floor.bounds.max.y});
+    const glm::dvec3 front(tower->front.x,0,tower->front.y);
+    const auto neighbour=grid::cellAt(wall.x,wall.z);
+    REQUIRE_FALSE(neighbour==cell);
+    owners[grid::key(neighbour)].loaded=true;
+    auto round=weapons::AirRound::launch({},-front,{},weapons::AirWeapon::Cannon);
+    for (int i=0;i<70;++i) round.advance(1./90.);
+    const auto before=round.position;
+    round.advance(1./90.);
+    const auto step=round.position-before;
+    const auto start=wall-step*.25, end=start+step;
+    // Stopping the sweep at an earlier solid hit must shield the wall.
+    CHECK_FALSE(blocks.trace(start,wall+front*.1,owners,fires));
+    const auto hit=blocks.trace(start,end,owners,fires);
+    REQUIRE(hit);
+    CHECK(hit->cell==cell);
+    CHECK(hit->building.seed==tower->seed);
+    CHECK(glm::distance(hit->point,wall)<.001);
+
+    auto& owner=owners[grid::key(cell)];
+    owner.cell=cell;
+    CHECK(blocks.trace(start,end,owners,fires)); // worker pending
+    owner.loaded=true;
+    CHECK_FALSE(blocks.trace(start,end,owners,fires));
+    owners.erase(grid::key(cell));
+    CHECK(blocks.trace(start,end,owners,fires));
+
+    CHECK(glm::length(round.position)>500.);
+    CHECK(round.joules()<7000);
+    REQUIRE(round.breaksCladding());
+    CHECK(weapons::breachCladding(fires,cell,hit->building,hit->point));
+    const auto* damage=fires.state(cell,tower->seed);
+    REQUIRE(damage);
+    REQUIRE(damage->breaches.size()==1);
+    CHECK(damage->breaches.front().bottom==floor.base);
+    CHECK(damage->breaches.front().top==floor.top);
+    CHECK(damage->breaches.front().radius==doctest::Approx(1.8f));
+    for (int i=0;i<100;++i) round.advance(1./90.);
+    CHECK_FALSE(round.breaksCladding());
 }

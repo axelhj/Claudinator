@@ -40,6 +40,7 @@ struct AirRound {
     int joules() const {
         return int(std::lround(kMuzzleEnergy * glm::dot(velocity, velocity) / (kMuzzleSpeed * kMuzzleSpeed)));
     }
+    bool breaksCladding() const { return weapon==AirWeapon::Cannon && joules()>=3500; }
     void advance(double dt) {
         const auto start = velocity;
         if (powered() && age < 3.) velocity += axis * (235. * std::min(dt, 3. - age));

@@ -26,6 +26,7 @@
 #include "workers.hpp"
 #include "weapons.hpp"
 #include "air_round.hpp"
+#include "air_buildings.hpp"
 #include "gen/interior.hpp"
 #include "window_jump.hpp"
 #include <glm/glm.hpp>
@@ -37,7 +38,6 @@
 #include <ranges>
 #include <unordered_map>
 #include <vector>
-
 namespace battle { class Field; }
 class Play {
 public:
@@ -274,7 +274,7 @@ private:
     fx::Kind hitMaterial(JPH::BodyID id, glm::dvec3 point) const;
     void bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapons::Spec& spec);
     void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool central);
-    void resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame);
+    void resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool canBreach=false);
     void updateAirWeapons(float dt);
     void drawAirWeapons(std::vector<weapons::Draw>& out) const;
     void updateWeapons(float dt);
@@ -312,8 +312,7 @@ private:
     const crowd::CarInteraction* carAssault() const;
     boarding::Person boardPose(const glm::mat4& body) const;
     void boardingSkin(const boarding::Person& person, std::vector<glm::mat4>& skin) const;
-    static int driverLook(int car);                                     
-
+    static int driverLook(int car);
     const town::Plan& plan_;
     const People* people_;
     phys::World world_;
@@ -378,6 +377,7 @@ private:
     std::vector<Rocket> rockets_;
     struct AirShot { weapons::AirRound flight; JPH::BodyID source; };
     std::vector<AirShot> airShots_;
+    weapons::AirBuildings airBuildings_{plan_};
     std::vector<weapons::AirHit> airHits_;
     struct FirePatch { glm::dvec3 at; double start,end; };
     std::vector<FirePatch> firePatches_;

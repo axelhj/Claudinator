@@ -126,7 +126,7 @@ fx::Kind Play::hitMaterial(JPH::BodyID id, glm::dvec3 point) const {
     }
 }
 
-void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame) {
+void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool canBreach) {
     if (flame) igniteNear(point,.82f,false,true);
     else {
         if (!spec.melee()) {
@@ -138,7 +138,7 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
         if (breakGlass(point,dir,id)) return;
         // A cannon projectile can open a single bay. Confirm ownership by
         // collider so a passing round cannot ignite nearby buildings.
-        if (spec.joules>=7000) {
+        if (canBreach || spec.joules>=7000) {
             for (const auto& [key,c]:cells_) {
                 if (!c.loaded) continue;
                 for (std::size_t k=0;k<c.buildings.size();++k) {
@@ -150,10 +150,7 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
                     };
                     if (std::find(bodies.begin(),bodies.end(),id)==bodies.end() &&
                         !room(interior_) && !room(outsideRoom_)) continue;
-                    if (fire::ignite(p,c.cell,point,0.,false).view.steel) {
-                        fires_.light(p,c.cell,point,true,3.8f);
-                        return;
-                    }
+                    if (weapons::breachCladding(fires_,c.cell,p,point)) return;
                 }
             }
         }
