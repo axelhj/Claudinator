@@ -11,10 +11,13 @@
 
 namespace {
 
-audio::Engine::Layout engineLayout(gen::Model model) {
+audio::Engine::Layout engineLayout(const gen::CarSpec& spec) {
+    const auto model=spec.model;
     using Layout = audio::Engine::Layout;
+    if (model == gen::Model::GolfCart) return Layout::ElectricCart;
+    if (model == gen::Model::GoKart) return Layout::KartSingle;
     if (model == gen::Model::SuperBike) return Layout::SportFour;
-    if (model == gen::Model::CafeBike) return Layout::CafeTwin;
+    if (model == gen::Model::CafeBike) return spec.maxRpm>=12000.f ? Layout::CafeSportTwin : Layout::CafeTwin;
     if (model == gen::Model::CruiserBike) return Layout::CruiserTwin;
     return gen::isSaetta(model) ? Layout::V8 : Layout::Four;
 }
@@ -124,13 +127,15 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
     }
     const glm::mat4 b = v->body(1.0f);
     const bool midEngine=gen::isSaetta(v->spec().model);
-    const float offset=gen::isBike(v->spec().model) ? 0.f : midEngine ? -1.1f : 1.5f;
+    const float offset=(gen::isBike(v->spec().model) || gen::isCart(v->spec().model)) ? 0.f : midEngine ? -1.1f : 1.5f;
     const glm::vec3 motor=v->position()+glm::vec3(b[2])*offset+glm::vec3(0,.6f,0);
     if (!m.playing(engine_)) engine_ = m.play(std::make_unique<audio::Engine>(seed()), motor, 0.9f, 250.0f);
     if (!m.playing(squeal_)) squeal_ = m.play(std::make_unique<audio::Squeal>(seed()), v->position(), 0.9f, 250.0f);
     m.move(engine_, motor);
     m.move(squeal_, v->position());
-    as<audio::Engine>(m, engine_)->set(v->rpm(), v->load(), engineLayout(v->spec().model), v->gear());
+    const float rpm=v->spec().model==gen::Model::GolfCart ?
+        std::abs(v->forwardSpeed())*(v->spec().maxRpm*3.6f/32.f) : v->rpm();
+    as<audio::Engine>(m, engine_)->set(rpm, v->load(), engineLayout(v->spec()), v->gear());
                                                             
     const glm::vec2 vel(v->velocity().x, v->velocity().z), fwd = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
     const float across = glm::length(vel - fwd * glm::dot(vel, fwd));
@@ -250,7 +255,7 @@ void Sounds::traffic(const Play& play, const std::vector<traffic::Obstacle>& car
         if (!m.playing(s.voice)) s.voice = m.play(std::make_unique<audio::Engine>(seed()), at, 0.55f, kHear * 1.3f);
         m.move(s.voice, at);
         const auto& vehicle = play.traffic().vehicle(i);
-        as<audio::Engine>(m, s.voice)->set(vehicle.rpm(), vehicle.load(), engineLayout(vehicle.spec().model), vehicle.gear());
+        as<audio::Engine>(m, s.voice)->set(vehicle.rpm(), vehicle.load(), engineLayout(vehicle.spec()), vehicle.gear());
         s.at = c.pos;
     }
 }

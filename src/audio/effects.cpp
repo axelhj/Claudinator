@@ -178,7 +178,10 @@ Engine::Engine(std::uint64_t seed) : noise_(rng::hash(seed, 0xE461)) { detune_ =
 
 void Engine::set(float rpm, float load, Layout layout, int gear) {
     // Don't play a change when first attaching a voice to a moving bike.
-    if (layout != layout_) shift_ = 0;
+    if (layout != layout_) {
+        shift_ = 0;
+        if (layout==Layout::ElectricCart) rpmNow_=rpm;
+    }
     else if (gear_ > 0 && gear > gear_ && loadNow_ > .2f)
         shift_ = layout == Layout::SportFour ? kRate / 8 : twinShift(layout).samples();
     gear_ = gear;
@@ -222,7 +225,7 @@ void Engine::render(float* out, int n) {
     const bool twin = change.cut > 0;
     const float rpmResponse = sport || layout_ == Layout::CafeSportTwin ? .0012f :
                               layout_ == Layout::CafeTwin ? .00085f : .0004f;
-    const double perRev = twin ? 1.0 : v8 ? 4.0 : 2.0;
+    const double perRev = layout_==Layout::KartSingle ? .5 : twin ? 1.0 : v8 ? 4.0 : 2.0;
     const double cycle = kTwoPi * (v8 ? 8.0 : sport ? 4.0 : 2.0);
     for (int i = 0; i < n; ++i) {
         rpmNow_ += (rpm_ - rpmNow_) * rpmResponse;
@@ -241,6 +244,22 @@ void Engine::render(float* out, int n) {
         }
         const double p = phase_;
         float s, load = loadNow_;
+        if (layout_==Layout::ElectricCart) {
+            // Whine follows the motor, wheel noise dies away at a stop.
+            const float spin=std::clamp((rpmNow_-12.f)/4800.f,0.f,1.f);
+            const float motor=float(.7*std::sin(3*p)+.24*std::sin(6*p)+.06*std::sin(13*p));
+            const float roll=throat_(noise_.uniform(-1.f,1.f),420.f+640.f*spin);
+            out[i]=std::sqrt(spin)*(motor*(.049f+.12f*load)+roll*.21f);
+            continue;
+        }
+        if (layout_==Layout::KartSingle) {
+            // One short combustion pulse every two crank revolutions.
+            const float pulse=float(std::sin(p)/(1.11-std::cos(p)));
+            const float rasp=throat_(noise_.uniform(-1.f,1.f),1400.f+.33f*rpmNow_);
+            const float pipe=pulse*(.54f+.44f*rasp)+float(.31*std::sin(4*p)+.21*std::sin(7*p));
+            out[i]=.82f*std::tanh(low_(pipe,1000.f+1900.f*load)*(.42f+load));
+            continue;
+        }
         if (twin) {
             // Two exhaust pulses per 720 crank degrees, with unequal intervals.
             const double offset = kTwoPi * (layout_ == Layout::CruiserTwin ? 315.0 : 270.0) / 720.0;

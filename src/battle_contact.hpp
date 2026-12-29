@@ -25,6 +25,7 @@ public:
     void begin();
     void retire(int seed);
     void add(Person& soldier);
+    bool isPerson(Key key) const;
     bool ladderBusy(std::uint32_t key) const;
     void add(MilitaryDraw& unit);
     void addJet(Key key,glm::dvec3 at,float heading);

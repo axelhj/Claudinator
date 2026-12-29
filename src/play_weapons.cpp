@@ -86,24 +86,57 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
         traffic_.vehicles(vs);
         for (phys::Vehicle* v : vs)
             if (const int w = v->wheelOnRay(from, dir, tyre ? tyre->distance : range); w >= 0) {
+                const auto centre=glm::vec3(v->visualBody(1.f)*v->wheels()[std::size_t(w)][3]);
+                particles_.impact(glm::dvec3(centre-dir*v->spec().wheelR),dir,fx::Kind::Rubber);
                 v->puncture(w);
                 return;
             }
         if (tyre) {
             tyre->aircraft->puncture(tyre->wheel);
-            particles_.impact(glm::dvec3(from + dir * tyre->distance), dir);
+            particles_.impact(glm::dvec3(from + dir * tyre->distance),dir,fx::Kind::Rubber);
             return;
         }
     }
     if (any) resolveStrike(id, point, from, dir, spec, flame);
 }
 
+fx::Kind Play::hitMaterial(JPH::BodyID id, glm::dvec3 point) const {
+    const auto tag=world_.userData(id);
+    switch (tag & phys::tag::kKind) {
+    case phys::tag::kPerson:
+    case phys::tag::kLimb: return fx::Kind::Blood;
+    case phys::tag::kMilitary: return forces_.isPerson(battle::Key(tag)) ? fx::Kind::Blood : fx::Kind::Spark;
+    case phys::tag::kCar:
+    case phys::tag::kAircraft: return fx::Kind::Spark;
+    case phys::tag::kPost: {
+        // Trees and street furniture share a compound collider. Look for
+        // a stem at the contact, including across a cell boundary.
+        const auto lo=grid::cellAt(point.x-3.,point.z-3.), hi=grid::cellAt(point.x+3.,point.z+3.);
+        for (int x=lo.x;x<=hi.x;++x) for (int z=lo.z;z<=hi.z;++z) {
+            const grid::CellCoord cell{x,z};
+            const auto* trees=fires_.grove(cell);
+            if (!trees) continue;
+            const auto local=glm::vec2(glm::dvec2(point.x,point.z)-grid::cellOrigin(cell));
+            for (const auto& t:*trees)
+                if (glm::distance(local,glm::vec2(t.base.x,t.base.z))<=t.radius+.06f) return fx::Kind::Splinter;
+        }
+        return fx::Kind::Spark;
+    }
+    default: return fx::Kind::Chip;
+    }
+}
+
 void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame) {
     if (flame) igniteNear(point,.82f,false,true);
-    else if (!spec.melee() && fences_.shoot(id,dir)) {
-        particles_.impact(glm::dvec3(point),dir);
-        return;
-    } else if (breakGlass(point,dir,id)) return;
+    else {
+        if (!spec.melee()) {
+            if (const auto style=fences_.shoot(id,dir)) {
+                particles_.impact(glm::dvec3(point),dir,gen::flammable(*style) ? fx::Kind::Splinter : fx::Kind::Spark);
+                return;
+            }
+        }
+        if (breakGlass(point,dir,id)) return;
+    }
     if (interior_ && !flame && !spec.melee() &&
         std::find(interior_->bodies.begin(),interior_->bodies.end(),id) != interior_->bodies.end() &&
         interior_->plan.breakWindow(glm::dvec3(point))) {
@@ -115,25 +148,28 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
     }
     const std::uint64_t kind = world_.userData(id) & phys::tag::kKind;
     if (kind==phys::tag::kMilitary) {
+        if (!flame) particles_.impact(glm::dvec3(point),dir,hitMaterial(id,glm::dvec3(point)));
         forces_.hit(battle::Key(world_.userData(id)),spec,flame);
-        if (!flame) particles_.impact(glm::dvec3(point),dir);
     } else if ((kind == phys::tag::kPerson || kind == phys::tag::kLimb) && crowd_) {
         if (flame) crowd_->ignite(id, from);
         else {
             const bool bullet = !spec.melee();
             if (crowd_->hit(id, point, dir * (kShotImpulse * spec.oomph), bullet) && bullet)
-                particles_.impact(glm::dvec3(point), dir);
+                particles_.impact(glm::dvec3(point),dir,fx::Kind::Blood);
         }
     } else if (kind==phys::tag::kAircraft && !spec.melee()) {
         planes_.hit(id,flame ? 1000 : spec.joules);
-        if (!flame) particles_.impact(glm::dvec3(point),dir);
+        if (!flame) particles_.impact(glm::dvec3(point),dir,fx::Kind::Spark);
     } else if (kind == phys::tag::kCar) {
         if (flame) {
             cars_.ignite(id);
             traffic_.ignite(id);
         } else if (!spec.melee()) {
             bulletHit(id,point,dir,spec);
+            particles_.impact(glm::dvec3(point),dir,fx::Kind::Spark);
         }
+    } else if (!flame && !spec.melee()) {
+        particles_.impact(glm::dvec3(point),dir,hitMaterial(id,glm::dvec3(point)));
     }
 }
 

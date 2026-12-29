@@ -157,12 +157,17 @@ void Particles::shatterPane(glm::dvec3 centre,glm::dvec3 right,glm::vec2 half,
     }
 }
 
-void Particles::impact(glm::dvec3 at, glm::vec3 dir) {
+void Particles::impact(glm::dvec3 at, glm::vec3 dir, Kind material) {
+    // Metal sheds a few cold chips among the short-lived hot sparks.
+    const bool metal=material==Kind::Spark;
     for (int i = 0; i < 10 && p_.size() < kMax; ++i) {
         const glm::vec3 spray(rng_.uniform(-1.3f, 1.3f), rng_.uniform(-.2f, 1.7f), rng_.uniform(-1.3f, 1.3f));
-        p_.push_back({at - glm::dvec3(dir * .035f), spray - dir * rng_.uniform(.5f, 2.3f), 0.0f,
-                      rng_.uniform(.2f, .43f), rng_.uniform(.04f, .09f), -.02f,
-                      rng_.uniform(.55f, 1.0f), Kind::Impact});
+        const auto kind=metal && i%3==0 ? Kind::Chip : material;
+        const bool spark=kind==Kind::Spark;
+        const float life=spark ? rng_.uniform(.055f,.14f) : rng_.uniform(.2f,.43f);
+        const auto kick=spray-dir*rng_.uniform(.5f,2.3f);
+        p_.push_back({at-glm::dvec3(dir*.035f),kick*(spark ? 3.2f : 1.f),0.f,life,
+                      rng_.uniform(.04f,.09f),-.02f,rng_.uniform(.55f,1.f),kind,rng_.uniform(0.f,6.283185f)});
     }
 }
 
@@ -191,7 +196,7 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
             p.size+=p.grow*step;
             continue;
         }
-        if (p.kind == Kind::Impact || p.kind == Kind::Glass) {
+        if (p.kind == Kind::Blood || p.kind == Kind::Glass || p.kind>=Kind::Chip) {
             p.vel.y -= 9.8f * dt;
             p.pos += glm::dvec3(p.vel * dt);
             if (p.kind==Kind::Glass && p.surface!=0. && p.pos.y<p.surface) {

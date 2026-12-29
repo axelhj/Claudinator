@@ -12,6 +12,7 @@
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -33,7 +34,7 @@ public:
 
     void add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panels,
              const std::vector<gen::FencePanel>& hedges={}, const fire::Cell* damage=nullptr);
-    bool shoot(JPH::BodyID body, glm::vec3 direction);
+    std::optional<gen::FenceStyle> shoot(JPH::BodyID body, glm::vec3 direction);
     void ignite(glm::dvec3 at,float radius);
     void updateFire(float dt,fire::Scene& scene);
     void fires(std::vector<fx::Source>& out) const;

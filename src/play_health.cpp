@@ -49,11 +49,14 @@ bool Play::hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage, w
     if (world_.castRay(from, dir, aimed ? std::max(along - .42f, 0.f) : reach, body, hit)) {
         if ((world_.userData(body) & phys::tag::kKind) == phys::tag::kCar)
             bulletHit(body, hit, dir, weapons::spec(weapon));
-        else if (fences_.shoot(body,dir)) particles_.impact(glm::dvec3(hit),dir);
+        const auto style=fences_.shoot(body,dir);
+        if (style) particles_.impact(glm::dvec3(hit),dir,gen::flammable(*style) ? fx::Kind::Splinter : fx::Kind::Spark);
+        else if (const auto material=hitMaterial(body,glm::dvec3(hit)); material!=fx::Kind::Blood)
+            particles_.impact(glm::dvec3(hit),dir,material);
         return false;
     }
     if (!aimed) return false;
-    particles_.impact(glm::dvec3(from + along * dir), dir);
+    particles_.impact(glm::dvec3(from + along * dir),dir,fx::Kind::Blood);
     hurtPlayer(damage);
     return true;
 }

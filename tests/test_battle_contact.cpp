@@ -168,6 +168,10 @@ TEST_CASE("battle warns harmlessly, then reacts to real weapon hits, with cover 
     auto warnings=play.takeHostileShots();
     REQUIRE(warnings.size()==1);
     CHECK(warnings.front().dir.y<0);
+    REQUIRE_FALSE(play.particles().empty());
+    CHECK(c.isPerson(soldier.key));
+    CHECK_FALSE(c.isPerson(tank.key));
+    for (const auto& p:play.particles()) CHECK(p.kind!=fx::Kind::Blood);
     CHECK(play.health()==1.f);
     CHECK(play.detonations().empty());
     camera.place(feet+glm::dvec3(0,1.4,0));
@@ -176,6 +180,8 @@ TEST_CASE("battle warns harmlessly, then reacts to real weapon hits, with cover 
     REQUIRE(play.shoot(camera));
     REQUIRE(c.hostile(1));
     CHECK(c.health(soldier.key)==doctest::Approx(.6f));
+    CHECK(std::any_of(play.particles().begin(),play.particles().end(),
+                      [](auto& p){return p.kind==fx::Kind::Blood;}));
     gen::CellColliders wall;
     wall.cell=grid::cellAt(feet.x,feet.z);
     const auto o=grid::cellOrigin(wall.cell);
@@ -217,6 +223,7 @@ TEST_CASE("battle casualties cannot return from a prefetched worker snapshot" * 
     REQUIRE(it!=f.soldiers().end());
     Person seat=*it;
     play.forces().add(seat);
+    CHECK(play.forces().isPerson(seat.key));
     play.forces().hit(seat.key,weapons::spec(weapons::Id::Machine),false);
     drain();
     for (int i=0;i<36;++i) {

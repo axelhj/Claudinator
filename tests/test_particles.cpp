@@ -161,3 +161,35 @@ TEST_CASE("showroom glass sound cracks sharply then trails off in smaller impact
     CHECK(peak(1.4,2)==0.f);
     CHECK(effect.done());
 }
+
+TEST_CASE("solid impacts shed material fragments without blood or pane audio") {
+    for (const auto finish:{Kind::Chip,Kind::Rubber,Kind::Spark,Kind::Splinter}) {
+        Particles p(42);
+        p.impact({0,1,0},{0,0,1},finish);
+        CHECK(p.takeGlassBreaks().empty());
+        REQUIRE_FALSE(p.all().empty());
+        CHECK(std::any_of(p.all().begin(),p.all().end(),[&](auto& q){return q.kind==finish;}));
+        for (const auto& bit:p.all()) {
+            CHECK((bit.kind==finish || (finish==Kind::Spark && bit.kind==Kind::Chip)));
+            CHECK(bit.vel.z<1.f);
+        }
+        p.update({},{},.51f);
+        CHECK(p.all().empty());
+    }
+}
+
+TEST_CASE("the golf cart is silent when stationary and the kart fires at idle") {
+    using E=audio::Engine;
+    const auto energy=[](E::Layout layout,float rpm) {
+        E engine(42);
+        engine.set(rpm,.5f,layout,1);
+        std::vector<float> samples(audio::kRate/2);
+        engine.render(samples.data(),int(samples.size()));
+        float total=0;
+        for (float v:samples) total+=v*v;
+        return total/float(samples.size());
+    };
+    CHECK(energy(E::Layout::ElectricCart,1.f)==0.f);
+    CHECK(energy(E::Layout::ElectricCart,3200.f)>.001f);
+    CHECK(energy(E::Layout::KartSingle,1450.f)>.01f);
+}

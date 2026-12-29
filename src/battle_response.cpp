@@ -92,18 +92,20 @@ void Contact::respond(Play& play,float dt) {
         } else {
             if (play.hostileShots_.size()<32)
                 play.hostileShots_.push_back({weapons::Id::Machine,glm::vec3(c.from),glm::vec3(dir)});
-            if (warning) play.particles_.impact(c.to,glm::vec3(dir));
+            if (warning) play.particles_.impact(c.to,glm::vec3(dir),fx::Kind::Chip);
             else {
                 const auto spec=weapons::spec(weapons::Id::Machine);
                 JPH::BodyID id;
                 glm::dvec3 hit;
+                auto material=fx::Kind::Blood;
                 if (world_.sweepRound(c.from,c.to,b.id,id,hit)) {
+                    material=play.hitMaterial(id,hit);
                     const auto kind=world_.userData(id)&phys::tag::kKind;
                     if (kind==phys::tag::kCar) play.bulletHit(id,glm::vec3(hit),glm::vec3(dir),spec);
                     if (kind==phys::tag::kAircraft) play.planes_.hit(id,spec.joules);
                     c.to=hit;
                 } else play.hurtPlayer(.155f);
-                play.particles_.impact(c.to,glm::vec3(dir));
+                play.particles_.impact(c.to,glm::vec3(dir),material);
             }
         }
         rounds_.push_back({c.from,c.to,0,tank ? c.range/165. : .095,tank,b.id,c.k});

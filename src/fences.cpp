@@ -142,9 +142,9 @@ void Fences::pushThrough(JPH::BodyID mover, glm::vec3 movement, bool vehicle) {
     }
 }
 
-bool Fences::shoot(JPH::BodyID body,glm::vec3 direction) {
+std::optional<gen::FenceStyle> Fences::shoot(JPH::BodyID body,glm::vec3 direction) {
     auto it=byBody_.find(body.GetIndexAndSequenceNumber());
-    if (it==byBody_.end()) return false;
+    if (it==byBody_.end()) return {};
     auto& p=*it->second;
     if (!p.knocked) {
         p.knocked=true;
@@ -153,7 +153,7 @@ bool Fences::shoot(JPH::BodyID body,glm::vec3 direction) {
         const auto kick=direction*4.f+glm::vec3(0,.4f,0);
         world_.bodies().AddImpulse(body,toJolt(kMass*kick),toJoltPos(high));
     }
-    return true;
+    return p.spec.style;
 }
 
 void Fences::ignite(glm::dvec3 at,float radius) {

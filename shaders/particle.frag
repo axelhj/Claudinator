@@ -65,8 +65,13 @@ void main() {
         fragColor=plume();
         return;
     }
+    if (vInfo.x==8.) {
+        float a=(1.-vInfo.y)*(1.-smoothstep(.2,1.,dot(vUv,vUv)));
+        fragColor=vec4(vec3(5.,2.8,.82)*a,a);
+        return;
+    }
     bool rising = vInfo.x == 1.;
-    if (vInfo.x > 3.5 || rising) {
+    if ((vInfo.x > 3.5 && vInfo.x < 6.5) || rising) {
         vec2 uv=vUv;
         if (rising) uv.x=uv.x*(1.15+.37*uv.y)+.16*sin(vInfo.w+uv.y*4.-vInfo.y*6.);
         float r2 = dot(uv,uv);
@@ -100,6 +105,15 @@ void main() {
         float pixel=max(.01,fwidth(edge));
         vec3 normal=normalize(cross(dFdx(vWorldPos),dFdy(vWorldPos)));
         if (edge<-.5*pixel) discard;
+        // Reuse the tumbling window shard outline for pale chips, wood
+        // splinters and tyre fragments. Only glass gets a reflected sky.
+        if (vInfo.x>=7.) {
+            vec3 tint=vInfo.x==9. ? vec3(.51,.28,.105) :
+                      vInfo.x==10. ? vec3(.023,.026,.031) : vec3(.73,.73,.68);
+            float a=smoothstep(-.5*pixel,.5*pixel,edge)*(1.-smoothstep(.38,1.,vInfo.y));
+            fragColor=vec4(nightLight(tint)*vInfo.z*a,a);
+            return;
+        }
         vec3 ray=normalize(vWorldPos);
         vec3 reflected=reflect(ray,normal);
         float glint=pow(max(0.,dot(kSunDir,reflected)),54.)*(1.-uWeather.z);
@@ -112,7 +126,7 @@ void main() {
         fragColor=vec4(glass*a,a);
         return;
     }
-    if (vInfo.x > 1.5) {
+    if (vInfo.x == 2.) {
         float a = .72 * (1.0 - vInfo.y);
         vec3 red = nightLight(vec3(.48, .016, .025) * vInfo.z);
         fragColor = vec4(red * a, a);

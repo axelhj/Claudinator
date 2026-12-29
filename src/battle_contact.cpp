@@ -112,6 +112,11 @@ void Contact::add(Person& p) {
     if (b.rifle && b.aimed>0) { p.heading=b.yaw; p.aim=b.pitch; }
 }
 
+bool Contact::isPerson(Key key) const {
+    const auto it=bodies_.find(key);
+    return it!=bodies_.end() && it->second.shape<=Shape::Seated;
+}
+
 bool Contact::ladderBusy(std::uint32_t key) const {
     for (const auto& [id,b]:bodies_)
         if (b.seen && b.ladder==key && health(id)>0.f) return true;

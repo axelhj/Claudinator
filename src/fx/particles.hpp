@@ -14,7 +14,7 @@
 
 namespace fx {
 
-enum class Kind : std::uint8_t { Smoke, Fire, Impact, Glass, Jet, Plume, Blast };
+enum class Kind : std::uint8_t { Smoke, Fire, Blood, Glass, Jet, Plume, Blast, Chip, Spark, Splinter, Rubber };
 
 struct Particle {
     glm::dvec3 pos{0.0};
@@ -51,7 +51,7 @@ public:
     void shatterPane(glm::dvec3 centre, glm::dvec3 right, glm::vec2 half,
                      glm::dvec3 hit, glm::vec3 velocity);
     auto takeGlassBreaks() { return std::exchange(glassBreaks_,{}); }
-    void impact(glm::dvec3 at, glm::vec3 dir);
+    void impact(glm::dvec3 at, glm::vec3 dir, Kind material);
     void flameJet(glm::dvec3 at, glm::vec3 dir, float reach);
     void stream(glm::dvec3 at, glm::vec3 dir, float reach);
     const std::vector<Particle>& all() const { return p_; }

@@ -137,7 +137,8 @@ public:
     CarCamera::View vehicleView() const { return carCam_.view; }
     bool cameraInCabin() const {
         return vehicleView() == CarCamera::View::FirstPerson &&
-               (flying() || riding() || (driving() && !gen::isBike(cars_.drivenModel()) && cars_.drivenModel()!=gen::Model::Roadster));
+               (flying() || riding() || (driving() && !gen::isBike(cars_.drivenModel()) &&
+                !gen::isCart(cars_.drivenModel()) && cars_.drivenModel()!=gen::Model::Roadster));
     }
     void inheritCameraModes(const Play& from) {
         footFirstPerson_ = from.footFirstPerson_;
@@ -151,6 +152,10 @@ public:
     bool onFoot() const { return unmounted() && !player_->swimming() && !descent_.active(); }
     bool swimming() const { return unmounted() && player_->swimming(); }
     const phys::Descent& descent() const { return descent_; }
+    glm::vec3 airVelocity() const {
+        if (const auto* a=plane()) return a->velocity();
+        return descent_.active() && player_ ? player_->velocity() : glm::vec3(0.f);
+    }
     bool unmounted() const { return player_ && !spawnPending_ && !cars_.driving() && !flying() && !boating() && !riding() && !down(); }
     bool shoot(const Camera& camera, bool held = false);
     bool armedAircraft() const;
@@ -266,6 +271,7 @@ private:
     bool loaded(glm::dvec2 at) const;
     bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);
     void addWeaponTableCollider(const weapons::Table& table);
+    fx::Kind hitMaterial(JPH::BodyID id, glm::dvec3 point) const;
     void bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapons::Spec& spec);
     void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool central);
     void resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame);

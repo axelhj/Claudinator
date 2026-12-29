@@ -311,6 +311,9 @@ TEST_CASE("aircraft damage: gunfire through an open hangar leaves one burning wr
         camera.place({from.x,field->height+1.55,from.y});
         camera.lookAt({stand.x,field->height+1.55,stand.y});
         REQUIRE(play.shoot(camera));
+        if (i==0) CHECK(std::any_of(play.particles().begin(),play.particles().end(),
+                                    [](auto& p){return p.kind==fx::Kind::Spark;}));
+        for (const auto& p:play.particles()) CHECK(p.kind!=fx::Kind::Blood);
         for (int step=0;step<18;++step) advance();
         CHECK(play.blasts().size()==(i<49 ? 0u : 1u));
     }

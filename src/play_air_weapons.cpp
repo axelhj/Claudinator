@@ -87,7 +87,7 @@ void Play::updateAirWeapons(float dt) {
                 const glm::dvec2 at(hit.x,hit.z);
                 const double water=island.inlandWaterLevel(at).value_or(0.);
                 if (hit.y<=water+.02 && island.ground(at)<water) {
-                    particles_.impact(hit,{0,1,0});
+                    particles_.splash(hit,true);
                     // A water strike carries the report but leaves no soot column.
                     detonations_.push_back({hit,round.weapon==weapons::AirWeapon::Bomb});
                 } else if (round.weapon==weapons::AirWeapon::Bomb) {
@@ -103,8 +103,11 @@ void Play::updateAirWeapons(float dt) {
                     cannon.joules = round.joules();
                     cannon.oomph *= std::sqrt(float(cannon.joules) / weapons::AirRound::kMuzzleEnergy);
                     resolveStrike(body, point, glm::vec3(start), dir, cannon, false);
+                } else {
+                    const glm::dvec2 at(hit.x,hit.z);
+                    if (island.ground(at)<island.inlandWaterLevel(at).value_or(0.)) particles_.splash(hit,false);
+                    else particles_.impact(hit,dir,fx::Kind::Chip);
                 }
-                particles_.impact(hit, dir);
             }
             return true;
         }
