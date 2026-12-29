@@ -70,6 +70,18 @@ inline bool cabins(StudyCapture& lab, bool extra=false) {
                 if (!lab.capture(view(eye,eye+glm::vec3(-.5f,.17f,-.866f),76),"flight-deck",lab.now)) return false;
                 if (!lab.capture(view(eye,eye+glm::vec3(0,.94f,.34f),77),"overhead",lab.now)) return false;
             }
+            if (craft.craft==gen::Craft::Widebody || craft.craft==gen::Craft::Cessna) {
+                craft.cockpit=false;
+                craft.origin=centre;
+                lab.renderer.setVehicles({},{craft});
+                if (craft.craft==gen::Craft::Widebody) {
+                    if (!lab.capture(view({8.1f,7.56f,38.2f},{0,6.12f,28.5f},36),"wide-nose",lab.now) ||
+                        !lab.capture(view({0,6.8f,40.f},{0,6.31f,28.3f},34),"wide-front",lab.now)) return false;
+                } else {
+                    if (!lab.capture(view({6.8f,1.52f,1.68f},{0,1.46f,1.13f},27),"prop-profile",lab.now) ||
+                        !lab.capture(view({3.7f,1.84f,6.5f},{0,1.33f,1.73f},31),"prop-nose",lab.now)) return false;
+                }
+            }
         }
     }
     constexpr gen::Model cabins[]{gen::Model::Sedan,gen::Model::Executive,gen::Model::Suv,
@@ -177,6 +189,8 @@ inline bool streetscape(StudyCapture& lab) {
         for(auto& q:car) { q.pos+=glm::vec3(x,0,x<0?8.f:-5.f); v.push_back(q); }
     }
     platform(lab,std::move(v),false,true);
+    if(!lab.capture(view({-34.8f,1.65f,10.4f},{-34.8f,1.76f,5.f},44),"fuel-shop",lab.now) ||
+       !lab.capture(view({-34.8f,1.68f,3.35f},{-34.8f,1.64f,-.92f},42),"fuel-counter",lab.now)) return false;
     if(!lab.capture(view({12,29,76},{0,1,1},43),"road-stop",lab.now)) return false;
     if(!lab.capture(view({22,1.8f,2},{24,2.4f,-13},65),"diner",lab.now)) return false;
     return sample(Type::HighRise,47,"tower");

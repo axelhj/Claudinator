@@ -196,14 +196,20 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
         }
         default: {
             const Canopy canopy{-0.55f, 1.68f, kCanopyGlass, detailed, brow};
-            tube(out, {{-4.6f, 1.65f, 0.08f, 0.1f}, {-2.5f, 1.48f, 0.3f, 0.36f}, {-0.55f, 1.45f, 0.52f, 0.61f},
-                       {0.65f, 1.45f, 0.6f, 0.69f}, {1.68f, 1.32f, 0.58f, 0.33f}, {1.86f, 1.34f, .575f, .34f},
-                       {2.78f, 1.30f, .545f, .405f}, {3.18f, 1.26f, .49f, .393f},
-                       {3.33f, 1.25f, 0.42f, 0.32f}}, kWhite, 24, &canopy);
+            // Carry the cabin belly forward through the firewall to the
+            // nose strut. The top of the windshield sill stays at 1.65 m.
+            tube(out, {{-4.6f,1.65f,.08f,.1f}, {-2.5f,1.48f,.3f,.36f}, {-.55f,1.45f,.52f,.61f},
+                       {.65f,1.45f,.60f,.69f}, {1.68f,1.32f,.58f,.33f,0,.56f}, {1.9f,1.31f,.58f,.37f,0,.548f},
+                       {2.42f,1.285f,.579f,.405f,0,.513f}, {2.92f,1.26f,.562f,.421f,0,.471f},
+                       {3.18f,1.246f,.536f,.423f}, {3.30f,1.25f,.503f,.394f},
+                       {3.36f,1.25f,.454f,.352f}}, kWhite,24,&canopy);
             for (float side : {-1.f,1.f}) {
-                const float x=side*.205f;
-                rod(out,{x,1.66f,1.86f},{x,1.68f,2.78f},.009f,kGrey);
-                rod(out,{x,1.68f,2.78f},{x,1.622f,3.18f},.009f,kGrey);
+                // Inlets either side of the spinner, with a rolled metal lip.
+                const float x=side*.309f;
+                tube(out,{{3.354f,1.278f,.107f,.090f,x},{3.376f,1.278f,.103f,.085f,x}},kGrey,16);
+                tube(out,{{3.375f,1.278f,.091f,.073f,x},{3.379f,1.278f,.090f,.072f,x}},kDark,16);
+                for (float y:{1.251f,1.295f})
+                    rod(out,{x-.079f,y,3.383f},{x+.079f,y,3.383f},.005f,kGrey);
             }
             constexpr float tipStart = 5.0f / 5.5f;
             const glm::vec2 tipSection(5.0f, glm::mix(2.2f, 2.25f, tipStart));
@@ -231,15 +237,18 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
     const float width = twinSeat ? panelWidth : spec.hullHalf.x * (fighter ? .45f : .60f);
     if (detailed) flight_deck::small(out,c,eye,floor,brow);
     cockpit.surface = {Material::Cloth, {0.24f, 0.25f, 0.26f}};
-    cockpit.box({0, floor, (front + back) * .5f}, {width, .045f, (front - back) * .5f});
+    const bool prop=c==Craft::Cessna;
+    // Keep the square cockpit fittings inside the oval section.
+    if (!prop) cockpit.box({0, floor, (front + back) * .5f}, {width, .045f, (front - back) * .5f});
     cockpit.surface = kDark;
     for (const float z : {back, front}) {
         if (detailed && z==back) continue;
         const float top = eye.y - (z == front ? .32f : .07f);
-        cockpit.box({0, (floor + top) * .5f, z}, {width, (top - floor) * .5f, .045f});
+        if (prop) cockpit.box({0,1.41f,z},{.335f,z==back ? .325f : .22f,.028f});
+        else cockpit.box({0, (floor + top) * .5f, z}, {width, (top - floor) * .5f, .045f});
     }
     for (const float side : {-1.0f, 1.0f}) {
-        cockpit.box({side * width, floor + .20f, (front + back) * .5f}, {.035f, .20f, (front - back) * .5f});
+        if (!prop) cockpit.box({side * width, floor + .20f, (front + back) * .5f}, {.035f, .20f, (front - back) * .5f});
         if (detailed) {
             cockpit.surface = kMetal;
             for (int i = 0; i < 5; ++i)
@@ -335,7 +344,8 @@ std::vector<Vertex> craftGear(Craft c) {
         const glm::vec3 axle = craftWheel(s, i).axle();
         const float mount = c == Craft::Ultralight ? .28f : .5f;
         const float inboard = i == 0 ? 0.0f : i == 1 ? mount : -mount;
-        rod(out, {inboard, top, axle.z}, axle, 0.05f, kMetal);
+        const bool propMain=c==Craft::Cessna && i!=0;
+        rod(out, {propMain ? .74f*inboard : inboard, propMain ? 1.09f : top, axle.z}, axle, 0.05f, kMetal);
     }
     return out;
 }

@@ -4,17 +4,19 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 namespace {
 
-// Return the first opaque, front-facing triangle visible to the pilot.
+// Return the first front-facing triangle of the requested type.
 // The outside of a fuselage cannot seal a cockpit when back faces are culled.
-float opaqueDistance(const std::vector<Vertex>& body,glm::vec3 eye,glm::vec3 ray) {
+float surfaceDistance(const std::vector<Vertex>& body,glm::vec3 eye,glm::vec3 ray,bool glass) {
     ray=glm::normalize(ray);
     float nearest=std::numeric_limits<float>::infinity();
     mesh_checks::forEachTriangle(body,[&](const Vertex& a,const Vertex& b,const Vertex& c) {
-        if (a.material==std::uint32_t(Material::CarGlass) || a.material==std::uint32_t(Material::Glass)) return;
+        const bool pane=a.material==std::uint32_t(Material::CarGlass) || a.material==std::uint32_t(Material::Glass);
+        if (glass!=pane) return;
         const auto ab=b.pos-a.pos, ac=c.pos-a.pos, p=glm::cross(ray,ac);
         const float det=glm::dot(ab,p);
         if (det<=1.e-8f) return;
@@ -25,6 +27,10 @@ float opaqueDistance(const std::vector<Vertex>& body,glm::vec3 eye,glm::vec3 ray
         if (t>0.f) nearest=std::min(nearest,t);
     });
     return nearest;
+}
+
+float opaqueDistance(const std::vector<Vertex>& body,glm::vec3 eye,glm::vec3 ray) {
+    return surfaceDistance(body,eye,ray,false);
 }
 
 } // namespace
@@ -79,4 +85,63 @@ TEST_CASE("widebody leaves space behind the pilot and a continuous headliner ove
             CHECK(distance<1.8f);
         }
     }
+}
+
+TEST_CASE("widebody cockpit has three short, separated panes per side in both camera models") {
+    for (bool detailed:{false,true}) {
+        CAPTURE(detailed);
+        const auto body=gen::craftBody(gen::Craft::Widebody,detailed);
+        // Probe the actual first surface, so a missing panel fails as well.
+        const auto probe=[&](glm::vec3 from,glm::vec3 ray,bool glass) {
+            CAPTURE(from.x);
+            CAPTURE(from.y);
+            CAPTURE(from.z);
+            const float distance=surfaceDistance(body,from,ray,glass);
+            CHECK(distance<5.f);
+            CHECK(distance<surfaceDistance(body,from,ray,!glass));
+        };
+        probe({0,7.04f,33},{0,0,-1},false);
+        if (detailed) {
+            const auto eye=gen::craftSpec(gen::Craft::Widebody).eye;
+            // Keep the approach visible through the smaller windshield.
+            for (float x:{-.14f,0.f,.14f})
+                CHECK(opaqueDistance(body,eye,{x,-.12f,1})>5.f);
+        }
+        for (float side:{-1.f,1.f}) {
+            for (float y:{6.44f,7.04f,7.62f})
+                probe({side*.65f,y,33},{0,0,-1},y==7.04f);
+            for (float z:{27.34f,28.f,28.28f})
+                probe({side*5,7.04f,z},{-side,0,0},z!=28.f);
+        }
+        for (const auto& v:body) {
+            if (v.pos.z<26.4f || v.material!=std::uint32_t(Material::CarGlass)) continue;
+            CHECK(v.pos.y>6.59f);
+            CHECK(v.pos.y<7.5f);
+            CHECK(v.windowId==(detailed ? 1u : 0u));
+        }
+    }
+}
+
+TEST_CASE("red-and-white prop plane carries the cabin belly through the cowl below the original windshield") {
+    const auto body=gen::craftBody(gen::Craft::Cessna,false);
+    for (float z:{.65f,1.68f,1.90f,2.42f,2.92f}) {
+        CAPTURE(z);
+        float belly=10.f,top=0.f;
+        for (const auto& v:body) {
+            if (std::abs(v.pos.z-z)>.0001f) continue;
+            belly=std::min(belly,v.pos.y);
+            top=std::max(top,v.pos.y);
+        }
+        CHECK(belly>.70f);
+        CHECK(belly<.82f);
+        CHECK(top-belly>.88f);
+    }
+    float sill=10.f,width=0.f;
+    for (const auto& v:body) {
+        if (v.material!=std::uint32_t(Material::CarGlass) || v.pos.z!=1.68f) continue;
+        sill=std::min(sill,v.pos.y);
+        width=std::max(width,std::abs(v.pos.x));
+    }
+    CHECK(sill==doctest::Approx(1.32f));
+    CHECK(width==doctest::Approx(.58f));
 }

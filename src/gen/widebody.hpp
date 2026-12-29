@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gen/aircraft.hpp"
-#include "gen/flight_deck.hpp"
+#include "gen/widebody_windows.hpp"
 #include "gen/shapes.hpp"
 #include "mesh.hpp"
 
@@ -141,9 +141,19 @@ inline void cabin(Out& out,float side) {
 inline void cockpit(Out& out,glm::vec3 eye,bool detailed) {
     MeshBuilder m(out);
     m.surface=dark;
-    m.box({0,6.48f,28.59f},{1.59f,.28f,.22f});
+    m.box({0,6.48f,28.64f},{1.59f,.28f,.27f});
     if (detailed) flight_deck::airliner(out,eye);
-    else m.box({0,6.02f,27.56f},{2.f,.08f,1.5f});
+    else {
+        m.box({0,6.02f,27.56f},{2.f,.08f,1.5f});
+        // Conform the bulkhead to the rounded roof behind the seats.
+        constexpr glm::vec3 centre(0,5.68f,26.12f);
+        const auto edge=[&](int i) {
+            const float a=i*std::numbers::pi_v<float>/16.f;
+            return centre+glm::vec3(2.94f*std::cos(a),2.82f*std::sin(a),0);
+        };
+        for (int i=0;i<16;++i)
+            tri(out,centre,edge(i),edge(i+1),centre-glm::vec3(0,0,1),dark);
+    }
     m.box({0,6.34f,27.66f},{.22f,.33f,.98f});
     for (float side : {-1.f,1.f}) {
         const float x=side*eye.x;
@@ -152,7 +162,6 @@ inline void cockpit(Out& out,glm::vec3 eye,bool detailed) {
             flight_deck::seat(m,x,6.57f,27.14f,.32f,false);
             m.surface=dark;
         } else m.box({x,6.74f,27.14f},{.32f,.54f,.12f});
-        rod(out,{1.44f*side,6.68f,28.74f},{side*1.35f,7.88f,27.81f},.055f,alloy);
         if (!detailed) continue;
         for (int i=0;i<3;++i) {
             const float p=side*(.29f+i*.39f);
@@ -169,27 +178,27 @@ inline void cockpit(Out& out,glm::vec3 eye,bool detailed) {
         m.box({x,6.63f,28.04f},{.17f,.024f,.027f});
         for (float offset : {-.16f,.16f}) m.box({x+offset,6.68f,28.04f},{.02f,.07f,.025f});
     }
-    rod(out,{0,6.71f,29.03f},{0,8.2f,28.12f},.043f,alloy);
 }
 
 inline Out body(glm::vec3 eye,bool detailed) {
     Out out;
-    const Canopy canopy{26.4f,30.5f,window,detailed,{1.44f,eye.y-.26f,eye.z+.93f}};
-    tube(out,{{-32.4f,6.69f,.14f,.22f},{-30.5f,6.62f,.72f,.78f},{-26.f,6.1f,2.1f,2.07f},
+    // Seat the glare shield below the dashboard top to avoid a bright seam.
+    const Canopy canopy{26.4f,30.5f,window,detailed,{1.44f,6.73f,eye.z+.93f}};
+    Out shellMesh;
+    tube(shellMesh,{{-32.4f,6.69f,.14f,.22f},{-30.5f,6.62f,.72f,.78f},{-26.f,6.1f,2.1f,2.07f},
               {-20.5f,5.63f,3.17f,3.03f},{23.f,5.63f,3.17f,3.03f},{26.4f,5.68f,3.f,2.91f},
               {28.f,5.60f,2.68f,2.55f},{30.5f,5.33f,1.91f,1.04f},
               {31.7f,5.14f,1.14f,.84f},{32.6f,5.02f,.15f,.15f}},pearl,32,&canopy);
-    for (std::size_t i=0;i<out.size();i+=3) {
-        const auto mid=(out[i].pos+out[i+1].pos+out[i+2].pos)/3.f;
-        for (std::size_t j=i;j<i+3;++j) {
-            auto& v=out[j];
-            if (mid.y<4.4f) v.color=teal.tint;
-            if (v.material!=std::uint32_t(Material::CarGlass)) continue;
-            if (mid.y>7.93f) {
-                v.material=std::uint32_t(pearl.material);
-                v.color=pearl.tint;
-            }
-            if (!detailed) v.windowId=0;
+    for (std::size_t i=0;i<shellMesh.size();i+=3) {
+        const auto* t=shellMesh.data()+i;
+        if (t->material==std::uint32_t(Material::CarGlass)) {
+            glazing::windows(out,t,detailed,pearl,window);
+            continue;
+        }
+        const float y=(t[0].pos.y+t[1].pos.y+t[2].pos.y)/3.f;
+        for (int j=0;j<3;++j) {
+            out.push_back(t[j]);
+            if (y<4.4f) out.back().color=teal.tint;
         }
     }
     cockpit(out,eye,detailed);

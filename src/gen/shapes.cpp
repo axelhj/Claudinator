@@ -58,18 +58,22 @@ void rod(Out& out, glm::vec3 a, glm::vec3 b, float w, const Surface& s) {
 
                                                                         
 void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg, const Canopy* canopy) {
+    const auto vertical = [seg](const Ring& r, int i) {
+        return i > seg / 2 && i < seg && r.belly > 0.f ? r.belly : r.ry;
+    };
     const auto point = [&](const Ring& r, int i) {
         const float a = kTwoPi * float(i) / float(seg);
-        return glm::vec3(r.cx + r.rx * std::cos(a), r.cy + r.ry * std::sin(a), r.z);
+        return glm::vec3(r.cx + r.rx * std::cos(a), r.cy + vertical(r,i) * std::sin(a), r.z);
     };
     const auto normal = [&](std::size_t k, int i) {
         const Ring& r = rings[k];
         const float a = kTwoPi * float(i) / float(seg);
         const Ring& f = rings[k + 1 < rings.size() ? k + 1 : k];
         const Ring& b = rings[k > 0 ? k - 1 : k];
-        const float dz = f.z - b.z, dr = (f.rx + f.ry) - (b.rx + b.ry);
+        const float ry = vertical(r,i);
+        const float dz = f.z - b.z, dr = (f.rx + vertical(f,i)) - (b.rx + vertical(b,i));
         const float slope = std::abs(dz) > 1e-4f ? -0.5f * dr / dz : 0.0f;
-        return glm::normalize(glm::vec3(std::cos(a) / r.rx, std::sin(a) / r.ry, slope / std::max(r.rx, r.ry)));
+        return glm::normalize(glm::vec3(std::cos(a) / r.rx, std::sin(a) / ry, slope / std::max(r.rx, ry)));
     };
     for (std::size_t k = 0; k + 1 < rings.size(); ++k)
         for (int i = 0; i < seg; ++i) {

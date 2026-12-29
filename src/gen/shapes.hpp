@@ -32,6 +32,7 @@ void rod(Out& out, glm::vec3 a, glm::vec3 b, float w, const Surface& s);
                                                                                            
 struct Ring {
     float z, cy, rx, ry, cx = 0.0f;
+    float belly = 0.0f; // optional lower radius, independent of the canopy
 };
 struct Canopy {
     float from, to;
