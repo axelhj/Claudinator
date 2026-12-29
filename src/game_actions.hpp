@@ -42,12 +42,15 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
         in.move=glm::vec2(n.y,-n.x);
         in.sprint=true;
     }
-    if (opt.act=="parachute" || opt.act=="freefall") {
+    const bool canopy=opt.act=="parachute" || opt.act=="chute-dive";
+    if (canopy || opt.act=="freefall" || opt.act=="tuck") {
         const auto& descent=play.descent();
         if (descent.active()) {
-            if (opt.act=="parachute" && descent.elapsed>=2.f && descent.phase==phys::Descent::Phase::Falling)
+            if (canopy && descent.elapsed>=2.f && descent.phase==phys::Descent::Phase::Falling)
                 game.interact();
-            if (descent.fill==1.f) in.move.x=.64f;
+            if (opt.act=="tuck" || (opt.act=="chute-dive" && descent.fill==1.f))
+                in.move=phys::descentArrows(false,false,true,false);
+            else if (descent.fill==1.f) in.move.x=.64f;
         } else if (play.flying() && play.controllable() && play.plane()->altitude()>100.f) {
             game.interact();
         } else if (!play.flying() && play.settled() && play.toggleCar() && play.flying()) {
@@ -73,6 +76,8 @@ inline bool captureAction(const Options& opt,const Play& play,bool settled) {
     if (opt.act=="fly-hover" && play.plane() && play.plane()->heli())
         return play.plane()->flightHold() && glm::length(play.plane()->velocity())<.2f;
     if (opt.act=="parachute") return play.descent().elapsed>4.5f;
+    if (opt.act=="tuck") return play.descent().elapsed>3.5f;
+    if (opt.act=="chute-dive") return play.descent().canopyDive()>.99f;
     if (opt.act=="freefall") return play.descent().elapsed>1.8f;
     return settled;
 }

@@ -200,11 +200,8 @@ struct Game {
             const auto hint=d.phase==P::Queued ? "Deploying after tumble" :
                             d.phase==P::Opening ? "Opening    F  Cut away" :
                             d.phase==P::Gliding ? "Arrows  Steer / dive / flare    F  Cut away" :
-                            d.phase==P::Cut ? "Freefall    Chute released" : "F  Deploy parachute";
-            hud::parachute(hint,std::max(0.,play.focus().y-h));
-        } else if (const auto* a=play.plane(); a && !a->onGround() && !a->crashed() && a->altitude()>.8f) {
-            if (a->craft()==gen::Craft::Fighter) hud::parachute("F  Eject");
-            if (a->craft()==gen::Craft::Jet) hud::parachute("F  Jump with parachute");
+                            d.phase==P::Cut ? "Arrows  Steer / dive    Chute released" : "Arrows  Steer / dive    F  Deploy parachute";
+            hud::parachute(hint,std::max(0.,play.focus().y-h),-velocity.y);
         }
         if (play.armedAircraft()) hud::airWeapons(cam, play.plane()->forward(), play.cameraInCabin(), play.plane()->heli());
         if (missions.outcome().id >= 0) hud::outcome(missions.outcome(), colour(missions.outcome().id));
