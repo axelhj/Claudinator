@@ -35,7 +35,7 @@ inline void hoop(Out& out, glm::vec3 hub, float radius, float thickness, Surface
     }
 }
 
-inline void sportBody(Out& out, bool road, bool detailed = false) {
+inline void sportBody(Out& out, bool road, bool detailed, Out& front) {
     MeshBuilder m(out);
     const Surface red{Material::CarPaint,{.77f,.043f,.018f}};
     const Surface shell{Material::CarPaint,road ? glm::vec3(.11f,.27f,.345f) : red.tint};
@@ -64,14 +64,15 @@ inline void sportBody(Out& out, bool road, bool detailed = false) {
         if (!detailed) {
             // Paired front brake rotors and radial calipers.
             const glm::vec3 centre(s*.082f,.335f,.72f);
-            axle(out,centre,.151f,.006f,steel);
-            axle(out,centre+glm::vec3(s*.009f,0,0),.108f,.005f,graphite);
+            axle(front,centre,.151f,.006f,steel);
+            axle(front,centre+glm::vec3(s*.009f,0,0),.108f,.005f,graphite);
             for (int k=0;k<12;++k) {
                 const float a=2*pi*k/12;
-                axle(out,centre+glm::vec3(s*.006f,.13f*std::cos(a),.13f*std::sin(a)),.008f,.002f,dark);
+                axle(front,centre+glm::vec3(s*.006f,.13f*std::cos(a),.13f*std::sin(a)),.008f,.002f,dark);
             }
-            m.surface=gold;
-            m.box({s*.103f,.369f,.58f},{.025f,.067f,.028f});
+            MeshBuilder caliper(front);
+            caliper.surface=gold;
+            caliper.box({s*.103f,.369f,.58f},{.025f,.067f,.028f});
         }
         for (int j=0;j<2;++j) {
             const float x=s*(.036f+.067f*j);

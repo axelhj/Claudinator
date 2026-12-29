@@ -194,7 +194,14 @@ struct Renderer::Backend {
     PlantModel& plantModel(gen::Model model,int lod) {
         return plantModels.at(std::size_t(model)).at(std::size_t(lod+2));
     }
-    std::map<std::tuple<gen::Model, bool, bool, bool>, std::array<std::unique_ptr<vk::PackedMesh>, 5>> carModels;
+    struct CarModel {
+        using Part = std::unique_ptr<vk::PackedMesh>;
+        Part body, wheel, steering;
+        std::array<Part,2> doors;
+        Part rear, fork, axle, needle, rider, hands;
+        std::array<Part,2> upper, lower;
+    };
+    std::map<std::tuple<gen::Model, bool, bool, bool>, CarModel> carModels;
     std::map<std::pair<gen::Craft, bool>, std::vector<std::unique_ptr<vk::PackedMesh>>> aircraftModels;
     std::array<std::unique_ptr<vk::PackedMesh>, 4> trainModels;
     std::map<std::tuple<gen::BoatKind, std::uint64_t, bool, bool>, std::unique_ptr<vk::PackedMesh>> boatModels;

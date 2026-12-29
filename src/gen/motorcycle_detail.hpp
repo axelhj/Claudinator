@@ -28,11 +28,36 @@ inline void mudguard(Out& out, Model model, bool front) {
     }
 }
 
+inline void frontFork(Out& forkMesh, Out& axleMesh, Model model) {
+    const bool super=model==Model::SuperBike,low=model==Model::CruiserBike;
+    MeshBuilder m(axleMesh);
+    for (float side : {-1.f,1.f}) {
+        const auto x=side*right;
+        const glm::vec3 hub(0,.335f,low ? .87f : .72f),fork(side*.114f,1.04f,.43f);
+        const auto root=hub+.114f*x;
+        const auto slider=glm::mix(root,fork,.41f);
+        shaft(forkMesh,root,slider,.024f,steel,20);
+        shaft(forkMesh,slider,fork,.034f,super ? gold : steel,24);
+        for (float t : {.415f,.455f,.84f,.96f})
+            shaft(forkMesh,glm::mix(root,fork,t),glm::mix(root,fork,t+.028f),.041f,alloy,20);
+        const auto caliper=hub+.092f*x-.127f*ahead+.046f*vertical;
+        m.surface=super ? gold : red;
+        m.box(caliper,{.026f,.055f,.029f});
+        shaft(axleMesh,caliper,glm::mix(root,fork,.135f),.018f,alloy);
+        for (float t : {-1.f,1.f}) {
+            const auto pin=caliper+.03f*t*vertical;
+            shaft(axleMesh,pin,pin+.03f*x,.01f,steel,6);
+        }
+        const auto hose=caliper+.076f*vertical;
+        shaft(axleMesh,caliper,hose,.007f,black);
+        shaft(axleMesh,hose,glm::mix(root,fork,.89f)-.048f*ahead,.006f,black);
+    }
+}
+
 inline void engine(Out& out, Model model) {
     const bool super=model==Model::SuperBike,low=model==Model::CruiserBike;
     const auto trim=low ? steel : alloy;
     const glm::vec3 centre(0,.445f,super ? .047f : .01f);
-    MeshBuilder m(out);
     for (float side : {-1.f,1.f}) {
         const auto x=side*right;
         const auto caseAt=centre+x*(super ? .221f : .201f);
@@ -79,24 +104,6 @@ inline void engine(Out& out, Model model) {
         const auto pedal=peg-.038f*x+.129f*ahead;
         shaft(out,peg-.058f*x,pedal,.009f,alloy);
         shaft(out,pedal,pedal+.047f*x,.014f,black);
-        const glm::vec3 hub(0,.335f,low ? .87f : .72f),fork(side*.114f,1.04f,.43f);
-        const auto root=hub+.114f*x;
-        const auto slider=glm::mix(root,fork,.41f);
-        shaft(out,root,slider,.024f,steel,20);
-        shaft(out,slider,fork,.034f,super ? gold : steel,24);
-        for (float t : {.415f,.455f,.84f,.96f})
-            shaft(out,glm::mix(root,fork,t),glm::mix(root,fork,t+.028f),.041f,alloy,20);
-        const auto caliper=hub+.092f*x-.127f*ahead+.046f*vertical;
-        m.surface=super ? gold : red;
-        m.box(caliper,{.026f,.055f,.029f});
-        shaft(out,caliper,glm::mix(root,fork,.135f),.018f,alloy);
-        for (float t : {-1.f,1.f}) {
-            const auto pin=caliper+.03f*t*vertical;
-            shaft(out,pin,pin+.03f*x,.01f,steel,6);
-        }
-        const auto hose=caliper+.076f*vertical;
-        shaft(out,caliper,hose,.007f,black);
-        shaft(out,hose,glm::mix(root,fork,.89f)-.048f*ahead,.006f,black);
         if (!super) {
             const glm::vec3 pipe(.223f*side,.369f,-.874f);
             shaft(out,pipe,pipe+.032f*ahead-.008f*vertical,.066f,alloy,24);

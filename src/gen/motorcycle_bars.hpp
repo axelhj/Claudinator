@@ -75,7 +75,7 @@ inline void speedometer(Out& out, Model model, bool parked) {
     transform(out,start,frame);
 }
 
-inline void bars(Out& out, Model model, bool parked) {
+inline void bars(Out& out, Out& body, Model model, bool parked) {
     const bool low=model==Model::CruiserBike,super=model==Model::SuperBike;
     const auto finish=super ? alloy : steel;
     const glm::vec3 yoke(0,1.043f,.43f);
@@ -138,11 +138,13 @@ inline void bars(Out& out, Model model, bool parked) {
         const auto mirror=super ? glm::vec3(.366f*side,1.13f,.531f)
                                 : glm::vec3(.38f*side,low ? 1.346f : 1.168f,.388f);
         const auto c=mirror-vertical*.002f;
-        const auto start=out.size();
-        tube(out,{{c.z-.001f,c.y,.055f,super?.024f:.033f,c.x},
+        // The sport mirrors mount on the fairing. The others mount on the bars.
+        auto& glass=super ? body : out;
+        const auto start=glass.size();
+        tube(glass,{{c.z-.001f,c.y,.055f,super?.024f:.033f,c.x},
                   {c.z+.003f,c.y,.055f,super?.024f:.033f,c.x}},steel,28);
-        for (auto k=start;k<out.size();++k) {
-            auto& v=out[k];
+        for (auto k=start;k<glass.size();++k) {
+            auto& v=glass[k];
             const auto delta=v.pos-c;
             if (v.normal.z>-.9f) continue;
             v.pos.z+=2.f*glm::dot(delta,delta)-.006f;

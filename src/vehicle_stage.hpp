@@ -245,9 +245,9 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
         !shot({5.32f,1.23f,1.32f},{3.3f,.89f,-1.3f},40,"cruiser") ||
         !shot({0,3.8f,gen::kPlantNear+5.f},{1.6f,.91f,0},1.7f,"rider-range")) return false;
     if (!shot({5.76f,1.12f,-3.8f},{3.3f,.85f,-5.f},43,"superbike")) return false;
-    const auto cockpit=[&](VehicleDraw& bike,const char* name) {
+    const auto cockpit=[&](VehicleDraw& bike,const char* name,float kph=115.f) {
         bike.cockpit=true;
-        bike.speedKph=115.f;
+        bike.speedKph=kph;
         CarCamera cam;
         cam.select(CarCamera::View::FirstPerson);
         cam.update(sprungBody(bike.joints[0],bike.sway),gen::carHalfExtents(bike.model),{},{},.016f,{},gen::carEye(bike.model),true);
@@ -263,7 +263,27 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
     };
     if (!cockpit(flow[1],"handlebars") || !cockpit(flow[0],"handlebars-cafe") ||
         !cockpit(flow.back(),"handlebars-superbike")) return false;
+    // Hold the camera fixed across both locks. Only the front wheel
+    // joint is steered, just as in gameplay. Include the cheaper mesh.
+    const auto turn=[&](VehicleDraw& bike,float angle) {
+        const auto spec=gen::carSpec(bike.model);
+        const auto frame=sprungBody(bike.joints[0],bike.sway);
+        const auto hub=glm::translate(frame,{0,spec.wheelR,.5f*spec.wheelbase});
+        bike.joints[1]=glm::rotate(hub,angle,glm::vec3(0,1,0));
+    };
+    for (float angle : {-.48f,.48f}) {
+        const bool right=angle<0;
+        turn(flow[0],angle);
+        turn(flow[1],angle);
+        turn(flow.back(),angle);
+        if (!cockpit(flow.back(),right ? "lock-right" : "lock-left",12.f) ||
+            !cockpit(flow[1],right ? "cruiser-right" : "cruiser-left",12.f) ||
+            !shot({5.76f,1.12f,-3.8f},{3.3f,.85f,-5.f},43,right ? "fork-right" : "fork-left") ||
+            !shot({1.87f,1.43f,2.4f},{0,.91f,0},39,right ? "cafe-right" : "cafe-left")) return false;
+    }
+    if (!shot({1.2f,1.55f,9.f},{1.6f,.87f,-.5f},17,"fork-range")) return false;
     flow.back().sway.y=.68f;
+    turn(flow.back(),-.012f);
     return cockpit(flow.back(),"handlebars-banked");
 }
 

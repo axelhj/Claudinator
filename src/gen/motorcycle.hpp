@@ -1,6 +1,6 @@
 #pragma once
 
-#include "gen/car.hpp"
+#include "gen/motorcycle_pose.hpp"
 #include "gen/motorcycle_study.hpp"
 #include "gen/motorcycle_detail.hpp"
 
@@ -40,17 +40,15 @@ inline std::array<std::vector<glm::vec3>, 3> hull(Model model, float bottom) {
 inline glm::vec3 saddle(Model model) {
     return model == Model::CruiserBike ? glm::vec3(0,.71f,-.345f) : glm::vec3(0,.844f,-.27f);
 }
-inline glm::vec3 eye(Model model) {
-    return model == Model::CruiserBike ? glm::vec3(0,1.55f,-.055f) : glm::vec3(0,1.62f,.104f);
-}
-
-inline Out mesh(Model model, bool wheels, bool detailed = false) {
+inline Out mesh(Model model, bool wheels, bool detailed = false, study::BikeFront* parts = nullptr) {
     const bool low = model == Model::CruiserBike;
-    auto out = study::motorcycle(low ? 1 : model == Model::SuperBike ? 4 : 0, wheels && !detailed, detailed);
+    auto out = study::motorcycle(low ? 1 : model == Model::SuperBike ? 4 : 0, wheels && !detailed, detailed, parts);
     if (detailed) {
-        detail::bars(out,model,wheels);
+        auto& axle=parts ? parts->axle : out;
+        detail::bars(parts ? parts->bars : out,out,model,wheels);
+        detail::frontFork(parts ? parts->fork : out,axle,model);
         detail::engine(out,model);
-        detail::mudguard(out,model,true);
+        detail::mudguard(axle,model,true);
         detail::mudguard(out,model,false);
         detail::saddleTrim(out,model);
         if (wheels) {
@@ -58,12 +56,20 @@ inline Out mesh(Model model, bool wheels, bool detailed = false) {
             detail::wheel(out,model,{0,.335f,-.72f},true);
         }
     }
-    for (auto& v : out) {
-        if (low) v.pos.z -= .075f; // Align the raked fork and rear axle symmetrically around the origin.
-        if (v.material == std::uint32_t(Material::CarPaint)) {
-            v.color = glm::vec3(1.f);
-            v.windowId = 0x4D455441u;
+    const auto finish=[&](Out& part) {
+        for (auto& v : part) {
+            if (low) v.pos.z -= .075f; // Centre the raked fork and rear axle on the cruiser.
+            if (v.material == std::uint32_t(Material::CarPaint)) {
+                v.color = glm::vec3(1.f);
+                v.windowId = 0x4D455441u;
+            }
         }
+    };
+    finish(out);
+    if (parts) {
+        finish(parts->bars);
+        finish(parts->fork);
+        finish(parts->axle);
     }
     return out;
 }
@@ -81,8 +87,13 @@ inline Out wheel(Model model, bool rear = false, bool detailed = false) {
     return out;
 }
 
-// A rig fixed to the pegs, saddle and grips. The bike and rider bank as one.
-inline Out rider(Model model, bool cockpit = false) {
+struct RiderArms {
+    Out hands;
+    std::array<Out,2> upper, lower;
+};
+
+// Split the arms only for animated riders. The gloves turn rigidly with the grips.
+inline Out rider(Model model, bool cockpit = false, RiderArms* arms = nullptr) {
     const bool low = model == Model::CruiserBike;
     const Surface jacket{Material::Cloth,low ? glm::vec3(.205f,.09f,.048f) : glm::vec3(.047f,.066f,.084f)};
     const Surface jeans{Material::Cloth,{.09f,.118f,.164f}};
@@ -92,27 +103,30 @@ inline Out rider(Model model, bool cockpit = false) {
     const Surface visor{Material::TrimPaint, low ? glm::vec3(.39f,.245f,.108f) : glm::vec3(.058f,.113f,.147f)};
     Out out;
     // Revolve tapered sleeves and trousers around the actual line between joints.
+    Out* target=&out;
     const auto limb = [&](glm::vec3 a, glm::vec3 b, float r, float end, Surface finish, float depth=1.f) {
-        const auto first = out.size();
+        auto& mesh=*target;
+        const auto first = mesh.size();
         const auto z = glm::normalize(b-a);
         const auto y = glm::normalize(glm::cross(z,glm::vec3(1,0,0)));
         const glm::mat3 frame(glm::cross(y,z),y,z);
         const float h = glm::distance(a,b);
-        tube(out,{{-.38f*r,0,.68f*r,.68f*r*depth},{0,0,r,r*depth},
+        tube(mesh,{{-.38f*r,0,.68f*r,.68f*r*depth},{0,0,r,r*depth},
                   {h,0,end,end*depth},{h+.36f*end,0,.74f*end,.74f*end*depth}},finish,9);
-        for (auto i=first;i<out.size();++i) {
-            out[i].pos = a+frame*out[i].pos;
-            out[i].normal = frame*out[i].normal;
+        for (auto i=first;i<mesh.size();++i) {
+            mesh[i].pos = a+frame*mesh[i].pos;
+            mesh[i].normal = frame*mesh[i].normal;
         }
     };
     const auto seat = saddle(model);
-    const auto head = eye(model) - glm::vec3(0,.037f,.043f);
-    const auto neck = head - glm::vec3(0,.167f,.062f);
+    const auto head = riderHead(model);
+    const auto neck = riderNeck(model);
     const auto hips = seat + glm::vec3(0,.103f,0);
     limb(hips-glm::vec3(0,.035f,0),hips+glm::vec3(0,.07f,.02f),.157f,.15f,jeans,.84f);
     if (!cockpit) limb(hips+glm::vec3(0,.051f,0),neck,.158f,.21f,jacket,.72f);
     if (!cockpit) limb(neck,head,.105f,.091f,boot);
     for (float s : {-1.f,1.f}) {
+        target=&out;
         const glm::vec3 knee(s*.262f, low ? .693f : .72f, low ? .076f : .094f);
         const glm::vec3 ankle(s*.264f,.447f,low ? -.167f : -.232f);
         limb(hips+glm::vec3(s*.088f,0,0),knee,.111f,.081f,jeans);
@@ -121,30 +135,32 @@ inline Out rider(Model model, bool cockpit = false) {
         limb(ankle+glm::vec3(0,.095f,0),ankle,.069f,.065f,boot);
         limb(ankle+glm::vec3(0,-.015f,-.047f),ankle+glm::vec3(0,-.039f,.174f),.072f,.058f,boot,.77f);
 
-        const glm::vec3 grip(s*.374f,low ? 1.234f : 1.05f,low ? .211f : .288f);
-        const auto shoulder = neck + glm::vec3(s*.175f,-.037f,0);
-        const auto elbow = cockpit ? glm::vec3(s*.358f,low ? 1.08f : .976f,-.143f)
-                                   : shoulder+glm::vec3(s*.147f,low ? -.186f : -.225f,.074f);
+        const auto [shoulder,elbow,grip]=arm(model,cockpit,s);
+        const int side=s>0.f;
         if (!cockpit) {
+            if (arms) target=&arms->upper[side];
             limb(shoulder,elbow,.089f,.069f,jacket);
             limb(glm::mix(shoulder,elbow,.25f),glm::mix(shoulder,elbow,.33f),.086f,.085f,stripe);
         }
+        if (arms) target=&arms->lower[side];
         if (!cockpit) {
-            limb(elbow,grip,.073f,.048f,jacket);
+            limb(elbow,glm::mix(elbow,grip,.84f),.073f,.048f,jacket);
+            if (arms) target=&arms->hands;
             limb(glm::mix(elbow,grip,.76f),grip+glm::vec3(0,.01f,.019f),.058f,.06f,boot);
             continue;
         }
         // A tapered gauntlet and individually curled fingers leave a clear
         // gap to the lever. Knuckle pads sit on the back of the hand.
-        const auto arm=[&](float t){return glm::mix(elbow,grip,t);};
+        const auto along=[&](float t){return glm::mix(elbow,grip,t);};
         const Surface glove{Material::Rubber,{.114f,.123f,.13f}};
         const Surface pad{Material::TrimPaint,{.216f,.224f,.24f}};
-        limb(elbow,arm(.74f),.073f,.05f,jacket);
-        limb(arm(.65f),arm(.84f),.060f,.045f,glove);
-        limb(arm(.66f),arm(.684f),.061f,.06f,stripe);
-        limb(arm(.77f),arm(.80f),.054f,.052f,boot);
-        limb(arm(.82f),grip+glm::vec3(0,.023f,.003f),.043f,.055f,glove,.58f);
-        limb(arm(.85f)+glm::vec3(-s*.024f,.005f,0),
+        limb(elbow,along(.74f),.073f,.05f,jacket);
+        limb(along(.65f),along(.84f),.060f,.045f,glove);
+        limb(along(.66f),along(.684f),.061f,.06f,stripe);
+        limb(along(.77f),along(.80f),.054f,.052f,boot);
+        if (arms) target=&arms->hands;
+        limb(along(.82f),grip+glm::vec3(0,.023f,.003f),.043f,.055f,glove,.58f);
+        limb(along(.85f)+glm::vec3(-s*.024f,.005f,0),
              grip+glm::vec3(-s*.048f,-.015f,-.01f),.022f,.016f,glove);
         for (int j=0;j<4;++j) {
             const float dx=(j-1.5f)*.023f;

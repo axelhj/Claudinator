@@ -17,7 +17,11 @@ inline void bikeWheel(Out& out, glm::vec3 hub, float r, float rubber, bool class
     }
 }
 
-inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
+// Parked bikes use a single mesh. Driven bikes pose the controls, the
+// telescoping fork and the unsprung hardware independently.
+struct BikeFront { Out bars, fork, axle; };
+
+inline Out motorcycle(int version, bool wheels = true, bool detailed = false, BikeFront* parts = nullptr) {
     const bool cafe=version==0, cruiser=version==1, race=version==2||version>=4, trail=version==3;
     const bool classic=cafe||cruiser;
     const float rake=cruiser?.87f:trail?.785f:.72f;
@@ -26,6 +30,9 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
     const Surface saddle{Material::Cloth,classic?glm::vec3(.34f,.15f,.073f):glm::vec3(.09f,.1f,.12f)};
     const auto trim=classic?steel:dark;
     Out out;
+    auto& bars=parts ? parts->bars : out;
+    auto& fork=parts ? parts->fork : out;
+    auto& axleParts=parts ? parts->axle : out;
     MeshBuilder m(out);
     const auto bar=[&](glm::vec3 a,glm::vec3 b,float w,Surface s){rod(out,a,b,w,s);};
     for (float end : {-1.f,1.f}) {
@@ -35,15 +42,16 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
         const float rubber=front?.064f:cruiser?.091f:.079f;
         if (wheels) bikeWheel(out,hub,r,rubber,classic,trail,race,trim);
         // Crown of the mudguard follows the tyre.
+        MeshBuilder guard(front ? axleParts : out);
+        guard.surface=front ? paint : dark;
         if (!detailed) for (int i=0;i<16;++i) {
             const auto edge=[&](int k) {
                 const float a=(front?-1.08f:-.92f)+k*.12f;
                 return hub+glm::vec3(0,std::cos(a),std::sin(a))*(r+.034f);
             };
             const auto a=edge(i),b=edge(i+1);
-            m.surface=front?paint:dark;
             const glm::vec3 span(rubber+.008f,0,0);
-            m.beam(a-span,b-span,2.f*span,glm::normalize((a+b)*.5f-hub)*.009f);
+            guard.beam(a-span,b-span,2.f*span,glm::normalize((a+b)*.5f-hub)*.009f);
         }
         for (float side : {-1.f,1.f}) {
             const float x=side*.114f;
@@ -51,10 +59,10 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
             if (front) {
                 const glm::vec3 tip(x,trail?1.18f:1.04f,.43f);
                 if (!detailed) {
-                    bar(root,tip,.024f,steel);
-                    bar(glm::mix(root,tip,.41f),tip,.033f,classic?steel:gold);
-                    bar(tip,{side*.38f,cruiser?1.24f:tip.y,.29f},.018f,trim);
-                    bar({side*.32f,cruiser?1.194f:tip.y+.03f,.32f},{side*.435f,cruiser?1.27f:tip.y,.25f},.026f,tire);
+                    rod(fork,root,tip,.024f,steel);
+                    rod(fork,glm::mix(root,tip,.41f),tip,.033f,classic?steel:gold);
+                    rod(bars,tip,{side*.38f,cruiser?1.24f:tip.y,.29f},.018f,trim);
+                    rod(bars,{side*.32f,cruiser?1.194f:tip.y+.03f,.32f},{side*.435f,cruiser?1.27f:tip.y,.25f},.026f,tire);
                 }
                 bar({x,.92f,.473f},{x,.36f,.25f},.031f,dark);
                 bar({x,.92f,.473f},{x,.66f,-.41f},.036f,dark);
@@ -66,7 +74,7 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
         }
     }
     if (version>=4) {
-        sportBody(out,version==5,detailed);
+        sportBody(out,version==5,detailed,axleParts);
         return out;
     }
     const float seat=cruiser?.663f:trail?.91f:.795f;
@@ -91,8 +99,8 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
         bar({s*.116f,.64f,-.43f},{s*.116f,seat-.031f,-.285f},.036f,dark);
         bar({s*.14f,.37f,.01f},{s*.21f,.226f,.017f},.021f,trim);
         const float mirrorY=cruiser?1.346f:trail?1.32f:1.168f;
-        bar({s*.298f,mirrorY-.14f,.316f},{s*.368f,mirrorY,.42f},.009f,trim);
-        tube(out,{{.39f,mirrorY,.063f,.041f,s*.38f},{.434f,mirrorY,.056f,.032f,s*.38f}},trim,detailed ? 24 : 10);
+        rod(bars,{s*.298f,mirrorY-.14f,.316f},{s*.368f,mirrorY,.42f},.009f,trim);
+        tube(bars,{{.39f,mirrorY,.063f,.041f,s*.38f},{.434f,mirrorY,.056f,.032f,s*.38f}},trim,detailed ? 24 : 10);
         const float peg = cruiser ? -.05f : -.19f;
         bar({s*.17f,.362f,peg},{s*.31f,.362f,peg},.017f,tire);
         if (cruiser||trail) {
@@ -103,8 +111,8 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false) {
         }
     }
     if (classic) {
-        tube(out,{{.444f,.939f,.096f,.096f},{.628f,.939f,.128f,.128f}},trim,20);
-        tube(out,{{.629f,.939f,.104f,.104f},{.65f,.939f,.099f,.099f}},white,20);
+        tube(bars,{{.444f,.939f,.096f,.096f},{.628f,.939f,.128f,.128f}},trim,20);
+        tube(bars,{{.629f,.939f,.104f,.104f},{.65f,.939f,.099f,.099f}},white,20);
     } else {
         const float h=trail?1.1f:.965f;
         if (race) {

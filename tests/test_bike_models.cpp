@@ -2,6 +2,7 @@
 #include "cars.hpp"
 #include "renderer_parked.hpp"
 #include "mesh_checks.hpp"
+#include "steering_scenarios.hpp"
 
 #include <doctest.h>
 
@@ -77,5 +78,84 @@ TEST_CASE("close motorcycle tyres, rotors and driveline rotate around the origin
         float radius=0.f;
         for (const auto& v : wheel) radius=std::max(radius,glm::length(glm::vec2(v.pos.y,v.pos.z)));
         CHECK(std::abs(radius-gen::carSpec(model).wheelR)<.002f);
+    }
+}
+
+TEST_CASE("motorcycle steering parts leave no stationary duplicates at either detail level") {
+    for (auto model : {gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike})
+    for (bool detailed : {false,true}) {
+        CAPTURE(model); CAPTURE(detailed);
+        gen::study::BikeFront parts;
+        const auto frame=gen::bike::mesh(model,false,detailed,&parts);
+        const auto grip=gen::bike::arm(model,true,1).grip;
+        CHECK(verticesNear(parts.bars,grip,.085f)>0);
+        CHECK(verticesNear(frame,grip,.085f)==0);
+        const float z=gen::carSpec(model).wheelbase*.5f;
+        CHECK(verticesNear(parts.axle,{0,.705f,z},.12f)>0);
+        CHECK(verticesNear(parts.fork,{.114f,.335f,z},.07f)>0);
+        CHECK(frame.size()+parts.bars.size()+parts.fork.size()+parts.axle.size()==
+              gen::bike::mesh(model,false,detailed).size());
+        gen::bike::RiderArms arms;
+        const auto rider=gen::bike::rider(model,detailed,&arms);
+        CHECK(verticesNear(arms.hands,grip,.07f)>0);
+        CHECK(verticesNear(rider,grip,.07f)==0);
+    }
+}
+
+TEST_CASE("the raked front assembly follows the steered axle through spin, lean and suspension travel") {
+    using namespace gen::bike;
+    for (auto model : {gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike})
+    for (float yaw : {-.5f,0.f,.5f}) for (float travel : {-.105f,.065f}) {
+        CAPTURE(model); CAPTURE(yaw); CAPTURE(travel);
+        const auto base=glm::rotate(glm::mat4(1),1.2f,glm::vec3(0,1,0));
+        const auto body=sprungBody(base,{.23f,-.58f});
+        const glm::vec3 hub(0,.335f,gen::carSpec(model).wheelbase*.5f);
+        const auto at=glm::translate(body,hub+glm::vec3(0,travel,0));
+        const auto wheel=glm::rotate(at,yaw,glm::vec3(0,1,0));
+        auto spinning=glm::rotate(wheel,2.1f,glm::vec3(1,0,0));
+        setFlat(spinning,.1f,.235f);
+        const auto pose=frontPose(model,body,spinning);
+        const auto rest=frontPose(model,body,wheel);
+        CHECK(pose.wheel[3]==wheel[3]);
+        CHECK(pose.wheel[0].w==.1f);
+        CHECK(pose.wheel[1].w==.235f);
+        const auto tilted=glm::transpose(glm::mat3(body))*glm::vec3(pose.wheel[0]);
+        CHECK(std::abs(std::atan2(-tilted.z,tilted.x)-yaw)<.0001f);
+        CHECK(glm::distance(tilted,glm::vec3(pose.bars[0]))<.0001f);
+        for (int i=0;i<4;++i) {
+            CHECK(glm::distance(rest.axle[i],pose.axle[i])<.0001f);
+            CHECK(glm::distance(rest.bars[i],pose.bars[i])<.0001f);
+        }
+        CHECK(glm::distance(body*pose.axle*glm::vec4(hub,1),wheel[3])<.0001f);
+        for (float side : {-1.f,1.f}) {
+            const glm::vec4 root(hub+glm::vec3(side*.114f,0,0),1);
+            const glm::vec4 tip(side*.114f,1.04f,model==gen::Model::CruiserBike ? .355f : .43f,1);
+            CHECK(glm::distance(pose.fork*root,pose.axle*root)<.0001f);
+            CHECK(glm::distance(pose.fork*tip,pose.bars*tip)<.0001f);
+            for (bool cockpit : {true,false}) {
+                const auto bind=arm(model,cockpit,side);
+                const auto joints=armPose(bind,pose.bars,cockpit);
+                const glm::vec4 wrist(bind.wrist(),1),elbow(bind.elbow,1);
+                CHECK(glm::distance(joints.lower*wrist,pose.bars*wrist)<.0001f);
+                if (!cockpit) CHECK(glm::distance(joints.lower*elbow,joints.upper*elbow)<.0001f);
+            }
+        }
+    }
+}
+
+TEST_CASE("live motorcycle steering reaches the handlebars in both directions") {
+    phys::World world;
+    steering_test::runway(world);
+    constexpr auto model=gen::Model::SuperBike;
+    phys::Vehicle bike(world,gen::carSpec(model),{0,.25,0},0.f);
+    steering_test::accelerate(world,bike,3.f);
+    for (float side : {1.f,-1.f}) {
+        for (int i=0;i<36;++i) steering_test::step(world,bike,{.steer=side,.keys=true});
+        const auto frame=bike.body(1.f,bike.precisePosition());
+        std::array<glm::mat4,4> wheels;
+        bike.wheelJoints(frame,wheels.data());
+        const auto pose=gen::bike::frontPose(model,sprungBody(frame,bike.renderSway()),wheels[0]);
+        CHECK(pose.bars[0].z*side>.4f);
+        CHECK(glm::distance(pose.wheel[3],wheels[0][3])<.0001f);
     }
 }
