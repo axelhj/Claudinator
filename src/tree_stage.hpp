@@ -110,7 +110,7 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
         r.stream(100000000,t+=1.,{128,128});
         r.stream(100000000,t+=1.,{128,128});
     };
-    if (study=="shadows" || study=="distance" || study=="seasons") {
+    if (study=="roadside" || study=="shadows" || study=="distance" || study=="seasons") {
         // Same receiver, camera and instance buffer. Alternate block order and
         // flush in-flight timestamps before timing. No readbacks during a lap.
         auto frame=[&](Camera cam,bool roots,bool capture,bool measure=false) {
@@ -125,6 +125,44 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
             r.collectGpuTimes();
             return true;
         };
+        if (study=="roadside") {
+            // A lateral camera move along a row of overlapping crowns.
+            // Every root is 128 m deep. Each 3 m step should translate the
+            // entire row by exactly 1/16 of a frame, including the foliage.
+            std::vector<gen::Plant> trees;
+            for (int i=0;i<gen::kFirstBush;++i)
+                trees.push_back({gen::Model(i),{98.f+5.f*i,20,128},i*2.3999632f});
+            r.uploadCell({0,0},0,floorMesh(),gen::packPlants(std::move(trees)),false,false);
+            for (int j=0;j<2;++j) r.stream(100000000,t+=1.,{128,128});
+            std::vector<unsigned char> last;
+            std::ofstream shifts(fs::path(path)/"shifts.csv");
+            shifts << "step,changed,compared\n";
+            for (int j=-4;j<=4;++j) {
+                Camera cam;
+                cam.place({128.f+3*j,22,256});
+                cam.lookAt({128.f+3*j,22,128});
+                cam.fovY=2.f*std::atan(24.f/128.f);
+                if (!frame(cam,false,false) || !frame(cam,false,true)) return false;
+                const auto rgb=readFramePixels(w,h);
+                const auto name="roadside-"+std::to_string(j+4)+".png";
+                if (rgb.empty() || !writeRgbPng((fs::path(path)/name).string(),w,h,rgb.data())) return false;
+                if (!last.empty()) {
+                    // Ignore the ground and count large colour changes in
+                    // the registered crowns, allowing for lighting and fog.
+                    int changed=0, compared=0;
+                    for (int y=h/10;y<h/2;++y) for (int x=0;x<w-w/16;++x) {
+                        const int k=(y*w+x)*3;
+                        int delta=0;
+                        for (int c=0;c<3;++c) delta+=std::abs(rgb[k+c]-last[k+c+3*(w/16)]);
+                        changed+=delta>90;
+                        ++compared;
+                    }
+                    shifts << j+4 << ',' << changed << ',' << compared << '\n';
+                }
+                last=rgb;
+            }
+            return bool(shifts);
+        }
         if (study=="seasons") {
             load(-1,12);
             std::ofstream swaps(fs::path(path)/"seasons.csv");

@@ -150,7 +150,7 @@ void main() {
             }
         }
         // Match tree_batch::CrownRange for the leaf overlay, bark and both
-        // sides of each tree transition. Keep the true eye for billboard yaw.
+        // sides of each tree transition. Only distance depends on this viewer.
         vec3 lodDelta = uEye - iPosYaw.xyz - uOffset;
         if (uTransitionSide < 0) {
             lodDelta += uTreeViewer.xyz;
@@ -206,8 +206,11 @@ void main() {
             }
         }
         if (aMaterial == 18u && (aWindowId & 1u) == 0u) {
-            vec2 eye = (uEye - iPosYaw.xyz - uOffset).zx;
-            axis = dot(eye,eye) > 1e-10 ? normalize(eye) : vec2(1.,0.);
+            // Keep the side planes parallel through their planted roots.
+            // Turning each crown towards the eye independently makes cards
+            // intersect and switches atlas slices as a car drives past.
+            vec2 facing = -uCameraForward.zx;
+            axis = dot(facing,facing) > 1e-10 ? normalize(facing) : vec2(1.,0.);
             vWindowId |= treeView(atan(axis.y,axis.x) - iPosYaw.w,aColor);
             color = vec3(1);
         } else axis = vec2(cos(iPosYaw.w), sin(iPosYaw.w));
