@@ -186,3 +186,36 @@ TEST_CASE("a wheelie can be caught by reapplying Down just like reapplying W") {
         CHECK(glm::distance(arrow,throttle)<.015f);
     }
 }
+
+TEST_CASE("hard braking carries the engine note down through the road gears") {
+    using M=gen::Model;
+    for (auto model:{M::SuperBike,M::CafeBike,M::CruiserBike,M::Saetta,M::Sedan}) {
+        CAPTURE(model);
+        const auto spec=gen::carSpec(model);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle car(world,spec,{0,.25,0},0.f);
+        const float initial=model==M::SuperBike || model==M::Saetta ? 180.f : 110.f;
+        steering_test::accelerate(world,car,initial/3.6f);
+        const auto start=car.position();
+        const auto peak=car.rpm();
+        const int gear=car.gear();
+        int lowest=gear;
+        float mid=0.f,low=0.f;
+        for (int tick=0;tick<420 && car.forwardSpeed()>.2f;++tick) {
+            steering_test::step(world,car,{.throttle=-1.f,.keys=true});
+            if (car.gear()>0) lowest=std::min(lowest,car.gear());
+            if (!mid && car.forwardSpeed()*3.6f<initial*.62f) mid=car.rpm();
+            if (!low && car.forwardSpeed()*3.6f<initial*.22f) low=car.rpm();
+        }
+        MESSAGE(initial," km/h braking RPM ",peak," to ",mid," to ",low,
+                ", gears ",gear," to ",lowest,", stop distance ",glm::distance(start,car.position())," m");
+        CHECK(mid<.86f*peak);
+        CHECK(mid>.38f*peak);
+        CHECK(low<.69f*peak);
+        CHECK(lowest<gear);
+        CHECK(car.forwardSpeed()<.2f);
+        CHECK_FALSE(car.bikeDown());
+        if (model==M::SuperBike) CHECK(glm::distance(start,car.position())<70.f);
+    }
+}

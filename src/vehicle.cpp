@@ -234,7 +234,7 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         const auto grip=gen::isSaetta(spec_.model) && in.asphalt && !in.handbrake
             ? saettaRoadGrip(speed,in.brake ? 0.f : forward,steer_,glm::dot(velocity(),cur_.rot*glm::vec3(1,0,0)))
             : RoadGrip{(1.f-.55f*lock)*push,(1.f-lock*(.2f+.6f*fast))*power};
-        // Disengage the clutch for hard stops. Keep it engaged for small traffic speed corrections.
+        if (roadStop && serviceBrake_) brakeOverrun(*c,spec_,speed);
         c->GetTransmission().mClutchStrength = roadStop && serviceBrake_ ? .01f : kClutch;
         driveGrip_=roadStop && serviceBrake_ && gen::isSaetta(spec_.model) ? saettaBrakeGrip(speed,steer_) : grip.drive;
         for (int i=0;i<4;++i) setGrip(i,i<2 ? grip.front : in.handbrake ? std::min(grip.rear,.15f) : grip.rear,surfaceChanged);

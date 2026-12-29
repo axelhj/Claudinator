@@ -41,6 +41,21 @@ inline float bikeBrakePressure(float speed,float bank,float held) {
     return std::min(1.f,.14f+.62f*quick+std::lerp(9.f,3.8f,lean)*held);
 }
 
+// Keep the crank synchronised with the selected gear as the slipper
+// clutch limits back torque. Wheel RPM can be zero under a hard stop, so
+// use rolling road speed instead. Blend through downshifts and open at idle.
+inline void brakeOverrun(JPH::WheeledVehicleController& controller,const gen::CarSpec& spec,float speed) {
+    auto& engine=controller.GetEngine();
+    const float gear=controller.GetTransmission().GetCurrentRatio();
+    if (gear<=0.f || speed<=0.f) return;
+    const auto drive=controller.GetDifferentials().front().mDifferentialRatio;
+    const float rolling=speed*drive*gear*(60.f/glm::two_pi<float>())/spec.wheelR;
+    const float rpm=engine.GetCurrentRPM();
+    const float target=std::clamp(rolling,engine.mMinRPM,.985f*spec.maxRpm);
+    const float step=.036f*spec.maxRpm;
+    engine.SetCurrentRPM(rpm+std::clamp(.27f*(target-rpm),-step,step));
+}
+
 inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::CarSpec& spec, const DriveInput& in,
                  float speed, float forward, float steer, bool braking) {
     auto& engine=controller.GetEngine();
@@ -64,9 +79,8 @@ inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::Ca
             return forward;
         }
     }
-    // A brake tap in a bend must not dump the free-revving engine
-    // through the rear tyre. A slipper clutch decouples it on the brakes.
     if (braking) {
+        brakeOverrun(controller,spec,speed);
         box.mClutchStrength=.01f;
         return 0.f;
     }
