@@ -54,7 +54,7 @@ inline void platform(StudyCapture& lab, std::vector<Vertex> model = {}, bool riv
 
 inline bool cabins(StudyCapture& lab, bool extra=false) {
     platform(lab);
-    for (int i=0;i<4;++i) {
+    for (int i=0;i<(extra?int(gen::Craft::Count):4);++i) {
         AircraftDraw craft;
         craft.craft = gen::Craft(i);
         craft.origin = centre + glm::vec3(0,8,0);
@@ -63,6 +63,14 @@ inline bool cabins(StudyCapture& lab, bool extra=false) {
         lab.renderer.setVehicles({},{craft});
         const auto eye = gen::craftSpec(craft.craft).eye+glm::vec3(0,8,0);
         if (!lab.capture(view(eye,eye+glm::vec3(0,-.14f,1),66),"flight-"+std::to_string(i),lab.now)) return false;
+        if (extra) {
+            const auto back=view(eye,eye+glm::vec3(0,0,-1),76);
+            if (!lab.capture(back,"aft-"+std::to_string(i),lab.now)) return false;
+            if (craft.craft==gen::Craft::Widebody) {
+                if (!lab.capture(view(eye,eye+glm::vec3(-.5f,.17f,-.866f),76),"flight-deck",lab.now)) return false;
+                if (!lab.capture(view(eye,eye+glm::vec3(0,.94f,.34f),77),"overhead",lab.now)) return false;
+            }
+        }
     }
     constexpr gen::Model cabins[]{gen::Model::Sedan,gen::Model::Executive,gen::Model::Suv,
                                   gen::Model::Hatchback,gen::Model::Coupe,gen::Model::Saetta,
@@ -82,6 +90,7 @@ inline bool cabins(StudyCapture& lab, bool extra=false) {
         if (!lab.capture(view(eye,eye+glm::vec3(0,-.12f,1),72),"glass-"+std::to_string(i),lab.now)) return false;
         if (extra) {
             if (!lab.capture(view(eye,eye+glm::vec3(0,.35f,1),78),"header-"+std::to_string(i),lab.now)) return false;
+            if (!lab.capture(view(eye,eye-glm::vec3(0,0,1),77),"rear-"+std::to_string(i),lab.now)) return false;
             if (!lab.capture(view(eye,eye+glm::vec3(.73f,-.41f,1),75),"dash-"+std::to_string(i),lab.now)) return false;
         }
     }

@@ -1,3 +1,4 @@
+#include "vehicle_shadows.hpp"
 #include "daylight.hpp"
 #include "weather.hpp"
 #include "shadow.hpp"
@@ -284,4 +285,71 @@ TEST_CASE("sunshine clears clouds without changing regional colour, winter cover
         for (int i = 0; i < 50; ++i) frame(Mode::Auto);
         CHECK(frame(Mode::Auto).sunshine == 0.f);
     }
+}
+
+TEST_CASE("vehicle shadows: taxi, rotation and lift-off invalidate even a sub-frame cache hit") {
+    const glm::dvec3 origin{4000000.,0,-3100000.};
+    const glm::vec3 eye(105,18,17);
+    const auto fwd=glm::normalize(glm::vec3(0,-.17f,1));
+    const auto maps=shadow::fitCascades(eye,fwd,kFov,kAspect);
+    shadow::Sample sample{origin,eye,fwd,{kAspect,kFov},1.};
+    shadow::VehicleCasters poses;
+    AircraftDraw a;
+    a.craft=gen::Craft::Widebody;
+    a.origin=origin+glm::dvec3(105,0,96);
+    a.joints.fill(glm::mat4(1));
+    for (int tick=0;tick<61;++tick) {
+        const double t=tick/120.;
+        a.origin.z+=tick<30 ? .1 : .65;
+        if (tick>=30) {
+            a.origin.y+=.08;
+            a.joints[0]=glm::rotate(glm::mat4(1),-.005f*(tick-30),glm::vec3(1,0,0));
+        }
+        poses.current.clear();
+        const auto radius=poses.aircraft(a);
+        CHECK(radius>gen::craftSpec(a.craft).wingHalf.x);
+        auto next=sample;
+        next.time=1.+t;
+        CHECK_FALSE(sample.stale(1,next));
+        REQUIRE(poses.moved(1,sample,maps[1]));
+        poses.stamp(1,next,maps[1]);
+        CHECK_FALSE(poses.moved(1,next,maps[1]));
+        sample=next;
+    }
+    // A rotating prop alone, or aircraft far outside the map, must not
+    // cost a full terrain pass. Gear, rotation and departure do matter.
+    poses.current.clear();
+    a.joints[1]=glm::rotate(glm::mat4(1),.7f,glm::vec3(0,0,1));
+    poses.aircraft(a);
+    auto remote=a;
+    remote.origin.x+=10000.;
+    poses.aircraft(remote);
+    CHECK_FALSE(poses.moved(1,sample,maps[1]));
+    poses.current[0].gear=glm::scale(glm::mat4(1),glm::vec3(.9f));
+    CHECK(poses.moved(1,sample,maps[1]));
+    poses.current[0].gear=a.joints[2];
+    poses.current[0].body=glm::mat4(1);
+    CHECK(poses.moved(1,sample,maps[1]));
+    poses.current.clear();
+    CHECK(poses.moved(1,sample,maps[1]));
+}
+
+TEST_CASE("vehicle shadows: cabin and trailer updates stay local to the near map") {
+    const glm::vec3 eye(0,2,0), fwd(0,0,1);
+    const auto maps=shadow::fitCascades(eye,fwd,kFov,kAspect);
+    const shadow::Sample sample{{},eye,fwd,{kAspect,kFov},1.};
+    shadow::VehicleCasters poses;
+    VehicleDraw driver;
+    driver.cockpit=true;
+    poses.car(driver,glm::mat4(1),4.f);
+    VehicleDraw trailer;
+    trailer.model=gen::Model::FreightTrailer;
+    trailer.origin={0,0,27};
+    poses.car(trailer,glm::mat4(1),10.f);
+    CHECK(poses.moved(0,sample,maps[0]));
+    CHECK_FALSE(poses.moved(1,sample,maps[1]));
+    poses.stamp(0,sample,maps[0]);
+    REQUIRE(poses.stamped[0].size()==2);
+    poses.current[1].centre.z+=.03;
+    CHECK(poses.moved(0,sample,maps[0]));
 }

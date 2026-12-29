@@ -29,6 +29,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                            const std::vector<weapons::Draw>& items, const std::vector<weapons::Table>& tables, glm::dvec3 eye) {
     auto& b = *backend_;
     b.actors.clear();
+    b.vehicleCasters.current.clear();
     b.headlights.clear();
     const auto add = [&](const auto& mesh, glm::dvec3 origin, const glm::mat4& matrix,
                          glm::vec3 tint = glm::vec3(1.0f), bool carPaintOnly = false, bool cabinGlass = false) {
@@ -122,6 +123,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         }
         // Include open doors, suspension travel and body sway in the shared car bound.
         const float radius = glm::length(gen::carHalfExtents(car.model)) + 2.5f;
+        b.vehicleCasters.car(car,body,radius);
         for (auto j = first; j < b.actors.size(); ++j) b.actors[j].radius = radius;
     }
     std::stable_sort(b.headlights.begin(), b.headlights.end(), [](const auto& a, const auto& c) {
@@ -141,8 +143,14 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                     meshes.push_back(upload(gen::craftTyre(gen::craftWheel(spec, i))));
             }
         }
+        const auto first=b.actors.size();
+        const float radius=b.vehicleCasters.aircraft(plane);
         for (std::size_t i = 0; i < meshes.size(); ++i)
             add(meshes[i], plane.origin, plane.joints[i], glm::vec3(plane.burnt ? 0.2f : 1.0f), false, i == 0 && plane.cockpit);
+        for (auto j=first;j<b.actors.size();++j) {
+            b.actors[j].radius=radius;
+            b.actors[j].aircraft=true;
+        }
     }
     if (!trains.empty() && !b.trainModels[0]) {
         b.trainModels[0] = upload(gen::trainHead());

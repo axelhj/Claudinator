@@ -5,12 +5,14 @@
 #include "transition_stage.hpp"
 #include "building_stage.hpp"
 #include "game_loop.hpp"
+#include "air_shadow_stage.hpp"
 
 namespace {
 bool run(Options opt) {
     const auto launched = std::chrono::steady_clock::now();
     const bool riders = opt.garage && opt.view == "riders";
-    const View* view = findView(riders ? "default" : opt.view);
+    const bool shadowRun=opt.garage && opt.view=="shadow-run";
+    const View* view = findView((riders || shadowRun) ? "default" : opt.view);
     if (!view) {
         std::fprintf(stderr, "unknown --view %s; known:", opt.view.c_str());
         for (const View& v : kViews) std::fprintf(stderr, " %s", v.name);
@@ -25,6 +27,7 @@ bool run(Options opt) {
     SDL_Window* window = openWindow(opt, teardown);
     if (!window) return false;
     startUi(window);
+    if (shadowRun) return vehicle_lab::shadowRun(window,opt.hillStage,TOWN_SHADER_DIR);
     if (riders) return vehicle_lab::riders(window,opt.hillStage,TOWN_SHADER_DIR,opt.seed);
     if (opt.buildings) return building_lab::run(window,opt.hillStage,TOWN_SHADER_DIR,opt.seed);
     if (!opt.hillStage.empty()) return (opt.garage ? vehicle_lab::garage : opt.vehicles ? vehicle_lab::run : opt.transitions ? transition_lab::run : hill_lab::run)(window, opt.hillStage, TOWN_SHADER_DIR, opt.seed);

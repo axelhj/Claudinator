@@ -178,7 +178,8 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     auto cascades = b.cachedCascades;
     for (int i=0; i<shadow::kCascades; ++i) {
         const auto& sample = b.shadowSamples[i];
-        if (sample.time >= 0 && ((b.debugOff & Renderer::kNoShadows) || !sample.stale(i, view))) continue;
+        if (sample.time >= 0 && ((b.debugOff & Renderer::kNoShadows) ||
+            (!sample.stale(i, view) && !b.vehicleCasters.moved(i,sample,cascades[i])))) continue;
         refresh |= 1u << i;
         cascades[i] = shadow::fitCascade(localEye, forward, lens.y, lens.x, shadow::kSplits[i], shadow::kSplits[i+1]);
         const glm::mat4 clipToVulkan{1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -.5f, 0, 0, 0, .5f, 1};

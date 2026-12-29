@@ -1,5 +1,6 @@
 #include "camera.hpp"
 #include "gen/car.hpp"
+#include "gen/aircraft.hpp"
 #include "road_demo.hpp"
 #include "shared_plan.hpp"
 
@@ -331,4 +332,23 @@ TEST_CASE("road demo: speed steps are reversible through slow motion and fast fo
     demo.advance(camera,.05);
     const auto there=camera.precisePosition();
     CHECK(glm::distance(glm::dvec2(here.x,here.z),glm::dvec2(there.x,there.z))<.03);
+}
+
+TEST_CASE("vehicle cameras: look straight back over either shoulder at the same seated eye") {
+    const auto body=glm::rotate(glm::mat4(1),.63f,glm::vec3(0,1,0));
+    for (auto eye:{gen::carEye(gen::Model::Saetta),gen::craftSpec(gen::Craft::Widebody).eye}) {
+        for (auto side:{-1.f,1.f}) {
+            CarCamera cam;
+            cam.select(CarCamera::View::FirstPerson);
+            cam.update(body,{},{},{1900*side,0},.016f,{},eye);
+            Camera view;
+            view.yaw=cam.yaw;
+            view.pitch=cam.pitch;
+            CHECK(near(cam.pos,glm::mat3(body)*eye));
+            CHECK(near(view.forward(),-glm::vec3(body[2])));
+            CHECK(cam.lookYaw*side==doctest::Approx(glm::radians(180.f)));
+            cam.update(body,{},{},{},1.5f,{},eye);
+            CHECK(std::abs(cam.lookYaw)<1.f);
+        }
+    }
 }

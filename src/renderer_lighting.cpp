@@ -3,7 +3,6 @@
 #include "app_window.hpp"
 #include "vulkan_context.hpp"
 #include "vulkan_draw.hpp"
-
 Renderer::Backend::~Backend() {
     if (gpuQueries) vkDestroyQueryPool(shadowDevice, gpuQueries, nullptr);
     shadowPipeline.reset();
@@ -38,7 +37,6 @@ Renderer::Backend::~Backend() {
     if (compareSampler) vkDestroySampler(shadowDevice, compareSampler, nullptr);
     if (shadowLayout) vkDestroyDescriptorSetLayout(shadowDevice, shadowLayout, nullptr);
 }
-
 void Renderer::Backend::initShadow() {
     const auto& context = appGraphicsContext();
     shadowDevice = context.device();
@@ -286,6 +284,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
     for (int i = 0; i < shadow::kCascades; ++i) {
         if (!(refresh & (1u << i))) continue;
         shadowSamples[i] = view;
+        vehicleCasters.stamp(i,view,cascades[i]);
         const auto& target = *shadows[i];
         target.record(commands, {}, [&](VkCommandBuffer cmd) {
             if (debugOff & Renderer::kNoShadows) return;
@@ -354,7 +353,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             const auto drawActors = [&](const auto& list) {
                 for (const auto& actor : list) {
                     uniforms.uOffset = glm::vec3(actor.origin - origin);
-                    if (glm::distance(uniforms.uOffset, localEye) > shadow::kSplits[i+1] + 30.0f) continue;
+                    if (!actor.aircraft && glm::distance(uniforms.uOffset,localEye)>shadow::kSplits[i+1]+30.f) continue;
                     if (!actor.visibleIn(frustum, uniforms.uOffset)) continue;
                     uniforms.uModel = actor.transform;
                     bindings->bindScene(cmd, uniforms);

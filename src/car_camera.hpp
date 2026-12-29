@@ -29,7 +29,7 @@ struct CarCamera {
     static constexpr float kAhead = 14.0f, kAheadPerSpeed = 1.6f;                                           
     static constexpr float kAside = 7.0f, kHeight = 1.4f;                                    
     static constexpr float kPast = 35.0f, kLost = 80.0f;                                     
-    static constexpr float kSensitivity = 0.0025f, kMaxLookYaw = 2.2f, kMaxLookPitch = 0.8f;
+    static constexpr float kSensitivity = 0.0025f, kMaxLookYaw = glm::radians(180.f), kMaxLookPitch = 0.8f;
     static constexpr float kLookBack = 2.0f;                                                        
 
                                                                 

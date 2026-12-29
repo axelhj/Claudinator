@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer.hpp"
+#include "vehicle_shadows.hpp"
 #include "showrooms.hpp"
 #include "gen/military.hpp"
 #include "shader_src.hpp"
@@ -52,6 +53,7 @@ struct Renderer::Backend {
         glm::vec3 tint;
         bool carPaintOnly = false, cabinGlass = false;
         float radius = 0.f;
+        bool aircraft = false;
         bool visibleIn(const cull::Frustum& frustum, glm::vec3 offset) const {
             return radius == 0.f || cull::visible(frustum, {offset - radius, offset + radius});
         }
@@ -222,6 +224,7 @@ struct Renderer::Backend {
     };
     std::vector<Headlights> headlights;
     std::vector<ActorDraw> actors, fences;
+    shadow::VehicleCasters vehicleCasters;
     std::vector<CharacterDraw> characters;
     std::vector<CharacterModel> characterModels, closeCharacterModels;
     std::unique_ptr<vk::UploadBuffer> skinJoints;
