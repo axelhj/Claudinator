@@ -147,7 +147,9 @@ private:
             const float y = f * h_;
             const Bind bb = y < n.y ? bind(bone::Chest, bone::Neck, std::clamp((y - 0.825f * h_) / (n.y - 0.825f * h_), 0.0f, 1.0f))
                                     : bind(bone::Neck, bone::Head, std::clamp((y - n.y) / (0.05f * h_), 0.0f, 1.0f));
-            st.push_back({{0.0f, y, n.z}, r, r * 0.92f, bb});
+            const float taper=1.04f-.16f*glm::smoothstep(.825f,.87f,f)+.083f*glm::smoothstep(.87f,.905f,f);
+            const float depth=r*(.86f+.063f*glm::smoothstep(.875f,.905f,f));
+            st.push_back({{0.0f,y,n.z-.012f*s_*glm::smoothstep(.83f,.905f,f)},r*taper,depth,bb});
         }
         b_.tube(st, kX, kZ, 12, [&](glm::vec3, float) { return skin(); }, false, false);
     }

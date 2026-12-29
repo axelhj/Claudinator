@@ -28,13 +28,17 @@ struct Gait {
     float armSwing, armOut, elbow, elbowSwing;
 };
 
-constexpr Gait kWalk{0.95f, 0.6f, 0.33f, 0.37f, 0.07f, 0.45f, 1.0f, 0.03f, 0.03f, 0.05f, 0.06f, 0.015f,
-                     0.17f, 0.07f, 0.22f, 0.15f};
-constexpr Gait kRun{0.7f, 0.38f, 0.28f, 0.52f, 0.26f, 0.7f, 0.95f, 0.07f, 0.14f, 0.09f, 0.08f, 0.005f,
-                    0.45f, 0.12f, 1.35f, 0.25f};
+// Stance travel divided by contact time matches the animator's reference
+// speeds of 1.6 and 4.5 m/s. Scale the period with leg length below.
+constexpr Gait kWalk{.90f,.55556f,.362f,.438f,.062f,.55f,.999f,.039f,.038f,.064f,.078f,.021f,
+                     .181f,.124f,.263f,.135f};
+constexpr Gait kRun{.65f,.32f,.326f,.61f,.254f,.85f,.974f,.041f,.154f,.115f,.102f,.011f,
+                    .525f,.164f,1.235f,.285f};
 
 Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
-    constexpr int kKeys = 32;
+    constexpr int kKeys = 48;
+    const bool running=g.stance<.5f;
+    const float heel=running ? .095f : .226f;
     Poser probe(rig, b);
     const float s = probe.scale(), ankleY = probe.joint(bone::FootL).y, ball = 0.13f * s;
     struct Foot {
@@ -46,16 +50,20 @@ Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
         if (phase < g.stance) {
             const float u = phase / g.stance;
             f.fwd = (g.front - (g.front + g.back) * u) * s;
-            f.pitch = 0.25f * (1.0f - smooth(u / 0.15f)) - g.toeOff * smooth((u - 0.6f) / 0.4f);
+            f.pitch = heel*(1.f-smooth(u/.18f))-g.toeOff*smooth((u-.56f)/.44f);
             f.down = true;
         } else {
             const float u = (phase - g.stance) / (1.0f - g.stance);
-            f.fwd = (-g.back + (g.front + g.back) * smooth(u)) * s;
-            f.pitch = -g.toeOff + (g.toeOff + 0.25f) * smooth(u * 1.2f);
+            // The heel folds up first. Let the foot reach slightly ahead
+            // and sweep back as it lands instead of stopping at contact.
+            const float lead=(running ? .76f : .48f)*u*u*(1.f-u)*(2.f*u-1.f);
+            f.fwd=(-g.back+(g.front+g.back)*(smooth(u)+lead))*s;
+            f.pitch=glm::mix(-g.toeOff,heel,smooth((u-.085f)/.74f));
             f.down = false;
         }
-        f.y = ankleY + ball * std::sin(std::max(-f.pitch, 0.0f)) +
-              (f.down ? 0.0f : g.lift * s * std::sin(kPi * (phase - g.stance) / (1.0f - g.stance)));
+        const float u=glm::clamp((phase-g.stance)/(1.f-g.stance),0.f,1.f);
+        const float lift=std::sin(kPi*u)*(1.f+(running ? .61f : .24f)*(1.f-2.f*u));
+        f.y=ankleY+ball*std::sin(std::max(-f.pitch,0.f))+.063f*s*std::max(f.pitch,0.f)+g.lift*s*lift;
         return f;
     };
                                                                                
@@ -70,7 +78,9 @@ Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
             const float l = g.reach * probe.legLength();
             y = std::min(y, f.y + std::sqrt(std::max(l * l - f.fwd * f.fwd, 0.01f)) + above);
         }
-        hipY[std::size_t(k)] = std::min(y, rest - g.sink * s);
+        // Absorb load as the planted knee bends, then rise through push-off.
+        const float compression=.5f+.5f*std::cos(4.f*kPi*(phase-(running ? .115f : .045f)));
+        hipY[k]=std::min(y,rest-s*(g.sink+compression*(running ? .053f : .013f)));
     }
     for (int pass = 0; pass < 3; ++pass) {
         const std::vector<float> h = hipY;
@@ -83,31 +93,34 @@ Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
     for (int k = 0; k <= kKeys; ++k) {
         const float phase = float(k % kKeys) / kKeys, c = std::cos(2.0f * kPi * phase);
         Poser p(rig, b);
-                                                                                             
-
-
         const float a=2.f*kPi*phase, load=std::sin(a-.15f);
-        const float roll=-.042f*load, beat=std::sin(2*a-.52f);
+        const float roll=(running ? -.031f : -.053f)*load, beat=std::sin(2*a-.52f);
+        const float follow=std::sin(a-.44f);
         p.hips({-g.sway*s*load,hipY[std::size_t(k%kKeys)]-rest,0.f},
                euler(-.4f*g.lean,-g.pelvisYaw*c,roll));
-        p.torso(g.lean+.017f*beat,g.twist*std::cos(a-.26f)+g.pelvisYaw*c,.016f*beat);
+        p.torso(g.lean+.011f*beat,g.twist*std::cos(a-.29f)+g.pelvisYaw*c,.009f*beat);
         p.pose[bone::Spine].r*=euler(0,0,-.8f*roll);
         p.pose[bone::Chest].r*=euler(0,0,-.65f*roll);
         p.pose[bone::Neck].r*=euler(0,0,.45f*roll);
+        p.pose[bone::Head].r*=euler(.009f*std::sin(2*a-.96f),.018f*follow,.009f*load);
         for (int side=0;side<2;++side) {
             const Foot f=foot(std::fmod(phase+.5f*float(side),1.f));
             const glm::vec3 ankle=p.joint(side==0 ? bone::FootL : bone::FootR);
-            p.leg(side,{ankle.x,f.y,ankle.z-f.fwd},f.pitch);
+            p.leg(side,{ankle.x*(running ? .69f : .81f),f.y,ankle.z-f.fwd},f.pitch);
 
             const float sign=side==0 ? -1.f : 1.f;
-            const float swing=sign*std::cos(a-.19f), trail=sign*std::sin(a-.19f);
-            const float elbow=g.elbow+g.elbowSwing*(.35f+.62f*swing+.34f*trail);
-            p.arm(side,g.armSwing*swing-.06f,g.armOut+.027f*trail,elbow,
-                  -.037f+.036f*swing+.012f*beat);
+            const float swing=sign*std::cos(a-.17f), trail=sign*follow;
+            const float elbow=g.elbow+g.elbowSwing*(.16f+.64f*swing+.48f*trail);
+            p.arm(side,g.armSwing*swing-(running ? .085f : .118f),
+                  g.armOut+.023f*trail,elbow,-.057f+.028f*swing+.013f*beat);
+            const int arm=side==0 ? bone::UpperArmL : bone::UpperArmR;
+            // Shoulder leads the elbow. The forearm swings in toward
+            // the midline as the hand comes forward.
+            p.pose[arm].r*=euler(0,sign*(running ? .245f : .132f)*(.66f+.34f*swing),0);
             const int hand=side==0 ? bone::HandL : bone::HandR;
             p.pose[hand].r*=euler(.12f*trail,sign*.08f*swing,-.07f*sign*trail);
         }
-        times.push_back(g.duration * float(k) / kKeys);
+        times.push_back(g.duration*s*float(k)/kKeys);
         poses.push_back(p.pose);
     }
     return makeClip(name, times, poses);

@@ -7,8 +7,7 @@
 #include "lod_fade.glsl"
 #include "sign.glsl"
 const uint kCarPaintMaterial = 19u, kCorrugatedMaterial = 7u;
-const uint kLampMaterial = 28u, kCarGlassMaterial = 29u;
-const uint kCropMaterial = 15u;
+const uint kLampMaterial = 28u, kCarGlassMaterial = 29u, kCropMaterial = 15u;
 const uint kSkinMaterial = 21u, kClothMaterial = 22u, kPlaidMaterial = 24u;
 const uint kHairStrand = 1u << 30;
 const float kLampGlow = 2.5;
@@ -299,11 +298,12 @@ void shadeMain() {
     bool hair = fabric && (vWindowId & kHairStrand) != 0u;
     vec3 strand = vec3(0.0);
     if (hair) {
-        float k = vUv.x * 9.0, id = floor(k);
-        float fibre = fract(sin(id * 12.9898 + floor(vUv.y * 0.0) + float(vWindowId & 1023u)) * 43758.5453);
-        float edge = sin(3.14159 * clamp(vUv.x, 0.0, 1.0));
-        base = vColor * (0.55 + 0.3 * edge) * (0.8 + 0.4 * fibre) * (0.9 + 0.1 * smoothstep(0.0, 0.03, vUv.y));
-        roughness = 0.9, metallic = 0.0, f0 = vec3(0.03), occlusion *= 0.7 + 0.3 * edge;
+        // Fade subpixel fibres before they start crawling across the scalp.
+        float k = vUv.x * 8.0, fibre = fract(sin(floor(k) * 12.9898 + float(vWindowId & 1023u)) * 43758.5453) - .5;
+        fibre *= 1.0 - smoothstep(.34, 1.2, fwidth(k));
+        float edge = sin(PI * clamp(vUv.x, 0.0, 1.0));
+        base = vColor * (.73 + .18 * edge) * (1.0 + .38 * fibre) * mix(.83, 1., smoothstep(0., .028, vUv.y));
+        roughness = .78, metallic = 0.0, f0 = vec3(.024), occlusion *= .86 + .14 * edge;
         vec3 dp1 = dFdx(vWorldPos), dp2 = dFdy(vWorldPos);
         vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
         strand = dp2 * du1.x - dp1 * du2.x;
@@ -326,7 +326,7 @@ void shadeMain() {
     vec3 spec = F * distributionGGX(NdotH, a) * visibilitySmith(NdotL, NdotV, a);
     if (canopy) spec = canopyHighlight(spec,base,dot(-v,l));
     vec3 diffuse = (1.0 - (canopy ? min(F,vec3(.06)) : F)) * diffuseColor / PI;
-    const vec3 kWrap = vec3(0.5, 0.25, 0.18);
+    const vec3 kWrap = vec3(.44, .335, .29);
     vec3 diffuseL = skin ? max((dot(n, l) + kWrap) / (1.0 + kWrap), 0.0) : vec3(NdotL);
     if (fabric && !hair) diffuseL = vec3(max((dot(n,l) + .21) / 1.21, 0.0));
     float shadow = (uDebugOff & 1u) != 0u ? 1.0 :
@@ -342,7 +342,7 @@ void shadeMain() {
     if (sheenRough > 0.0) {
         float aS = sheenRough * sheenRough;
         vec3 sheen = F * distributionGGX(NdotH, aS) * visibilitySmith(NdotL, NdotV, aS);
-        color += (glass ? 0.5 : skin ? 0.3 : 0.35) * sheen * kSunColor * kSunIlluminance * NdotL * shadow;
+        color += (glass ? 0.5 : skin ? 0.12 : 0.35) * sheen * kSunColor * kSunIlluminance * NdotL * shadow;
     }
     vec3 r = reflect(-v, n);
     vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;

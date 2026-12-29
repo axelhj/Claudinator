@@ -237,3 +237,40 @@ TEST_CASE("weight transfer, wrist follow-through and idle glances keep a seamles
             CHECK(glm::distance(at(rig,first,j),at(rig,last,j))<.0001f);
     }
 }
+
+TEST_CASE("stance travels at the reference speed for different leg lengths") {
+    for (const auto& build:{anim::Build{anim::Sex::Female,1.61f,.9f},anim::Build{anim::Sex::Male,1.91f,1.1f}}) {
+        const auto rig=anim::humanRig(build);
+        for (const char* name:{"Walking","Running"}) {
+            const auto& clip=rig.clips[std::size_t(rig.clip(name))];
+            const bool walk=clip.name=="Walking";
+            const float start=.083f*clip.duration,end=(walk ? .367f : .226f)*clip.duration;
+            const auto a=at(rig,sampled(rig,name,start),anim::bone::FootL);
+            const auto b=at(rig,sampled(rig,name,end),anim::bone::FootL);
+            CAPTURE(name);
+            CHECK(std::abs((b.z-a.z)/(end-start)-(walk ? 1.6f : 4.5f))<.055f);
+            CHECK(std::abs(b.x-a.x)<.004f);
+            // The opposite arm leads the heel at initial contact.
+            const auto strike=sampled(rig,name,0.f);
+            CHECK(at(rig,strike,anim::bone::HandR).z<at(rig,strike,anim::bone::HandL).z-.12f);
+        }
+    }
+}
+
+TEST_CASE("close heads have a continuous nose, cheeks and a recessed orbital plane") {
+    for (const auto sex:{anim::Sex::Female,anim::Sex::Male}) {
+        auto look=anim::randomLook(32,sex);
+        look.beard=false;
+        look.hat=anim::Hat::None;
+        const auto m=anim::humanMesh(look,3);
+        const float h=look.build.height;
+        const auto skin=[&](float x,float y) {
+            return rayHit(m,{x*h/1.8f,.935f*h+y*h/1.8f,-.25f},{0,0,1},Material::Skin);
+        };
+        CHECK(skin(0,-.019f)<skin(.023f,-.019f)-.008f);
+        for (float sign:{-1.f,1.f}) {
+            CHECK(skin(sign*.031f,.008f)>skin(sign*.031f,-.012f)+.003f);
+            CHECK(skin(sign*.031f,.008f)>skin(sign*.031f,.021f)+.002f);
+        }
+    }
+}

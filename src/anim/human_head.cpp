@@ -27,6 +27,8 @@ public:
         s_ = h / 1.8f;
         female_ = look.build.sex == Sex::Female;
         fine_ = b.detail > 1;
+        jaw_=glm::clamp(.24f*(look.build.girth-1.f),-.05f,.08f)+(female_ ? -.016f : .039f);
+        cheeks_=.0064f+.0017f*std::sin(h*79.f);
         c_ = {0.0f, 0.935f * h, -0.005f * s_};
         r_ = (female_ ? glm::vec3(0.072f, 0.108f, 0.093f) : glm::vec3(0.077f, 0.115f, 0.098f)) * s_;
     }
@@ -41,43 +43,48 @@ public:
 
 private:
                                                                                           
-    glm::vec3 at(float theta, float phi, float lift = 0.0f) const {
-        glm::vec3 d(std::cos(phi) * std::sin(theta), std::sin(phi), -std::cos(phi) * std::cos(theta));
-        glm::vec3 p = d * r_;
-        if (d.y < 0.0f) {                                   
-            const float t = -d.y;
-            p.x *= 1.0f - 0.17f * t * t;
-            if (d.z > 0.0f) p.z *= 1.0f - 0.4f * t * d.z;
-            if (d.z < 0.0f) p.z *= 1.0f - 0.1f * t;
+    // Vary the cheek plane and the width of the jaw independently of age,
+    // hair and clothing. Keep the eye landmarks fixed across detail levels.
+    glm::vec3 at(float theta,float phi,float lift=0.f) const {
+        const float y=std::sin(phi), cosP=std::cos(phi), front=std::cos(theta);
+        const float low=std::max(-y,0.f);
+        glm::vec3 p=r_*glm::vec3(cosP*std::sin(theta),y,-cosP*front);
+        p.x*=1.f+.042f*lump(y,.31f,.37f)+jaw_*lump(y,-.52f,.27f)-.15f*low*low;
+        if (front<0.f) p.z*=1.045f-.49f*low*-front;
+        else {
+            // Carry the mandible forward beneath the lips. Sculpt along Z,
+            // so the nose and chin do not drag the eyes and mouth downward.
+            p.z*=.926f;
+            p.z-=s_*(.019f*lump(y,-.76f,.325f)*cosP*front+relief(theta,phi));
         }
-        if (d.z < 0.0f) p.z *= 0.93f;                              
-        if (d.z > 0.0f && d.y > 0.0f) p.z *= 1.05f;                          
-        const float len = glm::length(p);
-        return c_ + p * (len > 0.0f ? (len + lift + relief(theta, phi)) / len : 1.0f);
+        return c_+p+lift*glm::normalize(p);
     }
-    static float lump(float x, float c, float w) {
-        const float d = (x - c) / w;
-        return std::exp(-d * d);
+    static float lump(float x,float c,float w) {
+        const float d=(x-c)/w;
+        return std::exp(-d*d);
     }
-                                                                             
-    float relief(float th, float ph) const {
-        th = std::remainder(th, 2.0f * kPi);                                                                   
-        if (std::abs(th) > 1.4f) return 0.0f;
-        if (!fine_) return .021f * s_ * lump(th, 0.0f, .22f) * lump(ph, -.11f, .14f);
-        const float a = std::abs(th), along = std::clamp((0.08f - ph) / 0.2f, 0.0f, 1.0f);
-        const float bridge = 0.009f * lump(ph, -.015f, .14f) + 0.015f * lump(ph, -.13f, .073f);
-        float r = bridge * lump(th, 0.0f, .064f + .065f * along);                                                 
-        r += 0.007f * lump(a, 0.12f, 0.05f) * lump(ph, -0.13f, 0.035f);                   
-        r += 0.004f * lump(ph, 0.2f, 0.06f) * lump(a, 0.35f, 0.3f);                            
-        r -= 0.0038f * lump(a, 0.40f, 0.19f) * lump(ph, 0.07f, 0.09f);
-        r += 0.004f * lump(a, 0.62f, 0.18f) * lump(ph, -0.08f, 0.1f);                      
-        r += 0.004f * lump(th, 0.0f, 0.35f) * lump(ph, -0.43f, 0.1f);                     
-        r += 0.006f * lump(th, 0.0f, 0.22f) * lump(ph, -0.66f, 0.08f);                   
-        r -= 0.0025f * lump(a, 1.05f, 0.15f) * lump(ph, 0.2f, 0.12f);                   
-        r += 0.004f * lump(a, 1.05f, 0.2f) * lump(ph, -0.62f, 0.1f);                            
-        r -= 0.0014f * lump(th, 0.0f, 0.025f) * lump(ph, -0.33f, 0.04f);                     
-        r -= 0.0015f * lump(a, 0.75f, 0.15f) * lump(ph, -0.32f, 0.1f) * (female_ ? 0.5f : 1.0f);                         
-        return r * s_ * (female_ ? 0.88f : 1.0f);
+    float relief(float th,float ph) const {
+        const float a=std::abs(std::remainder(th,2.f*kPi));
+        if (a>1.5f) return 0.f;
+        const float cheek=lump(a,.64f,.35f)*lump(ph,-.112f,.193f);
+        const float orbit=lump(a,.409f,.237f)*lump(ph,.071f,.098f);
+        const float brow=lump(a,.38f,.37f)*lump(ph,.198f,.078f);
+        const float nose=.012f*lump(ph,-.046f,.204f)+.011f*lump(ph,-.177f,.085f);
+        const float width=.095f+.054f*glm::smoothstep(-.05f,.19f,-ph);
+        float r=nose*lump(a,0.f,fine_ ? width : .18f);
+        r+=.008f*lump(a,.173f,.078f)*lump(ph,-.193f,.052f);
+        r+=.0052f*brow-.0053f*orbit+cheeks_*cheek;
+        r+=.0032f*lump(a,.62f,.35f)*lump(ph,.09f,.33f);
+        r-=.0028f*lump(a,.81f,.24f)*lump(ph,-.35f,.2f);
+        r+=.0068f*lump(a,0.f,.44f)*lump(ph,-.378f,.129f);
+        r+=.009f*lump(a,0.f,.35f)*lump(ph,-.69f,.152f);
+        r+=.005f*lump(a,1.05f,.31f)*lump(ph,-.57f,.155f);
+        if (fine_) {
+            r-=.0017f*lump(a,.268f-.5f*(ph+.3f),.058f)*lump(ph,-.31f,.108f);
+            r+=.0013f*lump(a,.061f,.037f)*lump(ph,-.3f,.074f);
+            r-=.0018f*lump(a,0.f,.23f)*lump(ph,-.517f,.049f);
+        }
+        return r*(female_ ? .886f : 1.f);
     }
     Paint skin() const { return {look_.skin, Material::Skin}; }
     Paint hairPaint() const { return {look_.hairColor, Material::Cloth}; }
@@ -99,53 +106,87 @@ private:
         }, nu * m, nv * m, c_, p, [&](glm::vec3 q) { return bindAt(q); });
     }
 
+    // Concentrate samples around the eyes, nostrils and lips. Colour the
+    // recesses in bind space so soft occlusion follows the head indoors too.
     void skull() {
-        patch(0.0f, 2.0f * kPi, [](float) { return -0.5f * kPi; }, 0.5f * kPi, 0.0f, skin(), fine_ ? 24 : 18, fine_ ? 18 : 14);
+        const int nu=fine_ ? 96 : 32, nv=fine_ ? 58 : 20;
+        std::vector<SkinVertex> prev(nu+1),row(nu+1);
+        for (int j=0;j<=nv;++j) {
+            const float v=2.f*j/nv-1.f;
+            const float ph=.5f*kPi*(v*(.8f+.2f*v*v));
+            for (int i=0;i<=nu;++i) {
+                const float u=2.f*i/nu-1.f, th=kPi*u*(.47f+.53f*u*u);
+                auto& vert=row[i];
+                vert.pos=at(th,ph);
+                const auto bb=bindAt(vert.pos);
+                vert.joints=bb.joints;
+                vert.weights=bb.weights;
+                vert.material=Material::Skin;
+                vert.uv={vert.pos.x+vert.pos.z,vert.pos.y};
+                const auto dx=at(th+.005f,ph)-at(th-.005f,ph);
+                const auto dy=at(th,ph+.005f)-at(th,ph-.005f);
+                vert.normal=j==0 || j==nv ? glm::vec3(0,v,0) : glm::normalize(glm::cross(dy,dx));
+                const float a=std::abs(th);
+                const float socket=lump(a,.4f,.263f)*lump(ph,.085f,.133f);
+                const float flush=lump(a,.64f,.35f)*lump(ph,-.16f,.19f);
+                const float nose=lump(a,.108f,.136f)*lump(ph,-.235f,.047f);
+                const float fold=lump(a,.314f,.074f)*lump(ph,-.39f,.104f);
+                vert.color=look_.skin*(1.f-.16f*socket-.4f*nose-.14f*fold-.22f*glm::smoothstep(.72f,1.3f,-ph))
+                         *(glm::vec3(1.f)+glm::vec3(.035f,-.037f,-.028f)*flush);
+                if (i && j) {
+                    b_.tri(prev[i-1],prev[i],row[i]);
+                    b_.tri(row[i],row[i-1],prev[i-1]);
+                }
+            }
+            row.swap(prev);
+        }
+    }
+
+    void mouth() {
+        // The dark seam bridges the two lips as the jaw opens for speech.
+        const int n=fine_ ? 24 : 10;
+        const auto lip=[&](float u,float v,int part) {
+            const float x=2.f*u-1.f, fullness=1.f-x*x;
+            const float line=-.415f+.014f*x*x-.005f*lump(x,0.f,.22f);
+            const float bow=.052f+.017f*lump(std::abs(x),.31f,.21f);
+            const float shape=part>0 ? .006f+bow*v : part<0 ? -.008f-.07f*v : glm::mix(.009f,-.012f,v);
+            const float lift=part==0 ? .00165f : .0021f*(1.f-v)+.00225f*std::sin(v*kPi);
+            return at((female_ ? .333f : .363f)*x,line+shape*fullness,(.0006f+lift*fullness)*s_);
+        };
+        for (int part:{1,-1,0}) {
+            const auto tint=part==0 ? glm::vec3(.17f,.056f,.057f) :
+                            part==1 ? glm::vec3(.78f,.51f,.51f) : glm::vec3(.95f,.71f,.72f);
+            b_.surface([&](float u,float v){return lip(u,v,part);},n,fine_ ? 5 : 2,c_,
+                {look_.skin*tint,Material::Skin},[&](glm::vec3 p) {
+                    const float x=p.x/(.025f*s_);
+                    const float seam=std::clamp((c_.y-p.y)/s_-.046f+.001f*x*x,0.f,.002f)/.002f;
+                    return bind(bone::Head,bone::Jaw,(part==0 ? seam : float(part<0))*(std::max(.25f,1.f-.64f*x*x)));
+                });
+        }
     }
 
     void face() {
-        const float s = s_ * (female_ ? 0.88f : 1.0f);
-        for (float x : {-1.0f, 1.0f}) {
+        for (float x:{-1.f,1.f}) {
             eye(x);
-            b_.ellipsoid(at(x*.5f*kPi,-.05f,.002f), glm::vec3(.012f,.03f,.02f)*s_,
-                         fine_ ? 16 : 8, fine_ ? 12 : 6, skin(),head());
+            const auto ear=at(x*.52f*kPi,-.064f,.001f);
+            b_.ellipsoid(ear,glm::vec3(.011f,.027f,.016f)*s_,fine_ ? 14 : 8,fine_ ? 10 : 6,skin(),head());
+            if (!fine_) continue;
+            b_.ellipsoid(ear+glm::vec3(.0078f*x,.002f,-.003f)*s_,glm::vec3(.004f,.018f,.0095f)*s_,
+                         10,8,{look_.skin*glm::vec3(.74f,.51f,.48f),Material::Skin},head());
+            b_.ellipsoid(ear+glm::vec3(.009f*x,-.003f,-.009f)*s_,glm::vec3(.0036f,.006f,.004f)*s_,
+                         8,6,skin(),head());
+            b_.ellipsoid(at(.136f*x,-.218f,.0006f*s_),glm::vec3(.0036f,.00155f,.0014f)*s_,
+                         10,6,{look_.skin*glm::vec3(.27f,.15f,.12f),Material::Skin},head());
         }
-        const Paint lips{look_.skin * glm::vec3(0.8f, 0.55f, 0.55f), Material::Skin};
-        const glm::vec3 upper = at(0.0f, -0.42f, -0.001f), lower = at(0.0f, -0.465f, -0.001f);
-        if (fine_) {
-            const glm::vec3 in(0.0f, 0.0f, 0.0025f * s);                            
-            b_.ellipsoid(upper + in, glm::vec3(0.02f, 0.0035f, 0.004f) * s, 16, 8, lips, head());
-            b_.ellipsoid(lower + in, glm::vec3(0.019f, 0.0042f, 0.0045f) * s, 16, 8, lips, bind(bone::Jaw));
-        } else {
-            b_.box(upper, glm::vec3(0.02f, 0.003f, 0.004f) * s, glm::mat3(1.0f), lips, head());
-            b_.box(lower, glm::vec3(0.019f, 0.0035f, 0.004f) * s, glm::mat3(1.0f), lips, bind(bone::Jaw));
-        }
-        SkinVertex v;
-        v.normal = {0.0f, 0.0f, -1.0f};
-        v.color = look_.skin * glm::vec3(0.25f, 0.08f, 0.08f);
-        v.material = Material::Skin;
-        const auto corner = [&](glm::vec3 c, float x, int bone) {
-            SkinVertex w = v;
-            w.pos = c + glm::vec3(x * 0.017f * s, 0.0f, (0.0015f + 0.0015f * std::abs(x)) * s);
-            w.joints = bind(bone).joints, w.weights = bind(bone).weights;
-            return w;
-        };
-        const SkinVertex a = corner(upper, -1.0f, bone::Head), b = corner(upper, 1.0f, bone::Head);
-        const SkinVertex c = corner(lower, 1.0f, bone::Jaw), d = corner(lower, -1.0f, bone::Jaw);
-        b_.tri(a, b, c);
-        b_.tri(a, c, d);
+        mouth();
     }
 
-                                                                                                  
-                                                                               
     void eye(float x) {
-
-
         const auto surface=[&](float u,float v,float lift) {
             const float arc=1.f-u*u;
-            const float h=.071f+.012f*u+v*.061f;
-            auto p=at(x*(.401f+.216f*u),h,.0015f*s_);
-            p.z-=s_*(lift+.006f*std::max(0.f,arc-.30f*v*v));
+            const float h=.069f+.009f*u+v*.044f;
+            auto p=at(x*(.408f+.216f*u),h,.0013f*s_);
+            p.z-=s_*(lift+.0041f*std::max(0.f,arc-.39f*v*v));
             return p;
         };
         const auto fixed=[&](glm::vec3){return head();};
@@ -153,19 +194,20 @@ private:
         b_.surface([&](float u,float v) {
             const float t=2*u-1;
             return surface(t,(1-t*t)*glm::mix(-.82f,1.f,v),0);
-        },slices,fine_ ? 6 : 3,c_,{{.85f,.81f,.74f},Material::TrimPaint},fixed);
+        },slices,fine_ ? 6 : 3,c_,{{.51f,.48f,.425f},Material::TrimPaint},fixed);
         const auto iris=[&](float radius,float lift,glm::vec3 colour) {
             b_.surface([&](float u,float v) {
                 const float a=(u-.5f)*kPi;
-                const float t=.41f*radius*std::sin(a)-.035f;
-                const float h=.94f*radius*std::cos(a);
+                const float t=.382f*radius*std::sin(a)-.022f;
+                const float h=1.16f*radius*std::cos(a);
                 return surface(t,glm::clamp(.06f+(2*v-1)*h,-.82f*(1-t*t),1-t*t),lift);
             },slices,fine_ ? 5 : 2,c_,{colour,Material::Glass},fixed);
         };
-        iris(1.f,.00045f,look_.eyes*1.35f);
+        if (fine_) iris(1.075f,.00024f,look_.eyes*.38f);
+        iris(1.f,.00051f,look_.eyes*1.56f);
         if (fine_) {
             iris(.51f,.00083f,glm::vec3(.005f));
-            b_.ellipsoid(surface(-.035f+.13f*x,.37f,.0011f),glm::vec3(.00125f)*s_,8,5,
+            b_.ellipsoid(surface(-.022f+.13f*x,.37f,.0011f),glm::vec3(.00084f)*s_,8,5,
                          {{1.f,.97f,.92f},Material::TrimPaint},head());
         }
         const auto lid=[&](float edge,float width,const Paint& paint) {
@@ -175,28 +217,31 @@ private:
             },slices,fine_ ? 3 : 1,c_,paint,fixed);
         };
         if (fine_) {
-            lid(1.f,.76f,{look_.skin*glm::vec3(.87f,.74f,.70f),Material::Skin});
-            lid(-.82f,-.57f,{look_.skin*.9f,Material::Skin});
+            lid(1.f,1.04f,{look_.skin*glm::vec3(.87f,.74f,.70f),Material::Skin});
+            lid(-.82f,-.81f,{look_.skin*.9f,Material::Skin});
         }
         lid(.89f,.25f,{look_.hairColor*.36f,Material::Cloth});
         b_.surface([&](float u,float v) {
-            const float mid=.206f+.038f*std::sin(u*kPi)-.019f*u;
-            return at(x*glm::mix(.165f,.67f,u),mid+(v-.5f)*.055f*(1-.64f*u),.0016f*s_);
-        },fine_ ? 12 : 6,2,c_,{look_.hairColor*.9f,Material::Cloth},fixed);
+            const float mid=.197f+.035f*std::sin(u*kPi)-.026f*u;
+            return at(x*glm::mix(.152f,.722f,u),mid+(v-.5f)*.055f*(1-.64f*u),.0016f*s_);
+        },fine_ ? 12 : 6,2,c_,{look_.hairColor*.66f,Material::Cloth},fixed);
     }
 
     void hair() {
         const Hair h = look_.hair;
         if (h == Hair::Bald) return;
         const bool covers = h == Hair::Bob || h == Hair::Long;                  
-        const float side = covers ? -0.35f : h == Hair::Buzz ? 0.24f : 0.2f;
+        const float side = covers ? -.33f : .105f;
         const float front = h == Hair::Buzz ? 0.48f : female_ ? 0.4f : 0.44f;
         const float nape = covers ? -0.9f : -0.7f;
         const bool strands = fine_ && h != Hair::Buzz;                                                 
         const float lift = (h == Hair::Buzz ? 0.004f : strands ? 0.003f : h == Hair::Short ? 0.011f : covers ? 0.015f : 0.009f) * s_;
         const auto hairline = [=](float t) {
             const float c = std::cos(t);
-            return c >= 0.0f ? glm::mix(side, front, c) : glm::mix(side, nape, -c);
+            const float edge=glm::smoothstep(-.02f,.69f,c);
+            const float base=c>=0.f ? glm::mix(side,front,edge) : glm::mix(side,nape,-c);
+            const float temple=lump(std::abs(std::remainder(t,2.f*kPi)),1.28f,.124f);
+            return base-.132f*temple+.026f*std::sin(7.f*t)+.014f*std::cos(13.f*t);
         };
         const Paint under{look_.hairColor * (strands ? 0.55f : 1.0f), Material::Cloth};
         patch(0.0f, 2.0f * kPi, hairline, 0.5f * kPi, lift, under, 20, 8);
@@ -211,12 +256,12 @@ private:
             hairStrands(b_, look_, sc);
         }
         if (covers) {                                      
-            const float bottom = (h == Hair::Long ? 0.835f : 0.875f) * look_.build.height;
-            const float top = c_.y - 0.02f * s_;
+            const float bottom = (h == Hair::Long ? 0.855f : 0.892f) * look_.build.height;
+            const float top = c_.y + .013f * s_;
             b_.surface([&](float u, float v) {
-                const float t = glm::mix(0.3f * kPi, 1.7f * kPi, u);
+                const float t = glm::mix(0.355f * kPi, 1.645f * kPi, u);
                 const float y = glm::mix(top, bottom, v);
-                const float grow = (0.017f + 0.015f * v) * s_;
+                const float grow = (.006f+.008f*std::sin(kPi*v)-.004f*v) * s_;
                 return glm::vec3(std::sin(t) * (r_.x + grow), y, c_.z + 0.01f * s_ - std::cos(t) * (r_.z * 0.95f + grow));
             }, 16, 6, glm::vec3(c_.x, (top + bottom) * 0.5f, c_.z), under, [&](glm::vec3 p) {
                 const float t = std::clamp((c_.y - 0.05f * s_ - p.y) / (0.1f * s_), 0.0f, 1.0f);
@@ -236,8 +281,21 @@ private:
     }
 
     void beard() {
-        patch(-0.5f * kPi, 0.5f * kPi, [](float) { return -1.25f; }, -0.3f, 0.005f * s_, hairPaint(), 14, 5);
-        b_.box(at(0.0f, -0.34f, 0.003f * s_), glm::vec3(0.022f, 0.005f, 0.005f) * s_, glm::mat3(1.0f), hairPaint(), head());
+        // Leave the lips visible. The beard grows lower beneath the chin
+        // and meets the sideburns just in front of the ears.
+        const auto fixed=[&](glm::vec3 p){return bindAt(p);};
+        b_.surface([&](float u,float v) {
+            const float t=glm::mix(-1.48f,1.48f,u), a=std::abs(t);
+            const float upper=-.569f+.27f*glm::smoothstep(.19f,.64f,a)
+                             +.359f*glm::smoothstep(.94f,1.47f,a);
+            const float edge=std::sin(v*kPi);
+            return at(t,glm::mix(-1.36f,upper,v),s_*(.001f+edge*(.004f+.006f*lump(a,0,.49f))));
+        },fine_ ? 45 : 17,fine_ ? 13 : 6,c_,hairPaint(),fixed);
+        b_.surface([&](float u,float v) {
+            const float t=.38f*(2.f*u-1.f);
+            return at(t,-.329f-.075f*std::pow(std::abs(t)/.38f,3.f)+.053f*v,
+                      (.0014f+.0024f*std::sin(kPi*v))*s_);
+        },fine_ ? 20 : 8,4,c_,hairPaint(),fixed);
     }
 
     void hat() {
@@ -256,7 +314,7 @@ private:
 
     SkinBuilder& b_;
     const Look& look_;
-    float s_ = 1.0f;
+    float s_ = 1.0f, jaw_=0.f, cheeks_=0.f;
     bool female_ = false, fine_ = false;
     glm::vec3 c_{0.0f}, r_{0.1f};
 };
