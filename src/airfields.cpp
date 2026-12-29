@@ -86,7 +86,9 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
                                      const std::vector<Town>& towns, bool home) {
     std::vector<Airfield> out;
                                                            
-    const auto place = [&](bool military, int town, double lo, double hi, double customPitch = 0.0, double spacing = kApart) {
+    const auto place = [&](bool military, int town, double lo, double hi, double customPitch = 0.0,
+                           double spacing = kApart, double civilianLength = kStripLength, double roadReach = 3900.) {
+        const bool hub = !military && civilianLength > kStripLength;
         const glm::dvec2 centre = towns[std::size_t(town)].centre;
         const bool far = towns[std::size_t(town)].far;
         const double pitch = customPitch > 0.0 ? customPitch : town == 0 ? 800.0 : 550.0;
@@ -104,26 +106,27 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
         std::sort(sites.begin(), sites.end(), [](const Site& a, const Site& b) { return a.order < b.order; });
 
         Airfield best;
-        double bestRise = customPitch>0 ? (military ? 24. : 17.) : (military ? 14. : 10.);
-        const double good = military ? 7.0 : 5.0;                             
+        double bestRise = hub ? 48. : customPitch > 0. ? (military ? 24. : 17.) : (military ? 14. : 10.);
+        const double good = hub ? 16. : military ? 7. : 5.;
         int tried = 0;
         for (const Site& s : sites) {
             if (tried >= kMostSites || bestRise <= good) break;
             Airfield a;
             a.military = military, a.town = town;
-            a.length = military ? kBaseLength : kStripLength, a.width = military ? kBaseWidth : kStripWidth;
+            a.length = military ? kBaseLength : civilianLength;
+            a.width = hub ? kHubWidth : military ? kBaseWidth : kStripWidth;
             const double reach = a.length * 0.5 + kPadEnd + 300.0;
             const terrain::Sample here = island.sample(s.pos);
-            if (here.shore < reach * 0.5 || here.height < 4.0 || here.height > 150.0 || (island.farShore(s.pos) > 0.0) != far) continue;
+            if (here.shore < (hub ? 380. : reach * .5) || here.height < 4.0 || here.height > 150.0 || (island.farShore(s.pos) > 0.0) != far) continue;
             if (here.weight[std::size_t(terrain::Landscape::Mountains)] > 0.2) continue;
             bool clear = true;
-            for (const Neighbourhood& h : hoods) clear = clear && glm::length(s.pos - h.centre) > h.reach + reach + 200.0;
+            for (const Neighbourhood& h : hoods) clear = clear && glm::length(s.pos - h.centre) > h.reach + (hub ? 440. : reach) + 200.0;
             for (const Town& t : towns) clear = clear && (!t.city || glm::length(s.pos - t.centre) > kBaseFrom);
             for (const Airfield& o : out) clear = clear && glm::length(s.pos - o.centre) > (military && o.military ? kApart : spacing);
             if (!clear) continue;
             glm::dvec2 road{0.0};
             const double toRoad = routeDistance(towns, s.pos, &road);
-            if (toRoad > 2500.0 || toRoad < reach * 0.3) continue;
+            if (toRoad > (hub ? roadReach : 2500.) || toRoad < (hub ? 405. : reach * .3)) continue;
             ++tried;
             const double turn = double(Rng(s.order).below(kHeadings)) * kPi / kHeadings;
             for (int k = 0; k < kHeadings; ++k) {
@@ -131,9 +134,15 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
                 a.centre = s.pos, a.along = {std::cos(angle), std::sin(angle)};
                 a.side = {-a.along.y, a.along.x};
                 if (glm::dot(road - s.pos, a.side) < 0.0) a.side = -a.side;                             
+                // Check the long runway as an oriented pad. A circular
+                // exclusion would reject parallel sites beside a town.
+                if (hub && std::any_of(hoods.begin(), hoods.end(), [&](const auto& hood) {
+                    return a.covers(hood.centre, hood.reach + 200.);
+                })) continue;
                 double mean = 0.0;
                 const double r = rise(island, a, far, bestRise, mean);
                 if (r >= bestRise) continue;
+                if (hub && std::abs(island.ground(a.at(kGateU, a.apronTo() + 100.)) - mean) > 10.) continue;
                 const bool apart = eachSample(a, [&](glm::dvec2 p, double) { return routeDistance(towns, p) > kRouteClear; });
                 if (!apart) continue;
                 a.height = std::max(mean, 3.0);
@@ -208,6 +217,21 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
             if (bases()>=kMilitaryBases) break;
         }
     }
+    // Reserve the largest aprons after the established airstrips and bases.
+    // Prefer a road-facing site on the home side of the water.
+    const auto nearby = [&](double length) {
+        const auto before = out.size();
+        for (double range : {12000., 20000., 33000.}) {
+            place(false, 0, kStripFrom, range, range / 23., kLocalSpacing, length);
+            if (out.size() > before) return;
+        }
+        // Some coastlines leave only a handful of road corridors. Allow
+        // a longer access road while retaining the same grade and water tests.
+        place(false, 0, kStripFrom, 49000., 1050., kLocalSpacing, length, 9000.);
+    };
+    nearby(kHubLength);
+    nearby(3200.);
+    if (home) place(false, 0, 13000., 35000., 1100., 6500., kHubLength);
     return out;
 }
 

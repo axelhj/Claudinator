@@ -1,4 +1,5 @@
 #include "route.hpp"
+#include "airport_checks.hpp"
 #include "gen/cell.hpp"
 #include "shared_plan.hpp"
 #include "road_components.hpp"
@@ -262,6 +263,14 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
     CHECK(graded > 10);
     CHECK(checked > 300);
     CHECK(steepest < 0.2);                                                          
+}
+
+TEST_CASE("airports: the map cycles nearby jet and widebody airports with clear aprons") {
+    airport_test::checkHubs(plan42());
+}
+
+TEST_CASE("airports: seed 50 has local jet and widebody airports" * doctest::test_suite("full")) {
+    airport_test::checkHubs(planOf(50));
 }
 
 TEST_CASE("airfields: the home strip, regional strips and bases are level, clear and reached by road") {

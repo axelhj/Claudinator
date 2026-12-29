@@ -9,6 +9,7 @@
 #include <cstdio>
 
 namespace mapkey {
+inline constexpr ImU32 kWidebodyAirport = IM_COL32(232, 44, 49, 255);
 inline constexpr ImU32 kLargeAirport = IM_COL32(255, 227, 33, 255);
 inline constexpr ImU32 kAirport = IM_COL32(96, 188, 255, 255);
 inline constexpr ImU32 kHarbour = IM_COL32(109, 225, 233, 255);
@@ -64,8 +65,53 @@ inline void front(ImDrawList* dl, ImVec2 street, double mpp) {
     battlefield(dl,badge,20.f);
 }
 
-inline void airportMarker(ImDrawList* dl, ImVec2 p, bool large) {
-    hud::arrow(dl, p, {0.f,-1.f}, large ? 9.f : 8.f, large ? mapkey::kLargeAirport : mapkey::kAirport);
+inline ImU32 airportColour(const town::Airfield& field) {
+    return field.widebodyAirport() ? kWidebodyAirport : town::largeAirport(field) ? kLargeAirport : kAirport;
+}
+
+inline void airportMarker(ImDrawList* dl, ImVec2 p, ImU32 colour, float radius = 12.f) {
+    if (colour == kAirport) return hud::arrow(dl, p, {0.f,-1.f}, 8.f, kAirport);
+    // A filled badge stays visible against beaches, roads and crowded cities.
+    constexpr auto rim = IM_COL32(19, 28, 38, 255);
+    const auto ink = colour == kWidebodyAirport ? IM_COL32_WHITE : rim;
+    const auto xy = [&](float x, float y) { return ImVec2(p.x + x * radius, p.y + y * radius); };
+    dl->AddCircleFilled(p, radius + 1.5f, rim, 24);
+    dl->AddCircleFilled(p, radius, colour, 24);
+    dl->AddLine(xy(0.f,-.68f), xy(0.f,.67f), ink, .23f * radius);
+    dl->AddCircleFilled(xy(0.f,-.67f), .115f * radius, ink);
+    dl->AddLine(xy(-.3f,.6f), xy(.3f,.6f), ink, .15f * radius);
+    for (float s : {-1.f,1.f})
+        dl->AddQuadFilled(xy(0.f,-.36f), xy(s*.72f,.06f), xy(s*.72f,.23f), xy(0.f,-.01f), ink);
+}
+
+inline void jetAirport(ImDrawList* dl, ImVec2 p, const town::Airfield& field, double mpp) {
+    airportMarker(dl, p, airportColour(field));
+    if (mpp > 12.) return;
+    char label[64];
+    std::snprintf(label, sizeof label, "%s  %.0f m", field.widebodyAirport() ? "Widebody jets" : "Jet airport", field.length);
+    const auto size = ImGui::CalcTextSize(label);
+    const ImVec2 at{p.x - size.x * .5f, p.y + 16.f};
+    dl->AddRectFilled({at.x-5,at.y-2},{at.x+size.x+5,at.y+size.y+2}, IM_COL32(19,28,38,243),4.f);
+    dl->AddText(at, field.widebodyAirport() ? IM_COL32_WHITE : kLargeAirport, label);
+}
+
+template<class Screen>
+void nearbyAirports(ImDrawList* dl, const town::Plan& plan, const Screen& screen, glm::dvec2 player,
+                    double edge, double reach) {
+    // A nearby airstrip should not hide the bearing to a larger airport.
+    for (const auto colour : {kAirport, kLargeAirport, kWidebodyAirport}) {
+        double nearest = reach;
+        glm::dvec2 direction{};
+        for (const auto& field : plan.airfields()) {
+            if (field.military || airportColour(field) != colour) continue;
+            const auto delta = field.gate() - player;
+            const double distance = glm::length(delta);
+            if (distance <= edge) airportMarker(dl, screen(field.gate()), colour, 8.f);
+            if (distance < nearest) nearest = distance, direction = delta;
+        }
+        if (nearest > edge && nearest < reach)
+            airportMarker(dl, screen(player + direction * (edge / nearest)), colour, 8.f);
+    }
 }
 
 inline float roadWidth(bool major) { return major ? 2.5f : 1.4f; }
@@ -139,8 +185,13 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
         }
         if (places.hasLargeAirport) {
             const auto p = symbol();
-            if (paint) hud::arrow(dl, {p.x, p.y + 2}, {0, -1}, px * .58f, kLargeAirport);
-            text("Large airport");
+            if (paint) airportMarker(dl, p, kLargeAirport, px * .55f);
+            text("Jet airport J");
+        }
+        if (places.hasWidebodyAirport) {
+            const auto p = symbol();
+            if (paint) airportMarker(dl, p, kWidebodyAirport, px * .55f);
+            text("Widebody J");
         }
         if (harbours) {
             const auto p = symbol();

@@ -15,8 +15,9 @@ struct MapPlaces {
         glm::dvec2 centre;
         double radius;
     };
-    std::vector<std::size_t> airports, bases;
-    bool hasLargeAirport = false;
+    std::vector<std::size_t> airports, bases, largeAirports;
+    std::size_t nextJetAirport = 0;
+    bool hasLargeAirport = false, hasWidebodyAirport = false;
     std::vector<City> cities;
     std::vector<std::size_t> overseas;
     std::size_t showrooms = 0, nextShowroom = 0;
@@ -24,9 +25,21 @@ struct MapPlaces {
 
     explicit MapPlaces(const Plan& plan) {
         showrooms=plan.showrooms().size();
-        hasLargeAirport = std::any_of(plan.airfields().begin(), plan.airfields().end(), largeAirport);
-        for (std::size_t i = 0; i < plan.airfields().size(); ++i)
-            (plan.airfields()[i].military ? bases : airports).push_back(i);
+        const auto& fields = plan.airfields();
+        for (std::size_t i = 0; i < fields.size(); ++i) {
+            if (fields[i].military) bases.push_back(i);
+            else if (largeAirport(fields[i])) {
+                largeAirports.push_back(i);
+                if (fields[i].widebodyAirport()) hasWidebodyAirport = true;
+                else hasLargeAirport = true;
+            } else airports.push_back(i);
+        }
+        // The general cycle starts with nearby jet airports, including the
+        // new long runways. Keep small airstrips in their established order.
+        std::stable_sort(largeAirports.begin(), largeAirports.end(), [&](auto i, auto j) {
+            return glm::length(fields[i].gate()) < glm::length(fields[j].gate());
+        });
+        airports.insert(airports.begin(), largeAirports.begin(), largeAirports.end());
         for (const auto& metro : plan.metro().metros())
             cities.push_back({metro.centre, metro.radius});
         for (const auto& place : plan.towns()) {
@@ -41,9 +54,9 @@ struct MapPlaces {
                     overseas.push_back(i);
     }
 
-    std::optional<std::size_t> cycleAirfield(bool military) {
-        const auto& list = military ? bases : airports;
-        auto& next = military ? nextBase : nextAirport;
+    std::optional<std::size_t> cycleAirfield(bool military, bool jetOnly = false) {
+        const auto& list = jetOnly ? largeAirports : military ? bases : airports;
+        auto& next = jetOnly ? nextJetAirport : military ? nextBase : nextAirport;
         if (list.empty()) return {};
         return list[next++ % list.size()];
     }
@@ -54,6 +67,16 @@ struct MapPlaces {
         return cities[nextCity++ % cities.size()];
     }
 };
+
+inline const Airfield* closestJetAirport(const Plan& plan, glm::dvec2 point, double radius) {
+    const Airfield* nearest = nullptr;
+    for (const auto& a : plan.airfields()) {
+        if (!largeAirport(a)) continue;
+        const double distance = glm::distance(a.gate(), point);
+        if (distance < radius) nearest = &a, radius = distance;
+    }
+    return nearest;
+}
 
 inline const ShowroomSite* closestShowroom(const Plan& plan,glm::dvec2 point,double radius) {
     const ShowroomSite* nearest=nullptr;

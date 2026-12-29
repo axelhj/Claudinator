@@ -88,8 +88,9 @@ public:
             centre_ = harbours[places.nextHarbour++ % harbours.size()].gate();
             mpp_ = 1600.0 / height;
         }
-        if (ImGui::IsKeyPressed(ImGuiKey_A, false)) {
-            if (const auto id = places.cycleAirfield(io.KeyShift)) {
+        const bool jetAirport = ImGui::IsKeyPressed(ImGuiKey_J, false);
+        if (jetAirport || ImGui::IsKeyPressed(ImGuiKey_A, false)) {
+            if (const auto id = places.cycleAirfield(io.KeyShift, jetAirport)) {
                 const auto& field = airfields[*id];
                 centre_ = field.gate();
                 mpp_ = std::max(1600.0, field.length * 1.15) / height;
@@ -111,6 +112,7 @@ public:
         if (overMap && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
             teleport_ = town::mapDestination(world(io.MousePos), plan_.bounds());
             if (hover) teleport_=hover->gate();
+            if (const auto* field=town::closestJetAirport(plan_,world(io.MousePos),13.*mpp_)) teleport_=field->gate();
             const auto click=world(io.MousePos)+glm::dvec2(0.,mapkey::frontLift(mpp_)*mpp_);
             double nearest=23.*mpp_;
             for (const auto& site:sites) {
@@ -196,8 +198,7 @@ public:
         }
         for (const auto i : places.airports) {
             const auto p = screen(airfields[i].gate());
-            if (!visible(p)) continue;
-            mapkey::airportMarker(dl, p, town::largeAirport(airfields[i]));
+            if (visible(p) && !town::largeAirport(airfields[i])) mapkey::airportMarker(dl, p, mapkey::kAirport);
         }
         for (const auto& city : places.cities) {
             const auto p = screen(city.centre);
@@ -224,6 +225,10 @@ public:
             const auto p = screen(airfields[i].gate());
             if (!visible(p)) continue;
             hud::militaryMarker(dl, p, 8.5f);
+        }
+        for (auto it = places.largeAirports.rbegin(); it != places.largeAirports.rend(); ++it) {
+            const auto p = screen(airfields[*it].gate());
+            if (visible(p)) mapkey::jetAirport(dl, p, airfields[*it], mpp_);
         }
         mapkey::draw(dl, size, mpp_, places, !harbours.empty(),!sites.empty());
     }
@@ -298,18 +303,7 @@ public:
         const double edge = range * (1.0 - 8.0 / r);
         for (const auto& shop:plan_.showrooms())
             if (glm::distance(shop.gate(),player)<edge) mapkey::showroom(dl,screen(shop.gate()),6.5f);
-        double nearest = kLandmarkRange;
-        bool nearestLarge = false;
-        glm::dvec2 direction{};
-        for (const auto& field : plan_.airfields()) {
-            if (field.military) continue;
-            const auto delta = field.gate() - player;
-            const double distance = glm::length(delta);
-            if (distance <= edge) mapkey::airportMarker(dl, screen(field.gate()), town::largeAirport(field));
-            if (distance < nearest) { nearest = distance; direction = delta; nearestLarge = town::largeAirport(field); }
-        }
-        if (nearest > edge && nearest < kLandmarkRange)
-            mapkey::airportMarker(dl, screen(player + direction * (edge / nearest)), nearestLarge);
+        mapkey::nearbyAirports(dl, plan_, screen, player, edge, kLandmarkRange);
         for (const auto& unit:units) if (unit.inRange(player,range))
             mapkey::unit(dl,screen(unit.at),unit.kind,unit.side,range/r);
         if (pin_) {
