@@ -1,5 +1,6 @@
 #include "gen/aircraft.hpp"
 
+#include "gen/flight_deck.hpp"
 #include "gen/shapes.hpp"
 #include "gen/widebody.hpp"
 #include "mesh.hpp"
@@ -228,20 +229,12 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
     const float back = eye.z - (fighter ? .78f : jet ? .48f : .65f);
     const float front = eye.z + (fighter || jet ? 1.28f : 1.12f);
     const float width = twinSeat ? panelWidth : spec.hullHalf.x * (fighter ? .45f : .60f);
-    if (twinSeat && detailed) {
-        // The dashboard ends against the side frames of the windscreen.
-        for (float side : {-1.f,1.f}) {
-            const glm::vec3 foot(side*width,eye.y-.204f,panelZ+.08f);
-            const glm::vec3 top(side*width*.72f,eye.y+.23f,eye.z+.34f);
-            rod(out,foot,top,.033f,kDark);
-            rod(out,foot+glm::vec3(0,0,.026f),top+glm::vec3(0,0,.026f),.031f,kGrey);
-            rod(out,foot,{side*width,eye.y-.235f,back},.031f,kDark);
-        }
-    }
+    if (detailed) flight_deck::small(out,c,eye,floor,brow);
     cockpit.surface = {Material::Cloth, {0.24f, 0.25f, 0.26f}};
     cockpit.box({0, floor, (front + back) * .5f}, {width, .045f, (front - back) * .5f});
     cockpit.surface = kDark;
     for (const float z : {back, front}) {
+        if (detailed && z==back) continue;
         const float top = eye.y - (z == front ? .32f : .07f);
         cockpit.box({0, (floor + top) * .5f, z}, {width, (top - floor) * .5f, .045f});
     }

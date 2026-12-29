@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/aircraft.hpp"
+#include "gen/flight_deck.hpp"
 #include "gen/shapes.hpp"
 #include "mesh.hpp"
 
@@ -141,12 +142,16 @@ inline void cockpit(Out& out,glm::vec3 eye,bool detailed) {
     MeshBuilder m(out);
     m.surface=dark;
     m.box({0,6.48f,28.59f},{1.59f,.28f,.22f});
-    m.box({0,6.02f,27.56f},{2.f,.08f,1.5f});
+    if (detailed) flight_deck::airliner(out,eye);
+    else m.box({0,6.02f,27.56f},{2.f,.08f,1.5f});
     m.box({0,6.34f,27.66f},{.22f,.33f,.98f});
     for (float side : {-1.f,1.f}) {
         const float x=side*eye.x;
         m.box({x,6.32f,27.51f},{.32f,.15f,.34f});
-        m.box({x,6.74f,27.14f},{.32f,.54f,.12f});
+        if (detailed) {
+            flight_deck::seat(m,x,6.57f,27.14f,.32f,false);
+            m.surface=dark;
+        } else m.box({x,6.74f,27.14f},{.32f,.54f,.12f});
         rod(out,{1.44f*side,6.68f,28.74f},{side*1.35f,7.88f,27.81f},.055f,alloy);
         if (!detailed) continue;
         for (int i=0;i<3;++i) {
