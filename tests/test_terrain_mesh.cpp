@@ -233,7 +233,7 @@ TEST_CASE("airfield tarmac covers the same area in each cell at every detail lev
             }
             total += reference;
         }
-        CHECK(std::abs(total - a.width * a.length - 2. * town::kApronHalf * town::kApronDepth) < .1);
+        CHECK(std::abs(total - a.width * a.length - 2. * a.apronHalf() * a.apronDepth()) < .1);
     }
 }
 

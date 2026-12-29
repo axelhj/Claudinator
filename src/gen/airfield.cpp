@@ -41,7 +41,7 @@ void drapedPavement(std::vector<Vertex>& out, const town::Airfield& a, glm::dvec
         });
     };
     pavement(-half, half, -width, width, runwaySurface(a), true);
-    pavement(-town::kApronHalf, town::kApronHalf, a.apronFrom(), a.apronTo(), kApron, false);
+    pavement(-a.apronHalf(), a.apronHalf(), a.apronFrom(), a.apronTo(), kApron, false);
 }
 
 struct Ctx {
@@ -104,7 +104,7 @@ void runway(const Ctx& c, int lod) {
     const double threshold = std::min(140.0, half * 0.42);
     for (double u = -half + threshold; u + 30.0 <= half - threshold; u += 50.0)
         c.paint(u, u + 30.0, -0.45, 0.45);
-    const int bars = a.military ? 6 : 4;                                 
+    const int bars = a.widebodyAirport() ? 8 : a.military ? 6 : 4;
     for (const double e : {-1.0, 1.0}) {
         const double u0 = e * (half - 6.0), u1 = e * (half - 36.0);
         for (int i = 0; i < bars; ++i)
@@ -120,18 +120,34 @@ void runway(const Ctx& c, int lod) {
 
 void apron(const Ctx& c, const Hangar& h, int lod) {
     const town::Airfield& a = c.a;
-    c.flat(-town::kApronHalf, town::kApronHalf, a.apronFrom(), a.apronTo(), kApronLift, kApron,
+    c.flat(-a.apronHalf(), a.apronHalf(), a.apronFrom(), a.apronTo(), kApronLift, kApron,
            [](double u, double v) { return glm::vec2(float(u), float(v)); });
     if (lod >= 2) return;
                                                                              
-    if (a.military) {
-        const double x = kAttackU, y = a.apronFrom() + kAttackV;
+    const auto helipad = [&](glm::dvec2 p, double half) {
+        const double x = p.x, y = p.y;
         for (double side : {-1., 1.}) {
-            c.paint(x + side*8.6 - .16, x + side*8.6 + .16, y - 8.44, y + 8.44, kYellowPaint);
-            c.paint(x - 8.76, x + 8.76, y + side*8.6 - .16, y + side*8.6 + .16, kYellowPaint);
+            c.paint(x + side*half - .16, x + side*half + .16, y - half + .16, y + half - .16, kYellowPaint);
+            c.paint(x - half - .16, x + half + .16, y + side*half - .16, y + side*half + .16, kYellowPaint);
             c.paint(x + side*1.72 - .36, x + side*1.72 + .36, y - 2.48, y + 2.48);
         }
         c.paint(x - 1.36, x + 1.36, y - .36, y + .36);
+    };
+    if (a.military) helipad({kAttackU, a.apronFrom() + kAttackV}, 8.6);
+    for (int i = 0; i < heliCount(a); ++i) helipad(a.local(heliStand(a, i)), 13.);
+    if (a.widebodyAirport()) {
+        const auto lead = [&](glm::dvec2 p, double half, double nose) {
+            const double x = p.x, y = p.y;
+            c.paint(x - .22, x + .22, 1., y - nose, kYellowPaint);
+            c.paint(x - 2.5, x + 2.5, y - nose, y - nose + .4, kYellowPaint);
+            for (double s : {-1., 1.}) {
+                const double u = x + s * half;
+                c.paint(u - .15, u + .15, y - nose - 2., y + nose + 2.);
+                c.paint(std::min(u, u - 3.*s), std::max(u, u - 3.*s), y + nose + 2., y + nose + 2.3);
+            }
+        };
+        for (int i = 0; i < widebodyCount(a); ++i) lead(a.local(widebodyStand(a, i)), 36., 34.);
+        for (int i = 1; i < aircraftCount(a); ++i) lead(a.local(aircraftStand(a, i)), 11., 11.);
     }
     c.paint(h.u - 0.3, h.u + 0.3, 1., h.front, kYellowPaint);
 }
