@@ -19,7 +19,7 @@ Orange and blue show the two sides. Dots mark personnel, squares mark ground
 equipment and triangles mark aircraft and drones. Zoom in to separate overlapping
 markers. Panning leaves the 150 km radius centered on you.
 **J** cycles jet airports starting near home. Yellow marks large airports and
-red marks widebody airports with 4,400 m runways. Right-click either icon to
+red marks widebody airports with 4,400 m runways. Right-click either triangle to
 arrive at the gate. **A** cycles all civilian airports, including blue airstrips.
 **Shift+A** cycles Miljet bases. **H** cycles harbours, **S** cycles showrooms,
 **C** cycles cities and **Shift+C** cycles overseas cities. Zoom in
@@ -30,21 +30,27 @@ Cars and boats travel with you and stop. Aircraft arrive in level flight.
 On foot or by car, a click on open water seeks dry land. A bridge remains a valid
 destination. Travelling from a train leaves you on foot.
 
-Airport, harbour and showroom markers appear when the map opens. Terrain
+Airport, harbour and showroom markers appear when the map opens.
+Mint triangles mark showrooms. Hover over one for the showroom type. Terrain
 tiles, local roads and smaller village markers fill in as you pan and zoom.
 On seed 42, use `--view airport-gate --play --act map` for the first jet airport
 or `--view runway-approach --play --act map` for the second. Replace `map`
 with `map-travel` to test landing at the gate.
 
+Press **F** to interact, board or exit a vehicle, use a lift or accept a
+job. **Shift+F** takes over a nearby boat from the helm. **E** draws or
+holsters your weapon. In the developer and replay cameras, **E** still
+moves the camera up.
+
 ## Shops and health
 
 Look for the **Sandwiches** sign on the airport tower facing the runway or
-behind the fuel pumps at a service station. Walk inside and press **E** at
+behind the fuel pumps at a service station. Walk inside and press **F** at
 the counter. Each $5 sandwich restores up to half your health. Cash is unlimited.
 
 Showrooms have an open entrance between two breakable glass displays.
 You can ride through a display or shoot it out. Inside an office lobby,
-press **E** beside your motorcycle to get back on.
+press **F** beside your motorcycle to get back on.
 
 Windows shot out from indoors stay broken for the session, even after
 you leave the area and return. While on foot or driving, you can see
@@ -70,7 +76,7 @@ while keeping the seasonal light and ground cover. Sunshine also clears the
 clouds. Winter ground snow and the day/night cycle stay in place.
 
 Use `--view lake-cottage` for the porch and `--view lake-cottage-high` for
-the shoreline on seed 42. Press **E** near slow traffic to take a car or bike.
+the shoreline on seed 42. Press **F** near slow traffic to take a car or bike.
 Look for the Saetta V8 in coastal traffic and upscale driveways.
 On a bike, open the throttle on a straight paved road for a clutch-assisted
 launch. Steer into a developing skid to help the rear tyre regain grip.
@@ -122,7 +128,7 @@ For a repeatable strike and resume check use
 `pilot` with `attack-heli`.
 
 Look for small, single-seat prop planes on open stretches of beach. Press
-**E** to board one. They face along a clear run of sand for takeoff.
+**F** to board one. They face along a clear run of sand for takeoff.
 
 Fixed-wing aircraft coast on the runway at idle. Hold **S** to reduce
 power, brake the wheels and eventually reverse. **Space** adds air drag.
@@ -149,7 +155,7 @@ the current minimap radius. Orange and blue stripes on
 sleeves, chest panels and vehicles identify each side. A direct heavy bomb
 destroys the building it hits. Smaller strikes and near misses can start fires.
 
-Walk down either ramp of a completed trench. At a ladder, press **E** to
+Walk down either ramp of a completed trench. At a ladder, press **F** to
 climb down or back up. Guards take turns in the underground rooms, with
 five or seven seats around a field desk. Wait for a soldier to clear the
 ladder before following. Battle determines which sites have a shelter,
@@ -221,7 +227,7 @@ The bars have extra range until the tyres line up again. Loose ground
 still gives much less grip. At road speed, a sustained skid of
 about 45 degrees tips the bike over. The rider separates as the bike
 rolls. The fallen bike slides for up to about 30 metres on the ground.
-Once it settles, press **E** nearby to lift it and ride again.
+Once it settles, press **F** nearby to lift it and ride again.
 
 For a wheelie, start upright on level ground at up to 100 km/h on the
 supersport or 20 km/h on the other bikes. Hold **W** and tap **Down**
@@ -239,7 +245,7 @@ On seed 42, use `--view archipelago` for the chain of inhabited islands,
 `--view island-quay` for the waterfront or `--view island-marina` for the
 boat berths. Follow the offshore groups with `--view island-chain`,
 `--view island-homestead` and `--view island-pier`. Walk down a jetty and
-press **E** beside the boat to take it out. See `--view island-cliffs`,
+press **F** beside the boat to take it out. See `--view island-cliffs`,
 `island-concrete` and `island-boathouse` for cliff coasts and sheltered
 landings. Use `--view pine-floor` for moss
 or `--view leaf-floor --tree-season autumn` for woodland litter. The

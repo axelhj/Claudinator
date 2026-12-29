@@ -63,6 +63,7 @@ struct Menu {
             ImGui::TextDisabled("Esc   Menu     Tab   Walk / fly");
             ImGui::TextDisabled("M     Map      O     Season");
             ImGui::TextDisabled("I     Day/night    P   Weather");
+            ImGui::TextDisabled("F     Interact     E   Draw / holster");
             ImGui::TextDisabled("1-4 cycles weapons");
             ImGui::TextDisabled("Armed aircraft");
             ImGui::TextDisabled("LMB / Z   Cannon     RMB / X   Missile");

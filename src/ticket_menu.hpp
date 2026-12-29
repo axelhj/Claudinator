@@ -62,7 +62,7 @@ public:
                                            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing;
         if (ImGui::Begin("Ticket machine", nullptr, flags)) {
             if (!open_) {
-                ImGui::TextUnformatted("E   Ticket machine");
+                ImGui::TextUnformatted("F   Ticket machine");
             } else {
                 ImGui::TextUnformatted("Choose a destination");
                 ImGui::Separator();

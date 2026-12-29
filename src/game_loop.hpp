@@ -145,8 +145,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     }
                     if (event.key.key == SDLK_O && !event.key.repeat) renderer.setSeason(opt.treeLook.nextSeason());
                     if (event.key.key == SDLK_P && !event.key.repeat) notice.show(cycleWeather(opt.weatherMode));
-                    if (event.key.key == SDLK_F && playing) play.toggleHolster();
-                    if (event.key.key == SDLK_E && playing && !game->map.open() && !event.key.repeat) {
+                    if (event.key.key == SDLK_E && playing && !event.key.repeat) play.toggleHolster();
+                    if (event.key.key == SDLK_F && playing && !game->map.open() && !event.key.repeat) {
                         if (play.boating() && (event.key.mod & SDL_KMOD_SHIFT)) play.hijackBoat();
                         else if (play.atTicketMachine()) tickets.show(world.plan()), captured = rightHeld = false;
                         else game->interact();
@@ -311,7 +311,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (playing && play.aiming() && !menu.open) drawCrosshair();
         if (playing && !menu.open) game->overlay(camera);
         else if ((!demo || game->map.open()) && fly == Fly::Off && !menu.open && (opt.shot.empty() || game->map.open())) game->overlay(camera, true);
-        if (playing && !menu.open && !game->map.open() && play.atLadder()) ImGui::GetForegroundDrawList()->AddText({24,122},IM_COL32_WHITE,"E   Climb ladder");
+        if (playing && !menu.open && !game->map.open() && play.atLadder()) ImGui::GetForegroundDrawList()->AddText({24,122},IM_COL32_WHITE,"F   Climb ladder");
         if (playing && !menu.open && !game->map.open()) tickets.draw(play.atTicketMachine(), game->mainStation());
         if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);
         auto light = town::regionalLight(world.plan(), camera.precisePosition(), dayClock);

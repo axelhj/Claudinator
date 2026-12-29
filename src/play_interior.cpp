@@ -113,16 +113,16 @@ bool Play::openInterior(glm::vec2 input) {
 }
 
 bool Play::toggleInterior() {
-    if (cars_.driving()) return false; // E must still dismount in a lobby.
+    if (cars_.driving()) return false; // F must still dismount in a lobby.
     if (useLadder()) return true;
-    // Walking across a studio threshold opens its lobby. E at the lift
+    // Walking across a studio threshold opens its lobby. F at the lift
     // remains the shortcut to the roof, even with the lobby already open.
     if (onFoot() && player_ && planes_.lift(player_->feet())) return false;
     if (!interior_) return openInterior(glm::vec2(0.0f));
     if (!insideBuilding()) return false;
     auto& in=*interior_;
     if (!onFoot() || boarding() || atLift() || in.jump) return true;
-    // A bike left on the lobby floor can still be mounted with E. Keep
+    // A bike left on the lobby floor can still be mounted with F. Keep
     // parked traffic outside the wall out of the interaction.
     if (in.floor==0) {
         std::vector<phys::Vehicle*> parked;
@@ -173,7 +173,7 @@ void Play::updateInterior(const phys::PlayerInput& input) {
     }
     const auto feet=cars_.driving() ? cars_.driven()->precisePosition() : player_->position();
     if (outsideRoom_ && onFoot()) {
-        // A player can jump back through a low broken pane without using E.
+        // A player can jump back through a low broken pane without using F.
         const auto& p=outsideRoom_->plan;
         const auto at=p.local(feet);
         const int level=p.floorAt(at.y);

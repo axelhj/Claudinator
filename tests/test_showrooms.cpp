@@ -342,7 +342,7 @@ TEST_CASE("walk into the airport tower and buy a sandwich inside") {
     CHECK_FALSE(play.inSandwichShop());
 }
 
-TEST_CASE("a bike left inside an office lobby can be mounted and dismounted with E") {
+TEST_CASE("a bike left inside an office lobby can be mounted and dismounted with F") {
     const auto& plan=plan42();
     const auto& shop=plan.showrooms().front();
     const glm::vec2 f(shop.front);

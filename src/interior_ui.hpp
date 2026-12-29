@@ -17,7 +17,7 @@ public:
 
     bool key(Play& play, SDL_Keycode key) {
         if (!open_) return false;
-        if (key == SDLK_ESCAPE || key == SDLK_E) open_ = false;
+        if (key == SDLK_ESCAPE || key == SDLK_F) open_ = false;
         else if (key == SDLK_RETURN || key == SDLK_KP_ENTER) {
             if (play.takeLift(floor_ - 1)) open_ = false;
         } else if (key == SDLK_BACKSPACE) floor_ /= 10;
@@ -42,7 +42,7 @@ public:
                 if (floor_ > 0) ImGui::Text("Destination %d%s", floor_, floor_ > top ? "  (unavailable)" : "");
                 else ImGui::TextUnformatted("Enter a floor number");
                 ImGui::TextUnformatted("Enter travel   Esc close");
-            } else ImGui::TextUnformatted("E   Elevator");
+            } else ImGui::TextUnformatted("F   Elevator");
         }
         ImGui::End();
     }
