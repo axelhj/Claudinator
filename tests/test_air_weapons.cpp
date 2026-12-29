@@ -200,9 +200,11 @@ TEST_CASE("home airfields have regional and battlefield bases, civilian strips a
             planes.update({a.centre.x,a.height,a.centre.y},[](auto){return true;});
             std::vector<AircraftDraw> draws;
             planes.draws(1.f,draws);
-            REQUIRE(int(draws.size())==(a.length>=3600. ? 5 : 4));
-            for (int i=0;i<int(draws.size());++i) {
-                CHECK(draws[i].craft==gen::Craft::Jet);
+            const int jetsHere=a.length>=3600. ? 5 : 4;
+            CHECK(std::count_if(draws.begin(),draws.end(),[](const auto& d) {
+                return d.craft==gen::Craft::Jet;
+            })==jetsHere);
+            for (int i=0;i<jetsHere;++i) {
                 const auto p=gen::aircraftStand(a,i);
                 CHECK(a.paved(p,-8.));
                 for (int j=0;j<i;++j) CHECK(glm::distance(p,gen::aircraftStand(a,j))>20.);

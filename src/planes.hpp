@@ -79,6 +79,7 @@ private:
     mutable int beachRadius_ = -1;
     std::vector<Plane> planes_;
     int flown_ = -1;
+    glm::vec3 boardingDoor_{0.f};
     phys::FlightInput input_;
     float camYaw_ = 0.0f, camPitch_ = 0.0f, lookYaw_ = 0.0f, lookPitch_ = 0.0f;
     float lookHold_ = 0.0f;

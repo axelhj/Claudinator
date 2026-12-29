@@ -41,6 +41,6 @@ struct Canopy {
 };
 void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg = 14, const Canopy* canopy = nullptr);
                                                                         
-void wheel(Out& out, glm::vec3 c, float r, float w);
+void wheel(Out& out, glm::vec3 c, float r, float w, int segments=10);
 
 }                  

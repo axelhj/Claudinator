@@ -85,7 +85,8 @@ public:
     bool heli() const { return gen::helicopter(craft_); }
     float propAngle() const { return prop_; }
     glm::dvec3 worldPoint(glm::vec3 local) const { return cur_.pos + glm::dvec3(cur_.rot * local); }
-    glm::dvec3 door() const;                                                                        
+    glm::dvec3 door(glm::vec3 local) const;
+    glm::dvec3 door() const { return door(spec_.door); }
     gen::Craft craft() const { return craft_; }
     const gen::CraftSpec& spec() const { return spec_; }
     glm::vec3 rollCentre() const;                                           

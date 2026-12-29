@@ -18,18 +18,16 @@ float wrap(float a) { return std::remainder(a, 2.0f * kPi); }
 
 Planes::Planes(phys::World& world, const town::Plan& plan) : world_(world), plan_(plan) {
     for (const town::Airfield& a : plan.airfields()) {
-        Slot s;
-        s.yaw = std::atan2(float(-a.side.x), float(-a.side.y));                      
-        s.craft = a.military ? gen::Craft::Fighter : (a.businessJet || town::largeAirport(a)) ? gen::Craft::Jet : gen::Craft::Cessna;
-        for (int i=0;i<gen::aircraftCount(a);++i) {
-            const auto at=gen::aircraftStand(a,i);
-            s.pos = {at.x, a.height + gen::kApronLift, at.y};
-            slots_.push_back(s);
-        }
-        if (a.military) {
-            const auto at = gen::attackStand(a);
-            slots_.push_back({{at.x, a.height + gen::kApronLift, at.y}, s.yaw, gen::Craft::AttackHeli});
-        }
+        const float yaw = std::atan2(float(-a.side.x), float(-a.side.y));
+        const auto park = [&](gen::Craft craft, glm::dvec2 at) {
+            slots_.push_back({{at.x, a.height + gen::kApronLift, at.y}, yaw, craft});
+        };
+        const auto standard = a.military ? gen::Craft::Fighter :
+                              a.businessJet || town::largeAirport(a) ? gen::Craft::Jet : gen::Craft::Cessna;
+        for (int i=0;i<gen::aircraftCount(a);++i) park(standard, gen::aircraftStand(a,i));
+        for (int i=0;i<gen::widebodyCount(a);++i) park(gen::Craft::Widebody, gen::widebodyStand(a,i));
+        for (int i=0;i<gen::heliCount(a);++i) park(gen::Craft::Heli, gen::heliStand(a,i));
+        if (a.military) park(gen::Craft::AttackHeli, gen::attackStand(a));
     }
     for (const auto& station : plan.studios()) {
         const glm::dvec2 pad = station.pad();
@@ -96,7 +94,17 @@ void Planes::update(glm::dvec3 focus, const std::function<bool(glm::dvec2)>& rea
 bool Planes::enter(glm::dvec3 feet) {
     for (std::size_t i = 0; i < planes_.size(); ++i) {
         const phys::Aircraft& a = *planes_[i].craft;
-        if (a.crashed() || glm::length(a.door() - feet) > kReach) continue;
+        if (a.crashed()) continue;
+        auto door=a.spec().door;
+        if (a.craft()==gen::Craft::Widebody) {
+            const auto body=a.body(1.f);
+            const auto local=glm::transpose(glm::mat3(body))*glm::vec3(feet-a.precisePosition());
+            door.x=std::copysign(door.x,local.x);
+            for (float z : gen::kWidebodyDoors)
+                if (std::abs(local.z-z)<std::abs(local.z-door.z)) door.z=z;
+        }
+        if (glm::length(a.door(door)-feet)>kReach) continue;
+        boardingDoor_=door;
         flown_ = int(i);
         camSnap_ = true;
         lookYaw_ = lookPitch_ = lookHold_ = 0.0f;
@@ -110,7 +118,7 @@ std::optional<glm::dvec3> Planes::leave() {
     if (!a) return std::nullopt;
     flown_ = -1;
     input_ = {};
-    return a->onGround() || a->crashed() ? a->door() : a->worldPoint(a->spec().door);
+    return a->onGround() || a->crashed() ? a->door(boardingDoor_) : a->worldPoint(boardingDoor_);
 }
 
 const phys::Aircraft* Planes::runningJet(glm::dvec3 near, double reach) const {
@@ -119,7 +127,7 @@ const phys::Aircraft* Planes::runningJet(glm::dvec3 near, double reach) const {
         const auto& a = *p.craft;
         // A jet can still be under power after the pilot has stepped out.
         if (&a == flown() || a.crashed() || a.throttle() <= .005f) continue;
-        if (a.craft() != gen::Craft::Jet && a.craft() != gen::Craft::Fighter) continue;
+        if (!gen::jet(a.craft())) continue;
         const double distance = glm::distance(near, a.worldPoint(a.spec().hullCentre));
         if (distance < reach) nearest = &a, reach = distance;
     }
@@ -291,7 +299,8 @@ void Planes::camera(float alpha, glm::vec2 look, float dt, Camera& camera) {
     }
     const float y = camYaw_ + lookYaw_, p = std::clamp(camPitch_ + lookPitch_ - 0.12f, -1.4f, 1.4f);
     const glm::vec3 dir(std::sin(y) * std::cos(p), std::sin(p), -std::cos(y) * std::cos(p));
-    const float size = a->craft() == gen::Craft::Ultralight ? .73f :
+    const float size = a->craft() == gen::Craft::Widebody ? 5.3f :
+                       a->craft() == gen::Craft::Ultralight ? .73f :
                        gen::propPlane(a->craft()) || a->heli() ? 1.f : 1.6f;
     const glm::vec3 pivot = a->heli() ? glm::vec3(0.0f, 1.2f, 0.0f) : glm::mat3(b) * a->rollCentre();
     camera.place(a->precisePosition(alpha) + glm::dvec3(pivot - dir * (15.0f * size) + glm::vec3(0.0f, 2.3f * size, 0.0f)));

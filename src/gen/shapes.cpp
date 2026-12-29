@@ -129,9 +129,9 @@ void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg, c
 }
 
                                                                         
-void wheel(Out& out, glm::vec3 c, float r, float w) {
+void wheel(Out& out, glm::vec3 c, float r, float w, int segments) {
     const std::size_t first = out.size();
-    tube(out, {{-w, 0.0f, r, r}, {w, 0.0f, r, r}}, kTyre, 10);
+    tube(out, {{-w, 0.0f, r, r}, {w, 0.0f, r, r}}, kTyre, segments);
     for (std::size_t i = first; i < out.size(); ++i) {                                
         const glm::vec3 p = out[i].pos, n = out[i].normal;
         out[i].pos = c + glm::vec3(p.z, p.y, -p.x);

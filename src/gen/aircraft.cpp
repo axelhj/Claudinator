@@ -1,6 +1,7 @@
 #include "gen/aircraft.hpp"
 
 #include "gen/shapes.hpp"
+#include "gen/widebody.hpp"
 #include "mesh.hpp"
 
 #include <array>
@@ -25,6 +26,18 @@ const Surface kMetal{Material::Aluminum, {0.6f, 0.6f, 0.62f}};
 CraftSpec craftSpec(Craft c) {
     CraftSpec s;
     switch (c) {
+        case Craft::Widebody:
+            s.mass = 265000.f, s.vMax = 265.f, s.vTakeoff = 76.f, s.accel = 3.25f;
+            s.rollRate = .68f, s.pitchRate = .4f, s.yawRate = .3f;
+            s.nose = {0,0,23.2f}, s.mainL = {5.4f,0,-3.15f};
+            s.strut = 1.15f, s.wheelR = .665f, s.bogies = true;
+            s.hullCentre = {0,5.63f,3.8f}, s.hullHalf = {3.17f,3.03f,27.7f};
+            s.wingCentre = {0,4.48f,-1.7f}, s.wingHalf = {31.f,.48f,5.1f};
+            s.door = {4.65f,0,kWidebodyDoors[0]}, s.eye = {.65f,7.04f,27.65f};
+            s.probes = {{0,4.4f,32.4f}, {0,5.8f,-32.4f}, {31,6.6f,-9}, {-31,6.6f,-9},
+                        {0,2.52f,-18.f}, {0,2.52f,20.f}, {10.5f,.95f,7}, {-10.5f,.95f,7},
+                        {19.5f,1.42f,2}, {-19.5f,1.42f,2}};
+            return s;
         case Craft::Ultralight:
             s.mass = 335.f, s.vMax = 51.f, s.vTakeoff = 17.f, s.accel = 5.5f;
             s.rollRate = 1.8f, s.pitchRate = .88f, s.yawRate = .6f;
@@ -79,6 +92,7 @@ CraftSpec craftSpec(Craft c) {
 std::vector<Vertex> craftBody(Craft c, bool detailed) {
     Out out;
     const auto spec = craftSpec(c);
+    if (c == Craft::Widebody) return widebody::body(spec.eye,detailed);
     const auto eye = spec.eye;
     const float panelZ = eye.z + 0.62f;
     const bool twinSeat = c==Craft::Jet || c==Craft::Cessna;
@@ -312,6 +326,7 @@ std::vector<Vertex> craftProp(Craft c) {
 std::vector<Vertex> craftGear(Craft c) {
     Out out;
     const CraftSpec s = craftSpec(c);
+    if (c == Craft::Widebody) return widebody::gear(s);
     if (helicopter(c)) {
         for (const float side : {1.0f, -1.0f}) {
             const float x = side * s.mainL.x;
@@ -333,15 +348,25 @@ std::vector<Vertex> craftGear(Craft c) {
 }
 
 CraftWheel craftWheel(const CraftSpec& s, int index) {
-    if (index == 0) return {s.nose, s.wheelR * 0.8f, 0.08f};
+    if (index == 0) return {s.nose, s.wheelR * 0.8f, s.bogies ? .17f : .08f, s.bogies ? 2 : 1};
     glm::vec3 contact = s.mainL;
     if (index == 2) contact.x = -contact.x;
-    return {contact, s.wheelR, 0.10f};
+    return {contact, s.wheelR, s.bogies ? .225f : .1f, s.bogies ? 6 : 1};
 }
 
 std::vector<Vertex> craftTyre(const CraftWheel& tyre) {
     Out out;
-    wheel(out, tyre.axle(), tyre.radius, tyre.halfWidth);
+    for (int i=0;i<tyre.tyres;++i) {
+        wheel(out, tyre.centre(i), tyre.radius, tyre.halfWidth, tyre.tyres>1 ? 20 : 10);
+        if (tyre.tyres>1) {
+            const auto first=out.size();
+            wheel(out, tyre.centre(i), tyre.radius*.53f, tyre.halfWidth+.018f, 16);
+            for (auto k=first;k<out.size();++k) {
+                out[k].material=std::uint32_t(Material::Aluminum);
+                out[k].color=kMetal.tint;
+            }
+        }
+    }
     return out;
 }
 
