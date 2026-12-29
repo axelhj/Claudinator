@@ -321,7 +321,8 @@ std::vector<Vertex> craftGear(Craft c) {
         }
         return out;
     }
-    const float top = propPlane(c) ? 0.85f : c == Craft::Jet ? 0.9f : 1.15f;
+    const float top = c == Craft::Ultralight ? 1.11f :
+                      c == Craft::Cessna ? .85f : c == Craft::Jet ? .9f : 1.15f;
     for (int i = 0; i < kCraftWheels; ++i) {
         const glm::vec3 axle = craftWheel(s, i).axle();
         const float mount = c == Craft::Ultralight ? .28f : .5f;
