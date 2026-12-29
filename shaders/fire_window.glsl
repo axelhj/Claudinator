@@ -55,7 +55,7 @@ void facadeLighting(inout vec3 surface,inout vec3 glow) {
         cover=paintedWindow(vWindowId,vUv,tenant,tint,lit);
     }
 
-    // Cool smoke first, then ember red, finally bright yellow flame.
+    // Smoke gives way to deep orange, with gold at the hottest tips.
     // Individual tongues rise behind a slower pulse shared by the room.
     float x=plane.x*2.7;
     // Propagation delays change heat, never the spatial frequency of flicker.
@@ -68,8 +68,12 @@ void facadeLighting(inout vec3 surface,inout vec3 glow) {
     float smoke=smoothstep(-15.,-7.,age);
     float weight=cover*smoke;
     vec3 soot=vec3(.18,.185,.19)*(.84+.16*sill);
-    vec3 heat=mix(vec3(1.,.026,.004),vec3(1.,.64,.038),hot);
-    float pulse=mix(.48+.42*sill,(.95+4.4*flicker)*(.45+1.23*sill),hot);
+    // Keep green below the red shoulder of the tone curve even when
+    // the whole room flashes. Reserve the yellow core for isolated flames.
+    float core=hot*smoothstep(.58,.93,flicker)*smoothstep(.42,.93,sill);
+    vec3 heat=mix(vec3(1.33,.175,.006),vec3(1.52,.184,.004),hot);
+    heat+=core*vec3(.13,.21,.012);
+    float pulse=mix(.48+.51*sill+.18*flicker,(.84+2.7*flicker)*(.51+.96*sill),hot);
     surface=mix(surface,soot*(1.-red),weight);
     glow=mix(glow,heat*(pulse*red),weight);
 }
