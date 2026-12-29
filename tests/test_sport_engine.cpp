@@ -75,3 +75,49 @@ TEST_CASE("each supersport upshift cuts ignition once, even when frames repeat")
     engine.set(12000, 1.f, sport, 5);
     CHECK(rms(sample(engine, 50)) > .3);
 }
+
+TEST_CASE("twin exhaust cuts once under load and returns as the selected clutch engages") {
+    struct Twin { Engine::Layout layout; int gears, rpm, cut; };
+    for (auto bike : {Twin{Engine::Layout::CruiserTwin,4,6300,120},
+                      Twin{Engine::Layout::CafeTwin,5,9700,100},
+                      Twin{Engine::Layout::CafeSportTwin,6,11700,80}}) {
+        CAPTURE(bike.gears);
+        Engine engine(42);
+        engine.set(float(bike.rpm),1.f,bike.layout,1);
+        sample(engine,400);
+        for (int gear=2;gear<=bike.gears;++gear) {
+            CAPTURE(gear);
+            const auto steady=rms(sample(engine,80));
+            REQUIRE(steady>.25);
+            engine.set(float(bike.rpm),1.f,bike.layout,gear);
+            sample(engine,30);
+            const auto cut=rms(sample(engine,bike.cut-35))/steady;
+            MESSAGE("cut for ",bike.cut," ms, relative rms ",cut);
+            CHECK(cut>.025);
+            CHECK(cut<.44);
+            if (bike.gears==4) CHECK(cut>.21);
+            if (bike.gears==6) CHECK(cut<.16);
+            engine.set(bike.rpm*.8f,1.f,bike.layout,gear);
+            sample(engine,15);
+            // Repeated frame updates must not restart the cut.
+            CHECK(rms(sample(engine,40))>.62*steady);
+            engine.set(float(bike.rpm),1.f,bike.layout,gear);
+            sample(engine,220);
+        }
+        engine.set(float(bike.rpm),1.f,bike.layout,bike.gears-1);
+        CHECK(rms(sample(engine,70))>.25);
+    }
+}
+
+TEST_CASE("twin upshifts off throttle and initial voice assignment do not mute firing") {
+    for (const auto layout : {Engine::Layout::CruiserTwin,Engine::Layout::CafeTwin,
+                              Engine::Layout::CafeSportTwin}) {
+        Engine idle(7), reference(7);
+        idle.set(5000,0,layout,1);
+        reference.set(5000,0,layout,0);
+        CHECK(sample(idle,300)==sample(reference,300));
+        idle.set(4500,0,layout,2);
+        reference.set(4500,0,layout,0);
+        CHECK(sample(idle,200)==sample(reference,200));
+    }
+}

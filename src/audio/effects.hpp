@@ -132,7 +132,7 @@ class Engine : public Source {
 public:
     explicit Engine(std::uint64_t seed);
                                                                   
-    enum class Layout { Four, V8, CafeTwin, CruiserTwin, SportFour };
+    enum class Layout { Four, V8, CafeTwin, CruiserTwin, SportFour, CafeSportTwin };
     void set(float rpm, float load, Layout layout=Layout::Four, int gear=0);
     void render(float* out, int n) override;
 

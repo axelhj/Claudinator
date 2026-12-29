@@ -11,6 +11,27 @@ constexpr float kDt = 1.0f / float(kRate);
 
 float decay(float t, float tau) { return std::exp(-t / tau); }
 
+// Times in milliseconds. Restore firing as each gearbox finishes its
+// torque interruption. The cruiser rolls off and reapplies more gently.
+struct TwinShift {
+    int fade, cut, bite, tail;
+    float residual, bark;
+    int samples() const { return (cut+bite+tail)*kRate/1000; }
+    float gain(int remaining) const {
+        const float ms = (samples()-remaining)*(1000.f/kRate);
+        if (ms < cut) return std::lerp(1.f,residual,std::min(ms/fade,1.f));
+        if (ms < cut+bite) return std::lerp(residual,bark,(ms-cut)/bite);
+        return std::lerp(bark,1.f,(ms-cut-bite)/tail);
+    }
+};
+TwinShift twinShift(Engine::Layout layout) {
+    using Layout = Engine::Layout;
+    if (layout == Layout::CruiserTwin) return {24,120,43,85,.43f,1.08f};
+    if (layout == Layout::CafeTwin) return {10,100,19,62,.24f,1.19f};
+    if (layout == Layout::CafeSportTwin) return {4,80,8,45,.11f,1.34f};
+    return {};
+}
+
 }              
 
 void JetEngine::render(float* out, int n) {
@@ -158,8 +179,8 @@ Engine::Engine(std::uint64_t seed) : noise_(rng::hash(seed, 0xE461)) { detune_ =
 void Engine::set(float rpm, float load, Layout layout, int gear) {
     // Don't play a change when first attaching a voice to a moving bike.
     if (layout != layout_) shift_ = 0;
-    else if (layout == Layout::SportFour && gear_ > 0 && gear > gear_ && loadNow_ > .2f)
-        shift_ = kRate / 8;
+    else if (gear_ > 0 && gear > gear_ && loadNow_ > .2f)
+        shift_ = layout == Layout::SportFour ? kRate / 8 : twinShift(layout).samples();
     gear_ = gear;
     layout_ = layout;
     rpm_ = rpm;
@@ -197,11 +218,14 @@ float Engine::sportSample(double p) {
 void Engine::render(float* out, int n) {
     const bool sport = layout_ == Layout::SportFour;
     const bool v8 = layout_ == Layout::V8;
-    const bool twin = layout_ == Layout::CafeTwin || layout_ == Layout::CruiserTwin;
+    const auto change = twinShift(layout_);
+    const bool twin = change.cut > 0;
+    const float rpmResponse = sport || layout_ == Layout::CafeSportTwin ? .0012f :
+                              layout_ == Layout::CafeTwin ? .00085f : .0004f;
     const double perRev = twin ? 1.0 : v8 ? 4.0 : 2.0;
     const double cycle = kTwoPi * (v8 ? 8.0 : sport ? 4.0 : 2.0);
     for (int i = 0; i < n; ++i) {
-        rpmNow_ += (rpm_ - rpmNow_) * (sport ? .0012f : .0004f);
+        rpmNow_ += (rpm_ - rpmNow_) * rpmResponse;
         loadNow_ += (load_ - loadNow_) * 0.0004f;
         const double f = rpmNow_ / 60.0 * perRev * (sport ? 1. : detune_);
         const double previous = phase_;
@@ -216,13 +240,21 @@ void Engine::render(float* out, int n) {
             continue;
         }
         const double p = phase_;
-        float s;
+        float s, load = loadNow_;
         if (twin) {
             // Two exhaust pulses per 720 crank degrees, with unequal intervals.
-            const double offset = kTwoPi * (layout_ == Layout::CafeTwin ? 270.0 : 315.0) / 720.0;
+            const double offset = kTwoPi * (layout_ == Layout::CruiserTwin ? 315.0 : 270.0) / 720.0;
             const auto pulse = [](double q) { return std::sin(q) / (1.12 - std::cos(q)); };
             const double throb = pulse(.5*p) + .91*pulse(.5*p-offset);
             s = float(.86*throb + .25*std::sin(3*p) + .14*std::abs(throb)*noise_.uniform(-1.f,1.f));
+            if (shift_ > 0) {
+                // Keep the crank turning through the cut. Unload the
+                // exhaust filter until the clutch takes the next gear.
+                const float firing = change.gain(shift_--);
+                const float engaged = std::min(firing,1.f);
+                s = firing*s + (1.f-engaged)*.34f*float(std::sin(.5*p));
+                load *= engaged;
+            }
         } else if (v8) {
             // Eight firings over two crank turns. Uneven spacing within a
             // bank gives the exhaust a growl under the regular firing tone.
@@ -241,8 +273,8 @@ void Engine::render(float* out, int n) {
             s = float(std::sin(p) + 0.6 * std::sin(2.0 * p) + 0.35 * std::sin(3.0 * p) +
                       (.3 + .35*loadNow_) * std::sin(.5*p));
         }
-        const float bright = 250.0f + 1400.0f * loadNow_ + rpmNow_ * 0.15f;
-        out[i] = std::clamp(low_(s, bright) * (0.22f + 0.3f * loadNow_), -1.0f, 1.0f);
+        const float bright = 250.0f + 1400.0f * load + rpmNow_ * 0.15f;
+        out[i] = std::clamp(low_(s, bright) * (0.22f + 0.3f * load), -1.0f, 1.0f);
     }
 }
 
