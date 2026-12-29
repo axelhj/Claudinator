@@ -1,6 +1,7 @@
 #pragma once
 #include "gen/cell.hpp"
 #include "gen/plants.hpp"
+#include "gen/rural.hpp"
 #include "gen/car.hpp"
 #include <algorithm>
 
@@ -28,6 +29,7 @@ class Driveways {
         float length, innerWidth;
     };
     std::vector<Mouth> lanes;
+    std::vector<FarmLane> farm;
 
     void add(glm::vec2 at, glm::vec2 front, float width, float length = 0, float innerWidth = 0) {
         const auto d=glm::abs(at-float(grid::kCellSize)*.5f);
@@ -35,7 +37,8 @@ class Driveways {
             lanes.push_back({at,front,width,length,innerWidth});
     }
 public:
-    Driveways(const town::Plan& plan, grid::CellCoord cell, const std::vector<Placement>& nearby) {
+    Driveways(const town::Plan& plan, grid::CellCoord cell, const std::vector<Placement>& nearby)
+        : farm(farmLanesNear(plan,cell,nearby)) {
         for (const auto& b : nearby) {
             // Preserve a sightline from the verandah down the path to the lake.
             if (b.cottage) add(b.centre+b.forward*b.walk.gate.y,b.forward,4.f,b.walk.gate.y+5.f,5.6f);
@@ -58,7 +61,9 @@ public:
         }
     }
 
-    bool blocked(glm::vec2 p, float room, bool vehicle = false) const {
+    bool blocked(glm::vec2 p, float room, bool vehicle = false, float spread = 0.f) const {
+        if (!vehicle) for (const auto& lane : farm)
+            if (lane.covers(p,std::max(room,spread))) return true;
         for (const auto& lane : lanes) {
             const auto delta=p-lane.at;
             const float depth=glm::dot(delta,lane.front);
@@ -74,12 +79,19 @@ public:
     }
 
     void clear(std::vector<Plant>& objects, std::size_t first = 0) const {
-        if (lanes.empty()) return;
+        if (lanes.empty() && farm.empty()) return;
         objects.erase(std::remove_if(objects.begin()+first,objects.end(),[&](const Plant& p) {
             const bool vehicle = isCar(p.model);
             const float room = vehicle ? carHalfExtents(p.model).z :
                                p.model == Model::Timber ? 1.8f : p.model == Model::Bench ? 1.1f : .65f;
-            return blocked({p.pos.x,p.pos.z},room,vehicle);
+            // Rural scrub and low saplings can cover the whole track
+            // even with their trunks well outside the travelled strip.
+            float spread = 0.f;
+            if (!farm.empty()) {
+                if (shrub(p.model)) spread = 1.7f * p.scale;
+                if (hasImpostor(p.model)) spread = std::min(3.f,crownRadius(p.model)*p.scale);
+            }
+            return blocked({p.pos.x,p.pos.z},room,vehicle,spread);
         }),objects.end());
     }
 };

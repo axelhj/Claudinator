@@ -41,10 +41,12 @@ void forFarmsNear(const town::Plan& plan, grid::CellCoord cell, F&& f) {
 
 }              
 
-std::vector<Farmstead> farmsteadsIn(const town::Plan& plan, grid::CellCoord cell) {
+std::vector<Farmstead> farmsteadsIn(const town::Plan& plan, grid::CellCoord cell, double margin) {
+    const auto origin = grid::cellOrigin(cell);
     std::vector<Farmstead> out;
     forFarmsNear(plan, cell, [&](const Farm& f) {
-        if (grid::cellAt(f.site.x, f.site.y) != cell) return;
+        if (glm::any(glm::lessThan(f.site,origin-margin)) ||
+            glm::any(glm::greaterThanEqual(f.site,origin+grid::kCellSize+margin))) return;
         if (!plan.farmstead(f)) return;
         const auto townCell = town::layoutAt(f.site);
         if (plan.metro().tile(townCell)) return;
@@ -55,6 +57,26 @@ std::vector<Farmstead> farmsteadsIn(const town::Plan& plan, grid::CellCoord cell
         out.push_back({f.site, f.v, f.u, f.seed});
     });
     return out;
+}
+
+std::vector<FarmLane> farmLanesNear(const town::Plan& plan, grid::CellCoord cell,
+                                    const std::vector<Placement>& buildings) {
+    std::vector<FarmLane> result;
+    const auto origin = grid::cellOrigin(cell);
+    // The rotated far corner is 28 m from the site. Include spreading scrub
+    // rooted across a cell seam, even when a steep lot lost its building.
+    for (const auto& farm : farmsteadsIn(plan,cell,36.))
+        for (auto pad : farm.pads()) {
+            pad.centre -= origin;
+            result.push_back(pad);
+        }
+    for (const auto& b : buildings) {
+        if (b.plot >= 0 || b.walk.verge != 0 || b.walk.width <= 0 ||
+            (b.type != BuildingType::Barn && b.type != BuildingType::Victorian)) continue;
+        result.push_back({b.centre,b.walk});
+        if (b.drive.width > 0) result.push_back({b.centre,b.drive});
+    }
+    return result;
 }
 
 void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,

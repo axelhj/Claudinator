@@ -1,5 +1,6 @@
 #include "gen/trails.hpp"
 #include "gen/grass.hpp"
+#include "gen/rural.hpp"
 #include "gen/field_mesh.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/grass_style.hpp"
@@ -40,6 +41,13 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                : c + (d - c) * (1.0f - fx) + (b - c) * (1.0f - fy);
     };
 
+    // A tuft has several horizontal strips. Its height varies with growing
+    // conditions, but the vertex shader preserves their horizontal reach.
+    constexpr float tuft = 1.08f;
+    const auto lanes = farmLanesNear(plan,cell,buildings);
+    const auto onLane = [&](glm::dvec2 q, float room) {
+        return std::any_of(lanes.begin(),lanes.end(),[&](const auto& lane) { return lane.covers(q,room); });
+    };
     std::vector<std::pair<glm::dvec2, glm::dvec2>> tracks;
     const auto nearCell = [&](glm::dvec2 lo, glm::dvec2 hi) {
         const double pad = block + town::kTrackHalf;
@@ -72,8 +80,9 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (m != 0 && (city.pavedSquare(p,reach+.5) || city.paved(p) > 0.5f || plan.onRunway(p, reach) || plan.onHarbour(p, reach) || plan.nearRail(p, reach + 6.0))) m = 0;
             if (m == 0 || plan.waterReserved(p)) { m = 0; continue; }
             if (std::any_of(tracks.begin(), tracks.end(), [&](const auto& segment) {
-                    return town::segmentDistance(p, segment.first, segment.second) < reach + town::kTrackHalf + kGrassPitch * 0.6;
+                    return town::segmentDistance(p, segment.first, segment.second) < reach + town::kTrackHalf + tuft;
                 })) m |= 4;
+            if (onLane(p-origin,float(reach)+tuft)) m |= 32;
             if (city.parkPlot(p) || (trail && trail->coverage(p) > .48f)) { m |= 8; continue; }
             if (plan.metro().district(p) != town::District::Rural || plan.region(p).hood >= 0) m |= 16;
         }
@@ -131,6 +140,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (m == 0) continue;
             Rng r(rng::hash(seed, 0x6A55, base.x + i, base.y + j));
             const glm::dvec2 q = local + glm::dvec2(r.uniform(-0.4f, 0.4f), r.uniform(-0.4f, 0.4f)) * kGrassPitch;
+            if ((m & 32) && onLane(q,tuft)) continue;
             const glm::dvec2 p = origin + q;
             const auto bin = std::size_t((j / (n/bins))*bins + i / (n/bins));
             if (std::any_of(crops[bin].begin(),crops[bin].end(),[&](const auto* field) {
@@ -160,7 +170,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if ((m & 4) != 0) {
                 double d = 1e6;
                 for (const auto& [a, b] : tracks) d = std::min(d, town::segmentDistance(p, a, b));
-                if (d > 0.54 && d < 1.22) continue;                                                               
+                if (d < town::kTrackHalf + tuft) continue;
             }
             const glm::vec2 f(q);
             bool inside = false, lawn = false;
@@ -191,7 +201,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                          0.7f * slope + r.uniform(-0.15f, 0.15f), 0.0f, 1.0f);
             const bool pitch = trail && trail->onPitch(p, 2.);
             const auto style = grassStyle(pitch || lawn, m & 8, (m & 22) != 0 || y > 670.f, dry, damp);
-            const bool meadowInterior = m == 1 && y < 670.f && !lawn && !pond && !river;
+            const bool meadowInterior = (m & ~32u) == 1 && y < 670.f && !lawn && !pond && !river;
             if (!r.chance(grassCoverage(style, .23f * clumps + .12f * float(patch) - worn, meadowInterior))) continue;
             const bool stripe = pitch && (int(std::floor(glm::dot(p - *trail->pitch, trail->along) / 4.)) & 1);
             out.push_back(grassPlant(style, r, {f.x, y, f.y}, clumps, stripe));

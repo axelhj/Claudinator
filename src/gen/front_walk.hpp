@@ -142,7 +142,7 @@ inline void driveWall(std::vector<Vertex>& out, const drape::Sample& a, const dr
 inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 centre,
                      const FrontWalk& w, std::uint64_t seed, int lod,
                      const terrain::Island& land, glm::dvec2 origin, float slab = 0.f,
-                     Material drive = Material::Concrete) {
+                     Material drive = Material::Concrete, double lift = 0.) {
     if (w.width <= 0) return;
     const bool farm=w.verge==0;
     const bool walk = !w.truck;
@@ -164,7 +164,7 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
             const auto paving = [&](glm::dvec2 p,double ground,glm::vec3 n) {
                 const auto d = glm::vec2(p-centre);
                 const float along = glm::dot(d,w.front);
-                const double h = walkHeight(w,land,origin+p,along,ground,slab,lod)+extra;
+                const double h = walkHeight(w,land,origin+p,along,ground,slab,lod)+lift+extra;
                 return Vertex{{float(p.x),float(h),float(p.y)},n,{glm::dot(d,w.right()),along},
                               c,std::uint32_t(m),0};
             };
@@ -233,16 +233,11 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
         const auto farms=farmsteadsIn(plan,other);
         for (const auto& farm : farms) {
             if (!nearWalk(farm.site-origin)) continue;
-            const auto pad=[&](glm::dvec2 front,glm::dvec2 from,float length,float width) {
-                FrontWalk w;
-                w.front=front;
-                w.gate.y=length;
-                w.width=w.mouth=width;
-                drawWalk(out,surface,from-origin,w,farm.seed,lod,plan.island(),origin);
-            };
-
-            pad(farm.side,farm.site+18.*farm.front-19.*farm.side,35.,1.95f);
-            pad(farm.front,farm.site,16.05f,1.85f);
+            // The cross lane overlaps the ends of the tyre strips. Keep
+            // the two surfaces off the same depth plane at the junction.
+            for (const auto& pad : farm.pads())
+                drawWalk(out,surface,pad.centre-origin,pad.path,farm.seed,lod,plan.island(),origin,
+                         0.f,Material::Concrete,.008);
         }
         bool islandHome=false;
         plan.island().islets().nearDocks(other,[&](const terrain::Landing& dock) {

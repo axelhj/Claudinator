@@ -1,4 +1,8 @@
 #include "gen/city_ground.hpp"
+#include "gen/driveways.hpp"
+#include "gen/front_walk.hpp"
+#include "gen/grass.hpp"
+#include "gen/vegetation.hpp"
 #include "gen/metro_skyline.hpp"
 #include "gen/road_mesh.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -84,6 +88,77 @@ TEST_CASE("road cover: clip grass banks at the travelled strip and the rounded s
             CHECK(top(faces,Material::Ground,p) <= road+.001);
         }
     }
+}
+
+TEST_CASE("road cover: the farm near -471.9 8578.8 keeps paving and tyre strips clear") {
+    const auto& plan = plan42();
+    const auto cell = grid::cellAt(-471.9,8578.8);
+    const auto origin = grid::cellOrigin(cell);
+    const auto farms = gen::farmsteadsIn(plan,cell);
+    REQUIRE(farms.size() == 1);
+    const auto& farm = farms.front();
+    const auto buildings = gen::planCell(plan,cell);
+    REQUIRE(buildings.size() == 2);
+    for (int lod : {0,1,2}) {
+        INFO("LOD " << lod);
+        const auto plants = gen::plantCell(plan,cell,lod);
+        int grass = 0, obstructions = 0;
+        for (const auto& group : plants.groups) {
+            const bool tuft = gen::plantedGrass(group.model);
+            if (!tuft && !gen::shrub(group.model) && !gen::hasImpostor(group.model)) continue;
+            for (auto k = group.first; k < group.first+group.count; ++k) {
+                const auto& t = plants.data[k];
+                const glm::vec2 p(t.pos.x,t.pos.z);
+                const auto d = origin+glm::dvec2(p)-farm.site;
+                if (glm::length(d) > 32.) continue;
+                grass += tuft;
+                const double x = glm::dot(d,farm.side), z = glm::dot(d,farm.front);
+                // Allow for the width of tufts and for low crowns. The young
+                // tree at (-469.78,8580.54) has its trunk beside the rut.
+                const float room = tuft ? 1.f : gen::shrub(group.model) ? t.scale : 1.1f;
+                obstructions += x > -19.-room && x < 16.+room && z > 16.05-room && z < 19.95+room;
+                obstructions += std::abs(x) < 1.85+room && z > -room && z < 16.05+room;
+                for (const auto& b : buildings)
+                    obstructions += b.walk.covers(p-b.centre,room) || b.drive.covers(p-b.centre,room);
+            }
+        }
+        CHECK(obstructions == 0);
+        if (!lod) CHECK(grass > 1000);
+        if (lod == 2) continue;
+        std::vector<Vertex> ground, paving;
+        gen::TerrainSurface surface(ground,gen::cellTerrainQuads(plan.island(),cell,lod),grid::kCellSize);
+        gen::addTerrain(ground,plan.island(),cell,lod,nullptr,&surface);
+        gen::addFrontWalks(paving,plan,cell,lod,surface);
+        for (const auto& b : buildings) {
+            REQUIRE(b.drive.width > 0);
+            for (float side : {-.8f,.8f}) {
+                const auto point = [&](float t) {
+                    return glm::dvec2(b.centre + b.drive.at(t) + side*b.drive.right());
+                };
+                const auto rut = point(.5f), joint = point(.96f);
+                CHECK(top(paving,Material::DirtTrack,rut) > top(ground,Material::Ground,rut)+.03);
+                REQUIRE(top(paving,Material::DirtTrack,joint) > 0.);
+                CHECK(top(paving,Material::Concrete,joint) > top(paving,Material::DirtTrack,joint)+.005);
+            }
+        }
+    }
+}
+
+TEST_CASE("road cover: the far end of a shared farm lane stays clear in a neighbouring cell") {
+    const auto& plan = plan42();
+    for (const auto& track : plan.tracks()) {
+        const auto site = track.pts.front();
+        const auto owner = grid::cellAt(site.x,site.y);
+        for (const auto& farm : gen::farmsteadsIn(plan,owner)) {
+            const auto corner = farm.site + 18.*farm.front - 18.*farm.side;
+            const auto cell = grid::cellAt(corner.x,corner.y);
+            if (owner == cell) continue;
+            const gen::Driveways access(plan,cell,{});
+            CHECK(access.blocked(glm::vec2(corner-grid::cellOrigin(cell)),.1f));
+            return;
+        }
+    }
+    FAIL("No cross-cell farm lane");
 }
 
 }
