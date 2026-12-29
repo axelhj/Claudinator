@@ -3,6 +3,7 @@
 #include "parachute_draw.hpp"
 #include "play.hpp"
 #include "shared_plan.hpp"
+#include "smoke.hpp"
 #include <doctest.h>
 #include <chrono>
 #include <thread>
@@ -73,6 +74,134 @@ TEST_CASE("a stable skydive continues indefinitely until F, and every steering i
         if (pitch>0) CHECK(move.y < -8.f);
         else CHECK(move.y > -4.f);
     }
+}
+
+TEST_CASE("freefall arrow control starts after the tumble and never cancels gravity") {
+    const auto up=phys::descentArrows(false,false,true,false);
+    const auto down=phys::descentArrows(false,false,false,true);
+    CHECK(phys::descentArrows(true,true,true,true)==glm::vec2(0));
+    CHECK(up==glm::vec2(0,1));
+    CHECK(down==glm::vec2(0,-1));
+    Descent d;
+    glm::vec3 v(0,0,-160);
+    d.begin(v,{0,0,-1});
+    auto untouched=d;
+    auto reference=v;
+    for (int tick=0;tick<90;++tick) {
+        v=d.advance(v,{1,1},dt);
+        reference=untouched.advance(reference,{},dt);
+    }
+    CHECK(v==reference);
+    CHECK(d.yaw==0.f);
+    CHECK(d.trim==0.f);
+    for (int i=0;i<1200;++i) v=d.advance(v,{},dt);
+    REQUIRE(v.y<-53.f);
+    for (const float side:{-1.f,1.f}) {
+        auto turn=d;
+        auto move=v;
+        const auto arrows=phys::descentArrows(side<0,side>0,false,false);
+        for (int i=0;i<90;++i) move=turn.advance(move,arrows,dt);
+        CHECK(turn.yaw*side>.45f);
+        CHECK(turn.yaw*side<.85f);
+        CHECK(move.x*side>1.f);
+        CHECK(move.x*side<2.f);
+        CHECK(move.y<-53.f);
+    }
+    auto brake=d;
+    auto slow=v;
+    for (int i=0;i<1200;++i) {
+        const float previous=v.y;
+        v=d.advance(v,up,dt);
+        slow=brake.advance(slow,down,dt);
+        CHECK(v.y>=previous-9.81f*dt-.001f);
+        CHECK(slow.y<-40.f);
+        if (i==5) {
+            CHECK(d.tuck()>.1f);
+            CHECK(d.tuck()<.25f);
+        }
+    }
+    MESSAGE("dive ",-v.y," m/s, spread ",-slow.y," m/s");
+    CHECK(d.phase==Phase::Falling);
+    CHECK(v.y<-79.f);
+    CHECK(v.y>-82.f);
+    CHECK(v.z<-2.f);
+    CHECK(glm::length(glm::vec2(v.x,v.z))<4.f);
+    CHECK(slow.y>-48.f);
+    d.pull({});
+    for (int tick=0;tick<180;++tick) v=d.advance(v,{},dt);
+    CHECK(d.phase==Phase::Gliding);
+    CHECK(v.y==doctest::Approx(-5.f).epsilon(.005));
+}
+
+TEST_CASE("a sustained parachute dive needs height and reaches 250 km/h with the prevailing tailwind") {
+    const auto wind=smoke::kWind;
+    const auto heading=glm::normalize(glm::vec3(wind.x,0.f,wind.y));
+    for (float direction:{1.f,-1.f}) {
+        Descent d;
+        d.begin({},heading*direction);
+        d.pull({});
+        glm::vec3 v{};
+        for (int i=0;i<240;++i) v=d.advance(v,{},dt,wind);
+        REQUIRE(d.phase==Phase::Gliding);
+        REQUIRE(v.y==doctest::Approx(-5.f).epsilon(.005));
+        for (int i=0;i<600;++i) {
+            const float previous=v.y;
+            v=d.advance(v,{0,1},dt,wind);
+            CHECK(v.y>=previous-9.81f*dt-.001f);
+            if (i==44) {
+                CHECK(d.canopyDive()==0.f);
+                CHECK(v.y>-8.5f);
+                CHECK(v.y<-7.f);
+            }
+        }
+        const float kph=glm::length(v)*3.6f;
+        MESSAGE((direction>0.f ? "tailwind " : "headwind "),kph," km/h");
+        CHECK(kph>245.f);
+        CHECK(kph<251.f);
+        if (direction>0.f) CHECK(kph>249.f);
+        else CHECK(kph<248.f);
+        CHECK(v.y<-66.f);
+        auto cut=d;
+        cut.pull({});
+        auto falling=v;
+        for (int i=0;i<300;++i) falling=cut.advance(falling,{1,1},dt,wind);
+        CHECK(cut.phase==Phase::Cut);
+        CHECK(cut.yaw>d.yaw+1.f);
+        CHECK(falling.y<-70.f);
+        float recovery=0.f;
+        for (int i=0;i<300;++i) {
+            v=d.advance(v,{0,-1},dt,wind);
+            CHECK(v.y<=-2.f);
+            if (v.y<-8.5f) recovery-=v.y*dt;
+        }
+        CHECK(recovery>60.f);
+        CHECK(recovery<150.f);
+        CHECK(v.y==doctest::Approx(-2.55f).epsilon(.01));
+    }
+}
+
+TEST_CASE("the skydiver tucks head-first and the canopy pitches with its suspension") {
+    const auto rig=anim::humanRig({anim::Sex::Male,1.82f,1.f});
+    std::vector<glm::mat4> joints;
+    Descent d;
+    glm::vec3 v(0,-50,0);
+    d.begin(v,{0,0,-1});
+    for (int i=0;i<300;++i) v=d.advance(v,{0,1},dt);
+    const auto pilot=anim::airWaterSkin(rig,descentPose(d,v),d.yaw,joints);
+    CHECK(pilot.head.y<pilot.hips.y-.5f);
+    CHECK(pilot.hands[1].x<.45f);
+    d.pull({});
+    for (int i=0;i<600;++i) v=d.advance(v,{0,1},dt);
+    const auto underWing=anim::airWaterSkin(rig,descentPose(d,v),d.yaw,joints);
+    CHECK(underWing.head.y>underWing.hips.y+.4f);
+    std::vector<weapons::Draw> props;
+    drawParachute(props,d,underWing,{},false);
+    auto wing=std::find_if(props.begin(),props.end(),[](auto& p) { return p.visual==weapons::Visual::Canopy; });
+    REQUIRE(wing!=props.end());
+    CHECK(wing->pose[3].z<-4.f);
+    CHECK(wing->pose[3].y>4.f);
+    CHECK(wing->pose[2].y>.8f);
+    for (const auto& prop:props) CHECK(std::isfinite(glm::determinant(prop.pose)));
 }
 
 TEST_CASE("ram-air wing, straps, suspension line and toggle meshes are finite") {

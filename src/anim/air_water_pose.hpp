@@ -11,7 +11,7 @@ namespace anim {
 struct AirWaterPose {
     bool swimming=false;
     float seconds=0, stroke=0, tumble=0, canopy=0, steer=0;
-    float windPitch=0, flare=0;
+    float windPitch=0, flare=0, tuck=0, canopyDive=0;
 };
 
 // World axes relative to the render origin. Hands are the centres of the
@@ -120,8 +120,9 @@ inline void fly(Pose& p,const AirWaterPose& m,float scale) {
     // equivalent endpoint quaternions, which would skip the ejection tumble.
     // Meet the oncoming air while the exit still has forward momentum.
     // Once gravity dominates, the pilot is belly down.
-    const float divePitch=-1.62f+.035f*buffeting+m.windPitch*(1.f-eject);
-    const float pitch=glm::mix(divePitch,.14f+.04f*sway,open)+(2*kPi+1.69f)*eject;
+    const float divePitch=-1.62f-1.42f*m.tuck+.035f*buffeting+m.windPitch*(1.f-eject);
+    const float hanging=.14f+.04f*sway-.44f*m.canopyDive;
+    const float pitch=glm::mix(divePitch,hanging,open)+(2*kPi+1.69f)*eject;
     p[Hips].r=euler(pitch,.52f*flail,-.22f*steer+.61f*flail+.025f*sway);
     p[Spine].r=euler(.15f*dive-.25f*eject-.05f*open,.11f*steer);
     p[Chest].r=euler(.12f*dive-.19f*eject,-.07f*steer,.035f*buffeting);
@@ -132,13 +133,14 @@ inline void fly(Pose& p,const AirWaterPose& m,float scale) {
         const float ripple=std::sin(4.6f*t+3.3f*i);
         const int leg=i ? UpperLegR : UpperLegL, shoulder=i ? ShoulderR : ShoulderL;
         const float thigh=glm::mix(-.17f+.07f*ripple,.57f+.13f*side+.09f*sway,open);
-        p[leg].r=euler(thigh+1.52f*eject+.47f*side*flail,side*.08f,
-                       side*(glm::mix(.39f,.125f,open)-.24f*eject+.08f*steer*side));
-        p[leg+1].r=euler(-.92f+.11f*ripple+.10f*side-.44f*eject+.10f*open);
+        p[leg].r=euler(thigh+.22f*m.tuck+1.52f*eject+.47f*side*flail,side*.08f,
+                       side*(glm::mix(.39f,.125f,open)-.27f*m.tuck-.24f*eject+.08f*steer*side));
+        p[leg+1].r=euler(-.92f+.11f*ripple+.10f*side-.44f*eject+.10f*open+.68f*m.tuck);
         p[leg+2].r=euler(-.38f+.25f*open,side*.13f);
         // Spread, then reach up as the wing inflates. Steering draws one
         // toggle down towards the chest and leaves the other line taut.
-        const glm::vec3 spread(.43f-.08f*brake,.31f+.03f*ripple,.085f+.06f*ripple);
+        const glm::vec3 wide(.43f-.08f*brake,.31f+.03f*ripple,.085f+.06f*ripple);
+        const auto spread=glm::mix(wide,glm::vec3(.11f,-.5f,.14f),m.tuck);
         const glm::vec3 grip(.15f,.355f-.29f*brake,-.27f-.08f*brake);
         Reach reach{glm::mix(spread,grip,open),{1,-.52f,.06f}};
         reach.wrist=glm::mix(reach.wrist,glm::vec3(.08f,.055f,-.39f),eject);

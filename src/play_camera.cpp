@@ -34,7 +34,8 @@ void Play::updateCamera(glm::vec2 look,float dt,Camera& camera) {
         follow_.update(local,{},player_->yaw(),look,dt,cast);
         if (!follow_.manual && follow_.sinceLook>.5f) {
             follow_.yaw+=FollowCamera::wrap(player_->yaw()-follow_.yaw)*FollowCamera::ease(5.f,dt);
-            follow_.pitch+=(-.22f-follow_.pitch)*FollowCamera::ease(2.f,dt);
+            const float dive=descent_.suspended() ? descent_.canopyDive() : descent_.tuck();
+            follow_.pitch+=(FollowCamera::kPitch-.72f*dive-follow_.pitch)*FollowCamera::ease(2.f,dt);
         }
         follow_.distance=std::min(cast(follow_.focus,-follow_.forward(),follow_.range),
                                   follow_.distance+(follow_.range-follow_.distance)*FollowCamera::ease(6.f,dt));

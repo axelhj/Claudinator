@@ -54,13 +54,13 @@ inline CameraInput readCameraInput(bool looking, glm::vec2 mouseDelta) {
 }
 
                                                         
-inline phys::PlayerInput readPlayerInput(float cameraYaw, bool parachute=false) {
+inline phys::PlayerInput readPlayerInput(float cameraYaw, bool descending=false) {
     phys::PlayerInput in;
     if (ImGui::GetIO().WantCaptureKeyboard) return in;
     const bool* k = SDL_GetKeyboardState(nullptr);
-    if (parachute) {
-        in.move.x = float(k[SDL_SCANCODE_RIGHT])-float(k[SDL_SCANCODE_LEFT]);
-        in.move.y = float(k[SDL_SCANCODE_UP])-float(k[SDL_SCANCODE_DOWN]);
+    if (descending) {
+        in.move = phys::descentArrows(k[SDL_SCANCODE_LEFT],k[SDL_SCANCODE_RIGHT],
+                                      k[SDL_SCANCODE_UP],k[SDL_SCANCODE_DOWN]);
         return in;
     }
     const glm::vec2 forward(std::sin(cameraYaw), -std::cos(cameraYaw));

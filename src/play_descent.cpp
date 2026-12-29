@@ -27,7 +27,7 @@ void Play::eject(const phys::Aircraft& plane,glm::dvec3 door) {
 
 void Play::stepDescent(glm::vec2 arrows) {
     constexpr float dt=phys::World::kStep;
-    const auto velocity=descent_.advance(player_->velocity(),arrows,dt);
+    const auto velocity=descent_.advance(player_->velocity(),arrows,dt,kWind);
     player_->face(descent_.yaw);
     player_->travel(velocity,dt);
     const auto at=player_->position();

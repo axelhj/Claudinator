@@ -22,14 +22,19 @@ void drawParachute(std::vector<weapons::Draw>& items,const phys::Descent& d,cons
     const float stretch=glm::smoothstep(0.f,.67f,pull);
     const float spread=glm::smoothstep(.21f,1.f,pull);
     const auto axis=glm::rotate(glm::mat4(1),-(cut ? d.releaseYaw : d.yaw),glm::vec3(0,1,0));
-    const auto centre=glm::vec3(0,1.52f+5.25f*stretch,1.55f*(1.f-spread)+.11f*d.trim);
-    auto pose=glm::translate(axis,centre);
+    // Swing the entire suspension about the shoulders so the wing pitches
+    // forward with the pilot and the lines retain their length in a dive.
+    const glm::vec3 pivot(0,1.52f,0);
+    const auto frame=glm::rotate(glm::translate(axis,pivot),-.96f*d.canopyDive(),glm::vec3(1,0,0));
+    const auto centre=glm::vec3(0,5.25f*stretch,1.55f*(1.f-spread)+(cut ? 0.f : .11f*d.trim));
+    auto pose=glm::translate(frame,centre);
     if (cut) {
         feet=d.releaseAt+glm::dvec3(glm::mat3(axis)*glm::vec3(2.f*drift,-1.7f*drift,-6.8f*drift));
         pose=glm::rotate(pose,drift*1.35f,glm::vec3(1,0,0));
+    } else {
+        pose=glm::rotate(pose,-.26f*d.steer+.018f*std::sin(d.elapsed*2.f),glm::vec3(0,0,1));
+        pose=glm::rotate(pose,-.17f*d.trim,glm::vec3(1,0,0));
     }
-    pose=glm::rotate(pose,-.26f*d.steer+.018f*std::sin(d.elapsed*2.f),glm::vec3(0,0,1));
-    pose=glm::rotate(pose,-.17f*d.trim,glm::vec3(1,0,0));
     const float width=(.048f+.952f*spread)*(1.f-.84f*glm::smoothstep(.15f,1.85f,drift));
     pose=glm::scale(pose,glm::vec3(width,.29f+.71f*stretch,.14f+.86f*stretch));
     add(V::Canopy,pose);
@@ -47,7 +52,7 @@ void drawParachute(std::vector<weapons::Draw>& items,const phys::Descent& d,cons
     for (int i=0;i<2;++i) {
         const float side=i==0 ? -1.f : 1.f;
         const auto root=body.shoulders[i];
-        const auto riser=glm::mix(root,glm::mat3(axis)*glm::vec3(side*.4f,2.52f,-.08f),stretch);
+        const auto riser=glm::mix(root,glm::vec3(frame*glm::vec4(side*.4f,1.f,-.08f,1.f)),stretch);
         cord(root,riser,.018f,V::Riser);
         for (int j=0;j<=kCells/2;++j) {
             const int rib=i==0 ? j : kCells-j;
