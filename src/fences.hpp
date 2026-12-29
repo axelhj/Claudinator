@@ -16,6 +16,9 @@
 #include <utility>
 #include <vector>
 
+namespace fire { class Scene; }
+namespace fx { struct Source; }
+
 namespace phys {
 
 class Fences {
@@ -28,7 +31,12 @@ public:
     Fences(const Fences&) = delete;
     Fences& operator=(const Fences&) = delete;
 
-    void add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panels);
+    void add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panels,
+             const std::vector<gen::FencePanel>& hedges={}, const fire::Cell* damage=nullptr);
+    bool shoot(JPH::BodyID body, glm::vec3 direction);
+    void ignite(glm::dvec3 at,float radius);
+    void updateFire(float dt,fire::Scene& scene);
+    void fires(std::vector<fx::Source>& out) const;
     void remove(grid::CellCoord cell);
                                                                            
     void blast(glm::vec3 at,float radius);
@@ -45,6 +53,15 @@ private:
         JPH::BodyID body;
         glm::vec3 rest{0.0f};                           
         bool knocked = false;
+        grid::CellCoord cell{};
+        glm::vec2 local{};
+    };
+    struct Burning {
+        grid::CellCoord cell;
+        std::size_t index;
+        glm::vec2 local;
+        glm::dvec3 at;
+        float age, duration;
     };
     struct Fallen {
         std::size_t index;
@@ -59,6 +76,7 @@ private:
     // Panel vectors are immutable between cell add and remove.
     std::unordered_map<std::uint32_t, Panel*> byBody_;
     std::unordered_map<std::uint64_t, std::vector<Fallen>> fallen_;
+    std::vector<Burning> burning_;
     std::vector<glm::vec3> knocks_;
 };
 

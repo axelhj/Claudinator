@@ -2,6 +2,7 @@
 #include "gen/plant_parts.hpp"
 
 #include "rng.hpp"
+#include "damage.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -24,7 +25,7 @@ Look lookOf(const FenceSpec& s) {
         case FenceStyle::Picket: return {FencePattern::Picket, 0.09f, paint};
         case FenceStyle::Board: return {FencePattern::Board, 0.1f, paint};
         case FenceStyle::ChainLink:
-            return {FencePattern::ChainLink, 0.06f, {Material::Aluminum, {0.75f, 0.75f, 0.72f}}};
+            return {FencePattern::ChainLink, 0.06f, {Material::Fence, {0.75f, 0.75f, 0.72f}}};
         case FenceStyle::Iron: return {FencePattern::Iron, 0.07f, paint};
         case FenceStyle::PostRail: return {FencePattern::Rails, 0.13f, paint};
         default: return {FencePattern::Solid, 0.0f, paint};
@@ -114,15 +115,28 @@ std::vector<Vertex> fencePanelMesh(float length, float height, std::uint32_t win
     m.surface = {Material::Fence, color};
     m.windowId = windowId;
     panel(m, {-0.5f * length, 0.0f}, {0.5f * length, 0.0f}, -0.5f * height, height, 0.0f, 0.0f);
+    // Posts and tension wires rotate with the detached sheet.
+    m.windowId = windowId & 0x80000000u;
+    const auto kind = FencePattern(windowId & 15u);
+    const bool wire = kind == FencePattern::ChainLink;
+    const float hp = wire ? .03f : kind == FencePattern::Rails ? .065f : .045f;
+    if (wire) m.surface = {Material::Fence, {.75f, .75f, .72f}};
+    for (float end : {-.5f,.5f})
+        m.box({end*length,.025f,0}, {hp,height*.5f+.05f,hp});
+    if (wire) {
+        m.box({0,height*.5f,0},{.5f*length,.02f,.02f});
+        if (windowId & (1u<<20)) for (int w=1;w<=3;++w)
+            m.box({0,height*.5f+.12f*w,.04f*w},{.5f*length,.006f,.006f});
+    }
     return v;
 }
 
 void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec& s,
-              const GroundFn& ground, int lod, std::vector<FencePanel>* sink) {
+              const GroundFn& ground, int lod, std::vector<FencePanel>* sink,const fire::Cell* damage) {
     if (lod >= 2 || pts.size() < 2) return;
     Rng r(s.seed);
     const Look look = lookOf(s);
-    const std::uint32_t id = fenceId(look.pattern, s.height);
+    const std::uint32_t id = fenceId(look.pattern, s.height) | (s.barbed ? 1u<<20 : 0u);
     const Surface saved = m.surface;
     float u = 0.0f;                                                
     for (std::size_t i = 1; i < pts.size(); ++i) {
@@ -138,6 +152,14 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
             const bool gone = detail && r.chance(s.missing);
             const float lean = detail && r.chance(s.lean) ? r.uniform(-0.25f, 0.25f) : 0.0f;
             const float jitter = r.uniform(-0.08f, 0.08f);
+            // Collision generation and both mesh levels share the local midpoint.
+            if (damage && flammable(s.style) && damage->burntFence((p+q)*.5f)) {
+                if (!lod) {
+                    m.surface = {Material::Rock,{.063f,.049f,.041f}};
+                    m.box({q.x,gq+.04f,q.y},{.065f,.10f,.065f},kNoBottomFaces);
+                }
+                continue;
+            }
             switch (s.style) {
                 case FenceStyle::Hedge:
                 case FenceStyle::BrickWall:
@@ -158,7 +180,7 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
                                                                    : Surface{Material::Rock, s.color};
                     if (s.style == FenceStyle::Hedge) hedge(m,f,l,h,s,k,lod);
                     else m.block(f, {{0, -0.4f}, {l, h}}, -w * 0.5f, w * 0.5f, kNoBottomFaces);
-                    if (sink) sink->push_back({{p.x, base, p.y}, {q.x, base, q.y}, h, w, true, 0, s.color});
+                    if (sink) sink->push_back({{p.x, base, p.y}, {q.x, base, q.y}, h, w, true, 0, s.color, s.style});
                     if (s.style == FenceStyle::BrickWall && lod == 0) {
                         m.surface = {Material::Concrete, {0.85f, 0.83f, 0.8f}};
                         m.block(f, {{-0.02f, h}, {l + 0.02f, h + 0.07f}}, -w * 0.5f - 0.03f,
@@ -170,8 +192,8 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
                     m.surface = {Material::Fence, s.color};
                     m.windowId = id;
                     if (!gone) panel(m, p, q, base, s.height, pu, lean);
-                    if (sink && !gone && lean == 0.0f)                                                
-                        sink->push_back({{p.x, base, p.y}, {q.x, base, q.y}, s.height, 0.06f, false, id, s.color});
+                    if (sink && !gone)
+                        sink->push_back({{p.x, base, p.y}, {q.x, base, q.y}, s.height, 0.06f, false, id, s.color, s.style});
                     m.windowId = 0;
                     if (lod != 0) break;
                                                                                            
@@ -190,7 +212,7 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
                         const float l = glm::length(q - p);
                         m.block(f, {{0.0f, s.height - 0.02f}, {l, s.height + 0.02f}}, -0.02f, 0.02f, kNoBottomFaces);
                         if (s.barbed) {
-                            m.surface = {Material::Aluminum, {0.35f, 0.35f, 0.33f}};
+                            m.surface = {Material::Fence, {0.35f, 0.35f, 0.33f}};
                             for (int w = 1; w <= 3; ++w)
                                 m.block(f, {{0.0f, s.height + 0.12f * w}, {l, s.height + 0.12f * w + 0.012f}},
                                         0.04f * w - 0.006f, 0.04f * w + 0.006f, kNoBottomFaces);

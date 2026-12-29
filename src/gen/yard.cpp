@@ -50,7 +50,7 @@ FenceSpec spec(S style, bool front, Rng& r) {
 }              
 
 void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
-                   const town::Plot& plot, int lod, std::vector<FencePanel>* panels, float gateX, glm::vec2 drive) {
+                   const town::Plot& plot, int lod, std::vector<FencePanel>* panels, float gateX, glm::vec2 drive, const fire::Cell* damage) {
     if (lod >= 2) return;
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const GroundFn ground = [&](glm::vec2 xz) {
@@ -64,7 +64,7 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
 
     const auto frontage = [&](const FenceSpec& s, float centre) {
         const auto span = [&](float a, float b) {
-            if (b-a>.35f/h.x) fenceRun(m, {at(a,1), at(b,1)}, s, ground, lod, panels);
+            if (b-a>.35f/h.x) fenceRun(m, {at(a,1), at(b,1)}, s, ground, lod, panels, damage);
         };
         const auto cut = [&](float a, float b) {
             if (drive.y <= 0.f) return span(a,b);
@@ -80,7 +80,7 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
         FenceSpec s = spec(S::ChainLink, false, rr);
         s.height = 2.1f, s.barbed = true;
         frontage(s,0.f);
-        fenceRun(m, {at(-1, 1), at(-1, -1), at(1, -1), at(1, 1)}, s, ground, lod, panels);
+        fenceRun(m, {at(-1, 1), at(-1, -1), at(1, -1), at(1, 1)}, s, ground, lod, panels, damage);
         return;
     }
     if (plot.zone != grid::Zone::Residential) return;
@@ -100,12 +100,12 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     run.push_back(at(-1, -1));
     run.push_back(at(1, -1));
     if (!(plot.shared & town::Plot::kSharedRight)) run.push_back(at(1, frontYard));
-    fenceRun(m, run, s, ground, lod, panels);
+    fenceRun(m, run, s, ground, lod, panels, damage);
 }
 
                                                                            
 void addParkHedge(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, const town::Plot& plot,
-                  int lod, std::vector<FencePanel>* panels) {
+                  int lod, std::vector<FencePanel>* panels, const fire::Cell* damage) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const GroundFn ground = [&](glm::vec2 xz) { return float(plan.island().ground(origin + glm::dvec2(xz))); };
     const glm::vec2 c(plot.centre - origin), f(plot.front), r(plot.right());
@@ -117,11 +117,11 @@ void addParkHedge(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, 
     const float gx = 1.5f / h.x, gy = 1.5f / h.y;
     for (const float sx : {-1.0f, 1.0f})
         for (const float sy : {-1.0f, 1.0f})
-            fenceRun(m, {at(sx * gx, sy), at(sx, sy), at(sx, sy * gy)}, s, ground, lod, panels);
+            fenceRun(m, {at(sx * gx, sy), at(sx, sy), at(sx, sy * gy)}, s, ground, lod, panels, damage);
 }
 
 void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,
-                   std::vector<FencePanel>* panels) {
+                   std::vector<FencePanel>* panels, const fire::Cell* damage) {
     const auto plots = plan.plotsAt(cell);
     if(plots.plots.empty()) return;
     const Banks banks(plan,cell,plan.roadsNear(cell,88.));
@@ -134,7 +134,7 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
             buried |= banks.covers(plot.centre+plot.right()*(a*.5*plot.size.x)+plot.front*(b*.5*plot.size.y),.6);
         if(buried) continue;
         if (isPark(plot)) {
-            addParkHedge(m, plan, cell, plot, lod, panels);
+            addParkHedge(m, plan, cell, plot, lod, panels, damage);
             continue;
         }
         if (plot.square || plot.parking != town::ParkingUse::None) continue;
@@ -150,7 +150,7 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
         glm::vec2 drive(0);
         if (b != buildings.end() && b->drive.width>0 && !b->worksParking())
             drive = {gateX + b->drive.gate.x-b->walk.gate.x,b->drive.mouth+.40f};
-        addPlotFences(m, plan, cell, plot, lod, panels, gateX, drive);
+        addPlotFences(m, plan, cell, plot, lod, panels, gateX, drive, damage);
     }
 }
 

@@ -289,7 +289,6 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
         const auto& target = *shadows[i];
         target.record(commands, {}, [&](VkCommandBuffer cmd) {
             if (debugOff & Renderer::kNoShadows) return;
-
             const float near = shadow::kSplits[i] * (i == 0 ? 1.0f : .85f);
             const float farDepth = shadow::kSplits[i + 1];
             const auto corners = shadow::sliceCorners(localEye, forward, lens.y, lens.x, near, farDepth);
@@ -314,6 +313,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             const glm::mat4 crop{scale.x, 0, 0, 0, 0, scale.y, 0, 0, 0, 0, 1, 0, offset.x, offset.y, 0, 1};
             const auto frustum = cull::frustum(crop * cascades[i].viewProj, true);
             vk::DrawUniforms uniforms{};
+            writeFenceHoles(uniforms,origin);
             uniforms.uLightViewProj = cascades[i].viewProj;
             uniforms.uModel = glm::mat4(1);
             uniforms.uEye = localEye;

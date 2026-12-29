@@ -2,6 +2,8 @@
 #include "gen/vegetation.hpp"
 #include "gen/airfield.hpp"
 #include "fences.hpp"
+#include "player.hpp"
+#include "fire.hpp"
 #include "cars.hpp"
 #include "gen/colliders.hpp"
 #include "plan.hpp"
@@ -309,4 +311,76 @@ TEST_CASE("battle fences: passengers, parked wrecks and teleports leave panels a
         wreck.at.z += 2.;
     }
     CHECK(fences.takeKnocks().empty());
+}
+
+TEST_CASE("fences: sprinting stops at a panel but a shot takes the frame with it") {
+    phys::World world;
+    floor(world);
+    phys::Fences fences(world);
+    const auto id=gen::fenceId(gen::FencePattern::Picket,1.3f);
+    fences.add({0,0},{{{1,0,6},{3.4f,0,6},1.3f,.06f,false,id}});
+    phys::Player player(world,{2,.02,1});
+    for (int i=0;i<240;++i) {
+        player.step({.move={0,1},.sprint=true},phys::World::kStep);
+        world.step();
+        fences.update(player.feet());
+    }
+    CHECK(player.feet().z>5.f);
+    CHECK(player.feet().z<5.8f);
+    CHECK(fences.takeKnocks().empty());
+    JPH::BodyID panel;
+    glm::vec3 hit;
+    REQUIRE(world.castRay({2,1,1},{0,0,1},10,panel,hit));
+    CHECK(fences.shoot(panel,{0,0,1}));
+    CHECK(fences.takeKnocks().size()==1);
+    for (int i=0;i<90;++i) world.step();
+    std::vector<phys::FenceDraw> draws;
+    std::vector<phys::FenceHole> holes;
+    fences.draws(player.feet(),draws,holes);
+    REQUIRE(draws.size()==1);
+    CHECK(holes.size()==1);
+    CHECK(glm::length(draws.front().origin-glm::dvec3(2.2,.69,6))>.4);
+    const auto mesh=gen::fencePanelMesh(2.4f,1.3f,id|0x80000000u,glm::vec3(1));
+    CHECK(mesh.size()>=12+2*30);
+    for (auto& v:mesh) CHECK((v.windowId&0x80000000u)!=0u);
+}
+
+TEST_CASE("fences: hedges and wood burn away across streams while wire and iron survive") {
+    phys::World world;
+    phys::Fences fences(world);
+    std::vector<fx::Source> smoke;
+    using S=gen::FenceStyle;
+    for (S style : {S::Picket,S::PostRail,S::Board,S::Hedge,S::Iron,S::ChainLink}) {
+        const grid::CellCoord cell{0,0};
+        std::vector<gen::FencePanel> panel,hedge;
+        const auto mesh=[&](const fire::Cell* damage,std::vector<gen::FencePanel>* sink) {
+            std::vector<Vertex> v;
+            MeshBuilder m(v);
+            gen::fenceRun(m,{{1,2},{3,2}},{.style=style},[](glm::vec2){return 0.f;},1,sink,damage);
+            return v.size();
+        };
+        REQUIRE(mesh(nullptr,style==S::Hedge?&hedge:&panel)>0);
+        const auto ray=[&] {
+            JPH::BodyID body;
+            glm::vec3 hit;
+            return world.castRay({2,.55f,1},{0,0,1},2,body,hit);
+        };
+        const bool burns=style!=S::Iron && style!=S::ChainLink;
+        fences.add(cell,panel,hedge);
+        REQUIRE(ray());
+        fire::Scene damage;
+        fences.ignite({1.12,.55,2},.35f);
+        fences.updateFire(4.f,damage);
+        smoke.clear();
+        fences.fires(smoke);
+        CHECK(smoke.size()==std::size_t(burns));
+        if (burns) CHECK(smoke.front().fire>.52f);
+        fences.updateFire(17.f,damage);
+        CHECK(ray()==!burns);
+        fences.remove(cell);
+        fences.add(cell,panel,hedge,damage.changes(cell));
+        CHECK(ray()==!burns);
+        CHECK((mesh(damage.changes(cell),nullptr)==0)==burns);
+        fences.remove(cell);
+    }
 }

@@ -19,7 +19,7 @@ layout(location = 7) in vec4 iTintScale;
 
 #include "bend.glsl"
 
-layout(location = 0) out vec2 vWorldXZ;
+layout(location = 0) out vec3 vWorldPos;
 layout(location = 2) out vec2 vUv;
 layout(location = 4) flat out uint vMaterial;
 layout(location = 5) flat out uint vWindowId;
@@ -85,6 +85,6 @@ void main() {
     }
     #endif
     pos = (uModel * vec4(pos, 1.0)).xyz + uOffset;
-    vWorldXZ = pos.xz;
+    vWorldPos = pos;
     gl_Position = uLightViewProj * vec4(pos, 1.0);
 }

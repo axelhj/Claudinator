@@ -36,9 +36,16 @@ Player::Player(World& world, glm::dvec3 feet) : world_(world), previous_(feet) {
     s.mEnhancedInternalEdgeRemoval = true;                                                     
     character_ = new JPH::CharacterVirtual(&s, toJoltPos(feet), JPH::Quat::sIdentity(), 0,
                                            &world.system());
+    character_->SetListener(this);
 }
 
 Player::~Player() = default;
+
+// Let the capsule slide along panels without pushing over the sleeping bodies.
+void Player::OnContactAdded(const JPH::CharacterVirtual*,const JPH::BodyID& id,const JPH::SubShapeID&,
+                            JPH::RVec3Arg,JPH::Vec3Arg,JPH::CharacterContactSettings& settings) {
+    if ((world_.userData(id)&tag::kKind)==tag::kFence) settings.mCanReceiveImpulses=false;
+}
 
 glm::dvec3 Player::position() const { return fromJoltPos(character_->GetPosition()); }
 glm::vec3 Player::velocity() const { return toGlm(character_->GetLinearVelocity()); }

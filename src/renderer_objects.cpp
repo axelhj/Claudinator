@@ -228,6 +228,7 @@ void Renderer::setInterior(const gen::InteriorPlan* plan, int detail,float visib
 
 void Renderer::setFences(const std::vector<phys::FenceDraw>& panels, const std::vector<phys::FenceHole>& holes) {
     auto& b = *backend_;
+    if (b.fenceHoles.size()!=holes.size()) b.shadowSamples = {};
     b.fenceHoles = holes;
     b.fences.clear();
     for (const auto& panel : panels) {

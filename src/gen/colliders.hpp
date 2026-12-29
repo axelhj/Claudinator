@@ -44,6 +44,7 @@ struct CellColliders {
     std::vector<std::pair<std::size_t,std::size_t>> extras;
     std::vector<ColliderPost> posts;            
     std::vector<ColliderPost> bushes;                                  
+    std::vector<FencePanel> hedges;
     std::vector<FencePanel> panels;                                                             
 };
 

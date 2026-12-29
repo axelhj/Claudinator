@@ -344,8 +344,8 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addParkingLots(v, plan, cell, lod);
     addRailway(v, plan, cell, lod);
     MeshBuilder m(v);
-    addRuralFences(m, plan, cell, lod);
-    if (plan.showcase() == town::Showcase::None) addCellFences(m, plan, cell, lod);
+    addRuralFences(m, plan, cell, lod, nullptr, damage);
+    if (plan.showcase() == town::Showcase::None) addCellFences(m, plan, cell, lod, nullptr, damage);
     addSigns(m, plan, cell, lod);
     addCellBuildings(v, plan, cell, lod, false, false, &surface, damage);
     return v;

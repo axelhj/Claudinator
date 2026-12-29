@@ -156,6 +156,7 @@ void Play::battleImpact(glm::dvec2 at,bool bomb,bool direct,bool effects,const P
 }
 
 void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,const PreparedBlast* prepared,bool dropped) {
+    fences_.ignite({at.x,height+.45,at.y},radius);
     const auto owner=grid::cellAt(at.x,at.y);
     const auto gradient=prepared ? prepared->slope : blastSlope(plan_.island(),at);
     affectedCells(plan_,at,dropped ? blast::FighterBomb::ignite : radius,[&](auto c,glm::vec2 local,bool trees) {
@@ -184,6 +185,7 @@ void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,
 
 void Play::igniteNear(glm::dvec3 point,float radius,bool blast,bool direct) {
     fires_.heat(point,radius);
+    fences_.ignite(point,radius);
     const auto here=grid::cellAt(point.x,point.z);
     for (int z=here.z-1;z<=here.z+1;++z) for (int x=here.x-1;x<=here.x+1;++x) {
         const grid::CellCoord c{x,z};
@@ -342,6 +344,8 @@ void Play::updateFires(float dt,bool spectator) {
             if (weight>0.f) mobileSmoke_.push_back({source.at,scale*weight});
         }
     };
+    fences_.updateFire(dt,fires_);
+    collect(fences_,.55f);
     collect(cars_,1.f);
     collect(traffic_,1.2f);
     collect(planes_,2.45f);
@@ -353,7 +357,10 @@ void Play::updateFires(float dt,bool spectator) {
         nextHeat_=fires_.seconds()+.5;
         for (const auto& s:sources) if (s.fire>.52f) igniteNear(s.at,1.35f);
     }
+    const auto structures=sources.size();
     advanceFireScene(dt,debugEye_.value_or(focus_),sources);
+    if (heat) for (auto i=structures;i<sources.size();++i)
+        if (sources[i].fire>.52f) fences_.ignite(sources[i].at,1.35f);
     if (fireRevision_!=fires_.revision()) {
         fireRevision_=fires_.revision();
         for (auto& [id,cell]:cells_) if (cell.loaded) applyRuins(cell);

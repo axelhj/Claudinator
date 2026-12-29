@@ -9,6 +9,7 @@
 #include "vulkan_bake.hpp"
 #include "sh.hpp"
 #include "vulkan_draw_bindings.hpp"
+#include "vulkan_draw.hpp"
 #include "vulkan_mesh.hpp"
 #include "vulkan_pipeline.hpp"
 #include "vulkan_scene_target.hpp"
@@ -236,6 +237,14 @@ struct Renderer::Backend {
     std::vector<missions::Marker> markers;
     std::vector<fx::Particle> particles;
     std::vector<phys::FenceHole> fenceHoles;
+    void writeFenceHoles(vk::DrawUniforms& uniforms,glm::dvec3 origin) const {
+        uniforms.uFenceHoleCount = int(std::min(fenceHoles.size(), kFenceHoles));
+        for (int i = 0; i < uniforms.uFenceHoleCount; ++i) {
+            const auto& hole = fenceHoles[i];
+            uniforms.uFenceHoles[2 * i].value = {glm::vec3(hole.a - origin), 0.0f};
+            uniforms.uFenceHoles[2 * i + 1].value = {glm::vec3(hole.b - origin), hole.height};
+        }
+    }
     std::vector<phys::BushBend> bends;
     std::vector<BoatWake> wake;
     std::vector<glm::dvec3> hiddenCars;

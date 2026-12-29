@@ -48,6 +48,7 @@ bool Play::hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage, w
     if (world_.castRay(from, dir, aimed ? std::max(along - .42f, 0.f) : reach, body, hit)) {
         if ((world_.userData(body) & phys::tag::kKind) == phys::tag::kCar)
             bulletHit(body, hit, dir, weapons::spec(weapon));
+        else if (fences_.shoot(body,dir)) particles_.impact(glm::dvec3(hit),dir);
         return false;
     }
     if (!aimed) return false;

@@ -21,7 +21,7 @@ struct PlayerInput {
     float faceYaw = 0.0f;
 };
 
-class Player {
+class Player : private JPH::CharacterContactListener {
 public:
     static constexpr float kRadius = 0.3f, kHeight = 1.8f;                           
     static constexpr float kWalkSpeed = 1.8f, kRunSpeed = 5.0f, kSprintSpeed = 8.0f;        
@@ -49,6 +49,12 @@ public:
     bool onGround() const;
 
 private:
+    void OnContactAdded(const JPH::CharacterVirtual*,const JPH::BodyID& id,const JPH::SubShapeID&,
+                        JPH::RVec3Arg,JPH::Vec3Arg,JPH::CharacterContactSettings& settings) override;
+    void OnContactPersisted(const JPH::CharacterVirtual* c,const JPH::BodyID& id,const JPH::SubShapeID& sub,
+                            JPH::RVec3Arg at,JPH::Vec3Arg n,JPH::CharacterContactSettings& settings) override {
+        OnContactAdded(c,id,sub,at,n,settings);
+    }
     World& world_;
     JPH::Ref<JPH::CharacterVirtual> character_;
     glm::dvec3 previous_{0.0};

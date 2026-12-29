@@ -248,12 +248,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         uniforms.uTime = b.light.light; uniforms.uCloudTime = float(cloudSeconds);
         uniforms.uEye = localEye;
         uniforms.uMaterial = -1;
-        uniforms.uFenceHoleCount = int(std::min(b.fenceHoles.size(), kFenceHoles));
-        for (int i = 0; i < uniforms.uFenceHoleCount; ++i) {
-            const auto& hole = b.fenceHoles[i];
-            uniforms.uFenceHoles[2 * i].value = {glm::vec3(hole.a - origin), 0.0f};
-            uniforms.uFenceHoles[2 * i + 1].value = {glm::vec3(hole.b - origin), hole.height};
-        }
+        b.writeFenceHoles(uniforms,origin);
         uniforms.uHeadlightCars = int(b.headlights.size());
         for (std::size_t i = 0; i < b.headlights.size(); ++i) {
             uniforms.uHeadlightPosition[i].value = {glm::vec3(b.headlights[i].origin - origin), b.headlights[i].halfWidth};

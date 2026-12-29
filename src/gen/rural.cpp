@@ -58,7 +58,7 @@ std::vector<Farmstead> farmsteadsIn(const town::Plan& plan, grid::CellCoord cell
 }
 
 void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,
-                    std::vector<FencePanel>* panels) {
+                    std::vector<FencePanel>* panels, const fire::Cell* damage) {
     if (lod >= 2) return;
     const glm::dvec2 o = grid::cellOrigin(cell);
     const GroundFn ground = [&](glm::vec2 xz) { return float(plan.island().ground(o + glm::dvec2(xz))); };
@@ -94,7 +94,7 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
                             road.road->halfCorridor() + glm::length(q - p) * .5 + .6;
                 if (!clear || banks.covers(centre,.5*glm::distance(p,q)+.3)) continue;
                 spec.seed = rng::hash(field.seed, int(start), i);
-                fenceRun(m, {local(p), local(q)}, spec, ground, lod, panels);
+                fenceRun(m, {local(p), local(q)}, spec, ground, lod, panels, damage);
             }
         };
         run(.6, gate - 2.4);
@@ -135,7 +135,7 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
                     while (e < pieces - 1 && owned(e)) ++e;
                     const glm::dvec2 a0 = start + a * (k * kPiece), a1 = start + a * (e * kPiece);
                     const Farm f = plan.farmAt((a0 + a1) * 0.5);
-                    fenceRun(m, {local(a0), local(a1)}, roadside(rng::hash(f.seed, i, k, int(s))), ground, lod, panels);
+                    fenceRun(m, {local(a0), local(a1)}, roadside(rng::hash(f.seed, i, k, int(s))), ground, lod, panels, damage);
                     k = e;
                 }
             }

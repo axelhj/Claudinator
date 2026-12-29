@@ -100,7 +100,10 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
 
 void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame) {
     if (flame) igniteNear(point,.82f,false,true);
-    else if (breakGlass(point,dir,id)) return;
+    else if (!spec.melee() && fences_.shoot(id,dir)) {
+        particles_.impact(glm::dvec3(point),dir);
+        return;
+    } else if (breakGlass(point,dir,id)) return;
     if (interior_ && !flame && !spec.melee() &&
         std::find(interior_->bodies.begin(),interior_->bodies.end(),id) != interior_->bodies.end() &&
         interior_->plan.breakWindow(glm::dvec3(point))) {

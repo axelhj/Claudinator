@@ -21,6 +21,6 @@ struct Farmstead {
 std::vector<Farmstead> farmsteadsIn(const town::Plan& plan, grid::CellCoord cell);
 
 void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,
-                    std::vector<FencePanel>* panels = nullptr);
+                    std::vector<FencePanel>* panels = nullptr, const fire::Cell* damage = nullptr);
 
 }                  

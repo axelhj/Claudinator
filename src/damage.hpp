@@ -69,6 +69,10 @@ struct Cell {
     std::vector<Trunk> trees;
     std::vector<glm::vec3> uprooted{};
     std::vector<Scorch> marks{};
+    std::vector<glm::vec2> burntFences{};
+    bool burntFence(glm::vec2 midpoint) const {
+        return std::find(burntFences.begin(),burntFences.end(),midpoint)!=burntFences.end();
+    }
     std::vector<battle::Dugout> excavations{};
     bool cut(glm::vec3 local,float margin=0.f) const {
         if (excavations.empty()) return false;

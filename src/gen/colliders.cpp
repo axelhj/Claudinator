@@ -224,7 +224,8 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     addCellFences(m, plan, cell, 1, &panels);
     for (const auto& field : plan.airfields()) airfieldFence(m,field,cell,1,&panels);
     for (const FencePanel& f : panels)
-        if (f.solid) c.boxes.push_back(wallBox(f));
+        if (f.style==FenceStyle::Hedge) c.hedges.push_back(f);
+        else if (f.solid) c.boxes.push_back(wallBox(f));
         else c.panels.push_back(f);
 
     const Instances plants = plantCell(plan, cell, 0);

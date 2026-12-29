@@ -79,7 +79,7 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
             it->second.loaded = true;
             loadCombustibles(it->second,c);
             cars_.addCell(c);
-            fences_.add(c.cell, c.panels);
+            fences_.add(c.cell, c.panels, c.hedges, fires_.changes(c.cell));
             bushes_.add(c.cell, c.bushes);
         }
         done_.clear();

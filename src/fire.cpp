@@ -163,6 +163,12 @@ std::vector<Snapshot> Scene::takeUpdates() {
     return out;
 }
 
+void Scene::burnFence(grid::CellCoord cell,glm::vec2 midpoint) {
+    if (const auto* old=changes(cell);old && old->burntFence(midpoint)) return;
+    edit(cell).burntFences.push_back(midpoint);
+    ++revision_;
+}
+
 void Scene::breakDisplay(grid::CellCoord cell,int pane) {
     const auto bit=1u<<pane;
     if (const auto* old=changes(cell);old && (old->showroomGlass&bit)) return;

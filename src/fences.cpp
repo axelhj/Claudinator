@@ -1,4 +1,5 @@
 #include "fences.hpp"
+#include "fire.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyFilter.h>
@@ -24,11 +25,12 @@ float length(const gen::FencePanel& p) { return glm::length(glm::vec2(p.b.x - p.
 Fences::~Fences() {
     std::vector<JPH::BodyID> ids;
     for (const auto& [k, panels] : cells_)
-        for (const Panel& p : panels) ids.push_back(p.body);
+        for (const Panel& p : panels) if (!p.body.IsInvalid()) ids.push_back(p.body);
     world_.remove(ids);
 }
 
-void Fences::add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panels) {
+void Fences::add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panels,
+                 const std::vector<gen::FencePanel>& hedges, const fire::Cell* damage) {
     std::vector<Panel>& out = cells_[key(cell)];
     if (!out.empty()) return;
     const glm::dvec2 o = grid::cellOrigin(cell);
@@ -36,17 +38,31 @@ void Fences::add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panel
     JPH::BodyInterface& bi = world_.bodies();
     const auto old = fallen_.find(key(cell));
     std::size_t next = 0;
-    for (const gen::FencePanel& f : panels) {
+    out.reserve(panels.size()+hedges.size());
+    for (const auto* group : {&panels,&hedges}) for (const auto& f : *group) {
         const float len = length(f);
         if (len < 0.2f) continue;
-        Panel p{f, {}, {}, false};
+        Panel p{f, {}, {}, false, cell, f.midpoint()};
+        const bool hedge=f.style==gen::FenceStyle::Hedge;
+        if (damage && gen::flammable(f.style) && damage->burntFence(p.local)) {
+            out.push_back(p); // Keep indices stable when restoring unrelated fallen panels.
+            continue;
+        }
         p.spec.a += offset, p.spec.b += offset;
                                                                                       
-        p.rest = (p.spec.a + p.spec.b) * 0.5f + glm::vec3(0.0f, 0.5f * f.height + 0.04f, 0.0f);
+        p.rest = (p.spec.a + p.spec.b) * 0.5f + glm::vec3(0.0f, 0.5f * f.height + (hedge ? -.2f : .04f), 0.0f);
         const float yaw = std::atan2(-(p.spec.b.z - p.spec.a.z), p.spec.b.x - p.spec.a.x);
-        JPH::BodyCreationSettings s(new JPH::BoxShape(JPH::Vec3(0.5f * len, 0.5f * f.height, 0.04f), 0.02f),
+        JPH::BodyCreationSettings s(new JPH::BoxShape(JPH::Vec3(0.5f * len, f.height*.5f+(hedge?.2f:0.f), hedge ? .5f*f.width : .04f), 0.02f),
                                     toJoltPos(glm::dvec3(p.rest)), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
-                                    JPH::EMotionType::Dynamic, layers::kMoving);
+                                    hedge ? JPH::EMotionType::Static : JPH::EMotionType::Dynamic,
+                                    hedge ? layers::kStatic : layers::kMoving);
+        if (hedge) {
+            p.body = bi.CreateAndAddBody(s,JPH::EActivation::DontActivate);
+            out.push_back(p);
+            continue;
+        }
+        s.mUserData=tag::kFence;
+        while (old!=fallen_.end() && next<old->second.size() && old->second[next].index<out.size()) ++next;
         s.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
         s.mMassPropertiesOverride.mMass = kMass;
         s.mFriction = 0.6f;
@@ -66,7 +82,7 @@ void Fences::add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panel
         out.push_back(p);
     }
     if (old != fallen_.end()) fallen_.erase(old);
-    for (auto& p : out) byBody_.emplace(p.body.GetIndexAndSequenceNumber(), &p);
+    for (auto& p : out) if (!p.body.IsInvalid() && !p.spec.solid) byBody_.emplace(p.body.GetIndexAndSequenceNumber(), &p);
 }
 
 void Fences::remove(grid::CellCoord cell) {
@@ -74,11 +90,13 @@ void Fences::remove(grid::CellCoord cell) {
     if (it == cells_.end()) return;
     std::vector<JPH::BodyID> ids;
     const auto& bi = world_.bodies();
-    for (const Panel& p : it->second) {
+    for (std::size_t i=0;i<it->second.size();++i) {
+        const Panel& p=it->second[i];
+        if (p.body.IsInvalid()) continue;
         // Save only damaged panels. Deterministic cell generation restores
         // their slots and even a fall interrupted by streaming can finish.
         if (p.knocked)
-            fallen_[it->first].push_back({ids.size(), p.rest, bi.GetPosition(p.body), bi.GetRotation(p.body),
+            fallen_[it->first].push_back({i, p.rest, bi.GetPosition(p.body), bi.GetRotation(p.body),
                                           bi.GetLinearVelocity(p.body), bi.GetAngularVelocity(p.body), bi.IsActive(p.body)});
         byBody_.erase(p.body.GetIndexAndSequenceNumber());
         ids.push_back(p.body);
@@ -124,10 +142,67 @@ void Fences::pushThrough(JPH::BodyID mover, glm::vec3 movement, bool vehicle) {
     }
 }
 
+bool Fences::shoot(JPH::BodyID body,glm::vec3 direction) {
+    auto it=byBody_.find(body.GetIndexAndSequenceNumber());
+    if (it==byBody_.end()) return false;
+    auto& p=*it->second;
+    if (!p.knocked) {
+        p.knocked=true;
+        knocks_.push_back(p.rest);
+        const auto high=glm::dvec3(p.rest)+glm::dvec3(0,.35*p.spec.height,0);
+        const auto kick=direction*4.f+glm::vec3(0,.4f,0);
+        world_.bodies().AddImpulse(body,toJolt(kMass*kick),toJoltPos(high));
+    }
+    return true;
+}
+
+void Fences::ignite(glm::dvec3 at,float radius) {
+    const auto& bi=world_.bodies();
+    for (auto& [k,panels]:cells_) for (std::size_t i=0;i<panels.size();++i) {
+        auto& p=panels[i];
+        if (p.body.IsInvalid() || !gen::flammable(p.spec.style)) continue;
+        if (!p.knocked && glm::distance(glm::vec3(at),p.rest)>radius+2.f+p.spec.height) continue;
+        const auto centre=fromJoltPos(bi.GetCenterOfMassPosition(p.body));
+        auto local=toGlm(bi.GetRotation(p.body).Conjugated()*toJolt(glm::vec3(at-centre)));
+        const glm::vec3 half(length(p.spec)*.5f,p.spec.height*.5f+(p.spec.solid?.2f:0.f),p.spec.width*.5f);
+        if (glm::distance(local,glm::clamp(local,-half,half))>radius) continue;
+        if (std::any_of(burning_.begin(),burning_.end(),[&](const auto& b){return b.cell==p.cell && b.index==i;})) continue;
+        burning_.push_back({p.cell,i,p.local,centre,0.f,p.spec.solid?12.f:18.f});
+    }
+}
+
+void Fences::updateFire(float dt,fire::Scene& scene) {
+    std::erase_if(burning_,[&](Burning& b) {
+        b.age+=dt;
+        const auto it=cells_.find(key(b.cell));
+        const bool done=b.age>=b.duration;
+        if (it!=cells_.end() && b.index<it->second.size()) {
+            auto& p=it->second[b.index];
+            if (p.local==b.local && !p.body.IsInvalid()) {
+                if (done) {
+                    byBody_.erase(p.body.GetIndexAndSequenceNumber());
+                    world_.remove({p.body});
+                    p.body={};
+                    p.knocked=false;
+                } else if (p.knocked) b.at=fromJoltPos(world_.bodies().GetCenterOfMassPosition(p.body));
+            }
+        }
+        if (done) scene.burnFence(b.cell,b.local);
+        return done;
+    });
+}
+
+void Fences::fires(std::vector<fx::Source>& out) const {
+    for (auto& b:burning_) {
+        const float strength=std::min({1.f,.32f+b.age*.09f,(b.duration-b.age)*.6f});
+        out.push_back({b.at,{},.6f*strength,.93f*strength});
+    }
+}
+
 void Fences::blast(glm::vec3 at,float radius) {
     auto& bi=world_.bodies();
     for (auto& [k,panels]:cells_) for (auto& p:panels) {
-        if (p.knocked) continue;
+        if (p.knocked || p.body.IsInvalid() || p.spec.solid) continue;
         const auto d=p.rest-at;
         const auto distance=glm::length(d);
         if (distance>=radius) continue;
@@ -140,7 +215,7 @@ void Fences::update(glm::vec3 focus) {
     const JPH::BodyInterface& bi = world_.bodies();
     for (auto& [k, panels] : cells_)
         for (Panel& p : panels) {
-            if (p.knocked || glm::distance(glm::vec2(p.rest.x, p.rest.z), glm::vec2(focus.x, focus.z)) > kDrawRange)
+            if (p.knocked || p.body.IsInvalid() || p.spec.solid || glm::distance(glm::vec2(p.rest.x, p.rest.z), glm::vec2(focus.x, focus.z)) > kDrawRange)
                 continue;
             if (!bi.IsActive(p.body)) continue;
             const glm::vec3 at = toGlm(bi.GetCenterOfMassPosition(p.body));
@@ -174,7 +249,8 @@ void Fences::draws(glm::vec3 focus, std::vector<FenceDraw>& out, std::vector<Fen
 
 std::size_t Fences::count() const {
     std::size_t n = 0;
-    for (const auto& [k, panels] : cells_) n += panels.size();
+    for (const auto& [k, panels] : cells_) n += std::count_if(panels.begin(),panels.end(),
+        [](const auto& p){return !p.body.IsInvalid() && !p.spec.solid;});
     return n;
 }
 
