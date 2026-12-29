@@ -1,5 +1,6 @@
 #pragma once
 #include "gen/cell.hpp"
+#include "gen/driveway_surface.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/rural.hpp"
 #include "gen/works.hpp"
@@ -114,6 +115,30 @@ inline void planFarmWalk(Placement& p) {
     w.width=w.mouth=w.truck ? 2.6f : .91f;
 }
 
+// Continue the pavement down to the actual ground at both ends of each
+// clipped edge. Ignore the seams inside the ramp and at terrain cell borders.
+inline void driveWall(std::vector<Vertex>& out, const drape::Sample& a, const drape::Sample& b,
+                      const std::vector<glm::dvec2>& band, bool start, bool end) {
+    const auto on = [&](int i,int j) {
+        const auto axis = band[j]-band[i];
+        return std::abs(drape::cross(axis,a.point-band[i])) < 1.e-7 &&
+               std::abs(drape::cross(axis,b.point-band[i])) < 1.e-7;
+    };
+    if (!on(0,1) && !on(2,3) && !(start && on(3,0)) && !(end && on(1,2))) return;
+    const auto d = b.top.pos-a.top.pos;
+    const float length = glm::length(glm::vec2(d.x,d.z));
+    if (length < .0001f) return;
+    const auto normal = glm::vec3(-d.z,0,d.x)/length;
+    const auto corner = [&](const drape::Sample& v,float u,bool bottom) {
+        auto p = v.top.pos;
+        if (bottom) p.y = std::min(p.y,float(v.ground))-.08f;
+        return Vertex{p,normal,{u,p.y},{.54f,.52f,.49f},std::uint32_t(Material::Concrete),0};
+    };
+    const auto l = corner(a,0,false), r = corner(b,length,false);
+    const auto leftBase = corner(a,0,true), rightBase = corner(b,length,true);
+    out.insert(out.end(),{l,leftBase,rightBase,l,rightBase,r});
+}
+
 inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 centre,
                      const FrontWalk& w, std::uint64_t seed, int lod,
                      const terrain::Island& land, glm::dvec2 origin, float slab = 0.f,
@@ -129,42 +154,71 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
                       material == Material::Paving ? colors[seed % 4] :
                       farm ? glm::vec3(.78f,.61f,.41f) : glm::vec3(.62f,.62f,.59f);
     const int steps = lod == 0 ? 5 : 2;
-    const double lift = lod == 0 ? .032 : .095;
     const auto point = [&](int k, float side) {
         return centre + glm::dvec2(w.at(float(std::min(k,steps))/steps,side) +
                                    (k > steps ? w.front * w.verge : glm::vec2(0)));
     };
     for (int i = 0; i <= steps-int(farm); ++i) {
-        const auto band = [&](float left, float right, Material m, glm::vec3 c, double y) {
-            drape::polygon(out,surface,{point(i,left),point(i+1,left),point(i+1,right),point(i,right)},y,
-                [&](glm::dvec2 p,double h,glm::vec3 n) {
-                    const auto d = glm::vec2(p-centre);
-
-                    const float gap = w.gate.y+w.verge-glm::dot(d,w.front);
-                    if (!farm && gap<1.6f) {
-                        const auto end = origin+p+glm::dvec2(w.front*gap);
-                        const double kerb = town::roadHeight(land,end)+.15+(lod ? .25 : 0.);
-                        h = glm::mix(kerb+.012+y-lift,h,glm::clamp(double(gap)/1.6,0.,1.));
-                    }
-                    if (slab > 0.f) {
-                        const double t = glm::clamp(double(glm::dot(d,w.front)-w.start.y) / (w.gate.y-w.start.y),0.,1.);
-                        h = glm::mix(slab+y-lift,h,t);
-                    }
-                    return Vertex{{float(p.x),float(h),float(p.y)},n,{glm::dot(d,w.right()),glm::dot(d,w.front)},
-                                  c,std::uint32_t(m),0};
+        const auto band = [&](float left, float right, Material m, glm::vec3 c, double extra = 0.) {
+            const std::vector<glm::dvec2> strip{point(i,left),point(i+1,left),point(i+1,right),point(i,right)};
+            const auto paving = [&](glm::dvec2 p,double ground,glm::vec3 n) {
+                const auto d = glm::vec2(p-centre);
+                const float along = glm::dot(d,w.front);
+                const double h = walkHeight(w,land,origin+p,along,ground,slab,lod)+extra;
+                return Vertex{{float(p.x),float(h),float(p.y)},n,{glm::dot(d,w.right()),along},
+                              c,std::uint32_t(m),0};
+            };
+            const bool apron = w.truck && !farm && i >= steps-1;
+            if ((slab > 0 || apron) && m == material) {
+                drape::polygon(out,surface,strip,0.,paving,[&](const auto& a,const auto& b) {
+                    if (slab <= 0 && std::max(a.top.pos.y-a.ground,b.top.pos.y-b.ground) <= walkLift(lod)+.001) return;
+                    driveWall(out,a,b,strip,i==0,i==steps-int(farm));
                 });
+            } else drape::polygon(out,surface,strip,0.,paving);
         };
         if (tracks && i < steps) {
             // Two worn strips with turf between them, widening into a shared apron.
             const float inner = .44f/w.width;
-            for (float s : {-1.f,1.f}) band(s*inner,s*1.22f/w.width,material,tint,lift);
-        } else band(-1.f,1.f,material,tint,lift);
+            for (float s : {-1.f,1.f}) band(s*inner,s*1.22f/w.width,material,tint);
+        } else band(-1.f,1.f,material,tint);
         if (farm || lod || i == steps) continue;
         if (walk && seed % 3 != 0) {
-            for (float s : {-1.f,1.f}) band(s,s*1.12f,Material::Concrete,tint*.6f,lift);
+            for (float s : {-1.f,1.f}) band(s,s*1.12f,Material::Concrete,tint*.6f);
         } else if (w.truck && w.width > 3.f && material == Material::Concrete) {
-            for (float s : {-1.f,1.f}) band(.82f*s,.845f*s,Material::TrimPaint,{1.27f,.85f,.18f},lift+.012);
+            for (float s : {-1.f,1.f}) band(.82f*s,.845f*s,Material::TrimPaint,{1.27f,.85f,.18f},.012);
         }
+    }
+}
+
+inline void drawDrive(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 centre,
+                      const Placement& p, int lod, const terrain::Island& land, glm::dvec2 origin) {
+    drawWalk(out,surface,centre,p.drive,p.seed,lod,land,origin,driveSlab(p),p.driveSurface());
+}
+
+inline bool nearWalk(glm::dvec2 p) {
+    return glm::all(glm::lessThan(glm::abs(p-grid::kCellSize*.5),glm::dvec2(grid::kCellSize*.5+54.)));
+}
+
+// Only garage ramps can carry a vehicle substantially above the terrain.
+// A neighbouring plot may own a ramp that continues into this physics cell.
+inline void addGarageRamps(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell,
+                           const TerrainSurface& surface, const std::vector<Placement>& buildings) {
+    const auto origin = grid::cellOrigin(cell);
+    const auto ramps = [&](glm::dvec2 shift,const std::vector<Placement>& houses) {
+        for (const auto& p : houses) {
+            const auto c = shift+glm::dvec2(p.centre);
+            if (p.garage && nearWalk(c))
+                drawDrive(out,surface,c,p,0,plan.island(),origin);
+        }
+    };
+    ramps({},buildings);
+    for (int z=-1; z<=1; ++z) for (int x=-1; x<=1; ++x) {
+        if (!x && !z) continue;
+        const grid::CellCoord other{cell.x+x,cell.z+z};
+        const auto plots = plan.plotsAt(other);
+        if (std::any_of(plots.plots.begin(),plots.plots.end(),[&](const auto& ref) {
+            return nearWalk(ref.plot->centre-origin);
+        })) ramps(grid::cellOrigin(other)-origin,planCell(plan,other));
     }
 }
 
@@ -176,12 +230,9 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
         const grid::CellCoord other{cell.x+x,cell.z+z};
         const auto shift = grid::cellOrigin(other) - origin;
         const auto plots = plan.plotsAt(other);
-        const auto close = [&](glm::dvec2 p) {
-            return glm::all(glm::lessThan(glm::abs(p-grid::kCellSize*.5),glm::dvec2(grid::kCellSize*.5+54.)));
-        };
         const auto farms=farmsteadsIn(plan,other);
         for (const auto& farm : farms) {
-            if (!close(farm.site-origin)) continue;
+            if (!nearWalk(farm.site-origin)) continue;
             const auto pad=[&](glm::dvec2 front,glm::dvec2 from,float length,float width) {
                 FrontWalk w;
                 w.front=front;
@@ -201,7 +252,7 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
             return grid::cellAt(site.centre.x,site.centre.y)==other;
         });
         if (farms.empty() && !outpost && !islandHome && !lakeBorderCell(plan,other) && std::none_of(plots.plots.begin(),plots.plots.end(),[&](const auto& ref) {
-            return close(ref.plot->centre-origin);
+            return nearWalk(ref.plot->centre-origin);
         })) continue;
         for (const auto& p : planCell(plan,other)) {
             const auto c = shift + glm::dvec2(p.centre);
@@ -214,12 +265,11 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
                                       {.76f,1.10f,.86f}, std::uint32_t(Material::Ground),0};
                     });
             }
-            if (!close(c) || p.dealership()) continue;
+            if (!nearWalk(c) || p.dealership()) continue;
             drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f,
                      p.worksParking() ? Material::Asphalt : Material::Concrete);
             if (p.worksParking() && !lod) paintBays(out,surface,c,p);
-            if (p.drive.width>0) drawWalk(out,surface,c,p.drive,p.seed,lod,plan.island(),origin,
-                                          p.garage ? p.base+.025f : 0.f,p.driveSurface());
+            if (p.drive.width>0) drawDrive(out,surface,c,p,lod,plan.island(),origin);
         }
     }
 }

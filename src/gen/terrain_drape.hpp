@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <vector>
+#include <type_traits>
 
 namespace gen::drape {
 
@@ -28,8 +29,17 @@ inline std::vector<P2> clip(const std::vector<P2>& poly, P2 a, P2 b, double sign
 
                                                                                              
                                             
-template <typename F>
-void polygon(std::vector<Vertex>& out, const TerrainSurface& g, const std::vector<P2>& local, double lift, F&& vertexAt) {
+struct Sample {
+    P2 point;
+    double ground;
+    Vertex top;
+};
+
+// An optional edge visitor sees the clipped perimeter of each piece with the
+// unraised ground still available. Keep the same winding as the top triangles.
+template <typename F, typename Edge = std::nullptr_t>
+void polygon(std::vector<Vertex>& out, const TerrainSurface& g, const std::vector<P2>& local, double lift,
+             F&& vertexAt, Edge edge = nullptr) {
     if (g.quadOffsets.empty()) return;
     P2 pl(1e9), ph(-1e9);
     for (const P2 p : local) pl = glm::min(pl, p), ph = glm::max(ph, p);
@@ -54,14 +64,25 @@ void polygon(std::vector<Vertex>& out, const TerrainSurface& g, const std::vecto
                     const double y = w0 * t[0].pos.y + w1 * t[1].pos.y + w2 * t[2].pos.y + lift;
                     const glm::vec3 n = glm::normalize(float(w0) * t[0].normal +
                                                        float(w1) * t[1].normal + float(w2) * t[2].normal);
-                    return vertexAt(p, y, n);
+                    return Sample{p,y-lift,vertexAt(p,y,n)};
                 };
-                const Vertex v0 = vertex(piece[0]);
-                for (std::size_t p = 1; p + 1 < piece.size(); ++p) {
-                    const Vertex v1 = vertex(piece[p]), v2 = vertex(piece[p + 1]);
-                    if (flip) out.insert(out.end(), {v0, v2, v1});
-                    else out.insert(out.end(), {v0, v1, v2});
+                const auto visit = [&](const Sample& a, const Sample& b) {
+                    if constexpr (!std::is_same_v<Edge,std::nullptr_t>) {
+                        if (flip) edge(b,a);
+                        else edge(a,b);
+                    }
+                };
+                const auto first = vertex(piece[0]);
+                auto prev = vertex(piece[1]);
+                visit(first,prev);
+                for (std::size_t p = 2; p < piece.size(); ++p) {
+                    const auto next = vertex(piece[p]);
+                    if (flip) out.insert(out.end(), {first.top, next.top, prev.top});
+                    else out.insert(out.end(), {first.top, prev.top, next.top});
+                    visit(prev,next);
+                    prev = next;
                 }
+                visit(prev,first);
             }
         }
 }

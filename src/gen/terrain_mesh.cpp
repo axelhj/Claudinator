@@ -69,6 +69,40 @@ int cellTerrainQuads(const terrain::Island& island, grid::CellCoord cell, int lo
     return patchQuads(island,cell,lod,lod);
 }
 
+double TerrainProbe::height(glm::dvec2 world) {
+    const auto at = grid::cellAt(world.x,world.y);
+    if (!n || cell != at) {
+        cell = at;
+        n = cellTerrainQuads(island,cell,0);
+        i = -1;
+    }
+    const auto origin = grid::cellOrigin(cell);
+    const double step = grid::kCellSize / n;
+    const auto local = (world-origin)/step;
+    const int x = std::clamp(int(local.x),0,n-1), z = std::clamp(int(local.y),0,n-1);
+    if (i != x || j != z) {
+        i = x;
+        j = z;
+        const auto corner = [&](int u,int v) {
+            // GroundGrid keeps fine edge vertices on the common 8 m border.
+            const int stride = std::max(1,n / grid::kCellTiles);
+            const int dx = (v == 0 || v == n) ? u % stride : 0;
+            const int dz = (u == 0 || u == n) ? v % stride : 0;
+            const auto p = origin + glm::dvec2(u-dx,v-dz)*step;
+            const double h = island.ground(p);
+            if (!dx && !dz) return float(h);
+            const auto axis = dx ? glm::dvec2(1,0) : glm::dvec2(0,1);
+            return float(glm::mix(h,island.ground(p+axis*(stride*step)),double(dx+dz)/stride));
+        };
+        a = corner(i,j);
+        b = corner(i+1,j);
+        c = corner(i+1,j+1);
+        d = corner(i,j+1);
+    }
+    const double u = local.x-i, v = local.y-j;
+    return u+v <= 1. ? a+(b-a)*u+(d-a)*v : c+(d-c)*(1.-u)+(b-c)*(1.-v);
+}
+
 void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
                 int lod, const CityGround* city, TerrainSurface* surface) {
     const int groundLod = island.nearCut(cell) || (city && city->nearHighway()) ? 0 : lod;

@@ -1,6 +1,7 @@
 #include "gen/colliders.hpp"
 #include "gen/showroom.hpp"
 #include "gen/works.hpp"
+#include "gen/front_walk.hpp"
 
 #include "gen/square.hpp"
 #include "gen/trails.hpp"
@@ -147,12 +148,14 @@ std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord c
                                         const std::vector<Placement>& buildings) {
     std::vector<glm::vec3> triangles;
     std::vector<Vertex> v;
-    addTerrain(v, plan.island(), cell, 0);
+    TerrainSurface surface(v,terrainQuads(0),grid::kCellSize);
+    addTerrain(v, plan.island(), cell, 0, nullptr, &surface);
     addRoads(v, plan, cell, 0, false);
     addViaducts(v, plan, cell, 0);
     addMonument(v, plan, cell, 0);
     addSquares(v, plan, cell, 0);
     addRailway(v, plan, cell, 0, true);
+    addGarageRamps(v,plan,cell,surface,buildings);
     triangles.reserve(v.size());
     for (const Vertex& x : v) triangles.push_back(x.pos);
     for(const auto& b:buildings) if(b.services || b.dealership()) {

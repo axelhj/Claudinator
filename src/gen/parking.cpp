@@ -1,6 +1,8 @@
 #include "junction.hpp"
 #include "gen/parking.hpp"
 #include "gen/parking_pose.hpp"
+#include "gen/driveway_surface.hpp"
+#include "gen/terrain_mesh.hpp"
 #include "gen/road_stop.hpp"
 #include "gen/works.hpp"
 
@@ -172,13 +174,15 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
 void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell,
                  const std::vector<Placement>& buildings) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
-    const auto ground = [&](glm::dvec2 p) { return float(plan.island().ground(p)); };
+    TerrainProbe ground(plan.island());
     for (const Placement& b : buildings) {
         Rng r(rng::hash(plan.seed(), kSalt, cell.x, cell.z, std::int64_t(b.seed)));
         const auto park=[&](Model model,glm::dvec2 p,glm::dvec2 dir) {
             out.push_back(car(model,p,dir,0.f,origin,pickPaint(r,model)));
             seatParkedCar(out.back(),[&](double x,double z) {
-                return ground(p + dir*z + glm::dvec2(dir.y,-dir.x)*x);
+                const auto q = p + dir*z + glm::dvec2(dir.y,-dir.x)*x;
+                const float along = glm::dot(glm::vec2(q-origin-glm::dvec2(b.centre)),b.drive.front);
+                return walkHeight(b.drive,plan.island(),q,along,ground.height(q),driveSlab(b),0);
             });
         };
         if (b.dealership()) displayVehicles(out,b);

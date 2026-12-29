@@ -32,6 +32,19 @@ private:
     int border, width;
     std::vector<double> heights;
 };
+// Sparse samples for placements that need the near mesh before it is built.
+// Keep the last quad so adjacent tyre contacts can share its four samples.
+class TerrainProbe {
+public:
+    explicit TerrainProbe(const terrain::Island& land) : island(land) {}
+    double height(glm::dvec2 world);
+private:
+    const terrain::Island& island;
+    grid::CellCoord cell{};
+    int n = 0, i = -1, j = -1;
+    double a = 0, b = 0, c = 0, d = 0;
+};
+
 float skirtDepth(int lod);                                       
 
                                                                          
