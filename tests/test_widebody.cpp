@@ -1,5 +1,6 @@
 #include "gen/aircraft.hpp"
 #include "gen/airfield.hpp"
+#include "gen/terrain_mesh.hpp"
 #include "mesh_checks.hpp"
 #include "planes.hpp"
 #include "shared_plan.hpp"
@@ -133,4 +134,122 @@ TEST_CASE("widebody airport has a mixed flyable fleet and doors on both sides of
         CHECK(planes.flown()->craft()==gen::Craft::Heli);
         CHECK(planes.leave().has_value());
     }
+}
+
+TEST_CASE("widebody runways and taxiways have connected pavement and level grass infields") {
+    using namespace town::hub;
+    const auto& plan=plan42();
+    int hubs=0;
+    for (const auto& a:plan.airfields()) {
+        if (!a.widebodyAirport()) continue;
+        ++hubs;
+        CAPTURE(a.centre.x); CAPTURE(a.centre.y);
+        const auto paved=[&](double u,double v) {
+            const auto p=a.at(u,v);
+            CHECK(a.covers(p));
+            CHECK(plan.onRunway(p,.001));
+            CHECK(plan.island().ground(p)==doctest::Approx(a.height));
+            CHECK_FALSE(plan.farmland(p));
+            CHECK_FALSE(plan.nearRail(p,30.));
+        };
+        for (double v=-halfLength;v<=halfLength;v+=10.) {
+            for (double u:{crossU-29.,crossU,crossU+29.}) paved(u,v);
+            if (std::abs(v)<1500.) paved(taxiU,v);
+        }
+        for (double u=-2100.;u<=2100.;u+=12.) paved(u,taxiV);
+        for (double u:mainExits) for (double v=taxiV;v<=0.;v+=5.) paved(u,v);
+        for (double v:crossExits) for (double u=crossU;u<=taxiU;u+=5.) paved(u,v);
+        for (double u=265.;u<=910.;u+=5.) paved(u,102.);
+        for (double u:{525.,910.}) for (double v=0.;v<=206.;v+=5.) paved(u,v);
+
+        // Embedded terrain, not a second collision layer, carries the wheels.
+        for (glm::dvec2 q: {glm::dvec2(crossU,1250.),{taxiU,-760.},{780.,150.},{1230.,taxiV}}) {
+            const auto p=a.at(q.x,q.y);
+            const auto cell=grid::cellAt(p.x,p.y);
+            const auto origin=grid::cellOrigin(cell);
+            const auto solid=gen::cellColliders(plan,cell);
+            bool ground=false;
+            for (const auto& t:solid.triangles) {
+                if (glm::distance(p,origin+glm::dvec2(t.x,t.z))>10.) continue;
+                // The ordinary terrain skirt hangs below the playable surface at cell seams.
+                const bool edge=t.x==0 || t.z==0 || t.x==grid::kCellSize || t.z==grid::kCellSize;
+                if (edge && std::abs(t.y-a.height+3.)<.001) continue;
+                CHECK(t.y==doctest::Approx(a.height).epsilon(.0001));
+                ground=true;
+            }
+            CHECK(ground);
+            const auto blocked=[&](glm::vec3 local) {
+                const auto at=origin+glm::dvec2(local.x,local.z);
+                return a.paved(at,2.);
+            };
+            for (const auto& post:solid.posts) CHECK_FALSE(blocked(post.base));
+            for (const auto& tree:solid.trees) CHECK_FALSE(blocked(tree.base));
+            for (const auto& panel:solid.panels) CHECK_FALSE(blocked((panel.a+panel.b)*.5f));
+        }
+
+        for (const auto& road:plan.roads().roads) {
+            for (std::size_t k=1;k<road.pts.size();++k) {
+                const auto p=road.pts[k-1],q=road.pts[k];
+                if (town::segmentDistance(a.centre,p,q)>2300.) continue;
+                const int parts=std::max(1,int(std::ceil(glm::distance(p,q)/10.)));
+                for (int i=0;i<=parts;++i) {
+                    const auto point=glm::mix(p,q,double(i)/parts);
+                    if (glm::distance(point,a.gate())<35.) continue;
+                    CHECK_FALSE(a.paved(point,10.));
+                }
+            }
+        }
+        for (const auto q:{glm::dvec2(668.,230.),{628.,153.}}) {
+            const auto p=a.at(q.x,q.y);
+            const auto cell=grid::cellAt(p.x,p.y);
+            std::vector<gen::ColliderBox> boxes;
+            gen::airfieldBoxes(boxes,plan,cell);
+            CHECK(std::any_of(boxes.begin(),boxes.end(),[&](const auto& box) {
+                return glm::distance(grid::cellOrigin(cell)+glm::dvec2(box.centre.x,box.centre.z),p)<.01;
+            }));
+        }
+        int white=0,yellow=0,grass=0,farRunway=0,farGrass=0,farApron=0;
+        for (glm::dvec2 q:{glm::dvec2(crossU,1520.),{-575.,750.},{750.,175.}}) {
+            const auto p=a.at(q.x,q.y);
+            const auto cell=grid::cellAt(p.x,p.y);
+            std::vector<Vertex> mesh;
+            gen::addAirfields(mesh,plan,cell,0);
+            mesh_checks::checkValid(mesh,.99f);
+            for (const auto& v:mesh) {
+                if (v.material==std::uint32_t(Material::TrimPaint)) {
+                    white+=v.color.b>.8f;
+                    yellow+=v.color.g>.55f && v.color.b<.2f;
+                }
+                if (v.material!=std::uint32_t(Material::Crop)) continue;
+                const auto pos=grid::cellOrigin(cell)+glm::dvec2(v.pos.x,v.pos.z);
+                CHECK(a.covers(pos));
+                CHECK_FALSE(a.paved(pos));
+                ++grass;
+            }
+            // Distant runway UVs stay in the dedicated marking range,
+            // never the public-road range that adds stripes of old asphalt.
+            mesh.clear();
+            std::vector<Vertex> ground;
+            gen::TerrainSurface terrain(ground,gen::terrainQuads(2),grid::kCellSize);
+            gen::addTerrain(ground,plan.island(),cell,2,nullptr,&terrain);
+            gen::addAirfields(mesh,plan,cell,2,&terrain);
+            for (const auto& v:mesh) {
+                if (v.material==std::uint32_t(Material::Crop)) ++farGrass;
+                if (v.windowId!=gen::kAirfieldPavement) continue;
+                if (v.material==std::uint32_t(Material::Asphalt)) {
+                    CHECK(v.uv.x>=1169.f);
+                    CHECK(v.uv.x<=1431.f);
+                    farRunway+=v.uv.x>1300.f;
+                }
+                if (v.material==std::uint32_t(Material::Concrete) && v.uv.x>4400.f) ++farApron;
+            }
+        }
+        CHECK(farRunway>0);
+        CHECK(farGrass>0);
+        CHECK(farApron>0);
+        CHECK(white>100);
+        CHECK(yellow>100);
+        CHECK(grass>10);
+    }
+    CHECK(hubs>=1);
 }

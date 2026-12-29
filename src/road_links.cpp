@@ -266,10 +266,14 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
         const glm::dvec2 gate = a.gate(), behind = a.at(kGateU, a.apronTo() + 40.0);
         std::vector<Join> joins;
         const auto penalty = [&](glm::dvec2 p) {
-            for (const Airfield& field : airfields)
-                if (field.covers(p,32.) && (&field!=&a || field.local(p).y<a.apronFrom()+15. ||
-                    field.onCrossPad(field.local(p),32.)))
-                    return 120.0;
+            for (const Airfield& field : airfields) {
+                if (!field.covers(p,32.)) continue;
+                if (&field!=&a) return 120.;
+                const auto q=field.local(p);
+                // The cargo shed stands just behind the second apron.
+                if (q.y<a.apronFrom()+15. || field.onCrossPad(q,32.) ||
+                    (field.widebodyAirport() && hub::paved(q,45.))) return 120.;
+            }
             return 0.0;
         };
         for (std::size_t i = 0; i < net.roads.size(); ++i) {

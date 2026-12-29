@@ -168,7 +168,9 @@ TEST_CASE("airport wire surrounds the pad but leaves the access road clear") {
                 CHECK_FALSE((mid.y>a.apronTo() && std::abs(mid.x-town::kGateU)<9.));
             }
         }
-        const double perimeter=2*(a.length+112.+a.width+a.apronDepth()+32.)-18.;
+        const double span=a.widebodyAirport() ? 2.*(town::hub::halfLength+town::kPadEnd-4.) :
+                          a.width+a.apronDepth()+32.;
+        const double perimeter=2.*(a.length+112.+span)-18.;
         CHECK(length==doctest::Approx(site==0 ? 0. : perimeter).epsilon(.00001));
     }
 }

@@ -1,4 +1,5 @@
 #include "gen/airfield.hpp"
+#include "gen/hub_apron.hpp"
 #include "gen/airport_carts.hpp"
 #include "gen/sandwich.hpp"
 
@@ -24,26 +25,32 @@ Surface runwaySurface(const town::Airfield& airfield) {
                              : Surface{Material::Asphalt, {0.55f, 0.55f, 0.55f}};
 }
 
-glm::vec2 runwayUv(const town::Airfield& a, double u, double v) {
-    return a.military ? glm::vec2(float(u), float(v)) : glm::vec2(float(v + kJunctionUv), float(u));
+glm::vec2 pavementUv(const town::Airfield& a, double u, double v,town::hub::Rect area,Material m) {
+    if (a.widebodyAirport()) return hub_apron::uv(u,v,area,m);
+    return a.military || m!=Material::Asphalt ? glm::vec2(float(u), float(v)) : glm::vec2(float(v + kJunctionUv), float(u));
 }
 
 void drapedPavement(std::vector<Vertex>& out, const town::Airfield& a, glm::dvec2 origin,
                     const TerrainSurface& terrain, double lift) {
     const double half = a.length * .5, width = a.width * .5;
-    const auto pavement = [&](double u0, double u1, double v0, double v1, const Surface& surface, bool runway) {
+    const auto pavement = [&](double u0, double u1, double v0, double v1, const Surface& surface, bool) {
         const std::vector<glm::dvec2> footprint{
             a.at(u0, v0) - origin, a.at(u1, v0) - origin, a.at(u1, v1) - origin, a.at(u0, v1) - origin};
 
         drape::polygon(out, terrain, footprint, lift, [&](glm::dvec2 p, double y, glm::vec3 normal) {
             const auto uv = a.local(p + origin);
             return Vertex{{float(p.x), float(y), float(p.y)}, normal,
-                runway ? runwayUv(a, uv.x, uv.y) : glm::vec2(uv),
-                surface.tint, std::uint32_t(surface.material), kAirfieldPavement};
+                pavementUv(a,uv.x,uv.y,{u0,u1,v0,v1},surface.material),
+                surface.tint, std::uint32_t(surface.material), surface.material==Material::Crop ? hub_apron::grassId : kAirfieldPavement};
         });
     };
     pavement(-half, half, -width, width, runwaySurface(a), true);
     pavement(-a.apronHalf(), a.apronHalf(), a.apronFrom(), a.apronTo(), kApron, false);
+    if (a.widebodyAirport()) {
+        for (auto r : town::hub::runway) pavement(r.u0,r.u1,r.v0,r.v1,runwaySurface(a),true);
+        hub_apron::concrete(pavement);
+        hub_apron::pitches(pavement);
+    }
 }
 
 struct Ctx {
@@ -60,7 +67,6 @@ struct Ctx {
         const glm::dvec2 p = a.at(u, v) - origin;
         return {float(p.x), float(a.height + y), float(p.y)};
     }
-                                                                                               
     template <typename UV>
     void flat(double u0, double u1, double v0, double v1, float lift, const Surface& s, UV&& uvAt) const {
         // A centre-owned quad can straddle a cell that independently switched
@@ -79,7 +85,7 @@ struct Ctx {
             const auto uv = a.local(p + origin);
             return Vertex{{float(p.x), float(a.height + lift), float(p.y)}, {0, 1, 0},
                           uvAt(uv.x, uv.y), s.tint, std::uint32_t(s.material),
-                          s.material == Material::TrimPaint ? 0u : kAirfieldPavement};
+                          s.material==Material::TrimPaint ? 0u : s.material==Material::Crop ? hub_apron::grassId : kAirfieldPavement};
         };
         const Vertex first = vertex(poly[0]);
         for (std::size_t i = 1; i + 1 < poly.size(); ++i) {
@@ -95,19 +101,25 @@ struct Ctx {
     }
 };
 
-void runway(const Ctx& c, int lod) {
-    const town::Airfield& a = c.a;
-    const double half = a.length * 0.5, w = a.width * 0.5;
-    c.flat(-half, half, -w, w, kRunwayLift, runwaySurface(a),
-           [&](double u, double v) { return runwayUv(a, u, v); });
-    if (lod >= 2) return;
-    for (const double side : {-1.0, 1.0})
-        c.paint(-half, half, side * (w - 1.2) - 0.45, side * (w - 1.2) + 0.45);
+void runwayPaint(const Ctx& c, bool cross) {
+    const auto& a=c.a;
+    const double half=a.length*.5,w=a.width*.5;
+    const bool numbered=cross || a.widebodyAirport();
+    for (const double side : {-1.0, 1.0}) {
+        const double v=side*(w-1.2);
+        if (!numbered) c.paint(-half,half,v-.45,v+.45);
+        else {
+            const double junction=cross ? 0. : town::hub::crossU;
+            c.paint(-half,junction-31.,v-.45,v+.45);
+            c.paint(junction+31.,half,v-.45,v+.45);
+        }
+    }
     const double threshold = std::min(140.0, half * 0.42);
     for (double u = -half + threshold; u + 30.0 <= half - threshold; u += 50.0)
-        c.paint(u, u + 30.0, -0.45, 0.45);
-    const int bars = a.widebodyAirport() ? 8 : a.military ? 6 : 4;
+        if (!cross || std::abs(u+15.)>45.) c.paint(u,u+30.,-.45,.45);
+    const int bars = numbered ? 8 : a.military ? 6 : 4;
     for (const double e : {-1.0, 1.0}) {
+        if (numbered) hub_apron::numbers(c,e);
         const double u0 = e * (half - 6.0), u1 = e * (half - 36.0);
         for (int i = 0; i < bars; ++i)
             for (const double s : {-1.0, 1.0}) {
@@ -120,12 +132,33 @@ void runway(const Ctx& c, int lod) {
     }
 }
 
+void runway(const Ctx& c,int lod) {
+    const auto& a=c.a;
+    const auto pavement=[&](double u0,double u1,double v0,double v1,const Surface& s,bool strip) {
+        c.flat(u0,u1,v0,v1,strip ? kRunwayLift : kApronLift,s,[&](double u,double v) {
+            return pavementUv(a,u,v,{u0,u1,v0,v1},s.material);
+        });
+    };
+    pavement(-a.length*.5,a.length*.5,-a.width*.5,a.width*.5,runwaySurface(a),true);
+    if (lod<2) runwayPaint(c,false);
+    if (!a.widebodyAirport()) return;
+    for (auto r : town::hub::runway) pavement(r.u0,r.u1,r.v0,r.v1,runwaySurface(a),true);
+    hub_apron::concrete(pavement);
+    hub_apron::pitches(pavement);
+    if (lod>=2) return;
+    auto cross=a;
+    cross.centre=a.at(town::hub::crossU,0.);
+    cross.along=a.side, cross.side=a.along;
+    cross.length=2.*town::hub::halfLength, cross.width=2.*town::hub::halfWidth;
+    runwayPaint({cross,c.cell,c.origin,c.out},true);
+    hub_apron::taxiPaint(c);
+}
+
 void apron(const Ctx& c, const Hangar& h, int lod) {
     const town::Airfield& a = c.a;
     c.flat(-a.apronHalf(), a.apronHalf(), a.apronFrom(), a.apronTo(), kApronLift, kApron,
-           [](double u, double v) { return glm::vec2(float(u), float(v)); });
+           [&](double u,double v){return glm::vec2(float(u+(a.widebodyAirport()?4000.:0.)),float(v));});
     if (lod >= 2) return;
-                                                                             
     const auto helipad = [&](glm::dvec2 p, double half) {
         const double x = p.x, y = p.y;
         for (double side : {-1., 1.}) {
@@ -157,9 +190,6 @@ void apron(const Ctx& c, const Hangar& h, int lod) {
     }
     c.paint(h.u - 0.3, h.u + 0.3, 1., h.front, kYellowPaint);
 }
-
-                                                                             
-
 
 template<class Part>
 void terminal(const town::Airfield& a, int lod, Part emit) {
@@ -204,7 +234,6 @@ void buildings(MeshBuilder& m, const town::Airfield& a, const Hangar& h, int lod
         for (const float s : {-1.0f, 1.0f})
             for (const float z : {hf, hb}) m.box({hu + s * hw, eave * 0.5f, z}, {0.2f, eave * 0.5f, 0.2f});
     }
-                                                                                 
 }
 
 void tower(MeshBuilder& m,const town::Airfield& a,int lod) {
@@ -243,11 +272,10 @@ void airfieldFence(MeshBuilder& m,const town::Airfield& a,grid::CellCoord cell,i
                    std::vector<FencePanel>* panels) {
     if (lod>=2 || !(a.military || town::largeAirport(a))) return;
     const auto origin=grid::cellOrigin(cell);
-    const auto centre=a.local(origin+grid::kCellSize*.5);
-    const double end=a.length*.5+town::kPadEnd-4., front=-a.width*.5-town::kPadSide+4.;
+    const double end=a.length*.5+town::kPadEnd-4., front=a.padFront()+4.;
     const double back=a.apronTo()+town::kPadBack-4.;
     const double reach=grid::kCellSize*.71+12.;
-    if (std::abs(centre.x)>end+reach || centre.y<front-reach || centre.y>back+reach) return;
+    if (!a.covers(origin+grid::kCellSize*.5,reach)) return;
     FenceSpec wire;
     wire.style=FenceStyle::ChainLink;
     wire.height=a.military ? 3.2f : 2.85f;
@@ -269,9 +297,12 @@ void airfieldFence(MeshBuilder& m,const town::Airfield& a,grid::CellCoord cell,i
         }
     };
     constexpr double gate=9.;
-    run(a.at(-end,back),a.at(town::kGateU-gate,back));
-    run(a.at(town::kGateU+gate,back),a.at(end,back));
-    run(a.at(-end,front),a.at(end,front));
+    if (a.widebodyAirport()) hub_apron::fence(a,end,back,gate,run);
+    else {
+        run(a.at(-end,back),a.at(town::kGateU-gate,back));
+        run(a.at(town::kGateU+gate,back),a.at(end,back));
+        run(a.at(-end,front),a.at(end,front));
+    }
     for (double u : {-end,end}) run(a.at(u,front),a.at(u,back));
 }
 
@@ -280,8 +311,7 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
     const auto local = plan.showcaseAirfields(origin - 190.0, origin + grid::kCellSize + 190.0);
     const auto& airfields = plan.showcase() == town::Showcase::Airports ? local : plan.airfields();
     for (const town::Airfield& a : airfields) {
-        const double reach = a.length * 0.5 + town::kPadEnd + a.apronTo() + grid::kCellSize;
-        if (glm::length(origin + grid::kCellSize * 0.5 - a.centre) > reach) continue;
+        if (!a.covers(origin+grid::kCellSize*.5,grid::kCellSize*.71+12.)) continue;
         MeshBuilder fences(out);
         airfieldFence(fences,a,cell,lod);
         const Ctx c{a, cell, origin, out};
@@ -301,6 +331,9 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
                 m.surface=finish;
                 m.box(at,half);
             });
+        if (a.widebodyAirport()) hub_apron::freight(lod,[&](Surface s,glm::vec3 at,glm::vec3 half,bool) {
+            if (c.owns(at.x,at.z)) { m.surface=s; m.box(at,half); }
+        });
         const bool mirrored = a.along.x * a.side.y - a.along.y * a.side.x < 0.0;
         for (std::size_t i = first; i < out.size(); ++i) {
             const glm::vec3 q = out[i].pos, n = out[i].normal;
@@ -331,12 +364,15 @@ void airfieldBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::
         const Hangar h = hangarOf(a);
         const glm::dvec2 mid = a.at(h.u, (h.front + h.back) * 0.5);
         const glm::vec2 forward(a.side);
-                                                                                                  
         const auto add = [&](double u, double v, double y0, double y1, double hu, double hv) {
             const glm::dvec2 p = a.at(u, v) - origin;
             out.push_back({{float(p.x), float(a.height + (y0 + y1) * 0.5), float(p.y)}, {float(hu), float((y1 - y0) * 0.5), float(hv)}, forward});
         };
         if (a.length>=3000.) terminal(a,2,[&](Surface,glm::vec3 at,glm::vec3 half,bool solid) {
+            const auto p=a.at(at.x,at.z);
+            if (solid && grid::cellAt(p.x,p.y)==cell) add(at.x,at.z,at.y-half.y,at.y+half.y,half.x,half.z);
+        });
+        if (a.widebodyAirport()) hub_apron::freight(2,[&](Surface,glm::vec3 at,glm::vec3 half,bool solid) {
             const auto p=a.at(at.x,at.z);
             if (solid && grid::cellAt(p.x,p.y)==cell) add(at.x,at.z,at.y-half.y,at.y+half.y,half.x,half.z);
         });

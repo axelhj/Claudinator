@@ -163,3 +163,67 @@ void dirtFinish(vec2 world, vec3 tint, inout vec3 base, inout float roughness) {
         roughness = mix(.94,.24,wet);
     } else base *= .82+.36*patchiness;
 }
+
+// Widebody strips, taxiways and stands stay legible in the low-detail
+// terrain mesh too. Their UV origins are set by gen/hub_apron.hpp.
+// Integrate the paint across a pixel and give distant thin lines a
+// slight minimum width, so they do not blink out on a shallow approach.
+float hubStripe(float position, float width, float footprint) {
+    float h = max(.5 * width, min(1.5, .15 * footprint));
+    vec2 ends = clamp(position + vec2(-.5, .5) * footprint, -h, h);
+    return (ends.y - ends.x) / footprint;
+}
+
+void hubMarkings(vec2 uv, uint layer, inout vec3 base) {
+    if (layer == kCropMaterial) {
+        float rows = clamp(cos(uv.x * (PI / 19.)) * 3., -1., 1.);
+        base *= 1. + .17 * rows * (1. - smoothstep(7., 26., fwidth(uv.x)));
+        return;
+    }
+    if (uv.x < 1100.) return;
+    vec2 px = max(fwidth(uv), vec2(.001));
+    float white = 0., yellow = 0.;
+    if (layer == kAsphaltMaterial) {
+        bool secondary = uv.x > 1300.;
+        float x = abs(uv.x - (secondary ? 1400. : 1200.));
+        float approach = (secondary ? 1600. : 2200.) - abs(uv.y);
+        float junction = abs(uv.y + (secondary ? 0. : 670.));
+        if (junction > 31.) white = hubStripe(x - 28.8, .9, px.x);
+        if (approach >= 140.) {
+            float dash = hubStripe(mod(uv.y + 20., 50.) - 25., 30., px.y);
+            white = max(white, hubStripe(x, 1.15, px.x) * dash);
+        }
+        // Threshold piano keys merge into a white bar in the distance.
+        float keys = hubStripe(mod(x, 3.) - 1.5, 1.8, px.x);
+        keys = mix(keys, .6, smoothstep(1., 3., px.x));
+        if (x >= 3. && x <= 27.) white = max(white, keys * hubStripe(approach - 21., 30., px.y));
+        float aim = hubStripe(approach - 300., 30., px.y) * hubStripe(x - 9.6, 5.4, px.x);
+        white = max(white, aim);
+        float touch = hubStripe(mod(approach - 75., 150.) - 75., 22., px.y);
+        if (approach < 940. && abs(approach - 300.) > 40. && junction > 35.)
+            white = max(white, touch * hubStripe(x - 14., 2.4, px.x));
+        float rubber = (1. - smoothstep(300., 950., approach)) * smoothstep(60., 170., approach);
+        base *= 1. - .35 * rubber * (1. - smoothstep(.3, 2.4, abs(x - 4.5)));
+    } else if (uv.x < 1300.) {
+        yellow = hubStripe(uv.x - 1200., .44, px.x);
+    } else {
+        vec2 p = uv - vec2(4000., 0.);
+        if (p.x > 500.) {
+            float bay = abs(mod(p.x - 536., 92.) - 46.);
+            if (p.y > 136. && p.y < 195. && p.x > 536. && p.x < 904.)
+                white = hubStripe(bay - 36., .46, px.x);
+            if (p.y >= 102. && p.y < 187. && p.x > 536. && p.x < 904.)
+                yellow = hubStripe(bay, .4, px.x);
+            if (p.y < 102.) yellow = hubStripe(abs(p.x - 717.5) - 192.5, .4, px.x);
+            if (p.x < 910.) yellow = max(yellow, hubStripe(p.y - 102., .4, px.y));
+            base = mix(base, vec3(.65,.044,.023), hubStripe(p.y - 201.35, .7, px.y));
+        } else {
+            if (p.x > 267.) yellow = hubStripe(p.y - 102., .4, px.y);
+            if (p.x < -90. && p.y < 106.) yellow = hubStripe(abs(p.x + 187.5) - 42.5, .44, px.x);
+            if (p.y > 104. && p.y < 176. && p.x < -90.)
+                white = hubStripe(abs(abs(p.x + 187.5) - 42.5) - 36., .3, px.x);
+        }
+    }
+    base = mix(base, vec3(.98,.61,.025), clamp(yellow, 0., 1.));
+    base = mix(base, vec3(.85,.85,.82), clamp(white, 0., 1.));
+}

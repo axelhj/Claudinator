@@ -1,5 +1,7 @@
 const uint kAirfieldPavement = 0x4150524eu; // gen/airfield.hpp
 
+const uint kAirfieldGrass = 0x41505247u; // gen/hub_apron.hpp
+
 float surfaceRank(uint salt) {
     uvec2 pixel = uvec2(gl_FragCoord.xy);
     return float(foliageHash(pixel.x ^ foliageHash(pixel.y) ^ salt) >> 8) * (1.0 / 16777216.0);
@@ -20,7 +22,7 @@ void applyCoverage() {
     // Use their complementary pixel masks even on concrete aprons.
     bool tarmac = vWindowId == kAirfieldPavement && (vMaterial == kAsphaltMaterial || vMaterial == kConcreteLayer);
     bool pavement = !tarmac && (vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial);
-    bool ground = vMaterial == kGroundMaterial || tarmac;
+    bool ground = vMaterial == kGroundMaterial || tarmac || vWindowId == kAirfieldGrass;
     bool surface = ground || pavement;
     vec2 sampleAt = farCoveragePosition(vWorldPos.xz, surface);
     float opacity = farTileOpacity(sampleAt + uRenderOrigin, pavement);
@@ -44,7 +46,7 @@ void applyCoverage() {
     } else if (!ground && !pavement) fragmentAlpha *= uCellOpacity;
     // Field overlays have solid terrain underneath. Blend continuously
     // over the distant crop tint as it comes in over the same range in pbr.vert.
-    if (vMaterial == kCropMaterial)
+    if (vMaterial == kCropMaterial && vWindowId != kAirfieldGrass)
         fragmentAlpha *= 1. - smoothstep(600., 1750., distance(uCameraPos, vWorldPos));
     if (uFarMask.z != 0) {
         uint cover = nearCellCoverage(sampleAt);
