@@ -82,10 +82,12 @@ struct Sample {
     // grid can disappear, taking the per-vertex correction with it.
     double terrainTime = 0., terrainExpiry = std::numeric_limits<double>::infinity();
 
+    glm::vec3 source=kSunDir;
+
     void trackTerrain(double expiry) { terrainExpiry=std::min(terrainExpiry,expiry); }
 
     bool stale(int level, const Sample& next) const {
-        if (next.terrainTime >= terrainExpiry || next.terrainTime < terrainTime ||
+        if (glm::dot(source,next.source)<.999998f || next.terrainTime >= terrainExpiry || next.terrainTime < terrainTime ||
             time < 0 || next.time < time || next.time - time >= (level ? .125 : 1.0/30.0) ||
             origin != next.origin || lens != next.lens) return true;
         if (eye == next.eye && forward == next.forward) return false;

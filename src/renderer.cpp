@@ -173,7 +173,8 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     const auto visible = cull::frustum(viewProj, true);
     const glm::vec2 lens(float(width) / float(height), camera.fovY);
     const auto forward = camera.forward();
-    const shadow::Sample view{origin, localEye, forward, lens, seconds, b.now};
+    shadow::Sample view{origin, localEye, forward, lens, seconds, b.now};
+    view.source=b.light.key;
     unsigned refresh = 0;
     auto cascades = b.cachedCascades;
     for (int i=0; i<shadow::kCascades; ++i) {
@@ -181,7 +182,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         if (sample.time >= 0 && ((b.debugOff & Renderer::kNoShadows) ||
             (!sample.stale(i, view) && !b.vehicleCasters.moved(i,sample,cascades[i])))) continue;
         refresh |= 1u << i;
-        cascades[i] = shadow::fitCascade(localEye, forward, lens.y, lens.x, shadow::kSplits[i], shadow::kSplits[i+1]);
+        cascades[i] = shadow::fitCascade(localEye, forward, lens.y, lens.x, shadow::kSplits[i], shadow::kSplits[i+1], view.source);
         const glm::mat4 clipToVulkan{1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -.5f, 0, 0, 0, .5f, 1};
         cascades[i].viewProj = clipToVulkan * cascades[i].viewProj;
     }
@@ -210,8 +211,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                          forward = camera.forward(), lodTint, cloudSeconds](VkCommandBuffer commands, int phase,
                                                            const std::function<void()>& begin = [] {}) {
         const bool alpha = phase >= 0, backup = phase == kGroundBackup, glass = phase == Backend::kCabinGlassPhase;
-        const auto w = b.light.weather;
-        b.bindings->setDaylight({b.light.light, b.light.night, b.light.glow, b.light.clearSun, w.x, w.y, w.z, w.w, b.light.sunshine});
+        b.bindings->setDaylight(b.light.uniforms());
         vk::DrawUniforms uniforms{};
         uniforms.uSceneSize = b.size;
         uniforms.uInvViewProj = glm::inverse(viewProj);

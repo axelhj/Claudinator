@@ -6,6 +6,7 @@
 #include "building_stage.hpp"
 #include "game_loop.hpp"
 #include "air_shadow_stage.hpp"
+#include "sky_stage.hpp"
 
 namespace {
 bool run(Options opt) {
@@ -28,6 +29,7 @@ bool run(Options opt) {
     if (!window) return false;
     startUi(window);
     if (shadowRun) return vehicle_lab::shadowRun(window,opt.hillStage,TOWN_SHADER_DIR);
+    if (opt.garage && opt.view=="sky") return vehicle_lab::skyStudy(window,opt.hillStage,TOWN_SHADER_DIR);
     if (riders) return vehicle_lab::riders(window,opt.hillStage,TOWN_SHADER_DIR,opt.seed);
     if (opt.buildings) return building_lab::run(window,opt.hillStage,TOWN_SHADER_DIR,opt.seed);
     if (!opt.hillStage.empty()) return (opt.garage ? vehicle_lab::garage : opt.vehicles ? vehicle_lab::run : opt.transitions ? transition_lab::run : hill_lab::run)(window, opt.hillStage, TOWN_SHADER_DIR, opt.seed);

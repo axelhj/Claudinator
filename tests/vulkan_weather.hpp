@@ -1,6 +1,7 @@
 #pragma once
 
 #include "material_id.hpp"
+#include "daylight.hpp"
 
 namespace {
 
@@ -50,7 +51,9 @@ void main() {
     auto patch = [&](Material material, float snow, float rain, float lateral = 0.f,
                      bool vertical = false, bool moving = false) {
         bindings->reset();
-        bindings->setDaylight({1, 0, 0, 0, snow, rain, .8f, 0});
+        dayclock::Light light;
+        light.weather = {snow, rain, .8f, 0};
+        bindings->setDaylight(light.uniforms());
         vk::submitImmediate(context, [&](VkCommandBuffer commands) {
             target->record(commands, [&](VkCommandBuffer cmd, std::uint32_t) {
                 pipeline->bind(cmd, size);

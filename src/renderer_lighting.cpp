@@ -277,7 +277,7 @@ void Renderer::Backend::recordCoverage(VkCommandBuffer commands) {
 
 void Renderer::Backend::drawShadows(VkCommandBuffer commands,
     const std::array<shadow::Cascade, shadow::kCascades>& cascades, const shadow::Sample& view, unsigned refresh) {
-    const auto& [origin, localEye, forward, lens, time, terrainTime, terrainExpiry] = view;
+    const auto& [origin, localEye, forward, lens, time, terrainTime, terrainExpiry, source] = view;
     timestamp(commands, Renderer::kGpuShadows, false);
     const auto originCell = grid::cellAt(origin.x, origin.z);
     const glm::ivec2 nearMaskOrigin = coverageOrigin - glm::ivec2(originCell.x, originCell.z);
@@ -320,7 +320,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             uniforms.uFarMask = {nearMaskOrigin, 0};
             for (std::size_t level = 0; level < farOrigins.size(); ++level)
                 uniforms.uFarTileOrigins[level].value = farOrigins[level];
-            uniforms.uFacing = shadow::kSunDir;
+            uniforms.uFacing = source;
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(),
                                     0, 1, &shadowSet, 0, nullptr);
             bind(*shadowPipeline);

@@ -18,6 +18,19 @@ inline float mediterraneanSun(const Plan& plan,glm::dvec2 at) {
 inline dayclock::Light regionalLight(const Plan& plan,glm::dvec3 eye,double t) {
     auto light=dayclock::at(t);
     light.clearSun=mediterraneanSun(plan,{eye.x,eye.z})*(1.f-light.night);
+    if (light.night>0.f) {
+        const glm::dvec2 p(eye.x,eye.z);
+        double haze=0.;
+        for (const auto& m:plan.metro().metros())
+            haze=std::max(haze,1.-glm::smoothstep(.65*m.radius,m.radius+11500.,glm::distance(p,m.centre)));
+        for (const auto& town:plan.towns()) {
+            const double radius=town.city ? 8900. : 2950.;
+            const auto delta=p-town.centre;
+            if (glm::dot(delta,delta)<radius*radius)
+                haze=std::max(haze,(town.city ? 1. : .51)*(1.-glm::smoothstep(radius*.2,radius,glm::length(delta))));
+        }
+        light.skyglow=float(haze*(1.-glm::smoothstep(800.,4200.,eye.y)));
+    }
     return light;
 }
 

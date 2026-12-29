@@ -109,7 +109,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             if (stageRoots && phase == 2 && visibility > 0 && !plant.groups.empty() &&
                 gen::hasImpostor(plant.groups.front().model) &&
                 glm::distance(eye,glm::clamp(eye,bounds.min,bounds.max)) < std::min(2800.f,gen::kTreeCanopyEnd*vegetationScale)) {
-                uniforms.uFacing = shadow::kSunDir;
+                uniforms.uFacing = this->light.key;
                 std::uint32_t count = 0, regular = 0, bare = 0, grandBare = 0;
                 const bool winter = treeLook.season==gen::TreeSeason::Winter;
                 for (const auto& group : plant.groups) {

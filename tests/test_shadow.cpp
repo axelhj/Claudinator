@@ -55,17 +55,17 @@ TEST_CASE("cascade moves in whole texels as the camera moves") {
     CHECK(std::abs(d.y - std::round(d.y)) < 1e-2f);
 }
 
-TEST_CASE("the day clock: 7 min of day, 2 of night, faded at dusk and dawn, wrapping round") {
+TEST_CASE("the day clock: 12.5 min of day, 2.5 including night, faded at dusk and dawn, wrapping round") {
     using namespace dayclock;
-    CHECK(kDay == 420.0);
-    CHECK(kNight == 120.0);
-    for (const double t : {0.0, 100.0, 400.0, 419.0, kCycle * 3 + 200.0}) {
+    CHECK(kDay == 750.0);
+    CHECK(kNight == 150.0);
+    for (const double t : {0.0, 100.0, 400.0, 749.0, kCycle * 3 + 200.0}) {
         const Light l = at(t);
         CHECK(l.light == doctest::Approx(1.0f));
         CHECK(l.night == doctest::Approx(0.0f));
         CHECK(l.glow == doctest::Approx(0.0f));
     }
-    for (const double t : {kDay + kFade + 1.0, 500.0, kCycle - kFade - 1.0, -60.0}) {                                
+    for (const double t : {kDay + kFade + 1.0, 825.0, kCycle - kFade - 1.0, -60.0}) {
         const Light l = at(t);
         CHECK(l.light == doctest::Approx(kNightLight));
         CHECK(l.night == doctest::Approx(1.0f));
@@ -84,17 +84,42 @@ TEST_CASE("the day clock: 7 min of day, 2 of night, faded at dusk and dawn, wrap
 TEST_CASE("the clock runs at real time through dusk and dawn") {
     double clock=0;
     for (int cycle=0;cycle<3;++cycle) {
-        for (int s=0;s<540;++s) {
-            CHECK(dayclock::isNight(clock)==(s>=420));
+        for (int s=0;s<900;++s) {
+            CHECK(dayclock::isNight(clock)==(s>=750));
             clock=dayclock::advance(clock,1.);
         }
-        CHECK(clock==(cycle+1)*540.);
+        CHECK(clock==(cycle+1)*900.);
     }
-    CHECK(dayclock::advance(419.0, 6.0) == doctest::Approx(425.0));
-    CHECK(dayclock::advance(539.0, 6.0) == doctest::Approx(545.0));
-    CHECK(dayclock::isNight(480.0));
-    CHECK_FALSE(dayclock::isNight(dayclock::morning(480.0)));
-    CHECK(dayclock::morning(480.0) == dayclock::kCycle);
+    CHECK(dayclock::advance(749.0, 6.0) == doctest::Approx(755.0));
+    CHECK(dayclock::advance(899.0, 6.0) == doctest::Approx(905.0));
+    CHECK(dayclock::isNight(825.0));
+    CHECK_FALSE(dayclock::isNight(dayclock::morning(825.0)));
+    CHECK(dayclock::morning(825.0) == dayclock::kCycle);
+}
+
+TEST_CASE("celestial directions follow the clock, wraps and time skips") {
+    using namespace dayclock;
+    CHECK(kCycle==900.);
+    CHECK(at(375.).sun.y>.8f);
+    CHECK(at(825.).sun.y<-.8f);
+    CHECK(at(825.).moon.y>.79f);
+    CHECK(glm::dot(at(0.).sun,at(750.).sun)<-.79f);
+    CHECK(glm::distance(at(0.).sun,at(900.).sun)<1.e-5f);
+    CHECK(glm::distance(at(900.).moon,at(0.).moon)>.01f);
+    for (int i=-1;i<903;++i) {
+        const auto light=at(i);
+        CHECK(glm::length(light.key)==doctest::Approx(1.f));
+        CHECK(light.key.y>.1f);
+        CHECK(glm::length(light.sun)==doctest::Approx(1.f));
+        CHECK(glm::length(light.moon)==doctest::Approx(1.f));
+        CHECK(glm::distance(light.sun,at(i+.1).sun)<.005f);
+        CHECK(light.uniforms()[13]==light.key.y);
+    }
+    shadow::Sample a;
+    a.time=0.;
+    auto b=a;
+    b.source=at(750.).key;
+    CHECK(a.stale(1,b));
 }
 
 TEST_CASE("shadow cascades age independently and invalidate on motion or origin changes") {
@@ -264,7 +289,7 @@ TEST_CASE("weather: manual switches ease and shelter excludes nearby precipitati
 
 TEST_CASE("sunshine clears clouds without changing regional colour, winter cover or time of day") {
     using weather::Mode;
-    for (double t : {100., 480.}) {
+    for (double t : {100., 825.}) {
         weather::Current state;
         const auto frame = [&](Mode mode) {
             auto light = dayclock::at(t);

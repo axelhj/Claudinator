@@ -28,7 +28,7 @@ public:
     void reset() { nextDraw_ = 0; }
     void setParkBounds(const UploadBuffer* buffer);
     void setSkinJoints(const UploadBuffer* buffer);
-    using Daylight = std::array<float, 12>; // std140 block in daylight.glsl
+    using Daylight = std::array<float, 24>; // std140 block in daylight.glsl
     void setDaylight(const Daylight& values);
     void bind(VkCommandBuffer commands, const DrawUniforms& draw);
 

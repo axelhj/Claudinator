@@ -7,9 +7,9 @@ const float PI = 3.14159265;
 
                                                                                         
                             
-const vec3 kSunDir = normalize(vec3(0.45, 0.8, 0.3));
-const vec3 kSunColor = vec3(1.0, 0.95, 0.85);
-#define kSunIlluminance (7.0 * (1.0 - .78 * uWeather.z))
+#define kSunDir (uKeyLight.xyz)
+#define kSunColor mix(vec3(1.,.51,.25),vec3(1.,.95,.85),max(uDaylight.y,smoothstep(.04,.44,uSunDisk.y)))
+#define kSunIlluminance (7.0 * uKeyLight.w * smoothstep(0.,.1,abs(uSunDisk.y)) * (1.0 - .78 * uWeather.z))
 
                                                                           
 const float kTurbidity = 3.0;
@@ -39,7 +39,10 @@ vec3 perez(float cosTheta, float gamma, float cosGamma) {
                           
 vec3 skyRadiance(vec3 dir) {
     const float T = kTurbidity;
-    float thetaS = acos(kSunDir.y);
+    // Fade the directional lobe at the handoff between sun and moon.
+    float directional=smoothstep(0.,.16,abs(uSunDisk.y));
+    float altitude=mix(.115,kSunDir.y,directional);
+    float thetaS = acos(altitude);
     float chi = (4.0 / 9.0 - T / 120.0) * (PI - 2.0 * thetaS);
     float Yz = (4.0453 * T - 4.9710) * tan(chi) - 0.2155 * T + 2.4192;
     vec4 th = vec4(thetaS * thetaS * thetaS, thetaS * thetaS, thetaS, 1.0);
@@ -51,9 +54,9 @@ vec3 skyRadiance(vec3 dir) {
                dot(vec4(0.15346, -0.26756, 0.06670, 0.26688), th);
 
     float cosTheta = max(dir.y, 0.01);
-    float cosGamma = clamp(dot(dir, kSunDir), -1.0, 1.0);
+    float cosGamma = mix(dir.y*altitude,clamp(dot(dir,kSunDir),-1.,1.),directional);
     vec3 Yxy = vec3(Yz, xz, yz) * perez(cosTheta, acos(cosGamma), cosGamma) /
-               perez(1.0, thetaS, kSunDir.y);
+               perez(1.0, thetaS, altitude);
 
                                  
     float Y = Yxy.x * kSkyScale;

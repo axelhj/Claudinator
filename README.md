@@ -91,7 +91,7 @@ Breaking windows still scatter reflective shards.
 ## Seasons and traffic
 
 Press **O** to cycle summer, autumn, winter and spring. **P** cycles automatic
-weather, rain, snow and sunshine. **I** switches between day and night. In an overturned
+weather, rain, snow and sunshine. The 15-minute cycle includes 30 seconds of dusk, 90 seconds of night and 30 seconds of dawn. **I** skips to night or morning. In an overturned
 car, **I** first rights the car and leaves the clock alone.
 
 With automatic weather, rain can move through in any season. Winter keeps its

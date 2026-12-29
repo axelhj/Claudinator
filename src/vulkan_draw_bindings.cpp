@@ -1,4 +1,5 @@
 #include "vulkan_draw_bindings.hpp"
+#include "daylight.hpp"
 
 #include "vulkan_buffer.hpp"
 #include "vulkan_context.hpp"
@@ -51,7 +52,7 @@ void DrawBindings::initialize(const Context& context, std::uint32_t maxDraws,
     maxDraws_ = maxDraws;
 
     daylight_ = UploadBuffer::create(context, sizeof(Daylight), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
-    setDaylight({1.0f, 0.0f, 0.0f, 0.0f});
+    setDaylight(dayclock::Light{}.uniforms());
     emptyStorage_ = UploadBuffer::create(context, 16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     constexpr std::array<std::byte, 16> empty{};
     emptyStorage_->write(empty);

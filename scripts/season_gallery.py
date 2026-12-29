@@ -22,7 +22,7 @@ scenes = [
         view("summer", "lake-cottage", "Summer"),
         view("falls", "lake-cottage", "Autumn", "autumn"),
         view("spring", "lake-cottage", "April rain", "spring", "rain"),
-        view("night", "lake-cottage", "Winter night", "winter", "clear", 462),
+        view("night", "lake-cottage", "Winter night", "winter", "clear", 825),
     ], caption="Look for the flower boxes, the timber porch and the lit windows after dusk."),
     dict(label="Lakeshore", title="A path to the lake", frames=[
         view("lake", "lake-cottage-high", "Autumn", "autumn"),

@@ -4,6 +4,12 @@ layout(BUFFER_SET std140, binding = 7) uniform Daylight {
     vec4 uDaylight;
     vec4 uWeather; // snow cover, rainfall, overcast, snowfall
     float uSunshine;
+    float uHourAngle;
+    float uSkyGlow;
+    float uDayPad;
+    vec4 uKeyLight;
+    vec4 uSunDisk;
+    vec4 uMoonDisk;
 };
 
                                                                                              

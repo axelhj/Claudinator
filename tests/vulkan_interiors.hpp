@@ -1,4 +1,5 @@
 #pragma once
+#include "daylight.hpp"
 
 namespace {
 void checkWindowInteriors(const vk::Context& context, const ShaderLoader& load) {
@@ -17,7 +18,7 @@ void checkWindowInteriors(const vk::Context& context, const ShaderLoader& load) 
 layout(location = 0) in vec2 vNdc;
 layout(location = 0) out vec4 oColor;
 #include "sign.glsl"
-const uint kFenceMaterial = 13u;
+const uint kFenceMaterial = 13u, kCarGlassMaterial = 29u;
 uint vMaterial = kGlassMaterial, vWindowId = (kGlassShop << 28) | 1u;
 const vec3 vColor = vec3(1);
 vec2 vUv;
@@ -58,7 +59,9 @@ void main() {
     const auto render = [&](glm::vec3 view, unsigned flags, float uvScale = 1.0f, float glow = 0.0f,
                             VkExtent2D viewport = {}, int layer = 0) {
         bindings->reset();
-        bindings->setDaylight({1, glow, glow, 0});
+        dayclock::Light light;
+        light.night = light.glow = glow;
+        bindings->setDaylight(light.uniforms());
         vk::submitImmediate(context, [&](VkCommandBuffer commands) {
             target->record(commands, [&](VkCommandBuffer cmd, std::uint32_t) {
                 pipeline->bind(cmd, viewport.width ? viewport : size);
