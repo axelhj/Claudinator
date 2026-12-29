@@ -1,4 +1,5 @@
 #include "gen/craters.hpp"
+#include "tree_fire.hpp"
 #include "gen/showroom.hpp"
 #include "gen/works.hpp"
 #include "gen/front_walk.hpp"
@@ -136,7 +137,7 @@ std::vector<fire::Trunk> treeTrunks(const Instances& plants) {
     for (const auto& g:plants.groups) {
         float r=0,h=0;
         if (!hasImpostor(g.model) || !plantPost(g.model,r,h)) continue;
-        const float crown=.52f*crownRadius(g.model),top=1.f/matureScale(g.model,1.f);
+        const float crown=fire::kDenseCrownFraction*crownRadius(g.model),top=1.f/matureScale(g.model,1.f);
         for (auto i=g.first;i<g.first+g.count;++i) {
             const auto& t=plants.data[i];
             roots.push_back({t.pos,r*t.scale,h*t.scale,crown*t.scale,top*t.scale});

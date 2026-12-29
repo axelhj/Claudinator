@@ -8,6 +8,92 @@ namespace {
 using C=gen::Craft;
 constexpr float tick=phys::World::kStep;
 
+TEST_CASE("flamethrower lights the outer foliage of each tree model and leaves heat spread unchanged") {
+    for (int i=0;i<gen::kFirstBush;++i) {
+        CAPTURE(i);
+        const auto model=gen::Model(i);
+        gen::Instances plants;
+        plants.groups={{model,0,1}};
+        plants.data={{{2,0,40},0,{1,1,1},1.f}};
+        const auto trees=gen::treeTrunks(plants);
+        REQUIRE(trees.size()==1);
+        const grid::CellCoord cell{1,0};
+        const auto root=fire::Tree{cell,trees.front()}.at();
+        glm::vec3 leaf{};
+        const auto radius=[](glm::vec3 v){return std::hypot(v.x,v.z);};
+        for (const auto& v:gen::plantMesh(model,0))
+            if (v.material==std::uint32_t(Material::Leaves) && radius(v.pos)>radius(leaf)) leaf=v.pos;
+        REQUIRE(radius(leaf)>trees[0].crown+.8f);
+        const auto target=root+glm::dvec3(leaf);
+        const auto tangent=glm::normalize(glm::dvec3(leaf.z,0,-leaf.x));
+        const auto from=target-tangent*14.;
+        fire::Scene forest;
+        forest.load(cell,trees);
+        forest.heat(target,.8);
+        CHECK(forest.embers().empty());
+        forest.flame(from,target+tangent);
+        REQUIRE(forest.embers().size()==1);
+        // Existing exterior fires can already have filled the ordinary budget.
+        std::vector<fx::Source> sources(26);
+        fx::Particles particles;
+        forest.update(.3,from,particles,sources);
+        REQUIRE(sources.size()==27);
+        CHECK(sources.back().fire>1.f);
+        CHECK(glm::distance(sources.back().at,target)<.1);
+        particles.update(sources,{},.06f);
+        CHECK(std::any_of(particles.all().begin(),particles.all().end(),[&](const auto& p){
+            return p.kind==fx::Kind::Fire && glm::distance(p.pos,target)<.8;
+        }));
+        forest.flame(from,target+tangent);
+        REQUIRE(forest.embers().size()==1);
+        CHECK(forest.embers().front().start==0.);
+        sources.clear();
+        forest.update(fire::kSnagAge,from,particles,sources);
+        REQUIRE(forest.changes(cell));
+        CHECK(forest.changes(cell)->trees.size()==1);
+    }
+}
+
+TEST_CASE("flamethrower widening catches a distant trunk across a seam but stops at a wall") {
+    const grid::CellCoord cell{1,0};
+    const fire::Trunk near{{-8,0,1.5f},.3f,6.f,1.f,12.f};
+    const fire::Trunk far{{3,0,1.5f},.3f,6.f,1.f,12.f};
+    fire::Scene forest;
+    forest.load(cell,{near,far});
+    forest.flame({244,1.4,0},{258,1.4,0});
+    CHECK(forest.embers().empty());
+    forest.flame({244,1.4,0},{262,1.4,0});
+    REQUIRE(forest.embers().size()==1);
+    CHECK(forest.embers().front().tree.trunk.base==far.base);
+    fire::Scene upward;
+    upward.load(cell,{far});
+    upward.flame({259,1.4,3.3},{259,17.,3.3});
+    REQUIRE(upward.embers().size()==1);
+}
+
+TEST_CASE("flamethrower contact at a solid stem lights the bark on the shooter side") {
+    gen::CellColliders col;
+    col.cell={1,0};
+    const fire::Trunk stem{{4,0,6},.72f,7.f,3.f,21.f};
+    col.posts.push_back({stem.base,stem.radius,stem.tip()+.2f});
+    phys::World world;
+    world.addStatic(col);
+    const glm::vec3 from(248,1.4,6);
+    JPH::BodyID id;
+    glm::vec3 point;
+    REQUIRE(world.castRay(from,{1,0,0},18.f,id,point));
+    fire::Scene forest;
+    forest.load(col.cell,{stem});
+    forest.flame(from,point);
+    REQUIRE(forest.embers().size()==1);
+    std::vector<fx::Source> sources;
+    fx::Particles particles;
+    forest.update(.5,from,particles,sources);
+    CHECK(std::any_of(sources.begin(),sources.end(),[&](const auto& s){
+        return s.fire>1.f && glm::distance(s.at,glm::dvec3(point))<.04;
+    }));
+}
+
 TEST_CASE("tree collision posts reach the crown tips of the generated trees") {
     const auto& plan=plan42();
     int count=0;
