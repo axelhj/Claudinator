@@ -107,6 +107,7 @@ bool Play::openInterior(glm::vec2 input) {
 }
 
 bool Play::toggleInterior() {
+    if (cars_.driving()) return false; // E must still dismount in a lobby.
     if (useLadder()) return true;
     // Walking across a studio threshold opens its lobby. E at the lift
     // remains the shortcut to the roof, even with the lobby already open.
@@ -115,6 +116,21 @@ bool Play::toggleInterior() {
     if (!insideBuilding()) return false;
     auto& in=*interior_;
     if (!onFoot() || boarding() || atLift() || in.jump) return true;
+    // A bike left on the lobby floor can still be mounted with E. Keep
+    // parked traffic outside the wall out of the interaction.
+    if (in.floor==0) {
+        std::vector<phys::Vehicle*> parked;
+        cars_.vehicles(parked);
+        const auto& bounds=in.plan.floors.front().bounds;
+        for (const auto* v:parked) {
+            if (!gen::isBike(v->spec().model)) continue;
+            const auto pos=in.plan.local(v->precisePosition());
+            const glm::vec2 p(pos.x,pos.z);
+            if (p!=glm::clamp(p,bounds.min,bounds.max)) continue;
+            if (glm::distance(player_->feet(),v->position())<Cars::kReach+v->spec().half.z)
+                return false;
+        }
+    }
     in.jump=WindowJump::nearby(in.plan,*player_,world_);
     return true;
 }
