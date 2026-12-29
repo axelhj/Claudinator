@@ -104,6 +104,10 @@ clouds. Winter ground snow and the day/night cycle stay in place.
 Use `--view lake-cottage` for the porch and `--view lake-cottage-high` for
 the shoreline on seed 42. Press **F** near slow traffic to take a car or bike.
 Look for the Saetta V8 in coastal traffic and upscale driveways.
+Both Saetta trims turn more tightly near 90 km/h. At speed, a stability
+assist catches excess yaw on paved roads. Pull the handbrake to let the
+rear slide, then release and straighten the wheel to regain grip. To spin
+a donut, use full throttle and hard steering from rest or about 20 km/h.
 On a bike, open the throttle on a straight paved road for a clutch-assisted
 launch. Steer into a developing skid to help the rear tyre regain grip.
 Listen for a brief ignition cut and a drop in pitch on each upshift.
@@ -122,15 +126,18 @@ At a military airfield, fly the fighter or the attack helicopter. Hold the
 or **X** for powered missiles. Press **C** in the attack helicopter for an
 incendiary missile, or in the fighter to drop a heavy unguided bomb.
 Bombs inherit your velocity and fall under gravity. The fireball expands
-to a 20 m radius. Any building within 10 m of the impact is demolished,
-measured to its nearest wall. Buildings farther out can catch fire up to
-20 m away. Trees are uprooted within 10 m, stripped of their crowns out
+to a 20 m radius. Within 10 m of the impact, small buildings start to
+collapse and steel frames lose cladding on the struck floor. Buildings
+farther out can catch fire up to 20 m away. Trees are uprooted within
+10 m, stripped of their crowns out
 to 15 m and ignited out to 25 m. Use `--view fire-bomb` and
 `--view fire-bomb-after` for the same strike at two times. Both aircraft have
 unlimited ammunition and share a cooldown between missile and payload
 releases. The cockpit sight follows the nose. Allow for the cannon rounds
 dropping and slowing over distance.
 
+In first person, move the mouse up to 180° either way to look behind
+you in a car or aircraft. The view recentres after a pause.
 In the chase view of any plane or helicopter, move the mouse to look
 around. The view holds that angle relative to the aircraft for 15 seconds
 after the last mouse movement, then eases back behind it.
@@ -165,13 +172,18 @@ about 1.5 seconds and turn into the airflow. Pulling during the tumble
 queues deployment. Without a pull, you stay in freefall. The wing takes
 about a second to inflate, or half a second at high airspeed.
 
-Use **Left/Right** to turn, **Up** to dive and **Down** to flare for a
-slower landing. You always lose altitude. Pressing **F** once the wing
-starts opening cuts it away for the rest of that jump. A gentle water
-landing leads straight into swimming. A hard impact can kill you.
+After the tumble, **Left/Right** steer gently in freefall. Hold **Up**
+to tuck into a faster dive or **Down** to spread out and slow the fall.
+After inflation, tap **Up** for forward trim. Hold it for a steep dive
+that can reach 250 km/h downwind. **Down** flares the wing. Allow room to
+recover. In the dive test the pilot lost about 290 m reaching top speed
+and another 84 m slowing to 8.5 m/s down. The HUD shows the descent rate
+and height, with total speed in the top corner. The canopy always descends.
+Pressing **F** once it starts opening cuts it away for the rest of that jump.
+A gentle water landing leads straight into swimming. A hard impact can kill you.
 
 For repeatable views use `--view pilot --play --act parachute` or replace
-`parachute` with `freefall`. Use `--view beach --play --act swim` to see the crawl.
+`parachute` with `freefall`, `tuck` or `chute-dive`. Use `--view beach --play --act swim` to see the crawl.
 
 ### Aircraft controls
 
@@ -242,6 +254,7 @@ on the runway. Use `battle-transport`, `battle-cover` and `battle-losses`
 to inspect passengers, defences and casualties on seed 42. The views
 `battle-ladder` and `battle-dugout` show the hatch and room at the same site.
 
+The widening flamethrower jet can light bark or the outer leaves.
 Fire can jump between trees. In summer, watch for embers creeping along
 the ground after the trunks have burnt. Sweep the flamethrower along a wall
 or aim upstairs to ignite more rooms. Burning rooms light up windows,
@@ -255,6 +268,15 @@ For repeatable captures use seed 42 with `--view fire-before`, `fire-room`,
 `fire-rooms`, `fire-vent`, `fire-collapse`, `fire-shell` or `fire-rubble`. Compare `fire-room`
 and `fire-rooms` to see a second hit upstairs. See `fire-glass` at impact and `fire-bank` after the fire.
 Use `fire-steel` for industrial damage and `fire-crater` for a hillside strike.
+
+Missiles and heavy cannon hits tear away individual sections of tower walls.
+Repeated explosive hits on a floor can ignite the two adjacent storeys.
+Ordinary tower fires stay on one floor. Sustained heat can strip roughly
+half the glass and concrete around a burning floor, leaving the steel frame.
+Compare `--view fire-highrise` with `fire-highrise-after` on seed 42 for two
+strikes on floor 25 of a 35-storey tower. Compare `fire-napalm` with
+`fire-inside` for the four-second delay before a house fire moves inside.
+
 Use `fire-char` for a house
 that burnt out, `fire-office` for a local floor fire, and `fire-grove` or
 `fire-snag` for a woodland fire. Use `--view attack-heli --play --act watch`
@@ -268,6 +290,8 @@ café bike through five. The red sport variants and supersport have six.
 All shift automatically.
 
 The bars, fork and front mudguard follow the front wheel in every camera.
+The suspension settles after small road edges at speed. Larger drops,
+deliberate slides and one-wheel riding still change tyre contact.
 At walking speed the bars turn a long way with little lean. Banking builds
 from about 17 km/h and reaches its full range by 30 km/h. Tap **A** or **D**
 for up to 150 ms to make a small correction. Hold to build up to about 1 g
@@ -320,6 +344,12 @@ leaf and needle geometry within 7 m. Flying up to 100 m above ground keeps
 3D trees in a 50–100 m radius depending on frame time. Try `--view canopy-50m`
 and `--view woods` to compare heights. For pavement across terrain detail
 levels, use `--view runway-approach` or `--view distant-airport`.
+
+Most rural lanes now wind between the same villages on narrow asphalt.
+About half of very remote single-property approaches stay dirt. Use
+`--showcase dirt --view dirt-clay` or `dirt-ruts` to inspect the worn wheel
+paths. On seed 42, `--view crosstown` shows a four-ramp diamond linking a
+cross-city road with an interregional highway.
 
 For the new airport layouts use `--view hub-crossing` or `--view hub-apron`.
 On seed 42 try `hill-pass` or `upland-pass` for roads cut into the hillsides.

@@ -25,3 +25,20 @@ Run `ctest --preset release-benchmark` separately without competing tests or
 builds to measure plan construction. Correctness tests have no plan wall-clock
 budget. Measure rendering separately with street benchmarks and flyovers in
 Release, including live traffic, pedestrians, detailed buildings and trees.
+
+## Vehicle surfaces and aircraft shadows
+
+- Run `ctest -R '^(vehicle_surfaces|cabins|shadow)$' --output-on-failure`
+  from the configured build directory. The surface audit checks moving
+  and parked meshes, steering angles and driver sightlines. It reports
+  visible near-parallel faces within 1.5 mm that overlap by at least 40 mm².
+  A report includes the model, variant, eye, triangle IDs, materials and
+  coordinates. Visibility uses a ray to the overlap centre. Treat matches
+  as candidates for inspection. The check cannot diagnose shader flicker.
+- Use `town --garage-stage captures` to inspect the cockpit, rearward and
+  exterior views. Look for `dash-0`, `rear-5`, `truck-back`, `flight-deck`
+  and `overhead` in the output directory.
+- Run `town --garage-stage shadows --view shadow-run` with Vulkan. The
+  camera stays fixed as a widebody taxis and lifts off. Each live frame
+  must match the same pose rendered after a shadow cache reset. A failure
+  names the frame. Compare `live-N.png` with `refresh-N.png` in that directory.
