@@ -6,6 +6,37 @@
 
 namespace gen {
 
+inline bool wreckedLevel(const InteriorPlan& p,int level) {
+    const auto& f=p.floors[level];
+    return std::any_of(p.breaches.begin(),p.breaches.end(),[&](const auto& b){
+        return b.bottom==f.base && b.top==f.top;
+    });
+}
+
+// A slab may be emitted from the room underneath it, or from the
+// exposed room itself in preview mode. Finish its two faces independently.
+inline void finishSlab(const InteriorPlan& p,int level,std::vector<Vertex>& mesh,
+                       std::size_t first,const Surface* finish) {
+    const auto exposed=[&](int i) {
+        return i>=0 && i<int(p.floors.size()) &&
+               (wreckedLevel(p,i) || fire::slabGone(p.breaches,p.floors[i].top));
+    };
+    const bool above=finish && exposed(level),below=exposed(level-1);
+    for (auto k=first;k<mesh.size();++k) {
+        auto& v=mesh[k];
+        const bool burned=v.normal.y>.5f ? above : v.normal.y<-.5f ? below : above || below;
+        if (burned) {
+            // Use the same exterior lighting as the streamed lining.
+            v.windowId=0;
+            blast::finishDeck(v);
+        } else if (finish && v.normal.y>.5f) {
+            v.material=std::uint32_t(finish->material);
+            v.color=finish->tint;
+            v.uv={v.pos.x,-v.pos.z};
+        }
+    }
+}
+
 inline std::vector<Footprint> slabOpenings(const InteriorPlan& p,int floor) {
     std::vector<Footprint> holes;
     if (floor <= 0 || floor >= int(p.floors.size()) + int(p.roofParapet > 0)) return holes;

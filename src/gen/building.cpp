@@ -86,14 +86,13 @@ void wallWithOpenings(MeshBuilder& m, const Wall& w, float height,
 
 void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const Surface& wall,
               int lod, const Footprint* opening) {
-    const glm::vec2 c = f.centre(), h = f.size() * 0.5f;
     const Surface roof{Material::Concrete, {0.6f, 0.6f, 0.58f}};
     if (lod >= 2) {                     
         m.surface = wall;
         for (const Wall& w : footprintWalls(f.min, f.max, y)) m.face(w.frame, {{0, 0}, {w.width, parapet}});
-        m.surface = roof;
-        m.quad({c.x, y + parapet, c.y}, {0, 0, h.y}, {h.x, 0, 0});
-        return;
+        // The coarse terrace still surrounds the next tower tier. A
+        // solid cap here would extend into the exposed room above it.
+        y += parapet;
     }
     m.surface = roof;
     const auto deck = [&](float x0, float z0, float x1, float z1) {
@@ -107,6 +106,7 @@ void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const 
         deck(opening->min.x,f.min.y,opening->max.x,opening->min.y);
         deck(opening->min.x,opening->max.y,opening->max.x,f.max.y);
     } else deck(f.min.x,f.min.y,f.max.x,f.max.y);
+    if (lod>=2) return;
     m.surface = wall;
     ring(m, f, y, y + parapet, 0.3f, 0.0f);
     m.surface = {Material::Concrete, {0.85f, 0.85f, 0.82f}};           

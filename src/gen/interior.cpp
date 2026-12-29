@@ -112,7 +112,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         // The foundation cap is at y=0. Keep the floor finish a few
         // millimetres above it without moving collision or door thresholds.
         if (draw) {
-            const glm::vec3 finish(0,hi.y==0.f ? .003f : 0.f,0);
+            const glm::vec3 finish(0,hi.y==0.f ? blast::capLift*.5f : 0.f,0);
             m.box(centre+finish, half+finish);
         }
         if (!solid) return;
@@ -141,18 +141,10 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             }
             pieces = std::move(next);
         }
-        for (const auto& a : pieces) {
-            const std::size_t start = m.size();
+        const auto start=m.size();
+        for (const auto& a : pieces)
             block({a.min.x, low, a.min.y}, {a.max.x, high, a.max.y}, slab);
-            if (!finish) continue;
-            for (std::size_t j = start; j < m.size(); ++j) {
-                Vertex& v = out.mesh[j];
-                if (v.normal.y < 0.5f) continue;
-                v.material = std::uint32_t(finish->material);
-                v.color = finish->tint;
-                v.uv = {v.pos.x, -v.pos.z};                                                   
-            }
-        }
+        finishSlab(p,floorIndex,out.mesh,start,finish);
     };
     constexpr Surface guard{Material::TrimPaint, {.24f, .29f, .33f}};
     if (p.hall) {
@@ -189,9 +181,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     bool below=false;
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
         const auto& f = p.floors[i];
-        const bool wrecked=std::any_of(p.breaches.begin(),p.breaches.end(),[&](const auto& b) {
-            return b.bottom==f.base && b.top==f.top;
-        });
+        const bool wrecked=wreckedLevel(p,int(i));
         const bool exposed=wrecked || fire::slabGone(p.breaches,f.top) || std::any_of(p.broken.begin(),p.broken.end(),[&](const auto& pane) {
             return pane.floor==int(i);
         });
@@ -202,7 +192,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         const bool furnished = !wrecked && (exposed || std::abs(int(i)-detail)<=1);
         const float x0 = f.bounds.min.x + .05f, x1 = f.bounds.max.x - .05f;
         const float z0 = f.bounds.min.y + .05f, z1 = f.bounds.max.y - .05f;
-        const float y0 = i == 0 ? p.door.y : f.base, y1 = f.top - .16f;
+        const float y0 = i == 0 ? p.door.y : f.base, y1 = f.top - blast::slabDepth;
         const Footprint area{{x0, z0}, {x1, z1}};
 
         const auto sameBounds = [&](std::size_t j) {
@@ -266,6 +256,9 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             for (std::size_t k = 0; k < layout.trees.size(); ++k)
                 lobbyTree(m, layout.trees[k], rng::hash(p.seed, k, 0xD12));
         }
+        // Seen through another breach, the opposite wall is the same
+        // scorched lining as in the streamed shell, without indoor lights.
+        if (wrecked) m.windowId=0;
         const auto walls = footprintWalls(f.bounds.min, f.bounds.max, f.base);
         for (int face = 0; face < 4; ++face) {
             const Wall& side = walls[std::size_t(face)];
@@ -280,7 +273,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 intactWall(p,side,(y0+y1)*.5f,a,b,[&](float start,float end) {
                     const auto lo = side.frame.at(start, bottom - f.base, -inset);
                     const auto hi = side.frame.at(end, top - f.base, -kInteriorWallDepth);
-                    block(glm::min(lo, hi), glm::max(lo, hi), wall, collision, !collision);
+                    block(glm::min(lo, hi), glm::max(lo, hi), wrecked ? blast::charred : wall, collision, !collision);
                 });
             };
             const float edge = std::min(f.facade.corner, side.width * .25f);
@@ -371,7 +364,10 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 } else trim(0,side.width);
             }
         }
-        if (wrecked) continue;
+        if (wrecked) {
+            m.windowId=kIndoorSurface;
+            continue;
+        }
         if (i == 0) {
             const float a = p.door.x - p.aperture.x;
             constexpr Surface door{Material::TrimPaint, {.24f, .16f, .11f}};

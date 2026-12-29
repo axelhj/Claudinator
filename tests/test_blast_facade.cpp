@@ -1,5 +1,6 @@
 #include "gen/blast_facade.hpp"
 #include "gen/cell.hpp"
+#include "gen/foundation.hpp"
 #include "gen/ruins.hpp"
 #include "gen/showroom.hpp"
 #include "interior_draw.hpp"
@@ -324,4 +325,73 @@ TEST_CASE("a steel strike generated in a streamed cell uses the building origin,
         }
     }
     FAIL("No ordinary multi-storey office");
+}
+
+TEST_CASE("damaged tower decks keep the same exposed finish through streaming and room selection") {
+    auto p=placement(Type::HighRise);
+    p.lot={{-16,-15},{16,15}};
+    p.seed=43;
+    p.footprint=gen::footprintOf(p.model());
+    auto room=gen::interiorPlan(p,{});
+    REQUIRE(room);
+    REQUIRE(room->floors.size()>9);
+    auto strike=[&](int i) {
+        const auto& f=room->floors[i];
+        return fire::Breach{{f.bounds.centre().x,f.base+1.6f,f.bounds.max.y},f.base,f.top,4.f};
+    };
+    auto s=damage(p,strike(0));
+    for (int i:{7,8}) s.breaches.push_back(strike(i));
+    room->breaches=s.breaches;
+    const auto tag=0x56000000u|unsigned(p.seed);
+    const auto check=[&](const std::vector<Vertex>& mesh,unsigned id) {
+        for (int level:{0,7,8}) {
+            const auto& f=room->floors[level];
+            const float floor=level ? f.base : std::max(.006f,room->door.y);
+            int above=0,below=0,back=0;
+            for (const auto& v:mesh) {
+                if (v.windowId!=id) continue;
+                if (v.normal.z>.99f && std::abs(v.pos.z-f.bounds.min.y)<.3f &&
+                    v.pos.y>=f.base && v.pos.y<f.top-.1f && v.color==gen::blast::charred.tint) ++back;
+                const bool up=v.normal.y>.99f && std::abs(v.pos.y-floor)<.001f;
+                const bool down=v.normal.y<-.99f && std::abs(v.pos.y-f.top+.16f)<.001f;
+                if (!up && !down) continue;
+                if (up) ++above;
+                else ++below;
+                REQUIRE(v.material==unsigned(Material::Concrete));
+                REQUIRE(v.color==(up ? gen::blast::scorchedDeck : gen::blast::charred).tint);
+                REQUIRE(glm::distance(v.uv,glm::vec2(v.pos.x,-v.normal.y*v.pos.z))<.001f);
+            }
+            CHECK(above>0);
+            CHECK(below>0);
+            CHECK(back>0);
+        }
+    };
+    for (const int lod:{0,1,2}) {
+        std::vector<Vertex> mesh;
+        MeshBuilder m(mesh);
+        gen::foundation(m,p,p.model(),lod,false,-.7f);
+        gen::blastFacade(m,0,p,s,lod);
+        check(mesh,tag);
+        for (const auto& v:mesh) if (v.windowId==tag && v.normal.y>.99f) CHECK(v.pos.y>.005f);
+    }
+    for (const int detail:{-1,8}) {
+        const auto shell=gen::interiorShell(*room,detail);
+        check(shell.mesh,0u);
+        // The unstruck top of the shared slab retains its indoor finish.
+        if (detail>=0) CHECK(std::any_of(shell.mesh.begin(),shell.mesh.end(),[&](const auto& v){
+            return v.windowId==gen::kIndoorSurface && v.normal.y>.99f &&
+                   std::abs(v.pos.y-room->floors[9].base)<.001f;
+        }));
+    }
+}
+
+TEST_CASE("a coarse setback terrace cannot seal the storey above it") {
+    const gen::Footprint base{{-15,-16},{15,16}},tier=base.inset(3.f);
+    for (int lod:{0,1,2}) {
+        std::vector<Vertex> mesh;
+        MeshBuilder m(mesh);
+        gen::flatRoof(m,base,8.f,.9f,gen::blast::charred,lod,&tier);
+        CHECK_FALSE(blocked(mesh,{0,8.5f,0},{0,1,0}));
+        CHECK(blocked(mesh,{13.5f,8.5f,0},{0,1,0}));
+    }
 }

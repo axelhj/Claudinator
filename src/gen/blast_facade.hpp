@@ -63,7 +63,11 @@ public:
             const auto a=mesh[i].pos,c=mesh[i+1].pos,d=mesh[i+2].pos;
             const auto lo=glm::min(a,glm::min(c,d)),hi=glm::max(a,glm::max(c,d));
             const auto gap=glm::clamp(b.hit,lo,hi)-b.hit;
-            if (hi.y<=b.bottom || lo.y>=b.top || gap.x*gap.x+gap.z*gap.z>=r2) {
+            // The deck has its own collapse cut. A wall strike must not
+            // eat through the raised ground finish or the ceiling below.
+            const bool deck=mesh[i].material==unsigned(Material::Concrete) &&
+                            (mesh[i].windowId>>24u)==0x56u && std::abs(mesh[i].normal.y)>.99f;
+            if (deck || hi.y<=b.bottom || lo.y>=b.top || gap.x*gap.x+gap.z*gap.z>=r2) {
                 if (dst!=i) std::copy_n(mesh.begin()+i,3,mesh.begin()+dst);
                 dst+=3;
                 continue;
@@ -95,7 +99,6 @@ public:
     }
 };
 
-inline constexpr Surface charred{Material::Concrete,{.116f,.099f,.082f}};
 inline constexpr Surface steel{Material::Aluminum,{.18f,.155f,.137f}};
 inline constexpr Surface raw{Material::Aluminum,{.48f,.42f,.34f}};
 
@@ -114,6 +117,7 @@ inline void lining(MeshBuilder& m,Footprint box,float base,float top,const fire:
     m.surface=charred;
     for (const auto& [f,w]:footprintWalls(box.min,box.max,base))
         m.block(f,{{0,0},{w,top-base}},-.027f,0,kBack);
+    const auto first=m.size();
     const auto face=[&](Footprint bounds,float y,float sign) {
         const auto at=bounds.centre(),half=bounds.size()*.5f;
         if (half.x>.005f && half.y>.005f)
@@ -122,16 +126,18 @@ inline void lining(MeshBuilder& m,Footprint box,float base,float top,const fire:
     const auto deck=[&](bool gone,float y,float sign) {
         if (!gone || !plan) return face(box,y,sign);
         // Where a tower steps in, keep the terrace outside the upper floor.
-        const auto gap=plan->floors[plan->floorAt(y)].bounds.inset(rim);
+        const auto gap=plan->floors[plan->floorAt(sign>0.f ? top : base)].bounds.inset(rim);
         const auto a=glm::clamp(gap.min,box.min,box.max),b=glm::clamp(gap.max,box.min,box.max);
         face({box.min,{a.x,box.max.y}},y,sign);
         face({{b.x,box.min.y},box.max},y,sign);
         face({{a.x,box.min.y},{b.x,a.y}},y,sign);
         face({{a.x,b.y},{b.x,box.max.y}},y,sign);
     };
-    deck(ceilingGone,top,1);
-    m.surface.tint*=1.53f;
-    deck(floorGone,base,-1);
+    // Keep both faces clear of the foundation cap and adjacent storeys.
+    deck(ceilingGone,top-slabDepth,1);
+    const float ground=plan ? std::max(capLift,plan->door.y) : capLift;
+    deck(floorGone,base==0.f ? ground : base,-1);
+    for (auto k=first;k<m.size();++k) finishDeck(m.vertices()[k]);
     m.windowId=0;
 }
 

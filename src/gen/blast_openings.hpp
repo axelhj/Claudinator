@@ -9,6 +9,17 @@ namespace gen::blast {
 
 // The steel edge beam carries the remaining facade and a narrow rim.
 inline constexpr float rim=.82f;
+inline constexpr float slabDepth=.16f, capLift=.006f;
+inline constexpr Surface charred{Material::Concrete,{.116f,.099f,.082f}};
+inline constexpr Surface scorchedDeck{Material::Concrete,{.24f,.212f,.181f}};
+
+// Local coordinates keep the concrete grain fixed when the streamed
+// quad is replaced by a detailed slab split around the stairs.
+inline void finishDeck(Vertex& v) {
+    v.material=std::uint32_t(Material::Concrete);
+    v.color=v.normal.y>.5f ? scorchedDeck.tint : charred.tint;
+    if (std::abs(v.normal.y)>.5f) v.uv={v.pos.x,-v.normal.y*v.pos.z};
+}
 
 struct Opening {
     Frame frame;
