@@ -229,6 +229,30 @@ static void residentialDetails(MeshBuilder& m,const BuildingParams& p,int lod,st
     }
 }
 
+// Ground-floor glass goes through the alpha pass only in the detailed
+// mesh, where the wall has real openings. Keep the facade's exact window
+// metadata for shading whenever a different building is being previewed.
+static void streetGlass(std::vector<Vertex>& v,std::size_t first,const BuildingParams& p) {
+    float top;
+    switch (p.type) {
+        case BuildingType::Office:
+        case BuildingType::Loft: top=p.office.facade.groundHeight; break;
+        case BuildingType::Victorian: top=.5f+p.victorian.facade.groundHeight; break;
+        case BuildingType::Civic: top=p.civic.plinth+p.civic.facade.groundHeight; break;
+        case BuildingType::Barn: top=p.barn.eave; break;
+        case BuildingType::Shed: top=p.shed.eave; break;
+        case BuildingType::Villa: top=p.villa.facade.groundHeight; break;
+        case BuildingType::Warehouse: top=p.warehouse.annexFacade.groundHeight; break;
+        case BuildingType::Flex: top=p.flex.office.groundHeight; break;
+        default: return; // Towers already tag their lobby panes.
+    }
+    for (auto i=first;i+2<v.size();i+=3) {
+        if (v[i].material!=unsigned(Material::Glass) || !v[i].windowId) continue;
+        if (std::max({v[i].pos.y,v[i+1].pos.y,v[i+2].pos.y})>top+.001f) continue;
+        for (auto k=i;k<i+3;++k) v[k].material=unsigned(Material::CarGlass);
+    }
+}
+
 void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod) {
     const auto first=m.vertices().size();
     switch (p.type) {
@@ -243,6 +267,7 @@ void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod) {
         case BuildingType::Flex: generateFlex(m, p.flex, lod); break;
         default: generateOffice(m, p.office, lod); break;
     }
+    if (!lod) streetGlass(m.vertices(),first,p);
     residentialDetails(m,p,lod,first);
     const auto seed=[&]() {
         switch (p.type) {

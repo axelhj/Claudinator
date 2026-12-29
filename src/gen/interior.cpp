@@ -1,5 +1,6 @@
 #include "gen/interior.hpp"
 #include "gen/interior_core.hpp"
+#include "gen/outbuilding_preview.hpp"
 #include "gen/lobby_tree.hpp"
 #include "gen/workplace.hpp"
 
@@ -99,6 +100,10 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     const glm::dvec2 begin = grid::cellOrigin(out.collision.cell);
     MeshBuilder m(out.mesh);
     m.windowId = kIndoorSurface;
+    if (p.use==InteriorUse::Barn || p.use==InteriorUse::Shed) {
+        storageRoom(m,p);
+        return out;
+    }
     const auto block = [&](glm::vec3 lo, glm::vec3 hi, Surface surface, bool solid = true, bool draw = true) {
         if (glm::any(glm::lessThanEqual(hi - lo, glm::vec3(.01f)))) return;
         const glm::vec3 centre = (lo + hi) * .5f, half = (hi - lo) * .5f;
@@ -273,7 +278,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             const auto part = [&](float a, float b, float bottom, float top, bool collision) {
                 if (b <= a || top <= bottom) return;
                 // Keep the decorative lining behind the recessed lobby panes.
-                const float inset = !collision && !i && p.use == InteriorUse::Tower ? .18f : .05f;
+                const float inset = !collision && !i ? .18f : .05f;
                 const auto lo = side.frame.at(a, bottom - f.base, -inset);
                 const auto hi = side.frame.at(b, top - f.base, -kInteriorWallDepth);
                 block(glm::min(lo, hi), glm::max(lo, hi), wall, collision, !collision);
@@ -309,7 +314,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 const Rect opening = paneRect(f,edge,bays,face,bay);
                 // The walkable door occupies one pane. Keep its sidelights and
                 // transom clear in the render mesh, leaving the collision opening above intact.
-                const bool solidDoor = door && !(p.use == InteriorUse::Tower && f.facade.doorSpec.kind == WindowKind::Storefront);
+                const bool solidDoor = door && f.facade.doorSpec.kind != WindowKind::Storefront;
                 const float lo = solidDoor ? p.door.x - side.frame.origin.x - p.aperture.x : opening.min.x;
                 const float hi = solidDoor ? lo + 2.0f * p.aperture.x : opening.max.x;
                 const float bottom = door ? y0 : f.base + opening.min.y;

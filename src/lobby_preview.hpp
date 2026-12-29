@@ -17,7 +17,7 @@ inline float visibility(float distance, float height, float reach) {
 }
 
 // Only one preview mesh is resident. Close the glass before replacing it,
-// even if streaming delivers the next tower right beside the camera.
+// even if streaming delivers the next building right beside the camera.
 inline float advance(float current, float target, float seconds) {
     const float dt = std::clamp(seconds, 0.f, .05f);
     return current + std::clamp(target - current, -dt / .32f, dt / .5f);

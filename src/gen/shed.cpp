@@ -75,7 +75,12 @@ void generateShed(MeshBuilder& m, const ShedParams& p, int lod) {
         return;
     }
     m.surface = p.wall;
-    m.box({c.x, p.eave * 0.5f, c.y}, {h.x, p.eave * 0.5f, h.y}, kNoBottom);
+    const int sideIndex=(p.front+1)%4;
+    const Wall side=footprintWalls(p.box.min,p.box.max,0)[sideIndex];
+    const Rect pane{{side.width*.5f-.27f,1.18f},{side.width*.5f+.27f,1.62f}};
+    constexpr unsigned face[]={kFront,kRight,kBack,kLeft};
+    m.box({c.x, p.eave * 0.5f, c.y}, {h.x, p.eave * 0.5f, h.y}, lod ? kNoBottom : kNoBottom & ~face[sideIndex]);
+    if (!lod) m.insetFrame(side.frame,{{0,0},{side.width,p.eave}},pane,.055f);
     m.surface = p.roof;
     if (lod == 0) m.roofTrim = Surface{Material::TrimPaint, {0.93f, 0.92f, 0.88f}};
     m.gableRoof(p.box.min, p.box.max, p.eave, p.rise * (ridgeX ? h.y : h.x), ridgeX, 0.2f, &p.wall);
@@ -92,10 +97,15 @@ void generateShed(MeshBuilder& m, const ShedParams& p, int lod) {
     m.surface = {Material::TrimPaint, {0.93f, 0.92f, 0.88f}};
     for (const Wall& s : footprintWalls(p.box.min, p.box.max, 0.0f))
         m.block(s.frame, {{0.0f, 0.0f}, {0.1f, p.eave}}, 0.0f, 0.03f);
-    const Wall side = footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t((p.front + 1) % 4)];
-    m.block(side.frame, {{side.width * 0.5f - 0.35f, 1.1f}, {side.width * 0.5f + 0.35f, 1.7f}}, 0.0f, 0.03f);
+    for (auto r:{Rect{pane.min-glm::vec2(.08f,.08f),{pane.max.x+.08f,pane.min.y}},
+                 Rect{{pane.min.x-.08f,pane.max.y},pane.max+.08f}})
+        m.block(side.frame,r,0.f,.03f);
+    for (auto x:{pane.min.x-.08f,pane.max.x})
+        m.block(side.frame,{{x,pane.min.y},{x+.08f,pane.max.y}},0.f,.03f);
     m.surface = {Material::Glass};
-    m.face(side.frame, {{side.width * 0.5f - 0.27f, 1.18f}, {side.width * 0.5f + 0.27f, 1.62f}}, 0.035f);
+    m.windowId=windowId(p.seed,Glass::Home);
+    m.face(side.frame,pane,-.025f);
+    m.windowId=0;
 }
 
 }                  

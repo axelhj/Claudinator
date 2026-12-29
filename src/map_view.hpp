@@ -3,6 +3,7 @@
 #include "hud.hpp"
 #include "battle_site.hpp"
 #include "map_tiles.hpp"
+#include "map_fuel.hpp"
 #include "map_places.hpp"
 #include "map_legend.hpp"
 #include "missions/director.hpp"
@@ -32,7 +33,6 @@ public:
             highwayBounds_.push_back(bounds);
         }
     }
-
     std::optional<glm::dvec2> takeTeleport() { return std::exchange(teleport_, std::nullopt); }
     bool open() const { return open_; }
     bool captureReady() const {
@@ -40,7 +40,7 @@ public:
         const ImVec2 size = ImGui::GetIO().DisplaySize;
         const glm::dvec2 half = glm::dvec2(size.x, size.y) * (.5 * mpp_);
         return tiles_.ready() && (std::max(half.x, half.y) > kMapStreetHalf ||
-               (glm::all(glm::greaterThanEqual(centre_ - half, localRoads_.lo)) &&
+               (fuel_.ready() && glm::all(glm::greaterThanEqual(centre_ - half, localRoads_.lo)) &&
                 glm::all(glm::lessThanEqual(centre_ + half, localRoads_.hi))));
     }
 
@@ -195,6 +195,8 @@ public:
         const auto visible = [&](ImVec2 p) {
             return p.x >= 0 && p.y >= 0 && p.x <= size.x && p.y <= size.y;
         };
+        for (auto at:fuel_.visible(plan_,centre_,viewHalf))
+            if (visible(screen(at))) mapkey::fuel(dl,screen(at));
         for (const auto& harbour : harbours) {
             const auto p = screen(harbour.gate());
             if (!visible(p)) continue;
@@ -299,6 +301,8 @@ public:
             }
         }
 
+        for (auto at:fuel_.visible(plan_,player,glm::dvec2(range)))
+            if (glm::distance(at,player)<=range*(1.-2./r)) mapkey::fuel(dl,screen(at));
         const auto mark = [&](glm::dvec2 at, ImU32 colour) {
             if (glm::distance(at, player) <= range * (1.0 - 7.0 / r))
                 mapkey::landmark(dl, screen(at), colour);
@@ -326,11 +330,11 @@ public:
 
 private:
     MapTiles tiles_;
+    town::MapFuel fuel_;
     const town::Plan& plan_;
     std::size_t nextFront_=0;
     const double worldHalf_;
     const glm::dvec2 planHalf_;
-
     std::optional<glm::dvec2> pin_;
     bool pinClick_ = false;
     static constexpr float kPinDragThreshold = 4.0f;

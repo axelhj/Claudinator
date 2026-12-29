@@ -1,0 +1,204 @@
+#include "gen/interior.hpp"
+#include "gen/forecourt.hpp"
+#include "gen/stop_clearance.hpp"
+#include "interior_draw.hpp"
+#include "map_fuel.hpp"
+#include "play.hpp"
+#include "shared_plan.hpp"
+#include "vertex_pack.hpp"
+
+#include <doctest.h>
+#include <chrono>
+#include <set>
+#include <thread>
+
+using gen::BuildingType;
+
+TEST_CASE("every glazed building type previews its furnished ground floor and preserves room IDs") {
+    for (auto type:{BuildingType::Office,BuildingType::Loft,BuildingType::Civic,BuildingType::Villa,
+                    BuildingType::Victorian,BuildingType::Flex,BuildingType::Warehouse,BuildingType::HighRise}) {
+        CAPTURE(int(type));
+        gen::Placement b;
+        b.type=type;
+        b.lot={{-18,-18},{18,18}};
+        b.forward={.6f,.8f};
+        b.centre={67,120};
+        b.base=85.f;
+        b.seed=43;
+        // A distribution shed without an office only has steel loading doors.
+        if (type==BuildingType::Warehouse)
+            while (b.seed<90 && b.model().warehouse.annex.size().x<=0.f) ++b.seed;
+        const auto model=b.model();
+        b.footprint=gen::footprintOf(model);
+        REQUIRE(gen::hasInterior(b));
+        const glm::dvec3 origin{1000000,40,-1600000};
+        const auto p=gen::interiorPlan(b,{origin.x,origin.z});
+        REQUIRE(p);
+        const auto& ground=p->floors.front();
+        CHECK_FALSE(gen::interiorShell(*p,-1).mesh.empty());
+        const bool tower=type==BuildingType::HighRise;
+        vk::DrawUniforms u{};
+        interiorOpenings(u,*p,origin,{},-1,.61f);
+        CHECK(u.uOpeningCount==0);
+        CHECK(u.uLobbyWindow.x==(tower ? float(b.seed&0xffffffu) : -1.f));
+        CHECK(u.uLobbyWindow.y==.61f);
+        const glm::vec2 f(u.uLobbyWindow.z,u.uLobbyWindow.w);
+        CHECK(f==b.forward);
+        std::set<unsigned> ids[2];
+        for (auto lod:{0,1}) {
+            std::vector<Vertex> v;
+            MeshBuilder m(v);
+            gen::generateBuilding(m,model,lod);
+            bool bad=false;
+            int panes=0;
+            for (const auto& a:v) {
+                if (lod && a.material==unsigned(Material::Glass)) ids[1].insert(a.windowId);
+                if (a.material!=unsigned(Material::CarGlass)) continue;
+                ++panes;
+                ids[0].insert(a.windowId);
+                if (a.pos.y<ground.base-.01f || a.pos.y>ground.top+.01f) bad=true;
+                if (tower) continue;
+                if (a.windowId<=1u || a.windowId>=gen::kWindowStrip) bad=true;
+                const auto at=p->world(a.pos)-origin;
+                const glm::vec2 d=glm::vec2(at.x,at.z)-glm::vec2(u.uLobbyBounds);
+                if (std::abs(glm::dot(d,f))>u.uLobbyBounds.w+.76f ||
+                    std::abs(glm::dot(d,glm::vec2(f.y,-f.x)))>u.uLobbyBounds.z+.76f) bad=true;
+            }
+            CHECK_FALSE(bad);
+            CHECK((panes>0)==(lod==0));
+            if (!lod) {
+                const auto indexed=pack::indexedCell(v);
+                CHECK(indexed.indices.size()-indexed.translucentOffset>=std::size_t(panes));
+            }
+        }
+        if (!tower) for (auto id:ids[0]) CHECK(ids[1].contains(id));
+    }
+}
+
+TEST_CASE("closed outbuildings preview their contents without activating a walkable interior") {
+    gen::Placement b;
+    for (const auto type:{BuildingType::Barn,BuildingType::Shed}) {
+        b.type=type;
+        b.lot={{-12,-15},{12,15}};
+        b.seed=15;
+        if (type==BuildingType::Shed)
+            while (b.seed<32 && b.model().shed.carport) ++b.seed;
+        CHECK_FALSE(gen::hasInterior(b));
+        CHECK_FALSE(gen::interiorPlan(b,{}));
+        const auto view=gen::groundPlan(b,{});
+        REQUIRE(view);
+        const auto room=gen::interiorShell(*view,-1);
+        CHECK(room.collision.boxes.empty());
+        CHECK(room.mesh.size()>300);
+        std::vector<Vertex> v;
+        MeshBuilder m(v);
+        gen::generateBuilding(m,b.model(),0);
+        const auto glass=[](auto& vertex){ return vertex.material==unsigned(Material::CarGlass); };
+        CHECK(std::count_if(v.begin(),v.end(),glass)>=6);
+    }
+    while (b.seed<120 && !b.model().shed.carport) ++b.seed;
+    REQUIRE(b.model().shed.carport);
+    CHECK_FALSE(gen::groundPlan(b,{}));
+    b.type=BuildingType::Office;
+    b.fuel=true;
+    CHECK_FALSE(gen::hasInterior(b));
+    b.fuel=false;
+    b.showroom=town::Showroom::Motorcycles;
+    CHECK_FALSE(gen::hasInterior(b));
+}
+
+TEST_CASE("street and motorway kiosks have a clear front window only at close detail") {
+    gen::Placement station;
+    station.fuel=true;
+    for (bool service:{false,true}) for (int lod:{0,1,2}) {
+        station.services=service;
+        bool clear=false,wall=false;
+        const auto middle=gen::pumpOrigin(station)+glm::vec3(-6.34f,1.67f,-15.17f);
+        gen::forecourt(station,lod,[&](Surface s,glm::vec3 centre,glm::vec3 half,bool solid) {
+            if (s.material==Material::CarGlass && glm::length(centre-middle)<.18f) clear=true;
+            if (solid && glm::all(glm::lessThan(glm::abs(centre-middle),half))) wall=true;
+        });
+        CHECK(clear==(lod==0));
+        CHECK(wall==(lod!=0));
+    }
+}
+
+TEST_CASE("an ordinary street facade previews without activating interior physics") {
+    const auto& plan=plan42();
+    for (auto& plot:plan.plots()) {
+        const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+        for (const auto& b:gen::planCell(plan,cell)) {
+            if (b.type!=BuildingType::Office || !gen::hasInterior(b)) continue;
+            const auto p=gen::interiorPlan(b,grid::cellOrigin(cell));
+            REQUIRE(p);
+            const auto eye=p->world(p->door+glm::vec3(0,1.65f,1.35f));
+            Play play(plan,nullptr);
+            Camera camera;
+            play.spawn({eye.x,eye.z},std::atan2(-p->front.x,p->front.y));
+            for (int i=0;i<6000 && !play.settled();++i) {
+                play.update({}, {}, 1.f/60.f, camera);
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+            REQUIRE(play.settled());
+            float visibility=0.f;
+            const gen::InteriorPlan* preview=nullptr;
+            for (int i=0;i<40;++i) preview=play.lobby(eye,1.f/60.f,visibility);
+            REQUIRE(preview);
+            CHECK(preview->seed==b.seed);
+            CHECK(visibility==1.f);
+            CHECK_FALSE(play.interior());
+            CHECK_FALSE(play.insideBuilding());
+            CHECK_FALSE(play.atLift());
+            for (int i=0;i<30;++i) preview=play.lobby(eye+glm::dvec3(0,20,0),1.f/60.f,visibility);
+            CHECK_FALSE(preview);
+            CHECK(visibility==0.f);
+            return;
+        }
+    }
+    FAIL("No ordinary office generated");
+}
+
+TEST_CASE("fuel markers follow actual pumps across both map scales and viewport changes") {
+    const auto& plan=plan42();
+    town::MapFuel fuel;
+    const auto verify=[&](glm::dvec2 at,double range,int expected) {
+        const auto span=glm::dvec2(range);
+        fuel.visible(plan,at,span);
+        for (int i=0;i<6000 && !fuel.ready();++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            fuel.visible(plan,at,span);
+        }
+        REQUIRE(fuel.ready());
+        const auto& points=fuel.visible(plan,at,span);
+        const auto count=std::count_if(points.begin(),points.end(),[&](auto p) { return glm::length(at-p)<.01; });
+        CHECK(count==expected);
+    };
+    bool townStop=false;
+    for (const auto& plot:plan.plots()) {
+        if (townStop) break;
+        if (plot.zone!=grid::Zone::Industrial && plot.zone!=grid::Zone::Office) continue;
+        const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+        for (const auto& p:gen::planCell(plan,cell)) {
+            if (!p.fuel || p.services) continue;
+            const auto at=grid::cellOrigin(cell)+glm::dvec2(p.centre)+glm::dvec2(p.forward)*double(p.footprint.max.y-7.95f);
+            verify(at,200.,1);
+            verify(at,1000.,1);
+            townStop=true;
+            break;
+        }
+    }
+    REQUIRE(townStop);
+    int built=0,skipped=0;
+    for (const auto& site:plan.stops()) {
+        const auto c=grid::cellAt(site.centre.x,site.centre.y);
+        const bool clear=gen::stopClear(plan,site,c);
+        if (clear ? built : skipped) continue;
+        const auto at=site.centre+site.front*12.05-glm::dvec2(site.front.y,-site.front.x)*32.;
+        verify(at,200.,int(clear));
+        if (clear) ++built;
+        else ++skipped;
+        if (built && skipped) break;
+    }
+    CHECK(built==1);
+    CHECK(skipped==1);
+}

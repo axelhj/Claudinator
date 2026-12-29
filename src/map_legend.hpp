@@ -99,6 +99,9 @@ inline ImU32 roadColour(bool major, bool dirt) {
     if (dirt) return mapkey::kGravel;
     return major ? IM_COL32(241, 220, 168, 255) : IM_COL32(173, 191, 206, 230);
 }
+inline void fuel(ImDrawList* dl,ImVec2 p) {
+    dl->AddCircleFilled(p,2.f,IM_COL32(0,0,0,255),10);
+}
 inline void landmark(ImDrawList* dl, ImVec2 p, ImU32 colour) {
     dl->AddCircleFilled(p, 6.0f, IM_COL32(15, 23, 30, 250));
     dl->AddQuadFilled({p.x, p.y - 4.5f}, {p.x + 4.5f, p.y},
@@ -195,6 +198,12 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
         const auto taxi = symbol();
         if (paint) dl->AddCircle(taxi, px * 0.32f, hud::colourOf(missions::seriesColour(missions::Series::Taxi)), 0, 2.0f);
         text("Taxi");
+        const auto station=symbol();
+        if (paint) {
+            dl->AddCircleFilled(station,3.8f,IM_COL32(218,227,233,255),12);
+            fuel(dl,station);
+        }
+        text("Fuel");
         if (battle) {
             const auto p=symbol();
             if (paint) battlefield(dl,p,.54f*px);

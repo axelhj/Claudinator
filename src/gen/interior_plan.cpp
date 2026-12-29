@@ -95,9 +95,29 @@ Footprint towerStair(const HighRiseParams& tower, const std::vector<HighRiseSect
     return plan.stairs.value_or(stairFootprint(sections.back().box, false, tower.seed));
 }
 
+std::optional<InteriorPlan> groundPlan(const Placement& p,glm::dvec2 cellOrigin) {
+    if (p.type!=BuildingType::Barn && p.type!=BuildingType::Shed) return interiorPlan(p,cellOrigin);
+    const auto model=p.model();
+    if (p.type==BuildingType::Shed && model.shed.carport) return std::nullopt;
+    const auto centre=cellOrigin+glm::dvec2(p.centre);
+    const bool barn=p.type==BuildingType::Barn;
+    InteriorPlan out{};
+    out.use=barn ? InteriorUse::Barn : InteriorUse::Shed;
+    out.origin={centre.x,p.base,centre.y};
+    out.front=p.forward;
+    out.seed=p.seed;
+    const auto box=barn ? model.barn.box : model.shed.box;
+    const float top=barn ? model.barn.eave : model.shed.eave;
+    FacadeSpec facade;
+    facade.floors=1;
+    facade.groundHeight=top;
+    facade.bay=box.size().y/(barn ? model.barn.sideWindows : 1);
+    out.floors.push_back({box,barn ? .3f : 0.f,top,facade,0});
+    return out;
+}
+
 std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrigin) {
-    // The showroom has a permanent walkable shell that stays open while driving.
-    if (p.fuel || p.dealership()) return std::nullopt;
+    if (!hasInterior(p)) return std::nullopt;
     const auto b = p.model();
     const glm::dvec2 centre = cellOrigin + glm::dvec2(p.centre);
     InteriorPlan out{InteriorUse::House, p.seed, {centre.x, p.base, centre.y}, p.forward, {}, {}, {}, {}, {}, 0};

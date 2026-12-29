@@ -10,7 +10,7 @@ void Play::closeInterior() {
     world_.remove(room->bodies);
     for (auto id : room->replaced) world_.bodies().AddBody(id, JPH::EActivation::DontActivate);
     lobbyBlend_ = 0.f;
-    if (room->plan.use == gen::InteriorUse::Tower && room->floor == 0 && room->plan.broken.empty()) {
+    if (room->floor == 0 && room->plan.broken.empty()) {
         lobby_ = std::move(room->plan);
         lobbyBlend_ = 1.f;
     }
@@ -287,10 +287,10 @@ const gen::InteriorPlan* Play::lobby(glm::dvec3 eye, float dt, float& visibility
         const auto it = cells_.find(grid::key(grid::CellCoord{x,z}));
         if (it == cells_.end() || !it->second.loaded) continue;
         const auto o = grid::cellOrigin({x,z});
-        for (const auto& b : it->second.buildings) {
-            if (b.type != gen::BuildingType::HighRise) continue;
-            const auto* damage=fires_.state({x,z},b.seed);
-            if (damage && damage->affected({damage->hit.x,1.5f,damage->hit.z})) continue;
+        const auto& cell=it->second;
+        for (std::size_t k=0;k<cell.buildings.size();++k) {
+            const auto& b=cell.buildings[k];
+            if (cell.buildingBodies[k].empty() || b.fuel || b.dealership()) continue;
             const auto centre = o + glm::dvec2(b.centre);
             const glm::vec2 d(glm::dvec2(eye.x, eye.z) - centre);
             const glm::vec2 q(glm::dot(d, glm::vec2(b.forward.y, -b.forward.x)), glm::dot(d, b.forward));
@@ -301,6 +301,11 @@ const gen::InteriorPlan* Play::lobby(glm::dvec3 eye, float dt, float& visibility
             // Do not alternate between opposite sides of the street near the centre line.
             const float score = distance - (same ? 2.f : 0.f);
             if (score >= best) continue;
+            // Open carports and windowless loading halls have no street glazing.
+            if (b.type==gen::BuildingType::Shed && !same && b.model().shed.carport) continue;
+            if (b.type==gen::BuildingType::Warehouse && b.model().warehouse.annex.size().x<=0.f) continue;
+            const auto* damage=fires_.state({x,z},b.seed);
+            if (damage && damage->affected({damage->hit.x,1.5f,damage->hit.z})) continue;
             best = score;
             selected = &b;
             origin = o;
@@ -312,7 +317,7 @@ const gen::InteriorPlan* Play::lobby(glm::dvec3 eye, float dt, float& visibility
         lobbyBlend_ = lobby::advance(lobbyBlend_, 0.f, dt);
     } else {
         if (!selected) return nullptr;
-        if (!keep) lobby_ = gen::interiorPlan(*selected, origin);
+        if (!keep) lobby_ = gen::groundPlan(*selected, origin);
         if (!lobby_) return nullptr;
         lobbyBlend_ = lobby::advance(lobbyBlend_, target, dt);
     }

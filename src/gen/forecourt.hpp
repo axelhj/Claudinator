@@ -29,12 +29,19 @@ void forecourt(const Placement& p, int lod, Emit emit) {
     kiosk(-8.9f,-.3f,-21.83f,-21.63f,0,3.83f,white);
     kiosk(-8.9f,-8.7f,-21.63f,-15.07f,0,3.83f,white);
     kiosk(-.5f,-.3f,-21.63f,-15.07f,0,3.83f,white);
-    kiosk(-8.7f,-3.9f,-15.27f,-15.07f,0,3.83f,white);
+    if (lod) kiosk(-8.7f,-3.9f,-15.27f,-15.07f,0,3.83f,white);
+    else {
+        kiosk(-8.7f,-3.9f,-15.27f,-15.07f,0,.5f,white);
+        kiosk(-8.7f,-3.9f,-15.27f,-15.07f,2.84f,3.83f,white);
+        kiosk(-8.7f,-8.43f,-15.27f,-15.07f,.5f,2.84f,white);
+        kiosk(-4.25f,-3.9f,-15.27f,-15.07f,.5f,2.84f,white);
+    }
     kiosk(-1.7f,-.5f,-15.27f,-15.07f,0,3.83f,white);
     kiosk(-3.9f,-1.7f,-15.27f,-15.07f,2.4f,3.83f,white);
     part(steel,{-4.6f,.02f,-18.45f},{4.15f,.02f,3.28f});
     if (lod<2) {
-        part(glass,{-6.34f,1.67f,-15.04f},{2.09f,1.17f,.044f});
+        const Surface display{lod ? Material::Glass : Material::CarGlass,glass.tint};
+        part(display,{-6.34f,1.67f,-15.04f},{2.09f,1.17f,.044f});
         part(glass,{1.9f,1.67f,-15.04f},{3.29f,1.17f,.044f});
         for (int shelf=0;shelf<4;++shelf) {
             const float height=.43f+.41f*shelf;
@@ -101,7 +108,7 @@ inline void drawForecourt(MeshBuilder& m, const Placement& p, int lod) {
     if(p.services) { stopEntrances(m,p); stopSigns(m,p,lod); }
     forecourt(p, lod, [&](Surface finish, glm::vec3 centre, glm::vec3 half, bool) {
         m.surface = finish;
-        m.windowId=finish.material==Material::Glass?0x58000000u:0;
+        m.windowId=(finish.material==Material::Glass || finish.material==Material::CarGlass) ? 0x58000000u : 0;
         m.box(centre, half);
         m.windowId=0;
     });
