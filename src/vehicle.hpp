@@ -161,7 +161,7 @@ private:
         } keys;
         float pressure = 0.f, rate = 0.f, lean = 0.f;
         float liftTime = 0.f, startPitch = 0.f, slide = 0.f, unbalanced = 0.f;
-        float liftTarget = 0.f;
+        float liftTarget = 0.f, bumpTime = 0.f;
         bool lifted = false, landing = false, braked = false;
         BikePitch latched = BikePitch::Neutral;
         bool stoppie = false, released = false;

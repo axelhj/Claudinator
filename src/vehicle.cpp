@@ -1,5 +1,6 @@
 #include "vehicle.hpp"
 #include "bike_clutch.hpp"
+#include "bike_suspension.hpp"
 #include "cart_drive.hpp"
 
 #include "vehicle_draw.hpp"
@@ -21,9 +22,7 @@
 #include <utility>
 
 namespace phys {
-
 namespace {
-
 constexpr float kSuspensionMin = 0.05f, kSuspensionMax = 0.3f;      
 constexpr float kRestLength = 0.23f;                                                          
 constexpr float kComHeight = 0.45f;                       
@@ -154,7 +153,8 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     JPH::Body* b = world.system().GetBodyLockInterfaceNoLock().TryGetBody(body_);
     constraint_ = new JPH::VehicleConstraint(*b, vehicle);
     configureTireFriction();
-    constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(layers::kWheel));
+    if (bike) constraint_->SetVehicleCollisionTester(new BikeContact(*b));
+    else constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(layers::kWheel));
     world.system().AddConstraint(constraint_);
     world.system().AddStepListener(constraint_);
     prev_ = cur_ = read();
@@ -218,6 +218,9 @@ void Vehicle::drive(const DriveInput& in, float dt) {
             brake *= std::min(1.f, .14f + .62f*quick + std::lerp(9.f,3.8f,lean)*braking_);
         }
         steerBike(in, speed, dt);
+        if (rider_.bumpTime>0.f && !rider_.liftTime && in.pitch==BikePitch::Neutral && speed>9.f &&
+            !in.handbrake && in.asphalt && !flat_[0] && !flat_[2] && !rider_.slide && wheelsOnGround())
+            settleBike(world_,*this,speed,rider_.bumpTime);
         balanceBike(in, speed, dt, forward);
         forward = bikeGrip(in, speed, dt, forward);
         forward = bikeClutch(*c, spec_, in, speed, forward, steer_, serviceBrake_);
@@ -341,11 +344,15 @@ void Vehicle::trip() {
     const glm::vec3 right = cur_.rot * glm::vec3(1, 0, 0), up = cur_.rot * glm::vec3(0, 1, 0);
     const float lateral = glm::dot(velocity(), right);
     tripped_ = std::max(tripped_ - World::kStep, 0.0f);
+    const bool bike=gen::isBike(spec_.model);
+    if (bike) rider_.bumpTime=std::max(0.f,rider_.bumpTime-World::kStep);
     for (int i = 0; i < 4; ++i) {
         const JPH::Wheel* w = constraint_->GetWheel(JPH::uint(i));
         const float length = w->HasContact() ? w->GetSuspensionLength() : kSuspensionMax;
         const float jolt = suspension_[std::size_t(i)] - length;
         suspension_[std::size_t(i)] = length;
+        if (bike && std::abs(jolt)>.03f && w->HasContact() && !rider_.liftTime && !rider_.slide &&
+            !landed_ && forwardSpeed()>9.f) rider_.bumpTime=.55f;
         const float side = i % 2 == 0 ? 1.0f : -1.0f;                                    
         if (jolt < 0.06f || side * lateral < kTripSpeed || tripped_ > 0.0f || landed_ > 0.0f || up.y < 0.7f) continue;
         tripped_ = 1.0f;
