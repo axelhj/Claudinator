@@ -227,14 +227,13 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     } else steerCar(in, speed, dt);
     c->SetDriverInput(forward, steer_, brake, in.handbrake && !frontBrake ? 1.0f : 0.0f);
     braking_ = brake > 0.0f && std::abs(speed) > 3.0f ? braking_ + dt : 0.0f;
-    const auto smooth = [](float x) {
-        x = std::clamp(x, 0.0f, 1.0f);
-        return x * x * (3.0f - 2.0f * x);
-    };
+    const auto smooth = [](float x) { return glm::smoothstep(0.f,1.f,x); };
     const float lock = in.asphalt ? 0.0f : smooth((braking_ - kLockAfter) / 1.5f), fast = smooth((std::abs(speed) - 38.0f) / 7.0f);
     const float push = in.asphalt ? 1.0f : 1.0f - 0.35f * smooth((std::abs(speed) - 14.0f) / 32.0f);
     const float power = in.asphalt ? 1.0f : 1.0f - 0.35f * std::max(forward, 0.0f) * std::abs(steer_) * smooth((std::abs(speed) - 4.0f) / 6.0f);
-    const float front = (1.0f - 0.55f * lock) * push, rear = (1.0f - lock * (0.2f + 0.6f * fast)) * power;
+    const float sport = gen::isSaetta(spec_.model) && in.asphalt && !in.handbrake ? smooth((speed-12.f)/12.f) : 0.f;
+    const float front = (1.0f - 0.55f * lock) * push + .30f*sport;
+    const float rear = (1.0f - lock * (0.2f + 0.6f * fast)) * power + (.30f+.16f*smooth((speed-24.f)/12.f))*sport;
     if (!gen::isBike(spec_.model))
         for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear, surfaceChanged);
     load_ = std::abs(forward);

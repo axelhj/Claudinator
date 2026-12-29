@@ -42,6 +42,13 @@ float Vehicle::carKeyAuthority(const DriveInput& in,float speed,float dt) {
     const float precision=tapSteering(speed,spec_.wheelbase,kMaxSteer);
     const float ordinary=slow ? 1.f : steeringGripLimit(steeringGrip_,in.steer,kMaxSteer,precision);
     steeringAuthority_=steeringAuthority(steeringAuthority_,in.steer,ordinary,dt);
+    if (gen::isSaetta(spec_.model) && in.asphalt && !in.handbrake && speed>12.f) {
+        // Full rack lock scrubs across the bend. Retain the tap window,
+        // then let a held key use the tyre's peak plus some oversteer.
+        const float turn=std::atan(spec_.wheelbase*12.f/(speed*speed));
+        const float rack=std::lerp(1.f,(turn+.086f)/kMaxSteer,glm::smoothstep(12.f,23.f,speed));
+        return std::min(steeringAuthority_.limit,rack);
+    }
     return steeringAuthority_.limit;
 }
 
@@ -65,6 +72,8 @@ void Vehicle::steerCar(const DriveInput& in, float speed, float dt) {
     }
     if (!in.keys && in.asphalt) {
         limit = roadSteeringLimit(speed, spec_.wheelbase);
+        if (gen::isSaetta(spec_.model) && !in.handbrake)
+            limit *= 1.f + .62f*glm::smoothstep(12.f,23.f,speed);
         want = std::clamp(in.steer, -1.0f, 1.0f);
         response = 1 - std::exp(-(want == 0 ? 10.5f : 8.0f) * dt);
     }
