@@ -6,11 +6,29 @@ inline constexpr float kBikeFirst = 2.45f;
 inline constexpr float kBikeDamping = .02f;
 inline float bikeFinalDrive(gen::Model model) { return model == gen::Model::CruiserBike ? 4.25f : 5.1f; }
 inline constexpr float kClutch = 40.f;
+// The high-revving café sport trims and the supersport share a clutch
+// launch. Keep the low-revving cruiser and standard café progressive.
+inline bool sportLaunch(const gen::CarSpec& spec) {
+    return spec.model==gen::Model::SuperBike || (spec.model==gen::Model::CafeBike && spec.maxRpm>=12000.f);
+}
 inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::CarSpec& spec, const DriveInput& in,
                  float speed, float forward, float steer, bool braking) {
     auto& engine=controller.GetEngine();
     const bool sport=spec.model==gen::Model::SuperBike;
-    if (sport) engine.mAngularDamping=kBikeDamping;
+    const bool quick=sportLaunch(spec);
+    if (quick) {
+        const bool start=in.throttle>.75f && in.asphalt && speed>=-.1f && speed<8.f && !braking;
+        auto& box=controller.GetTransmission();
+        // The twistgrip opens while the gearbox engages first. Use the
+        // free-spinning inertia until the clutch starts taking load.
+        box.mClutchReleaseTime = start ? .055f : .30f;
+        engine.mInertia = start && engine.GetCurrentRPM()<3800.f ? .033f : .046f;
+        engine.mAngularDamping = braking && std::abs(speed)<8.f ? 3.2f : kBikeDamping;
+        if (start && box.GetCurrentGear()==0) {
+            box.mClutchStrength=.01f;
+            return forward;
+        }
+    }
     // A brake tap in a bend must not dump the free-revving engine
     // through the rear tyre. A slipper clutch decouples it on the brakes.
     if (braking) {
@@ -37,9 +55,12 @@ inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::Ca
     const float turn=speed*speed*std::abs(std::tan(steer*Vehicle::kMaxSteer))/(9.81f*spec.wheelbase);
     if (in.asphalt && !in.handbrake && !in.brake && in.throttle>.75f && gear>=kBikeFirst-.001f &&
         speed>=0.f && speed<30.f && turn<.2f && slip>0.f) {
-        const float bite=glm::smoothstep(.06f,.27f,rpm/spec.maxRpm);
+        // A firm standing start winds the four up to the clutch bite
+        // point. Continue feeding the tyre as wheel speed catches up.
+        const float bite=quick ? glm::smoothstep(2900.f,4200.f,rpm)
+                               : glm::smoothstep(.06f,.27f,rpm/spec.maxRpm);
         const float launchG=sport ? 1.17f : .79f;
-        const float target=spec.mass*9.81f*spec.wheelR/ratio*std::lerp(.32f,launchG,bite);
+        const float target=spec.mass*9.81f*spec.wheelR/ratio*std::lerp(quick ? .035f : .32f,launchG,bite);
         const float torque=std::min(target,spec.torqueNm*forward);
         controller.GetTransmission().mClutchStrength=std::clamp(torque/slip,.01f,kClutch);
         const float revs=rpm/spec.maxRpm;

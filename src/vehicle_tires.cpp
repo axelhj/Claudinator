@@ -1,4 +1,5 @@
 #include "vehicle.hpp"
+#include "bike_clutch.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -307,11 +308,15 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
         // Ease the drive while tipping in near top speed. Restore the
         // selected power as soon as the lean settles.
         const float settle=glm::smoothstep(.15f,.9f,std::abs(rider_.rate))*glm::smoothstep(.68f,.84f,losses/watts);
-        throttle=std::min(throttle,std::lerp(1.f,std::min(1.f,drive*speed/watts)*(1.f-.31f*settle),relief));
+        throttle=std::min(throttle,std::lerp(1.f,std::min(1.f,drive*speed/watts)*(1.f-.42f*settle),relief));
         // Keep the effort feedback from cutting power below the new target.
         budget=std::max(budget,fast*drive/(rearLoad*kBikeAsphalt));
     }
     const float spin = bikeWheelspin();
+    // At launch the clutch meters torque. Let the engine respond to W
+    // immediately instead of also ramping the twistgrip for 250 ms.
+    if (sportLaunch(spec_) && in.asphalt && throttle>.75f &&
+        speed>=-.1f && speed<8.f && turn<.2f && spin<.1f && !rider_.slide) return throttle;
     const float rate = 3.5f * (budget - rearEffort) - 4.f * glm::smoothstep(.10f, .75f, spin);
     return std::clamp(load_ + dt * std::clamp(rate, -8.f, 4.f), 0.f, throttle);
 }

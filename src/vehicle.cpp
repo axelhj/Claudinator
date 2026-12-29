@@ -197,10 +197,15 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const float speed = forwardSpeed();
     const bool surfaceChanged = std::exchange(paved_, in.asphalt) != in.asphalt;
     float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = in.brake ? 1.0f : 0.0f;
-    if (forward * speed < 0.0f && std::abs(speed) > 1.0f) forward = 0.0f, brake = 1.0f;                           
+    const bool bike=gen::isBike(spec_.model);
+    const bool stopping=bike && in.throttle<0 && (speed>.1f || serviceBrake_);
+    if (stopping || (forward*speed<0.f && std::abs(speed)>1.f)) forward=0.f, brake=1.f;
+    // Finish slow stops on both wheels. Keep the rear lock available at
+    // speed and throughout an existing slide.
+    if (bike && in.handbrake && std::abs(speed)<6.f && rider_.slide==0.f) brake=1.f;
     // Up transfers braking to the front. Hold the brake through the stop
     // even when S would ordinarily shift into reverse, or Space lock the rear.
-    const bool frontBrake = gen::isBike(spec_.model) && in.pitch == BikePitch::Lower &&
+    const bool frontBrake = bike && in.pitch == BikePitch::Lower &&
                             (in.brake || in.handbrake || in.throttle < 0.f);
     if (frontBrake) forward = 0.f, brake = 1.f;
     if (serviceBrake_ != (brake > 0.0f) || (gen::isBike(spec_.model) && surfaceChanged)) {
@@ -212,7 +217,8 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         // Squeeze progressively when banked, faster with the chassis upright.
         if (in.asphalt && speed>3.f) {
             const float lean = glm::smoothstep(.08f,.52f,std::abs(rider_.lean));
-            brake *= std::min(1.f, .14f + std::lerp(9.f,3.8f,lean)*braking_);
+            const float quick=(1.f-lean)*(1.f-glm::smoothstep(5.5f,9.f,speed));
+            brake *= std::min(1.f, .14f + .62f*quick + std::lerp(9.f,3.8f,lean)*braking_);
         }
         steerBike(in, speed, dt);
         balanceBike(in, speed, dt, forward);
