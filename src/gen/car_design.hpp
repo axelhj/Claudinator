@@ -70,8 +70,8 @@ inline void finishPaint(std::vector<Vertex>& mesh, Model model, const Shape& s) 
     }
 }
 
-inline void coachFascia(MeshBuilder& m, const Shape& s, Model model, int lod, const DoorSplit* doors) {
-    if (model==Model::Saetta) return saetta(m,s,lod,doors);
+inline void coachFascia(MeshBuilder& m, const Shape& s, Model model, int lod, const DoorSplit* doors, bool cockpit) {
+    if (model==Model::Saetta) return saetta(m,s,lod,doors,cockpit);
     constexpr Surface dark{Material::TrimPaint,{.038f,.045f,.059f}};
     constexpr Surface red{Material::Lamp,{1.14f,.014f,.009f}}, white{Material::Lamp,{1.03f,1.12f,1.17f}};
     const bool heritage=model==Model::Estate;
@@ -109,7 +109,7 @@ inline void coachFascia(MeshBuilder& m, const Shape& s, Model model, int lod, co
     }
     if (hatch && !lod) {
         m.surface=dark;
-        m.box({0,s.roof-.027f,s.roofRear-.055f},{s.width*.5f-.25f,.019f,.12f});
+        m.box({0,s.roof-.003f,s.roofRear-.055f},{s.width*.5f-.25f,.019f,.12f});
     }
 }
 }

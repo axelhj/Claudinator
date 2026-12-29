@@ -1,6 +1,7 @@
 #include "gen/airport_carts.hpp"
 #include "gen/airfield.hpp"
 #include "gen/shapes.hpp"
+#include "gen/steering_loop.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -137,17 +138,17 @@ void cockpit(Out& out,Model model,bool close) {
         box(out,pedal,{.041f,.017f,.04f},rubber);
     }
     for (int i=-2;i<=2;++i)
-        rod(out,base+V(.036f*i,-.002f,-.14f),base+V(.036f*i,.002f,.13f),.0025f,kart ? dark : tan);
+        rod(out,base+V(.036f*i,.002f,-.14f),base+V(.036f*i,.002f,.13f),.003f,kart ? dark : tan);
 }
 
 void rim(Out& out,Model model,glm::mat4 frame,bool close) {
     const float radius=steeringRim(model);
     const int n=close ? 24 : 10;
     const int first=int(out.size());
-    const auto point=[&](float angle) {return V(std::cos(angle),std::sin(angle),0)*radius;};
-    for (int i=0;i<n;++i)
-        rod(out,point(tau*i/n),point(tau*(i+1)/n),.013f,i==n/4 && model==Model::GoKart ? yellow : rubber);
-    for (auto to:{V(-radius,0,0),V(radius,0,0),V(0,-radius,0)}) rod(out,V(0),to,.012f,metal);
+    MeshBuilder m(out);
+    m.surface=rubber;
+    car_detail::steeringLoop(m,radius,.014f,n,model==Model::GoKart ? &yellow : nullptr);
+    for (auto to:{V(-radius,0,0),V(radius,0,0),V(0,-radius,0)}) rod(out,V(0),to,.010f,metal);
     box(out,V(0),{.04f,.035f,.023f},dark);
     box(out,{0,0,-.024f},{.025f,.012f,.002f},yellow);
     for (std::size_t i=first;i<out.size();++i) {
@@ -160,8 +161,8 @@ void racingKart(Out& out,bool close) {
     shell(out,{0,.103f,0},{.344f,.016f,.713f},.106f,dark);
     for (float s:{-1.f,1.f}) {
         rod(out,{s*.301f,.126f,-.67f},{s*.301f,.126f,.7f},.023f,paint);
-        rod(out,{s*.64f,.141f,-.57f},{s*.64f,.141f,-.77f},.017f,metal);
-        rod(out,{s*.64f,.141f,-.77f},{s*.48f,.141f,-.902f},.017f,metal);
+        rod(out,{s*.625f,.141f,-.57f},{s*.625f,.141f,-.77f},.017f,metal);
+        rod(out,{s*.625f,.141f,-.77f},{s*.48f,.141f,-.902f},.021f,metal);
         shell(out,{s*.484f,.173f,-.015f},{.164f,.076f,.338f},.086f,paint,.80f);
         box(out,{s*.634f,.209f,-.018f},{.003f,.019f,.244f},stripe);
         rod(out,{s*.22f,.196f,-.22f},{s*.193f,.428f,-.413f},.045f,dark);
@@ -186,7 +187,7 @@ void racingKart(Out& out,bool close) {
     fairing(.037f,.005f,.053f,stripe);
     shell(out,{0,.16f,-.24f},{.233f,.033f,.205f},.075f,rubber);
     rod(out,{0,.206f,-.39f},{0,.587f,-.49f},.046f,dark);
-    for (float s:{-1.f,1.f}) rod(out,{s*.079f,.239f,-.394f},{s*.079f,.56f,-.481f},.079f,rubber);
+    for (float s:{-1.f,1.f}) rod(out,{s*.079f,.245f,-.394f},{s*.079f,.56f,-.481f},.079f,rubber);
     box(out,{.284f,.235f,-.602f},{.134f,.112f,.14f},dark);
     box(out,{.284f,.365f,-.602f},{.103f,.052f,.092f},metal);
     if (!close) return;

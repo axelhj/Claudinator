@@ -30,7 +30,7 @@ inline void tractorTrim(MeshBuilder& m,int lod) {
     }
     m.surface=kRubber;
     m.box({0,1.23f,-1.65f},{.58f,.124f,.46f});
-    m.box({0,1.184f,2.972f},{.836f,.32f,.022f});
+    m.box({0,1.184f,2.967f},{.836f,.32f,.022f});
     if (lod) return;
     for (int i=0;i<5;++i) {
         m.surface=kMetal;
@@ -53,7 +53,14 @@ inline void freightBox(MeshBuilder& m,int lod) {
     constexpr Surface amber{Material::Lamp,{1.f,.45f,.053f}};
     constexpr Surface red{Material::Lamp,{.95f,.032f,.024f}};
     m.surface=white;
-    m.box({0,2.66f,0},{1.237f,1.31f,6.785f});
+    m.box({0,2.66f,0},{1.237f,1.31f,6.785f},lod ? kAllFaces : kNoBack);
+    // Recess both door skins into the frame. Nothing directly behind
+    // the panels can win the depth test from a following vehicle.
+    const Frame rear{{0,0,-6.813f},{-1,0,0},{0,1,0},{0,0,-1}};
+    if (!lod) {
+        m.surface=kMetal;
+        m.block(rear,{{-1.237f,1.35f},{1.237f,3.97f}},-.028f,0,kTop|kBottom|kLeft|kRight);
+    }
     m.surface=frame;
     m.box({0,1.21f,-1.24f},{.75f,.127f,5.51f});
     for (auto z:{-3.58f,-4.92f}) {
@@ -73,16 +80,18 @@ inline void freightBox(MeshBuilder& m,int lod) {
         m.box({side*.965f,1.204f,-6.78f},{.199f,.073f,.024f});
         if (lod) continue;
         m.surface=kMetal;
-        for (float h : {1.36f,3.923f})
+        for (float h : {1.36f,3.934f})
             m.box({side*1.237f,h,0},{.018f,.048f,6.8f});
         for (int i=0;i<19;++i)
-            m.box({side*1.239f,2.89f,-6.7f+.744f*i},{.008f,1.f,.011f});
-        m.box({side*.612f,2.632f,-6.791f},{.595f,1.221f,.014f});
+            m.box({side*1.239f,2.906f,-6.7f+.744f*i},{.008f,.985f,.011f});
+        const float x=side*.612f;
+        const Rect panel{{x-.55f,1.457f},{x+.55f,3.807f}};
+        m.insetFrame(rear,{{side<0 ? -1.237f : 0.f,1.35f},{side<0 ? 0.f : 1.237f,3.97f}},panel,.023f);
         m.surface=white;
-        m.box({side*.612f,2.632f,-6.81f},{.55f,1.175f,.009f});
+        m.face(rear,panel,-.023f);
         m.surface=frame;
         for (float x : {.18f,.89f})
-            m.box({side*x,2.632f,-6.838f},{.023f,1.213f,.021f});
+            m.box({side*x,2.632f,-6.830f},{.023f,1.213f,.021f});
         m.surface=amber;
         for (int i=0;i<7;++i)
             m.box({side*1.263f,1.355f,-6.365f+2.12f*i},{.01f,.025f,.064f});

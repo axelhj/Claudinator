@@ -32,8 +32,9 @@ inline void roadsterWheel(MeshBuilder& m,glm::vec3 c,float side) {
         m.tri(c+glm::vec3(.024f*side,0,0),at(i,.036f,.013f),at(i+1,.036f,.013f),{.5f,.5f},{0,0},{1,0});
         for (float j:{-1.f,1.f}) {
             float a=i-.9f*j,b=i+.68f*j;
-            m.quad(at(a-.24f,.05f,.006f),at(b-.076f,.18f,.002f),
-                   at(b+.076f,.18f,.002f),at(a+.24f,.05f,.006f),{0,0},{1,0},{1,1},{0,1});
+            const float hub=.007f+j*.002f, rim=.004f+j*.002f;
+            m.quad(at(a-.24f,.05f,hub),at(b-.076f,.18f,rim),
+                   at(b+.076f,.18f,rim),at(a+.24f,.05f,hub),{0,0},{1,0},{1,1},{0,1});
         }
     }
 }
@@ -58,7 +59,9 @@ inline void roadsterTrim(MeshBuilder& m,const Shape& s,int lod,const DoorSplit* 
         m.quad(a,b,c,d,{0,0},{1,0},{1,1},{0,1});
         m.windowId=0;
         rod(out,d,c,.025f,kMetal);
-        rod(out,a,b,.032f,kRubber);
+        // Each rubber seal section ends at the next screen vertex.
+        const glm::vec3 y(0,.032f,0),z(0,0,.032f);
+        hexa(out,{a-y-z,a+y-z,a+y+z,a-y+z,b-y-z,b+y-z,b+y+z,b-y+z},kRubber);
     }
     for (int i:{0,count}) rod(out,edge(i,false),edge(i,true),.038f,kMetal);
     m.surface=kRubber;
@@ -90,7 +93,7 @@ inline void roadsterTrim(MeshBuilder& m,const Shape& s,int lod,const DoorSplit* 
         // Split the padded cockpit rail with the hinged door.
         const auto rail=[&](auto& dst,float from,float to) {
             if (to<=from) return;
-            rod(dst,{side*(half-.125f),s.belt,from},{side*(half-.125f),s.belt,to},.056f,leather);
+            rod(dst,{side*(half-.125f),s.belt,from},{side*(half-.125f),s.belt,to},.051f,leather);
         };
         rail(out,s.blBase,span.from);
         rail(doors ? *doors->out[side>0 ? 0 : 1] : out,span.from,span.to);

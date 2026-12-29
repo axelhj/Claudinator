@@ -142,7 +142,9 @@ void addWheel(MeshBuilder& m, const Shape& s, glm::vec3 c, bool outerPlusX) {
 }
 void addBox(MeshBuilder& m, const Shape& s, int lod) {
     const float bw = (s.width + s.boxWiden) * 0.5f;
-    const float zc = (s.boxFrom + s.boxTo) * 0.5f, zh = (s.boxTo - s.boxFrom) * 0.5f;
+    // A small overhang clears the chassis end cap even in the far model.
+    const float rear = s.boxFrom - .014f;
+    const float zc = (rear + s.boxTo) * 0.5f, zh = (s.boxTo - rear) * 0.5f;
     const float yc = (s.boxBottom + s.boxTop) * 0.5f, yh = (s.boxTop - s.boxBottom) * 0.5f;
     m.surface = kPaint;
     m.box({0.0f, yc, zc}, {bw, yh, zh});
@@ -152,10 +154,10 @@ void addBox(MeshBuilder& m, const Shape& s, int lod) {
     m.surface = kMetal;
     constexpr float t = 0.03f;
     for (const float x : {bw, -bw})
-        for (const float z : {s.boxFrom, s.boxTo}) m.box({x, yc, z}, {t, yh + t, t});
+        for (const float z : {rear, s.boxTo}) m.box({x, yc, z}, {t, yh + t, t});
     for (const float y : {s.boxBottom, s.boxTop}) {
-        for (const float x : {bw, -bw}) m.box({x, y, zc}, {t, t, zh});
-        for (const float z : {s.boxFrom, s.boxTo}) m.box({0.0f, y, z}, {bw, t, t});
+        for (const float x : {bw, -bw}) m.box({x, y, zc}, {t, t, zh-t}, kLeft|kRight|kBottom|kTop);
+        for (const float z : {rear, s.boxTo}) m.box({0.0f, y, z}, {bw-t, t, t}, kFront|kBack|kTop|kBottom);
     }
 }
 std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors = nullptr, bool detailed = false, int study = 1);
@@ -299,7 +301,7 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
         m.surface = paint;
         for (float side : {-1.f,1.f})
             m.box({side*(hw-.088f),1.195f,z},{.07f,.22f,depth});
-        m.box({0,1.17f,rear},{hw-.09f,.245f,.07f});
+        m.box({0,1.17f,rear},{hw-.09f,.232f,.07f});
         m.box({0,1.24f,front},{hw-.09f,.165f,.04f});
         m.surface = kRubber;
         m.box({0,1.29f,rear-.077f},{.16f,.035f,.015f});
@@ -322,7 +324,7 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
         m.box({0.0f, s.roof + 0.13f, z}, {0.34f, 0.08f, 0.08f});
     }
     if (s.openTop) roadsterTrim(m,s,lod,doors,interior);
-    else if (styled) coachFascia(m,s,model,lod,doors);
+    else if (styled) coachFascia(m,s,model,lod,doors,detailed);
     else fascia(m,s,model,paint,lod);
     if (lod > 0) {
         m.surface = kRubber;

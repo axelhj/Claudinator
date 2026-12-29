@@ -1,4 +1,5 @@
 #include "gen/car_shape.hpp"
+#include "gen/steering_loop.hpp"
 #include "gen/airport_carts.hpp"
 #include "gen/motorcycle.hpp"
 
@@ -54,7 +55,7 @@ void back(MeshBuilder& m, glm::vec3 foot, glm::vec3 top, float halfWidth, float 
 
                                                 
 void seat(MeshBuilder& m, const Shape& s, float x, float halfWidth, float top, float front, float rear,
-          float floor, Surface cloth, bool headrest, float tilt = .25f) {
+          float floor, Surface cloth, bool headrest, float tilt = .25f, bool hideRest = false) {
     m.surface = kDash;
     const float thickness = std::min(.13f, top - floor), base = top - thickness;
     if (base > floor + 0.02f)
@@ -64,8 +65,8 @@ void seat(MeshBuilder& m, const Shape& s, float x, float halfWidth, float top, f
     const float zTop = rear - 0.6f * tilt;
     const float height = std::clamp(headroom(s, zTop) - (headrest ? 0.2f : 0.05f) - top, 0.15f, 0.58f);
     const glm::vec3 foot(x, top - 0.1f, rear + 0.02f), up(x, top + height, rear + 0.02f - height * tilt);
-    back(m, foot, up, halfWidth, 0.12f);
-    if (headrest) m.box({x, up.y + 0.1f, up.z - 0.07f}, {0.13f, 0.09f, 0.05f});
+    back(m, foot, up, halfWidth - .012f, 0.12f);
+    if (headrest && !hideRest) m.box({x, up.y + 0.1f, up.z - 0.07f}, {0.13f, 0.09f, 0.05f});
 }
 
 }              
@@ -85,22 +86,16 @@ Cabin cabinOf(const Shape& s) {
     c.rear = s.rearGlass && !s.midEngine;
     c.rearFront = c.frontBack - 0.22f;
     c.rearBack = std::min(rearArch, c.rearFront - 0.15f);
-    c.liningFrom = c.rear ? s.blBase : c.frontBack - 0.3f;
+    c.liningFrom = s.rearGlass ? s.blBase : c.frontBack - 0.3f;
     c.wheel = {c.seatX, std::min({s.belt+.02f,s.roof-.46f,c.seatTop+.525f}), c.dash-.12f-.24f*c.recline};
     return c;
 }
 
 void addSteeringWheel(MeshBuilder& m, bool detailed) {
-    const int kRim = detailed ? 28 : 14;
-    constexpr float r = kSteeringRim, t = 0.028f;
+    constexpr float r = kSteeringRim;
     m.surface = kDash;
     const auto at = [&](float a) { return glm::vec3(std::cos(a), std::sin(a), 0.0f); };
-    for (int i = 0; i < kRim; ++i) {
-        const float a0 = 2.0f * kPi * float(i) / float(kRim), a1 = 2.0f * kPi * float(i + 1) / float(kRim);
-        const glm::vec3 out = at((a0 + a1) * 0.5f) * t, deep(0.0f, 0.0f, t);
-        const glm::vec3 overlap = glm::normalize(at(a1) - at(a0)) * 0.006f;
-        m.beam(at(a0) * r - overlap - (out + deep) * 0.5f, at(a1) * r + overlap - (out + deep) * 0.5f, out, deep);
-    }
+    steeringLoop(m,r,.014f,detailed ? 28 : 14);
     for (const float a : {-0.5f * kPi, 0.0f, kPi}) {                 
         const glm::vec3 d = at(a), side = glm::vec3(-d.y, d.x, 0.0f) * 0.03f, deep(0.0f, 0.0f, 0.02f);
         m.beam(d * 0.04f - side * 0.5f, d * (r - 0.01f) - side * 0.5f, side, deep);
@@ -133,7 +128,8 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
 
                                                                   
     for (const float x : {c.seatX, -c.seatX})
-        seat(m, s, x, 0.24f, c.seatTop, c.frontBack + 0.5f, c.frontBack, c.floor, cloth, true, c.recline);
+        seat(m, s, x, 0.24f, c.seatTop, c.frontBack + 0.5f, c.frontBack, c.floor, cloth, true, c.recline,
+             detailed && s.midEngine && x > 0.f);
     if (c.rear) {
         const float top = std::max(c.seatTop - 0.04f, underOver(s, c.rearBack, c.rearFront) + 0.16f);
         const float benchW = hw - kInset - s.tumble - 0.1f;
@@ -146,8 +142,15 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
     } else {
         m.surface = kDash;
         const float z = c.frontBack - 0.25f, top = headroom(s, z) - 0.04f;
-        m.box({0.0f, (c.floor + s.belt) * 0.5f, z}, {inner, (s.belt - c.floor) * 0.5f, 0.02f});
-        if (!s.openTop) m.box({0.0f, (s.belt + top) * 0.5f, z}, {hw - kInset - s.tumble - 0.16f, (top - s.belt) * 0.5f, 0.02f});
+        const float split = s.belt - .023f;
+        m.box({0.0f, (c.floor + split) * 0.5f, z}, {inner, (split - c.floor) * 0.5f, 0.02f});
+        if (s.midEngine) {
+            // The engine cover sits below the backlight. A full-height
+            // van partition here blocked the view through the rear glass.
+            const float length = z - .02f - s.blBase;
+            m.box({0,split-.018f,s.blBase+.5f*length},{inner,.018f,.5f*length},kTop);
+        } else if (!s.openTop)
+            m.box({0.0f, (split + top) * 0.5f, z}, {hw - kInset - s.tumble - 0.16f, (top - split) * 0.5f, 0.02f});
     }
 
                                                                                                
@@ -159,10 +162,12 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
     const float z=c.dash+.08f;
     const float wall = sectionAt(s,z).halfWidth-.048f;
     const float base = std::max(c.floor,underOver(s,z-.02f,z+.02f)+.008f);
-    m.box({0,(base+dashTop)*.5f,z},{wall,(dashTop-base)*.5f,.02f});
+    // Terminate the firewall under the dash pad, clear of its top surface.
+    const float bulkTop = dashTop - .075f;
+    m.box({0,(base+bulkTop)*.5f,z},{wall,(bulkTop-base)*.5f,.02f});
     for (float side : {-1.f,1.f}) {
-        m.box({side*(wall-.071f),dashTop-.122f,c.dash+.093f},{.071f,.121f,.091f});
-        m.box({side*(wall-.079f),dashTop-.021f,c.dash+.25f},{.079f,.027f,.247f});
+        m.box({side*(wall-.078f),dashTop-.124f,c.dash+.105f},{.072f,.106f,.100f});
+        m.box({side*(wall-.073f),dashTop-.021f,c.dash+.253f},{.079f,.027f,.243f});
     }
     const float dashWidth = std::min({sectionAt(s, c.dash).halfWidth,
                                       sectionAt(s, (c.dash + dashFront) * 0.5f).halfWidth,
@@ -180,7 +185,7 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
     m.surface = kDash;
     m.box({0.0f, consoleTop + 0.15f, c.dash - 0.25f}, {0.025f, 0.025f, 0.025f});
     m.surface = kDial;
-    for (const float dx : {-0.07f, 0.07f}) m.box({c.seatX + dx, s.belt - 0.04f, c.dash + 0.005f}, {0.05f, 0.035f, 0.006f});
+    for (const float dx : {-0.07f, 0.07f}) m.box({c.seatX + dx, s.belt - 0.04f, c.dash + 0.001f}, {0.05f, 0.035f, 0.006f});
     m.surface = s.openTop ? Surface{Material::TrimPaint,{.37f,.126f,.042f}} : kScreen;
     m.box({0.0f, s.belt - 0.1f, c.dash - 0.005f}, {0.1f, 0.06f, 0.006f});
 
