@@ -236,6 +236,17 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
     }
 }
 
+inline void sandwich(float health,bool bought) {
+    const char* text=bought ? "Sandwich purchased    Health restored" :
+                     health>=1.f ? "Sandwiches    Health full" : "E    Buy sandwich    $5    +50 health";
+    const auto size=ImGui::GetIO().DisplaySize;
+    const auto extent=ImGui::CalcTextSize(text);
+    const ImVec2 at(.5f*(size.x-extent.x),size.y-92.f);
+    auto* dl=ImGui::GetForegroundDrawList();
+    dl->AddRectFilled({at.x-16,at.y-10},{at.x+extent.x+16,at.y+extent.y+10},IM_COL32(8,38,34,238),7.f);
+    dl->AddText(at,bought ? IM_COL32(149,247,168,255) : IM_COL32(255,244,204,255),text);
+}
+
 inline void health(float value, float fade) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;

@@ -19,6 +19,7 @@ void Play::closeInterior() {
 bool Play::insideBuilding() const {
     if (!player_) return false;
     if (!interior_) {
+        if (inSandwichShop()) return true;
         // While driving, the on-foot body stays at the boarding position.
         const auto feet=cars_.driving() ? cars_.driven()->precisePosition() : player_->position();
         for (const auto& [id,c]:cells_) if (c.showroom>=0 && !c.buildingBodies[c.showroom].empty()) {

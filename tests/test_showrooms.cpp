@@ -1,4 +1,5 @@
 #include "gen/showroom.hpp"
+#include "gen/sandwich.hpp"
 #include "gen/cell.hpp"
 #include "gen/car.hpp"
 #include "map_places.hpp"
@@ -229,4 +230,93 @@ TEST_CASE("showrooms: drive a roadster or track coupe out through its own window
         REQUIRE(play.fires().changes(it->cell()));
         CHECK(play.fires().changes(it->cell())->showroomGlass==2);
     }
+}
+
+TEST_CASE("station counters use the kiosk opening at both regular and motorway sites") {
+    for (bool motorway : {false,true}) {
+        gen::Placement station;
+        station.services=motorway;
+        station.fuel=true;
+        station.footprint.max={10,11};
+        station.base=14.f;
+        station.forward={.6f,.8f};
+        station.centre={20,20};
+        const auto stand=gen::sandwichCounter(station);
+        const glm::dvec2 origin(500,1000);
+        const auto near=[&](float x,float z,float y) {
+            const auto at=origin+glm::dvec2(station.centre+station.forward*(stand.z+z)+glm::vec2(.8f,-.6f)*(stand.x+x));
+            return gen::inShop(station,origin,{at.x,station.base+y,at.y});
+        };
+        CHECK(near(0,.9f,.05f));
+        CHECK_FALSE(near(0,.9f,4.1f));
+        CHECK_FALSE(near(0,-1.f,0));
+        CHECK_FALSE(near(3,.9f,0));
+        station.fuel=false;
+        CHECK_FALSE(near(0,.9f,.05f));
+    }
+}
+
+TEST_CASE("walking to a fuel kiosk buys repeat sandwiches up to full health") {
+    const auto& plan=plan42();
+    for (const auto& plot : plan.plots()) {
+        if (plot.zone!=grid::Zone::Industrial && plot.zone!=grid::Zone::Office) continue;
+        const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+        for (const auto& p : gen::planCell(plan,cell)) {
+            if (!p.fuel || p.services) continue;
+            const auto f=p.forward;
+            const auto stand=gen::sandwichCounter(p);
+            const auto start=grid::cellOrigin(cell)+glm::dvec2(p.centre+glm::vec2(f.y,-f.x)*stand.x+f*(stand.z+20.f));
+            Play play(plan,nullptr);
+            Camera camera;
+            play.spawn(start,std::atan2(-f.x,f.y));
+            for (int i=0;i<6000 && !play.settled();++i) {
+                play.update({}, {}, dt, camera);
+                std::this_thread::sleep_for(std::chrono::milliseconds(3));
+            }
+            REQUIRE(play.settled());
+            play.hurtPlayer(.8f);
+            CHECK_FALSE(play.buySandwich());
+            for (int i=0;i<380 && !play.inSandwichShop(true);++i) play.update({.move=-f},{},dt,camera);
+            REQUIRE(play.inSandwichShop(true));
+            CHECK(play.insideBuilding());
+            CHECK(play.firstPerson());
+            CHECK(play.buySandwich());
+            CHECK(play.health()==doctest::Approx(.7f));
+            CHECK(play.buySandwich());
+            CHECK(play.health()==1.f);
+            CHECK_FALSE(play.buySandwich());
+            play.hurtPlayer(1.f);
+            CHECK_FALSE(play.buySandwich());
+            CHECK(play.health()==0.f);
+            return;
+        }
+    }
+    FAIL("No fuel station generated");
+}
+
+TEST_CASE("walk into the airport tower and buy a sandwich inside") {
+    const auto& plan=plan42();
+    const auto field=std::find_if(plan.airfields().begin(),plan.airfields().end(),[](const auto& a) {
+        return !a.military && glm::length(a.centre)<100000.;
+    });
+    REQUIRE(field!=plan.airfields().end());
+    const auto tower=gen::towerCentre(*field);
+    const glm::vec2 f(field->side);
+    Play play(plan,nullptr);
+    Camera camera;
+    play.spawn(field->at(tower.x,tower.y-5.),std::atan2(f.x,-f.y));
+    for (int i=0;i<6000 && !play.settled();++i) {
+        play.update({}, {}, dt, camera);
+        std::this_thread::sleep_for(std::chrono::milliseconds(3));
+    }
+    REQUIRE(play.settled());
+    play.hurtPlayer(.25f);
+    CHECK_FALSE(play.buySandwich());
+    walk(play,camera,f,5.3f);
+    REQUIRE(play.inSandwichShop(true));
+    CHECK(play.firstPerson());
+    CHECK(play.buySandwich());
+    CHECK(play.health()==1.f);
+    walk(play,camera,-f,5.f);
+    CHECK_FALSE(play.inSandwichShop());
 }

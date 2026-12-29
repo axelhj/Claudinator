@@ -3,6 +3,7 @@
 #include "workplace_view.hpp"
 #include "regional_style.hpp"
 #include "gen/parking.hpp"
+#include "gen/sandwich.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/interior.hpp"
 #include "gen/office_floor.hpp"
@@ -219,6 +220,10 @@ inline View settlementView(View v, const town::Plan& plan) {
             }
         }
     }
+    if (name=="port-cargo" || name=="port-cranes") for (const auto& h : plan.harbours()) {
+        if (h.cargo()) return name=="port-cargo" ? frame(h.at(536.,497.),h.at(10.,-64.),238.f,12.f)
+                                                 : frame(h.at(174.,238.),h.at(-45.,-8.),59.f,26.f);
+    }
     if (name=="port-city") for (const auto& h : plan.harbours()) {
         if (glm::length(h.shore)>900000.) return frame(h.at(590.,870.),h.at(0.,-2100.),330.f,8.f);
     }
@@ -313,12 +318,17 @@ inline View settlementView(View v, const town::Plan& plan) {
         }
         return v;
     }
-    if (name=="fuel") {
+    if (name=="fuel" || name=="sandwiches") {
         for (const auto& plot : plan.plots()) {
             if (plot.zone!=grid::Zone::Industrial && plot.zone!=grid::Zone::Office) continue;
             const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
             for (const auto& p : gen::planCell(plan,cell)) if (p.fuel) {
                 const auto f=glm::dvec2(p.forward), s=glm::dvec2(f.y,-f.x);
+                if (name=="sandwiches") {
+                    const auto counter=gen::sandwichCounter(p);
+                    const auto point=grid::cellOrigin(cell)+glm::dvec2(p.centre)+s*double(counter.x)+f*double(counter.z);
+                    return frame(point+f*3.1+s*.47,point,1.66f,1.56f);
+                }
                 const auto at=grid::cellOrigin(cell)+glm::dvec2(p.centre)+f*double(p.footprint.max.y-7);
                 return frame(at+f*22.+s*11.,at,4.f,2.4f);
             }

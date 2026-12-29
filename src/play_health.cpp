@@ -1,7 +1,30 @@
 #include "play.hpp"
+#include "gen/sandwich.hpp"
 
 #include <algorithm>
 #include <cmath>
+
+bool Play::inSandwichShop(bool counterOnly) const {
+    if (!onFoot() || boarding() || climb_ || interior_) return false;
+    const auto feet=player_->position();
+    for (const auto& [key,cell] : cells_) {
+        if (!cell.loaded) continue;
+        for (auto i:cell.towers)
+            if (gen::inTowerShop(plan_.airfields()[i],feet,counterOnly)) return true;
+        for (std::size_t i=0;i<cell.buildings.size();++i) {
+            const auto& p=cell.buildings[i];
+            if (p.fuel && !cell.buildingBodies[i].empty() && gen::inShop(p,grid::cellOrigin(cell.cell),feet,counterOnly))
+                return true;
+        }
+    }
+    return false;
+}
+
+bool Play::buySandwich() {
+    if (health_>=1.f || !inSandwichShop(true)) return false;
+    health_=std::min(1.f,health_+.5f);
+    return true;
+}
 
 void Play::hurtPlayer(float damage) {
     if (!player_ || spawnPending_ || health_ <= 0.0f || damage <= 0.0f) return;

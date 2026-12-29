@@ -1,4 +1,5 @@
 #include "gen/airfield.hpp"
+#include "gen/sandwich.hpp"
 
 #include "gen/terrain_drape.hpp"
 #include "mesh.hpp"
@@ -199,9 +200,15 @@ void buildings(MeshBuilder& m, const town::Airfield& a, const Hangar& h, int lod
             for (const float z : {hf, hb}) m.box({hu + s * hw, eave * 0.5f, z}, {0.2f, eave * 0.5f, 0.2f});
     }
                                                                                  
-    const float tu = float(town::kGateU) - 40.0f, tv = float(a.apronTo()) - 8.0f;
-    m.surface = Surface{Material::Concrete, {0.85f, 0.84f, 0.8f}};
-    m.box({tu, 4.5f, tv}, {3.0f, 4.5f, 3.0f});
+}
+
+void tower(MeshBuilder& m,const town::Airfield& a,int lod) {
+    const auto at=towerCentre(a);
+    const float tu=float(at.x),tv=float(at.y);
+    towerShop(a,lod,[&](Surface finish,glm::vec3 centre,glm::vec3 half,bool) {
+        m.surface=finish;
+        m.box(centre,half);
+    });
     m.surface = Surface{Material::Glass, {0.45f, 0.5f, 0.55f}};
     m.box({tu, 10.5f, tv}, {3.4f, 1.5f, 3.4f});
     m.surface = Surface{Material::TrimPaint, {0.9f, 0.9f, 0.88f}};
@@ -283,6 +290,7 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
         const std::size_t first = out.size();
         MeshBuilder m(out);
         if (c.owns(h.u, (h.front + h.back) * 0.5)) buildings(m, a, h, lod);
+        if (c.owns(towerCentre(a).x,towerCentre(a).y)) tower(m,a,lod);
         if (a.length >= 3000. && c.owns(-18.,a.apronTo()-25.))
             terminal(a,lod,[&](Surface finish,glm::vec3 at,glm::vec3 half,bool) {
                 m.surface=finish;
@@ -327,6 +335,14 @@ void airfieldBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::
             const auto p=a.at(at.x,at.z);
             if (solid && grid::cellAt(p.x,p.y)==cell) add(at.x,at.z,at.y-half.y,at.y+half.y,half.x,half.z);
         });
+        const auto centre=towerCentre(a);
+        const auto shop=a.at(centre.x,centre.y);
+        if (grid::cellAt(shop.x,shop.y)==cell) {
+            towerShop(a,2,[&](Surface,glm::vec3 at,glm::vec3 half,bool solid) {
+                if (solid) add(at.x,at.z,at.y-half.y,at.y+half.y,half.x,half.z);
+            });
+            add(centre.x,centre.y,9.,12.4,3.4,3.4);
+        }
         if (grid::cellAt(mid.x, mid.y) != cell) continue;
         const double t = 0.3, depth = (h.back - h.front) * 0.5, mv = (h.front + h.back) * 0.5;
         add(h.u, h.back - t * 0.5, 0.0, h.eave, h.half, t * 0.5);
@@ -335,7 +351,6 @@ void airfieldBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::
         for (const double s : {-1.0, 1.0}) add(h.u + s * (h.doorHalf + jamb), h.front + t * 0.5, 0.0, h.eave, jamb, t * 0.5);
         add(h.u, h.front + t * 0.5, h.doorHeight, h.eave, h.doorHalf, t * 0.5);
         add(h.u, mv, h.eave, h.eave + h.rise * 0.5, h.half, depth);                      
-        add(town::kGateU - 40.0, a.apronTo() - 8.0, 0.0, 12.4, 3.4, 3.4);
     }
 }
 

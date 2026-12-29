@@ -1,6 +1,7 @@
 #include "play.hpp"
 
 #include "gen/ruins.hpp"
+#include "gen/sandwich.hpp"
 #include "gen/cell.hpp"
 #include "gen/vegetation.hpp"
 
@@ -11,6 +12,12 @@ void Play::loadCombustibles(Cell& c,gen::CellColliders& data) {
     fires_.load(c.cell,std::move(data.trees));
     if (const auto* damage=fires_.changes(c.cell))
         std::erase_if(data.cars,[&](const auto& p){return damage->bombed(p.pos) || damage->cut(p.pos,3.f);});
+    for (std::size_t i=0;i<plan_.airfields().size();++i) {
+        const auto& a=plan_.airfields()[i];
+        const auto tower=gen::towerCentre(a);
+        const auto p=a.at(tower.x,tower.y);
+        if (grid::cellAt(p.x,p.y)==c.cell) c.towers.push_back(i);
+    }
     c.extras.resize(c.buildings.size());
     if (!data.extras.empty()) {
         // The terrain mesh is optional. Boxes follow it in generator order.

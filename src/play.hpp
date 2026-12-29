@@ -40,7 +40,6 @@
 #include <vector>
 
 namespace battle { class Field; }
-
 class Play {
 public:
     static constexpr int kColliderRing = 1;                                         
@@ -61,6 +60,8 @@ public:
     const std::vector<weapons::Table>& weaponTables() const { return supplies_.tables; }
     bool spawnAtStation(int station);
     bool atTicketMachine() const;
+    bool inSandwichShop(bool counterOnly=false) const;
+    bool buySandwich();
     bool toggleInterior();
     bool atLadder() const;
     bool climbing(std::uint32_t key) const { return climb_ && climb_->pit.key==key; }
@@ -227,6 +228,7 @@ private:
         std::vector<gen::ColliderPost> posts{};
         std::vector<JPH::BodyID> postBodies{};
         int showroom=-1;
+        std::vector<std::size_t> towers{};
         std::array<JPH::BodyID,2> glass{};
         std::size_t missingTrees=0;
         std::vector<glm::vec3> ground{};

@@ -118,7 +118,9 @@ struct Game {
     }
                                                                    
     void interact() {
-        if (!accept() && !lift.show(play) && !play.toggleInterior()) play.toggleCar();
+        if (accept()) return;
+        if (play.buySandwich()) sandwichUntil_=ImGui::GetTime()+1.6;
+        else if (!lift.show(play) && !play.toggleInterior()) play.toggleCar();
     }
 
     bool accept() {
@@ -169,6 +171,7 @@ struct Game {
         miniRange_ += (want - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent(), mini, miniRange_);
         hud::health(play.health(), play.deathFade());
+        if (play.inSandwichShop(true)) hud::sandwich(play.health(),ImGui::GetTime()<sandwichUntil_);
         lift.draw(play);
         if (play.onFoot()) hud::weapon(play.inventory());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
@@ -196,6 +199,7 @@ private:
         if (respawn_ > 0.0f && (respawn_ -= dt) <= 0.0f) play.spawn(respawnAt_, respawnYaw_);
     }
 
+    double sandwichUntil_=0.;
     int blownUp_ = 0, deaths_ = 0;
     float respawn_ = 0.0f, respawnYaw_ = 0.0f;
     glm::dvec2 respawnAt_{0.0};
