@@ -13,7 +13,7 @@
 namespace town {
 namespace {
 
-constexpr double kCorner = 15.0;
+
 
                                                                                             
                                                                                   
@@ -98,7 +98,7 @@ std::vector<glm::dvec2> route(const Farm& f, glm::dvec2 t, bool direct) {
                                                                                 
 // Bow the long sides of field parcels. Keep the yard straight for the
 // gates and leave a tangent for the ramp onto the public carriageway.
-void curveFields(std::vector<glm::dvec2>& path, double sign) {
+void curveFields(std::vector<glm::dvec2>& path, double sign, Rng random) {
     std::vector<glm::dvec2> line{path.front()};
     for (std::size_t i=1;i<path.size();++i) {
         const auto a=path[i-1], b=path[i];
@@ -108,13 +108,15 @@ void curveFields(std::vector<glm::dvec2>& path, double sign) {
         const double run=len-start-finish;
         if (run>64.) {
             const auto dir=(b-a)/len, side=glm::dvec2(-dir.y,dir.x);
-            const int n=std::max(5,int(std::ceil(run/26.)));
+            const double arc=random.uniform(.048f,.094f);
+            const double wave=random.uniform(240.f,425.f);
+            const int n=std::max(5,int(std::ceil(run/18.)));
             if (start) line.push_back(a+dir*start);
             for (int j=1;j<n;++j) {
                 const double t=double(j)/n;
                 const double envelope=std::sin(std::numbers::pi*t);
-                const double sweep=run<315. ? 1. : std::sin(2.*std::numbers::pi*t);
-                line.push_back(a+dir*(start+t*run)+side*(sign*std::min(23.,run*.060)*envelope*envelope*sweep));
+                const double sweep=run<wave ? 1. : std::sin(2.*std::numbers::pi*t*run/wave);
+                line.push_back(a+dir*(start+t*run)+side*(sign*std::min(wave*arc,run*arc)*envelope*envelope*sweep));
             }
             if (finish) line.push_back(b-dir*finish);
             sign=-sign;
@@ -194,13 +196,13 @@ bool fits(const HoodCoverage& coverage, const terrain::Island& island, const std
 }
 
                                                                             
-std::vector<glm::dvec2> rounded(const std::vector<glm::dvec2>& pts) {
+std::vector<glm::dvec2> rounded(const std::vector<glm::dvec2>& pts,double radius) {
     std::vector<glm::dvec2> out{pts.front()};
     for (std::size_t i = 1; i + 1 < pts.size(); ++i) {
         const glm::dvec2 a = pts[i] - pts[i - 1], b = pts[i + 1] - pts[i];
         const double la = glm::length(a), lb = glm::length(b);
         const double turn = std::acos(std::clamp(glm::dot(a / la, b / lb), -1.0, 1.0));
-        const double cut = std::min({kCorner * std::tan(turn * 0.5), la * 0.45, lb * 0.45});
+        const double cut = std::min({radius * std::tan(turn * 0.5), la * 0.45, lb * 0.45});
         if (turn < 0.05 || cut < 0.5) {
             out.push_back(pts[i]);
             continue;
@@ -278,10 +280,15 @@ std::vector<Track> buildTracks(const Plan& plan) {
         const Farm f = farm(island, i, j);
         const std::vector<glm::dvec2> targets = nearestRoads(roads, f.site);
         bool done = false;
-        const double side=(rng::hash(island.seed(),i,j)&1) ? 1. : -1.;
+        Rng random(rng::hash(island.seed(),i,j,0xF13D));
+        const double side=random.chance(.5f) ? 1. : -1.;
+        // Some drives follow the field boundaries, others take a
+        // diagonal after clearing the yard. Keep both as fallbacks.
+        const bool diagonal=random.chance(.53f);
+        const double radius=random.uniform(17.f,36.f);
         for (std::size_t k=0;k<std::min(targets.size(),std::size_t(28)) && !done;++k)
             for (int attempt=0;attempt<6 && !done;++attempt) {
-                auto pts=route(f,targets[k],attempt>=2);
+                auto pts=route(f,targets[k],diagonal!=(attempt>=2));
                 if (pts.size()<2) continue;
                 if (attempt>=4) {
                     const double toward=glm::dot(targets[k]-f.site,f.v);
@@ -290,9 +297,9 @@ std::vector<Track> buildTracks(const Plan& plan) {
                     const auto d=targets[k]-gate;
                     const auto sideway=glm::normalize(glm::dvec2(-d.y,d.x));
                     pts={f.site,gate,gate+d*.5+sideway*std::min(165.,glm::length(d)*.32)*(attempt==4 ? 1. : -1.),targets[k]};
-                } else curveFields(pts,attempt%2 ? -side : side);
+                } else curveFields(pts,attempt%2 ? -side : side,random);
                 if (!endAtRoad(roads,pts)) continue;
-                Track tr{i,j,rounded(pts)};
+                Track tr{i,j,rounded(pts,radius)};
                 if (std::any_of(tr.pts.begin(),tr.pts.end(),blocked) || !fits(coverage,island,hoods,tr.pts)) continue;
                 tr.lo = tr.hi = tr.pts[0];
                 for (const glm::dvec2 p : tr.pts) tr.lo = glm::min(tr.lo, p), tr.hi = glm::max(tr.hi, p);

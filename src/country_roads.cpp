@@ -23,6 +23,49 @@ bool inBox(Point p, Point lo, Point hi) {
 }
 
 
+// Choose the fraction devoted to linked turns independently from their
+// sharpness. One survey covers roughly 1-2 km. Within it, change the length,
+// spacing, handedness and radius of each bend. The polynomial and its first
+// two derivatives vanish at both ends, including at a change of survey.
+struct Bend {
+    double start, span, offset;
+    double at(double distance) const {
+        const double t=glm::clamp((distance-start)/span,0.,1.);
+        const double q=4.*t*(1.-t);
+        return offset*q*q*q;
+    }
+};
+
+std::vector<Bend> bends(double length,Rng rng) {
+    std::vector<Bend> result;
+    double sign=rng.chance(.5f) ? 1. : -1.;
+    const int regions=std::max(1,int(std::round(length/1700.)));
+    const double region=length/regions;
+    for (int section=0;section<regions;++section) {
+        const double fraction=rng.uniform(.42f,.99f);
+        const double radius=glm::mix(82.,246.,double(rng.uniform()));
+        const double typical=glm::clamp(2.6*radius,235.,485.);
+        const int count=std::max(1,int(std::round(region*fraction/typical)));
+        double remaining=region*fraction, gap=region-remaining;
+        double pos=section*region;
+        for (int i=count;i>0;--i) {
+            const double space=gap/(i+1)*rng.uniform(.35f,1.65f);
+            pos+=space;
+            gap-=space;
+            const double span=remaining/i*(i==1 ? 1. : rng.uniform(.73f,1.28f));
+            remaining-=span;
+            // At the apex curvature is 24*offset/span^2. Limit the
+            // approach angle too, even on a particularly long bend.
+            const double r=std::max(72.,radius*rng.uniform(.64f,1.29f));
+            const double amplitude=std::min(.164*span,span*span/(24.*r));
+            result.push_back({pos,span,sign*amplitude});
+            pos+=span;
+            if (rng.chance(.74f)) sign=-sign;
+        }
+    }
+    return result;
+}
+
 struct Corridor {
     const Plan& plan;
     Point lo, hi;
@@ -98,19 +141,34 @@ struct Corridor {
         // offset at both junctions so nearby exits do not fold together.
         const double sway = rng.uniform(-.10f,.10f)*length;
         const double phase = rng.uniform(-3.14f,3.14f);
-        const double wave=std::min(length,560.+160.*std::cos(phase));
-        const int steps=std::max(9,int(std::ceil(length/23.)));
+        const auto turns=bends(length,rng);
+        const int steps=std::max(9,int(std::ceil(length/12.)));
         std::vector<Point> road;
         for (const double sideScale : {1.,-.82,.48}) {
             road={a};
+            std::size_t next=0;
             for (int i=1;i<steps;++i) {
                 const double t=double(i)/steps;
                 const double envelope=std::sin(std::numbers::pi*t);
                 const double at=t*length;
+                while (next+1<turns.size() && at>turns[next].start+turns[next].span) ++next;
+                const double bend=.66*sway*envelope*envelope+turns[next].at(at);
+                road.push_back(glm::mix(a,b,t)+side*(sideScale*bend));
+            }
+            road.push_back(b);
+            if (clear(road)) return road;
+        }
+        // A wide arc may run into a ridge or leave the corridor. Try
+        // narrow linked S bends on either side before giving up the link.
+        const double wave=std::min(length,560.+160.*std::cos(phase));
+        for (const double scale:{1.,-.82,.48}) {
+            road={a};
+            for (int i=1;i<steps;++i) {
+                const double t=double(i)/steps, at=t*length;
                 const double fade=glm::smoothstep(0.,wave*.43,std::min(at,length-at));
                 const double angle=2.*std::numbers::pi*at/wave+phase+.6*std::sin(at/246.);
-                const double bend=sway*envelope*envelope+wave*.059*fade*std::sin(angle);
-                road.push_back(glm::mix(a,b,t)+side*(sideScale*bend));
+                const double e=std::sin(std::numbers::pi*t);
+                road.push_back(glm::mix(a,b,t)+side*(scale*(sway*e*e+wave*.059*fade*std::sin(angle))));
             }
             road.push_back(b);
             if (clear(road)) return road;
@@ -240,7 +298,7 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
         // new ridge cuts a route. Try more cardinal links there, keeping
         // every existing path and the same slope and crossing limits.
         const bool remote=!a.settled && !b.settled && !a.existing && !b.existing;
-        const double chance=remote ? (diagonal ? .89 : .95) : (diagonal ? .83 : .76);
+        const double chance=remote ? (diagonal ? .94 : .99) : (diagonal ? .83 : .76);
         // Give adjoining districts a second way round more often. Each
         // extra route must still reach a surveyed junction at both ends.
         const double roll=rng.uniform();

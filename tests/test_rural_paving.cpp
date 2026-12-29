@@ -12,13 +12,73 @@
 #include <cmath>
 
 namespace {
+// Sample by metres, not by vertex count. Compare successive 20 m chords.
+// A lateral change of 3% is atan(.03), about 1.72 degrees per 20 m.
+// Continue the endpoint tangent outside the route so gates count as well.
+struct Bends {
+    double length=0., turning=0., degrees=0., tight=0.;
+    std::vector<double> shares, severity;
+    int rightAngles=0;
+
+    void survey(const std::vector<glm::dvec2>& p) {
+        std::vector<double> arc{0.};
+        double theta=0.;
+        auto finish=[&] {
+            rightAngles+=std::abs(theta)>70. && std::abs(theta)<110.;
+            theta=0.;
+        };
+        for (std::size_t k=1;k<p.size();++k) {
+            arc.push_back(arc.back()+glm::distance(p[k],p[k-1]));
+            if (k<2) continue;
+            const auto a=p[k-1]-p[k-2], b=p[k]-p[k-1];
+            const double angle=glm::degrees(std::atan2(a.x*b.y-a.y*b.x,glm::dot(a,b)));
+            if (angle*theta<0.) finish();
+            theta+=angle;
+        }
+        finish();
+        auto at=[&](double s) {
+            const auto hi=std::upper_bound(arc.begin()+1,arc.end()-1,s)-arc.begin();
+            return glm::mix(p[hi-1],p[hi],(s-arc[hi-1])/(arc[hi]-arc[hi-1]));
+        };
+        const int n=int(std::ceil(arc.back()/5.));
+        const double ds=arc.back()/n;
+        double active=0.,total=0.;
+        for (int j=0;j<n;++j) {
+            const double s=(j+.5)*ds;
+            const auto a=at(s)-at(s-20.),b=at(s+20.)-at(s);
+            const double turn=std::atan2(std::abs(a.x*b.y-a.y*b.x),glm::dot(a,b));
+            if (turn<std::atan(.03)) continue;
+            active+=ds;
+            total+=glm::degrees(turn)*ds;
+            if (turn>=.125) tight+=ds; // approximately 160 m radius or less
+        }
+        shares.push_back(100.*active/arc.back());
+        severity.push_back(active>0. ? total/active : 0.);
+        length+=arc.back();
+        turning+=active;
+        degrees+=total;
+    }
+    void report(const char* type) {
+        REQUIRE(!shares.empty());
+        std::sort(shares.begin(),shares.end());
+        std::sort(severity.begin(),severity.end());
+        const auto n=shares.size();
+        MESSAGE(std::string(type)," ",n," routes ",length/1000.," km, ",100.*turning/length,"% turning (p10/p50/p90 ",
+                shares[n/10],"/",shares[n/2],"/",shares[9*n/10],"), ",degrees/turning,
+                " deg/20 m in turns (p10/p50/p90 ",severity[n/10],"/",severity[n/2],"/",severity[9*n/10],
+                "), ",100.*tight/length,"% tight, ",rightAngles," turns of 70-110 degrees");
+    }
+};
+
 TEST_CASE("long farm approaches turn across the fields and avoid steep climbs") {
     const auto& plan=plan42();
+    Bends lanes;
     int longLane=0,bent=0,steep=0;
     for (const auto& track:plan.tracks()) {
         const auto a=track.pts.front(),b=track.pts.back();
         if (glm::distance(a,b)<250. || town::dirtTrack(plan,track)) continue;
         ++longLane;
+        lanes.survey(track.pts);
         bent+=std::any_of(track.pts.begin(),track.pts.end(),[&](auto p){
             return town::segmentDistance(p,a,b)>5.;
         });
@@ -41,7 +101,11 @@ TEST_CASE("long farm approaches turn across the fields and avoid steep climbs") 
             }
         }
     }
+    lanes.report("Farm");
     MESSAGE(bent," of ",longLane," long paved farm accesses bend, ",steep," steep samples");
+    CHECK(lanes.rightAngles<1.85*longLane);
+    CHECK(lanes.rightAngles>.5*longLane);
+    CHECK(lanes.turning>.4*lanes.length);
     CHECK(bent>.85*longLane);
     CHECK(steep==0);
     CHECK(town::kTrackHalf>=1.9);
@@ -50,6 +114,7 @@ TEST_CASE("long farm approaches turn across the fields and avoid steep climbs") 
 TEST_CASE("rural paving retains winding narrow roads and half of very remote access spurs stay dirt") {
     const auto& plan=plan42();
     const auto& land=plan.island();
+    Bends drives;
     int touring=0, windingPairs=0;
     double narrowest=10.,widest=0.;
     int through=0,unpaved=0,narrow=0,winding=0,remote=0,remoteDirt=0,local=0,localDirt=0;
@@ -72,6 +137,7 @@ TEST_CASE("rural paving retains winding narrow roads and half of very remote acc
             }
             if (!r.dirt && r.width>=5.55 && r.width<=6.65 && glm::distance(a,b)>1100.) {
                 ++touring;
+                drives.survey(r.pts);
                 narrowest=std::min(narrowest,r.width);
                 widest=std::max(widest,r.width);
                 int signs=0;
@@ -91,9 +157,17 @@ TEST_CASE("rural paving retains winding narrow roads and half of very remote acc
             });
         }
     }
+    drives.report("Cross-country");
     MESSAGE(unpaved," dirt of ",through," through roads, ",winding," winding of ",narrow,
             " narrow paved roads, ",remoteDirt," dirt of ",remote," remote spurs, ",localDirt," of ",local," local");
     MESSAGE(windingPairs," of ",touring," cross-country drives link opposite bends, widths ",narrowest," to ",widest);
+    // Distinct easy and twisting drives, with both long straights and
+    // continuous bends. Sharpness and coverage vary independently.
+    const auto n=drives.shares.size();
+    CHECK(drives.shares[n*9/10]-drives.shares[n/10]>28.);
+    CHECK(drives.severity[n*9/10]-drives.severity[n/10]>2.);
+    CHECK(drives.tight/drives.length>.035);
+    CHECK(drives.tight/drives.length<.23);
     CHECK(widest-narrowest>.9);
     CHECK(windingPairs>touring*.7);
     CHECK(touring>100);

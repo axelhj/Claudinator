@@ -68,13 +68,13 @@ inline View siteView(View v, const town::Plan& plan) {
             const auto& road=*ref.road;
             if (road.deadEnd || road.dirt || road.width<5.55 || road.width>6.65 || road.pts.size()<60) continue;
             const auto& path=road.pts;
-            for (std::size_t k=8;k+28<path.size();k+=7) {
-                const auto a=path[k],b=path[k+26],p=path[k+12];
+            for (std::size_t k=8;k+49<path.size();k+=7) {
+                const auto a=path[k],b=path[k+48],p=path[k+24];
                 const auto d=b-a;
-                if (glm::length(d)<440.) continue;
+                if (glm::length(d)<440. || glm::length(d)>640.) continue;
                 double left=0.,right=0.;
                 const auto n=glm::normalize(glm::dvec2(-d.y,d.x));
-                for (std::size_t j=k;j<=k+26;++j) {
+                for (std::size_t j=k;j<=k+48;++j) {
                     const double offset=glm::dot(path[j]-a,n);
                     left=std::min(left,offset);
                     right=std::max(right,offset);
