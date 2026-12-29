@@ -359,11 +359,12 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     if (backup) drawBackup = [drawGeometry](VkCommandBuffer commands) { drawGeometry(commands, kGroundBackup); };
     queueScene([drawGeometry](VkCommandBuffer commands) { drawGeometry(commands, -1); },
        b.health, b.fade, std::move(prepare), std::move(drawBackup),
-       [&b, viewProj, projection, effectsViewProj, localEye, origin, seconds, cloudSeconds, right = camera.right(),
+       [&b, viewProj, projection, effectsViewProj, localEye, origin, cloudSeconds, right = camera.right(),
         up = glm::cross(camera.right(), camera.forward()), far = camera.far()](VkCommandBuffer commands) {
            b.timestamp(commands, Renderer::kGpuOverlay, false);
            b.drawAlphaComposite(commands, projection);
-           b.drawOcean(commands, viewProj, localEye, {origin.x, origin.z}, seconds, cloudSeconds);
+           // Follow the same scene clock as buoyancy and replay, even in a still capture.
+           b.drawOcean(commands, viewProj, localEye, {origin.x, origin.z}, cloudSeconds);
            b.drawEffects(commands, effectsViewProj, right, up, localEye, far, false);
            b.drawClouds(commands, glm::inverse(viewProj), localEye);
            b.drawEffects(commands, effectsViewProj, right, up, localEye, far, true);

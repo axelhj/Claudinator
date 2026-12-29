@@ -53,7 +53,7 @@ void Renderer::Backend::initOcean(const ShaderLoader& load) {
 }
 
 void Renderer::Backend::drawOcean(VkCommandBuffer commands, const glm::mat4& viewProj, glm::vec3 eye,
-                                  glm::dvec2 origin, double seconds, double cloudSeconds) {
+                                  glm::dvec2 origin, double seconds) {
     vk::DrawUniforms uniforms{};
     uniforms.uSceneSize = size;
     uniforms.uViewProj = viewProj;
@@ -61,7 +61,7 @@ void Renderer::Backend::drawOcean(VkCommandBuffer commands, const glm::mat4& vie
     uniforms.uCameraPos = eye;
     uniforms.uRenderOrigin = glm::vec2(origin);
     uniforms.uTime = float(seconds);
-    uniforms.uCloudTime = float(cloudSeconds);
+    uniforms.uCloudTime = float(seconds);
     const auto rings = sea::oceanGrid(origin, {eye.x,eye.z});
     for (std::size_t i=0; i<rings.size(); ++i) uniforms.uOceanRing[i].value = rings[i];
     const auto& swell = sea::swellTerms();

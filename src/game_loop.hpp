@@ -234,8 +234,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                 return replay.verify(play);
             continue;
         }
-        const double sceneTime=replay.sceneTime(now);
-        play.setWaterTime(float(opt.shot.empty() || street ? sceneTime : 0.0));
+        const double sceneTime=replay.sceneTime(now), waterTime=opt.shot.empty() || street ? sceneTime : 0.0;
+        play.setWaterTime(float(waterTime));
         if (sceneVisible) stats.add(dt * 1000.0f);
         if (opt.profileView && settled==30) gameplay=FrameTimeReport{};
         if ((opt.profileView && settled>=30) || (opt.frames > 0 && frame >= opt.frames / 2 && sceneVisible))
@@ -280,7 +280,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         replay::Frame draws;
         const bool recording=replay.prepare(*game,playing);
         drawCharacters(*game,renderer,camera,opt,*view,viewCamera.yaw,playing,float(sceneTime),draws);
-        feedRenderer(renderer,*game,playing,camera,float(sceneTime),dt,draws);
+        feedRenderer(renderer,*game,playing,camera,float(waterTime),dt,draws);
         const bool loadingInitialFrame = !sceneVisible;
         if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt);
         renderer.setTreeViewer(playing && (play.onFoot() || play.driving()) ? glm::dvec3(play.focus()) : camera.precisePosition());
@@ -365,7 +365,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
         renderer.setDaylight(light);
-        renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? sceneTime : 0.0);
+        renderer.draw(camera, w, h, opt.lodTint, now, waterTime);
         previousWorkMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - workStarted).count();
         const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);
         const bool streetDone = street && street->done();

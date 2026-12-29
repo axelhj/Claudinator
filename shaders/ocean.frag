@@ -113,10 +113,15 @@ float wakeFoam(vec2 xz, float footprint) {
         if (uWakeData[i].y < 0.0) {
             // Froth from the shoulders narrows at the feet, then disperses.
             float back = -dot(d, forward);
+            if (back < -.86 || back > 2.45 || lateral > .64) continue;
             float extent = smoothstep(-.86, -.33, back) * (1.0 - smoothstep(.72, 2.45, back));
-            float width = .30 - .18 * smoothstep(.0, .9, back);
-            float bubbles = 1.0 - smoothstep(.045, .21 + footprint, abs(lateral - width));
-            wake = max(wake, -.68 * uWakeData[i].y * extent * bubbles);
+            vec2 p = xz + vec2(.07, -.11) * uTime;
+            float eddy = anchoredNoise(p, 8, 1);
+            float flecks = anchoredNoise(p + .035 * eddy, 42, 1);
+            float width = .30 - .18 * smoothstep(.0, .9, back) + .13 * (eddy - .5);
+            float edge = 1.0 - smoothstep(.015, .18 + footprint, abs(lateral - width));
+            float bubbles = smoothstep(.36, .72, .6 * flecks + .4 * eddy);
+            wake = max(wake, -.56 * uWakeData[i].y * extent * edge * (.1 + .9 * bubbles));
             continue;
         }
         float spread = 0.70 + 0.42 * age * uWakeData[i].y;

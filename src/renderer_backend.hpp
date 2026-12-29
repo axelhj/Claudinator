@@ -135,7 +135,7 @@ struct Renderer::Backend {
     VkImageView lastSceneDepth = VK_NULL_HANDLE;
     void initOcean(const ShaderLoader& load);
     void drawOcean(VkCommandBuffer commands, const glm::mat4& viewProj, glm::vec3 localEye,
-                   glm::dvec2 origin, double seconds, double cloudSeconds);
+                   glm::dvec2 origin, double seconds);
     static constexpr int kCoverageSize = 160;
     std::unique_ptr<vk::Texture2D> coverage;
     std::unique_ptr<vk::UploadBuffer> coverageUpload;
