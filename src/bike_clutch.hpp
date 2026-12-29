@@ -11,6 +11,26 @@ inline constexpr float kClutch = 40.f;
 inline bool sportLaunch(const gen::CarSpec& spec) {
     return spec.model==gen::Model::SuperBike || (spec.model==gen::Model::CafeBike && spec.maxRpm>=12000.f);
 }
+// Keep first, top and the final drives fixed. Spread the intermediate
+// ratios farther apart on the lower-revving twins.
+inline void bikeGearbox(JPH::WheeledVehicleControllerSettings& controller, const gen::CarSpec& spec) {
+    controller.mEngine.mInertia = .046f;
+    controller.mEngine.mAngularDamping = kBikeDamping;
+    auto& box = controller.mTransmission;
+    if (spec.model == gen::Model::CruiserBike) {
+        box.mGearRatios = {kBikeFirst,1.73f,1.29f,1.f};
+        box.mSwitchTime = .12f;
+    } else if (!sportLaunch(spec)) {
+        box.mGearRatios = {kBikeFirst,1.84f,1.47f,1.20f,1.f};
+        box.mSwitchTime = .10f;
+    } else {
+        box.mGearRatios = {kBikeFirst,1.91f,1.57f,1.32f,1.13f,1.f};
+        box.mSwitchTime = .08f;
+    }
+    box.mShiftUpRPM = .95f * spec.maxRpm;
+    box.mShiftDownRPM = .47f * spec.maxRpm;
+}
+
 inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::CarSpec& spec, const DriveInput& in,
                  float speed, float forward, float steer, bool braking) {
     auto& engine=controller.GetEngine();

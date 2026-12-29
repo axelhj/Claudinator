@@ -128,15 +128,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
         curve.AddPoint(.85f, 1.0f);
         curve.AddPoint(1.0f, .9f);
     }
-    if (bike) {
-        controller->mEngine.mInertia = .046f;
-        controller->mEngine.mAngularDamping = kBikeDamping;
-        auto& box = controller->mTransmission;
-        box.mGearRatios = {kBikeFirst,1.91f,1.57f,1.32f,1.13f,1.f};
-        box.mShiftUpRPM = .95f * spec.maxRpm;
-        box.mShiftDownRPM = .47f * spec.maxRpm;
-        box.mSwitchTime = .08f;
-    }
+    if (bike) bikeGearbox(*controller,spec);
     controller->mTransmission.mClutchStrength = kClutch;
     // The supersport must be able to shift with its front wheel in the air.
     // Only the driven pair should participate in that gearbox's contact test.
