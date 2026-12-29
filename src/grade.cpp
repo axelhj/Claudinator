@@ -1,4 +1,4 @@
-#include "roads.hpp"
+#include "mountain_grade.hpp"
 #include "motorway.hpp"
 
 #include "grid.hpp"
@@ -55,7 +55,16 @@ struct LazyGrade {
     std::vector<Viaduct> spans;
     std::once_flag ready;
     RoadProfile data;
+    std::optional<glm::dvec2> joins;
 };
+
+bool mountainRoad(const Road& road) { return road.grade && road.grade->joins; }
+
+void gradeMountainRoads(RoadNet& net, const terrain::Island& land, const std::vector<glm::dvec2>& joins) {
+    if (net.roads.empty()) return;
+    gradeRoads(net,land);
+    for (std::size_t i=0;i<net.roads.size();++i) net.roads[i].grade->joins = joins[i];
+}
 
 double Road::gradeAt(double s) const {
     if (!grade) return 0.0;
@@ -106,15 +115,35 @@ static RoadProfile buildProfile(const Road& r, const terrain::Island& island, co
         const glm::dvec2 a = r.pts[seg - 1], b = r.pts[seg];
         const double len = std::max(at[seg] - at[seg - 1], 1e-9);
         const glm::dvec2 d = (b - a) / len, side(-d.y, d.x), p = a + d * (s - at[seg - 1]);
+        // The uphill edge goes into the slope and the downhill edge rests
+        // on a fill bank. Following the highest verge would perch both high.
+        if (mountainRoad(r)) {
+            raw[std::size_t(i)] = island.ground(p) + .16;
+            continue;
+        }
         double h = -1e18;
         for (int k = 0; k <= across; ++k) h = std::max(h, island.ground(p + side * (-hw + 2.0 * hw * k / across)));
         raw[std::size_t(i)] = h + 0.12;
     }
     const int w = int(std::round(kSmooth / kGradeStep));
-    std::vector<double> g = window(window(raw, w, true), w, false);
-
-
-
+    std::vector<double> g = window(window(raw, w, !mountainRoad(r)), w, false);
+    if (r.grade->joins) {
+        // Keep both ends on the parent road. The admissible heights at
+        // each station are bounded by the previous point and the distance
+        // left to descend or climb to the far junction.
+        const auto ends = *r.grade->joins;
+        constexpr double slope = .11;
+        g.front() = ends.x;
+        for (int i=1;i<n;++i) {
+            const double remaining = std::max(0.,at.back()-i*kGradeStep);
+            const double target = std::clamp(g[i],ends.y-slope*remaining,ends.y+slope*remaining);
+            const double run = std::min(kGradeStep,at.back()-(i-1)*kGradeStep);
+            g[i] = g[i-1]+kGradeStep*std::clamp((target-g[i-1])/run,-slope,slope);
+        }
+        RoadProfile profile;
+        profile.grade.assign(g.begin(),g.end());
+        return profile;
+    }
     for (const auto& bridge : r.grade->spans) {
         for (int i = int(bridge.s0 / kGradeStep); i < n && i * kGradeStep <= bridge.s1; ++i) {
             double& y = g[std::size_t(i)];
@@ -160,9 +189,9 @@ struct CutRun {
 void CutRun::build(const terrain::Island& land) {
     const auto& road = *source;
     double arc = startArc;
-    cuts.batter = 1.65;
+    cuts.batter = mountainRoad(road) ? 1. : 1.65;
 
-    const float width = float(road.halfCorridor() + 16.0);
+    const float width = float(road.halfCorridor() + (mountainRoad(road) ? 8. : 16.));
     const auto append = [&](glm::dvec2 point, double height) {
         cuts.pts.push_back(point);
         cuts.floor.push_back(float(height - 0.24));

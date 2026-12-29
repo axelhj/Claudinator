@@ -1,0 +1,163 @@
+#include "gen/cell.hpp"
+#include "gen/city_ground.hpp"
+#include "gen/colliders.hpp"
+#include "gen/road_mesh.hpp"
+#include "gen/terrain_mesh.hpp"
+#include "map_image.hpp"
+#include "mountain_grade.hpp"
+#include "shared_plan.hpp"
+#include "terrain_outer.hpp"
+
+#include <doctest.h>
+#include <algorithm>
+#include <cmath>
+
+namespace {
+
+TEST_CASE("continental relief: broad high plains, low basins and remote alpine chains") {
+    const auto& land = plan42().island();
+    const auto level = [&](glm::dvec2 p) {
+        return terrain::outer::plateLevel(land.seed(),p,land.shore(p),terrain::outer::province(land.seed(),p));
+    };
+    CHECK(level({0.,0.}) == 0.);
+    CHECK(terrain::outer::plateLevel(42,{-1350000.,152000.},0.,1.) == 0.);
+    int low = 0, high = 0, peaks = 0, dry = 0;
+    double summit = 0., largestStep = 0.;
+    for (int j=-42; j<=42; ++j) for (int i=-72; i<=72; ++i) {
+        const glm::dvec2 p(i*50000.,j*50000.);
+        if (glm::length(p)<650000. || land.shore(p)<40000.) continue;
+        ++dry;
+        const double centre = level(p), adjacent = level(p+glm::dvec2(27000.,0.));
+        low += centre<40. && adjacent<65.;
+        high += centre>295. && adjacent>265.;
+        largestStep = std::max(largestStep,std::abs(level(p+glm::dvec2(100.,0.))-centre));
+        const double height = land.ground(p);
+        if (height>1750.) ++peaks;
+        summit = std::max(summit,height);
+    }
+    MESSAGE(dry," inland samples, ",high," high plains, ",low," lowland, ",peaks," alpine, summit ",summit);
+    CHECK(dry > 2000);
+    CHECK(low > dry/5);
+    CHECK(high > dry/35);
+    CHECK(largestStep < 5.);
+    CHECK(peaks > dry/140);
+    CHECK(summit > 2450.);
+}
+
+TEST_CASE("mountain roads: both ends meet the network and grades follow the contour") {
+    const auto& plan = plan42();
+    const auto& net = plan.roads();
+    const auto& land = plan.island();
+    int nearby = 0, far = 0;
+    double distance = 0., worstGrade = 0., steepest = 0., largestCut = 0.;
+    for (std::size_t id=0; id<net.roads.size(); ++id) {
+        const auto& r = net.roads[id];
+        if (!town::mountainRoad(r)) continue;
+        CAPTURE(id);
+        REQUIRE(plan.roadHasAccess(id));
+        CHECK_FALSE(r.deadEnd);
+        CHECK_FALSE(r.dirt);
+        REQUIRE(r.pts.size()>10);
+        nearby += glm::length(r.pts.front()) < 75000.;
+        far += glm::length(r.pts.front()) > 650000.;
+        double arc = 0.;
+        for (std::size_t k=1; k<r.pts.size(); ++k) {
+            const auto a=r.pts[k-1], b=r.pts[k];
+            const double length=glm::distance(a,b);
+            const glm::dvec2 side((a.y-b.y)/length,(b.x-a.x)/length);
+            const auto p=(a+b)*.5;
+            CHECK_FALSE(plan.waterReserved(p,30.));
+            CHECK_FALSE(plan.onAirfield(p,50.));
+            const double across = std::abs(land.groundBeforeRoadCuts(p+side*9.)-land.groundBeforeRoadCuts(p-side*9.))/18.;
+            steepest = std::max(steepest,across);
+            for (double offset : {-2.8,2.8}) {
+                const auto edge=p+side*offset;
+                const double grade=r.gradeAt(arc+length*.5);
+                const double ground=land.ground(edge);
+                CHECK(ground < grade+.03);
+                largestCut=std::max(largestCut,land.groundBeforeRoadCuts(edge)-ground);
+            }
+            arc+=length;
+        }
+        for (double s=1.; s<arc; s+=1.)
+            worstGrade = std::max(worstGrade,std::abs(r.gradeAt(s)-r.gradeAt(s-1.)));
+        for (const auto p : {r.pts.front(),r.pts.back()}) {
+            bool connected = false;
+            for (std::size_t i=0; i<id; ++i) {
+                if (!net.near(i,p,.1) || !plan.roadHasAccess(i)) continue;
+                const auto& pts=net.roads[i].pts;
+                if (std::find(pts.begin(),pts.end(),p)==pts.end()) continue;
+                const double h=town::surfaceHeight(land,net,int(i),p);
+                if (std::abs(h-r.gradeAt(p==r.pts.front()?0.:arc))<.01) connected=true;
+            }
+            CHECK(connected);
+        }
+        distance+=arc;
+    }
+    MESSAGE((distance/1000.)," km, max grade ",worstGrade,", hillside ",steepest,", cut ",largestCut);
+    CHECK(nearby >= 2);
+    CHECK(far >= 1);
+    CHECK(distance > 10000.);
+    CHECK(steepest > .2);
+    CHECK(steepest < .57);
+    CHECK(worstGrade <= .111);
+    CHECK(largestCut > 1.);
+}
+
+double surface(const std::vector<glm::vec3>& triangles, glm::dvec2 p) {
+    double y = -1.e6;
+    const auto flat=[](auto v){return glm::dvec2(v.x,v.z);};
+    const auto cross=[](auto u,auto v){return u.x*v.y-u.y*v.x;};
+    for (std::size_t i=0; i<triangles.size(); i+=3) {
+        const auto a=triangles[i], b=triangles[i+1], c=triangles[i+2];
+        const auto u=flat(b)-flat(a), v=flat(c)-flat(a), q=p-flat(a);
+        const double area=cross(u,v);
+        if (std::abs(area)<1.e-8) continue;
+        const double t=cross(q,v)/area, s=cross(u,q)/area;
+        if (t>=-1.e-6 && s>=-1.e-6 && t+s<1.+1.e-6)
+            y=std::max(y,a.y+t*(b.y-a.y)+s*(c.y-a.y));
+    }
+    return y;
+}
+
+TEST_CASE("mountain roads: uphill wheel track clears terrain at every LOD and matches collision and map") {
+    const auto& plan = plan42();
+    const auto& land = plan.island();
+    double depth = 0.;
+    glm::dvec2 at{};
+    for (const auto& road : plan.roads().roads) {
+        if (!town::mountainRoad(road)) continue;
+        for (std::size_t i=5; i+5<road.pts.size(); ++i) {
+            const auto a=road.pts[i-1], b=road.pts[i];
+            const auto dir=glm::normalize(b-a);
+            for (const double sign : {-1.,1.}) {
+                const auto p=(a+b)*.5+glm::dvec2(-dir.y,dir.x)*(2.6*sign);
+                const auto local=p-grid::cellOrigin(grid::cellAt(p.x,p.y));
+                if (glm::any(glm::greaterThan(glm::abs(local-grid::kCellSize*.5),glm::dvec2(110.)))) continue;
+                const double cut=land.groundBeforeRoadCuts(p)-land.ground(p);
+                if (cut>depth) depth=cut,at=p;
+            }
+        }
+    }
+    REQUIRE(depth>.65);
+    const auto cell=grid::cellAt(at.x,at.y);
+    const auto local=at-grid::cellOrigin(cell);
+    const auto physical=surface(gen::collisionSurface(plan,cell,{}),local);
+    const gen::CityGround city(plan,cell);
+    for (int lod : {0,1,2}) {
+        std::vector<Vertex> ground, road;
+        gen::addTerrain(ground,land,cell,lod,&city);
+        gen::addRoads(road,plan,cell,lod,false);
+        std::vector<glm::vec3> asphalt, hillside;
+        for (const auto& v : road) if (v.material==std::uint32_t(Material::Asphalt)) asphalt.push_back(v.pos);
+        for (const auto& v : ground) hillside.push_back(v.pos);
+        const double top=surface(asphalt,local);
+        REQUIRE(top>0.);
+        CHECK(top>surface(hillside,local));
+        CHECK(std::abs(top-physical)<.01);
+    }
+    const auto map=town::mapImage(plan,128,160.,at);
+    CHECK(map[4*(64*128+64)] > 185);
+}
+
+}

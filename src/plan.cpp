@@ -7,6 +7,7 @@
 #include "intercity.hpp"
 #include "service_sites.hpp"
 #include "outposts.hpp"
+#include "mountain_roads.hpp"
 #include "pond_sites.hpp"
 #include "road_finalize.hpp"
 #include "rng.hpp"
@@ -177,9 +178,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         for (int j = 0; j <= count; ++j) protect(glm::mix(a, b, double(j) / count), radius);
     };
     const auto protectPath = [&](const std::vector<glm::dvec2>& points, double radius) {
-        for (std::size_t i = 1; i < points.size(); ++i) {
-            protectSegment(points[i - 1], points[i], radius);
-        }
+        for (std::size_t i = 1; i < points.size(); ++i) protectSegment(points[i - 1], points[i], radius);
     };
     for (const auto& hood : hoods_) protect(hood.centre, hood.reach + 180.0);
     for (const auto& [key, district] : metro_.districts())
@@ -192,6 +191,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     for (const auto& r : island_.watershed().reaches())
         protectSegment(r.from.position, r.to.position, 1.6*std::max(r.from.halfWidth,r.to.halfWidth) + 230.);
     island_.setReliefMask(std::move(relief));
+    mountain::add(*this, roads_, roadAccess_);
     island_.setRoadCuts(roadCuts(roads_, island_));
     planMetroParks();
     removeRoadConflicts(plots_, *this);

@@ -1,4 +1,5 @@
 #include "gen/road_mesh.hpp"
+#include "mountain_grade.hpp"
 #include "gen/road_bend.hpp"
 #include "gen/sidewalk_fill.hpp"
 #include "gen/walk_clearance.hpp"
@@ -342,7 +343,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     if (lod < 2) addCorners(c, near);
     const auto terminals = terminalJunctions(c, near);
     for (const town::Road* r : near.roads) {
-        c.lod = r->highwayRoute() ? 0 : lod;
+        c.lod = r->highwayRoute() || town::mountainRoad(*r) ? 0 : lod;
         addPolyline(c, near, *r, terminals);
     }
     c.lod = lod;

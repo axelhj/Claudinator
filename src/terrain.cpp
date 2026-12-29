@@ -380,9 +380,10 @@ std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre, 
                 const double slope = std::sqrt(gx * gx + gz * gz);
                 if (slope > 0.5) c = glm::dvec3(0.42, 0.40, 0.38);
                 else if (s.height < 2.5) c = glm::dvec3(0.88, 0.82, 0.62);
+                if (s.height > 175.) c = outer::mapElevation(c,s.height);
                 const glm::dvec3 n = glm::normalize(glm::dvec3(-3.0 * gx, 1.0, -3.0 * gz));
                 c *= 0.45 + 0.75 * std::max(0.0, glm::dot(n, light));
-                const auto band = [](double v) { return std::floor(v / 50.0); };
+                const auto band = [texel](double v) { return std::floor(v / (texel > 1000. ? 250. : 50.)); };
                 if (band(s.height) != band(h(x + 1, y)) || band(s.height) != band(h(x, y + 1)))
                     c *= 0.7;
             }

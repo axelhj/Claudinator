@@ -1,10 +1,12 @@
 #include "country_roads.hpp"
 
 #include "country_homes.hpp"
+#include "mountain_grade.hpp"
 #include "noise.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
 #include "route.hpp"
+#include "terrain_outer.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -38,7 +40,8 @@ struct Corridor {
         const auto& net = plan.roads();
         for (std::size_t i = 0; i < net.roads.size(); ++i) {
             const auto& road = net.roads[i];
-            if ((!road.slip && road.kind != RoadKind::Highway) || !net.near(i, (lo + hi) * 0.5, kLayoutSize + 50.0)) continue;
+            if (!road.slip && road.kind != RoadKind::Highway && !(road.continental && mountainRoad(road))) continue;
+            if (!net.near(i, (lo + hi) * 0.5, kLayoutSize + 50.0)) continue;
             for (std::size_t j = 1; j < road.pts.size(); ++j) {
                 const auto p = road.pts[j - 1], q = road.pts[j];
                 if (glm::any(glm::greaterThan(glm::min(p, q), hi + 45.0)) ||
@@ -150,7 +153,10 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
         if (existing && glm::distance(at, access) < 220.0) at = access;
     }
     const double height = land.ground(at);
-    const bool mountains = height > 145.0 || slopeAt(land, at) > 0.075;
+    // A flat high plain should get as many links as a coastal plain.
+    const double base = height <= 145. ? 0. : terrain::outer::plateLevel(
+        land.seed(),at,land.shore(at),terrain::outer::province(land.seed(),at));
+    const bool mountains = height - base > 145.0 || slopeAt(land, at) > 0.075;
     bool settled = existing || settlementDistrict(plan, cell) != District::Rural ||
                    plan.metro().reserveAt(cell) == ReserveUse::Fields;
     if (!settled)

@@ -1,5 +1,6 @@
 #include "gen/city_ground.hpp"
 #include "parking_sites.hpp"
+#include "mountain_grade.hpp"
 
 #include "rng.hpp"
 #include "regional_style.hpp"
@@ -36,7 +37,8 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
         // interchange into an enormous concrete plaza.
         if (!ref.road->highwayRoute() && !ref.road->slip && !ref.road->dirt && ref.road->sidewalk>0.)
             streets_.push_back(ref.road);
-        if (highway_ || !ref.road->highwayRoute()) continue;
+        // Mountain road cuts also need the fine grid at a distance.
+        if (highway_ || (!ref.road->highwayRoute() && !town::mountainRoad(*ref.road))) continue;
         const auto& line = ref.road->pts;
         for (std::size_t k = 1; k < line.size() && !highway_; ++k)
             highway_ = town::segmentDistance(o + grid::kCellSize * .5, line[k - 1], line[k]) <

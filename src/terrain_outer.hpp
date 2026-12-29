@@ -160,6 +160,42 @@ inline double province(std::uint64_t seed, glm::dvec2 p) {
            noise::fbm(rng::hash(seed,0xA538),p/225000.,3);
 }
 
+// A broad base elevation independent of local ridge density. Rotate the
+// survey axes so the long divides do not line up with the world grid.
+inline double plateLevel(std::uint64_t seed, glm::dvec2 at, double coast, double region) {
+    if (coast < 1800. || glm::dot(at,at) <= 165000.*165000.) return 0.;
+    const auto salt = rng::hash(seed,0xCE11A);
+    const glm::dvec2 p(.8*at.x-.6*at.y,.6*at.x+.8*at.y);
+    const double plate = noise::gradient(salt,p/5000000.+glm::dvec2(.31,-.42));
+    const double basin = noise::gradient(salt+1,p/1150000.);
+    const double shelf = noise::gradient(salt+2,p/50000.);
+    const double high = glm::smoothstep(-.06,.36,.38*plate+.36*basin+.25*region+.1*shelf);
+    const double inland = glm::smoothstep(1800.,36500.,coast)*glm::smoothstep(165000.,540000.,glm::length(p));
+    return inland * high * (470.+105.*basin+43.*shelf);
+}
+
+// Several parallel ridges form a broken chain. A broad crest carries
+// narrower ribs, with subsidiary peaks that taper into the same valleys.
+inline double ranges(std::uint64_t seed, glm::dvec2 at, double upland, double ribs) {
+    if (glm::dot(at,at) <= 240000.*240000.) return 0.;
+    const auto salt = rng::hash(seed,0xA7BE);
+    const glm::dvec2 p(.6*at.x+.8*at.y,-.8*at.x+.6*at.y);
+    const double belt = glm::smoothstep(.085,.51,noise::gradient(salt,p/glm::dvec2(180000.,78000.)));
+    if (belt <= 0.) return 0.;
+    const double fold = noise::gradient(salt+1,p/glm::dvec2(41500.,26000.));
+    const auto uv = glm::dvec2(p.x,p.y+6600.*fold)/glm::dvec2(20500.,7100.);
+    const double spine = noise::ridged(salt+2,uv,3);
+    const double peak = glm::smoothstep(.15,.94,spine);
+    const double ridge = (225.+1490.*peak+265.*ribs)*(.42+.75*upland);
+    return belt*ridge*glm::smoothstep(240000.,635000.,glm::length(p));
+}
+
+inline glm::dvec3 mapElevation(glm::dvec3 c, double height) {
+    const auto upland = glm::mix(c,glm::dvec3(.69,.60,.39),.58*glm::smoothstep(175.,630.,height));
+    const auto alpine = glm::mix(upland,glm::dvec3(.46,.43,.40),glm::smoothstep(680.,1350.,height));
+    return glm::mix(alpine,glm::dvec3(.91,.94,.98),glm::smoothstep(1520.,2280.,height));
+}
+
 inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double seabed, double relief) {
     Sample s;
     s.shore = coast;
@@ -169,8 +205,9 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
         const double high = glm::smoothstep(-.22, .45, noise::fbm(rng::hash(seed, 0xA715), at / 21000.0, 3));
         const double rugged = noise::ridged(rng::hash(seed, 0xA716), at / 3600.0, 4);
         const double region = province(seed,at);
+        const double plateau = plateLevel(seed,at,coast,region);
         const double height = 13.0 + (100.0 * high + 230.0 * high * high * rugged) * std::exp(1.7 * region);
-        s.height = 9.0 * glm::smoothstep(0.0, 580.0, coast) +
+        s.height = plateau + 9.0 * glm::smoothstep(0.0, 580.0, coast) +
                    height * glm::smoothstep(40.0, 2300.0, coast);
         s.weight = {1.0 - high, high * (1.0 - high), high * high};
         if (relief > 0.0) {
@@ -186,9 +223,10 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
             const double ribs = noise::ridged(salt + 4, at / glm::dvec2(720., 1750.), 2);
             const double cliffs = glm::smoothstep(.28, .69, crest + .09 * (ribs - .5));
             const double gullies = cliffs > 0. ? ravine(salt+5,at) : 0.;
+            const double rangesRise = ranges(seed,at,upland,ribs)*glm::smoothstep(3800.,17800.,coast);
             const double peaks = 485. * crest + cliffs * (90. + 160. * std::max(0., ribs - .35) - 48.*gullies);
-            s.height += inland * (95.0 * hills + peaks * (1. - .48 * dry) * std::exp(1.55 * region));
-            const double rock = crest * inland;
+            s.height += inland * (rangesRise + 95.0 * hills + peaks * (1. - .48 * dry) * std::exp(1.55 * region));
+            const double rock = glm::max(crest,glm::smoothstep(390.,1350.,rangesRise)) * inland;
             s.weight = {s.weight[0] * (1.0 - rock), s.weight[1] * (1.0 - rock),
                         glm::mix(s.weight[2], 1.0, rock)};
         }
