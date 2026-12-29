@@ -11,6 +11,8 @@ layout(location = 2) out vec2 vUv;
 layout(location = 0) out vec3 vWorldPos;
 layout(location = 9) flat out vec4 vInfo;
 layout(location = 10) flat out float vRadius;
+layout(location = 11) flat out vec3 vSlabU;
+layout(location = 12) flat out vec3 vSlabV;
 
 void main() {
     const vec2 corners[6] = vec2[](vec2(-1, -1), vec2(1, -1), vec2(1, 1), vec2(-1, -1), vec2(1, 1), vec2(-1, 1));
@@ -30,7 +32,21 @@ void main() {
         vec2 streak=mat2(cos(t),sin(t),-sin(t),cos(t))*vec2(.13*vUv.x,1.35*vUv.y);
         vWorldPos=a.xyz+vRadius*(uRight*streak.x+uUp*streak.y);
     }
-    if (vInfo.x==3. || (vInfo.x>=7. && vInfo.x!=8.)) {
+    vSlabU=vSlabV=vec3(0);
+    if (vInfo.x==11.) {
+        // Keep the entire tumbling block inside its camera-facing bound.
+        // Its width follows the wall tangent until it peels away.
+        float seed=fract(vInfo.z*31.7),age=vInfo.y;
+        float turn=age*(1.-.39*age);
+        float spin=turn*(seed-.5)*8.;
+        float yaw=vInfo.w+turn*(fract(seed*11.8)-.5)*12.;
+        float pitch=mix(turn*(4.+12.*seed),1.5708,smoothstep(.72,.91,age));
+        vec3 span=vec3(cos(yaw),0,sin(yaw));
+        vec3 rise=vec3(-span.z*sin(pitch),cos(pitch),span.x*sin(pitch));
+        vSlabU=cos(spin)*span+sin(spin)*rise;
+        vSlabV=cos(spin)*rise-sin(spin)*span;
+        vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y);
+    } else if (vInfo.x==3. || (vInfo.x>=7. && vInfo.x!=8.)) {
         // The pane starts upright in world space. Individual shards
         // tumble about their own axes and settle flat on the pavement.
         float seed=fract(vInfo.z*31.7), age=vInfo.y;

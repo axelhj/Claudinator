@@ -1,4 +1,5 @@
 #include "fx/particles.hpp"
+#include "fire.hpp"
 #include "audio/effects.hpp"
 
 #include <doctest.h>
@@ -192,4 +193,74 @@ TEST_CASE("the golf cart is silent when stationary and the kart fires at idle") 
     CHECK(energy(E::Layout::ElectricCart,1.f)==0.f);
     CHECK(energy(E::Layout::ElectricCart,3200.f)>.001f);
     CHECK(energy(E::Layout::KartSingle,1450.f)>.01f);
+}
+
+TEST_CASE("particles: high-rise wall sections and glass fall from the clipped bay without sampled vents") {
+    fire::Building b{};
+    b.origin={43000,37.,-31900};
+    b.front={.6f,.8f};
+    b.view.steel=true;
+    b.levels.push_back({{{-23,-16},{23,16}},119,123});
+    const fire::Breach hole{{10.f,121,16},119,123,6};
+    const glm::dvec3 front(b.front.x,0,b.front.y),right(b.front.y,0,-b.front.x);
+    Particles p(123);
+    b.fragments(p,hole);
+    CHECK(p.takeGlassBreaks().size()==1);
+    int panels=0,glass=0;
+    double lo=100.,hi=-100.;
+    for (const auto& part:p.all()) {
+        const auto d=part.pos-b.origin;
+        CHECK(d.y>=119.);
+        CHECK(d.y<=123.);
+        CHECK(glm::dot(d,front)>16.);
+        CHECK(glm::dot(glm::dvec3(part.vel),front)>0.);
+        if (part.kind==Kind::Glass && part.size>.4f) ++glass;
+        if (part.kind!=Kind::Slab) continue;
+        ++panels;
+        CHECK(part.size>1.3f);
+        const double x=glm::dot(d,right);
+        CHECK(std::abs(x-hole.hit.x)<hole.radius);
+        lo=std::min(lo,x);
+        hi=std::max(hi,x);
+    }
+    CHECK(hi-lo>8.);
+    CHECK(panels>=4);
+    CHECK(glass>=3);
+    for (int i=0;i<180;++i) p.update({},{},1.f/60.f);
+    REQUIRE_FALSE(p.all().empty());
+    for (const auto& part:p.all()) {
+        CHECK(part.pos.y<b.origin.y+90.);
+        CHECK(part.pos.y>b.origin.y+50.);
+        if (part.kind==Kind::Slab) --panels;
+        if (part.kind==Kind::Glass && part.size>.4f) --glass;
+    }
+    CHECK(panels==0);
+    CHECK(glass==0);
+    for (int i=0;i<300;++i) {
+        p.update({},{},1.f/60.f);
+        for (const auto& part:p.all()) CHECK(part.pos.y>=b.origin.y);
+    }
+    CHECK(p.all().empty());
+}
+
+TEST_CASE("particles: solid wall fragments survive a full fire budget without glass audio") {
+    fire::Building b{};
+    b.origin={-53,21.,-87};
+    b.front={0,1};
+    b.view.steel=b.view.industrial=true;
+    b.levels.push_back({{{-16,-16},{16,16}},0,8});
+    const fire::Breach hole{{16,4,0},0,8,4};
+    Particles p(33);
+    for (int i=0;i<32;++i) p.burst(b.origin);
+    REQUIRE(p.all().size()==Particles::kMax);
+    b.fragments(p,hole);
+    CHECK(p.all().size()<=Particles::kMax);
+    CHECK(p.takeGlassBreaks().empty());
+    int pieces=0;
+    for (const auto& part:p.all()) if (part.kind==Kind::Slab) {
+        ++pieces;
+        CHECK(part.vel.x>0.f);
+        CHECK(part.pos.x>b.origin.x+16.);
+    }
+    CHECK(pieces>=2);
 }

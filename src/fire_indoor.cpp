@@ -1,9 +1,44 @@
 #include "fire.hpp"
+#include "gen/blast_openings.hpp"
 
 #include <algorithm>
 #include <cmath>
 
 namespace fire {
+
+void Building::fragments(fx::Particles& particles,const Breach& hole) const {
+    // Use the same chord as the clipped wall, including the second face
+    // of a corner and any setback at this height.
+    std::vector<gen::blast::Opening> edges;
+    for (const auto& level:levels)
+        gen::blast::exposures(edges,level.bounds,level.base,level.top,hole);
+    bool sound=true;
+    for (const auto& edge:edges) {
+        const auto& f=edge.frame;
+        const float width=edge.hi-edge.lo,h=edge.height;
+        const auto normal=glm::vec3(world(f.out)-origin);
+        const auto centre=world(f.at((edge.lo+edge.hi)*.5f,h*.5f));
+        particles.wallDebris(centre,normal,width,h,origin.y);
+        if (view.industrial) continue;
+        // A curtain wall may be one long ribbon, with its only sampled
+        // centre far outside this bay. Fill missing samples across the cut.
+        const int count=std::clamp(int(std::ceil(width/3.6f)),1,5);
+        for (int i=0;i<count;++i) {
+            const float x=edge.lo+width*(i+.5f)/count;
+            auto at=f.at(x,h*.5f);
+            float best=.5f*width/count;
+            for (const auto& pane:vents) {
+                if (!hole.covers(pane.centre) || glm::dot(pane.normal,f.out)<.9f) continue;
+                const float along=glm::dot(pane.centre-f.origin,f.right);
+                if (std::abs(along-x)>=best) continue;
+                best=std::abs(along-x);
+                at=pane.centre;
+            }
+            particles.cladding(world(at),normal,sound,origin.y);
+            sound=false;
+        }
+    }
+}
 
 void Building::indoorSources(std::vector<fx::Source>& out, glm::dvec3 focus, double now) const {
     const auto d=glm::vec3(focus-origin);

@@ -10,6 +10,8 @@ layout(location = 2) in vec2 vUv;
 layout(location = 0) in vec3 vWorldPos;
 layout(location = 9) flat in vec4 vInfo;
 layout(location = 10) flat in float vRadius;
+layout(location = 11) flat in vec3 vSlabU;
+layout(location = 12) flat in vec3 vSlabV;
 layout(binding = 5) uniform sampler2D uSceneDepth;
 layout(location = 0) out vec4 fragColor;
 
@@ -60,7 +62,50 @@ vec4 plume() {
     return vec4(nightLight(lit)*alpha,alpha);
 }
 
+// Intersect a ray with a pair of planes in the falling section's frame.
+// The last two pairs break the corners off the otherwise rectangular slab.
+void slabFaces(vec3 p,vec3 ray,vec3 axis,float extent,inout vec2 interval,inout vec3 normal) {
+    float x=dot(p,axis), d=dot(ray,axis);
+    if (abs(d)<1.e-6) {
+        if (abs(x)>extent) discard;
+        return;
+    }
+    vec2 ends=(-x*sign(d)+vec2(-extent,extent))/abs(d);
+    if (ends.x>interval.x) normal=-axis*sign(d);
+    interval=vec2(max(interval.x,ends.x),min(interval.y,ends.y));
+}
+
+vec4 fallingSlab() {
+    mat3 frame=mat3(vSlabU,vSlabV,cross(vSlabU,vSlabV));
+    vec3 p=transpose(frame)*(uRight*vUv.x+uUp*vUv.y);
+    vec3 ray=transpose(frame)*normalize(vWorldPos);
+    float seed=fract(vInfo.z*31.7),pixel=max(fwidth(vUv.x),fwidth(vUv.y));
+    vec2 interval=vec2(-3,3);
+    vec3 normal=vec3(0);
+    slabFaces(p,ray,vec3(1,0,0),.746,interval,normal);
+    slabFaces(p,ray,vec3(0,1,0),.41+.155*seed,interval,normal);
+    slabFaces(p,ray,vec3(0,0,1),.117,interval,normal);
+    slabFaces(p,ray,vec3(.8,.6,0),.69+.14*seed,interval,normal);
+    slabFaces(p,ray,vec3(.6,-.8,0),.72-.11*seed,interval,normal);
+    if (interval.y<interval.x) discard;
+    vec3 hit=p+ray*interval.x;
+    vec2 uv=hit.xy+hit.z*vec2(.73,.59)+seed*31.;
+    float aggregate=.5;
+    if (pixel<.24) aggregate=mix(periodicNoise(uv*7.,ivec2(64),353),.5,smoothstep(.05,.24,pixel));
+    if (pixel<.05) aggregate+=(periodicNoise(uv*43.,ivec2(64),73)-.5)*(1.-smoothstep(.01,.05,pixel));
+    // Fresh fracture faces are lighter than the smoke-stained outer skin.
+    vec3 albedo=mix(vec3(.44,.40,.34),vec3(.21,.185,.16),abs(normal.z));
+    vec3 n=frame*normal;
+    float diffuse=.57+.19*n.y+1.24*max(0.,dot(kSunDir,n))*(1.-.78*uWeather.z);
+    float a=1.-smoothstep(.88,1.,vInfo.y);
+    return vec4(nightLight(albedo)*((.62+.77*aggregate)*diffuse*vInfo.z*a),a);
+}
+
 void main() {
+    if (vInfo.x==11.) {
+        fragColor=fallingSlab();
+        return;
+    }
     if (vInfo.x==5.) {
         fragColor=plume();
         return;

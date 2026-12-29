@@ -1,10 +1,16 @@
 #include "fx/particles.hpp"
+#include "fx/flame_jet.hpp"
 #include "detonation.hpp"
 
 #include <algorithm>
 #include <cmath>
 
 namespace fx {
+
+// Prioritize a fresh impact even if adjacent fires have filled the pool.
+void Particles::roomFor(std::size_t count) {
+    if (p_.size()+count>kMax) p_.erase(p_.begin(),p_.begin()+(p_.size()+count-kMax));
+}
 
 void Particles::spawn(const Source& s, Kind k) {
     if (p_.size() >= kMax) return;
@@ -55,7 +61,7 @@ void Particles::burst(glm::dvec3 at,bool bomb) {
         // Fast, white-hot centre. A lower, cooler front rolls outwards
         // ahead of the rising fireball, followed by slower black smoke.
         constexpr int rays=26, tongues=39, count=5+rays+tongues+26+38;
-        if (p_.size()+count>kMax) p_.erase(p_.begin(),p_.begin()+(p_.size()+count-kMax));
+        roomFor(count);
         for (int i=0;i<5;++i) add(Kind::Jet,6.f,3.f,13.f,24.f,.32f,1.28f);
         constexpr float radius=blast::FighterBomb::radius;
         for (int i=0;i<rays;++i) {
@@ -90,7 +96,7 @@ void Particles::flameJet(glm::dvec3 at, glm::vec3 dir, float reach) {
     // Overlap expanding volumes along the central ray. Fewer samples are
     // needed at the wide end, where their footprints already overlap.
     for (float d=.04f; d<reach && p_.size()<kMax;) {
-        const float span=.39f+.19f*d;
+        const float span=flameDiameter(d);
         const glm::vec3 swirl(rng_.uniform(-1,1),rng_.uniform(-.3f,1.f),rng_.uniform(-1,1));
         const auto drift=swirl*(span*.095f);
         const float life=.15f+.014f*d;
@@ -133,16 +139,49 @@ void Particles::shatter(glm::dvec3 at, glm::vec3 dir) {
     }
 }
 
-void Particles::cladding(glm::dvec3 centre,glm::vec3 normal,bool sound) {
+// Keep large sections in flight to street level even from a high-rise.
+static float flightTime(double height,float lift) {
+    return (lift+std::sqrt(lift*lift+19.6f*float(std::max(0.,height))))/9.8f;
+}
+
+void Particles::wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float height,double ground) {
+    const glm::vec3 side(normal.z,0,-normal.x);
+    const float yaw=std::atan2(side.z,side.x);
+    const int count=std::clamp(int(std::ceil(width/2.1f)),1,10);
+    const float step=width/count;
+    roomFor(4*count);
+    for (int i=0;i<count;++i) {
+        const float span=std::min({1.34f*step,1.08f*height,3.8f});
+        const float x=(i+.5f)*step-.5f*width;
+        const float y=(i%2 ? -.19f : .19f)*height;
+        const auto start=centre+glm::dvec3(side*x+normal*.29f+glm::vec3(0,y,0));
+        const auto push=normal*rng_.uniform(1.7f,4.6f)+side*rng_.uniform(-1.3f,1.3f)
+                       +glm::vec3(0,rng_.uniform(-1.2f,2.4f),0);
+        const float size=span*rng_.uniform(.74f,1.f);
+        const double base=ground+.06*size;
+        p_.push_back({start,push,0.f,flightTime(start.y-base,push.y)+.93f,size,0.f,
+                      rng_.uniform(.43f,1.f),Kind::Slab,yaw,base});
+        for (int j=0;j<3;++j) {
+            const auto part=push+side*rng_.uniform(-2.f,2.f)+normal*rng_.uniform(.35f,2.9f)
+                           +glm::vec3(0,rng_.uniform(-2.2f,1.8f),0);
+            p_.push_back({start,part,0.f,rng_.uniform(.7f,1.6f),rng_.uniform(.09f,.47f),0.f,
+                          rng_.uniform(.26f,.71f),Kind::Chip,yaw,ground+.025});
+        }
+    }
+}
+
+void Particles::cladding(glm::dvec3 centre,glm::vec3 normal,bool sound,double ground) {
+    roomFor(17);
     if (sound && glassBreaks_.size()<16) glassBreaks_.push_back(centre);
     const glm::vec3 side(normal.z,0,-normal.x);
     const float yaw=std::atan2(side.z,side.x);
-    for (int i=0;i<17 && p_.size()<kMax;++i) {
+    for (int i=0;i<17;++i) {
         const auto offset=normal*.17f+side*rng_.uniform(-.65f,.65f)+glm::vec3(0,rng_.uniform(-.78f,.78f),0);
         const auto velocity=normal*rng_.uniform(1.7f,6.8f)+offset*3.f+glm::vec3(0,1.4f,0);
-        const float size=i<3 ? rng_.uniform(.5f,1.05f) : rng_.uniform(.055f,.24f);
-        p_.push_back({centre+glm::dvec3(offset),velocity,0.f,rng_.uniform(1.5f,2.7f),
-                      size,0.f,rng_.uniform(.65f,1.f),Kind::Glass,yaw});
+        const float size=i<3 ? rng_.uniform(.63f,1.46f) : rng_.uniform(.055f,.24f);
+        const auto at=centre+glm::dvec3(offset);
+        const float life=i<5 ? flightTime(at.y-ground,velocity.y)+1.f : rng_.uniform(1.5f,2.7f);
+        p_.push_back({at,velocity,0.f,life,size,0.f,rng_.uniform(.65f,1.f),Kind::Glass,yaw,ground+.015});
     }
 }
 
@@ -151,7 +190,7 @@ void Particles::shatterPane(glm::dvec3 centre,glm::dvec3 right,glm::vec2 half,
     // One positional sound for the pane, even if a fire has filled the particle pool.
     if (glassBreaks_.size()<16) glassBreaks_.push_back(hit);
     constexpr int columns=20, rows=12, chips=32, count=columns*rows+chips;
-    if (p_.size()+count>kMax) p_.erase(p_.begin(),p_.begin()+(p_.size()+count-kMax));
+    roomFor(count);
     const auto force=velocity*std::min(.78f,15.f/std::max(.01f,glm::length(velocity)));
     const float yaw=float(std::atan2(right.z,right.x));
     for (int i=0;i<count;++i) {
@@ -212,9 +251,9 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
         if (p.kind == Kind::Blood || p.kind == Kind::Glass || p.kind>=Kind::Chip) {
             p.vel.y -= 9.8f * dt;
             p.pos += glm::dvec3(p.vel * dt);
-            if (p.kind==Kind::Glass && p.surface!=0. && p.pos.y<p.surface) {
+            if (p.surface!=0. && p.pos.y<p.surface) {
                 p.pos.y=p.surface;
-                p.vel*=glm::vec3(.62f,-.21f,.62f);
+                p.vel*=p.kind==Kind::Slab ? glm::vec3(.26f,-.055f,.26f) : glm::vec3(.62f,-.21f,.62f);
                 if (p.vel.y<.28f) p.vel=glm::vec3(0.f);
             }
             p.size = std::max(p.size + p.grow * dt, .02f);
