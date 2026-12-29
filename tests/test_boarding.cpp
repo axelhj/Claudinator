@@ -1,4 +1,5 @@
 #include "boarding.hpp"
+#include "boarding_view.hpp"
 #include "gen/car.hpp"
 #include "gen/car_shape.hpp"
 #include "gen/car_driver.hpp"
@@ -266,4 +267,42 @@ TEST_CASE("boarding: Shift changes pace mid-approach without speeding up the doo
             CHECK(copy.door()==fast.door());
             CHECK(fast.door()==doctest::Approx(.5f).epsilon(.12f));
         }
+}
+
+TEST_CASE("boarding: the bike approach keeps a steady camera through the leg swing even far from home") {
+    constexpr float dt=1.f/60.f;
+    float largest=0.f;
+    for (bool run:{false,true}) for (bool occupied:{false,true}) for (double remote:{0.,3300000.}) {
+        const glm::dvec3 centre(remote+.08,7.,-remote+.11);
+        const glm::dvec3 origin(remote,0,-remote);
+        const auto parked=glm::translate(glm::mat4(1),glm::vec3(centre-origin));
+        const auto height=gen::carHalfExtents(Model::SuperBike).y*2.f+.5f;
+        const glm::vec3 from(-1.65f,0.f,.15f);
+        auto mount=Sequence::in(Model::SuperBike,from,occupied);
+        FollowCamera view;
+        view.snap(glm::vec3(parked[3])+from,1.1f);
+        view.still=9.f;
+        float travel=0.f;
+        for (int i=0;i<420 && !mount.seated();++i) {
+            const auto eye=view.eye();
+            mount.update(dt,run);
+            if (!mount.seated()) {
+                boarding::followBike(view,mount.player(),parked,height,7.5f,{},dt,{});
+                CHECK(view.yaw==doctest::Approx(1.1f));
+            } else {
+                view.height=height;
+                view.range=7.5f;
+                view.update(glm::vec3(parked[3]),{},0.f,{},dt,{});
+            }
+            const auto delta=glm::distance(eye,view.eye());
+            largest=std::max(largest,delta);
+            travel+=delta;
+            CHECK(delta<.1f);
+            CHECK(view.focus.y<centre.y+std::max(height,1.6f)+.005);
+        }
+        CHECK(mount.seated());
+        CHECK(travel>1.5f);
+        CHECK(travel<8.f);
+    }
+    MESSAGE("Largest 60 Hz eye step during approach and seating ",largest," m");
 }

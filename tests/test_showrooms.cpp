@@ -6,15 +6,12 @@
 #include "mesh_checks.hpp"
 #include "play.hpp"
 #include "shared_plan.hpp"
-
 #include <doctest.h>
 #include <chrono>
 #include <thread>
-
 namespace {
 using M=gen::Model;
 using Shop=town::Showroom;
-
 gen::Placement placement(const town::ShowroomSite& site) {
     for (const auto& b:gen::planCell(plan42(),site.cell())) if (b.dealership()) return b;
     FAIL("No building at the showroom marker");
@@ -22,7 +19,6 @@ gen::Placement placement(const town::ShowroomSite& site) {
 }
 
 constexpr float dt=phys::World::kStep;
-
 void visit(Play& play, Camera& camera, const town::ShowroomSite& shop) {
     const glm::vec2 f(shop.front);
     play.spawn(shop.gate(),std::atan2(-f.x,f.y));
@@ -206,9 +202,14 @@ TEST_CASE("showrooms: a shot from the street opens one pane and riding out break
     CHECK_FALSE(play.toggleInterior());
     REQUIRE(play.toggleCar());
     REQUIRE(play.boarding());
-    for (int i=0;i<480 && play.boarding();++i) play.update({},{},dt,camera);
-    REQUIRE(play.driving());
-    REQUIRE(play.car()->spec().model==M::SuperBike);
+    double step=0.;
+    for (int i=0;i<480 && play.boarding();++i) {
+        const auto eye=camera.precisePosition();
+        play.update({},{},dt,camera);
+        step=std::max(step,glm::distance(eye,camera.precisePosition()));
+    }
+    MESSAGE("Showroom camera peak step ",step," m"); CHECK(step<.24);
+    REQUIRE(play.driving()); REQUIRE(play.car()->spec().model==M::SuperBike);
     CHECK(play.outfit()==People::kJacket);
     driveOut(play,camera,shop);
     REQUIRE(play.fires().changes(shop.cell()));
@@ -360,7 +361,6 @@ TEST_CASE("a bike left inside an office lobby can be mounted and dismounted with
     REQUIRE(play.driving());
     REQUIRE(gen::isBike(play.car()->spec().model));
     const auto bike=play.car()->id();
-
     std::optional<gen::InteriorPlan> office;
     for (int x : {-1,0}) for (int z : {-1,0}) {
         for (const auto& b:gen::planCell(plan,{x,z})) {

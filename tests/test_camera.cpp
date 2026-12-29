@@ -384,11 +384,14 @@ TEST_CASE("vehicle cameras: look straight back over either shoulder at the same 
     }
 }
 
-TEST_CASE("wheelie visor rises vertically and settles when the front returns") {
+TEST_CASE("wheelie visor rises and reaches ahead along the horizon, then settles") {
     const auto flat=glm::mat4(1);
     CHECK(gen::bike::wheelieVisor(flat)==glm::vec3(0));
     const auto body=glm::rotate(flat,-.86f,glm::vec3(1,0,0));
     const auto lift=glm::mat3(body)*gen::bike::wheelieVisor(body);
-    CHECK(lift.y==doctest::Approx(.175f));
-    CHECK(std::abs(lift.z)<1.e-6f);
+    CHECK(lift.y==doctest::Approx(.245f));
+    CHECK(lift.z==doctest::Approx(.105f));
+    const auto turned=glm::rotate(flat,1.3f,glm::vec3(0,1,0))*body;
+    const auto offset=glm::mat3(turned)*gen::bike::wheelieVisor(turned);
+    CHECK(glm::distance(offset,glm::vec3(.105f*std::sin(1.3f),.245f,.105f*std::cos(1.3f)))<1.e-5f);
 }

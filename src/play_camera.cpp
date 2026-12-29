@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "boarding_view.hpp"
 #include "gen/motorcycle_pose.hpp"
 
 void Play::updateCamera(glm::vec2 look,float dt,Camera& camera) {
@@ -7,10 +8,11 @@ void Play::updateCamera(glm::vec2 look,float dt,Camera& camera) {
     const auto* car = driving() ? cars_.driven() : nullptr;
     const JPH::BodyID own = cars_.driving() ? cars_.driven()->id() : plane ? plane->id() : boat ? boat->id() : JPH::BodyID();
     const glm::dvec3 walkPose = boat ? boat->precisePosition(world_.alpha()) : plane ? plane->precisePosition(world_.alpha()) : player_->drawnPosition(world_.alpha());
-    const auto cameraTarget = car ? car->precisePosition(world_.alpha()) : walkPose;
+    const auto cameraTarget = cars_.driving() ? cars_.driven()->precisePosition(world_.alpha()) : walkPose;
     const auto cell = grid::cellOrigin(grid::cellAt(cameraTarget.x, cameraTarget.z));
-    const bool walking = !car && !plane && !boat && !doll_ && !boarding() && !riding();
-    const glm::dvec3 localOrigin = walking || riding() || doll_ || boat || plane || (car && !boarding()) ? glm::dvec3(cell.x, 0.0, cell.y) : glm::dvec3(0);
+    // Retain a nearby origin through boarding. At remote stops, adding
+    // centimetre-sized focus changes to world coordinates loses whole frames.
+    const glm::dvec3 localOrigin(cell.x,0.,cell.y);
     const glm::vec3 shift(followOrigin_ - localOrigin);
     follow_.focus += shift;
     if (carCam_.roadside) *carCam_.roadside += shift;
@@ -50,11 +52,16 @@ void Play::updateCamera(glm::vec2 look,float dt,Camera& camera) {
     else if (plane) follow_.focus = glm::vec3(walkPose - localOrigin);
     else if (doll_) follow_.update(glm::vec3(doll_->preciseHips() - localOrigin) - glm::vec3(0.0f, 0.5f, 0.0f), glm::vec3(0.0f), player_->yaw(), look, dt, cast);
     else if (boarding()) {
-        const glm::mat4 body = cars_.driven()->body(world_.alpha());
-        const boarding::Person p = board_->player();
-        const glm::vec3 f = glm::mat3(body) * glm::vec3(-std::sin(p.yaw), 0.0f, -std::cos(p.yaw));
-        follow_.update(drawnFeet(), glm::vec3(0.0f), std::atan2(f.x, -f.z), look, dt, cast);
-    } else follow_.update(walking || riding() ? glm::vec3(walkPose - followOrigin_) : drawnFeet(),
+        const auto& vehicle=*cars_.driven();
+        const auto body=vehicle.body(world_.alpha(),localOrigin);
+        const auto p=boardPose(body);
+        if (gen::isBike(vehicle.spec().model) && boardingStarted_) {
+            boarding::followBike(follow_,p,body,vehicle.spec().half.y*2.f+kCarHeight,carCam_.range(),look,dt,cast);
+        } else {
+            const auto f=glm::mat3(body)*glm::vec3(-std::sin(p.yaw),0,-std::cos(p.yaw));
+            follow_.update(glm::vec3(body*glm::vec4(p.at,1)),{},std::atan2(f.x,-f.z),look,dt,cast);
+        }
+    } else follow_.update(glm::vec3(walkPose - followOrigin_),
                           player_->velocity(), player_->yaw(), look, dt, cast);
     camera.place(followOrigin_ + glm::dvec3(follow_.eye()));
     camera.yaw = follow_.yaw;
