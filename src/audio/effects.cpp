@@ -185,9 +185,13 @@ float Engine::sportSample(double p) {
     }
     const float intake = air * (.24f + .62f*loadNow_) * (.44f + std::abs(stroke));
     const float pipes = (1.06f + .46f*loadNow_)*stroke + intake;
-    const float body = crank * (.28f + .72f*ignition);
+    // Emphasise the crank and four-stroke cycle through the middle of
+    // the rev range. Leave the firing peaks, shift cut and top end intact.
+    const float mid = std::clamp(std::min((rpmNow_-2300.f)/2400.f,(10900.f-rpmNow_)/2900.f),0.f,1.f);
+    const float boost = mid*mid*(3.f-2.f*mid)*(.26f+.21f*loadNow_);
+    const float body = crank * (.28f + .72f*ignition + boost*ignition);
     const float exhaust = low_(body + ignition*pipes, 480.f + .17f*rpmNow_ + 1860.f*loadNow_);
-    return .94f * std::tanh(exhaust * (.32f + .62f*loadNow_));
+    return (.94f-.085f*boost) * std::tanh(exhaust * (.32f + .62f*loadNow_));
 }
 
 void Engine::render(float* out, int n) {

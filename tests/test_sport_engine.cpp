@@ -32,7 +32,7 @@ double amplitude(const std::vector<float>& signal, double frequency) {
 }
 
 TEST_CASE("supersport exhaust carries both revolutions under the inline four firing tone") {
-    for (int rpm : {3600, 9000, 13200}) {
+    for (int rpm : {3600, 6000, 9000, 13200}) {
         Engine engine(42);
         engine.set(float(rpm), 1.f, sport, 3);
         sample(engine, 400);
@@ -41,6 +41,10 @@ TEST_CASE("supersport exhaust carries both revolutions under the inline four fir
         const double crank = amplitude(signal, rpm/60.);
         const double firing = amplitude(signal, rpm/30.);
         MESSAGE(rpm, " rpm, cycle ", cycle, ", crank ", crank, ", firing ", firing, ", rms ", rms(signal));
+        if (rpm==6000) {
+            CHECK(cycle>.25);
+            CHECK(crank>.43);
+        }
         CHECK(cycle > .08);
         CHECK(crank > .16);
         CHECK(firing > crank);
