@@ -1,4 +1,5 @@
 #include "fx/particles.hpp"
+#include "fx/rubble_dust.hpp"
 #include "fx/flame_jet.hpp"
 #include "detonation.hpp"
 
@@ -242,6 +243,7 @@ void Particles::impact(glm::dvec3 at, glm::vec3 dir, Kind material) {
 
 void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float dt) {
     if (dt <= 0.0f) return;
+    rubble::raise(p_);
     carry_.resize(sources.size() * 2, 0.0f);
     for (std::size_t i = 0; i < sources.size(); ++i)
         for (const Kind k : {Kind::Smoke, Kind::Fire}) {
@@ -256,6 +258,10 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
     for (Particle& p : p_) {
         p.age += dt;
         if (p.kind==Kind::Dust) {
+            if (rubble::broad(p)) {
+                rubble::roll(p,w,dt);
+                continue;
+            }
             const float drag=1.f-std::exp(-1.48f*dt);
             p.vel=glm::mix(p.vel,.29f*w-glm::vec3(0,.18f,0),drag);
             p.pos+=glm::dvec3(p.vel*dt);

@@ -47,7 +47,21 @@ void main() {
         vSlabV=cos(spin)*rise-sin(spin)*span;
         vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y);
     } else if (vInfo.x==12.) {
-        vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y*mix(.68,1.,abs(uUp.y-1.)));
+        if (vInfo.z>1.5) {
+            // A broad surge is a flattened billow. Keep it level through
+            // aircraft rolls, with its round footprint visible from above.
+            vec2 up=vec2(uRight.y,uUp.y);
+            float tilt=dot(up,up);
+            up=tilt>.0001 ? up*inversesqrt(tilt) : vec2(0,1);
+            vec2 across=vec2(up.y,-up.x);
+            float ceiling=mix(6.6,2.1,smoothstep(.42,1.,vInfo.y));
+            float ratio=min(.62,ceiling/vRadius);
+            float height=sqrt(max(0.,1.-tilt*(1.-ratio*ratio)));
+            vec2 xy=across*vUv.x+up*vUv.y*height;
+            vWorldPos=a.xyz+vRadius*(uRight*xy.x+uUp*xy.y);
+        } else {
+            vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y*mix(.68,1.,abs(uUp.y-1.)));
+        }
     } else if (vInfo.x==3. || (vInfo.x>=7. && vInfo.x!=8.)) {
         // The pane starts upright in world space. Individual shards
         // tumble about their own axes and settle flat on the pavement.

@@ -28,10 +28,12 @@ vec4 plume() {
     float r2 = dot(vUv,vUv);
     if (r2>=1.) discard;
     float here = viewDistance(gl_FragCoord.z);
-    float soft = smoothstep(.93,2.1,here/max(vRadius,1.6));
+    bool surge=vInfo.x==12. && vInfo.z>1.5;
+    float soft = surge ? smoothstep(.36,1.12,here/vRadius) : smoothstep(.93,2.1,here/max(vRadius,1.6));
     if (soft<=0.) discard;
     float age=vInfo.y;
     vec2 flow=1.86*vUv + vec2(vInfo.w,-age*3.6);
+    if (surge) flow+=vec2(.65*vUv.x+.14*sin(vInfo.w+age*14.),-age*3.8);
     // Resolve only the eddies large enough to avoid horizon shimmer.
     float curl=.5, detail=.5;
     if (footprint<.56) curl=mix(periodicNoise(flow,ivec2(64),37),.5,smoothstep(.22,.56,footprint));
@@ -39,11 +41,26 @@ vec4 plume() {
         float fine=periodicNoise(2.84*flow+vec2(curl,age*2.7),ivec2(64),41);
         detail=mix(fine,.5,smoothstep(.073,.21,footprint));
     }
-    float field=.71-r2+.91*(curl-.5)+.47*(detail-.5);
+    // Resolve smaller folds on the broad face seen at street level.
+    // Shear them by the larger billows, then fade before subpixel scale.
+    float fold=0.;
+    if (surge && footprint<.055) {
+        vec2 drift=vec2(8.7*flow.x,9.*vUv.y-age*14.);
+        vec2 eddy=mat2(.8,.6,-.6,.8)*drift+2.7*vec2(detail,curl);
+        fold=(periodicNoise(eddy,ivec2(64),197)-.5)*(1.-smoothstep(.016,.055,footprint));
+    }
+    float field=.71-r2+.91*(curl-.5)+.47*(detail-.5)+.21*fold;
     if (field<=0.) discard;
     float chord=sqrt(field);
     float scene=viewDistance(texelFetch(uSceneDepth,ivec2(gl_FragCoord.xy),0).r);
-    float path=clamp((scene-here)/vRadius+chord,0.,2.*chord);
+    // A downward view crosses the shallow vertical extent of the cloud.
+    float depthRadius=vRadius;
+    if (surge) {
+        float height=min(vRadius*.62,mix(6.6,2.1,smoothstep(.42,1.,age)));
+        float vertical=normalize(vWorldPos).y;
+        depthRadius=mix(vRadius,height,vertical*vertical);
+    }
+    float path=clamp((scene-here)/depthRadius+chord,0.,2.*chord);
     float body=smoothstep(.01,.38,field)*(1.-smoothstep(.53,1.,r2));
     float density=path*body*vInfo.z*soft*(.82+.36*detail);
     // Dilution in the upper column and a faint silver edge on the sunlit
@@ -55,7 +72,12 @@ vec4 plume() {
         // Pale aggregate rolling out from a collapse under the darker smoke.
         float sun=max(dot(n,kSunDir),0.)*(1.-.75*uWeather.z);
         soot=vec3(.39,.335,.268)*(.49+.43*curl+.16*detail+.48*sun+.21*edge);
-        density*=.94*(1.-smoothstep(.16,1.,age))*smoothstep(0.,.033,age);
+        if (surge) {
+            soot*=1.+.28*(detail-.5)+.36*fold+.12*vUv.y;
+            density*=(1.24+.32*fold)*(1.-smoothstep(.42,1.,age))*smoothstep(0.,.013,age);
+        } else {
+            density*=.94*(1.-smoothstep(.16,1.,age))*smoothstep(0.,.033,age);
+        }
     }
     float distanceToEye=length(vWorldPos);
     // Match the rain curtain over the terrain. A storm hides the base

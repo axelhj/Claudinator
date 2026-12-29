@@ -1,4 +1,5 @@
 #include "fx/particles.hpp"
+#include "fx/rubble_dust.hpp"
 #include "fire.hpp"
 #include "audio/effects.hpp"
 
@@ -309,6 +310,8 @@ TEST_CASE("only a fresh collapse throws up house dust, with denser clouds for mo
     scene.update(.05,at,particles,sources);
     const auto roof=dust();
     CHECK(roof>10);
+    particles.update({},{},.05f);
+    CHECK(std::none_of(particles.all().begin(),particles.all().end(),rubble::broad));
     particles.clear();
     scene.update(.1,at,particles,sources);
     CHECK(dust()==0);
@@ -327,4 +330,60 @@ TEST_CASE("only a fresh collapse throws up house dust, with denser clouds for mo
     house.view.floors=4;
     house.collapseDust(particles);
     CHECK(dust()>one);
+    particles.update({},{},.05f);
+    CHECK(std::any_of(particles.all().begin(),particles.all().end(),rubble::broad));
+}
+
+TEST_CASE("masonry dust from a falling deck covers the block and gradually settles") {
+    Particles p(391);
+    const glm::dvec3 centre(18721.,38.,-6951.);
+    for (const auto side : {glm::vec3(1,0,0),{-1,0,0},{0,0,1},{0,0,-1}})
+        p.wallDebris(centre+glm::dvec3(side*9.f)+glm::dvec3(0,43,0),side,18.f,2.4f,centre.y);
+    for (int i=0;i<180;++i) p.update({},{},.05f);
+    int covered=0;
+    for (int z=-40;z<=40;z+=10) for (int x=-40;x<=40;x+=10) {
+        const auto spot=centre+glm::dvec3(x,0,z);
+        covered+=std::any_of(p.all().begin(),p.all().end(),[&](const Particle& q) {
+            return rubble::broad(q) && glm::distance(q.pos,spot)<.425*q.size;
+        });
+    }
+    CHECK(covered>=62);
+    int billows=0;
+    for (const auto& q:p.all()) if (rubble::broad(q)) {
+        ++billows;
+        // Projected height of the rolling layer in particle.vert.
+        const double top=q.pos.y-centre.y+std::min(.31*q.size,6.6);
+        CHECK(top>5.);
+        CHECK(top<10.5);
+    }
+    REQUIRE(billows==rubble::kLobes);
+    p.update({},{},5.f);
+    CHECK_FALSE(p.all().empty());
+    p.update({},{},14.f);
+    CHECK(p.all().empty());
+}
+
+TEST_CASE("masonry dust from heavy bombing has a fixed budget and consistent wind drift") {
+    const auto crater=[](Particles& p,double offset) {
+        for (int i=0;i<8;++i) {
+            const glm::vec3 out(std::cos(i*.785398f),0,std::sin(i*.785398f));
+            p.dust(glm::dvec3(offset,12,0)+glm::dvec3(out*14.f),out,2.f);
+        }
+    };
+    Particles a(45),b(45);
+    crater(a,0.);
+    crater(b,0.);
+    const auto initial=a.all().size();
+    for (int i=0;i<120;++i) a.update({},{3,-1},1.f/30.f);
+    for (int i=0;i<480;++i) b.update({},{3,-1},1.f/120.f);
+    REQUIRE(a.all().size()==initial);
+    REQUIRE(b.all().size()==initial);
+    for (std::size_t i=0;i<initial;++i) if (rubble::broad(a.all()[i]))
+        CHECK(glm::distance(a.all()[i].pos,b.all()[i].pos)<.002);
+    for (int i=1;i<=12;++i) {
+        crater(a,200.*i);
+        a.update({},{},.016f);
+    }
+    CHECK(std::count_if(a.all().begin(),a.all().end(),rubble::broad)==rubble::kMaxBroad);
+    CHECK(a.all().size()<=Particles::kMax);
 }
