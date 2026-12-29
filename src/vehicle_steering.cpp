@@ -197,7 +197,8 @@ void Vehicle::balanceBike(const DriveInput& in, float speed, float dt, float& th
         if (rider_.stoppie ? (!braking || speed < 8.f) : (!power || speed < -.25f)) return;
         // A shift can briefly dip below the limit. Don't turn a rejected
         // pull into a delayed wheelie without a fresh press.
-        if (!rider_.stoppie && speed > wheelieLaunchSpeed(spec_)) {
+        // Allow for rounding when projecting velocity onto the bike axis.
+        if (!rider_.stoppie && speed > wheelieLaunchSpeed(spec_)+1.e-5f) {
             rider_.latched=in.pitch;
             return;
         }

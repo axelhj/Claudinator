@@ -18,7 +18,7 @@ inline void bikeGearbox(JPH::WheeledVehicleControllerSettings& controller, const
     controller.mEngine.mAngularDamping = kBikeDamping;
     auto& box = controller.mTransmission;
     if (spec.model == gen::Model::CruiserBike) {
-        box.mGearRatios = {kBikeFirst,1.73f,1.29f,1.f};
+        box.mGearRatios = {kBikeFirst,1.65f,1.16f,1.f};
         box.mSwitchTime = .12f;
     } else if (!sportLaunch(spec)) {
         box.mGearRatios = {kBikeFirst,1.84f,1.47f,1.20f,1.f};
@@ -36,14 +36,19 @@ inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::Ca
     auto& engine=controller.GetEngine();
     const bool sport=spec.model==gen::Model::SuperBike;
     const bool quick=sportLaunch(spec);
+    const bool cruiser=spec.model==gen::Model::CruiserBike;
+    auto& box=controller.GetTransmission();
+    engine.mAngularDamping = quick && braking && std::abs(speed)<8.f ? 3.2f : kBikeDamping;
+    const bool start=quick && in.throttle>.75f && in.asphalt && speed>=-.1f && speed<8.f && !braking;
+    // Select the release time before Jolt starts counting down the shift.
+    // Changing it after first gear disengages can briefly reverse clutch torque.
+    const bool running=!sport && (speed>14.f || box.GetCurrentGear()>1);
+    const float release=cruiser ? .2f : quick ? .085f : .135f;
+    box.mClutchReleaseTime = start ? .055f : running ? release : .30f;
     if (quick) {
-        const bool start=in.throttle>.75f && in.asphalt && speed>=-.1f && speed<8.f && !braking;
-        auto& box=controller.GetTransmission();
         // The twistgrip opens while the gearbox engages first. Use the
         // free-spinning inertia until the clutch starts taking load.
-        box.mClutchReleaseTime = start ? .055f : .30f;
         engine.mInertia = start && engine.GetCurrentRPM()<3800.f ? .033f : .046f;
-        engine.mAngularDamping = braking && std::abs(speed)<8.f ? 3.2f : kBikeDamping;
         if (start && box.GetCurrentGear()==0) {
             box.mClutchStrength=.01f;
             return forward;
@@ -52,23 +57,24 @@ inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::Ca
     // A brake tap in a bend must not dump the free-revving engine
     // through the rear tyre. A slipper clutch decouples it on the brakes.
     if (braking) {
-        controller.GetTransmission().mClutchStrength=.01f;
+        box.mClutchStrength=.01f;
         return 0.f;
     }
     // Below the idle speed in first, an engaged clutch drives the rear
     // tyre even at zero throttle. Feed in clutch torque as the wheel catches up.
     // Match revs in the engaged gear on asphalt. Assuming first gear at
     // every upshift can spin the lightly loaded rear tyre in a bend.
-    const float gear = controller.GetTransmission().GetCurrentRatio();
+    const float gear = box.GetCurrentRatio();
     const float ratio = (in.asphalt && gear>0.f ? gear : kBikeFirst) * bikeFinalDrive(spec.model);
     const float rpm=engine.GetCurrentRPM();
     const float slip = rpm * (glm::two_pi<float>() / 60.f) - speed * ratio / spec.wheelR;
-    // During the 80 ms torque cut the unloaded engine used to hang near
-    // redline. Bleed off the speed difference to the new gear before the
-    // clutch bites. Leave the launch and downshifts alone.
-    if (sport && in.asphalt && gear>0.f && gear<kBikeFirst && controller.GetTransmission().IsSwitchingGear()) {
+    // Match the unloaded crank to the taller gear during the torque cut.
+    // The cruiser has a longer interruption, so the same correction can be
+    // spread over more ticks. Only positive slip needs this damping.
+    if (in.asphalt && gear>0.f && gear<kBikeFirst && box.IsSwitchingGear()) {
         const float omega=rpm*(glm::two_pi<float>()/60.f);
-        engine.mAngularDamping+=std::clamp(28.f*slip/std::max(omega,1.f),0.f,3.8f);
+        const float rate=cruiser ? 19.f : quick ? 28.f : 24.f;
+        engine.mAngularDamping+=std::clamp(rate*slip/std::max(omega,1.f),0.f,3.8f);
     }
     // Slip the clutch in first under a firm launch. Build revs before
     // transmitting all the requested torque, then couple as road speed rises.
@@ -82,7 +88,7 @@ inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::Ca
         const float launchG=sport ? 1.17f : .79f;
         const float target=spec.mass*9.81f*spec.wheelR/ratio*std::lerp(quick ? .035f : .32f,launchG,bite);
         const float torque=std::min(target,spec.torqueNm*forward);
-        controller.GetTransmission().mClutchStrength=std::clamp(torque/slip,.01f,kClutch);
+        box.mClutchStrength=std::clamp(torque/slip,.01f,kClutch);
         const float revs=rpm/spec.maxRpm;
         const float hold=torque/spec.torqueNm+.10f+4.f*(.5f-revs);
         return std::min(forward,std::lerp(std::clamp(hold,0.f,1.f),forward,1.f-glm::smoothstep(0.f,50.f,slip)));
@@ -94,7 +100,7 @@ inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::Ca
     forward = std::min(forward, 1.13f * limit / spec.torqueNm);
     const float torque = std::min(forward * spec.torqueNm, limit);
     const bool engaging = in.throttle >= 0.f && (speed < idle || slip > 2.f);
-    controller.GetTransmission().mClutchStrength = engaging
+    box.mClutchStrength = engaging
         ? std::clamp(torque / std::max(.01f, slip), .01f, kClutch) : kClutch;
     return forward;
 }

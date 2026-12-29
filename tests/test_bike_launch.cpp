@@ -89,3 +89,47 @@ TEST_CASE("wheelie starts scale with rated power per kilogram and stay balanced 
     check(trim,170.f,true);
     check(trim,175.f,false);
 }
+
+TEST_CASE("twin motorcycles pull through each ratio with a clean drop in engine speed") {
+    struct Run { gen::Model model; glm::vec3 paint; int gears; float hundred; };
+    for (const auto& test : {Run{gen::Model::CruiserBike,{},4,5.8f},
+                             Run{gen::Model::CafeBike,{},5,4.6f},
+                             Run{gen::Model::CafeBike,gen::kScarlet,6,4.2f},
+                             Run{gen::Model::CafeBike,gen::kCrimson,6,4.2f}}) {
+        CAPTURE(test.gears);
+        phys::World world;
+        steering_test::runway(world);
+        const auto spec=gen::carSpec(test.model,test.paint);
+        phys::Vehicle bike(world,spec,{0,.25f,0},0.f);
+        for (int i=0;i<60;++i) steering_test::step(world,bike,{});
+        float hundred=0,shiftRpm=0,minRpm=0,peakSpin=0;
+        int gear=0,shift=0,trough=0;
+        for (int tick=1;tick<=1500;++tick) {
+            steering_test::step(world,bike,{.throttle=1.f,.keys=true});
+            if (!hundred && bike.forwardSpeed()*3.6f>=100.f) hundred=tick*phys::World::kStep;
+            if (gear!=bike.gear()) {
+                REQUIRE(bike.gear()==gear+1);
+                gear=bike.gear();
+                shiftRpm=minRpm=bike.rpm();
+                shift=trough=tick;
+            }
+            if (gear<2) continue;
+            peakSpin=std::max(peakSpin,bike.bikeWheelspin());
+            if (bike.rpm()<minRpm) minRpm=bike.rpm(),trough=tick;
+            if (tick-shift==30) {
+                CAPTURE(gear);
+                const auto elapsed=(trough-shift)*phys::World::kStep;
+                MESSAGE("gear ",gear,", rpm ",shiftRpm," to ",minRpm," after ",elapsed," s");
+                CHECK(elapsed>.06f);
+                CHECK(elapsed<(test.gears==6 ? .14f : .2f));
+                CHECK(shiftRpm-minRpm>.1f*spec.maxRpm);
+                CHECK(minRpm>.63f*shiftRpm);
+                CHECK(bike.rpm()>minRpm);
+            }
+        }
+        CHECK(gear==test.gears);
+        CHECK(std::abs(hundred-test.hundred)<.25f);
+        CHECK(peakSpin<.5f);
+        CHECK_FALSE(bike.bikeDown());
+    }
+}
