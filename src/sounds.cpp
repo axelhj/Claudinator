@@ -13,6 +13,7 @@ namespace {
 
 audio::Engine::Layout engineLayout(gen::Model model) {
     using Layout = audio::Engine::Layout;
+    if (model == gen::Model::SuperBike) return Layout::SportFour;
     if (model == gen::Model::CafeBike) return Layout::CafeTwin;
     if (model == gen::Model::CruiserBike) return Layout::CruiserTwin;
     return gen::isSaetta(model) ? Layout::V8 : Layout::Four;
@@ -120,12 +121,13 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
     }
     const glm::mat4 b = v->body(1.0f);
     const bool midEngine=gen::isSaetta(v->spec().model);
-    const glm::vec3 motor=v->position()+glm::vec3(b[2])*(midEngine ? -1.1f : 1.5f)+glm::vec3(0,.6f,0);
+    const float offset=gen::isBike(v->spec().model) ? 0.f : midEngine ? -1.1f : 1.5f;
+    const glm::vec3 motor=v->position()+glm::vec3(b[2])*offset+glm::vec3(0,.6f,0);
     if (!m.playing(engine_)) engine_ = m.play(std::make_unique<audio::Engine>(seed()), motor, 0.9f, 250.0f);
     if (!m.playing(squeal_)) squeal_ = m.play(std::make_unique<audio::Squeal>(seed()), v->position(), 0.9f, 250.0f);
     m.move(engine_, motor);
     m.move(squeal_, v->position());
-    as<audio::Engine>(m, engine_)->set(v->rpm(), v->load(), engineLayout(v->spec().model));
+    as<audio::Engine>(m, engine_)->set(v->rpm(), v->load(), engineLayout(v->spec().model), v->gear());
                                                             
     const glm::vec2 vel(v->velocity().x, v->velocity().z), fwd = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
     const float across = glm::length(vel - fwd * glm::dot(vel, fwd));
@@ -152,7 +154,7 @@ void Sounds::nearbyJet(const Game& game, audio::Mixer& m) {
 
 void Sounds::flightInstruments(const Play& play,const terrain::Island& land,float dt,audio::Mixer& m) {
     const auto* a=play.plane();
-    if (!a || a->crashed()) {
+    if (!a || a->crashed() || gen::propPlane(a->craft())) {
         for (auto* id:{&warning_,&heliInlet_}) if (*id) m.stop(*id),*id=0;
         nextAlert_=0;
         return;
@@ -245,7 +247,7 @@ void Sounds::traffic(const Play& play, const std::vector<traffic::Obstacle>& car
         if (!m.playing(s.voice)) s.voice = m.play(std::make_unique<audio::Engine>(seed()), at, 0.55f, kHear * 1.3f);
         m.move(s.voice, at);
         const auto& vehicle = play.traffic().vehicle(i);
-        as<audio::Engine>(m, s.voice)->set(vehicle.rpm(), vehicle.load(), engineLayout(vehicle.spec().model));
+        as<audio::Engine>(m, s.voice)->set(vehicle.rpm(), vehicle.load(), engineLayout(vehicle.spec().model), vehicle.gear());
         s.at = c.pos;
     }
 }

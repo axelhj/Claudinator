@@ -127,17 +127,62 @@ float Knock::sample(float t) {
 
 Engine::Engine(std::uint64_t seed) : noise_(rng::hash(seed, 0xE461)) { detune_ = noise_.uniform(0.94f, 1.06f); }
 
+void Engine::set(float rpm, float load, Layout layout, int gear) {
+    // Don't play a change when first attaching a voice to a moving bike.
+    if (layout != layout_) shift_ = 0;
+    else if (layout == Layout::SportFour && gear_ > 0 && gear > gear_ && loadNow_ > .2f)
+        shift_ = kRate / 8;
+    gear_ = gear;
+    layout_ = layout;
+    rpm_ = rpm;
+    load_ = load;
+}
+
+float Engine::sportSample(double p) {
+    // An even-fire inline four fires every 180 crank degrees. The four
+    // runners feed the collector in 1-3-4-2 order over two revolutions.
+    constexpr float runners[] = {1.f, .82f, .94f, .76f};
+    const int beat = int(p / kTwoPi) & 3;
+    const float pulse = float(std::sin(p) / (1.18 - .89 * std::cos(p)));
+    const float stroke = pulse * runners[beat] * firing_;
+    const float crank = float(.68 * std::sin(.5*p) + .42 * std::sin(.25*p) + .27 * std::sin(.75*p));
+    const float air = throat_(noise_.uniform(-1.f, 1.f), 600.f + .21f*rpmNow_);
+    float ignition = 1.f;
+    if (shift_ > 0) {
+        // Fade out combustion, keep the crank spinning, then let the
+        // first few firing pulses bark as the next gear takes the load.
+        const float ms = (kRate/8 - shift_--) * (1000.f / kRate);
+        ignition = 1.f - .92f*std::min(ms/3.f, 1.f) + 1.24f*std::clamp((ms-72.f)/8.f, 0.f, 1.f)
+                         - .32f*std::clamp((ms-80.f)/45.f, 0.f, 1.f);
+    }
+    const float intake = air * (.24f + .62f*loadNow_) * (.44f + std::abs(stroke));
+    const float pipes = (1.06f + .46f*loadNow_)*stroke + intake;
+    const float body = crank * (.28f + .72f*ignition);
+    const float exhaust = low_(body + ignition*pipes, 480.f + .17f*rpmNow_ + 1860.f*loadNow_);
+    return .94f * std::tanh(exhaust * (.32f + .62f*loadNow_));
+}
+
 void Engine::render(float* out, int n) {
+    const bool sport = layout_ == Layout::SportFour;
     const bool v8 = layout_ == Layout::V8;
     const bool twin = layout_ == Layout::CafeTwin || layout_ == Layout::CruiserTwin;
     const double perRev = twin ? 1.0 : v8 ? 4.0 : 2.0;
-    const double cycle = kTwoPi * (v8 ? 8.0 : 2.0);
+    const double cycle = kTwoPi * (v8 ? 8.0 : sport ? 4.0 : 2.0);
     for (int i = 0; i < n; ++i) {
-        rpmNow_ += (rpm_ - rpmNow_) * 0.0004f;
+        rpmNow_ += (rpm_ - rpmNow_) * (sport ? .0012f : .0004f);
         loadNow_ += (load_ - loadNow_) * 0.0004f;
-        const double f = rpmNow_ / 60.0 * perRev * detune_;
+        const double f = rpmNow_ / 60.0 * perRev * (sport ? 1. : detune_);
+        const double previous = phase_;
         phase_ += kTwoPi * f * kDt;
-        if (phase_ > cycle) phase_ -= cycle;
+        if (phase_ >= cycle) phase_ -= cycle;
+        if (sport) {
+            // Vary pressure once per ignition. Closed-throttle exhaust
+            // burbles more unevenly than a sustained full-power pull.
+            if (int(previous/kTwoPi) != int(phase_/kTwoPi))
+                firing_ = 1.f + (.54f - .43f*loadNow_) * noise_.uniform(-1.f, 1.f);
+            out[i] = sportSample(phase_);
+            continue;
+        }
         const double p = phase_;
         float s;
         if (twin) {

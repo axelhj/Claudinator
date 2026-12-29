@@ -45,6 +45,8 @@ the shoreline on seed 42. Press **E** near slow traffic to take a car or bike.
 Look for the Saetta V8 in coastal traffic and upscale driveways.
 On a bike, open the throttle on a straight paved road for a clutch-assisted
 launch. Steer into a developing skid to help the rear tyre regain grip.
+The supersport runs through six gears. Listen for a brief ignition cut and
+a drop in pitch on each upshift.
 
 On foot, press **1** for knife or bare hands, **2** for pistols,
 **3** for automatic weapons and shotguns, or **4** for the rocket launcher,
@@ -90,10 +92,13 @@ For a repeatable strike and resume check use
 `--view pilot --play --act fly-replay --shot replay.png` or replace
 `pilot` with `attack-heli`.
 
+Look for small, single-seat prop planes on open stretches of beach. Press
+**E** to board one. They face along a clear run of sand for takeoff.
+
 Fixed-wing aircraft coast on the runway at idle. Hold **S** to reduce
 power, brake the wheels and eventually reverse. **Space** adds air drag.
-Pilot alerts play directly through the headset, briefly lowering other sounds
-during each pulse. A single repeating beep signals excessive descent.
+Propeller planes have no warning beeps. In jets and helicopters, pilot alerts
+play through the headset and briefly lower other sounds during each pulse. A single repeating beep signals excessive descent.
 A two-tone call warns of a wing stall or loss of rotor lift.
 A rapid high beep takes priority
 when the projected flight path meets terrain or water.

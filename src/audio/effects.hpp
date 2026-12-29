@@ -121,8 +121,8 @@ class Engine : public Source {
 public:
     explicit Engine(std::uint64_t seed);
                                                                   
-    enum class Layout { Four, V8, CafeTwin, CruiserTwin };
-    void set(float rpm, float load, Layout layout=Layout::Four) { rpm_ = rpm, load_ = load, layout_ = layout; }
+    enum class Layout { Four, V8, CafeTwin, CruiserTwin, SportFour };
+    void set(float rpm, float load, Layout layout=Layout::Four, int gear=0);
     void render(float* out, int n) override;
 
 private:
@@ -132,6 +132,9 @@ private:
     double phase_ = 0.0;
     float detune_;
     LowPass low_, throat_;
+    int gear_ = 0, shift_ = 0;
+    float firing_ = 1.f;
+    float sportSample(double phase);
 };
 
 class Squeal : public Source {

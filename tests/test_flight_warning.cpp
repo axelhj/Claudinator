@@ -1,5 +1,6 @@
 #include "audio/flight_warning.hpp"
 #include "audio/jet_mix.hpp"
+#include "gen/aircraft.hpp"
 #include <doctest.h>
 #include <vector>
 
@@ -11,6 +12,14 @@ float level(const std::vector<float>& audio,int start,int length) {
     for (int i=start;i<start+length;++i) sum+=audio.at(i)*audio.at(i);
     return float(std::sqrt(sum/length));
 }
+}
+
+TEST_CASE("propeller planes have no headset alarms") {
+    using gen::Craft;
+    CHECK(gen::propPlane(Craft::Cessna));
+    CHECK(gen::propPlane(Craft::Ultralight));
+    for (auto craft : {Craft::Jet, Craft::Fighter, Craft::Heli, Craft::AttackHeli})
+        CHECK_FALSE(gen::propPlane(craft));
 }
 
 TEST_CASE("wing stall, sink and projected hillside use distinct priority levels") {
