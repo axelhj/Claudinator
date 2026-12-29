@@ -80,14 +80,15 @@ public:
         const auto& airfields = plan_.airfields();
         auto& places = *places_;
         const float height = std::max(1.0f, size.y);
-        if (places.showrooms && ImGui::IsKeyPressed(ImGuiKey_S,false)) {
-            centre_=plan_.showrooms()[places.nextShowroom++%places.showrooms].gate();
-            mpp_=480./height;
-        }
-        if (!harbours.empty() && ImGui::IsKeyPressed(ImGuiKey_H, false)) {
-            centre_ = harbours[places.nextHarbour++ % harbours.size()].gate();
-            mpp_ = 1600.0 / height;
-        }
+        const auto frame=[&](glm::dvec2 p,double metres){centre_=p; mpp_=metres/height;};
+        if (places.showrooms && ImGui::IsKeyPressed(ImGuiKey_S,false))
+            frame(plan_.showrooms()[places.nextShowroom++%places.showrooms].gate(),480.);
+        if (!harbours.empty() && ImGui::IsKeyPressed(ImGuiKey_H,false))
+            frame(harbours[places.nextHarbour++%harbours.size()].gate(),1600.);
+        if (!places.railStops.empty() && ImGui::IsKeyPressed(ImGuiKey_R,false))
+            frame(places.railStops[places.nextRail++%places.railStops.size()],400.);
+        if (!places.oases.empty() && ImGui::IsKeyPressed(ImGuiKey_O,false))
+            frame(places.oases[places.nextOasis++%places.oases.size()],620.);
         const bool jetAirport = ImGui::IsKeyPressed(ImGuiKey_J, false);
         if (jetAirport || ImGui::IsKeyPressed(ImGuiKey_A, false)) {
             if (const auto id = places.cycleAirfield(io.KeyShift, jetAirport)) {
@@ -97,10 +98,7 @@ public:
             }
         }
         if (ImGui::IsKeyPressed(ImGuiKey_C, false)) {
-            if (const auto city = places.cycleCity(io.KeyShift)) {
-                centre_ = city->centre;
-                mpp_ = city->radius * (io.KeyShift ? 5.2 : 2.2) / height;
-            }
+            if (const auto city=places.cycleCity(io.KeyShift)) frame(city->centre,city->radius*(io.KeyShift ? 5.2 : 2.2));
         }
         if (!sites.empty() && ImGui::IsKeyPressed(ImGuiKey_B,false)) {
             centre_=sites[nextFront_%sites.size()].centre;

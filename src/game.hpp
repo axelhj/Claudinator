@@ -5,6 +5,7 @@
 #include "missions/director.hpp"
 #include "missions/givers.hpp"
 #include "camera.hpp"
+#include "air_travel.hpp"
 #include "campaign.hpp"
 #include "save_game.hpp"
 #include "replay_tape.hpp"
@@ -18,6 +19,7 @@
 #include "play.hpp"
 #include "renderer.hpp"
 #include "world.hpp"
+#include "region_cache.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -40,8 +42,8 @@ struct Game {
         return !overrideTime && save ? save->daylight().value_or(requested) : requested;
     }
     LiftPanel lift;
-    Game(const town::RegionFrame& frame, int threads, std::future<People> characters, bool profile)
-        : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, true, profile), people(characters.get()), play(world.plan(), &people), missions(world.plan(), progressFile()),
+    Game(const town::RegionFrame& frame, int threads, std::future<People> characters, RegionCache& regions)
+        : seed(std::uint32_t(frame.worldSeed)), world(regions.get(frame),threads), people(characters.get()), play(world.plan(), &people), missions(world.plan(), progressFile()),
           map(world.plan()) {}
 
     void toggleMap(glm::dvec2 at, bool free) {
@@ -69,14 +71,13 @@ struct Game {
     }
 
     int mainStation() const { return world.plan().railway().mainStation(world.plan().towns()); }
-    void arrive(int station, Camera& camera) {
-        if (!play.spawnAtStation(station) || play.spawned()) return;
-        const auto& rail = world.plan().railway();
-        const auto& stop = rail.stations[std::size_t(station)];
-        const auto platform = rail.platform(stop, stop.side);
-        camera.place(platform.arrival + glm::dvec3(0, 1.65, 0));
-        const glm::dvec2 along = rail.dir(stop.s);
-        camera.yaw = float(std::atan2(along.x, -along.y));
+    bool arrive(int station, Camera& camera, bool airport=false) {
+        const auto target=town::travel::arrival(world.plan(),station,airport);
+        if (!target || !play.spawnAtStation(station,airport)) return false;
+        givers.stopTalk();
+        camera.place(target->at+glm::dvec3(0,1.65,0));
+        camera.yaw=target->yaw();
+        return true;
     }
 
     static std::filesystem::path progressFile() {
@@ -261,7 +262,7 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     if (playing) g.play.planes(draw.planes);
     else g.play.spectatorPlanes(camera.precisePosition(),draw.planes);
     g.battle.drawPlanes(draw.planes);
-    g.play.trains(glm::dvec3(g.at().x, 0.0, g.at().y), draw.trains);
+    g.play.trains(camera.precisePosition(),draw.trains);
     g.play.boats(camera.precisePosition(), seconds, draw.boats);
     g.play.weaponDraws(camera, draw.weapons, playing);
     g.battle.incoming(draw.weapons,camera.precisePosition());

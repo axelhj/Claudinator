@@ -1,10 +1,12 @@
 #include "gen/airport_carts.hpp"
 #include "gen/airfield.hpp"
+#include "gen/terminal.hpp"
 #include "anim/human.hpp"
 #include "mesh_checks.hpp"
 #include "people.hpp"
 #include "play.hpp"
-#include "shared_plan.hpp"
+#include "stream_fixture.hpp"
+#include "region_cache.hpp"
 
 #include <doctest.h>
 
@@ -175,4 +177,76 @@ TEST_CASE("both airport vehicles are visible, boardable and drivable at the real
         CHECK(play.car()->spec().model==model);
         REQUIRE(play.toggleCar());
     }
+}
+
+TEST_CASE("airport hall: open approaches and a reachable indoor machine at each large airport") {
+    const auto& plan=plan42();
+    const auto hubs=town::travel::gateways(plan);
+    REQUIRE(hubs.size()>=2);
+    for (const auto* a:hubs) {
+        const auto gate=town::travel::gate(*a);
+        const auto v=float(a->apronTo()-25.);
+        CHECK(town::travel::sheltered(plan,gate.arrival));
+        CHECK(town::travel::atAirport(plan,gate.arrival));
+        CHECK_FALSE(town::travel::atAirport(plan,gate.arrival+glm::dvec3(0,12,0)));
+        CHECK_FALSE(town::travel::atAirport(plan,gate.arrival+glm::dvec3(a->side.x,0,a->side.y)*3.));
+        for (int lod=0;lod<3;++lod) {
+            int machines=0,ceilings=0;
+            gen::terminal::hall(*a,lod,[&](Surface,glm::vec3 at,glm::vec3 half,bool solid) {
+                if (!solid) return;
+                if (at.y-half.y>11.8 && half.z>=12) ++ceilings;
+                if (at.y-half.y>2. || at.y+half.y<.11f) return;
+                const auto clear=[&](float x,float z) {
+                    return std::abs(x-at.x)>half.x+.33f || std::abs(z-at.z)>half.z+.33f;
+                };
+                CHECK(clear(-14,v+2.98f));
+                if (!clear(-14,v+1.5f)) ++machines;
+                for (int i=-37;i<=37;++i) {
+                    CHECK(clear(float(i)-18.f,v));
+                    if (std::abs(i)<=13) CHECK(clear(-18,v+float(i)));
+                }
+            });
+            CHECK(machines>=1);
+            CHECK(ceilings==6);
+        }
+    }
+}
+
+TEST_CASE("airport tickets: arrive on the terminal floor and use another gateway") {
+    const auto& plan=plan42();
+    Play play(plan,nullptr);
+    Camera camera;
+    for (int i:{0,1}) {
+        REQUIRE(play.spawnAtStation(i,true));
+        for (int k=0;k<4000 && !play.settled();++k) {
+            play.update({}, {},1.f/60.f,camera);
+            std::this_thread::sleep_for(std::chrono::milliseconds(4));
+        }
+        REQUIRE(play.settled());
+        const auto gate=town::travel::arrival(plan,i,true);
+        REQUIRE(gate);
+        CHECK(glm::distance(glm::dvec3(play.focus()),gate->at)<.2);
+        CHECK(play.atAirTicket());
+    }
+    CHECK_FALSE(play.spawnAtStation(-1,true));
+    CHECK_FALSE(play.spawnAtStation(100000,true));
+}
+
+TEST_CASE("airport return tickets reuse only the two latest layouts for the correct seed") {
+    RegionCache cache;
+    const auto load=[](const town::RegionFrame&) -> std::shared_ptr<const WorldContent> {
+        return std::make_shared<stream_test::Content>(32);
+    };
+    const auto world=town::catalogue(42);
+    const auto home=cache.get(world.front(),load);
+    const std::weak_ptr<const WorldContent> desert=cache.get(world.back(),load);
+    CHECK_FALSE(desert.expired());
+    CHECK(home==cache.get(world.front(),load));
+    CHECK_FALSE(desert.expired());
+    CHECK(home!=cache.get(town::catalogue(43).front(),load));
+    CHECK(desert.expired());
+    CHECK(home==cache.get(world.front(),load));
+    auto changed=world.front();
+    ++changed.terrainSeed;
+    CHECK(home!=cache.get(changed,load));
 }

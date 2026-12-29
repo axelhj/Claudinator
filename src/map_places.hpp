@@ -16,6 +16,8 @@ struct MapPlaces {
         double radius;
     };
     std::vector<std::size_t> airports, bases, largeAirports;
+    std::vector<glm::dvec2> railStops,oases;
+    std::size_t nextRail=0,nextOasis=0;
     std::size_t nextJetAirport = 0;
     bool hasLargeAirport = false, hasWidebodyAirport = false;
     std::vector<City> cities;
@@ -25,6 +27,13 @@ struct MapPlaces {
 
     explicit MapPlaces(const Plan& plan) {
         showrooms=plan.showrooms().size();
+        // Centre on the uncovered end so a map arrival lands on the platform.
+        for (const auto& stop:plan.localRail().stations) {
+            const auto& p=stop.platform;
+            railStops.push_back(glm::dvec2(p.arrival.x,p.arrival.z)+24.*glm::dvec2(-p.right.y,p.right.x));
+        }
+        if (plan.frame().desert()) for (const auto& lake:plan.island().ponds().all())
+            oases.push_back(lake.centre+lake.axis*(lake.half.x+9.));
         const auto& fields = plan.airfields();
         for (std::size_t i = 0; i < fields.size(); ++i) {
             if (fields[i].military) bases.push_back(i);

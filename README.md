@@ -23,7 +23,11 @@ red marks widebody airports with 4,400 m runways, a perpendicular 3,200 m strip,
 linked taxiways, grass infields and a second apron. Right-click either triangle to
 arrive at the gate. Look for a go-kart and an electric golf cart in the yellow
 bays beside each red airport gate. Walk up and press **F** to drive either.
-**A** cycles all civilian airports, including blue airstrips.
+Walk into the terminal at either large airport and press **F** at the blue ticket machine.
+Choose **1** for home or **8** for the desert. Airports 2–7 serve the other regions.
+Extra terminals in this region follow the same order as **J**. Use **Left/Right** to change pages.
+At station machines, **Tab** switches between local and high-speed stops. Press **F** beside a stopped train to ride.
+**A** cycles all civilian airports, including blue airstrips. **R** cycles local stations. On the desert map **O** cycles oases.
 **Shift+A** cycles Miljet bases. **H** cycles harbours, **S** cycles showrooms,
 **C** cycles cities and **Shift+C** cycles overseas cities. Zoom in
 to see country roads, then local streets and farm tracks. Gravel roads appear in ochre.
@@ -101,8 +105,7 @@ use `--tree-season winter` and choose
 while keeping the seasonal light and ground cover. Sunshine also clears the
 clouds. Winter ground snow and the day/night cycle stay in place.
 
-Use `--view lake-cottage` for the porch and `--view lake-cottage-high` for
-the shoreline on seed 42. Press **F** near slow traffic to take a car or bike.
+Use `--view lake-cottage` for the porch and `--view lake-cottage-high` for the shoreline on seed 42. Press **F** near slow traffic to take a car or bike. Hold **Shift** to run to the door.
 Look for the Saetta V8 in coastal traffic and upscale driveways.
 Both Saetta trims turn more tightly near 90 km/h. At speed, a stability
 assist catches excess yaw on paved roads. Pull the handbrake to let the
@@ -324,7 +327,7 @@ wheelie going past that speed. If you try above the limit, release **Down**
 and press again after slowing down. For a short lift, hold **W** and tap
 **Down** (or **Up + Down** together). Hold **W + Down** and the
 bike can tip over backwards in about two seconds. Release **W** or **Down**
-briefly to lower the front. Press it again before touchdown to lift the nose.
+briefly to lower the front. Press it again before touchdown to lift the nose. During a wheelie the rider looks over the bars and **Down** controls lift only.
 The rider keeps some power on until the front touches down.
 
 Keep either control released to land. Braking brings the front down faster
@@ -349,19 +352,16 @@ and `--view woods` to compare heights. For pavement across terrain detail
 levels, use `--view runway-approach` or `--view distant-airport`.
 
 Use `--view county-drive` to see winding cross-country roads. Paved farm lanes are 4 m wide.
-About half of very remote single-property approaches stay dirt. Use
-`--showcase dirt --view dirt-clay` or `dirt-ruts` to inspect the worn wheel
-paths. On seed 42, `--view crosstown` shows a four-ramp diamond linking a
-cross-city road with an interregional highway.
+About half of very remote single-property approaches stay dirt. Use `--showcase dirt --view dirt-clay` or `dirt-ruts` to inspect the worn wheel paths.
+On seed 42, `--view crosstown` shows a four-ramp diamond linking a cross-city road with an interregional highway.
 
 For the new airport layouts use `--view hub-crossing` or `--view hub-apron`.
 Try `hill-pass`, `upland-pass` or `high-traverse` for hillside routes and `coastal-range` for headlands.
 Use `lake-island` for an island home and `mountain-lake` for a highland basin.
 Use `far-peaks` for distant ranges. Beyond the home island, highlands and lowlands vary over 50 to 5,000 km.
 
-Other repeatable viewpoints include `beach-village`,
-`stone-quarter`, `city-pond`, `interchange`, `underpass`, `railbridge`,
-`foundation` and `roof-entry`.
+Use `--region 7 --view oasis`, `dunes`, `cactus`, `desert-village` or `desert-fort` for the desert.
+Other viewpoints include `local-station`, `local-crossing`, `local-interchange`, `terminal-hall`, `air-tickets`, `beach-village`, `stone-quarter`, `city-pond`, `interchange`, `underpass`, `railbridge`, `foundation` and `roof-entry`.
 
 Run `python3 scripts/season_gallery.py --game ./build/release/town` to capture
 the seasons, streets and rider lineup. Open `docs/season-gallery.html` and

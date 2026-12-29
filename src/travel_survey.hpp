@@ -1,0 +1,47 @@
+#pragma once
+
+#include "options.hpp"
+#include "ticket_menu.hpp"
+#include "views.hpp"
+#include "play.hpp"
+
+inline std::optional<TicketDestination> scriptedTicket(const town::Plan& plan,const Play& play,TicketMenu& tickets,bool& travelled) {
+    if (play.atAirTicket()) {
+        travelled=true;
+        tickets.show(plan,true);
+        return tickets.key(plan.frame().desert() ? SDLK_1 : SDLK_8);
+    }
+    if (!play.atTicketMachine()) return {};
+    travelled=true;
+    return TicketDestination{(plan.frame().id+1)%town::kRegionCount,-1};
+}
+
+inline bool failedAirTrip(const Options& opt,const town::Plan& plan,const Play& play,bool travelled,unsigned origin) {
+    if (opt.act!="travel" || opt.view!="air-tickets") return false;
+    const auto target=origin==town::kDesertRegion ? 0u : town::kDesertRegion;
+    const bool success=travelled && plan.frame().id==target && play.atAirTicket();
+    std::printf("Airport transfer %u -> %u, at destination kiosk %s\n",origin+1,plan.frame().id+1,success ? "yes" : "no");
+    return !success;
+}
+
+namespace views {
+// Batch the fixed cameras in one world, with normal streaming between shots.
+class TravelSurvey {
+    std::vector<const char*> names;
+    std::size_t i=0;
+public:
+    explicit TravelSurvey(const Options& opt) {
+        if (opt.play || opt.shot.empty()) return;
+        if (opt.view=="desert-survey")
+            names={"dunes","oasis","cactus","desert-village","desert-fort","desert-door","terminal","local-station"};
+        if (opt.view=="travel-survey")
+            names={"terminal","terminal-hall","air-tickets","local-station","local-crossing","local-interchange"};
+    }
+    bool active() const { return i<names.size(); }
+    const View* current() const { return findView(names[i]); }
+    bool next() { return active() && ++i<names.size(); }
+    std::string filename(const std::string& path) const {
+        return !active() || i==0 ? path : path.substr(0,path.rfind('.'))+"-"+names[i]+".png";
+    }
+};
+}

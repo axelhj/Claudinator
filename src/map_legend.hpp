@@ -224,6 +224,8 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
             if (paint) triangle(dl, {p.x, p.y + 2}, kShowroom, px * .54f);
             text("Showroom S");
         }
+        if (!places.railStops.empty()) text("Local rail R");
+        if (!places.oases.empty()) text("Oasis O");
         text("M close   Left pin   Right teleport   Drag pan   Wheel zoom", IM_COL32(199, 205, 215, 255));
         const float bar = float(metres / mpp);
         if (paint) dl->AddLine({x, y}, {x + bar, y}, IM_COL32_WHITE, 2.0f);

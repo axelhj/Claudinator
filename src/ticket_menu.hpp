@@ -1,82 +1,106 @@
-                                                                                         
-                                                                                     
 #pragma once
 
-#include "plan.hpp"
-
+#include "air_travel.hpp"
 #include <SDL3/SDL_keycode.h>
 #include <imgui.h>
-
-#include <algorithm>
-#include <optional>
-#include <vector>
 
 struct TicketDestination {
     unsigned region;
     int station;
+    bool airport=false;
 };
 
 class TicketMenu {
 public:
     bool open() const { return open_; }
 
-    void show(const town::Plan& plan) {
-        destinations_.clear();
-        for (std::size_t i = 0; i < plan.railway().stations.size(); ++i)
-            destinations_.push_back({plan.frame().id, int(i)});
-        megacityStation_ = -1;
-        if (!plan.metro().metros().empty()) {
-            double best = 1e18;
-            for (std::size_t i = 0; i < plan.railway().stations.size(); ++i) {
-                const auto p = plan.railway().at(plan.railway().stations[i].s);
-                const double distance = glm::distance(p, plan.metro().metros().front().centre);
-                if (distance < best) best = distance, megacityStation_ = int(i);
+    void show(const town::Plan& plan,bool air=false,glm::dvec3 feet={}) {
+        main_.clear();
+        branches_.clear();
+        airport_=air;
+        local_=false;
+        const unsigned region=plan.frame().id;
+        if (air) {
+            for (unsigned i=0;i<town::kRegionCount;++i) {
+                std::string label="Airport "+std::to_string(i+1);
+                if (!i) label+="   Home";
+                if (i==town::kDesertRegion) label+="   Desert";
+                if (i==region) label+="   (this region)";
+                main_.push_back({{i,0,true},std::move(label)});
             }
+            const auto hubs=town::travel::gateways(plan);
+            for (int i=1;i<int(hubs.size());++i) {
+                std::string label="Airport "+std::to_string(region+1)+"."+std::to_string(i+1);
+                label+=hubs[i]->widebodyAirport() ? "   Widebody" : "   Regional";
+                main_.push_back({{region,i,true},std::move(label)});
+            }
+        } else {
+            const auto& rail=plan.railway();
+            int metro=-1;
+            double best=1.e18;
+            if (!plan.metro().metros().empty()) for (int i=0;i<int(rail.stations.size());++i) {
+                const auto p=rail.at(rail.stations[i].s);
+                const double distance=glm::distance(p,plan.metro().metros().front().centre);
+                if (distance<best) best=distance,metro=i;
+            }
+            const int central=rail.mainStation(plan.towns());
+            for (int i=0;i<int(rail.stations.size());++i) {
+                auto label="Station "+std::to_string(i+1);
+                if (i==metro) label+="   Megacity";
+                else if (i==central) label+="   Central";
+                main_.push_back({{region,i},std::move(label)});
+            }
+            for (const auto& stop:plan.localRail().stations) {
+                const int n=int(branches_.size());
+                auto label="Line "+std::to_string(stop.line+1)+"   Stop "+std::to_string(n+1);
+                if (stop.express>=0) label+="   Express "+std::to_string(stop.express+1);
+                else if (stop.interchange) label+="   Junction";
+                branches_.push_back({{region,int(rail.stations.size())+n},std::move(label)});
+                if (glm::distance(stop.platform.machine,feet)<2.3) local_=true;
+            }
+            if (main_.empty()) local_=true;
         }
-        page_ = 0;
-        open_ = true;
-        unavailable_ = false;
+        page_=0;
+        open_=true;
+        unavailable_=false;
     }
 
     std::optional<TicketDestination> key(SDL_Keycode key) {
-        if (key == SDLK_ESCAPE) open_ = false;
-        if (key == SDLK_LEFT && page_ > 0) --page_;
-        if (key == SDLK_RIGHT && (page_ + 1) * kPerPage < destinations_.size()) ++page_;
-        int number = -1;
-        if (key >= SDLK_1 && key <= SDLK_9) number = int(key - SDLK_1);
-        if (key >= SDLK_KP_1 && key <= SDLK_KP_9) number = int(key - SDLK_KP_1);
-        if (number < 0) return std::nullopt;
-        const std::size_t i = page_ * kPerPage + std::size_t(number);
-        if (i >= destinations_.size()) return std::nullopt;
-        open_ = false;
-        return destinations_[i];
+        if (key==SDLK_ESCAPE) open_=false;
+        if (key==SDLK_TAB && switchable()) { local_=!local_; page_=0; }
+        if (key==SDLK_LEFT && page_) --page_;
+        if (key==SDLK_RIGHT && (page_+1)*kPerPage<list().size()) ++page_;
+        int number=-1;
+        if (key>=SDLK_1 && key<=SDLK_9) number=int(key-SDLK_1);
+        if (key>=SDLK_KP_1 && key<=SDLK_KP_9) number=int(key-SDLK_KP_1);
+        if (number<0) return {};
+        const auto i=page_*kPerPage+std::size_t(number);
+        if (i>=list().size()) return {};
+        open_=false;
+        return list()[i].destination;
     }
 
-    void unavailable() { open_ = true, unavailable_ = true; }
+    void unavailable() { open_=true; unavailable_=true; }
 
-    void draw(bool nearMachine, int mainStation) const {
-        if (!open_ && !nearMachine) return;
-        const ImVec2 display = ImGui::GetIO().DisplaySize;
-        ImGui::SetNextWindowPos({display.x * (open_ ? 0.76f : 0.5f), display.y * (open_ ? 0.52f : 0.82f)}, ImGuiCond_Always, {0.5f, 0.5f});
-        constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration |
-                                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing;
-        if (ImGui::Begin("Ticket machine", nullptr, flags)) {
-            if (!open_) {
-                ImGui::TextUnformatted("F   Ticket machine");
-            } else {
-                ImGui::TextUnformatted("Choose a destination");
+    void draw(bool nearMachine,bool nearAirport) const {
+        if (!open_ && !nearMachine && !nearAirport) return;
+        const auto display=ImGui::GetIO().DisplaySize;
+        ImGui::SetNextWindowPos({display.x*(open_?.76f:.5f),display.y*(open_?.52f:.82f)},ImGuiCond_Always,{.5f,.5f});
+        constexpr auto flags=ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration |
+                             ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing;
+        if (ImGui::Begin("Ticket machine",nullptr,flags)) {
+            if (!open_) ImGui::TextUnformatted(nearAirport ? "F   Airport tickets" : "F   Ticket machine");
+            else {
+                ImGui::TextUnformatted(airport_ ? "Departures" : local_ ? "Local trains" : "High-speed trains");
                 ImGui::Separator();
-                const std::size_t start = page_ * kPerPage, end = std::min(start + kPerPage, destinations_.size());
-                for (std::size_t i = start; i < end; ++i) {
-                    const auto& d = destinations_[i];
-                    const int key = int(i - start) + 1;
-                    ImGui::Text("%d   Station %d%s", key, d.station + 1,
-                                d.station == megacityStation_ ? " (nearest megacity)"
-                                : d.station == mainStation ? " (central)" : "");
-                }
-                if (unavailable_) ImGui::TextUnformatted("No platform is available at that destination.");
+                const auto start=page_*kPerPage;
+                for (auto i=start;i<std::min(start+kPerPage,list().size());++i)
+                    ImGui::Text("%d    %s",int(i-start)+1,list()[i].label.c_str());
+                if (unavailable_) ImGui::TextUnformatted("Destination unavailable.");
                 ImGui::Separator();
-                if (destinations_.size() > kPerPage) ImGui::Text("Left / Right   Page %zu of %zu", page_ + 1, (destinations_.size() + kPerPage - 1) / kPerPage);
+                if (switchable()) ImGui::TextUnformatted(local_ ? "Tab   High-speed" : "Tab   Local");
+                if (list().size()>kPerPage)
+                    ImGui::Text("Left / Right   Page %zu of %zu",page_+1,(list().size()+kPerPage-1)/kPerPage);
                 ImGui::TextUnformatted("Esc   Close");
             }
         }
@@ -84,9 +108,11 @@ public:
     }
 
 private:
-    int megacityStation_ = -1;
-    static constexpr std::size_t kPerPage = 9;
-    std::vector<TicketDestination> destinations_;
-    std::size_t page_ = 0;
-    bool open_ = false, unavailable_ = false;
+    struct Row { TicketDestination destination; std::string label; };
+    static constexpr std::size_t kPerPage=9;
+    std::vector<Row> main_,branches_;
+    const std::vector<Row>& list() const { return local_ ? branches_ : main_; }
+    bool switchable() const { return !main_.empty() && !branches_.empty(); }
+    std::size_t page_=0;
+    bool open_=false,unavailable_=false,airport_=false,local_=false;
 };

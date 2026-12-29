@@ -1,4 +1,5 @@
 #include "world.hpp"
+#include "region_cache.hpp"
 
 #include "gen/airfield.hpp"
 #include "gen/dugout.hpp"
@@ -180,6 +181,10 @@ private:
 
 }              
 
+std::shared_ptr<const WorldContent> generateRegion(const town::RegionFrame& frame) {
+    return std::make_shared<GeneratedWorldContent>(frame);
+}
+
 World::World(const town::RegionFrame& frame, int threads, town::Showcase showcase)
     : World(showcase == town::Showcase::None ? std::make_shared<GeneratedWorldContent>(frame)
                                            : std::make_shared<GeneratedWorldContent>(frame, showcase),
@@ -189,7 +194,7 @@ World::World(std::uint64_t seed, int threads, bool far)
     : World(town::RegionFrame{.worldSeed = seed, .terrainSeed = seed}, threads, far) {}
 
 World::World(const town::RegionFrame& frame, int threads, bool far, bool profile, std::chrono::steady_clock::time_point started)
-    : World(std::make_shared<GeneratedWorldContent>(frame), threads, far) {
+    : World(generateRegion(frame), threads, far) {
     if (profile) std::printf("world plan ready in %.2f s\n",
                              std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
 }

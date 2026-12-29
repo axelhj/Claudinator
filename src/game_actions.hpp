@@ -7,7 +7,8 @@
 inline void startScene(Game& game,Camera& camera,const Options& opt,const std::optional<StreetBenchmark>& street,
                        bool ticketAct) {
     const bool playing=opt.play;
-    if (playing && ticketAct && game.mainStation() >= 0) game.arrive(game.mainStation(), camera);
+    if (playing && ticketAct && opt.view=="air-tickets") game.arrive(0,camera,true);
+    else if (playing && ticketAct && game.mainStation() >= 0) game.arrive(game.mainStation(), camera);
     else if (street) {
         float yaw = camera.yaw;
         const auto at = Play::onSidewalk(game.world.plan(), street->focus(), yaw);
@@ -84,7 +85,7 @@ inline bool captureAction(const Options& opt,const Play& play,bool settled) {
 
 inline bool trainHere(const Play& play) {
     for (const Trains::Train& t : play.trains().trains())
-        if (t.stopped >= 0 && glm::length(glm::vec2(play.trains().car(t, 4).pos.x, play.trains().car(t, 4).pos.z) -
+        if (t.line<0 && t.stopped >= 0 && glm::length(glm::vec2(play.trains().car(t, 4).pos.x, play.trains().car(t, 4).pos.z) -
                                           glm::vec2(play.focus().x, play.focus().z)) < 150.0f)
             return true;
     return false;

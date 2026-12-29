@@ -18,11 +18,11 @@ inline std::filesystem::path worldDirectory(const Options& opt) {
     return path;
 }
 
-inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup, town::Showcase showcase, float drawDistanceScale, const std::filesystem::path& directory) {
+inline std::unique_ptr<Game> warmGame(RegionCache& regions, town::RegionFrame frame, int threads, const views::View& view, bool station, bool airport, bool warm, bool flyover, bool descent, bool timeStartup, town::Showcase showcase, float drawDistanceScale, const std::filesystem::path& directory) {
     const auto started = std::chrono::steady_clock::now();
     const auto buildPeople = [seed = std::uint32_t(frame.worldSeed)] { return People(seed); };
     auto game = showcase == town::Showcase::None ? std::make_unique<Game>(frame, threads,
-        std::async(std::launch::async, buildPeople), timeStartup) : std::make_unique<Game>(frame, threads, showcase);
+        std::async(std::launch::async, buildPeople), regions) : std::make_unique<Game>(frame, threads, showcase);
     if (!directory.empty()) {
         game->save=std::make_unique<WorldSave>(directory,game->world.plan(),game->play,game->battle);
         game->world.applyDamage(game->play.fires().takeUpdates());
@@ -35,6 +35,9 @@ inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, cons
         const glm::vec3 p = flyoverPath(game->world.plan(), view.name, descent).from;
         at = {p.x, p.z};
         height = p.y - std::max(0.0, game->world.island().ground(at));
+    } else if (airport) {
+        const auto gate=town::travel::arrival(game->world.plan(),0,true);
+        at=gate ? glm::dvec2(gate->at.x,gate->at.z) : glm::dvec2(0);
     } else if (station && game->mainStation() >= 0) {
         const auto& rail = game->world.plan().railway();
         const auto& stop = rail.stations[std::size_t(game->mainStation())];
@@ -55,10 +58,10 @@ inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pend
 
 inline auto gameLauncher(const Options& opt,float scale,bool immediate) {
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
-    return [threads,scale,immediate,showcase=opt.showcase,fly=opt.flyover,descent=opt.descent,directory=worldDirectory(opt)]
-        (town::RegionFrame frame,const views::View& pose,bool station=false) {
+    return [regions=std::make_shared<RegionCache>(),threads,scale,immediate,showcase=opt.showcase,fly=opt.flyover,descent=opt.descent,directory=worldDirectory(opt)]
+        (town::RegionFrame frame,const views::View& pose,bool station=false,bool airport=false) {
         return std::async(std::launch::async,[=] {
-            return warmGame(frame,threads,pose,station,!immediate,fly,descent,!immediate,showcase,scale,directory);
+            return warmGame(*regions,frame,threads,pose,station,airport,!immediate,fly,descent,!immediate,showcase,scale,directory);
         });
     };
 }

@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "air_travel.hpp"
 
 #include "spawn_view.hpp"
 
@@ -167,13 +168,14 @@ glm::dvec3 Play::moveToDestination(glm::dvec3 feet) {
     return feet;
 }
 
-bool Play::spawnAtStation(int station) {
-    const town::Railway& rail = plan_.railway();
-    if (station < 0 || std::size_t(station) >= rail.stations.size()) return false;
-    const auto& stop = rail.stations[std::size_t(station)];
-    const auto platform = rail.platform(stop, stop.side);
-    const glm::dvec2 along = rail.dir(stop.s);
-    spawn({platform.arrival.x, platform.arrival.z}, float(std::atan2(along.x, -along.y)));
-    spawnFloor_ = float(platform.arrival.y);
+bool Play::spawnAtStation(int station,bool airport) {
+    const auto target=town::travel::arrival(plan_,station,airport);
+    if (!target) return false;
+    spawn({target->at.x,target->at.z},target->yaw());
+    spawnFloor_=float(target->at.y);
     return true;
+}
+
+bool Play::atAirTicket() const {
+    return unmounted() && town::travel::atAirport(plan_,player_->position());
 }

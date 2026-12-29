@@ -2,6 +2,7 @@
 #include "png.hpp"
 #include "flyover.hpp"
 #include "game.hpp"
+#include "transport_view.hpp"
 #include "battle_view.hpp"
 #include "showroom_view.hpp"
 #include "gen/airfield.hpp"
@@ -95,6 +96,7 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 }
 inline views::View regionalView(const Game& game, const views::View& view, Game* stage=nullptr) {
     const std::string_view name = view.name;
+    if (const auto scene=views::transportView(view,game.world.plan())) return *scene;
     const auto absolute=[&](glm::dvec2 p,double altitude) {
         return glm::vec3(p.x,altitude-game.world.island().ground(p),p.y);
     };

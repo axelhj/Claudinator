@@ -47,16 +47,15 @@ public:
     static constexpr float kKnockSpeed = 3.0f;                                         
     static constexpr float kShotRange = 150.0f;      
     static constexpr float kShotImpulse = 45.0f;                                            
-
     Play(const town::Plan& plan, const People* people);
     ~Play();
     static glm::dvec2 onSidewalk(const town::Plan& plan, glm::dvec2 p, float& yaw);
-
     void teleport(glm::dvec2 at, Camera& camera);
     void spawn(glm::dvec2 xz, float yaw);
     bool spawnStarter();
     const std::vector<weapons::Table>& weaponTables() const { return supplies_.tables; }
-    bool spawnAtStation(int station);
+    bool spawnAtStation(int station,bool airport=false);
+    bool atAirTicket() const;
     bool atTicketMachine() const;
     bool inSandwichShop(bool counterOnly=false) const;
     bool buySandwich();
