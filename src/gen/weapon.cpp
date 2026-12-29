@@ -1,4 +1,5 @@
 #include "gen/weapon.hpp"
+#include "gen/parachute.hpp"
 
 #include "gen/shapes.hpp"
 #include "mesh.hpp"
@@ -12,6 +13,14 @@ namespace gen {
 WeaponParts weaponParts(weapons::Id id, weapons::Visual visual) {
     using weapons::Id;
     WeaponParts parts;
+    using V=weapons::Visual;
+    if (visual==V::Canopy) { chute::wing(parts.body); return parts; }
+    if (visual==V::Harness) { chute::pack(parts.body); return parts; }
+    if (visual==V::Riser || visual==V::Line || visual==V::Toggle) {
+        rod(parts.body,{0,0,0},{0,1,0},1.f,visual==V::Riser ? chute::dark :
+                                            visual==V::Line ? chute::ivory : chute::red);
+        return parts;
+    }
     if (visual == weapons::Visual::MilitaryBag) {
         MeshBuilder m(parts.body);
         const Surface canvas{Material::Cloth, {.20f, .24f, .12f}};

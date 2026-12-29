@@ -82,6 +82,8 @@ TEST_CASE("airborne: ejection rolls over the hips, levels belly down and cuts ba
     CHECK(dive.at(FootR).z>.4f);
     CHECK(dive.at(FootR).y>dive.anchors.hips.y+.22f);
     CHECK((dive.joints[Chest]*glm::vec4(0,0,-1,0)).y<-.92f);
+    const Frame wind({.windPitch=1.42f});
+    CHECK(wind.anchors.head.y>wind.anchors.hips.y+.5f);
     const Frame turned({},anim::posing::kPi*.5f);
     CHECK(turned.anchors.head.x>.55f);
     CHECK(std::abs(turned.anchors.head.z)<.02f);
@@ -100,8 +102,10 @@ TEST_CASE("airborne: both toggles follow the palms through turns") {
     for (float yaw:{0.f,1.f,-2.f}) {
         const Frame neutral({.canopy=1.f},yaw);
         const auto& a=neutral.anchors;
+        const Frame flare({.canopy=1.f,.flare=1.f},yaw);
         for (int side:{0,1}) {
             CHECK(a.hands[side].y>1.85f);
+            CHECK(flare.anchors.hands[side].y<a.hands[side].y-.22f);
             CHECK(glm::distance(a.shoulders[side],neutral.at(side ? UpperArmR : UpperArmL))<.0001f);
             const int hand=side ? HandR : HandL;
             const auto offset=a.hands[side]-neutral.at(hand);

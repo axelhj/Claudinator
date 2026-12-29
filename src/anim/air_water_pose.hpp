@@ -11,6 +11,7 @@ namespace anim {
 struct AirWaterPose {
     bool swimming=false;
     float seconds=0, stroke=0, tumble=0, canopy=0, steer=0;
+    float windPitch=0, flare=0;
 };
 
 // World axes relative to the render origin. Hands are the centres of the
@@ -117,14 +118,17 @@ inline void fly(Pose& p,const AirWaterPose& m,float scale) {
     const float t=m.seconds, sway=std::sin(2.4f*t), buffeting=std::sin(5.3f*t+.3f);
     // Rotate about the pelvis through a full turn instead of interpolating
     // equivalent endpoint quaternions, which would skip the ejection tumble.
-    const float pitch=glm::mix(-1.62f+.035f*buffeting,.14f+.04f*sway,open)+(2*kPi+1.69f)*eject;
+    // Meet the oncoming air while the exit still has forward momentum.
+    // Once gravity dominates, the pilot is belly down.
+    const float divePitch=-1.62f+.035f*buffeting+m.windPitch*(1.f-eject);
+    const float pitch=glm::mix(divePitch,.14f+.04f*sway,open)+(2*kPi+1.69f)*eject;
     p[Hips].r=euler(pitch,.52f*flail,-.22f*steer+.61f*flail+.025f*sway);
     p[Spine].r=euler(.15f*dive-.25f*eject-.05f*open,.11f*steer);
     p[Chest].r=euler(.12f*dive-.19f*eject,-.07f*steer,.035f*buffeting);
     p[Neck].r=euler(.33f*dive-.48f*eject-.07f*open,-.15f*steer);
     p[Head].r=euler(.43f*dive-.56f*eject-.12f*open+.032f*sway,-.23f*steer);
     for (int i=0;i<2;++i) {
-        const float side=i ? 1.f : -1.f, brake=std::max(0.f,side*steer);
+        const float side=i ? 1.f : -1.f, brake=std::max(m.flare,side*steer);
         const float ripple=std::sin(4.6f*t+3.3f*i);
         const int leg=i ? UpperLegR : UpperLegL, shoulder=i ? ShoulderR : ShoulderL;
         const float thigh=glm::mix(-.17f+.07f*ripple,.57f+.13f*side+.09f*sway,open);
