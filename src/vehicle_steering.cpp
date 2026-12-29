@@ -91,6 +91,24 @@ void Vehicle::steerCar(const DriveInput& in, float speed, float dt) {
         roadKeys_.reset();
         steer_ += (want * limit - steer_) * response;
     }
+    if (!gen::isSaetta(spec_.model) || !in.asphalt || in.handbrake || speed<=9.f ||
+        flat_[0] || flat_[1] || flat_[2] || flat_[3] || wheelsOnGround()<3) return;
+    // A small yaw moment models differential braking. Allow normal tyre
+    // slip, then oppose excess rotation as well as a tail already stepping
+    // out. Bound the moment by axle load and track. Never set heading or
+    // velocity directly, and leave the handbrake and low-speed power slide free.
+    const auto up=cur_.rot*glm::vec3(0,1,0);
+    const auto across=cur_.rot*glm::vec3(1,0,0);
+    const float slip=std::atan2(glm::dot(velocity(),across),speed);
+    const float rate=glm::dot(toGlm(world_.bodies().GetAngularVelocity(body_)),up);
+    const float target=-speed*std::tan(steer_*kMaxSteer)/spec_.wheelbase;
+    const float turn=std::clamp(target,-14.f/speed,14.f/speed);
+    const float drift=slip-std::clamp(slip,-.056f,.056f);
+    const float gain=glm::smoothstep(9.f,21.f,speed)*glm::smoothstep(.048f,.13f,std::abs(slip));
+    if (gain==0.f) return;
+    const float moment=std::clamp(8.f*drift+1.05f*(turn-rate),-1.f,1.f);
+    const float load=spec_.mass*9.81f+wingLoad(speed)*(spec_.model==gen::Model::SaettaSport?1.3f:1.f);
+    world_.bodies().AddTorque(body_,toJolt(up*(gain*moment*.52f*load*spec_.track)));
 }
 
 void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {

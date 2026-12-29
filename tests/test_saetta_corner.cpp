@@ -54,3 +54,59 @@ TEST_CASE("Saetta cornering follows the travel direction under power and leaves 
         }
     }
 }
+
+namespace {
+struct Sweep {
+    float peak=0.f, last=0.f, yaw=0.f, speed=0.f, upright=1.f, recovery=0.f;
+};
+
+Sweep sweep(gen::Model model,float kph,float throttle,int brakeTicks,bool slalom=false) {
+    phys::World world;
+    steering_test::runway(world);
+    phys::Vehicle car(world,gen::carSpec(model),{0,.3f,0},0);
+    steering_test::accelerate(world,car,kph/3.6f);
+    Sweep s;
+    auto h=car.heading();
+    for (int tick=0;tick<(kph<40.f?380:240); ++tick) {
+        const bool locking=brakeTicks>0 && tick>=36 && tick<36+brakeTicks;
+        const float side=brakeTicks>0 && tick>=36+brakeTicks ? 0.f : slalom && tick%84>=42 ? -1.f : 1.f;
+        steering_test::step(world,car,{.throttle=throttle,.steer=side,.handbrake=locking,.keys=true});
+        const auto v=car.velocity();
+        s.speed=glm::length(glm::vec2(v.x,v.z))*3.6f;
+        const auto angle=car.heading();
+        s.yaw+=std::remainder(angle-h,6.2831853f);
+        h=angle;
+        s.last=std::abs(glm::degrees(std::remainder(std::atan2(v.x,-v.z)-angle,6.2831853f)));
+        s.peak=std::max(s.peak,s.last);
+        s.upright=std::min(s.upright,car.body(1)[1].y);
+        if(tick==36+brakeTicks+60) s.recovery=s.last;
+    }
+    return s;
+}
+}
+TEST_CASE("Saetta stability catches a high-speed slide without disabling donuts or the handbrake") {
+    for (auto model:{gen::Model::Saetta,gen::Model::SaettaSport}) {
+        CAPTURE(model);
+        const auto mild=sweep(model,20.f,.3f,0);
+        const auto donut=sweep(model,20.f,1.f,0);
+        CHECK(mild.peak<20.f);
+        CHECK(donut.peak>60.f);
+        CHECK(donut.yaw>glm::radians(450.f));
+        CHECK(donut.upright>.9f);
+        for (auto speed:{60.f,90.f,140.f,210.f,265.f}) {
+            CAPTURE(speed);
+            // Hard alternating steering every 0.7 seconds at full power.
+            const auto weave=sweep(model,speed,1.f,0,true);
+            CHECK(weave.peak<15.f);
+            CHECK(weave.speed>.85f*speed);
+            CHECK(weave.upright>.90f);
+            // Pull the rear brake for a third of a second, then centre
+            // the steering. The slide should settle within a second.
+            const auto pull=sweep(model,speed,1.f,20);
+            CHECK(pull.peak>10.f);
+            CHECK(pull.recovery<4.f);
+            CHECK(pull.last<1.f);
+            CHECK(pull.speed>.85f*speed);
+        }
+    }
+}

@@ -2,6 +2,7 @@
 #include "bike_clutch.hpp"
 #include "bike_suspension.hpp"
 #include "cart_drive.hpp"
+#include "saetta_grip.hpp"
 
 #include "vehicle_draw.hpp"
 
@@ -231,11 +232,11 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const float lock = in.asphalt ? 0.0f : smooth((braking_ - kLockAfter) / 1.5f), fast = smooth((std::abs(speed) - 38.0f) / 7.0f);
     const float push = in.asphalt ? 1.0f : 1.0f - 0.35f * smooth((std::abs(speed) - 14.0f) / 32.0f);
     const float power = in.asphalt ? 1.0f : 1.0f - 0.35f * std::max(forward, 0.0f) * std::abs(steer_) * smooth((std::abs(speed) - 4.0f) / 6.0f);
-    const float sport = gen::isSaetta(spec_.model) && in.asphalt && !in.handbrake ? smooth((speed-12.f)/12.f) : 0.f;
-    const float front = (1.0f - 0.55f * lock) * push + .30f*sport;
-    const float rear = (1.0f - lock * (0.2f + 0.6f * fast)) * power + (.30f+.16f*smooth((speed-24.f)/12.f))*sport;
-    if (!gen::isBike(spec_.model))
-        for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear, surfaceChanged);
+    const auto grip=gen::isSaetta(spec_.model) && in.asphalt && !in.handbrake
+        ? saettaRoadGrip(speed,forward,steer_)
+        : glm::vec2((1.f-.55f*lock)*push,(1.f-lock*(.2f+.6f*fast))*power);
+    if (!bike) for (int i=0;i<4;++i)
+        setGrip(i,i<2 ? grip.x : in.handbrake ? std::min(grip.y,.15f) : grip.y,surfaceChanged);
     load_ = std::abs(forward);
     const bool braking = brake != 0.f || in.handbrake;
     if (forward != 0.f || in.steer != 0.f || (braking && std::abs(speed) > .05f))
