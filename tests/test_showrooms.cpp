@@ -341,3 +341,52 @@ TEST_CASE("walk into the airport tower and buy a sandwich inside") {
     walk(play,camera,-f,5.f);
     CHECK_FALSE(play.inSandwichShop());
 }
+
+TEST_CASE("a bike left inside an office lobby can be mounted and dismounted with E") {
+    const auto& plan=plan42();
+    const auto& shop=plan.showrooms().front();
+    const glm::vec2 f(shop.front);
+    Play play(plan,nullptr);
+    Camera camera;
+    visit(play,camera,shop);
+    walk(play,camera,-f,7.7f);
+    walk(play,camera,{-f.y,f.x},1.15f);
+    REQUIRE(play.toggleCar());
+    REQUIRE(play.driving());
+    REQUIRE(gen::isBike(play.car()->spec().model));
+    const auto bike=play.car()->id();
+
+    std::optional<gen::InteriorPlan> office;
+    for (int x : {-1,0}) for (int z : {-1,0}) {
+        for (const auto& b:gen::planCell(plan,{x,z})) {
+            if (b.type!=gen::BuildingType::Office) continue;
+            auto p=gen::interiorPlan(b,grid::cellOrigin({x,z}));
+            if (p && (!office || glm::length(p->origin)<glm::length(office->origin))) office=std::move(p);
+        }
+    }
+    REQUIRE(office);
+    auto point=[&](float x,float z) { return office->world(office->door+glm::vec3(x,.13f,z)); };
+    const auto gate=point(0,4);
+    play.teleport({gate.x,gate.z},camera);
+    for (int i=0;i<6000 && !play.settled();++i) {
+        play.update({}, {},dt,camera);
+        std::this_thread::sleep_for(std::chrono::milliseconds(3));
+    }
+    REQUIRE(play.driving());
+    const auto yaw=std::atan2(office->front.x,office->front.y);
+    // Park beside the door, then put the bike inside the open shell.
+    play.world().relocate(bike,point(-1.1f,1.3f),yaw,{});
+    for (int i=0;i<4;++i) play.update({},{},dt,camera);
+    REQUIRE(play.toggleCar());
+    REQUIRE(play.toggleInterior());
+    REQUIRE(play.interior());
+    play.world().relocate(bike,point(-1.1f,-2.5f),yaw,{});
+    walk(play,camera,-office->front,3.8f);
+    REQUIRE(play.insideBuilding());
+    for (int i=0;i<3;++i) {
+        REQUIRE_FALSE(play.toggleInterior());
+        REQUIRE(play.toggleCar());
+        CHECK(play.driving()==(i!=1));
+        if (play.driving()) CHECK(play.car()->id()==bike);
+    }
+}
