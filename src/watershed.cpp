@@ -52,6 +52,10 @@ Watershed::Watershed(std::vector<RiverReach> reaches) : reaches_(std::move(reach
         for (int z = lo.y; z <= hi.y; ++z)
             for (int x = lo.x; x <= hi.x; ++x) index_[grid::pack(x, z)].push_back(i);
     }
+    // Cell meshes query by the centre of a 256 m bucket. Include every
+    // occupied bucket even when the last stream ends near its outer edge.
+    lo_=glm::floor(lo_/kLookupPitch)*kLookupPitch;
+    hi_=(glm::floor(hi_/kLookupPitch)+1.)*kLookupPitch;
     banks_.resize(reaches_.size());
     for (std::size_t i = 0; i < reaches_.size(); ++i) {
         const auto& r = reaches_[i];
