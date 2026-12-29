@@ -1,8 +1,8 @@
 #include "fire.hpp"
 #include "gen/interior.hpp"
 #include "gen/ruins.hpp"
-#include "gen/blast_facade.hpp"
-#include "physics.hpp"
+#include "play.hpp"
+#include "stream_fixture.hpp"
 #include "save_data.hpp"
 #include "mesh_checks.hpp"
 
@@ -280,4 +280,54 @@ TEST_CASE("ordinary fire can strip many panels without dropping a floor") {
     CHECK(crest(streetDebris(p,s,plan))>p.base);
     for (int n=0;n<6;++n) scene.light(p,{},at,true,2.45f,fire::Payload::Missile);
     CHECK(fire::slabGone(s.breaches,f.base));
+}
+
+TEST_CASE("fallen tower sections add street collision after landing and after streaming back" * doctest::test_suite("full")) {
+    const auto& town=plan42();
+    for (const auto cell:{grid::CellCoord{0,-2},grid::CellCoord{-1,-2}}) {
+        const auto origin=grid::cellOrigin(cell);
+        for (const auto& p:gen::planCell(town,cell)) {
+            if (p.type!=gen::BuildingType::HighRise) continue;
+            const auto rooms=gen::interiorPlan(p,origin);
+            if (!rooms || rooms->floors.size()!=35) continue;
+            const auto& base=rooms->floors.front().bounds;
+            const auto eye=rooms->world({base.centre().x,1.f,base.max.y+9.f});
+            const auto& f=rooms->floors[24];
+            const auto hit=rooms->world({f.bounds.centre().x,f.base+1.6f,f.bounds.max.y});
+            Play play(town,nullptr);
+            Camera camera;
+            const auto advance=[&] { play.update({},{},1.f/60.f,camera); };
+            const auto move=[&](glm::dvec2 at) {
+                play.spawn(at,0);
+                advance();
+                stream_test::until([&] { advance(); return play.settled(); });
+            };
+            const auto sample=[&] {
+                std::vector<float> heights;
+                for (int i=-6;i<=6;++i) {
+                    const auto q=rooms->world({base.centre().x+i,0,base.max.y+.8f});
+                    heights.push_back(play.world().groundBelow(q.x,q.z,p.base+5.f,p.base-2.f));
+                }
+                return heights;
+            };
+            move({eye.x,eye.z});
+            const auto before=sample();
+            for (int n=0;n<4;++n) play.fires().impact(p,cell,{hit.x,hit.z},6.f,true,6.f,hit.y,fire::Payload::Missile);
+            advance();
+            CHECK(sample()==before);
+            play.stageFire(7.,eye);
+            advance();
+            const auto after=sample();
+            int raised=0;
+            for (std::size_t i=0;i<before.size();++i) if (after[i]>before[i]+.65f) ++raised;
+            CHECK(raised>=7);
+            move({eye.x+1800.,eye.z});
+            move({eye.x,eye.z});
+            const auto reloaded=sample();
+            for (std::size_t i=0;i<after.size();++i)
+                CHECK(reloaded[i]==doctest::Approx(after[i]).epsilon(.0001));
+            return;
+        }
+    }
+    FAIL("No reference tower on seed 42");
 }
