@@ -173,8 +173,8 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     }
     for (const MetroRoad& road : plan.metro().roads()) {
         const bool arterial = road.kind == MetroRoadKind::Arterial;
-        stroke(road.a, road.b, arterial ? 0.4 : 0.8,
-               [&](glm::dvec2) { return arterial ? glm::dvec3(0.82, 0.80, 0.72) : glm::dvec3(0.99, 0.64, 0.23); });
+        stroke(road.a, road.b, arterial ? 0.4 : 1.15,
+               [&](glm::dvec2) { return arterial ? glm::dvec3(0.82, 0.80, 0.72) : glm::dvec3(.94, .22, .18); });
     }
                                                                                         
     for (const auto& line:plan.localRail().lines) {
@@ -232,10 +232,15 @@ std::vector<MapLine> mapHighways(const Plan& plan) {
         for (std::size_t i = 1; i < r.pts.size(); ++i) {
             const double len = glm::length(r.pts[i] - r.pts[i - 1]);
             const bool bridge = std::any_of(decks.begin(), decks.end(), [&](const auto* v) { return v->over(s + len * 0.5); });
-            out.push_back({r.pts[i - 1], r.pts[i], r.width, bridge});
+            out.push_back({r.pts[i - 1], r.pts[i], r.width, bridge, r.crosstown});
             s += len;
         }
     }
+    // District highways are streamed as local roads, so the seed network
+    // alone misses the rings and links between neighbourhoods.
+    for (const auto& road : plan.metro().roads())
+        if (road.kind != MetroRoadKind::Arterial)
+            out.push_back({road.a,road.b,kHighwayWidth,false,true});
     return out;
 }
 

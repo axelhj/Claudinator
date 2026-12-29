@@ -1,9 +1,9 @@
-                                                                                        
-                                                                                             
-                                                                                               
-                                                                                                                                                    
-                                                                                       
-                                               
+
+
+
+
+
+
 #pragma once
 
 #include "grid.hpp"
@@ -25,12 +25,13 @@ std::vector<VillageMarker> villageMarkers(const Plan& plan, glm::dvec2 lo, glm::
 
 struct MapLine {
     glm::dvec2 a{0.0}, b{0.0};
-    double width = 0.0;      
-    bool deck = false;                     
+    double width = 0.0;
+    bool deck = false;
+    bool urban = false;
 };
 std::vector<MapLine> mapHighways(const Plan& plan);
-                                                          
+
 glm::dvec2 mapPixel(glm::dvec2 p, int size, double half = kMapHalf);
 glm::dvec2 mapWorld(glm::dvec2 px, int size, double half = kMapHalf);
 
-}                   
+}

@@ -150,7 +150,7 @@ public:
                 const ImVec2 a = screen(l.a), b = screen(l.b);
                 if (std::max(a.x, b.x) < -50.0f || std::min(a.x, b.x) > size.x + 50.0f || std::max(a.y, b.y) < -50.0f || std::min(a.y, b.y) > size.y + 50.0f) continue;
                 const float w = std::max(wide, float(l.width / mpp_)) + (pass == 0 ? wide * 0.8f : 0.0f);
-                const ImU32 c = pass == 0 ? IM_COL32(40, 20, 0, 150) : l.deck ? mapkey::kBridge : mapkey::kHighway;
+                const ImU32 c = pass == 0 ? IM_COL32(40, 20, 0, 150) : l.deck ? mapkey::kBridge : l.urban ? mapkey::kUrbanHighway : mapkey::kHighway;
                 dl->AddLine(a, b, c, w);
                 if (w > 3.0f) dl->AddCircleFilled(b, w * 0.5f, c);
             }
@@ -295,10 +295,12 @@ public:
             for (auto k = i * kBatch; k < std::min((i + 1) * kBatch, highways_.size()); ++k) {
                 const auto& l = highways_[k];
                 line(l.a, l.b, std::clamp(float(l.width * r / range), 2.1f, 4.0f),
-                     l.deck ? IM_COL32(255, 206, 91, 255) : IM_COL32(246, 145, 56, 255));
+                     l.deck ? mapkey::kBridge : l.urban ? mapkey::kUrbanHighway : mapkey::kHighway);
             }
         }
 
+        hud::arrow(dl, c, {0.0f, -1.0f}, 12.0f, IM_COL32(15, 20, 26, 255));
+        hud::arrow(dl, c, {0.0f, -1.0f}, 9.0f, IM_COL32(255, 255, 255, 255));
         for (auto at:fuel_.visible(plan_,player,glm::dvec2(range)))
             if (glm::distance(at,player)<=range*(1.-2./r)) mapkey::fuel(dl,screen(at));
         const auto mark = [&](glm::dvec2 at, ImU32 colour) {

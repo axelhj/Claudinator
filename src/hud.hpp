@@ -176,10 +176,7 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
     const auto toCompass = [&](glm::vec2 d) { return glm::vec2(glm::dot(d, right), -glm::dot(d, fwd)); };
     const glm::vec2 north = toCompass({0.0f, -1.0f}) * (kR - 11.0f);
     dl->AddText({c.x + north.x - 4.0f, c.y + north.y - 7.0f}, IM_COL32(255, 255, 255, 230), "N");
-    if (under) {
-        arrow(dl, c, {0.0f, -1.0f}, 12.0f, IM_COL32(15, 20, 26, 255));
-        arrow(dl, c, {0.0f, -1.0f}, 9.0f, IM_COL32(255, 255, 255, 255));
-    } else dl->AddCircleFilled(c, 3.0f, IM_COL32(255, 255, 255, 230));
+    if (!under) dl->AddCircleFilled(c, 3.0f, IM_COL32(255, 255, 255, 230));
 
     for (const missions::Blip& b : blips) {
         const glm::vec2 d(b.at - player);

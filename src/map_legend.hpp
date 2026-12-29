@@ -18,6 +18,7 @@ inline constexpr ImU32 kHarbour = IM_COL32(109, 225, 233, 255);
 inline constexpr ImU32 kCity = IM_COL32(118, 223, 246, 255);
 inline constexpr ImU32 kVillage = IM_COL32(228, 223, 195, 255);
 inline constexpr ImU32 kHighway = IM_COL32(242, 128, 20, 255);
+inline constexpr ImU32 kUrbanHighway = IM_COL32(241, 53, 44, 255);
 inline constexpr ImU32 kBridge = IM_COL32(255, 200, 64, 255);
 inline constexpr ImU32 kGravel = IM_COL32(241, 183, 109, 250);
 
@@ -186,6 +187,7 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
             text(label);
         };
         road(kHighway, "Highway");
+        road(kUrbanHighway, "Crosstown");
         road(kBridge, "Bridge");
         road(kGravel, "Gravel");
         for (int i = 0; i < missions::kSeries - 1; ++i) {
