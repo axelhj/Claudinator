@@ -46,6 +46,7 @@ public:
     void update(const std::vector<Source>& sources, glm::vec2 wind, float dt);
                                                                                          
     void burst(glm::dvec3 at,bool bomb=false);
+    void splash(glm::dvec3 at, bool entry);
     void shatter(glm::dvec3 at, glm::vec3 dir);
     void shatterPane(glm::dvec3 centre, glm::dvec3 right, glm::vec2 half,
                      glm::dvec3 hit, glm::vec3 velocity);

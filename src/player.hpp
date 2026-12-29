@@ -12,6 +12,8 @@
 
 #include <glm/glm.hpp>
 
+#include <optional>
+
 namespace phys {
 
 struct PlayerInput {
@@ -30,11 +32,15 @@ public:
     static constexpr float kStepUp = 0.35f;                             
     static constexpr float kTurnRate = 10.0f;                                           
 
+    static constexpr float kSwimDepth = 1.30f, kSwimSpeed = 1.9f, kFastSwimSpeed = 3.0f;
+
     Player(World& world, glm::dvec3 feet);
     ~Player();
 
                                                    
-    void step(const PlayerInput& in, float dt);
+    void step(const PlayerInput& in, float dt, std::optional<double> surface = {});
+    // Collision sweep for externally integrated motion, such as a parachute descent.
+    void travel(glm::vec3 velocity, float dt);
     void teleport(glm::dvec3 feet, glm::vec3 velocity = glm::vec3(0.0f));
     void launch(glm::vec3 velocity);
     void face(float yaw) { yaw_ = yaw; }
@@ -47,8 +53,11 @@ public:
     glm::vec3 velocity() const;
     float yaw() const { return yaw_; }
     bool onGround() const;
+    bool swimming() const { return swimming_; }
+    float swimDistance() const { return swimDistance_; }
 
 private:
+    void sweep(float dt);
     void OnContactAdded(const JPH::CharacterVirtual*,const JPH::BodyID& id,const JPH::SubShapeID&,
                         JPH::RVec3Arg,JPH::Vec3Arg,JPH::CharacterContactSettings& settings) override;
     void OnContactPersisted(const JPH::CharacterVirtual* c,const JPH::BodyID& id,const JPH::SubShapeID& sub,
@@ -60,6 +69,8 @@ private:
     glm::dvec3 previous_{0.0};
     glm::vec3 wish_{0.0f};                                                  
     float yaw_ = 0.0f;
+    bool swimming_ = false;
+    float swimDistance_ = 0.0f;
 };
 
 }                   

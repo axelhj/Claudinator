@@ -60,16 +60,38 @@ void Player::teleport(glm::dvec3 feet, glm::vec3 velocity) {
 }
 
 void Player::launch(glm::vec3 velocity) {
+    swimming_ = false;
+    swimDistance_ = 0.0f;
     character_->SetLinearVelocity(toJolt(velocity));
     wish_ = {velocity.x, 0.0f, velocity.z};
 }
 
-void Player::step(const PlayerInput& in, float dt) {
+void Player::sweep(float dt) {
+    JPH::PhysicsSystem& system = world_.system();
+    character_->Update(dt, kGravity, system.GetDefaultBroadPhaseLayerFilter(layers::kPlayer),
+                       system.GetDefaultLayerFilter(layers::kPlayer), {}, {}, world_.temp());
+}
+
+void Player::travel(glm::vec3 velocity, float dt) {
     previous_ = position();
-    const float speed = in.walk ? kWalkSpeed : in.sprint ? kSprintSpeed : kRunSpeed;
-    const glm::vec3 target(in.move.x * speed, 0.0f, in.move.y * speed);
+    launch(velocity);
+    sweep(dt);
+}
+
+void Player::step(const PlayerInput& in, float dt, std::optional<double> surface) {
+    previous_ = position();
     const bool grounded = onGround();
-    wish_ += (target - wish_) * (1.0f - std::exp(-(grounded ? kAccel : kAirAccel) * dt));
+    // Check the capsule too: deep water below a bridge or boat does not
+    // make its deck swimmable. A small margin keeps contact with a shoal
+    // from repeatedly switching between walking and swimming.
+    const double immersion = surface ? *surface - previous_.y : 0.;
+    swimming_ = immersion >= (swimming_ ? .9 : 1.1);
+    const float speed = swimming_ ? (in.walk ? 1.f : in.sprint ? kFastSwimSpeed : kSwimSpeed)
+                                  : (in.walk ? kWalkSpeed : in.sprint ? kSprintSpeed : kRunSpeed);
+    const auto move = swimming_ ? in.move / std::max(1.f, glm::length(in.move)) : in.move;
+    const glm::vec3 target(move.x * speed, 0.0f, move.y * speed);
+    const float accel = swimming_ ? 4.5f : grounded ? kAccel : kAirAccel;
+    wish_ += (target - wish_) * (1.0f - std::exp(-accel * dt));
 
                                                                                         
     if (in.face || glm::length(target) > 0.1f) {
@@ -77,6 +99,22 @@ void Player::step(const PlayerInput& in, float dt) {
         const float d = wrapAngle(want - yaw_);
         yaw_ = wrapAngle(yaw_ + std::clamp(d, -kTurnRate * dt, kTurnRate * dt));
     }
+
+    if (swimming_) {
+        // Critically damp a floating capsule towards its waterline. Limit
+        // inherited momentum so a fall cannot drive the player to the bed.
+        constexpr float rate = 14.f;
+        const float rise = float(immersion) - kSwimDepth;
+        const float vy = std::clamp(velocity().y, -2.f, 3.f);
+        const float lift = vy + rate * (rate * rise - 2.f * vy) * dt;
+        wish_ *= kFastSwimSpeed / std::max(kFastSwimSpeed, glm::length(wish_));
+        character_->SetLinearVelocity(toJolt(wish_) + JPH::Vec3(0, std::clamp(lift, -2.f, 4.f), 0));
+        sweep(dt);
+        const auto delta = position() - previous_;
+        swimDistance_ += float(glm::length(glm::dvec2(delta.x,delta.z)));
+        return;
+    }
+    swimDistance_ = 0.0f;
 
     character_->UpdateGroundVelocity();
     const JPH::Vec3 vertical(0.0f, character_->GetLinearVelocity().GetY(), 0.0f);

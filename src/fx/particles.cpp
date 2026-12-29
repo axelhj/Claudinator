@@ -110,6 +110,21 @@ void Particles::stream(glm::dvec3 at, glm::vec3 dir, float reach) {
     }
 }
 
+void Particles::splash(glm::dvec3 at, bool entry) {
+    // Reuse the sky reflections and gravity of the glass effect. These
+    // tiny droplets fade by the time they fall back to the surface.
+    const int count = entry ? 44 : 14;
+    for (int i = 0; i < count && p_.size() < kMax; ++i) {
+        const float angle = rng_.uniform(0.f, 6.283185f);
+        const glm::vec3 out(std::sin(angle), 0, std::cos(angle));
+        const auto vel = out * rng_.uniform(.3f, entry ? 1.9f : 1.1f)
+                       + glm::vec3(0, rng_.uniform(.65f, entry ? 2.75f : 1.9f), 0);
+        const auto start = at + glm::dvec3(out * rng_.uniform(.03f, entry ? .34f : .12f));
+        p_.push_back({start, vel, 0.f, .2f*vel.y, rng_.uniform(.024f,.057f), -.04f,
+                      rng_.uniform(.9f,1.3f), Kind::Glass, angle});
+    }
+}
+
 void Particles::shatter(glm::dvec3 at, glm::vec3 dir) {
     for (int i=0; i<14 && p_.size()<kMax; ++i) {
         const glm::vec3 scatter(rng_.uniform(-1.f,1.f),rng_.uniform(-.7f,1.9f),rng_.uniform(-1.f,1.f));
