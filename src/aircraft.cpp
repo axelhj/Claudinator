@@ -369,7 +369,10 @@ void Aircraft::rotor() {
         collective_ = std::clamp(.5f + .5f * (thrust-kG) / (thrust > kG ? raise : lower), 0.f, 1.f);
     } else {
         const float rate = (1.f + .22f * (1.f-upright)) * (in_.aerobatic ? 1.25f : 1.f);
-        target = {-in_.pitch * spec_.pitchRate * rate,-in_.rudder * spec_.yawRate,in_.roll * spec_.rollRate * rate};
+        // Keep fine pedal control in a hover, including vertical takeoff and descent.
+        const float groundKmh = glm::length(horizontal) * 3.6f;
+        const float yawScale = glm::mix(.35f, .60f, glm::smoothstep(4.f, 20.f, groundKmh));
+        target = {-in_.pitch * spec_.pitchRate * rate, -in_.rudder * spec_.yawRate * yawScale, in_.roll * spec_.rollRate * rate};
         // A bank or pitch left uncorrected deepens with the same sign on
         // either axis. Ignore tiny skid angles on departure from a pad.
         const auto fall = glm::cross(glm::conjugate(q) * glm::vec3(0,1,0),glm::vec3(0,1,0));

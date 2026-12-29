@@ -102,6 +102,26 @@ TEST_CASE("rotor thrust resolves into vertical and horizontal components at neut
     }
 }
 
+TEST_CASE("manual helicopter yaw follows horizontal speed in either direction") {
+    const auto& land=plan42().island();
+    struct Turn { float x,y,z,scale; }; // Velocity in km/h, fraction of the full yaw rate.
+    for (auto type:{gen::Craft::Heli,gen::Craft::AttackHeli}) for (float side:{-1.f,1.f}) {
+        for (auto t:{Turn{0,0,0,.35f}, Turn{0,36,0,.35f}, Turn{0,-36,0,.35f},
+                     Turn{4,0,0,.35f}, Turn{0,0,-8,.3890625f}, Turn{0,0,12,.475f},
+                     Turn{-12,0,16,.60f}, Turn{0,0,-36,.60f}, Turn{36,0,0,.60f}}) {
+            CAPTURE(type); CAPTURE(side); CAPTURE(t.x); CAPTURE(t.y); CAPTURE(t.z);
+            phys::World w;
+            phys::Aircraft h(w,type,land,{0,1500,0},0.f);
+            h.teleport({0,1500,0});
+            w.bodies().SetLinearVelocity(h.id(),JPH::Vec3(t.x,t.y,t.z)/3.6f);
+            REQUIRE(run(w,h,{.rudder=side,.piloted=true},1.f));
+            const float yaw=w.bodies().GetAngularVelocity(h.id()).GetY();
+            // The body damps rotation slightly as the rotor approaches the target.
+            CHECK(-side*yaw/h.spec().yawRate == doctest::Approx(t.scale).epsilon(.03));
+        }
+    }
+}
+
 TEST_CASE("helicopter flight hold trims altitude, ground speed and heading until an override") {
     const auto& land=plan42().island();
     for (auto type:{gen::Craft::Heli,gen::Craft::AttackHeli}) {

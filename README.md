@@ -198,9 +198,9 @@ A two-tone call warns of a wing stall or loss of rotor lift.
 A rapid high beep takes priority
 when the projected flight path meets terrain or water.
 
-In either helicopter use **W/S** for collective, **Up/Down** for pitch,
-**Left/Right** for roll and **A/D** for yaw. Tilting the rotor trades lift
-for acceleration. Counter the bank and add collective to hold your height.
+In either helicopter use **W/S** for collective, **Up/Down** for pitch and **Left/Right** for roll.
+**A/D** turns the nose slowly up to 4 km/h. The turn rate rises smoothly to its maximum at 20 km/h of horizontal speed.
+Tilting the rotor trades lift for acceleration. Counter the bank and add collective to hold your height.
 With the rotor up to speed, release the controls in level flight and press
 **H** to hold heading, horizontal velocity and altitude above sea level.
 Watch for rising terrain. Press **H** again or move a flight control to
