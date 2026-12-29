@@ -196,15 +196,16 @@ void Vehicle::trimWheelie(const DriveInput& in, bool power, float dt, float& thr
     const bool brake = serviceBrake_ || in.handbrake || in.throttle<0.f;
     if (brake || flat_[2] || in.pitch==BikePitch::Lower) rider_.landing=true;
     rider_.braked |= brake;
-    // A brief pull gets a complete initial lift. Beyond that point
-    // short throttle releases trim the pitch without ending the wheelie.
-    if (rider_.liftTime<=.43f && !rider_.landing && power) {
+    // A tap still completes the initial pull. Releasing either control
+    // trims the wheelie and pressing it again can catch the falling nose.
+    const bool pull=power && in.pitch==BikePitch::Lift;
+    if (pull) rider_.latched=in.pitch;
+    if (rider_.liftTime<=.43f && !rider_.landing) {
         rider_.liftTarget=.38f*glm::smoothstep(0.f,.43f,rider_.liftTime);
     } else {
-        if (in.pitch!=BikePitch::Lift) rider_.landing=true;
         // Radians per second. Full power reaches the balance limit in
-        // about two seconds. Releasing the arrow gives the gentlest return.
-        float change = power ? .67f : -1.55f;
+        // about two seconds, even after regaining the throttle.
+        float change = pull ? .67f : -1.55f;
         if (rider_.landing) change = rider_.braked ? -3.2f : -.95f;
         rider_.liftTarget=std::clamp(rider_.liftTarget+dt*change,0.f,1.43f);
     }
@@ -212,8 +213,7 @@ void Vehicle::trimWheelie(const DriveInput& in, bool power, float dt, float& thr
     // overrides this, and the player's throttle takes over at touchdown.
     if (!rider_.lifted) return;
     if (brake) throttle=0.f;
-    else if (rider_.landing) throttle=.28f;
-    else if (!power) throttle=std::max(.28f,throttle);
+    else if (rider_.landing || !pull) throttle=.28f;
 }
 
 // All bike torque curves retain 90% torque at redline, where power peaks.
@@ -251,6 +251,7 @@ void Vehicle::balanceBike(const DriveInput& in, float speed, float dt, float& th
         if (std::abs(pitch) > .21f) return;
         rider_.latched = in.pitch;
         rider_.startPitch = pitch;
+        rider_.liftCourse = glm::normalize(glm::vec3(forward.x,0.f,forward.z));
         rider_.lifted = rider_.landing = rider_.braked = false;
         rider_.liftTarget = 0.f;
     }
@@ -289,18 +290,24 @@ void Vehicle::balanceBike(const DriveInput& in, float speed, float dt, float& th
     } else {
         if (!rider_.lifted && time>.43f) { time=0.f; return; }
         trimWheelie(in,power,dt,throttle);
-        target=rider_.startPitch+rider_.liftTarget;
+        // Start on the slope, then balance against gravity as the fork lifts.
+        target=rider_.liftTarget+rider_.startPitch*(1.f-glm::smoothstep(.06f,.38f,rider_.liftTarget));
         // Let gravity finish the return, even if the road now slopes
         // down below the original takeoff angle.
         const float remaining=std::max(rider_.liftTarget,pitch-rider_.startPitch);
         if (rider_.lifted) ease*=glm::smoothstep(0.f,.05f,remaining);
     }
-    if (!rider_.stoppie && rider_.lifted) {
-        // Keep the rear tyre centred under the rider. The correction
-        // loses leverage as the wheelbase approaches vertical.
-        const float roll = -axis.y;
-        const float balance = std::clamp(-25.f*roll-2.f*glm::dot(omega,forward),-3.f,3.f);
-        world_.bodies().AddTorque(body_,toJolt(forward*(balance*spec_.mass*std::cos(pitch))));
+    if (rider_.lifted) {
+        // Level about a horizontal axis. Using the pitched frame couples
+        // roll into yaw on camber, and leaves a fast stoppie free to tip.
+        const auto side=-sign*axis;
+        const auto flat=glm::cross(side,glm::vec3(0,1,0));
+        const auto* wheel=constraint_->GetWheel(constraint_->GetWheel(pivot)->HasContact() ? pivot : pivot+1);
+        const float roll=glm::dot(side,toGlm(wheel->GetContactNormal()));
+        const float balance = rider_.stoppie ? std::clamp(-80.f*roll-7.f*glm::dot(omega,flat),-8.f,8.f) :
+            std::clamp(-35.f*side.y-4.f*glm::dot(omega,flat),-4.f,4.f);
+        const float yaw=rider_.stoppie ? 0.f : std::clamp(-18.f*omega.y,-4.f,4.f);
+        world_.bodies().AddTorque(body_,toJolt((flat*balance+glm::vec3(0,yaw,0))*(spec_.mass*std::cos(pitch))));
     }
     if (rider_.stoppie && speed>1.f) {
         // With the rear airborne there is no trailing contact to keep
@@ -308,7 +315,11 @@ void Vehicle::balanceBike(const DriveInput& in, float speed, float dt, float& th
         // the rider's weight and bar pressure until the rear lands.
         const auto side = cur_.rot * glm::vec3(1,0,0);
         const float slip = std::atan2(glm::dot(velocity(),side), speed);
-        const float yaw = std::clamp(170.f*slip - 14.f*omega.y,-5.f,5.f);
+        // A single loaded front contact can pull to one side under
+        // braking. Hold the approach heading until the rider steers.
+        if (std::abs(in.steer)>.01f) rider_.liftCourse={};
+        const float error=glm::dot(rider_.liftCourse,side);
+        const float yaw = std::clamp(180.f*slip+100.f*error-24.f*omega.y,-10.f,10.f);
         world_.bodies().AddTorque(body_, JPH::Vec3(0,spec_.mass*yaw,0));
     }
     // Balance about the loaded tyre. Mirror the pitch axis for front

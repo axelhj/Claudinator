@@ -1,11 +1,23 @@
 #pragma once
 
+#include "gen/car.hpp"
 #include <glm/glm.hpp>
 
 #include <algorithm>
 #include <cmath>
 
 namespace phys {
+
+inline bool roadCar(gen::Model model) {
+    return gen::isCar(model) && !gen::isBike(model) && !gen::isCart(model) && model!=gen::Model::Semi;
+}
+
+// Stronger road-speed braking with the wheels straight. Reserve grip
+// for cornering and let the existing downforce take over at speed.
+inline float saettaBrakeGrip(float speed,float steer) {
+    const float slow=1.f-glm::smoothstep(27.f,42.f,std::abs(speed));
+    return 1.f+.20f*slow*(1.f-glm::smoothstep(.02f,.22f,std::abs(steer)));
+}
 
 struct RoadGrip {
     float front, rear, drive=1.f;

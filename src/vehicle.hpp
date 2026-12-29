@@ -164,6 +164,7 @@ private:
         } keys;
         glm::vec2 priorShift{0.f}, shift{0.f}; // Across and forward from the saddle.
         float launchLean = 0.f;
+        glm::vec3 liftCourse{0.f};
         float pressure = 0.f, rate = 0.f, lean = 0.f;
         float liftTime = 0.f, startPitch = 0.f, slide = 0.f, unbalanced = 0.f;
         float liftTarget = 0.f, bumpTime = 0.f;

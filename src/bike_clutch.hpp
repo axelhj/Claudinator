@@ -33,6 +33,14 @@ inline void bikeGearbox(JPH::WheeledVehicleControllerSettings& controller, const
     box.mShiftDownRPM = .47f * spec.maxRpm;
 }
 
+// Take up pressure promptly when upright at road speeds. Squeeze
+// progressively at high speed or when the front is already cornering.
+inline float bikeBrakePressure(float speed,float bank,float held) {
+    const float lean=glm::smoothstep(.08f,.52f,std::abs(bank));
+    const float quick=(1.f-lean)*(1.f-glm::smoothstep(25.f,39.f,speed));
+    return std::min(1.f,.14f+.62f*quick+std::lerp(9.f,3.8f,lean)*held);
+}
+
 inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::CarSpec& spec, const DriveInput& in,
                  float speed, float forward, float steer, bool braking) {
     auto& engine=controller.GetEngine();

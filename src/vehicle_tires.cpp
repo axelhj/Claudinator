@@ -59,7 +59,7 @@ void Vehicle::setLongitudinalGrip(int wheel) {
     if (gen::isBike(spec_.model) && paved_ && serviceBrake_) {
         // Keep the front contact effective at high brake pressure. Bias
         // towards the loaded tyre and keep a peak near 8% longitudinal slip.
-        const float grip=(sport ? 2.77f : 2.43f)*(wheel<2 ? 1.f : .84f);
+        const float grip=(sport ? 3.17f : 2.62f)*(wheel<2 ? 1.f : .84f);
         curve.AddPoint(0.f,grip);
         curve.AddPoint(.08f,1.12f*grip);
         curve.AddPoint(1.f,.97f*grip);

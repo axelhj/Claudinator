@@ -298,10 +298,10 @@ TEST_CASE("full power pitches the supersport past balance and a throttle tap buy
     }
 }
 
-TEST_CASE("arrow release settles gently and only hard braked wheelies rebound on contact") {
+TEST_CASE("either wheelie control brings the front down at the same rate and only hard braking rebounds") {
     enum class Input { ReleaseArrow, ReleaseThrottle, Brake };
     struct Landing { Input action; int earliest, latest; };
-    for (auto test : {Landing{Input::ReleaseArrow,65,85},Landing{Input::ReleaseThrottle,45,60},
+    for (auto test : {Landing{Input::ReleaseArrow,45,60},Landing{Input::ReleaseThrottle,45,60},
                       Landing{Input::Brake,25,40}}) {
         CAPTURE(test.action);
         phys::World world;
@@ -311,10 +311,10 @@ TEST_CASE("arrow release settles gently and only hard braked wheelies rebound on
         int touch=0;
         float hop=0.f;
         for (int i=0;i<205;++i) {
-            const bool soft=i>=88 && test.action==Input::ReleaseArrow;
+            const bool releaseArrow=i>=88 && test.action==Input::ReleaseArrow;
             const bool brake=i>=88 && test.action==Input::Brake;
-            const float throttle=i<88 || soft ? 1.f : brake ? -1.f : 0.f;
-            steering_test::step(world,bike,{.throttle=throttle,.keys=true,.pitch=phys::bikePitch(false,!soft)});
+            const float throttle=i<88 || releaseArrow ? 1.f : brake ? -1.f : 0.f;
+            steering_test::step(world,bike,{.throttle=throttle,.keys=true,.pitch=phys::bikePitch(false,!releaseArrow)});
             REQUIRE(bike.wheelsOnGround()>0);
             if (i==87) REQUIRE(bike.body(1.f)[2].y>.80f);
             if (i>=88 && !touch && bike.wheelsOnGround()==4) touch=i-87;

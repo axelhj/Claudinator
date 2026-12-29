@@ -156,3 +156,33 @@ TEST_CASE("loose ground launches pull through second gear without a burst of whe
         CHECK(spin<1.5f);
     }
 }
+
+TEST_CASE("a wheelie can be caught by reapplying Down just like reapplying W") {
+    for (float kmh:{45.f,180.f,245.f}) {
+        CAPTURE(kmh);
+        const auto ride=[&](bool arrow) {
+            phys::World w;
+            steering_test::runway(w);
+            phys::Vehicle bike(w,gen::carSpec(gen::Model::SuperBike),{0,.25,0},0.f);
+            steering_test::accelerate(w,bike,kmh/3.6f);
+            float high=0.f,low=1.f;
+            for (int i=0;i<128;++i) {
+                const bool trim=i>=75 && i<90;
+                const auto pitch=trim && arrow ? phys::BikePitch::Neutral : phys::BikePitch::Lift;
+                steering_test::step(w,bike,{.throttle=trim && !arrow ? 0.f : 1.f,.keys=true,.pitch=pitch});
+                REQUIRE_FALSE(bike.bikeDown());
+                if (i>=60) REQUIRE(bike.wheelsOnGround()==2);
+                const float nose=bike.body(1.f)[2].y;
+                if (i==74) high=nose;
+                if (i>=75) low=std::min(low,nose);
+            }
+            const float caught=bike.body(1.f)[2].y;
+            MESSAGE("caught ",kmh," arrow ",arrow," low ",low," diff ",caught-low," speed ",bike.forwardSpeed());
+            CHECK(high-low>.09f);
+            CHECK(caught-low>.09f);
+            return glm::vec2(caught,bike.forwardSpeed());
+        };
+        const auto arrow=ride(true),throttle=ride(false);
+        CHECK(glm::distance(arrow,throttle)<.015f);
+    }
+}

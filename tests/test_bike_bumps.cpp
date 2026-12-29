@@ -159,3 +159,58 @@ TEST_CASE("a crest carries the grounded rider's pitch into the jump without mida
     CHECK(std::abs(late.pitch-flat.pitch)<.0001f);
     CHECK(glm::distance(back.velocity,forward.velocity)<.001f);
 }
+
+namespace {
+struct StuntRun {
+    float pitch=0.f,drift=0.f;
+    int lifted=0;
+};
+StuntRun stunt(float bank,float grade,float kmh,bool stoppie,bool space=false) {
+    CAPTURE(bank); CAPTURE(grade); CAPTURE(kmh); CAPTURE(stoppie); CAPTURE(space);
+    phys::World w;
+    gen::CellColliders floor;
+    floor.cell={};
+    const auto at=[&](float x,float z){return glm::vec3(x,x*bank+z*grade,z);};
+    const auto a=at(-300,-100),b=at(-300,5000),c=at(300,5000),d=at(300,-100);
+    floor.triangles={a,b,d,d,b,c};
+    w.addStatic(floor);
+    phys::Vehicle bike(w,gen::carSpec(gen::Model::SuperBike),{0,.25,0},0.f);
+    steering_test::accelerate(w,bike,kmh/3.6f);
+    const auto start=bike.position();
+    const auto ahead=glm::normalize(glm::vec2(bike.body(1.f)[2].x,bike.body(1.f)[2].z));
+    StuntRun run;
+    for (int i=0;i<(stoppie ? 120 : 80);++i) {
+        const auto arrow=stoppie ? phys::BikePitch::Lower : phys::BikePitch::Lift;
+        steering_test::step(w,bike,{.throttle=stoppie && !space ? -1.f : 1.f,.handbrake=space,.keys=true,.pitch=arrow});
+        REQUIRE_FALSE(bike.bikeDown());
+        REQUIRE(bike.wheelsOnGround()>0);
+        const auto diff=bike.position()-start;
+        if (i==74) run.pitch=glm::degrees(std::asin(bike.body(1.f)[2].y));
+        if (bike.wheelsOnGround()==2) ++run.lifted;
+        run.drift=std::max(run.drift,std::abs(ahead.y*diff.x-ahead.x*diff.z));
+    }
+    CHECK(run.lifted>50);
+    if (stoppie) CHECK(bike.wheelsOnGround()==4);
+    return run;
+}
+}
+
+TEST_CASE("wheelies hold a course across road camber and balance independently of grade") {
+    for (float kmh:{55.f,180.f}) {
+        const auto level=stunt(0,0,kmh,false);
+        for (float bank:{-.08f,.08f}) for (float grade:{-.08f,.08f}) {
+            const auto run=stunt(bank,grade,kmh,false);
+            CHECK(run.drift<.4f);
+            CHECK(std::abs(run.pitch-level.pitch)<2.f);
+        }
+    }
+}
+
+TEST_CASE("high-speed stoppies hold front contact and return to both wheels") {
+    for (float kmh:{250.f,310.f}) for (float bank:{-.08f,0.f,.08f}) for (bool space:{false,true}) {
+        const auto run=stunt(bank,0,kmh,true,space);
+        CHECK(run.pitch< -15.f);
+        CHECK(run.pitch> -30.f);
+        CHECK(run.drift<1.6f);
+    }
+}

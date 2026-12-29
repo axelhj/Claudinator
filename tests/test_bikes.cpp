@@ -107,8 +107,8 @@ TEST_CASE("motorcycle service brakes stop from 100 km/h on asphalt") {
         MESSAGE("100-0 km/h bike ",int(model)," distance ",distance," m, residual speed ",bike.forwardSpeed());
         CHECK(std::abs(bike.forwardSpeed())<.2f);
         CHECK_FALSE(bike.bikeDown());
-        CHECK(distance>23.f);
-        CHECK(distance<26.f);
+        CHECK(distance>(model==gen::Model::SuperBike ? 20.f : 22.f));
+        CHECK(distance<(model==gen::Model::SuperBike ? 23.f : 25.f));
     }
 }
 

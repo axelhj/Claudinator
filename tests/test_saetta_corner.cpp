@@ -121,3 +121,30 @@ TEST_CASE("Saetta stability catches a high-speed slide without disabling donuts 
         }
     }
 }
+
+TEST_CASE("braking immediately after a paved acceleration stops the car without driving through the brakes") {
+    using M=gen::Model;
+    for (auto model:{M::Saetta,M::SaettaSport,M::Sedan,M::Coupe,M::Roadster}) {
+        for (float kmh:{60.f,100.f}) {
+            CAPTURE(model); CAPTURE(kmh);
+            phys::World world;
+            steering_test::runway(world);
+            phys::Vehicle car(world,gen::carSpec(model),{0,.25,0},0.f);
+            steering_test::accelerate(world,car,kmh/3.6f);
+            const auto start=car.position();
+            for (int tick=0;tick<200 && car.forwardSpeed()>.1f;++tick) {
+                steering_test::step(world,car,{.throttle=-1.f,.keys=true});
+                if (tick==9) CHECK(car.forwardSpeed()*3.6f<kmh-4.f);
+            }
+            const float distance=car.position().z-start.z;
+            const bool sport=gen::isSaetta(model);
+            CHECK(std::abs(car.forwardSpeed())<.2f);
+            CHECK(distance<(kmh==60.f ? (sport ? 11.f : 13.f) : (sport ? 29.f : 33.f)));
+            CHECK(distance>(kmh==60.f ? 8.f : 23.f));
+            MESSAGE("model ",int(model)," from ",kmh," km/h stopped in ",distance," m");
+            CHECK(car.gear()>=0);
+            for (int i=0;i<60;++i) steering_test::step(world,car,{.throttle=1.f,.keys=true});
+            CHECK(car.forwardSpeed()>2.f);
+        }
+    }
+}
