@@ -154,6 +154,7 @@ private:
     int trips_ = 0, impactJ_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
     bool serviceBrake_ = false, paved_ = true;
+    float driveGrip_ = 1.f;
     struct Riding {
         struct {
             float side = 0.f, held = 0.f, gap = 0.f;

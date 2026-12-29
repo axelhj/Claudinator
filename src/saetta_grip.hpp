@@ -2,18 +2,30 @@
 
 #include <glm/glm.hpp>
 
+#include <algorithm>
+#include <cmath>
+
 namespace phys {
+
+struct RoadGrip {
+    float front, rear, drive=1.f;
+};
 
 // The rear-biased V8 can overwhelm its driven tyres when manoeuvring
 // under power. At road speed both axles gain bite, with a little more
 // reserve at the rear above 90 km/h. These are tyre curve multipliers,
 // before surface friction and the combined drive/cornering limit.
-inline glm::vec2 saettaRoadGrip(float speed,float throttle,float steer) {
+inline RoadGrip saettaRoadGrip(float speed,float throttle,float steer,float lateral) {
     const float power=glm::smoothstep(.75f,1.f,throttle);
     const float lock=glm::smoothstep(.48f,.9f,std::abs(steer));
     const float spin=power*lock*(1.f-glm::smoothstep(9.f,14.f,std::abs(speed)));
     const float sport=glm::smoothstep(12.f,24.f,speed);
     const float rear=.16f*glm::smoothstep(24.f,36.f,speed);
-    return {1.f+.30f*sport,1.f+(.30f+rear)*sport-.54f*spin};
+    // At low speed and full lock, wheelspin consumes the available
+    // drive grip. As the rear swings out, recover some lateral bite
+    // so the car circles the front tyres instead of skidding backwards.
+    const float slide=std::abs(lateral)/std::max(1.f,std::abs(speed));
+    const float bite=2.f*glm::smoothstep(.35f,.86f,slide)-.95f;
+    return {1.f+.30f*sport,1.f+(.30f+rear)*sport+bite*spin,1.f-.5f*spin};
 }
 }

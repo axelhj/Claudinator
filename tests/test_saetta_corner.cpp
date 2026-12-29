@@ -57,7 +57,7 @@ TEST_CASE("Saetta cornering follows the travel direction under power and leaves 
 
 namespace {
 struct Sweep {
-    float peak=0.f, last=0.f, yaw=0.f, speed=0.f, upright=1.f, recovery=0.f;
+    float peak=0.f, last=0.f, yaw=0.f, speed=0.f, upright=1.f, recovery=0.f, excursion=0.f, circle=0.f;
 };
 
 Sweep sweep(gen::Model model,float kph,float throttle,int brakeTicks,bool slalom=false) {
@@ -66,14 +66,19 @@ Sweep sweep(gen::Model model,float kph,float throttle,int brakeTicks,bool slalom
     phys::Vehicle car(world,gen::carSpec(model),{0,.3f,0},0);
     steering_test::accelerate(world,car,kph/3.6f);
     Sweep s;
+    const auto start=car.position();
+    auto centre=start;
     auto h=car.heading();
-    for (int tick=0;tick<(kph<40.f?380:240); ++tick) {
+    for (int tick=0;tick<(kph<40.f?660:240); ++tick) {
         const bool locking=brakeTicks>0 && tick>=36 && tick<36+brakeTicks;
         const float side=brakeTicks>0 && tick>=36+brakeTicks ? 0.f : slalom && tick%84>=42 ? -1.f : 1.f;
         steering_test::step(world,car,{.throttle=throttle,.steer=side,.handbrake=locking,.keys=true});
         const auto v=car.velocity();
         s.speed=glm::length(glm::vec2(v.x,v.z))*3.6f;
         const auto angle=car.heading();
+        s.excursion=std::max(s.excursion,glm::length(car.position()-start));
+        if(tick==480) centre=car.position();
+        if(tick>=480) s.circle=std::max(s.circle,glm::length(car.position()-centre));
         s.yaw+=std::remainder(angle-h,6.2831853f);
         h=angle;
         s.last=std::abs(glm::degrees(std::remainder(std::atan2(v.x,-v.z)-angle,6.2831853f)));
@@ -88,11 +93,17 @@ TEST_CASE("Saetta stability catches a high-speed slide without disabling donuts 
     for (auto model:{gen::Model::Saetta,gen::Model::SaettaSport}) {
         CAPTURE(model);
         const auto mild=sweep(model,20.f,.3f,0);
-        const auto donut=sweep(model,20.f,1.f,0);
         CHECK(mild.peak<20.f);
-        CHECK(donut.peak>60.f);
-        CHECK(donut.yaw>glm::radians(450.f));
-        CHECK(donut.upright>.9f);
+        for(float start:{0.f,20.f}) {
+            const auto donut=sweep(model,start,1.f,0);
+            CAPTURE(start); CAPTURE(donut.excursion); CAPTURE(donut.circle);
+            CHECK(donut.peak>45.f);
+            CHECK(donut.yaw>glm::radians(850.f));
+            CHECK(donut.excursion<20.f);
+            CHECK(donut.circle<6.f);
+            CHECK(donut.speed>8.f);
+            CHECK(donut.upright>.9f);
+        }
         for (auto speed:{60.f,90.f,140.f,210.f,265.f}) {
             CAPTURE(speed);
             // Hard alternating steering every 0.7 seconds at full power.

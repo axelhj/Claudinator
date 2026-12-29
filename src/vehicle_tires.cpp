@@ -42,7 +42,7 @@ void Vehicle::configureTireFriction() {
 
 
         const float scale = std::sqrt(ground.GetFriction() / std::max(1.0f, (longitudinal + lateral) / budget));
-        longitudinal = std::sqrt(longitudinal) * scale;
+        longitudinal = std::sqrt(longitudinal) * scale * driveGrip_;
         lateral = std::sqrt(lateral) * scale;
     });
 }

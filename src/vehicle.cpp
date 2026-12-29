@@ -3,7 +3,6 @@
 #include "bike_suspension.hpp"
 #include "cart_drive.hpp"
 #include "saetta_grip.hpp"
-
 #include "vehicle_draw.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -233,10 +232,11 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const float push = in.asphalt ? 1.0f : 1.0f - 0.35f * smooth((std::abs(speed) - 14.0f) / 32.0f);
     const float power = in.asphalt ? 1.0f : 1.0f - 0.35f * std::max(forward, 0.0f) * std::abs(steer_) * smooth((std::abs(speed) - 4.0f) / 6.0f);
     const auto grip=gen::isSaetta(spec_.model) && in.asphalt && !in.handbrake
-        ? saettaRoadGrip(speed,forward,steer_)
-        : glm::vec2((1.f-.55f*lock)*push,(1.f-lock*(.2f+.6f*fast))*power);
+        ? saettaRoadGrip(speed,in.brake ? 0.f : forward,steer_,glm::dot(velocity(),cur_.rot*glm::vec3(1,0,0)))
+        : RoadGrip{(1.f-.55f*lock)*push,(1.f-lock*(.2f+.6f*fast))*power};
+    driveGrip_=grip.drive;
     if (!bike) for (int i=0;i<4;++i)
-        setGrip(i,i<2 ? grip.x : in.handbrake ? std::min(grip.y,.15f) : grip.y,surfaceChanged);
+        setGrip(i,i<2 ? grip.front : in.handbrake ? std::min(grip.rear,.15f) : grip.rear,surfaceChanged);
     load_ = std::abs(forward);
     const bool braking = brake != 0.f || in.handbrake;
     if (forward != 0.f || in.steer != 0.f || (braking && std::abs(speed) > .05f))
