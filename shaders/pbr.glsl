@@ -230,7 +230,7 @@ void shadeMain() {
 #include "inland_water.glsl"
     bool lobbyProxy = vMaterial == kGlassMaterial && vWindowId == 0x57000000u;
     vec3 base, n;
-    float roughness, occlusion, metallic = 0.0;
+    float roughness, occlusion, metallic = 0.0, dirtShadow = 1.0;
     if (vMaterial == kGroundMaterial) {
         TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv, vColor, uFarMask.z);
         base = t.albedo;
@@ -278,7 +278,7 @@ void shadeMain() {
         asphalt(vUv, base, roughness, occlusion, metallic);
         if (uFarTileLevel >= 0 && vWindowId != 0u && vWindowId != kAirfieldPavement) farRoadPaint(vUv, vWindowId, base);
     } else if (vMaterial == kKerbMaterial) base *= 1.0 - 0.6 * kerbJoints(vUv.x, max(fwidth(vUv.x), 1e-4));
-    else if (vMaterial == kDirtTrackMaterial) dirtFinish(vWorldPos.xz + uRenderOrigin, vColor, base, roughness);
+    else if (vMaterial == kDirtTrackMaterial) dirtShadow = dirtFinish(geomN, base, roughness, occlusion, metallic, n);
     else if (vMaterial == kSignMaterial) base = signAlbedo(vWindowId, vUv, vColor);
     if (vWindowId == kAirfieldPavement || vWindowId == kAirfieldGrass) hubMarkings(vUv, vMaterial, base);
     bool paint = vMaterial == kCarPaintMaterial;
@@ -334,7 +334,7 @@ void shadeMain() {
     bool road = vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial;
     // A cached light-facing crown must not cut a dark plane through its own leaves.
     if (leaf && (vWindowId & 15u) != 11u) shadow = mix(.45,1.,shadow);
-    shadow *= road ? 1.0 : cloud;
+    shadow *= road ? dirtShadow : cloud;
     vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;
     color *= mix(vec3(1.0), vec3(1.36, 1.28, 1.14), uDaylight.w);
     bool glass = vMaterial == kGlassMaterial || vMaterial == kCarGlassMaterial;

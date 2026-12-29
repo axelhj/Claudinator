@@ -116,14 +116,26 @@ Surface material(int id, vec2 p) {
         s.roughness = 0.96 - 0.12 * stone;
         s.height = 0.002 * stone + 0.0007 * grit;
     } else if (id == DIRT_TRACK) {
-        float dust = fbm(p, 7, 400), grains = noise(p, 384, 407);
-        float pebble = smoothstep(0.57, 0.82, noise(p, 96, 408));
-        vec3 soil = mix(vec3(0.13, 0.090, 0.055), vec3(0.31, 0.238, 0.147), dust);
-        vec3 stone = vec3(0.33, 0.29, 0.225) * (0.65 + 0.55 * grains);
-        s.albedo = mix(soil, stone, pebble * 0.8) * (0.9 + 0.22 * grains);
-        s.roughness = 0.93 - 0.13 * pebble;
-        s.height = 0.004 * dust + 0.006 * pebble + 0.001 * grains;
-        s.ao = 1.0 - 0.17 * smoothstep(0.65, 0.9, pebble) * (1.0 - grains);
+        // A two-metre tile at 512 texels resolves grit down to about
+        // four millimetres. Mix angular crushed stone with soil clods.
+        float dust = fbm(p, 7, 400), grains = noise(p, 389, 407);
+        float crumbs = noise(p, 159, 409);
+        float bed = noise(p, ivec2(33, 22), 410);
+        float lumps = noise(p + .008 * vec2(grains, crumbs), 61, 408);
+        float grit = smoothstep(.5,.84,crumbs);
+        float ridge = lumps + .17*(grains-.5) + .1*(bed-.5);
+        float stone = smoothstep(.615,.74,ridge);
+        float crevice = smoothstep(.46,.59,ridge) * (1.-stone);
+        float pores = 1.-smoothstep(.17,.43,grains);
+        vec3 soil = mix(vec3(.118,.078,.049), vec3(.32,.242,.154), dust);
+        vec3 aggregate = mix(vec3(.094,.074,.061),vec3(.39,.345,.285),crumbs);
+        s.albedo = mix(soil,aggregate,stone) * (.69+.31*grains+.24*bed+.13*grit);
+        s.roughness = .96 - .17*stone - .08*grit;
+        s.height = .006*bed + .005*lumps + .009*stone + .0036*grit + .003*grains;
+        s.ao = clamp(.79+.18*grains+.09*grit+.12*stone-.22*crevice-.21*pores, .39, 1.);
+        // Dielectric dirt uses this channel for metric relief instead of
+        // metalness. It is read only by dirtFinish for sun occlusion.
+        s.metallic = s.height/.032;
     } else if (id == FLOOR_BOARDS) {
         vec2 local;
         ivec2 board = bond(p, 2, 14, local);

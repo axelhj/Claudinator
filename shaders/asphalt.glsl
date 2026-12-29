@@ -151,17 +151,79 @@ void farRoadPaint(vec2 uv, uint layoutCode, inout vec3 base) {
     base = mix(base, vec3(0.85), clamp(white, 0.0, 1.0));
 }
 
-void dirtFinish(vec2 world, vec3 tint, inout vec3 base, inout float roughness) {
-    float patchiness = roadNoise(world*.68, 0xD187u);
-    if (tint.b > tint.r*1.1) {
-        float grit = roadNoise(world*13., 0xA117u);
-        base = mix(base,vec3(.36,.34,.31),smoothstep(.59,.82,grit)*.76);
-        roughness = .96;
-    } else if (tint.r < .75 && tint.b < tint.r*.95) {
-        float wet = smoothstep(.34,.72,patchiness);
-        base *= 1.-.43*wet;
-        roughness = mix(.94,.24,wet);
-    } else base *= .82+.36*patchiness;
+// Two short steps toward the sun catch contact shadows from neighbouring
+// stones. Sample the same mip as the normal map, then retire the effect
+// once the stones fall below a pixel. Only direct lighting is shadowed.
+float soilShadow(mat3 frame, float height, float footprint) {
+    vec2 dx=dFdx(vUv)/kMaterialTile, dy=dFdy(vUv)/kMaterialTile;
+    float weight=1.-smoothstep(.006,.026,footprint);
+    if (weight<=0. || (uDebugOff & 1u)!=0u) return 1.;
+    vec3 ray=transpose(frame)*kSunDir;
+    if (ray.z<=0.) return 1.;
+    float blocker=0.;
+    for (int i=0;i<2;++i) {
+        float run=i==0 ? .006 : .015;
+        vec2 at=(vUv+run*ray.xy)/kMaterialTile;
+        float sampleHeight=.032*textureGrad(uDetail,vec3(at,float(kDirtTrackMaterial)),dx,dy).a;
+        blocker=max(blocker,sampleHeight-height-ray.z*run);
+    }
+    return 1.-weight*.77*smoothstep(.00035,.0036,blocker);
+}
+
+float dirtFinish(vec3 geomN, inout vec3 base, inout float roughness, inout float occlusion,
+                 inout float metallic, inout vec3 n) {
+    float height=.032*metallic;
+    metallic=0.;
+    vec2 world=vWorldPos.xz+uRenderOrigin;
+    float footprint=max(length(dFdx(vUv)),length(dFdy(vUv)));
+    float fade=1.-smoothstep(.035,.28,footprint);
+    mat3 frame=cotangentFrame(geomN,vWorldPos,vUv);
+    float shadow=soilShadow(frame,height,footprint);
+    float bed=roadNoise(world*.21,0xD183u);
+    float fleck=roadNoise(world*.91,0xD187u);
+    // Mottled clay, loose pale gravel or compact damp earth.
+    bool gravel=vColor.b>vColor.r*1.1;
+    bool damp=vColor.r<.75 && vColor.b<vColor.r*.95;
+    base*=.69+.38*bed+.24*fleck;
+    if (gravel) {
+        float grit=roadNoise(world*13.,0xA117u);
+        base=mix(base,vec3(.39,.36,.33),(.18+.45*smoothstep(.59,.82,grit)*fade)*(.7+.6*bed));
+        roughness=.96;
+    } else if (damp) {
+        float wet=smoothstep(.34,.72,.68*fleck+.32*bed);
+        base*=1.-.43*wet;
+        roughness=mix(.94,.24,wet);
+    }
+
+    // Only the road strips tagged by gen/dirt_surface.hpp have these UVs.
+    // Wide roads carry a pair of tyre paths on each side of the crown.
+    // A grazing pixel can cover metres along a tyre path while still
+    // resolving centimetres across it. Fade the two scales independently.
+    float across=length(vec2(dFdx(vUv.x),dFdy(vUv.x)));
+    float trackFade=1.-smoothstep(.115,.48,across);
+    if ((vWindowId>>16u)!=0x4452u || trackFade<=0.) return shadow;
+    float halfWidth=.01*float(vWindowId & 65535u);
+    float lane=halfWidth<2.4 ? 0. : sign(vUv.x)*halfWidth*.5;
+    float wander=roadNoise(vec2(lane,vUv.y*.089),0xE912u)-.5;
+    float scuff=fade*(roadNoise(vUv*vec2(4.5,1.9),0xE919u)-.5);
+    float offset=vUv.x-lane-.21*wander-.085*scuff;
+    float groove=abs(offset)-.76;
+    float d=abs(groove);
+    float wear=trackFade*clamp(.57+.5*fleck+.35*scuff,0.,1.);
+    float rut=wear*(1.-smoothstep(.075,.35+.11*scuff,d));
+    float lip=wear*(1.-smoothstep(.02,.14,abs(d-.32)));
+    float shoulder=smoothstep(halfWidth-.65,halfWidth,abs(vUv.x)+.26*scuff)*trackFade;
+    float dampness=damp ? .58 : .65*uWeather.y;
+    float drag=mix(.84,1.16,bed);
+    float score=(roadNoise(vUv*vec2(24.,1.75),0xE921u)-.5)*(1.-smoothstep(.014,.064,footprint));
+    base*=1.+(.255-.69*dampness+.32*score)*rut*drag-.215*lip-.25*shoulder;
+    occlusion*=1.-.175*rut-.115*lip;
+    roughness=max(.13,roughness-(.15+.09*dampness)*rut);
+    // Thin eroded rut walls catch low-angle light. Traffic crushes the
+    // exposed gravel and leaves a smoother band inside each groove.
+    float slope=.105*sign(offset*groove)*lip;
+    n=normalize(mix(n,geomN,.55*rut)-frame[0]*slope);
+    return shadow;
 }
 
 // Widebody strips, taxiways and stands stay legible in the low-detail

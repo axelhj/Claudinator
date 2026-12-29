@@ -1,4 +1,5 @@
 #include "gen/road_mesh.hpp"
+#include "gen/dirt_surface.hpp"
 #include "mountain_grade.hpp"
 #include "gen/road_bend.hpp"
 #include "gen/sidewalk_fill.hpp"
@@ -8,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <optional>
 #include <cmath>
 #include <tuple>
 namespace gen {
@@ -35,6 +37,7 @@ struct Strip {
     double trimStart = 0.0, trimEnd = 0.0;
     RoadSides sides{};
     glm::dvec2 bank0{1e9}, bank1{1e9};
+    const dirt::Profile* soil=nullptr;
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
         if (median > 0. || deck) return o + a * t + sides.at(t) * s;
@@ -62,6 +65,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
         const double kerb = s.bands[band] == Band::Walk ? kKerbHeight : 0.0;
         return c.local(s.at(t, s.offsets[k]), h[k] + kerb);
     };
+    if (s.soil) c.m.windowId=s.soil->tag();
     for (std::size_t i = 0; i + 1 < n; ++i) {
         if (s.bands[i] == Band::None || (s.bands[i] == Band::Walk && c.lod == 2)) continue;
         const bool walk = s.bands[i] == Band::Walk;
@@ -77,6 +81,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
         c.quad(top(i, i, t0, h0), top(i, i + 1, t0, h0), top(i, i + 1, t1, h1), top(i, i, t1, h1),
                {s0, u0}, {s1, u0}, {s1, u1}, {s0, u1}, up);
     }
+    if (s.soil) c.m.windowId=0;
     if(c.clearance && s.bands.front()==Band::Road)
         c.clearance->add(top(0,0,t0,h0),top(0,0,t1,h1),top(n-2,n-1,t1,h1),top(n-2,n-1,t0,h0));
     emitMarkings(c, s, t0, t1, h0, h1, lines);
@@ -137,8 +142,22 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     const int pieces = int(std::ceil(s.len / kRoadPiece - 1e-9));
     const auto section = [&](double t) {
         std::vector<double> h(s.offsets.size());
-        for (std::size_t k = 0; k < h.size(); ++k)
-            h[k] = stripHeight(c, s.graded, s.deck, s.joins, s.s + t, s.at(t, s.offsets[k]), s.lift);
+        const auto sample=[&](std::size_t k) {
+            return stripHeight(c, s.graded, s.deck, s.joins, s.s + t, s.at(t, s.offsets[k]), s.lift);
+        };
+        if (s.soil) {
+            // Interpolate the original three samples. Extra tyre strips
+            // must not introduce new terrain peaks, particularly at joins.
+            const auto profile=s.soil->at(s.at(t,0.),s.s+t);
+            const double centre=sample(h.size()/2);
+            h.front()=sample(0);
+            h.back()=sample(h.size()-1);
+            for (std::size_t k=1;k+1<h.size();++k) {
+                const double x=s.offsets[k];
+                const double edge=x<0. ? h.front() : h.back();
+                h[k]=glm::mix(centre,edge,std::abs(x)/profile.half)+profile.height(x);
+            }
+        } else for (std::size_t k=0;k<h.size();++k) h[k]=sample(k);
         return h;
     };
     int k = 0;
@@ -182,6 +201,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
             })) t1 = std::min(t0 + 2.0, t1);
             if (c.surface && c.surface->nearby(s.at((t0 + t1) * .5, 0.), 26. + (t1 - t0) * .5))
                 t1 = std::min(t1, t0 + (s.graded ? kRoadPiece : 2.));
+            if (s.soil) t1=std::min(t1,t0+(c.lod ? 8. : 2.));
             if (s.deck) t1 = deckCut(*s.deck, s.s, t0, t1);
             std::vector<double> h1 = section(t1);
             emitSection(c, s, t0, t1, h0, h1, lines);
@@ -249,7 +269,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
                 lines.push_back({s * l.offset, l.surface, l.dash, l.period});
     } else if (r.kind == RoadKind::Ring) lines = {{-0.2, &kYellow, 1.0, 1.0}, {0.2, &kYellow, 1.0, 1.0}};
     else if (r.width >= 11.0) lines = {{0.0, &kYellow, 3.0, 9.0}};
-    if (r.hood < 0 && r.kind != RoadKind::Highway) {
+    if (r.hood < 0 && r.kind != RoadKind::Highway && r.width >= 6.) {
         lines.push_back({-hw + 0.4, &kWhite, 1.0, 1.0});
         lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0});
     }
@@ -258,7 +278,13 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
                                       std::llround(r.pts.back().x), std::llround(r.pts.back().y));
     const float age = float(h & 0xffff) / 65535.0f, warm = float((h >> 16) & 0xffff) / 65535.0f;
     c.asphalt = {Material::Asphalt, glm::vec3(0.88f + 0.26f * age) * glm::vec3(1.0f, 1.0f - 0.03f * warm, 1.0f - 0.07f * warm)};
+    std::optional<dirt::Profile> soil;
     if (r.dirt) {
+        if (c.lod<2 && r.width>2. && r.sidewalk<=0.) {
+            soil.emplace(r,near.roads,c.origin,h);
+            for (const auto& bridge:near.net->viaducts)
+                if (&near.net->roads[bridge.road]==&r) soil->bridge(bridge.s0,bridge.s1);
+        }
         const glm::vec3 soils[] = {{1.0f,.92f,.8f},{1.35f,1.47f,1.65f},{.62f,.55f,.52f},{1.24f,.89f,.7f}};
         c.asphalt = {Material::DirtTrack, soils[(h>>24)%4]};
         lines.clear();
@@ -290,10 +316,14 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
         if (len <= 1e-9) continue;
         const bool highway = r.kind == RoadKind::Highway;                                
         Strip road{p, (q - p) / len, len, pavementOffsets(c, r, p, q), {}, lift};
-        road.bands.assign(road.offsets.size() - 1, Band::Road);
         road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};                                 
         road.deck = near.deckOf(&r, segStart + 1e-6, at - 1e-6), road.s = segStart;
+        if (soil && !road.deck && !highway) {
+            road.soil=&*soil;
+            road.offsets=soil->offsets();
+        }
+        road.bands.assign(road.offsets.size()-1,Band::Road);
         if (highway || road.deck) {
             road.sides = roadSides(r, i, len, &road.bank0, &road.bank1);
         } else {
@@ -332,7 +362,9 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     const auto& roads = city.roads();
     for (const auto& ref : roads.roads) near.roads.push_back(ref.road);
     StreetSurface surface(plan.roads(), c.origin);
-    if (std::any_of(near.roads.begin(), near.roads.end(), [](const auto* road) { return road->sidewalk > 0.; })) {
+    if (std::any_of(near.roads.begin(), near.roads.end(), [](const auto* road) {
+        return road->sidewalk>0. || (!road->grade && road->kind==RoadKind::Collector);
+    })) {
         for (const auto* road : near.roads) surface.add(*road);
         c.surface = &surface;
     }
