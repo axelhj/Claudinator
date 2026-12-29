@@ -196,6 +196,21 @@ inline glm::dvec3 mapElevation(glm::dvec3 c, double height) {
     return glm::mix(alpine,glm::dvec3(.91,.94,.98),glm::smoothstep(1520.,2280.,height));
 }
 
+// Windward headlands. Raise a few kilometres of foothills right out of
+// the surf. Broad shoulders and low ridges here leave the crags inland.
+inline double headland(std::uint64_t seed,glm::dvec2 p,double coast) {
+    if (coast<=0. || coast>=4600. || glm::dot(p,p)<190000.*190000.) return 0.;
+    const auto salt=rng::hash(seed,0xCEBA);
+    const double belt=glm::smoothstep(.06,.38,noise::fbm(salt,p/15800.,3))*
+                      glm::smoothstep(190000.,295000.,glm::length(p));
+    if (belt<=0.) return 0.;
+    const double shoulder=noise::fbm(salt+1,p/1650.,3);
+    const double ribs=noise::ridged(salt+2,p/735.,2);
+    const double foothill=std::max(40.,176.+135.*shoulder+72.*ribs);
+    const double slope=1.-std::exp(-coast/586.);
+    return belt*foothill*slope*(1.-glm::smoothstep(1340.,4600.,coast));
+}
+
 inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double seabed, double relief) {
     Sample s;
     s.shore = coast;
@@ -225,8 +240,10 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
             const double gullies = cliffs > 0. ? ravine(salt+5,at) : 0.;
             const double rangesRise = ranges(seed,at,upland,ribs)*glm::smoothstep(3800.,17800.,coast);
             const double peaks = 485. * crest + cliffs * (90. + 160. * std::max(0., ribs - .35) - 48.*gullies);
-            s.height += inland * (rangesRise + 95.0 * hills + peaks * (1. - .48 * dry) * std::exp(1.55 * region));
-            const double rock = glm::max(crest,glm::smoothstep(390.,1350.,rangesRise)) * inland;
+            const double cape=headland(seed,at,coast)*relief;
+            s.height += cape + inland * (rangesRise + 95.0 * hills + peaks * (1. - .48 * dry) * std::exp(1.55 * region));
+            const double rock=std::max(glm::smoothstep(12.,165.,cape),
+                                       std::max(crest,glm::smoothstep(390.,1350.,rangesRise))*inland);
             s.weight = {s.weight[0] * (1.0 - rock), s.weight[1] * (1.0 - rock),
                         glm::mix(s.weight[2], 1.0, rock)};
         }

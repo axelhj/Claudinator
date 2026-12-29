@@ -5,6 +5,8 @@
 #include "gen/interior.hpp"
 #include "stone_view.hpp"
 #include "pond_view.hpp"
+#include "mountain_grade.hpp"
+#include "lake_island_view.hpp"
 #include "archipelago_view.hpp"
 
 namespace views {
@@ -53,36 +55,94 @@ inline View railBridgeView(View v, const town::Plan& plan) {
     return v;
 }
 
+// Select actual generated roads and stretches of open water on this seed.
+inline View hillside(View v,const town::Plan& plan) {
+    const auto& land=plan.island();
+    double best=-1.;
+    for (const auto& road:plan.roads().roads) {
+        if (!town::mountainRoad(road)) continue;
+        const auto& p=road.pts;
+        for (std::size_t k=9;k+10<p.size();k+=3) {
+            const auto dir=glm::normalize(p[k+6]-p[k-6]);
+            auto up=glm::dvec2(-dir.y,dir.x);
+            if (land.ground(p[k]+up*56.)<land.ground(p[k]-up*56.)) up=-up;
+            const double rise=land.ground(p[k]+up*160.)-land.ground(p[k]-up*160.);
+            const double steep=land.ground(p[k]+up*35.)-land.ground(p[k]-up*35.);
+            const double bend=town::segmentDistance(p[k],p[k-9],p[k+9]);
+            const double height=land.ground(p[k]);
+            const double score=rise+2.*steep+.043*height+2.6*bend;
+            if (score<=best) continue;
+            const auto eye=p[k]-up*207.-dir*155.;
+            const double high=height+102.;
+            if (land.ground(eye)+32.>high) continue;
+            v.pos={float(eye.x),float(high-land.ground(eye)),float(eye.y)};
+            v.target={float(p[k].x),14.f,float(p[k].y)};
+            best=score;
+        }
+    }
+    return best>0. ? v : ridgeCountryView(v,land);
+}
+
+inline View headlands(View v,const town::Plan& plan) {
+    const auto& land=plan.island();
+    double best=-1.;
+    const glm::dvec2 dx(75.,0.),dz(0.,75.);
+    for (int j=-105;j<=105;++j) for (int i=-135;i<=135;++i) {
+        const glm::dvec2 p(11450.*i,11450.*j);
+        if (glm::length(p)<315000.) continue;
+        const double d=land.shore(p);
+        if (d<65. || d>630. || land.ground(p)<40.) continue;
+        const glm::dvec2 gradient(land.shore(p+dx)-land.shore(p-dx),land.shore(p+dz)-land.shore(p-dz));
+        if (glm::length(gradient)<32.) continue;
+        const auto inland=glm::normalize(gradient),side=glm::dvec2(-inland.y,inland.x);
+        const auto eye=p-inland*(d+286.)-side*715.;
+        if (land.shore(eye)>-110.) continue;
+        const double rise=land.ground(p+inland*510.);
+        const double score=land.ground(p)/d*200.+.38*rise+land.ground(p+side*530.);
+        if (score<=best) continue;
+        v.pos={float(eye.x),float(149.-land.ground(eye)),float(eye.y)};
+        v.target={float(p.x),float(86.-land.ground(p)),float(p.y)};
+        best=score;
+    }
+    return best>0. ? v : ridgeCountryView(v,land);
+}
+
 inline bool siteCamera(std::string_view name) {
-    return name=="county-drive" || name=="beach-village" || name=="roof-entry" || name=="foundation" || name=="railbridge" ||
+    return name=="lake-island" || name=="mountain-lake" || name=="coastal-range" || name=="high-traverse" ||
+           name=="county-drive" || name=="beach-village" || name=="roof-entry" || name=="foundation" || name=="railbridge" ||
            name=="stone-quarter" || name=="city-pond" || name=="archipelago" || name.starts_with("island-");
 }
 
 inline View siteView(View v, const town::Plan& plan) {
     const std::string_view name(v.name);
+    if (name=="coastal-range") return headlands(v,plan);
+    if (name=="high-traverse") return hillside(v,plan);
+    if (name=="mountain-lake" || name=="lake-island") return lakeIslandView(v,plan);
     if (name=="county-drive") {
         const auto centre=plan.island().mainCentre()-plan.island().beachDir()*215000.;
-        const auto roads=plan.countryRoads(centre-6500.,centre+6500.);
+        const auto roads=plan.countryRoads(centre-12500.,centre+12500.);
         double best=-1.;
         for (const auto& ref:roads.roads) {
             const auto& road=*ref.road;
             if (road.deadEnd || road.dirt || road.width<5.55 || road.width>6.65 || road.pts.size()<60) continue;
             const auto& path=road.pts;
-            for (std::size_t k=8;k+49<path.size();k+=7) {
+            for (std::size_t k=12;k+55<path.size();k+=4) {
                 const auto a=path[k],b=path[k+48],p=path[k+24];
                 const auto d=b-a;
                 if (glm::length(d)<440. || glm::length(d)>640.) continue;
-                double left=0.,right=0.;
+                double left=0.,right=0.,turn=0.;
                 const auto n=glm::normalize(glm::dvec2(-d.y,d.x));
                 for (std::size_t j=k;j<=k+48;++j) {
                     const double offset=glm::dot(path[j]-a,n);
                     left=std::min(left,offset);
                     right=std::max(right,offset);
+                    const auto in=glm::normalize(path[j]-path[j-1]), out=glm::normalize(path[j+1]-path[j]);
+                    turn+=std::abs(in.x*out.y-in.y*out.x);
                 }
-                const double score=std::min(-left,right)+.2*(right-left);
+                const double score=std::min(-left,right)+.15*(right-left)+8.*turn;
                 if (score<=best) continue;
-                const auto eye=p+n*255.-glm::normalize(d)*85.;
-                v.pos={float(eye.x),377.f,float(eye.y)};
+                const auto eye=p+n*151.-glm::normalize(d)*64.;
+                v.pos={float(eye.x),float(287.+plan.island().ground(p)-plan.island().ground(eye)),float(eye.y)};
                 v.target={float(p.x),0,float(p.y)};
                 best=score;
             }

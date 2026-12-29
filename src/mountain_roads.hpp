@@ -1,6 +1,8 @@
 #pragma once
 
+#include "district_junctions.hpp"
 #include "mountain_grade.hpp"
+#include "road_bends.hpp"
 #include "plan.hpp"
 
 #include <algorithm>
@@ -26,11 +28,13 @@ inline bool steep(const terrain::Island& land, Point p, Point normal) {
 // Sample a strip alongside an existing route. At each station choose how
 // far to turn into the slope. Penalise climbs and abrupt changes of bearing
 // so the route follows the contour instead of driving straight over a spur.
-inline std::vector<Point> traverse(const terrain::Island& land, const Site& site) {
+inline std::vector<Point> traverse(const terrain::Island& land, const Site& site,bool winding) {
     const double length = glm::distance(site.start,site.end);
-    const int steps = int(std::ceil(length/54.));
+    const int steps=int(std::ceil(length/(winding ? 36. : 54.)));
+    const auto turns=bends(length,Rng(rng::hash(land.seed(),0xBC32,
+        int(site.start.x),int(site.start.y),int(site.end.x),int(site.end.y))),kMountainBends);
     const double step = length/steps, pitch = step*.43;
-    const int width = std::min(30,steps);
+    const int width=std::min(winding ? 44 : 30,steps);
     const auto at = [&](int i,int j) {
         return glm::mix(site.start,site.end,double(i)/steps) + site.side*(pitch*j);
     };
@@ -42,7 +46,11 @@ inline std::vector<Point> traverse(const terrain::Island& land, const Site& site
     paths[0] = {0.,land.ground(site.start),0};
     for (int i=1;i<=steps;++i) {
         const double t = double(i)/steps;
-        const double target = 3.2*t*(1.-t)*(width-1);
+        // Steer the cost field. The line can leave that sweep to go
+        // around a spur, rather than forcing a kink into a graded road.
+        const double fade=glm::smoothstep(0.,126.,std::min(t,1.-t)*length);
+        const double curve=winding ? 1.65*bendOffset(turns,t*length)/pitch : 0.;
+        const double target=3.2*t*(1.-t)*(width-1)+fade*curve;
         const int room = std::min(i,steps-i);
         bool reached = false;
         for (int j=std::min(room*2,4);j<std::min(room*3+1,width);++j) {
@@ -55,7 +63,8 @@ inline std::vector<Point> traverse(const terrain::Island& land, const Site& site
                 const double grade = (current.height-from.height)/std::hypot(step,pitch*(j-k));
                 if (std::abs(grade) > .122) continue;
                 const double turn = i==1 ? 0. : j-2*k+from.previous;
-                const double cost = from.cost + .035*(j-target)*(j-target)+.4*turn*turn+380.*grade*grade;
+                const double cost=from.cost+(winding ? .106 : .035)*(j-target)*(j-target)+
+                                  .4*turn*turn+380.*grade*grade;
                 if (cost >= current.cost) continue;
                 current.cost = cost;
                 current.previous = k;
@@ -158,7 +167,7 @@ inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access) {
         const auto& r=net.roads[i];
         if (!plan.roadHasAccess(i) || r.hood>=0 || r.kind!=RoadKind::Arterial || r.dirt || r.slip ||
             r.pts.size()<4 || r.width<7.) continue;
-        if (std::any_of(net.viaducts.begin(),net.viaducts.end(),[&](const auto& v){ return v.road==i; })) continue;
+        const bool bridges=std::any_of(net.viaducts.begin(),net.viaducts.end(),[&](const auto& v){return v.road==i;});
         Point last(1.e12);
         for (std::size_t a=1;a+2<r.pts.size();++a) {
             const auto start=r.pts[a];
@@ -179,6 +188,9 @@ inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access) {
                     return glm::dot(d,axis)>.85*glm::length(d);
                 };
                 if (!straight(a) || !straight(b)) continue;
+                // A river crossing elsewhere along the same arterial is
+                // harmless. Keep both junctions off decks and their ramps.
+                if (bridges && (!atGrade(net,i,start) || !atGrade(net,i,end))) continue;
                 const double h=land.ground(start), y=land.ground(end);
                 if (std::min(h,y)<33. || std::abs(h-y)>.08*length) continue;
                 const int zone=away<75000. ? 0 : away<650000. ? 1 : 2;
@@ -189,7 +201,10 @@ inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access) {
                     const double cross=land.ground(point+normal*64.)-land.ground(point-normal*64.);
                     if (std::abs(cross)<8. || std::abs(cross)>72.) continue;
                     if (steep(land,start,normal) || steep(land,end,normal)) continue;
-                    const double score=std::min(32.,std::abs(cross))+.035*std::min(h,y)+.003*length;
+                    // Favour real local relief over flat, elevated plateaux.
+                    const double rise=std::abs(land.ground(point+normal*460.)-land.ground(point-normal*460.));
+                    const double score=std::min(43.,std::abs(cross))+.021*std::min(h,y)+.003*length+
+                                       .056*std::min(360.,rise);
                     proposals[zone].push_back({start,end,normal,score,i});
                 }
             }
@@ -202,9 +217,12 @@ inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access) {
         int tries=0, count=0;
         for (const auto& site : list) {
             if (std::any_of(built.begin(),built.end(),[&](Point p){return glm::distance(p,site.middle())<3180.;})) continue;
-            if (++tries>225 || count>=22) break;
-            auto points=traverse(land,site);
-            if (!usable(plan,points)) continue;
+            if (++tries>275 || count>=26) break;
+            auto points=traverse(land,site,true);
+            if (!usable(plan,points)) {
+                points=traverse(land,site,false);
+                if (!usable(plan,points)) continue;
+            }
             const Point ends(surfaceHeight(land,net,int(site.parent),site.start),
                              surfaceHeight(land,net,int(site.parent),site.end));
             if (std::abs(ends.y-ends.x)>.105*glm::distance(site.start,site.end)) continue;

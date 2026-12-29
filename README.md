@@ -286,11 +286,11 @@ Use `fire-char` for a house that burnt out, `fire-office` for a local floor fire
 for the helicopter on its pad, or `--view bunks --play --act enter` to see
 inside a remote barracks.
 
-The cruiser reaches about 180 km/h on level asphalt. The café bike reaches
-230 km/h, or 280 km/h in either of the two red sport finishes. The supersport
-reaches 320 km/h. The cruiser shifts through four gears and the standard
-café bike through five. The red sport variants and supersport have six.
-All shift automatically.
+Press **F** beside a bike to mount it or pull the rider off and take over.
+The riding jacket stays on after dismounting. Flying a fighter or attack helicopter gives you a flight suit.
+The cruiser reaches 180 km/h in four gears. The café bike has five gears and reaches 230 km/h.
+The two red sport finishes reach 280 km/h and the supersport reaches 320 km/h.
+Both have six gears. All shift automatically.
 
 The bars, fork and front mudguard follow the front wheel. The suspension settles over small bumps.
 Use the **arrow keys** to lean in any direction. In first person the camera follows your head and stays level unless you look around.
@@ -355,9 +355,9 @@ paths. On seed 42, `--view crosstown` shows a four-ramp diamond linking a
 cross-city road with an interregional highway.
 
 For the new airport layouts use `--view hub-crossing` or `--view hub-apron`.
-On seed 42 try `hill-pass` or `upland-pass` for roads cut into the hillsides.
-Use `far-peaks` for the distant ranges. Beyond the home island, broad highlands
-and lowlands vary over distances from 50 to 5,000 km.
+Try `hill-pass`, `upland-pass` or `high-traverse` for hillside routes and `coastal-range` for headlands.
+Use `lake-island` for an island home and `mountain-lake` for a highland basin.
+Use `far-peaks` for distant ranges. Beyond the home island, highlands and lowlands vary over 50 to 5,000 km.
 
 Other repeatable viewpoints include `beach-village`,
 `stone-quarter`, `city-pond`, `interchange`, `underpass`, `railbridge`,

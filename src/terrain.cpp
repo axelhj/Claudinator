@@ -313,7 +313,7 @@ Sample Island::sampleBase(glm::dvec2 xz) const {
     const bool remote = glm::dot(xz, xz) >= outer::kCore * outer::kCore;
     const double coast = connectedWorld_ || remote ? outerShore(xz) : -1e9;
     if (remote && (connectedWorld_ || coast > -12000.0))
-        return outer::sample(seed_, xz, coast, seaFloor(coast, .042), coast > 500.0 ? reliefMask_.weight(xz) : 0.0);
+        return outer::sample(seed_, xz, coast, seaFloor(coast, .042), coast > 0.0 ? reliefMask_.weight(xz) : 0.0);
     Shared shared{.xz = xz};
     const auto get = [&](double shore, bool home, double minWidth) {
         if (shore < kFarSea || (!home && shore < 0.0)) {                                                   
@@ -338,7 +338,7 @@ Sample Island::sampleBase(glm::dvec2 xz) const {
     if (coast <= -kShelf || core.shore >= 3200.0) return core;
 
     const Sample inland = outer::sample(seed_, xz, coast, seaFloor(coast, .042),
-                                        coast > 500.0 ? reliefMask_.weight(xz) : 0.0);
+                                        coast > 0.0 ? reliefMask_.weight(xz) : 0.0);
     const double overlap = glm::smoothstep(-kShelf, 0.0, coast) * (1.0 - glm::smoothstep(0.0, 3200.0, core.shore));
     const Sample joined = fuse(core, inland);
     core.height = glm::mix(core.height, joined.height, overlap);

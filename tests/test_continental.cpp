@@ -44,11 +44,40 @@ TEST_CASE("continental relief: broad high plains, low basins and remote alpine c
     CHECK(summit > 2450.);
 }
 
+TEST_CASE("coastal mountains reach the surf with gentle shoulders between flatter bays") {
+    const auto& land=plan42().island();
+    int high=0,flat=0;
+    // Locate the shore instead of hoping a sparse world grid happens
+    // to hit its first few hundred metres. Sample a consistent setback.
+    for (int j=-110;j<=110;++j) for (int i=-145;i<=145;++i) {
+        glm::dvec2 p(13500.*i,13500.*j),q=p+glm::dvec2(13500.,0.);
+        if (glm::length(p)<315000. || (land.shore(p)>360.)==(land.shore(q)>360.)) continue;
+        if (land.shore(p)>360.) std::swap(p,q);
+        for (int k=0;k<15;++k) {
+            const auto mid=(p+q)*.5;
+            if (land.shore(mid)>360.) q=mid;
+            else p=mid;
+        }
+        const double shore=land.shore(p);
+        if (shore<340.) continue;
+        const double cape=terrain::outer::headland(land.seed(),p,shore);
+        high+=cape>37. && land.ground(p)>37.;
+        flat+=cape<1.;
+        CHECK(terrain::outer::headland(land.seed(),p,0.)==0.);
+        CHECK(terrain::outer::headland(land.seed(),p,4600.)==0.);
+        CHECK(cape<230.);
+    }
+    MESSAGE(high," coastal slopes and ",flat," unaffected sections");
+    CHECK(high>=4);
+    CHECK(flat>high);
+}
+
 TEST_CASE("mountain roads: both ends meet the network and grades follow the contour") {
     const auto& plan = plan42();
     const auto& net = plan.roads();
     const auto& land = plan.island();
     int nearby = 0, far = 0;
+    double greatestRelief=0.,highest=0.;
     double distance = 0., worstGrade = 0., steepest = 0., largestCut = 0.;
     for (std::size_t id=0; id<net.roads.size(); ++id) {
         const auto& r = net.roads[id];
@@ -70,6 +99,8 @@ TEST_CASE("mountain roads: both ends meet the network and grades follow the cont
             CHECK_FALSE(plan.onAirfield(p,50.));
             const double across = std::abs(land.groundBeforeRoadCuts(p+side*9.)-land.groundBeforeRoadCuts(p-side*9.))/18.;
             steepest = std::max(steepest,across);
+            greatestRelief=std::max(greatestRelief,std::abs(land.ground(p+side*410.)-land.ground(p-side*410.)));
+            highest=std::max(highest,land.ground(p));
             for (double offset : {-2.8,2.8}) {
                 const auto edge=p+side*offset;
                 const double grade=r.gradeAt(arc+length*.5);
@@ -95,6 +126,9 @@ TEST_CASE("mountain roads: both ends meet the network and grades follow the cont
         distance+=arc;
     }
     MESSAGE((distance/1000.)," km, max grade ",worstGrade,", hillside ",steepest,", cut ",largestCut);
+    MESSAGE("Highest pass ",highest," m, greatest cross-valley rise ",greatestRelief," m");
+    CHECK(greatestRelief>110.);
+    CHECK(highest>330.);
     CHECK(nearby >= 2);
     CHECK(far >= 1);
     CHECK(distance > 10000.);
