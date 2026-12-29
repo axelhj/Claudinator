@@ -30,14 +30,15 @@ destination. Travelling from a train leaves you on foot.
 ## Seasons and traffic
 
 Press **O** to cycle summer, autumn, winter and spring. **P** cycles automatic
-weather, rain and snow. **I** switches between day and night. In an overturned
+weather, rain, snow and sunshine. **I** switches between day and night. In an overturned
 car, **I** first rights the car and leaves the clock alone.
 
 With automatic weather, rain can move through in any season. Winter keeps its
 snow cover between showers. Waterways remain navigable. For repeatable views
 use `--tree-season winter` and choose
-`--weather auto`, `clear`, `rain` or `snow`. Clear stops precipitation while
-keeping the seasonal light and ground cover.
+`--weather auto`, `clear`, `rain`, `snow` or `sunshine`. Clear stops precipitation
+while keeping the seasonal light and ground cover. Sunshine also clears the
+clouds. Winter ground snow and the day/night cycle stay in place.
 
 Use `--view lake-cottage` for the porch and `--view lake-cottage-high` for
 the shoreline on seed 42. Press **E** near slow traffic to take a car or bike.

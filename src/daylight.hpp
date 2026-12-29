@@ -40,6 +40,7 @@ struct Light {
     glm::vec4 weather{}; // Snow cover, rainfall, overcast, snowfall.
     float precipitationNear = .85f;
     float precipitationDensity = 1.f;
+    float sunshine = 0.f; // Clear cloud cover independently of the regional sun tint.
 };
 
                                                               

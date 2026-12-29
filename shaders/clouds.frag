@@ -29,7 +29,11 @@ float stepOffset(uvec2 p) {
 }
 
 void main() {
-
+    if (uSunshine >= 1.0) {
+        oColor = vec4(0.0, 0.0, 0.0, 1.0);
+        oLimit = kSkyLimit;
+        return;
+    }
 
     vec4 farPoint = uInvViewProj * vec4(vNdc, 0.0, 1.0);
     vec3 dir = normalize(farPoint.xyz - uCameraPos * farPoint.w);
@@ -45,6 +49,6 @@ void main() {
     float jitter = stepOffset(uvec2(gl_FragCoord.xy));
     vec3 origin = vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y) + uCameraPos;
     oColor = marchClouds(origin, dir, uCloudTime, jitter, maxT);
-    oColor = mix(oColor, vec4(0.0, 0.0, 0.0, 1.0), 0.84 * uDaylight.w);
+    oColor = mix(oColor, vec4(0.0, 0.0, 0.0, 1.0), mix(0.84 * uDaylight.w, 1.0, uSunshine));
     oLimit = min(maxT, kSkyLimit);
 }

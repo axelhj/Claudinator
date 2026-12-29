@@ -65,11 +65,12 @@ float henyeyGreenstein(float cosTheta, float g) {
                                                                                               
                                                                      
 float cloudShadow(vec3 p, float seconds) {
+    if (uSunshine >= 1.0) return 1.0;
     float t = max(kCloudBase + 300.0 - p.y, 0.0) / kSunDir.y;
     vec2 sampleAt = p.xz + kSunDir.xz * t - kCloudWind * seconds;
 
     vec3 c = textureLod(uCloudMap, sampleAt / kCloudTile, 0.0).rgb;
-    return mix(1.0, mix(0.43, 0.26, c.g), (1.0 - 0.84 * uDaylight.w) *
+    return mix(1.0, mix(0.43, 0.26, c.g), (1.0 - uSunshine) * (1.0 - 0.84 * uDaylight.w) *
                (1.0 - 0.54 * uWeather.z) * smoothstep(0.12, 0.54, c.r));
 }
 

@@ -178,7 +178,7 @@ TEST_CASE("I switches to full night or morning without rewinding the clock") {
     CHECK(toggleDayNight(kCycle - 1.) == kCycle);
 }
 
-TEST_CASE("P cycles normal weather, rain and snow in every season") {
+TEST_CASE("P cycles automatic weather, rain, snow and sunshine in every season") {
     using weather::Mode;
     using gen::TreeSeason;
     CHECK(weather::nextMode(Mode::Clear) == Mode::Rain);
@@ -191,6 +191,9 @@ TEST_CASE("P cycles normal weather, rain and snow in every season") {
         mode = weather::nextMode(mode);
         CHECK(mode == Mode::Snow);
         CHECK(weather::forecast(season, mode, 42, 60.).w == 1.f);
+        mode = weather::nextMode(mode);
+        CHECK(mode == Mode::Sunshine);
+        CHECK(weather::forecast(season, mode, 42, 140.) == glm::vec4(season == TreeSeason::Winter ? 1.f : 0.f, 0.f, 0.f, 0.f));
         mode = weather::nextMode(mode);
         CHECK(mode == Mode::Auto);
         CHECK(weather::forecast(season, mode, 42, 140.) == initial);
@@ -256,4 +259,29 @@ TEST_CASE("weather: manual switches ease and shelter excludes nearby precipitati
     for (int i = 0; i < 300; ++i) state.update(light, snow, .016f, 50.f, false, false);
     CHECK(light.weather.y == 0.f);
     CHECK(light.weather.w == 1.f);
+}
+
+TEST_CASE("sunshine clears clouds without changing regional colour, winter cover or time of day") {
+    using weather::Mode;
+    for (double t : {100., 480.}) {
+        weather::Current state;
+        const auto frame = [&](Mode mode) {
+            auto light = dayclock::at(t);
+            const auto target = weather::forecast(gen::TreeSeason::Winter, mode, 42, t);
+            state.update(light, target, .1f, 50.f, false, false, mode);
+            return light;
+        };
+        CHECK(frame(Mode::Snow).sunshine == 0.f);
+        const auto transition = frame(Mode::Sunshine);
+        CHECK(transition.sunshine > 0.f);
+        CHECK(transition.sunshine < 1.f);
+        for (int i = 0; i < 50; ++i) frame(Mode::Sunshine);
+        const auto sun = frame(Mode::Sunshine);
+        CHECK(sun.sunshine == 1.f);
+        CHECK(sun.clearSun == 0.f);
+        CHECK(sun.night == dayclock::at(t).night);
+        CHECK(sun.weather == glm::vec4(1, 0, 0, 0));
+        for (int i = 0; i < 50; ++i) frame(Mode::Auto);
+        CHECK(frame(Mode::Auto).sunshine == 0.f);
+    }
 }

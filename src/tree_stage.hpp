@@ -90,8 +90,7 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
     if (weatherMode!=weather::Mode::Auto) {
         // Match surface lighting without streaks obscuring the paired crowns.
         dayclock::Light light;
-        light.weather=weather::forecast(look.season,weatherMode,0,0.);
-        light.precipitationDensity=0.f;
+        weather::Current{}.update(light, weather::forecast(look.season, weatherMode, 0, 0.), 0.f, 0.f, true, false, weatherMode);
         r.setDaylight(light);
     }
     int w,h;

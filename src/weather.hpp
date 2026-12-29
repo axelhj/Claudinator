@@ -8,12 +8,13 @@
 
 namespace weather {
 
-enum class Mode { Auto, Clear, Rain, Snow };
+enum class Mode { Auto, Clear, Rain, Snow, Sunshine };
 
 // Clear is a dry capture override. The normal in-game setting follows the forecast.
 constexpr Mode nextMode(Mode mode) {
     if (mode == Mode::Rain) return Mode::Snow;
-    if (mode == Mode::Snow) return Mode::Auto;
+    if (mode == Mode::Snow) return Mode::Sunshine;
+    if (mode == Mode::Sunshine) return Mode::Auto;
     return Mode::Rain;
 }
 
@@ -26,6 +27,7 @@ inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed,
     const float gloom = winter ? .63f : autumn ? .51f : 0.f;
     glm::vec4 sky(winter || mode == Mode::Snow ? 1.f : 0.f, 0.f, gloom, 0.f);
     if (mode == Mode::Clear) return sky;
+    if (mode == Mode::Sunshine) return {sky.x, 0.f, 0.f, 0.f};
     if (mode == Mode::Snow) return {1, 0, .91f, 1};
     if (mode == Mode::Rain) return {sky.x, 1, .95f, 0};
 
@@ -49,13 +51,19 @@ inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed,
 
 struct Current {
     glm::vec4 sky{};
+    float sunshine = 0.f;
     bool initialized = false;
 
-    void update(dayclock::Light& light, glm::vec4 target, float dt, float altitude, bool indoors, bool cabin) {
+    void update(dayclock::Light& light, glm::vec4 target, float dt, float altitude, bool indoors, bool cabin,
+                Mode mode = Mode::Auto) {
         // Ease the manual season key and jumps to morning. Start shots at the requested state.
         const float blend = initialized ? 1.f - std::exp(-std::clamp(dt, 0.f, .2f) * 1.65f) : 1.f;
         initialized = true;
         sky = glm::mix(sky, target, blend);
+        const float sun = mode == Mode::Sunshine ? 1.f : 0.f;
+        sunshine = glm::mix(sunshine, sun, blend);
+        if (std::abs(sunshine - sun) < .0005f) sunshine = sun;
+        light.sunshine = sunshine;
         // Return to the zero-cost dry shader branches once the fade is invisible.
         for (int i = 0; i < 4; ++i)
             if (std::abs(sky[i] - target[i]) < .0005f) sky[i] = target[i];

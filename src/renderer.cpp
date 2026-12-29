@@ -210,7 +210,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                                                            const std::function<void()>& begin = [] {}) {
         const bool alpha = phase >= 0, backup = phase == kGroundBackup, glass = phase == Backend::kCabinGlassPhase;
         const auto w = b.light.weather;
-        b.bindings->setDaylight({b.light.light, b.light.night, b.light.glow, b.light.clearSun, w.x, w.y, w.z, w.w});
+        b.bindings->setDaylight({b.light.light, b.light.night, b.light.glow, b.light.clearSun, w.x, w.y, w.z, w.w, b.light.sunshine});
         vk::DrawUniforms uniforms{};
         uniforms.uSceneSize = b.size;
         uniforms.uInvViewProj = glm::inverse(viewProj);
