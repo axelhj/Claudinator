@@ -3,7 +3,6 @@
 #include "battle_contact.hpp"
 #include "detonation.hpp"
 #include "smoke.hpp"
-
 #include "anim/animator.hpp"
 #include "boarding.hpp"
 #include "boats.hpp"
@@ -184,6 +183,7 @@ public:
     }
     std::size_t fencePanels() const { return fences_.count(); }
     const std::vector<fx::Particle>& particles() const { return particles_.all(); }
+    auto takeGlassBreaks() { return particles_.takeGlassBreaks(); }
     static constexpr float kBlastReach = 9.0f;                                               
     static constexpr auto kWind=smoke::kWind;
     const std::vector<blast::Event>& detonations() const { return detonations_; }

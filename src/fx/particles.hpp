@@ -9,6 +9,7 @@
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace fx {
@@ -23,7 +24,7 @@ struct Particle {
     float shade = 1.0f;                                                                   
     Kind kind = Kind::Smoke;
     float phase = 0.f;
-    double ceiling = 0.;
+    double surface = 0.; // Ceiling for indoor smoke, floor for broken panes.
     float fade() const { return age / life; }           
 };
 
@@ -46,16 +47,20 @@ public:
                                                                                          
     void burst(glm::dvec3 at,bool bomb=false);
     void shatter(glm::dvec3 at, glm::vec3 dir);
+    void shatterPane(glm::dvec3 centre, glm::dvec3 right, glm::vec2 half,
+                     glm::dvec3 hit, glm::vec3 velocity);
+    auto takeGlassBreaks() { return std::exchange(glassBreaks_,{}); }
     void impact(glm::dvec3 at, glm::vec3 dir);
     void flameJet(glm::dvec3 at, glm::vec3 dir, float reach);
     void stream(glm::dvec3 at, glm::vec3 dir, float reach);
     const std::vector<Particle>& all() const { return p_; }
-    void clear() { p_.clear(), carry_.clear(); }
+    void clear() { p_.clear(), carry_.clear(), glassBreaks_.clear(); }
 
 private:
     void spawn(const Source& s, Kind k);
     Rng rng_;
     std::vector<Particle> p_;
+    std::vector<glm::dvec3> glassBreaks_;
     std::vector<float> carry_;                                                         
 };
 

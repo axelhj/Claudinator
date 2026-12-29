@@ -26,5 +26,18 @@ void main() {
     if (vInfo.x==1.) c=vec2(vUv.x*.95,vUv.y*1.72);
     if (vInfo.x==5.) c=vUv; // Keep billow lighting aligned with the sun.
     vWorldPos = a.xyz + (uRight * c.x + uUp * c.y) * (0.5 * a.w);
+    if (vInfo.x==3.) {
+        // The pane starts upright in world space. Individual shards
+        // tumble about their own axes and settle flat on the pavement.
+        float seed=fract(vInfo.z*31.7), age=vInfo.y;
+        float turn=age*(1.-.44*age);
+        float spin=seed*6.28 + turn*(seed-.5)*24.;
+        float yaw=vInfo.w+turn*(fract(seed*11.8)-.5)*28.;
+        float pitch=mix(turn*(9.+seed*21.),1.5708,smoothstep(.57,.84,age));
+        vec3 span=vec3(cos(yaw),0,sin(yaw));
+        vec3 rise=vec3(-span.z*sin(pitch),cos(pitch),span.x*sin(pitch));
+        vec2 shard=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*vec2(vUv.x*(.52+.58*seed),vUv.y);
+        vWorldPos=a.xyz+vRadius*(span*shard.x+rise*shard.y);
+    }
     gl_Position = uViewProj * vec4(vWorldPos, 1.0);
 }

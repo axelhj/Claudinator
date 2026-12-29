@@ -47,7 +47,7 @@ bool Play::breakGlass(glm::dvec3 at,glm::vec3 direction,JPH::BodyID hit,float bl
             } else if (cell.glass[i]!=hit) continue;
             const auto point=centre+right*impact.x+front*impact.z+glm::dvec3(0,impact.y,0);
             const auto dir=blast>0.f ? glm::vec3(q.z>0. ? -front : front) : glm::normalize(direction);
-            particles_.shatter(point,dir);
+            particles_.shatterPane(centre,right,glm::vec2(half),point,car ? direction : dir*(blast>0.f ? 15.f : 4.f));
             fires_.breakDisplay(cell.cell,i);
             syncGlass(cell);
             broken=true;

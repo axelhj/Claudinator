@@ -9,6 +9,7 @@
 #include "audio/source.hpp"
 #include "rng.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -39,6 +40,16 @@ private:
     Rng noise_;
     float length_;
     double t_ = 0.0;
+};
+
+class GlassBreak : public OneShot {
+public:
+    explicit GlassBreak(std::uint64_t seed);
+private:
+    struct Chip { float delay, duration, gain, rate; };
+    std::array<Chip,56> chips_{};
+    LowPass rumble_, dull_, hiss_;
+    float sample(float t) override;
 };
 
 class Gunshot : public OneShot {

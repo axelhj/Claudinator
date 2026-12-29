@@ -46,13 +46,32 @@ void walk(Play& play,Camera& camera,glm::vec2 dir,float length) {
 void driveOut(Play& play, Camera& camera,const town::ShowroomSite& shop) {
     play.setDrive({.throttle=.6f});
     double distance=-10.;
+    int breaks=0;
     for (int i=0;i<240 && play.driving();++i) {
         play.update({}, {},dt,camera);
+        for (const auto& hit : play.takeGlassBreaks()) {
+            ++breaks;
+            CHECK(std::abs(glm::dot(glm::dvec2(hit.x,hit.z)-shop.door(),shop.front))<.25);
+            const glm::dvec2 along(shop.front.y,-shop.front.x);
+            double lo=1e6,hi=-1e6;
+            int shards=0;
+            for (const auto& shard : play.particles()) {
+                if (shard.kind!=fx::Kind::Glass) continue;
+                const auto d=shard.pos-hit;
+                const auto u=glm::dot(glm::dvec2(d.x,d.z),along);
+                lo=std::min(lo,u);
+                hi=std::max(hi,u);
+                ++shards;
+            }
+            CHECK(shards>200);
+            CHECK(hi-lo>6.);
+        }
         if (!play.driving()) break;
         const auto q=play.car()->precisePosition();
         distance=glm::dot(glm::dvec2(q.x,q.z)-shop.door(),shop.front);
         if (distance>4.) break;
     }
+    CHECK(breaks==1);
     CHECK(distance>4.);
     CHECK_FALSE(play.insideBuilding());
 }
@@ -177,6 +196,8 @@ TEST_CASE("showrooms: a shot from the street opens one pane and riding out break
     play.setAiming(true);
     REQUIRE(play.shoot(camera));
     play.setAiming(false);
+    CHECK(play.takeGlassBreaks().size()==1);
+    CHECK(play.takeGlassBreaks().empty());
     CHECK_FALSE(glass(1));
     CHECK(glass(-1));
     walk(play,camera,-f,7.7f);

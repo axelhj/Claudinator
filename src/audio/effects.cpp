@@ -45,6 +45,34 @@ void OneShot::render(float* out, int n) {
     }
 }
 
+GlassBreak::GlassBreak(std::uint64_t seed) : OneShot(seed,1.35f) {
+    Rng rng(rng::hash(seed,0x7291));
+    for (auto& chip : chips_) {
+        // Many cracks in the first instant, then a shower of separate
+        // small impacts as fragments from higher in the pane hit the floor.
+        const float u=rng.uniform();
+        chip.delay=1.13f*u*u;
+        chip.duration=rng.uniform(.035f,.17f);
+        chip.gain=rng.uniform(.056f,.18f)*(1.f-.54f*chip.delay);
+        chip.rate=float(kTwoPi)*rng.uniform(1700.f,8900.f);
+    }
+}
+
+float GlassBreak::sample(float t) {
+    const float n=noise();
+    const float sharp=hiss_(n,11700.f)-dull_(n,1750.f);
+    float signal=1.35f*rumble_(n,630.f)*decay(t,.057f);
+    signal+=sharp*(1.07f*decay(t,.037f)+.23f*decay(t,.24f));
+    for (const auto& chip : chips_) {
+        const float age=t-chip.delay;
+        if (age<0.f || age>=chip.duration) continue;
+        const float envelope=1.f-age/chip.duration;
+        const float ring=std::sin(age*chip.rate)+.33f*std::sin(age*chip.rate*1.73f);
+        signal+=chip.gain*envelope*envelope*(ring+sharp*(age<.008f ? 1.65f : .22f));
+    }
+    return signal/std::sqrt(1.f+signal*signal);
+}
+
 Gunshot::Gunshot(std::uint64_t seed, float pitch) : OneShot(seed, 0.9f / pitch), pitch_(pitch) {}
 
 float Gunshot::sample(float t) {

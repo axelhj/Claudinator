@@ -39,6 +39,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
     arrivals_.update(m,game.play.detonations(),dt,active);
     std::vector<glm::vec3> knocks = game.play.takeKnocks();
     const auto hostileShots = game.play.takeHostileShots();
+    const auto glass=game.play.takeGlassBreaks();
 
     std::uint64_t voiceSeed = 0;
     float pitch = 0.0f;
@@ -66,6 +67,8 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
             m.play(std::make_unique<audio::Gunshot>(seed(),.82f),at,1.f,600.f);
     for (const auto& shot : hostileShots)
         m.play(std::make_unique<audio::Gunshot>(seed(), weapons::spec(shot.id).soundPitch), shot.at, .9f, 600.0f);
+    for (const auto at : glass)
+        m.play(std::make_unique<audio::GlassBreak>(seed()),at,1.24f,155.f,7.f);
     for (const glm::vec3 at : knocks) m.play(std::make_unique<audio::Knock>(seed()), at, 1.0f, 120.0f);
 
     car(play, m);

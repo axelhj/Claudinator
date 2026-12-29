@@ -95,12 +95,21 @@ void main() {
     }
     if (vInfo.x > 2.5) {
 
-        float edge = .35 * (1.0 - vUv.y) - abs(vUv.x + .21 * vUv.y);
-        if (edge < 0.0) discard;
-        float glint = pow(abs(cos(vInfo.w + 9.0 * vInfo.y)), 8.0);
-        float a = (.36 + .36 * glint + .18 * step(edge, .09)) * (1.0 - vInfo.y);
-        vec3 glass = nightLight(vec3(.58, .81, .94) * vInfo.z + vec3(glint));
-        fragColor = vec4(glass * a, a);
+        float seed=fract(vInfo.z*31.7);
+        float edge=min(.88-abs(vUv.y+.18*vUv.x),.55-.39*vUv.y-abs(vUv.x+(seed-.5)*.64*vUv.y));
+        float pixel=max(.01,fwidth(edge));
+        vec3 normal=normalize(cross(dFdx(vWorldPos),dFdy(vWorldPos)));
+        if (edge<-.5*pixel) discard;
+        vec3 ray=normalize(vWorldPos);
+        vec3 reflected=reflect(ray,normal);
+        float glint=pow(max(0.,dot(kSunDir,reflected)),54.)*(1.-uWeather.z);
+        float rim=1.-smoothstep(.012,.065+pixel,edge);
+        float grazing=pow(max(0.,1.-abs(dot(ray,normal))),3.);
+        vec3 sky=mix(vec3(.09,.19,.24),vec3(.64,.85,.98),smoothstep(-.14,.36,reflected.y));
+        vec3 glass=nightLight(sky*vInfo.z+vec3(rim*.41+glint*3.));
+        float a=(.35+.37*rim+.25*grazing+.32*glint)*smoothstep(-.5*pixel,.5*pixel,edge);
+        a=min(a,.97)*(1.-smoothstep(.63,1.,vInfo.y))*smoothstep(.16,.62,length(vWorldPos));
+        fragColor=vec4(glass*a,a);
         return;
     }
     if (vInfo.x > 1.5) {

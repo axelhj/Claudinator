@@ -1,4 +1,5 @@
 #include "fx/particles.hpp"
+#include "audio/effects.hpp"
 
 #include <doctest.h>
 
@@ -102,4 +103,61 @@ TEST_CASE("dropped bomb front reaches 20 metres independently of wind and frame 
         for (int i=0;i<30;++i) p.burst(origin,true);
         CHECK(p.all().size()<=Particles::kMax);
     }
+}
+
+TEST_CASE("showroom glass covers the pane, follows the impact and settles on the slab") {
+    Particles p(123);
+    const glm::dvec3 centre(1336.,8.1,-19115.);
+    const glm::dvec3 right(.8,0.,.6), front(-.6,0.,.8);
+    const auto hit=centre+right*2.-glm::dvec3(0,1.3,0);
+    const auto impact=[&] { p.shatterPane(centre,right,{3.63f,2.1f},hit,glm::vec3(front*14.)); };
+    impact();
+    REQUIRE(p.all().size()>200);
+    const auto sounds=p.takeGlassBreaks();
+    REQUIRE(sounds.size()==1);
+    CHECK(sounds.front()==hit);
+    CHECK(p.takeGlassBreaks().empty());
+    int edges=0,fast=0;
+    double bottom=1e9,top=-1e9;
+    for (const auto& q : p.all()) {
+        CHECK(q.kind==Kind::Glass);
+        if (std::abs(glm::dot(q.pos-centre,right))>3.) ++edges;
+        if (glm::dot(glm::dvec3(q.vel),front)>5.) ++fast;
+        bottom=std::min(bottom,q.pos.y);
+        top=std::max(top,q.pos.y);
+    }
+    CHECK(edges>20);
+    CHECK(fast>20);
+    CHECK(top-bottom>3.9);
+    for (int i=0;i<65;++i) p.update({}, {},1.f/60.f);
+    REQUIRE_FALSE(p.all().empty());
+    int settled=0;
+    for (const auto& q : p.all()) {
+        CHECK(q.pos.y>=6.);
+        if (glm::length(q.vel)<.001f) ++settled;
+    }
+    CHECK(settled>20);
+    for (int i=0;i<150;++i) p.update({}, {},1.f/60.f);
+    CHECK(p.all().empty());
+    for (int i=0;i<15;++i) impact();
+    CHECK(p.all().size()<=Particles::kMax);
+    p.clear();
+    CHECK(p.takeGlassBreaks().empty());
+}
+
+TEST_CASE("showroom glass sound cracks sharply then trails off in smaller impacts") {
+    audio::GlassBreak effect(987);
+    std::vector<float> samples(audio::kRate*2);
+    effect.render(samples.data(),int(samples.size()));
+    const auto peak=[&](double start,double end) {
+        float value=0.f;
+        for (int i=int(start*audio::kRate);i<int(end*audio::kRate);++i)
+            value=std::max(value,std::abs(samples[i]));
+        return value;
+    };
+    CHECK(peak(0,2)<=1.f);
+    CHECK(peak(0,.05)>.5f);
+    CHECK(peak(.4,1.1)>.05f);
+    CHECK(peak(1.4,2)==0.f);
+    CHECK(effect.done());
 }

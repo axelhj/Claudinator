@@ -27,7 +27,7 @@ void Particles::spawn(const Source& s, Kind k) {
         p.shade = rng_.uniform(0.7f, 1.0f);
     }
     if (s.ceiling != 0.) {
-        p.ceiling = s.ceiling;
+        p.surface = s.ceiling;
         p.pos += glm::dvec3(.39f*jitter.x,0.f,.39f*jitter.z);
         p.size *= k == Kind::Smoke ? 1.65f : 1.85f;
         if (k == Kind::Smoke) p.life *= .67f;
@@ -114,7 +114,31 @@ void Particles::shatter(glm::dvec3 at, glm::vec3 dir) {
     for (int i=0; i<14 && p_.size()<kMax; ++i) {
         const glm::vec3 scatter(rng_.uniform(-1.f,1.f),rng_.uniform(-.7f,1.9f),rng_.uniform(-1.f,1.f));
         p_.push_back({at,scatter+dir*rng_.uniform(-.6f,1.8f),0.f,rng_.uniform(.28f,.58f),
-                      rng_.uniform(.045f,.115f),0.f,rng_.uniform(.52f,1.f),Kind::Glass});
+                      rng_.uniform(.045f,.115f),0.f,rng_.uniform(.52f,1.f),Kind::Glass,rng_.uniform(0.f,6.283185f)});
+    }
+}
+
+void Particles::shatterPane(glm::dvec3 centre,glm::dvec3 right,glm::vec2 half,
+                             glm::dvec3 hit,glm::vec3 velocity) {
+    // One positional sound for the pane, even if a fire has filled the particle pool.
+    if (glassBreaks_.size()<16) glassBreaks_.push_back(hit);
+    constexpr int columns=20, rows=12, chips=32, count=columns*rows+chips;
+    if (p_.size()+count>kMax) p_.erase(p_.begin(),p_.begin()+(p_.size()+count-kMax));
+    const auto force=velocity*std::min(.78f,15.f/std::max(.01f,glm::length(velocity)));
+    const float yaw=float(std::atan2(right.z,right.x));
+    for (int i=0;i<count;++i) {
+        const bool chip=i>=columns*rows;
+        const double u=(i%columns+rng_.uniform(.1f,.9f))*2./columns-1.;
+        const double v=(i/columns+rng_.uniform(.1f,.9f))*2./rows-1.;
+        const auto start=chip ? hit : centre+right*(u*half.x)+glm::dvec3(0,v*half.y,0);
+        const auto radial=glm::vec3(start-hit);
+        const float strength=1.f/(1.f+.25f*glm::dot(radial,radial));
+        const auto scatter=glm::vec3(rng_.uniform(-1.9f,1.9f),rng_.uniform(-.65f,3.8f),rng_.uniform(-1.9f,1.9f));
+        const auto push=force*(strength*rng_.uniform(.48f,1.12f));
+        const auto velocityOut=push+(scatter+radial*.8f)*(.23f+strength);
+        const float size=chip ? rng_.uniform(.038f,.14f) : rng_.uniform(.22f,.53f)*(1.f-.35f*strength);
+        p_.push_back({start,velocityOut,0.f,rng_.uniform(1.16f,1.92f),size,0.f,rng_.uniform(.45f,1.f),
+                      Kind::Glass,yaw,centre.y-half.y+.015});
     }
 }
 
@@ -155,17 +179,22 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
         if (p.kind == Kind::Impact || p.kind == Kind::Glass) {
             p.vel.y -= 9.8f * dt;
             p.pos += glm::dvec3(p.vel * dt);
+            if (p.kind==Kind::Glass && p.surface!=0. && p.pos.y<p.surface) {
+                p.pos.y=p.surface;
+                p.vel*=glm::vec3(.62f,-.21f,.62f);
+                if (p.vel.y<.28f) p.vel=glm::vec3(0.f);
+            }
             p.size = std::max(p.size + p.grow * dt, .02f);
             continue;
         }
                                                                                       
         const float drag = p.kind == Kind::Smoke ? 0.8f : 0.4f, lift = p.kind == Kind::Smoke ? 0.35f : p.kind == Kind::Jet ? 8.f : 1.5f;
-        const auto drift = p.ceiling != 0. ? glm::vec3(0.f) : w;
+        const auto drift = p.surface != 0. ? glm::vec3(0.f) : w;
         p.vel += (drift - p.vel) * std::min(drag * dt, 1.0f) * glm::vec3(1.0f, 0.5f, 1.0f) + glm::vec3(0.0f, lift * dt, 0.0f);
         p.pos += glm::dvec3(p.vel * dt);
         p.size = std::max(p.size + p.grow * dt, 0.05f);
-        if (p.ceiling != 0. && p.pos.y > p.ceiling - .38 * p.size) {
-            p.pos.y = p.ceiling - .38 * p.size;
+        if (p.surface != 0. && p.pos.y > p.surface - .38 * p.size) {
+            p.pos.y = p.surface - .38 * p.size;
             p.vel.y = 0.f;
         }
     }
