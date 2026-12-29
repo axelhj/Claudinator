@@ -93,6 +93,22 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 }
 inline views::View regionalView(const Game& game, const views::View& view, Game* stage=nullptr) {
     const std::string_view name = view.name;
+    const auto absolute=[&](glm::dvec2 p,double altitude) {
+        return glm::vec3(p.x,altitude-game.world.island().ground(p),p.y);
+    };
+    if (name=="hill-pass")
+        return {view.name,absolute({-31939.77,40438.48},138.16),absolute({-31900.81,40286.39},80.16),view.fov};
+    if (name=="upland-pass")
+        return {view.name,absolute({-956814.54,297534.57},633.96),absolute({-956662.31,297496.16},575.96),view.fov};
+    if (name=="far-peaks")
+        return {view.name,absolute({-1381987.5,206752.87},3830.),absolute({-1380224.,210784.},3340.),view.fov};
+    if (name=="hub-crossing" || name=="hub-apron")
+        for (auto& a:game.world.plan().airfields()) if (a.widebodyAirport()) {
+            const bool high=name=="hub-crossing";
+            const auto eye=high ? a.at(880.,-1140.) : a.at(1250.,720.);
+            const auto focus=high ? a.at(-180.,-75.) : a.at(335.,55.);
+            return {view.name,absolute(eye,a.height+(high ? 875. : 475.)),absolute(focus,a.height),view.fov};
+        }
     if (name.starts_with("showroom")) return views::showroomView(view,game.world.plan(),stage);
     if (name.starts_with("battle-")) return views::battleView(view,game,stage);
     if (name.starts_with("canopy-")) return views::groveView(view,game.world.plan(),nullptr);
@@ -300,36 +316,6 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     camera.ground = &island;
     camera.travelHalf = game.world.plan().bounds().half();
     views::placeView(camera,regionalView(game,view,&game),island);
-}
-inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup, town::Showcase showcase, float drawDistanceScale) {
-    const auto started = std::chrono::steady_clock::now();
-    const auto buildPeople = [seed = std::uint32_t(frame.worldSeed)] { return People(seed); };
-    auto game = showcase == town::Showcase::None ? std::make_unique<Game>(frame, threads,
-        std::async(std::launch::async, buildPeople), timeStartup) : std::make_unique<Game>(frame, threads, showcase);
-    if (timeStartup) std::printf("world and gameplay data ready in %.2f s\n",
-                                std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
-    glm::dvec2 at;
-    double height = 0.0;
-    if (flyover) {
-        const glm::vec3 p = flyoverPath(game->world.plan(), view.name, descent).from;
-        at = {p.x, p.z};
-        height = p.y - std::max(0.0, game->world.island().ground(at));
-    } else if (station && game->mainStation() >= 0) {
-        const auto& rail = game->world.plan().railway();
-        const auto& stop = rail.stations[std::size_t(game->mainStation())];
-        const auto p = rail.platform(stop, stop.side).arrival;
-        at = {p.x, p.z};
-    } else {
-        const glm::vec3 p = regionalView(*game, view).pos;
-        at = {p.x, p.z};
-        height = warm ? 0.0 : p.y;
-    }
-    game->world.update(at, 0, warm, height, {}, drawDistanceScale);
-    return game;
-}
-inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pending, const std::function<void()>& loading) {
-    while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
-    return pending.get();
 }
 inline bool captureScene(const std::string& path, int w, int h, long frame, const World& world,
                          const Renderer& renderer, const Play* play) {

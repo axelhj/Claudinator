@@ -156,6 +156,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/battle_modules.inc" CONTENT "$
 add_library(townlib STATIC
     src/battle_dig.cpp src/play_dugout.cpp src/battle_crew.cpp
     src/battle_contact.cpp src/battle_ground.cpp src/battle_people.cpp src/battle_response.cpp
+    src/save_store.cpp src/save_codec.cpp src/save_game.cpp src/campaign_state.cpp
     src/battlefield.cpp src/campaign.cpp src/battle_site.cpp src/battle_host.cpp src/shipping.cpp src/boats.cpp
     src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp src/vehicle_trailer.cpp src/vehicle_steering.cpp src/vehicle_tires.cpp
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp
@@ -167,7 +168,9 @@ add_library(townlib STATIC
     src/ragdoll.cpp src/missions/mission.cpp src/missions/generate.cpp src/missions/progress.cpp src/missions/director.cpp
     src/missions/givers.cpp src/audio/babble.cpp src/audio/mixer.cpp src/audio/effects.cpp src/audio/ambience.cpp)
 target_include_directories(townlib SYSTEM PRIVATE "${LUA_INCLUDE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
-target_link_libraries(townlib PUBLIC town_stream Jolt PRIVATE ${LUA_LIBRARIES})
+find_package(SQLite3 REQUIRED)
+target_include_directories(townlib SYSTEM PRIVATE ${SQLite3_INCLUDE_DIRS})
+target_link_libraries(townlib PUBLIC town_stream Jolt PRIVATE ${SQLite3_LIBRARIES} ${LUA_LIBRARIES})
 town_options(townlib)
 
 # Link glslang for in-process Vulkan shader compilation.
@@ -205,7 +208,7 @@ enable_testing()
 set(TOWN_TEST_FILES tests/test_replay.cpp tests/test_replay_damage.cpp tests/test_replay_camera.cpp tests/test_replay_audio.cpp
     tests/test_air_brakes.cpp tests/test_dugout.cpp tests/test_dugout_cut.cpp tests/test_dugout_mesh.cpp tests/test_battle_crew.cpp tests/test_flight_warning.cpp
     tests/test_widebody.cpp tests/test_cargo_ports.cpp
-    tests/test_airport_carts.cpp tests/test_tree_strike.cpp tests/test_road_cover.cpp tests/test_swimming.cpp tests/test_parachute.cpp tests/test_air_water_pose.cpp
+    tests/test_save_game.cpp tests/test_ground_floor.cpp tests/test_continental.cpp tests/test_airport_carts.cpp tests/test_tree_strike.cpp tests/test_road_cover.cpp tests/test_swimming.cpp tests/test_parachute.cpp tests/test_air_water_pose.cpp
     tests/test_bikes.cpp tests/test_bike_launch.cpp tests/test_bike_models.cpp tests/test_bike_stability.cpp tests/test_showrooms.cpp tests/test_distant_audio.cpp tests/test_smoke.cpp tests/test_plumes.cpp
     tests/test_turbine.cpp tests/test_battle_contact.cpp tests/test_battle.cpp tests/test_battle_damage.cpp tests/test_hardware.cpp tests/test_uniforms.cpp tests/test_camera.cpp tests/test_shader_src.cpp
     tests/test_shadow.cpp tests/test_sh.cpp tests/test_rng.cpp
@@ -225,7 +228,7 @@ town_options(town_tests)
 # retain individual CTest names; every group has case-level fast and full selections.
 set(TOWN_PLAN_core map wild towns railway trains neighbourhood roads)
 set(TOWN_PLAN_geometry cell cell_detail crops terrain_mesh road_mesh road_cover parking driveways plants tree_lod highway motorway)
-set(TOWN_PLAN_gameplay airport_carts tree_strike parachute widebody cargo_ports showrooms air_brakes dugout battle_crew battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft beach_planes rotor traffic crowd fences missions mission_play audio vertex)
+set(TOWN_PLAN_gameplay save_game ground_floor continental airport_carts tree_strike parachute widebody cargo_ports showrooms air_brakes dugout battle_crew battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft beach_planes rotor traffic crowd fences missions mission_play audio vertex)
 set(TOWN_PLAN_regions replay_damage regions far world stream_policy watershed)
 set(TOWN_GROUPED)
 foreach(group core geometry gameplay regions)

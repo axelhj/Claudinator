@@ -59,6 +59,7 @@ struct Options {
     bool roadDemo=false, profileView=false;
     bool help = false, shortDrawDistance = false;
     int mission = -1;                              
+    bool overrideTime = false;
     long time = 60;                                                                               
     unsigned renderScale = 0; // Automatic unless --render-scale fixes a percentage.
     gen::TreeLook treeLook{};
@@ -159,7 +160,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             }
             else if (a == "--frames") ok = number(v, o.frames);
             else if (a == "--mission") ok = number(v, o.mission);
-            else if (a == "--time") ok = number(v, o.time);
+            else if (a == "--time") ok = o.overrideTime = number(v, o.time);
             else if (a == "--render-scale") ok = number(v, o.renderScale) && o.renderScale >= 25 && o.renderScale <= 100;
             else if (a == "--view") o.view = v;
             else if (a == "--tree-age") {

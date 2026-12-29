@@ -24,9 +24,8 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <future>
+#include "game_start.hpp"
 #include <optional>
-#include <thread>
 #ifndef TOWN_SHADER_DIR
 #error "TOWN_SHADER_DIR must be defined by the build"
 #endif
@@ -41,12 +40,9 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     Menu& menu = boot.menu;
     const auto loading = [&] { boot.present(window, quitAsked, false, launched); };
     if (menu.open) loading();
-    const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     const bool showImmediately = !opt.roadDemo && (opt.flyover || !opt.shot.empty() || (opt.frames >= 0 && !opt.play));
     const float drawDistanceScale = opt.shortDrawDistance ? 0.5f : 1.0f;
-    const auto startGame = [threads, drawDistanceScale, showImmediately, showcase = opt.showcase, fly = opt.flyover, descent = opt.descent, timeStartup = !showImmediately](town::RegionFrame frame, const View& pose, bool station = false) {
-        return std::async(std::launch::async, [=] { return warmGame(frame, threads, pose, station, !showImmediately, fly, descent, timeStartup, showcase, drawDistanceScale); });
-    };
+    const auto startGame=gameLauncher(opt,drawDistanceScale,showImmediately);
     auto pending = startGame(region, *view, opt.act == "tickets" || opt.act == "travel");
     Renderer renderer;
     if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale, opt.treeLook)) return false;
@@ -63,7 +59,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     }
     const Camera viewCamera = camera;
     Speaker speaker(opt.shot.empty() && !opt.flyover && !street && opt.frames < 0);
-    double dayClock = double(opt.time);
+    double dayClock = game->initialClock(double(opt.time),opt.overrideTime);
     weather::Current climate;
     Sounds sounds;
     TicketMenu tickets;
@@ -194,6 +190,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             sceneVisible = showImmediately;
             if (destination->region == world.plan().frame().id) { game->missions.quit(); game->arrive(destination->station, camera); }
             else {
+                if (game->save) game->save->flush();
                 auto pending = startGame(town::catalogue(game->seed)[destination->region], *view, true);
                 auto next = finishGame(pending, loading);
                 if (next->mainStation() < 0) { tickets.unavailable(); continue; }
@@ -314,6 +311,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (playing && !menu.open && !game->map.open() && play.atLadder()) ImGui::GetForegroundDrawList()->AddText({24,122},IM_COL32_WHITE,"F   Climb ladder");
         if (playing && !menu.open && !game->map.open()) tickets.draw(play.atTicketMachine(), game->mainStation());
         if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);
+        if (game->save && active) game->save->tick(dt,dayClock);
         auto light = town::regionalLight(world.plan(), camera.precisePosition(), dayClock);
         const bool cabin = playing && play.cameraInCabin();
         climate.update(light, weather::forecast(opt.treeLook.season, opt.weatherMode, game->seed, dayClock), dt, camera.pos.y, playing && (play.insideBuilding() || play.sheltered(camera.pos.y)), cabin, opt.weatherMode);
@@ -339,6 +337,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     auto next = startGame(town::catalogue(menu.seed())[regionId], *view);
                     if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale, opt.treeLook)) return false;
                     game = finishGame(next, loading);
+                    dayClock=game->initialClock(double(opt.time),opt.overrideTime);
                     std::printf("new game, seed %u, region %u\n", unsigned(menu.seed()), regionId);
                     setUp(*view);
                     running = !quitAsked;

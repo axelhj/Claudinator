@@ -223,7 +223,7 @@ public:
     battle::Contact& forces() { return forces_; }
     friend class battle::Contact;
     friend class battle::Field;
-
+    friend class WorldSave;
 private:
     using Cell = PlayCell;
     struct ActiveInterior {
@@ -324,6 +324,7 @@ private:
     sea::Boats boats_{world_, plan_};
     std::optional<float> waterTime_;
     Trains trains_{plan_.railway()};
+    std::uint64_t steps_=0;
     double time_ = 0.0;
     int riding_ = -1;                               
     glm::vec2 rideLook_{0.0f};

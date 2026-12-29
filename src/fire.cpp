@@ -149,6 +149,7 @@ const Structure* Scene::state(grid::CellCoord c,std::uint64_t seed) const {
 }
 
 Cell& Scene::edit(grid::CellCoord c) {
+    changed(c);
     const auto id=grid::key(c);
     if (std::find(dirty_.begin(),dirty_.end(),id)==dirty_.end()) dirty_.push_back(id);
     Cell& cell=changes_[id];

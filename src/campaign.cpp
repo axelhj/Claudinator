@@ -99,7 +99,7 @@ void Campaign::turnover(Play& play) {
     }
     for (std::size_t i=0;i<fields_.size();++i) {
         auto& f=*fields_[i];
-        if (!f.view_.ended()) continue;
+        if (!f.retired_ && !f.view_.ended()) continue;
         if (!f.retired_) changed=true;
         f.retire(play);
         if (next_.valid() || !f.dugouts_.empty()) continue;

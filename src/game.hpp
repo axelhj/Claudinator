@@ -6,6 +6,7 @@
 #include "missions/givers.hpp"
 #include "camera.hpp"
 #include "campaign.hpp"
+#include "save_game.hpp"
 #include "replay_tape.hpp"
 #include "hud.hpp"
 #include "interior_ui.hpp"
@@ -32,7 +33,11 @@ struct Game {
     missions::Director missions;
     missions::Givers givers{people};
     battle::Campaign battle{world.plan()};
+    std::unique_ptr<WorldSave> save;
     MapView map;
+    double initialClock(double requested,bool overrideTime) const {
+        return !overrideTime && save ? save->daylight().value_or(requested) : requested;
+    }
     LiftPanel lift;
     Game(const town::RegionFrame& frame, int threads, std::future<People> characters, bool profile)
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, true, profile), people(characters.get()), play(world.plan(), &people), missions(world.plan(), progressFile()),

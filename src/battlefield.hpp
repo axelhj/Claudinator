@@ -7,6 +7,7 @@
 #include "grid.hpp"
 #include <unordered_set>
 #include "battle_site.hpp"
+#include "campaign_state.hpp"
 #include "military_draw.hpp"
 #include "vehicle_draw.hpp"
 #include "weapons.hpp"
@@ -52,6 +53,9 @@ private:
     std::vector<Fallen> fallen_;
     std::vector<MilitaryDraw> wrecks_;
     std::vector<Key> deferred_;
+    std::vector<Loss> losses_;
+    int resumeTurn_=0;
+    double resumeFraction_=0.;
     std::uint64_t revision_=0;
     std::unordered_set<std::uint64_t> districts_;
     std::unordered_map<Key,Path> paths_;

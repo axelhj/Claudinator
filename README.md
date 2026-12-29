@@ -19,7 +19,8 @@ Orange and blue show the two sides. Dots mark personnel, squares mark ground
 equipment and triangles mark aircraft and drones. Zoom in to separate overlapping
 markers. Panning leaves the 150 km radius centered on you.
 **J** cycles jet airports starting near home. Yellow marks large airports and
-red marks widebody airports with 4,400 m runways. Right-click either triangle to
+red marks widebody airports with 4,400 m runways, a perpendicular 3,200 m strip,
+linked taxiways, grass infields and a second apron. Right-click either triangle to
 arrive at the gate. Look for a go-kart and an electric golf cart in the yellow
 bays beside each red airport gate. Walk up and press **F** to drive either.
 **A** cycles all civilian airports, including blue airstrips.
@@ -61,9 +62,23 @@ Showrooms have an open entrance between two breakable glass displays.
 You can ride through a display or shoot it out. Inside an office lobby,
 press **F** beside your motorcycle to get back on.
 
-Windows shot out from indoors stay broken for the session, even after
-you leave the area and return. While on foot or driving, you can see
-into the exposed rooms of the nearest damaged building within 150 m.
+Approach a window at street level to see the nearest furnished ground floor.
+The range eases from 32 m on foot to 18 m at speed. Windows shot out from
+indoors stay broken after you leave. You can see into the exposed rooms of
+the nearest damaged building within 150 m. Tiny black dots mark fuel pumps
+on both maps. At regional scale you see service stops, designated plots and
+stations already found by the local map scan.
+
+## Saved worlds
+
+Select the same seed to resume its clock, conflicts and destruction. The game
+saves changes in the background every 15 seconds of play and finishes saving
+on region changes and normal exit. Each seed has its own SQLite file under
+`worlds/seed-<number>.sqlite3` in the SDL preferences folder for Claudinator/town.
+The simulation step and time of day are shared across regions. Damage, burning
+objects and battle progress resume when you return to that region. A changed
+layout fingerprint clears that region's history on the next save. Player position
+and passing traffic start fresh. Scripted captures and benchmarks skip saves.
 
 ## Fences
 
@@ -230,8 +245,7 @@ or aim upstairs to ignite more rooms. Burning rooms light up windows,
 then vent smoke and flames after about a minute. A house may lose its
 roof after two hours of simulation time. A direct explosion can leave
 the foundation and rubble. About half the garden sheds store gas bottles
-that can explode after 40–90 seconds of fire. Damage lasts for the current
-game session.
+that can explode after 40–90 seconds of fire.
 
 For repeatable captures use seed 42 with `--view fire-before`, `fire-room`,
 `fire-rooms`, `fire-vent`, `fire-collapse` or `fire-rubble`. Compare `fire-room`
@@ -301,6 +315,11 @@ leaf and needle geometry within 7 m. Flying up to 100 m above ground keeps
 and `--view woods` to compare heights. For pavement across terrain detail
 levels, use `--view runway-approach` or `--view distant-airport`.
 
+For the new airport layouts use `--view hub-crossing` or `--view hub-apron`.
+On seed 42 try `hill-pass` or `upland-pass` for roads cut into the hillsides.
+Use `far-peaks` for the distant ranges. Beyond the home island, broad highlands
+and lowlands vary over distances from 50 to 5,000 km.
+
 Other repeatable viewpoints include `beach-village`,
 `stone-quarter`, `city-pond`, `interchange`, `underpass`, `railbridge`,
 `foundation` and `roof-entry`.
@@ -311,6 +330,7 @@ press **C** to compare matching views, then drag the divider.
 
 ## Tech stack
 - Vulkan, SDL3, GLM, ImGui, doctest, Jolt, MSYS2 Clang and Ninja
+- Install the SQLite 3 development package alongside the other build libraries.
 - Install the LuaJIT 2.1 or Lua 5.1+ development libraries before configuring.
   CMake embeds the Battle modules from the vendored snapshot in the executable.
   To check all vendored sources against the current commit, run

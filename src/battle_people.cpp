@@ -146,6 +146,7 @@ void Field::acceptLosses(Play& play) {
         next.retire(k);
         // A worker can already own the following turn. Never touch that
         // Lua state from this thread until the completed snapshot returns.
+        losses_.push_back({view_.turn()+(sim_ ? 0 : 1),k});
         if (sim_) sim_->remove(k);
         else deferred_.push_back(k);
     }

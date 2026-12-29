@@ -5,7 +5,10 @@
 #include "gen/interior.hpp"
 
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
+
+class WorldSave;
 
 namespace fire {
 
@@ -52,6 +55,9 @@ struct Ember {
 };
 
 class Scene {
+    friend class ::WorldSave;
+    std::unordered_set<std::uint64_t> saveDirty_;
+
 public:
     bool summer=true;
     std::uint64_t revision() const { return revision_; }
@@ -60,6 +66,7 @@ public:
     const Cell* changes(grid::CellCoord c) const;
     void light(const gen::Placement& house,grid::CellCoord c,glm::dvec3 at,bool explosive=false);
     void light(const Tree& tree);
+    void changed(grid::CellCoord c) { saveDirty_.insert(grid::key(c)); }
     void burnFence(grid::CellCoord cell,glm::vec2 midpoint);
     void breakDisplay(grid::CellCoord cell,int pane);
     void excavate(grid::CellCoord cell,const battle::Dugout& d,bool open);

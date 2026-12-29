@@ -1,0 +1,169 @@
+#include "save_data.hpp"
+#include "plan.hpp"
+#include "rng.hpp"
+
+#include <sqlite3.h>
+#include <bit>
+#include <cmath>
+#include <cstdio>
+#include <stdexcept>
+
+namespace saves {
+namespace {
+// Bump for incompatible generator or wire layout changes. The other
+// inputs catch large layout changes even if nobody updates this number.
+constexpr unsigned version=1;
+
+std::uint64_t fingerprint(const town::Plan& p) {
+    auto h=rng::hash(p.frame().worldSeed,version,p.frame().id,p.seed(),
+        p.bounds().halfCells.x,p.bounds().halfCells.y,p.roads().roads.size(),p.plots().size(),
+        p.airfields().size(),p.harbours().size(),p.studios().size(),p.showrooms().size());
+    const auto point=[&](glm::dvec2 at) { h=rng::hash(h,std::llround(at.x),std::llround(at.y)); };
+    for (const auto& a:p.airfields()) {
+        point(a.centre);
+        h=rng::hash(h,std::llround(a.length),std::llround(a.height),int(a.military));
+    }
+    const auto sample=[&](const auto& items,auto inspect) {
+        const auto stride=std::max<std::size_t>(1,items.size()/64);
+        for (std::size_t i=0;i<items.size();i+=stride) inspect(items[i]);
+    };
+    sample(p.plots(),[&](const auto& b){point(b.centre); h=rng::hash(h,b.seed);});
+    sample(p.roads().roads,[&](const auto& r){
+        h=rng::hash(h,r.pts.size());
+        if (!r.pts.empty()) { point(r.pts.front()); point(r.pts.back()); }
+    });
+    for (int i=1;i<32;++i) {
+        const auto q=p.bounds().half()*glm::dvec2(std::cos(i*2.4),std::sin(i*2.4))*(i/32.);
+        h=rng::hash(h,std::llround(p.island().ground(q)));
+    }
+    return h;
+}
+
+using Integer=sqlite3_int64;
+Integer bits(std::uint64_t v) { return std::bit_cast<Integer>(v); }
+Integer checksum(std::span<const std::uint8_t> data) {
+    std::uint64_t h=0;
+    for (auto v:data) h=rng::hash(h,v);
+    return bits(h);
+}
+
+void check(int result) {
+    if (result!=SQLITE_OK) throw std::runtime_error(sqlite3_errstr(result));
+}
+struct Database {
+    sqlite3* db=nullptr;
+    ~Database() { if (db) sqlite3_close(db); }
+    void exec(const char* sql) { check(sqlite3_exec(db,sql,nullptr,nullptr,nullptr)); }
+    void open(const Location& location) {
+        std::filesystem::create_directories(location.file.parent_path());
+        auto path=location.file.u8string();
+        check(sqlite3_open_v2(reinterpret_cast<const char*>(path.c_str()),&db,
+                              SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE,nullptr));
+        sqlite3_busy_timeout(db,3000);
+        exec("CREATE TABLE IF NOT EXISTS clock(seed INTEGER PRIMARY KEY,steps INTEGER,sun REAL,seconds REAL);"
+             "CREATE TABLE IF NOT EXISTS regions(id INTEGER PRIMARY KEY,layout INTEGER,data BLOB,checkval INTEGER);"
+             "CREATE TABLE IF NOT EXISTS cells(region INTEGER,x INTEGER,z INTEGER,data BLOB,checkval INTEGER,"
+             "PRIMARY KEY(region,x,z)) WITHOUT ROWID;");
+    }
+};
+
+struct Query {
+    sqlite3_stmt* q=nullptr;
+    Query(Database& db,const char* sql) { check(sqlite3_prepare_v2(db.db,sql,-1,&q,nullptr)); }
+    ~Query() { sqlite3_finalize(q); }
+    void integer(int col,Integer v) { check(sqlite3_bind_int64(q,col,v)); }
+    void real(int col,double v) { check(sqlite3_bind_double(q,col,v)); }
+    Integer integer(int col) const { return sqlite3_column_int64(q,col); }
+    double real(int col) const { return sqlite3_column_double(q,col); }
+    bool next() {
+        const int rc=sqlite3_step(q);
+        if (rc==SQLITE_ROW) return true;
+        if (rc!=SQLITE_DONE) check(rc);
+        return false;
+    }
+    void finish() { next(); check(sqlite3_reset(q)); }
+    void put(int col,const Bytes& data) {
+        check(sqlite3_bind_blob64(q,col,data.data(),data.size(),SQLITE_TRANSIENT));
+        integer(col+1,checksum(data));
+        finish();
+    }
+    template<class T> bool get(int col,T& value) {
+        auto* ptr=static_cast<const std::uint8_t*>(sqlite3_column_blob(q,col));
+        const int length=sqlite3_column_bytes(q,col);
+        if (!ptr || length<=0 || length>128*1024*1024) return false;
+        const std::span data(ptr,std::size_t(length));
+        return checksum(data)==integer(col+1) && decode(data,value);
+    }
+};
+}
+
+Location location(const std::filesystem::path& directory,const town::Plan& plan) {
+    auto seed=plan.frame().worldSeed;
+    return {directory/("seed-"+std::to_string(seed)+".sqlite3"),seed,fingerprint(plan),plan.frame().id};
+}
+
+Result read(const Location& l,Snapshot& s) try {
+    s={};
+    if (!std::filesystem::exists(l.file)) return Result::Empty;
+    Database db;
+    db.open(l);
+    db.exec("BEGIN");
+    Query time(db,"SELECT steps,sun,seconds FROM clock WHERE seed=?");
+    time.integer(1,bits(l.seed));
+    if (!time.next()) return Result::Empty;
+    s.clock={std::uint64_t(time.integer(0)),time.real(1),time.real(2)};
+    if (!std::isfinite(s.clock.daylight) || !std::isfinite(s.clock.seconds) ||
+        s.clock.seconds<0 || s.clock.daylight<0) return Result::Error;
+    Query region(db,"SELECT layout,data,checkval FROM regions WHERE id=?");
+    region.integer(1,l.region);
+    if (!region.next() || region.integer(0)!=bits(l.fingerprint)) return Result::GlobalClock;
+    if (!region.get(1,s.region)) return Result::Error;
+    Query cells(db,"SELECT x,z,data,checkval FROM cells WHERE region=?");
+    cells.integer(1,l.region);
+    while (cells.next()) {
+        auto& cell=s.cells.emplace_back();
+        if (!cells.get(2,cell) || cell.damage.coord.x!=cells.integer(0) ||
+            cell.damage.coord.z!=cells.integer(1)) return Result::Error;
+    }
+    return Result::Loaded;
+} catch (const std::exception& e) {
+    std::fprintf(stderr,"World save read failed: %s\n",e.what());
+    return Result::Error;
+}
+
+bool write(const Location& l,const Snapshot& s,bool replace) try {
+    Database db;
+    db.open(l);
+    db.exec("BEGIN IMMEDIATE");
+    // All changed cells and the turn boundary commit together. Closing
+    // this connection before COMMIT automatically rolls a failed batch back.
+    if (replace) {
+        Query remove(db,"DELETE FROM cells WHERE region=?");
+        remove.integer(1,l.region);
+        remove.finish();
+    }
+    Query time(db,"INSERT OR REPLACE INTO clock VALUES(?,?,?,?)");
+    time.integer(1,bits(l.seed));
+    time.integer(2,bits(s.clock.steps));
+    time.real(3,s.clock.daylight);
+    time.real(4,s.clock.seconds);
+    time.finish();
+    Query region(db,"INSERT OR REPLACE INTO regions VALUES(?,?,?,?)");
+    region.integer(1,l.region);
+    region.integer(2,bits(l.fingerprint));
+    region.put(3,encode(s.region));
+    Query cells(db,"INSERT OR REPLACE INTO cells VALUES(?,?,?,?,?)");
+    cells.integer(1,l.region);
+    for (const auto& c:s.cells) {
+        cells.integer(2,c.damage.coord.x);
+        cells.integer(3,c.damage.coord.z);
+        cells.put(4,encode(c));
+    }
+    db.exec("COMMIT");
+    return true;
+} catch (const std::exception& e) {
+    std::fprintf(stderr,"World save write failed: %s\n",e.what());
+    return false;
+}
+
+}

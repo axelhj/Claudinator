@@ -1,6 +1,7 @@
 #pragma once
 
 #include "battlefield.hpp"
+#include "campaign_state.hpp"
 #include "workers.hpp"
 
 namespace battle {
@@ -24,6 +25,8 @@ public:
     void drawPlanes(std::vector<AircraftDraw>& out) const;
     void stage(Play& play,double seconds,bool all=false);
     void inspection(bool troops);
+    CampaignState checkpoint() const;
+    bool restore(const town::Plan& plan,CampaignState state);
 private:
     std::vector<Site> sites_;
     std::vector<std::unique_ptr<Field>> fields_;

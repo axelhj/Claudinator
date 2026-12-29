@@ -1,0 +1,71 @@
+#pragma once
+
+#include "campaign_state.hpp"
+#include "fire.hpp"
+#include <filesystem>
+#include <span>
+
+namespace saves {
+
+struct Clock {
+    std::uint64_t steps{};
+    double daylight{}, seconds{};
+};
+
+struct Windows {
+    std::uint64_t seed{};
+    std::vector<gen::BrokenPane> panes;
+};
+
+struct Panel {
+    std::uint32_t index{};
+    glm::vec3 rest{}, linear{}, angular{};
+    glm::dvec3 at{};
+    glm::vec4 rotation{};
+    bool active{};
+};
+
+struct BurningPanel {
+    grid::CellCoord cell{};
+    std::uint32_t index{};
+    glm::vec2 local{};
+    glm::dvec3 at{};
+    float age{}, duration{};
+};
+
+struct Cell {
+    fire::Cell damage;
+    std::vector<Windows> glass;
+    std::vector<Panel> panels;
+};
+
+struct Region {
+    double fireTime{};
+    std::vector<fire::Building> fires;
+    std::vector<fire::Ember> embers;
+    std::vector<BurningPanel> burning;
+    battle::CampaignState battles;
+};
+
+struct Snapshot {
+    Clock clock;
+    Region region;
+    std::vector<Cell> cells;
+};
+
+struct Location {
+    std::filesystem::path file;
+    std::uint64_t seed{}, fingerprint{};
+    unsigned region{};
+};
+Location location(const std::filesystem::path& directory,const town::Plan& plan);
+using Bytes=std::vector<std::uint8_t>;
+Bytes encode(const Cell& cell);
+Bytes encode(const Region& state);
+bool decode(std::span<const std::uint8_t> data,Cell& cell);
+bool decode(std::span<const std::uint8_t> data,Region& state);
+enum class Result { Empty, GlobalClock, Loaded, Error };
+Result read(const Location& location,Snapshot& state);
+bool write(const Location& location,const Snapshot& state,bool replace);
+
+}

@@ -83,10 +83,20 @@ struct Field::Completed {
 
 void Field::submit() {
     auto task=std::make_shared<std::packaged_task<std::shared_ptr<Completed>()>>(
-        [sim=std::move(sim_),site=*site_,&plan=plan_]() mutable {
+        [sim=std::move(sim_),site=*site_,&plan=plan_,turn=resumeTurn_,
+         losses=resumeTurn_ ? losses_ : std::vector<Loss>{}]() mutable {
             auto result=std::make_shared<Completed>();
             if (!sim) {
-                sim=std::make_unique<Host>(site.opening.seed,site.opening.warmup);
+                // Skip completed turns in Lua. Only external casualties
+                // require us to pause at a specific earlier turn.
+                const int start=losses.empty() ? turn : std::min(turn,losses.front().turn);
+                sim=std::make_unique<Host>(site.opening.seed,std::max(start-1,site.opening.warmup));
+                for (const auto& loss:losses) {
+                    if (loss.turn>turn) break;
+                    while (sim->turn()<loss.turn && !sim->ended()) sim->advance(sim->untilImpact());
+                    sim->remove(loss.key);
+                }
+                while (sim->turn()<turn && !sim->ended()) sim->advance(sim->untilImpact());
                 result->walls=streets(plan,site);
             } else {
                 sim->advance(sim->untilImpact());
@@ -149,6 +159,11 @@ bool Field::initialize() {
     walls_=std::move(work->walls);
     sim_=std::move(work->sim);
     view_=*sim_;
+    if (resumeTurn_) {
+        view_.interpolate(view_.untilImpact()*resumeFraction_);
+        for (auto k:deferred_) view_.retire(k);
+        resumeTurn_=0;
+    }
     return true;
 }
 

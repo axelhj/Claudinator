@@ -101,6 +101,7 @@ void Fences::remove(grid::CellCoord cell) {
         byBody_.erase(p.body.GetIndexAndSequenceNumber());
         ids.push_back(p.body);
     }
+    if (fallen_.contains(it->first)) unloadedDamage_.push_back(it->first);
     world_.remove(ids);
     cells_.erase(it);
 }

@@ -142,6 +142,7 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
         interior_->plan.breakWindow(glm::dvec3(point))) {
         const auto& p = interior_->plan;
         shotPanes_[grid::key(interior_->cell)][p.seed].push_back(p.broken.back());
+        fires_.changed(interior_->cell);
         particles_.shatter(glm::dvec3(point),dir);
         rebuildInterior(interior_->floor);
         return;

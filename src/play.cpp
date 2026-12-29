@@ -221,6 +221,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             boats_.step(drive_, water);
             if (!car && !plane && !boat && riding_ < 0 && !doll_) stepPlayer(in);
             world_.step();
+            ++steps_;
             forces_.runOver(car ? car->id() : JPH::BodyID());
             cars_.afterStep();
             traffic_.afterStep();

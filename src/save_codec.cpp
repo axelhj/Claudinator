@@ -1,0 +1,114 @@
+#include "save_data.hpp"
+
+#include <bit>
+#include <cmath>
+#include <type_traits>
+
+namespace saves {
+namespace {
+
+// Stable little-endian fields. Never serialize padding, pointers, Jolt
+// handles or an implementation's vector layout.
+template<bool reading>
+struct Archive {
+    Bytes out;
+    std::span<const std::uint8_t> in;
+    bool ok=true;
+
+    template<class... Ts> void operator()(Ts&... values) { (field(values),...); }
+
+    template<class V> void field(V& v) {
+        if (!ok) return;
+        using T=std::remove_cv_t<V>;
+        if constexpr (std::is_same_v<T,bool> || std::is_enum_v<T>) {
+            auto value=static_cast<std::uint8_t>(v);
+            field(value);
+            if constexpr (reading) {
+                if (value>(std::is_same_v<T,bool> ? 1 : int(fire::Stage::Rubble))) ok=false;
+                else v=static_cast<T>(value);
+            }
+        } else if constexpr (std::is_arithmetic_v<T>) {
+            static_assert(sizeof(T)==1 || sizeof(T)==4 || sizeof(T)==8);
+            std::array<std::uint8_t,sizeof(T)> bytes{};
+            if constexpr (reading) {
+                if (in.size()<bytes.size()) { ok=false; return; }
+                std::copy_n(in.begin(),bytes.size(),bytes.begin());
+                in=in.subspan(bytes.size());
+                if constexpr (std::endian::native==std::endian::big) std::reverse(bytes.begin(),bytes.end());
+                v=std::bit_cast<T>(bytes);
+                if constexpr (std::is_floating_point_v<T>) ok=std::isfinite(v);
+            } else {
+                bytes=std::bit_cast<decltype(bytes)>(v);
+                if constexpr (std::endian::native==std::endian::big) std::reverse(bytes.begin(),bytes.end());
+                out.insert(out.end(),bytes.begin(),bytes.end());
+            }
+        } else if constexpr (requires { typename T::allocator_type; }) {
+            std::uint32_t count=std::uint32_t(v.size());
+            field(count);
+            if constexpr (reading) {
+                if (!ok || count>in.size() || count>1000000) { ok=false; return; }
+                v.clear();
+                for (std::uint32_t i=0;i<count && ok;++i) field(v.emplace_back());
+            } else for (auto& item:v) field(item);
+        } else if constexpr (requires { v.x; v.y; }) {
+            (*this)(v.x,v.y);
+            if constexpr (requires { v.z; }) field(v.z);
+            if constexpr (requires { v.w; }) field(v.w);
+        } else if constexpr (std::is_same_v<T,grid::CellCoord>) (*this)(v.x,v.z);
+        else if constexpr (std::is_same_v<T,Cell>) (*this)(v.damage,v.glass,v.panels);
+        else if constexpr (std::is_same_v<T,Windows>) (*this)(v.seed,v.panes);
+        else if constexpr (std::is_same_v<T,gen::BrokenPane>) (*this)(v.floor,v.face,v.opening.min,v.opening.max);
+        else if constexpr (std::is_same_v<T,Panel>) (*this)(v.index,v.rest,v.linear,v.angular,v.at,v.rotation,v.active);
+        else if constexpr (std::is_same_v<T,BurningPanel>) (*this)(v.cell,v.index,v.local,v.at,v.age,v.duration);
+        else if constexpr (std::is_same_v<T,fire::Cell>)
+            (*this)(v.coord,v.buildings,v.showroomGlass,v.trees,v.uprooted,v.marks,v.burntFences,v.excavations);
+        else if constexpr (std::is_base_of_v<fire::BurnArea,T>) {
+            (*this)(v.stage,v.hit,v.bottom,v.top,v.radius);
+            if constexpr (std::is_same_v<T,fire::Structure>) (*this)(v.seed,v.floors,v.house,v.broken,v.extra);
+        } else if constexpr (std::is_same_v<T,fire::Trunk>) (*this)(v.base,v.radius,v.height,v.crown,v.top);
+        else if constexpr (std::is_same_v<T,fire::Scorch>) (*this)(v.centre,v.slope,v.radius,v.ownsDecal,v.dropped);
+        else if constexpr (std::is_same_v<T,battle::Dugout>)
+            (*this)(v.key,v.centre,v.front,v.seats,v.shelter,v.wall,v.bags,v.plate);
+        else if constexpr (std::is_same_v<T,Region>) (*this)(v.fireTime,v.fires,v.embers,v.burning,v.battles);
+        else if constexpr (std::is_same_v<T,fire::Building>) {
+            auto slot=std::uint32_t(v.slot);
+            (*this)(v.cell,v.origin,v.front,v.view,v.vents,v.levels,slot,v.start,v.extent,v.nextFloor,
+                    v.catches,v.falls,v.bottleDelay,v.bottle);
+            if constexpr (reading) v.slot=slot;
+        } else if constexpr (std::is_same_v<T,fire::Pane>) (*this)(v.centre,v.normal,v.distance);
+        else if constexpr (std::is_same_v<T,fire::Building::Level>) (*this)(v.bounds.min,v.bounds.max,v.base,v.top);
+        else if constexpr (std::is_same_v<T,fire::Ember>) (*this)(v.tree.cell,v.tree.trunk,v.start,v.next);
+        else if constexpr (std::is_same_v<T,battle::CampaignState>) (*this)(v.nextSeed,v.fronts);
+        else if constexpr (std::is_same_v<T,battle::FrontState>)
+            (*this)(v.site,v.turn,v.fraction,v.clock,v.delay,v.remaining,v.retired,v.losses,v.dugouts,v.surveyed);
+        else if constexpr (std::is_same_v<T,battle::Loss>) (*this)(v.turn,v.key);
+        else if constexpr (std::is_same_v<T,battle::Site>) {
+            auto& o=v.opening;
+            (*this)(o.seed,o.warmup,o.contact,o.origin,v.centre,v.approach,v.relief,v.buildings);
+            for (int i=0;i<2;++i) (*this)(v.fields[i],v.aprons[i],v.staff[i]);
+        } else static_assert(sizeof(T)==0,"Missing world save field");
+    }
+};
+
+template<class T> Bytes pack(const T& value) {
+    Archive<false> a{};
+    a(value);
+    return std::move(a.out);
+}
+
+template<class T> bool unpack(std::span<const std::uint8_t> data,T& value) {
+    Archive<true> a{{},data};
+    T loaded{};
+    a(loaded);
+    if (!a.ok || !a.in.empty()) return false;
+    value=std::move(loaded);
+    return true;
+}
+}
+
+Bytes encode(const Cell& v) { return pack(v); }
+Bytes encode(const Region& v) { return pack(v); }
+bool decode(std::span<const std::uint8_t> data,Cell& v) { return unpack(data,v); }
+bool decode(std::span<const std::uint8_t> data,Region& v) { return unpack(data,v); }
+
+}

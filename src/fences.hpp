@@ -20,9 +20,12 @@
 namespace fire { class Scene; }
 namespace fx { struct Source; }
 
+class WorldSave;
 namespace phys {
 
 class Fences {
+    friend class ::WorldSave;
+    std::vector<std::uint64_t> unloadedDamage_;
 public:
     static constexpr float kMass = 20.0f;           
     static constexpr float kDrawRange = 150.0f;                                                   

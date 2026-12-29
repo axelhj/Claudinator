@@ -1,0 +1,64 @@
+#pragma once
+
+#include "game_session.hpp"
+
+#include <thread>
+
+// Captures and benchmarks are reproducible and never touch a player's world.
+inline std::filesystem::path worldDirectory(const Options& opt) {
+    if (!opt.shot.empty() || opt.frames>=0 || opt.flyover || opt.roadDemo || opt.lineup ||
+        opt.streetBenchmark || !opt.act.empty() || opt.showcase!=town::Showcase::None) return {};
+    auto* directory=SDL_GetPrefPath("Claudinator","town");
+    if (!directory) {
+        std::fprintf(stderr,"World saves unavailable: %s\n",SDL_GetError());
+        return {};
+    }
+    auto path=std::filesystem::path(reinterpret_cast<const char8_t*>(directory))/"worlds";
+    SDL_free(directory);
+    return path;
+}
+
+inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup, town::Showcase showcase, float drawDistanceScale, const std::filesystem::path& directory) {
+    const auto started = std::chrono::steady_clock::now();
+    const auto buildPeople = [seed = std::uint32_t(frame.worldSeed)] { return People(seed); };
+    auto game = showcase == town::Showcase::None ? std::make_unique<Game>(frame, threads,
+        std::async(std::launch::async, buildPeople), timeStartup) : std::make_unique<Game>(frame, threads, showcase);
+    if (!directory.empty()) {
+        game->save=std::make_unique<WorldSave>(directory,game->world.plan(),game->play,game->battle);
+        game->world.applyDamage(game->play.fires().takeUpdates());
+    }
+    if (timeStartup) std::printf("world and gameplay data ready in %.2f s\n",
+                                std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+    glm::dvec2 at;
+    double height = 0.0;
+    if (flyover) {
+        const glm::vec3 p = flyoverPath(game->world.plan(), view.name, descent).from;
+        at = {p.x, p.z};
+        height = p.y - std::max(0.0, game->world.island().ground(at));
+    } else if (station && game->mainStation() >= 0) {
+        const auto& rail = game->world.plan().railway();
+        const auto& stop = rail.stations[std::size_t(game->mainStation())];
+        const auto p = rail.platform(stop, stop.side).arrival;
+        at = {p.x, p.z};
+    } else {
+        const glm::vec3 p = regionalView(*game, view).pos;
+        at = {p.x, p.z};
+        height = warm ? 0.0 : p.y;
+    }
+    game->world.update(at, 0, warm, height, {}, drawDistanceScale);
+    return game;
+}
+inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pending, const std::function<void()>& loading) {
+    while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
+    return pending.get();
+}
+
+inline auto gameLauncher(const Options& opt,float scale,bool immediate) {
+    const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
+    return [threads,scale,immediate,showcase=opt.showcase,fly=opt.flyover,descent=opt.descent,directory=worldDirectory(opt)]
+        (town::RegionFrame frame,const views::View& pose,bool station=false) {
+        return std::async(std::launch::async,[=] {
+            return warmGame(frame,threads,pose,station,!immediate,fly,descent,!immediate,showcase,scale,directory);
+        });
+    };
+}
