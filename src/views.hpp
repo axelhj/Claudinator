@@ -145,7 +145,7 @@ constexpr View kViews[] = {
     {"scrub", {-39214.f,2.1f,-4204.f}, {-39195.f,.9f,-4190.f}, 52.f},
     {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},                                         
     {"inland", {-3200.0f, 500.0f, 2600.0f}, {-14000.0f, 200.0f, 9000.0f}},                                           
-    {"ridge-country", {}, {}, 62.0f}, {"country-lane", {}, {}, 64.0f}, {"forest-flight", {}, {}, 22.f}, {"county-village", {}, {}, 60.f},
+    {"ridge-country", {}, {}, 62.0f}, {"country-lane", {}, {}, 64.0f}, {"county-drive", {}, {}, 60.f}, {"forest-flight", {}, {}, 22.f}, {"county-village", {}, {}, 60.f},
     {"intercity-road", {}, {}, 63.f}, {"intercity-air", {}, {}, 50.f},
     {"mountain-valley", {}, {}, 54.0f}, {"mountain-face", {}, {}, 65.0f}, {"mountain-approach", {}, {}, 54.0f},
     {"river-bank", {}, {}, 61.f}, {"river-source", {}, {}, 61.0f}, {"river-lowland", {}, {}, 61.0f},

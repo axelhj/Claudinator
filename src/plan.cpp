@@ -159,17 +159,13 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         roadAccess_.resize(roads_.roads.size());
         for (std::size_t i = 0; i < roadAccess_.size(); ++i) roadAccess_[i] = access.contains(network.root(i));
     }
-    auto tracks = std::async(std::launch::async, [this] { return buildTracks(island_, hoods_, roads_); });
+    auto tracks = std::async(std::launch::async, [this] { return buildTracks(*this); });
     for (int i = firstOuterHood; i < int(hoods_.size()); ++i) {
         if (!hoods_[i].village) continue;
         const auto tile = layoutAt(hoods_[i].centre);
         villageIndex_.emplace(grid::pack(tile.x, tile.y), i);
     }
     tracks_ = tracks.get();
-    std::erase_if(tracks_, [&](const Track& t) { return std::any_of(t.pts.begin(), t.pts.end(), [&](glm::dvec2 p) {
-            return onAirfield(p, 40.0) || onHarbour(p, 30.0) || nearRail(p, 25.0);
-        });
-    });
     for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));
     terrain::ReliefMask relief;
     const auto protect = [&](glm::dvec2 p, double radius) { relief.protect(p - radius, p + radius); };

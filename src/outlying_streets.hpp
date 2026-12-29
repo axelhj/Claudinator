@@ -9,6 +9,30 @@ namespace town {
 
 
 
+inline void farmApproach(RoadNet& net,const Plan& plan,glm::ivec2 cell,const Farm& farm,
+                         glm::dvec2 gate,glm::dvec2 a,glm::dvec2 b,bool dirt) {
+    for (double bend:{9.,-9.,0.}) {
+        std::vector<glm::dvec2> lane{a};
+        auto previous=gate;
+        double last=plan.island().ground(gate);
+        for (int j=0;j<=12;++j) {
+            const double t=double(j)/12.;
+            const double bow=std::sin(3.14159265359*t);
+            const auto p=j==12 ? b : glm::mix(a,b,t)+farm.u*(bend*bow*bow);
+            const double height=plan.island().ground(p);
+            if (layoutAt(p)!=cell || std::abs(height-last)>.11*glm::distance(p,previous) ||
+                plan.waterReserved(p,12.) || crossesInterchange(plan.roads(),previous,p)) break;
+            if (j) lane.push_back(p);
+            previous=p;
+            last=height;
+        }
+        if (lane.back()!=b) continue;
+        net.roads.push_back({RoadKind::Collector,dirt ? 4.2 : 4.8,0.,-1,false,std::move(lane),0,0});
+        net.roads.back().dirt=dirt;
+        break;
+    }
+}
+
 inline bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 cell, std::size_t first, bool farm = false) {
     if (first == net.roads.size()) return false;
     const auto lo = glm::dvec2(cell) * kLayoutSize, hi = lo + kLayoutSize;
@@ -40,13 +64,12 @@ inline bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 ce
         }
         if (crossesInterchange(roads,link.local,link.network)) continue;
         const auto& land = plan.island();
-        const int steps = std::max(2, int(std::ceil(link.distance / 28.0)));
+        const int steps = std::max(2, int(std::ceil(link.distance / 19.0)));
         std::vector<glm::dvec2> path{link.local};
-        // Give a long farm approach a gentle bend, keeping the exact gate
-        // and road contact. Retain the straight route around obstacles.
+        // Try either side of the direct alignment before changing the exit.
         const auto axis=(link.network-link.local)/link.distance;
-        const auto side=glm::dvec2(-axis.y,axis.x)*std::min(44.,link.distance*.058);
-        for (int bend=farm && steps>=5 ? 2 : 0;bend>=0;--bend) {
+        const auto side=glm::dvec2(-axis.y,axis.x)*std::min(58.,link.distance*.078);
+        for (int bend=steps>=4 ? 2 : 0;bend>=0;--bend) {
             path.resize(1);
             double last=land.ground(link.local);
             for (int j=1;j<=steps;++j) {
@@ -66,7 +89,7 @@ inline bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 ce
         }
         if (path.size()!=std::size_t(steps+1)) continue;
         const bool dirt=farm && net.roads[link.road].dirt;
-        net.roads.push_back({farm ? RoadKind::Collector : RoadKind::Arterial, farm ? 4.2 : kCountryWidth,
+        net.roads.push_back({farm ? RoadKind::Collector : RoadKind::Arterial, farm ? net.roads[link.road].width : kCountryWidth,
                              0.0, -1, false, std::move(path)});
         net.roads.back().dirt=dirt;
         retainConnectedRoads(net, first, net.roads.size() - 1);

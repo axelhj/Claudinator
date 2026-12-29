@@ -12,10 +12,46 @@
 #include <cmath>
 
 namespace {
+TEST_CASE("long farm approaches turn across the fields and avoid steep climbs") {
+    const auto& plan=plan42();
+    int longLane=0,bent=0,steep=0;
+    for (const auto& track:plan.tracks()) {
+        const auto a=track.pts.front(),b=track.pts.back();
+        if (glm::distance(a,b)<250. || town::dirtTrack(plan,track)) continue;
+        ++longLane;
+        bent+=std::any_of(track.pts.begin(),track.pts.end(),[&](auto p){
+            return town::segmentDistance(p,a,b)>5.;
+        });
+        if (longLane%10) continue;
+        double height=plan.island().ground(a);
+        for (std::size_t i=1;i<track.pts.size();++i) {
+            const auto from=track.pts[i-1],to=track.pts[i];
+            const double len=glm::distance(from,to);
+            const int n=int(std::ceil(len/10.));
+            for (int j=1;j<=n;++j) {
+                const auto p=glm::mix(from,to,double(j)/n);
+                const double next=plan.island().ground(p);
+                // The raised approach replaces the last stretch at the main road.
+                if (glm::distance(p,b)>65. && std::abs(next-height)>.156*len/n+.001) {
+                    ++steep;
+                    MESSAGE("steep ",p.x," ",p.y," grade ",std::abs(next-height)*n/len," from ",glm::distance(p,a),
+                            " cut ",plan.island().groundBeforeRoadCuts(p)-next);
+                }
+                height=next;
+            }
+        }
+    }
+    MESSAGE(bent," of ",longLane," long paved farm accesses bend, ",steep," steep samples");
+    CHECK(bent>.85*longLane);
+    CHECK(steep==0);
+    CHECK(town::kTrackHalf>=1.9);
+}
 
 TEST_CASE("rural paving retains winding narrow roads and half of very remote access spurs stay dirt") {
     const auto& plan=plan42();
     const auto& land=plan.island();
+    int touring=0, windingPairs=0;
+    double narrowest=10.,widest=0.;
     int through=0,unpaved=0,narrow=0,winding=0,remote=0,remoteDirt=0,local=0,localDirt=0;
     for (const auto centre:{land.mainCentre()-land.beachDir()*215000.,
                             land.mainCentre()+land.beachDir()*550000.,
@@ -34,6 +70,18 @@ TEST_CASE("rural paving retains winding narrow roads and half of very remote acc
                 CHECK(r.width>3.);
                 continue;
             }
+            if (!r.dirt && r.width>=5.55 && r.width<=6.65 && glm::distance(a,b)>1100.) {
+                ++touring;
+                narrowest=std::min(narrowest,r.width);
+                widest=std::max(widest,r.width);
+                int signs=0;
+                for (std::size_t i=2;i<r.pts.size();++i) {
+                    const auto in=glm::normalize(r.pts[i-1]-r.pts[i-2]),out=glm::normalize(r.pts[i]-r.pts[i-1]);
+                    const double turn=in.x*out.y-in.y*out.x;
+                    if (std::abs(turn)>.035) signs|=turn>0. ? 1 : 2;
+                }
+                windingPairs+=signs==3;
+            }
             ++through;
             unpaved+=r.dirt;
             if (r.dirt || r.width>=6.) continue;
@@ -45,6 +93,10 @@ TEST_CASE("rural paving retains winding narrow roads and half of very remote acc
     }
     MESSAGE(unpaved," dirt of ",through," through roads, ",winding," winding of ",narrow,
             " narrow paved roads, ",remoteDirt," dirt of ",remote," remote spurs, ",localDirt," of ",local," local");
+    MESSAGE(windingPairs," of ",touring," cross-country drives link opposite bends, widths ",narrowest," to ",widest);
+    CHECK(widest-narrowest>.9);
+    CHECK(windingPairs>touring*.7);
+    CHECK(touring>100);
     CHECK(through>100);
     CHECK(unpaved>5);
     CHECK(unpaved*5<through);

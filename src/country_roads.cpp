@@ -78,12 +78,12 @@ struct Corridor {
             const auto a = points[i - 1], b = points[i];
             const double length = glm::distance(a, b);
             if (length < 0.5) return false;
-            const int count = int(std::ceil(length / 24.0));
+            const int count = int(std::ceil(length / 13.0));
             for (int j = 1; j <= count; ++j) {
                 const auto p = glm::mix(a, b, double(j) / count);
                 if (blocked(p)) return false;
                 const double height = plan.island().ground(p);
-                if (height < 1.0 || std::abs(height - previous) > 0.165 * length / count) return false;
+                if (height < 1.0 || std::abs(height - previous) > 0.14 * length / count) return false;
                 previous = height;
             }
         }
@@ -94,22 +94,40 @@ struct Corridor {
         const double length = glm::distance(a, b);
         const auto dir = (b - a) / length;
         const Point side(-dir.y, dir.x);
-        const double sway = rng.uniform(-0.15f, 0.15f) * length;
-        const double phase = rng.uniform(-3.14f, 3.14f);
-        const int steps = std::max(6, int(std::ceil(length / 85.0)));
-        std::vector<Point> road{a};
-        for (int i = 1; i < steps; ++i) {
-            const double t = double(i) / steps;
-            const double bend = sway + std::min(57.0, length * 0.04) * std::sin(10.0 * t + phase);
-            road.push_back(glm::mix(a, b, t) + side * (std::sin(std::numbers::pi * t) * bend));
+        // Mix broad valley sweeps with shorter linked turns. Fade the
+        // offset at both junctions so nearby exits do not fold together.
+        const double sway = rng.uniform(-.10f,.10f)*length;
+        const double phase = rng.uniform(-3.14f,3.14f);
+        const double wave=std::min(length,560.+160.*std::cos(phase));
+        const int steps=std::max(9,int(std::ceil(length/23.)));
+        std::vector<Point> road;
+        for (const double sideScale : {1.,-.82,.48}) {
+            road={a};
+            for (int i=1;i<steps;++i) {
+                const double t=double(i)/steps;
+                const double envelope=std::sin(std::numbers::pi*t);
+                const double at=t*length;
+                const double fade=glm::smoothstep(0.,wave*.43,std::min(at,length-at));
+                const double angle=2.*std::numbers::pi*at/wave+phase+.6*std::sin(at/246.);
+                const double bend=sway*envelope*envelope+wave*.059*fade*std::sin(angle);
+                road.push_back(glm::mix(a,b,t)+side*(sideScale*bend));
+            }
+            road.push_back(b);
+            if (clear(road)) return road;
+        }
+        // Where relief rules out the tighter bends, try a wider traverse
+        // before asking the terrain router for a path around the hill.
+        road={a};
+        const int n=std::max(6,int(std::ceil(length/42.)));
+        for (int i=1;i<n;++i) {
+            const double t=double(i)/n;
+            const double sweep=sway*1.5+std::min(57.,length*.04)*std::sin(10.*t+phase);
+            road.push_back(glm::mix(a,b,t)+side*(std::sin(std::numbers::pi*t)*sweep));
         }
         road.push_back(b);
         if (clear(road)) return road;
-
-
-
         const auto cost = [&](Point p) { return blocked(p) ? 10000.0 : 0.0; };
-        road = routeOverLand(plan.island(), a, b, cost, 0.14, {39.0, 235.0}, pass ? 900.0 : 480.0);
+        road = routeOverLand(plan.island(), a, b, cost, 0.115, {34., 235., 68.}, pass ? 900.0 : 480.0);
         if (clear(road)) return road;
         return {};
     }
@@ -223,19 +241,23 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
         // every existing path and the same slope and crossing limits.
         const bool remote=!a.settled && !b.settled && !a.existing && !b.existing;
         const double chance=remote ? (diagonal ? .89 : .95) : (diagonal ? .83 : .76);
-        if (rng.uniform() > activity * weight * chance) continue;
+        // Give adjoining districts a second way round more often. Each
+        // extra route must still reach a surveyed junction at both ends.
+        const double roll=rng.uniform();
+        const bool extra=roll>activity*weight*chance;
+        if (extra && roll>activity*weight*(chance+(diagonal ? .14 : .21))) continue;
         const auto other = Point(cell + delta) * kLayoutSize;
         const Corridor corridor(plan, glm::min(lo, other), glm::max(lo, other) + kLayoutSize);
         const bool pass = a.mountain || b.mountain;
         auto path = corridor.connect(a.at, b.at, rng, pass);
         if (path.empty()) continue;
-        // Preserve the winding alignment and width of the older lanes.
-        // Paving a road should not move its house lots or change its links.
         const bool settled=a.settled || b.settled;
         const float pick=rng.uniform();
         const bool narrow=pick<(settled ? .29f : pass ? .56f : .44f);
-        routes.push_back({RoadKind::Collector, narrow ? 5.6 : 7.2, 0.0, -1, false, std::move(path), diagonal ? 4 : delta.x, -1});
-        routes.back().dirt=pick<(settled ? .055f : pass ? .135f : .10f);
+        const bool dirt=pick<(settled ? .055f : pass ? .135f : .10f);
+        const double width=dirt ? 5.6 : extra || narrow || pick<.81f ? rng.uniform(5.55f,6.65f) : 7.2;
+        routes.push_back({RoadKind::Collector, width, 0.0, -1, false, std::move(path), diagonal ? 4 : delta.x, -1});
+        routes.back().dirt=dirt;
     }
     if (routes.empty() && !a.existing) return;
     Rng rng(rng::hash(plan.seed(), 0xC014, cell.x, cell.y));
@@ -262,8 +284,9 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
     if (end == start) return;
     auto spur = corridor.connect(start, end, rng, false);
     if (spur.empty()) return;
-    routes.push_back({RoadKind::Collector, 3.9, 0.0, -1, true, std::move(spur), 2, -1});
-    routes.back().dirt = dirtAccess(plan,end,rng::hash(plan.seed(),0xC01A,cell.x,cell.y));
+    const bool dirt=dirtAccess(plan,end,rng::hash(plan.seed(),0xC01A,cell.x,cell.y));
+    routes.push_back({RoadKind::Collector, dirt ? 3.9 : 4.8, 0.0, -1, true, std::move(spur), 2, -1});
+    routes.back().dirt=dirt;
 }
 
 void CountryRoads::settle(const Plan& plan, glm::ivec2 cell, Survey& tile) const {

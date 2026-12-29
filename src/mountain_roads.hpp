@@ -100,8 +100,17 @@ inline bool usable(const Plan& plan, const std::vector<Point>& line) {
         if (near(field.centre,2600.) || field.covers(mid,reach*.7)) return false;
     for (const auto& port : plan.harbours())
         if (port.covers(mid,reach*.7+120.)) return false;
-    for (const auto& farm : plan.tracks())
+    for (const auto& farm : plan.tracks()) {
         if (near(farm.pts.front(),96.)) return false;
+        // A later hillside cutting must not gouge a steep trench across
+        // a surveyed farm lane. Check between the parcel corners too.
+        if (glm::distance(mid,glm::clamp(mid,farm.lo,farm.hi))>reach*.7+25.) continue;
+        for (std::size_t k=1;k<farm.pts.size();++k) {
+            const auto a=farm.pts[k-1], b=farm.pts[k];
+            const int n=std::max(1,int(std::ceil(glm::distance(a,b)/15.)));
+            for (int j=1;j<=n;++j) if (near(glm::mix(a,b,double(j)/n),25.)) return false;
+        }
+    }
     for (std::size_t i=1;i<line.size();++i) {
         const auto a=line[i-1], b=line[i];
         const double length=glm::distance(a,b);

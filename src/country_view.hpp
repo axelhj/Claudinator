@@ -54,12 +54,41 @@ inline View railBridgeView(View v, const town::Plan& plan) {
 }
 
 inline bool siteCamera(std::string_view name) {
-    return name=="beach-village" || name=="roof-entry" || name=="foundation" || name=="railbridge" ||
+    return name=="county-drive" || name=="beach-village" || name=="roof-entry" || name=="foundation" || name=="railbridge" ||
            name=="stone-quarter" || name=="city-pond" || name=="archipelago" || name.starts_with("island-");
 }
 
 inline View siteView(View v, const town::Plan& plan) {
     const std::string_view name(v.name);
+    if (name=="county-drive") {
+        const auto centre=plan.island().mainCentre()-plan.island().beachDir()*215000.;
+        const auto roads=plan.countryRoads(centre-6500.,centre+6500.);
+        double best=-1.;
+        for (const auto& ref:roads.roads) {
+            const auto& road=*ref.road;
+            if (road.deadEnd || road.dirt || road.width<5.55 || road.width>6.65 || road.pts.size()<60) continue;
+            const auto& path=road.pts;
+            for (std::size_t k=8;k+28<path.size();k+=7) {
+                const auto a=path[k],b=path[k+26],p=path[k+12];
+                const auto d=b-a;
+                if (glm::length(d)<440.) continue;
+                double left=0.,right=0.;
+                const auto n=glm::normalize(glm::dvec2(-d.y,d.x));
+                for (std::size_t j=k;j<=k+26;++j) {
+                    const double offset=glm::dot(path[j]-a,n);
+                    left=std::min(left,offset);
+                    right=std::max(right,offset);
+                }
+                const double score=std::min(-left,right)+.2*(right-left);
+                if (score<=best) continue;
+                const auto eye=p+n*255.-glm::normalize(d)*85.;
+                v.pos={float(eye.x),377.f,float(eye.y)};
+                v.target={float(p.x),0,float(p.y)};
+                best=score;
+            }
+        }
+        if (best>=0.) return v;
+    }
     if (name=="archipelago" || name.starts_with("island-")) return archipelago(v,plan);
     if (name=="stone-quarter") return stoneQuarter(v,plan);
     if (name=="city-pond") return pondView(v,plan);

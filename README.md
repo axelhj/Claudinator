@@ -348,7 +348,7 @@ leaf and needle geometry within 7 m. Flying up to 100 m above ground keeps
 and `--view woods` to compare heights. For pavement across terrain detail
 levels, use `--view runway-approach` or `--view distant-airport`.
 
-Most rural lanes now wind between the same villages on narrow asphalt.
+Use `--view county-drive` to see winding cross-country roads. Paved farm lanes are 4 m wide.
 About half of very remote single-property approaches stay dirt. Use
 `--showcase dirt --view dirt-clay` or `dirt-ruts` to inspect the worn wheel
 paths. On seed 42, `--view crosstown` shows a four-ramp diamond linking a

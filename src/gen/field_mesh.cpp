@@ -300,7 +300,7 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
         return len > 1e-6 ? P2(-d.y, d.x) / len : P2(0.0);
     };
     for (const town::Track& t : plan.tracks()) {
-        if (glm::any(glm::lessThan(t.hi + half, o)) || glm::any(glm::greaterThan(t.lo - half, mx))) continue;
+        if (glm::any(glm::lessThan(t.hi + half+.4, o)) || glm::any(glm::greaterThan(t.lo - half-.4, mx))) continue;
         const auto seed = rng::hash(plan.seed(), t.farmI, t.farmJ);
         const auto surfaceKind = seed%5;
         const bool dirt=town::dirtTrack(plan,t);
@@ -313,8 +313,8 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
             const P2 a = t.pts[k - 1], b = t.pts[k], side = normal(b - a);
             const double arc=length;
             length+=glm::distance(a,b);
-            if (glm::dot(side, side) < 0.5 || glm::any(glm::lessThan(glm::max(a, b) + half, o)) ||
-                glm::any(glm::greaterThan(glm::min(a, b) - half, mx))) continue;
+            if (glm::dot(side, side) < 0.5 || glm::any(glm::lessThan(glm::max(a, b) + half+.4, o)) ||
+                glm::any(glm::greaterThan(glm::min(a, b) - half-.4, mx))) continue;
                                                                                                  
             const auto joined = [&](P2 next) {
                 const P2 sum = side + normal(next);
@@ -330,7 +330,7 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
                 const P2 p = glm::mix(a, b, u), across = glm::mix(first, last, u);
                 const double fade = surfaceKind < 2 ? 1. : 1.-.24*(double(k-1)+u)/double(t.pts.size()-1);
                 const double flare=.32*(1.-glm::smoothstep(3.,16.,glm::distance(p,approach.gate)));
-                const double outer=flare+(dirt ? fade*(half-.1+.13*noise::gradient(seed,p/12.+double(sign))) : half+.22);
+                const double outer=flare+(dirt ? fade*(town::kDirtTrackHalf-.1+.13*noise::gradient(seed,p/12.+double(sign))) : half);
                 const double inner = 0.56 + 0.23 * noise::gradient(seed, p / 9.0 + P2(5.2 * sign, 7.3));
                 return std::pair{p + across * (sign * outer) - o, p + across * (sign * inner) - o};
             };
@@ -357,7 +357,7 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
                 const auto [left1, leftInner1] = section(j + 1, -1);
                 const auto [right0, rightInner0] = section(j, 1);
                 const auto [right1, rightInner1] = section(j + 1, 1);
-                if (dirt && lod==0 && surfaceKind<2 && glm::distance(a,approach.gate)>35.) {
+                if (dirt && lod==0 && surfaceKind<2 && glm::distance(glm::mix(a,b,double(j+1)/steps),approach.gate)>35.) {
                     draw({left0, left1, leftInner1, leftInner0});
                     draw({rightInner0, rightInner1, right1, right0});
                 } else draw({left0, left1, right1, right0});

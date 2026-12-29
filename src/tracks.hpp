@@ -16,7 +16,8 @@
 
 namespace town {
 
-inline constexpr double kTrackHalf = 1.3;                                               
+inline constexpr double kDirtTrackHalf = 1.3;
+inline constexpr double kTrackHalf = 2.;
 
 struct Track {
     int farmI = 0, farmJ = 0;
@@ -30,8 +31,8 @@ inline constexpr double kFarmReach = 1200.0;
 bool hasFarmstead(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                   const RoadNet& roads, const Farm& f);
 
-std::vector<Track> buildTracks(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                               const RoadNet& roads);
+class Plan;
+std::vector<Track> buildTracks(const Plan& plan);
 
                                                                                             
                                               

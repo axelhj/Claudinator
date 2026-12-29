@@ -1,6 +1,9 @@
 #include "tracks.hpp"
+#include "plan.hpp"
 #include "district_junctions.hpp"
 #include "planning_batch.hpp"
+#include "rng.hpp"
+#include <numbers>
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +18,7 @@ constexpr double kCorner = 15.0;
                                                                                             
                                                                                   
 std::vector<glm::dvec2> nearestRoads(const RoadNet& net, glm::dvec2 p) {
-    std::vector<glm::dvec2> out, main;
+    std::vector<glm::dvec2> out, main, alternate;
                                                                                           
                                                                                       
     std::vector<std::pair<double, std::size_t>> order;
@@ -31,12 +34,34 @@ std::vector<glm::dvec2> nearestRoads(const RoadNet& net, glm::dvec2 p) {
         const Road& r = net.roads[i];
         double best = std::numeric_limits<double>::max();
         glm::dvec2 at{0.0};
+        int segment=0;
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
             const glm::dvec2 x = closestOnSegment(p, r.pts[k - 1], r.pts[k]);
-            if (glm::length(x - p) < best) best = glm::length(x - p), at = x;
+            if (glm::length(x - p) < best) best = glm::length(x - p), at = x, segment=int(k);
         }
         if (r.pts.size()<2 || !atGrade(net,i,at)) continue;
         (r.hood < 0 ? main : out).push_back(at);
+        // The closest point can sit across a gully. Also try neighbouring
+        // bends on that same road before abandoning a hillside parcel.
+        if (best<=kFarmReach && r.hood<0) for (int step:{-1,1}) {
+            auto from=at;
+            int k=step>0 ? segment : segment-1;
+            double distance=0.;
+            for (double offset:{105.,245.,430.}) {
+                while (k>=0 && k<int(r.pts.size())) {
+                    const auto to=r.pts[k];
+                    const double len=glm::distance(from,to);
+                    if (len>0. && distance+len>=offset) {
+                        const auto q=glm::mix(from,to,(offset-distance)/len);
+                        if (atGrade(net,i,q)) alternate.push_back(q);
+                        break;
+                    }
+                    distance+=len;
+                    from=to;
+                    k+=step;
+                }
+            }
+        }
         if (r.hood >= 0) {
             found.push_back(best), std::push_heap(found.begin(), found.end());
             if (found.size() > 12) std::pop_heap(found.begin(), found.end()), found.pop_back();
@@ -48,6 +73,9 @@ std::vector<glm::dvec2> nearestRoads(const RoadNet& net, glm::dvec2 p) {
     for (const glm::dvec2 m : main)
         if (glm::length(m - p) < 3.0 * kFarmReach) out.push_back(m);
     std::sort(out.begin(), out.end(), nearer);
+    if (out.size()>12) out.resize(12);
+    std::sort(alternate.begin(),alternate.end(),nearer);
+    out.insert(out.end(),alternate.begin(),alternate.end());
     return out;
 }
 
@@ -68,6 +96,34 @@ std::vector<glm::dvec2> route(const Farm& f, glm::dvec2 t, bool direct) {
 }
 
                                                                                 
+// Bow the long sides of field parcels. Keep the yard straight for the
+// gates and leave a tangent for the ramp onto the public carriageway.
+void curveFields(std::vector<glm::dvec2>& path, double sign) {
+    std::vector<glm::dvec2> line{path.front()};
+    for (std::size_t i=1;i<path.size();++i) {
+        const auto a=path[i-1], b=path[i];
+        const double len=glm::distance(a,b);
+        const double start=i==1 ? 26. : 0.;
+        const double finish=i+1==path.size() ? 48. : 0.;
+        const double run=len-start-finish;
+        if (run>64.) {
+            const auto dir=(b-a)/len, side=glm::dvec2(-dir.y,dir.x);
+            const int n=std::max(5,int(std::ceil(run/26.)));
+            if (start) line.push_back(a+dir*start);
+            for (int j=1;j<n;++j) {
+                const double t=double(j)/n;
+                const double envelope=std::sin(std::numbers::pi*t);
+                const double sweep=run<315. ? 1. : std::sin(2.*std::numbers::pi*t);
+                line.push_back(a+dir*(start+t*run)+side*(sign*std::min(23.,run*.060)*envelope*envelope*sweep));
+            }
+            if (finish) line.push_back(b-dir*finish);
+            sign=-sign;
+        }
+        line.push_back(b);
+    }
+    path=std::move(line);
+}
+
 bool endAtRoad(const RoadNet& net, std::vector<glm::dvec2>& pts) {
     double walked = 0.0;
     for (std::size_t i = 1; i < pts.size(); ++i) {
@@ -117,12 +173,17 @@ bool fits(const HoodCoverage& coverage, const terrain::Island& island, const std
     double total = 0.0;
     for (std::size_t i = 1; i < pts.size(); ++i) total += glm::length(pts[i] - pts[i - 1]);
     double walked = 0.0;
+    double height=island.ground(pts.front());
+    if (height<1.) return false;
     for (std::size_t i = 1; i < pts.size(); ++i) {
         const double len = glm::length(pts[i] - pts[i - 1]);
-        int k = 0;
-        for (double s = 0.0; s < len; s += 8.0, ++k) {
-            const glm::dvec2 p = pts[i - 1] + (pts[i] - pts[i - 1]) * (s / len);
-            if (k % 2 == 0 && island.ground(p) < 1.0) return false;
+        const int steps=int(std::ceil(len/10.));
+        for (int j=1;j<=steps;++j) {
+            const double s=len*j/steps;
+            const auto p=glm::mix(pts[i-1],pts[i],double(j)/steps);
+            const double next=island.ground(p);
+            if (next<1. || std::abs(next-height)>.155*len/steps) return false;
+            height=next;
             if (!coverage.near(p)) continue;
             const Region r = hoodAt(island, hoods, p);
             if (r.hood >= 0 && !r.green && total - (walked + s) > 30.0) return false;
@@ -175,8 +236,16 @@ bool hasFarmstead(const terrain::Island& island, const std::vector<Neighbourhood
     return false;
 }
 
-std::vector<Track> buildTracks(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                               const RoadNet& roads) {
+std::vector<Track> buildTracks(const Plan& plan) {
+    // Main-road earthworks are normally installed after the relief mask
+    // and mountain passes. Survey their cut banks before choosing a gate.
+    auto island=plan.island();
+    island.setRoadCuts(roadCuts(plan.roads(),island));
+    const auto& hoods=plan.hoods();
+    const auto& roads=plan.roads();
+    const auto blocked=[&](glm::dvec2 p) {
+        return plan.onAirfield(p,40.) || plan.onHarbour(p,30.) || plan.nearRail(p,25.);
+    };
     std::vector<Track> out;
 
 
@@ -205,16 +274,26 @@ std::vector<Track> buildTracks(const terrain::Island& island, const std::vector<
     planBatch(sites.size(), [&](std::size_t index) {
         const int i = sites[index].x, j = sites[index].y;
         const auto site = farm(island.seed(), i, j);
-        if (island.shore(site.site) < 0.0 || !hasFarmstead(island, hoods, roads, site)) return;
+        if (blocked(site.site) || island.shore(site.site) < 0.0 || !hasFarmstead(island, hoods, roads, site)) return;
         const Farm f = farm(island, i, j);
         const std::vector<glm::dvec2> targets = nearestRoads(roads, f.site);
         bool done = false;
-        for (const bool direct : {false, true})
-            for (std::size_t k = 0; k < targets.size() && !done; ++k) {
-                std::vector<glm::dvec2> pts = route(f, targets[k], direct);
+        const double side=(rng::hash(island.seed(),i,j)&1) ? 1. : -1.;
+        for (std::size_t k=0;k<std::min(targets.size(),std::size_t(28)) && !done;++k)
+            for (int attempt=0;attempt<6 && !done;++attempt) {
+                auto pts=route(f,targets[k],attempt>=2);
+                if (pts.size()<2) continue;
+                if (attempt>=4) {
+                    const double toward=glm::dot(targets[k]-f.site,f.v);
+                    if (std::abs(toward)<35.) continue;
+                    const auto gate=f.site+f.v*std::copysign(26.,toward);
+                    const auto d=targets[k]-gate;
+                    const auto sideway=glm::normalize(glm::dvec2(-d.y,d.x));
+                    pts={f.site,gate,gate+d*.5+sideway*std::min(165.,glm::length(d)*.32)*(attempt==4 ? 1. : -1.),targets[k]};
+                } else curveFields(pts,attempt%2 ? -side : side);
                 if (!endAtRoad(roads,pts)) continue;
-                if (pts.size() < 2 || !fits(coverage, island, hoods, pts)) continue;
-                Track tr{i, j, rounded(pts)};
+                Track tr{i,j,rounded(pts)};
+                if (std::any_of(tr.pts.begin(),tr.pts.end(),blocked) || !fits(coverage,island,hoods,tr.pts)) continue;
                 tr.lo = tr.hi = tr.pts[0];
                 for (const glm::dvec2 p : tr.pts) tr.lo = glm::min(tr.lo, p), tr.hi = glm::max(tr.hi, p);
                 if (!clearOfRamps(roads,tr)) continue;
