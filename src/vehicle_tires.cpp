@@ -9,7 +9,10 @@ namespace phys {
 namespace {
 
 
-constexpr float kBikeAsphalt = 1.11f, kBikeLoose = .70f;
+// Apply the tyre gain after Jolt mixes the two materials. Scaling the
+// tyre curve alone would only give the square root of the requested gain.
+constexpr float kBikeGrip = 1.20f;
+constexpr float kBikeAsphalt = 1.11f*kBikeGrip, kBikeLoose = .70f*kBikeGrip;
 constexpr float kDryGrip = 2.45f;
 constexpr float kLooseGrip = 1.8f;
 constexpr float kFlatGrip = 0.5f;
@@ -29,9 +32,9 @@ void Vehicle::configureTireFriction() {
         if (gen::isBike(spec_.model) && !flat_[wheel]) {
             // bikeGrip already budgets the lateral force against measured drive/brake impulse.
             const float surface=ground.GetFriction();
-            longitudinal=std::sqrt(longitudinal*surface)*(paved_ ? 1.f : .66f);
+            longitudinal=kBikeGrip*std::sqrt(longitudinal*surface)*(paved_ ? 1.f : .66f);
             if (wheel>=2) longitudinal=std::min(longitudinal,rider_.driveLimit);
-            lateral=std::sqrt(lateral*surface*grip_[wheel])*(paved_ ? 1.f : .633f);
+            lateral=kBikeGrip*std::sqrt(lateral*surface*grip_[wheel])*(paved_ ? 1.f : .633f);
             return;
         }
         const float budget = flat_[wheel] ? kFlatGrip : paved_ ? kDryGrip : kLooseGrip;
@@ -240,7 +243,7 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     // peak here and keep the throttle controller in its original units.
     const float lateral=in.asphalt ? kBikeAsphalt : kBikeLoose;
     const float rearPeak=rolling && !serviceBrake_ && !flat_[2]
-        ? std::sqrt(bikeDrivePeak(spec_.model)*World::kGroundFriction) : lateral;
+        ? kBikeGrip*std::sqrt(bikeDrivePeak(spec_.model)*World::kGroundFriction) : lateral;
     float rearEffort = 0.f;
     for (int axle : {0,2}) {
         float drive=0,load=0;
@@ -270,7 +273,7 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     // Reserve lateral force before the next contact solve. Feedback from
     // the previous step alone cannot catch a gear change or engine braking
     // after a hard stop. Deliberate braking can still overwhelm the tyres.
-    rider_.driveLimit=2.f;
+    rider_.driveLimit=2.f*kBikeGrip;
     if (in.handbrake || serviceBrake_ || flat_[2]) return throttle;
     const float turn = speed * speed * std::abs(std::tan(steer_ * kMaxSteer)) / (9.81f * spec_.wheelbase);
     const float fast=in.asphalt ? glm::smoothstep(25.f,36.f,speed) : 0.f;
