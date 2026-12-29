@@ -44,9 +44,37 @@ inline bool cottageClear(const town::Plan& plan, glm::dvec2 p, glm::dvec2 front)
 
 template<class Fit>
 void islandCottages(const terrain::Island& land, grid::CellCoord cell, Fit fitPad, std::vector<Placement>& out) {
+    const auto origin=grid::cellOrigin(cell);
+    for (const auto i:land.ponds().near(origin+grid::kCellSize*.5)) {
+        const auto& lake=land.ponds().all()[i];
+        if (lake.islet<=0.) continue;
+        const auto house=lake.islandCentre();
+        if (grid::cellAt(house.x,house.y)!=cell) continue;
+
+        // Cottages share the ocean-island entrance and collision path.
+        // On larger knolls a narrow lot also fits a villa without a garage.
+        Placement p;
+        p.seed=rng::hash(land.seed(),0xCA8A,int(house.x),int(house.y));
+        p.type=BuildingType::Villa;
+        p.cottage=lake.islet<33. || p.seed%3!=0;
+        p.centre=glm::vec2(house-origin);
+        p.forward=glm::vec2(-lake.axis);
+        p.lot={{-6.5f,-8.f},{6.5f,12.f}};
+        p.footprint=villaFootprint(p.model().villa);
+        if (!fitPad(land,origin,p,12.f) || p.footing<lake.surface) continue;
+        p.walk.front=p.forward;
+        p.walk.start={p.entry.start.x,p.entry.start.z+.3f*p.entry.count};
+        p.walk.width=.74f;
+        p.walk.mouth=.62f;
+        p.walk.gate={0.f,p.walk.start.y};
+        for (double d=p.walk.start.y+.5;d<1.3*lake.islet;d+=.5) {
+            if (lake.bank(house-lake.axis*d)<1.5) break;
+            p.walk.gate.y=float(d);
+        }
+        out.push_back(p);
+    }
     land.islets().nearDocks(cell,[&](const terrain::Landing& site) {
         if (grid::cellAt(site.house.x,site.house.y)!=cell) return;
-        const auto origin=grid::cellOrigin(cell);
         Placement p;
         p.type=BuildingType::Villa;
         p.cottage=true;

@@ -19,6 +19,20 @@ struct Pond {
     float surface=0.f, depth=0.f;
     double blend=0., bend=0., scallop=0.;
     bool urban=false;
+    // An eccentric rocky knob left above the waterline in a broad basin.
+    // The lee end has room for a building; the two flanks are not mirror images.
+    double islet=0.;
+    glm::dvec2 islandCentre() const {
+        return centre+axis*(.43*half.x)+glm::dvec2(-axis.y,axis.x)*(.097*half.y);
+    }
+    double inland(glm::dvec2 p) const {
+        const auto d=p-islandCentre();
+        const auto q=glm::dvec2(glm::dot(d,axis),axis.x*d.y-axis.y*d.x);
+        const double x=q.x/islet;
+        const double length=glm::length(glm::dvec2(q.x*.84,q.y+islet*.12*std::sin(x*4.)));
+        return islet-length;
+    }
+
 
     double reach() const { return half.x*1.16+blend; }
     double radius(glm::dvec2 d) const {
@@ -34,10 +48,14 @@ struct Pond {
         const auto delta=p-centre;
         const auto local=glm::dvec2(glm::dot(delta,axis),axis.x*delta.y-axis.y*delta.x)/half;
         const double r=glm::length(local);
-        return r<1.e-9 ? -half.y : glm::length(delta)*(1.-radius(local/r)/r);
+        const double rim=r<1.e-9 ? -half.y : glm::length(delta)*(1.-radius(local/r)/r);
+        return islet>0. ? std::max(rim,inland(p)) : rim;
     }
     double depthAt(double distance) const {
-        const double t=std::clamp(1.+distance/half.y,0.,1.);
+        // In the channel between island and rim both banks slope into
+        // a deeper bed. Leave a flat patch at the centre of the lake.
+        const double width=islet>0. ? .345*half.x-islet : half.y;
+        const double t=std::clamp(1.+distance/width,0.,1.);
         return depth*(1.-t*t);
     }
 };
@@ -89,6 +107,14 @@ public:
             if (std::max(d.x,d.y)>=lake.reach()) continue;
             const double distance=lake.bank(p);
             if (distance<0.) return lake.surface-lake.depthAt(distance);
+            if (lake.islet>0.) {
+                const double dry=lake.inland(p);
+                if (dry>=0.) {
+                    // A shelf beneath the house, then a short walk down to the shore.
+                    const double edge=std::min(.15*dry,.83);
+                    return lake.surface+glm::mix(edge,2.38,glm::smoothstep(3.,.58*lake.islet,dry));
+                }
+            }
             if (distance>=lake.blend) continue;
             const double edge=lake.surface+std::min(.78,distance*.15);
             return glm::mix(edge,ground,glm::smoothstep(2.,lake.blend,distance));

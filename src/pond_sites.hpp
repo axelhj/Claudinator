@@ -1,6 +1,7 @@
 #pragma once
 
 #include "plan.hpp"
+#include "mountain_grade.hpp"
 #include "rng.hpp"
 
 #include <numbers>
@@ -46,6 +47,10 @@ public:
             path(t.pts,9.);
             add(t.pts.front(),t.pts.front(),80.);
         }
+    }
+    void protectStreams(const terrain::Watershed& water) {
+        for (const auto& reach:water.reaches())
+            add(reach.from.position,reach.to.position,1.6*std::max(reach.from.halfWidth,reach.to.halfWidth)+14.);
     }
     bool clear(glm::dvec2 p,double radius) const {
         const auto lo=bin(p-radius), hi=bin(p+radius);
@@ -129,16 +134,18 @@ inline bool excavate(const Plan& plan,terrain::Pond& lake) {
     // Roads already have a reserved corridor. Read undisturbed heights
     // here so testing a remote bank needn't construct its deferred cut.
     double lo=land.groundBeforeRoadCuts(p),hi=lo;
-    for (int i=0;i<16;++i) {
-        const double a=i*(std::numbers::pi/8.);
+    const bool wide=lake.half.x>=180.;
+    const int n=wide ? 32 : 16;
+    for (int i=0;i<n;++i) {
+        const double a=i*(2.*std::numbers::pi/n);
         const auto q=lake.edge({std::cos(a),std::sin(a)});
         if (plan.waterReserved(q,lake.blend+14.)) return false;
         const double h=land.groundBeforeRoadCuts(q);
         lo=std::min(lo,h);
         hi=std::max(hi,h);
-        if (lo<3.2 || hi-lo>lake.blend*.34) return false;
+        if (lo<3.2 || hi-lo>lake.blend*(wide ? .59 : .34)) return false;
     }
-    lake.surface=float(glm::mix(lo,hi,.34)-.36);
+    lake.surface=float(glm::mix(lo,hi,wide ? .15 : .34)-.36);
     lake.depth=std::min(lake.depth,lake.surface-1.25f);
     return true;
 }
@@ -155,13 +162,69 @@ inline terrain::Pond make(Rng& rng,glm::dvec2 axis,double major,bool urban) {
     return lake;
 }
 
+// Broad basins use a separate survey from roadside ponds. Follow passes
+// first so there are lakes within sight of a drive, then visit unserved land.
+inline void lakeDistricts(const Plan& plan,const Clearances& mask,Distribution& spacing,
+                          std::vector<terrain::Pond>& ponds) {
+    const auto& land=plan.island();
+    const auto extent=plan.bounds().half();
+    const auto add=[&](glm::dvec2 p,glm::dvec2 axis,double major,Rng& rng,bool pass) {
+        auto lake=make(rng,axis,major,false);
+        lake.centre=p;
+        lake.blend=std::clamp(.36*major,68.,154.);
+        lake.bend=std::copysign(.076+std::abs(lake.bend)*.27,lake.bend);
+        lake.scallop=std::copysign(.035+std::abs(lake.scallop)*.34,lake.scallop);
+        const double r=lake.reach();
+        if (glm::any(glm::greaterThan(glm::abs(p)+r,extent)) || spacing.tooClose(p,r+820.) ||
+            land.shore(p)<r+72. || !mask.clear(p,r+12.) || !ruralTile(plan,p,r+36.) ||
+            !excavate(plan,lake) || plan.farmland(p)) return false;
+        lake.depth=std::min({lake.surface-1.25f,22.f,float(.066*lake.half.y)});
+        if (pass || rng.chance(.59f)) lake.islet=std::clamp(.195*lake.half.y,25.,46.);
+        ponds.push_back(lake);
+        spacing.plant(p);
+        return true;
+    };
+    for (const auto& road:plan.roads().roads) {
+        if (road.slip || !road.continental || road.pts.size()<3) continue;
+        const bool pass=mountainRoad(road);
+        const auto start=road.pts.front();
+        Rng rng(rng::hash(plan.seed(),0x741A,int(start.x),int(start.y),int(road.kind)));
+        double next=pass ? 92. : rng.uniform()*16400.;
+        for (std::size_t k=1;k<road.pts.size();++k) {
+            const auto d=road.pts[k]-road.pts[k-1];
+            const double length=glm::length(d);
+            for (;next<length;next+=pass ? 315. : rng.uniform(12600,20100)) {
+                const auto axis=d/length;
+                const auto anchor=road.pts[k-1]+axis*next;
+                const auto normal=glm::dvec2(-axis.y,axis.x);
+                const double major=pass ? rng.uniform(180,296) : rng.uniform(198,421);
+                const double gap=major*1.56+rng.uniform(51,168);
+                for (double side:{-1.,1.})
+                    if (add(anchor+normal*(gap*side),axis,major,rng,pass)) break;
+            }
+            next-=length;
+        }
+    }
+
+    // One seeded sample per remote district, without generating its roads.
+    constexpr double stride=116000.;
+    const auto count=glm::ivec2(glm::ceil(extent/stride));
+    for (int z=-count.y;z<count.y;++z) for (int x=-count.x;x<count.x;++x) {
+        Rng rng(rng::hash(plan.seed(),0x7A25,x,z));
+        const auto p=(glm::dvec2(x,z)+glm::dvec2{rng.uniform(),rng.uniform()})*stride;
+        if (land.shore(p)<520.) continue;
+        const double a=rng.uniform()*std::numbers::pi;
+        add(p,{std::cos(a),std::sin(a)},rng.uniform(186,444),rng,false);
+    }
+}
+
 } // namespace town::pond_sites
 
 namespace town {
 
 inline std::vector<terrain::Pond> placePonds(const Plan& plan) {
     using namespace pond_sites;
-    const Clearances mask(plan);
+    Clearances mask(plan);
     Distribution spacing(plan);
     std::vector<terrain::Pond> ponds;
 
@@ -241,6 +304,8 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan) {
             next-=length;
         }
     }
+    mask.protectStreams(plan.island().watershed());
+    lakeDistricts(plan,mask,spacing,ponds);
     return ponds;
 }
 
