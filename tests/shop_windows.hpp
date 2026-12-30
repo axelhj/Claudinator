@@ -47,7 +47,7 @@ inline void checkShopSigns() {
     }
 }
 
-TEST_CASE("shopfront shades match across distances, clear the doorway and carry two-sided trade signs") {
+inline void checkShopAwnings() {
     gen::FacadeSpec f;
     f.groundOwn = f.door = true;
     f.ground = f.doorSpec = gen::defaultWindow(gen::WindowKind::Storefront);

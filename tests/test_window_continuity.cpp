@@ -10,6 +10,10 @@
 #include <set>
 #include "shop_windows.hpp"
 #include "entrance_details.hpp"
+#include "building_ornaments.hpp"
+
+TEST_CASE("town halls carry an outward dial or seal even across a square, with a folded flag up close") { checkTownHallDetail(); }
+TEST_CASE("shopfront shades match across distances, clear the doorway and carry two-sided trade signs") { checkShopAwnings(); }
 
 TEST_CASE("recessed storefront thresholds cover the pavement and reach the frame") {
     checkStorefrontThreshold();

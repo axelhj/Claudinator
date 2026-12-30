@@ -1,8 +1,5 @@
-                                                                                             
-                                                                                              
-                                                                                              
-                                            
 #include "gen/building.hpp"
+#include "gen/civic_detail.hpp"
 
 #include <algorithm>
 #include <array>
@@ -131,6 +128,7 @@ void generateCivic(MeshBuilder& m, const CivicParams& p, int lod) {
                                                                         
     const Footprint block{{-hw, -hd}, {hw, hd}};
     facadeAround(m, block, p.facade, 0, lod, ph);
+    civic::entrance(m,p,footprintWalls(block.min,block.max,ph)[0],lod);
     if (lod < 2) {
         m.surface = p.stone;
         m.trimBand(block.min, block.max, l.eave - 0.55f, l.eave, 0.3f);
@@ -145,35 +143,16 @@ void generateCivic(MeshBuilder& m, const CivicParams& p, int lod) {
     m.surface = p.trim;
     for (int i = 0; i < p.columns; ++i) {
         const float x = -l.pw * 0.5f + kMargin + float(i) * p.spacing;
-        m.cylinder({x, ph, zc}, cr, colH, segs, false);
-        if (lod > 0) continue;
-        m.box({x, ph + 0.15f, zc}, {cr + 0.12f, 0.15f, cr + 0.12f}, kNoBottom);
-        m.box({x, l.colTop - 0.15f, zc}, {cr + 0.1f, 0.15f, cr + 0.1f}, kNoBottom);
+        civic::column(m,p,{x,ph,zc},cr,colH,lod);
     }
+    m.surface = p.trim;
     const float ez1 = pz1 - 0.15f;
     m.box({0.0f, l.colTop + kEntablature * 0.5f, (hd + ez1) * 0.5f}, {l.pw * 0.5f + 0.15f, kEntablature * 0.5f, (ez1 - hd) * 0.5f}, kNoBack);
     const float back = std::min(l.pedRise / kRoofSlope + 0.2f, hd);
     m.surface = p.roof;
     m.gableRoof({-l.pw * 0.5f - 0.2f, hd - back}, {l.pw * 0.5f + 0.2f, ez1 + 0.1f}, l.eave, l.pedRise, false, 0.25f, &p.trim);
-    if (p.clock && lod == 0) {
-        const float cy = l.eave + l.pedRise * 0.38f, rad = std::min(0.6f, l.pedRise * 0.28f);
-        const Frame f{{0.0f, cy, ez1 + 0.1f}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-        std::vector<glm::vec2> rim, dial;
-        for (int i = 0; i < 16; ++i) {
-            const float a = float(i) * 6.2831853f / 16.0f;
-            rim.push_back((rad + 0.08f) * glm::vec2(std::cos(a), std::sin(a)));
-            dial.push_back(rad * glm::vec2(std::cos(a), std::sin(a)));
-        }
-        m.surface = {Material::TrimPaint, {0.12f, 0.12f, 0.12f}};
-        m.polygon(f, rim, 0.02f);
-        m.surface = {Material::TrimPaint, {0.95f, 0.94f, 0.88f}};
-        m.polygon(f, dial, 0.035f);
-        m.surface = {Material::TrimPaint, {0.08f, 0.08f, 0.08f}};
-        m.face(f, {{-0.03f, -0.03f}, {0.03f, rad * 0.85f}}, 0.05f);              
-        m.face(f, {{-0.03f, -0.035f}, {rad * 0.55f, 0.035f}}, 0.05f);
-    }
+    civic::pediment(m,p,Frame{{0,l.eave,ez1+.1f}},l.pw*.5f+.45f,l.pedRise,lod);
 
-                                                                                    
     if (p.cupola) {
         const float top = l.eave + l.hipRise;
         m.surface = p.trim;
@@ -194,9 +173,10 @@ void generateCivic(MeshBuilder& m, const CivicParams& p, int lod) {
     m.box({px, 0.2f, l.poleZ}, {0.35f, 0.2f, 0.35f}, kNoBottom);
     m.surface = {Material::Aluminum, {0.85f, 0.85f, 0.85f}};
     m.cylinder({px, 0.4f, l.poleZ}, 0.07f, l.poleH - 0.4f, lod == 0 ? 8 : 5, true);
-    if (lod < 2) {
-        m.surface = {Material::Cloth, p.flag};
-        m.box({px + float(p.poleSide) * 0.87f, l.poleH - 0.65f, l.poleZ}, {0.8f, 0.5f, 0.015f}, kAllFaces);
+    civic::flag(m,p,{px,l.poleH-.135f,l.poleZ},lod);
+    if (!lod) {
+        m.surface = civic::bronze;
+        m.cylinder({px,l.poleH,l.poleZ},.107f,.139f,8,true);
     }
 
     placeFrom(m, first, p.box.centre(), p.front);
