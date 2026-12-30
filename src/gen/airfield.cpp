@@ -1,5 +1,5 @@
 #include "gen/airfield.hpp"
-#include "gen/terminal.hpp"
+#include "gen/terminal_detail.hpp"
 #include "gen/hub_apron.hpp"
 #include "gen/airport_carts.hpp"
 #include "gen/sandwich.hpp"
@@ -306,11 +306,13 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
         if (c.owns(h.u, (h.front + h.back) * 0.5)) buildings(m, a, h, lod);
         if (c.owns(towerCentre(a).x,towerCentre(a).y)) tower(m,a,lod);
         if ((town::largeAirport(a) && c.owns(-18.,a.apronTo()-25.)) ||
-            (town::travel::fallbackKiosk(plan,a) && c.owns(36.,a.apronTo()-8.)))
+            (town::travel::fallbackKiosk(plan,a) && c.owns(36.,a.apronTo()-8.))) {
             terminal::hall(a,lod,[&](Surface finish,glm::vec3 at,glm::vec3 half,bool) {
                 m.surface=finish;
                 m.box(at,half);
             });
+            terminal::finish(m,a,lod);
+        }
         if (a.widebodyAirport()) hub_apron::freight(lod,[&](Surface s,glm::vec3 at,glm::vec3 half,bool) {
             if (c.owns(at.x,at.z)) { m.surface=s; m.box(at,half); }
         });

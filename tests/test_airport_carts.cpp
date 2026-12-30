@@ -1,6 +1,6 @@
 #include "gen/airport_carts.hpp"
 #include "gen/airfield.hpp"
-#include "gen/terminal.hpp"
+#include "gen/terminal_detail.hpp"
 #include "anim/human.hpp"
 #include "mesh_checks.hpp"
 #include "people.hpp"
@@ -176,6 +176,59 @@ TEST_CASE("both airport vehicles are visible, boardable and drivable at the real
         REQUIRE(play.driving());
         CHECK(play.car()->spec().model==model);
         REQUIRE(play.toggleCar());
+    }
+}
+
+TEST_CASE("airport hall: signage reads on either runway orientation and furniture simplifies with distance") {
+    std::array<std::size_t,3> counts{};
+    for (double hand:{1.,-1.}) {
+        town::Airfield a;
+        a.length=town::kHubLength;
+        a.width=town::kHubWidth;
+        a.side={0.,hand};
+        for (int lod=0;lod<3;++lod) {
+            CAPTURE(hand);
+            CAPTURE(lod);
+            std::vector<Vertex> vertices;
+            MeshBuilder m(vertices);
+            gen::terminal::hall(a,lod,[&](Surface s,glm::vec3 at,glm::vec3 half,bool) {
+                m.surface=s;
+                m.box(at,half);
+            });
+            gen::terminal::finish(m,a,lod);
+            mesh_checks::checkValid(vertices);
+            int header=0,plants=0,tickets=0;
+            const auto machine=town::travel::kiosk(a);
+            for (const auto& v:vertices) {
+                plants+=v.material==std::uint32_t(Material::Leaves);
+                if (v.material!=std::uint32_t(Material::Lamp) || v.normal.z<.99f) continue;
+                if (v.pos.z>a.apronTo()-8.1 && v.pos.y>10.f) ++header;
+                if (std::abs(v.pos.z-(machine.y-.089))<.002 && v.pos.y>2.48f) ++tickets;
+            }
+            CHECK(header>100);
+            CHECK((plants>0)==(lod<2));
+            CHECK((tickets>0)==(lod<2));
+            if (hand>0.) counts[lod]=vertices.size();
+            else CHECK(counts[lod]==vertices.size());
+        }
+    }
+    MESSAGE("Terminal vertices near / middle / far "<<counts[0]<<" / "<<counts[1]<<" / "<<counts[2]);
+    CHECK(counts[0]<34000);
+    CHECK(counts[1]<counts[0]*3/4);
+    CHECK(counts[2]<counts[1]*3/4);
+
+    // Check an asymmetric letter. Reflecting x back to camera space must
+    // restore both the upper crossbar and the off-centre vertical stem.
+    std::array<std::vector<Vertex>,2> letters;
+    for (int i=0;i<2;++i) {
+        MeshBuilder m(letters[i]);
+        gen::air_sign::text(m,{},0,0,0,"F",1.f,i!=0);
+        mesh_checks::checkValid(letters[i]);
+    }
+    REQUIRE(letters[0].size()==letters[1].size());
+    for (std::size_t i=0;i<letters[0].size();i+=6) {
+        CHECK(letters[0][i].pos.x==doctest::Approx(-letters[1][i+1].pos.x));
+        CHECK(letters[0][i].pos.y==doctest::Approx(letters[1][i+1].pos.y));
     }
 }
 

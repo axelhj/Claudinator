@@ -27,20 +27,11 @@ void tickets(const town::Airfield& a,int lod,Part& emit) {
     box(yellow,-.16f,.942f,.378f,.22f,.054f,.022f);
     box(steel,-.16f,.947f,.404f,.19f,.021f,.01f);
     box(silver,.293f,.975f,.398f,.108f,.156f,.04f);
-    for (int i=0;i<3;++i) for (int j=0;j<3;++j)
+    if (!lod) for (int i=0;i<3;++i) for (int j=0;j<3;++j)
         box(steel,.294f+.06f*(j-1),.978f+.078f*(i-1),.45f,.019f,.021f,.012f);
     for (float sign:{-1.f,1.f}) box(steel,sign*.36f,2.38f,-.21f,.04f,.51f,.04f);
     box(blue,0,2.67f,-.19f,1.24f,.365f,.085f);
     box(yellow,0,2.293f,-.19f,1.24f,.019f,.09f);
-    constexpr unsigned glyph[7][7]={{31,4,4,4,4,4,4},{14,4,4,4,4,4,14},{15,16,16,16,16,16,15},
-        {17,18,20,24,20,18,17},{31,16,16,30,16,16,31},{31,4,4,4,4,4,4},{15,16,16,14,1,1,30}};
-    const float flip=a.along.x*a.side.y-a.along.y*a.side.x<0 ? -1.f : 1.f;
-    for (int i=0;i<7;++i) for (int j=0;j<7;++j) for (int k=0;k<5;) {
-        if (!(glyph[i][j]&(16u>>k))) { ++k; continue; }
-        const int from=k++;
-        while (k<5 && (glyph[i][j]&(16u>>k))) ++k;
-        box(light,.054f*flip*(6*i-20+.5f*(from+k-1)),2.67f+.067f*(3-j),-.093f,.027f*(k-from),.0335f,.014f);
-    }
 }
 
 // One layout feeds visible geometry and the collision world. The large
@@ -93,12 +84,14 @@ void hall(const town::Airfield& a,int lod,Part emit) {
         }
         if (lod<2) box(steel,u,11.45f,0,.15f,.31f,16.1f,false);
     }
+    // Suspended entry canopy clears the doorway and projects over the walk.
+    box(steel,0,4.914f,13.97f,8.f,.565f,2.067f);
     for (float u:{-24.f,0.f,24.f}) {
         box(silver,u,5,-21,1.85f,1.7f,9);
         box(blue,u,5,-30,2.4f,2.1f,2.4f);
         box(concrete,u,1.7f,-28,.7f,1.7f,.7f);
     }
-    // Check-in islands, flight information displays and linked seats.
+    // Check-in islands, belt scales, planting beds and linked seats.
     for (float sign:{-1.f,1.f}) {
         for (int i=0;i<3;++i) {
             const float x=sign*(10.f+i*3.1f);
@@ -113,10 +106,10 @@ void hall(const town::Airfield& a,int lod,Part emit) {
         if (lod<2) {
             box(steel,13.1f*sign,4.37f,-4,4.28f,1.08f,.12f,false);
             for (float end:{-1.f,1.f}) box(silver,13.1f*sign+3.4f*end,8.72f,-4,.036f,3.28f,.036f,false);
-            for (int row=0;row<8;++row) for (int i=0;i<7;++i)
-                box(i==6 ? yellow : cyan,13.1f*sign+1.12f*(i-3),5.17f-row*.222f,-3.864f,
-                    .26f+.064f*((i*5+row)%4),.026f,.018f,false);
         }
+        for (float belt:{11.55f,14.65f}) box(steel,belt*sign,.301f,-4,.393f,.223f,.807f);
+        for (float x:{7.69f,19.69f}) for (float z:{-9.78f,9.78f})
+            box(concrete,x*sign,.366f,z,1.293f,.287f,.564f);
         for (float aisle:{-5.8f,5.8f}) {
             box(steel,sign*26.f,.306f,aisle,4.3f,.23f,.27f);
             for (int i=-5;i<=5;++i) {
