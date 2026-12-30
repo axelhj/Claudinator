@@ -53,6 +53,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
           terrain::Island land(frame.terrainSeed, frame.coreBounds(),
                                frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius, frame.home());
           if (frame.planetary) land.setPlanet();
+          if (frame.jungle()) land.setJungle();
           if (frame.desert()) { land.setDesert(); return land; }
           if (frame.home()) land.placeMassif();
           auto basin = land;

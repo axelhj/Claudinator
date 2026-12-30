@@ -1,6 +1,6 @@
 # town: a procedural coastal island town
 
-An open-world game with eight connected regions. Each seed picks an ordinary mainland city
+An open-world game with nine connected regions. Each seed picks an ordinary mainland city
 for your first missions. Explore on foot or by road, rail, sea and air. Terrain and buildings stream in 256 m cells.
 
 | File | What it is |
@@ -11,7 +11,7 @@ for your first missions. Explore on foot or by road, rail, sea and air. Terrain 
 
 ## Map and travel
 
-Press **M** to open the map and **G** to see all eight regions. Press **G** again to return to the last view.
+Press **M** to open the map and **G** to see all nine regions. Press **G** again to return to the last view.
 Scroll over a distant coast to zoom in or right-click to travel. **Esc** cancels a journey while its destination loads.
 On the home island, **B** cycles through five fronts. Right-click red crossed swords to travel to the battle.
 The map plots each military unit within 150 km of you or the free camera.
@@ -24,7 +24,7 @@ linked taxiways, grass infields and a second apron. Right-click either triangle 
 arrive at the gate. Look for a go-kart and an electric golf cart in the yellow
 bays beside each red airport gate. Walk up and press **F** to drive either.
 Walk into the terminal at either large airport and press **F** at the blue ticket machine.
-Choose **1** for home or **8** for the desert. Airports 2–7 serve the other regions.
+Choose **1** for home, **8** for the desert or **9** for the jungle. Airports 2–7 serve the other regions.
 Extra terminals in this region follow the same order as **J**. Use **Left/Right** to change pages.
 Local ticket machines open on your stop, marked in gold. Blue marks the rest of your line.
 **Tab** switches between local and high-speed stops. Press **F** beside a stopped train to ride.

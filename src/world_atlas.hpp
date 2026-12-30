@@ -13,12 +13,21 @@ namespace town::atlas {
 
 // A single, continuous metric projection. Adjacent chart edges and
 // player coordinates use the same scale even on narrow displays.
+inline double chartWidth(glm::dvec2 size) {
+    return std::min(.944*size.x,.752*size.y)/kChartSide;
+}
+inline bool onSheet(glm::dvec2 global) {
+    const auto index=glm::floor(global/kChartSpan+.5);
+    return glm::all(glm::greaterThanEqual(index,glm::dvec2(0))) &&
+           glm::all(glm::lessThan(index,glm::dvec2(kChartSide)));
+}
+
 struct Projection {
     std::array<glm::dvec2,kRegionCount> centre{};
     double radius=0., font=0.;
 
     Projection(const RegionCatalogue& frames,glm::dvec2 screen) {
-        radius=std::min(.118*screen.x,.188*screen.y);
+        radius=.5*chartWidth(screen);
         const auto middle=(frames.front().origin+frames.back().origin)*.5;
         for (const auto& f:frames)
             centre[f.id]=screen*glm::dvec2(.5,.485)+(f.origin-middle)*(2.*radius/kChartSpan);
@@ -43,12 +52,12 @@ struct Camera {
     Point at(Point offset) const { return centre+offset*mpp; }
     Point screen(Point local) const { return (local-centre)/mpp; }
     double limit(Point size) const {
-        return kChartSpan/std::min(.236*size.x,.376*size.y);
+        return kChartSpan/chartWidth(size);
     }
     bool full(Point size) const { return mpp>=limit(size)*.99999; }
     void fit(const RegionFrame& frame,Point size) {
         mpp=limit(size);
-        centre=Point(1.5,.5)*kChartSpan-frame.origin+Point(0.,size.y*.015*mpp);
+        centre=Point(.5*(kChartSide-1))*kChartSpan-frame.origin+Point(0.,size.y*.015*mpp);
     }
     void zoom(const RegionFrame& frame,Point size,Point cursor,double wheel) {
         if (wheel==0.) return;
@@ -75,9 +84,9 @@ struct Trip {
 // Regional survey before the full city, road and simulation data is
 // loaded. Sample the same seeded shorelines as the local terrain, in
 // local metres, never in the lower precision global rendering frame.
-inline constexpr int pixels=256, columns=4, sheet=columns*pixels;
+inline constexpr int pixels=256, columns=kChartSide, sheet=columns*pixels;
 static_assert(kRegionCount<=columns*columns);
-inline glm::ivec2 cell(unsigned id) { return {int(id)%columns,int(id)/columns}; }
+inline glm::ivec2 cell(unsigned id) { return chartIndex(id); }
 
 // A partial survey needs only the cells under the cursor. In particular
 // zooming across a coast never builds a road network or instantiates a game.
@@ -87,6 +96,7 @@ inline void paint(std::vector<std::uint8_t>& rgba,int stride,glm::ivec2 origin,i
                          f.population>=3000000 ? 48000. : terrain::kMainlandRadius,f.home());
     if (f.planetary) land.setPlanet();
     if (f.desert()) land.setDesert();
+    if (f.jungle()) land.setJungle();
     if (f.planetary || f.home() || f.desert()) land.extendMainland();
     for (int y=0;y<side;++y) for (int x=0;x<side;++x) {
         const auto p=centre+(glm::dvec2(x,y)+.5-side*.5)*pitch;
@@ -99,8 +109,10 @@ inline void paint(std::vector<std::uint8_t>& rgba,int stride,glm::ivec2 origin,i
             color=glm::mix(glm::dvec3(19,53,78),glm::dvec3(38,114,141),shelf);
         } else {
             const double ridge=glm::smoothstep(80.,1600.,land.ground(p));
-            const auto plain=f.desert() ? glm::dvec3(219,161,93) : glm::dvec3(87,158,124);
-            const auto high=f.desert() ? glm::dvec3(139,80,54) : glm::dvec3(173,187,154);
+            const auto plain=f.desert() ? glm::dvec3(219,161,93) :
+                             f.jungle() ? glm::dvec3(38,128,79) : glm::dvec3(87,158,124);
+            const auto high=f.desert() ? glm::dvec3(139,80,54) :
+                            f.jungle() ? glm::dvec3(145,179,111) : glm::dvec3(173,187,154);
             color=glm::mix(glm::dvec3(233,214,158),glm::mix(plain,high,ridge),glm::smoothstep(0.,pitch*1.1,coast));
         }
         for (int k=0;k<3;++k) rgba[at+k]=std::uint8_t(color[k]);

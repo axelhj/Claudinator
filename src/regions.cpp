@@ -27,6 +27,10 @@ RegionCatalogue catalogue(std::uint64_t seed) {
     const auto direction=glm::normalize(out[1].origin);
     out[kDesertRegion]={kDesertRegion,seed,rng::hash(seed,0x7E610C,kDesertRegion),
                         out[1].origin+direction*94000000.,out[0].bounds,1650000};
+    // Keep all established terrain seeds, origins and ticket numbers.
+    const auto wet=glm::normalize(out[4].origin);
+    out[kJungleRegion]={kJungleRegion,seed,rng::hash(seed,0x7E610C,kJungleRegion),
+                        out[4].origin+wet*94000000.,out[0].bounds,220000};
     return out;
 }
 
@@ -36,16 +40,16 @@ RegionCatalogue planet(std::uint64_t seed) {
     for (auto& f:out) {
         f.planetary=true;
         f.bounds.halfCells=glm::ivec2(kChartHalfCells);
-        f.origin=kChartSpan*glm::dvec2(f.id%4,f.id/4);
+        f.origin=kChartSpan*glm::dvec2(chartIndex(f.id));
     }
     return out;
 }
 
 Passage locate(const RegionFrame& from,glm::dvec2 p) {
     const auto offset=glm::floor(p/kChartSpan+.5);
-    const int x=grid::floorMod(int(from.id%4)+int(offset.x),4);
-    const int y=grid::floorMod(int(from.id/4)+int(offset.y),2);
-    return {unsigned(y*4+x),p-offset*kChartSpan};
+    const auto q=chartIndex(from.id)+glm::ivec2(offset);
+    const int x=grid::floorMod(q.x,kChartSide),y=grid::floorMod(q.y,kChartSide);
+    return {unsigned(y*kChartSide+x),p-offset*kChartSpan};
 }
 
 } // namespace town

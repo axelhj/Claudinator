@@ -77,6 +77,8 @@ public:
     bool planetary() const { return planetary_; }
     void setDesert() { desert_=true; }
     bool desert() const { return desert_; }
+    void setJungle() { jungle_=true; }
+    bool jungle() const { return jungle_; }
     const IsletGroup& islets() const { return islets_; }
     void setIslets(IsletGroup islets) { islets_=std::move(islets); }
     Sample sample(glm::dvec2 xz) const {
@@ -204,7 +206,7 @@ private:
     double outerShore(glm::dvec2 at) const;
     std::uint64_t seed_;
     GroundProfile groundProfile_ = nullptr;
-    bool desert_=false, planetary_=false;
+    bool desert_=false, planetary_=false, jungle_=false;
     bool connectedWorld_ = false, variedPlains_;
     double mainlandRadius_;
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};

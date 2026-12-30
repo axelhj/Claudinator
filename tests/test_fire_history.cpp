@@ -265,8 +265,14 @@ TEST_CASE("fire history: remote SQLite changes survive return, preserving panels
 TEST_CASE("fire history: wrapped distance covers this planet and treats ocean seams as adjacent") {
     for (const auto& here:charts) for (const auto& there:charts)
         CHECK(fire::History::distance(here,{},there.id,{111,222})<fire::History::kRange);
-    CHECK(fire::History::distance(charts[3],{town::kChartSpan*.5-10.,0},0,
-                                  {-town::kChartHalfCells,0})<250.);
+    for (const auto& here:charts) for (int axis:{0,1}) {
+        auto focus=glm::dvec2(0.);
+        focus[axis]=town::kChartSpan*.5;
+        const auto there=town::locate(here,focus);
+        focus[axis]-=10.;
+        CHECK(there.region!=here.id);
+        CHECK(fire::History::distance(here,focus,there.region,grid::cellAt(there.local.x,there.local.y))<250.);
+    }
     CHECK(fire::History::distance(charts[0],{0,0},0,{4000,0})>fire::History::kDetail);
 }
 

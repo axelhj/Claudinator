@@ -126,7 +126,7 @@ public:
         dl->AddText(ImGui::GetFont(),px,pos,IM_COL32(225,237,239,255),message);
         if (clicked) {
             const auto in=camera.at(cursor)+frame.origin;
-            if (fit && (in.x< -half || in.y< -half || in.x>=7.*half || in.y>=3.*half)) return {};
+            if (fit && !town::atlas::onSheet(in)) return {};
             if (airport) return town::atlas::Trip{hit.region};
             return town::atlas::Trip{hit.region,town::mapDestination(hit.local,frames[hit.region].bounds)};
         }

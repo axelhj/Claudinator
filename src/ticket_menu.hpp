@@ -26,6 +26,7 @@ public:
                 std::string label="Airport "+std::to_string(i+1);
                 if (!i) label+="   Home";
                 if (i==town::kDesertRegion) label+="   Desert";
+                if (i==town::kJungleRegion) label+="   Jungle";
                 if (i==region) label+="   (this region)";
                 main_.push_back({{i,0,true},std::move(label)});
             }

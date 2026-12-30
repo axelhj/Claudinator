@@ -35,6 +35,32 @@ TEST_CASE("minimap: smooth zoom returns to street scale at different frame rates
     }
 }
 
+TEST_CASE("world atlas gives the ninth coast its own chart and rejects the outer margin") {
+    using namespace town;
+    const auto frames=planet(42);
+    REQUIRE(frames.size()==9);
+    CHECK(frames[7].desert());
+    CHECK(frames[8].jungle());
+    CHECK_FALSE(frames[8].desert());
+    const double half=.5*kChartSpan;
+    for (const auto& f:frames) {
+        CHECK(atlas::onSheet(f.origin));
+        CHECK(atlas::onSheet(f.origin-glm::dvec2(half)));
+        CHECK(atlas::onSheet(f.origin+glm::dvec2(half-.01)));
+        CHECK(locate(frames[0],f.origin).region==f.id);
+        CHECK(locate(f,glm::dvec2(3.*kChartSpan,-6.*kChartSpan)).region==f.id);
+    }
+    for (int i=0;i<2;++i) {
+        auto p=glm::dvec2(0.);
+        p[i]=-half-.01;
+        CHECK_FALSE(atlas::onSheet(p));
+        p[i]=5.*half;
+        CHECK_FALSE(atlas::onSheet(p));
+    }
+    CHECK(locate(frames[7],{half,0}).region==8);
+    CHECK(locate(frames[8],{0,half}).region==2);
+}
+
 TEST_CASE("world atlas keeps all airport centres on screen and selectable from every region") {
     for (unsigned seed=0;seed<80;++seed) {
         const auto frames=town::planet(seed);

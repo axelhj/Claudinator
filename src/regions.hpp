@@ -9,7 +9,12 @@
 
 namespace town {
 
-inline constexpr unsigned kRegionCount = 8, kMetroRegion = 1, kDesertRegion = 7;
+inline constexpr int kChartSide=3;
+inline constexpr unsigned kRegionCount=kChartSide*kChartSide;
+inline constexpr unsigned kMetroRegion=1, kDesertRegion=7, kJungleRegion=8;
+inline glm::ivec2 chartIndex(unsigned id) {
+    return {int(id)%kChartSide,int(id)/kChartSide};
+}
 
 struct RegionFrame {
     unsigned id = 0;
@@ -23,6 +28,7 @@ struct RegionFrame {
     bool planetary=false;
     bool home() const { return id == 0; }
     bool desert() const { return id == kDesertRegion; }
+    bool jungle() const { return id == kJungleRegion; }
     grid::Bounds coreBounds() const {
         if (home() || planetary) return {};
         return {glm::max(bounds.halfCells / grid::kTravelScale, glm::ivec2(grid::kWorldCells / 2))};

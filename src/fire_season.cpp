@@ -14,10 +14,10 @@ using namespace std::chrono_literals;
 double History::distance(const town::RegionFrame& current,glm::dvec2 focus,
                          unsigned region,grid::CellCoord cell) {
     auto delta=grid::cellOrigin(cell)+grid::kCellSize*.5-focus;
-    const auto offset=[](unsigned id){return glm::dvec2(id%4,id/4);};
-    delta+=(offset(region)-offset(current.id))*town::kChartSpan;
-    delta.x=std::remainder(delta.x,4.*town::kChartSpan);
-    delta.y=std::remainder(delta.y,2.*town::kChartSpan);
+    delta+=glm::dvec2(town::chartIndex(region)-town::chartIndex(current.id))*town::kChartSpan;
+    const auto period=town::kChartSide*town::kChartSpan;
+    delta.x=std::remainder(delta.x,period);
+    delta.y=std::remainder(delta.y,period);
     return glm::length(delta);
 }
 
