@@ -1,4 +1,5 @@
 #include "tracks.hpp"
+#include "farm_water.hpp"
 #include "plan.hpp"
 #include "district_junctions.hpp"
 #include "planning_batch.hpp"
@@ -199,6 +200,8 @@ bool fits(const HoodLookup& coverage,const terrain::Island& island,const std::ve
         }
         walked += len;
     }
+    for (std::size_t i=1;i<pts.size();++i)
+        if (!farmWater::lane(island,pts[i-1],pts[i],kTrackHalf)) return false;
     return true;
 }
 
@@ -250,7 +253,7 @@ static bool farmSite(const terrain::Island& island,const std::vector<Neighbourho
         if (b.empty() || !glm::all(glm::greaterThanEqual(f.site,b.lo-kFarmReach)) ||
             !glm::all(glm::lessThanEqual(f.site,b.hi+kFarmReach))) continue;
         const Region r=regionAt(island,hoods,f.site);
-        return r.hood<0 && !r.green;
+        return r.hood<0 && !r.green && farmWater::yard(island,f);
     }
     return false;
 }

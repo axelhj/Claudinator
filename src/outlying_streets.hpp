@@ -1,6 +1,7 @@
 #pragma once
 
 #include "plan.hpp"
+#include "farm_water.hpp"
 #include "district_junctions.hpp"
 #include "road_components.hpp"
 #include "road_bends.hpp"
@@ -12,6 +13,7 @@ namespace town {
 
 inline void farmApproach(RoadNet& net,const Plan& plan,glm::ivec2 cell,const Farm& farm,
                          glm::dvec2 gate,glm::dvec2 a,glm::dvec2 b,bool dirt) {
+    if (!farmWater::yard(plan.island(),farm)) return;
     const auto turns=bends(glm::distance(a,b),Rng(rng::hash(farm.seed,0xF41D)),kMountainBends);
     for (double bend:{1.,-1.,0.}) {
         std::vector<glm::dvec2> lane{a};
@@ -23,7 +25,8 @@ inline void farmApproach(RoadNet& net,const Plan& plan,glm::ivec2 cell,const Far
             const auto p=j==12 ? b : glm::mix(a,b,t)+farm.u*(bend*bow);
             const double height=plan.island().ground(p);
             if (layoutAt(p)!=cell || std::abs(height-last)>.11*glm::distance(p,previous) ||
-                plan.waterReserved(p,12.) || crossesInterchange(plan.roads(),previous,p)) break;
+                plan.waterReserved(p,12.) || !farmWater::lane(plan.island(),previous,p,dirt ? 2.1 : 2.4) ||
+                crossesInterchange(plan.roads(),previous,p)) break;
             if (j) lane.push_back(p);
             previous=p;
             last=height;
@@ -85,6 +88,7 @@ inline bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 ce
                 if (std::abs(height-last)>.10*glm::distance(p,path.back()) ||
                     land.shore(p)<70. || plan.waterReserved(p,22.) || plan.onAirfield(p,35.) ||
                     plan.onHarbour(p,25.) || plan.nearRail(p,28.) ||
+                    (farm && !farmWater::lane(land,path.back(),p,net.roads[link.road].width*.5)) ||
                     (bend && (glm::any(glm::lessThan(p,lo)) || glm::any(glm::greaterThan(p,hi)) ||
                               crossesInterchange(roads,path.back(),p)))) break;
                 path.push_back(p);

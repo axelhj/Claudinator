@@ -1,4 +1,5 @@
 #include "plan.hpp"
+#include "farm_water.hpp"
 #include "station_clearance.hpp"
 #include "survey.hpp"
 #include "plan_sites.hpp"
@@ -237,10 +238,16 @@ Land Plan::land(glm::dvec2 p) const {
 bool Plan::farmstead(const Farm& f) const {
     if (farmsteads_.contains(grid::pack(f.i, f.j))) return true;
     const auto tile = layoutAt(f.site);
-    if (metro_.tile(tile) || f != farmAt(layoutCentre(tile)) || settlementDistrict(*this, tile) != District::Farmstead ||
-        landAt(island_, roads_, f.site).cultivation > .5) return false;
-    const auto access = roadLayout(tile);
-    return access && std::any_of(access->roads.begin(), access->roads.end(), [](const Road& r) { return r.kind==RoadKind::Collector && r.hood<0 && r.sidewalk==0.; });
+    if (metro_.tile(tile) || settlementDistrict(*this,tile)!=District::Farmstead) return false;
+    const auto site=farmAt(layoutCentre(tile));
+    if (f!=site || landAt(island_,roads_,f.site).cultivation>.5 || !farmWater::yard(island_,site)) return false;
+    // Only the surveyed gate, including its dry approach to the through
+    // road, can supply a yard. An unrelated collector cannot stand in.
+    const auto gate=site.site+site.v*18.;
+    const auto access=roadLayout(tile);
+    return access && std::any_of(access->roads.begin(),access->roads.end(),[&](const Road& r) {
+        return r.kind==RoadKind::Collector && r.hood<0 && r.sidewalk==0. && r.pts.size()>1 && r.pts.front()==gate;
+    });
 }
 const std::vector<std::uint32_t>& Plan::plotsIn(grid::CellCoord c) const {
     static const std::vector<std::uint32_t> kNone;
