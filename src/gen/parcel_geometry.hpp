@@ -62,6 +62,17 @@ inline float distance(Footprint box,town::Outline outline,glm::vec2 q) {
 inline glm::vec2 normal(glm::vec2 v) { return glm::normalize(glm::vec2(-v.y,v.x)); }
 inline glm::vec3 at(glm::vec2 p,float y) { return {p.x,y,p.y}; }
 
+// Tangential setback at each end of the edge per metre of depth.
+// It also applies to supports and broken slab ends near an acute corner.
+inline glm::vec2 mitreRuns(const Ring& r,int i) {
+    const auto n=normal(r.next(i)-r[i]);
+    const auto run=[&](glm::vec2 edge) {
+        const float dot=glm::dot(n,normal(edge));
+        return std::sqrt(std::max(0.f,1.f-dot)/std::max(.01f,1.f+dot));
+    };
+    return {run(r[i]-r[i ? i-1 : r.count-1]),run(r[(i+2)%r.count]-r.next(i))};
+}
+
 // Move a ring inwards perpendicular to its walls. Shared mitres close
 // the coping and fascia around acute as well as obtuse corners.
 inline Ring inset(const Ring& r,float width) {

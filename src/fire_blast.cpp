@@ -176,12 +176,16 @@ void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,fl
         const glm::vec2 right(box.forward.y,-box.forward.x);
         const glm::vec2 uv(glm::dot(local-centre,right),glm::dot(local-centre,box.forward));
         auto edge=glm::clamp(uv,-half,half);
+        const gen::Footprint bounds{-half,half};
+        if (p.outline.angular() && !gen::parcel::inside(bounds,p.outline,uv))
+            edge=gen::parcel::nearestEdge(bounds,p.outline,uv);
         const auto h=altitude ? glm::clamp(*altitude,double(box.centre.y-box.half.y),double(box.centre.y+box.half.y)) : height;
         const float dist=std::hypot(glm::distance(uv,edge),float(altitude.value_or(h)-h));
         if (dist>best) continue;
         touched=true;
         inside=dist==0.f;
-        if (inside) {
+        if (inside && p.outline.angular()) edge=gen::parcel::nearestEdge(bounds,p.outline,uv);
+        else if (inside) {
             // For a small round on a broad roof, light the nearest wall.
             const auto inset=half-glm::abs(uv);
             const int axis=inset.x<inset.y ? 0 : 1;
@@ -212,8 +216,8 @@ void Scene::drop(const Building& b,Structure& s,std::size_t index,double when) {
         const auto centre=f.bounds.centre(),size=f.bounds.size();
         event.impact=b.world({cut.hit.x,0.f,cut.hit.z});
         event.centre=b.world({centre.x,0.f,centre.y});
-        event.wall=debris::newWall(f,s.breaches,index);
-        event.deck=debris::deck(f,s.breaches,index);
+        event.wall=debris::newWall(f,s.breaches,index,b.outline);
+        event.deck=debris::deck(f,s.breaches,index,b.outline);
         event.radius=std::clamp(.39f*std::min(size.x,size.y),2.6f,16.f);
         break;
     }

@@ -1,6 +1,7 @@
 #include "play.hpp"
 #include "gen/cell.hpp"
 #include "gen/ruins.hpp"
+#include "gen/parcel_damage.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -32,7 +33,8 @@ AirBuildings::Block& AirBuildings::block(grid::CellCoord cell) {
 
 // Clip a short flight segment to the three slabs of the rotated collider.
 // The supplied endpoint is already limited by any closer ground or body.
-static bool clipBox(glm::dvec3 from,glm::dvec3 delta,const gen::ColliderBox& box,double& best) {
+static bool clipBox(glm::dvec3 from,glm::dvec3 delta,const gen::ColliderBox& box,double& best,
+                    town::Outline outline={}) {
     const auto f=glm::dvec2(box.forward);
     const auto local=[&](glm::dvec3 v) {
         return glm::dvec3(f.y*v.x-f.x*v.z,v.y,f.x*v.x+f.y*v.z);
@@ -50,6 +52,8 @@ static bool clipBox(glm::dvec3 from,glm::dvec3 delta,const gen::ColliderBox& box
         leave=std::min(leave,std::max(a,b));
         if (enter>leave) return false;
     }
+    if (outline.angular() && !gen::parcel::clipRay(outline,{box.half.x,box.half.z},
+            {start.x,start.z},{step.x,step.z},enter,leave)) return false;
     if (enter>=best) return false;
     best=enter;
     return true;
@@ -89,7 +93,7 @@ std::optional<AirBuildings::Hit> AirBuildings::trace(glm::dvec3 start,glm::dvec3
             }
             if (plot.boxes.empty()) plot.boxes=gen::buildingBoxes(p);
             for (const auto& box:plot.boxes)
-                if (clipBox(from,delta,box,best)) result=Hit{cell,p,start+delta*best};
+                if (clipBox(from,delta,box,best,p.outline)) result=Hit{cell,p,start+delta*best};
         }
     }
     return result;

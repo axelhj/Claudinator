@@ -33,7 +33,10 @@ void windows(Building& b,const gen::Placement& p) {
     std::vector<Pane> panes;
     for (std::size_t i=0;i+2<mesh.size();i+=3) {
         const auto& v=mesh[i];
-        if (v.material!=std::uint32_t(Material::Glass) || std::abs(v.normal.y)>.2f) continue;
+        // At street level the breakable shop panes use the transparent
+        // vehicle-glass material and keep their original window ID.
+        const bool shop=p.outline.angular() && v.windowId && v.material==unsigned(Material::CarGlass);
+        if ((!shop && v.material!=unsigned(Material::Glass)) || std::abs(v.normal.y)>.2f) continue;
         const auto a=mesh[i+1].pos, c=mesh[i+2].pos;
         const auto mid=(glm::min(v.pos,glm::min(a,c))+glm::max(v.pos,glm::max(a,c)))*.5f;
         const float d=glm::distance(mid,b.view.hit);
@@ -63,6 +66,7 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
     b.cell=cell;
     b.origin=offset(cell)+glm::dvec3(p.centre.x,p.base,p.centre.y);
     b.front=p.forward;
+    b.outline=p.outline;
     auto& s=b.view;
     s.seed=p.seed;
     s.hit=rotate({-b.front.x,b.front.y},glm::vec3(at-b.origin));
@@ -297,7 +301,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         }
         if (std::exchange(b.floorBurst,false) && distance<900. && dt<1. && !b.levels.empty()) {
             const auto& floor=b.levels.front();
-            for (const auto& [face,width]:footprintWalls(floor.bounds.min,floor.bounds.max,floor.base))
+            for (const auto& [face,width]:gen::parcel::walls(floor.bounds,b.outline,floor.base))
                 particles.wallDebris(b.world(face.at(width*.5f,.3f)),rotate(b.front,face.out),width,1.8f,b.origin.y,0.f);
         }
         if (panelFloor(b.view)) erode(b,dt,distance<900. ? &particles : nullptr);

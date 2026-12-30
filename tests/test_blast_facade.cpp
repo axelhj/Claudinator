@@ -395,3 +395,5 @@ TEST_CASE("a coarse setback terrace cannot seal the storey above it") {
         CHECK(blocked(mesh,{13.5f,8.5f,0},{0,1,0}));
     }
 }
+
+#include "parcel_fire.hpp"

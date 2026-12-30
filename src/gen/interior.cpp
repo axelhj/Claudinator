@@ -209,6 +209,11 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             }
             lining.parapet(f.bounds,h,top,guard);
         }
+        if (wrecked && p.outline.angular()) {
+            blast::supportColumns(p,int(i),[&](const blast::Opening& edge,float x) {
+                lining.wall({edge.frame,edge.wallWidth},x-.14f,x+.14f,f.base,f.top-.18f,-.48f,-.11f,guard,true,false);
+            });
+        }
         if (wrecked) wreckFloor(p,int(i),y0,y1,block);
         else buildVerticalCore(m,p,int(i),y0,y1,furnished,block);
         if (!wrecked && p.atrium && i > 0 && int(i) < p.atriumStoreys) {

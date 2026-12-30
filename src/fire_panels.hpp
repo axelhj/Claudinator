@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fire.hpp"
+#include "gen/parcel_geometry.hpp"
 #include <span>
 
 namespace fire {
@@ -24,7 +25,7 @@ inline std::vector<Breach> panels(const Building& b,const Structure& damage,bool
         return std::any_of(damage.breaches.begin(),damage.breaches.end(),
             [&](const Breach& hole){return (thermal || !hole.glassOnly) && hole.covers(at);});
     };
-    for (const auto& [f,w]:footprintWalls(box.min,box.max,(v.bottom+v.top)*.5f)) {
+    for (const auto& [f,w]:gen::parcel::walls(box,b.outline,(v.bottom+v.top)*.5f)) {
         const int count=std::max(1,int(std::round(w/3.6f)));
         const float width=w/count;
         perimeter+=w;

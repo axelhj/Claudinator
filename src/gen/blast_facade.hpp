@@ -116,7 +116,8 @@ inline void lining(MeshBuilder& m,Footprint box,float base,float top,const fire:
     })) return;
     m.windowId=0x56000000u | std::uint32_t(s.seed&0xffffffu);
     m.surface=charred;
-    for (const auto& [f,w]:footprintWalls(box.min,box.max,base))
+    const auto outline=plan ? plan->outline : town::Outline{};
+    for (const auto& [f,w]:parcel::walls(box,outline,base))
         m.block(f,{{0,0},{w,top-base}},-.027f,0,kBack);
     const auto first=m.size();
     const auto face=[&](Footprint bounds,float y,float sign) {
@@ -125,6 +126,18 @@ inline void lining(MeshBuilder& m,Footprint box,float base,float top,const fire:
             m.quad({at.x,y,at.y},{half.x,0,0},{0,0,sign*half.y});
     };
     const auto deck=[&](bool gone,float y,float sign) {
+        if (outline.angular()) {
+            const auto r=outline.ring(box.min,box.max);
+            if (!gone) return parcel::cap(m,r,r.count,y,sign<0);
+            const auto inner=parcel::inset(r,rim);
+            for (int i=0;i<r.count;++i) {
+                const auto a=r[i],b=r.next(i),c=inner.next(i),d=inner[i];
+                using parcel::at;
+                if (sign<0) m.quad(at(a,y),at(b,y),at(c,y),at(d,y),a,b,c,d);
+                else m.quad(at(a,y),at(d,y),at(c,y),at(b,y),a,d,c,b);
+            }
+            return;
+        }
         if (!gone || !plan) return face(box,y,sign);
         // Where a tower steps in, keep the terrace outside the upper floor.
         const auto gap=plan->floors[plan->floorAt(sign>0.f ? top : base)].bounds.inset(rim);
@@ -180,12 +193,13 @@ inline void wreckage(MeshBuilder& m,const Opening& o,int lod,Rng& rng,bool lostF
     const auto& f=o.frame;
     const float w=o.hi-o.lo;
     const int n=std::clamp(int(2.4f*w),5,46)/(lod ? 3 : 1);
-    for (int i=0;i<n && !lostFloor;++i) {
-        const float x=rng.uniform(o.lo+.17f,o.hi-.17f);
+    const auto floor=o.clear(1.89f);
+    for (int i=0;i<n && !lostFloor && floor.y-floor.x>.34f;++i) {
+        const float x=rng.uniform(floor.x+.17f,floor.y-.17f);
         const float z=rng.uniform(-1.45f,-.21f);
         const float r=rng.uniform(.05f,.17f);
         const auto a=f.at(x,r+.01f,z);
-        const float end=std::clamp(x+rng.uniform(-.72f,.72f),o.lo,o.hi);
+        const float end=std::clamp(x+rng.uniform(-.72f,.72f),floor.x,floor.y);
         const float rise=rng.uniform(.05f,.36f);
         const auto b=f.at(end,r+rise,z-rng.uniform(.11f,.44f));
         m.surface=i%3 ? charred : steel;
@@ -195,6 +209,7 @@ inline void wreckage(MeshBuilder& m,const Opening& o,int lod,Rng& rng,bool lostF
     const int tails=std::max(1,int(w/2.5f));
     for (int j=0;j<tails;++j) {
         const float x=o.lo+w*(j+.5f)/tails;
+        if (x<o.mitre.x*.35f || x>o.wallWidth-o.mitre.y*.35f) continue;
         const float y=o.height-.21f,drop=std::min(o.height*.27f,rng.uniform(.39f,1.28f));
         const auto kink=f.at(x+.12f,y-drop*.43f,.04f);
         m.surface=j%3 ? steel : raw;
@@ -211,11 +226,31 @@ inline void frameOpening(MeshBuilder& m,const Opening& o,bool industrial,int lod
     const float behind=std::min(o.depth*.42f,2.1f);
     // Keep the new surfaces at the perimeter of the real floor rather
     // than spanning any stairwell or atrium behind this opening.
+    const auto band=[&](float bottom,float top,float depth,float front) {
+        if (o.mitre==glm::vec2(0)) {
+            m.block(f,{{o.lo,bottom},{o.hi,top}},-depth,front,kAllFaces);
+            return;
+        }
+        // Stop at the corner bisector even if only one of the two faces
+        // was hit. Otherwise a wide strip protrudes from the unhit wall.
+        const auto safe=[](float w,float run) { return (w-.02f)/std::max(.0001f,run); };
+        depth=std::min({depth,safe(o.hi,o.mitre.x),safe(o.wallWidth-o.lo,o.mitre.y),
+                         safe(o.wallWidth,o.mitre.x+o.mitre.y)});
+        if (depth+front<.01f) return;
+        const auto near=o.clear(std::max(-front,0.f)),far=o.clear(depth);
+        const auto q=[&](float x,float z) {
+            const auto v=f.at(x,0,z);
+            return glm::vec2(v.x,v.z);
+        };
+        const std::array<glm::vec2,4> section{{q(near.x,front),q(near.y,front),
+                                              q(far.y,-depth),q(far.x,-depth)}};
+        parcel::prism(m,section,4,f.origin.y+bottom,f.origin.y+top);
+    };
     m.surface=charred;
-    m.block(f,{{o.lo,-.12f},{o.hi,.015f}},floorGone ? -rim : -behind,.065f,kAllFaces);
-    m.block(f,{{o.lo,h-.185f},{o.hi,h-.018f}},ceilingGone ? -rim : -behind,.054f,kAllFaces);
+    band(-.12f,.015f,floorGone ? rim : behind,.065f);
+    band(h-.185f,h-.018f,ceilingGone ? rim : behind,.054f);
     m.surface=steel;
-    m.block(f,{{o.lo,h-.29f},{o.hi,h-.186f}},-.42f,-.044f,kAllFaces);
+    band(h-.29f,h-.186f,.42f,-.044f);
     columns(o,[&](float x) {
         m.surface=steel;
         if (lod) {
@@ -230,7 +265,8 @@ inline void frameOpening(MeshBuilder& m,const Opening& o,bool industrial,int lod
     });
     for (float sign:{1.f,-1.f}) {
         const float x=sign>0 ? o.lo : o.hi;
-        if (x<.42f || x>o.wallWidth-.42f) continue;
+        if (x<std::max(.42f,o.mitre.x*.25f+.18f) ||
+            x>o.wallWidth-std::max(.42f,o.mitre.y*.25f+.18f)) continue;
         m.surface=charred;
         m.block(f,{{x-.107f,.01f},{x+.107f,h-.185f}},-.245f,.026f,kAllFaces);
         if (lod>=2) continue;
@@ -255,7 +291,8 @@ inline void frameOpening(MeshBuilder& m,const Opening& o,bool industrial,int lod
     if (w>1.5f) wreckage(m,o,lod,rng,floorGone);
     if (floorGone && !lod) {
         // Splintered slab edge and bent reinforcement hanging into the void.
-        for (float x=o.lo+.18f;x<o.hi;x+=rng.uniform(.24f,.52f)) {
+        const auto range=o.clear(rim+.69f);
+        for (float x=range.x+.18f;x<range.y;x+=rng.uniform(.24f,.52f)) {
             const float length=rng.uniform(.16f,.69f);
             m.surface=charred;
             bar(m,f.at(x,-.06f,-rim+.09f),f.at(x,-.13f,-rim-length*.51f),.085f,.066f);
@@ -301,7 +338,7 @@ inline void blastFacade(MeshBuilder& m,std::size_t first,const Placement& p,cons
             continue;
         }
         for (const auto& floor:plan->floors)
-            blast::exposures(edges,floor.bounds,floor.base,floor.top,b);
+            blast::exposures(edges,floor.bounds,floor.base,floor.top,b,p.outline);
         if (plan->hall && plan->hall->officeFace>=0)
             blast::exposures(edges,plan->hall->bounds,0,plan->hall->height,b);
     }

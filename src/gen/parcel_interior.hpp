@@ -82,7 +82,10 @@ inline void slab(MeshBuilder& m,const InteriorPlan& p,const std::vector<Footprin
     const auto& box=p.floors.front().bounds;
     const auto outline=inset(p.outline.ring(box.min,box.max),.05f);
     const auto first=m.size();
-    for (const auto& area:pieces) {
+    if (fire::slabGone(p.breaches,top)) {
+        const auto inner=inset(p.outline.ring(box.min,box.max),blast::rim);
+        belt(m,outline,inner,bottom,top);
+    } else for (const auto& area:pieces) {
         const auto cut=clip(outline,area);
         prism(m,cut.v,cut.count,bottom,top==0.f ? blast::capLift : top);
     }
@@ -106,13 +109,8 @@ struct Lining {
     glm::vec2 runs(const Frame& f) const {
         const auto b=plan.floors.front().bounds;
         const auto r=plan.outline.ring(b.min,b.max);
-        const glm::vec2 p(f.origin.x,f.origin.z),n(f.out.x,f.out.z);
-        const auto run=[&](glm::vec2 edge) {
-            const float dot=glm::dot(n,normal(edge));
-            return std::sqrt(std::max(0.f,1.f-dot)/std::max(.01f,1.f+dot));
-        };
-        for (int i=0;i<r.count;++i) if (r[i]==p)
-            return {run(p-r[i ? i-1 : r.count-1]),run(r[(i+2)%r.count]-r.next(i))};
+        const glm::vec2 p(f.origin.x,f.origin.z);
+        for (int i=0;i<r.count;++i) if (r[i]==p) return mitreRuns(r,i);
         return {0.f,0.f};
     }
 

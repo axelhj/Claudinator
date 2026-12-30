@@ -1,5 +1,6 @@
 #include "gen/ruins.hpp"
 #include "gen/blast_openings.hpp"
+#include "gen/parcel_damage.hpp"
 
 #include <algorithm>
 #include <array>
@@ -21,16 +22,16 @@ struct Load {
     float slabs=0.f;
 
     Load(const InteriorPlan& plan,const fire::Structure& s) : base(plan.floors.front().bounds) {
-        const auto size=base.size();
+        const auto perimeter=parcel::perimeter(base,plan.outline);
         for (const auto& floor:plan.floors) {
             for (const auto& b:s.breaches) if (!b.glassOnly)
                 if (!b.airborne && b.bottom==floor.base && b.top==floor.top && b.radius>0.f)
-                    blast::exposures(walls,floor.bounds,floor.base,floor.top,b);
+                    blast::exposures(walls,floor.bounds,floor.base,floor.top,b,plan.outline);
             if (fire::deckHits(s.breaches,floor.base,true)<fire::kSlabFailureHits) continue;
-            const auto hole=floor.bounds.inset(blast::rim).size();
+            const auto hole=parcel::deckArea(floor.bounds,plan.outline,blast::rim);
             // Equivalent loose volume of concrete, floor finish and contents,
             // spread over the length of the supporting walls.
-            slabs+=.21f*hole.x*hole.y/(2.f*(size.x+size.y));
+            slabs+=.21f*hole/perimeter;
         }
     }
 
@@ -53,12 +54,12 @@ struct Ridge {
     float grade=0.f;
 };
 
-Ridge profile(const Frame& f,float x,float corner,float load,float footing,std::uint64_t seed) {
+Ridge profile(const Frame& f,float x,glm::vec3 direction,float load,float footing,std::uint64_t seed) {
     Rng r(seed);
     const float h=std::sqrt(load)*r.uniform(1.07f,1.36f);
     const float width=std::min(6.7f,(.52f+h*1.41f)*r.uniform(.88f,1.13f));
     const auto at=[&](float d,float y) {
-        return f.at(x+corner*d*width,y,d*width);
+        return f.at(x,y)+direction*(d*width);
     };
     return {{{at(0,h*.61f-.026f),at(.23f,h-.019f),at(.48f,h*r.uniform(.60f,.84f)-.02f),
               at(.76f,h*r.uniform(.17f,.36f)-.04f),at(1.f,-.066f),at(1.f,footing)}},h};
@@ -108,33 +109,37 @@ void rubbleWall(MeshBuilder* mesh,CellColliders* collision,const Placement& p,co
                 const InteriorPlan& plan,int lod,const terrain::Island* land,glm::dvec2 origin) {
     if (!s.steel || s.industrial || s.ruined() || s.breaches.empty() || plan.floors.empty()) return;
     const Load debris(plan,s);
-    const auto walls=footprintWalls(debris.base.min,debris.base.max,0);
+    const auto walls=parcel::walls(debris.base,p.outline,0);
     const float foot=std::min(-.36f,p.footing-p.base-.12f);
     const auto placed=[&](glm::vec3 q) {
         const auto at=p.centre+glm::vec2(p.forward.y,-p.forward.x)*q.x+p.forward*q.z;
         return glm::vec3(at.x,p.base+q.y,at.y);
     };
     if (mesh) mesh->windowId=0;
-    for (int face=0;face<4;++face) {
+    for (int face=0;face<walls.count;++face) {
         if (p.partyWalls&(1u<<face)) continue;
         const auto& wall=walls[face];
         const int n=std::clamp(int(std::ceil(wall.width/1.16f)),3,64);
         const auto section=[&](int i) {
             const float x=wall.width*i/n;
             float amount=debris.at(wall,x);
-            float corner=0;
+            auto direction=wall.frame.out;
             auto seed=rng::hash(p.seed,0xFADA,face,i);
             if (i==0 || i==n) {
                 // Both faces share the exact same corner and diagonal seam.
-                const int other=(face+(i==0 ? 3 : 1))%4;
+                const int other=(face+(i==0 ? walls.count-1 : 1))%walls.count;
                 if (p.partyWalls&(1u<<other)) amount=0;
                 else {
                     amount+=debris.at(walls[other],i==0 ? walls[other].width : 0.f);
                     seed=rng::hash(p.seed,0xC4A,i==0 ? face : other);
-                    corner=i==0 ? -1.f : 1.f;
+                    // Both walls reach the same bisector. Cap an acute
+                    // corner so its debris cannot stretch across the street.
+                    const auto n=walls[other].frame.out;
+                    const float cosine=glm::dot(direction,n);
+                    direction=(direction+n)/std::max(1.f+cosine,.66f*glm::length(direction+n));
                 }
             }
-            auto ridge=profile(wall.frame,x,corner,amount,foot,seed);
+            auto ridge=profile(wall.frame,x,direction,amount,foot,seed);
             if (land) {
                 // A podium can be a metre above the downhill pavement. Drape
                 // the toe into the actual ground instead of leaving a curb.

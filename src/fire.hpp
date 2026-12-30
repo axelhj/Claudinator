@@ -36,6 +36,7 @@ struct Building {
     double start=0.;
     float extent=0, nextFloor=0;
     bool catches=false, falls=false, timber=false;
+    town::Outline outline{};
     // A falling roof and the remaining walls use the same local clock across streaming.
     double collapse=-1.;
     bool burst=false; // one-shot debris event, intentionally absent from checkpoints

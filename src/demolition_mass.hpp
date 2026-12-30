@@ -2,6 +2,7 @@
 
 #include "fire.hpp"
 #include "gen/blast_openings.hpp"
+#include "gen/parcel_damage.hpp"
 
 namespace fire::debris {
 
@@ -10,7 +11,8 @@ namespace fire::debris {
 inline constexpr float concrete=2.4f;
 inline constexpr float facade=.18f*concrete;
 
-inline float newWall(const Building::Level& level,const std::vector<Breach>& cuts,std::size_t index) {
+inline float newWall(const Building::Level& level,const std::vector<Breach>& cuts,std::size_t index,
+                     town::Outline outline={}) {
     const auto& hit=cuts[index];
     if (hit.glassOnly || hit.radius<=0.f) return 0.f;
     // Union the same intervals the facade and street rubble use. Subtract
@@ -18,7 +20,7 @@ inline float newWall(const Building::Level& level,const std::vector<Breach>& cut
     std::vector<gen::blast::Opening> walls;
     const auto add=[&](const Breach& cut) {
         if (cut.glassOnly || cut.bottom!=hit.bottom || cut.top!=hit.top) return;
-        gen::blast::exposures(walls,level.bounds,level.base,level.top,cut);
+        gen::blast::exposures(walls,level.bounds,level.base,level.top,cut,outline);
     };
     const auto total=[&] {
         float area=0.f;
@@ -31,15 +33,15 @@ inline float newWall(const Building::Level& level,const std::vector<Breach>& cut
     return std::max(0.f,total()-prior)*facade;
 }
 
-inline float deck(const Building::Level& level,const std::vector<Breach>& cuts,std::size_t index) {
+inline float deck(const Building::Level& level,const std::vector<Breach>& cuts,std::size_t index,
+                     town::Outline outline={}) {
     const auto& hit=cuts[index];
     if (!hit.heavy || hit.glassOnly || level.base<=0.f) return 0.f;
     int hits=0;
     for (std::size_t i=0;i<=index;++i)
         if (cuts[i].heavy && !cuts[i].glassOnly && cuts[i].bottom==hit.bottom) ++hits;
     if (hits!=kSlabFailureHits) return 0.f;
-    const auto size=glm::max(glm::vec2(0),level.bounds.size()-2.f*gen::blast::rim);
-    return size.x*size.y*gen::blast::slabDepth*concrete;
+    return gen::parcel::deckArea(level.bounds,outline,gen::blast::rim)*gen::blast::slabDepth*concrete;
 }
 
 inline bool timberShell(const gen::Placement& p) {

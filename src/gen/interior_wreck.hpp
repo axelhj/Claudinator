@@ -80,7 +80,7 @@ void wreckFloor(const InteriorPlan& p,int level,float base,float ceiling,Block b
     const auto size=bounds.size();
     constexpr Surface ash{Material::Concrete,{.23f,.20f,.17f}};
     constexpr Surface rust{Material::Brick,{.27f,.15f,.09f}};
-    blast::supports(p,level,[&](glm::vec3 lo,glm::vec3 hi){block(lo,hi,ash,true,false);});
+    if (!p.outline.angular()) blast::supports(p,level,[&](glm::vec3 lo,glm::vec3 hi){block(lo,hi,ash,true,false);});
     if (fire::slabGone(p.breaches,p.floors[level].base)) return;
     if (p.stairs) {
         const auto& h=*p.stairs;
@@ -98,6 +98,7 @@ void wreckFloor(const InteriorPlan& p,int level,float base,float ceiling,Block b
     }
     for (int i=0,n=std::clamp(int(size.x*size.y*.4f),35,380);i<n;++i) {
         const auto at=glm::mix(bounds.min+.85f,bounds.max-.85f,glm::vec2(r.uniform(0,1),r.uniform(0,1)));
+        if (p.outline.angular() && !parcel::inside(bounds,p.outline,at,.72f)) continue;
         if (p.atrium && level<p.atriumStoreys && at==glm::clamp(at,p.atrium->min,p.atrium->max)) continue;
         const float w=r.uniform(.09f,.48f),d=r.uniform(.08f,.52f);
         const float height=r.uniform(.04f,.28f);

@@ -108,10 +108,17 @@ struct Archive {
             else if (!v.stands.empty()) field(v.stands);
         }
         else if constexpr (std::is_same_v<T,fire::Building>) {
-            auto slot=std::uint32_t(v.slot);
+            // The archive limits fire slots to one million. Use the high
+            // byte for the active building's plan. Existing rectangular
+            // records have zero there and keep their original byte layout.
+            const auto code=(std::uint32_t(v.outline.shape)<<5)|v.outline.tilt;
+            auto slot=std::uint32_t(v.slot)|(code<<24);
             (*this)(v.cell,v.origin,v.front,v.view,v.vents,v.levels,slot,v.start,v.extent,v.nextFloor,
                     v.catches,v.falls,v.collapse,v.bottleDelay,v.bottle);
-            if constexpr (reading) v.slot=slot;
+            if constexpr (reading) {
+                v.slot=slot&0xffffffu;
+                v.outline={town::Profile(slot>>29),std::uint8_t((slot>>24)&31u)};
+            }
         } else if constexpr (std::is_same_v<T,fire::Pane>) (*this)(v.centre,v.normal,v.distance);
         else if constexpr (std::is_same_v<T,fire::Building::Level>) (*this)(v.bounds.min,v.bounds.max,v.base,v.top);
         else if constexpr (std::is_same_v<T,fire::Ember>) (*this)(v.tree.cell,v.tree.trunk,v.start,v.next);

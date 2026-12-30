@@ -18,7 +18,7 @@ void panelDebris(const Building& b,fx::Particles& particles,std::span<const Brea
     for (const auto& hole:holes) {
         edges.clear();
         for (const auto& level:b.levels)
-            gen::blast::exposures(edges,level.bounds,level.base,level.top,hole);
+            gen::blast::exposures(edges,level.bounds,level.base,level.top,hole,b.outline);
         for (const auto& edge:edges) {
             const auto& f=edge.frame;
             const float width=edge.hi-edge.lo,h=edge.height;
@@ -54,10 +54,9 @@ void Building::collapseDust(fx::Particles& particles,Stage before) const {
     const float mass=debris::fallen(*this,view.stage)-debris::fallen(*this,before);
     if (mass<=0.f) return;
     const auto& box=levels.front().bounds;
-    const auto size=box.size();
-    const float perimeter=2.f*(size.x+size.y);
+    const float perimeter=gen::parcel::perimeter(box,outline);
     const float strength=std::clamp(.33f+.19f*std::cbrt(mass*3.f),.51f,2.1f);
-    for (const auto& [f,width]:footprintWalls(box.min,box.max,.12f)) {
+    for (const auto& [f,width]:gen::parcel::walls(box,outline,.12f)) {
         const auto normal=glm::vec3(world(f.out)-origin);
         const int n=std::clamp(int(std::ceil(width/3.f)),2,9);
         for (int i=0;i<n;++i)
@@ -86,7 +85,7 @@ void Building::indoorSources(std::vector<fx::Source>& out, glm::dvec3 focus, dou
                 const auto seed=rng::hash(view.seed,k.x,k.y,int(level.base*10));
                 const auto xz=lo-.25f+(glm::vec2(k)+.5f)*step;
                 const glm::vec3 at(xz.x,level.base+.45f,xz.y);
-                if (!view.covers(at)) continue;
+                if (!view.covers(at) || (outline.angular() && !gen::parcel::inside(level.bounds,outline,xz,.25f))) continue;
                 const float flicker=.86f+.12f*std::sin(float(now)*2.1f+float(seed%100));
                 // The distant window and mesh states change in a few steps.
                 // Let the visible fire move through those rooms progressively.
