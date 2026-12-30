@@ -128,6 +128,23 @@ TEST_CASE("map teleport: a driver arrives in the same car facing the same way") 
     CHECK(glm::distance(glm::dvec2(p.x, p.z), target) < 0.4);
     CHECK(std::cos(car->heading() - heading) > 0.999f);
     CHECK(glm::length(car->velocity()) < 1.0f);
+
+    // Switching charts constructs a new Play, even for the same seed.
+    // Exercise both halves of a world-map handoff with independent Jolt worlds.
+    Play next(plan,nullptr);
+    const auto gate=plan.airfields().front().gate();
+    const auto at=play.travelPosition();
+    next.crossOcean(play,{gate.x-at.x,0.,gate.y-at.z});
+    next.teleport(gate,camera);
+    REQUIRE(settleAfterTravel(next,camera));
+    REQUIRE(next.driving());
+    REQUIRE(next.car()!=car);
+    const auto arrived=next.travelPosition();
+    CHECK(glm::distance(glm::dvec2(arrived.x,arrived.z),gate)<.5);
+    CHECK(next.car()->spec().model==car->spec().model);
+    CHECK(std::cos(next.car()->heading()-heading)>.999f);
+    CHECK(next.carDamage(next.carId())==play.carDamage(play.carId()));
+    CHECK(glm::length(next.car()->velocity())<1.f);
 }
 
 TEST_CASE("camera keys preserve independent walking and vehicle choices across boarding and travel") {

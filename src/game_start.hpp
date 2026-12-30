@@ -68,12 +68,3 @@ inline auto gameLauncher(const Options& opt,float scale,bool immediate,RegionCac
         });
     };
 }
-
-inline bool localArrival(Game& game,Camera& camera,TicketDestination destination,bool map,bool playing) {
-    game.missions.quit();
-    if (!map) return game.arrive(destination.station,camera,destination.airport);
-    const auto gates=town::travel::gateways(game.world.plan());
-    if (gates.empty()) return false;
-    game.teleport(gates.front()->gate(),camera,!playing);
-    return true;
-}

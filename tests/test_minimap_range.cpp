@@ -1,9 +1,22 @@
 #include "minimap_range.hpp"
 #include "world_atlas.hpp"
 #include "map_passes.hpp"
+#include "map_places.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
+
+TEST_CASE("regional map: only clicking on a visible triangle requests its gate") {
+    using town::mapTriangle;
+    for (double size:{5.,9.,12.}) {
+        CHECK(mapTriangle({0,0},size));
+        CHECK(mapTriangle({-.6*size,.5*size},size));
+        CHECK(mapTriangle({0,-size},size));
+        CHECK_FALSE(mapTriangle({.6*size,-.5*size},size));
+        CHECK_FALSE(mapTriangle({-.6*size,-.5*size},size));
+        CHECK_FALSE(mapTriangle({0,.5*size+1.},size));
+    }
+}
 
 TEST_CASE("minimap: hover, vertical flight and drift keep nearby streets in view") {
     for (bool metro : {false,true}) {
@@ -77,6 +90,36 @@ TEST_CASE("world atlas keeps all airport centres on screen and selectable from e
                 CHECK(map.hit(p+glm::dvec2(0.,map.radius*.824))==frame.id);
             }
             CHECK_FALSE(map.hit({1.,1.}));
+        }
+    }
+}
+
+TEST_CASE("world atlas: a click beside or over a continent centre retains its local destination") {
+    using namespace town;
+    const auto frames=planet(42);
+    for (auto size:{glm::dvec2(1280,720),glm::dvec2(960,720),glm::dvec2(720,960),glm::dvec2(2560,1080)}) {
+        const atlas::Projection sheet(frames,size);
+        for (const auto& here:frames) {
+            atlas::Camera view;
+            view.fit(here,size);
+            CHECK_FALSE(view.pick(here,size,glm::dvec2(1)-size*.5));
+            for (const auto& there:frames) {
+                CAPTURE(here.id); CAPTURE(there.id);
+                for (auto p:{glm::dvec2(0),{4.,-3.},{-1.,2.},{9.5,0.},{0.,-23.}}) {
+                    const auto cursor=sheet.centre[there.id]+p-size*.5;
+                    const auto picked=view.pick(here,size,cursor);
+                    REQUIRE(picked);
+                    CHECK(picked->region==there.id);
+                    const auto expected=p*(kChartSpan/(2.*sheet.radius));
+                    CHECK(glm::distance(picked->local,expected)<1.e-6);
+                    auto zoomed=view;
+                    zoomed.zoom(here,size,cursor,18.);
+                    const auto close=zoomed.pick(here,size,cursor);
+                    REQUIRE(close);
+                    CHECK(close->region==there.id);
+                    CHECK(glm::distance(close->local,expected)<1.e-6);
+                }
+            }
         }
     }
 }

@@ -55,7 +55,7 @@ class MapAtlas {
 
 public:
     bool ready() const { return ready_; }
-    std::optional<town::atlas::Trip> draw(const Frame& frame,const town::atlas::Camera& camera,
+    std::optional<town::Passage> draw(const Frame& frame,const town::atlas::Camera& camera,
                     Point player,glm::vec2 facing,Point size,bool overMap,bool findingStreets) {
         const auto frames=town::planet(frame.worldSeed);
         request(frames);
@@ -70,7 +70,6 @@ public:
         const bool fit=camera.full(size);
         const auto middle=camera.centre-focus.local;
         const auto clicked=overMap && ImGui::IsMouseClicked(ImGuiMouseButton_Right);
-        const auto hit=town::locate(frame,camera.at(cursor));
         // At planet scale one gateway marker represents each air network.
         const bool hubs=camera.mpp>=9000.;
         dl->AddRectFilled({0,0},xy(size),IM_COL32(19,53,78,255));
@@ -118,17 +117,15 @@ public:
             else for (int y=-2;y<=2;++y) for (int x=-3;x<=3;++x) icon(middle+Point(x,y)*town::kChartSpan);
         }
         const auto px=glm::clamp(float(size.y*.021),13.f,19.f);
-        const bool airport=hubs && glm::length(hit.local)<10.*camera.mpp;
-        const char* message=findingStreets ? "Drawing streets" : airport && overMap ? "Right click for airport" :
+        const char* message=findingStreets ? "Drawing streets" :
             "Wheel zoom    Drag pan    Right click travel    G local    M close";
         const auto pos=ImVec2(22.f,float(size.y)-px-22.f);
         dl->AddText(ImGui::GetFont(),px,{pos.x+1,pos.y+1},IM_COL32(8,21,35,255),message);
         dl->AddText(ImGui::GetFont(),px,pos,IM_COL32(225,237,239,255),message);
         if (clicked) {
-            const auto in=camera.at(cursor)+frame.origin;
-            if (fit && !town::atlas::onSheet(in)) return {};
-            if (airport) return town::atlas::Trip{hit.region};
-            return town::atlas::Trip{hit.region,town::mapDestination(hit.local,frames[hit.region].bounds)};
+            auto hit=camera.pick(frame,size,cursor);
+            if (hit) hit->local=town::mapDestination(hit->local,frames[hit->region].bounds);
+            return hit;
         }
         return {};
     }

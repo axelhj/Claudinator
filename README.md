@@ -12,7 +12,7 @@ for your first missions. Explore on foot or by road, rail, sea and air. Terrain 
 ## Map and travel
 
 Press **M** to open the map and **G** to see all nine regions. Press **G** again to return to the last view.
-Scroll over a distant coast to zoom in or right-click to travel. **Esc** cancels a journey while its destination loads.
+Scroll over a distant coast to zoom in. Right-click on the world map to travel to that location, even beside a yellow triangle. Zoom in to select an airport gate. **Esc** cancels a journey while its destination loads.
 On the home island, **B** cycles through five fronts. Right-click red crossed swords to travel to the battle.
 The map plots each military unit within 150 km of you or the free camera.
 Orange and blue show the two sides. Dots mark personnel, squares mark ground

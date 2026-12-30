@@ -7,6 +7,7 @@
 #include <chrono>
 #include <future>
 #include <memory>
+#include <variant>
 
 // A manual jump can be replaced or cancelled while geography is being
 // prepared. At sea keep sampling the real crossing position and velocity.
@@ -15,11 +16,16 @@ class WorldTravel {
     using Point=glm::dvec2;
     using Clock=std::chrono::steady_clock;
     struct Request {
-        TicketDestination target;
-        std::optional<Point> point;
+        std::variant<town::Passage,TicketDestination> target;
         bool ocean;
         std::uint64_t revision;
         Clock::time_point started;
+        unsigned region() const { return std::visit([](const auto& t){return t.region;},target); }
+        const TicketDestination* ticket() const { return std::get_if<TicketDestination>(&target); }
+        std::optional<Point> point() const {
+            if (const auto* p=std::get_if<town::Passage>(&target)) return p->local;
+            return {};
+        }
     };
     std::optional<Request> request_;
     std::future<std::unique_ptr<Game>> incoming_;
@@ -34,10 +40,11 @@ class WorldTravel {
         if (r.ocean) return true;
         auto& world=landing_->world;
         Point focus;
-        if (r.point) focus=*r.point;
+        if (const auto point=r.point()) focus=*point;
         else {
-            const auto target=town::travel::arrival(world.plan(),r.target.airport ? r.target.station :
-                                                      landing_->mainStation(),r.target.airport);
+            const auto& ticket=*r.ticket();
+            const auto target=town::travel::arrival(world.plan(),ticket.airport ? ticket.station :
+                                                      landing_->mainStation(),ticket.airport);
             if (!target) return true;
             focus={target->at.x,target->at.z};
         }
@@ -71,12 +78,16 @@ public:
         for (auto& batch:batches_) queueWorldChanges(renderer,batch,true);
         cancel();
     }
-    void select(TicketDestination destination,std::optional<Point> point,bool ocean) {
-        if (ocean && request_ && request_->ocean && request_->target.region==destination.region)
-            request_->point=point;
+    void select(TicketDestination ticket) {
+        cancel();
+        request_=Request{ticket,false,++revision_,Clock::now()};
+    }
+    void select(town::Passage destination,bool ocean) {
+        if (ocean && request_ && request_->ocean && request_->region()==destination.region)
+            request_->target=destination;
         else {
             cancel();
-            request_=Request{destination,point,ocean,++revision_,Clock::now()};
+            request_=Request{destination,ocean,++revision_,Clock::now()};
         }
     }
     void draw() const {
@@ -104,14 +115,15 @@ public:
         collectCancelled();
         if (!request_) return {};
         const auto& r=*request_;
-        const auto frame=town::planet(game.seed)[r.target.region];
+        const auto frame=town::planet(game.seed)[r.region()];
         if (!landing_ && !incoming_.valid()) {
             if (!regions.find(frame)) {
                 survey_=regions.prefetch(frame,nullptr,true);
                 return {};
             }
             working_=r.revision;
-            incoming_=start(frame,view,true,r.target.airport,r.point);
+            const auto* ticket=r.ticket();
+            incoming_=start(frame,view,ticket!=nullptr,ticket && ticket->airport,r.point());
             return {};
         }
         if (!landing_) {
@@ -129,14 +141,15 @@ public:
             if (!ocean.trip || ocean.trip->region!=frame.id) return {};
             if (playing) next->play.crossOcean(game.play,ocean.shift);
             ocean.arrive(pose);
-        } else if (r.point) {
-            if (playing && (game.play.flying() || game.play.boating())) {
+        } else if (const auto point=r.point()) {
+            if (playing && (game.play.flying() || game.play.boating() || game.play.driving())) {
                 const auto p=game.play.travelPosition();
-                next->play.crossOcean(game.play,{r.point->x-p.x,0.,r.point->y-p.z});
+                next->play.crossOcean(game.play,{point->x-p.x,0.,point->y-p.z});
             }
-            next->teleport(*r.point,pose,!playing);
+            next->teleport(*point,pose,!playing);
         }
-        else if (!next->arrive(r.target.airport ? r.target.station : next->mainStation(),pose,r.target.airport)) {
+        else if (const auto& ticket=*r.ticket();
+                 !next->arrive(ticket.airport ? ticket.station : next->mainStation(),pose,ticket.airport)) {
             tickets.unavailable();
             cancel();
             return {};

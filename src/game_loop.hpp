@@ -183,22 +183,21 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const auto trip=game->map.takeTrip();
         const auto localPoint=game->map.takeTeleport();
         if (trip) {
-            destination=TicketDestination{trip->region,0,true};
+            travel.select(*trip,false);
             demo.reset(); menu.touring=rightHeld=aimOn=false; captured=playing;
-        }
-        if (destination) {
-            travel.cancel();
+        } else if (destination) {
             if (destination->region==world.plan().frame().id) {
-                replay.reset(world); sceneVisible=showImmediately;
-                if (!localArrival(*game,camera,*destination,trip.has_value(),playing)) tickets.unavailable();
-                mapLoading=trip && playing;
-            } else travel.select(*destination,trip ? trip->point : std::nullopt,false);
+                travel.cancel(); replay.reset(world); sceneVisible=showImmediately;
+                game->missions.quit();
+                if (!game->arrive(destination->station,camera,destination->airport)) tickets.unavailable();
+                mapLoading=false;
+            } else travel.select(*destination);
         }
-        if (!destination && !localPoint && sceneVisible && !menu.open && !panelOpen() && !game->map.open() &&
+        if (!trip && !destination && !localPoint && sceneVisible && !menu.open && !panelOpen() && !game->map.open() &&
             !demo && !replay.active() && fly==Fly::Off) {
             if (!travel.manual()) {
                 ocean.check(*game,camera,playing,regions);
-                if (ocean.trip) travel.select({ocean.trip->region,0,true},ocean.trip->point,true);
+                if (ocean.trip) travel.select(*ocean.trip,true);
                 else travel.cancel();
             }
             if (auto next=travel.poll(*game,camera,playing,ocean,regions,startGame,*view,tickets,renderer.drawDistanceScale())) {

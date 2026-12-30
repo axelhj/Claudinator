@@ -98,6 +98,14 @@ inline const ShowroomSite* closestShowroom(const Plan& plan,glm::dvec2 point,dou
     return nearest;
 }
 
+// Match the filled north-facing hud::arrow and its 1.5 px outline.
+// The old circular target covered ocean and nearby streets to either
+// side of the tip, even outside the visible triangle.
+inline bool mapTriangle(glm::dvec2 offset,double radius) {
+    return offset.y>=-radius-.75 && offset.y<=.5*radius+.75 &&
+           std::abs(offset.x)<=.4*(radius+offset.y)+.81;
+}
+
 inline glm::dvec2 mapDestination(glm::dvec2 point, grid::Bounds bounds) {
     const auto limit = bounds.half() - 2.0;
     return glm::clamp(point, -limit, limit);

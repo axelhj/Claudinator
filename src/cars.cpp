@@ -159,6 +159,20 @@ void Cars::adopt(std::unique_ptr<phys::Vehicle> vehicle, gen::Model model, glm::
     if (drive) driving_ = int(driven_.size()) - 1;
 }
 
+void Cars::transferDriver(const Cars& from,glm::dvec3 position) {
+    if (driving() || !from.driving()) return;
+    const auto& original=from.driven_[std::size_t(from.driving_)];
+    const auto axis=original.vehicle->body(1.f)[2];
+    // New physics world and parking identity. A map jump stops the car,
+    // keeping its paint, heading and damage as it does within a region.
+    auto copy=std::make_unique<phys::Vehicle>(world_,original.vehicle->spec(),position,std::atan2(axis.x,axis.z));
+    adopt(std::move(copy),original.model,original.paint);
+    auto& arrived=driven_[std::size_t(driving_)];
+    arrived.damage=original.damage;
+    arrived.smoke=original.smoke;
+    arrived.burnt=original.burnt;
+}
+
 glm::vec3 Cars::leave() {
     if (!driving()) return glm::vec3(0.0f);
     const phys::Vehicle& v = *driven_[std::size_t(driving_)].vehicle;

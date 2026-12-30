@@ -66,6 +66,15 @@ struct Camera {
         centre+=cursor*(mpp-next);
         mpp=next;
     }
+    // The full chart and the street layer use the same local metres.
+    // A gateway triangle can cover hundreds of kilometres at world zoom.
+    // It must never replace a clicked point with a terminal ticket.
+    std::optional<Passage> pick(const RegionFrame& frame,Point size,Point cursor) const {
+        const auto p=at(cursor);
+        if (full(size) && !onSheet(p+frame.origin)) return {};
+        return locate(frame,p);
+    }
+
     // Return the local centre only if the detailed map can cover the
     // complete viewport. At an ocean seam both coastlines stay visible.
     std::optional<Passage> detail(const RegionFrame& frame,Point size) const {
@@ -74,11 +83,6 @@ struct Camera {
         if (glm::any(glm::greaterThan(glm::abs(p.local)+size*(.5*mpp),Point(kChartSpan*.5)))) return {};
         return p;
     }
-};
-
-struct Trip {
-    unsigned region;
-    std::optional<glm::dvec2> point{};
 };
 
 // Regional survey before the full city, road and simulation data is

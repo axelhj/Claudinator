@@ -53,6 +53,7 @@ struct MapScript {
     }
 
     unsigned destination=0;
+    glm::dvec2 expected{};
 
     // Exercise the real wheel limit and hit testing, including a trip
     // out of the desert. The coast survey uses the keyboard shortcut.
@@ -76,6 +77,13 @@ struct MapScript {
                 io.AddKeyEvent(ImGuiKey_G,false);
                 const town::atlas::Projection map(town::planet(game.seed),{io.DisplaySize.x,io.DisplaySize.y});
                 target=map.centre[destination];
+                if (opt.act=="atlas-travel") {
+                    // A dry hillside within the old gateway's hit radius
+                    // in both directions on seed 42. Mouse input rounds to
+                    // whole pixels, each spanning many kilometres here.
+                    target=glm::round(target+glm::dvec2(4.,-3.));
+                    expected=(target-map.centre[destination])*(town::kChartSpan/(2.*map.radius));
+                }
                 io.AddMousePosEvent(float(target.x),float(target.y));
                 step=Step::Click;
                 return;
@@ -208,9 +216,12 @@ struct MapScript {
             return id==target.region;
         }
         if (opt.act=="atlas-travel") {
-            const bool arrived=game.world.plan().frame().id==destination && game.play.atAirTicket();
-            std::printf("World chart airport %u, at kiosk %s\n",destination+1,arrived ? "yes" : "no");
-            return step==Step::Done && arrived && !game.map.open();
+            const auto p=game.play.travelPosition();
+            const auto error=glm::distance(glm::dvec2(p.x,p.z),expected);
+            std::printf("World chart %u, click %.2f %.2f, arrived %.2f %.2f, error %.3f m\n",
+                        destination+1,expected.x,expected.y,p.x,p.z,error);
+            return step==Step::Done && game.world.plan().frame().id==destination &&
+                   !game.map.open() && !game.play.atAirTicket() && error<2.;
         }
         if (opt.act=="atlas-coast") {
             const auto p=game.map.atlasPoint(target);

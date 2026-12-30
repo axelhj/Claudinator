@@ -16,7 +16,7 @@ class MapView {
     std::shared_ptr<const WorldContent> source_;
     std::unique_ptr<MapSurface> away_;
     MapSurface* drawing_=nullptr;
-    std::optional<town::atlas::Trip> trip_;
+    std::optional<town::Passage> trip_;
     std::optional<Point> teleport_;
     bool open_=false,pinClick_=false;
     unsigned lookingAt_=town::kRegionCount;
@@ -109,14 +109,14 @@ public:
             else point=away_->draw(focus_,camera_.mpp,pinClick_,player-offset,facing,{},{},{});
             camera_.centre=offset+focus_;
             if (here) bookmark_=camera_;
-            if (point) trip_=town::atlas::Trip{local->region,point};
+            if (point) trip_=town::Passage{local->region,*point};
         } else {
             trip_=chart_.draw(frame_,camera_,player,facing,size,over,local && camera_.mpp<160.);
         }
         if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) pinClick_=false;
         if (trip_) {
-            if (trip_->region==frame_.id && trip_->point) {
-                teleport_=trip_->point;
+            if (trip_->region==frame_.id) {
+                teleport_=trip_->local;
                 trip_.reset();
             }
             open_=false;

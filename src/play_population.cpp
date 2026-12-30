@@ -6,6 +6,7 @@
 glm::dvec3 Play::travelPosition() const {
     if (flying()) return plane()->precisePosition();
     if (boating()) return boat()->precisePosition();
+    if (driving()) return car()->precisePosition();
     if (player_ && !driving() && !riding()) return player_->position();
     return focus_;
 }
@@ -16,6 +17,7 @@ void Play::crossOcean(const Play& old,glm::dvec3 shift) {
     player_->face(old.yaw());
     if (old.flying()) planes_.crossOcean(old.planes_,shift);
     else if (old.boating()) boats_.crossOcean(old.boats_,shift);
+    else if (old.driving()) cars_.transferDriver(old.cars_,pos);
     else player_->teleport(pos,old.player_->velocity());
     health_=old.health_; outfit_=old.outfit_; time_=old.time_; waterTime_=old.waterTime_;
     descent_=old.descent_; drive_=old.drive_; settledSteps_=old.settledSteps_;

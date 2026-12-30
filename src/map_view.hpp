@@ -88,14 +88,24 @@ public:
             nextFront_=(nextFront_+1)%sites.size();
             mpp=1500./height;
         }
+        const auto visible = [&](ImVec2 p) {
+            return p.x >= 0 && p.y >= 0 && p.x <= size.x && p.y <= size.y;
+        };
         const float shopRadius = mpp > 16. ? 5.f : 9.f;
         const auto* hover = overMap ? town::closestShowroom(plan_, world(io.MousePos), (shopRadius + 2.f) * mpp) : nullptr;
         const auto* passHere=overMap ? places.passes.under(world(io.MousePos),mpp) : nullptr;
         if (overMap && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
-            auto destination = town::mapDestination(world(io.MousePos), plan_.bounds());
+            const auto at=world(io.MousePos);
+            const auto hit=[&](glm::dvec2 gate,float radius) {
+                return visible(screen(gate)) && town::mapTriangle((at-gate)/mpp,radius);
+            };
+            // Draw order is reversed for picking. At world scale a marker
+            // merely indicates the region, here it really is a gate.
+            for (const auto i:places.largeAirports)
+                if (hit(airfields[i].gate(),mapkey::kJetRadius)) return airfields[i].gate();
+            auto destination = town::mapDestination(at, plan_.bounds());
             if (passHere) destination=passHere->at;
-            if (hover) destination=hover->gate();
-            if (const auto* field=town::closestJetAirport(plan_, world(io.MousePos), (mapkey::kJetRadius + 1.f) * mpp)) destination=field->gate();
+            if (hover && hit(hover->gate(),shopRadius)) destination=hover->gate();
             const auto click=world(io.MousePos)+glm::dvec2(0.,mapkey::frontLift(mpp)*mpp);
             double nearest=23.*mpp;
             for (const auto& site:sites) {
@@ -179,9 +189,6 @@ public:
                 dl->AddCircleFilled(p, 6.0f, hud::colourOf(b.colour));
             }
         }
-        const auto visible = [&](ImVec2 p) {
-            return p.x >= 0 && p.y >= 0 && p.x <= size.x && p.y <= size.y;
-        };
         if (mpp<=520.) for (const auto& pass:places.passes.all)
             if (const auto p=screen(pass.at);visible(p)) mapkey::mountain(dl,p);
         for (auto at:fuel_.visible(plan_,centre,viewHalf))

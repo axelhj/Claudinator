@@ -8,7 +8,7 @@
 // Precompute the next layout while approaching the edge. Keep the
 // existing session live until the arriving session is ready.
 struct OceanTravel {
-    std::optional<town::atlas::Trip> trip;
+    std::optional<town::Passage> trip;
     glm::dvec3 shift{0.};
     Camera view;
 
@@ -26,7 +26,7 @@ struct OceanTravel {
             regions.prefetch(town::planet(frame.worldSeed)[across.region],nullptr,true);
             return;
         }
-        trip=town::atlas::Trip{next.region,next.local};
+        trip=next;
         shift={next.local.x-p.x,0.,next.local.y-p.y};
         view=camera;
     }
