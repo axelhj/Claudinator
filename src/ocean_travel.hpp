@@ -23,7 +23,7 @@ struct OceanTravel {
         const auto next=town::locate(frame,p);
         if (next.region==frame.id) {
             const auto across=town::locate(frame,p*((half+1.)/extent));
-            regions.prefetch(town::planet(frame.worldSeed)[across.region]);
+            regions.prefetch(town::planet(frame.worldSeed)[across.region],nullptr,true);
             return;
         }
         trip=town::atlas::Trip{next.region,next.local};

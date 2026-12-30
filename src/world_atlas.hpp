@@ -34,6 +34,39 @@ struct Projection {
     }
 };
 
+// All zoom levels share this camera. Its origin is the active simulation
+// frame and its units are metres, even while looking at a different coast.
+struct Camera {
+    using Point=glm::dvec2;
+    Point centre{};
+    double mpp=0.;
+    Point at(Point offset) const { return centre+offset*mpp; }
+    Point screen(Point local) const { return (local-centre)/mpp; }
+    double limit(Point size) const {
+        return kChartSpan/std::min(.236*size.x,.376*size.y);
+    }
+    bool full(Point size) const { return mpp>=limit(size)*.99999; }
+    void fit(const RegionFrame& frame,Point size) {
+        mpp=limit(size);
+        centre=Point(1.5,.5)*kChartSpan-frame.origin+Point(0.,size.y*.015*mpp);
+    }
+    void zoom(const RegionFrame& frame,Point size,Point cursor,double wheel) {
+        if (wheel==0.) return;
+        const double next=std::max(.4,mpp*std::pow(.8,wheel));
+        if (next>=limit(size)) { fit(frame,size); return; }
+        centre+=cursor*(mpp-next);
+        mpp=next;
+    }
+    // Return the local centre only if the detailed map can cover the
+    // complete viewport. At an ocean seam both coastlines stay visible.
+    std::optional<Passage> detail(const RegionFrame& frame,Point size) const {
+        if (mpp>1550.) return {};
+        const auto p=locate(frame,centre);
+        if (glm::any(glm::greaterThan(glm::abs(p.local)+size*(.5*mpp),Point(kChartSpan*.5)))) return {};
+        return p;
+    }
+};
+
 struct Trip {
     unsigned region;
     std::optional<glm::dvec2> point{};
@@ -46,35 +79,39 @@ inline constexpr int pixels=256, columns=4, sheet=columns*pixels;
 static_assert(kRegionCount<=columns*columns);
 inline glm::ivec2 cell(unsigned id) { return {int(id)%columns,int(id)/columns}; }
 
+// A partial survey needs only the cells under the cursor. In particular
+// zooming across a coast never builds a road network or instantiates a game.
+inline void paint(std::vector<std::uint8_t>& rgba,int stride,glm::ivec2 origin,int side,
+                  const RegionFrame& f,glm::dvec2 centre,double pitch) {
+    terrain::Island land(f.terrainSeed,f.coreBounds(),
+                         f.population>=3000000 ? 48000. : terrain::kMainlandRadius,f.home());
+    if (f.planetary) land.setPlanet();
+    if (f.desert()) land.setDesert();
+    if (f.planetary || f.home() || f.desert()) land.extendMainland();
+    for (int y=0;y<side;++y) for (int x=0;x<side;++x) {
+        const auto p=centre+(glm::dvec2(x,y)+.5-side*.5)*pitch;
+        if (glm::any(glm::greaterThan(glm::abs(p),f.bounds.half()))) continue;
+        const double coast=land.shore(p);
+        const auto at=4*((origin.y+y)*stride+origin.x+x);
+        glm::dvec3 color;
+        if (coast<=0.) {
+            const double shelf=1.-glm::smoothstep(0.,2.8*pitch,-coast);
+            color=glm::mix(glm::dvec3(19,53,78),glm::dvec3(38,114,141),shelf);
+        } else {
+            const double ridge=glm::smoothstep(80.,1600.,land.ground(p));
+            const auto plain=f.desert() ? glm::dvec3(219,161,93) : glm::dvec3(87,158,124);
+            const auto high=f.desert() ? glm::dvec3(139,80,54) : glm::dvec3(173,187,154);
+            color=glm::mix(glm::dvec3(233,214,158),glm::mix(plain,high,ridge),glm::smoothstep(0.,pitch*1.1,coast));
+        }
+        for (int k=0;k<3;++k) rgba[at+k]=std::uint8_t(color[k]);
+        rgba[at+3]=255;
+    }
+}
+
 inline std::vector<std::uint8_t> coastlines(const RegionCatalogue& frames) {
     std::vector<std::uint8_t> rgba(4*sheet*sheet);
-    for (const auto& f:frames) {
-        terrain::Island land(f.terrainSeed,f.coreBounds(),
-                             f.population>=3000000 ? 48000. : terrain::kMainlandRadius,f.home());
-        if (f.planetary) land.setPlanet();
-        if (f.desert()) land.setDesert();
-        if (f.planetary || f.home() || f.desert()) land.extendMainland();
-        const auto origin=cell(f.id)*pixels;
-        const double pitch=2.*f.bounds.mapHalf()/pixels;
-        for (int y=0;y<pixels;++y) for (int x=0;x<pixels;++x) {
-            const auto p=(glm::dvec2(x,y)+.5-pixels*.5)*pitch;
-            if (glm::any(glm::greaterThan(glm::abs(p),f.bounds.half()))) continue;
-            const double coast=land.shore(p);
-            const auto at=4*((origin.y+y)*sheet+origin.x+x);
-            glm::dvec3 color;
-            if (coast<=0.) {
-                const double shelf=1.-glm::smoothstep(0.,2.8*pitch,-coast);
-                color=glm::mix(glm::dvec3(19,53,78),glm::dvec3(38,114,141),shelf);
-            } else {
-                const double ridge=glm::smoothstep(80.,1600.,land.ground(p));
-                const auto plain=f.desert() ? glm::dvec3(219,161,93) : glm::dvec3(87,158,124);
-                const auto high=f.desert() ? glm::dvec3(139,80,54) : glm::dvec3(173,187,154);
-                color=glm::mix(glm::dvec3(233,214,158),glm::mix(plain,high,ridge),glm::smoothstep(0.,pitch*1.1,coast));
-            }
-            for (int k=0;k<3;++k) rgba[at+k]=std::uint8_t(color[k]);
-            rgba[at+3]=255;
-        }
-    }
+    for (const auto& f:frames)
+        paint(rgba,sheet,cell(f.id)*pixels,pixels,f,glm::dvec2(0),2.*f.bounds.mapHalf()/pixels);
     return rgba;
 }
 }

@@ -72,3 +72,56 @@ TEST_CASE("world atlas samples land and water independently of the active simula
         CHECK(dry>200);
     }
 }
+
+TEST_CASE("world map zoom follows a remote target through ocean boundaries to the same street") {
+    using namespace town;
+    for (auto size:{glm::dvec2(1280,720),glm::dvec2(720,960),glm::dvec2(2560,1080)}) {
+        const auto frames=planet(50);
+        const atlas::Projection map(frames,size);
+        for (const auto& here:frames) for (const auto& there:frames) {
+            atlas::Camera view;
+            view.mpp=1.95*here.bounds.mapHalf()/size.y;
+            CHECK_FALSE(view.detail(here,size));
+            CHECK_FALSE(view.full(size));
+            view.fit(here,size);
+            CHECK(view.full(size));
+            const auto city=glm::dvec2(16909.32,-36631.742);
+            const auto goal=there.origin-here.origin+city;
+            const auto cursor=view.screen(goal);
+            CHECK(glm::distance(cursor+size*.5,map.centre[there.id]+city/view.mpp)<1.e-7);
+            CHECK_FALSE(view.detail(here,size));
+            for (int k=0;k<65;++k) {
+                view.zoom(here,size,cursor,1.);
+                CHECK_FALSE(view.full(size));
+                const auto hit=locate(here,view.at(cursor));
+                REQUIRE(hit.region==there.id);
+                CHECK(glm::distance(hit.local,city)<1.e-5);
+            }
+            const auto detail=view.detail(here,size);
+            REQUIRE(detail);
+            CHECK(detail->region==there.id);
+            CHECK(glm::distance(detail->local+cursor*view.mpp,city)<1.e-5);
+            view.zoom(here,size,cursor,-90.);
+            CHECK(view.mpp==doctest::Approx(view.limit(size)));
+            CHECK(glm::distance(view.screen(goal),cursor)<1.e-7);
+        }
+    }
+}
+
+TEST_CASE("world map resolves both sides of ocean seams before choosing local street data") {
+    const auto frames=town::planet(42);
+    const glm::dvec2 size(1280,720);
+    for (const auto& f:frames) for (double k:{-1.,1.}) for (int axis:{0,1}) {
+        town::atlas::Camera map;
+        map.mpp=1.;
+        map.centre[axis]=k*town::kChartSpan*.5;
+        CHECK_FALSE(map.detail(f,size));
+        auto d=glm::dvec2(0);
+        d[axis]=k;
+        CHECK(town::locate(f,map.at(-d)).region==f.id);
+        CHECK(town::locate(f,map.at(d)).region!=f.id);
+        map.centre+=1000.*d;
+        REQUIRE(map.detail(f,size));
+        CHECK(map.detail(f,size)->region!=f.id);
+    }
+}

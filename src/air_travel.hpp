@@ -61,6 +61,27 @@ inline bool atAirport(const Plan& plan,glm::dvec3 feet) {
     return false;
 }
 
+struct StationMachine {
+    int station=-1, line=-1; // express stations have no local line
+    bool local() const { return line>=0; }
+};
+
+// Use the same platform and tolerances for the prompt and the ticket list.
+// The camera focus can be displaced from the passenger's actual feet.
+inline StationMachine machine(const Plan& plan,glm::dvec3 feet) {
+    auto near=[&](glm::dvec3 at) {
+        const auto d=feet-at;
+        return std::abs(d.y)<.9 && d.x*d.x+d.z*d.z<4.;
+    };
+    const auto& local=plan.localRail().stations;
+    for (int n=0;n<int(local.size());++n)
+        if (near(local[n].platform.machine)) return {n,local[n].line};
+    const auto& rail=plan.railway();
+    for (int n=0;n<int(rail.stations.size());++n) for (int side:{-1,1})
+        if (near(rail.platform(rail.stations[n],side).machine)) return {n,-1};
+    return {};
+}
+
 struct Arrival {
     glm::dvec3 at;
     glm::dvec2 forward;

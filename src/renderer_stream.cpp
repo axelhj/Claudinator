@@ -286,6 +286,46 @@ void Renderer::Backend::loadPlant(gen::Model model, int detail) {
         vk::PackedMesh::create(appGraphicsContext(), mesh), cull::bounds(mesh.vertices)};
 }
 
+// Change the simulation frame on this device. Materials, sky pipelines,
+// vegetation models and character rigs belong to the same seed. Never
+// let an old cell or a shadow at a coincident local coordinate survive.
+void Renderer::switchLandscape(const town::Plan& plan) {
+    auto& b=*backend_;
+    vk::require(vkDeviceWaitIdle(appGraphicsContext().device()), "finish previous landscape");
+    b.pending.clear();
+    b.cells.clear();
+    b.leaving.clear();
+    b.plants.clear();
+    b.leavingPlants.clear();
+    b.far.clear();
+    b.farBytes=0;
+    b.farCoverageDirty=b.coverageDirty=true;
+    b.farCoveragePending=b.coveragePending=b.nearFading=false;
+    b.shadowSamples={};
+    b.cachedCascades={};
+    b.vehicleCasters={};
+    b.actors.clear();
+    b.fences.clear();
+    b.fenceHoles.clear();
+    b.characters.clear();
+    b.headlights.clear();
+    b.wake.clear();
+    b.bends.clear();
+    b.hiddenCars.clear();
+    b.treeViewer.reset();
+    b.particles.clear();
+    b.markers.clear();
+    b.facades.clear();
+    b.particleCount=b.markerVertices=0;
+    b.interior.reset();
+    b.interiorMesh.reset();
+    b.interiorPlan.reset();
+    b.lobbyVisibility=0.f;
+    b.reception={};
+    b.stats={};
+    setLandscape(plan);
+}
+
 void Renderer::setSeason(gen::TreeSeason season) {
     auto& b = *backend_;
     if (b.treeLook.season == season) return;

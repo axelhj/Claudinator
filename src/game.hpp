@@ -12,7 +12,7 @@
 #include "facade_fire.hpp"
 #include "hud.hpp"
 #include "interior_ui.hpp"
-#include "map_view.hpp"
+#include "world_map.hpp"
 #include "minimap_range.hpp"
 #include "trophy_draw.hpp"
 #include "people.hpp"
@@ -44,7 +44,7 @@ struct Game {
     LiftPanel lift;
     Game(const town::RegionFrame& frame, int threads, std::future<People> characters, RegionCache& regions)
         : seed(std::uint32_t(frame.worldSeed)), world(regions.get(frame),threads), people(characters.get()), play(world.plan(), &people), missions(world.plan(), progressFile()),
-          map(world.plan()) {}
+          map(world.plan(),&regions) {}
 
     void toggleMap(glm::dvec2 at, bool free) {
         const auto* tile = world.plan().metro().tile(town::layoutAt(at));

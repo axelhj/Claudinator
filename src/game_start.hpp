@@ -69,22 +69,6 @@ inline auto gameLauncher(const Options& opt,float scale,bool immediate,RegionCac
     };
 }
 
-// Airport transfers and direct world-map jumps go through the same save,
-// loading and inventory handoff. Keep the old game alive until arrival is valid.
-template<class Launcher>
-std::unique_ptr<Game> loadDestination(Game& from,TicketDestination destination,std::optional<glm::dvec2> point,
-                                      const Launcher& start,const views::View& view,const std::function<void()>& loading) {
-    if (from.save) from.save->flush();
-    auto pending=start(town::planet(from.seed)[destination.region],view,true,destination.airport,point);
-    auto next=finishGame(pending,loading);
-    const int target=destination.airport ? destination.station : next->mainStation();
-    if (!point && !town::travel::arrival(next->world.plan(),target,destination.airport)) return {};
-    from.missions.quit();
-    next->play.inheritInventory(from.play);
-    next->play.inheritCameraModes(from.play);
-    return next;
-}
-
 inline bool localArrival(Game& game,Camera& camera,TicketDestination destination,bool map,bool playing) {
     game.missions.quit();
     if (!map) return game.arrive(destination.station,camera,destination.airport);

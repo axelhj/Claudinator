@@ -65,7 +65,7 @@ struct MapScript {
                 destination=frame.desert() ? 0u : town::kDesertRegion;
                 game.map.toggle(game.at(),1.95*frame.bounds.mapHalf());
                 if (opt.act=="atlas-coast") io.AddKeyEvent(ImGuiKey_G,true);
-                else io.AddMouseWheelEvent(0,-1);
+                else io.AddMouseWheelEvent(0,-12);
                 step=Step::Select;
                 return;
             case Step::Select: {
@@ -74,17 +74,21 @@ struct MapScript {
                 if (opt.act=="atlas") { step=Step::Done; return; }
                 io.AddKeyEvent(ImGuiKey_G,false);
                 const town::atlas::Projection map(town::planet(game.seed),{io.DisplaySize.x,io.DisplaySize.y});
-                const auto p=map.centre[destination];
-                io.AddMousePosEvent(float(p.x),float(p.y));
+                target=map.centre[destination];
+                io.AddMousePosEvent(float(target.x),float(target.y));
                 step=Step::Click;
                 return;
             }
             case Step::Click:
-                io.AddMouseButtonEvent(opt.act=="atlas-coast" ? ImGuiMouseButton_Left : ImGuiMouseButton_Right,true);
+                if (opt.act=="atlas-coast") {
+                    io.AddMousePosEvent(float(target.x),float(target.y));
+                    io.AddMouseWheelEvent(0,7);
+                }
+                else io.AddMouseButtonEvent(ImGuiMouseButton_Right,true);
                 step=Step::Arrive;
                 return;
             case Step::Arrive:
-                io.AddMouseButtonEvent(opt.act=="atlas-coast" ? ImGuiMouseButton_Left : ImGuiMouseButton_Right,false);
+                if (opt.act!="atlas-coast") io.AddMouseButtonEvent(ImGuiMouseButton_Right,false);
                 if (opt.act=="atlas-travel" && frame.id!=destination) return;
                 step=Step::Done;
                 return;
@@ -186,6 +190,13 @@ struct MapScript {
             const bool arrived=game.world.plan().frame().id==destination && game.play.atAirTicket();
             std::printf("World chart airport %u, at kiosk %s\n",destination+1,arrived ? "yes" : "no");
             return step==Step::Done && arrived && !game.map.open();
+        }
+        if (opt.act=="atlas-coast") {
+            const auto p=game.map.atlasPoint(target);
+            std::printf("Wheel at %.0f %.0f, chart %u, offset %.0f m, scale %.1f m/px\n",target.x,target.y,
+                        p.region+1,glm::length(p.local),game.map.scale());
+            return step==Step::Done && game.map.worldOpen() && p.region==destination &&
+                game.map.scale()<14500. && glm::length(p.local)<game.map.scale()*6.;
         }
         if (opt.act.starts_with("atlas")) return step==Step::Done && game.map.worldOpen();
         if (opt.act != "map-travel") return true;

@@ -1,151 +1,135 @@
 #pragma once
 
-#include "map_places.hpp"
 #include "map_tiles.hpp"
+#include "map_places.hpp"
 #include "world_atlas.hpp"
+#include "hud.hpp"
 
 #include <chrono>
 #include <future>
-#include <string>
 #include <utility>
 
+// A low-resolution sheet underlies the seamless view. A single finer
+// patch follows the cursor when visiting a coast without a local plan.
 class MapAtlas {
     using Point=glm::dvec2;
-    using Trip=town::atlas::Trip;
-    static constexpr ImU32 white=IM_COL32(232,243,247,255),gold=IM_COL32(255,201,87,255),
-                           teal=IM_COL32(105,230,212,255),muted=IM_COL32(147,184,199,255);
-    bool showing_=false;
-    std::optional<unsigned> preview_;
-    std::optional<Trip> trip_;
-    std::future<std::vector<std::uint8_t>> pending_;
-    std::unique_ptr<MapTileImage> texture_;
+    using Frame=town::RegionFrame;
+    using Image=std::vector<std::uint8_t>;
+    struct Patch {
+        static constexpr int side=384;
+        unsigned region=0;
+        Point centre{};
+        double radius=0.;
+        bool covers(unsigned id,Point focus,double r) const {
+            return region==id && radius>=r && radius<r*3. &&
+                   glm::all(glm::lessThanEqual(glm::abs(focus-centre)+r,Point(radius)));
+        }
+        Image sample(const Frame& f) const {
+            Image data(4*side*side);
+            town::atlas::paint(data,side,{},side,f,centre,2.*radius/side);
+            return data;
+        }
+    };
+    Patch patch_,next_;
+    std::future<Image> pending_,refining_;
+    std::unique_ptr<MapTileImage> texture_,detail_;
+    bool ready_=false;
 
     static ImVec2 xy(Point p) { return {float(p.x),float(p.y)}; }
-    static void text(Point centre,double size,ImU32 ink,const std::string& str) {
-        auto* font=ImGui::GetFont();
-        const auto bounds=font->CalcTextSizeA(float(size),1e9f,0.f,str.c_str());
-        const auto at=xy(centre-.5*Point(bounds.x,bounds.y));
-        ImGui::GetForegroundDrawList()->AddText(font,float(size),at,ink,str.c_str());
-    }
-
     void request(const town::RegionCatalogue& frames) {
         if (texture_) return;
-        if (!pending_.valid())
-            pending_=std::async(std::launch::async,town::atlas::coastlines,frames);
+        if (!pending_.valid()) pending_=std::async(std::launch::async,town::atlas::coastlines,frames);
         if (pending_.wait_for(std::chrono::seconds(0))==std::future_status::ready)
             texture_=uploadMapTile(pending_.get(),town::atlas::sheet);
     }
-
-    void chart(const town::RegionFrame& frame,Point centre,double radius,ImU32 border,bool icon=false) const {
-        auto* dl=ImGui::GetForegroundDrawList();
-        const Point a=centre-radius,b=centre+radius;
-        dl->AddRectFilled(xy(a),xy(b),IM_COL32(19,53,78,255));
-        if (texture_) {
-            const Point cell=town::atlas::cell(frame.id);
-            const auto uv=[&](Point p){return xy((cell+p)/double(town::atlas::columns));};
-            dl->AddImage(texture_->id(),xy(a),xy(b),uv(Point(0)),uv(Point(1)));
+    void refine(const Frame& f,Point centre,double radius) {
+        if (refining_.valid() && refining_.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
+            detail_=uploadMapTile(refining_.get(),Patch::side);
+            patch_=next_;
         }
-        if (!icon) dl->AddRect(xy(a-2.),xy(b+2.),border,3.f,0,1.7f);
-    }
-
-    static std::string name(const town::RegionFrame& f) {
-        return std::to_string(f.id+1)+(f.home() ? "   Home" : f.desert() ? "   Desert" :
-                                      f.id==town::kMetroRegion ? "   Metro" : "   Islands");
-    }
-
-    void overview(const town::RegionCatalogue& frames,unsigned here,Point player,Point size,Point mouse,
-                  Point& centre,double& mpp) {
-        const town::atlas::Projection map(frames,size);
-        const auto hover=map.hit(mouse);
-        const double px=map.font,mid=size.x*.5;
-        auto* dl=ImGui::GetForegroundDrawList();
-        text({mid,size.y*.055},px*1.28,white,"WORLD   /   AIRPORTS");
-        for (const auto& frame:frames) chart(frame,map.centre[frame.id],map.radius,0,true);
-        const auto playerAt=map.centre[here]+player*(2.*map.radius/town::kChartSpan);
-        if (hover && *hover!=here) {
-            const auto a=playerAt,b=map.centre[*hover];
-            const int n=std::max(2,int(glm::distance(a,b)/(px*.75)));
-            for (int k=0;k<n;++k)
-                dl->AddLine(xy(glm::mix(a,b,double(k)/n)),xy(glm::mix(a,b,(k+.52)/n)),teal,1.5f);
-        }
-        for (const auto& frame:frames) {
-            const auto c=map.centre[frame.id];
-            const bool local=frame.id==here;
-            const auto ink=hover==frame.id ? teal : local ? gold : white;
-            const auto label=c+Point(0,map.radius*.824);
-            const auto box=Point(3.35*px,.77*px);
-            dl->AddRectFilled(xy(label-box),xy(label+box),IM_COL32(9,28,45,208),float(px*.52));
-            if (hover==frame.id || local)
-                dl->AddRect(xy(label-box),xy(label+box),ink,float(px*.52));
-            text(label,px,ink,name(frame));
-        }
-        dl->AddCircleFilled(xy(playerAt),6.f,IM_COL32(14,32,49,255));
-        dl->AddCircleFilled(xy(playerAt),4.f,gold);
-        text({mid,size.y*.918},px,hover ? teal : gold,hover ?
-             "Right click to travel to airport "+name(frames[*hover]) : "Current region    "+name(frames[here]));
-        text({mid,size.y*.96},px*.9,muted,"Click or zoom in to inspect     /     Right click for airport     /     G local map     /     M close");
-        if (hover && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) trip_=Trip{*hover};
-        else if (ImGui::GetIO().MouseWheel>0.f || (hover && ImGui::IsMouseClicked(ImGuiMouseButton_Left))) {
-            if (hover.value_or(here)==here) {
-                showing_=false;
-                centre={};
-                mpp=2.*frames[here].bounds.mapHalf()/size.y;
-            } else preview_=hover;
-        }
-    }
-
-    void preview(const town::RegionFrame& frame,Point size,Point mouse) {
-        const Point centre=size*.5;
-        const double edge=std::min(size.x,size.y),r=edge*.385,px=glm::clamp(edge*.023,12.,24.);
-        text({centre.x,size.y*.061},px*1.25,white,"COASTLINE   /   "+name(frame));
-        chart(frame,centre,r,teal);
-        const auto point=(mouse-centre)*(frame.bounds.mapHalf()/r);
-        const bool inside=glm::all(glm::lessThan(glm::abs(point),frame.bounds.half()));
-        if (inside) {
-            ImGui::GetForegroundDrawList()->AddCircle(xy(mouse),7.f,gold,20,2.f);
-            if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
-                trip_=Trip{frame.id,town::mapDestination(point,frame.bounds)};
-        }
-        text({centre.x,size.y*.945},px,white,"Right click to travel here     /     G or zoom out for world     /     M close");
+        ready_=detail_ && patch_.covers(f.id,centre,radius);
+        if (ready_ || refining_.valid()) return;
+        next_={f.id,centre,radius*1.35};
+        refining_=std::async(std::launch::async,&Patch::sample,next_,f);
     }
 
 public:
-    bool open() const { return showing_; }
-    bool ready() const { return bool(texture_); }
-    void close() { showing_=false; preview_.reset(); }
-    std::optional<Trip> takeTrip() { return std::exchange(trip_,{}); }
-
-    bool draw(const town::RegionFrame& frame,Point player,Point& centre,double& mpp,bool& open,bool& pinClick) {
-        const auto& io=ImGui::GetIO();
-        const Point size(std::max(1.f,io.DisplaySize.x),std::max(1.f,io.DisplaySize.y));
-        const Point mouse(io.MousePos.x,io.MousePos.y);
-        const bool g=ImGui::IsKeyPressed(ImGuiKey_G,false);
-        if (!showing_ && !g) {
-            if (io.MouseWheel==0.f) return false;
-            const double limit=2.*frame.bounds.mapHalf()/size.y;
-            const double zoom=std::max(.4,mpp*std::pow(.8,double(io.MouseWheel)));
-            if (zoom<=limit || io.MouseWheel>0.f) {
-                const double next=std::min(zoom,limit);
-                if (ImGui::IsMousePosValid()) centre+=(mouse-size*.5)*(mpp-next);
-                mpp=next;
-                return false;
-            }
-        } else if (showing_ && preview_ && (g || io.MouseWheel<0.f)) preview_.reset();
-        else if (showing_ && g) { close(); return false; }
-        showing_=true;
-        pinClick=false;
+    bool ready() const { return ready_; }
+    std::optional<town::atlas::Trip> draw(const Frame& frame,const town::atlas::Camera& camera,
+                    Point player,glm::vec2 facing,Point size,bool overMap,bool findingStreets) {
         const auto frames=town::planet(frame.worldSeed);
         request(frames);
+        ready_=bool(texture_);
         auto* dl=ImGui::GetForegroundDrawList();
-        dl->AddRectFilledMultiColor({0,0},xy(size),IM_COL32(11,31,49,255),IM_COL32(12,38,57,255),
-                                     IM_COL32(7,22,39,255),IM_COL32(7,22,39,255));
-        const double step=size.y/12.;
-        const auto grid=IM_COL32(90,148,174,25);
-        for (double y=step;y<size.y;y+=step) dl->AddLine(xy({0,y}),xy({size.x,y}),grid);
-        for (double x=std::fmod(size.x*.5,step);x<size.x;x+=step) dl->AddLine(xy({x,0}),xy({x,size.y}),grid);
-        if (preview_) preview(frames[*preview_],size,mouse);
-        else overview(frames,frame.id,player,size,mouse,centre,mpp);
-        if (trip_) { open=false; close(); }
-        return true;
+        const auto screen=[&](Point p){return size*.5+camera.screen(p);};
+        const auto mouse=ImGui::GetIO().MousePos;
+        const Point cursor=Point(mouse.x,mouse.y)-size*.5;
+        const auto focus=town::locate(frame,camera.centre);
+        const auto radius=.5*camera.mpp*std::max(size.x,size.y);
+        const double half=.5*town::kChartSpan;
+        const bool fit=camera.full(size);
+        const auto middle=camera.centre-focus.local;
+        const auto clicked=overMap && ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+        const auto hit=town::locate(frame,camera.at(cursor));
+        // At planet scale one gateway marker represents each air network.
+        const bool hubs=camera.mpp>=9000.;
+        dl->AddRectFilled({0,0},xy(size),IM_COL32(19,53,78,255));
+        const auto tile=[&](unsigned id,Point pos) {
+            const auto a=screen(pos-half),b=screen(pos+half);
+            if (b.x<=0 || b.y<=0 || a.x>=size.x || a.y>=size.y) return;
+            if (texture_) {
+                const Point cell=town::atlas::cell(id);
+                const auto uv=[&](double d){return xy((cell+d)/double(town::atlas::columns));};
+                dl->AddImage(texture_->id(),xy(a),xy(b),uv(0.),uv(1.));
+            }
+        };
+        // At full extent show the planet once. While panning, wrap the
+        // ocean just as a flight across the same coordinates would.
+        if (fit) {
+            for (const auto& f:frames) tile(f.id,f.origin-frame.origin);
+        } else {
+            const auto reach=glm::ivec2(glm::ceil(size*(.5*camera.mpp/town::kChartSpan)));
+            for (int y=-reach.y;y<=reach.y;++y) for (int x=-reach.x;x<=reach.x;++x) {
+                const auto p=middle+Point(x,y)*town::kChartSpan;
+                tile(town::locate(frame,p).region,p);
+            }
+        }
+        if (radius<half*.65 && glm::all(glm::lessThan(glm::abs(focus.local)+radius,Point(half)))) {
+            refine(frames[focus.region],focus.local,radius);
+            if (detail_ && patch_.region==focus.region && patch_.radius<radius*8.) {
+                const auto at=middle+patch_.centre;
+                dl->AddImage(detail_->id(),xy(screen(at-patch_.radius)),xy(screen(at+patch_.radius)));
+            }
+        }
+        const auto playerAt=screen(player);
+        if (glm::all(glm::greaterThanEqual(playerAt,Point(0))) && glm::all(glm::lessThan(playerAt,size)))
+            hud::arrow(dl,xy(playerAt),facing,11.f,IM_COL32_WHITE);
+        const auto icon=[&](Point at) {
+            const auto a=screen(at);
+            if (a.x<0 || a.y<0 || a.x>size.x || a.y>size.y) return;
+            const auto tri=[&](double r,ImU32 c) {
+                dl->AddTriangleFilled(xy(a+Point(0,-r)),xy(a+Point(r,r*.78)),xy(a+Point(-r,r*.78)),c);
+            };
+            tri(6.7,IM_COL32(18,30,43,228));
+            tri(4.7,IM_COL32(255,227,33,255));
+        };
+        if (hubs) {
+            if (fit) for (const auto& f:frames) icon(f.origin-frame.origin);
+            else for (int y=-2;y<=2;++y) for (int x=-3;x<=3;++x) icon(middle+Point(x,y)*town::kChartSpan);
+        }
+        const auto px=glm::clamp(float(size.y*.021),13.f,19.f);
+        const bool airport=hubs && glm::length(hit.local)<10.*camera.mpp;
+        const char* message=findingStreets ? "Drawing streets" : airport && overMap ? "Right click for airport" :
+            "Wheel zoom    Drag pan    Right click travel    G local    M close";
+        const auto pos=ImVec2(22.f,float(size.y)-px-22.f);
+        dl->AddText(ImGui::GetFont(),px,{pos.x+1,pos.y+1},IM_COL32(8,21,35,255),message);
+        dl->AddText(ImGui::GetFont(),px,pos,IM_COL32(225,237,239,255),message);
+        if (clicked) {
+            const auto in=camera.at(cursor)+frame.origin;
+            if (fit && (in.x< -half || in.y< -half || in.x>=7.*half || in.y>=3.*half)) return {};
+            if (airport) return town::atlas::Trip{hit.region};
+            return town::atlas::Trip{hit.region,town::mapDestination(hit.local,frames[hit.region].bounds)};
+        }
+        return {};
     }
 };

@@ -12,8 +12,9 @@ third-person game: walking, driving, traffic, pedestrians and shooting, with mis
 
 ## Map and travel
 
-Press **M** to open the map. On the home island, **B** cycles through five fronts.
-Right-click any red crossed swords to arrive in the street beside that battle.
+Press **M** to open the map and **G** to see all eight regions. Press **G** again to return to the last view.
+Scroll over a distant coast to zoom in or right-click to travel. **Esc** cancels a journey while its destination loads.
+On the home island, **B** cycles through five fronts. Right-click red crossed swords to travel to the battle.
 The map plots each military unit within 150 km of you or the free camera.
 Orange and blue show the two sides. Dots mark personnel, squares mark ground
 equipment and triangles mark aircraft and drones. Zoom in to separate overlapping
@@ -26,7 +27,8 @@ bays beside each red airport gate. Walk up and press **F** to drive either.
 Walk into the terminal at either large airport and press **F** at the blue ticket machine.
 Choose **1** for home or **8** for the desert. Airports 2–7 serve the other regions.
 Extra terminals in this region follow the same order as **J**. Use **Left/Right** to change pages.
-At station machines, **Tab** switches between local and high-speed stops. Press **F** beside a stopped train to ride.
+Local ticket machines open on your stop, marked in gold. Blue marks the rest of your line.
+**Tab** switches between local and high-speed stops. Press **F** beside a stopped train to ride.
 **A** cycles all civilian airports, including blue airstrips. **R** cycles local stations. On the desert map **O** cycles oases.
 **Shift+A** cycles Miljet bases. **H** cycles harbours, **S** cycles showrooms,
 **C** cycles cities and **Shift+C** cycles overseas cities. Zoom in
@@ -75,14 +77,12 @@ stations already found by the local map scan.
 
 ## Saved worlds
 
-Select the same seed to resume its clock, conflicts and destruction. The game
-saves changes in the background every 15 seconds of play and finishes saving
-on region changes and normal exit. Each seed has its own SQLite file under
+Select the same seed to resume its clock, conflicts and destruction. A background worker advances
+distant fires once a minute during play. The game saves after 30 seconds, then once a minute,
+on region changes and on normal exit. Each seed has its own SQLite file under
 `worlds/seed-<number>.sqlite3` in the SDL preferences folder for Claudinator/town.
-The simulation step and time of day are shared across regions. Damage, burning
-objects and battle progress resume when you return to that region. A changed
-layout fingerprint clears that region's history on the next save. Player position
-and passing traffic start fresh. Scripted captures and benchmarks skip saves.
+Regions share the simulation step and time of day. A changed layout fingerprint clears that
+region's history on the next save. Player position and passing traffic start fresh. Scripted captures and benchmarks skip saves.
 
 ## Fences
 
@@ -98,9 +98,9 @@ Press **O** to cycle summer, autumn, winter and spring. **P** cycles automatic
 weather, rain, snow and sunshine. The 15-minute cycle includes 30 seconds of dusk, 90 seconds of night and 30 seconds of dawn. **I** skips to night or morning. In an overturned
 car, **I** first rights the car and leaves the clock alone.
 
-With automatic weather, rain can move through in any season. Winter keeps its
-snow cover between showers. Waterways remain navigable. For repeatable views
-use `--tree-season winter` and choose
+Automatic winter weather and forced snow put invisible ice on paved roads about every 2 km.
+Winter keeps snow cover between showers. Waterways remain navigable.
+For repeatable views use `--tree-season winter` and choose
 `--weather auto`, `clear`, `rain`, `snow` or `sunshine`. Clear stops precipitation
 while keeping the seasonal light and ground cover. Sunshine also clears the
 clouds. Winter ground snow and the day/night cycle stay in place.

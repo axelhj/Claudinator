@@ -1,5 +1,6 @@
 #include "play.hpp"
 #include "lobby_preview.hpp"
+#include "air_travel.hpp"
 #include "gen/showroom.hpp"
 
 #include <cmath>
@@ -257,18 +258,7 @@ void Play::updateOutsideRoom(glm::dvec3 feet) {
 
 bool Play::atTicketMachine() const {
     if (!player_ || spawnPending_ || cars_.driving() || down() || flying() || riding() || boating()) return false;
-    const auto feet = player_->position();
-    for (const auto& stop:plan_.localRail().stations) {
-        const auto d=feet-stop.platform.machine;
-        if (std::abs(d.y)<.9 && glm::length(glm::dvec2(d.x,d.z))<2.) return true;
-    }
-    const town::Railway& rail = plan_.railway();
-    for (const auto& stop : rail.stations)
-        for (const int side : {-1, 1}) {
-            const glm::dvec3 d = feet - rail.platform(stop, side).machine;
-            if (std::abs(d.y) < 0.9 && glm::length(glm::dvec2(d.x, d.z)) < 2.0) return true;
-        }
-    return false;
+    return town::travel::machine(plan_,player_->position()).station>=0;
 }
 
 // Broken rooms take priority over an intact lobby across the street.

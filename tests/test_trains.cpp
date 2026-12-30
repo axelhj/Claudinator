@@ -5,6 +5,7 @@
 #include "gen/platform_detail.hpp"
 #include "gen/railway.hpp"
 #include "trains.hpp"
+#include "air_travel.hpp"
 
 #include <doctest.h>
 
@@ -124,6 +125,20 @@ TEST_CASE("trains: cars follow the right-hand track, couple up, and a stopped tr
         }
     }
     CHECK(sawStop);
+}
+
+TEST_CASE("ticket machine locates the passenger on the correct local line and numbered stop") {
+    const auto& plan=plan42();
+    const auto& stops=plan.localRail().stations;
+    REQUIRE(stops.size()>9);
+    for (std::size_t i=0;i<stops.size();++i) {
+        const auto arrival=town::travel::arrival(plan,int(plan.railway().stations.size()+i),false);
+        REQUIRE(arrival);
+        const auto here=town::travel::machine(plan,arrival->at);
+        CHECK(here.station==int(i));
+        CHECK(here.line==stops[i].line);
+        CHECK(here.local());
+    }
 }
 
 TEST_CASE("regional rail reaches villages, transfers to the express and grades crossings") {

@@ -9,6 +9,10 @@ inline void startScene(Game& game,Camera& camera,const Options& opt,const std::o
                        bool ticketAct) {
     const bool playing=opt.play;
     if (playing && ticketAct && opt.view=="air-tickets") game.arrive(0,camera,true);
+    else if (playing && ticketAct && opt.view=="local-platform" && !game.world.plan().localRail().stations.empty()) {
+        const auto& plan=game.world.plan();
+        game.arrive(int(plan.railway().stations.size()+plan.localRail().stations.size()/2),camera);
+    }
     else if (playing && ticketAct && game.mainStation() >= 0) game.arrive(game.mainStation(), camera);
     else if (street) {
         float yaw = camera.yaw;
