@@ -234,6 +234,12 @@ TEST_CASE("airfield tarmac covers the same area in each cell at every detail lev
             total += reference;
         }
         double expected=a.width*a.length+2.*a.apronHalf()*a.apronDepth();
+        if (!military) {
+            const auto lane=a.serviceLane();
+            CHECK(lane.v0==a.apronTo());
+            CHECK(lane.area()==320.);
+            expected+=lane.area();
+        }
         if (a.widebodyAirport()) {
             expected+=(2.*town::hub::halfLength-a.width)*2.*town::hub::halfWidth+town::hub::apron.area();
             for (const auto lane:town::hub::taxi) expected+=lane.area();

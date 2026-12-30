@@ -27,10 +27,13 @@ namespace town {
 // No district is built or reordered to make it the starting location.
 static int chooseStarter(const Plan& plan) {
     std::vector<int> streets(plan.towns().size());
-    std::vector<bool> square(streets.size());
+    // Favour a plaza within a short walk of the centre over a satellite square.
+    std::vector<int> square(streets.size());
     for (const auto& p:plan.plots()) if (p.square && std::size_t(p.hood)<plan.hoods().size()) {
         const auto id=std::size_t(plan.hoods()[p.hood].town);
-        if (id<square.size()) square[id]=true;
+        if (id>=square.size()) continue;
+        const bool central=glm::distance(p.centre,plan.towns()[id].centre)<600.;
+        square[id]=std::max(square[id],central ? 4 : 2);
     }
     for (const auto& r:plan.roads().roads) if (std::size_t(r.town)<streets.size() && r.sidewalk>0. && r.pts.size()>1)
         ++streets[r.town];
@@ -39,7 +42,7 @@ static int chooseStarter(const Plan& plan) {
     for (int i=0;i<int(plan.towns().size());++i) {
         const auto& t=plan.towns()[i];
         if (!t.city || t.far || !t.hoods || !streets[i] || plan.island().mainShore(t.centre)<0.) continue;
-        const int quality=(square[i] ? 2 : 0)+(streets[i]>=6 ? 1 : 0);
+        const int quality=square[i]+(streets[i]>=6 ? 1 : 0);
         const auto value=std::pair{quality,rng::hash(plan.seed(),0x57A27,i)};
         if (value>score) best=i,score=value;
     }
