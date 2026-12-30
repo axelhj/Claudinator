@@ -2,8 +2,10 @@
 #include "plan.hpp"
 #include "district_junctions.hpp"
 #include "planning_batch.hpp"
+#include "hood_lookup.hpp"
 #include "road_runs.hpp"
 #include "site_clearance.hpp"
+#include "survey.hpp"
 #include "rng.hpp"
 #include <numbers>
 
@@ -178,7 +180,7 @@ bool clearOfRamps(const RoadNet& net, const Track& track) {
     return true;
 }
 
-bool fits(const HoodCoverage& coverage, const terrain::Island& island, const std::vector<Neighbourhood>& hoods, const std::vector<glm::dvec2>& pts) {
+bool fits(const HoodLookup& coverage,const terrain::Island& island,const std::vector<glm::dvec2>& pts) {
     double total = 0.0;
     for (std::size_t i = 1; i < pts.size(); ++i) total += glm::length(pts[i] - pts[i - 1]);
     double walked = 0.0;
@@ -193,9 +195,7 @@ bool fits(const HoodCoverage& coverage, const terrain::Island& island, const std
             const double next=island.ground(p);
             if (next<1. || std::abs(next-height)>.155*len/steps) return false;
             height=next;
-            if (!coverage.near(p)) continue;
-            const Region r = hoodAt(island, hoods, p);
-            if (r.hood >= 0 && !r.green && total - (walked + s) > 30.0) return false;
+            if (total-(walked+s)>30. && coverage.owner(p,false)>=0) return false;
         }
         walked += len;
     }
@@ -260,7 +260,8 @@ bool hasFarmstead(const terrain::Island& island,const std::vector<Neighbourhood>
     return farmSite(island,hoods,roads,f,nullptr);
 }
 
-std::vector<Track> buildTracks(const Plan& plan) {
+std::vector<Track> buildTracks(const Plan& plan,const Survey* survey) {
+    if (survey && survey->cancelled()) return {};
     // Main-road earthworks are normally installed after the relief mask
     // and mountain passes. Survey their cut banks before choosing a gate.
     auto island=plan.island();
@@ -293,11 +294,12 @@ std::vector<Track> buildTracks(const Plan& plan) {
                 sites.emplace_back(i,j);
             }
     }
+    if (survey && survey->cancelled()) return {};
     const RoadRuns runs(roads);
-    HoodCoverage coverage;
-    coverage.include(hoods);
+    const HoodLookup coverage(island,hoods);
     out.resize(sites.size());
     planBatch(sites.size(), [&](std::size_t index) {
+        if (survey && survey->cancelled()) return;
         const int i = sites[index].x, j = sites[index].y;
         const auto site = farm(island.seed(), i, j);
         if (blocked(site.site) || island.shore(site.site) < 0.0 || !farmSite(island,hoods,roads,site,&runs)) return;
@@ -312,6 +314,7 @@ std::vector<Track> buildTracks(const Plan& plan) {
         const double radius=random.uniform(17.f,36.f);
         for (std::size_t k=0;k<std::min(targets.size(),std::size_t(28)) && !done;++k)
             for (int attempt=0;attempt<6 && !done;++attempt) {
+                if (survey && survey->cancelled()) return;
                 auto pts=route(f,targets[k],diagonal!=(attempt>=2));
                 if (pts.size()<2) continue;
                 if (attempt>=4) {
@@ -324,7 +327,7 @@ std::vector<Track> buildTracks(const Plan& plan) {
                 } else curveFields(pts,attempt%2 ? -side : side,random);
                 if (!endAtRoad(roads,runs,pts)) continue;
                 Track tr{i,j,rounded(pts,radius)};
-                if (std::any_of(tr.pts.begin(),tr.pts.end(),blocked) || !fits(coverage,island,hoods,tr.pts)) continue;
+                if (std::any_of(tr.pts.begin(),tr.pts.end(),blocked) || !fits(coverage,island,tr.pts)) continue;
                 tr.lo = tr.hi = tr.pts[0];
                 for (const glm::dvec2 p : tr.pts) tr.lo = glm::min(tr.lo, p), tr.hi = glm::max(tr.hi, p);
                 if (!clearOfRamps(roads,tr)) continue;
@@ -332,6 +335,8 @@ std::vector<Track> buildTracks(const Plan& plan) {
                 done = true;
             }
     });
+    // Join every worker before discarding a cancelled batch in full.
+    if (survey && survey->cancelled()) return {};
     std::erase_if(out, [](const Track& track) { return track.pts.empty(); });
     return out;
 }

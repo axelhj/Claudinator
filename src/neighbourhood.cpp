@@ -1,4 +1,5 @@
 #include "neighbourhood.hpp"
+#include "hood_lookup.hpp"
 
 #include "noise.hpp"
 #include "rng.hpp"
@@ -6,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <ranges>
 
 namespace town {
 namespace {
@@ -180,15 +182,16 @@ std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
     return out;
 }
 
-Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-              glm::dvec2 p) {
+template<class Indices>
+static Region classify(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+                       glm::dvec2 p,const Indices& candidates) {
                                                                                                
                                                                                          
                                                                    
     const auto nearest = [&](bool suburbs, std::size_t& near) {
         double best = std::numeric_limits<double>::max();
         near = hoods.size();
-        for (std::size_t i = 0; i < hoods.size(); ++i) {
+        for (const std::size_t i:candidates) {
             if (hoods[i].suburb != suburbs) continue;
             const double d = glm::length(p - hoods[i].centre);
             if (d < best) best = d, near = i;
@@ -199,7 +202,7 @@ Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& h
                                                                                           
         if (edge <= 0.0) return edge;
         const glm::dvec2 a = hoods[near].centre;
-        for (std::size_t j = 0; j < hoods.size(); ++j) {
+        for (const std::size_t j:candidates) {
             if (j == near || hoods[j].suburb != suburbs) continue;
             const glm::dvec2 b = hoods[j].centre, ab = b - a;
             const double skip = 2.0 * (edge + best);
@@ -223,6 +226,39 @@ Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& h
     out.edge = std::min(std::abs(edge), island.shore(p) - (waterfront ? 0.0 : kBeachBelt));
     out.green = out.edge < kGreenbelt;
     return out;
+}
+
+Region hoodAt(const terrain::Island& island,const std::vector<Neighbourhood>& hoods,glm::dvec2 p) {
+    return classify(island,hoods,p,std::views::iota(std::size_t{0},hoods.size()));
+}
+
+HoodLookup::HoodLookup(const terrain::Island& land,const std::vector<Neighbourhood>& hoods)
+    : land_(land),hoods_(hoods) {
+    const auto visit=[&](glm::dvec2 centre,double extent,auto action) {
+        const auto lo=bin(centre-extent),hi=bin(centre+extent);
+        for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x) action(grid::pack(x,z));
+    };
+    double radius=kRingMaxRadius+kPastRing;
+    for (std::size_t i=0;i<hoods.size();++i) {
+        const double reach=i || land.planetary() ? 1.5*hoods[i].reach : kRingMaxRadius+kPastRing;
+        radius=std::max(radius,reach);
+        visit(hoods[i].centre,reach,[&](auto key){bins_.try_emplace(key);});
+    }
+    // A winning centre is within R of the point. Its boundary can be
+    // clipped by another centre up to 2R farther away. Include those
+    // neighbours in original order so ties and seeded radii are unchanged.
+    for (std::size_t i=0;i<hoods.size();++i)
+        visit(hoods[i].centre,3.*radius,[&](auto key) {
+            if (const auto it=bins_.find(key);it!=bins_.end()) it->second.push_back(i);
+        });
+}
+
+int HoodLookup::owner(glm::dvec2 p,bool includeGreen) const {
+    const auto key=bin(p);
+    const auto it=bins_.find(grid::pack(key.x,key.y));
+    if (it==bins_.end()) return -1;
+    const auto result=classify(land_,hoods_,p,it->second);
+    return !includeGreen && result.green ? -1 : result.hood;
 }
 
 Region regionAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,

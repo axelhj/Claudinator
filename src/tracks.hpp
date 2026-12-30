@@ -32,7 +32,8 @@ bool hasFarmstead(const terrain::Island& island, const std::vector<Neighbourhood
                   const RoadNet& roads, const Farm& f);
 
 class Plan;
-std::vector<Track> buildTracks(const Plan& plan);
+class Survey;
+std::vector<Track> buildTracks(const Plan& plan,const Survey* survey=nullptr);
 
                                                                                             
                                               

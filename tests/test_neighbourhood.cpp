@@ -1,4 +1,5 @@
 #include "plan.hpp"
+#include "hood_lookup.hpp"
 #include "road_components.hpp"
 #include "shared_plan.hpp"
 #include "gen/cell.hpp"
@@ -78,6 +79,38 @@ TEST_CASE("regions: centres own themselves, borders and the beach are green") {
     CHECK((r.green || r.hood < 0));
                                                                   
     CHECK(plan.zoneAt({7000.0, 7000.0}) == grid::Zone::Rural);
+}
+
+TEST_CASE("neighbourhood lookup preserves the exact owner and green belts along farm approaches") {
+    const auto& plan=plan42();
+    const auto& land=plan.island();
+    const auto check=[&](const std::vector<Neighbourhood>& hoods) {
+        const HoodLookup index(land,hoods);
+        const auto verify=[&](glm::dvec2 p) {
+            const auto full=hoodAt(land,hoods,p);
+            CHECK(index.owner(p)==full.hood);
+            CHECK(index.owner(p,false)==(full.green ? -1 : full.hood));
+        };
+        for (const auto& hood:hoods) {
+            verify(hood.centre);
+            for (double t:{-.45,.85,1.,1.24,2.1}) {
+                verify(hood.centre+t*hood.reach*hood.u());
+                verify(hood.centre-t*hood.reach*hood.v());
+            }
+        }
+        for (int i=-12;i<=12;++i) for (int j=-12;j<=12;++j)
+            verify({i*512.,j*512.});
+    };
+    check(plan.hoods());
+    // Overlapping suburbs, ordinary districts and a pair of equidistant
+    // centres stress ties, reach clipping and negative bin boundaries.
+    auto sample=std::vector<Neighbourhood>(24);
+    for (int i=0;i<24;++i) {
+        sample[i].centre={(i%6-3)*384.,(i/6-2)*512.};
+        sample[i].reach=i%4 ? 380. : 690.;
+        sample[i].suburb=i%5==1;
+    }
+    check(sample);
 }
 
 TEST_CASE("farms: nearest site owns a point, field grid round the farmyard") {
