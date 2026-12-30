@@ -1,4 +1,5 @@
 #include "renderer_parked.hpp"
+#include "plant_shadows.hpp"
 #include "renderer_backend.hpp"
 #include "app_window.hpp"
 #include "vulkan_context.hpp"
@@ -373,23 +374,20 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                 const VkBuffer instances = cell.instances->handle();
                 constexpr VkDeviceSize offset = 0;
                 vkCmdBindVertexBuffers(cmd, 1, 1, &instances, &offset);
-                for (const auto& group : cell.groups) {
-                    if (!gen::castsShadow(group.model)) continue;
-                    const bool small = gen::smallProp(group.model) || gen::shrub(group.model);
-                    const auto eye = localEye - uniforms.uOffset;
-                    const float distance = glm::distance(eye, glm::clamp(eye, group.lo, group.hi));
-                    if (small && distance > (gen::shrub(group.model) ? 210.f : 125.f)) continue;
-                    const int ordinary = small ? std::min(cell.lod,1) : cell.lod;
-                    const int lod = gen::hasImpostor(group.model) || (small && distance > 64.f) ? 1 : ordinary;
-                    const auto& model = plantModel(group.model, lod);
-                    const auto& mesh = *model.mesh;
-                    if (!mesh.count() || !cull::visible(frustum, model.instanceBounds(group).offset(uniforms.uOffset)))
-                        continue;
-                    parkedSlots(uniforms,group,cell.origin,origin,hiddenCars);
-                    bindings->bindScene(cmd, uniforms);
-                    mesh.draw(cmd, 0, mesh.count(), group.count, group.first);
-                    stats.plants[1 + i] += group.count;
-                }
+                const auto visible=[&](const gen::InstanceGroup& group,int lod) {
+                    const auto& model=plantModel(group.model,lod);
+                    return model.mesh->count() && cull::visible(frustum,model.instanceBounds(group).offset(uniforms.uOffset));
+                };
+                const auto emit=[&](const gen::InstanceGroup& group,int lod,bool bindSlots) {
+                    if (bindSlots) {
+                        parkedSlots(uniforms,group,cell.origin,origin,hiddenCars);
+                        bindings->bindScene(cmd,uniforms);
+                    }
+                    const auto& mesh=*plantModel(group.model,lod).mesh;
+                    mesh.draw(cmd,0,mesh.count(),group.count,group.first);
+                    stats.plants[1+i]+=group.count;
+                };
+                tree_batch::shadows(cell.groups,localEye-uniforms.uOffset,cell.lod,visible,emit);
             }
         });
     }

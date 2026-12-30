@@ -1,5 +1,6 @@
 #include "gen/grass.hpp"
 #include "shadow.hpp"
+#include "plant_shadows.hpp"
 #include "gen/woodland_growth.hpp"
 
 #include <doctest.h>
@@ -8,6 +9,41 @@
 
 namespace {
 using namespace gen;
+
+TEST_CASE("understory: shadow batches keep the same visible casters and isolate every parked slot list") {
+    std::vector<InstanceGroup> groups;
+    std::uint32_t slot=0;
+    const auto put=[&](Model m,std::uint32_t n,float x) {
+        const glm::vec3 at(x,0,0);
+        groups.push_back({m,slot,n,at,at+1.f,1.f});
+        slot+=n;
+    };
+    put(Model::PineA,6,9);
+    put(Model::PineA,3,200);
+    put(Model::PineA,1,-1);
+    put(Model::PineA,1,7);
+    put(Model::Bracken,36,4);
+    put(Model::BushA,2,60);
+    put(Model::BushA,5,80);
+    put(Model::BushA,3,220);
+    put(Model::FormulaRed,2,9);
+    put(Model::FormulaRed,1,11);
+    put(Model::Bin,4,18);
+    put(Model::Bin,4,20);
+    put(Model::Bin,3,130);
+    struct Pass {
+        std::uint32_t first,count;
+        int lod;
+        bool bind;
+        bool operator==(const Pass&) const = default;
+    };
+    std::vector<Pass> actual;
+    tree_batch::shadows(groups,{},0,[](const auto& g,int){return g.lo.x>=0;},
+        [&](const auto& g,int lod,bool bind){actual.push_back({g.first,g.count,lod,bind});});
+    const std::vector<Pass> expected{{0,9,1,true},{10,1,1,false},{47,2,0,false},{49,5,1,false},
+                                     {57,2,0,true},{59,1,0,true},{60,8,0,true}};
+    CHECK(actual==expected);
+}
 
 TEST_CASE("understory: only overlapping crowns make a woodland floor") {
     std::vector<Plant> trees={{Model::BroadleafA,{10,0,10}},{Model::GrandPine,{17,0,17}}};
