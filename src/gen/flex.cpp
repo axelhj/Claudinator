@@ -3,6 +3,7 @@
                                                                             
 #include "gen/building.hpp"
 #include "gen/office_roof.hpp"
+#include "gen/industrial_detail.hpp"
 
 #include <algorithm>
 #include <array>
@@ -67,14 +68,24 @@ void generateFlex(MeshBuilder& m, const FlexParams& p, int lod) {
     for (int i = 0; i < 4; ++i) {
         const Wall& w = walls[std::size_t(i)];
         std::vector<Opening> openings;
-        if (i == (p.doorSide > 0 ? 1 : 3) && lod < 2) {
-            const float step = w.width / float(p.doors + 1);
-            for (int k = 1; k <= p.doors; ++k) {
+        const bool loading=i==(p.doorSide>0 ? 1 : 3);
+        if (loading && lod<2 && w.width>=4.5f) {
+            const int count=w.width<12.9f ? 1 : p.doors;
+            const float step = w.width / float(count + 1);
+            for (int k = 1; k <= count; ++k) {
                 const float x = step * float(k);
                 openings.push_back({{{x - 2.1f, 0.0f}, {x + 2.1f, 4.6f}}, door, 0});
             }
         }
         wallWithOpenings(m, w, p.hallHeight, openings, p.cladding, lod);
+        if (!i) continue; // Shared with the office entrance.
+        works::cladding(m,w,0,w.width,p.hallHeight,p.seed,loading,lod);
+        if (!loading) continue;
+        works::title(m,w.frame,w.width*.5f,w.width,p.hallHeight,p.seed,true,lod);
+        for (const auto& a:openings) {
+            const auto o=openingIn(a.cell,a.spec);
+            works::roller(m,w.frame,o.centre().x,o.w(),o.min.y,o.max.y,works::livery(p.seed),false,lod);
+        }
     }
     m.surface = {Material::StandingSeam, {0.55f, 0.57f, 0.6f}};
     m.gableRoof(hall.min, hall.max, p.hallHeight, 0.15f * (hall.max.x - hall.min.x) * 0.5f, false, 0.3f, &p.cladding);
@@ -89,8 +100,7 @@ void generateFlex(MeshBuilder& m, const FlexParams& p, int lod) {
     if (lod < 2) {
         hvacUnit(m, {hw * 0.4f, (zo + hd) * 0.5f}, {1.0f, 0.7f}, H, lod);
         const Wall fw = footprintWalls(office.min, office.max, 0.0f)[0];
-        m.surface = {Material::Aluminum, {0.3f, 0.3f, 0.32f}};
-        m.block(fw.frame, {{fw.width * 0.5f - 2.5f, 3.2f}, {fw.width * 0.5f + 2.5f, 3.4f}}, 0.0f, 1.8f, kNoBack);
+        works::canopy(m,fw,p.office,p.seed,lod);
     }
     placeFrom(m, first, p.box.centre(), p.front);
 }

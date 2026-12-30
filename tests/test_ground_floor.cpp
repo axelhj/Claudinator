@@ -1,6 +1,9 @@
 #include "gen/interior.hpp"
 #include "gen/forecourt.hpp"
 #include "gen/stop_clearance.hpp"
+#include "gen/workplace.hpp"
+#include "mesh_checks.hpp"
+#include <string>
 #include "interior_draw.hpp"
 #include "map_fuel.hpp"
 #include "play.hpp"
@@ -201,4 +204,78 @@ TEST_CASE("fuel markers follow actual pumps across both map scales and viewport 
     }
     CHECK(built==1);
     CHECK(skipped==1);
+}
+
+TEST_CASE("industrial halls keep the same clear routes with active signs, rack labels and equipment") {
+    using Solid=std::pair<glm::vec3,glm::vec3>;
+    for (const auto type:{BuildingType::Warehouse,BuildingType::Flex}) {
+        std::size_t extra=0;
+        std::array<std::size_t,3> counts{};
+        for (std::uint64_t seed=1;seed<=12;++seed) {
+            CAPTURE(int(type)); CAPTURE(seed);
+            gen::Placement b;
+            b.type=type;
+            b.seed=seed;
+            b.forward={.6f,.8f};
+            b.lot={{-16,-16},{16,16}};
+            const auto model=b.model();
+            b.footprint=gen::footprintOf(model);
+            auto plan=gen::interiorPlan(b,{});
+            REQUIRE(plan);
+            REQUIRE(plan->hall);
+            const auto& hall=*plan->hall;
+            for (int lod=0;lod<3;++lod) {
+                std::vector<Vertex> mesh;
+                MeshBuilder m(mesh);
+                gen::generateBuilding(m,model,lod);
+                mesh_checks::checkValid(mesh,.5f);
+                counts[lod]=std::max(counts[lod],mesh.size());
+                const auto lit=std::count_if(mesh.begin(),mesh.end(),[](const auto& v){
+                    return v.material==unsigned(Material::Lamp);
+                });
+                if (!lod) CHECK(lit>24);
+            }
+            const auto fittings=[&](int detail,std::vector<Solid>& solids) {
+                std::vector<Vertex> v;
+                MeshBuilder m(v);
+                m.windowId=gen::kIndoorSurface;
+                gen::buildHall(*plan,m,detail,[&](glm::vec3 a,glm::vec3 b,Surface,bool solid=true,bool=true) {
+                    if (solid) solids.emplace_back(a,b);
+                });
+                return v;
+            };
+            std::vector<Solid> low,high;
+            const auto preview=fittings(-1,low);
+            const auto room=fittings(0,high);
+            CHECK(low==high);
+            mesh_checks::checkValid(room,.5f);
+            REQUIRE(room.size()>preview.size());
+            extra=std::max(extra,room.size()-preview.size());
+            const int door=hall.officeFace<0 ? 0 : (hall.officeFace+2)%4;
+            const auto f=footprintWalls(hall.bounds.min,hall.bounds.max,0)[door].frame;
+            int blocked=0,lights=0,bad=0;
+            for (const auto& v:room) {
+                const auto d=v.pos-hall.opening;
+                if (v.pos.y>.1f && v.pos.y<2.1f && std::abs(glm::dot(d,f.right))<.61f &&
+                    std::abs(glm::dot(d,f.out))<.38f) ++blocked;
+                lights+=v.material==unsigned(Material::Lamp);
+                bad+=v.windowId!=gen::kIndoorSurface;
+            }
+            CHECK(blocked==0);
+            CHECK(bad==0);
+            CHECK(lights>24);
+            plan->breaches.push_back({{hall.bounds.centre().x,1.96f,hall.bounds.min.y},0,3.8f,3.2f});
+            high.clear();
+            const auto wreck=fittings(0,high);
+            CHECK(std::none_of(wreck.begin(),wreck.end(),[](const auto& v){
+                return v.material==unsigned(Material::Lamp);
+            }));
+        }
+        CHECK(extra<32000);
+        CHECK(counts[0]>counts[1]);
+        CHECK(counts[1]>counts[2]);
+        MESSAGE(std::string(type==BuildingType::Warehouse ? "Warehouse" : "Flex")
+                <<" peak near / middle / far "<<counts[0]<<" / "<<counts[1]<<" / "<<counts[2]
+                <<", active fittings "<<extra);
+    }
 }

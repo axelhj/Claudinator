@@ -3,6 +3,7 @@
 #include "gen/interior.hpp"
 #include "gen/interior_wreck.hpp"
 #include "gen/office_roof.hpp"
+#include "gen/workplace_fittings.hpp"
 #include "rng.hpp"
 
 namespace gen {
@@ -33,7 +34,7 @@ void hallWall(const InteriorPlan& plan,const Wall& wall, float low, float high, 
 }
 
 template<class Block>
-void buildHall(const InteriorPlan& p, Block block) {
+void buildHall(const InteriorPlan& p,MeshBuilder& m,int detail,Block block) {
     const auto& hall = *p.hall;
     const auto bounds = hall.bounds.inset(.035f);
     const auto a = bounds.min, b = bounds.max;
@@ -54,6 +55,11 @@ void buildHall(const InteriorPlan& p, Block block) {
         wreckFloor(p,0,0,y,block);
         return;
     }
+    const bool active=detail>=0 && detail<=1 && p.breaches.empty();
+    const auto accent=works::livery(p.seed);
+    if (active) for (int i=0;i<4;++i)
+        works::lining(m,walls[i],i==door ? &hall.opening : nullptr,
+                      standalone ? p.aperture.x : .91f,standalone ? p.aperture.y : 2.45f,accent);
     const auto service = hallStairs(hall.bounds);
     const auto size = bounds.size();
     if (hall.workshop) {
@@ -69,26 +75,41 @@ void buildHall(const InteriorPlan& p, Block block) {
         for (float x : {lift - .14f, lift + .14f})
             block({x - .026f, crane - 1.97f, rail - .02f}, {x + .026f, crane, rail + .02f}, steel, false);
         block({lift - .22f, crane - 2.2f, rail - .12f}, {lift + .22f, crane - 1.95f, rail + .12f}, safety, false);
+        if (active) works::hoist(m,lift,crane,rail);
     }
     const int spans = std::max(1, int(size.y / 5));
     for (int i = 0; i < spans; ++i) {
         const float z = a.y + size.y * (i + .5f) / spans;
         const bool overStair = !hall.workshop && z < service.max.y + .3f;
         block({a.x, y - .36f, z - .095f}, {overStair ? service.min.x - .14f : b.x, y, z + .095f}, steel, false);
+        if (active) works::joist(m,a.x+.178f,overStair ? service.min.x-.14f : b.x-.178f,y,z);
         const int n = std::max(1, int(size.x / 7));
         for (int j = 0; j < n; ++j) {
             const float x = a.x + size.x * (j + .5f) / n;
             if (overStair && x > service.min.x - 1.f) continue;
             block({x - .85f, y - .46f, z - .14f}, {x + .85f, y - .36f, z + .14f}, lit, false);
+            if (active) works::fixture(m,x,y,z);
         }
     }
 
     Rng r(rng::hash(p.seed, 0xD0C));
     const float end = std::min(b.y - 3.2f, hall.opening.z - 1.85f);
     block({a.x + .5f, -.01f, end}, {b.x - .5f, .009f, end + .11f}, safety, false);
+    int row=0;
     for (float x = a.x + 1.5f; x < b.x - 1.0f; x += 4.7f) {
         if (end < a.y + 3 || (!hall.workshop && x > service.min.x - 2.f)) break;
         block({x + .83f, -.01f, a.y + .7f}, {x + .92f, .012f, end}, safety, false);
+        ++row;
+        if (active) {
+            const float length=end-a.y-.7f;
+            m.surface=works::yellow;
+            m.quad({x-.86f,.019f,end-length*.5f},{.047f,0,0},{0,0,-length*.5f});
+            if (x+3.517f<b.x-.22f) {
+                m.surface=works::white;
+                for (int j=-2;j<=2;++j)
+                    m.quad({x+2.35f+.449f*j,.019f,end+.719f},{.102f,0,0},{-.235f,0,-.469f});
+            }
+        }
         for (float z = a.y + 2; z < end - 1; z += 2.65f) {
             if (hall.workshop) {
                 const int station = r.range(0, 3);
@@ -136,9 +157,11 @@ void buildHall(const InteriorPlan& p, Block block) {
                     }
                     part(.1f, .45f, .24f, .32f, .98f, 1.23f, enamel);
                 }
+                if (active) works::equipment(m,station,x,z);
                 continue;
             }
             const int tiers = r.range(2, 4);
+            if (active && z+2.65f>=end-1) works::rackEnd(m,x,z,row,accent);
             for (float dx : {-.56f, .56f}) for (float dz : {-1.12f, 1.12f})
                 block({x + dx - .05f, 0, z + dz - .05f}, {x + dx + .05f, 1.28f * tiers, z + dz + .05f}, steel);
             for (int j = 0; j < tiers; ++j) {
@@ -150,8 +173,7 @@ void buildHall(const InteriorPlan& p, Block block) {
                     const auto carton = glm::vec3(.62f,.41f,.23f) * r.uniform(.7f,1.15f);
                     block({x - .48f, base, z + dz - .45f}, {x + .48f, top, z + dz + .45f},
                           {Material::TrimPaint, carton});
-                    block({x - .49f, base + .23f, z + dz - .14f}, {x + .49f, base + .39f, z + dz + .14f},
-                          {Material::TrimPaint, {.92f,.9f,.83f}}, false);
+                    works::package(m,x,z+dz,base,top,j,active);
                 }
             }
         }

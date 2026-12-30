@@ -139,7 +139,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     };
     constexpr Surface guard{Material::TrimPaint, {.24f, .29f, .33f}};
     if (p.hall) {
-        buildHall(p, block);
+        buildHall(p,m,detail,block);
         if (!p.hall->workshop) {
 
             const auto bounds = p.hall->bounds;

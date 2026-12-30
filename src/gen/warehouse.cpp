@@ -3,6 +3,7 @@
                                                         
 #include "gen/building.hpp"
 #include "gen/office_roof.hpp"
+#include "gen/industrial_detail.hpp"
 
 #include <algorithm>
 #include <array>
@@ -86,11 +87,21 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
             m.block(w.frame, {{0, 0}, {w.width, kPlinth}}, 0.0f, 0.06f, kFront | kTop);
         }
     }
-    constexpr glm::vec3 livery[]={{1.f,.46f,.075f},{.025f,.5f,.64f},{.82f,.12f,.064f},{.12f,.27f,.63f}};
-    const auto stripe=livery[p.seed%4];
-    m.surface={Material::TrimPaint,stripe};
-    for (const Wall& w : walls)
-        m.face(w.frame, {{0,p.height-1.42f},{w.width,p.height-.72f}},.038f);
+    const auto stripe=works::livery(p.seed);
+    const auto annex=p.annex.size();
+    const auto delta=p.annex.centre()-p.hall.centre();
+    const float depth=std::abs(glm::dot(glm::vec3(annex.x,0,annex.y),fw.frame.out));
+    for (int i=0;i<4;++i) {
+        const auto& w=walls[i];
+        const int face=(i-p.front+4)%4;
+        float lo=0,hi=w.width;
+        if (annex.x>0 && glm::dot(glm::vec3(delta.x,0,delta.y),w.frame.out)>0.f) {
+            if (face==1) lo=depth+.012f;
+            if (face==3) hi-=depth+.012f;
+        }
+        works::cladding(m,w,lo,hi,p.height,p.seed,i==p.front,lod);
+    }
+    works::title(m,fw.frame,fw.width*.5f,fw.width,p.height,p.seed,false,lod);
     const auto service = hallStairs(p.hall);
     flatRoof(m, p.hall, p.height, .7f, p.cladding, lod);
     if (lod < 2) drawEntry(m, service, p.height, true, lod);
@@ -101,8 +112,10 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
             m.face(fw.frame, {{x - dock.width * 0.5f, kDockSill}, {x + dock.width * 0.5f, kDockSill + dock.height}}, 0.03f);
     } else {
         const Frame& f = fw.frame;
-        m.surface = {Material::Aluminum, {0.3f, 0.3f, 0.32f}};                          
-        m.block(f, {{doorX.front() - 2.2f, cellTop + 0.1f}, {doorX.back() + 2.2f, cellTop + 0.3f}}, 0.0f, 2.0f);
+        works::loadingShade(m,f,doorX.front(),doorX.back(),fw.width,p.height,stripe,lod);
+        for (const float x:doorX)
+            works::roller(m,f,x,dock.width,kDockSill,kDockSill+dock.height,stripe,
+                          annex.x<=0.f && x==doorX.front(),lod);
         if (lod == 0) {
             int bay=0;
             for (const float x : doorX) {
@@ -116,7 +129,7 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
                     m.surface={Material::TrimPaint,{1.f,.65f,.06f}};
                 }
 
-                m.surface={Material::TrimPaint,stripe};
+                m.surface=stripe;
                 m.block(f,{{x-.44f,cellTop+.1f},{x+.44f,cellTop+1.f}},1.94f,2.025f);
                 constexpr int digits[]={0,6,91,79,102};
                 constexpr float offsets[][2]={{0,.3f},{.16f,.15f},{.16f,-.15f},{0,-.3f},
@@ -146,6 +159,10 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
                     m.box({c.x, p.height + 0.2f, c.y}, {0.7f, 0.2f, 1.3f}, kNoBottom & ~kTop);
                     m.surface = {Material::Glass, {0.7f, 0.8f, 0.85f}};
                     m.quad({c.x, p.height + 0.4f, c.y}, {0, 0, 1.3f}, {0.7f, 0, 0});
+                    if (lod) continue;
+                    m.surface=works::alloy;
+                    for (float v:{-1.272f,0.f,1.272f})
+                        m.quad({c.x,p.height+.412f,c.y+v},{.711f,0,0},{0,0,-.041f});
                 }
         }
     }
@@ -162,6 +179,7 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
         return;
     }
     facadeAround(m, p.annex, p.annexFacade, p.front, lod);
+    works::canopy(m,footprintWalls(p.annex.min,p.annex.max,0)[p.front],p.annexFacade,p.seed,lod);
     const float ah = facadeHeight(p.annexFacade);
     const auto stairs = annexStairs(p.annex, false, p.hall.centre().x > p.annex.centre().x, 1.92f);
     flatRoof(m, p.annex, ah, .8f, p.annexFacade.wall, lod);
