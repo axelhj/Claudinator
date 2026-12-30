@@ -124,14 +124,32 @@ TEST_CASE("street visibility protects alleys, near traffic and upper floors") {
     }
 }
 
+TEST_CASE("street visibility clips a side wall across the camera without closing the street") {
+    for (float side:{-1.f,1.f}) {
+        auto v=street();
+        v.add({{side*10,-5},{0,1},{6,12},0,14},{});
+        CHECK(v.hidden(box({side*56,2,-80},1)));
+        CHECK_FALSE(v.hidden(box({0,2,-80},1)));
+        CHECK_FALSE(v.hidden(box({side*4,2,-5},1)));
+        const auto edge=box({side*121,5,-95},26);
+        CHECK_FALSE(v.hidden(edge));
+        CHECK(v.hiddenCell(edge,-1.f));
+        CHECK_FALSE(v.hiddenCell(edge,.8f));
+        CHECK_FALSE(v.hiddenCell({edge.min,{edge.max.x,140,edge.max.z}},-1.f));
+    }
+    auto inside=street();
+    inside.add({{0,-2},{0,1},{6,4},0,10},{});
+    CHECK_FALSE(inside.hidden(box({0,2,-80},1)));
+}
+
 TEST_CASE("street visibility never hides a target with an exposed sightline") {
     Rng r(3924);
     int rejected=0;
-    for (int i=0;i<90;++i) {
+    for (int i=0;i<180;++i) {
         const glm::vec3 eye={0,2,0};
         auto v=street(eye,r.uniform(-1.3f,1.3f));
         const float a=r.uniform(-3.f,3.f);
-        const cull::Shell s{{r.uniform(-12,12),-r.uniform(17,36)},{std::sin(a),std::cos(a)},
+        const cull::Shell s{{r.uniform(-12,12),-(i<90 ? r.uniform(17,36) : r.uniform(.25f,8.f))},{std::sin(a),std::cos(a)},
                             {r.uniform(2,12),r.uniform(2,10)},0,r.uniform(7,22)};
         v.add(s,{0,0,0});
         for (int j=0;j<90;++j) {

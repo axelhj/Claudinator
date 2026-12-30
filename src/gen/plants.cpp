@@ -21,8 +21,10 @@ namespace gen {
 namespace {
 
 glm::ivec2 chunkOf(glm::vec3 p, Model model) {
-    const double side = model == Model::GrassA || model == Model::GrassB ? 8.0 :
-                        groundDetail(model) ? 16.0 : kPlantChunk;
+    // Close undergrowth fades in 18–44 m. A large group can straddle
+    // both ends of that range and submit most of its hidden leaves.
+    const bool close=model==Model::GrassA || model==Model::GrassB || groundDetail(model);
+    const double side=close ? 8. : kPlantChunk;
     return {int(std::floor(p.x / side)), int(std::floor(p.z / side))};
 }
 

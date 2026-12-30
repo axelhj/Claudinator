@@ -1,5 +1,4 @@
 #include "renderer_backend.hpp"
-
 #include "app_window.hpp"
 #include "renderer_parked.hpp"
 #include "gen/grass.hpp"
@@ -94,6 +93,11 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 gen::Instance instance;
                 std::memcpy(&instance,plant.instances->view().data()+i*sizeof(gen::Instance),sizeof(instance));
                 return glm::vec4(instance.pos,instance.scale);
+            };
+            const auto inFrame=[&](const PlantModel& model,glm::vec4 root) {
+                const auto p=glm::vec3(root);
+                const auto b=model.instanceBounds({.lo=p,.hi=p,.maxScale=root.w}).offset(uniforms.uOffset);
+                return cull::visible(frustum,{b.min-2.f,b.max+2.f});
             };
             const glm::vec2 eyeXZ(localEye.x, localEye.z);
             if (phase==2 && plant.scorches && visibility>0.f) {
@@ -295,13 +299,14 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     }
                     if (first == mesh.count()) return;
                     if (tree) {
-                        if (lod==0 && mode==1) {
-                            // A 64 m chunk can straddle the full near ring. Cull
-                            // individual roots before submitting full 3D geometry.
+                        if (lod==0 && stageLod<0) {
+                            // A 64 m group can surround the camera. Test each full mesh.
                             const tree_batch::Band fade{near-band,near+band};
                             for (auto i=group.first;i<group.first+group.count;++i) {
-                                if (!fade.visible(crown.project(localViewer-glm::vec3(treeRoot(i))),phase)) continue;
-                                batch.append({group.model,lod,mode,edge,first,count},i,1,emit);
+                                const auto root=treeRoot(i);
+                                if (mode && !fade.visible(crown.project(localViewer-glm::vec3(root)),phase)) continue;
+                                if (!inFrame(model,root)) continue;
+                                batch.append({group.model,lod,mode,mode ? edge : 0.f,first,count},i,1,emit);
                                 if (!alpha) { ++stats.plants[0]; stats.triangles[0]+=count/3; }
                             }
                             return;
@@ -372,7 +377,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                         for (auto i=group.first;i<group.first+group.count;++i) {
                             const auto root=treeRoot(i);
                             const auto delta=tree_batch::toCrown(localViewer-glm::vec3(root),height*root.w);
-                            if (!fade.visible(delta,phase)) continue;
+                            if (!fade.visible(delta,phase) || !inFrame(model,root)) continue;
                             const auto n=model.mesh->count();
                             batch.append({group.model,lod,1,fade.end,0,n},i,1,emit);
                             if (!alpha) stats.triangles[0]+=n/3;

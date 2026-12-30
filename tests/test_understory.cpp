@@ -93,6 +93,18 @@ TEST_CASE("understory: deterministic drifts, pine litter, slope alignment and tr
             CHECK(n(Model::ElephantEar)==0);
         }
         const auto a=packPlants(growth);
+        // Keep the bounds tight enough to reject foliage beyond the fade
+        // without dropping a single visible root.
+        for (const auto& group:a.groups) {
+            if (!groundDetail(group.model)) continue;
+            const auto span=group.hi-group.lo;
+            CHECK(span.x<8.f);
+            CHECK(span.z<8.f);
+            for (auto k=group.first;k<group.first+group.count;++k) {
+                const auto p=a.data[k].pos;
+                REQUIRE(glm::clamp(p,group.lo,group.hi)==p);
+            }
+        }
         std::reverse(growth.begin(),growth.end());
         const auto b=packPlants(growth);
         REQUIRE(a.data.size()==b.data.size());

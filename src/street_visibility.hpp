@@ -23,16 +23,14 @@ class StreetVisibility {
 
     static float cross(glm::vec2 a,glm::vec2 b) { return a.x*b.y-a.y*b.x; }
 
-    bool project(glm::vec3 p,glm::vec2& screen,float& depth) const {
-        const auto q=clip_*glm::vec4(p,1);
+    static bool project(glm::vec4 q,glm::vec2& screen,float& depth) {
         if (!(q.w>.5f) || q.z>=q.w || q.z<=0.f) return false;
         screen=(glm::vec2(q)/q.w+1.f)*glm::vec2(width*.5f,height*.5f);
         depth=q.w;
         return std::isfinite(screen.x) && std::isfinite(screen.y);
     }
 
-    // A convex hull projected from a box has at most six edges. Walk the
-    // top and bottom envelopes in screen columns, allowing for camera roll.
+    // Walk the top and bottom envelopes of the projected inner hull.
     void cover(Screen points, float farthest) {
         std::sort(points.begin(),points.end(),[](auto a,auto b) {
             return a.x<b.x || (a.x==b.x && a.y<b.y);
@@ -99,31 +97,50 @@ public:
         if (!ready_ || !s.valid()) return;
         const auto d=s.centre+glm::vec2(offset.x-eye_.x,offset.z-eye_.z);
         if (glm::dot(d,d)>220.f*220.f) return;
+        if (eye_.y>=s.bottom+offset.y && eye_.y<=s.top+offset.y &&
+            std::abs(glm::dot(d,s.front))<=s.half.y &&
+            std::abs(glm::dot(d,glm::vec2(s.front.y,-s.front.x)))<=s.half.x) return;
         Screen corners;
         float farthest=0;
         const auto right=glm::vec2(s.front.y,-s.front.x)*s.half.x;
         const auto forward=s.front*s.half.y;
+        std::array<glm::vec4,8> box;
+        int far=0;
         for(int i=0;i<8;++i) {
             const auto at=s.centre+(i&1 ? right:-right)+(i&2 ? forward:-forward);
+            box[i]=clip_*glm::vec4(offset+glm::vec3(at.x,i&4 ? s.top:s.bottom,at.y),1.f);
+            if (box[i].w>box[far].w) far=i;
+        }
+        if (box[far].w<=.75f) return;
+        for(int i=0;i<8;++i) {
+            auto q=box[i];
+            if (q.w<.75f) {
+                // A close wall often extends behind the viewer. Keep an
+                // inner hull by clipping towards a visible neighbour. If
+                // no incident edge crosses the plane, use an interior chord.
+                int j=far;
+                for (int bit:{1,2,4}) if (box[i^bit].w>.75f) { j=i^bit; break; }
+                q=glm::mix(q,box[j],(.75f-q.w)/(box[j].w-q.w));
+            }
             float depth;
-            if (!project(offset+glm::vec3(at.x,i&4 ? s.top:s.bottom,at.y),corners[i],depth)) return;
+            if (!project(q,corners[i],depth)) return;
             farthest=std::max(farthest,depth);
         }
         cover(corners,farthest+.25f);
     }
 
-    bool hidden(const Aabb& b) const {
+    bool hidden(const Aabb& b,bool cropSides=false) const {
         if (!ready_ || b.empty()) return false;
         glm::vec2 lo(width,height), hi(0);
         float nearest=std::numeric_limits<float>::max();
         for(int i=0;i<8;++i) {
             glm::vec2 at;
             float depth;
-            if (!project({i&1 ? b.max.x:b.min.x,i&2 ? b.max.y:b.min.y,i&4 ? b.max.z:b.min.z},at,depth))
-                return false;
-            // Keep a building spanning a screen edge. Its full silhouette
-            // cannot be certified by the portion of the mask we can see.
-            if (at.x<pad || at.y<pad || at.x>width-pad || at.y>height-pad) return false;
+            const auto p=glm::vec4(i&1 ? b.max.x:b.min.x,i&2 ? b.max.y:b.min.y,i&4 ? b.max.z:b.min.z,1.f);
+            if (!project(clip_*p,at,depth)) return false;
+            // Clip only the sides of large cell bounds. Keep tall cells
+            // crossing the top or bottom of the view for the skyline.
+            if (at.y<pad || at.y>height-pad || (!cropSides && (at.x<pad || at.x>width-pad))) return false;
             nearest=std::min(nearest,depth);
             lo=glm::min(lo,at-pad);
             hi=glm::max(hi,at+pad);
@@ -140,7 +157,7 @@ public:
     // the tallest crown. Keep a margin on every side and leave morphing
     // terrain alone since its vertices can rise outside the static box.
     bool hiddenCell(const Aabb& b,float terrainMorph) const {
-        return ready_ && terrainMorph<=0.f && !b.empty() && hidden({b.min-1.f,b.max+1.f});
+        return ready_ && terrainMorph<=0.f && !b.empty() && hidden({b.min-1.f,b.max+1.f},true);
     }
 
     // Only the camera pass can use the screen-space depth mask. A tower
