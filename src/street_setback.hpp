@@ -10,22 +10,26 @@ struct BridgeReservation {
     glm::dvec2 a, b;
     double width;
 };
-inline std::vector<BridgeReservation> bridgeReservations(const Plan& plan, glm::dvec2 lo, glm::dvec2 hi) {
-    std::vector<BridgeReservation> out;
-    for (const auto& deck : plan.roads().viaducts) {
-        if (!deck.localSpan() || !plan.roads().near(deck.road, (lo + hi) * 0.5, kLayoutSize)) continue;
-        const auto& road = plan.roads().roads[deck.road];
-        double arc = 0.0;
-        for (std::size_t i = 1; i < road.pts.size() && arc < deck.s1; ++i) {
-            const auto a = road.pts[i - 1], b = road.pts[i];
-            const double length = glm::distance(a, b), end = arc + length;
-            if (end > deck.s0 && length > 0.0) {
-                const auto from = glm::mix(a, b, std::clamp((deck.s0 - arc) / length, 0.0, 1.0));
-                const auto to = glm::mix(a, b, std::clamp((deck.s1 - arc) / length, 0.0, 1.0));
-                out.push_back({from, to, road.halfCorridor() + 16.0});
-            }
-            arc = end;
+inline void reserveSpan(std::vector<BridgeReservation>& out,const RoadNet& net,const Viaduct& deck) {
+    const auto& road=net.roads[deck.road];
+    double arc=0.;
+    for (std::size_t i=1;i<road.pts.size() && arc<deck.s1;++i) {
+        const auto a=road.pts[i-1],b=road.pts[i];
+        const double length=glm::distance(a,b),end=arc+length;
+        if (end>deck.s0 && length>0.) {
+            const auto from=glm::mix(a,b,std::clamp((deck.s0-arc)/length,0.,1.));
+            const auto to=glm::mix(a,b,std::clamp((deck.s1-arc)/length,0.,1.));
+            out.push_back({from,to,road.halfCorridor()+16.});
         }
+        arc=end;
+    }
+}
+
+inline std::vector<BridgeReservation> bridgeReservations(const Plan& plan,glm::dvec2 lo,glm::dvec2 hi) {
+    std::vector<BridgeReservation> out;
+    for (const auto& deck:plan.roads().viaducts) {
+        if (!deck.localSpan() || !plan.roads().near(deck.road,(lo+hi)*.5,kLayoutSize)) continue;
+        reserveSpan(out,plan.roads(),deck);
     }
     return out;
 }
@@ -132,8 +136,13 @@ inline const terrain::Pond* districtBasin(const Plan& plan,glm::ivec2 cell) {
 struct StreetSetback {
     struct Route { const Road* road; RoadNet::Box bounds; };
     std::vector<Route> highways;
+    std::vector<BridgeReservation> arterialDecks;
     const terrain::Pond* lake;
     StreetSetback(const RoadNet& net, glm::dvec2 centre, double reach,const terrain::Pond* basin=nullptr) : lake(basin) {
+        for (const auto& deck:net.viaducts) {
+            if (!deck.crossing || net.roads[deck.road].kind!=RoadKind::Arterial || !net.near(deck.road,centre,reach)) continue;
+            reserveSpan(arterialDecks,net,deck);
+        }
         for (std::size_t i=0; i<net.roads.size(); ++i)
             if ((net.roads[i].kind==RoadKind::Highway || net.roads[i].slip) && net.near(i,centre,reach)) {
                 const auto& road=net.roads[i];
@@ -151,6 +160,14 @@ struct StreetSetback {
     bool clear(glm::dvec2 a,glm::dvec2 b,double corridor,const MetroPark* park) const {
         if (park && segmentDistance(park->centre,a,b)<=std::min(park->radius.y*.64,112.)) return false;
         if (lake && segmentDistance(lake->centre,a,b)<=lake->reach()+corridor+6.) return false;
+        // Surface streets can meet a local arterial except where it
+        // climbs to the deck. Keep the lower metro route unobstructed.
+        for (const auto& span:arterialDecks) {
+            const double margin=corridor+span.width;
+            if (segmentDistance(a,span.a,span.b)<margin || segmentDistance(b,span.a,span.b)<margin ||
+                segmentDistance(span.a,a,b)<margin || segmentDistance(span.b,a,b)<margin ||
+                segmentCross(a,b,span.a,span.b)) return false;
+        }
         if (highways.empty()) return true;
         const double length=glm::distance(a,b), setback=corridor+9.;
         if (length<.001) return false;
@@ -165,7 +182,7 @@ struct StreetSetback {
         return true;
     }
     void trim(Road& street, const MetroPark* park = nullptr) const {
-        if (highways.empty() && !park && !lake) return;
+        if (highways.empty() && arterialDecks.empty() && !park && !lake) return;
         auto& pts=street.pts;
         std::size_t start=0, first=0, end=0;
         double run=0, longest=0;

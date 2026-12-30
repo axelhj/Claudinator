@@ -3,6 +3,7 @@
 #include "district_corner_plots.hpp"
 #include "gen/cell.hpp"
 #include "plan.hpp"
+#include "urban_flyovers.hpp"
 #include "views.hpp"
 
 #include <algorithm>
@@ -224,6 +225,50 @@ inline View centre(View view,const town::Plan& plan) {
     return view;
 }
 
+inline View overpass(View view,const town::Plan& plan,bool below) {
+    double best=-1.;
+    const auto& metro=plan.metro();
+    const auto& net=plan.roads();
+    for (const auto& deck:net.viaducts) {
+        const auto crossing=town::flyovers::crossing(plan,deck);
+        if (!crossing) continue;
+        const auto p=crossing->at;
+        const auto tile=plan.layout(town::layoutAt(p));
+        if (!tile) continue;
+        const auto& street=metro.roads()[crossing->street];
+        const auto& road=net.roads[deck.road];
+        const auto low=glm::normalize(street.b-street.a);
+        const auto high=town::interchange::Path(road).dir(crossing->arc);
+        const auto use=metro.district(p);
+        const bool works=use==town::District::Industrial,shops=use==town::District::Commercial;
+        const double level=town::roadHeight(plan.island(),p);
+        for (const double sign:{-1.,1.}) for (const double other:{-1.,1.}) {
+            const auto across=glm::dvec2(-low.y,low.x);
+            const auto offset=below ? sign*low*47.+across*(other*4.) :
+                                     glm::normalize(sign*low+other*.67*high)*139.;
+            const auto axis=glm::normalize(offset);
+            const double reach=glm::length(offset);
+            double score=(works ? 125. : shops ? 64. : 10.)+road.width;
+            for (const auto& lot:tile->plots) {
+                if (lot.park || lot.square) continue;
+                const auto rel=lot.centre-p;
+                const double along=glm::dot(axis,rel),side=glm::length(rel-along*axis);
+                if (along>0. && along<reach+10. && side<glm::length(lot.size)*.56+6.)
+                    score-=240.;
+                if (along<0. && along>-350. && side<.72*(reach-along))
+                    score+=1.-std::abs(along)*.002;
+            }
+            if (score<=best) continue;
+            best=score;
+            const auto from=p+offset;
+            if (below) view=camera(view,plan,from,town::roadHeight(plan.island(),from)+2.25,
+                                    p+high*(other*6.),level+4.4,61.f);
+            else view=camera(view,plan,from,level+47.,p-axis*13.,level+3.7,57.f);
+        }
+    }
+    return view;
+}
+
 } // namespace districts
 
 inline View districtView(View view,const town::Plan& plan) {
@@ -231,6 +276,8 @@ inline View districtView(View view,const town::Plan& plan) {
     if (name=="district-court" || name=="district-corner") return districts::court(view,plan,name=="district-court");
     if (name=="district-lake" || name=="district-promenade") return districts::lakeside(view,plan,name=="district-promenade");
     if (name=="district-slope") return districts::hillside(view,plan);
+    if (name=="district-overpass" || name=="district-underpass")
+        return districts::overpass(view,plan,name=="district-underpass");
     return districts::centre(view,plan);
 }
 

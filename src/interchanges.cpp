@@ -1,5 +1,6 @@
 #include "road_components.hpp"
 #include "interchange_paths.hpp"
+#include "urban_flyovers.hpp"
 #include "road_finalize.hpp"
 #include "plan.hpp"
 
@@ -228,7 +229,10 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
             return (n.vertex && n.vertex+1<road.pts.size()) ||
                    (road.kind==RoadKind::Arterial && !road.dirt && road.sidewalk==0. && road.pts.size()>1);
         })) candidates.insert(key);
-    if (candidates.empty()) return;
+    if (candidates.empty()) {
+        if (plan && flyovers::install(net,*plan,insert)) gradeRoads(net,land,true);
+        return;
+    }
     // Keep at least one route between every pair of connected roads.
     RoadComponents links(net,&candidates);
     JunctionSet bridged;
@@ -346,7 +350,8 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
         net.bounds.push_back(bounds);
         net.roads.push_back(std::move(slip));
     }
-    if (!slips.empty() || std::any_of(cuts.begin(),cuts.end(),[](const auto& points){return !points.empty();}))
+    const bool urban=plan && flyovers::install(net,*plan,insert);
+    if (urban || !slips.empty() || std::any_of(cuts.begin(),cuts.end(),[](const auto& points){return !points.empty();}))
         gradeRoads(net,land,true);
 }
 
