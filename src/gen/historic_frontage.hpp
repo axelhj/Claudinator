@@ -147,7 +147,7 @@ inline void balconies(MeshBuilder& m,const OfficeParams& p,const Wall& wall,int 
                 bow(m,f,o,lod);
                 continue;
             }
-            if (!tended || (level==1 && fitted)) continue;
+            if (!tended || (!level && p.shops) || (level==1 && fitted)) continue;
             Rng r(rng::hash(p.seed,level,i,0xB10B));
             if (!r.chance(level==garden ? .628f : level==0 ? .255f : .082f)) continue;
             flowerBox(m,f,o,s.doorSpec.frameSurface,r,lod);

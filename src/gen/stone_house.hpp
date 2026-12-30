@@ -6,6 +6,7 @@
 #include "gen/historic_roof.hpp"
 #include "gen/historic_gardens.hpp"
 #include "gen/historic_steps.hpp"
+#include "gen/historic_trade.hpp"
 
 namespace gen::stone {
 
@@ -76,7 +77,16 @@ inline BuildingParams house(const Placement& placement) {
     f.doorSpec.width = 1.39f;
     f.doorSpec.frameSurface = {Material::TrimPaint, wood};
     p.parapet = r.uniform(.48f, .74f);
-    if (p.historic) historic::decorate(p);
+    if (p.historic) {
+        historic::decorate(p);
+        if (historic::shopHouse(p)) {
+            p.shops=true;
+            f.ground.glass=Glass::Shop;
+            f.ground.rows=1;
+            f.ground.cols=2;
+            f.ground.frameSurface={Material::TrimPaint,historic::trade(p.seed).paint};
+        }
+    }
     return b;
 }
 
@@ -338,9 +348,10 @@ inline void draw(MeshBuilder& m, const OfficeParams& p, int lod) {
         lintels(m,walls[face],f,lod,false,p.historic);
     }
     lantern(m,front,f,lod);
-    if (p.seed%5 == 2) awnings(m,front,f,lod);
+    if (p.historic && p.shops) historic::shop(m,p,front,lod);
+    else if (p.seed%5 == 2) awnings(m,front,f,lod);
     if (p.historic) {
-        historic::threshold(m,p,front,lod);
+        if (!p.shops) historic::threshold(m,p,front,lod);
         historic::drain(m,front,f,lod);
         if (!lod) {
             historic::courtyard(m,walls[2],f);

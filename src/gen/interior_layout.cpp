@@ -66,10 +66,16 @@ static bool planLift(InteriorPlan& p, Footprint core) {
     return false;
 }
 
+// Historic traders occupy the arched ground floor of an ordinary house.
+static bool shopHouse(const InteriorPlan& p) {
+    const auto& f=p.floors.front().facade;
+    return p.use==InteriorUse::Shop && f.ground.arch && f.ground.glass==Glass::Shop && f.doorSpec.arch;
+}
+
 void planInteriorCore(InteriorPlan& p) {
     const auto& core = p.floors.back().bounds;
     if (p.floors.size()<2 || core.size().x<=4.f || core.size().y<=5.f) return;
-    const bool home=p.use==InteriorUse::House && !p.apartments;
+    const bool home=(p.use==InteriorUse::House || shopHouse(p)) && !p.apartments;
     const auto key=rng::hash(p.seed,0x71A2);
     const float rise = p.floors.front().top - p.floors.front().base;
     p.stairs = stairFootprint(core, home, p.seed, rise);
@@ -130,7 +136,8 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
     const float y = index == 0 ? p.door.y : f.base;
     const Footprint shell = f.bounds.inset(kInteriorWallDepth);
     const HouseAccess access(p,b,index);
-    const bool house=p.use==InteriorUse::House && !hasGallery(p);
+    const bool dwelling=p.use==InteriorUse::House || (index && shopHouse(p));
+    const bool house=(dwelling || shopHouse(p)) && !hasGallery(p);
     const auto add = [&](glm::vec3 lo, glm::vec3 hi, Surface surface, bool solid = true, bool partition = false) {
         const Footprint& limit = partition ? shell : b;
         const Footprint spot{{lo.x, lo.z}, {hi.x, hi.z}};
@@ -202,7 +209,7 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
                 box(.52f,depth-.53f,.04f,.04f,.55f,.96f,frame);
                 box(.52f,depth-.53f,.2f,.19f,.96f,1.23f,plaster);
             }
-        } else if (use == RoomUse::Hall && p.use == InteriorUse::House) {
+        } else if (use == RoomUse::Hall && dwelling) {
             const float length = std::min(depth*.28f,2.4f);
             if (box(width*.5f,mid,.49f,length,.002f,.021f,fabric)) {
                 for (float end : {mid-length+.1f,mid+length-.1f})
@@ -285,7 +292,7 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
         } else if (use == RoomUse::Meeting) {
             const float length = std::min(1.52f, width*.5f-.25f);
             if (depth > 2.6f && table(width*.5f,mid,length,.65f,.78f)) {
-                const bool dining = p.use == InteriorUse::House;
+                const bool dining = dwelling;
                 if (dining) {
                     box(width*.5f,mid,length,.18f,.78f,.796f,fabric);
                     box(width*.5f,mid,.13f,.13f,.796f,.92f,plaster);
@@ -313,7 +320,7 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
         publicRooms(out, p, index, b, y, add);
     } else if (hasGallery(p)) {
         estateRooms(p,index,shell,y,f.top-.16f,wall,doorway,furnish,add);
-    } else if (p.use == InteriorUse::House) {
+    } else if (dwelling) {
         const float mid = glm::mix(b.min.y,b.max.y,r.uniform(.41f,.59f));
         const int scheme = index == 0 ? r.range(0,2) : 0;
         const float x = access.x;

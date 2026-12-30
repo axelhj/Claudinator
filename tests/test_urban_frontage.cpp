@@ -5,6 +5,7 @@
 #include "mesh_checks.hpp"
 #include "historic_details.hpp"
 #include "historic_paving.hpp"
+#include "historic_shops.hpp"
 #include "gen/city_ground.hpp"
 #include "parking_sites.hpp"
 #include "shared_plan.hpp"

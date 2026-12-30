@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/driveway_surface.hpp"
+#include "gen/historic_edge.hpp"
 #include "gen/road_parts.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/walk_clearance.hpp"
@@ -60,24 +61,14 @@ class HistoricPaving {
 
     const Side* find(P edge,P front) {
         for (const auto* road:near_.roads) {
-            if (road->hood<0 || road->sidewalk<=0. || road->grade || road->layer) continue;
-            const auto& path=road->pts;
-            for (std::size_t i=0;i+1<path.size();++i) {
-                const auto d=path[i+1]-path[i];
-                const double len=glm::length(d);
-                if (len<2.) continue;
-                const auto axis=d/len;
-                if (std::abs(glm::dot(front,axis))>.0001) continue;
-                const auto rel=edge-path[i];
-                const double t=glm::dot(rel,axis);
-                if (t<0 || t>len || std::abs(glm::dot(rel,front)+road->halfCorridor())>.012) continue;
-                const double sign=drape::cross(front,axis)>0 ? 1. : -1.;
-                for (const auto& side:sides_)
-                    if (side.road==road && side.segment==i && side.sign==sign) return &side;
-                auto& side=sides_.emplace_back(road,i,sign,path[i],axis,std::vector<Joint>{});
-                sample(side,len);
-                return &side;
-            }
+            const auto curb=matchStreet(*road,edge,front);
+            if (!curb) continue;
+            const auto i=curb->segment;
+            for (const auto& side:sides_)
+                if (side.road==road && side.segment==i && side.sign==curb->sign) return &side;
+            auto& side=sides_.emplace_back(road,i,curb->sign,road->pts[i],curb->axis,std::vector<Joint>{});
+            sample(side,curb->len);
+            return &side;
         }
         return nullptr;
     }

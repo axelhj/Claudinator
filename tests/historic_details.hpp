@@ -51,7 +51,9 @@ TEST_CASE("historic: finishes and rooflines vary without changing window or entr
             CHECK(left.depth==right.depth);
             CHECK(left.glass==right.glass);
         };
-        match(a.ground,b.ground);
+        auto ground=b.ground;
+        if (old.shops) ground.glass=Glass::Shop;
+        match(a.ground,ground);
         match(a.doorSpec,b.doorSpec);
         match(a.a,b.a);
         match(a.top,b.top);

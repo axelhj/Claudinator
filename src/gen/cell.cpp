@@ -29,6 +29,7 @@
 #include "gen/metro_skyline.hpp"
 #include "historic_quarter.hpp"
 #include "gen/stone_house.hpp"
+#include "gen/historic_end.hpp"
 #include "parking_sites.hpp"
 #include "gen/viaduct.hpp"
 #include "gen/rural.hpp"
@@ -352,10 +353,9 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
                       std::vector<cull::Building>* blocks) {
     MeshBuilder m(v);
     auto placements = planCell(plan, cell);
-    const std::size_t towers = std::count_if(placements.begin(), placements.end(),
-        [](const Placement& p) { return p.type == BuildingType::HighRise; });
-    const std::size_t limit = std::max<std::size_t>(skylineOnly ? 5 : 16, towers);
-    if (simplified && placements.size() > limit) {
+    const std::size_t towers = std::ranges::count(placements,BuildingType::HighRise,&Placement::type);
+    stone::historic::StreetEnds ends;
+    if (const auto limit=std::max<std::size_t>(skylineOnly ? 5 : 16,towers); simplified && placements.size()>limit) {
         const auto rank = [](const Placement& p) {
             const int priority = p.type == BuildingType::HighRise ? 0 : p.type == BuildingType::Warehouse ? 1 : 2;
             return std::pair(priority, rng::hash(p.seed, 0xD1574));
@@ -378,11 +378,11 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
             if (simplified) addDistantBuilding(m, p, building);
             else {
                 if (plan.showcase() == town::Showcase::Industry) {
-                    if (p.type == BuildingType::Warehouse)
-                        building.warehouse.cladding = {Material::Brick, {0.72f, 0.47f, 0.38f}};
+                    if (p.type==BuildingType::Warehouse) building.warehouse.cladding={Material::Brick,{.72f,.47f,.38f}};
                     if (p.type == BuildingType::Loft) building.office.shops = true;
                 }
                 generateBuilding(m, building, lod);
+                if (!lod && building.office.historic) ends.draw(m,plan,cell,placements,p,building.office);
             }
             foundation(m, p, building, lod, simplified, foundationBottom(p,surface)-p.base);
         }

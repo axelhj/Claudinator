@@ -329,7 +329,10 @@ TEST_CASE("historic: the live city has multiple rows of individually enterable a
                 if (p.stone == gen::StoneHouse::None) continue;
                 const auto interior = gen::interiorPlan(p,origin);
                 REQUIRE(interior);
-                REQUIRE(interior->use == gen::InteriorUse::House);
+                const bool shop=p.model().office.shops;
+                REQUIRE(interior->use == (shop ? gen::InteriorUse::Shop : gen::InteriorUse::House));
+                if (shop) REQUIRE(interior->floors.size()>1);
+                if (shop) CHECK(interior->floors.front().facade.ground.arch);
                 const auto& box = p.footprint;
                 const glm::dvec2 f(p.forward), r(f.y,-f.x);
                 const auto face = origin+glm::dvec2(p.centre)+f*double(box.max.y);

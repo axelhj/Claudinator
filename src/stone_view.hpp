@@ -12,7 +12,7 @@ namespace views {
 inline View stoneQuarter(View view, const town::Plan& plan) {
     const std::string_view name(view.name);
     const bool door=name=="stone-door",corner=name=="stone-corner",roofs=name=="stone-roofs";
-    const bool limestone=name=="stone-limestone";
+    const bool limestone=name=="stone-limestone",shop=name=="stone-shop";
     for (const auto& city : plan.metro().metros()) {
         const auto tile = plan.layout(town::layoutAt(city.centre));
         if (!tile) continue;
@@ -29,6 +29,7 @@ inline View stoneQuarter(View view, const town::Plan& plan) {
                 return p.plot == id && p.stone != gen::StoneHouse::None;
             });
             if (home==homes.end() || (limestone && home->stone!=gen::StoneHouse::Limestone)) continue;
+            if (shop && !home->model().office.shops) continue;
             for (const double sign : {-1., 1.}) {
                 const auto along = plot.right() * sign;
                 const auto curb = plot.centre + plot.front * (plot.size.y * .5 + plot.verge);
@@ -43,20 +44,25 @@ inline View stoneQuarter(View view, const town::Plan& plan) {
                 if (corner && !(home->partyWalls & (1u << (sign>0 ? 3 : 1)))) score+=24;
                 if (door && home->entry.count>=2) score+=6;
                 if (roofs && home->stone==gen::StoneHouse::Limestone) score+=5;
-                if (limestone) {
+                if (limestone || shop) {
                     const double light=glm::dot(plot.front,glm::dvec2(.45,.3));
                     score+=int((light+.54)*18.)+(home->partyWalls ? 5 : 0);
                 }
                 if (score <= best) continue;
                 best = score;
-                if (door || corner || roofs || limestone) {
+                if (door || corner || roofs || limestone || shop) {
                     const auto front=plot.front;
                     const auto origin=grid::cellOrigin(cell)+glm::dvec2(home->centre);
                     const auto face=origin+front*double(home->footprint.max.y);
                     const auto point=[&](glm::dvec2 xz,double height) {
                         return glm::vec3(xz.x,home->base+height-plan.island().ground(xz),xz.y);
                     };
-                    if (door) {
+                    if (shop) {
+                        const auto entry=face+plot.right()*double(home->entry.start.x);
+                        view.pos=point(entry+front*6.14+plot.right()*4.25,1.56);
+                        view.target=point(entry-plot.right()*.31,2.52);
+                        view.fov=61.f;
+                    } else if (door) {
                         const auto entry=face+plot.right()*double(home->entry.start.x);
                         view.pos=point(entry+front*5.76-along*1.42,1.52);
                         view.target=point(entry+along*.35,1.85);
