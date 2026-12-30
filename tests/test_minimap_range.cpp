@@ -8,6 +8,8 @@
 
 TEST_CASE("regional map: only clicking on a visible triangle requests its gate") {
     using town::mapTriangle;
+    CHECK(mapTriangle({6.,4.},12.));
+    CHECK_FALSE(mapTriangle({6.,0.},12.));
     for (double size:{5.,9.,12.}) {
         CHECK(mapTriangle({0,0},size));
         CHECK(mapTriangle({-.6*size,.5*size},size));

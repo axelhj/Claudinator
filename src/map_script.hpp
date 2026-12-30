@@ -172,8 +172,10 @@ struct MapScript {
                     return;
                 }
                 if (!game.map.captureReady()) return;
-                // Click inside the icon but off centre to check gate snapping.
-                io.AddMousePosEvent(io.DisplaySize.x * .5f + (presses ? 6.f : 0.f), io.DisplaySize.y * .5f);
+                // The jet icon is a triangle. At y=0 its half-width is
+                // only 4.8 px. Aim for the lower wing near the edge.
+                const float dy=presses && !mountain ? 4.f : 0.f;
+                io.AddMousePosEvent(io.DisplaySize.x * .5f + (presses ? 6.f : 0.f), io.DisplaySize.y * .5f+dy);
                 io.AddMouseButtonEvent(ImGuiMouseButton_Right, true);
                 step = Step::Arrive;
                 return;
