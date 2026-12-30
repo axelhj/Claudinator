@@ -5,6 +5,7 @@
 #include "gen/interior.hpp"
 #include "stone_view.hpp"
 #include "pond_view.hpp"
+#include "pool_view.hpp"
 #include "stream_view.hpp"
 #include "meadow_view.hpp"
 #include "remote_view.hpp"
@@ -114,7 +115,7 @@ inline bool siteCamera(std::string_view name) {
     return name.starts_with("boardwalk") || name=="remote-field" || name=="woodland-stream" || name=="stream-bank" || name=="lake-meadow" ||
            name=="lake-island" || name=="mountain-lake" || name=="coastal-range" || name=="high-traverse" ||
            name=="county-drive" || name=="beach-village" || name=="roof-entry" || name=="foundation" || name=="railbridge" ||
-           name.starts_with("stone-") || name=="city-pond" || name=="archipelago" || name.starts_with("island-");
+           name.starts_with("pool-") || name.starts_with("stone-") || name=="city-pond" || name=="archipelago" || name.starts_with("island-");
 }
 
 inline View siteView(View v, const town::Plan& plan) {
@@ -157,6 +158,7 @@ inline View siteView(View v, const town::Plan& plan) {
         if (best>=0.) return v;
     }
     if (name=="archipelago" || name.starts_with("island-")) return archipelago(v,plan);
+    if (name.starts_with("pool-")) return poolCamera(v,plan);
     if (name.starts_with("stone-")) return stoneQuarter(v,plan);
     if (name.starts_with("boardwalk")) return boardwalkView(v,plan);
     if (name=="city-pond") return pondView(v,plan);

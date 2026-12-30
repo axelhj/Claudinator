@@ -32,7 +32,10 @@ class TravelSurvey {
 public:
     explicit TravelSurvey(const Options& opt) {
         if (opt.play || opt.shot.empty()) return;
-        if (opt.view=="stone-survey") names={"stone-quarter","stone-door","stone-corner","stone-roofs","stone-limestone"};
+        if (opt.view=="stone-survey") names={"stone-quarter","stone-door","stone-corner","stone-roofs","stone-limestone","stone-shop"};
+        if (opt.view=="bridge-survey") names={"local-abutment","bridge-bank"};
+        if (opt.view=="forest-survey") names={"forest-flight","ridge-country","mountain-approach"};
+        if (opt.view=="pool-survey") names={"pool-flight","pool-bank","pool-hollow","high-traverse","regional-city-street"};
         if (opt.view=="housing-survey")
             names={"apartments","apartment-roofs","apartment-entry","market-roofs","market-cross","market-street","square-walk","square-overview"};
         if (opt.view=="motoring-survey")
