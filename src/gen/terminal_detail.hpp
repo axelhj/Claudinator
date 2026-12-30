@@ -15,14 +15,14 @@ inline void entrance(MeshBuilder& m,const Frame& h,bool mirror,int lod) {
     m.surface=light;
     const float dir=mirror ? -1.f : 1.f;
     air_sign::plane(m,h,-8.12f*dir,11.86f,16.97f,3.04f);
-    air_sign::text(m,h,1.601f*dir,11.86f,lod>=2 ? 17.05f : 16.98f,"TERMINAL",2.63f,mirror);
+    lettering::text(m,h,1.601f*dir,11.86f,lod>=2 ? 17.05f : 16.98f,"TERMINAL",2.63f,mirror);
     if (lod>=2) return;
     m.surface=oak;
     m.block(h,{{-7.94f,4.217f},{7.94f,4.379f}},12.056f,15.947f,kBottom|kFront|kLeft|kRight);
     m.surface=amber;
     m.face(h,{{-8.f,4.315f},{8.f,4.423f}},16.07f);
     m.surface=light;
-    air_sign::text(m,h,0,4.951f,16.073f,"DEPARTURES",.692f,mirror);
+    lettering::text(m,h,0,4.951f,16.073f,"DEPARTURES",.692f,mirror);
     for (float s:{-1.f,1.f}) {
         m.surface=steel;
         m.block(h,{{s*3.f-.082f,.08f},{s*3.f+.082f,4.18f}},12.025f,12.213f);
@@ -91,7 +91,7 @@ inline void canopy(MeshBuilder& m,const Frame& h,bool major,bool mirror,int lod)
         m.surface=steel;
         m.block(f,{{-3.416f,4.068f},{3.416f,5.208f}},-11.713f,-11.619f);
         m.surface=light;
-        if (!lod) air_sign::text(m,f,0,4.63f,-11.602f,side<0 ? "EXIT" : "GATES",.739f,mirror);
+        if (!lod) lettering::text(m,f,0,4.63f,-11.602f,side<0 ? "EXIT" : "GATES",.739f,mirror);
     }
     if (lod) return;
     // Ceiling slats bridge the structural ribs. The light rails and the
@@ -111,7 +111,7 @@ inline void boardingArm(MeshBuilder& m,const Frame& hall,int i,bool mirror,int l
     m.surface=yellow;
     m.face(f,{{-2.24f,3.067f},{2.24f,3.265f}},33.221f);
     m.surface=light;
-    air_sign::text(m,f,0,5.038f,33.243f,{&n,1},2.265f,mirror);
+    lettering::text(m,f,0,5.038f,33.243f,{&n,1},2.265f,mirror);
     if (lod>=2) return;
     m.surface=steel;
     for (int j=0;j<3;++j) {

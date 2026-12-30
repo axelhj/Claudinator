@@ -19,8 +19,8 @@ inline void dispenser(MeshBuilder& m,const town::Airfield& a,int lod) {
     const Frame f{{float(at.x),town::largeAirport(a) ? .08f : 0.f,float(at.y)}};
     const bool mirror=air_sign::reversed(a);
     m.surface=light;
-    air_sign::text(m,f,0,2.67f,-.089f,"TICKETS",.46f,mirror);
-    air_sign::text(m,backFace(f),0,2.67f,.291f,"TICKETS",.46f,mirror);
+    lettering::text(m,f,0,2.67f,-.089f,"TICKETS",.46f,mirror);
+    lettering::text(m,backFace(f),0,2.67f,.291f,"TICKETS",.46f,mirror);
     if (lod) return;
 
     // Face the small screen and ticket return towards the arrival point.
@@ -53,7 +53,7 @@ inline void counters(MeshBuilder& m,const Frame& hall,float sign,bool mirror,int
     m.face(board,{{-4.28f,.909f},{4.28f,1.08f}},.014f);
     air_sign::plane(m,board,-2.015f*dir,.38f,.016f,.791f);
     m.surface=light;
-    air_sign::text(m,board,.425f*dir,.377f,.016f,"CHECK IN",.668f,mirror);
+    lettering::text(m,board,.425f*dir,.377f,.016f,"CHECK IN",.668f,mirror);
     const Frame mat{hall.at(13.1f*sign,.093f,-1.98f),hall.right,-hall.out,hall.up};
     m.surface=graphite;
     m.face(mat,{{-4.43f,-1.15f},{4.43f,1.15f}});
@@ -66,7 +66,7 @@ inline void counters(MeshBuilder& m,const Frame& hall,float sign,bool mirror,int
         if (!lod) {
             const char id[]={sign*dir<0 ? 'A':'B',char('2'+(mirror ? -i:i))};
             m.surface=light;
-            air_sign::text(m,board,x,-.489f,.024f,{id,2},.515f,mirror);
+            lettering::text(m,board,x,-.489f,.024f,{id,2},.515f,mirror);
             m.surface=cyan;
             m.face(board,{{x-.855f,-.975f},{x+.855f,-.92f}},.014f);
         }

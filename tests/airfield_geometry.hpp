@@ -1,13 +1,13 @@
 #pragma once
 
 #include "gen/airfield.hpp"
-#include "gen/terminal.hpp"
+#include "gen/airfield_entry.hpp"
 #include <doctest.h>
 
 // The ticket hall now has solid glazing, walls, seating and check-in islands.
 // Verify the physical placement of each part belonging to this cell, even
 // when the building's centre is on the other side of a streaming boundary.
-inline std::size_t terminalColliders(const town::Plan& plan,const town::Airfield& field,
+inline std::size_t airportFixtureColliders(const town::Plan& plan,const town::Airfield& field,
                                      grid::CellCoord cell,const std::vector<gen::ColliderBox>& boxes) {
     std::size_t count=0;
     const auto solidPart=[&](Surface,glm::vec3 local,glm::vec3 half,bool solid) {
@@ -21,6 +21,9 @@ inline std::size_t terminalColliders(const town::Plan& plan,const town::Airfield
                    glm::length(b.forward-glm::vec2(field.side))<.001f;
         })==1);
     };
+    gen::airside::pylons(field,[&](glm::vec3 at,glm::vec3 half) {
+        solidPart({},at,half,true);
+    });
     if (town::largeAirport(field) || town::travel::fallbackKiosk(plan,field))
         gen::terminal::hall(field,0,solidPart);
     return count;

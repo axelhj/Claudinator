@@ -2,7 +2,8 @@
 #include "gen/terminal_detail.hpp"
 #include "gen/hub_apron.hpp"
 #include "gen/airport_carts.hpp"
-#include "gen/sandwich.hpp"
+#include "gen/airfield_tower.hpp"
+#include "gen/airfield_hangar.hpp"
 
 #include "gen/terrain_drape.hpp"
 #include "mesh.hpp"
@@ -189,43 +190,22 @@ void apron(const Ctx& c, const Hangar& h, int lod) {
         for (int i = 0; i < widebodyCount(a); ++i) lead(a.local(widebodyStand(a, i)), 36., 34.);
         for (int i = 1; i < aircraftCount(a); ++i) lead(a.local(aircraftStand(a, i)), 11., 11.);
     }
-    c.paint(h.u - 0.3, h.u + 0.3, 1., h.front, kYellowPaint);
-}
-
-void buildings(MeshBuilder& m, const town::Airfield& a, const Hangar& h, int lod) {
-    const float hu = float(h.u), hf = float(h.front), hb = float(h.back), hw = float(h.half), eave = float(h.eave);
-    const float t = 0.3f, dh = float(h.doorHalf), dy = float(h.doorHeight);
-    const Surface walls{Material::CorrugatedSteel, a.military ? glm::vec3(0.36f, 0.39f, 0.33f) : glm::vec3(0.55f, 0.13f, 0.09f)};
-    const Surface roof{Material::CorrugatedSteel, a.military ? glm::vec3(0.3f, 0.32f, 0.3f) : glm::vec3(0.42f, 0.43f, 0.44f)};
-    const float mid = (hf + hb) * 0.5f, depth = (hb - hf) * 0.5f;
-    m.surface = walls;
-    m.box({hu, eave * 0.5f, hb - t * 0.5f}, {hw, eave * 0.5f, t * 0.5f});
-    for (const float s : {-1.0f, 1.0f}) m.box({hu + s * (hw - t * 0.5f), eave * 0.5f, mid}, {t * 0.5f, eave * 0.5f, depth - t});
-    const float jamb = (hw - dh) * 0.5f;
-    for (const float s : {-1.0f, 1.0f}) m.box({hu + s * (dh + jamb), eave * 0.5f, hf + t * 0.5f}, {jamb, eave * 0.5f, t * 0.5f});
-    m.box({hu, (dy + eave) * 0.5f, hf + t * 0.5f}, {dh, (eave - dy) * 0.5f, t * 0.5f});
-    m.surface = roof;
-    m.gableRoof({hu - hw, hf}, {hu + hw, hb}, eave, float(h.rise), false, 0.6f, &walls);
-    if (lod < 2) {                                                                    
-        m.surface = kWhitePaint;
-        for (const float s : {-1.0f, 1.0f}) m.box({hu + s * (dh + 0.25f), dy * 0.5f, hf - 0.05f}, {0.25f, dy * 0.5f, 0.12f});
-        m.box({hu, dy + 0.25f, hf - 0.05f}, {dh + 0.5f, 0.25f, 0.12f});
-        for (const float s : {-1.0f, 1.0f})
-            for (const float z : {hf, hb}) m.box({hu + s * hw, eave * 0.5f, z}, {0.2f, eave * 0.5f, 0.2f});
+    const double stop=(h.front+h.back)*.5-4.;
+    c.paint(h.u-.3,h.u+.3,1.,stop,kYellowPaint);
+    c.paint(h.u-2.53,h.u+2.53,stop,stop+.33,kYellowPaint);
+    for (double side:{-1.,1.}) {
+        const double x=h.u+side*(h.doorHalf-.51);
+        c.paint(x-.089,x+.089,h.front-1.,h.back-1.,kYellowPaint);
     }
+    airside::markings(c);
 }
 
 void tower(MeshBuilder& m,const town::Airfield& a,int lod) {
-    const auto at=towerCentre(a);
-    const float tu=float(at.x),tv=float(at.y);
     towerShop(a,lod,[&](Surface finish,glm::vec3 centre,glm::vec3 half,bool) {
         m.surface=finish;
         m.box(centre,half);
     });
-    m.surface = Surface{Material::Glass, {0.45f, 0.5f, 0.55f}};
-    m.box({tu, 10.5f, tv}, {3.4f, 1.5f, 3.4f});
-    m.surface = Surface{Material::TrimPaint, {0.9f, 0.9f, 0.88f}};
-    m.box({tu, 12.2f, tv}, {3.8f, 0.2f, 3.8f});
+    airside::towerFinish(m,a,lod);
 }
 
 } // namespace
@@ -303,7 +283,10 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
         }
         const std::size_t first = out.size();
         MeshBuilder m(out);
-        if (c.owns(h.u, (h.front + h.back) * 0.5)) buildings(m, a, h, lod);
+        if (c.owns(h.u, (h.front + h.back) * 0.5)) airside::hangar(m,a,h,lod);
+        airside::pylons(a,[&](glm::vec3 at,glm::vec3 half) {
+            if (c.owns(at.x,at.z)) airside::gateSign(m,a,at,half,lod);
+        });
         if (c.owns(towerCentre(a).x,towerCentre(a).y)) tower(m,a,lod);
         if ((town::largeAirport(a) && c.owns(-18.,a.apronTo()-25.)) ||
             (town::travel::fallbackKiosk(plan,a) && c.owns(36.,a.apronTo()-8.))) {
@@ -351,10 +334,16 @@ void airfieldBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::
             out.push_back({{float(p.x), float(a.height + (y0 + y1) * 0.5), float(p.y)}, {float(hu), float((y1 - y0) * 0.5), float(hv)}, forward});
         };
         if (!a.covers(origin+grid::kCellSize*.5,grid::kCellSize*.71+12.)) continue;
-        if (town::largeAirport(a) || town::travel::fallbackKiosk(plan,a)) terminal::hall(a,2,[&](Surface,glm::vec3 at,glm::vec3 half,bool solid) {
+        const auto raised=[&](glm::vec3 at,glm::vec3 half) {
             const auto p=a.at(at.x,at.z);
-            if (solid && grid::cellAt(p.x,p.y)==cell) add(at.x,at.z,at.y-half.y+kApronLift,at.y+half.y+kApronLift,half.x,half.z);
-        });
+            if (grid::cellAt(p.x,p.y)==cell)
+                add(at.x,at.z,at.y-half.y+kApronLift,at.y+half.y+kApronLift,half.x,half.z);
+        };
+        airside::pylons(a,raised);
+        if (town::largeAirport(a) || town::travel::fallbackKiosk(plan,a))
+            terminal::hall(a,2,[&](Surface,glm::vec3 at,glm::vec3 half,bool solid) {
+                if (solid) raised(at,half);
+            });
         if (a.widebodyAirport()) hub_apron::freight(2,[&](Surface,glm::vec3 at,glm::vec3 half,bool solid) {
             const auto p=a.at(at.x,at.z);
             if (solid && grid::cellAt(p.x,p.y)==cell) add(at.x,at.z,at.y-half.y,at.y+half.y,half.x,half.z);

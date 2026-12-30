@@ -336,11 +336,11 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
         }
         std::vector<ColliderBox> boxes;
         airfieldBoxes(boxes, plan, cell);
-        const auto terminal=terminalColliders(plan,a,cell,boxes);
+        const auto fixtures=airportFixtureColliders(plan,a,cell,boxes);
         // Seven hangar panels, plus the walk-in kiosk and cab if the tower belongs to this cell.
         const auto centre = towerCentre(a);
         const auto tower = a.at(centre.x,centre.y);
-        CHECK(boxes.size() == 7 + terminal + (grid::cellAt(tower.x,tower.y) == cell ? 10 : 0));
+        CHECK(boxes.size() == 7 + fixtures + (grid::cellAt(tower.x,tower.y) == cell ? 10 : 0));
         for (const double v : {(h.front + h.back) * 0.5, h.front + 0.15}) {
             const glm::dvec2 p = a.at(h.u, v) - grid::cellOrigin(cell);
             const glm::vec3 q(float(p.x), float(a.height + 2.0), float(p.y));

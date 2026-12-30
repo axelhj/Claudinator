@@ -1,5 +1,7 @@
 #include "gen/airport_carts.hpp"
 #include "gen/airfield.hpp"
+#include "gen/airfield_hangar.hpp"
+#include "gen/airfield_tower.hpp"
 #include "gen/terminal_detail.hpp"
 #include "anim/human.hpp"
 #include "mesh_checks.hpp"
@@ -179,6 +181,67 @@ TEST_CASE("both airport vehicles are visible, boardable and drivable at the real
     }
 }
 
+TEST_CASE("airport exteriors: gate clearance, hangar opening, tower doorway and mesh costs") {
+    std::array<std::size_t,3> peak{};
+    for (int site=0;site<4;++site) {
+        town::Airfield a;
+        a.military=site==1;
+        a.length=site==0 ? town::kStripLength : site==3 ? town::kHubLength : town::kBaseLength;
+        a.width=site==3 ? town::kHubWidth : town::kBaseWidth;
+        a.side={0,site%2 ? -1. : 1.};
+        const auto h=gen::hangarOf(a);
+        for (int lod=0;lod<3;++lod) {
+            CAPTURE(site);
+            CAPTURE(lod);
+            std::vector<Vertex> vertices;
+            MeshBuilder m(vertices);
+            int gates=0,blocked=0;
+            gen::airside::pylons(a,[&](glm::vec3 at,glm::vec3 half) {
+                ++gates;
+                CHECK(std::abs(at.x-town::kGateU)-half.x>=9.);
+                CHECK(at.z-half.z>a.apronTo()+11.);
+                gen::airside::gateSign(m,a,at,half,lod);
+            });
+            CHECK(gates==(site ? 2 : 0));
+            for (const auto& v:vertices) blocked+=std::abs(v.pos.x-town::kGateU)<9.;
+            CHECK(blocked==0);
+            blocked=0;
+            const auto start=vertices.size();
+            gen::airside::hangar(m,a,h,lod);
+            int glazed=0;
+            for (auto k=start;k<vertices.size();++k) {
+                const auto& v=vertices[k];
+                // Stop at the rear wall's inner face. The three exterior
+                // ribs on the other side are below the door lintel too.
+                blocked+=std::abs(v.pos.x-h.u)<h.doorHalf-.01 && v.pos.y<h.doorHeight-.01 &&
+                         v.pos.z<h.back-.301;
+                glazed+=v.material==std::uint32_t(Material::CarGlass);
+            }
+            CHECK(blocked==0);
+            CHECK((glazed>0)==(lod<2));
+            blocked=0;
+            const auto end=vertices.size();
+            gen::towerShop(a,lod,[&](Surface s,glm::vec3 at,glm::vec3 half,bool) {
+                m.surface=s;
+                m.box(at,half);
+            });
+            gen::airside::towerFinish(m,a,lod);
+            const auto tower=gen::towerCentre(a);
+            for (auto k=end;k<vertices.size();++k) {
+                const auto& p=vertices[k].pos;
+                blocked+=std::abs(p.x-tower.x)<1.02 && p.z<tower.y+1.12 && p.y>.1f && p.y<2.1f;
+            }
+            CHECK(blocked==0);
+            mesh_checks::checkValid(vertices);
+            peak[lod]=std::max(peak[lod],vertices.size());
+        }
+    }
+    MESSAGE("Gate, hangar and tower vertices near / middle / far "<<peak[0]<<" / "<<peak[1]<<" / "<<peak[2]);
+    CHECK(peak[0]<31000);
+    CHECK(peak[1]<peak[0]*2/3);
+    CHECK(peak[2]<peak[1]*2/3);
+}
+
 TEST_CASE("airport hall: signage reads on either runway orientation and furniture simplifies with distance") {
     std::array<std::size_t,3> counts{};
     for (double hand:{1.,-1.}) {
@@ -222,7 +285,7 @@ TEST_CASE("airport hall: signage reads on either runway orientation and furnitur
     std::array<std::vector<Vertex>,2> letters;
     for (int i=0;i<2;++i) {
         MeshBuilder m(letters[i]);
-        gen::air_sign::text(m,{},0,0,0,"F",1.f,i!=0);
+        gen::lettering::text(m,{},0,0,0,"F",1.f,i!=0);
         mesh_checks::checkValid(letters[i]);
     }
     REQUIRE(letters[0].size()==letters[1].size());
