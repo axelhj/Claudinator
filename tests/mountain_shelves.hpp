@@ -14,12 +14,17 @@ TEST_CASE("mountain roads: both shoulders meet the terrain between viaducts at l
     const auto& net=plan.roads();
     const auto& land=plan.island();
     gen::TerrainProbe terrain(land);
-    double lowest=1.e7,tallest=0.,gap=0.,span=0.;
+    double lowest=1.e7,tallest=0.,gap=0.,span=0.,gradeChange=0.;
     std::size_t bearings=0,transitions=0,cuts=0;
     for (std::size_t id=0;id<net.roads.size();++id) {
         const auto& r=net.roads[id];
         if (!town::mountainRoad(r)) continue;
         CAPTURE(id);
+        if (town::engineeredPass(r)) {
+            const auto& grade=r.profile().grade;
+            for (std::size_t i=1;i+1<grade.size();++i)
+                gradeChange=std::max(gradeChange,std::abs(grade[i+1]-2.*grade[i]+grade[i-1])/town::kGradeStep);
+        }
         std::vector<glm::dvec2> spans;
         for (const auto& deck:net.viaducts) {
             if (deck.road!=id) continue;
@@ -73,6 +78,8 @@ TEST_CASE("mountain roads: both shoulders meet the terrain between viaducts at l
     }
     MESSAGE(bearings," shoulder and centre heights, ",transitions," transitions, max span ",span,
             ", longest unsupported run ",gap,", highest bank ",tallest,", minimum clearance ",lowest);
+    MESSAGE("Maximum change in grade over 4 m ",gradeChange);
+    CHECK(gradeChange<.033);
     CHECK(cuts>=5);
     CHECK(transitions>=20);
     CHECK(lowest>0.);

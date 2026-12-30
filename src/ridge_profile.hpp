@@ -88,14 +88,27 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
     for (int i=1;i<=count;++i) settle(i,i-1);
     for (int i=count-1;i>=0;--i) settle(i,i+1);
 
-    // Smooth short crests and sags. A final interpolation keeps the
-    // fractional last interval exactly on the second road's centreline.
+    // A hard clearance clamp after filtering would turn a rock tooth
+    // back into a launch ramp. The 68 m excavation budget leaves room
+    // for the filter (at 20.2% grade a sharp crest loses at most 2.62 m).
+    // Reflect the approach through each mouth to preserve both junction
+    // heights without a kink, including a fractional last grade step.
+    for (int i=0;i<=count;++i) upper[i]=pin(upper[i],i,limit);
+    const auto sample=[&](double s) {
+        const auto i=std::clamp(int(s/kGradeStep),0,count-1);
+        return glm::mix(upper[i],upper[i+1],(s-at(i))/(at(i+1)-at(i)));
+    };
+    const auto extend=[&](double s) {
+        if (s<0.) return 2.*ends.x-sample(-s);
+        if (s>length) return 2.*ends.y-sample(2.*length-s);
+        return sample(s);
+    };
     auto& grade=result.profile.grade;
     grade.reserve(count+1);
     for (int i=0;i<=count;++i) {
         double sum=0.;
-        for (int k=-6;k<=6;++k) sum+=upper[std::clamp(i+k,0,count)];
-        const double blended=pin(std::max(sum/13.,rock[i]),i,limit);
+        for (int k=-6;k<=6;++k) sum+=extend(at(i)+k*kGradeStep);
+        const double blended=sum/13.;
         const double run=i ? at(i)-at(i-1) : kGradeStep;
         const double h=i ? grade.back()+glm::clamp((blended-grade.back())/run,-limit,limit)*kGradeStep : ends.x;
         grade.push_back(float(h));
