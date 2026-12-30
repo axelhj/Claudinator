@@ -91,6 +91,12 @@ inline bool add(const Plan& plan,LocalRail& net,const Seed& seed) {
     }
     for (std::size_t i=0;i<n;++i) {
         const auto p=r.pts[i], q=r.pts[r.next(i)];
+        // The entire pond reservation includes graded banks, walking
+        // decks and vendor aprons. Also check between the rail samples.
+        for (const auto id:land.ponds().near((p+q)*.5)) {
+            const auto& lake=land.ponds().all()[id];
+            if (segmentDistance(lake.centre,p,q)<lake.reach()+6.) return false;
+        }
         const auto diff=p-r.pts[(i+n-1)%n];
         if (glm::dot(glm::normalize(q-p),glm::normalize(diff))<.984) return false;
         const auto lo=glm::min(p,q)-kRailIndexReach,hi=glm::max(p,q)+kRailIndexReach;

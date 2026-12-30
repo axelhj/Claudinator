@@ -13,7 +13,7 @@
 namespace views {
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
-constexpr View kViews[] = {{"desert-survey",{},{}},{"travel-survey",{},{}},{"terminal",{},{}},{"terminal-hall",{},{}},{"air-tickets",{},{}},{"desert-village",{},{}},{"desert-fort",{},{}},{"desert-door",{},{}},{"dunes",{},{}},{"oasis",{},{}},{"cactus",{},{}},{"local-station",{},{}},{"local-interchange",{},{}},{"local-crossing",{},{}},
+constexpr View kViews[] = {{"waterfront-survey",{},{}},{"boardwalk",{},{}},{"boardwalk-overview",{},{}},{"boardwalk-pier",{},{}},{"boardwalk-canal",{},{}},{"boardwalk-dam",{},{}},{"desert-survey",{},{}},{"travel-survey",{},{}},{"terminal",{},{}},{"terminal-hall",{},{}},{"air-tickets",{},{}},{"desert-village",{},{}},{"desert-fort",{},{}},{"desert-door",{},{}},{"dunes",{},{}},{"oasis",{},{}},{"cactus",{},{}},{"local-station",{},{}},{"local-interchange",{},{}},{"local-crossing",{},{}},
     {"battle-transport",{},{}}, {"battle-cover",{},{}}, {"battle-ladder",{},{}}, {"battle-dugout",{},{}}, {"battle-losses",{},{}},
     {"battle-horizon",{},{}}, {"battle-front",{},{}}, {"battle-after",{},{}}, {"battle-troops",{},{}}, {"battle-motor",{},{}},
     {"fire-dust",{},{}}, {"fire-street",{},{}}, {"fire-wall",{},{}}, {"fire-deck",{},{}}, {"fire-highrise",{},{}}, {"fire-highrise-after",{},{}}, {"fire-napalm",{},{}}, {"fire-inside",{},{}},

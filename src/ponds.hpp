@@ -22,6 +22,8 @@ struct Pond {
     // An eccentric rocky knob left above the waterline in a broad basin.
     // The lee end has room for a building; the two flanks are not mirror images.
     double islet=0.;
+    enum class Rim { Natural, Canal, Dam };
+    Rim rim=Rim::Natural;
     glm::dvec2 islandCentre() const {
         return centre+axis*(.43*half.x)+glm::dvec2(-axis.y,axis.x)*(.097*half.y);
     }
@@ -37,6 +39,10 @@ struct Pond {
     double reach() const { return half.x*1.16+blend; }
     double radius(glm::dvec2 d) const {
         const double x=d.x, y=d.y;
+        // An elongated basin with quay walls, or a straight dam face.
+        // The rounded corners stay within the original clearance envelope.
+        if (rim==Rim::Canal) return .96/std::sqrt(std::sqrt(x*x*x*x+y*y*y*y));
+        if (rim==Rim::Dam && x>.79) return .79/x;
         return 1.+bend*x*(4.*x*x-3.)+scallop*y*(5.-y*y*(20.-16.*y*y));
     }
     glm::dvec2 edge(glm::dvec2 d) const {

@@ -30,6 +30,7 @@ struct Lane {
     double halfWidth = 4.5;                                                             
     int road = -1;
     bool motorway = false;
+    float deckHeight = 0.f;
 
     double length() const { return at.empty() ? 0.0 : at.back(); }
     glm::dvec2 point(double s) const;
@@ -46,6 +47,7 @@ struct Lanes {
     std::vector<Lane> lanes;
     std::vector<Node> nodes;
     std::vector<int> promenades;
+    std::vector<int> waterfront;
     std::unordered_map<std::uint64_t, std::vector<int>> byCell;                            
     std::unordered_map<std::uint64_t, int> cars;                                             
     const town::Plan* plan = nullptr;                                                        

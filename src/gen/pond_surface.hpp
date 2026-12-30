@@ -2,6 +2,7 @@
 
 #include "gen/terrain_drape.hpp"
 #include "gen/plant_parts.hpp"
+#include "plan.hpp"
 #include <numbers>
 
 namespace gen {
@@ -17,11 +18,17 @@ inline glm::dvec2 isletShore(const terrain::Pond& lake,glm::dvec2 dir,double cov
     return o+dir*lo;
 }
 
-inline void addPondStones(std::vector<Vertex>& out,const terrain::Island& land,grid::CellCoord cell) {
+inline void addPondStones(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoord cell) {
+    const auto& land=plan.island();
     const auto origin=grid::cellOrigin(cell);
     for (const auto i:land.ponds().near(origin+grid::kCellSize*.5)) {
         const auto& lake=land.ponds().all()[i];
         if (glm::distance(lake.centre,glm::clamp(lake.centre,origin,origin+grid::kCellSize))>lake.reach()) continue;
+        const auto& paths=plan.waterfronts();
+        if (std::ranges::any_of(paths.in(cell),[&](unsigned j){
+            const auto* walk=paths.find(plan,j);
+            return walk && walk->pond==i;
+        })) continue;
         Rng random(rng::hash(land.seed(),0x501D,int(lake.centre.x),int(lake.centre.y)));
         const int patches=random.range(3,6)+int(lake.half.x/28.);
         for (int j=0;j<patches;++j) {

@@ -48,6 +48,110 @@ int addLink(traffic::Lanes& out, glm::dvec2 a, glm::dvec2 b, int to) {
 
                                                                                               
                                                                                              
+int split(traffic::Lanes& out,int li,double s) {
+    traffic::Lane& a = out.lanes[std::size_t(li)];
+    const glm::dvec2 e = a.point(s);
+    traffic::Lane b = a;
+    b.pts = {e};
+    std::vector<glm::dvec2> head;
+    for (std::size_t i = 0; i < a.pts.size(); ++i) {
+        if (a.at[i] < s) head.push_back(a.pts[i]);
+        else if (a.at[i] > s) b.pts.push_back(a.pts[i]);
+    }
+    head.push_back(e);
+    a.pts = head;
+    traffic::measure(a);
+    traffic::measure(b);
+    a.next.clear();
+    out.lanes.push_back(std::move(b));
+    const int id=int(out.lanes.size())-1;
+    index(out,id);
+    return id;
+}
+
+void connect(traffic::Lanes& out,int a,int b) {
+    const auto link=addLink(out,out.lanes[a].pts.back(),out.lanes[b].pts.front(),b);
+    out.lanes[a].next.push_back(link);
+}
+
+void waterfrontLoops(const town::Plan& plan,traffic::Lanes& out,const town::RoadView& view) {
+    // Limit lazy routing to the streets in this streamed graph window.
+    const auto& walks=plan.waterfronts();
+    std::set<unsigned> active;
+    for (const auto& ref:view.roads) {
+        if (ref.road->highwayRoute() || ref.road->slip) continue;
+        for (const auto p:ref.road->pts) {
+            const auto nearby=walks.in(grid::cellAt(p.x,p.y));
+            active.insert(nearby.begin(),nearby.end());
+        }
+    }
+    const auto lane=[&](std::vector<glm::dvec2> points,float height,double room) {
+        auto& way=out.lanes.emplace_back();
+        way.pts=std::move(points);
+        way.speed=kWalkSpeed;
+        way.halfWidth=room;
+        way.deckHeight=height;
+        traffic::measure(way);
+        const int id=int(out.lanes.size())-1;
+        index(out,id);
+        return id;
+    };
+    for (const auto id:active) {
+        const auto* site=walks.find(plan,id);
+        if (!site) continue;
+        const auto& ring=site->ring;
+        const int n=int(ring.size());
+        std::vector<int> forward(n,-1),back(n,-1);
+        std::set<int> stops;
+        for (const auto& gate:site->entrances) stops.insert(int(gate.station));
+        // Split long shores so pedestrians can spawn on the visible arc.
+        double distance=0.;
+        for (int i=0;i<n;++i) {
+            if (distance>38.) stops.insert(i);
+            if (stops.contains(i)) distance=0.;
+            distance+=glm::length(ring[i].at-ring[(i+1)%n].at);
+        }
+        const auto adjacent=[&](int i,int step) {
+            do i=(i+n+step)%n; while (!stops.contains(i));
+            return i;
+        };
+        for (int i:stops) {
+            const int j=adjacent(i,1);
+            std::vector<glm::dvec2> pts{ring[i].at};
+            int k=i;
+            do {
+                k=(k+1)%n;
+                pts.push_back(ring[k].at);
+            } while (k!=j);
+            forward[i]=lane(pts,site->height,site->width-.72);
+            std::reverse(pts.begin(),pts.end());
+            back[j]=lane(std::move(pts),site->height,site->width-.72);
+            out.waterfront.insert(out.waterfront.end(),{forward[i],back[j]});
+        }
+        for (const int i:stops) {
+            connect(out,forward[adjacent(i,-1)],forward[i]);
+            connect(out,back[adjacent(i,1)],back[i]);
+        }
+        for (const auto& gate:site->entrances) {
+            if (!gate.sidewalk) continue;
+            double s=0.;
+            const int road=out.nearest(gate.end,{},2.,s);
+            if (road<0 || out.lanes[road].link || s<.5 || s>out.lanes[road].length()-.5) continue;
+            const int onward=split(out,road,s);
+            const int i=int(gate.station);
+            const int enter=lane({gate.end,ring[i].at},0.f,1.05);
+            const int leave=lane({ring[i].at,gate.end},0.f,1.05);
+            connect(out,road,onward);
+            connect(out,road,enter);
+            connect(out,enter,forward[i]);
+            connect(out,enter,back[i]);
+            connect(out,forward[adjacent(i,-1)],leave);
+            connect(out,back[adjacent(i,1)],leave);
+            connect(out,leave,onward);
+        }
+    }
+}
+
 void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadView* view) {
     std::vector<town::Plot> squares;
     for (const auto& plot : plan.plots()) if (plot.square || plot.site==town::PublicSite::Paseo) squares.push_back(plot);
@@ -90,24 +194,8 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadVie
         std::vector<int> onward;                     
         std::vector<glm::dvec2> splits;
         for (const auto& [li, s] : at) {
-            traffic::Lane& a = out.lanes[std::size_t(li)];
-            const glm::dvec2 e = a.point(s);
-            traffic::Lane b = a;
-            b.pts = {e};
-            std::vector<glm::dvec2> head;
-            for (std::size_t i = 0; i < a.pts.size(); ++i) {
-                if (a.at[i] < s) head.push_back(a.pts[i]);
-                else if (a.at[i] > s) b.pts.push_back(a.pts[i]);
-            }
-            head.push_back(e);
-            a.pts = head;
-            traffic::measure(a);
-            traffic::measure(b);
-            a.next.clear();
-            out.lanes.push_back(std::move(b));
-            onward.push_back(int(out.lanes.size()) - 1);
-            index(out, onward.back());
-            splits.push_back(e);
+            splits.push_back(out.lanes[li].point(s));
+            onward.push_back(split(out,li,s));
         }
         std::vector<int> loops;
         for (const std::vector<glm::dvec2>& loop : l.loops) {
@@ -263,6 +351,7 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
             }
     }
     squareLoops(plan, out, view);
+    if (view) waterfrontLoops(plan,out,*view);
     return out;
 }
 

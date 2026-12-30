@@ -65,4 +65,59 @@ inline View pondView(View v,const town::Plan& plan) {
     }
     return v;
 }
+
+inline const town::Waterfront* featuredWalk(const town::Plan& plan,std::string_view name) {
+    using Rim=terrain::Pond::Rim;
+    const auto kind=name=="boardwalk-canal" ? Rim::Canal : name=="boardwalk-dam" ? Rim::Dam : Rim::Natural;
+    std::vector<std::pair<double,unsigned>> byDistance;
+    const auto lakes=plan.island().ponds().all();
+    const auto& walks=plan.waterfronts();
+    for (unsigned i=0;i<lakes.size();++i) {
+        const auto& lake=lakes[i];
+        if (lake.rim!=kind || (!lake.urban && kind!=Rim::Dam)) continue;
+        byDistance.emplace_back(glm::length(lake.centre),i);
+    }
+    std::sort(byDistance.begin(),byDistance.end());
+    const town::Waterfront* fallback=nullptr;
+    for (const auto& [distance,i]:byDistance) {
+        const auto p=lakes[i].centre;
+        for (auto id:walks.in(grid::cellAt(p.x,p.y))) {
+            const auto* site=walks.find(plan,id);
+            if (!site || site->pond!=i) continue;
+            if (kind!=Rim::Natural || (site->entrances.size()>1 && site->bays.size()>=4 &&
+                site->entrances.front().sidewalk)) return site;
+            if (!fallback) fallback=site;
+            if (distance>100000.) return fallback;
+        }
+    }
+    return fallback;
+}
+
+inline View boardwalkView(View v,const town::Plan& plan) {
+    const std::string_view name=v.name;
+    const auto* site=featuredWalk(plan,name);
+    if (!site) return pondView(v,plan);
+    const auto& land=plan.island();
+    const auto& lake=land.ponds().all()[site->pond];
+    const auto put=[&](glm::dvec2 p,double h) {
+        return glm::vec3(p.x,site->height+h-land.ground(p),p.y);
+    };
+    const auto& ring=site->ring;
+    const auto& gate=ring[site->entrances.front().station];
+    const auto radius=lake.half.x;
+    const auto side=glm::dvec2(-lake.axis.y,lake.axis.x);
+    if (name=="boardwalk-overview")
+        return {v.name,put(lake.centre+gate.outward*(1.56*radius),2.65*radius),put(lake.centre,0),58.f};
+    if (name=="boardwalk-canal")
+        return {v.name,put(lake.centre-lake.axis*(1.64*radius)+side*(.29*radius),radius*.88),put(lake.centre,0),55.f};
+    if (name=="boardwalk-dam")
+        return {v.name,put(lake.centre-lake.axis*(.14*radius)-side*(.39*radius),radius*.22),
+                       put(lake.centre+lake.axis*(.77*radius),0.),58.f};
+    if (name=="boardwalk-pier")
+        return {v.name,put(lake.centre,2.1),put(gate.at,1.3),53.f};
+    const auto index=site->bays.empty() ? site->entrances.front().station : site->bays.front().station;
+    const auto& stall=ring[index];
+    const auto& eye=ring[(index+ring.size()-4)%ring.size()];
+    return {v.name,put(eye.edge(-.38),1.83),put(stall.edge(1.38),1.32),69.f};
+}
 }

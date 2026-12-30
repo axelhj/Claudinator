@@ -100,14 +100,14 @@ void Plan::planMetroParks() {
         }
         std::sort(candidates.begin(), candidates.end());
         const std::size_t first = parks_.size();
-        const int wanted = std::clamp(city.population / 900000 + 2, 3, 14);
+        const int wanted = std::clamp(city.population / 640000 + 4, 5, 23);
         for (const auto& [rank, key] : candidates) {
             if (parks_.size() - first >= std::size_t(wanted)) break;
             const auto& tile = metro_.districts().at(key);
             Rng r(rank);
             const glm::dvec2 p = layoutCentre(tile.cell) + glm::dvec2(r.uniform(-96, 96), r.uniform(-96, 96));
             if (metroPark(tile.cell) || metro_.builtCoverage(p) < .25f) continue;
-            const double spacing = std::clamp(city.radius * 0.17, 2200.0, 6200.0);
+            const double spacing = std::clamp(city.radius * 0.125, 1780.0, 4600.0);
             if (std::any_of(parks_.begin() + std::ptrdiff_t(first), parks_.end(),
                             [&](const MetroPark& park) { return glm::distance(park.centre, p) < spacing; })) continue;
             const double spin = r.uniform(0.0f, float(2.0 * std::numbers::pi));

@@ -253,6 +253,13 @@ void Crowd::populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
             want=kWalkers;
             break;
         }
+    for (int id:walks_->waterfront) {
+        const auto p=walks_->lanes[id].pts.front();
+        if (glm::distance(p,glm::dvec2(player.x,player.z))>110.) continue;
+        const auto* lake=walks_->plan->island().ponds().at(p,3.);
+        want=std::max(want,lake && lake->urban ? 18 : 6);
+        break;
+    }
     for (int i = 0; i < budget && int(people_.size()) < want; ++i) spawn(player, loaded, view);
 }
 
@@ -262,6 +269,11 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
     int shop=-1;
     double near=114.;
     const glm::dvec2 here(player.x,player.z);
+    for (const int id:walks_->waterfront) {
+        const auto& lane=walks_->lanes[id];
+        const double d=glm::distance(lane.point(lane.length()*.5),here)+r.uniform(0,83);
+        if (d<near && lane.length()>=4.) near=d,shop=id;
+    }
     for(const int id:walks_->promenades) {
         const auto& lane=walks_->lanes[id];
         const double d=glm::distance(lane.point(lane.length()*.45),here)+r.uniform(0,30);

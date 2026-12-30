@@ -28,6 +28,7 @@ float speedOf(town::RoadKind k) {
 
 std::optional<double> Lanes::height(int lane, glm::dvec2 p) const {
     if (!plan) return std::nullopt;
+    if (const float h=lanes[std::size_t(lane)].deckHeight; h>0.f) return h;
     return town::surfaceHeight(plan->island(), plan->roads(), lanes[std::size_t(lane)].road, p);
 }
 

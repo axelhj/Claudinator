@@ -1,4 +1,5 @@
 #include "gen/trails.hpp"
+#include "gen/boardwalk.hpp"
 #include "gen/showroom.hpp"
 #include "gen/patio.hpp"
 #include "gen/building_mix.hpp"
@@ -322,10 +323,11 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addLakeSurface(v, plan, grid::cellOrigin(cell), grid::kCellSize);
     addRiverSurface(v, plan.island().watershed(), grid::cellOrigin(cell), grid::kCellSize, lod <= 1);
     if (lod <= 1) addRiverStones(v, plan, cell);
-    if (lod <= 1) addPondStones(v, plan.island(), cell);
+    if (lod <= 1) addPondStones(v, plan, cell);
     if (plan.showcase() == town::Showcase::None) addFields(v, plan, cell, lod, surface);
     addFrontWalks(v, plan, cell, lod, surface);
     addTrails(v, plan, cell, lod, surface);
+    addBoardwalks(v,plan,cell,lod,surface);
     addTracks(v, plan, cell, lod, surface);
     addRoadBed(v, plan, cell, surface, city.roads());
     addRoads(v, plan, cell, lod);

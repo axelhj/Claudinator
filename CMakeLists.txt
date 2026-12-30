@@ -110,7 +110,7 @@ add_library(town_generation STATIC
     src/roads.cpp src/road_links.cpp src/interchanges.cpp src/river_bridges.cpp src/highway.cpp src/grade.cpp src/streets.cpp
     src/plots.cpp src/parking_sites.cpp src/fields.cpp src/tracks.cpp src/wild.cpp
     src/route.cpp src/intercity.cpp src/country_roads.cpp src/country_links.cpp src/towns.cpp src/metro.cpp src/layout.cpp src/regions.cpp
-    src/plan.cpp src/showrooms.cpp src/lakes.cpp src/news.cpp src/railway.cpp src/terrain_cut.cpp src/airfields.cpp
+    src/plan.cpp src/waterfront.cpp src/gen/boardwalk.cpp src/showrooms.cpp src/lakes.cpp src/news.cpp src/railway.cpp src/terrain_cut.cpp src/airfields.cpp
     src/harbour.cpp src/gen/interior.cpp src/gen/interior_plan.cpp src/gen/interior_layout.cpp src/gen/colliders.cpp src/gen/craters.cpp src/gen/ruins.cpp src/gen/rubble_wall.cpp src/gen/car.cpp
     src/gen/car_body.cpp src/gen/car_interior.cpp src/gen/parking.cpp src/gen/parking_lots.cpp src/gen/signs.cpp
     src/gen/airfield.cpp src/gen/airport_carts.cpp src/gen/harbour.cpp src/gen/boat.cpp src/gen/aircraft.cpp src/gen/shapes.cpp
@@ -217,7 +217,7 @@ set(TOWN_TEST_FILES tests/test_replay.cpp tests/test_replay_damage.cpp tests/tes
     tests/test_grid.cpp tests/test_regions.cpp tests/test_harbour.cpp tests/test_boats.cpp tests/test_world.cpp tests/test_stream_policy.cpp tests/test_far.cpp tests/test_wild.cpp tests/test_towns.cpp tests/test_railway.cpp tests/test_trains.cpp tests/test_cull.cpp
     tests/test_mesh.cpp tests/test_ground_surface.cpp tests/test_gen.cpp tests/test_cell.cpp tests/test_cell_detail.cpp tests/test_crops.cpp
     tests/test_terrain.cpp tests/test_terrain_mesh.cpp tests/test_watershed.cpp
-    tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_highway.cpp tests/test_motorway.cpp tests/test_map.cpp tests/test_map_highways.cpp tests/test_minimap_range.cpp tests/test_teleport.cpp tests/test_bushes.cpp tests/test_particles.cpp tests/test_road_mesh.cpp tests/test_parking.cpp tests/test_driveways.cpp
+    tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_highway.cpp tests/test_motorway.cpp tests/test_map.cpp tests/test_map_highways.cpp tests/test_waterfront.cpp tests/test_minimap_range.cpp tests/test_teleport.cpp tests/test_bushes.cpp tests/test_particles.cpp tests/test_road_mesh.cpp tests/test_parking.cpp tests/test_driveways.cpp
     tests/test_plants.cpp tests/test_tree_lod.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_interiors.cpp tests/test_workplace.cpp tests/test_weapons.cpp tests/test_air_weapons.cpp tests/test_fire.cpp tests/test_cars.cpp tests/test_boarding.cpp tests/test_anim.cpp tests/test_vehicle.cpp tests/test_aircraft.cpp tests/test_beach_planes.cpp tests/test_rotor.cpp tests/test_traffic.cpp tests/test_crowd.cpp tests/test_crowd_response.cpp tests/test_human.cpp tests/test_ragdoll.cpp tests/test_crash.cpp tests/test_fences.cpp tests/test_missions.cpp tests/test_mission_play.cpp tests/test_audio.cpp tests/test_sport_engine.cpp
     tests/test_traffic_sampling.cpp tests/test_handgun_accuracy.cpp tests/test_steering.cpp tests/test_urban_area.cpp tests/test_vehicle_resistance.cpp tests/test_window_continuity.cpp)
 add_executable(town_tests tests/test_main.cpp ${TOWN_TEST_FILES})
@@ -228,7 +228,7 @@ target_compile_definitions(town_tests PRIVATE TOWN_SHADER_DIR="${CMAKE_CURRENT_S
 town_options(town_tests)
 # Related plan-heavy files share the process-local immutable fixtures. Cheap suites
 # retain individual CTest names; every group has case-level fast and full selections.
-set(TOWN_PLAN_core map wild towns railway trains neighbourhood roads)
+set(TOWN_PLAN_core map map_highways waterfront wild towns railway trains neighbourhood roads)
 set(TOWN_PLAN_geometry cell cell_detail crops terrain_mesh road_mesh road_cover parking driveways plants tree_lod highway motorway)
 set(TOWN_PLAN_gameplay saetta_corner crosstown rural_paving dirt_surface bike_bumps bike_weave craters fire_panels blast_facade ruin_stages save_game ground_floor continental airport_carts tree_strike parachute widebody cargo_ports showrooms air_brakes dugout battle_crew battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft beach_planes rotor traffic crowd fences missions mission_play audio vertex)
 set(TOWN_PLAN_regions replay_damage regions far world stream_policy watershed)

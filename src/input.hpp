@@ -36,7 +36,7 @@ inline void spawnWatcher(Play& play,const Camera& camera,const Options& opt) {
     const auto ray=camera.forward();
     const glm::dvec2 back(-ray.x,-ray.z);
     const auto at=glm::dvec2(eye.x,eye.z) + (glm::length(back)>.01 ? glm::normalize(back) : glm::dvec2(0,1))
-                     * (opt.view=="costa-paseo" ? 3. : 50.);
+                     * ((opt.view=="costa-paseo" || opt.view=="boardwalk") ? 3. : 50.);
     play.spawn(at,camera.yaw);
 }
 

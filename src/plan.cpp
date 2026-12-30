@@ -138,6 +138,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     outposts_=remoteBarracks(*this);
     planShowrooms();
     regional::survey(*this,localRail_,island_);
+    if (!frame.desert()) waterfronts_.survey(*this);
 }
 Land Plan::land(glm::dvec2 p) const {
     if (showcase_ != Showcase::None) return {.cultivation = 0.0};

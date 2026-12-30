@@ -159,6 +159,14 @@ inline terrain::Pond make(Rng& rng,glm::dvec2 axis,double major,bool urban) {
     lake.urban=urban;
     lake.bend=rng.uniform(-.103f,.103f);
     lake.scallop=rng.uniform(-.052f,.052f);
+    if (urban && major>=29. && lake.bend<-.054) {
+        lake.rim=terrain::Pond::Rim::Canal;
+        lake.half.y=std::max(13.,major*.41);
+        lake.depth=float(.13*lake.half.y);
+    } else if (!urban && major>=37. && major<78. && lake.bend>.083) {
+        lake.rim=terrain::Pond::Rim::Dam;
+        lake.bend=lake.scallop=0.;
+    }
     return lake;
 }
 

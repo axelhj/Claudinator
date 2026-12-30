@@ -7,8 +7,47 @@
 
 namespace gen {
 
+// Group flowering shrubs around intermittent shade trees. Leave views
+// along the approach paths and keep the open side of each counter clear.
+template<class Context>
+void waterfrontTrees(Context& c) {
+    const auto& walks=c.plan.waterfronts();
+    for (const auto id:walks.in(c.cell)) {
+        const auto* site=walks.find(c.plan,id);
+        if (!site) continue;
+        const auto& lake=c.plan.island().ponds().all()[site->pond];
+        if (!lake.urban) continue;
+        for (unsigned j=1;j<site->ring.size();j+=4) {
+            Rng r(rng::hash(c.plan.seed(),0xFE77,int(lake.centre.x),int(lake.centre.y),j));
+            const auto& q=site->ring[j];
+            const auto tangent=glm::dvec2(-q.outward.y,q.outward.x);
+            const auto tree=q.edge(r.uniform(7.f,13.f));
+            const auto vacant=[&](glm::dvec2 p,double radius) {
+                if (!c.owns(p) || !site->clearOfGates(p,radius+2.) ||
+                    !c.clear(p,radius,float(radius)) || c.onSquare(p,radius) ||
+                    c.plan.waterReserved(p,radius+1.)) return false;
+                for (const auto& bay:site->bays)
+                    if (glm::length(p-site->ring[bay.station].edge(4.))<5.+radius) return false;
+                return true;
+            };
+            if (vacant(tree,3.) && c.clearOfTrees(tree,8.)) {
+                const auto kind=townTree(r,c.plan,tree);
+                c.put(kind,tree,r,1.18f);
+            }
+            if (!c.bushes || j%3==0) continue;
+            const auto shrub=j%3==1 ? Model::AzaleaA : Model::AzaleaB;
+            for (int k=-2;k<=2;++k) {
+                const auto p=q.edge(5.5+.22*k*k)+tangent*(1.17*k);
+                if (vacant(p,1.) && c.clearOfTrees(p,1.3))
+                    c.put(k%2 ? shrub : Model::BushB,p,r,.91f);
+            }
+        }
+    }
+}
+
 template<class Context>
 void parkTrees(Context& c) {
+    waterfrontTrees(c);
     const auto* park = c.plan.metroPark(town::layoutAt(c.origin + grid::kCellSize * .5));
     if (!park || glm::distance(park->centre, c.origin + grid::kCellSize * .5) > park->radius.x + 212.) return;
     const auto& land = c.plan.island();

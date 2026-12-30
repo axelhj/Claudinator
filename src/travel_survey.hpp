@@ -32,6 +32,8 @@ class TravelSurvey {
 public:
     explicit TravelSurvey(const Options& opt) {
         if (opt.play || opt.shot.empty()) return;
+        if (opt.view=="waterfront-survey")
+            names={"boardwalk-overview","boardwalk","boardwalk-pier","boardwalk-canal","boardwalk-dam"};
         if (opt.view=="desert-survey")
             names={"dunes","oasis","cactus","desert-village","desert-fort","desert-door","terminal","local-station"};
         if (opt.view=="travel-survey")

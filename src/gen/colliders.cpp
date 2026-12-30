@@ -6,6 +6,7 @@
 
 #include "gen/square.hpp"
 #include "gen/trails.hpp"
+#include "gen/boardwalk.hpp"
 #include "gen/airfield.hpp"
 #include "gen/harbour.hpp"
 #include "gen/news.hpp"
@@ -165,6 +166,7 @@ std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord c
     TerrainSurface surface(v,terrainQuads(0),grid::kCellSize);
     addCellTerrain(v,plan,cell,0,nullptr,surface,damage);
     addTracks(v,plan,cell,0,surface);
+    addBoardwalks(v,plan,cell,0,surface,true);
     addRoads(v, plan, cell, 0, false);
     addViaducts(v, plan, cell, 0);
     addMonument(v, plan, cell, 0);

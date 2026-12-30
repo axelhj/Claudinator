@@ -24,6 +24,7 @@
 #include "towns.hpp"
 #include "tracks.hpp"
 #include "wild.hpp"
+#include "waterfront.hpp"
 
 #include <cstdint>
 #include <array>
@@ -89,6 +90,7 @@ public:
     const RegionFrame& frame() const { return frame_; }
     const grid::Bounds& bounds() const { return frame_.bounds; }
     const MetroLayout& metro() const { return metro_; }
+    const Waterfronts& waterfronts() const { return waterfronts_; }
     const auto& parks() const { return parks_; }
     bool roadHasAccess(std::size_t i) const { return i < roadAccess_.size() && roadAccess_[i]; }
     const MetroPark* metroPark(glm::ivec2 borough) const;
@@ -194,6 +196,7 @@ private:
     std::vector<Airfield> airfields_;                                             
     MetroLayout metro_;
     std::vector<MetroPark> parks_;
+    Waterfronts waterfronts_;
     std::unordered_map<std::uint64_t, std::size_t> parksByBorough_;
     void planMetroParks();
     LayoutCache layouts_;

@@ -2,6 +2,7 @@
 #include "gen/embankment.hpp"
 #include "gen/parking.hpp"
 #include "gen/park_trees.hpp"
+#include "gen/boardwalk.hpp"
 #include "gen/public_space.hpp"
 #include "regional_style.hpp"
 #include "gen/bench_surface.hpp"
@@ -391,6 +392,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
         addCropPlants(c.out, plan, cell, c.roads, lod == 0 ? &planted : nullptr);
         if (lod == 0) addGrass(c.out, plan, cell, c.roads, nearby, &planted);
     }
+    clearBoardwalks(c.out,plan,cell);
     return packPlants(std::move(c.out));
 }
 

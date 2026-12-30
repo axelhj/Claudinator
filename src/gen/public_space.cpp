@@ -44,6 +44,8 @@ void fountain(MeshBuilder& m,float y,int lod) {
     }
 }
 
+} // namespace
+
 void marketStall(MeshBuilder& m,float x,float y,float z,int index,int lod) {
     m.surface=stone;
     m.box({x,y+.34f,z},{1.71f,.64f,.65f},kNoBottom);
@@ -79,6 +81,7 @@ void outdoorCafe(MeshBuilder& m,float x,float y,float z,int lod) {
 }
 
 
+namespace {
 void shoppingCentre(MeshBuilder& m,const town::Plot& p,float h,int lod) {
     const float x=float(p.size.x*.5)-2.f, z=float(p.size.y*.5)-6.f;
     const float aisle=std::min(x*.48f,13.f), span=x-aisle;

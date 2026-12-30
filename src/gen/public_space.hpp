@@ -9,6 +9,8 @@
 
 namespace gen {
 
+void marketStall(MeshBuilder& m,float x,float y,float z,int index,int lod);
+void outdoorCafe(MeshBuilder& m,float x,float y,float z,int lod);
 void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot& p,glm::dvec2 origin,int lod);
 
 template<class Context>

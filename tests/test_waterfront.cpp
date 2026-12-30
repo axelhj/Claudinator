@@ -1,0 +1,172 @@
+#include "gen/boardwalk.hpp"
+#include "mesh_checks.hpp"
+#include "pond_view.hpp"
+#include "player.hpp"
+#include "shared_plan.hpp"
+#include "crowd/sidewalks.hpp"
+#include "gen/colliders.hpp"
+
+#include <doctest.h>
+#include <algorithm>
+
+TEST_CASE("waterfront: closed circuits lead to roads, with multiple urban approaches" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    const auto& walks=plan.waterfronts();
+    unsigned urban=0,country=0,multiple=0,canals=0,dams=0,park=0,sidewalk=0;
+    for (unsigned id=0;id<walks.size();++id) {
+        const auto* path=walks.find(plan,id);
+        if (!path) continue;
+        const auto& site=*path;
+        const auto& lake=plan.island().ponds().all()[site.pond];
+        CAPTURE(lake.centre.x);
+        CAPTURE(lake.centre.y);
+        if (lake.urban) ++urban; else ++country;
+        park+=plan.parkCoverage(lake.centre)>.5;
+        canals+=lake.rim==terrain::Pond::Rim::Canal;
+        dams+=lake.rim==terrain::Pond::Rim::Dam;
+        REQUIRE_FALSE(site.entrances.empty());
+        multiple+=site.entrances.size()>1;
+        CHECK(site.height>lake.surface);
+        REQUIRE(site.ring.size()>=48);
+        auto prev=site.ring.back();
+        for (const auto& q:site.ring) {
+            CHECK(std::abs(lake.bank(q.edge(.78)))<.001);
+            CHECK(glm::length(q.at-prev.at)<6.);
+            CHECK(glm::dot(q.at-prev.at,q.edge(-site.width)-prev.edge(-site.width))>0.);
+            CHECK(plan.island().ground(q.at)<site.height);
+            prev=q;
+        }
+        for (const auto& gate:site.entrances) {
+            const auto p=gate.end;
+            const auto roads=plan.roadsNear(p-34.,p+34.);
+            bool reaches=false;
+            for (const auto& ref:roads.roads) {
+                const auto& r=*ref.road;
+                if (r.highwayRoute() || r.slip) continue;
+                for (std::size_t k=1;k<r.pts.size();++k) {
+                    const double d=town::segmentDistance(p,r.pts[k-1],r.pts[k]);
+                    if (std::abs(d-r.width*.5-std::max(.35,r.sidewalk*.5))<.01) reaches=true;
+                }
+            }
+            CHECK(reaches);
+            sidewalk+=gate.sidewalk;
+        }
+        if (lake.urban) CHECK(site.bays.size()>=2);
+        for (const auto& bay:site.bays) CHECK(site.clearOfGates(site.ring[bay.station].at,7.99));
+    }
+    MESSAGE(plan.parks().size()," parks, ",urban," city circuits (",park," in parks), ",country,
+        " rural, ",multiple," multiple gates, ",sidewalk," sidewalk gates, ",canals," canals, ",dams," dams");
+    CHECK(urban>20);
+    CHECK(park>5);
+    CHECK(country>5);
+    CHECK(canals>0);
+    CHECK(dams>0);
+    CHECK(multiple>10);
+    CHECK(sidewalk>15);
+}
+
+TEST_CASE("waterfront: walk from the street around a complete lake and leave by another gate" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    const auto* site=views::featuredWalk(plan,"boardwalk");
+    REQUIRE(site);
+    REQUIRE(site->entrances.size()>=2);
+    const auto& lake=plan.island().ponds().all()[site->pond];
+    const auto& ring=site->ring;
+    const auto entry=site->entrances[0],exit=site->entrances[1];
+    const auto p=lake.centre;
+    MESSAGE("Seed 42 featured loop x=",p.x,", z=",p.y," deck ",site->height," m, ",site->entrances.size()," entrances");
+    const auto roads=plan.roadsNear(p-850.,p+850.);
+    const auto g=crowd::buildSidewalks(plan,&roads);
+    int arcs=0,exits=0,entries=0;
+    for (const int id:g.waterfront) {
+        const auto& arc=g.lanes[id];
+        if (glm::length(arc.pts.front()-p)>lake.reach()) continue;
+        ++arcs;
+        REQUIRE_FALSE(arc.next.empty());
+        const auto h=g.height(id,arc.pts.front());
+        REQUIRE(h);
+        CHECK(*h==doctest::Approx(site->height));
+        for (const int next:arc.next) {
+            const auto& link=g.lanes[next];
+            REQUIRE(link.link);
+            const auto& dest=g.lanes[link.next.at(0)];
+            CHECK(glm::length(link.pts.front()-arc.pts.back())<.01);
+            CHECK(glm::length(link.pts.back()-dest.pts.front())<.01);
+            if (dest.deckHeight==0.f) ++exits;
+        }
+    }
+    for (const auto& lane:g.lanes) {
+        if (lane.link || lane.deckHeight>0.f || glm::length(lane.pts.back()-p)>lake.reach()) continue;
+        for (const int next:lane.next)
+            if (g.lanes[g.lanes[next].next.at(0)].deckHeight>0.f) ++entries;
+    }
+    CHECK(arcs>=4);
+    CHECK(entries>=2);
+    CHECK(exits>=2);
+    auto low=p-lake.reach(),high=p+lake.reach();
+    for (const auto& gate:{entry,exit}) {
+        low=glm::min(low,gate.end-5.);
+        high=glm::max(high,gate.end+5.);
+    }
+    phys::World world;
+    const auto lo=grid::cellAt(low.x,low.y),hi=grid::cellAt(high.x,high.y);
+    for (int z=lo.z;z<=hi.z;++z) for (int x=lo.x;x<=hi.x;++x)
+        world.addStatic(gen::cellColliders(plan,{x,z}));
+    const auto from=entry.end;
+    const float ground=float(plan.island().ground(from));
+    phys::Player walker(world,{from.x,world.groundBelow(from.x,from.y,ground+3,ground-3)+.05,from.y});
+    const auto step=[&](glm::dvec2 target) {
+        const auto feet=walker.position();
+        const auto delta=target-glm::dvec2(feet.x,feet.z);
+        walker.step({.move=glm::vec2(delta/std::max(.75,glm::length(delta)))},phys::World::kStep,lake.surface);
+        world.step();
+        return glm::length(delta);
+    };
+    const auto walk=[&](glm::dvec2 to) {
+        double left=step(to);
+        const int timeout=int(left*25)+100;
+        for (int i=0;i<timeout && left>.36;++i) left=step(to);
+        CAPTURE(to.x);
+        CAPTURE(to.y);
+        CAPTURE(walker.position().y);
+        REQUIRE(left<.45);
+        REQUIRE_FALSE(walker.swimming());
+    };
+    const unsigned n=unsigned(ring.size());
+    for (unsigned k=0;k<=n+(exit.station+n-entry.station)%n;++k) {
+        walk(ring[(entry.station+k)%n].at);
+        CHECK(std::abs(walker.position().y-site->height)<.19);
+    }
+    walk(exit.end);
+}
+
+TEST_CASE("waterfront: the lake, quay and dam retain their decks at every detail level" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    for (const auto* name:{"boardwalk","boardwalk-canal","boardwalk-dam"}) {
+        CAPTURE(std::string(name));
+        const auto* site=views::featuredWalk(plan,name);
+        REQUIRE(site);
+        const auto& lake=plan.island().ponds().all()[site->pond];
+        const auto p=lake.centre;
+        const double r=lake.reach();
+        const auto lo=grid::cellAt(p.x-r,p.y-r),hi=grid::cellAt(p.x+r,p.y+r);
+        for (int lod=0;lod<3;++lod) {
+            CAPTURE(lod);
+            std::size_t top=0;
+            for (int z=lo.z;z<=hi.z;++z) for (int x=lo.x;x<=hi.x;++x) {
+                std::vector<Vertex> mesh;
+                // Empty ground isolates the elevated mesh from the draped
+                // path, which is covered by the player traversal above.
+                const gen::TerrainSurface empty(mesh,1,grid::kCellSize);
+                gen::addBoardwalks(mesh,plan,{x,z},lod,empty);
+                if (mesh.empty()) continue;
+                // Round handrail posts use interpolated normals over six
+                // faces. At a vertex their dot with the face is cos(30°).
+                mesh_checks::checkValid(mesh,.86f);
+                for (const auto& v:mesh)
+                    if (v.normal.y>.99f && v.pos.y==site->height) ++top;
+            }
+            CHECK(top>=site->ring.size()*6);
+        }
+    }
+}
