@@ -2,6 +2,7 @@
 
 #include "gen/boat.hpp"
 #include "gen/cargo_port.hpp"
+#include "gen/marina_yard.hpp"
 #include "mesh.hpp"
 #include "rng.hpp"
 
@@ -51,9 +52,12 @@ struct Scene {
         build(m);
         move(*mesh, start);
     }
+    void volume(glm::vec3 at,glm::vec3 half) const {
+        if (collision && owns(at)) collision->boxes.push_back({point(at),half,glm::vec2(harbour.sea)});
+    }
     void box(glm::vec3 at, glm::vec3 half, Surface surface, bool solid = true) const {
         part(at, [&](MeshBuilder& m) { m.surface = surface; m.box(at, half); });
-        if (solid && collision && owns(at)) collision->boxes.push_back({point(at), half, glm::vec2(harbour.sea)});
+        if (solid) volume(at,half);
     }
     void ramp(float x, float z0, float z1, float top, float bottom) const {
         const glm::vec3 centre(x, (top + bottom) * 0.5f, (z0 + z1) * 0.5f);
@@ -94,11 +98,8 @@ void shed(const Scene& s, float u, float v, float y, float halfW, float halfD, f
     s.box({u, y + height * 0.5f, v}, {halfW, height * 0.5f, halfD}, {Material::CorrugatedSteel, tone});
     s.box({u, y + height + 0.17f, v}, {halfW + 0.42f, 0.17f, halfD + 0.45f},
           {Material::StandingSeam, glm::vec3(0.42f, 0.46f, 0.47f)}, false);
-    if (s.harbour.terminal())
-        return quay::distribution(s,u,v,y,halfW,halfD,height,rng::hash(0x54ED,int(u),int(v)));
-    for (float x = -halfW + 4.0f; x < halfW - 2.0f; x += 8.0f)
-        s.box({u + x, y + height * 0.36f, v + halfD}, {2.35f, height * 0.36f, 0.10f},
-              {Material::CorrugatedSteel, {0.24f, 0.25f, 0.27f}}, false);
+    const auto id=rng::hash(0x54ED,int(u),int(v),int(s.harbour.shore.x),int(s.harbour.shore.y));
+    quay::distribution(s,u,v,y,halfW,halfD,height,id);
 }
 
 void bollards(const Scene& s, float z, float y, int count, float pitch) {
@@ -130,11 +131,21 @@ void crane(const Scene& s, float u, float deck) {
 void terminal(const Scene& s, std::uint64_t seed) {
     const float y = float(s.harbour.deck);
     s.box({0, y - 2.7f, -44.0f}, {190.0f, 2.7f, 97.0f}, kConcrete);
-    s.box({0, y - 5.2f, 50.2f}, {190.0f, 5.2f, 1.1f}, kConcrete);
+    s.box({0, y - 7.9f, 50.2f}, {190.0f, 2.5f, 1.1f}, kConcrete);
     for (const float v : {1.0f, 35.0f})
         s.box({0, y + 0.025f, v}, {180.0f, 0.025f, 0.12f}, kBlack, false);
     bollards(s, 48.5f, y, 24, 15.5f);
-    for (const float u : {-97.0f, 74.0f, 137.0f}) crane(s, u, y);
+    int bay=1;
+    for (const float u : {-97.0f, 74.0f, 137.0f}) {
+        crane(s,u,y);
+        cargo::portal(s,u,y,bay++);
+    }
+    for (float end:{-1.f,1.f}) {
+        quay::floodlights(s,163.7f*end,y,-69.f);
+        quay::strip(s,{6.242f*end,y+.038f,-73.f},.117f,67.f,cargo::ivory);
+        for (int i=0;i<6;++i)
+            quay::strip(s,{92.f*end,y+.028f,-19.331f-i*8.3f},75.8f,.097f,cargo::warning);
+    }
     s.boat({-90, 0, 68}, BoatKind::Freighter, true, rng::hash(seed, 0xD0C, 0));
     s.boat({90, 0, 68}, BoatKind::Freighter, true, rng::hash(seed, 0xD0C, 1));
 
@@ -147,13 +158,21 @@ void terminal(const Scene& s, std::uint64_t seed) {
             const unsigned count = 1 + r.below(4);
             for (unsigned tier = 0; tier < count; ++tier) {
                 const auto tint = kContainers[r.below(kContainers.size())];
-                s.box({u, y + 1.29f + 2.59f * float(tier), v}, {6.05f, 1.29f, 1.22f},
-                      {Material::CorrugatedSteel, tint});
+                const Frame f{{u,y+1.295f+2.59f*tier,v}};
+                s.volume(f.origin,{6.05f,1.295f,1.22f});
+                s.part(f.origin,[&](MeshBuilder& m) {
+                    unsigned visible=kFront|kBack;
+                    if (std::abs(col)==2 || std::abs(col)==13) visible|=col<0 ? kRight : kLeft;
+                    if (tier+1==count) visible|=kTop;
+                    const auto id=rng::hash(seed,row,col,tier);
+                    intermodal::container(m,f,1.295f,1.22f,tint*1.126f,visible,id,s.lod);
+                });
             }
         }
     shed(s, -103, -106, y, 48, 21, 12, {0.65f, 0.65f, 0.61f});
     shed(s, 99, -107, y, 49, 21, 10, {0.53f, 0.59f, 0.62f});
-    s.box({0, y + 0.012f, -99.5f}, {6.5f, 0.012f, 41.45f}, {Material::Asphalt, glm::vec3(0.8f)}, false);
+    quay::strip(s,{0,y+.024f,-73.493f},6.5f,67.43f,cargo::road);
+    for (int i=0;i<13;++i) quay::strip(s,{0,y+.046f,-134.f+10.f*i},.091f,2.77f,cargo::warning);
 }
 
 void cargoTerminal(const Scene& s,std::uint64_t seed) {
@@ -198,37 +217,12 @@ void cargoTerminal(const Scene& s,std::uint64_t seed) {
 
 void marina(const Scene& s, std::uint64_t seed) {
     const float y = float(s.harbour.deck);
-    constexpr float floatTop = 0.83f;
-    s.box({0, y - 0.14f, 3.0f}, {79.0f, 0.14f, 5.4f}, kTimber);
-    s.box({0, y - 0.21f, -33.0f}, {79.0f, 0.21f, 30.75f}, kConcrete);
-    bollards(s, 7.7f, y, 15, 10.0f);
-    for (const float u : town::kMarinaPiers) {
-        for (const float z : {1.0f, 48.0f, 78.0f})
-            s.box({u, -0.4f, z}, {0.18f, 2.5f, 0.18f}, kTimber);
-        s.ramp(u, 8.2f, 22.0f, y, floatTop);
-        s.box({u, floatTop - 0.21f, 52.0f}, {1.58f, 0.21f, 30.0f}, kTimber);
-        for (int i = 0; i < town::kMarinaBerthRows; ++i) {
-            const float z = town::marinaFinger(i);
-            s.box({u, floatTop - 0.20f, z}, {8.4f, 0.20f, 0.76f}, kTimber);
-            for (const float x : {u - 7.8f, u + 7.8f})
-                s.box({x, 0.35f, z}, {0.15f, 1.4f, 0.15f}, kTimber);
-        }
-    }
-    shed(s, -54, -44, y, 18, 12, 6.5f, {0.40f, 0.57f, 0.60f});
-    shed(s, -19, -37, y, 9.5f, 7.1f, 4.2f, {0.68f, 0.53f, 0.36f});
-    s.box({-19, y + 2.15f, -29.8f}, {6.1f, 0.86f, 0.12f}, {Material::Glass, {0.50f, 0.64f, 0.67f}}, false);
-    s.box({-19, y + 3.2f, -29.55f}, {6.7f, 0.12f, 0.49f}, {Material::TrimPaint, {0.28f, 0.33f, 0.45f}}, false);
-    shed(s, 52, -25, y, 8.3f, 6.5f, 4.8f, {0.76f, 0.74f, 0.61f});
-    s.box({52, y + 3.3f, -18.4f}, {5.9f, 0.59f, 0.12f}, {Material::Glass, {0.47f, 0.57f, 0.64f}}, false);
-    s.box({62, y + 3.3f, -14.9f}, {0.05f, 3.3f, 0.05f}, {Material::Aluminum, glm::vec3(0.7f)});
-    s.box({62.7f, y + 6.08f, -14.9f}, {0.73f, 0.37f, 0.03f}, {Material::Cloth, {0.10f, 0.40f, 0.54f}}, false);
-    for (int i = 0; i < 4; ++i) {
-        const float u = 16.0f + 9.5f * float(i);
-        for (const float z : {-46.0f, -40.0f})
-            for (const float x : {u - 1.2f, u + 1.2f})
-                s.box({x, y + 0.48f, z}, {0.11f, 0.48f, 0.18f}, kSteel);
-        s.boat({u, y + 2.25f, -43.0f}, BoatKind::Sail, false, rng::hash(seed, 0xA6D, i));
-    }
+    s.box({0,y-.14f,3.0f},{79.f,.14f,5.4f},pontoon::boards);
+    s.box({0,y-.21f,-33.075f},{79.f,.21f,30.675f},kConcrete);
+    bollards(s,7.7f,y,15,10.f);
+    char letter='A';
+    for (float u:town::kMarinaPiers) pontoon::pier(s,u,y,letter++);
+    pontoon::yard(s,y,seed);
 }
 
 // Concrete settles lower over thick piles. Keep bollards and rubber fenders

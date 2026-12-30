@@ -34,8 +34,7 @@ inline void wheel(MeshBuilder& m,glm::vec3 centre,int lod) {
 
 inline void trailer(const auto& s,glm::vec3 base,std::uint64_t id) {
     if (!s.owns(base)) return;
-    if (s.collision) s.collision->boxes.push_back({s.point(base+glm::vec3{0,1.885f,0}),
-                                                   {1.237f,1.885f,6.148f},glm::vec2(s.harbour.sea)});
+    s.volume(base+glm::vec3{0,1.885f,0},{1.237f,1.885f,6.148f});
     s.part(base,[&](MeshBuilder& m) {
         const Frame f{base+glm::vec3{0,2.473f,0},{0,0,1},{0,1,0},{-1,0,0}};
         const auto tone=intermodal::colours[id%std::size(intermodal::colours)];

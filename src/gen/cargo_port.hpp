@@ -21,6 +21,44 @@ inline void girder(MeshBuilder& m,glm::vec3 a,glm::vec3 b,float width) {
     m.beam(a-.5f*(u+v),b-.5f*(u+v),u,v);
 }
 
+// The smaller port has three shorter portal cranes. Keep their geometry
+// clear of the existing deck, slips and the shorter 35 m rail spacing.
+inline void portal(const auto& s,float u,float y,int bay) {
+    s.part({u,y,17.f},[&](MeshBuilder& m) {
+        const Frame f{{u,y,0}};
+        for (float end:{-1.f,1.f}) {
+            const auto peak=f.at(end*6.f,48.f,34.f);
+            m.surface={Material::TrimPaint,{.627f,.162f,.083f}};
+            girder(m,f.at(end*6.f,29.88f,35.f),peak,1.003f);
+            girder(m,f.at(end*6.f,29.88f,2.f),peak,1.127f);
+            m.box(f.at(end*10.52f,29.383f,18.f),{.539f,.443f,17.41f});
+            girder(m,f.at(end*10.52f,15.f,1.f),f.at(end*10.52f,29.4f,17.f),.59f);
+            girder(m,f.at(end*10.52f,15.f,35.f),f.at(end*10.52f,29.4f,17.f),.59f);
+            m.surface=steel;
+            for (float z:{-22.f,59.f,84.f}) girder(m,peak,f.at(end*6.f,30.67f,z),.219f);
+            m.surface=quay::redBeacon;
+            m.box(peak+glm::vec3{0,.61f,0},{.312f,.334f,.312f});
+        }
+        m.surface=steel;
+        m.box(f.at(0,47.794f,34.f),{6.41f,.529f,.577f});
+        m.box(f.at(0,29.274f,36.f),{2.83f,1.649f,.223f});
+        const char label[]{'0',char('0'+bay)};
+        m.surface=ivory;
+        lettering::text(m,f,0,29.272f,36.259f,{label,2},2.31f,false);
+        m.surface=glass;
+        m.box(f.at(5.736f,27.338f,68.f),{1.636f,1.534f,1.713f});
+        m.surface=warning;
+        m.box(f.at(5.736f,25.779f,68.f),{1.754f,.167f,1.816f});
+        if (s.lod>=2) return;
+        for (int i=0;i<9;++i) {
+            const float z=-21.8f+13.056f*i;
+            m.surface=steel;
+            m.box(f.at(0,29.475f,z),{6.15f,.431f,.409f});
+            if (!s.lod && i<8) girder(m,f.at(-6.f,29.475f,z),f.at(6.f,29.475f,z+13.056f),.257f);
+        }
+    });
+}
+
 // A rail-mounted portal straddles the truck lanes. The waterside stays
 // carry the cantilever over the vessel, clear of the bridge and funnel.
 inline void gantry(const auto& s,float x,float y,Surface paint,bool lifting,int number) {
@@ -95,7 +133,7 @@ inline void stacks(const auto& s,float x,float y,float z,std::uint64_t seed) {
         const float v=z+(row-3.5f)*3.1f+(row<4 ? -8.f : 8.f);
         const auto at=glm::vec3(u,y+1.295f*tiers,v);
         if (!s.owns(at)) continue;
-        if (s.collision) s.collision->boxes.push_back({s.point(at),{6.05f,1.295f*tiers,1.22f},glm::vec2(s.harbour.sea)});
+        s.volume(at,{6.05f,1.295f*tiers,1.22f});
         s.part(at,[&](MeshBuilder& m) {
             const auto key=rng::hash(seed,col,row);
             Rng paint(key);

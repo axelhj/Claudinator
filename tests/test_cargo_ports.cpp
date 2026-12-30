@@ -2,6 +2,7 @@
 #include "road_components.hpp"
 #include "gen/harbour.hpp"
 #include "gen/cargo_port.hpp"
+#include "gen/marina_yard.hpp"
 #include "mesh_checks.hpp"
 
 #include <doctest.h>
@@ -193,4 +194,51 @@ TEST_CASE("cargo ships: hull dimensions and stacked freight stay fixed as the br
     CHECK(peak[0]<23000);
     CHECK(peak[1]<13000);
     CHECK(peak[2]<5600);
+}
+
+TEST_CASE("marina: gangways and boarding routes stay open between the new railings and lights") {
+    const auto& plan=plan42();
+    int docks=0;
+    for (const auto& harbour:plan.harbours()) {
+        if (harbour.terminal()) continue;
+        ++docks;
+        const auto centre=grid::cellAt(harbour.shore.x,harbour.shore.y);
+        std::array<std::size_t,3> counts{},lights{};
+        int floats=0,fingers=0,hits=0;
+        for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+            const grid::CellCoord cell{centre.x+i,centre.z+j};
+            gen::CellColliders physics;
+            physics.cell=cell;
+            gen::harbourColliders(physics,plan);
+            for (const auto& b:physics.boxes) {
+                const auto p=grid::cellOrigin(cell)+glm::dvec2(b.centre.x,b.centre.z);
+                const auto local=harbour.local(p);
+                floats+=b.half.x==1.58f && b.half.z==30.f;
+                fingers+=b.half.x==3.41f && b.half.z==.76f;
+                if (b.centre.y+b.half.y<.85f || local.y+b.half.z<8.51) continue;
+                for (float x:town::kMarinaPiers) hits+=std::abs(local.x-x)<b.half.x+1.184;
+            }
+            for (int lod=0;lod<3;++lod) {
+                std::vector<Vertex> mesh;
+                gen::addHarbours(mesh,plan,cell,lod);
+                counts[lod]+=mesh.size();
+                for (const auto& v:mesh) lights[lod]+=v.material==unsigned(Material::Lamp);
+            }
+        }
+        MESSAGE("Marina vertices near / middle / far "<<counts[0]<<" / "<<counts[1]<<" / "<<counts[2]);
+        CHECK(floats==4);
+        CHECK(fingers==8*town::kMarinaBerthRows);
+        CHECK(hits==0);
+        CHECK(counts[0]>counts[1]);
+        CHECK(counts[1]>counts[2]);
+        CHECK(lights[2]>0);
+        CHECK(lights[0]>lights[2]);
+    }
+    CHECK(docks>=1);
+
+    std::vector<Vertex> details;
+    MeshBuilder m(details);
+    gen::pontoon::ring(m,{},.434f);
+    gen::pontoon::pennants(m,{},17.796f,6.244f);
+    mesh_checks::checkValid(details);
 }
