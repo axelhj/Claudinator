@@ -8,6 +8,7 @@
 #include "world.hpp"
 #include "shared_plan.hpp"
 #include "stream_fixture.hpp"
+#include "distant_forest.hpp"
 
 #include <doctest.h>
 

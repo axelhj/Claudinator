@@ -79,7 +79,7 @@ inline constexpr const char* kUsage =
     "  --seed N  --region N  --view NAME  --shot PATH  --hill-stage DIRECTORY  --transition-stage DIRECTORY  --vehicle-stage DIRECTORY  --garage-stage DIRECTORY  --building-stage DIRECTORY  --tree-stage DIRECTORY [--tree-study portraits|roadside|seasons|shadows|distance|forest|close|grass]  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
-    "  --off shadows,cloud-shadows,forest-shade,forest-view,tree-close,street-cull,coast-reflection,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
+    "  --off shadows,cloud-shadows,forest-shade,forest-view,distant-forest,tree-close,street-cull,coast-reflection,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
     "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|flame|drive|drive-far|shoot|knock|enter|watch|talk|fly|fly-cockpit|fly-hover|fly-hold|fly-replay|freefall|tuck|parachute|chute-dive|swim|train|boat|eyes|knife|knife-third|tickets|travel|map|map-travel|atlas|atlas-coast|atlas-travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
@@ -94,6 +94,7 @@ inline std::optional<unsigned> parseDebugOff(std::string_view list) {
         else if (item == "coast-reflection") mask |= Renderer::kNoCoastReflection;
         else if (item == "tree-close") mask |= Renderer::kNoTreeClose;
         else if (item == "forest-view") mask |= Renderer::kNoForestView;
+        else if (item == "distant-forest") mask |= Renderer::kNoDistantForest;
         else if (item == "forest-shade") mask |= Renderer::kNoForestShade;
         else if (item == "cloud-shadows") mask |= Renderer::kNoCloudShadows;
         else if (item == "mullions") mask |= Renderer::kNoMullions;

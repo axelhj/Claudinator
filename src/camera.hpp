@@ -3,6 +3,7 @@
 #pragma once
 
 #include "terrain.hpp"
+#include "flight_horizon.hpp"
 #include "grid.hpp"
 
 #include <glm/glm.hpp>
@@ -70,7 +71,10 @@ struct Camera {
         return glm::perspectiveRH_ZO(fovY, aspect, far(), kNear);
     }
                                                                              
-    float far() const { return std::clamp(pos.y * 12.0f, kFar, 1100000.0f); }
+    float far() const {
+        const float sky=float(world::flightHorizon(pos.y)+10000.);
+        return std::clamp(std::max(pos.y*12.f,sky),kFar,1100000.f);
+    }
 
     void update(const CameraInput& in, float dt) {
         yaw += in.look.x * kMouseSensitivity;

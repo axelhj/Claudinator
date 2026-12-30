@@ -1,6 +1,7 @@
 #version 460 core
 #include "draw.glsl"
 #include "tree_view.glsl"
+#include "distant_forest.glsl"
                                                                                            
                                                                    
 
@@ -28,6 +29,12 @@ layout(location = 6) flat out float vFade;
 void main() {
     vUv = aUv;
     uint aMaterial = aNormalMaterial >> 24;
+    // The proxy begins beyond all local shadow cascades. Never cast
+    // duplicate shadows while fine cells stream over the terrain tiles.
+    if (aMaterial==16u && aWindowId==kForestCrowns) {
+        gl_Position=vec4(2.,0.,0.,1.);
+        return;
+    }
     vMaterial = aMaterial;
     vWindowId = aWindowId;
     vec3 pos = aPos;

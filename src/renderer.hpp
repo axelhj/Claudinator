@@ -83,7 +83,8 @@ public:
     void updateTreeDetail(float cpuMs, float seconds);
 
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8, kNoCloudShadows = 16, kNoForestShade = 32,
-                               kNoForestView = 64, kNoTreeClose = 128, kNoStreetCull = 256, kNoCoastReflection = 512 };
+                               kNoForestView = 64, kNoTreeClose = 128, kNoStreetCull = 256, kNoCoastReflection = 512,
+                               kNoDistantForest = 1u << 12 }; // Bits 8..11 also select the mountain study.
 
     void setFacades(const std::vector<fire::FacadeLight>& patches);
     void setDaylight(const dayclock::Light& light);

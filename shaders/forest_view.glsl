@@ -16,13 +16,33 @@ vec3 reliefNoise(vec2 p) {
 // angles so isolated stands retain gaps, even on a ridge.
 void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
                 float mask, float handoff, float pooled, float crowns,
-                float stand, float cluster, float span) {
+                float stand, float cluster, float span, float belt, float paving) {
     vec3 view = normalize(uCameraPos - pos);
     float down = clamp(dot(normal, view), 0., 1.);
-    mask *= smoothstep(.08,mix(.12,.48,down),density);
+    // Once a pixel spans many planting squares, density has already
+    // been averaged over the patch. A second threshold would remove
+    // most open woodland when looking down from a plane. Retain the
+    // low-frequency variation without drawing subpixel trees.
+    bool distant = (uDebugOff & kNoDistantForest)==0u;
+    float broad = distant ? handoff*smoothstep(5.,34.,span) : 0.;
+    float standTone = .52*crowns + .48*belt;
+    float margin = mix(mix(.12,.48,down),.19,broad);
+    mask *= smoothstep(.08,margin,density);
+    if (distant) {
+        mask *= 1.-handoff*smoothstep(.09,.64,paving);
+        stand = mix(stand,standTone,broad);
+        density += 1.15*broad*(standTone-.5)*density*(1.-density);
+    }
     vec3 relief = vec3(0.);
     if (span<5.) relief=reliefNoise((pos.xz+uRenderOrigin+vec2(crowns,cluster)*5.)/4.3)
                       *(1.-smoothstep(.8,5.,span));
+    // Merge individual crowns into sun-facing groups before fading
+    // their gradient. The 27 m features stay fixed through LOD changes
+    // and render-origin shifts, including on oblique hillside views.
+    if (distant && span>1. && span<24. && handoff>0.) {
+        float groups = smoothstep(1.,4.,span)*(1.-smoothstep(7.,24.,span));
+        relief += reliefNoise((pos.xz+uRenderOrigin)/27.)*(.46*handoff*groups);
+    }
     float path = inversesqrt(.055 + .945*down*down);
     // Coarse estimate of the generator's lowland and upland pine fractions.
     // Reuse the terrain's filtered 70 m stand noise and the two crown scales.
@@ -31,7 +51,7 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
     float age = uPineTone.w;
     float deciduous = mix(.38,1.,smoothstep(.71,1.,uForestTone.a));
     float size = mix(deciduous, .85, pine) * age;
-    float depth = density * size * (.84 + .32*cluster + .82*relief.z);
+    float depth = density * size * (.84 + .32*cluster + .82*relief.z + .16*broad);
     float ground = exp2(-1.55 * depth * path);
     float cover = mask * (1.-ground) * handoff;
 

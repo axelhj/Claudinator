@@ -380,7 +380,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         float crowns = mix(0.60 * n1 + 0.40 * n4, meadowPatch, smoothstep(2.0, 14.0, span));
         float habitat = (1.-sand)*(1.-smoothstep(980.,1260.,h))*smoothstep(.39,.77,geomN.y);
         if ((uDebugOff & 64u)==0u) {
-            forestView(t, pos, geomN, forest, habitat, handoff, pooled, crowns, n3, n4, span);
+            forestView(t,pos,geomN,forest,habitat,handoff,pooled,crowns,n3,n4,span,belt,abs(paved));
             return t;
         }
         // Original fixed canopy colour for matched --off forest-view captures.

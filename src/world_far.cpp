@@ -7,6 +7,7 @@
 #include "gen/river_surface.hpp"
 #include "gen/metro_skyline.hpp"
 #include "gen/distant_building.hpp"
+#include "gen/distant_forest.hpp"
 #include "regional_style.hpp"
 #include "rng.hpp"
 
@@ -258,17 +259,20 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
         return Look{glm::mix(a.tint, b.tint, t), glm::mix(a.paved, b.paved, t), glm::mix(a.forest, b.forest, t)};
     };
     const auto look = [&](int x, int z) -> const Look& { return looks[std::size_t(z * (kFarQuads + 1) + x)]; };
+    const auto sample=[&](int x,int z,glm::vec2 f) {
+        return mixLook(mixLook(look(x,z),look(x+1,z),f.x),mixLook(look(x,z+1),look(x+1,z+1),f.x),f.y);
+    };
     for (Vertex& v : out) {
         const glm::vec2 at = glm::clamp(glm::vec2(v.pos.x, v.pos.z) / float(step), glm::vec2(0), glm::vec2(kFarQuads));
         const glm::ivec2 lo = glm::min(glm::ivec2(at), glm::ivec2(kFarQuads - 1));
         const glm::vec2 f = at - glm::vec2(lo);
-        const Look l = mixLook(mixLook(look(lo.x, lo.y), look(lo.x + 1, lo.y), f.x),
-                               mixLook(look(lo.x, lo.y + 1), look(lo.x + 1, lo.y + 1), f.x), f.y);
+        const Look l = sample(lo.x,lo.y,f);
         v.color = l.tint;
         v.uv.x = l.forest;
         v.uv.y = t.level == 0 ? l.paved :
             -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.94f, .987f, v.normal.y);
     }
+    const auto firstFeature=out.size();
     gen::addLakeSurface(out, plan, t.origin(), size);
     gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size);
     gen::addFarRoads(out, plan, t.origin(), size, surface, t.level == 0);
@@ -310,6 +314,15 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
                     out.insert(out.end(), buildings.begin(), buildings.end());
                 }
         }
+    if (std::any_of(looks.begin(),looks.end(),[](const Look& s){return s.forest>.12f;})) {
+        gen::treeline::Clearings clearings{float(size)};
+        clearings.reserve(out,firstFeature);
+        gen::treeline::add(out,plan.seed(),{t.x,t.z},float(size),clearings,
+            [&](int x,int z,glm::vec2 f) {
+                const auto l=sample(x,z,f);
+                return gen::treeline::Cover{l.forest,l.paved};
+            },[&](glm::vec2 p){return skylineBase(surface,p);});
+    }
     return out;
 }
 

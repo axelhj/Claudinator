@@ -52,6 +52,8 @@ mat3 cotangentFrame(vec3 n, vec3 p, vec2 uv) {
     float invMax = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-30));
     return mat3(t * invMax, b * invMax, n);
 }
+#include "distant_forest.glsl"
+#include "forest_crowns.glsl"
 #include "terrain.glsl"
 #include "weathering.glsl"
 #include "alpha.glsl"
@@ -180,6 +182,10 @@ void shadeMain() {
         fragmentPhase += int(vWindowId & 1u);
     }
     alphaPartition();
+    if (vMaterial==kLeavesMaterial && vWindowId==kForestCrowns) {
+        oColor=vec4(crownColour(vUv,vColor,vWorldPos),1.);
+        return;
+    }
     if (impostor && !impostorKeep(vWindowId, vUv, impostorAlbedo)) discard;
     bool leaf = vMaterial == kLeavesMaterial;
     bool moss = leaf && (vWindowId & 15u) == 5u;
