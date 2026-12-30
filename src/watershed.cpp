@@ -21,6 +21,19 @@ std::optional<RiverSample> sampleReach(const RiverReach& reach, const std::array
     const glm::dvec2 normal(-axis.y, axis.x);
     const auto delta = point - reach.from.position;
     const double y = glm::dot(delta, axis), x = glm::dot(delta, normal);
+    // No interpolation of the two banks can grow wider than both ends.
+    // A bend can move the closest point back along the channel. Both
+    // iterations start from y, so a single maximum shift covers both.
+    const double limit=reach.kind==Watercourse::Stream ? 56. : Watershed::kMaxBankReach;
+    const auto w0=glm::dot(edges[0],normal),w1=glm::dot(edges[1],normal);
+    constexpr double tolerance=1.e-6;
+    const auto cap=limit+std::max(w0,w1)+tolerance;
+    if (std::abs(x)>cap) return std::nullopt;
+    if (const auto beyond=std::max(-y,y-length); beyond>cap) {
+        const auto side=std::max(std::abs(glm::dot(edges[0],axis)),std::abs(glm::dot(edges[1],axis)));
+        const auto shift=(side+tolerance)*std::abs(x)/std::max(.1,std::min(w0,w1)-tolerance);
+        if (beyond>cap+shift) return std::nullopt;
+    }
     double arc = y;
 
     for (int k = 0; k < 2; ++k) {
@@ -32,7 +45,7 @@ std::optional<RiverSample> sampleReach(const RiverReach& reach, const std::array
     const double width = glm::dot(edge, normal);
     const double overflow = std::abs(arc - t * length);
     const double distance = glm::length(glm::dvec2(x, overflow)) - width;
-    if (distance >= (reach.kind==Watercourse::Stream ? 56. : Watershed::kMaxBankReach)) return std::nullopt;
+    if (distance >= limit) return std::nullopt;
     return RiverSample{reach.id, glm::mix(reach.from.surface, reach.to.surface, t), distance,
                        Watershed::channelDepth(reach.kind, width, distance), width, axis, reach.kind};
 }

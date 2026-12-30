@@ -125,3 +125,34 @@ TEST_CASE("forest ground: a measured slope preserves the regional field and gree
     CHECK(grade::classify(land,{},Region{},&high).green);
     CHECK_FALSE(grade::classify(land,{},Region{0,31.,false},&high).green);
 }
+
+TEST_CASE("grass verges: skewed stream caps extend past the end of the widest bank") {
+    using namespace terrain;
+    // At a right-angle bend, the outgoing bank at the join slides the
+    // signed channel coordinate back by exactly the transverse offset.
+    // A centre-line bounding box alone would reject all these points.
+    for (const auto kind:{Watercourse::Stream,Watercourse::River}) {
+        for (const auto origin:{glm::dvec2(0.),glm::dvec2(5816320.,-4317184.)}) {
+            const auto corner=origin+glm::dvec2(132.,128.);
+            const RiverPoint bend{corner,18.,8.};
+            const Watershed water({{1,{corner-glm::dvec2(100.,0.),19.,8.},bend,kind},
+                                   {2,bend,{corner+glm::dvec2(0.,100.),17.,8.},kind}});
+            const auto reach=kind==Watercourse::Stream ? 56. : Watershed::kMaxBankReach;
+            const auto cap=reach+8.,side=cap*.875;
+            for (double extra:{.0001,1.,6.,12.,16.}) {
+                const auto along=cap+extra;
+                for (bool outgoing:{false,true}) {
+                    const auto p=corner+(outgoing ? glm::dvec2(side,-along) : glm::dvec2(along,-side));
+                    const auto hit=water.sample(p);
+                    REQUIRE(hit);
+                    CHECK(hit->id==(outgoing ? 2 : 1));
+                    CHECK(hit->kind==kind);
+                    CHECK(hit->surface==18.);
+                    CHECK(hit->signedBankDistance==doctest::Approx(std::hypot(side,along-side)-8.));
+                }
+            }
+            CHECK_FALSE(water.sample(corner+glm::dvec2(2.1*cap,-side)));
+            CHECK_FALSE(water.sample(corner+glm::dvec2(side,-2.1*cap)));
+        }
+    }
+}
