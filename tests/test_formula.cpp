@@ -2,6 +2,7 @@
 #include "gen/formula_stand.hpp"
 #include "mesh_checks.hpp"
 #include "people.hpp"
+#include "road_surface.hpp"
 #include "play.hpp"
 #include "shared_plan.hpp"
 #include "steering_scenarios.hpp"
@@ -168,6 +169,35 @@ TEST_CASE("Formula wings keep all four tyres loaded in long turns and rapid chan
         CHECK(turn>21.f);
         CHECK(car.forwardSpeed()*3.6f>kph*.85f);
     }
+}
+
+TEST_CASE("Formula grip follows the rendered pavement and leaves the infield loose") {
+    const auto& plan=plan42();
+    int strips=0,lanes=0,hubs=0;
+    for (const auto& a:plan.airfields()) {
+        const auto paved=[&](glm::dvec2 p) {
+            return town::pavedForDriving(plan,{p.x,a.height+.3,p.y});
+        };
+        CAPTURE(a.town);
+        for (auto u:{-.35,0.,.35}) CHECK(paved(a.at(u*a.length,0.)));
+        CHECK(paved(a.at(15.,a.apronFrom()+15.)));
+        ++strips;
+        if (!a.military) {
+            CHECK(paved(gen::formula::stand(a)));
+            ++lanes;
+        }
+        if (!a.widebodyAirport()) continue;
+        ++hubs;
+        for (auto v:{-1000.,1300.}) CHECK(paved(a.at(town::hub::crossU,v)));
+        for (const auto& r:town::hub::taxi) CHECK(paved(a.at(.5*(r.u0+r.u1),.5*(r.v0+r.v1))));
+        const auto grass=a.at(169.,-95.);
+        REQUIRE(a.covers(grass));
+        REQUIRE_FALSE(a.paved(grass));
+        CHECK_FALSE(paved(grass));
+    }
+    CHECK(strips>lanes);
+    CHECK(lanes>hubs);
+    CHECK(hubs>0);
 }
 
 TEST_CASE("Formula driver boards at the hangar, grips the yoke and leaves in the original outfit" * doctest::test_suite("full")) {

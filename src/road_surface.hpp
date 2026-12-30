@@ -5,13 +5,21 @@
 namespace town {
 inline bool pavedForDriving(const Plan& plan, glm::dvec3 at) {
     const glm::dvec2 p(at.x, at.z);
+    // The airport pad also contains grass. Use the same runway, apron,
+    // hangar lane and taxiway polygons that the renderer actually paves.
+    if (plan.onAirfield(p,.4))
+        for (const auto& field:plan.airfields())
+            if (std::abs(field.height-at.y)<3. && field.paved(p,.4)) return true;
     const auto cell = grid::cellAt(p.x, p.y);
     for (const auto& ref : plan.roadsNear(cell, 12).roads) {
         const auto& road = *ref.road;
         if (road.dirt) continue;
         for (std::size_t k = 1; k < road.pts.size(); ++k)
             if (segmentDistance(p, road.pts[k-1], road.pts[k]) <= road.width * .5 + .4) {
-                const double y = !road.grade ? plan.island().ground(p) : road.gradeAt(arcLength(road, p));
+                const auto& net=plan.roads();
+                const bool permanent=ref.seedId<net.roads.size() && &net.roads[ref.seedId]==&road;
+                const double y=permanent ? surfaceHeight(plan.island(),net,int(ref.seedId),p) :
+                    road.grade ? road.gradeAt(arcLength(road,p)) : roadHeight(plan.island(),p);
                 if (std::abs(y - at.y) < 3) return true;
             }
     }
