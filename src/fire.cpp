@@ -1,4 +1,5 @@
 #include "fire_panels.hpp"
+#include "demolition_mass.hpp"
 #include "tree_fire.hpp"
 #include "gen/colliders.hpp"
 #include "gen/showroom.hpp"
@@ -83,6 +84,7 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
             b.levels.push_back({plan->hall->bounds,0.f,plan->hall->height});
     }
     using T=gen::BuildingType;
+    b.timber=debris::timberShell(p);
     s.industrial=p.type==T::Warehouse || p.type==T::Flex;
     const auto size=p.footprint.size();
     const bool frame=s.industrial || p.type==T::Office || p.type==T::HighRise ||
@@ -187,7 +189,7 @@ void Scene::publish(const Building& b) {
     }
     else it->extra[b.slot-1]=view;
     it->damage.retain(prior); it->damage.retain(view.damage);
-    for (auto i=previous;i<it->breaches.size();++i) drop(b.cell,*it,i,now_);
+    for (auto i=previous;i<it->breaches.size();++i) drop(b,*it,i,now_);
     if (view.stage<Stage::Vented || view.ruined() || panelFloor(view) || !view.breaches.empty()) return;
     for (const auto& pane:b.vents) if (view.affected(pane.centre)) {
         const auto glass=pane.centre-pane.normal*.03f;
@@ -207,7 +209,6 @@ bool Scene::shatter(gen::InteriorPlan& plan,grid::CellCoord c) const {
 void Scene::load(grid::CellCoord c,std::vector<Trunk> trees) {
     groves_[grid::key(c)]={std::move(trees),true};
 }
-
 void Scene::unload(grid::CellCoord c) {
     auto it=groves_.find(grid::key(c));
     if (it==groves_.end()) return;
@@ -223,7 +224,6 @@ void Scene::unload(grid::CellCoord c) {
         else groves_.erase(it);
     }
 }
-
 void Scene::light(const Tree& t) {
     if (const auto* cell=changes(t.cell)) {
         if (cell->missing(t.trunk.base)) return;
@@ -232,9 +232,7 @@ void Scene::light(const Tree& t) {
     for (const auto& e:embers_) if (e.tree.cell==t.cell && e.tree.trunk.base==t.trunk.base) return;
     embers_.push_back({t,now_});
 }
-
 void Scene::heat(glm::dvec3 at,double r) { flame(at,at,r); }
-
 void Scene::flame(glm::dvec3 start,glm::dvec3 end,double reach) {
     const TreeFlame stream{end-start,reach,glm::distance(start,end)};
     nearby((start+end)*.5,stream.length*.5+stream.width(stream.length),[&](auto c){
@@ -254,7 +252,6 @@ void Scene::flame(glm::dvec3 start,glm::dvec3 end,double reach) {
         }
     });
 }
-
 void Scene::spread(const Ember& e,double radius,bool creep) {
     const auto root=e.tree.at();
     nearby(root,radius,[&](auto c){
@@ -284,11 +281,10 @@ void Scene::spread(const Ember& e,double radius,bool creep) {
         }
     });
 }
-
 void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vector<fx::Source>& out,
                    const terrain::Island* ground) {
     now_+=dt;
-    land();
+    land(focus,dt<1. ? &particles : nullptr);
     for (auto& b:buildings_) {
         if (b.slot && state(b.cell,b.view.seed)->ruined()) { b.view.stage=Stage::Rubble; continue; }
         if (!b.view.steel) b.view.damage.retain(state(b.cell,b.view.seed)->damage);
@@ -301,11 +297,12 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         if (std::exchange(b.floorBurst,false) && distance<900. && dt<1. && !b.levels.empty()) {
             const auto& floor=b.levels.front();
             for (const auto& [face,width]:footprintWalls(floor.bounds.min,floor.bounds.max,floor.base))
-                particles.wallDebris(b.world(face.at(width*.5f,.3f)),rotate(b.front,face.out),width,1.8f,b.origin.y);
+                particles.wallDebris(b.world(face.at(width*.5f,.3f)),rotate(b.front,face.out),width,1.8f,b.origin.y,0.f);
         }
         if (panelFloor(b.view)) erode(b,dt,distance<900. ? &particles : nullptr);
         const bool inside=b.view.radius==0.f && now_>=b.start;
         if (inside) b.view.radius=2.8f;
+        const auto previous=b.view.stage;
         const bool stageChanged=b.advance(now_);
         // The serialized and live tallies must agree between stage changes.
         // Heat alone needs no mesh rebuild or collision invalidation.
@@ -318,7 +315,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
             }
         }
         if (stageChanged || inside) {
-            if (b.view.ruined() && visible && dt<1.) b.collapseDust(particles);
+            if (stageChanged && b.view.ruined() && visible && dt<1.) b.collapseDust(particles,previous);
             if (b.view.ruined() && b.bottleDelay) {
                 bottleBlasts_.push_back(b.world(b.bottle));
                 b.bottleDelay=0.;

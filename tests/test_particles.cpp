@@ -305,7 +305,7 @@ TEST_CASE("only a fresh collapse throws up house dust, with denser clouds for mo
     for (int i=0;i<6;++i) scene.light(p,{},at,true);
     const auto dust=[&] {
         return std::count_if(particles.all().begin(),particles.all().end(),
-                             [](const auto& q){return q.kind==Kind::Dust;});
+                             [](const auto& q){return q.kind==Kind::Dust || q.kind==Kind::Sawdust;});
     };
     scene.update(.05,at,particles,sources);
     const auto roof=dust();
@@ -323,6 +323,7 @@ TEST_CASE("only a fresh collapse throws up house dust, with denser clouds for mo
     CHECK(dust()==0);
     auto house=fire::ignite(p,{},at,0.);
     house.view.stage=fire::Stage::Rubble;
+    house.timber=false; // Compare the masonry variants at fixed footprint.
     house.view.floors=1;
     house.collapseDust(particles);
     const auto one=dust();

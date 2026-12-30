@@ -1,4 +1,5 @@
 #include "fire_panels.hpp"
+#include "demolition_mass.hpp"
 #include "gen/blast_openings.hpp"
 
 #include <algorithm>
@@ -23,7 +24,10 @@ void panelDebris(const Building& b,fx::Particles& particles,std::span<const Brea
             const float width=edge.hi-edge.lo,h=edge.height;
             const auto normal=glm::vec3(b.world(f.out)-b.origin);
             const auto centre=b.world(f.at((edge.lo+edge.hi)*.5f,h*.5f));
-            if (!hole.glassOnly) particles.wallDebris(centre,normal,width,h,b.origin.y);
+            // Tall buildings settle by the independent rubble clock. Their
+            // visual fragments may be evicted early, or bounce several times.
+            if (!hole.glassOnly) particles.wallDebris(centre,normal,width,h,b.origin.y,
+                b.view.industrial ? .018f : b.view.floors>1 ? 0.f : debris::facade);
             if (b.view.industrial) continue;
             // A curtain wall may be one long ribbon, with its only sampled
             // centre far outside this bay. Fill missing samples across the cut.
@@ -46,16 +50,18 @@ void panelDebris(const Building& b,fx::Particles& particles,std::span<const Brea
     }
 }
 
-void Building::collapseDust(fx::Particles& particles) const {
-    if (levels.empty()) return;
+void Building::collapseDust(fx::Particles& particles,Stage before) const {
+    const float mass=debris::fallen(*this,view.stage)-debris::fallen(*this,before);
+    if (mass<=0.f) return;
     const auto& box=levels.front().bounds;
-    const float strength=view.stage==Stage::Collapsed ? .67f :
-                         (view.stage==Stage::Shell ? .91f : 1.21f)+.16f*std::min(view.floors,5);
+    const auto size=box.size();
+    const float perimeter=2.f*(size.x+size.y);
+    const float strength=std::clamp(.33f+.19f*std::cbrt(mass*3.f),.51f,2.1f);
     for (const auto& [f,width]:footprintWalls(box.min,box.max,.12f)) {
         const auto normal=glm::vec3(world(f.out)-origin);
         const int n=std::clamp(int(std::ceil(width/3.f)),2,9);
         for (int i=0;i<n;++i)
-            particles.dust(world(f.at((i+.5f)*width/n,0,.14f)),normal,strength);
+            particles.dust(world(f.at((i+.5f)*width/n,0,.14f)),normal,strength,mass*(width/perimeter)/n,timber);
     }
 }
 

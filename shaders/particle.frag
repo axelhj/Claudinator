@@ -29,7 +29,7 @@ vec4 plume() {
     if (r2>=1.) discard;
     float here = viewDistance(gl_FragCoord.z);
     bool surge=vInfo.x==12. && vInfo.z>1.5;
-    float soft = surge ? smoothstep(.36,1.12,here/vRadius) : smoothstep(.93,2.1,here/max(vRadius,1.6));
+    float soft = surge ? smoothstep(.058,.54,here/vRadius) : smoothstep(.93,2.1,here/max(vRadius,1.6));
     if (soft<=0.) discard;
     float age=vInfo.y;
     vec2 flow=1.86*vUv + vec2(vInfo.w,-age*3.6);
@@ -56,23 +56,32 @@ vec4 plume() {
     // A downward view crosses the shallow vertical extent of the cloud.
     float depthRadius=vRadius;
     if (surge) {
-        float height=min(vRadius*.62,mix(6.6,2.1,smoothstep(.42,1.,age)));
+        float height=min(vRadius*.62,mix(clamp(.46*vRadius,4.5,17.4),2.1,smoothstep(.42,1.,age)));
         float vertical=normalize(vWorldPos).y;
         depthRadius=mix(vRadius,height,vertical*vertical);
     }
     float path=clamp((scene-here)/depthRadius+chord,0.,2.*chord);
     float body=smoothstep(.01,.38,field)*(1.-smoothstep(.53,1.,r2));
-    float density=path*body*vInfo.z*soft*(.82+.36*detail);
+    float column=surge ? 3.1*(vInfo.z-1.51) : vInfo.z;
+    float density=path*body*column*soft*(.82+.36*detail);
     // Dilution in the upper column and a faint silver edge on the sunlit
     // side keep overlapping smoke black at the core with softer edges.
     vec3 n=normalize(uRight*vUv.x+uUp*vUv.y-normalize(vWorldPos)*chord);
     float edge=max(0.,dot(n,kSunDir))*(1.-.84*body)*(1.-.72*uWeather.z);
     vec3 soot=vec3(.016+.035*age+.027*curl+.123*edge)*vec3(1.,.98,.96);
-    if (vInfo.x==12.) {
+    if (vInfo.x>=12.) {
         // Pale aggregate rolling out from a collapse under the darker smoke.
         float sun=max(dot(n,kSunDir),0.)*(1.-.75*uWeather.z);
         soot=vec3(.39,.335,.268)*(.49+.43*curl+.16*detail+.48*sun+.21*edge);
-        if (surge) {
+        if (vInfo.x==13.) {
+            // Light gray powder escaping a high floor, diluted by wind.
+            soot=mix(soot,vec3(.39,.381,.36)*(.59+.63*sun),.58);
+            density*=1.24*(1.-smoothstep(.085,1.,age))*smoothstep(0.,.046,age);
+        } else if (vInfo.x==14.) {
+            // Light timber and sawdust stay close to the collapsed house.
+            soot*=vec3(.86,.64,.41);
+            density*=.57*(1.-smoothstep(.12,1.,age))*smoothstep(0.,.052,age);
+        } else if (surge) {
             soot*=1.+.28*(detail-.5)+.36*fold+.12*vUv.y;
             density*=(1.24+.32*fold)*(1.-smoothstep(.42,1.,age))*smoothstep(0.,.013,age);
         } else {
@@ -134,7 +143,7 @@ void main() {
         fragColor=fallingSlab();
         return;
     }
-    if (vInfo.x==5. || vInfo.x==12.) {
+    if (vInfo.x==5. || vInfo.x>=12.) {
         fragColor=plume();
         return;
     }

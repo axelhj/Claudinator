@@ -81,13 +81,25 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
         return {v.name,{eye.x,h+8.-plan.island().ground(eye),eye.y},{at.x,-.4,at.y},59.f};
     }
     if (name=="fire-grove" || name=="fire-snag") return groveView(v,plan,stage);
-    const bool street=name=="fire-street" || name=="fire-wall" || name=="fire-dust";
+    const bool study=name.starts_with("fire-dust-");
+    const bool street=name=="fire-street" || name=="fire-wall" || name=="fire-dust" || study;
     const bool high=name=="fire-highrise" || name=="fire-highrise-after" || name=="fire-deck" || street;
     const bool industrial=name=="fire-steel";
     const bool breach=name=="fire-glass" || name=="fire-bank" || industrial;
     const bool office=name=="fire-office" || breach || high,failed=name=="fire-char";
     std::vector<grid::CellCoord> candidates;
-    if (high) candidates={{0,-2},{-1,-2}};
+    if (high) {
+        // Follow a real high-rise in the current procedural cities. A
+        // fixed pair of cells may now be open water or farmland.
+        const auto around=[&](glm::dvec2 p) {
+            const auto c=grid::cellAt(p.x,p.y);
+            for (int ring=0;ring<=2;++ring)
+                for (int x=-ring;x<=ring;++x) for (int z=-ring;z<=ring;++z)
+                    if (std::max(std::abs(x),std::abs(z))==ring) candidates.push_back({c.x+x,c.z+z});
+        };
+        around(plan.startCentre());
+        for (const auto& core:plan.metro().metros()) around(core.centre);
+    }
     else for (const auto& plot:plan.plots())
         if (plot.zone==(industrial ? grid::Zone::Industrial : office ? grid::Zone::Office : grid::Zone::Residential))
             candidates.push_back(grid::cellAt(plot.centre.x,plot.centre.y));
@@ -97,7 +109,7 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
             const auto context=gen::interiorPlan(p,grid::cellOrigin(cell));
             if (!context || context->floors.size()<(industrial ? 1u : office ? 4u : 2u)) continue;
             if (industrial && (!context->hall || context->hall->officeFace>=0)) continue;
-            if (high && context->floors.size()!=35) continue;
+            if (high && context->floors.size()<26) continue;
             const auto& face=context->floors[high ? 24 : office && !industrial ? 1 : 0];
             const auto at=context->world({breach ? face.bounds.centre().x-3.f : face.bounds.min.x+2.6f,face.base+1.6f,face.bounds.max.y});
             const auto burn=fire::ignite(p,cell,at,0.);
@@ -115,6 +127,11 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
                 v.pos=pose({base.centre().x-12.f,5.4f,front+20.f});
                 v.target=pose({base.centre().x,1.9f,front+.7f});
                 v.fov=52.f;
+                if (study) {
+                    v.pos=pose({base.centre().x-25.f,49.f,front+66.f});
+                    v.target=pose({base.centre().x,3.f,front});
+                    v.fov=65.f;
+                }
                 if (!street) {
                     v.pos=pose({f.centre().x-1.6f,face.base+2.5f,f.max.y+1.35f});
                     v.target=pose({f.centre().x+1.15f,face.base-1.9f,f.max.y-4.8f});
@@ -127,15 +144,16 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
                         for (int i=0;i<hits;++i)
                             stage->play.fires().impact(p,cell,{hit.x,hit.z},6.f,true,6.f,hit.y,fire::Payload::Missile);
                     };
-                    salvo(24,name=="fire-street" ? 1 : 4);
-                    if (name=="fire-wall" || name=="fire-dust") {
+                    salvo(24,name=="fire-street" || name=="fire-dust-bay" ? 1 : 4);
+                    if (name=="fire-wall" || name=="fire-dust" || name=="fire-dust-block") {
                         salvo(17,4);
                         salvo(7,4);
                     }
-                    if (name=="fire-dust") {
+                    if (name=="fire-dust" || study) {
                         // Advance in real time until the last deck reaches the street.
                         stage->play.stageFire(2.85,at);
                         stage->play.stageFire(2.85,at);
+                        if (study) stage->play.stageFire(2.2,at);
                     } else {
                         stage->play.stageFire(name=="fire-street" ? 17. : 132.,at);
                         stage->play.stageFire(14.,at);

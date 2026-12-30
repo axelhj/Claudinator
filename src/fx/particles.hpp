@@ -14,7 +14,7 @@
 
 namespace fx {
 
-enum class Kind : std::uint8_t { Smoke, Fire, Blood, Glass, Jet, Plume, Blast, Chip, Spark, Splinter, Rubber, Slab, Dust };
+enum class Kind : std::uint8_t { Smoke, Fire, Blood, Glass, Jet, Plume, Blast, Chip, Spark, Splinter, Rubber, Slab, Dust, Powder, Sawdust };
 
 struct Particle {
     glm::dvec3 pos{0.0};
@@ -25,6 +25,10 @@ struct Particle {
     Kind kind = Kind::Smoke;
     float phase = 0.f;
     double surface = 0.; // Ceiling for indoor smoke, floor for broken panes.
+    // Share of the material that landed, in metric tonnes. This survives
+    // plume coalescence independently of the size and number of sprites.
+    float tonnes = 0.f;
+    std::uint8_t cloud = 0;
     float fade() const { return age / life; }           
 };
 
@@ -49,8 +53,10 @@ public:
     void splash(glm::dvec3 at, bool entry);
     void shatter(glm::dvec3 at, glm::vec3 dir);
     void cladding(glm::dvec3 centre,glm::vec3 normal,bool sound,double ground);
-    void dust(glm::dvec3 at,glm::vec3 outward,float strength);
-    void wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float height,double ground);
+    void dust(glm::dvec3 at,glm::vec3 outward,float strength,float tonnes=-1.f,bool timber=false);
+    void deckDust(glm::dvec3 at,float tonnes,float radius);
+    void wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float height,double ground,
+                    float tonnesPerArea=.432f);
     void shatterPane(glm::dvec3 centre, glm::dvec3 right, glm::vec2 half,
                      glm::dvec3 hit, glm::vec3 velocity);
     auto takeGlassBreaks() { return std::exchange(glassBreaks_,{}); }

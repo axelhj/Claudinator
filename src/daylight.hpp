@@ -37,12 +37,12 @@ struct Light {
     float light=1.f,night=0.f,glow=0.f,clearSun=0.f;
     glm::vec4 weather{}; // Snow cover, rainfall, overcast, snowfall.
     float precipitationNear=.85f,precipitationDensity=1.f,sunshine=0.f;
-    float angle=0.f,skyglow=0.f,direct=1.f;
+    float angle=0.f,skyglow=0.f,direct=1.f,starAngle=0.f;
     glm::vec3 sun=kNoon,moon=-kNoon,key=kNoon;
 
     std::array<float,24> uniforms() const {
         return {light,night,glow,clearSun,weather.x,weather.y,weather.z,weather.w,
-                sunshine,angle,skyglow,0.f,key.x,key.y,key.z,direct,
+                sunshine,starAngle,skyglow,0.f,key.x,key.y,key.z,direct,
                 sun.x,sun.y,sun.z,0.f,moon.x,moon.y,moon.z,0.f};
     }
 };
@@ -63,6 +63,10 @@ inline Light at(double seconds) {
     const double t=glm::clamp((u-kDay)/kNight,0.,1.);
     const double angle=rate*u-edge+(2.*pi-rate*kCycle)*t*t*(3.-2.*t);
     l.angle=float(angle);
+    // Keep the solar and lunar ephemerides on the short day. Accumulate
+    // a tenth turn of the stars per day, including across day boundaries.
+    const double day=std::fmod(std::floor(seconds/kCycle),10.);
+    l.starAngle=float((angle+2.*pi*day)*.1);
     const auto body=[](double a) { return kNoon*float(std::cos(a))+kWest*float(std::sin(a)); };
     l.sun=body(angle);
     // Keep an illuminated moon in each short night, with a slight drift

@@ -10,7 +10,15 @@ namespace fx {
 
 // Prioritize a fresh impact even if adjacent fires have filled the pool.
 void Particles::roomFor(std::size_t count) {
-    if (p_.size()+count>kMax) p_.erase(p_.begin(),p_.begin()+(p_.size()+count-kMax));
+    if (p_.size()+count<=kMax) return;
+    auto remove=p_.size()+count-kMax;
+    // Keep settled mass when fresh shards and fire compete for space.
+    // The two broad clouds together use fewer than 5% of the pool.
+    std::erase_if(p_,[&](const Particle& p) {
+        if (!remove || rubble::broad(p)) return false;
+        --remove;
+        return true;
+    });
 }
 
 void Particles::spawn(const Source& s, Kind k) {
@@ -145,12 +153,13 @@ static float flightTime(double height,float lift) {
     return (lift+std::sqrt(lift*lift+19.6f*float(std::max(0.,height))))/9.8f;
 }
 
-void Particles::wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float height,double ground) {
+void Particles::wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float height,double ground,float tonnesPerArea) {
     const glm::vec3 side(normal.z,0,-normal.x);
     const float yaw=std::atan2(side.z,side.x);
     const int count=std::clamp(int(std::ceil(width/2.1f)),1,10);
     const float step=width/count;
-    roomFor(4*count);
+    const bool powder=centre.y>ground+3.1 && (tonnesPerArea==0.f || tonnesPerArea>.05f);
+    roomFor((powder ? 6 : 4)*count);
     for (int i=0;i<count;++i) {
         const float span=std::min({1.34f*step,1.08f*height,3.8f});
         const float x=(i+.5f)*step-.5f*width;
@@ -158,10 +167,19 @@ void Particles::wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float 
         const auto start=centre+glm::dvec3(side*x+normal*.29f+glm::vec3(0,y,0));
         const auto push=normal*rng_.uniform(1.7f,4.6f)+side*rng_.uniform(-1.3f,1.3f)
                        +glm::vec3(0,rng_.uniform(-1.2f,2.4f),0);
+        // Fine material vents from the actual break, while larger pieces
+        // continue on to the independent landing event. Crosswind takes the
+        // airborne fraction away within a few seconds.
+        if (powder) for (float sign:{-1.f,1.f}) {
+            const auto plume=start+glm::dvec3(side*(.21f*step*sign));
+            const auto vel=.63f*push+side*sign*rng_.uniform(.38f,1.8f);
+            p_.push_back({plume,vel,0.f,rng_.uniform(1.82f,2.95f),rng_.uniform(.83f,1.54f),
+                          rng_.uniform(3.2f,5.6f),rng_.uniform(.84f,1.23f),Kind::Powder,rng_.uniform(0.f,6.28f)});
+        }
         const float size=span*rng_.uniform(.74f,1.f);
         const double base=ground+.06*size;
         p_.push_back({start,push,0.f,flightTime(start.y-base,push.y)+.93f,size,0.f,
-                      rng_.uniform(.43f,1.f),Kind::Slab,yaw,base});
+                      rng_.uniform(.43f,1.f),Kind::Slab,yaw,base,step*height*tonnesPerArea});
         for (int j=0;j<3;++j) {
             const auto part=push+side*rng_.uniform(-2.f,2.f)+normal*rng_.uniform(.35f,2.9f)
                            +glm::vec3(0,rng_.uniform(-2.2f,1.8f),0);
@@ -173,9 +191,24 @@ void Particles::wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float 
 
 // A fast sideways surge loses momentum before the fine dust settles.
 // Keep the cloud close to the impact height, even in a strong crosswind.
-void Particles::dust(glm::dvec3 at,glm::vec3 outward,float strength) {
+void Particles::deckDust(glm::dvec3 at,float tonnes,float radius) {
+    if (tonnes<=0.f) return;
+    // A ring of landing points keeps the source aligned to the footprint,
+    // even when a busy scene has already culled the individual flying chips.
+    constexpr int sites=10;
+    const float strength=std::clamp(.65f+.19f*std::sqrt(tonnes),.8f,2.1f);
+    for (int i=0;i<sites;++i) {
+        const float a=i*.62831853f;
+        const glm::vec3 out(std::cos(a),0,std::sin(a));
+        dust(at+glm::dvec3(out*radius),out,strength,tonnes/sites);
+    }
+}
+
+void Particles::dust(glm::dvec3 at,glm::vec3 outward,float strength,float tonnes,bool timber) {
     strength=std::clamp(strength,.38f,2.1f);
     const int count=2+int(2.6f*strength);
+    // Soil excavated by a bomb has no associated structural event.
+    if (tonnes<0) tonnes=2.f*strength*strength;
     roomFor(count);
     for (int i=0;i<count;++i) {
         const float angle=rng_.uniform(0.f,6.283185f);
@@ -183,8 +216,13 @@ void Particles::dust(glm::dvec3 at,glm::vec3 outward,float strength) {
         const auto start=at+glm::dvec3(spread*rng_.uniform(.05f,.64f)+glm::vec3(0,.27f,0));
         auto vel=spread*rng_.uniform(1.3f,4.6f)+outward*rng_.uniform(1.6f,4.2f);
         vel.y=rng_.uniform(.38f,1.98f)*strength;
-        p_.push_back({start,vel,0.f,rng_.uniform(4.6f,7.3f),rng_.uniform(1.18f,2.1f)*strength,
-                      rng_.uniform(1.1f,2.4f)*strength,rng_.uniform(.68f,1.16f),Kind::Dust,angle,at.y});
+        if (timber) {
+            p_.push_back({start,vel*.71f,0.f,rng_.uniform(2.2f,3.8f),rng_.uniform(.52f,1.18f)*strength,
+                          rng_.uniform(.83f,1.34f)*strength,rng_.uniform(.44f,.72f),Kind::Sawdust,angle,at.y,tonnes/count});
+        } else {
+            p_.push_back({start,vel,0.f,rng_.uniform(4.6f,7.3f),rng_.uniform(1.18f,2.1f)*strength,
+                          rng_.uniform(1.1f,2.4f)*strength,rng_.uniform(.68f,1.16f),Kind::Dust,angle,at.y,tonnes/count});
+        }
     }
 }
 
@@ -253,11 +291,20 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
             for (; owed >= 1.0f; owed -= 1.0f) spawn(sources[i], k);
         }
     const glm::vec3 w(wind.x, 0.0f, wind.y);
-    struct Landing { glm::dvec3 at; float strength; };
+    struct Landing { glm::dvec3 at; float strength,tonnes; };
     std::vector<Landing> impacts;
     for (Particle& p : p_) {
         p.age += dt;
-        if (p.kind==Kind::Dust) {
+        if (p.kind==Kind::Powder) {
+            const auto breeze=.84f*w-glm::vec3(0,.63f,0);
+            const auto relative=p.vel-breeze;
+            const float decay=std::exp(-1.28f*dt);
+            p.pos+=glm::dvec3(breeze*dt+relative*((1.f-decay)/1.28f));
+            p.vel=breeze+relative*decay;
+            p.size+=p.grow*(std::exp(-1.65f*(p.age-dt))-std::exp(-1.65f*p.age));
+            continue;
+        }
+        if (p.kind==Kind::Dust || p.kind==Kind::Sawdust) {
             if (rubble::broad(p)) {
                 rubble::roll(p,w,dt);
                 continue;
@@ -286,8 +333,10 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
             p.pos += glm::dvec3(p.vel * dt);
             if (p.surface!=0. && p.pos.y<p.surface) {
                 p.pos.y=p.surface;
-                if (p.kind==Kind::Slab && p.vel.y< -4.f && p.age<=p.life)
-                    impacts.push_back({p.pos,.38f+p.size*.34f});
+                if (p.kind==Kind::Slab && p.vel.y< -4.f && p.age<=p.life) {
+                    impacts.push_back({p.pos,.38f+p.size*.34f,p.tonnes});
+                    p.tonnes=0.f; // Never charge a second bounce.
+                }
                 p.vel*=p.kind==Kind::Slab ? glm::vec3(.26f,-.055f,.26f) : glm::vec3(.62f,-.21f,.62f);
                 if (p.vel.y<.28f) p.vel=glm::vec3(0.f);
             }
@@ -307,7 +356,7 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
     }
     std::erase_if(p_, [](const Particle& p) { return p.age >= p.life; });
     // The effect can evict old particles, so emit only after iteration.
-    for (const auto& impact:impacts) dust(impact.at,{},impact.strength);
+    for (const auto& impact:impacts) dust(impact.at,{},impact.strength,impact.tonnes);
 }
 
 }                 

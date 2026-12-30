@@ -26,7 +26,7 @@ void main() {
     // Buoyant tongues stretch up from the sill. Keep their noise moving
     // inside the plume instead of spinning the entire billboard.
     if (vInfo.x==1.) c=vec2(vUv.x*.95,vUv.y*1.72);
-    if (vInfo.x==5. || vInfo.x==12.) c=vUv; // Keep billow lighting aligned with the sun.
+    if (vInfo.x==5. || vInfo.x>=12.) c=vUv; // Keep billow lighting aligned with the sun.
     vWorldPos = a.xyz + (uRight * c.x + uUp * c.y) * (0.5 * a.w);
     if (vInfo.x==8.) {
         vec2 streak=mat2(cos(t),sin(t),-sin(t),cos(t))*vec2(.13*vUv.x,1.35*vUv.y);
@@ -46,7 +46,7 @@ void main() {
         vSlabU=cos(spin)*span+sin(spin)*rise;
         vSlabV=cos(spin)*rise-sin(spin)*span;
         vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y);
-    } else if (vInfo.x==12.) {
+    } else if (vInfo.x>=12.) {
         if (vInfo.z>1.5) {
             // A broad surge is a flattened billow. Keep it level through
             // aircraft rolls, with its round footprint visible from above.
@@ -54,13 +54,14 @@ void main() {
             float tilt=dot(up,up);
             up=tilt>.0001 ? up*inversesqrt(tilt) : vec2(0,1);
             vec2 across=vec2(up.y,-up.x);
-            float ceiling=mix(6.6,2.1,smoothstep(.42,1.,vInfo.y));
+            float ceiling=mix(clamp(.46*vRadius,4.5,17.4),2.1,smoothstep(.42,1.,vInfo.y));
             float ratio=min(.62,ceiling/vRadius);
             float height=sqrt(max(0.,1.-tilt*(1.-ratio*ratio)));
             vec2 xy=across*vUv.x+up*vUv.y*height;
             vWorldPos=a.xyz+vRadius*(uRight*xy.x+uUp*xy.y);
         } else {
-            vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y*mix(.68,1.,abs(uUp.y-1.)));
+            float flatten=vInfo.x==13. ? .94 : .68;
+            vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y*mix(flatten,1.,abs(uUp.y-1.)));
         }
     } else if (vInfo.x==3. || (vInfo.x>=7. && vInfo.x!=8.)) {
         // The pane starts upright in world space. Individual shards

@@ -209,11 +209,11 @@ set(TOWN_TEST_FILES tests/test_replay.cpp tests/test_replay_damage.cpp tests/tes
     tests/test_air_brakes.cpp tests/test_dugout.cpp tests/test_dugout_cut.cpp tests/test_dugout_mesh.cpp tests/test_battle_crew.cpp tests/test_flight_warning.cpp
     tests/test_widebody.cpp tests/test_cargo_ports.cpp tests/test_cabins.cpp tests/test_vehicle_surfaces.cpp
     tests/test_saetta_corner.cpp tests/test_crosstown.cpp tests/test_rural_paving.cpp tests/test_dirt_surface.cpp tests/test_bike_bumps.cpp tests/test_bike_weave.cpp
-    tests/test_craters.cpp tests/test_fire_panels.cpp tests/test_blast_facade.cpp tests/test_ruin_stages.cpp
+    tests/test_craters.cpp tests/test_demolition_mass.cpp tests/test_fire_panels.cpp tests/test_blast_facade.cpp tests/test_ruin_stages.cpp
     tests/test_save_game.cpp tests/test_ground_floor.cpp tests/test_continental.cpp tests/test_airport_carts.cpp tests/test_tree_strike.cpp tests/test_road_cover.cpp tests/test_swimming.cpp tests/test_parachute.cpp tests/test_air_water_pose.cpp
     tests/test_bikes.cpp tests/test_bike_launch.cpp tests/test_bike_models.cpp tests/test_bike_stability.cpp tests/test_showrooms.cpp tests/test_distant_audio.cpp tests/test_smoke.cpp tests/test_plumes.cpp
     tests/test_turbine.cpp tests/test_battle_contact.cpp tests/test_battle.cpp tests/test_battle_damage.cpp tests/test_hardware.cpp tests/test_uniforms.cpp tests/test_camera.cpp tests/test_shader_src.cpp
-    tests/test_shadow.cpp tests/test_sh.cpp tests/test_rng.cpp
+    tests/test_shadow.cpp tests/test_daylight.cpp tests/test_sh.cpp tests/test_rng.cpp
     tests/test_grid.cpp tests/test_regions.cpp tests/test_harbour.cpp tests/test_boats.cpp tests/test_world.cpp tests/test_stream_policy.cpp tests/test_far.cpp tests/test_wild.cpp tests/test_towns.cpp tests/test_railway.cpp tests/test_trains.cpp tests/test_cull.cpp
     tests/test_mesh.cpp tests/test_ground_surface.cpp tests/test_gen.cpp tests/test_cell.cpp tests/test_cell_detail.cpp tests/test_crops.cpp
     tests/test_terrain.cpp tests/test_terrain_mesh.cpp tests/test_watershed.cpp

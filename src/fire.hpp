@@ -26,12 +26,12 @@ struct Building {
     struct Level { gen::Footprint bounds; float base, top; };
     std::vector<Level> levels;
     void fragments(fx::Particles&,const Breach&) const;
-    void collapseDust(fx::Particles&) const;
+    void collapseDust(fx::Particles&,Stage before=Stage::Ignition) const;
     void indoorSources(std::vector<fx::Source>& out, glm::dvec3 focus, double now) const;
     std::size_t slot=0;
     double start=0.;
     float extent=0, nextFloor=0;
-    bool catches=false, falls=false;
+    bool catches=false, falls=false, timber=false;
     // A falling roof and the remaining walls use the same local clock across streaming.
     double collapse=-1.;
     bool burst=false; // one-shot debris event, intentionally absent from checkpoints
@@ -117,10 +117,17 @@ private:
     double now_=0.;
     std::unordered_map<std::uint64_t,Grove> groves_;
     std::unordered_map<std::uint64_t,Cell> changes_;
-    struct Falling { grid::CellCoord cell; std::uint64_t seed; std::size_t index; double lands; };
+    struct Falling {
+        grid::CellCoord cell;
+        std::uint64_t seed;
+        std::size_t index;
+        double lands;
+        glm::dvec3 impact{},centre{};
+        float wall=0,deck=0,radius=0;
+    };
     std::vector<Falling> falling_;
-    void drop(grid::CellCoord cell,Structure& s,std::size_t index,double when);
-    void land();
+    void drop(const Building& b,Structure& s,std::size_t index,double when);
+    void land(glm::dvec3 focus,fx::Particles* particles);
     std::vector<Building> buildings_;
     std::vector<glm::dvec3> bottleBlasts_;
     std::vector<Ember> embers_;

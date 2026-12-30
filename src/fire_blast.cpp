@@ -1,5 +1,6 @@
 #include "fire.hpp"
 #include "fire_panels.hpp"
+#include "demolition_mass.hpp"
 #include "detonation.hpp"
 #include "gen/colliders.hpp"
 
@@ -74,7 +75,11 @@ void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool
         b.collapse=now_;
         b.bottleDelay=0.;
         v.stage=s && s->stage==Stage::Shell ? Stage::Shell : Stage::Collapsed;
-        b.burst=true;
+        // Several impulses can land before the next simulation tick.
+        // Transfer an outstanding roof collapse to the replacement burn.
+        b.burst=!s || !s->ruined() || std::any_of(buildings_.begin(),buildings_.end(),[&](const auto& a) {
+            return a.cell==c && a.view.seed==p.seed && a.burst && a.view.ruined();
+        });
         std::erase_if(buildings_,[&](const auto& a){return a.cell==c && a.view.seed==p.seed;});
     } else {
         if (exterior) {
@@ -195,21 +200,35 @@ void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,fl
 
 // The deck and wall open immediately. Only their share of the street pile
 // waits for the fall, even if the particle pool fills or the cell streams out.
-void Scene::drop(grid::CellCoord cell,Structure& s,std::size_t index,double when) {
+void Scene::drop(const Building& b,Structure& s,std::size_t index,double when) {
     if (s.industrial || s.floors<2 || s.breaches[index].glassOnly) return;
     auto& cut=s.breaches[index];
     const double lands=when+std::sqrt(std::max(0.f,cut.hit.y)*2./9.81);
-    if (lands<=now_) return;
-    cut.airborne=true;
-    falling_.push_back({cell,s.seed,index,lands});
+    cut.airborne=lands>now_;
+    Falling event{b.cell,s.seed,index,lands};
+    for (const auto& f:b.levels) if (f.base==cut.bottom && f.top==cut.top) {
+        const auto centre=f.bounds.centre(),size=f.bounds.size();
+        event.impact=b.world({cut.hit.x,0.f,cut.hit.z});
+        event.centre=b.world({centre.x,0.f,centre.y});
+        event.wall=debris::newWall(f,s.breaches,index);
+        event.deck=debris::deck(f,s.breaches,index);
+        event.radius=std::clamp(.39f*std::min(size.x,size.y),2.6f,16.f);
+        break;
+    }
+    falling_.push_back(event);
 }
 
-void Scene::land() {
+void Scene::land(glm::dvec3 focus,fx::Particles* particles) {
     std::erase_if(falling_,[&](const auto& event) {
         if (event.lands>now_) return false;
         auto& cell=edit(event.cell);
         for (auto& s:cell.buildings) if (s.seed==event.seed && event.index<s.breaches.size()) {
             s.breaches[event.index].airborne=false;
+            if (particles && glm::distance(event.impact,focus)<900.) {
+                if (event.wall>.01f)
+                    particles->dust(event.impact,{},.52f+.28f*std::sqrt(event.wall),event.wall);
+                if (event.deck>.01f) particles->deckDust(event.centre,event.deck,event.radius);
+            }
             ++revision_;
             break;
         }
