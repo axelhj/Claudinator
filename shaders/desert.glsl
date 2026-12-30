@@ -14,6 +14,8 @@ float windNoise(ivec2 fifths,vec2 local,ivec2 num,ivec2 den,float span) {
     return mix(mix(a,b,u.y),.5,smoothstep(.25,1.,span));
 }
 
+#include "sandstone.glsl"
+
 // Match the CPU dune axis. Break the fine transverse ridges into shorter
 // runs, fading them before their spacing drops below the pixel footprint.
 TerrainSurface desertSurface(vec3 pos,vec3 normal,vec2 world,float span,float paved,float moist) {
@@ -29,7 +31,6 @@ TerrainSurface desertSurface(vec3 pos,vec3 normal,vec2 world,float span,float pa
     vec2 uv=pos.xz/kMaterialTile;
     vec4 sand=texture(uAlbedo,vec3(uv,float(kSandLayer)));
     vec4 grain=texture(uDetail,vec3(uv,float(kSandLayer)));
-    vec4 stone=texture(uAlbedo,vec3(uv,float(kRockLayer)));
     float dry=clamp(.15+.45*broad+.33*streak+.1*fleck,0.,1.);
     vec3 dust=mix(vec3(.34,.146,.056),vec3(.79,.481,.204),dry);
     float heat=smoothstep(.15,.83,terrainNoise(world/1090.,span/1090.));
@@ -41,10 +42,6 @@ TerrainSurface desertSurface(vec3 pos,vec3 normal,vec2 world,float span,float pa
     dust*=mix(vec3(1.),vec3(.68,.56,.47),lee)*(.82+.34*sweep);
     float rock=smoothstep(.077,.25,1.-normal.y+.055*(streak-.5)+.043*(fleck-.5));
     rock=max(rock,.81*smoothstep(220.,730.,pos.y+120.*(broad-.5)));
-    float bed=pos.y/3.6+.47*broad+.19*streak+.018*q.y;
-    float stripe=sin(6.283*bed)*(1.-smoothstep(.085,.42,fwidth(bed)));
-    vec3 sandstone=mix(vec3(.205,.092,.044),vec3(.415,.251,.139),broad+.10*stripe);
-    sandstone*=.66+1.6*luma(stone.rgb)+.15*windPatch;
     float salt=smoothstep(.28,.83,.49*broad+.29*streak+.22*sweep);
     float veins=1.-smoothstep(.025,.18+.07*span,abs(streak+.24*windPatch-.61));
     dust*=mix(vec3(1.,.92,.78),vec3(1.05,1.08,1.1),salt);
@@ -60,17 +57,22 @@ TerrainSurface desertSurface(vec3 pos,vec3 normal,vec2 world,float span,float pa
     vec3 sandflat=dust*mix(1.,.52,wet);
     vec3 green=mix(vec3(.079,.129,.036),vec3(.281,.31,.086),streak);
     float fringe=smoothstep(.16,.83,moist+.44*(windPatch-.5)+.52*(streak-.5)+.49*(broad-.5));
+    // Moisture is zero away from oases. Noise roughens the banks but
+    // cannot plant grass in high, arid cuts and road embankments.
+    fringe*=smoothstep(.01,.26,moist)*smoothstep(.57,.92,normal.y);
     float waterline=smoothstep(.69,.98,moist);
     float silt=waterline*smoothstep(.26,.64,.65*windPatch+.35*streak);
     green=mix(green,vec3(.113,.079,.031),silt*.82);
     green*=.68+.55*fleck+.18*(sweep-.5);
     TerrainSurface t;
-    t.albedo=mix(mix(sandflat,sandstone,rock),green,fringe);
+    t.albedo=sandflat;
     t.roughness=mix(.89,.46,wet);
     t.occlusion=grain.b;
     vec3 rippleN=vec3(axis.x,0.,axis.y)*(.26*(sin(phase)+.58*cos(2.*phase))*ripples);
     mat3 frame=cotangentFrame(normal,pos,pos.xz);
     t.n=normalize(mix(normal,frame*tangentNormal(grain),.60)+rippleN);
+    if (rock>.001) sandstone(t,pos,normal,rock,broad,streak,span);
+    t.albedo=mix(t.albedo,green,fringe);
     float city=smoothstep(.09,.68,abs(paved));
     if (city>0.) {
         TerrainSurface slab=pavedSlab(world,uv,frame);
