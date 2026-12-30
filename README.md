@@ -194,12 +194,11 @@ Look for small, single-seat prop planes on open stretches of beach. Press
 **F** to board one. They face along a clear run of sand for takeoff.
 
 Fixed-wing aircraft coast on the runway at idle. Hold **S** to reduce
-power, brake the wheels and eventually reverse. **Space** adds air drag.
+power, brake the wheels and eventually reverse. **Space** adds air drag. In steady flight, release the controls and press **H** for autopilot. It holds heading, altitude above sea level and airspeed.
 Propeller planes have no warning beeps. In jets and helicopters, pilot alerts
 play through the headset and briefly lower other sounds during each pulse. A single repeating beep signals excessive descent.
 A two-tone call warns of a wing stall or loss of rotor lift.
-A rapid high beep takes priority
-when the projected flight path meets terrain or water.
+A rapid high beep takes priority when the projected flight path meets terrain or water.
 
 In either helicopter use **W/S** for collective, **Up/Down** for pitch and **Left/Right** for roll.
 **A/D** turns the nose slowly up to 4 km/h and reaches maximum rate at 20 km/h of horizontal speed.

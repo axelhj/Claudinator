@@ -179,6 +179,14 @@ struct MapScript {
     }
 
     bool verify(const Game& game, const Options& opt) const {
+        if (opt.act=="fly-hold") {
+            const auto* aircraft=game.play.plane();
+            if (!aircraft || aircraft->heli() || !aircraft->flightHold()) return false;
+            const auto v=aircraft->velocity();
+            std::printf("Autopilot at %.1f km/h, vertical speed %.3f m/s, bank %.3f\n",
+                        3.6*glm::length(v),v.y,aircraft->body(1.f)[0].y);
+            return std::abs(v.y)<.12f;
+        }
         if (opt.view=="ocean-crossing") {
             const unsigned origin=opt.region.value_or(0u);
             const auto target=town::locate(town::planet(opt.seed)[origin],{town::kChartSpan*.5+14.,35.});

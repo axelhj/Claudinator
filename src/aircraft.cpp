@@ -1,4 +1,5 @@
 #include "aircraft.hpp"
+#include "flight_hold.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -14,11 +15,11 @@ namespace phys {
 
 namespace {
 
-constexpr float kG = 9.81f;
-constexpr float kAlpha0 = 0.04f, kStall = 0.3f;                                                 
-constexpr float kLiftAt = 0.16f;                                                                        
+constexpr float kG = wing::gravity;
+constexpr float kAlpha0 = wing::alpha0, kStall = 0.3f;                                                 
+constexpr float kLiftAt = wing::liftAt;                                                                        
 constexpr float kRest = 0.35f;                                             
-constexpr float kGearDrag = .15f;
+constexpr float kGearDrag = wing::gearDrag;
 constexpr float kGearTime = 2.0f;                          
 constexpr float kNoseShare = 0.12f;                                    
 
@@ -133,13 +134,14 @@ void Aircraft::toggleGear() {
     if (wheels_ == 0 && !crashed_ && gen::jet(craft_)) gearDown_ = !gearDown_;
 }
 
-bool Aircraft::toggleHover() {
-    if (hold_.active || !heli() || crashed_ || onGround() || throttle_ < .95f || body(1.f)[1].y <= .2f) {
-        hold_.active = false;
+bool Aircraft::toggleFlightHold() {
+    if (hold_.active || crashed_ || onGround() || body(1.f)[1].y<=.2f) {
+        hold_.active=false;
         return false;
     }
-    const auto v = velocity(), f = forward();
-    hold_ = {true, {v.x,0.f,v.z}, cur_.pos.y, std::atan2(f.x,f.z)};
+    const auto v=velocity(),f=forward();
+    if (heli() ? throttle_<.95f : glm::dot(v,f)<spec_.vTakeoff*.93f) return false;
+    hold_={true,heli() ? glm::vec3(v.x,0.f,v.z) : v,cur_.pos.y,std::atan2(f.x,f.z)};
     return true;
 }
 
@@ -154,6 +156,8 @@ void Aircraft::fly(const FlightInput& in, float dt) {
         prop_ = std::fmod(prop_ + 30.0f * throttle_ * dt, 6.2831853f);
         return;
     }
+    if (!in_.piloted || onGround() || in_.brake || std::abs(in_.throttle)+std::abs(in_.rudder)+
+        std::abs(in_.pitch)+std::abs(in_.roll)>.01f) hold_.active=false;
     throttle_ = crashed_ ? 0.0f : std::clamp(throttle_ + in.throttle * 0.5f * dt, 0.0f, 1.0f);
     const bool backing = !crashed_ && throttle_ < .005f && wheels_ >= 2 && in_.throttle < -.1f &&
                          glm::dot(velocity(),forward()) < .12f && glm::length(velocity()) < 11.0f && !in_.brake;
@@ -295,13 +299,22 @@ void Aircraft::aero() {
     const float m = spec_.mass;
     const glm::quat q = cur_.rot;
     const glm::vec3 fwd = q * glm::vec3(0, 0, 1), up = q * glm::vec3(0, 1, 0), left = q * glm::vec3(1, 0, 0);
+    const auto v=velocity();
+    const float speed=glm::length(v);
+    if (onGround() || speed<spec_.vTakeoff*.78f) hold_.active=false;
+    float rollInput=in_.roll,pitchInput=in_.pitch;
+    if (hold_.active) {
+        const auto controls=wing::trim(craft_,spec_,v,fwd,std::atan2(left.y,up.y),hold_.heading,
+            float(hold_.height-cur_.pos.y),std::min(glm::length(hold_.velocity),spec_.vMax),gear_,throttle_,World::kStep);
+        rollInput=controls.roll;
+        pitchInput=controls.pitch;
+        throttle_=controls.throttle;
+    }
     const float thrust = throttle_ - (wheels_ >= 2 ? reverse_ : 0.0f);
     // Keep the clean-air drag calibration below. Only forward engine
     // thrust compensates for the light plane's permanently exposed wheels.
-    const float power = gen::propPlane(craft_) && thrust > 0 ? 1.f+kGearDrag : 1.f;
+    const float power = thrust>0.f ? wing::powerFactor(craft_) : 1.f;
     glm::vec3 f = fwd * (spec_.accel * m * thrust * power);
-    const glm::vec3 v = velocity();
-    const float speed = glm::length(v);
     if (speed > 1.0f) {
         const glm::vec3 vh = v / speed, vl = glm::conjugate(q) * v;
         const float alpha = std::atan2(-vl.y, vl.z), beta = std::atan2(vl.x, vl.z);
@@ -316,17 +329,17 @@ void Aircraft::aero() {
         const float cd = spec_.accel * m / (spec_.vMax * spec_.vMax);
         const float extra = 4.0f * std::min(a, 0.6f) * std::min(a, 0.6f) + kGearDrag * gear_ + (in_.brake && wheels_ == 0 ? 1.5f : 0.0f);
         const float idle = (1.0f - throttle_) * (1.0f - throttle_);
-        f -= vh * (cd * speed * speed * (1.0f + extra + 1.55f * idle) + .073f * idle * m * speed);
+        f -= vh * (cd * speed * speed * (1.0f + extra + wing::idleDrag * idle) + wing::idleBrake * idle * m * speed);
         f -= left * std::clamp(kLift * 0.3f * vl.x * speed, -most, most);             
 
         const float eff = std::min(speed * speed / (spec_.vTakeoff * spec_.vTakeoff), 1.0f);
         const float rate = maxG(craft_) * kG / speed;
         const float fast = glm::smoothstep(spec_.vTakeoff * 1.7f, spec_.vMax, speed);
         rudder_ += (in_.rudder - rudder_) * (1.0f - std::exp(-2.2f * World::kStep));
-        const float wantSlip = rudder_ * glm::mix(.34f, .15f, fast) * (1.0f - .28f * std::abs(in_.pitch));
+        const float wantSlip = rudder_ * glm::mix(.34f, .15f, fast) * (1.0f - .28f * std::abs(pitchInput));
         const float yaw = std::clamp(2.3f * (beta - wantSlip), -1.03f * rate, 1.03f * rate);
-        glm::vec3 target(std::clamp(-in_.pitch * spec_.pitchRate, -1.3f * rate, 1.3f * rate),
-                         yaw, in_.roll * spec_.rollRate);
+        glm::vec3 target(std::clamp(-pitchInput * spec_.pitchRate, -1.3f * rate, 1.3f * rate),
+                         yaw, rollInput * spec_.rollRate);
         if (alpha > kStall * 0.85f) target.x += (alpha - kStall * 0.85f) * 4.0f;                                  
         if (alpha < -0.2f) target.x -= (-0.2f - alpha) * 4.0f;
         target *= eff;                                  

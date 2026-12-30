@@ -40,7 +40,7 @@ public:
     void setInput(const phys::FlightInput& in) { input_ = in; }
     const phys::Aircraft* runningJet(glm::dvec3 near, double reach) const;
     void toggleGear();
-    bool toggleHover() { return flown() && flown()->toggleHover(); }
+    bool toggleFlightHold() { return flown() && flown()->toggleFlightHold(); }
     void fly(float dt);                                
     void afterStep(const fire::Scene* trees=nullptr);
     struct WheelHit {

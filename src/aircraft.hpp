@@ -60,7 +60,8 @@ public:
     void teleport(glm::dvec3 at);
     void resume(const Aircraft& old);
     void toggleGear();
-    bool toggleHover();
+    bool toggleFlightHold();
+    bool toggleHover() { return heli() && toggleFlightHold(); }
     bool flightHold() const { return hold_.active && !crashed_; }
 
     glm::mat4 body(float alpha) const;                                 

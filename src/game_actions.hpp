@@ -79,6 +79,8 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
 // Catch the moving subject during a specific part of its descent. The
 // next world cell may still be streaming after the pilot leaves a jet.
 inline bool captureAction(const Options& opt,const Play& play,bool settled) {
+    if (opt.act=="fly-hold" && play.plane() && !play.plane()->heli())
+        return play.plane()->flightHold() && std::abs(play.plane()->velocity().y)<.12f;
     if (opt.act=="fly-hover" && play.plane() && play.plane()->heli())
         return play.plane()->flightHold() && glm::length(play.plane()->velocity())<.2f;
     if (opt.act=="parachute") return play.descent().elapsed>4.5f;
@@ -94,6 +96,16 @@ inline bool trainHere(const Play& play) {
                                           glm::vec2(play.focus().x, play.focus().z)) < 150.0f)
             return true;
     return false;
+}
+
+inline const char* holdMessage(Play& play) {
+    const auto* aircraft=play.plane();
+    const bool wasOn=aircraft->flightHold();
+    const bool enabled=play.toggleFlightHold();
+    if (aircraft->heli()) return enabled ? "Helicopter   Flight hold" : "Helicopter   Manual";
+    if (enabled) return "Autopilot   Heading, altitude and speed";
+    if (wasOn) return "Manual flight";
+    return aircraft->onGround() ? "Autopilot   Airborne only" : "Autopilot   Level out and gain speed";
 }
 
 inline float advanceCapture(Game& game,const Options& opt,bool playing,bool ready,MapScript& mapScript,

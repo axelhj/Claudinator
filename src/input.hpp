@@ -139,7 +139,7 @@ inline void setFlightControls(Play& play, const Options& opt) {
             // Fly the scripted capture with the same controls as the pilot.
             const bool hover=opt.act=="fly-hover";
             if (hover && (a->altitude()>35.f || a->flightHold())) {
-                if (!a->flightHold()) play.toggleHover();
+                if (!a->flightHold()) play.toggleFlightHold();
                 flight.throttle=0.f;
             }
             flight.pitch = std::clamp(-2.f * (a->forward().y + (!hover && a->altitude()>40.f ? .35f : 0.f)), -1.f, 1.f);
@@ -151,6 +151,10 @@ inline void setFlightControls(Play& play, const Options& opt) {
                 flight.pitch=std::clamp(2.f*(climb-a->forward().y),-.7f,.7f);
             }
             flight.roll = std::clamp(-3.f * a->body(1.f)[0].y, -1.f, 1.f);
+            if (opt.act=="fly-hold" && (a->flightHold() || a->altitude()>180.f)) {
+                if (!a->flightHold()) play.toggleFlightHold();
+                flight={};
+            }
         }
     }
     play.setFlight(flight);

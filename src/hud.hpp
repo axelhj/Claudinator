@@ -112,9 +112,11 @@ inline void flight(float kmh, float height, float throttle, float gear, bool hol
                   gear < 0.0f ? "collective" : throttle < 0.0f ? "reverse" : "throttle", std::abs(throttle) * 100.0f,
                   gear < 0.0f ? (hold ? "H   HOLD ON" : "H   HOLD OFF") :
                   gear > 0.99f ? "gear down" : gear < 0.01f ? "gear up" : "gear moving");
+    const bool autopilot=gear>=0.f && hold;
     const ImVec2 a(size.x - 190.0f, 24.0f);
-    dl->AddRectFilled(a, {size.x - 24.0f, a.y + 4.0f * ImGui::GetTextLineHeight() + 12.0f}, IM_COL32(15, 15, 20, 170));
+    dl->AddRectFilled(a, {size.x - 24.0f, a.y + (autopilot ? 5.f : 4.f) * ImGui::GetTextLineHeight() + 12.0f}, IM_COL32(15, 15, 20, 170));
     dl->AddText({a.x + 8.0f, a.y + 6.0f}, IM_COL32(255, 255, 255, 235), text);
+    if (autopilot) dl->AddText({a.x+8.f,a.y+6.f+4.f*ImGui::GetTextLineHeight()},IM_COL32(126,242,207,255),"H   AUTOPILOT");
 }
 
                                                                
