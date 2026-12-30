@@ -171,12 +171,23 @@ void surveyFields(const terrain::Island& land,Sketch& s,std::vector<Airfield>& f
     const auto biggest=std::max_element(s.settlements.begin(),s.settlements.end(),
              [](auto& a,auto& b){return a.population<b.population;});
     const bool city=biggest->population>=60000;
+    const bool remote=land.desert() || land.jungle();
+    // In outlying climates a strip serves a whole region. A market town
+    // occasionally hosts one, while a hamlet is an exceptional case.
+    // Use a separate draw so thinning never moves a retained runway.
+    const bool market=biggest->population>=3000;
     const auto count=std::min(4,1+int(n/7));
     for (int i=0;i<count;++i) {
         Rng r(rng::hash(s.id,0x410B,i));
         const auto& hub=i?s.settlements[i*n/count]:*biggest;
         const bool military=i==count-1 && i>0 && r.uniform()<.43f;
-        const bool large=!i && (city || r.uniform()<.2f);
+        if (remote) {
+            if (i>0 && !military) continue;
+            const float odds=military ? .135f : city ? (land.jungle()?.76f:.63f) :
+                             market ? (land.jungle()?.09f:.076f) : .009f;
+            if (!Rng(rng::hash(s.id,0xF13D,i)).chance(odds)) continue;
+        }
+        const bool large=!i && (city || ((!remote || market) && r.uniform()<.2f));
         const bool wide=large && (hub.population>440000 || r.uniform()<.45f);
         Airfield f;
         f.town=-1;
@@ -228,9 +239,16 @@ RegionFrame startingWindow(RegionFrame f) {
         constexpr int edge=int(kChartSpan/(span*2.))-3;
         const Key key{rng.range(-edge,edge),rng.range(-edge,edge)};
         if (land.shore(centre(key))<50000.) continue;
-        const auto s=survey(land,key,false);
-        if (std::any_of(s.settlements.begin(),s.settlements.end(),[](auto& t){return t.population>=60000;}))
-            return window(f,key);
+        auto s=survey(land,key,false);
+        if (std::none_of(s.settlements.begin(),s.settlements.end(),[](auto& t){return t.population>=60000;})) continue;
+        if (land.desert() || land.jungle()) {
+            // Pick an existing destination for intercontinental tickets.
+            // The chosen town and airport get no generation exceptions.
+            std::vector<Airfield> fields;
+            surveyFields(land,s,fields);
+            if (std::none_of(fields.begin(),fields.end(),[](auto& a){return !a.military;})) continue;
+        }
+        return window(f,key);
     }
     return window(f,{0,0});
 }

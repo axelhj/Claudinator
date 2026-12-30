@@ -85,12 +85,49 @@ TEST_CASE("regional planning distributes settlements and variable wilderness acr
         CAPTURE(wild);
         CAPTURE(far);
         REQUIRE(dry>110);
-        CHECK(far>65);
+        if (frame.desert() || frame.jungle()) CHECK(far>18);
+        else CHECK(far>65);
         CHECK(high-low>.35);
         if (frame.jungle() || frame.desert()) CHECK(double(wild)/dry>.57);
         else {
             CHECK(double(wild)/dry>.39);
             CHECK(double(wild)/dry<.61);
+        }
+    }
+}
+
+TEST_CASE("regional planning leaves long gaps between airports in jungles and deserts") {
+    for (auto seed:{42,50}) {
+        double baseline=0.;
+        for (auto id:{0u,town::kDesertRegion,town::kJungleRegion}) {
+            CAPTURE(seed);
+            CAPTURE(id);
+            const auto frame=town::planet(seed)[id];
+            const auto land=terrainBase(frame);
+            const auto start=startingWindow(frame);
+            auto first=survey(land,start.province,false);
+            std::vector<town::Airfield> gates;
+            surveyFields(land,first,gates);
+            REQUIRE(std::any_of(gates.begin(),gates.end(),[](auto& a){return !a.military;}));
+            int dry=0,civil=0,all=0,village=0;
+            for (int z=-39;z<=39;++z) for (int x=-39;x<=39;++x) {
+                const Key k{x,z};
+                dry+=land.shore(centre(k))>0.;
+                auto area=survey(land,k,false);
+                gates.clear();
+                surveyFields(land,area,gates);
+                all+=int(gates.size());
+                const bool small=std::none_of(area.settlements.begin(),area.settlements.end(),
+                    [](auto& t){return t.population>=3000;});
+                for (auto& f:gates) if (!f.military) ++civil,village+=small;
+            }
+            CAPTURE(civil);
+            CAPTURE(dry);
+            if (!id) { baseline=double(civil)/dry; continue; }
+            CHECK(double(civil)/dry>baseline*.075);
+            CHECK(double(civil)/dry<baseline*.13);
+            CHECK(double(all)/dry<baseline*.16);
+            CHECK(village<civil/20);
         }
     }
 }
