@@ -112,6 +112,7 @@ std::optional<InteriorPlan> groundPlan(const Placement& p,glm::dvec2 cellOrigin)
     facade.floors=1;
     facade.groundHeight=top;
     facade.bay=box.size().y/(barn ? model.barn.sideWindows : 1);
+    facade.wall=barn ? model.barn.wall : model.shed.wall;
     out.floors.push_back({box,barn ? .3f : 0.f,top,facade,0});
     return out;
 }
