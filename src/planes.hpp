@@ -32,6 +32,7 @@ public:
     std::optional<glm::vec3> lift(glm::vec3 feet) const;
     bool enter(glm::dvec3 feet);                                                 
     std::optional<glm::dvec3> leave();                                                         
+    void crossOcean(const Planes& old, glm::dvec3 shift);
     void abandon() { flown_ = -1, input_ = {}; }                                         
     bool flying() const { return flown_ >= 0; }
     phys::Aircraft* flown() { return flown_ >= 0 ? planes_[std::size_t(flown_)].craft.get() : nullptr; }

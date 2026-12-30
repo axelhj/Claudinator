@@ -35,7 +35,7 @@ TEST_CASE("minimap: smooth zoom returns to street scale at different frame rates
 
 TEST_CASE("world atlas keeps all airport centres on screen and selectable from every region") {
     for (unsigned seed=0;seed<80;++seed) {
-        const auto frames=town::catalogue(seed);
+        const auto frames=town::planet(seed);
         for (auto size:{glm::dvec2(1280,720),glm::dvec2(960,720),glm::dvec2(720,960),glm::dvec2(2560,1080)}) {
             const town::atlas::Projection map(frames,size);
             for (const auto& frame:frames) {
@@ -44,9 +44,9 @@ TEST_CASE("world atlas keeps all airport centres on screen and selectable from e
                 CHECK(p.x>map.radius);
                 CHECK(p.x<size.x-map.radius);
                 CHECK(p.y>map.radius);
-                CHECK(p.y+map.radius+map.font*2<size.y*.91);
+                CHECK(p.y+map.radius<size.y*.89);
                 CHECK(map.hit(p)==frame.id);
-                CHECK(map.hit(p+glm::dvec2(0.,map.radius+map.font))==frame.id);
+                CHECK(map.hit(p+glm::dvec2(0.,map.radius*.824))==frame.id);
             }
             CHECK_FALSE(map.hit({1.,1.}));
         }
@@ -55,7 +55,7 @@ TEST_CASE("world atlas keeps all airport centres on screen and selectable from e
 
 TEST_CASE("world atlas samples land and water independently of the active simulation") {
     using namespace town::atlas;
-    const auto frames=town::catalogue(42);
+    const auto frames=town::planet(42);
     const auto image=coastlines(frames);
     REQUIRE(image.size()==4*sheet*sheet);
     for (const auto& f:frames) {

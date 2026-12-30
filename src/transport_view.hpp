@@ -7,6 +7,22 @@
 namespace views {
 inline std::optional<View> transportView(View v,const town::Plan& plan) {
     const std::string_view name=v.name;
+    if (name=="desert-banks") {
+        for (const auto& road:plan.roads().roads) {
+            if (!road.highwayRoute() || road.pts.size()<10) continue;
+            for (std::size_t k=3;k+3<road.pts.size();++k) {
+                const auto p=(road.pts[k]+road.pts[k+1])*.5;
+                const auto delta=road.pts[k+1]-road.pts[k];
+                if (glm::length(delta)<24. || plan.island().shore(p)<500.) continue;
+                const auto dir=glm::normalize(delta);
+                const auto eye=p+glm::dvec2(-dir.y,dir.x)*(road.width*.5+14.)-dir*22.;
+                const auto target=p+dir*11.;
+                const double lift=std::max(0.,plan.island().ground(p)-plan.island().ground(eye));
+                return View{v.name,{eye.x,lift+8.,eye.y},{target.x,1.3,target.y},v.fov};
+            }
+        }
+        return v;
+    }
     if (name=="dunes" || name=="oasis" || name=="cactus") return desertView(v,plan);
     if (name=="desert-village" || name=="desert-door" || name=="desert-fort") return desertVillageView(v,plan);
     if (name=="local-station" || name=="local-crossing" || name=="local-interchange") return localRailView(v,plan);

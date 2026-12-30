@@ -100,6 +100,13 @@ inline views::View regionalView(const Game& game, const views::View& view, Game*
     const auto absolute=[&](glm::dvec2 p,double altitude) {
         return glm::vec3(p.x,altitude-game.world.island().ground(p),p.y);
     };
+    if (name=="ocean-crossing") return {view.name,absolute({town::kChartSpan*.5+14.,35.},180.),absolute({town::kChartSpan*.5+500.,35.},90.),view.fov};
+    if (name=="default" && game.world.island().planetary() && !game.world.plan().towns().empty()) {
+        auto focus=game.world.plan().startCentre();
+        if (const auto site=weapons::starter(game.world.plan())) focus=site->spawn;
+        const double h=game.world.island().ground(focus);
+        return {view.name,absolute(focus+glm::dvec2(-16.,19.),h+14.),absolute(focus,h+3.),view.fov};
+    }
     if (name=="crosstown") if (const auto p=town::crosstown::diamondCentre(game.world.plan().roads())) {
         const double h=game.world.island().ground(*p);
         return {view.name,absolute(*p+glm::dvec2(280.,310.),h+345.),absolute(*p,h),view.fov};
@@ -320,9 +327,8 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     renderer.setLandscape(game.world.plan());
     const People& people = game.people;
     renderer.initCharacters(people.rigs(), people.close(), {}, people.joints(), loading);
-    camera = Camera{};
-    camera.ground = &island;
-    camera.travelHalf = game.world.plan().bounds().half();
+    camera = Camera{}; camera.ground = &island;
+    camera.travelHalf = game.world.plan().bounds().half() + (island.planetary() ? 50000. : 0.);
     views::placeView(camera,regionalView(game,view,&game),island);
 }
 inline bool captureScene(const std::string& path, int w, int h, long frame, const World& world,

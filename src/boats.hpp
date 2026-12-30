@@ -18,6 +18,7 @@ public:
     bool enter(glm::dvec3 feet, float seconds);
     bool hijack(float seconds);
     std::optional<glm::dvec3> leave();
+    void crossOcean(const Boats& old, glm::dvec3 shift);
     void abandon() { driven_ = nullptr; }
     phys::Boat* driven() { return driven_; }
     const phys::Boat* driven() const { return driven_; }

@@ -59,6 +59,16 @@ Boat::Pose Boat::read() const {
 
 glm::vec3 Boat::velocity() const { return toGlm(world_.bodies().GetLinearVelocity(body_)); }
 
+void Boat::resume(const Boat& old) {
+    auto& dst=world_.bodies();
+    const auto& src=old.world_.bodies();
+    dst.SetRotation(body_,src.GetRotation(old.body_),JPH::EActivation::Activate);
+    dst.SetLinearAndAngularVelocity(body_,src.GetLinearVelocity(old.body_),src.GetAngularVelocity(old.body_));
+    previous_=current_=read();
+    sailAngle_=old.sailAngle_;
+    motorThrottle_=old.motorThrottle_;
+}
+
 void Boat::teleport(glm::dvec3 at) {
     const auto f = forward();
     world_.relocate(body_, at, std::atan2(f.x, f.z));

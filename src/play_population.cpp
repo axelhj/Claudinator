@@ -3,6 +3,27 @@
 
 #include "spawn_view.hpp"
 
+glm::dvec3 Play::travelPosition() const {
+    if (flying()) return plane()->precisePosition();
+    if (boating()) return boat()->precisePosition();
+    if (player_ && !driving() && !riding()) return player_->position();
+    return focus_;
+}
+
+void Play::crossOcean(const Play& old,glm::dvec3 shift) {
+    const auto pos=old.travelPosition()+shift;
+    player_=std::make_unique<phys::Player>(world_,pos);
+    player_->face(old.yaw());
+    if (old.flying()) planes_.crossOcean(old.planes_,shift);
+    else if (old.boating()) boats_.crossOcean(old.boats_,shift);
+    else player_->teleport(pos,old.player_->velocity());
+    health_=old.health_; outfit_=old.outfit_; time_=old.time_; waterTime_=old.waterTime_;
+    descent_=old.descent_; drive_=old.drive_; settledSteps_=old.settledSteps_;
+    follow_=old.follow_; followOrigin_=old.followOrigin_+shift;
+    focus_=glm::vec3(pos);
+    spawnAt_={pos.x,pos.z}; spawnPending_=false;
+}
+
 void Play::updateGraphs(glm::dvec2 at) {
     constexpr std::chrono::seconds now(0);
     const glm::ivec2 cell = town::layoutAt(at);

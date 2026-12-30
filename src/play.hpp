@@ -41,17 +41,17 @@
 namespace battle { class Field; }
 class Play {
 public:
-    static constexpr int kColliderRing = 1;                                         
-    static constexpr int kDropRing = 2;                                           
+    static constexpr int kColliderRing = 1, kDropRing = 2;
     static constexpr float kCarRange = CarCamera::kNearRange, kCarHeight = 0.5f;
     static constexpr float kKnockSpeed = 3.0f;                                         
-    static constexpr float kShotRange = 150.0f;      
-    static constexpr float kShotImpulse = 45.0f;                                            
+    static constexpr float kShotRange = 150.0f, kShotImpulse = 45.0f;
     Play(const town::Plan& plan, const People* people);
     ~Play();
     static glm::dvec2 onSidewalk(const town::Plan& plan, glm::dvec2 p, float& yaw);
     void teleport(glm::dvec2 at, Camera& camera);
     void spawn(glm::dvec2 xz, float yaw);
+    glm::dvec3 travelPosition() const;
+    void crossOcean(const Play& old, glm::dvec3 shift);
     bool spawnStarter();
     const std::vector<weapons::Table>& weaponTables() const { return supplies_.tables; }
     bool spawnAtStation(int station,bool airport=false);

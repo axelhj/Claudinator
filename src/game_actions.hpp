@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game_session.hpp"
+#include "map_script.hpp"
 #include "input.hpp"
 #include "street_benchmark.hpp"
 
@@ -89,4 +90,18 @@ inline bool trainHere(const Play& play) {
                                           glm::vec2(play.focus().x, play.focus().z)) < 150.0f)
             return true;
     return false;
+}
+
+inline float advanceCapture(Game& game,const Options& opt,bool playing,bool ready,MapScript& mapScript,
+                            float acted,float dt,float rode,long& settled) {
+    auto& play=game.play;
+    const bool seated = !opt.carAction() || play.driving() || play.boating();
+    acted = playing && seated && (play.settled() || play.flying()) ? acted + dt : 0.f;
+    mapScript.update(game, opt, acted);
+    settled = ready && (!playing || play.settled() || play.flying()) &&
+                      (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act=="fly-replay" ? 45.f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
+                      (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&
+                      (!opt.act.starts_with("fly") || play.flying())
+                  ? settled + 1 : 0;
+    return acted;
 }

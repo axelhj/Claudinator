@@ -73,7 +73,7 @@ struct MapScript {
                 std::printf("World chart ready from region %u in %.1f ms\n",frame.id+1,elapsedMs());
                 if (opt.act=="atlas") { step=Step::Done; return; }
                 io.AddKeyEvent(ImGuiKey_G,false);
-                const town::atlas::Projection map(town::catalogue(game.seed),{io.DisplaySize.x,io.DisplaySize.y});
+                const town::atlas::Projection map(town::planet(game.seed),{io.DisplaySize.x,io.DisplaySize.y});
                 const auto p=map.centre[destination];
                 io.AddMousePosEvent(float(p.x),float(p.y));
                 step=Step::Click;
@@ -175,6 +175,13 @@ struct MapScript {
     }
 
     bool verify(const Game& game, const Options& opt) const {
+        if (opt.view=="ocean-crossing") {
+            const unsigned origin=opt.region.value_or(0u);
+            const auto target=town::locate(town::planet(opt.seed)[origin],{town::kChartSpan*.5+14.,35.});
+            const auto id=game.world.plan().frame().id;
+            std::printf("Open ocean from chart %u to %u, expected %u\n",origin+1,id+1,target.region+1);
+            return id==target.region;
+        }
         if (opt.act=="atlas-travel") {
             const bool arrived=game.world.plan().frame().id==destination && game.play.atAirTicket();
             std::printf("World chart airport %u, at kiosk %s\n",destination+1,arrived ? "yes" : "no");

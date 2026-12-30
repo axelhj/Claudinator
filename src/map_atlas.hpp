@@ -38,19 +38,14 @@ class MapAtlas {
 
     void chart(const town::RegionFrame& frame,Point centre,double radius,ImU32 border,bool icon=false) const {
         auto* dl=ImGui::GetForegroundDrawList();
-        const auto half=icon ? Point(1) : frame.bounds.half()/frame.bounds.mapHalf();
-        const Point a=centre-radius*half,b=centre+radius*half;
-        const bool inset=icon && !frame.home() && !frame.desert();
-        if (icon) dl->AddCircleFilled(xy(centre),float(radius),IM_COL32(19,53,78,255),64);
-        else dl->AddRectFilled(xy(a),xy(b),IM_COL32(19,53,78,255));
+        const Point a=centre-radius,b=centre+radius;
+        dl->AddRectFilled(xy(a),xy(b),IM_COL32(19,53,78,255));
         if (texture_) {
-            const Point cell=town::atlas::cell(frame.id+(inset ? town::kRegionCount : 0));
-            const auto uv=[&](Point p){return xy((cell+.5+p*(.5-.5/town::atlas::pixels))/double(town::atlas::columns));};
-            if (icon) dl->AddImageRounded(texture_->id(),xy(a),xy(b),uv(-half),uv(half),white,float(radius));
-            else dl->AddImage(texture_->id(),xy(a),xy(b),uv(-half),uv(half));
+            const Point cell=town::atlas::cell(frame.id);
+            const auto uv=[&](Point p){return xy((cell+p)/double(town::atlas::columns));};
+            dl->AddImage(texture_->id(),xy(a),xy(b),uv(Point(0)),uv(Point(1)));
         }
-        if (icon) dl->AddCircle(xy(centre),float(radius)+2.f,border,64,1.8f);
-        else dl->AddRect(xy(a-2.),xy(b+2.),border,3.f,0,1.7f);
+        if (!icon) dl->AddRect(xy(a-2.),xy(b+2.),border,3.f,0,1.7f);
     }
 
     static std::string name(const town::RegionFrame& f) {
@@ -65,8 +60,10 @@ class MapAtlas {
         const double px=map.font,mid=size.x*.5;
         auto* dl=ImGui::GetForegroundDrawList();
         text({mid,size.y*.055},px*1.28,white,"WORLD   /   AIRPORTS");
+        for (const auto& frame:frames) chart(frame,map.centre[frame.id],map.radius,0,true);
+        const auto playerAt=map.centre[here]+player*(2.*map.radius/town::kChartSpan);
         if (hover && *hover!=here) {
-            const auto a=map.centre[here],b=map.centre[*hover];
+            const auto a=playerAt,b=map.centre[*hover];
             const int n=std::max(2,int(glm::distance(a,b)/(px*.75)));
             for (int k=0;k<n;++k)
                 dl->AddLine(xy(glm::mix(a,b,double(k)/n)),xy(glm::mix(a,b,(k+.52)/n)),teal,1.5f);
@@ -75,15 +72,15 @@ class MapAtlas {
             const auto c=map.centre[frame.id];
             const bool local=frame.id==here;
             const auto ink=hover==frame.id ? teal : local ? gold : white;
-            chart(frame,c,map.radius,local || hover==frame.id ? ink : IM_COL32(67,112,135,255),true);
-            if (local) {
-                const double span=frame.home() || frame.desert() ? frame.bounds.mapHalf() : town::atlas::insetHalf;
-                const auto p=xy(c+player*(map.radius/std::max(span,glm::length(player)*1.12)));
-                dl->AddCircleFilled(p,6.f,IM_COL32(14,32,49,255));
-                dl->AddCircleFilled(p,4.f,gold);
-            }
-            text(c+Point(0,map.radius+px*1.03),px,ink,name(frame));
+            const auto label=c+Point(0,map.radius*.824);
+            const auto box=Point(3.35*px,.77*px);
+            dl->AddRectFilled(xy(label-box),xy(label+box),IM_COL32(9,28,45,208),float(px*.52));
+            if (hover==frame.id || local)
+                dl->AddRect(xy(label-box),xy(label+box),ink,float(px*.52));
+            text(label,px,ink,name(frame));
         }
+        dl->AddCircleFilled(xy(playerAt),6.f,IM_COL32(14,32,49,255));
+        dl->AddCircleFilled(xy(playerAt),4.f,gold);
         text({mid,size.y*.918},px,hover ? teal : gold,hover ?
              "Right click to travel to airport "+name(frames[*hover]) : "Current region    "+name(frames[here]));
         text({mid,size.y*.96},px*.9,muted,"Click or zoom in to inspect     /     Right click for airport     /     G local map     /     M close");
@@ -137,7 +134,7 @@ public:
         else if (showing_ && g) { close(); return false; }
         showing_=true;
         pinClick=false;
-        const auto frames=town::catalogue(frame.worldSeed);
+        const auto frames=town::planet(frame.worldSeed);
         request(frames);
         auto* dl=ImGui::GetForegroundDrawList();
         dl->AddRectFilledMultiColor({0,0},xy(size),IM_COL32(11,31,49,255),IM_COL32(12,38,57,255),

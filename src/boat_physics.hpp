@@ -27,6 +27,7 @@ public:
     glm::vec3 forward() const { return current_.rot * glm::vec3(0, 0, 1); }
     glm::mat4 body(float alpha) const;
     void teleport(glm::dvec3 at);
+    void resume(const Boat& old);
     float heading() const;
     float motorThrottle() const { return motorThrottle_; }
     float sailAngle() const { return sailAngle_; }

@@ -58,6 +58,7 @@ public:
     void fly(const FlightInput& in, float dt);                                   
     void afterStep(const fire::Scene* trees=nullptr);
     void teleport(glm::dvec3 at);
+    void resume(const Aircraft& old);
     void toggleGear();
     bool toggleHover();
     bool flightHold() const { return hold_.active && !crashed_; }

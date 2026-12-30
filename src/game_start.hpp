@@ -58,12 +58,12 @@ inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pend
     return pending.get();
 }
 
-inline auto gameLauncher(const Options& opt,float scale,bool immediate) {
+inline auto gameLauncher(const Options& opt,float scale,bool immediate,RegionCache& regions) {
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
-    return [regions=std::make_shared<RegionCache>(),threads,scale,immediate,showcase=opt.showcase,fly=opt.flyover,descent=opt.descent,directory=worldDirectory(opt)]
+    return [cache=&regions,threads,scale,immediate,showcase=opt.showcase,fly=opt.flyover,descent=opt.descent,directory=worldDirectory(opt)]
         (town::RegionFrame frame,const views::View& pose,bool station=false,bool airport=false,std::optional<glm::dvec2> point={}) {
         return std::async(std::launch::async,[=] {
-            return warmGame(*regions,frame,threads,pose,station,airport,!immediate,fly,descent,!immediate,showcase,scale,directory,point);
+            return warmGame(*cache,frame,threads,pose,station,airport,!immediate,fly,descent,!immediate,showcase,scale,directory,point);
         });
     };
 }
@@ -74,7 +74,7 @@ template<class Launcher>
 std::unique_ptr<Game> loadDestination(Game& from,TicketDestination destination,std::optional<glm::dvec2> point,
                                       const Launcher& start,const views::View& view,const std::function<void()>& loading) {
     if (from.save) from.save->flush();
-    auto pending=start(town::catalogue(from.seed)[destination.region],view,true,destination.airport,point);
+    auto pending=start(town::planet(from.seed)[destination.region],view,true,destination.airport,point);
     auto next=finishGame(pending,loading);
     const int target=destination.airport ? destination.station : next->mainStation();
     if (!point && !town::travel::arrival(next->world.plan(),target,destination.airport)) return {};

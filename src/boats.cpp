@@ -72,6 +72,17 @@ bool Boats::enter(glm::dvec3 feet, float seconds) {
     return true;
 }
 
+void Boats::crossOcean(const Boats& old,glm::dvec3 shift) {
+    for (const Slot& slot:old.slots_) if (slot.body.get()==old.driven_) {
+        const auto pos=old.driven_->precisePosition()+shift;
+        auto body=std::make_unique<phys::Boat>(world_,slot.kind,pos,0.f);
+        body->resume(*old.driven_);
+        driven_=body.get();
+        slots_.push_back({slot.kind,slot.seed,{pos.x,pos.z},slot.heading,std::move(body)});
+        return;
+    }
+}
+
 bool Boats::hijack(float seconds) {
     if (!driven_) return false;
     const auto transfer = shipping_.takeMotor(driven_->precisePosition(), driven_->velocity(), seconds);

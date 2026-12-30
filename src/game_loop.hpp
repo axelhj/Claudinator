@@ -4,7 +4,6 @@
 #include "road_demo.hpp"
 #include "game_actions.hpp"
 #include "flight_replay.hpp"
-#include "map_script.hpp"
 #include "ticket_menu.hpp"
 #include "travel_survey.hpp"
 #include "input.hpp"
@@ -26,6 +25,7 @@
 #include <cmath>
 #include <cstdio>
 #include "game_start.hpp"
+#include "ocean_travel.hpp"
 #include <optional>
 namespace {
 using views::kViews, views::View;
@@ -40,7 +40,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     if (menu.open) loading();
     const bool showImmediately = !opt.roadDemo && (opt.flyover || !opt.shot.empty() || (opt.frames >= 0 && !opt.play));
     const float drawDistanceScale = opt.shortDrawDistance ? 0.5f : 1.0f;
-    const auto startGame=gameLauncher(opt,drawDistanceScale,showImmediately);
+    RegionCache regions;
+    const auto startGame=gameLauncher(opt,drawDistanceScale,showImmediately,regions);
     const bool ticketAct=opt.act=="tickets" || opt.act=="travel";
     views::TravelSurvey survey(opt);
     if (survey.active()) view=survey.current();
@@ -182,14 +183,17 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             }
         }
         if (ticketAct && !travelled && opt.act=="travel") destination=scriptedTicket(world.plan(),play,tickets,travelled);
-        const auto trip=game->map.takeTrip();
+        OceanTravel ocean; auto trip=game->map.takeTrip();
+        if (!trip && !destination && sceneVisible && !menu.open && !tickets.open() && !game->map.open() &&
+            !demo && !replay.active() && fly==Fly::Off) {
+            ocean.check(*game,camera,playing,regions); trip=ocean.trip;
+        }
         if (trip) {
             destination=TicketDestination{trip->region,0,true};
             demo.reset(); menu.touring=rightHeld=aimOn=false; captured=playing;
         }
         if (destination) {
-            replay.reset(world);
-            sceneVisible = showImmediately;
+            replay.reset(world); sceneVisible=showImmediately;
             if (destination->region == world.plan().frame().id) {
                 if (!localArrival(*game,camera,*destination,trip.has_value(),playing)) tickets.unavailable();
                 mapLoading=trip && playing;
@@ -197,11 +201,13 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                 const auto point=trip ? trip->point : std::nullopt;
                 auto next=loadDestination(*game,*destination,point,startGame,*view,loading);
                 if (!next) { tickets.unavailable(); sceneVisible=true; continue; }
+                if (ocean.trip && playing) next->play.crossOcean(play,ocean.shift);
                 game = std::move(next);
                 renderer = Renderer();
                 if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale, opt.treeLook)) return false;
                 setUp(*view);
-                if (point) game->teleport(*point,camera,!playing);
+                if (ocean.trip) { ocean.arrive(camera); sceneVisible=false; mapLoading=playing; }
+                else if (point) game->teleport(*point,camera,!playing);
                 else game->arrive(destination->airport ? destination->station : game->mainStation(),camera,destination->airport);
                 speaker.with([](audio::Mixer& m) { m.stopAll(); });
                 sounds=Sounds{}; running=!quitAsked; acted=0.f;
@@ -291,14 +297,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         }
         mapLoading = false;
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
-        const bool seated = !opt.carAction() || play.driving() || play.boating();
-        acted = playing && seated && (play.settled() || play.flying()) ? acted + dt : 0.f;
-        mapScript.update(*game, opt, acted);
-        settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
-                          (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act=="fly-replay" ? 45.f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
-                          (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&
-                          (!opt.act.starts_with("fly") || play.flying())
-                      ? settled + 1 : 0;
+        acted=advanceCapture(*game,opt,playing,shotPhase && world.idle() && !renderer.busy(),mapScript,acted,dt,rode,settled);
         if (playing && play.aiming() && !menu.open) drawCrosshair();
         if (playing && !menu.open) game->overlay(camera);
         else if ((!demo || game->map.open()) && fly == Fly::Off && !menu.open && (opt.shot.empty() || game->map.open())) game->overlay(camera, true);
@@ -328,7 +327,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                 if (menu.inGame || menu.seed() != game->seed || regionId != world.plan().frame().id) {
                     game.reset();
                     renderer = Renderer();
-                    auto next = startGame(town::catalogue(menu.seed())[regionId], *view);
+                    auto next = startGame(town::planet(menu.seed())[regionId], *view);
                     if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale, opt.treeLook)) return false;
                     game = finishGame(next, loading);
                     dayClock=game->initialClock(double(opt.time),opt.overrideTime);

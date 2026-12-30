@@ -96,6 +96,24 @@ float Aircraft::groundAt(glm::dvec3 p) const {
     return std::max(h, world_.groundBelow(p.x, p.z, p.y + 0.5f, h - 1.0f));
 }
 
+// The new body was constructed at the translated position. Preserve the
+// complete in-flight attitude and momentum, including a helicopter hover.
+void Aircraft::resume(const Aircraft& old) {
+    auto& dst=world_.bodies();
+    const auto& src=old.world_.bodies();
+    // A parked craft spawns 2 cm above its pad. An airborne craft keeps
+    // its actual height, including when repeatedly crossing the boundary.
+    const auto at=cur_.pos;
+    dst.SetPositionAndRotation(body_,JPH::RVec3(at.x,old.cur_.pos.y,at.z),
+                               src.GetRotation(old.body_),JPH::EActivation::Activate);
+    dst.SetLinearAndAngularVelocity(body_,src.GetLinearVelocity(old.body_),src.GetAngularVelocity(old.body_));
+    prev_=cur_=read();
+    in_=old.in_; lastVel_=old.lastVel_; throttle_=old.throttle_; prop_=old.prop_;
+    gearDown_=old.gearDown_; gear_=old.gear_; hold_=old.hold_; altitude_=old.altitude_;
+    collective_=old.collective_; reverse_=old.reverse_; rudder_=old.rudder_;
+    impact_=old.impact_; crashed_=old.crashed_; flat_=old.flat_;
+}
+
 void Aircraft::teleport(glm::dvec3 at) {
     const auto f = forward();
     const float yaw = std::atan2(f.x, f.z);

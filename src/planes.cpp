@@ -70,6 +70,18 @@ void Planes::beachSlots(glm::dvec3 focus, double radius) const {
     beachRadius_=reach;
 }
 
+void Planes::crossOcean(const Planes& old,glm::dvec3 shift) {
+    const auto& craft=*old.flown();
+    const auto pos=craft.precisePosition()+shift;
+    auto body=std::make_unique<phys::Aircraft>(world_,craft.craft(),plan_.island(),pos,0.f);
+    body->resume(craft);
+    flown_=int(planes_.size());
+    planes_.push_back({std::move(body),pos});
+    input_=old.input_;
+    camYaw_=old.camYaw_; camPitch_=old.camPitch_; camSnap_=old.camSnap_;
+    lookYaw_=old.lookYaw_; lookPitch_=old.lookPitch_; lookHold_=old.lookHold_;
+}
+
 void Planes::update(glm::dvec3 focus, const std::function<bool(glm::dvec2)>& ready) {
     beachSlots(focus,kNear);
     for (std::size_t i = 0; i < planes_.size();) {

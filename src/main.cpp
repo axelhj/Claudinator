@@ -22,7 +22,7 @@ bool run(Options opt) {
         return false;
     }
     const unsigned regionId = opt.region.value_or(0u);
-    const town::RegionFrame region = opt.showcase == town::Showcase::None ? town::catalogue(opt.seed)[regionId]
+    const town::RegionFrame region = opt.showcase == town::Showcase::None ? town::planet(opt.seed)[regionId]
         : showcaseFrame(opt.seed, opt.showcase);
     if (!opt.map.empty()) return savePlanMaps(opt, region);
     Teardown teardown;

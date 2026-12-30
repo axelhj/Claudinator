@@ -36,6 +36,14 @@ TEST_CASE("map teleport: distant arrival on foot and in a helicopter") {
         const auto p = aircraft->precisePosition();
         CHECK(glm::distance(glm::dvec2(p.x, p.z), target) < 1.0);
         CHECK(aircraft->altitude() > 35.0f);
+        Play next(plan,nullptr);
+        const glm::dvec3 shift(-town::kChartSpan,0.,0.);
+        next.crossOcean(play,shift);
+        REQUIRE(next.flying());
+        CHECK(next.plane()->craft()==aircraft->craft());
+        CHECK(glm::distance(next.travelPosition(),p+shift)<.001);
+        CHECK(glm::distance(next.plane()->velocity(),aircraft->velocity())<.001);
+        CHECK(next.controllable());
     }
     SUBCASE("on foot streams the gate before resuming") {
         play.teleport(target, camera);
@@ -66,6 +74,32 @@ TEST_CASE("map teleport: a fighter leaves the apron at flying speed") {
     jet.afterStep();
     CHECK_FALSE(jet.crashed());
     CHECK(glm::length(jet.velocity()) > jet.spec().vTakeoff);
+}
+
+TEST_CASE("planetary ocean passage preserves motion and orientation in the next physics world") {
+    phys::World from,to;
+    terrain::Island land(42);
+    land.setPlanet(); land.extendMainland();
+    const double half=town::kChartSpan*.5;
+    const glm::dvec3 at(half+.375,2500.,-12345.25),shift(-town::kChartSpan,0.,0.);
+    phys::Aircraft jet(from,gen::Craft::Fighter,land,at,.7f);
+    jet.teleport(at);
+    jet.toggleGear();
+    jet.fly({.throttle=.6f,.roll=.38f,.piloted=true},1.f/60.f);
+    from.step(); jet.afterStep();
+    phys::Aircraft other(to,jet.craft(),land,jet.precisePosition()+shift,0.f);
+    other.resume(jet);
+    CHECK(glm::distance(other.precisePosition(),jet.precisePosition()+shift)<.001);
+    CHECK(glm::distance(other.forward(),jet.forward())<1.e-5f);
+    CHECK(glm::distance(other.velocity(),jet.velocity())<.001f);
+    CHECK(other.throttle()==jet.throttle());
+    CHECK(other.gear()==jet.gear());
+    phys::Boat motor(from,gen::BoatKind::Motor,{at.x,0.,at.z},.52f,{12,0,9});
+    phys::Boat boat(to,motor.kind(),motor.precisePosition()+shift,0.f);
+    boat.resume(motor);
+    CHECK(glm::distance(boat.precisePosition(),motor.precisePosition()+shift)<.001);
+    CHECK(glm::distance(boat.forward(),motor.forward())<1.e-5f);
+    CHECK(glm::distance(boat.velocity(),motor.velocity())<.001f);
 }
 
 TEST_CASE("map teleport: a driver arrives in the same car facing the same way") {
