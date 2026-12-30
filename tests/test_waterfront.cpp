@@ -1,4 +1,6 @@
 #include "gen/boardwalk.hpp"
+#include "gen/pond_surface.hpp"
+#include <set>
 #include "mesh_checks.hpp"
 #include "pond_view.hpp"
 #include "player.hpp"
@@ -172,4 +174,85 @@ TEST_CASE("waterfront: the lake, quay and dam retain their decks at every detail
             CHECK(top>=site->ring.size()*6);
         }
     }
+}
+
+TEST_CASE("pond margins prefer calm natural banks and keep stable ownership across cell seams") {
+    terrain::Pond pond;
+    pond.centre={256.,256.};
+    pond.half={206.,129.};
+    pond.axis={.8,.6};
+    pond.depth=7.5f;
+    pond.surface=97.f;
+    pond.bend=.095;
+    pond.scallop=-.032;
+    using Sites=std::set<std::tuple<double,double,bool>>;
+    const auto sites=[&](int seed,bool reverse) {
+        Sites found;
+        std::vector<Vertex> v;
+        MeshBuilder m(v);
+        for (int i=0;i<4;++i) {
+            const int k=reverse ? 3-i : i;
+            const grid::CellCoord cell{k%2,k/2};
+            gen::margin::patches(pond,seed,cell,[&](auto p,bool pads,Rng& r) {
+                CHECK(grid::cellAt(p.x,p.y)==cell);
+                const auto bank=pond.bank(p);
+                CHECK(std::abs(bank)<=5.81);
+                if (pads) {
+                    CHECK(bank<-.42);
+                    const auto q=p-grid::cellOrigin(cell);
+                    gen::margin::lily(m,{float(q.x),pond.surface+.022f,float(q.y)},r);
+                }
+                CHECK(found.emplace(p.x,p.y,pads).second);
+            });
+        }
+        if (!v.empty()) {
+            mesh_checks::checkValid(v,.75f);
+            for (const auto& vert:v) {
+                CHECK(vert.pos.y>pond.surface);
+                CHECK(vert.pos.y<pond.surface+.16f);
+            }
+        }
+        return found;
+    };
+    const auto samples=sites(42,false);
+    CHECK(samples.size()>100);
+    CHECK(samples==sites(42,true));
+    CHECK(samples!=sites(50,false));
+    CHECK(std::any_of(samples.begin(),samples.end(),[](auto p){return std::get<2>(p);}));
+    pond.rim=terrain::Pond::Rim::Canal;
+    CHECK(sites(42,false).empty());
+    pond.rim=terrain::Pond::Rim::Natural;
+    pond.urban=true;
+    CHECK(sites(42,false).empty());
+}
+
+TEST_CASE("pond soundings trace the non-linear basin to both sides of each streaming seam") {
+    terrain::Pond lake;
+    lake.centre={247.,259.};
+    lake.half={216.,132.};
+    lake.axis={.6,-.8};
+    lake.depth=12.f;
+    lake.surface=85.f;
+    lake.bend=.09;
+    lake.scallop=-.035;
+    lake.blend=30.;
+    const terrain::Ponds ponds({lake});
+    int near=0,deep=0,mid=0;
+    for (int i=0;i<4;++i) {
+        const auto origin=grid::cellOrigin({i%2,i/2});
+        std::vector<Vertex> v;
+        gen::addPondSurface(v,ponds,origin,grid::kCellSize);
+        mesh_checks::checkValid(v);
+        for (const auto& point:v) {
+            const auto p=origin+glm::dvec2(point.pos.x,point.pos.z);
+            CHECK(std::abs(point.uv.x-lake.depthAt(lake.bank(p)))<.00015);
+            CHECK(point.pos.y==lake.surface);
+            near+=point.uv.x>0.f && point.uv.x<2.f;
+            mid+=point.uv.x>3.f && point.uv.x<8.f;
+            deep+=point.uv.x>10.f;
+        }
+    }
+    CHECK(near>72);
+    CHECK(mid>72);
+    CHECK(deep>72);
 }

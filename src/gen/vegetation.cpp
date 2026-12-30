@@ -10,6 +10,7 @@
 #include "gen/props.hpp"
 #include "gen/parking_lots.hpp"
 #include "gen/vegetation.hpp"
+#include "gen/pond_margin.hpp"
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/field_mesh.hpp"
@@ -386,6 +387,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
         addCropPlants(c.out, plan, cell, c.roads, lod == 0 ? &planted : nullptr);
         if (lod == 0) addGrass(c.out, plan, cell, c.roads, nearby, &planted);
     }
+    if (lod<2) margin::reeds(c.out,plan.island(),cell,lod);
     clearBoardwalks(c.out,plan,cell);
     return packPlants(std::move(c.out));
 }

@@ -2,6 +2,7 @@
 
 #include "gen/terrain_drape.hpp"
 #include "gen/plant_parts.hpp"
+#include "gen/pond_margin.hpp"
 #include "plan.hpp"
 #include <numbers>
 
@@ -18,7 +19,7 @@ inline glm::dvec2 isletShore(const terrain::Pond& lake,glm::dvec2 dir,double cov
     return o+dir*lo;
 }
 
-inline void addPondStones(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoord cell) {
+inline void addPondStones(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoord cell,int lod) {
     const auto& land=plan.island();
     const auto origin=grid::cellOrigin(cell);
     for (const auto i:land.ponds().near(origin+grid::kCellSize*.5)) {
@@ -29,6 +30,14 @@ inline void addPondStones(std::vector<Vertex>& out,const town::Plan& plan,grid::
             const auto* walk=paths.find(plan,j);
             return walk && walk->pond==i;
         })) continue;
+        if (!lod && !land.desert()) {
+            MeshBuilder m(out);
+            margin::patches(lake,land.seed(),cell,[&](auto p,bool pads,Rng& r) {
+                if (!pads || land.ground(p)>lake.surface-.04f) return;
+                const auto q=p-origin;
+                margin::lily(m,{float(q.x),lake.surface+r.uniform(.018f,.033f),float(q.y)},r);
+            });
+        }
         Rng random(rng::hash(land.seed(),0x501D,int(lake.centre.x),int(lake.centre.y)));
         const int patches=random.range(3,6)+int(lake.half.x/28.);
         for (int j=0;j<patches;++j) {
@@ -105,8 +114,23 @@ inline void addPondSurface(std::vector<Vertex>& out,const terrain::Ponds& ponds,
                     b=c;
                 }
                 last=bank;
-            } else if (whole) out.insert(out.end(),{vertex(centre),vertex(next),vertex(prev)});
-            else polygon({centre,next,prev});
+            } else if (size>1024.) {
+                polygon({centre,next,prev});
+            } else {
+                // Add two contours and a narrow, wet lip. A single
+                // centre fan gives the whole margin a linear depth
+                // gradient even on broad, shallow lakes.
+                auto a=glm::mix(centre,prev,.54),b=glm::mix(centre,next,.54);
+                polygon({centre,b,a});
+                for (double t:{.835,.955,1.}) {
+                    const auto c=glm::mix(centre,next,t),d=glm::mix(centre,prev,t);
+                    const auto lo=glm::min(glm::min(a,b),glm::min(c,d));
+                    const auto hi=glm::max(glm::max(a,b),glm::max(c,d));
+                    if (hi.x>=0. && hi.y>=0. && lo.x<=size && lo.y<=size) polygon({a,b,c,d});
+                    a=d;
+                    b=c;
+                }
+            }
             prev=next;
         }
     };
