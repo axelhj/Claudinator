@@ -25,7 +25,7 @@ inline std::optional<View> transportView(View v,const town::Plan& plan) {
     }
     if (name=="dunes" || name=="oasis" || name=="cactus") return desertView(v,plan);
     if (name=="desert-village" || name=="desert-door" || name=="desert-fort") return desertVillageView(v,plan);
-    if (name=="local-station" || name=="local-crossing" || name=="local-interchange") return localRailView(v,plan);
+    if (name=="local-station" || name=="local-platform" || name=="local-crossing" || name=="local-interchange") return localRailView(v,plan);
     if (name!="terminal" && name!="terminal-hall" && name!="air-tickets") return {};
     const auto fields=town::travel::gateways(plan);
     if (fields.empty()) return v;

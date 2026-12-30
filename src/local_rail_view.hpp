@@ -24,6 +24,8 @@ inline View localRailView(View v,const town::Plan& plan) {
         if (stop.interchange)
             return {v.name,point(p+side*2.-line.dir(stop.s)*56.,h+29.),point(p+side*12.,h+1.),62.f};
         const auto along=line.dir(stop.s);
+        if (name=="local-platform")
+            return {v.name,point(p+side*2.7+along*7.9,h+2.44),point(p+side*4.26,h+2.47),63.f};
         return {v.name,point(p-side*13.+along*35.,h+5.4),point(p+side*2.+along*12.,h+1.6),59.f};
     }
     return v;

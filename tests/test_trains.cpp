@@ -2,6 +2,7 @@
 #include "shared_plan.hpp"
 
 #include "gen/train.hpp"
+#include "gen/platform_detail.hpp"
 #include "gen/railway.hpp"
 #include "trains.hpp"
 
@@ -11,7 +12,8 @@
 #include <cmath>
 
 TEST_CASE("trains: car meshes are valid and closed") {
-    for (const auto& mesh : {gen::trainHead(), gen::trainCar(false), gen::trainCar(true)}) {
+    for (const auto& mesh : {gen::trainHead(), gen::trainCar(false), gen::trainCar(true),
+                             gen::localCab(false),gen::localCab(true)}) {
         REQUIRE_FALSE(mesh.empty());
         mesh_checks::checkValid(mesh, 0.3f);
     }
@@ -224,4 +226,39 @@ TEST_CASE("local multiple units have boarding doors on the platform and clear th
             }
         }
     }
+}
+
+TEST_CASE("platform furniture clears boarding paths and transfer ramps at all distances") {
+    for(bool junction:{false,true}) {
+        int near=0;
+        for(int lod:{0,1,2}) for(bool collision:{false,true}) {
+            int boxes=0,lights=0;
+            gen::station::shelter([&](Surface s,float x,float y,float z,float w,float h,float d) {
+                ++boxes;
+                lights+=s.material==Material::Lamp;
+                REQUIRE(std::min({w,h,d})>0.f);
+                // Between the white line and the ticket machine. The entire
+                // transfer opens on the back of the platform at z=27.
+                if(y+h>.08f && y-h<2.1f) {
+                    CHECK(x-w>4.25f);
+                    CHECK(std::abs(z-27.f)-d>1.55f);
+                    CHECK(std::abs(z)-d>1.25f);
+                }
+            },junction ? 17.f : 5.2f,junction,3,lod,collision);
+            if(!lod && !collision) {
+                near=boxes;
+                CHECK(lights>=2);
+                CHECK(boxes<180);
+            } else CHECK(boxes<near);
+            if(collision) {
+                CHECK(boxes==4);
+                CHECK(lights==0);
+            }
+        }
+    }
+    std::vector<Vertex> clock;
+    MeshBuilder m(clock);
+    gen::station::clock(m,{0,2.536f,0},{.6f,0,-.8f});
+    mesh_checks::checkValid(clock,.3f);
+    CHECK(std::all_of(clock.begin(),clock.end(),[](auto& v){return v.pos.y>2.18f && v.pos.y<2.9f;}));
 }

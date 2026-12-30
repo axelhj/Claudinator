@@ -1,4 +1,5 @@
 #include "gen/railway.hpp"
+#include "gen/platform_detail.hpp"
 
 #include "mesh.hpp"
 
@@ -275,6 +276,10 @@ void stationBuildings(const Ctx& c, std::size_t i, int buildingSide) {
                                                                                            
     const float x = float(buildingSide) * float(town::kPlatformOut + 7.0), ground = float(c.groundAt(i, x) - double(c.rail.height[i]));
     const float base = std::min(ground - 0.5f, top);
+    if (!c.collide) station::express([&](Surface s,float u,float y,float z,float w,float h,float d) {
+        c.m.surface=s;
+        boxAt(c,i,{u,y+top,z},{w,h,d});
+    },x,mid,c.lod);
     c.m.surface = kBrick;
     boxAt(c, i, {x, (base + top + 7.0f) * 0.5f, 0.0f}, {6.5f, (top + 7.0f - base) * 0.5f, 16.0f});
     c.m.surface = kGlass;

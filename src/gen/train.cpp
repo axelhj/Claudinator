@@ -1,6 +1,7 @@
 #include "gen/train.hpp"
 
 #include "gen/shapes.hpp"
+#include "gen/service_letters.hpp"
 #include "mesh.hpp"
 
 #include <cmath>
@@ -122,8 +123,39 @@ std::vector<Vertex> localCab(bool detailed) {
     m.beam({-.032f,2.065f,12.04f},{-.032f,3.36f,11.44f},{.064f,0,0},{0,0,.062f});
     box(dark,{0,1.1f,12.27f},{.315f,.19f,.21f});
     box(dark,{0,3.55f,11.476f},{.71f,.146f,.023f});
-    for (int i=-4;i<=4;++i)
-        box({Material::Lamp,{1.f,.55f,.09f}},{i*.116f,3.56f,11.514f},{.044f,.054f,.011f});
+    const Surface amber{Material::Lamp,{1.f,.55f,.09f}};
+    m.surface=amber;
+    lettering::text(m,Frame{},0,3.55f,11.507f,"LOCAL",.187f,false);
+    // Laminated windscreen with two blades parked at the lower edge.
+    for(float side:{-1.f,1.f}) {
+        const auto windshield=[&](float x,float y) {
+            return glm::vec3(side*x,y,12.113f-(y-2.08f)*.47f);
+        };
+        rod(out,windshield(.18f,2.095f),windshield(.79f,2.257f),.018f,dark);
+        rod(out,windshield(.29f,2.225f),windshield(1.184f,2.30f),.024f,dark);
+        box(cream,{side*1.14f,1.59f,12.08f},{.199f,.036f,.029f});
+        box(dark,{side*1.12f,1.15f,12.09f},{.226f,.078f,.143f});
+        box(kMetal,{side*1.12f,1.15f,12.24f},{.188f,.055f,.029f});
+        box(kUnder,{side*.51f,1.176f,12.136f},{.114f,.11f,.087f});
+        rod(out,{side*.48f,1.20f,12.19f},{side*.37f,.95f,12.31f},.036f,dark);
+        box(cream,{side*1.422f,3.488f,-.5f},{.011f,.027f,11.93f});
+        for(float z:{-kDoorZ,kLocalCabDoor}) {
+            box(amber,{1.485f*side,2.025f,z+.14f},{.026f,.049f,.045f});
+            box(kUnder,{1.428f*side,1.119f,z},{.083f,.054f,.74f});
+            for(float q:{-.85f,.85f}) box(kMetal,{side*1.437f,1.847f,z+q},{.035f,.43f,.024f});
+        }
+        for(float z:{-kBogie,kBogie}) {
+            box(kUnder,{side*1.153f,.659f,z},{.089f,.174f,1.695f});
+            for(float j:{-1.25f,1.25f}) {
+                box(dark,{side*1.226f,.45f,z+j},{.076f,.182f,.181f});
+                box(kMetal,{side*1.31f,.456f,z+j},{.039f,.1f,.113f});
+            }
+            box(dark,{side*1.187f,.58f,z},{.064f,.162f,.571f});
+        }
+    }
+    for(int i=-2;i<=2;++i) box(dark,{0,1.746f+i*.054f,12.075f},{.452f,.013f,.02f});
+    box(kMetal,{0,1.1f,12.487f},{.243f,.126f,.029f});
+    box(dark,{0,1.1f,12.526f},{.138f,.063f,.027f});
     if (detailed) {
         box(kUnder,{0,2.06f,11.32f},{1.16f,.12f,.45f});
         box(kUnder,{0,2.76f,9.23f},{1.38f,.79f,.034f});

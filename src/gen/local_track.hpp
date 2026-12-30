@@ -159,6 +159,13 @@ void localPlatform(const Ctx& c,const town::LocalStation& st,std::size_t i) {
             box({Material::Lamp,{1.f,.9f,.7f}},3.81f,top+2.95f,side*2.7f,.11f,.032f,1.08f);
         }
     }
+    station::shelter([&](Surface s,float x,float y,float z,float w,float h,float d) {
+        box(s,x,top+y,z,w,h,d);
+    },shelter,st.interchange,st.line,c.lod,c.collide);
+    if (!c.collide && c.lod==0) {
+        const auto d=r.dir(st.s);
+        station::clock(c.m,c.at(i,3.61*sign,top+2.536),{float(d.x),0,float(d.y)});
+    }
     if (c.lod<2) ticketMachine(c,st.platform);
     // A real, walkable link at the quiet end of the canopy. Interchanges
     // use the facing high-speed platform, clear of the station building.
