@@ -11,7 +11,7 @@ namespace town::regional::running {
 // length budget in a featureless loop through the uninhabited interior.
 // Estimate the width of the settlement belt at successive latitudes.
 // Separate arms have different end points and different turn radii.
-inline auto corridor(const Plan& plan,const std::vector<Anchor>& platforms) {
+inline auto corridor(const Plan& plan,const std::vector<Anchor>& platforms,unsigned variant) {
     std::array<Point,33> guides{{
         {.025,0},{.013,176},{.055,329},{.14,392},{.217,345},{.216,177},
         {.189,21},{.23,-125},{.19,-214},{.27,-283},{.381,-251},
@@ -23,6 +23,9 @@ inline auto corridor(const Plan& plan,const std::vector<Anchor>& platforms) {
     Rng rng(rng::hash(plan.seed(),0x5241494C));
     const auto& land=plan.island();
     const auto x=-land.beachDir(),z=normal(x)*(rng.range(0,1)?1.:-1.);
+    // Keep the same side of the main population belt on a retry. Only
+    // displace the individual guides, never mirror the entire route.
+    if (variant) rng=Rng(rng::hash(plan.seed(),0x5241494C+variant));
     std::vector<Point> belt;
     for (const auto& stop:platforms) {
         const auto d=(stop.p-land.mainCentre())*.001;
@@ -124,9 +127,9 @@ inline Guide guide(const Plan& plan,const std::vector<Anchor>& platforms,const a
 
 // Select the best fit once stations have displaced the nominal corridor.
 // A small allowance covers local detours around pads and reservations.
-inline Guide fit(const Plan& plan,const std::vector<Anchor>& platforms) {
+inline Guide fit(const Plan& plan,const std::vector<Anchor>& platforms,unsigned variant) {
     constexpr double target=3968000.;
-    const auto controls=corridor(plan,platforms);
+    const auto controls=corridor(plan,platforms,variant);
     auto best=guide(plan,platforms,controls,1.);
     double lo=.70,hi=1.15,scale=1.;
     double length=best.length;

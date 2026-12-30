@@ -58,14 +58,28 @@ inline void add(const Plan& plan,LocalRail& net,Railway route,const Guide& path)
     }
 }
 
+// A platform can pinch the route near an airfield. In open country
+// dropping the nearest village can leave a bad bend hundreds of
+// kilometres away unchanged. Reroute the corridor in that case.
+inline bool rejectStop(std::vector<Anchor>& stops,const Guide& path,Point blocked) {
+    if (path.stops.size()<2) return false;
+    const auto near=std::min_element(path.stops.begin(),path.stops.end(),[&](const auto& a,const auto& b) {
+        return glm::distance(a.second.p,blocked)<glm::distance(b.second.p,blocked);
+    });
+    if (glm::distance(near->second.p,blocked)>22000.) return false;
+    std::erase_if(stops,[&](const auto& s){return s.town==near->second.town;});
+    return true;
+}
+
 inline void survey(const Plan& plan,LocalRail& net) {
     const auto& land=plan.island();
     if (!land.planetary()) return;
     const Reservations sites(plan);
     auto stops=platforms(plan,net,sites);
-    for (int attempt=0;attempt<6;++attempt) {
-        auto path=fit(plan,stops);
-        if (path.stops.size()<2) return;
+    unsigned variant=0;
+    for (int attempt=0;attempt<6 && stops.size()>=2;++attempt) {
+        auto path=fit(plan,stops,variant);
+        if (path.stops.size()<2) { ++variant; continue; }
         Point blocked{};
         Railway r;
         if (route(land,sites,path,blocked) && resample(path,sites,r,blocked) && distinct(r,blocked)) {
@@ -73,13 +87,7 @@ inline void survey(const Plan& plan,LocalRail& net) {
             add(plan,net,std::move(r),path);
             return;
         }
-        if (path.stops.size()<2) return;
-        // A platform behind a protected airfield or village may pinch
-        // the search band. Let the next survey use a different halt.
-        const auto near=std::min_element(path.stops.begin(),path.stops.end(),[&](const auto& a,const auto& b) {
-            return glm::distance(a.second.p,blocked)<glm::distance(b.second.p,blocked);
-        });
-        std::erase_if(stops,[&](const auto& s){return s.town==near->second.town;});
+        if (attempt>=2 || !rejectStop(stops,path,blocked)) ++variant;
     }
 }
 

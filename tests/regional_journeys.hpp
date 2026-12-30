@@ -6,9 +6,28 @@
 #include "site_clearance.hpp"
 #include "trains.hpp"
 #include "regional_ride.hpp"
+#include "regional_service.hpp"
 
 #include <doctest.h>
 #include <algorithm>
+
+TEST_CASE("regional rail retries a remote bend without losing village stations") {
+    using namespace town::regional::running;
+    const Anchor left{{-36194.,0.},{1.,0.},7},right{{65000.,0.},{1.,0.},9};
+    std::vector<Anchor> candidates{left,right};
+    auto alternate=left;
+    alternate.side=-1;
+    candidates.push_back(alternate);
+    Guide path;
+    path.stops={{0,left},{150,right}};
+    // Chart 3, seed 50 had a sharp bend 36 km from the closest station.
+    // Repeatedly deleting the closest station never shifted that bend.
+    CHECK_FALSE(rejectStop(candidates,path,{0.,0.}));
+    REQUIRE(candidates.size()==3);
+    CHECK(rejectStop(candidates,path,left.p+Point(750.,0.)));
+    REQUIRE(candidates.size()==1);
+    CHECK(candidates.front().town==right.town);
+}
 
 TEST_CASE("regional running track reaches village streets and carries both services" * doctest::test_suite("full")) {
     const auto& plan=planOf(town::planet(42).front());
