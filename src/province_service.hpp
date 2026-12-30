@@ -223,7 +223,11 @@ inline Railway sample(const Loop& loop,const std::vector<std::size_t>& pins,
 }
 
 inline void service(const Plan& plan,LocalRail& net,const Section& route) {
-    if (route.stops.size()<2) return;
+    // A neighbouring window can clip a through route to a single
+    // village. Its outward and return platforms still serve the same
+    // physical train. Keep their tracks and crossing clearances so they
+    // neither vanish on arrival nor displace another line as we roll.
+    if (route.stops.empty()) return;
     auto axis=route.spine;
     // Keep a return loop inside the visible part of the survey. When a
     // window advances these temporary termini are already far behind.
