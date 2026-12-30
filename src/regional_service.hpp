@@ -1,7 +1,6 @@
 #pragma once
 
-#include "regional_detours.hpp"
-#include "regional_clearance.hpp"
+#include "regional_distance.hpp"
 
 namespace town::regional::running {
 
@@ -70,6 +69,7 @@ inline void survey(const Plan& plan,LocalRail& net) {
         Point blocked{};
         Railway r;
         if (route(land,sites,path,blocked) && resample(path,sites,r,blocked) && distinct(r,blocked)) {
+            extendRide(land,sites,path,r);
             add(plan,net,std::move(r),path);
             return;
         }

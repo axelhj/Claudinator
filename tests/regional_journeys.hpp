@@ -5,6 +5,7 @@
 #include "shared_plan.hpp"
 #include "site_clearance.hpp"
 #include "trains.hpp"
+#include "regional_ride.hpp"
 
 #include <doctest.h>
 #include <algorithm>
@@ -21,10 +22,11 @@ TEST_CASE("regional running track reaches village streets and carries both servi
     REQUIRE(line->mainOffset.size()==n);
     REQUIRE(r.height.size()==n);
     REQUIRE(r.bridge.size()==n);
-    CHECK(r.length()>3900000.);
+    CHECK(r.length()>4000000.);
     CHECK(r.length()<4060000.);
 
-    double longestTrip=0.,longestGap=0.,maxGrade=0.;
+    double longestTrip=0.,longestGap=0.,maxGrade=0.,worstWalk=0.;
+    std::size_t steepest=0;
     std::size_t blocked=0,spans=0;
     const town::SiteClearance mask(plan.airfields(),plan.harbours(),45.);
     for (std::size_t i=0;i<n;++i) {
@@ -39,6 +41,7 @@ TEST_CASE("regional running track reaches village streets and carries both servi
     for (std::size_t i=0;i<r.stations.size();++i) {
         const auto& st=rail.stations[line->firstStation+i];
         const auto& walk=st.walk;
+        CAPTURE(i);
         REQUIRE(st.line==id);
         REQUIRE(st.town>=0);
         const auto& town=plan.towns()[st.town];
@@ -52,6 +55,9 @@ TEST_CASE("regional running track reaches village streets and carries both servi
         CHECK(std::min(glm::distance(road.pts.front(),walk.to),glm::distance(road.pts.back(),walk.to))<.5);
         CHECK(std::abs(walk.height-st.platform.arrival.y)<glm::distance(walk.from,walk.to)*.18);
         for (double t:{0.,.25,.5,.75,1.}) CHECK(plan.nearRail(glm::mix(walk.from,walk.to,t),.05));
+        const auto slope=std::abs(walk.height-st.platform.arrival.y)/glm::distance(walk.from,walk.to);
+        if (slope>worstWalk) worstWalk=slope,steepest=i;
+        rail_trip_checks::approach(plan,st);
         CHECK(std::abs(line->offset(st.s))>7.5);
         CHECK(std::abs(line->offset(st.s-330.))<.01);
         CHECK(std::abs(line->offset(st.s+330.))<.01);
@@ -60,7 +66,8 @@ TEST_CASE("regional running track reaches village streets and carries both servi
         for (const auto& dest:r.stations)
             if (dest.town!=st.town) longestTrip=std::max(longestTrip,r.wrap(dest.s-st.s));
     }
-    CHECK(longestTrip>3850000.);
+    rail_trip_checks::walkFromStreet(plan,rail.stations[line->firstStation+steepest]);
+    CHECK(longestTrip>=4000000.);
     CHECK(longestGap<1300000.);
     MESSAGE((r.length()/1000.)," km, ",r.stations.size()," connected villages, longest single ride ",
             (longestTrip/1000.)," km, largest interval ",(longestGap/1000.)," km, ",line->signs.size(),
@@ -72,7 +79,7 @@ TEST_CASE("regional running track reaches village streets and carries both servi
     REQUIRE(door);
     CHECK(trains.trains()[door->first].line==id);
     double closest=1.e7,worstError=0.,fastest=0.;
-    std::size_t passes=0,stops=0;
+    std::size_t passes=0,stops=0,turnouts=0;
     for (double time=0.;time<197.;time+=1.) {
         trains.update(time);
         std::vector<double> heads;
@@ -82,7 +89,9 @@ TEST_CASE("regional running track reaches village streets and carries both servi
             stops+=t.stopped>=0;
             if (!t.through) continue;
             const double arc=t.head-gen::kCarLength*.5;
-            if (std::abs(line->offset(arc))<7.5) continue;
+            const auto displacement=std::abs(line->offset(arc));
+            if (displacement<.2) continue;
+            if (displacement<7.5) ++turnouts;
             const auto pose=trains.car(t,0);
             const auto p=glm::dvec2(pose.pos.x,pose.pos.z);
             const auto onMain=r.at(arc)+r.normal(arc)*line->offset(arc);
@@ -97,12 +106,14 @@ TEST_CASE("regional running track reaches village streets and carries both servi
             closest=std::min(closest,r.wrap(heads[(i+1)%heads.size()]-heads[i]));
     }
     CHECK(stops>0);
-    CHECK(passes>0);
+    CHECK(passes>turnouts);
+    CHECK(turnouts>0);
     CHECK(worstError<.06);
     CHECK(closest>100.);
     CHECK(fastest<=33.34);
     MESSAGE(passes," through-car samples, minimum head spacing ",closest," m, lateral error ",worstError," m");
 
+    rail_trip_checks::journey(trains,rail,id,longestTrip);
     REQUIRE_FALSE(line->signs.empty());
     const auto& crossing=line->signs.front();
     const auto arc=r.arcNear(crossing.centre,3.);
