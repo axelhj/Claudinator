@@ -137,6 +137,7 @@ TEST_CASE("missions: series colours differ") {
 }
 
 #include "missions/generate.hpp"
+#include "kerb_spacing.hpp"
 #include "plan.hpp"
 #include "shared_plan.hpp"
 #include "road_components.hpp"
@@ -155,6 +156,18 @@ TEST_CASE("missions: keep routes in the home town when a larger network is disco
     }
     const std::vector<int> home{3,4};
     CHECK(connectedRoads(net)==home);
+}
+
+TEST_CASE("missions: the contact ring has room beside alternating kerb furniture") {
+    for (int i=0;i<1400;++i) {
+        const double s=double(i)*.1;
+        const double shift=town::clearKerbOffset(s);
+        const double centre=s+shift;
+        const double gap=.5*town::kStreetPitch-std::abs(std::remainder(centre,town::kStreetPitch));
+        CHECK(gap>=2.6999);
+        CHECK(std::abs(shift)<=2.7001);
+        CHECK(std::abs(town::clearKerbOffset(centre))<.0001);
+    }
 }
 
 TEST_CASE("missions: 5 x 15 per seed, deterministic, on connected roads, round their homes") {

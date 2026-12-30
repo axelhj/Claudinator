@@ -1,5 +1,6 @@
 #include "missions/generate.hpp"
 #include "province_survey.hpp"
+#include "kerb_spacing.hpp"
 
 #include "rng.hpp"
 
@@ -18,7 +19,10 @@ struct Spot {
     glm::dvec2 p{0.0}, left{0.0};
     double hw = 0.0, sw = 0.0;
     bool clear = false;                                              
-    glm::dvec2 sidewalk(double side) const { return p + left * (side * (hw + sw * 0.5)); }
+    double shift=0.;
+    glm::dvec2 sidewalk(double side) const {
+        return p+left*(side*(hw+sw*.5))+glm::dvec2(left.y,-left.x)*shift;
+    }
     glm::dvec2 kerbside(double side) const { return p + left * (side * std::max(0.0, hw - 1.8)); }
 };
 
@@ -32,15 +36,21 @@ std::vector<Spot> roadSpots(const town::Plan& plan) {
     for (const int i : connectedRoads(plan.roads(),plan.starterTown())) {
         const town::Road& r = roads[std::size_t(i)];
         if (r.town != plan.starterTown()) continue;
+        double arc=0.;
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
             const glm::dvec2 a = r.pts[k - 1], b = r.pts[k];
             const double len = glm::length(b - a);
+            const double begin=arc;
+            arc+=len;
             if (len < 1.0) continue;
             const glm::dvec2 d = (b - a) / len;
             const bool ja = through[key(a)] > 1 || k == 1, jb = through[key(b)] > 1 || k + 1 == r.pts.size();
-            for (double t = 10.0; t < len; t += 20.0)
-                out.push_back({a + d * t, {-d.y, d.x}, r.width * 0.5, r.sidewalk,
-                               (!ja || t >= 14.0) && (!jb || len - t >= 14.0)});
+            for (double t = 10.0; t < len; t += 20.0) {
+                const double shift=r.sidewalk>=1. ? town::clearKerbOffset(begin+t) : 0.;
+                const auto along=t+shift;
+                const bool clear=along>=0. && along<=len && (!ja || along>=14.) && (!jb || len-along>=14.);
+                out.push_back({a + d * t, {-d.y, d.x}, r.width * 0.5, r.sidewalk,clear,shift});
+            }
         }
     }
     return out;

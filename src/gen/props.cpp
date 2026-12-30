@@ -1,4 +1,5 @@
 #include "gen/props.hpp"
+#include "kerb_spacing.hpp"
 #include "gen/road_parts.hpp"
 
 #include "gen/car.hpp"
@@ -237,7 +238,7 @@ void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCo
 
     for (const auto* road : roads) {
         const bool urban = road->sidewalk >= 1.;
-        const double pitch = urban ? 14. : 74.;
+        const double pitch = urban ? town::kStreetPitch : 74.;
         double arc=0.;
         for (std::size_t k=1; k<road->pts.size(); ++k) {
             const auto a=road->pts[k-1], d=road->pts[k]-a;
