@@ -364,7 +364,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);
         const bool streetDone = street && street->done();
         const bool mapReady = mapScript.ready(*game, opt) || shotTimeout;
-        const bool takeShot = !opt.shot.empty() && !travel.waiting() && mapReady && (street ? streetDone : demo ? frame>=100 :
+        const bool waiting=travel.waiting() && !game->map.open() && !panelOpen() && !menu.open;
+        const bool takeShot = !opt.shot.empty() && !waiting && mapReady && (street ? streetDone : demo ? frame>=100 :
             opt.profileView ? settled>=210 : captureAction(opt,play,settled>=kShotSettleFrames) || shotTimeout);
         if (opt.profileView && shotTimeout && !takeShot) { std::fprintf(stderr,"view did not settle\n"); return false; }
         if (takeShot && (opt.act=="fly-replay" || failedAirTrip(opt,world.plan(),play,travelled,region.id))) return false;

@@ -11,10 +11,14 @@
 
 namespace town::atlas {
 
+// Leave the lower strip clear for navigation hints even in portrait.
+inline constexpr double sheetTop=.04,sheetBottom=.888;
+inline constexpr double sheetCentre=(sheetTop+sheetBottom)*.5;
+
 // A single, continuous metric projection. Adjacent chart edges and
 // player coordinates use the same scale even on narrow displays.
 inline double chartWidth(glm::dvec2 size) {
-    return std::min(.944*size.x,.87*size.y)/kChartSide;
+    return std::min(.944*size.x,(sheetBottom-sheetTop)*size.y)/kChartSide;
 }
 inline bool onSheet(glm::dvec2 global) {
     const auto index=glm::floor(global/kChartSpan+.5);
@@ -30,7 +34,7 @@ struct Projection {
         radius=.5*chartWidth(screen);
         const auto middle=(frames.front().origin+frames.back().origin)*.5;
         for (const auto& f:frames)
-            centre[f.id]=screen*glm::dvec2(.5,.485)+(f.origin-middle)*(2.*radius/kChartSpan);
+            centre[f.id]=screen*glm::dvec2(.5,sheetCentre)+(f.origin-middle)*(2.*radius/kChartSpan);
         font=std::min(radius*.16,glm::clamp(screen.y*.023,12.,24.));
     }
 
@@ -57,7 +61,7 @@ struct Camera {
     bool full(Point size) const { return mpp>=limit(size)*.99999; }
     void fit(const RegionFrame& frame,Point size) {
         mpp=limit(size);
-        centre=Point(.5*(kChartSide-1))*kChartSpan-frame.origin+Point(0.,size.y*.015*mpp);
+        centre=Point(.5*(kChartSide-1))*kChartSpan-frame.origin+Point(0.,size.y*(.5-sheetCentre)*mpp);
     }
     void zoom(const RegionFrame& frame,Point size,Point cursor,double wheel) {
         if (wheel==0.) return;

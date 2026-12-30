@@ -1,5 +1,7 @@
 #include "province_atlas.hpp"
 #include "ticket_destination.hpp"
+#include "armoury_visit.hpp"
+#include <thread>
 #include "plan.hpp"
 #include "road_components.hpp"
 #include "gen/stop_clearance.hpp"
@@ -281,6 +283,29 @@ TEST_CASE("regional planning seed 42 puts gameplay in an ordinary reachable city
     CHECK(missions::generateMissions(plan).size()==missions::kMissions);
     CHECK_FALSE(plan.showrooms().empty());
     CHECK_FALSE(plan.studios().empty());
+    // Start the alley walk in this window. A camera originally picked
+    // a city 113 km east, across the border, losing the walk on transfer.
+    {
+        auto visit=weapons::shop::sample(plan);
+        REQUIRE(visit);
+        const auto q=visit->approach();
+        REQUIRE(cell({q.x,q.z})==start.province);
+        Play play(plan,nullptr);
+        Camera camera;
+        play.spawn({q.x,q.z},std::atan2(visit->site.front.x,-visit->site.front.y));
+        for (int i=0;i<6000 && !play.settled();++i) {
+            play.update({},{},1.f/60.f,camera);
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        REQUIRE(play.settled());
+        for (int i=0;i<630;++i) {
+            phys::PlayerInput step;
+            if (visit->walk(play.travelPosition(),step)) break;
+            play.update(step,{},1.f/60.f,camera);
+        }
+        REQUIRE(play.inArmoury(true));
+        CHECK(play.buyWeapon(weapons::Id::Pistol));
+    }
     int motorways=0,arterials=0,visited=0;
     for (const auto& stop:plan.stops()) {
         REQUIRE(stop.road<plan.roads().roads.size());

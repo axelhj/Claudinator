@@ -5,6 +5,7 @@
 #include "plan.hpp"
 #include "player.hpp"
 
+#include <algorithm>
 #include <optional>
 
 namespace weapons::shop {
@@ -35,8 +36,18 @@ struct Visit {
 inline std::optional<Visit> sample(const town::Plan& plan) {
     std::optional<Visit> best;
     double score=-1.e9;
-    for (const auto& city:plan.metro().metros()) {
-        const auto tile=plan.layout(town::layoutAt(city.centre));
+    // A neighbouring city can be first in the survey. Starting there
+    // would transfer worlds in the middle of the walk down the stairs.
+    std::vector<glm::dvec2> centres;
+    for (const auto& city:plan.metro().metros()) centres.push_back(city.centre);
+    if (plan.frame().streaming) {
+        const auto focus=plan.startCentre();
+        std::stable_sort(centres.begin(),centres.end(),[&](auto a,auto b){
+            return glm::distance(a,focus)<glm::distance(b,focus);
+        });
+    }
+    for (const auto& centre:centres) {
+        const auto tile=plan.layout(town::layoutAt(centre));
         if (!tile) continue;
         for (const auto& lot:tile->plots) {
             if (lot.outline.shape!=town::Profile::Court || lot.outline.tilt<16) continue;
