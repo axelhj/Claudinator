@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/building.hpp"
+#include "gen/commercial_detail.hpp"
 #include "mesh_checks.hpp"
 #include <doctest.h>
 
@@ -39,4 +40,62 @@ inline void checkTownHallDetail() {
             CHECK((far-near>.05f)==(lod<2));
         }
     }
+}
+
+inline void checkStreetDetails() {
+    const gen::Footprint lot{{-13,-10},{13,10}};
+    int flowers = 0;
+    for (unsigned seed=0; seed<32; ++seed) {
+        const auto loft = gen::randomBuilding(gen::BuildingType::Loft,seed,lot,int(seed%4),seed%2).office;
+        const auto front = footprintWalls(loft.box.min,loft.box.max,0)[loft.front];
+        const float base = loft.facade.groundHeight;
+        std::size_t last = ~std::size_t(0);
+        for (int lod : {0,1,2}) {
+            std::vector<Vertex> vertices;
+            MeshBuilder m(vertices);
+            gen::commercial::loftFront(m,loft,lod);
+            if (lod == 2) {
+                CHECK(vertices.empty());
+                continue;
+            }
+            mesh_checks::checkValid(vertices);
+            CHECK(vertices.size()<last);
+            CHECK(vertices.size()<(lod ? 260u : 4600u));
+            last = vertices.size();
+            // The spring line of non-retail arches can be below 2.4 m
+            // beside a window. Keep the entrance and its jambs clear.
+            const auto entrance=gen::entrance(front,loft.facade);
+            int obstruction=0;
+            for (const auto& v : vertices) {
+                const float x=glm::dot(v.pos-front.frame.origin,front.frame.right);
+                const bool nearDoor=x>entrance.min.x-.36f && x<entrance.max.x+.36f;
+                obstruction+=v.pos.y<2.f || (nearDoor && v.pos.y<2.4f);
+            }
+            CHECK(obstruction==0);
+            vertices.clear();
+            gen::commercial::canopy(m,front,loft.facade,lod);
+            mesh_checks::checkValid(vertices);
+            int lamps=0, below=0;
+            for (const auto& v : vertices) {
+                lamps += v.material == unsigned(Material::Lamp);
+                below += v.pos.y < 3.f || v.pos.y > base;
+            }
+            CHECK(below==0);
+            CHECK((lamps>0)==(lod==0));
+            vertices.clear();
+            if (!loft.facade.frenchBalconies) continue;
+            auto f = loft.facade;
+            f.floors = 8;
+            f.detailFloors = 4;
+            gen::buildFacade(m,front,f,0,lod);
+            mesh_checks::checkValid(vertices);
+            int high=0;
+            for (const auto& v : vertices) if (v.material == unsigned(Material::Leaves)) {
+                ++flowers;
+                high += lod!=0 || v.pos.y > base + 3.f*f.floorHeight;
+            }
+            CHECK(high==0);
+        }
+    }
+    CHECK(flowers>0);
 }

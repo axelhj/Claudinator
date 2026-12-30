@@ -37,7 +37,32 @@ inline void houseFinish(FacadeSpec& f, Surface& roof, std::uint64_t seed) {
     }
 }
 
-
+inline void windowFlowers(MeshBuilder& m,const Frame& f,float x,float base,float width,Rng& r) {
+    const float half=width*.5f;
+    constexpr glm::vec3 blooms[]={{1.f,.055f,.076f},{1.25f,.76f,.19f},{.92f,.38f,.76f},{1.f,.96f,.9f}};
+    const auto colour=r.pick(blooms);
+    const int count=std::clamp(int(width/.215f),4,9);
+    const auto savedId=m.windowId;
+    // Cross the sprays above the planter lip so the flowers are visible
+    // both from the street below and from the window above.
+    const auto spray=[&](glm::vec3 centre, float radius, float tilt, plant::Pattern pattern) {
+        const auto u=f.right*radius+f.out*r.uniform(-.031f,.031f);
+        const auto v=f.up*radius+f.out*tilt;
+        m.windowId=pattern | (r.below(16)<<8);
+        m.quad(centre-u-v,centre+u-v,centre+u+v,centre-u+v,{0,0},{1,0},{1,1},{0,1});
+    };
+    for (int i=0;i<count;++i) {
+        const float u=x-half+width*(i+r.uniform(.36f,.64f))/float(count);
+        const float h=base+r.uniform(.025f,.085f);
+        m.surface={Material::Leaves,{.86f,1.18f,.71f}};
+        spray(f.at(u,h,.21f),.15f,-.085f,plant::kSmallLeaves);
+        spray(f.at(u,h-.025f,.365f),.144f,.087f,plant::kSmallLeaves);
+        m.surface.tint=colour*r.uniform(.8f,1.1f);
+        spray(f.at(u-.025f,h+.065f,.29f),.11f,-.09f,plant::kFlowers);
+        spray(f.at(u+.034f,h+.01f,.4f),.093f,.055f,plant::kFlowers);
+    }
+    m.windowId=savedId;
+}
 
 inline void windowGarden(MeshBuilder& m,const Frame& f,Rect cell,const WindowSpec& w,
                          std::uint64_t seed,int lod) {
@@ -70,28 +95,6 @@ inline void windowGarden(MeshBuilder& m,const Frame& f,Rect cell,const WindowSpe
     m.block(f,{{x-half+.03f,base-.075f},{x+half-.03f,base+.008f}},.16f,lod ? .45f : .34f);
     if (lod) return;
 
-    constexpr glm::vec3 blooms[]={{1.f,.055f,.076f},{1.25f,.76f,.19f},{.92f,.38f,.76f},{1.f,.96f,.9f}};
-    const auto colour=r.pick(blooms);
-    const int count=std::clamp(int(opening.w()/.215f),4,9);
-    const auto savedId=m.windowId;
-    // Cross the sprays above the planter lip so the flowers are visible
-    // both from the street below and from the window above.
-    const auto spray=[&](glm::vec3 centre, float radius, float tilt, plant::Pattern pattern) {
-        const auto u=f.right*radius+f.out*r.uniform(-.031f,.031f);
-        const auto v=f.up*radius+f.out*tilt;
-        m.windowId=pattern | (r.below(16)<<8);
-        m.quad(centre-u-v,centre+u-v,centre+u+v,centre-u+v,{0,0},{1,0},{1,1},{0,1});
-    };
-    for (int i=0;i<count;++i) {
-        const float u=x-half+opening.w()*(i+r.uniform(.36f,.64f))/float(count);
-        const float h=base+r.uniform(.025f,.085f);
-        m.surface={Material::Leaves,{.86f,1.18f,.71f}};
-        spray(f.at(u,h,.21f),.15f,-.085f,plant::kSmallLeaves);
-        spray(f.at(u,h-.025f,.365f),.144f,.087f,plant::kSmallLeaves);
-        m.surface.tint=colour*r.uniform(.8f,1.1f);
-        spray(f.at(u-.025f,h+.065f,.29f),.11f,-.09f,plant::kFlowers);
-        spray(f.at(u+.034f,h+.01f,.4f),.093f,.055f,plant::kFlowers);
-    }
-    m.windowId=savedId;
+    windowFlowers(m,f,x,base,opening.w(),r);
 }
 }

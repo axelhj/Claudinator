@@ -1,6 +1,6 @@
 #pragma once
 
-#include "gen/building.hpp"
+#include "gen/house_finish.hpp"
 #include <array>
 
 namespace gen {
@@ -79,42 +79,55 @@ inline void mediterraneanRoof(MeshBuilder& m,const OfficeParams& p,float h,int l
     }
 }
 
-
-
-inline void juliet(MeshBuilder& m,const Frame& f,Rect pane,std::uint64_t seed,int lod) {
+inline void juliet(MeshBuilder& m,const Frame& f,Rect pane,std::uint64_t house,std::uint64_t seed,int lod) {
     const float l=pane.min.x-.13f,r=pane.max.x+.13f,y=pane.min.y;
+    const auto style=rng::hash(house,0xF04D)%3;
+    const Surface iron{Material::Aluminum,style==1 ? glm::vec3(.079f,.135f,.117f) : glm::vec3(.079f,.083f,.09f)};
     m.surface={Material::Concrete,{1.f,.94f,.82f}};
     if (lod) {
         m.face(f,{{l-.055f,y-.14f},{r+.055f,y}},.33f);
-        m.surface={Material::Aluminum,{.092f,.099f,.1f}};
+        m.surface=iron;
         for (float h : {.1f,.91f}) m.face(f,{{l,y+h},{r,y+h+.09f}},.28f);
         for (float x : {l,r}) m.face(f,{{x-.04f,y},{x+.04f,y+.94f}},.28f);
         return;
     }
     m.block(f,{{l-.055f,y-.14f},{r+.055f,y}},0,.36f);
-    m.surface={Material::Aluminum,{.092f,.099f,.1f}};
-    m.block(f,{{l-.035f,y+.94f},{r+.035f,y+1.f}},.24f,.31f);
-    m.block(f,{{l,y+.1f},{r,y+.14f}},.25f,.295f);
+    m.surface=iron;
+    m.block(f,{{l-.035f,y+.94f},{r+.035f,y+1.f}},.24f,.31f,kAllFaces);
+    m.block(f,{{l,y+.1f},{r,y+.14f}},.25f,.295f,kFront|kTop|kBottom|kBack);
     for (float x : {l,r}) {
-        m.block(f,{{x-.026f,y},{x+.026f,y+.94f}},.25f,.30f);
-        m.block(f,{{x-.026f,y+.94f},{x+.026f,y+1.f}},0,.24f);
+        m.block(f,{{x-.026f,y},{x+.026f,y+.94f}},.25f,.30f,kFront|kLeft|kRight|kBack);
+        m.block(f,{{x-.026f,y+.94f},{x+.026f,y+1.f}},0,.24f,kTop|kLeft|kRight|kBottom);
     }
-    for (int i=1;i<12;++i) {
-        const float x=glm::mix(l,r,float(i)/12.f);
-        m.face(f,{{x-.014f,y+.14f},{x+.014f,y+.94f}},.277f);
+    if (style==2) {
+        // Four lozenges between the two rails. The frame follows the house,
+        // while occupancy of each individual window box follows the room.
+        constexpr int count=4;
+        const float span=(r-l)/count;
+        for (int i=0;i<count;++i) {
+            const float x=l+(i+.5f)*span;
+            for (float v : {-.2f,.2f}) for (float sign : {-1.f,1.f})
+                m.quad(f.at(x+sign*.25f*span,y+.54f+v,.273f),f.right*.016f,
+                       f.up*.2f-f.right*(v*sign*1.25f*span));
+        }
+    } else {
+        const int count=style==1 ? 9 : 12;
+        for (int i=1;i<count;++i) {
+            const float x=glm::mix(l,r,float(i)/float(count));
+            m.face(f,{{x-.014f,y+.14f},{x+.014f,y+.94f}},.277f);
+        }
+        m.block(f,{{l,y+.74f},{r,y+.77f}},.26f,.29f,kFront|kTop|kBottom|kBack);
     }
-    m.block(f,{{l,y+.74f},{r,y+.77f}},.26f,.29f);
     if (seed%4) return;
-    const float c=pane.centre().x;
-    m.surface={Material::TrimPaint,{.69f,.28f,.14f}};
-    m.block(f,{{c-.46f,y+.61f},{c+.46f,y+.83f}},.30f,.55f);
-    m.surface={Material::TrimPaint,{.16f,.46f,.13f}};
-    m.block(f,{{c-.42f,y+.83f},{c+.42f,y+.95f}},.31f,.54f);
-    m.surface={Material::Cloth,seed%8 ? glm::vec3(.89f,.09f,.36f) : glm::vec3(.99f,.4f,.13f)};
-    for (int i=-2;i<=2;++i) {
-        const float x=c+i*.17f,h=y+.91f+.058f*(i%2);
-        m.block(f,{{x-.063f,h-.064f},{x+.063f,h+.064f}},.5f,.61f);
-    }
+    const float x=pane.centre().x;
+    Rng plants(seed);
+    m.surface={Material::TrimPaint,plants.chance(.73f) ? glm::vec3(.65f,.267f,.14f) : glm::vec3(.24f,.425f,.49f)};
+    m.block(f,{{x-.44f,y+.617f},{x+.44f,y+.806f}},.283f,.53f,kAllFaces);
+    m.surface.tint*=1.21f;
+    m.block(f,{{x-.46f,y+.786f},{x+.46f,y+.836f}},.274f,.549f);
+    auto bed=f;
+    bed.origin+=.128f*f.out;
+    windowFlowers(m,bed,x,y+.842f,.82f,plants);
 }
 
-}
+} // namespace gen

@@ -105,6 +105,28 @@ void tradeSymbol(MeshBuilder& m, const Frame& f, unsigned name) {
         bar(-.035f,.072f,.035f,.174f);
         m.surface = {Material::TrimPaint,{.235f,.115f,.047f}};
         m.face(f, {{-.082f,-.097f},{.082f,-.012f}}, .005f);
+    } else if (name == 15) { // Bank
+        m.tri(f.at(-.197f,.079f),f.at(.197f,.079f),f.at(0,.179f),{0,0},{.394f,0},{.197f,.10f});
+        bar(-.19f,-.163f,.19f,-.133f);
+        for (const float x : {-.124f,0.f,.124f}) bar(x-.022f,-.121f,x+.022f,.052f);
+    } else if (name == 1) { // A baker's ear of wheat
+        bar(-.011f,-.172f,.011f,.114f);
+        for (int i=0; i<3; ++i) for (float side : {-1.f,1.f})
+            m.quad(f.at(side*.056f,-.074f+.068f*i), f.right*.043f + side*f.up*.031f, f.up*.024f);
+        bar(-.022f,.108f,.022f,.173f);
+    } else if (name == 5) { // Barber pole
+        bar(-.084f,-.123f,.084f,.123f);
+        bar(-.112f,-.174f,.112f,-.137f);
+        bar(-.112f,.137f,.112f,.174f);
+        for (int i=-1; i<=1; ++i) {
+            m.surface = {Material::TrimPaint,i ? glm::vec3(.76f,.043f,.044f) : glm::vec3(.044f,.122f,.55f)};
+            m.quad(f.at(0,.065f*i,.007f), f.right*.084f + f.up*.036f, f.up*.021f);
+        }
+    } else if (name == 14) {
+        bar(-.186f,-.091f,.186f,-.056f);
+        bar(-.186f,-.038f,.186f,-.008f);
+        bar(.063f,-.008f,.186f,.108f);
+        m.tri(f.at(-.151f,-.008f),f.at(.063f,-.008f),f.at(.063f,.108f),{0,0},{.21f,0},{.21f,.116f});
     } else { // Café, diner
         bar(-.167f,-.136f,.15f,-.11f);
         bar(-.128f,-.089f,.093f,.043f);
@@ -118,8 +140,10 @@ void tradeSymbol(MeshBuilder& m, const Frame& f, unsigned name) {
 
 void blade(MeshBuilder& m, const Frame& f, float x, float top, const Shop& store) {
     const unsigned name = store.name, type = name % kShopNames;
-    if (!(type == 2 || type == 4 || type == 9 || type == 12 || name == 0 || name == 3 ||
-          name == 19 || name == 23)) return;
+    if (!(type == 2 || type == 4 || type == 9 || type == 12 || type == 14 || type == 15 ||
+          name == 0 || name == 1 || name == 3 || name == 5 || name == 16 || name == 19 || name == 23))
+        return;
+    const unsigned emblem = name == 16 ? 1 : name == 23 || name == 19 ? 12 : type;
     const float y = top - .418f;
     m.surface = kIron;
     m.block(f, {{x-.031f,top-.084f},{x+.031f,top-.031f}}, .11f, .94f);
@@ -132,7 +156,7 @@ void blade(MeshBuilder& m, const Frame& f, float x, float top, const Shop& store
         m.surface = {Material::TrimPaint, type == 4 ? glm::vec3(.033f,.23f,.084f) : store.board*.73f};
         m.face(face, {{-.278f,-.245f},{.278f,.245f}});
         face.origin += face.out*.006f;
-        tradeSymbol(m, face, name == 23 || name == 19 ? 12 : type);
+        tradeSymbol(m, face, emblem);
     }
 }
 
@@ -173,6 +197,10 @@ Shop nextShop(Rng& random, int total, int remaining, bool spanish) {
     const auto cloth = random.pick(kCanvas);
     const auto name = random.below(kShopNames) + (spanish ? kShopNames : 0);
     // Keep both draws and the name sequence stable for the shop displays.
+    if (name%kShopNames == 4) return {bays,kBoards[0],kCanvas[1],name};
+    if (name%kShopNames == 15) return {bays,board,board*1.35f,name};
+    if (name == 5) return {bays,kBoards[2],kCanvas[0],name};
+    if (name == 1 || name == 16) return {bays,board,glm::mix(cloth,kCanvas[3],.65f),name};
     const auto fabric = glm::mix(cloth, board * 1.86f, .34f);
     return {bays, board, fabric, name};
 }
@@ -188,7 +216,9 @@ void shopfront(MeshBuilder& m, const Wall& w, const FacadeSpec& f, std::uint64_t
         const auto store = nextShop(r, bays.count, bays.count - bay, f.frenchBalconies);
         const auto& [n, board, canvas, name] = store;
         const float x0 = corner + float(bay) * bays.step, x1 = x0 + float(n) * bays.step;
-        const auto cut = unsigned(rng::hash(seed, bay, 0xA721) % 4);
+        unsigned cut = unsigned(rng::hash(seed, bay, 0xA721) % 4);
+        if (name%kShopNames == 15 || name%kShopNames == 4) cut = 2;
+        if (name == 5) cut = 1;
         const auto& frame = w.frame;
         m.surface = {Material::TrimPaint, board * .8f};
         m.block(frame, {{x0+.025f, fasciaLo}, {x1-.025f, top}}, 0.f, .12f);

@@ -1,8 +1,5 @@
-                                                                                          
-                                                                                           
-                                                                                             
 #include "gen/building.hpp"
-#include "gen/exterior_detail.hpp"
+#include "gen/commercial_detail.hpp"
 #include "gen/shopfront.hpp"
 #include "gen/office_roof.hpp"
 #include "gen/news.hpp"
@@ -185,13 +182,8 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     const bool access = accessibleRoof(p);
     const auto stairs = stairFootprint(p.box, false, p.seed, f.groundHeight);
     flatRoof(m, p.box, H, p.parapet, parapetWall, lod);
-    if (p.style == OfficeStyle::Loft && lod < 2) {                                        
-        m.surface = {Material::Concrete, {0.78f, 0.74f, 0.66f}};
-        m.trimBand(p.box.min, p.box.max, H - 0.5f, H, 0.3f);
-        if (lod == 0) m.trimBand(p.box.min, p.box.max, f.groundHeight - 0.25f, f.groundHeight, 0.1f);
-    }
+    if (p.style == OfficeStyle::Loft) commercial::loftFront(m,p,lod);
 
-                                                                               
     if (access && lod < 2) {
         drawEntry(m, stairs, H, false, lod);
         const auto unit = roofUnit(p.box, stairs, H);
@@ -213,15 +205,11 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
         } else hvacUnit(m, {c.x, c.z}, {1.25f, .85f}, H, lod);
     } else if (!access) mediterraneanRoof(m, p, H, lod);
     if (lod >= 2) return;
-    if (!p.shops) lobbyPortal(m,footprintWalls(p.box.min,p.box.max,0)[p.front],f,lod,!p.canopy);
-    if (p.shops) shopfront(m, footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)], f, p.seed, lod);
-    else if (p.canopy) {                        
-        const Wall w = footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)];
-        const float y = std::min(f.groundHeight - 0.5f, 3.4f), cw = std::min(6.0f, w.width * 0.5f);
-        m.surface = {Material::Aluminum, {0.3f, 0.3f, 0.32f}};
-        const float x=std::clamp(entrance(w,f).centre().x,cw*.5f,w.width-cw*.5f);
-        m.block(w.frame, {{x - cw * 0.5f, y}, {x + cw * 0.5f, y + 0.25f}},
-                0.0f, 2.2f, kNoBack);
+    const auto front = footprintWalls(p.box.min,p.box.max,0)[p.front];
+    if (p.shops) shopfront(m,front,f,p.seed,lod);
+    else {
+        lobbyPortal(m,front,f,lod,!p.canopy);
+        if (p.canopy) commercial::canopy(m,front,f,lod);
     }
 }
 

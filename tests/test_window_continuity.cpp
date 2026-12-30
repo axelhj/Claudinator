@@ -12,6 +12,8 @@
 #include "entrance_details.hpp"
 #include "building_ornaments.hpp"
 
+TEST_CASE("loft trim clears entrances and detailed planting stays on nearby balcony floors") { checkStreetDetails(); }
+
 TEST_CASE("town halls carry an outward dial or seal even across a square, with a folded flag up close") { checkTownHallDetail(); }
 TEST_CASE("shopfront shades match across distances, clear the doorway and carry two-sided trade signs") { checkShopAwnings(); }
 
