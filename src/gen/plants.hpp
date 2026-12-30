@@ -35,6 +35,8 @@ enum class Model : std::uint8_t {
     Bench, Mailbox, Hydrant, Bin, Cabinet, Pallet, Barrels, Bales, Trough, Timber, Planter, Transit, Lantern, Chevron, Semi, FreightTrailer,
     CafeBike, CruiserBike, SuperBike, Roadster, SaettaSport, GoKart, GolfCart,
     Cactus, BarrelCactus,
+    WoodGrass, Bracken, Wildflower, Brushwood, PineLitter, ElephantEar, Heliconia,
+    FormulaRed, FormulaGreen, FormulaBlue,
     Count
 };
 inline constexpr int kModelCount = int(Model::Count);
@@ -56,7 +58,8 @@ inline constexpr float kPlantFade = 10.0f, kShadowFade = 4.0f;
 std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look = {}, std::vector<Vertex>* close = nullptr);
 inline bool cactus(Model m) { return m==Model::Cactus || m==Model::BarrelCactus; }
 inline bool shrub(Model m) { return (m >= Model::BushA && m <= Model::PalmettoB) || cactus(m); }
-inline bool smallProp(Model m) { return m >= Model::Mailbox && !cactus(m); }
+inline constexpr bool groundDetail(Model m) { return m>=Model::WoodGrass && m<=Model::Heliconia; }
+inline bool smallProp(Model m) { return m >= Model::Mailbox && !cactus(m) && !groundDetail(m); }
 inline bool pine(Model m) { return (m>=Model::PineA && m<=Model::PineC) || m==Model::GrandPine; }
 inline bool hasImpostor(Model m) { return int(m) < kFirstBush; }
                                                                                             
@@ -79,7 +82,7 @@ inline bool isCutout(const Vertex& v) {
                                                                        
 bool castsShadow(Model m);
 inline constexpr float kGrassFar = 49.0f;
-inline bool isGrass(Model m) { return m >= Model::GrassA && m <= Model::CropHead; }              
+inline bool isGrass(Model m) { return (m >= Model::GrassA && m <= Model::CropHead) || groundDetail(m); }              
 
                                                              
 // Both slope angles occupy the former pitch word. Two signed 12-bit

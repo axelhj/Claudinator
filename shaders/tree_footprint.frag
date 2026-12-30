@@ -2,6 +2,7 @@
 #include "draw.glsl"
 #include "daylight.glsl"
 #include "noise.glsl"
+#include "woodland_shade.glsl"
 layout(location = 0) in vec3 vWorldPos;
 layout(location = 2) in vec2 vUv;
 layout(location = 3) in vec3 vColor;
@@ -52,6 +53,14 @@ float rootShadow(vec3 root,vec2 size,vec3 projected) {
     // Diffuse light in overcast skies, plus bounce from surrounding snow.
     float soft = (1. - .43*uWeather.z) * (1. - .33*uWeather.x);
     float canopy=.82*soft*blend*cover*receive;
+    // Do this in the existing depth-reconstructed footprint. One draw
+    // per tree type can handle contact, projected and circular coverage.
+    if ((uDebugOff&32769u)==0u) {
+        float limit=uShadowFar[kCascades-1];
+        vec3 ray=p.xyz/p.w-uCameraPos;
+        float shade=woodlandShade(limit,dot(ray,uCameraForward),length(ray),length(q),height);
+        canopy+=soft*(1.-canopy)*shade;
+    }
     return projected.z*(contact+(1.-contact)*canopy);
 }
 

@@ -43,7 +43,10 @@ void forestFloor(inout TerrainSurface t, vec2 local, mat3 frame, vec2 dx, vec2 d
     vec3 fresh = mix(vec3(.25,.055,.011),vec3(.54,.32,.061),smoothstep(.09,.92,pattern.b));
     vec3 leaf = mix(ochre,fresh,.88*autumn) * (.44+1.16*pattern.g) * (1.-.26*bare);
     float cover = drift * pattern.a;
-    vec2 tilt = mix(moss * rise,curl,cover);
+    float needles=pine*detail*(1.-pattern.a)*smoothstep(.535,.89,pattern.g);
+    vec3 husk=mix(vec3(.139,.063,.021),vec3(.39,.21,.062),grain);
+    floorTone=mix(floorTone,husk,needles*(1.-.53*moss));
+    vec2 tilt = mix(moss * rise,curl,max(cover,needles));
     vec3 n = frame * vec3(tilt,sqrt(max(.0,1.-dot(tilt,tilt))));
     t.albedo = mix(t.albedo,mix(floorTone,leaf,cover),mask);
     t.n = normalize(mix(t.n,n,mask*detail));

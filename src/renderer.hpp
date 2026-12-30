@@ -85,9 +85,10 @@ public:
 
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8, kNoCloudShadows = 16, kNoForestShade = 32,
                                kNoForestView = 64, kNoTreeClose = 128,
-                               kNoDistantForest = 1u << 12, kNoStreetCull = 1u << 13, kNoCoastReflection = 1u << 14 };
+                               kNoDistantForest = 1u << 12, kNoStreetCull = 1u << 13, kNoCoastReflection = 1u << 14,
+                               kNoWoodlandShade = 1u << 15 };
     static constexpr unsigned kMountainStyle = 0xf00u;
-    static_assert(((kNoForestView|kNoTreeClose|kNoDistantForest|kNoStreetCull|kNoCoastReflection)&kMountainStyle)==0);
+    static_assert(((kNoForestView|kNoTreeClose|kNoDistantForest|kNoStreetCull|kNoCoastReflection|kNoWoodlandShade)&kMountainStyle)==0);
 
     void setFacades(const std::vector<fire::FacadeLight>& patches);
     void setDaylight(const dayclock::Light& light);

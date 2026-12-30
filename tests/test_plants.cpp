@@ -53,7 +53,9 @@ TEST_CASE("every plant model has a near mesh standing on the origin") {
         CHECK(lo < 0.05f);                        
         CHECK(lo > -1.0f);                           
         const bool tuft = Model(m) == Model::GrassA || Model(m) == Model::GrassB;
-        CHECK(hi > (Model(m) == Model::CropHead ? 0.12f : tuft ? 0.22f : 0.3f));
+        const bool litter=Model(m)==Model::Brushwood || Model(m)==Model::PineLitter;
+        CHECK(hi > (litter ? .06f : Model(m) == Model::CropHead ? 0.12f : tuft ? 0.22f : 0.3f));
+        if (litter) CHECK(hi < .23f);
         CHECK(v.size() % 3 == 0);
         if (tuft) {
             REQUIRE(v.size() == gen::grassIndices(0.f).count);

@@ -8,6 +8,7 @@
 #include "gen/square.hpp"
 #include "gen/tree.hpp"
 #include "gen/vegetation.hpp"
+#include "gen/woodland_mesh.hpp"
 
 #include <algorithm>
 #include <array>
@@ -19,7 +20,8 @@ namespace gen {
 namespace {
 
 glm::ivec2 chunkOf(glm::vec3 p, Model model) {
-    const double side = model == Model::GrassA || model == Model::GrassB ? 8.0 : kPlantChunk;
+    const double side = model == Model::GrassA || model == Model::GrassB ? 8.0 :
+                        groundDetail(model) ? 16.0 : kPlantChunk;
     return {int(std::floor(p.x / side)), int(std::floor(p.z / side))};
 }
 
@@ -144,6 +146,7 @@ std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look, std::vector<Verte
     if (lod == 2) return {};
     if (isCar(m) || m==Model::FreightTrailer) return carMesh(m, lod);
     if (cactus(m)) return cactusMesh(m,lod);
+    if (groundDetail(m)) return lod ? std::vector<Vertex>{} : woodland::mesh(m);
     if (m >= Model::Mailbox) return propMesh(m,lod);
     if (m == Model::Bench) {              
         std::vector<Vertex> out;

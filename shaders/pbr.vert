@@ -1,5 +1,6 @@
 #version 460 core
 #include "draw.glsl"
+#include "woodland_shade.glsl"
 #include "daylight.glsl"
 #include "tree_view.glsl"
 #include "distant_forest.glsl"
@@ -143,6 +144,11 @@ void main() {
             vec3 contact = radius * (horizontal + (scorch ? 1. : .38) * vertical);
             vec3 lo = -contact, hi = contact;
             if (blend>0.) {
+                if ((uDebugOff&32769u)==0u && dist < 2.*limit+2.*radius) {
+                    vec3 ring=radius*(kWoodlandRadius*horizontal+1.06*vertical);
+                    lo=-ring;
+                    hi=ring;
+                }
                 float reach = 1.66 + .48*smoothstep(320.,680.,dist);
                 vec3 penumbra = radius * (reach*horizontal + .92*vertical);
                 vec3 offset = (uViewProj * vec4(shift.x,0.,shift.y,0.)).xyw;

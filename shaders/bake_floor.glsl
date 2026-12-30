@@ -45,6 +45,26 @@ vec3 cushion(vec2 uv, int cells, uint salt) {
     return vec3(6.*f*(1.-f)*d * float(cells)/float(uSize),value);
 }
 
+// Short fans of dry needles in the gaps between shed leaves. Encode
+// the ridge in the otherwise unused shade and slope of an empty texel.
+void scatterNeedles(vec2 uv,int cells,uint seed,inout vec3 leaf,inout vec2 slope) {
+    vec2 g=uv*float(cells)+vec2(.17,.61)*float(seed);
+    ivec2 c=ivec2(floor(g))%cells;
+    uint id=mixBits(uint(c.x+cells*c.y)+seed*1597334677u);
+    vec4 r=unpackUnorm4x8(id);
+    float angle=2.*PI*r.x;
+    vec2 axis=vec2(cos(angle),sin(angle)),side=vec2(-axis.y,axis.x);
+    vec2 q=fract(g)-.5+.18*(r.yz-.5);
+    float x=dot(q,axis), y=dot(q,side);
+    float u=.5+x/(.53+.22*r.w);
+    float bend=y+.19*x*x;
+    float fork=bend-(.19*u+.018)*u;
+    float d=abs(bend)<abs(fork) ? bend : fork;
+    float mask=(1.-smoothstep(.007,.041,abs(d)))*smoothstep(.0,.09,min(u,1.-u));
+    leaf.x=max(leaf.x,.5+.49*mask);
+    slope=mix(slope,side*sign(d)*.31,mask);
+}
+
 void bakeFloor(vec2 p) {
     vec2 uv = p/kMaterialTile;
     vec3 moss = .41*cushion(uv,32,413u) + .32*cushion(uv,64,7013u)
@@ -54,6 +74,11 @@ void bakeFloor(vec2 p) {
     scatterLitter(uv,13,431,leaf,slope);
     scatterLitter(uv,19,449,leaf,slope);
     scatterLitter(uv,24,459,leaf,slope);
+    if (leaf.z<.01) {
+        scatterNeedles(uv,24,71u,leaf,slope);
+        scatterNeedles(uv,29,79u,leaf,slope);
+        scatterNeedles(uv,35,83u,leaf,slope);
+    }
     oAlbedo = vec4(moss.z,leaf);
     oDetail = .5 + .5*vec4(moss.xy*-2.1,slope);
 }

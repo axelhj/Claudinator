@@ -5,6 +5,7 @@
 #include "gen/field_mesh.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/grass_style.hpp"
+#include "gen/woodland_growth.hpp"
 #include "terrain_outer.hpp"
 #include "gen/river_surface.hpp"
 #include "gen/city_ground.hpp"
@@ -33,11 +34,12 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     const double tile = grid::kCellSize / tiles, block = grid::kCellSize / kBlocks;
     const GroundGrid gridHeights(island, origin, tile, tiles, tiles / grid::kCellTiles, 0);
     const auto H = [&](int i, int j) { return float(gridHeights(i, j)); };
-    const auto heightAt = [&](glm::dvec2 local, float& slope) {
+    const auto heightAt = [&](glm::dvec2 local, float& slope,glm::vec2& grade) {
         const int i = std::clamp(int(local.x / tile), 0, tiles - 1), j = std::clamp(int(local.y / tile), 0, tiles - 1);
         const float fx = float(local.x / tile - i), fy = float(local.y / tile - j);
         const float a = H(i, j), b = H(i + 1, j), c = H(i + 1, j + 1), d = H(i, j + 1);
         slope = std::max({std::abs(b - a), std::abs(c - d), std::abs(d - a), std::abs(c - b)}) / float(tile);
+        grade=(fx+fy<=1.f ? glm::vec2(b-a,d-a) : glm::vec2(c-d,c-b))/float(tile);
         return fx + fy <= 1.0f ? a + (b - a) * fx + (d - a) * fy
                                : c + (d - c) * (1.0f - fx) + (b - c) * (1.0f - fy);
     };
@@ -136,6 +138,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         at(i,j) = {float(noise::fbm(seed + 0x6B, p / 88., 2) + .75 * terrain::outer::province(seed, p)),
                    meadowAt(island,p).opening};
     }
+    const woodland::Understory floor(out,island.jungle());
     const glm::ivec2 base = glm::ivec2(cell.x, cell.z) * n;
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
@@ -155,7 +158,8 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const auto* pond=pool ? &*pool : nearPond ? island.ponds().at(p,3.8) : nullptr;
             if (pond && pond->bank(p) < .7) continue;
             float slope = 0.0f;
-            const float y = heightAt(q, slope);
+            glm::vec2 grade;
+            const float y = heightAt(q, slope,grade);
             if (slope > 0.32f || y < 3.4f || y >= terrain::kAlpineGrassLimit) continue;
                                                  
             const double patch = noise::fbm(seed + 0x6A, p / 23.0, 2);
@@ -209,6 +213,8 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const float dry = std::clamp(.50f - float(patch) - .55f * cover.x - .70f * damp +
                                          .70f * slope + r.uniform(-.15f, .15f), 0.f, 1.f) * (1.f - .86f * meadow);
             const bool pitch = trail && trail->onPitch(p, 2.);
+            if (!pitch && !lawn && (m & ~32u)==1 &&
+                floor.scatter(out,r,{f.x,y,f.y},grade,float(patch),clumps,damp)!=woodland::Understory::Layer::Grass) continue;
             const auto style = grassStyle(pitch || lawn, m & 8, (m & 22) != 0 || y > 670.f, dry, damp);
             const bool meadowInterior = natural && ((!pond && !river) || meadow > .5f);
             if (!r.chance(grassCoverage(style, .23f * clumps + .12f * float(patch) - worn, meadowInterior))) continue;

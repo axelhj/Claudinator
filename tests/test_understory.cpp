@@ -1,0 +1,120 @@
+#include "gen/grass.hpp"
+#include "shadow.hpp"
+#include "gen/woodland_growth.hpp"
+
+#include <doctest.h>
+#include <array>
+#include <cmath>
+
+namespace {
+using namespace gen;
+
+TEST_CASE("understory: only overlapping crowns make a woodland floor") {
+    std::vector<Plant> trees={{Model::BroadleafA,{10,0,10}},{Model::GrandPine,{17,0,17}}};
+    CHECK(woodland::Understory(trees,false).shade({13,13})==glm::vec2(0));
+    trees.push_back({Model::PineA,{24,0,10}});
+    const woodland::Understory canopy(trees,false);
+    CHECK(canopy.shade({17,13}).x>.35f);
+    CHECK(canopy.shade({17,13}).y>.51f);
+    CHECK(canopy.shade({17,13}).y<.94f);
+    CHECK(canopy.shade({50,60}).x==0.f);
+    CHECK(canopy.shade({256,256}).x==0.f);
+}
+
+TEST_CASE("understory: deterministic drifts, pine litter, slope alignment and tropical leaves") {
+    for (bool tropical:{false,true}) {
+        std::vector<Plant> trees;
+        for (int j=0;j<=32;++j) for (int i=0;i<=32;++i)
+            trees.push_back({tropical ? Model::PalmA : Model::PineA,{float(i*8),0.f,float(j*8)}});
+        const woodland::Understory floor(trees,tropical);
+        std::vector<Plant> growth;
+        std::array<int,kModelCount> count{};
+        float gradeError=0.f;
+        const glm::vec2 slope(.21f,-.1f);
+        for (int j=0;j<100;++j) for (int i=0;i<100;++i) {
+            const glm::vec3 at(16.f+i*.8f,10.f,16.f+j*.8f);
+            Rng r(rng::hash(42,j,i));
+            if (floor.scatter(growth,r,at,slope,.3f,.21f,.1f)!=woodland::Understory::Layer::Plant) continue;
+            const auto& p=growth.back();
+            ++count[int(p.model)];
+            if (p.model==Model::Brushwood || p.model==Model::PineLitter)
+                gradeError=std::max(gradeError,std::abs(glm::dot(slope,glm::vec2(std::cos(p.yaw),-std::sin(p.yaw)))));
+        }
+        const auto n=[&](Model m){return count[int(m)];};
+        CHECK(growth.size()>2400);
+        CHECK(growth.size()<5600);
+        CHECK(n(Model::Bracken)>400);
+        CHECK(n(Model::WoodGrass)>100);
+        CHECK(n(Model::Brushwood)>60);
+        CHECK(gradeError<=.032f);
+        if (tropical) {
+            CHECK(n(Model::Heliconia)>32);
+            CHECK(n(Model::ElephantEar)>820);
+            CHECK(n(Model::PineLitter)==0);
+        } else {
+            CHECK(n(Model::PineLitter)>200);
+            CHECK(n(Model::Wildflower)>24);
+            CHECK(n(Model::ElephantEar)==0);
+        }
+        const auto a=packPlants(growth);
+        std::reverse(growth.begin(),growth.end());
+        const auto b=packPlants(growth);
+        REQUIRE(a.data.size()==b.data.size());
+        for (std::size_t k=0;k<a.data.size();++k) {
+            CHECK(a.data[k].pos==b.data[k].pos);
+            CHECK(a.data[k].scale==b.data[k].scale);
+        }
+    }
+}
+
+TEST_CASE("understory: solid local models leave no distant draws or shadow casters") {
+    for (int i=int(Model::WoodGrass);i<=int(Model::Heliconia);++i) {
+        const auto model=Model(i);
+        CAPTURE(i);
+        CHECK_FALSE(castsShadow(model));
+        CHECK_FALSE(smallProp(model));
+        CHECK(plantVisibility(model).y<=kGrassFar);
+        CHECK(plantVisibility(model).x<plantVisibility(model).y);
+        CHECK(plantMesh(model,1).empty());
+        CHECK(plantMesh(model,2).empty());
+        const auto mesh=plantMesh(model,0);
+        CHECK(mesh.size()>=90);
+        CHECK(mesh.size()<1200);
+        int invalid=0;
+        for (const auto& v:mesh)
+            if (!std::isfinite(glm::length(v.pos)) || std::abs(glm::length(v.normal)-1.f)>.002f ||
+                !std::isfinite(glm::length(v.normal)) || gen::isCutout(v)) ++invalid;
+        CHECK(invalid==0);
+    }
+}
+}
+
+// Exercise the same fade function compiled by the Vulkan pipeline.
+namespace shade_check {
+using glm::smoothstep;
+#include "../shaders/woodland_shade.glsl"
+
+TEST_CASE("woodland shade: leave the mapped area alone and finish at twice the cascade range") {
+    const auto end=shadow::kSplits.back();
+    const auto opacity=[&](float distance,float radius,float height=0.f) {
+        return woodlandShade(end,distance,distance,radius,height);
+    };
+    CHECK(opacity(.85f*end,0)==0.f);
+    CHECK(opacity(.925f*end,0)==doctest::Approx(.5f*opacity(end,0)));
+    CHECK(opacity(1.35f*end,0)>.4f);
+    CHECK(opacity(1.85f*end,0)<opacity(1.35f*end,0));
+    CHECK(opacity(2.f*end,0)==0.f);
+    CHECK(opacity(3.f*end,0)==0.f);
+    CHECK(woodlandShade(end,.5f*end,1.3f*end,0,0)==0.f);
+    CHECK(opacity(end,0,.7f)==0.f);
+    CHECK(opacity(end,1.f,.24f)>.06f);
+    float previous=1.f;
+    for (int i=0;i<=200;++i) {
+        const float amount=opacity(end,i*.01f);
+        CHECK(amount<=previous);
+        CHECK(amount>=0.f);
+        previous=amount;
+    }
+    CHECK(previous==0.f);
+}
+}

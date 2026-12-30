@@ -171,12 +171,12 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             // and transition tests, then join only consecutive equal draws.
             tree_batch::Batch foliage;
             int foliageMode=-1;
-            bool centreFade=false;
+            glm::vec2 lastVisibility(-1.f);
             const auto emitFoliage=[&](tree_batch::Draw draw,std::uint32_t start,std::uint32_t count) {
-                const bool blades=gen::plantedGrass(draw.model);
-                if (foliageMode!=draw.mode || blades!=centreFade) {
-                    centreFade=blades;
-                    uniforms.uPlantVisibility=blades ? gen::kGrassCentreFade : glm::vec2(320.f,450.f);
+                const auto range=gen::plantVisibility(draw.model);
+                if (foliageMode!=draw.mode || range!=lastVisibility) {
+                    lastVisibility=range;
+                    uniforms.uPlantVisibility=range;
                     uniforms.uAutumnCrown=false;
                     uniforms.uMidTree=false;
                     uniforms.uFadeMode=draw.mode;
@@ -193,7 +193,10 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 const bool tree = gen::hasImpostor(group.model);
                 const bool shrub = gen::shrub(group.model);
                 const bool blades = gen::plantedGrass(group.model);
-                if (!shrub && !blades && foliage.count) foliage.flush(emitFoliage);
+                const bool herbs=gen::groundDetail(group.model);
+                if (!shrub && !blades && !herbs && foliage.count) foliage.flush(emitFoliage);
+                if (herbs && glm::distance(localEye,glm::clamp(localEye,group.lo,group.hi))>
+                             gen::plantVisibility(group.model).y) continue;
                 if (!tree) batch.flush(emit);
                 if (!tree && phase > 1) break;
                 // The grass cards and field stalks have sunk completely below
@@ -300,13 +303,14 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                             return;
                         }
                         batch.append({group.model,lod,mode,mode ? edge : 0.f,first,count},group.first,group.count,emit);
-                    } else if (shrub || blades) {
+                    } else if (shrub || blades || herbs) {
                         if (blades && !lod) {
                             first=bladesAt.first;
                             count=bladesAt.count;
                         }
                         foliage.append({group.model,lod,mode,edge,first,count},group.first,group.count,emitFoliage);
                     } else {
+                        foliageMode=-1; // Another material changes the bound instance fade.
                         uniforms.uAutumnCrown = false;
                         uniforms.uMidTree = false;
                         uniforms.uFadeMode = mode;
@@ -322,8 +326,6 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     }
                 };
                 if (!tree) {
-
-
                     const float range = glm::distance(localEye,glm::clamp(localEye,group.lo,group.hi));
                     const bool prop = gen::smallProp(group.model);
                     if ((prop && range>340.f) || (shrub && range>450.f)) continue;
