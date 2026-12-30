@@ -12,7 +12,8 @@ TEST_CASE("parcels: shell, sloping panes and clipped floor agree in Jolt far fro
     using town::Profile;
     phys::World world;
     for (auto shape:{Profile::Triangle,Profile::Splay,Profile::Skew,Profile::Bevel,
-                     Profile::StreetWing,Profile::RearWing}) {
+                     Profile::StreetWing,Profile::RearWing}) for (std::uint8_t tilt:{8,10,12,20,22,27}) {
+        CAPTURE(tilt);
         CAPTURE(int(shape));
         CellColliders site;
         site.cell={-11742,8842};
@@ -24,7 +25,7 @@ TEST_CASE("parcels: shell, sloping panes and clipped floor agree in Jolt far fro
         p.seed=42;
         p.lot={{-10.f,-9.6f},{10.f,9.6f}};
         p.forward={.6f,.8f};
-        p.outline={shape,27};
+        p.outline={shape,tilt};
         p.rowFloors=4;
         p.footprint=footprintOf(p.model());
         site.buildings.push_back(p);
@@ -39,7 +40,7 @@ TEST_CASE("parcels: shell, sloping panes and clipped floor agree in Jolt far fro
             const auto v=-p.forward*f.out.z-glm::vec2(p.forward.y,-p.forward.x)*f.out.x;
             return glm::vec3(v.x,0,v.y);
         };
-        // Include the fifth wall. Both the facade and stair room are
+        // Include all seven walls. Both the facade and stair room are
         // rotated relative to the world grid.
         for (const auto& side:sides) {
             const auto q=plan.world(side.frame.at(.5f*side.width,1.42f,2.f));

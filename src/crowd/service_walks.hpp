@@ -4,6 +4,7 @@
 #include "gen/armoury.hpp"
 #include "gen/cell.hpp"
 #include "gen/parcel_geometry.hpp"
+#include "gen/parcel_bend.hpp"
 #include "gen/parcel_ground.hpp"
 
 #include <algorithm>
@@ -11,7 +12,10 @@
 
 namespace crowd::service {
 
-inline constexpr double kHalfWidth=.61;
+inline constexpr double kHalfWidth=.61,kSingleFile=.35;
+inline double walkWidth(const gen::Placement& p) {
+    return p.outline.curved() && gen::parcel::alleyWidth(p.outline)<1.35f ? kSingleFile : kHalfWidth;
+}
 
 // A service passage leaves and returns to a single pavement. Use both
 // real gates rather than taking the nearest street to the lot centre,
@@ -71,7 +75,10 @@ inline std::vector<glm::dvec2> path(const town::Plot& lot,int hand,const gen::Pl
         front.plot!=back.plot || std::abs(front.base-back.base)>1.8f) return {};
     const auto site=parcel::pavingRing(front);
     const auto house=front.outline.ring(front.footprint.min,front.footprint.max);
-    const float frontWall=house[2].y,backWall=-back.footprint.min.y;
+    std::optional<parcel::Bend> bend;
+    if (front.outline.curved()) bend.emplace(front,back);
+    const float frontWall=house[2].y;
+    const float backWall=bend ? bend->rows.front().south.y : -back.footprint.min.y;
     const float clearEdge=frontWall-(armoury::fits(front) ? armoury::width : 0.f);
     const float mid=.5f*(clearEdge+backWall);
     const auto side=[&](float z) {
@@ -82,17 +89,29 @@ inline std::vector<glm::dvec2> path(const town::Plot& lot,int hand,const gen::Pl
     const float mouth=site[0].y-.91f,corner=side(frontWall);
     const glm::vec2 half[]{
         {side(mouth),mouth},{side(frontWall+.74f),frontWall+.74f},
-        {corner-.04f,frontWall-.23f},{corner-.36f,mid+.32f},{corner-1.08f,mid}
+        {corner-.04f,frontWall-.23f},{corner-.36f,mid+.32f},
+        {bend ? bend->rows.front().centre().x+.62f : corner-1.08f,mid}
     };
     std::vector<glm::dvec2> lane;
-    lane.reserve(2*std::size(half));
-    for (int i=0;i<2;++i) for (std::size_t k=0;k<std::size(half);++k) {
-        auto q=half[i ? std::size(half)-k-1 : k];
-        q.x*=i ? -hand : hand;
+    lane.reserve(2*std::size(half)+(bend ? 5 : 0));
+    const auto minimum=bend ? std::min(1.02f,.5f*parcel::alleyWidth(front.outline)-.07f) : 1.02f;
+    const auto add=[&](glm::vec2 q) {
         if (!site.contains(q,.85f) ||
-            parcel::distance(front.footprint,front.outline,q)<1.02f ||
-            parcel::distance(back.footprint,back.outline,-q)<1.02f) return {};
+            parcel::distance(front.footprint,front.outline,q)<minimum ||
+            parcel::distance(back.footprint,back.outline,-q)<minimum) return false;
         lane.push_back(lot.centre+lot.right()*double(q.x)+lot.front*double(q.y));
+        return true;
+    };
+    for (auto q:half) if (!add({q.x*hand,q.y})) return {};
+    if (bend) {
+        for (const auto& section:bend->rows) {
+            const auto q=section.centre();
+            if (!add({q.x*hand,q.y})) return {};
+        }
+    }
+    for (auto i=std::size(half);i>0;--i) {
+        const auto q=half[i-1];
+        if (!add({-q.x*hand,q.y})) return {};
     }
     return lane;
 }
@@ -114,7 +133,7 @@ void passages(const town::Plan& plan,const town::LayoutTile& tile,const traffic:
             traffic::Lane lane;
             lane.pts=std::move(pts);
             lane.speed=kWalkSpeed;
-            lane.halfWidth=kHalfWidth;
+            lane.halfWidth=walkWidth(sites[j]);
             traffic::measure(lane);
             join(*g,std::move(lane));
             break;

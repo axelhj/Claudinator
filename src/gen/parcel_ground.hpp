@@ -7,6 +7,10 @@ inline constexpr float kSidePassage=2.38f;
 inline constexpr float kGateInset=1.42f;
 
 inline float alleyWidth(town::Outline outline) {
+    if (outline.winding()) {
+        constexpr float width[]{2.42f,2.12f,2.64f,1.54f,2.02f,1.06f,2.26f};
+        return width[outline.tilt-7];
+    }
     return outline.tilt<16 ? 3.2f+.07f*outline.tilt : 5.2f+.033f*(outline.tilt-16);
 }
 

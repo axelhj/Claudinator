@@ -1,9 +1,13 @@
 #pragma once
 
+#include <optional>
+
 #include "damage.hpp"
 #include "gen/entry_light.hpp"
+#include "gen/lane_masonry.hpp"
 #include "gen/parcel_geometry.hpp"
 #include "gen/parcel_canvas.hpp"
+#include "gen/parcel_bend.hpp"
 #include "gen/parcel_ground.hpp"
 #include "gen/parcel_windows.hpp"
 
@@ -85,8 +89,35 @@ inline void sconce(MeshBuilder& m,const Frame& f,float x,float y,int lod) {
         m.block(f,{{u-.013f,y-.201f},{u+.013f,y+.047f}},v-.013f,v+.013f,kFront|kLeft|kRight|kBack);
 }
 
-inline void rear(MeshBuilder& m,const Wall& wall,const OfficeParams& p,int lod) {
+// Four stockroom bays follow the curved masonry. Place service fittings
+// only in the two wider end bays, leaving the central squeeze completely
+// clear. The high bonding course continues across the inner corners.
+inline void returnBay(MeshBuilder& m,const Wall& wall,const OfficeParams& p,int face,int lod) {
+    const auto& [f,w]=wall;
+    const auto& s=p.facade;
+    const auto key=rng::hash(p.seed,0x451F,face);
+    const float top=s.groundHeight;
+    m.surface=cement;
+    m.block(f,{{0,top-.24f},{w,top-.135f}},0,.088f,lod ? kFront : kNoBack);
+    m.surface={Material::Brick,{.323f,.361f,.407f}};
+    m.block(f,{{0,.004f},{w,.143f}},0,.023f,lod ? kFront : kNoBack);
+    if (!lod) masonry(m,wall,p,face);
+    if (face!=2 && face!=5) return;
+    const auto x=face==2 ? .372f : w-.372f;
+    if (face==2 || !(key%3)) downpipe(m,f,x,s,key%4 ? iron : enamel,lod);
+    if (face==2 || key%3==2) sconce(m,f,face==2 ? 1.072f : w-1.072f,3.073f,lod);
+    if (lod) return;
+    if (w>4.65f && key%3!=1) meter(m,f,face==2 ? 1.725f : w-1.725f,key%2);
+    m.surface=iron;
+    m.block(f,{{0,top-.53f},{w,top-.495f}},.012f,.056f);
+    m.surface=key%2 ? enamel : copper;
+    for (float u:{.24f,w-.24f})
+        m.block(f,{{u-.034f,top-.614f},{u+.034f,top-.428f}},0,.077f);
+}
+
+inline void rear(MeshBuilder& m,const Wall& wall,const OfficeParams& p,int lod,int face=2) {
     if (lod>=2) return;
+    if (p.outline.curved()) return returnBay(m,wall,p,face,lod);
     const auto& [f,w]=wall;
     const auto& s=p.facade;
     const auto key=rng::hash(p.seed,0x145D);
@@ -160,12 +191,15 @@ void pendant(MeshBuilder& m,const Point& point,glm::vec3 side,float x,std::uint6
 // A line spans two separate buildings. The endpoints sit in the
 // stockroom lintels at their actual heights, even on an inclined lot.
 inline void span(MeshBuilder& m,const Placement& front,const Placement& back) {
-    const float width=alleyWidth(front.outline);
+    std::optional<Bend> bend;
+    if (front.outline.curved()) bend.emplace(front,back);
     const auto key=rng::hash(front.seed,0xCAC4);
     const float halfX=.5f*std::min(front.footprint.size().x,back.footprint.size().x);
     const auto point=[&](float x,float t,float sag) {
         const auto side=glm::vec2(front.forward.y,-front.forward.x);
-        const auto v=front.centre+side*x+front.forward*(front.footprint.min.y-width*t);
+        const auto a=bend ? bend->wall(x,true) : front.footprint.min.y;
+        const auto b=bend ? bend->wall(x,false) : -back.footprint.min.y;
+        const auto v=front.centre+side*x+front.forward*glm::mix(a,b,t);
         const float y=glm::mix(front.base,back.base,t)+3.426f-4.f*t*(1.f-t)*sag;
         return glm::vec3(v.x,y,v.y);
     };

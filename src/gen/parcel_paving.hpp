@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/armoury.hpp"
+#include "gen/bend_paving.hpp"
 #include "gen/drain_grate.hpp"
 #include "gen/historic_paving.hpp"
 #include "gen/parcel_clip.hpp"
@@ -21,7 +22,7 @@ struct Paving {
     int lod;
 
     void course(std::span<const glm::vec2> ring,Surface stone,glm::vec2 start,glm::vec2 along,
-                float repeat,glm::vec3 lane={}) const {
+                float repeat,glm::vec3 lane={},const Bend* bend=nullptr) const {
         if (ring.size()<3) return;
         std::vector<glm::dvec2> edge;
         edge.reserve(ring.size());
@@ -31,7 +32,13 @@ struct Paving {
             const glm::vec2 q(glm::dot(v,side),glm::dot(v,front));
             const glm::vec2 uv(glm::dot(q-start,along),glm::dot(q-start,glm::vec2(along.y,-along.x)));
             auto tint=stone.tint;
-            if (lane.z>0.f) {
+            if (bend) {
+                const auto edge=bend->rows.front().centre().x;
+                const float end=glm::smoothstep(edge-.93f,edge+1.3f,std::abs(q.x));
+                const float wall=std::min(bend->wall(q.x,true)-q.y,q.y-bend->wall(q.x,false));
+                const float light=glm::smoothstep(.064f,1.14f,wall);
+                tint*=glm::mix(.456f+.414f*light,1.f,end);
+            } else if (lane.z>0.f) {
                 // Darker against the facing walls, open to daylight at the
                 // two passages. Keep the centre joint a separate material.
                 const float end=glm::smoothstep(lane.z-2.1f,lane.z+.65f,std::abs(q.x));
@@ -110,6 +117,11 @@ struct Paving {
         const auto site=pavingRing(p),house=p.outline.ring(p.footprint.min,p.footprint.max);
         if (p.outline.shape!=town::Profile::StreetWing) perimeter(site,house,false,p.seed);
         else if (rear && rear->plot==p.plot && rear->outline.shape==town::Profile::RearWing) {
+            if (p.outline.curved()) {
+                bendPaving(*this,site,p,*rear);
+                stone::HistoricPaving::finish(out,start);
+                return;
+            }
             const float a=p.footprint.min.y,b=-rear->footprint.min.y;
             const auto edge=[&](int from,int to,float level) {
                 const auto q=glm::mix(site[from],site[to],(level+site[0].y)/(2.f*site[0].y));

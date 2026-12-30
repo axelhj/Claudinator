@@ -16,7 +16,7 @@ TEST_CASE("parcels: incoming air rounds meet the sloped wall, not the rectangula
     const glm::dvec2 half(9,12);
     for (auto shape:{Profile::Triangle,Profile::Splay,Profile::Skew,Profile::Bevel,
                     Profile::Court,Profile::StreetWing,Profile::RearWing})
-        for (std::uint8_t tilt:{0,1,16,31}) {
+        for (std::uint8_t tilt:{0,1,7,8,10,12,16,20,22,31}) {
             const Outline outline{shape,tilt};
             const auto r=outline.ring(-half,half);
             for (int i=0;i<r.count;++i) {
@@ -40,7 +40,9 @@ TEST_CASE("parcels: thermal vents, broken outer bays and collapsed decks follow 
     using town::Profile;
     const grid::CellCoord cell{-8311,13725};
     const auto origin=grid::cellOrigin(cell);
-    for (auto shape:{Profile::Triangle,Profile::Skew,Profile::Bevel}) {
+    for (auto shape:{Profile::Triangle,Profile::Skew,Profile::Bevel,
+                     Profile::StreetWing,Profile::RearWing}) for (std::uint8_t tilt:{8,10,12,20,22,27}) {
+        CAPTURE(tilt);
         CAPTURE(int(shape));
         Placement p;
         p.seed=42;
@@ -51,7 +53,7 @@ TEST_CASE("parcels: thermal vents, broken outer bays and collapsed decks follow 
         p.base=14.f;
         p.footing=13.25f;
         p.lot={{-11,-9},{11,9}};
-        p.outline={shape,27};
+        p.outline={shape,tilt};
         p.footprint=footprintOf(p.model());
         auto room=interiorPlan(p,origin);
         REQUIRE(room);
@@ -144,7 +146,7 @@ TEST_CASE("parcels: thermal vents, broken outer bays and collapsed decks follow 
 
 TEST_CASE("parcels: active fires keep their profile and full slot through regional saves") {
     saves::Region data;
-    for (int k=0;k<8;++k) for (int tilt:{0,5,21,31}) {
+    for (int k=0;k<8;++k) for (int tilt:{0,5,8,10,12,20,21,22,31}) {
         auto& b=data.fires.emplace_back();
         b.outline={town::Profile(k),std::uint8_t(tilt)};
         b.slot=std::size_t(999999-k*32-tilt);

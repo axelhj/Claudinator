@@ -173,9 +173,13 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
             rear.ground=parcel::servicePane(p.outline);
             rear.groundWall=p.seed%3 ? Surface{Material::Brick,{.81f,.647f,.591f}}
                                       : Surface{Material::Concrete,{.583f,.548f,.477f}};
+            if (p.outline.curved()) {
+                rear.groundWall={Material::Brick,f.wall.tint*.819f};
+                rear.frenchBalconies=rear.windowGardens=false;
+            }
             rear.wall.tint*=.866f;
             buildFacade(m,wall,rear,face,lod);
-            parcel::alley::rear(m,wall,p,lod);
+            parcel::alley::rear(m,wall,p,lod,face);
         } else if (p.shops && parcel::returnShop(p.outline,face)) {
             // Carry the glazing, stock and awnings around the corner
             // while keeping the main street as the only shop doorway.

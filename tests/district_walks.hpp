@@ -57,7 +57,7 @@ inline Route example(int tilt) {
 
 TEST_CASE("passages: a walker leaves a wide pavement and clears both wings, rails and signs") {
     using namespace crowd;
-    float gap=1e6f;
+    float gap=1e6f,throat=1e6f;
     for (int tilt=0;tilt<32;++tilt) {
         CAPTURE(tilt);
         auto home=service_checks::example(tilt);
@@ -71,10 +71,11 @@ TEST_CASE("passages: a walker leaves a wide pavement and clears both wings, rail
             auto& lane=graph.lanes[1];
             lane.pts=pts;
             lane.next={2};
-            lane.halfWidth=service::kHalfWidth;
+            lane.halfWidth=service::walkWidth(home.a);
             traffic::measure(lane);
             CHECK(lane.length()>p.size.x+.5*p.size.y);
-            for (double s=0;s<lane.length();s+=.13) gap=std::min(gap,home.clearance(lane.point(s)));
+            auto& least=home.a.outline.curved() ? throat : gap;
+            for (double s=0;s<lane.length();s+=.13) least=std::min(least,home.clearance(lane.point(s)));
             // A large initial lateral offset has to narrow for the turn.
             auto& in=graph.lanes[0];
             in.pts={pts.front()+p.front*3.1,pts.front()};
@@ -107,6 +108,8 @@ TEST_CASE("passages: a walker leaves a wide pavement and clears both wings, rail
     }
     MESSAGE("minimum centreline clearance to house, stair rail or sign ",gap," m");
     CHECK(gap>1.05f);
+    CHECK(throat>.508f);
+    CHECK(throat<.54f);
 }
 
 TEST_CASE("passages: the entrance requires both gates on one continuous kerb") {
@@ -152,7 +155,8 @@ TEST_CASE("passages: both entrances connect to one kerb in an occupied urban dis
         const auto walks=crowd::buildSidewalks(plan,&roads);
         for (std::size_t k=0;k<walks.lanes.size();++k) {
             const auto& l=walks.lanes[k];
-            if (l.link || l.halfWidth!=crowd::service::kHalfWidth) continue;
+            if (l.link || (l.halfWidth!=crowd::service::kHalfWidth &&
+                           l.halfWidth!=crowd::service::kSingleFile)) continue;
             const auto at=l.point(.5*l.length());
             const auto found=std::find_if(tile->plots.begin(),tile->plots.end(),[&](const auto& p) {
                 return p.outline.shape==Profile::Court && p.boundary().contains(at);
@@ -186,7 +190,9 @@ TEST_CASE("passages: both entrances connect to one kerb in an occupied urban dis
                 float nearest=1000.f;
                 for (double s=0;s<path->length();s+=.12)
                     nearest=std::min(nearest,home.clearance(path->point(s)));
-                CHECK(nearest>1.f);
+                const auto room=home.a.outline.curved() ?
+                    std::min(1.f,.5f*gen::parcel::alleyWidth(home.a.outline)-.09f) : 1.f;
+                CHECK(nearest>room);
             }
         }
         if (passages>=16 && staircases>=5) break;
@@ -224,3 +230,5 @@ TEST_CASE("passages: street furniture leaves the kerb entrances clear across a c
     REQUIRE(items.size()==2);
     for (const auto& t:items) CHECK(t.model==Model::Lantern);
 }
+
+#include "district_bends.hpp"

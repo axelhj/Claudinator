@@ -9,11 +9,13 @@ TEST_CASE("parcels: street corners and rear addresses occupy their own legal lot
     using namespace town;
     const auto& plan=planOf(planet(42).front());
     std::array<int,8> profiles{};
+    int six=0,seven=0,curved=0,tight=0,clusters=0;
     int proposed=0,occupied=0,wide=0,paired=0,frontCuts=0,angled=0;
     for (const auto& city:plan.metro().metros()) {
         const auto tile=plan.layout(layoutAt(city.centre));
         REQUIRE(tile);
         const blocks::CrossStreets streets(tile->streets);
+        const auto before=curved;
         std::map<std::uint64_t,std::vector<gen::Placement>> cells;
         for (std::size_t i=0;i<tile->plots.size();++i) {
             const auto& p=tile->plots[i];
@@ -89,6 +91,8 @@ TEST_CASE("parcels: street corners and rear addresses occupy their own legal lot
             if (street->outline.shape!=Profile::StreetWing) {
                 CHECK_FALSE(rear);
                 CHECK(street->outline.shape==p.outline.shape);
+                six+=p.outline.sides()==6;
+                seven+=p.outline.sides()==7;
                 continue;
             }
             REQUIRE(rear);
@@ -100,9 +104,25 @@ TEST_CASE("parcels: street corners and rear addresses occupy their own legal lot
             CHECK(rear->centre==street->centre);
             const auto width=rear->footprint.min.y+street->footprint.min.y;
             CHECK(width==doctest::Approx(gen::parcel::alleyWidth(p.outline)));
-            CHECK(width>=3.19f);
+            if (street->outline.curved()) {
+                CHECK(blocks::windingCity(city));
+                ++curved;
+                tight+=width<1.2f;
+                CHECK(width>=1.05f);
+                CHECK(width<=2.65f);
+            } else CHECK(width>=3.19f);
         }
+        clusters+=curved>before;
     }
+    MESSAGE("Six and seven corner sites ",six,", ",seven,", ",paired-curved," straight alleys, ",
+            curved," winding in ",clusters," cities with ",tight," single file passages");
+    CHECK(six>10);
+    CHECK(seven>10);
+    CHECK(curved>40);
+    CHECK(tight>0);
+    CHECK(paired-curved>curved);
+    CHECK(clusters>=3);
+    CHECK(std::size_t(clusters)<plan.metro().metros().size());
     MESSAGE(proposed," sites, ",occupied," occupied, ",paired," pairs with ",wide,
             " wide lanes, ",angled," angular corners, ",frontCuts," chamfered shopfronts");
     CHECK(proposed>500);
@@ -132,7 +152,7 @@ TEST_CASE("parcels: court paving follows the hill across cell seams and leaves a
     const PlotRef ref{&plot,&hood,-2};
     int peak[2]{};
     for (auto shape:{Profile::Triangle,Profile::Splay,Profile::Bevel,Profile::Court})
-        for (std::uint8_t tilt:{0,9,16,31}) {
+        for (std::uint8_t tilt:{0,7,8,9,10,11,12,13,16,20,22,31}) {
             INFO("shape ",int(shape),", tilt ",int(tilt));
             plot.outline={shape,tilt};
             const bool pair=shape==Profile::Court;
@@ -193,7 +213,11 @@ TEST_CASE("parcels: court paving follows the hill across cell seams and leaves a
                             ++iron;
                             CHECK(pair);
                             CHECK(std::abs(q.x)>armoury::halfRun+1.4f);
-                            CHECK(std::abs(q.y+parcel::alleyWidth(p.outline)*.5f)<.177f);
+                            if (p.outline.curved()) {
+                                const parcel::Bend bend(p,back);
+                                const auto middle=bend.middle(q.x)-p.footprint.min.y;
+                                CHECK(std::abs(q.y-middle)<.27f);
+                            } else CHECK(std::abs(q.y+parcel::alleyWidth(p.outline)*.5f)<.177f);
                         }
                         if (!hole) continue;
                         CHECK_FALSE((std::abs(q.x)<armoury::halfRun-.0001f &&

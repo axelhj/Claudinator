@@ -48,7 +48,7 @@ TEST_CASE("passages: real hulls, a basement cut and the street wall let a pedest
     using namespace gen;
     using namespace crowd;
     phys::World world;
-    for (int tilt:{0,15,16,31}) {
+    for (int tilt:{0,7,8,9,10,11,12,13,15,16,31}) {
         CAPTURE(tilt);
         CellColliders site;
         site.cell={-11742,8842};
@@ -90,7 +90,7 @@ TEST_CASE("passages: real hulls, a basement cut and the street wall let a pedest
             lane.pts=service::path(lot,side,front,back);
             REQUIRE(lane.pts.size()>=4);
             lane.next={1};
-            lane.halfWidth=crowd::service::kHalfWidth;
+            lane.halfWidth=crowd::service::walkWidth(front);
             traffic::measure(lane);
             auto& link=graph.lanes[1];
             link.pts={lane.pts.back(),lane.pts.back()+lot.front*3.1};

@@ -26,10 +26,10 @@ inline std::vector<Footprint> floorSections(Footprint bounds,const std::vector<F
     return pieces;
 }
 
-// Intersect a convex perimeter of at most five points with a rectangle.
+// Intersect a convex perimeter of at most seven points with a rectangle.
 // Each half-plane can add at most one vertex.
 struct Cut {
-    std::array<glm::vec2,9> v{};
+    std::array<glm::vec2,Ring::capacity+4> v{};
     int count=0;
 
     void push(glm::vec2 p) {

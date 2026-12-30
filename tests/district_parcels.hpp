@@ -95,7 +95,7 @@ TEST_CASE("parcels: all angular fronts keep the same entrances and occupied floo
     using namespace gen;
     std::array<std::size_t,3> peaks{};
     float worstTrim=0;
-    for (auto shape:shapes) for (int tilt:{0,13,16,31}) {
+    for (auto shape:shapes) for (int tilt:{0,8,10,12,13,16,20,22,31}) {
         CAPTURE(int(shape));
         CAPTURE(tilt);
         const auto p=placement({shape,std::uint8_t(tilt)},std::uint64_t(141+tilt),tilt%2==1);

@@ -45,6 +45,27 @@ inline void shopHouse(OfficeParams& p,Footprint lot,town::Outline outline) {
         f.groundWall={Material::Concrete,f.wall.tint*.819f};
         if (!accessibleRoof(p)) p.parapet=.47f;
     }
+    // Avenue flats keep their full-height French doors and balconies.
+    if (outline.curved() && f.floors>3 && !f.frenchBalconies) {
+        // Keep the street shop and the service returns in the same brick.
+        // Buff stone surrounds and painted sash frames vary by address.
+        const auto key=rng::hash(p.seed,0xF625);
+        constexpr glm::vec3 brick[]={{.862f,.544f,.395f},{.638f,.421f,.416f},{.743f,.419f,.355f},
+            {.810f,.867f,.799f},{.847f,.916f,1.15f},{.946f,.909f,.638f}};
+        constexpr glm::vec3 paint[]={{.867f,.82f,.722f},{.149f,.284f,.243f},
+            {.132f,.214f,.27f},{.872f,.876f,.847f}};
+        const int offset=outline.shape==town::Profile::StreetWing ? 3 : 0;
+        f.wall={Material::Brick,brick[offset+key%3]};
+        f.a=f.b=defaultWindow(WindowKind::Casement);
+        f.a.frameSurface=f.b.frameSurface={Material::TrimPaint,paint[(key/5)%4]};
+        f.a.sillTrim=f.b.sillTrim=f.b.lintel=true;
+        f.a.cols=f.b.cols=2;
+        f.a.rows=f.b.rows=3;
+        f.a.height=1.88f;
+        f.b.height=1.71f;
+        f.top=f.b;
+        f.a.glass=f.b.glass=f.top.glass=Glass::Home;
+    }
     p.hvac=0;
     p.waterTank=false;
 }

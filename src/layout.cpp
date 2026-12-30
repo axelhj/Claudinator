@@ -348,7 +348,7 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
             if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, plan.roads())) plot.parking = ParkingUse::None;
         if (district && (out.use==District::Downtown || out.use==District::InnerResidential))
             centreGarden(plots,out.hoods,land);
-        if (district) blocks::designParcels(plots,out,land.jungle() ? &metro.metros()[district->metro] : nullptr);
+        if (district) blocks::designParcels(plots,out,metro.metros()[district->metro],land.jungle());
         decltype(out.byCell) byCell;
         for (std::uint32_t i = 0; i < plots.size(); ++i) {
             const auto& p = plots[i].centre;

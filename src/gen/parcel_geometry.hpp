@@ -23,11 +23,14 @@ inline Footprint core(Footprint box,town::Outline outline) {
         const auto rear=glm::mix(r[2],r[0],span);
         return {rear,{glm::mix(r[2],r[1],span).x,box.max.y}};
     }
+    if (outline.curved())
+        return {{std::max(r[0].x,r[6].x),std::max(r[2].y,r[6].y)},
+                {std::min(r[1].x,r[2].x),box.max.y}};
     if (outline.frontCut()) return {{r[0].x,box.min.y},{r[1].x,box.max.y}};
     if (outline.shape==Profile::Bevel) {
-        if (outline.tilt<16) box.max.x=(r[2].x+r[3].x)*.5f;
-        else box.min.x=(r[3].x+r[4].x)*.5f;
-        box.min.y=std::max(r[2].y,r[4].y)*.5f+box.min.y*.5f;
+        if (outline.tilt<16) box.max.x=(r[2].x+r[r.count-2].x)*.5f;
+        else box.min.x=(r[3].x+r[r.count-1].x)*.5f;
+        box.min.y=std::max(r[2].y,r[r.count-1].y)*.5f+box.min.y*.5f;
         return box;
     }
     return {{std::max(r[0].x,r[3].x),box.min.y},{std::min(r[1].x,r[2].x),box.max.y}};
@@ -87,7 +90,7 @@ inline Ring inset(const Ring& r,float width) {
 }
 
 struct Walls {
-    std::array<Wall,5> edges;
+    std::array<Wall,Ring::capacity> edges;
     int count=0;
     const Wall* begin() const { return edges.data(); }
     const Wall* end() const { return begin()+count; }

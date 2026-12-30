@@ -9,7 +9,7 @@ TEST_CASE("parcels: stockroom glass, lamps and span wires leave the service lane
     using town::Profile;
     std::size_t peak[2]{},wirePeak=0;
     int pendant=0;
-    for (int tilt:{0,9,15,16,19,24,31}) for (bool warm:{false,true}) {
+    for (int tilt:{0,7,8,9,10,11,12,13,15,16,19,24,31}) for (bool warm:{false,true}) {
         CAPTURE(tilt);
         CAPTURE(warm);
         town::Plot lot;
@@ -84,6 +84,13 @@ TEST_CASE("parcels: stockroom glass, lamps and span wires leave the service lane
         CHECK(std::all_of(vertices.begin(),vertices.end(),[&](const auto& v){
             const auto local=glm::vec2(v.pos.x,v.pos.z)-sites.front().centre;
             const auto z=glm::dot(local,sites.front().forward);
+            if (sites.front().outline.curved()) {
+                const auto side=glm::vec2(sites.front().forward.y,-sites.front().forward.x);
+                const auto x=glm::dot(local,side);
+                const parcel::Bend bend(sites.front(),sites.back());
+                return v.pos.y>24.4f+2.6f && z<=bend.wall(x,true)+.012f &&
+                       z>=bend.wall(x,false)-.012f;
+            }
             return v.pos.y>24.4f+2.6f && z<=sites.front().footprint.min.y+.002f &&
                    z>=-sites.back().footprint.min.y-.002f;
         }));

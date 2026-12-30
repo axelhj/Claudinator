@@ -3,6 +3,7 @@
 #include "gen/armoury.hpp"
 #include "gen/cell.hpp"
 #include "gen/parcel_canvas.hpp"
+#include "gen/parcel_bend.hpp"
 #include "gen/mews.hpp"
 #include "plan.hpp"
 
@@ -59,14 +60,66 @@ inline std::optional<ParcelView> mews(const town::Plan& plan) {
     return view;
 }
 
+// The two photos look at the same compound. From above the two swept
+// rooflines show the plan, while the path below follows the drainage run.
+inline std::optional<ParcelView> winding(const town::Plan& plan,bool aerial,bool pinch=false) {
+    std::optional<ParcelView> view;
+    double best=-1e9;
+    int seen=0;
+    for (const auto& city:plan.metro().metros()) {
+        const auto tile=plan.layout(town::layoutAt(city.centre));
+        if (!tile) continue;
+        for (std::size_t i=0;i<tile->plots.size();++i) {
+            const auto& lot=tile->plots[i];
+            if (lot.outline.shape!=town::Profile::Court || !lot.outline.winding()) continue;
+            const auto cell=grid::cellAt(lot.centre.x,lot.centre.y);
+            const auto sites=gen::planCell(plan,cell);
+            for (std::size_t j=0;j+1<sites.size();++j) {
+                const auto& a=sites[j];
+                const auto& b=sites[j+1];
+                if (a.plot!=-int(i)-2 || !a.outline.curved() ||
+                    b.outline.shape!=town::Profile::RearWing || a.plot!=b.plot) continue;
+                const auto width=gen::parcel::alleyWidth(a.outline);
+                if (pinch && width>1.1f) continue;
+                ++seen;
+                const gen::parcel::Bend bend(a,b);
+                const auto half=bend.rows[0].centre().x;
+                const auto z=bend.rows[2].centre().y;
+                const double grade=std::abs(a.base-b.base);
+                const double score=3.*std::abs(bend.middle(half)-z)-2.4*grade-
+                    3.*std::abs(width-(pinch ? 1.06 : 2.42))-.31*std::abs(half-10.)-
+                    .37*std::abs(int(a.rowFloors)-4);
+                if (score<=best) continue;
+                const auto q=[&](double x,double y) { return lot.centre+lot.right()*x+lot.front*y; };
+                const auto h=gen::facadeHeight(a.model().office.facade);
+                if (aerial) {
+                    const auto from=q(half*.24,z+1.26);
+                    view=ParcelView{from,q(0,z),a.base+h+37.,a.base+5.,53.f};
+                } else {
+                    const float x=half*(pinch ? .702f : .875f);
+                    const auto from=q(x,bend.middle(x));
+                    const auto at=q((pinch ? -.05 : -.21)*half,z);
+                    view=ParcelView{from,at,plan.island().ground(from)+1.71,
+                                    plan.island().ground(at)+(pinch ? 1.82 : 2.66),pinch ? 79.f : 73.f};
+                }
+                best=score;
+            }
+        }
+        if (seen>(pinch ? 2 : 14) && view) break;
+    }
+    return view;
+}
+
 inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view name) {
+    if (name=="district-wynd" || name=="district-crook" || name=="district-pinch")
+        return winding(plan,name=="district-wynd",name=="district-pinch");
     if (name=="district-mews") return plan.frame().jungle() ? std::nullopt : mews(plan);
     using town::Profile;
-    const bool shade=name=="district-shade";
+    const bool shade=name=="district-shade",seven=name=="district-seven";
     const bool flatiron=name=="district-flatiron",alley=name=="district-alley" || shade;
     const bool pair=alley || name=="district-parcel";
     const auto kind=pair ? Profile::Court : name=="district-triangle" ? Profile::Triangle :
-                    name=="district-skew" ? Profile::Skew : name=="district-pentagon" ? Profile::Bevel :
+                    name=="district-skew" ? Profile::Skew : name=="district-pentagon" || seven ? Profile::Bevel :
                     Profile::Box;
     if (!flatiron && kind==Profile::Box) return {};
     std::optional<ParcelView> view;
@@ -81,6 +134,7 @@ inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view 
             const auto shape=lot.outline.shape;
             const bool wedge=shape==Profile::Triangle;
             if (flatiron ? !wedge && !lot.outline.frontCut() : shape!=kind) continue;
+            if (kind==Profile::Bevel && lot.outline.sides()!=(seven ? 7 : 5)) continue;
             const auto cell=grid::cellAt(lot.centre.x,lot.centre.y);
             const auto sites=gen::planCell(plan,cell);
             const auto it=std::find_if(sites.begin(),sites.end(),[&](const auto& b){return b.plot==-int(i)-2;});
@@ -94,7 +148,7 @@ inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view 
             const auto q=[&](glm::vec2 s) { return centre+right*double(s.x)+axis*double(s.y); };
             const auto ring=b.outline.ring(b.footprint.min,b.footprint.max);
             if (pair) {
-                if (b.outline.shape!=Profile::StreetWing || it+1==sites.end()) continue;
+                if (b.outline.shape!=Profile::StreetWing || b.outline.curved() || it+1==sites.end()) continue;
                 if (shade && !gen::parcel::alley::shaded(b,plan.island().desert())) continue;
                 const auto& rear=*(it+1);
                 const double width=b.footprint.min.y+rear.footprint.min.y;
@@ -134,6 +188,17 @@ inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view 
                 if (!sightline(*tile,lot,from,feature)) continue;
                 const auto at=wedge ? feature+axis*2.5 : feature-side*1.12;
                 view=ParcelView{from,at,plan.island().ground(from)+1.93,level+h*.415,wedge ? 54.f : 59.f};
+                best=score;
+                continue;
+            }
+            if (seven) {
+                const auto span=std::max(size.x,size.y);
+                const auto direction=glm::normalize(side-.84*axis);
+                const auto at=centre+(side-axis)*(.154*span);
+                const auto from=at+direction*(span*1.03);
+                const double score=glm::dot(direction,light)*12.+.47*span-std::abs(h-20.);
+                if (score<=best || !sightline(*tile,lot,from,at)) continue;
+                view=ParcelView{from,at,level+h+.941*span,level+h*.526,53.f};
                 best=score;
                 continue;
             }

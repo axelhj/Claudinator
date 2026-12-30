@@ -57,6 +57,7 @@ inline void canvas(MeshBuilder& m,glm::vec3 a,glm::vec3 b,glm::vec3 along,
 }
 
 inline bool shaded(const Placement& front,bool desert) {
+    if (front.outline.curved()) return false;
     const auto cut=desert ? 58u : front.mediterranean ? 36u : 0u;
     return cut && rng::hash(front.seed,0x0F27)%100<cut;
 }

@@ -6,7 +6,7 @@
 namespace gen::parcel {
 
 inline bool service(town::Outline outline,int face) {
-    return face==2 && outline.paired();
+    return outline.paired() && (face==2 || (outline.curved() && face>=3 && face<=5));
 }
 
 // Stockroom windows sit over a masonry plinth in the rear lane. The
@@ -20,9 +20,13 @@ inline WindowSpec servicePane(town::Outline outline) {
     pane.width=outline.tilt%3 ? 1.6f : 1.32f;
     pane.frame=.057f;
     pane.cols=outline.tilt%3 ? 3 : 2;
-    pane.sillTrim=!wide;
+    pane.sillTrim=!wide && !outline.curved();
     pane.trimSurface={Material::Concrete,{.66f,.64f,.57f}};
     pane.frameSurface={Material::TrimPaint,{.146f,.192f,.171f}};
+    if (outline.curved() && outline.shape==town::Profile::StreetWing) {
+        pane.frameSurface={Material::TrimPaint,{.818f,.774f,.661f}};
+        pane.rows=3;
+    }
     pane.glassTint={.72f,.81f,.778f};
     return pane;
 }

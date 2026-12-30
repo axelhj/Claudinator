@@ -26,7 +26,9 @@ glm::dvec2 Walker::graphPos() const {
     const traffic::Lane& l = walks_->lanes[std::size_t(lane_)];
     const glm::vec2 d(l.dir(s_));
     // A walker from a wide promenade can turn into a narrow passage.
-    const auto offset=std::min(side_,std::max(.2f,float(l.halfWidth)-.35f));
+    // At a one-metre throat there is room for one body on the centre
+    // line, including the radius used by the static obstruction sweep.
+    const auto offset=std::min(side_,std::max(0.f,float(l.halfWidth)-.35f));
     const float sideways=l.link ? 0.f : (reversing_ ? -offset : offset)-l.roadSide*dodge_;
     return l.point(s_)+glm::dvec2(rightOf(d)*sideways+offset_);
 }
