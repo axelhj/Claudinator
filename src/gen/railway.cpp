@@ -1,4 +1,5 @@
 #include "gen/railway.hpp"
+#include "station_clearance.hpp"
 #include "gen/approach.hpp"
 #include "gen/abutment_detail.hpp"
 #include "gen/platform_detail.hpp"
@@ -36,7 +37,7 @@ constexpr float kBallastTop = 0.1f;
 constexpr float kRailTop = 0.16f;                  
 constexpr float kRailGauge = 1.435f;
 constexpr float kFloor = -float(kRailFloor);
-constexpr float kSoffit = kFloor - 2.2f;
+constexpr float kSoffit = kFloor - float(town::kGirderDepth);
 constexpr double kSoffitHalf = kRailHalf * .8;
 constexpr double kParapetIn = kRailHalf - .25;
 constexpr float kWireHeight = 5.6f;
@@ -267,35 +268,7 @@ void platforms(const Ctx& c, std::size_t i, bool first, bool last) {
 }
 
                                                                                          
-void stationBuildings(const Ctx& c, std::size_t i, int buildingSide) {
-    const float top = town::kPlatformUp, mid = float(town::kPlatformIn + town::kPlatformOut) * 0.5f;
-    for (const float side : {-1.0f, 1.0f}) {                                           
-        c.m.surface = kMast;
-        for (float z = -30.0f; z <= 30.0f; z += 15.0f) boxAt(c, i, {side * mid, top + 1.8f, z}, {0.1f, 1.8f, 0.1f});
-        c.m.surface = kRoof;
-        boxAt(c, i, {side * mid, top + 3.75f, 0.0f}, {2.6f, 0.15f, 31.0f});
-    }
-                                                                                           
-    const float x = float(buildingSide) * float(town::kPlatformOut + 7.0), ground = float(c.groundAt(i, x) - double(c.rail.height[i]));
-    const float base = std::min(ground - 0.5f, top);
-    if (!c.collide) station::express([&](Surface s,float u,float y,float z,float w,float h,float d) {
-        c.m.surface=s;
-        boxAt(c,i,{u,y+top,z},{w,h,d});
-    },x,mid,c.lod);
-    c.m.surface = kBrick;
-    boxAt(c, i, {x, (base + top + 7.0f) * 0.5f, 0.0f}, {6.5f, (top + 7.0f - base) * 0.5f, 16.0f});
-    c.m.surface = kGlass;
-    boxAt(c, i, {x - float(buildingSide) * 6.52f, top + 2.2f, 0.0f}, {0.04f, 1.6f, 12.0f});
-    c.m.surface = kRoof;
-    boxAt(c, i, {x, top + 7.15f, 0.0f}, {6.8f, 0.2f, 16.3f});
-                                                                                    
-    c.m.surface = kPlatformEdge;
-    for (const float side : {-1.0f, 1.0f}) boxAt(c, i, {side * mid, top + 4.1f, 45.0f}, {1.6f, 4.1f, 2.2f});
-    c.m.surface = kGlass;
-    boxAt(c, i, {0.0f, top + 7.6f, 45.0f}, {mid, 0.6f, 1.3f});
-    c.m.surface = kRoof;
-    boxAt(c, i, {0.0f, top + 6.9f, 45.0f}, {mid, 0.12f, 1.4f});
-}
+#include "gen/express_station.hpp"
 
 void ticketMachine(const Ctx& c, const town::RailPlatform& p) {
     const glm::vec2 outward(p.right), along(-outward.y, outward.x);

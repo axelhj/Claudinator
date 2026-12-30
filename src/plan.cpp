@@ -1,4 +1,5 @@
 #include "plan.hpp"
+#include "station_clearance.hpp"
 #include "survey.hpp"
 #include "plan_sites.hpp"
 #include "road_runs.hpp"
@@ -124,8 +125,13 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     finalizeRoads(roads_, island_, towns_.size(), true);
     addRiverBridges(roads_, island_);
     addInterchanges(roads_, *this);
+    for (int i = firstOuterHood; i < int(hoods_.size()); ++i) {
+        if (!hoods_[i].village) continue;
+        const auto tile = layoutAt(hoods_[i].centre);
+        villageIndex_.emplace(grid::pack(tile.x, tile.y), i);
+    }
     island_.carve({});
-    gradeRailway(rail_, island_, roads_);
+    gradeRailway(rail_, island_, roads_,this);
     island_.carve(railCut(rail_));
     {
         RoadComponents network(roads_);
@@ -137,11 +143,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     }
     if (survey) survey->advance(Survey::Phase::Tracks);
     auto tracks = std::async(std::launch::async, [this,survey] { return buildTracks(*this,survey); });
-    for (int i = firstOuterHood; i < int(hoods_.size()); ++i) {
-        if (!hoods_[i].village) continue;
-        const auto tile = layoutAt(hoods_[i].centre);
-        villageIndex_.emplace(grid::pack(tile.x, tile.y), i);
-    }
     tracks_ = tracks.get();
     if (survey) survey->check();
     sites_->index(tracks_);

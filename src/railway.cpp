@@ -1,4 +1,5 @@
 #include "railway.hpp"
+#include "station_clearance.hpp"
 #include "route.hpp"
 #include "railway_curve.hpp"
 #include <algorithm>
@@ -7,21 +8,16 @@
 #include <numbers>
 #include <unordered_set>
 namespace town {
-
 namespace {
-
 constexpr double kTwoPi = 2.0 * std::numbers::pi;
-
 double angleOf(glm::dvec2 d) {
     const double a = std::atan2(d.y, d.x);
     return a < 0.0 ? a + kTwoPi : a;
 }
-
 double angleBetween(double a, double b) {
     const double d = std::fmod(std::abs(a - b), kTwoPi);
     return std::min(d, kTwoPi - d);
 }
-
 std::vector<glm::dvec2> resample(const std::vector<glm::dvec2>& loop, double step, double& actual) {
     std::vector<double> arc{0.0};
     for (std::size_t i = 0; i < loop.size(); ++i) arc.push_back(arc.back() + glm::length(loop[(i + 1) % loop.size()] - loop[i]));
@@ -38,7 +34,6 @@ std::vector<glm::dvec2> resample(const std::vector<glm::dvec2>& loop, double ste
     }
     return out;
 }
-
 template <typename T>
 void blur(std::vector<T>& v, int w, int passes) {
     const int n = int(v.size());
@@ -53,7 +48,6 @@ void blur(std::vector<T>& v, int w, int passes) {
         v.swap(out);
     }
 }
-
 bool segmentsCross(glm::dvec2 a, glm::dvec2 b, glm::dvec2 c, glm::dvec2 d, double& t) {
     const glm::dvec2 r = b - a, s = d - c;
     const double den = r.x * s.y - r.y * s.x;
@@ -303,6 +297,9 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
 }
 
 void gradeRailway(Railway& rail, const terrain::Island& island, const RoadNet& roads) {
+    gradeRailway(rail,island,roads,nullptr);
+}
+void gradeRailway(Railway& rail,const terrain::Island& island,const RoadNet& roads,const Plan* plan) {
     const std::size_t n = rail.pts.size();
     if (n == 0) return;
     std::vector<double> base(n, -1e9), g(n);
@@ -343,6 +340,7 @@ void gradeRailway(Railway& rail, const terrain::Island& island, const RoadNet& r
             }
         }
     }
+    clearStationHalls(rail,island,roads,base,forced,overRoad,plan);
     const double drop = kRailGrade * rail.step;
     const auto envelope = [&](std::vector<double>& v, double sign) {                                            
         for (int round = 0; round < 2; ++round) {

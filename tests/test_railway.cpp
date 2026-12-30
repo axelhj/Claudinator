@@ -6,6 +6,7 @@
 #include "railway_curve.hpp"
 #include "shared_plan.hpp"
 #include "bridge_approaches.hpp"
+#include "express_crossings.hpp"
 
 #include <doctest.h>
 
