@@ -1,4 +1,5 @@
 #include "gen/roof_plant.hpp"
+#include "gen/distant_building.hpp"
 #include "gen/interior.hpp"
 #include "gen/forecourt.hpp"
 #include "gen/stop_clearance.hpp"
@@ -357,6 +358,16 @@ TEST_CASE("office roof fixtures have matching colliders and leave one uninterrup
             maxRoof[lod]=std::max(maxRoof[lod],count);
             const auto size=office.box.size();
             CHECK(area==doctest::Approx(size.x*size.y).epsilon(.0001));
+            if (lod==2) {
+                const auto code=deckPattern(office,office.box,stair);
+                CHECK((code>>24)==0x6C);
+                CHECK(deck.size()==6);
+                for (const auto& v:deck) CHECK(v.windowId==code);
+                std::vector<Vertex> far;
+                MeshBuilder skyline(far);
+                gen::addDistantBuilding(skyline,p,model);
+                CHECK(std::count_if(far.begin(),far.end(),[&](const auto& v){return v.windowId==code;})==6);
+            }
             const auto conflicts=surface_audit::inspect(deck);
             CHECK(conflicts.empty());
         }

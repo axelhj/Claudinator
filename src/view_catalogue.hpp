@@ -8,13 +8,13 @@ struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
     {"formula-survey",{},{}}, {"formula-red",{},{}}, {"formula-green",{},{}}, {"formula-blue",{},{}}, {"formula-seat",{},{}},
+    {"bearing-survey",{},{}}, {"bearing-joint",{},{}}, {"bearing-road",{},{}},
     {"ridge-survey",{},{}}, {"ridge-summit",{},{}}, {"ridge-viaduct",{},{}}, {"ridge-cut",{},{}},
     {"wood-shadows",{},{}}, {"wood-near",{},{}}, {"wood-fade",{},{}}, {"wood-disc",{},{}}, {"wood-outer",{},{}}, {"wood-beyond",{},{}},
     {"wood-survey",{},{}}, {"wood-floor",{},{}}, {"wood-crown",{},{}}, {"wood-detail",{},{}},
     {"wood-flight",{},{}}, {"wood-range",{},{}}, {"hedge-low",{},{}}, {"hedge-high",{},{}}, {"hedge-survey",{},{}}, {"hedge-wide",{},{}},
     {"regional-survey",{},{}}, {"local-regional",{},{}}, {"local-switch",{},{}}, {"local-level",{},{}},
-    {"city-survey",{},{}}, {"district-grid",{},{}}, {"district-heritage",{},{}},
-    {"district-slope",{},{}}, {"district-lake",{},{}}, {"district-desert",{},{}}, {"district-jungle",{},{}},
+    {"city-survey",{},{}}, {"district-grid",{},{}}, {"district-heritage",{},{}}, {"district-slope",{},{}}, {"district-lake",{},{}}, {"district-desert",{},{}}, {"district-jungle",{},{}},
     {"gun-survey",{},{}}, {"gun-front",{},{}}, {"gun-alley",{},{}}, {"gun-steps",{},{}}, {"gun-shop",{},{}},
     {"parcel-survey",{},{}}, {"district-triangle",{},{}}, {"district-skew",{},{}},
     {"district-pentagon",{},{}}, {"district-flatiron",{},{}}, {"district-alley",{},{}}, {"district-parcel",{},{}},

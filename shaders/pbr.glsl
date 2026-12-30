@@ -43,6 +43,7 @@ layout(binding = 15) uniform sampler2DArray uShadowOpacity;
 layout(location = 0) out vec4 oColor;
 #include "terrain_shadows.glsl"
 #include "lighting.glsl"
+#include "roof_distance.glsl"
 mat3 cotangentFrame(vec3 n, vec3 p, vec2 uv) {
     vec3 dp1 = dFdx(p), dp2 = dFdy(p);
     vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
@@ -278,6 +279,8 @@ void shadeMain() {
     else if (vMaterial == kDirtTrackMaterial) dirtShadow = dirtFinish(geomN, base, roughness, occlusion, metallic, n);
     else if (vMaterial == kSignMaterial) base = signAlbedo(vWindowId, vUv, vColor);
     if (vWindowId == kAirfieldPavement || vWindowId == kAirfieldGrass) hubMarkings(vUv, vMaterial, base);
+    if ((vWindowId>>24u)==0x6Cu && (vMaterial==kConcreteLayer || vMaterial==32u))
+        distantRooftop(vWindowId,vUv,base);
     bool paint = vMaterial == kCarPaintMaterial;
     if (paint) {
         bool metallicFinish = vWindowId == 0x4D455441u;

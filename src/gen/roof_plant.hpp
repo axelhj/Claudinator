@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gen/plant_parts.hpp"
-#include "gen/roof_plan.hpp"
+#include "gen/roof_finish.hpp"
 #include "gen/roof_rim.hpp"
 
 namespace gen::rooftop {
@@ -12,15 +12,13 @@ constexpr Surface grille{Material::TrimPaint,{.079f,.087f,.093f}};
 
 inline void deck(MeshBuilder& m,const OfficeParams& p,Footprint stairs,float h,
                  const Surface& wall,int lod) {
-    if (lod>=2 || !accessibleRoof(p))
-        return flatRoof(m,p.box,h,p.parapet,wall,lod);
-    constexpr Surface covers[]{
-        {Material::Concrete,{.402f,.432f,.448f}}, {Material::Concrete,{.691f,.654f,.594f}},
-        {Material::Concrete,{.554f,.529f,.492f}}, {Material::Concrete,{.856f,.849f,.833f}},
-        {Material::Concrete,{.579f,.573f,.563f}}, {Material::Concrete,{.447f,.469f,.493f}}};
+    if (!accessibleRoof(p)) return flatRoof(m,p.box,h,p.parapet,wall,lod);
+    if (lod>=2) {
+        distantDeck(m,p,p.box,stairs,h+p.parapet);
+        return roofRim(m,p.box,h,p.parapet,wall,lod);
+    }
     const auto style=rng::hash(p.seed,0x71CD);
-    const auto finish=p.facade.frenchBalconies ? Surface{Material::FloorTile,{.854f,.633f,.471f}}
-                                                : covers[style%6];
+    const auto finish=covering(p);
     const auto path=style%2 ? Surface{Material::Paving,{.932f,.909f,.853f}}
                             : Surface{Material::Concrete,{.385f,.367f,.355f}};
     // A single, continuous surface split at the service path and dark

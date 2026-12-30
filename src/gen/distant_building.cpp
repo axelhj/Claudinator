@@ -1,4 +1,5 @@
 #include "gen/distant_building.hpp"
+#include "gen/roof_finish.hpp"
 
 #include <algorithm>
 
@@ -60,7 +61,11 @@ void addDistantBuilding(MeshBuilder& m, const Placement& p, const BuildingParams
         if (rise <= .1f) {
             m.surface = wall;
             const float top = facadeHeight(*spec);
-            if (h > top) m.box({centre.x, (h+top)*.5f, centre.y}, {half.x, (h-top)*.5f, half.y}, kNoBottom);
+            if (h>top && (p.type==BuildingType::Office || p.type==BuildingType::Loft) && accessibleRoof(model.office)) {
+                const auto stairs=stairFootprint(p.footprint,false,model.office.seed,spec->groundHeight);
+                m.box({centre.x,(h+top)*.5f,centre.y},{half.x,(h-top)*.5f,half.y},kNoBottom & ~kTop);
+                rooftop::distantDeck(m,model.office,p.footprint,stairs,h);
+            } else if (h > top) m.box({centre.x, (h+top)*.5f, centre.y}, {half.x, (h-top)*.5f, half.y}, kNoBottom);
             else m.quad({centre.x, h, centre.y}, {0, 0, half.y}, {half.x, 0, 0});
         }
     } else {
