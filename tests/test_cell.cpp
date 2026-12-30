@@ -1,4 +1,5 @@
 #include "gen/airfield.hpp"
+#include "airfield_geometry.hpp"
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/field_mesh.hpp"
@@ -335,17 +336,7 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
         }
         std::vector<ColliderBox> boxes;
         airfieldBoxes(boxes, plan, cell);
-        std::size_t terminal = 0;
-        if (a.length >= 3000.) {
-            const auto part = [&](double u, double offset) {
-                const auto p = a.at(u,a.apronTo()-25.-offset);
-                terminal += grid::cellAt(p.x,p.y) == cell;
-            };
-            part(-18.,0.);
-            for (int i=0; i<6; ++i) part(-48.+12.*i,0.);
-            for (double gate : {-42.,-18.,6.})
-                for (double z : {21.,30.,28.}) part(gate,z);
-        }
+        const auto terminal=terminalColliders(plan,a,cell,boxes);
         // Seven hangar panels, plus the walk-in kiosk and cab if the tower belongs to this cell.
         const auto centre = towerCentre(a);
         const auto tower = a.at(centre.x,centre.y);
