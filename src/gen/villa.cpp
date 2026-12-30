@@ -7,6 +7,7 @@
 #include "gen/cottage.hpp"
 #include "gen/desert_architecture.hpp"
 #include "gen/stone_house.hpp"
+#include "gen/porch_detail.hpp"
 
 #include <algorithm>
 #include <array>
@@ -273,50 +274,31 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
         m.surface = p.roof;
         m.gableRoof({g.x0, g.z0}, {g.x1, g.z1}, kGarageHeight, garageRise(p), false, 0.f, &f.wall);
         m.roofTrim.reset();
-        if (lod < 2) {                                             
-            const Frame fr{{g.x0, 0.0f, g.z1}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-            const int bays = p.grand ? 3 : 1;
-            const float gw = (g.x1 - g.x0)/float(bays);
-            const float dw = gw - (p.grand ? .41f : gw > 5.f ? 1.f : .8f);
-            for (int i=0; i<bays; ++i) {
-                const float x0 = (gw - dw) * 0.5f + float(i)*gw;
-                m.surface = {Material::TrimPaint, {0.93f, 0.93f, 0.9f}};
-                m.block(fr, {{x0, 0.0f}, {x0 + dw, 2.2f}}, 0.0f, 0.04f);
-                if (lod == 0) {
-                    m.surface = {Material::TrimPaint, {0.6f, 0.6f, 0.58f}};
-                    for (int k = 1; k < 4; ++k) m.face(fr, {{x0 + 0.05f, 0.55f * float(k) - 0.02f}, {x0 + dw - 0.05f, 0.55f * float(k) + 0.02f}}, 0.045f);
-                }
-                if (p.grand) {
-                    m.surface = {Material::TrimPaint,{.12f,.18f,.22f}};
-                    for (int j=0; j<4; ++j) {
-                        const float left=x0+.12f+float(j)*.61f;
-                        m.face(fr,{{left,1.76f},{left+.5f,2.08f}},.052f);
-                    }
-                }
-            }
-        }
+        porch::garage(m,Frame{{g.x0,0,g.z1}},g.x1-g.x0,garageRise(p),p,lod);
     }
     if (p.cottage) cottageDetails(m, p, H, rise, lod);
     else if (p.chimney) {
         const float x = -float(p.garageSide) * (hw - 0.7f);
         m.surface = {Material::Brick, {0.7f, 0.45f, 0.38f}};
-        m.box({x, (H - 0.5f + H + rise + 0.9f) * 0.5f, -hd * 0.3f}, {0.45f, (rise + 1.4f) * 0.5f, 0.35f}, kNoBottom);
+        porch::chimney(m,{x,H+rise+.9f,-hd*.3f},H-.5f,.35f,lod);
     }
     if (!p.cottage && (lod < 2 || p.grand)) {
         const Repeat rep = repeatAlong(s.w - 2.0f * f.corner, f.bay);
         const float x = -hw + f.corner + rep.centre(rep.count / 2);
         m.surface = {Material::Concrete, {0.75f, 0.74f, 0.72f}};
         m.box({x, 0.08f, hd + 0.45f}, {0.9f, 0.08f, 0.45f}, kNoBottom);
+        porch::entrance(m,Frame{{x,0,hd}},f,.16f,lod);
         const auto style = rng::hash(p.seed,0x510E)%5;
         if (s.w>20.f) {
             m.surface=trim;
             if (p.grand) pavilion(m,p,trim,x,hw,hd,H,rise,lod);
             else m.box({x,2.65f,hd+1.23f},{porchSpan(hw,x),.13f,1.24f});
+            if (p.grand) {
+                for (float end:{-1.f,1.f})
+                    porch::eaves(m,p,x+9.05f*end,hd,3.95f,2.52f,2.47f,lod);
+            } else porch::eaves(m,p,x,hd,porchSpan(hw,x),2.52f,2.47f,lod);
             porchPosts(hw,x,p,[&](float px, float h) {
-                const float radius = h>3.f ? .17f : .12f;
-                m.box({px,.5f*h,hd+kPorchPost},{radius,.5f*h,radius},kNoBottom);
-                m.box({px,.23f,hd+kPorchPost},{kBaseHalf,.23f,kBaseHalf},kNoBottom);
-                if (p.grand && lod<2) m.box({px,h-.11f,hd+kPorchPost},{.24f,.11f,.24f});
+                porch::post(m,p,px,h,hd+kPorchPost,kBaseHalf,lod);
             });
         } else if (style != 2) {
             const float span = std::min(hw-std::abs(x)-.15f,style == 0 ? 3.4f : 1.55f);
@@ -326,6 +308,7 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
                 m.surface = p.roof;
                 m.gableRoof({x-span,hd},{x+span,hd+1.04f},2.61f,.72f,false,.08f,&f.wall);
             }
+            porch::eaves(m,p,x,hd,span,2.431f,1.12f,lod);
             if (style != 3 && span > 1.f) {
                 m.surface = trim;
                 for (float end : {-1.f,1.f})

@@ -12,6 +12,7 @@
 #include "entrance_details.hpp"
 #include "building_ornaments.hpp"
 
+TEST_CASE("porch finishes clear the entrance and garage panels remain fixed at each distance") { checkPorchWoodwork(); }
 TEST_CASE("loft trim clears entrances and detailed planting stays on nearby balcony floors") { checkStreetDetails(); }
 
 TEST_CASE("town halls carry an outward dial or seal even across a square, with a folded flag up close") { checkTownHallDetail(); }

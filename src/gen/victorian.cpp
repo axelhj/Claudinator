@@ -1,4 +1,5 @@
 #include "gen/building.hpp"
+#include "gen/porch_detail.hpp"
 
 #include <algorithm>
 #include <array>
@@ -158,9 +159,6 @@ PorchLayout porchLayout(const VictorianParams& p) {
     return q;
 }
 
-                                                                                               
-                                                                                              
-                                                                                        
 void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
     const PorchLayout q = porchLayout(p);
     if (!q.ok) return;
@@ -176,7 +174,6 @@ void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
     m.surface = trim;
     m.block(pf, {{x0 - 0.02f, deckY - 0.16f}, {x1 + 0.02f, deckY}}, d, d + 0.03f, kNoBack);           
 
-                                                                            
     const float rx0 = x0 - 0.15f, rx1 = x1 + 0.15f, rz = d + 0.3f;
     const float back = std::min(roofY + 0.6f, top - 0.05f), front = std::min(roofY + 0.12f, back);
     m.block(pf, {{x0 - 0.05f, roofY - 0.2f}, {x1 + 0.05f, roofY}}, d - 0.3f, d - 0.04f, kNoBack);
@@ -195,6 +192,10 @@ void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
     if (lod == 2) return;
 
     const std::vector<float>& xs = q.xs;
+    if (!lod) {
+        porch::entrance(m,Frame{pf.at(q.xd,kFoundation),pf.right,pf.up,pf.out},p.facade,deckY-kFoundation,lod);
+        porch::veranda(m,pf,x0,x1,d,deckY,roofY,p.facade.doorSpec.frameSurface);
+    }
     m.surface = trim;
     const float pz0 = q.pz0, pz1 = q.pz1, pzc = q.pzc;
     for (const float x : xs) {
@@ -204,7 +205,6 @@ void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
             m.block(pf, {{x - 0.11f, roofY - 0.36f}, {x + 0.11f, roofY - 0.2f}}, pz0 - 0.02f, pz1 + 0.02f, kNoBack);
         }
     }
-                                                                               
     if (lod == 0 && roofY - deckY > 2.75f) {
         for (std::size_t i = 0; i + 1 < xs.size(); ++i) {
             if (xs[i + 1] - xs[i] < 0.9f) continue;
@@ -216,15 +216,15 @@ void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
             }
         }
     }
-                                                                                              
-                                                                                             
     const float r0 = deckY + 0.08f, r1 = deckY + 0.14f, t0 = deckY + 0.84f, t1 = q.t1;
     const auto rail = [&](glm::vec2 a, glm::vec2 e) {                                         
         const auto bar = [&](float w, float y0, float y1) {
             const glm::vec2 lo2 = glm::min(a, e) - w, hi2 = glm::max(a, e) + w;
             m.block(pf, {{lo2.x, y0}, {hi2.x, y1}}, lo2.y, hi2.y, kAllFaces);
         };
+        m.surface=p.facade.doorSpec.frameSurface;
         bar(0.05f, t0, t1);
+        m.surface=trim;
         if (lod != 0) return;
         bar(0.035f, r0, r1);
         const int n = std::max(1, int(glm::length(e - a) / 0.14f));
@@ -315,7 +315,6 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
         }
     }
 
-                                                        
     const bool frontAlongX = p.front == 0 || p.front == 2;
     const float depthHalf = (frontAlongX ? size.y : size.x) * 0.5f;
     const float widthHalf = (frontAlongX ? size.x : size.y) * 0.5f;
@@ -337,15 +336,15 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
             break;
     }
     m.roofTrim.reset();
-                                             
     const glm::vec2 along = frontAlongX ? glm::vec2(1, 0) : glm::vec2(0, 1);
     const glm::vec2 cc = c + along * (widthHalf * 0.6f);
     m.surface = {Material::Brick, {0.8f, 0.7f, 0.65f}};
-    m.box({cc.x, top + (rise + 1.2f) * 0.5f, cc.y}, {0.45f, (rise + 1.2f) * 0.5f, 0.45f}, kNoBottom);
+    porch::chimney(m,{cc.x,top+rise+1.2f,cc.y},top,.45f,lod);
 
     const Wall fw = footprintWalls(b.min, b.max, 0.0f)[std::size_t(p.front)];
     const float W = fw.width;
     if (lod <= 1 && p.roof == VictorianRoof::FrontGable) {                              
+        porch::verge(m,fw,top,run,rise,trim,f.doorSpec.frameSurface,lod);
         const float y0 = top + 0.3f, h = 2.0f;
         const float half = run * (1.0f - (y0 + h - top) / rise);
         if (half > 0.9f) {

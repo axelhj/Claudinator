@@ -1,6 +1,8 @@
 #pragma once
 #include "gen/exterior_detail.hpp"
 #include "gen/house_finish.hpp"
+#include "gen/porch_detail.hpp"
+#include "mesh_checks.hpp"
 #include <doctest.h>
 
 inline void checkWindowGardens() {
@@ -107,4 +109,48 @@ inline void checkStorefrontThreshold() {
         CHECK(lip == (lod == 0));
         CHECK(inset == (lod == 0));
     }
+}
+
+inline void checkPorchWoodwork() {
+    std::array<std::size_t,3> garagePeak{};
+    for (float half:{12.f,20.f,45.f}) for (int front=0;front<4;++front) for (int seed=0;seed<6;++seed) {
+        const gen::Footprint lot{{-half,-half},{half,half}};
+        const auto v=gen::randomBuilding(gen::BuildingType::Villa,seed,lot,front).villa;
+        const auto wall=footprintWalls(v.box.min,v.box.max,0)[front];
+        const float centre=gen::entrance(wall,v.facade).centre().x;
+        for (int lod=0;lod<3;++lod) {
+            CAPTURE(seed);
+            CAPTURE(half);
+            CAPTURE(front);
+            CAPTURE(lod);
+            std::vector<Vertex> vertices;
+            MeshBuilder m(vertices);
+            if (v.garageWidth>0.f) {
+                gen::porch::garage(m,{},v.garageWidth,.672f,v,lod);
+                garagePeak[lod]=std::max(garagePeak[lod],vertices.size());
+                if (lod==2) CHECK(vertices.empty());
+                else mesh_checks::checkValid(vertices);
+                int invalid=0;
+                for (const auto& a:vertices)
+                    invalid+=a.pos.x<0 || a.pos.x>v.garageWidth || a.pos.y<0 || a.pos.y>3.f ||
+                             a.windowId!=0 || a.material==unsigned(Material::Glass);
+                CHECK(invalid==0);
+                vertices.clear();
+            }
+            gen::generateVilla(m,v,lod);
+            mesh_checks::checkValid(vertices,.5f);
+            int obstruction=0;
+            for (const auto& a:vertices) {
+                const auto d=a.pos-wall.frame.origin;
+                const float along=glm::dot(d,wall.frame.right)-centre,depth=glm::dot(d,wall.frame.out);
+                obstruction+=std::abs(along)<.469f && depth>.11f && depth<2.8f &&
+                             a.pos.y>.204f && a.pos.y<2.287f;
+            }
+            CHECK(obstruction==0);
+        }
+    }
+    MESSAGE("Garage vertices near / middle / far "<<garagePeak[0]<<" / "<<garagePeak[1]<<" / "<<garagePeak[2]);
+    CHECK(garagePeak[0]<2000);
+    CHECK(garagePeak[1]<300);
+    CHECK(garagePeak[2]==0);
 }

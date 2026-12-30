@@ -175,12 +175,28 @@ void trim(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const WindowSpec& s
             m.block(f, {{o.min.x - 0.1f, o.max.y}, {o.max.x + 0.1f, top}}, 0.0f, 0.05f);
     }
     if (s.shutters && !arch) {
-        m.surface = {Material::TrimPaint, s.shutterTint};
         const float w = o.w() * 0.5f;
         const float l0 = std::max(o.min.x - 0.05f - w, cell.min.x);
         const float r1 = std::min(o.max.x + 0.05f + w, cell.max.x);
-        m.block(f, {{l0, o.min.y}, {o.min.x - 0.05f, o.max.y}}, 0.0f, 0.035f);
-        m.block(f, {{o.max.x + 0.05f, o.min.y}, {r1, o.max.y}}, 0.0f, 0.035f);
+        const auto leaf=[&](float x0,float x1,bool left) {
+            if (x1<=x0) return;
+            m.surface={Material::TrimPaint,s.shutterTint};
+            m.block(f,{{x0,o.min.y},{x1,o.max.y}},0,.035f);
+            if (x1-x0<.227f || o.h()<.631f) return;
+            // Keep the recessed panels on the shutter, clear of the glass.
+            const float mid=o.centre().y;
+            m.surface.tint*=.52f;
+            m.face(f,{{x0+.051f,o.min.y+.072f},{x1-.051f,o.max.y-.072f}},.041f);
+            m.surface.tint=s.shutterTint*.92f;
+            m.face(f,{{x0+.067f,o.min.y+.094f},{x1-.067f,mid-.032f}},.047f);
+            m.face(f,{{x0+.067f,mid+.043f},{x1-.067f,o.max.y-.094f}},.047f);
+            m.surface={Material::Aluminum,{.089f,.106f,.118f}};
+            const float strap=std::min(.224f,(x1-x0)*.62f);
+            for (float y:{o.min.y+.192f,o.max.y-.192f})
+                m.face(f,{{left ? x1-strap:x0,y-.021f},{left ? x1:x0+strap,y+.021f}},.054f);
+        };
+        leaf(l0,o.min.x-.05f,true);
+        leaf(o.max.x+.05f,r1,false);
     }
 }
 
