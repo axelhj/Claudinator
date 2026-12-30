@@ -94,6 +94,28 @@ TEST_CASE("regional planning distributes settlements and variable wilderness acr
     }
 }
 
+TEST_CASE("regional planning reaches the outer seas without slicing islands along chart edges") {
+    constexpr double rim=.5*town::kChartSpan;
+    for (auto seed:{42,50}) {
+        int satellites=0;
+        for (auto& f:town::planet(seed)) {
+            const auto land=terrainBase(f);
+            for (int i=-128;i<=128;++i) {
+                double d=i*(rim/128.);
+                for (double edge:{-rim,rim}) {
+                    CHECK(land.shore({edge,d})<0.);
+                    CHECK(land.shore({d,edge})<0.);
+                }
+            }
+            for (int y=-39;y<=39;y+=2) for (int x=-39;x<=39;x+=2) {
+                const auto p=centre({x,y});
+                if (glm::length(p)>rim && land.shore(p)>2000.) ++satellites;
+            }
+        }
+        CHECK(satellites>10);
+    }
+}
+
 TEST_CASE("regional planning uses the same real airfields for the large map and street plans") {
     auto f=startingWindow(town::planet(42)[0]);
     const Point size{1280.,720.};

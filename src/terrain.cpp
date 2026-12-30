@@ -1,18 +1,17 @@
 #include "terrain.hpp"
 #include "terrain_outer.hpp"
+#include "continental_shelves.hpp"
 #include "grid.hpp"
 #include "noise.hpp"
 #include "rng.hpp"
 #include "shore_detail.hpp"
 #include <algorithm>
 #include <cmath>
-namespace terrain {
-namespace {
+
+namespace terrain { namespace {
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kCoastNoise = 0.27;                                                 
-constexpr double kShelf = 250.0;                                                
-constexpr double kBlend = 700.0;                                     
-constexpr double kFarBound = -3000.0;
+constexpr double kCoastNoise = 0.27, kShelf = 250.0, kBlend = 700.0;
+constexpr double kFarBound = -3000.0, kFarSea = -2500.0;
 constexpr std::array<double, kLandscapes> kRampWidth{700.0, 300.0, 80.0};
 constexpr std::array<double, kLandscapes> kRampSlope{0.010, 0.05, 0.4};
 double segmentDistance(glm::dvec2 p, glm::dvec2 a, glm::dvec2 b) {
@@ -35,7 +34,6 @@ double smax(double a, double b, double k, double& t) {
     t = std::clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
     return glm::mix(a, b, t) + k * t * (1.0 - t);
 }
-constexpr double kFarSea = -2500.0;
 double seaFloor(double shore, double slope) {
     slope = glm::mix(slope, 0.05, glm::smoothstep(-1500.0, kFarSea, shore));
     const double drop = shore * slope + 0.04 * std::min(0.0, shore + kShelf);
@@ -147,7 +145,7 @@ double Island::farShore(glm::dvec2 xz) const {
            glm::length(q);
 }
 double Island::outerShore(glm::dvec2 at) const {
-    if (regional_) return outer::regionalShore(seed_,at,-beachDir_);
+    if (regional_) return outer::shelfIslands(seed_,at,outer::regionalShore(seed_,at,-beachDir_));
     if (planetary_ && connectedWorld_) return outer::planetShore(seed_,at,mainCentre_,-beachDir_);
     return outer::worldShore(seed_, at, connectedWorld_, mainCentre_, -beachDir_);
 }
