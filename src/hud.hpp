@@ -283,7 +283,7 @@ inline void weapon(const weapons::Inventory& inventory) {
     dl->AddRectFilled({x, 32}, {x + 188, 94}, colourOf({.06f, .08f, .1f}, .85f * opacity), 6.0f);
     const int missing = inventory.unavailable();
     const char* title = weapons::category(missing ? missing : spec.group);
-    const char* hint = missing == 4 ? "Find at military bases" : "No weapons collected";
+    const char* hint = missing == 4 ? "Gun shops or bases" : "Find a gun shop";
     dl->AddText({x + 12, 39}, colourOf({.73f, .77f, .81f}, opacity), title);
     dl->AddText({x + 12, 65}, colourOf(glm::vec3(1), opacity), missing ? hint : spec.name);
     if (!missing && !spec.melee()) {

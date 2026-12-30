@@ -1,0 +1,26 @@
+#pragma once
+
+#include "armoury_view.hpp"
+#include "district_view.hpp"
+#include "formula_view.hpp"
+#include "ridge_view.hpp"
+#include "transport_view.hpp"
+#include "urban_view.hpp"
+#include "woodland_view.hpp"
+
+namespace views {
+
+// Survey cameras select a real site on the current procedural map.
+inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
+    const std::string_view name=view.name;
+    if (name.starts_with("gun-")) return armouryView(view,plan);
+    if (name.starts_with("formula-")) return formulaView(view,plan);
+    if (name=="ridge-summit" || name=="ridge-viaduct" || name=="ridge-cut") return ridgePassView(view,plan);
+    if (name.starts_with("wood-")) return woodland(view,plan);
+    if (name.starts_with("hedge-")) return gardenHedge(view,plan);
+    if (name.starts_with("district-") && name!="district-survey") return districtView(view,plan);
+    if (name.starts_with("market-") || name.starts_with("square-") || name.starts_with("apartment"))
+        return townStreet(view,plan);
+    return transportView(view,plan);
+}
+}

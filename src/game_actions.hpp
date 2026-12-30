@@ -8,6 +8,11 @@
 inline void startScene(Game& game,Camera& camera,const Options& opt,const std::optional<StreetBenchmark>& street,
                        bool ticketAct) {
     const bool playing=opt.play;
+    if (playing && opt.act=="shop" && (game.visit=weapons::shop::sample(game.world.plan()))) {
+        const auto q=game.visit->approach();
+        const auto f=game.visit->site.front;
+        return game.play.spawn({q.x,q.z},std::atan2(f.x,-f.y));
+    }
     if (playing && ticketAct && opt.view=="air-tickets") game.arrive(0,camera,true);
     else if (playing && ticketAct && opt.view=="local-platform" && !game.world.plan().localRail().stations.empty()) {
         const auto& plan=game.world.plan();
@@ -43,6 +48,7 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
     auto& play=game.play;
     phys::PlayerInput in = game.lift.open() ? phys::PlayerInput{} : readPlayerInput(camera.yaw,play.descent().active());
     scriptedWalk(opt, camera, in, acted);
+    if (game.visit && play.settled() && game.visit->walk(play.travelPosition(),in)) game.shop.show(play);
     if (opt.act=="swim") {
         const auto n=game.world.plan().island().beachDir();
         in.move=glm::vec2(n.y,-n.x);
@@ -119,7 +125,7 @@ inline float advanceCapture(Game& game,const Options& opt,bool playing,bool read
     const bool seated = !opt.carAction() || play.driving() || play.boating();
     acted = playing && seated && (play.settled() || play.flying()) ? acted + dt : 0.f;
     mapScript.update(game, opt, acted);
-    settled = ready && (!playing || play.settled() || play.flying()) &&
+    settled = (opt.act!="shop" || game.shop.open()) && ready && (!playing || play.settled() || play.flying()) &&
                       (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act=="fly-replay" ? 45.f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
                       (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&
                       (!opt.act.starts_with("fly") || play.flying())

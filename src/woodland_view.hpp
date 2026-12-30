@@ -92,6 +92,14 @@ inline View woodland(View v,const town::Plan& plan) {
     }
     const double h=land.ground(focus);
     const auto at=[&](glm::dvec2 xz,double y) { return glm::vec3(xz.x,h+y-land.ground(xz),xz.y); };
+    // Repeat the same glancing view on either side of the final light
+    // cascade and the outside edge of the tree-root decals.
+    const double range=name=="wood-near" ? 205. : name=="wood-fade" ? 300. :
+                       name=="wood-disc" ? 430. : name=="wood-outer" ? 590. : name=="wood-beyond" ? 790. : 0.;
+    if (range>0.) {
+        const auto eye=focus+glm::dvec2(.324,.432)*range;
+        return {v.name,at(eye,.84167*range),at(focus,0.),float(glm::degrees(2.*std::atan(118./range)))};
+    }
     if (name=="wood-detail") return {v.name,at(focus,.72),at(focus+glm::dvec2(.55,-3.),.34),61.f};
     if (name=="wood-crown") return {v.name,at(focus,1.64),at(focus+glm::dvec2(-7.,-4.),14.),79.f};
     if (name=="wood-flight") return {v.name,at(focus+glm::dvec2(52.,84.),96.),at(focus,4.),65.f};

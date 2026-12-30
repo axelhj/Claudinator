@@ -6,6 +6,9 @@
 #include "missions/givers.hpp"
 #include "camera.hpp"
 #include "air_travel.hpp"
+#include "armoury_menu.hpp"
+#include "armoury_visit.hpp"
+#include "ticket_menu.hpp"
 #include "campaign.hpp"
 #include "save_game.hpp"
 #include "replay_tape.hpp"
@@ -42,6 +45,17 @@ struct Game {
         return !overrideTime && save ? save->daylight().value_or(requested) : requested;
     }
     LiftPanel lift;
+    ArmouryMenu shop;
+    std::optional<weapons::shop::Visit> visit;
+    bool useKey(TicketMenu& tickets,bool hijack) {
+        if (play.boating() && hijack) play.hijackBoat();
+        else if (shop.show(play)) return true;
+        else if (play.atTicketMachine() || play.atAirTicket()) {
+            tickets.show(world.plan(),play.atAirTicket(),play.travelPosition());
+            return true;
+        } else interact();
+        return false;
+    }
     Game(const town::RegionFrame& frame, int threads, std::future<People> characters, RegionCache& regions)
         : seed(std::uint32_t(frame.worldSeed)), world(regions.get(frame),threads), people(characters.get()), play(world.plan(), &people), missions(world.plan(), progressFile()),
           map(world.plan(),&regions) {}
@@ -213,7 +227,8 @@ struct Game {
         hud::health(play.health(), play.deathFade());
         if (play.inSandwichShop(true)) hud::sandwich(play.health(),ImGui::GetTime()<sandwichUntil_);
         lift.draw(play);
-        if (play.onFoot()) hud::weapon(play.inventory());
+        if (play.onFoot() && !shop.open()) hud::weapon(play.inventory());
+        shop.draw(play);
         if (const auto* job=missions.run(); job && play.driving() &&
             job->mission().condition==missions::Condition::KeepCar)
             hud::damage(play.carDamage(play.carId()));

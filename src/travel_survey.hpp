@@ -34,8 +34,13 @@ public:
         if (opt.play || opt.shot.empty()) return;
         if (opt.view=="stone-survey") names={"stone-quarter","stone-door","stone-corner","stone-roofs","stone-limestone","stone-shop"};
         if (opt.view=="hedge-survey") names={"hedge-low","hedge-high","hedge-wide"};
+        if (opt.view=="formula-survey") names={"formula-red","formula-green","formula-blue","formula-seat"};
+        if (opt.view=="ridge-survey") names={"ridge-summit","ridge-viaduct","ridge-cut"};
+        if (opt.view=="wood-shadows") names={"wood-near","wood-fade","wood-disc","wood-outer","wood-beyond"};
         if (opt.view=="wood-survey") names={"wood-floor","wood-detail","wood-crown","wood-flight","wood-range"};
         if (opt.view=="regional-survey") names={"local-regional","local-switch","local-level"};
+        if (opt.view=="gun-survey") names={"gun-front","gun-alley","gun-steps","gun-shop"};
+        if (opt.view=="parcel-survey") names={"district-triangle","district-skew","district-pentagon","district-alley","district-parcel","district-flatiron"};
         if (opt.view=="district-crossings") names={"district-overpass","district-underpass"};
         if (opt.view=="city-survey") names={"district-grid","district-heritage","district-slope","district-lake","district-corner","district-court"};
         if (opt.view=="join-survey") names={"join-bank","join-slope","join-skew","join-ramps","join-county","join-radial"};

@@ -81,7 +81,7 @@ inline constexpr const char* kUsage =
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
     "  --off shadows,cloud-shadows,forest-shade,woodland-shade,forest-view,distant-forest,tree-close,street-cull,coast-reflection,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
-    "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act pause|run|aim|flame|drive|drive-far|shoot|knock|enter|watch|talk|fly|fly-cockpit|fly-hover|fly-hold|fly-replay|freefall|tuck|parachute|chute-dive|swim|train|boat|eyes|knife|knife-third|tickets|travel|map|map-travel|atlas|atlas-coast|atlas-travel  --mission N  --time S  --no-menu  --help\n"
+    "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act pause|run|aim|flame|drive|drive-far|shoot|knock|enter|shop|watch|talk|fly|fly-cockpit|fly-hover|fly-hold|fly-replay|freefall|tuck|parachute|chute-dive|swim|train|boat|eyes|knife|knife-third|tickets|travel|map|map-travel|atlas|atlas-coast|atlas-travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
                                                                        
@@ -211,7 +211,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             else if (a == "--act") {
                 o.act = v;
                 ok = o.act == "pause" || o.act == "run" || o.act == "aim" || o.act == "drive" || o.act == "drive-far" || o.act == "shoot" ||
-                     o.act == "knock" || o.act == "enter" || o.act == "watch" || o.act == "talk" || o.act == "map" || o.act == "map-travel" ||
+                     o.act == "knock" || o.act == "enter" || o.act == "shop" || o.act == "watch" || o.act == "talk" || o.act == "map" || o.act == "map-travel" ||
                      o.act == "atlas" || o.act == "atlas-travel" || o.act == "atlas-coast" ||
                      o.act == "roadside" || o.act == "cockpit" || o.act == "side" || o.act == "fly" || o.act == "train" ||                                     
                      o.act == "boat" || o.act == "eyes" || o.act == "fly-cockpit" || o.act == "fly-hover" || o.act == "fly-hold" || o.act == "fly-replay" || o.act == "tickets" || o.act == "travel" ||
