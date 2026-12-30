@@ -1,4 +1,5 @@
 #include "gen/junction_layout.hpp"
+#include "gen/road_paint.hpp"
 #include "gen/junction_wear.hpp"
 #include "shared_plan.hpp"
 
@@ -67,6 +68,8 @@ struct Fixture {
         return result;
     }
 };
+
+#include "edge_runout.hpp"
 
 TEST_CASE("junction layout: clipped sidewalk splinters cannot extrude invisible kerbs in a lane") {
     WalkClearance::Face edge(3);

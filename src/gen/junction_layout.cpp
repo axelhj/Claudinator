@@ -172,6 +172,11 @@ void JunctionLayout::stitch(std::vector<Vertex>& out,const WalkClearance& cleara
             const auto material=Material(out[k].material);
             const bool paving=material==Material::Asphalt || material==Material::DirtTrack;
             const bool paint=material==Material::TrimPaint;
+            // Each country edge line is masked against both sides of
+            // the merge. Fit it to the shared plane without shortening
+            // it again at the edge of the nominated through surface.
+            const bool stripe=paint && range.road->kind!=RoadKind::Highway &&
+                range.road->hood<0 && range.road->width>=6. && out[k].color==kWhite.tint;
             const bool top=(paving || paint) && std::abs(out[k].normal.y)>.2f;
             const float lift=paint ? float(kMarkLift) : material==Material::Paving ? kKerbHeight : 0.f;
 
@@ -200,7 +205,7 @@ void JunctionLayout::stitch(std::vector<Vertex>& out,const WalkClearance& cleara
                                 WalkClearance::bin(std::max(lo.y,s.lo.y))!=z) continue;
                             cut(faces,s,lo,hi,low,high,1.15f);
                         }
-            } else if (top) {
+            } else if (top && !stripe) {
                 for (const auto* j:active)
                     for (const auto* s:j->pavement) {
                         if (faces.empty()) break;

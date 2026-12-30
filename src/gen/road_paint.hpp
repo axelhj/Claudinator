@@ -62,6 +62,8 @@ struct Line {
     double offset;
     const Surface* surface;
     double dash, period;
+    const Near* near=nullptr;
+    const town::Road* road=nullptr;
 };
 template<class Strip>
 void emitMarkings(Ctx& c, const Strip& s, double t0, double t1, const std::vector<double>& h0,
@@ -79,6 +81,43 @@ void emitMarkings(Ctx& c, const Strip& s, double t0, double t1, const std::vecto
         c.m.surface = *l.surface;
         const double first = std::floor((s.s + t0) / l.period) * l.period - s.s;
         const double l0 = l.offset - kLineWidth * .5, l1 = l.offset + kLineWidth * .5;
+
+        if (l.near) {
+            if (l.near->roads.size()==1) {
+                motorwayPaint(c,s,t0,t1,h0,h1,t0,t1,l0,l1);
+                continue;
+            }
+            // A secondary road ends at the through axis. Its rounded
+            // proximity cap must not erase the opposite edge stripe.
+            // Find the actual crossing on each side before projecting.
+            const auto occupied=[&](double t) {
+                // The two stripes meet at their centreline intersection.
+                // Clipping at the bare edge costs metres on a shallow fork.
+                return l.near->blocked(s.at(t,l.offset),l.road,-.4,0.,true);
+            };
+            const int count=std::max(1,int(std::ceil(t1-t0)));
+            double last=t0,start=t0;
+            bool inside=occupied(t0);
+            for (int i=1;i<=count;++i) {
+                const double t=glm::mix(t0,t1,double(i)/count);
+                const bool next=occupied(t);
+                if (inside!=next) {
+                    double a=last,b=t;
+                    for (int step=0;step<6;++step) {
+                        const double m=.5*(a+b);
+                        if (occupied(m)==inside) a=m;
+                        else b=m;
+                    }
+                    const double edge=.5*(a+b);
+                    if (!inside && edge-start>.02) motorwayPaint(c,s,t0,t1,h0,h1,start,edge,l0,l1);
+                    start=edge;
+                }
+                inside=next;
+                last=t;
+            }
+            if (!inside && t1-start>.02) motorwayPaint(c,s,t0,t1,h0,h1,start,t1,l0,l1);
+            continue;
+        }
         const auto hidden = [&](double a, double b) {
             return c.hideLine && c.hideLine(s.at((a + b) * .5, l.offset));
         };

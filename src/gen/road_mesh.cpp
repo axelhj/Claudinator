@@ -271,8 +271,8 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
     } else if (r.kind == RoadKind::Ring) lines = {{-0.2, &kYellow, 1.0, 1.0}, {0.2, &kYellow, 1.0, 1.0}};
     else if (r.width >= 11.0) lines = {{0.0, &kYellow, 3.0, 9.0}};
     if (r.hood < 0 && r.kind != RoadKind::Highway && r.width >= 6.) {
-        lines.push_back({-hw + 0.4, &kWhite, 1.0, 1.0});
-        lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0});
+        lines.push_back({-hw + 0.4, &kWhite, 1.0, 1.0, &near, &r});
+        lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0, &near, &r});
     }
     c.hideLine = [&](glm::dvec2 p) { return near.blocked(p, &r, 0.0); };
     const std::uint64_t h = rng::hash(c.island.seed(), 0x41535048, std::llround(r.pts.front().x), std::llround(r.pts.front().y),
