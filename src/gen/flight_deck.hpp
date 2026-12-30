@@ -158,7 +158,7 @@ inline void small(Out& out,Craft craft,glm::vec3 eye,float floor,glm::vec3 panel
         }
         return;
     }
-    if (craft==Craft::Jet || craft==Craft::Cessna) {
+    if (craft==Craft::Cessna) {
         for (float side : {-1.f,1.f}) {
             const glm::vec3 foot(side*panel.x,eye.y-.204f,panel.z-.01f);
             const glm::vec3 top(side*panel.x*.72f,eye.y+.23f,eye.z+.34f);

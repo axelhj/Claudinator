@@ -122,6 +122,28 @@ TEST_CASE("widebody cockpit has three short, separated panes per side in both ca
     }
 }
 
+TEST_CASE("business jet keeps six separate scaled panes and a clear forward view") {
+    for (bool detailed:{false,true}) {
+        const auto body=gen::craftBody(gen::Craft::Jet,detailed);
+        const auto probe=[&](glm::vec3 p,glm::vec3 d,bool clear) {
+            CAPTURE(detailed); CAPTURE(p.x); CAPTURE(p.y); CAPTURE(p.z);
+            const float distance=surfaceDistance(body,p,d,clear);
+            CHECK(distance<4.f);
+            CHECK(distance<surfaceDistance(body,p,d,!clear));
+        };
+        probe({0,2.34f,8},{0,0,-1},false);
+        for (float side:{-1.f,1.f}) {
+            for (float y:{2.1f,2.34f,2.58f})
+                probe({side*.26f,y,8},{0,0,-1},y==2.34f);
+            for (float z:{4.76f,5.14f,5.24f})
+                probe({side*2,2.34f,z},{-side,0,0},z!=5.14f);
+        }
+        // The smaller jet's nose rises into view just below the runway sight line.
+        if (detailed) for (float x:{-.12f,0.f,.12f})
+            CHECK(opaqueDistance(body,gen::craftSpec(gen::Craft::Jet).eye,{x,-.09f,1})>5.f);
+    }
+}
+
 TEST_CASE("red-and-white prop plane carries the cabin belly through the cowl below the original windshield") {
     const auto body=gen::craftBody(gen::Craft::Cessna,false);
     for (float z:{.65f,1.68f,1.90f,2.42f,2.92f}) {

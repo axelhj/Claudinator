@@ -54,15 +54,22 @@ inline void finish(Out& out,const Patch& piece,const Surface& surface,bool detai
 // One windscreen, one corner light and an aft sliding window on each
 // side. The two forward panes meet at a sloping post on the curved nose.
 enum class Pane { Front, Corner, Aft };
+struct Frame {
+    glm::vec3 origin{0.f,7.f,28.f}, scale{1.f};
+    glm::vec3 pattern(glm::vec3 p) const {
+        return glm::vec3(0.f,7.f,28.f)+(p-origin)/scale;
+    }
+};
+inline constexpr Frame business{{0.f,2.32f,5.14f},{.422f,.50f,.64f}};
 inline float post(glm::vec3 p) { return std::abs(p.x)-1.245f+.24f*(p.y-7.f); }
 
-inline void pane(Out& out,Patch piece,Pane face,bool detailed,const Surface& paint,const Surface& glass) {
+inline void pane(Out& out,Patch piece,Pane face,const Frame& frame,bool detailed,const Surface& paint,const Surface& glass) {
     if (piece.empty()) return;
     const bool front=face==Pane::Front, aft=face==Pane::Aft;
     for (float inset:{0.f,.036f}) {
         const auto& edge=inset==0.f ? paint : flight_deck::rubber;
         const auto trim=[&](auto field) {
-            finish(out,split(piece,[&](glm::vec3 p){return field(p)-inset;}),edge,detailed);
+            finish(out,split(piece,[&](glm::vec3 p){return field(frame.pattern(p))-inset;}),edge,detailed);
         };
         trim([&](glm::vec3 p){return p.y-(aft ? 6.78f : front ? 6.60f+.085f*std::abs(p.x) : 6.71f);});
         trim([&](glm::vec3 p){return (aft ? 7.43f : 7.50f)-p.y;});
@@ -80,15 +87,15 @@ inline void pane(Out& out,Patch piece,Pane face,bool detailed,const Surface& pai
     finish(out,piece,glass,detailed);
 }
 
-inline void windows(Out& out,const Vertex* triangle,bool detailed,const Surface& paint,const Surface& glass) {
+inline void windows(Out& out,const Vertex* triangle,bool detailed,const Surface& paint,const Surface& glass,const Frame& frame={}) {
     Patch patch(triangle,triangle+3);
-    // The fuselage has an existing ring at z=28 separating the side
+    // The fuselage has an existing ring at the post separating the side
     // windows from the wraparound portion of the windscreen.
-    if (std::max({triangle[0].pos.z,triangle[1].pos.z,triangle[2].pos.z})<=28.f) {
-        pane(out,std::move(patch),Pane::Aft,detailed,paint,glass);
+    if (std::max({triangle[0].pos.z,triangle[1].pos.z,triangle[2].pos.z})<=frame.origin.z) {
+        pane(out,std::move(patch),Pane::Aft,frame,detailed,paint,glass);
     } else {
-        pane(out,split(patch,post),Pane::Front,detailed,paint,glass);
-        pane(out,std::move(patch),Pane::Corner,detailed,paint,glass);
+        pane(out,split(patch,[&](glm::vec3 p){ return post(frame.pattern(p)); }),Pane::Front,frame,detailed,paint,glass);
+        pane(out,std::move(patch),Pane::Corner,frame,detailed,paint,glass);
     }
 }
 } // namespace glazing

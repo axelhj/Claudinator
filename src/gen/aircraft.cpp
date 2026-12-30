@@ -17,7 +17,6 @@ const Surface kWhite{Material::TrimPaint, {0.93f, 0.93f, 0.9f}};
 const Surface kRed{Material::TrimPaint, {0.7f, 0.1f, 0.08f}};
 const Surface kNavy{Material::TrimPaint, {0.1f, 0.17f, 0.38f}};
 const Surface kGrey{Material::TrimPaint, {0.46f, 0.49f, 0.52f}};
-const Surface kGlass{Material::Glass, {0.25f, 0.3f, 0.36f}};
 const Surface kCanopyGlass{Material::CarGlass, {0.52f, 0.64f, 0.72f}};
 const Surface kDark{Material::Rubber, {0.12f, 0.12f, 0.12f}};
 const Surface kMetal{Material::Aluminum, {0.6f, 0.6f, 0.62f}};
@@ -97,7 +96,7 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
     const auto eye = spec.eye;
     const float panelZ = eye.z + 0.62f;
     const bool twinSeat = c==Craft::Jet || c==Craft::Cessna;
-    const float panelWidth = spec.hullHalf.x * (twinSeat ? .86f : .63f);
+    const float panelWidth = c==Craft::Jet ? .52f : spec.hullHalf.x * (twinSeat ? .86f : .63f);
     const glm::vec3 brow(panelWidth,eye.y-.165f,panelZ+.09f);
     switch (c) {
         case Craft::Ultralight: {
@@ -120,16 +119,23 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
         }
         case Craft::Jet: {
             const Canopy canopy{4.36f, 6.40f, kCanopyGlass, detailed, brow};
-            tube(out, {{-7.4f, 2.0f, 0.12f, 0.15f}, {-4.8f, 1.85f, 0.6f, 0.65f}, {-2.5f, 1.75f, 0.85f, 0.92f},
+            Out shell;
+            tube(shell, {{-7.4f, 2.0f, 0.12f, 0.15f}, {-4.8f, 1.85f, 0.6f, 0.65f}, {-2.5f, 1.75f, 0.85f, 0.92f},
                        {4.36f, 1.75f, 0.85f, 0.88f}, {4.48f, 1.75f, 0.84f, 0.9f}, {5.14f, 1.75f, 0.81f, 0.9f},
                        {6.4f, 1.67f, 0.63f, 0.46f}, {7.1f, 1.6f, 0.45f, 0.49f},
-                       {7.6f, 1.55f, 0.08f, 0.08f}}, kWhite, 16, &canopy);
-            for (int i = 0; i < 7; ++i)
-                for (const float x : {0.83f, -0.83f}) {
-                    const float z = 4.0f - 0.95f * float(i);
-                    hexa(out, {glm::vec3(x - 0.04f, 1.8f, z + 0.22f), {x - 0.04f, 1.8f, z - 0.22f}, {x + 0.04f, 1.8f, z - 0.22f}, {x + 0.04f, 1.8f, z + 0.22f},
-                               {x - 0.04f, 2.12f, z + 0.22f}, {x - 0.04f, 2.12f, z - 0.22f}, {x + 0.04f, 2.12f, z - 0.22f}, {x + 0.04f, 2.12f, z + 0.22f}}, kGlass);
-                }
+                       {7.6f, 1.55f, 0.08f, 0.08f}}, kWhite, 24, &canopy);
+            for (std::size_t i=0;i<shell.size();i+=3) {
+                const auto* t=shell.data()+i;
+                if (t->material==std::uint32_t(Material::CarGlass))
+                    widebody::glazing::windows(out,t,detailed,kWhite,widebody::window,widebody::glazing::business);
+                else out.insert(out.end(),t,t+3);
+            }
+            for (int i=0;i<7;++i) {
+                const float z=4.f-.95f*i;
+                const float height=glm::mix(.92f,.88f,(z+2.5f)/6.86f);
+                const auto wall=[&](float y) { return widebody::section((y-1.75f)/height,.85f,24); };
+                for (float side:{-1.f,1.f}) widebody::cabinWindow(out,side,1.98f,z,.74f,wall);
+            }
             panel(out, {{0.0f, 0.95f}, {6.7f, 1.25f}, {1.6f, -2.4f}, {-1.3f, -2.5f}, 0.3f, 0.12f}, kWhite);
             for (const float x : {1.45f, -1.45f}) {
                 tube(out, {{-6.2f, 2.15f, 0.33f, 0.33f, x}, {-5.6f, 2.15f, 0.45f, 0.45f, x}, {-3.6f, 2.15f, 0.48f, 0.48f, x}, {-3.4f, 2.15f, 0.3f, 0.3f, x}}, kMetal, 12);
@@ -234,7 +240,7 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
     const float floor = fighter ? 1.57f : jet ? 1.40f : helicopter(c) ? 0.82f : 0.95f;
     const float back = eye.z - (fighter ? .78f : jet ? .48f : .65f);
     const float front = eye.z + (fighter || jet ? 1.28f : 1.12f);
-    const float width = twinSeat ? panelWidth : spec.hullHalf.x * (fighter ? .45f : .60f);
+    const float width = jet ? .48f : twinSeat ? panelWidth : spec.hullHalf.x * (fighter ? .45f : .60f);
     if (detailed) flight_deck::small(out,c,eye,floor,brow);
     cockpit.surface = {Material::Cloth, {0.24f, 0.25f, 0.26f}};
     const bool prop=c==Craft::Cessna;

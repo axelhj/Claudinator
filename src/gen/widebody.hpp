@@ -91,12 +91,30 @@ inline void turbine(Out& out,float x,float y,float z) {
 
 // Match the polygonal cross section of the cabin wall so trim and
 // windows stay flush at the sill, door hinges and upper deck.
-inline float shell(float y) {
-    constexpr float step=std::numbers::pi_v<float>/16.f;
-    const float h=(y-5.63f)/3.03f;
+inline float section(float h,float width,int segments) {
+    const float step=2.f*std::numbers::pi_v<float>/float(segments);
     const float t=step*std::floor(std::asin(h)/step);
     const float f=(h-std::sin(t))/(std::sin(t+step)-std::sin(t));
-    return 3.17f*glm::mix(std::cos(t),std::cos(t+step),f);
+    return width*glm::mix(std::cos(t),std::cos(t+step),f);
+}
+
+inline float shell(float y) { return section((y-5.63f)/3.03f,3.17f,32); }
+
+template<class Radius>
+inline void cabinWindow(Out& out,float side,float centre,float z,float scale,Radius radius) {
+    const auto point=[&](int k,float r,float lift) {
+        const float t=k*std::numbers::pi_v<float>*.25f;
+        const float y=centre+std::sin(t)*r*scale;
+        return glm::vec3(side*(radius(y)+scale*lift),y,z+std::cos(t)*r*.72f*scale);
+    };
+    for (int k=0;k<8;++k) {
+        const auto a=point(k,.27f,.022f),b=point(k+1,.27f,.022f);
+        const auto c=point(k+1,.216f,.032f),d=point(k,.216f,.032f);
+        const glm::vec3 inside(0,centre,z);
+        tri(out,a,b,c,inside,alloy);
+        tri(out,c,d,a,inside,alloy);
+        tri(out,c,d,point(0,0,.033f),inside,window);
+    }
 }
 
 inline void cabin(Out& out,float side) {
@@ -122,19 +140,7 @@ inline void cabin(Out& out,float side) {
         bool open=true;
         for (float door : kWidebodyDoors) if (std::abs(z-door)<.86f) open=false;
         if (!open) continue;
-        const auto point=[&](int k,float r,float lift) {
-            const float t=k*std::numbers::pi_v<float>*.25f;
-            const float y=6.16f+std::sin(t)*r;
-            return glm::vec3(side*(shell(y)+lift),y,z+std::cos(t)*r*.72f);
-        };
-        for (int k=0;k<8;++k) {
-            const auto a=point(k,.27f,.022f),b=point(k+1,.27f,.022f);
-            const auto c=point(k+1,.216f,.032f),d=point(k,.216f,.032f);
-            const glm::vec3 inside(0,6.16f,z);
-            tri(out,a,b,c,inside,alloy);
-            tri(out,c,d,a,inside,alloy);
-            tri(out,c,d,point(0,0,.033f),inside,window);
-        }
+        cabinWindow(out,side,6.16f,z,1.f,shell);
     }
 }
 

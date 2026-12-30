@@ -8,11 +8,8 @@
 #include "gen/interior.hpp"
 #include "gen/forecourt.hpp"
 #include "gen/public_space.hpp"
-
 namespace vehicle_lab {
-
 constexpr glm::vec3 centre(112,12,112);
-
 inline Camera view(glm::vec3 eye, glm::vec3 target, float fov) {
     Camera camera;
     camera.place(centre+eye);
@@ -20,7 +17,6 @@ inline Camera view(glm::vec3 eye, glm::vec3 target, float fov) {
     camera.fovY = glm::radians(fov);
     return camera;
 }
-
 inline void platform(StudyCapture& lab, std::vector<Vertex> model = {}, bool river=false, bool site=false) {
     MeshBuilder m(model);
     m.surface = {river ? Material::LakeWater : Material::Concrete,{.58f,.61f,.63f}};
@@ -54,7 +50,6 @@ inline void platform(StudyCapture& lab, std::vector<Vertex> model = {}, bool riv
     lab.renderer.stream(256u<<20,lab.now+=1.,{centre.x,centre.z});
     lab.now += 1.;
 }
-
 inline bool cabins(StudyCapture& lab, bool extra=false) {
     platform(lab);
     for (int i=0;i<(extra?int(gen::Craft::Count):4);++i) {
@@ -73,13 +68,16 @@ inline bool cabins(StudyCapture& lab, bool extra=false) {
                 if (!lab.capture(view(eye,eye+glm::vec3(-.5f,.17f,-.866f),76),"flight-deck",lab.now)) return false;
                 if (!lab.capture(view(eye,eye+glm::vec3(0,.94f,.34f),77),"overhead",lab.now)) return false;
             }
-            if (craft.craft==gen::Craft::Widebody || craft.craft==gen::Craft::Cessna) {
+            if (craft.craft==gen::Craft::Widebody || craft.craft==gen::Craft::Cessna || craft.craft==gen::Craft::Jet) {
                 craft.cockpit=false;
                 craft.origin=centre;
                 lab.renderer.setVehicles({},{craft});
                 if (craft.craft==gen::Craft::Widebody) {
                     if (!lab.capture(view({8.1f,7.56f,38.2f},{0,6.12f,28.5f},36),"wide-nose",lab.now) ||
                         !lab.capture(view({0,6.8f,40.f},{0,6.31f,28.3f},34),"wide-front",lab.now)) return false;
+                } else if (craft.craft==gen::Craft::Jet) {
+                    if (!lab.capture(view({3.15f,2.71f,9.4f},{0,2.01f,4.95f},34),"jet-nose",lab.now) ||
+                        !lab.capture(view({6.8f,2.72f,7.4f},{0,1.81f,2.36f},43),"jet-profile",lab.now)) return false;
                 } else {
                     if (!lab.capture(view({6.8f,1.52f,1.68f},{0,1.46f,1.13f},27),"prop-profile",lab.now) ||
                         !lab.capture(view({3.7f,1.84f,6.5f},{0,1.33f,1.73f},31),"prop-nose",lab.now)) return false;
