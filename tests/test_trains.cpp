@@ -1,6 +1,7 @@
 #include "mesh_checks.hpp"
 #include "shared_plan.hpp"
 #include "regional_journeys.hpp"
+#include "province_rides.hpp"
 
 #include "gen/train.hpp"
 #include "gen/platform_detail.hpp"

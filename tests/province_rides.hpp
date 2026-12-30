@@ -1,0 +1,147 @@
+#pragma once
+
+#include "plan.hpp"
+#include "province_survey.hpp"
+#include "road_components.hpp"
+#include "trains.hpp"
+
+#include <doctest.h>
+
+namespace province_ride {
+using Point=glm::dvec2;
+using Key=glm::ivec2;
+namespace pv=town::province;
+
+inline auto roadSample(const town::Plan& plan,Key key) {
+    std::vector<Point> sample;
+    for (const auto& road:plan.roads().roads) {
+        if (!road.continental || road.town>=0 || road.pts.size()<2) continue;
+        if (pv::cell((road.pts[0]+road.pts[1])*.5)!=key) continue;
+        sample.emplace_back(road.width,road.layer);
+        double arc=0.;
+        for (std::size_t k=0;k<road.pts.size();++k) {
+            if (k) arc+=glm::distance(road.pts[k],road.pts[k-1]);
+            sample.push_back(road.pts[k]);
+            sample.emplace_back(arc,road.gradeAt(arc));
+        }
+    }
+    return sample;
+}
+
+inline void inspect(const town::Plan& plan) {
+    const auto& net=plan.roads();
+    town::RoadComponents network(net);
+    const auto terrain=pv::terrainBase(plan.frame());
+    std::vector<town::Airfield> fields;
+    const auto areas=pv::windowSurvey(terrain,plan.frame().province,fields);
+    int junctions=0;
+    for (const auto& s:areas) for (const auto& g:s.outlets) {
+        if (s.key!=plan.frame().province) continue;
+        CAPTURE(g.at.x);
+        CAPTURE(g.at.y);
+        const auto group=network.rootAt(g.at);
+        REQUIRE(group.has_value());
+        int count=0;
+        double height=0.;
+        for (const auto& r:net.roads) {
+            if (r.pts.empty() || r.pts.front()!=g.at) continue;
+            REQUIRE(r.grade);
+            CHECK((r.kind==town::RoadKind::Highway)==g.highway);
+            if (count++) CHECK(std::abs(height-r.gradeAt(0.))<.001);
+            height=r.gradeAt(0.);
+        }
+        CHECK(count==2);
+        ++junctions;
+    }
+    CHECK(junctions>=2);
+    REQUIRE_FALSE(plan.airfields().empty());
+    for (const auto& field:plan.airfields()) {
+        const auto gate=network.rootAt(field.gate());
+        REQUIRE(gate.has_value());
+        CHECK(gate==network.rootAt(field.accessEnd()));
+        bool leadsOut=false;
+        for (std::size_t i=0;i<net.roads.size();++i)
+            if (net.roads[i].town>=0 && network.root(i)==*gate) leadsOut=true;
+        CHECK(leadsOut);
+    }
+    CHECK_FALSE(plan.railway().empty());
+    REQUIRE_FALSE(plan.localRail().lines.empty());
+    for (const auto& line:plan.localRail().lines) {
+        const auto& r=line.route;
+        CHECK(line.regional());
+        CHECK(r.stations.size()>=4);
+        REQUIRE(r.height.size()==r.pts.size());
+        double maxGrade=0.,minCos=1.;
+        for (std::size_t k=0;k<r.pts.size();++k) {
+            const auto next=r.next(k);
+            maxGrade=std::max(maxGrade,std::abs(r.height[k]-r.height[next])/r.step);
+            minCos=std::min(minCos,glm::dot(r.normalAt(k),r.normalAt(next)));
+        }
+        CHECK(maxGrade<.047);
+        CHECK(minCos>.990);
+        for (std::size_t i=0;i<r.stations.size();++i) {
+            const auto& st=plan.localRail().stations[line.firstStation+i];
+            const auto& walk=st.walk;
+            REQUIRE(walk.road>=0);
+            CHECK(network.rootAt(walk.to)==network.root(walk.road));
+            CHECK(std::abs(line.offset(st.s))>7.5);
+            CHECK(std::abs(line.offset(st.s-330.))<.01);
+            CHECK(std::abs(line.offset(st.s+330.))<.01);
+            for (double t:{.25,.5,.75,.95}) CHECK(plan.nearRail(glm::mix(walk.from,walk.to,t),.05));
+        }
+    }
+}
+}
+
+TEST_CASE("province: stable road grades and through trains across a rolling window" * doctest::test_suite("full")) {
+    using namespace province_ride;
+    const auto frame=town::planet(42)[0];
+    const Key first(-10,2),second(-10,3);
+    std::vector<Point> road;
+    Trains::Rider rider;
+    double height=0.,speed=0.;
+    const double time=38120.;
+    {
+        const town::Plan plan(pv::window(frame,first));
+        inspect(plan);
+        road=roadSample(plan,second);
+        REQUIRE_FALSE(road.empty());
+        const auto border=pv::centre(first).y+pv::span*.5+2400.;
+        bool found=false;
+        for (const auto& line:plan.localRail().lines) {
+            const auto& r=line.route;
+            for (std::size_t i=0;i<r.pts.size();++i) {
+                const auto p=r.pts[i];
+                if (std::abs(p.y-border)>15. || pv::cell(p)!=second || r.normalAt(i).x>-.99) continue;
+                rider={p,r.dir(i*r.step),true,false};
+                found=true;
+                break;
+            }
+            if (found) break;
+        }
+        REQUIRE(found);
+        Trains trains(plan.railway(),&plan.localRail());
+        const int train=trains.resume(rider,time);
+        REQUIRE(train>=0);
+        rider=trains.rider(train);
+        const auto& t=trains.trains()[train];
+        height=trains.car(t,0).pos.y;
+        speed=t.speed;
+        CHECK(speed>10.);
+    }
+    const town::Plan plan(pv::window(frame,second));
+    inspect(plan);
+    const auto overlap=roadSample(plan,second);
+    REQUIRE(road.size()==overlap.size());
+    CHECK(std::equal(road.begin(),road.end(),overlap.begin()));
+    Trains trains(plan.railway(),&plan.localRail());
+    const int resumed=trains.resume(rider,time);
+    REQUIRE(resumed>=0);
+    const auto& t=trains.trains()[resumed];
+    CHECK(glm::distance(rider.centre,trains.rider(resumed).centre)<.01);
+    CHECK(std::abs(t.speed-speed)<.02);
+    CHECK(std::abs(trains.car(t,0).pos.y-height)<.01);
+    trains.update(time+1.);
+    CHECK(glm::distance(rider.centre,trains.rider(resumed).centre)>10.);
+    CHECK(trains.resume({Point(0.),Point(0.,1.),true,false},time+1.)<0);
+}

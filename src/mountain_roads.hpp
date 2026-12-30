@@ -3,6 +3,7 @@
 #include "mountain_grade.hpp"
 #include "mountain_corridor.hpp"
 #include "ridge_routes.hpp"
+#include "province_passes.hpp"
 #include "road_bends.hpp"
 #include "plan.hpp"
 
@@ -208,6 +209,7 @@ inline bool usable(const Plan& plan, const std::vector<Point>& line,std::size_t 
 }
 
 inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access) {
+    if (plan.frame().streaming) return ridge::streamed(plan,net,access);
     ridge::add(plan,net,access);
     const auto& land=plan.island();
     std::array<std::vector<Site>,3> proposals;
