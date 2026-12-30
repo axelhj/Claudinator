@@ -12,7 +12,6 @@
 #include <functional>
 #include <optional>
 #include <cmath>
-#include <tuple>
 namespace gen {
 namespace {
 using town::RoadKind;
@@ -121,26 +120,21 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
             splitRoadEdge(t0, t1, across, emitEdge);
         }
     }
-    if (s.caps)
-        for (const auto& [t, h, facing] : {std::tuple{t0, &h0, -s.a}, std::tuple{t1, &h1, s.a}}) {
-            if ((t > 1e-6 && t < s.len - 1e-6) || s.joined[t > 1e-6]) continue;
-            c.m.surface = kKerb;
-            const glm::vec3 f(float(facing.x), 0.0f, float(facing.y));
-            for (std::size_t i = 0; i + 1 < n; ++i) {
-                const double kerb = s.bands[i] == Band::Walk ? kKerbHeight : 0.0;
-                const glm::dvec2 a = s.at(t, s.offsets[i]), b = s.at(t, s.offsets[i + 1]);
-                const double ya = (*h)[i], yb = (*h)[i + 1];
-                const double lowA = std::min(ya - kSkirtDepth, c.island.ground(a) - .22);
-                const double lowB = std::min(yb - kSkirtDepth, c.island.ground(b) - .22);
-                c.quad(c.local(a, lowA), c.local(b, lowB),
-                       c.local(b, yb + kerb), c.local(a, ya + kerb), {0, 0}, {1, 0}, {1, 1},
-                       {0, 1}, f);
-            }
-        }
+}
+
+// Close the two exposed ends of the run. The next cell may draw a lower
+// detail level. Cover the quarter-metre step beneath a raised pavement too.
+void walkEnd(Ctx& c,const Strip& s,double t,const std::vector<double>& h,glm::dvec2 facing) {
+    c.m.surface=kKerb;
+    const auto a=s.at(t,s.offsets[0]),b=s.at(t,s.offsets[1]);
+    const double lowA=std::min(h[0]-kSkirtDepth,c.island.ground(a)-.22);
+    const double lowB=std::min(h[1]-kSkirtDepth,c.island.ground(b)-.22);
+    c.quad(c.local(a,lowA),c.local(b,lowB),c.local(b,h[1]+kKerbHeight),c.local(a,h[0]+kKerbHeight),
+           {0,0},{1,0},{1,1},{0,1},{float(facing.x),0.f,float(facing.y)});
 }
 void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     if (s.len <= 0.0) return;
-    const int pieces = int(std::ceil(s.len / kRoadPiece - 1e-9));
+    const int pieces = int(std::ceil((s.len-(s.caps ? s.trimEnd : 0.)) / kRoadPiece - 1e-9));
     const auto section = [&](double t) {
         std::vector<double> h(s.offsets.size());
         const auto sample=[&](std::size_t k) {
@@ -161,8 +155,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
         } else for (std::size_t k=0;k<h.size();++k) h[k]=sample(k);
         return h;
     };
-    int k = 0;
-    while (k < pieces) {
+    for (int k=s.caps ? int(s.trimStart/kRoadPiece) : 0; k<pieces;) {
         const auto owned = [&](int i) {
             return s.whole || c.owns(s.at(std::min((i + 0.5) * kRoadPiece, s.len), 0.0));
         };
@@ -186,6 +179,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
         const double runStart = k * kRoadPiece;
         double t0 = std::max(runStart, s.trimStart);
         std::vector<double> h0 = section(t0);
+        if (s.caps && (t0<=s.trimStart+1e-6 ? !s.joined[0] : c.lod==1)) walkEnd(c,s,t0,h0,-s.a);
         while (t0 < runEnd - 1e-6) {
             double t1 = std::min(runStart + (std::floor((t0 - runStart) / c.step()) + 1.0) * c.step(), runEnd);
             if (c.lod > 0) {
@@ -208,6 +202,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
             emitSection(c, s, t0, t1, h0, h1, lines);
             t0 = t1, h0 = std::move(h1);
         }
+        if (s.caps && (t0>=s.len-s.trimEnd-1e-6 ? !s.joined[1] : c.lod==1)) walkEnd(c,s,t0,h0,s.a);
         k = end;
     }
 }
@@ -229,10 +224,11 @@ void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i, dou
             if (t0 >= t1) continue;
             fill(t0);
             last = t1;
-            const std::vector<double> offs = s < 0 ? std::vector<double>{-hw - sw, -hw}
-                                                   : std::vector<double>{hw, hw + sw};
-            Strip w{p + a * t0, a, t1 - t0, offs, {Band::Walk}, 0.0, true};
-            w.s=arc+t0;
+            // Adjacent cells can see different distant junctions. Keep
+            // ownership and UVs on the street's original 8 m stations.
+            const auto offs=s<0 ? std::vector<double>{-hw-sw,-hw} : std::vector<double>{hw,hw+sw};
+            Strip w{p,a,len,offs,{Band::Walk},0.,true};
+            w.s=arc; w.trimStart=t0; w.trimEnd=len-t1;
             w.bank[s < 0 ? 0 : 1] = true;                   
             w.kerbAt = s * hw, w.kerbSign = s;
             if (t0 == 0.0 && in0) w.mitre[0] = m0, w.joined[0] = true;

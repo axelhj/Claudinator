@@ -5,6 +5,7 @@
 #include "gen/vegetation.hpp"
 #include "gen/metro_skyline.hpp"
 #include "gen/road_mesh.hpp"
+#include "gen/road_parts.hpp"
 #include "gen/signs.hpp"
 #include "gen/colliders.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -13,6 +14,7 @@
 #include <doctest.h>
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 namespace {
 
@@ -72,6 +74,63 @@ TEST_CASE("road cover: opposite cells supply their own street bed right up to a 
         INFO("LOD " << lod << " offset " << offset << " dx " << dx);
         if (offset > 3.) CHECK(height < -1.e5);
         else CHECK(height-top(ground,Material::Ground,p) == doctest::Approx(.075).epsilon(.0001));
+    }
+}
+
+TEST_CASE("road cover: pavement spans both sides of cell seams after distant intersections trim the street") {
+    const auto& plan=planOf(town::planet(42).front());
+    using V=glm::dvec2;
+    // At the first passage the two cells see different upstream T junctions.
+    // Originating each strip at the visible cut lost 1.043 m at the seam.
+    for (auto target:{V(-69121.22,92665.91),V(-109979.95,39677.35),V(-26366.74,113071.99)}) {
+        INFO("Approach at " << target.x << ", " << target.y);
+        V along{},centre{},edge{};
+        double nearest=15.;
+        const auto roads=plan.roadsNear(target-16.,target+16.);
+        for (auto ref:roads.roads) {
+            const auto& r=*ref.road;
+            if (r.sidewalk<1.) continue;
+            for (std::size_t k=1;k<r.pts.size();++k) {
+                const auto a=r.pts[k-1],b=r.pts[k];
+                const auto q=town::closestOnSegment(target,a,b);
+                const double d=glm::distance(q,target);
+                if (d>=nearest || d<.1) continue;
+                nearest=d;
+                along=glm::normalize(b-a);
+                edge=(target-q)/d;
+                centre=q+edge*((r.width+r.sidewalk)*.5);
+            }
+        }
+        REQUIRE(nearest<15.);
+        struct Tile { V origin; std::vector<Vertex> mesh[2]; };
+        std::map<std::pair<int,int>,Tile> tiles;
+        for (double dx:{-20.,20.}) for (double dz:{-20.,20.}) {
+            const auto cell=grid::cellAt(centre.x+dx,centre.y+dz);
+            const auto [it,inserted]=tiles.try_emplace(std::pair{cell.x,cell.z});
+            if (!inserted) continue;
+            auto& tile=it->second;
+            tile.origin=grid::cellOrigin(cell);
+            for (int lod:{0,1}) gen::addRoads(tile.mesh[lod],plan,cell,lod,false);
+        }
+        REQUIRE(tiles.size()>=2);
+        for (int pair:{0,1,2,3}) for (double across:{-.37,0.,.37}) {
+            double previous=0.;
+            for (int i=-75;i<=75;++i) {
+                const V at=centre+along*(.06*i)+edge*across;
+                double surface=-1.e6;
+                for (const auto& [key,tile]:tiles) {
+                    const int lod=(pair>>((key.first^key.second)&1))&1;
+                    // Renderers lift distant pavement above the coarse terrain.
+                    const double y=top(tile.mesh[lod],Material::Paving,at-tile.origin);
+                    surface=std::max(surface,y-gen::roadparts::roadLodLift(lod));
+                }
+                CAPTURE(pair);
+                CAPTURE(i);
+                REQUIRE(surface>0.);
+                if (i!=-75) CHECK(std::abs(surface-previous)<.03);
+                previous=surface;
+            }
+        }
     }
 }
 
