@@ -123,7 +123,10 @@ void World::updateSkyline(const fire::Cell& cell) {
 }
 
 CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::Snapshot damage) {
-    auto vertices=gen::generateCell(plan,cell,lod,damage.get());
+    // Excavations and damage can cut or reorder triangles after generation.
+    // Keep such cells on the original whole-mesh path.
+    std::vector<cull::Building> blocks;
+    auto vertices=gen::generateCell(plan,cell,lod,damage.get(),damage ? nullptr : &blocks);
     gen::Instances plants;
     if (plan.showcase()==town::Showcase::None || plan.showcase()==town::Showcase::Farms ||
         plan.showcase()==town::Showcase::Dirt) plants=gen::plantCell(plan,cell,lod);
@@ -141,7 +144,7 @@ CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::S
             v.normal={n.x,v.normal.y,n.y};
         }
     }
-    CellMesh mesh{cell,lod,pack::indexedCell(vertices),std::move(plants)};
+    CellMesh mesh{cell,lod,pack::indexedCell(vertices,std::move(blocks)),std::move(plants)};
     mesh.terrainError=terrain::projectedErrorOfCell(plan.island(),cell);
     mesh.damage=std::move(damage);
     return mesh;

@@ -171,6 +171,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     const auto effectsViewProj = projection * camera.viewRotation();
     const auto viewProj = glm::translate(effectsViewProj, -localEye);
     const auto visible = cull::frustum(viewProj, true);
+    b.prepareStreet(viewProj,localEye,origin);
     const glm::vec2 lens(float(width) / float(height), camera.fovY);
     const auto forward = camera.forward();
     shadow::Sample view{origin, localEye, forward, lens, seconds, b.now};
@@ -288,11 +289,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 uniforms.uCellOpacity = distant ? 1.0f : transitionSide == 1 ? 1.0f - weight : weight;
                 b.bindings->bindScene(commands, uniforms);
                 begin();
-                item.mesh->draw(commands, first, end - first);
-                if (!alpha && !backup) {
-                    ++b.stats.meshes[0];
-                    b.stats.triangles[0] += (end-first) / 3;
-                }
+                b.drawCell(commands,item,visible,uniforms.uOffset,first,end,!alpha && !backup);
             }
         };
         if (!backup && !glass) {

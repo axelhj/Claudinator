@@ -90,6 +90,13 @@ TEST_CASE("cell indices separate opaque, binary-cutout and translucent triangles
     CHECK(cell.surfaceIndices == 9);
     CHECK(cell.opaqueIndices == 15);
     CHECK(cell.translucentOffset == 18);
+    const auto spans=pack::indexedCell(triangles,{{0,9,1,{},{}},{9,15,2,{},{}}});
+    REQUIRE(spans.buildings.size()==2);
+    CHECK(spans.indices==cell.indices);
+    CHECK(spans.buildings[0].first==9);
+    CHECK(spans.buildings[0].end==12);
+    CHECK(spans.buildings[1].first==12);
+    CHECK(spans.buildings[1].end==15);
     const auto flat = pack::vertices(triangles);
     // Field overlays fade even in steady cells and need the translucent pass.
     const std::size_t source[] = {18, 15, 21, 3, 9, 12, 0, 6, 24};

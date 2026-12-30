@@ -5,6 +5,7 @@
 #include "gen/building_mix.hpp"
 #include "gen/front_walk.hpp"
 #include "gen/cell.hpp"
+#include "gen/street_shell.hpp"
 #include "gen/ruins.hpp"
 #include "gen/blast_facade.hpp"
 #include "gen/cottage_sites.hpp"
@@ -310,7 +311,8 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
     std::call_once(entry.ready, [&] { entry.buildings = buildPlacements(plan, cell); });
     return entry.buildings;
 }
-std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod, const fire::Cell* damage) {
+std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod, const fire::Cell* damage,
+                                 std::vector<cull::Building>* blocks) {
     std::vector<Vertex> v;
     const CityGround city(plan, cell);
     TerrainSurface surface(v, terrainQuads(lod), grid::kCellSize);
@@ -339,11 +341,12 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addRuralFences(m, plan, cell, lod, nullptr, damage);
     if (plan.showcase() == town::Showcase::None) addCellFences(m, plan, cell, lod, nullptr, damage);
     addSigns(m, plan, cell, lod);
-    addCellBuildings(v, plan, cell, lod, false, false, &surface, damage);
+    addCellBuildings(v, plan, cell, lod, false, false, &surface, damage, blocks);
     return v;
 }
 void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod,
-                      bool simplified, bool skylineOnly, const TerrainSurface* surface, const fire::Cell* damage) {
+                      bool simplified, bool skylineOnly, const TerrainSurface* surface, const fire::Cell* damage,
+                      std::vector<cull::Building>* blocks) {
     MeshBuilder m(v);
     auto placements = planCell(plan, cell);
     const std::size_t towers = std::count_if(placements.begin(), placements.end(),
@@ -360,6 +363,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
     }
     for (const Placement& p : placements) {
         const std::size_t first = v.size();
+        cull::Shell shell;
         const auto* burn=damage ? damage->find(p.seed) : nullptr;
         const bool ruin=burn && burn->ruined();
         if (ruin) drawRuin(m,p,*burn,lod);
@@ -367,6 +371,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         else if (p.fuel) drawForecourt(m, p, lod);
         else {
             auto building = p.model();
+            if (blocks && !burn && !simplified) shell=streetShell(p,building);
             if (simplified) addDistantBuilding(m, p, building);
             else {
                 if (plan.showcase() == town::Showcase::Industry) {
@@ -385,6 +390,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         if (!ruin && lod<2 && p.gatehouse() && !simplified) drawGatehouse(m,gatehouseBase(plan,cell,p),lod);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;
         placeBuilding(v,first,p);
+        if (blocks) recordBuilding(*blocks,v,first,p,shell);
     }
 }
 }

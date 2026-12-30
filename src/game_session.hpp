@@ -13,7 +13,7 @@
 #include "options.hpp"
 #include "landscape_map.hpp"
 #include "showcase_view.hpp"
-#include "views.hpp"
+#include "urban_view.hpp"
 #include "settlement_view.hpp"
 #include "country_view.hpp"
 #include <algorithm>
@@ -96,6 +96,7 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 }
 inline views::View regionalView(const Game& game, const views::View& view, Game* stage=nullptr) {
     const std::string_view name = view.name;
+    if (name.starts_with("market-") || name.starts_with("square-")) return views::townStreet(view,game.world.plan());
     if (const auto scene=views::transportView(view,game.world.plan())) return *scene;
     const auto absolute=[&](glm::dvec2 p,double altitude) {
         return glm::vec3(p.x,altitude-game.world.island().ground(p),p.y);
@@ -335,13 +336,12 @@ inline bool captureScene(const std::string& path, int w, int h, long frame, cons
                          const Renderer& renderer, const Play* play) {
     const auto pixels = readFramePixels(w, h);
     const bool shotOk = !pixels.empty() && writeRgbPng(path, w, h, pixels.data());
-    std::printf(shotOk ? "saved %s (%dx%d, frame %ld)\n"
-                       : "FAILED to save %s (%dx%d, frame %ld)\n",
-                path.c_str(), w, h, frame);
+    std::printf(shotOk ? "saved %s (%dx%d, frame %ld)\n" : "FAILED to save %s (%dx%d, frame %ld)\n",path.c_str(),w,h,frame);
     if (play && play->crowd())
         std::printf("people %d, ragdolls %d, shots %d, hostile %d\n", play->crowd()->count(), play->crowd()->ragdolls(), play->shotsFired(), play->crowd()->hostiles());
     const World::Stats& ws = world.stats();
     const Renderer::Stats& rs = renderer.stats();
+    std::printf("street culling skipped %u triangles, submitted %u building runs\n",rs.streetTriangles,rs.streetDraws);
     std::printf("cells L0 %d  L1 %d  L2 %d  %.0f MB; drawn %d meshes + %lld plants "
                 "%.2f Mtri, shadow %.2f Mtri\n",
                 ws.resident[0], ws.resident[1], ws.resident[2],

@@ -6,6 +6,53 @@
 #include "gen/car.hpp"
 #include "vulkan_context.hpp"
 
+void Renderer::Backend::prepareStreet(const glm::mat4& vp,glm::vec3 eye,glm::dvec3 origin) {
+    stats.streetTriangles=stats.streetDraws=0;
+    street.begin(vp,eye);
+    if (debugOff&Renderer::kNoStreetCull) return;
+    const auto nearCells=[&](auto visit) {
+        for (const auto& entry:cells) {
+            const auto& cell=entry.second;
+            if (cell.fadeStart || cell.retiring || cell.buildings.empty()) continue;
+            const auto at=glm::vec3(cell.origin-origin);
+            const auto d=glm::vec2(at.x-eye.x,at.z-eye.z)+float(grid::kCellSize)*.5f;
+            if (glm::dot(d,d)>460.f*460.f) continue;
+            for (const auto& b:cell.buildings)
+                if (b.shell.valid() && (!interiorPlan || interiorPlan->seed!=b.seed)) visit(b,at);
+        }
+    };
+    nearCells([&](const auto& b,auto at){street.survey(b.shell,at);});
+    if (!street.startMask()) return;
+    nearCells([&](const auto& b,auto at){
+        // A temporary blast opening can be visible ahead of the rebuilt cell.
+        for (const auto& f:facades) if (f.radius<0) {
+            const auto d=glm::vec3(f.centre-origin)-at;
+            if (d.x>=b.bounds.min.x+f.radius && d.x<=b.bounds.max.x-f.radius &&
+                d.z>=b.bounds.min.z+f.radius && d.z<=b.bounds.max.z-f.radius) return;
+        }
+        street.add(b.shell,at);
+    });
+}
+
+void Renderer::Backend::drawCell(VkCommandBuffer commands,const MeshDraw& item,const cull::Frustum& frustum,
+                                 glm::vec3 offset,std::uint32_t first,std::uint32_t end,bool opaque) {
+    if (!opaque || !street.active() || item.buildings.empty()) {
+        item.mesh->draw(commands,first,end-first);
+        if (opaque) {
+            ++stats.meshes[0];
+            stats.triangles[0]+=(end-first)/3;
+        }
+        return;
+    }
+    const auto count=street.draw(frustum,offset,item.buildings,first,end,[&](auto start,auto size) {
+        item.mesh->draw(commands,start,size);
+        ++stats.streetDraws;
+    });
+    stats.meshes[0]+=count!=0;
+    stats.triangles[0]+=count/3;
+    stats.streetTriangles+=(end-first-count)/3;
+}
+
 void Renderer::setTreeViewer(glm::dvec3 at) { backend_->treeViewer = at; }
 
 void Renderer::updateTreeDetail(float cpuMs, float seconds) {
@@ -134,6 +181,7 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
         deferred = 0;
         const auto pos = grid::cellOrigin(item.cell);
         MeshDraw ready{{pos.x, 0, pos.y}, cull::bounds(item.mesh.vertices), std::move(item.gpu), item.lod};
+        ready.buildings=std::move(item.mesh.buildings);
         if (item.mesh.groundIndices && item.lod>=0 && item.lod<=2) {
             const auto id=item.mesh.vertices[item.mesh.indices.front()].windowId;
             // A cultivated corner may use the same attribute for a field

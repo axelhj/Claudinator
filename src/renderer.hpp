@@ -82,7 +82,7 @@ public:
     void updateTreeDetail(float cpuMs, float seconds);
 
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8, kNoCloudShadows = 16, kNoForestShade = 32,
-                               kNoForestView = 64, kNoTreeClose = 128 };
+                               kNoForestView = 64, kNoTreeClose = 128, kNoStreetCull = 256 };
 
     void setFacades(const std::vector<fire::FacadeLight>& patches);
     void setDaylight(const dayclock::Light& light);
@@ -103,6 +103,7 @@ public:
         std::array<long long, kPasses> triangles{};                              
         std::array<long long, kPasses> plants{};                       
         int treeDraws = 0, rootDraws = 0;
+        std::uint32_t streetTriangles = 0, streetDraws = 0;
         float treeMeshRadius = 0.f;
         double treeSetupMs = 0, treeBakeMs = 0;
         int total = 0;                                                          

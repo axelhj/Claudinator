@@ -109,12 +109,16 @@ Mesh indexed(const std::vector<Vertex>& triangles) {
     return m;
 }
 
-Mesh indexedCell(const std::vector<Vertex>& triangles) {
+Mesh indexedCell(const std::vector<Vertex>& triangles, std::vector<cull::Building> buildings) {
     Mesh mesh = indexed(triangles);
     // Ground and road surfaces never blend during streaming transitions.
     std::vector<std::uint32_t> ground, pavement, cutouts, translucent;
-    std::size_t ordinary = 0;
+    std::size_t ordinary = 0, next = 0;
     for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
+        // Track the original contiguous span through the material partition.
+        // Cutouts, windows and road triangles keep their existing draw order.
+        if (next<buildings.size() && i==buildings[next].first)
+            buildings[next].first=std::uint32_t(ordinary);
         const auto material = Material(triangles[i + 2].material);                          
         if (material == Material::Ground) {
             ground.insert(ground.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
@@ -132,10 +136,19 @@ Mesh indexedCell(const std::vector<Vertex>& triangles) {
             for (std::size_t j = 0; j < 3; ++j)
                 mesh.indices[ordinary++] = mesh.indices[i + j];
         }
+        if (next<buildings.size() && i+3==buildings[next].end)
+            buildings[next++].end=std::uint32_t(ordinary);
     }
     mesh.groundIndices = ground.size();
     mesh.surfaceIndices = ground.size() + pavement.size();
     mesh.opaqueIndices = ordinary + mesh.surfaceIndices;
+    if (next==buildings.size()) {
+        for (auto& b : buildings) {
+            b.first+=std::uint32_t(mesh.surfaceIndices);
+            b.end+=std::uint32_t(mesh.surfaceIndices);
+        }
+        mesh.buildings=std::move(buildings);
+    }
     if (mesh.surfaceIndices) {
         std::copy_backward(mesh.indices.begin(), mesh.indices.begin() + ordinary, mesh.indices.begin() + mesh.opaqueIndices);
         std::copy(ground.begin(), ground.end(), mesh.indices.begin());

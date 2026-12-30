@@ -7,6 +7,7 @@
                                                                                                    
 #pragma once
 #include "damage.hpp"
+#include "street_block.hpp"
 
 #include "gen/placement.hpp"
 #include "grid.hpp"
@@ -46,7 +47,8 @@ inline std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell)
 
                                                                                               
                                                                                     
-std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod, const fire::Cell* damage = nullptr);
+std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod, const fire::Cell* damage = nullptr,
+                                 std::vector<cull::Building>* blocks = nullptr);
 inline std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod) {
     return generateCell(town::Plan(seed), cell, lod);
 }
@@ -55,6 +57,6 @@ inline std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell
 struct TerrainSurface;
 void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod,
                       bool simplified = false, bool skylineOnly = false, const TerrainSurface* surface = nullptr,
-                      const fire::Cell* damage = nullptr);
+                      const fire::Cell* damage = nullptr, std::vector<cull::Building>* blocks = nullptr);
 
 }                  

@@ -6,6 +6,7 @@
 #include "gen/military.hpp"
 #include "shader_src.hpp"
 #include "cull.hpp"
+#include "street_visibility.hpp"
 #include "vulkan_buffer.hpp"
 #include "vulkan_bake.hpp"
 #include "sh.hpp"
@@ -32,6 +33,7 @@ struct MeshDraw {
     bool replacesFar = false;
     bool samplesNearFade = false;
     bool mountain = false;
+    std::vector<cull::Building> buildings{};
 };
 
 struct Renderer::Backend {
@@ -173,6 +175,10 @@ struct Renderer::Backend {
 
     std::unique_ptr<vk::GraphicsPipeline> pipeline, groundBackupPipeline;
     std::map<std::uint64_t, MeshDraw> cells, leaving, far;
+    cull::StreetVisibility street;
+    void prepareStreet(const glm::mat4& vp, glm::vec3 eye, glm::dvec3 origin);
+    void drawCell(VkCommandBuffer commands,const MeshDraw& item,const cull::Frustum& frustum,
+                  glm::vec3 offset,std::uint32_t first,std::uint32_t end,bool opaque);
     double now = 0.0;
     static constexpr double kFadeSeconds = .85;
     // -1 uses the ordinary cell fade, -2 omits the duplicate coarse ground.

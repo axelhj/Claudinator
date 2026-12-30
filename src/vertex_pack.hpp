@@ -6,6 +6,7 @@
 #pragma once
 
 #include "scene.hpp"
+#include "street_block.hpp"
 
 #include <glm/glm.hpp>
 
@@ -40,6 +41,7 @@ struct Mesh {
     std::vector<std::uint32_t> indices;
     std::size_t opaqueIndices = 0;                                                   
     std::size_t translucentOffset = 0;
+    std::vector<cull::Building> buildings{}; // CPU only, not part of the GPU upload.
     std::size_t groundIndices = 0, surfaceIndices = 0;
     bool empty() const { return indices.empty(); }
     std::size_t bytes() const {
@@ -49,6 +51,6 @@ struct Mesh {
                                                                           
 Mesh indexed(const std::vector<Vertex>& triangles);
 
-Mesh indexedCell(const std::vector<Vertex>& triangles);
+Mesh indexedCell(const std::vector<Vertex>& triangles, std::vector<cull::Building> buildings = {});
 
 }                   
