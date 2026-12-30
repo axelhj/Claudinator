@@ -3,6 +3,7 @@
 #include "gen/interior.hpp"
 #include "gen/parcel_geometry.hpp"
 #include "physics.hpp"
+#include "parcel_walk.hpp"
 
 #include <doctest.h>
 

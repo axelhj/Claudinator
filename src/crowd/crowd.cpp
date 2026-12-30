@@ -51,7 +51,7 @@ void Crowd::separate(glm::vec3 player, glm::vec3 playerVel) {
         if (a.down()) continue;
         for (std::size_t k = i + 1; k < people_.size(); ++k) {
             Walker& b = people_[k].walker;
-            const glm::vec2 d = a.pos() - b.pos();
+            const auto d=glm::vec2(a.precisePosition()-b.precisePosition());
             const float len = glm::length(d);
             if (b.down() || len > 2.0f * kRadius + 0.1f || len < 1e-4f) continue;
             const glm::vec2 push = d / len * (2.0f * kRadius + 0.1f - len) * 0.5f;
@@ -77,7 +77,7 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
         })) assaultOwner_.reset();
     const glm::vec2 me(player.x, player.z);
     std::erase_if(people_, [&](Person& p) {
-        const bool gone = glm::distance(p.walker.pos(), me) > kDespawn || !loaded(glm::dvec2(p.walker.pos()));
+        const bool gone = glm::distance(p.walker.pos(), me) > kDespawn || !loaded(p.walker.precisePosition());
         if (gone) remove(p);
         return gone;
     });
@@ -112,7 +112,7 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
         const float y = p.y;
         t.y = y;
         Clearance path(world_, kRadius, kTall, y, p.grounded);
-        t.obstructed = [&](glm::vec2 from, glm::vec2 to) { return path.obstructed(from, to); };
+        t.obstructed = [&](glm::dvec2 from, glm::dvec2 to) { return path.obstructed(from, to); };
         if (p.walker.state() == WalkerState::Down || p.walker.impact(t)) {
             if (p.walker.knockedThisFrame() && glm::length(p.blow) == 0) {
                 const auto velocity = p.walker.velocity();
@@ -133,7 +133,7 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
             fall(p);
             continue;
         }
-        const glm::vec2 q = p.walker.pos();
+        const auto q=p.walker.precisePosition();
         path.settle(q, p.y, p.grounded);
         auto motion = p.walker.motion();
         if (p.carResponse.sequence()) {
@@ -212,7 +212,7 @@ void Crowd::blast(glm::vec3 at, float radius) {
 void Crowd::fires(std::vector<fx::Source>& out) const {
     for (const Person& p : people_)
         if (p.burning > 0.0f)
-            out.push_back({p.doll ? glm::dvec3(p.doll->hips()) : glm::dvec3(p.walker.pos().x, p.y + .7f, p.walker.pos().y),
+            out.push_back({p.doll ? glm::dvec3(p.doll->hips()) : glm::dvec3(p.walker.precisePosition().x,p.y+.7f,p.walker.precisePosition().y),
                            {}, .35f, .9f});
 }
 
@@ -290,20 +290,20 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         const double s = double(r.uniform(1.0f, float(l.length()) - 1.0f));
         // The walker is offset from the lane centre. Test the actual spawn
         // footprint so a bollard on that side cannot trap the new pedestrian.
-        const glm::dvec2 p(Walker(*walks_, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))).pos());
+        const glm::dvec2 p(Walker(*walks_, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))).precisePosition());
         const float dist = glm::distance(glm::vec2(p), glm::vec2(player.x, player.z));
         const float minimum = view && view->unrestricted() ? 6.0f : kSpawnNear;
         if (dist < minimum || dist > kSpawnFar || !loaded(p)) continue;
         if (!strolling && busy_ && r.uniform() > busy_(p)) continue;
         bool clear = true;
-        for (const Person& o : people_) clear = clear && glm::distance(o.walker.pos(), glm::vec2(p)) > (strolling?1.95f:3.f);
+        for (const Person& o : people_) clear = clear && glm::distance(o.walker.precisePosition(),p) > (strolling?1.95f:3.f);
         if (!clear) continue;
         const auto h = walks_->height(lane, p);                                     
         const float expected = h ? float(*h) : player.y;
         const float y = world_.groundBelow(p.x, p.y, expected + 1.f, expected - 3.f);
         if (y < expected - 2.95f || y > expected + .48f) continue;
         Clearance spawn(world_, kRadius, kTall, y, true);
-        if (spawn.obstructed(glm::vec2(p), glm::vec2(p))) continue;
+        if (spawn.obstructed(p,p)) continue;
         if (view && !view->unrestricted() && !view->hidden({float(p.x), y, float(p.y)}, 1.5f)) continue;
         add(lane, s, p, y, 1 + int(r.below(std::uint32_t(People::kVariants - 1))));
         people_.back().grounded = true;
@@ -355,7 +355,7 @@ void Crowd::add(int lane,double s,glm::dvec2 p,float y,int variant,std::shared_p
                                             new JPH::CapsuleShape(0.5f * kTall - kRadius, kRadius))
             .Create()
             .Get(),
-        JPH::RVec3(float(p.x), y, float(p.y)), JPH::Quat::sIdentity(), JPH::EMotionType::Kinematic,
+        JPH::RVec3(p.x, y, p.y), JPH::Quat::sIdentity(), JPH::EMotionType::Kinematic,
         phys::layers::kPeople);
     body.mUserData = phys::tag::kPerson | spawned_;
     const JPH::BodyID id = world_.bodies().CreateAndAddBody(body, JPH::EActivation::DontActivate);
@@ -388,7 +388,7 @@ void Crowd::draws(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std
         } else {
             p.animator.skin(p.walker.yaw(), one);
             one.back() = glm::mat4(0.0f);            
-            feet.push_back({p.walker.pos().x, p.y, p.walker.pos().y});
+            feet.push_back({p.walker.precisePosition().x,p.y,p.walker.precisePosition().y});
         }
         joints.insert(joints.end(), one.begin(), one.end());
         variants.push_back(p.variant);

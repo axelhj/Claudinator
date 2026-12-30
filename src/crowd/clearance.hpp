@@ -20,12 +20,12 @@ public:
         body_.SetEmbedded();
     }
 
-    bool obstructed(glm::vec2 from, glm::vec2 to) {
+    bool obstructed(glm::dvec2 from, glm::dvec2 to) {
         const auto delta = to - from;
         const JPH::RVec3 start(from.x,centre_,from.y);
         const JPH::RShapeCast path(&body_, JPH::Vec3::sReplicate(1.f),
             JPH::RMat44::sTranslation(start),
-            JPH::Vec3(delta.x, from == to ? .001f : 0.f, delta.y));
+            JPH::Vec3(float(delta.x), from == to ? .001f : 0.f, float(delta.y)));
         JPH::AnyHitCollisionCollector<JPH::CastShapeCollector> hit;
         struct Obstacles final : JPH::BodyFilter {
             bool ShouldCollideLocked(const JPH::Body& body) const override {
@@ -42,7 +42,7 @@ public:
 
     // Reuse the accepted step's support ray. Probing a possible detour
     // must not change the walker's actual elevation.
-    void settle(glm::vec2 at, float& y, bool& grounded) {
+    void settle(glm::dvec2 at, float& y, bool& grounded) {
         const auto height = floor(at);
         if (height <= feet_ + kStep && height >= feet_ - .45f) {
             grounded = true;
@@ -51,7 +51,7 @@ public:
     }
 
 private:
-    float floor(glm::vec2 at) {
+    float floor(glm::dvec2 at) {
         if (at != sampled_) {
             sampled_ = at;
             ground_ = world_.groundBelow(at.x, at.y, feet_ + .38f, feet_ - .65f);
@@ -62,7 +62,7 @@ private:
     JPH::CapsuleShape body_;
     float centre_, feet_;
     bool grounded_;
-    glm::vec2 sampled_{1e9f};
+    glm::dvec2 sampled_{1e9f};
     float ground_ = 0.f;
 };
 

@@ -22,12 +22,13 @@ Walker::Walker(const traffic::Lanes& walks, int lane, double s, std::uint64_t se
     yaw_ = yawOf(glm::vec2(walks.lanes[std::size_t(lane)].dir(s)));
 }
 
-glm::vec2 Walker::graphPos() const {
+glm::dvec2 Walker::graphPos() const {
     const traffic::Lane& l = walks_->lanes[std::size_t(lane_)];
     const glm::vec2 d(l.dir(s_));
     // A walker from a wide promenade can turn into a narrow passage.
     const auto offset=std::min(side_,std::max(.2f,float(l.halfWidth)-.35f));
-    return glm::vec2(l.point(s_)) + rightOf(d) * (l.link ? 0.0f : (reversing_ ? -offset : offset) - l.roadSide * dodge_) + offset_;
+    const float sideways=l.link ? 0.f : (reversing_ ? -offset : offset)-l.roadSide*dodge_;
+    return l.point(s_)+glm::dvec2(rightOf(d)*sideways+offset_);
 }
 
 void Walker::knock(glm::vec2 vel) {
@@ -84,7 +85,7 @@ bool Walker::inPath(const Threats& t, float minSpeed, float margin, float second
     if (!t.cars) return false;
     for (const traffic::Obstacle& c : *t.cars) {
         if (!traffic::sameLevel(c.y, t.y)) continue;
-        const glm::vec2 to = pos_ - c.pos;
+        const glm::vec2 to = relativeTo(c.pos);
         float along = glm::dot(to, c.forward), v = glm::dot(c.vel, c.forward);
         if (v < 0.0f) along = -along, v = -v;               
         if (v < minSpeed || std::abs(glm::dot(to, rightOf(c.forward))) > c.halfWidth + margin) continue;
@@ -101,7 +102,7 @@ const traffic::Obstacle* Walker::hitBy(const Threats& t) const {
     for (const traffic::Obstacle& c : *t.cars) {
         if (!traffic::sameLevel(c.y, t.y)) continue;
         if (glm::length(c.vel) < 3.0f) continue;
-        const glm::vec2 d = pos_ - c.pos, r = rightOf(c.forward);
+        const glm::vec2 d = relativeTo(c.pos), r = rightOf(c.forward);
         if (std::abs(glm::dot(d, c.forward)) < c.halfLength + 0.3f && std::abs(glm::dot(d, r)) < c.halfWidth + 0.3f) return &c;
     }
     return nullptr;
@@ -112,13 +113,13 @@ void Walker::keepOutOfCars(const Threats& t) {
     constexpr float kBody = 0.3f;                                     
     for (const traffic::Obstacle& c : *t.cars) {
         if (!traffic::sameLevel(c.y, t.y)) continue;
-        const glm::vec2 r = rightOf(c.forward), d = pos_ - c.pos;
+        const glm::vec2 r = rightOf(c.forward), d = relativeTo(c.pos);
         const glm::vec2 half(c.halfLength + kBody, c.halfWidth + kBody), p(glm::dot(d, c.forward), glm::dot(d, r));
         if (std::abs(p.x) >= half.x || std::abs(p.y) >= half.y) continue;
         glm::vec2 out;
         if (state_ != WalkerState::Pursue && glm::length(vel_) > 0.3f) {
             glm::vec2 side = rightOf(glm::normalize(vel_));
-            if (glm::dot(c.pos - pos_, side) > 0.0f) side = -side;
+            if (glm::dot(-relativeTo(c.pos), side) > 0.0f) side = -side;
             const glm::vec2 u(glm::dot(side, c.forward), glm::dot(side, r));
             float exit = 1e9f;
             for (int k = 0; k < 2; ++k)
@@ -129,7 +130,7 @@ void Walker::keepOutOfCars(const Threats& t) {
         } else {
             out = r * ((p.y > 0.0f ? 1.0f : -1.0f) * (half.y - std::abs(p.y)) + (p.y > 0.0f ? 0.02f : -0.02f));
         }
-        if (!t.clear(pos_, pos_ + out)) continue;
+        if (!t.clear(pos_, pos_ + glm::dvec2(out))) continue;
         pos_ += out;
         if (state_ == WalkerState::Walk || state_ == WalkerState::Wait || state_ == WalkerState::Dodge) {
             offset_ += out;
@@ -145,11 +146,11 @@ void Walker::moveFree(glm::vec2 dir, float speed, const Threats& t, float dt) {
     }
     dir = glm::normalize(dir);
     const float step = speed * dt;
-    if (!t.clear(pos_, pos_ + dir * step)) {
+    if (!t.clear(pos_, pos_ + glm::dvec2(dir * step))) {
         // Keep the side chosen on first contact while following a wall.
         const auto side = freeSide_ == glm::vec2(0) ? rightOf(dir) : freeSide_;
-        if (t.clear(pos_, pos_ + side * step)) dir = side;
-        else if (t.clear(pos_, pos_ - side * step)) dir = -side;
+        if (t.clear(pos_, pos_ + glm::dvec2(side * step))) dir = side;
+        else if (t.clear(pos_, pos_ - glm::dvec2(side * step))) dir = -side;
         else {
             vel_ = glm::vec2(0.f);
             return;
@@ -163,7 +164,7 @@ void Walker::moveFree(glm::vec2 dir, float speed, const Threats& t, float dt) {
 
 void Walker::turnAround(glm::vec2 forward) {
     double along = 0.;
-    const int reverse = walks_->nearest(glm::dvec2(pos_), -glm::dvec2(forward), 2., along);
+    const int reverse = walks_->nearest(pos_, -glm::dvec2(forward), 2., along);
     if (reverse >= 0 && reverse != lane_) {
         lane_ = reverse;
         s_ = along;
@@ -172,7 +173,7 @@ void Walker::turnAround(glm::vec2 forward) {
     choice_ = -1;
     dodge_ = holdSide_ = 0.f;
     offset_ = glm::vec2(0);
-    offset_ = pos_ - graphPos();
+    offset_ = glm::vec2(pos_ - graphPos());
     yaw_ = yawOf(-forward);
 }
 
@@ -183,7 +184,7 @@ void Walker::follow(const Threats& t, const traffic::Lane& lane, float step) {
         auto next = graphPos();
         if (!t.blocked && !t.obstructed) { pos_ = next; return; }
         // Keep the walker rooted through changes of lane width and heading.
-        const float gap = glm::distance(next, pos_);
+        const double gap = glm::distance(next, pos_);
         if (gap > 1.4f * step && gap > .1f) {
             next = pos_ + (next - pos_) * (1.4f * step / gap);
             s_ = start;
@@ -192,10 +193,10 @@ void Walker::follow(const Threats& t, const traffic::Lane& lane, float step) {
         const auto forward = glm::vec2(lane.dir(start)) * (reversing_ ? -1.f : 1.f);
         // Keep the lateral offset alongside a long wall if returning
         // towards the normal walking line would clip it.
-        const auto parallel = pos_ + forward * step;
+        const auto parallel = pos_ + glm::dvec2(forward * step);
         if (s_ != start && next != parallel && t.clear(pos_, parallel)) {
             pos_ = parallel;
-            offset_ += pos_ - next;
+            offset_ += glm::vec2(pos_ - next);
             holdSide_ = .5f;
             return;
         }
@@ -203,15 +204,15 @@ void Walker::follow(const Threats& t, const traffic::Lane& lane, float step) {
         // short forward probe avoids choosing a dead end behind a post.
         s_ = start;
         const auto right = rightOf(forward);
-        const float lateral = glm::dot(pos_ - glm::vec2(lane.point(s_)), right);
+        const float lateral = glm::dot(glm::vec2(pos_ - lane.point(s_)), right);
         const float room = std::clamp(float(lane.halfWidth) - .27f, .3f, 2.5f);
         for (const float side : {lateral > 0 ? -1.f : 1.f, lateral > 0 ? 1.f : -1.f}) {
             const float available = room - lateral * side;
             for (float move = 0.f; move < available - .02f;) {
                 move = std::min(move + .4f, available);
-                const auto beside = pos_ + right * (move * side);
+                const auto beside = pos_ + glm::dvec2(right * (move * side));
                 if (!t.clear(pos_, beside)) break;
-                if (!t.clear(beside, beside + forward * .55f)) continue;
+                if (!t.clear(beside, beside + glm::dvec2(forward * .55f))) continue;
                 detour_ = beside;
                 sidestepping_ = true;
                 break;
@@ -220,13 +221,13 @@ void Walker::follow(const Threats& t, const traffic::Lane& lane, float step) {
         }
         if (!sidestepping_) { turnAround(forward); return; }
     }
-    const float distance = glm::distance(detour_, pos_);
+    const double distance = glm::distance(detour_, pos_);
     const auto next = distance <= step ? detour_ : pos_ + (detour_ - pos_) * (step / distance);
     if (!t.clear(pos_, next)) { sidestepping_ = false; return; }
     pos_ = next;
     if (distance <= step) {
         sidestepping_ = false;
-        offset_ += pos_ - graphPos();
+        offset_ += glm::vec2(pos_ - graphPos());
         holdSide_ = 1.f;
     }
 }
@@ -262,9 +263,9 @@ void Walker::walk(const Threats& t, float dt) {
         lane_ = l->next[0], s_ = 0.0;
         l = &walks_->lanes[std::size_t(lane_)];
     }
-    const glm::vec2 before = pos_;
+    const auto before = pos_;
     follow(t, *l, pace_ * (l->crossing ? 1.3f : 1.f) * dt);
-    vel_ = dt > 0.0f ? (pos_ - before) / dt : glm::vec2(0.0f);
+    vel_ = dt > 0.0f ? glm::vec2(pos_ - before) / dt : glm::vec2(0.0f);
     if (glm::length(vel_) > 0.1f) yaw_ = yawOf(vel_);
 }
 
@@ -285,13 +286,13 @@ void Walker::update(const Threats& t, float dt) {
     holdSide_ = std::max(0.f, holdSide_ - dt);
     if (holdSide_ <= 0.f) offset_ *= std::exp(-0.6f * dt);
     if (impact(t)) return;
-    if (!down() && t.clear(pos_, pos_ + shove_)) pos_ += shove_;
+    if (!down() && t.clear(pos_, pos_ + glm::dvec2(shove_))) pos_ += shove_;
     shove_ = glm::vec2(0);
 
     if (!down()) {
         if (t.pursuit.x < 1e8f) {
             enter(WalkerState::Pursue);
-            const glm::vec2 to = t.pursuit - pos_;
+            const glm::vec2 to = -relativeTo(t.pursuit);
             const float remaining = glm::length(to) - t.pursuitStop;
             if (remaining > .001f) moveFree(to, std::min(kRunSpeed, remaining / std::max(dt, .001f)), t, dt);
             else {
@@ -324,10 +325,10 @@ void Walker::update(const Threats& t, float dt) {
     glm::vec2 threat(1e9f);
     inPath(t, 5.0f, 1.2f, 1.5f, &threat);                                    
     if (glm::length(t.aim) > 0.0f) {
-        const glm::vec2 to = pos_ - t.player;
+        const glm::vec2 to = relativeTo(t.player);
         if (glm::length(to) < 25.0f && glm::dot(glm::normalize(to), t.aim) > 0.97f) threat = t.player;
     }
-    if (glm::length(t.alarm - pos_) < 10.0f) threat = t.alarm;
+    if (glm::length(relativeTo(t.alarm)) < 10.0f) threat = t.alarm;
     if (threat.x < 1e8f) {
         fleeFrom(threat);
         return;
@@ -335,19 +336,19 @@ void Walker::update(const Threats& t, float dt) {
 
     if (state_ == WalkerState::CarryOn) {                                
         double s = 0.0;
-        const int lane = walks_->nearest(glm::dvec2(pos_), glm::dvec2(0.0), 40.0, s);
+        const int lane = walks_->nearest(pos_, glm::dvec2(0.0), 40.0, s);
         if (lane < 0) {
             vel_ = glm::vec2(0.0f);
             return;
         }
-        const glm::vec2 target(walks_->lanes[std::size_t(lane)].point(s));
+        const auto target=walks_->lanes[std::size_t(lane)].point(s);
         if (glm::length(target - pos_) < 0.6f) {
             lane_ = lane, s_ = s, dodge_ = 0.0f, choice_ = -1;
             reversing_ = sidestepping_ = false;
             offset_ = glm::vec2(0);
             enter(WalkerState::Walk);
         } else {
-            moveFree(target - pos_, pace_, t, dt);
+            moveFree(glm::vec2(target - pos_), pace_, t, dt);
         }
         return;
     }
@@ -367,7 +368,7 @@ void Walker::update(const Threats& t, float dt) {
 
 void Walker::fleeFrom(glm::vec2 threat) {
     if (down()) return;
-    away_ = pos_ - threat;
+    away_ = relativeTo(threat);
     if (glm::length(away_) < 1e-3f) away_ = rightOf(glm::vec2(std::sin(yaw_), -std::cos(yaw_)));
     enter(WalkerState::Flee);
 }
