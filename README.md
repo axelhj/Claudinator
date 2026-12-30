@@ -300,11 +300,11 @@ Use the **arrow keys** to lean in any direction. In first person the camera foll
 At a crest, **Up** tips the nose down and **Down** tips it up. Once airborne, leaning only changes your pose.
 At walking speed the bars turn a long way with little lean. Banking builds
 from about 17 km/h and reaches its full range by 30 km/h. Tap **A** or **D**
-for up to 150 ms to make a small correction. Hold to build up to about 1 g
-on pavement. After 0.4 seconds, switch sides for rapid countersteering.
-Hold **W** to keep at least 20% of grip for drive. Up to half the available turn
-the engine can use all remaining grip. Beyond that it eases back, using
-5–15% of surplus power at full lean and high speed.
+for up to 150 ms to make a small correction. After 0.4 seconds, switch sides for rapid countersteering.
+Hold **W** to reserve 20% of grip for drive. The engine can use all remaining grip
+up to half the available turn, easing to 5–15% of surplus power at full lean and high speed.
+Roll off to tighten a committed turn from about 1 g to 1.25 g on pavement.
+Apply **W** or **S** to open the line again as the tyres accelerate or brake.
 
 Full throttle on pavement brings the supersport and red café bikes to
 about 4,000 RPM as the clutch engages. On any bike, hold **S** through

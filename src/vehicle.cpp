@@ -1,5 +1,6 @@
 #include "vehicle.hpp"
 #include "bike_clutch.hpp"
+#include "bike_corner.hpp"
 #include "bike_suspension.hpp"
 #include "cart_drive.hpp"
 #include "saetta_grip.hpp"
@@ -101,7 +102,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
         if (cart) cartWheel(*w,kart);
         if (formula) formulaWheel(*w);
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
-        const float braking = formula ? (i<2 ? 1.37f : 1.03f) : bike ? (i<2 ? .80f : .22f) : .55f;
+        const float braking = formula ? (i<2 ? 1.37f : 1.03f) : bike ? (i<2 ? kBikeFrontBrake : kBikeRearBrake) : .55f;
         w->mMaxBrakeTorque = spec.mass * 9.81f * spec.wheelR * braking;
         w->mMaxHandBrakeTorque = i < 2 ? 0.0f : 4000.0f;
         setLongitudinalGrip(i);
@@ -207,6 +208,10 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         auto drive=in;
         if (rider_.lifted && rider_.liftTime && !rider_.stoppie) drive.throttle=forward;
         forward = bikeGrip(drive, speed, dt, forward);
+        if (serviceBrake_ && in.keys && !in.handbrake && !frontBrake && !rider_.liftTime && speed>4.f) {
+            rider_.driveLimit=bikeCornerBrake(in,spec_,speed,steer_);
+            brake=std::min(brake,rider_.driveLimit/(2.f*(kBikeFrontBrake+kBikeRearBrake)));
+        }
         forward = bikeClutch(*c, spec_, drive, speed, forward, steer_, serviceBrake_);
     } else {
         steerCar(in,speed,dt);

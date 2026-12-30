@@ -149,15 +149,10 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
         keys.gap += dt;
         if (keys.gap>.1f) keys = {};
     } else keys = {};
-    input*=bikeSteerGain(in,spec_.model,speed);
-    // Keep a fifth of the contact budget for driving while under power.
-    // The dry steering range already fits. On gravel the limit comes
-    // earlier. A locked wheel, catch or unpowered turn retains full lock.
-    if (!in.asphalt && in.throttle>0 && !in.brake && !in.handbrake && !rider_.slide && v>4.f) {
-        const float cap=(1.f-kBikeDriveReserve)*kBikeLoose;
-        const float limit=std::lerp(1.f,cap,balance);
-        input=std::clamp(input,-limit,limit);
-    }
+    const float range=bikeSteerGain(in,spec_.model,speed);
+    input*=range;
+    if (in.keys && speed>4.f && !in.handbrake && !rider_.slide && !rider_.liftTime && !flat_[0] && !flat_[2])
+        input=bikeCornerInput(in,input,range,balance,serviceBrake_,glm::smoothstep(20.f/3.6f,45.f/3.6f,v));
 
     const float inertia = (spec_.mass / 288.f) * (spec_.wheelbase / 1.44f);
     const float bankRate = spec_.model==gen::Model::SuperBike ? 19.f : std::lerp(12.f,14.7f,glm::smoothstep(20.f,35.f,v));

@@ -289,3 +289,64 @@ TEST_CASE("an upshift on gravel at half of available lock leaves enough grip to 
         CHECK(half.y>5.f);
     }
 }
+
+TEST_CASE("rolling off progressively spends the drive reserve above half lock on either surface") {
+    for (bool paved:{true,false}) for (float sign:{1.f,-1.f}) {
+        const float maximum=paved ? 1.05f : .8f*phys::kBikeLoose;
+        const auto turn=[&](float steer,float gas,bool brake=false) {
+            const phys::DriveInput in{.throttle=gas,.steer=sign*steer,.keys=true,.asphalt=paved};
+            return sign*phys::bikeCornerInput(in,in.steer,1.05f,1.f,brake);
+        };
+        CHECK(turn(.5f*maximum,0.f)==turn(.5f*maximum,1.f));
+        const float on=turn(maximum,1.f),off=turn(maximum,0.f);
+        CHECK(on==doctest::Approx(maximum));
+        CHECK(off>on*1.17f);
+        CHECK(off<(paved ? phys::kBikeAsphalt : phys::kBikeLoose));
+        CHECK(turn(maximum,.5f)==doctest::Approx(.5f*(on+off)));
+        CHECK(turn(maximum,0.f,true)==doctest::Approx(on));
+        CHECK(turn(.75f*maximum,0.f)==doctest::Approx(.75f*maximum+.5f*(off-on)));
+    }
+}
+
+TEST_CASE("throttle and service brakes ease a held bend and give the line back on release") {
+    for (auto model:{gen::Model::SuperBike,gen::Model::CafeBike,gen::Model::CruiserBike})
+    for (float side:{-1.f,1.f}) for (float steer:{.5f,1.f}) {
+        CAPTURE(model); CAPTURE(side); CAPTURE(steer);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model,gen::kScarlet),{0,.25,0},0.f);
+        const float speed=model==gen::Model::SuperBike ? 200.f : 135.f;
+        steering_test::accelerate(world,bike,speed/3.6f);
+        const auto run=[&](float throttle,int ticks) {
+            float measured=0,slide=0;
+            for (int i=0;i<ticks;++i) {
+                const auto before=bike.velocity();
+                steering_test::step(world,bike,{.throttle=throttle,.steer=side*steer,.keys=true});
+                if (i>=ticks-12) measured-=side*glm::dot(bike.velocity()-before,glm::vec3(bike.body(1.f)[0]))
+                                             /(12.f*9.81f*phys::World::kStep);
+                slide=std::max(slide,bike.bikeSlide());
+            }
+            CHECK(slide==0.f);
+            REQUIRE_FALSE(bike.bikeDown());
+            return measured;
+        };
+        const float open=run(1.f,72),partial=run(.5f,42),closed=run(0.f,72),again=run(1.f,90);
+        const float coast=run(0.f,90),start=bike.forwardSpeed(),braking=run(-1.f,36);
+        const float loss=start-bike.forwardSpeed();
+        const float released=run(0.f,90);
+        CAPTURE(open); CAPTURE(partial); CAPTURE(closed); CAPTURE(braking); CAPTURE(loss);
+        CHECK(std::abs(again-open)<.045f);
+        CHECK(std::abs(coast-closed)<.045f);
+        CHECK(std::abs(braking-open)<.045f);
+        CHECK(std::abs(released-closed)<.045f);
+        CHECK(loss>1.3f);
+        if (steer==1.f) {
+            CHECK(partial>open+.07f);
+            CHECK(closed>partial+.07f);
+            CHECK(loss<4.f);
+        } else {
+            CHECK(std::abs(closed-open)<.04f);
+            CHECK(loss>4.f);
+        }
+    }
+}

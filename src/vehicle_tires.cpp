@@ -42,7 +42,8 @@ void Vehicle::configureTireFriction() {
             // bikeGrip already budgets the lateral force against measured drive/brake impulse.
             const float surface=ground.GetFriction();
             longitudinal=kBikeGrip*std::sqrt(longitudinal*surface)*(paved_ ? 1.f : kLooseScale);
-            if (wheel>=2) longitudinal=std::min(longitudinal*driveGrip_,rider_.driveLimit);
+            if (wheel>=2) longitudinal*=driveGrip_;
+            if (wheel>=2 || serviceBrake_) longitudinal=std::min(longitudinal,rider_.driveLimit);
             lateral=kBikeGrip*std::sqrt(lateral*surface*grip_[wheel])*(paved_ ? 1.f : .633f);
             longitudinal*=ice;
             lateral*=ice;

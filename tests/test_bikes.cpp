@@ -189,7 +189,7 @@ TEST_CASE("a motorcycle needs both forward pressure and braking at speed for a s
     }
 }
 
-TEST_CASE("motorcycle authority opens to one g with small bar angles at speed") {
+TEST_CASE("coasting motorcycles reclaim grip with small bar angles at speed") {
     for (const auto model : {gen::Model::CafeBike,gen::Model::CruiserBike}) {
         for (const float speed : {18.f, model==gen::Model::CafeBike ? 60.f : 42.f}) {
             CAPTURE(model); CAPTURE(speed);
@@ -208,13 +208,14 @@ TEST_CASE("motorcycle authority opens to one g with small bar angles at speed") 
             }
             const auto bar=bike.steering()*phys::Vehicle::kMaxSteer;
             MESSAGE("at ",bike.forwardSpeed()*3.6f," km/h, cornering ",early," -> ",steady," g, bars ",glm::degrees(bar)," deg");
-            CHECK(early>.45f);
-            CHECK(early<.8f);
-            CHECK(steady>.93f);
-            CHECK(steady<1.07f);
+            // The response fraction is unchanged as the rolling limit grows.
+            CHECK(early>.45f*steady);
+            CHECK(early<.8f*steady);
+            CHECK(steady>1.17f);
+            CHECK(steady<1.31f);
             CHECK(bike.bikeSlide()==0.f);
             CHECK(bar>0.f);
-            if (speed>40.f) CHECK(glm::degrees(bar)<.65f);
+            if (speed>40.f) CHECK(glm::degrees(bar)<.65f*steady);
             CHECK(bike.wheelsOnGround()==4);
         }
     }
