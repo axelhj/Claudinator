@@ -35,8 +35,16 @@ class Survey {
             const int n=std::max(1,int(std::ceil(glm::distance(a,b)/85.)));
             for (int i=0;i<=n;++i) if (f.covers(glm::mix(a,b,double(i)/n),margin)) return false;
         }
-        for (const auto& t:area_.settlements)
-            if (t.town>=0 && a!=t.anchor && b!=t.anchor && segmentDistance(t.centre,a,b)<core_+margin) return false;
+        for (const auto& t:area_.settlements) {
+            if (t.town<0) continue;
+            // The public street can finish just inside the exclusion
+            // radius. Allow a route to leave that vertex, never to turn
+            // back across the village or its market square.
+            const bool terminal=a==t.anchor || b==t.anchor;
+            const double clear=terminal ? std::min(core_+margin,glm::distance(t.centre,t.anchor)-.01)
+                                        : core_+margin;
+            if (segmentDistance(t.centre,a,b)<clear) return false;
+        }
         return true;
     }
 
@@ -103,6 +111,8 @@ class Survey {
 public:
     Survey(const terrain::Island& land,const Sketch& area,const std::vector<Airfield>& fields,double core=175.)
         :land_(land),area_(area),fields_(fields),min_(centre(area.key)-span*.5),max_(min_+span),core_(core) {}
+
+    double height(Point p) const { return land_.ground(p); }
 
     bool inside(Point p) const {
         return glm::all(glm::greaterThanEqual(p,min_)) && glm::all(glm::lessThanEqual(p,max_));

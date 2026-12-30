@@ -1,7 +1,7 @@
 #include "province_routes.hpp"
 
 #include "intercity.hpp"
-#include "province_path.hpp"
+#include "province_corridor.hpp"
 #include "rng.hpp"
 
 #include <numeric>
@@ -13,6 +13,8 @@ struct Terminal {
     Point at;
     bool edge=false,fast=false;
     int population=0;
+    Point inward{};
+    bool branch=false;
 };
 struct Edge { int a,b; double distance; };
 
@@ -34,7 +36,7 @@ std::vector<Terminal> terminals(const Sketch& area,const Survey& survey,
         const auto q=p-outlet.outward*768.;
         if (!survey.dry(p,q,10.,80.)) continue;
         append(net,{p,q},outlet.highway ? kHighwayWidth : kCountryWidth,outlet.highway);
-        result.push_back({q,true,outlet.highway});
+        result.push_back({q,true,outlet.highway,0,-outlet.outward});
     }
     for (const auto& t:area.settlements) {
         if (t.town<0) continue;
@@ -43,13 +45,16 @@ std::vector<Terminal> terminals(const Sketch& area,const Survey& survey,
         // between a public street node and the first countryside junction.
         const auto delta=t.anchor-t.centre;
         const double sign=delta.x<0. ? -1. : 1.;
-        for (auto out:{Point(sign,0.),Point(0.,-1.),Point(0.,1.)}) {
-            const auto p=t.anchor+out*384.;
+        const auto level=survey.height(t.anchor);
+        double best=1.e6;
+        for (auto out:{Point(sign,0.),Point(sign,.72),Point(sign,-.72),Point(0.,-1.),Point(0.,1.)}) {
+            const auto p=t.anchor+glm::normalize(out)*384.;
             if (!survey.dry(t.anchor,p,10.,48.)) continue;
-            q=p;
-            append(net,{t.anchor,q},kCountryWidth,false,t.town);
-            break;
+            const auto rise=std::abs(survey.height(p)-level);
+            if (rise<best) best=rise,q=p;
+            if (rise<28.) break;
         }
+        if (q!=t.anchor) append(net,{t.anchor,q},kCountryWidth,false,t.town);
         result.push_back({q,false,false,t.population});
     }
     for (int k:area.airfields) {
@@ -108,6 +113,58 @@ std::vector<Point> smooth(const std::vector<Point>& path,bool fast,std::uint64_t
     return out;
 }
 
+// A shared outlet denotes a border crossing, not a junction for every
+// branch in the next province. Retain the first through road and take
+// later exits at distinct interior vertices, on the side of their goal.
+class Branches {
+    struct Arm {
+        std::size_t road;
+        bool reverse;
+    };
+    const RoadNet& net_;
+    const Survey& survey_;
+    std::vector<std::optional<Arm>> arms_;
+    std::vector<Point> used_;
+public:
+    Branches(const Survey& survey,const RoadNet& net,int count):net_(net),survey_(survey),arms_(count) {}
+
+    Terminal exit(int index,Terminal source,Point goal) const {
+        if (!source.edge || !arms_[index]) return source;
+        const auto [road,reverse]=*arms_[index];
+        const auto& line=net_.roads[road].pts;
+        const auto at=[&](std::size_t k){return line[reverse ? line.size()-1-k : k];};
+        double length=0.,best=1.e30;
+        source.inward={};
+        source.branch=true;
+        for (std::size_t k=1;k+1<line.size();++k) {
+            const auto p=at(k),prev=at(k-1),next=at(k+1);
+            length+=glm::distance(p,prev);
+            if (length>35000.) break;
+            if (length<950. || std::min(glm::distance(p,prev),glm::distance(p,next))<30.) continue;
+            const auto target=goal-p;
+            const auto distance=glm::length(target);
+            if (distance<1250. || glm::dot(next-p,p-prev)<.82*glm::distance(next,p)*glm::distance(p,prev)) continue;
+            const auto along=glm::normalize(next-prev);
+            const auto slope=glm::dot(along,target)/distance;
+            const double score=distance+.18*length+4800.*slope*slope;
+            if (score>best) continue;
+            const auto out=side(along)*(glm::dot(side(along),target)<0. ? -1. : 1.);
+            if (glm::dot(target,out)<220. || !survey_.dry(p,p+out*220.,23.,65.)) continue;
+            if (std::any_of(used_.begin(),used_.end(),[&](Point q){return glm::distance(p,q)<680.;})) continue;
+            const auto hill=std::abs(survey_.height(prev)-survey_.height(next))/glm::distance(prev,next);
+            const auto rank=score+15000.*std::max(0.,hill-.05);
+            if (rank<best) best=rank,source.at=p,source.inward=out;
+        }
+        return source;
+    }
+
+    void mark(int index,const Terminal& stop,bool reverse) {
+        if (!stop.edge) return;
+        if (!arms_[index]) arms_[index]=Arm{net_.roads.size()-1,reverse};
+        used_.push_back(stop.at);
+    }
+};
+
 void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vector<Terminal>& stops) {
     const int size=int(stops.size());
     std::vector<int> parent(size);
@@ -123,14 +180,29 @@ void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vec
         else edges.push_back({i,j,d});
     }
     std::stable_sort(edges.begin(),edges.end(),[](auto a,auto b){return a.distance<b.distance;});
+    Branches branches(survey,net,size);
     for (bool trunk:{true,false}) for (auto [i,j,d]:edges) {
         if (root(i)==root(j)) continue;
-        const auto& a=stops[i];
-        const auto& b=stops[j];
-        const bool fast=a.fast && b.fast;
+        const bool fast=stops[i].fast && stops[j].fast;
         if (fast!=trunk) continue;
-        const auto via=survey.route(a.at,b.at,fast ? 35. : 18.);
+        const auto a=branches.exit(i,stops[i],stops[j].at);
+        const auto b=branches.exit(j,stops[j],a.at);
+        if (glm::distance(a.at,b.at)<1.) continue;
+        auto via=survey.route(a.at,b.at,fast ? 35. : 18.);
         if (via.empty()) continue;
+        // Enter through routes on the common boundary normal. Any
+        // course change is made on the fully rounded inland bend.
+        const auto extend=[&](const Terminal& stop,Point next,bool first) {
+            if (!stop.edge) return;
+            const auto run=stop.branch ? (fast ? 1470. : 410.) : (fast ? 7000. : 2420.);
+            const auto lead=std::min({run,glm::distance(next,stop.at)*.21,glm::dot(next-stop.at,stop.inward)*.9});
+            if (lead<190.) return;
+            const auto p=stop.at+stop.inward*lead;
+            if (survey.dry(stop.at,p,38.,210.) && survey.dry(p,next,38.,430.))
+                via.insert(first ? via.begin()+1 : via.end()-1,p);
+        };
+        extend(a,via[1],true);
+        extend(b,via[via.size()-2],false);
         const bool major=a.edge || b.edge || (a.population>8000 && b.population>8000);
         const auto seed=rng::hash(area.id,i,j,0x5550);
         for (double strength:{1.,.22,0.}) {
@@ -142,9 +214,12 @@ void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vec
                 break;
             }
             if (!clear) continue;
+            followValleys(survey,line,fast);
             const double width=fast ? kHighwayWidth : major ? kIntercityArterialWidth :
                                (6.2+.22*double(seed%9));
             append(net,std::move(line),width,fast);
+            branches.mark(i,a,false);
+            branches.mark(j,b,true);
             parent[root(i)]=root(j);
             break;
         }

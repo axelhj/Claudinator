@@ -3,6 +3,7 @@
 #include "plan.hpp"
 #include "mountain_grade.hpp"
 #include "province_survey.hpp"
+#include "province_path.hpp"
 #include "road_components.hpp"
 #include "trains.hpp"
 
@@ -136,6 +137,24 @@ inline void inspect(const town::Plan& plan) {
         }
     }
 }
+}
+
+TEST_CASE("province: a port road can leave a short public street without crossing the market") {
+    using namespace province_ride;
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t,Point) { return 12.; });
+    const Point origin(0.),gate(179.,0.),port(-18700.,-700.);
+    pv::Sketch area{{0,0},10,.5,{{7,origin,5000,gate,0}},{},{}};
+    const std::vector<town::Airfield> fields;
+    const pv::Survey survey(land,area,fields);
+    CHECK_FALSE(survey.dry(gate,port,16.,100.));
+    CHECK(survey.dry(gate,Point(330.,0.),16.,100.));
+    const auto path=survey.route(gate,port,16.);
+    REQUIRE(path.size()>=3);
+    CHECK(path.front()==gate);
+    CHECK(path.back()==port);
+    for (std::size_t k=1;k<path.size();++k)
+        CHECK(town::segmentDistance(origin,path[k-1],path[k])>=178.);
 }
 
 TEST_CASE("province: stable road grades and through trains across a rolling window" * doctest::test_suite("full")) {
