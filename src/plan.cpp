@@ -3,6 +3,7 @@
 #include "plan_sites.hpp"
 #include "road_runs.hpp"
 #include "continental_links.hpp"
+#include "continental_grades.hpp"
 #include "parking_sites.hpp"
 #include "backcountry_bases.hpp"
 #include "beach_villages.hpp"
@@ -85,7 +86,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
         return nearRail(p.centre, 8.0) || onHarbour(p.centre, 20.0) || waterReserved(p.centre, 14.0);
     });
     const bool continental=frame.planetary || frame.home() || frame.desert();
-    if (continental) island_.extendMainland();
+    if (continental) extendMainland(island_,hoods_);
     const auto outerFields = placeContinentalAirfields(island_, frame.bounds, !continental);
     airfields_.insert(airfields_.end(), outerFields.begin(), outerFields.end());
     addContinentalRoads(roads_, island_, airfields_, rail_);

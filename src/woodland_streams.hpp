@@ -99,7 +99,11 @@ inline void survey(const Plan& plan,terrain::Island& land) {
         if (glm::length(spring)>497800. || glm::any(glm::greaterThan(glm::abs(spring)+2200.,half))) continue;
         trace(plan,mask,spring,seed,combined);
     }
-    if (combined.size()>existing.size()) land.setWatershed(terrain::Watershed(std::move(combined)));
+    if (combined.size()>existing.size()) {
+        terrain::Watershed updated(std::move(combined));
+        updated.retainBasins(land.watershed());
+        land.setWatershed(std::move(updated));
+    }
 }
 
 }

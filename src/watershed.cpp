@@ -51,7 +51,9 @@ Watershed::Watershed(std::vector<RiverReach> reaches) : reaches_(std::move(reach
         const auto lo = bucket(low), hi = bucket(high);
         for (int z = lo.y; z <= hi.y; ++z)
             for (int x = lo.x; x <= hi.x; ++x) index_[grid::pack(x, z)].reaches.push_back(i);
-        indexValley(r);
+        if (r.kind!=Watercourse::Stream && std::min(r.from.surface,r.to.surface)<=30. &&
+            glm::length(r.from.position)<=105000.)
+            indexValley(r.from.position,r.to.position,std::max(r.from.halfWidth,r.to.halfWidth));
     }
     // Cell meshes query by the centre of a 256 m bucket. Include every
     // occupied bucket even when the last stream ends near its outer edge.

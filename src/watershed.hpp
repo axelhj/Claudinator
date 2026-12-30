@@ -45,6 +45,8 @@ public:
     static double channelDepth(Watercourse kind, double width, double signedBankDistance);
     double shapeGround(glm::dvec2 point, double original) const;
     double valleyGrade(glm::dvec2 point, double original, double inland) const;
+    void protectBasin(glm::dvec2 centre, double radius);
+    void retainBasins(const Watershed& old);
 
     static constexpr double kLookupPitch = 256.0;
     static constexpr double kMaxBankReach = 192.0;
@@ -58,7 +60,7 @@ private:
         float valley = 0.f;
     };
     std::unordered_map<std::uint64_t, Bucket> index_;
-    void indexValley(const RiverReach& reach);
+    void indexValley(glm::dvec2 a, glm::dvec2 b, double width);
 };
 
 Watershed buildWatershed(const Island& land);

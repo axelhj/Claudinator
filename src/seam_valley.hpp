@@ -6,13 +6,9 @@
 // profile made even the existing town streets steeper than a cliff road.
 // Sample the influence on the watershed grid, independently of the fine,
 // local reach lists used for shaping the banks themselves.
-void Watershed::indexValley(const RiverReach& reach) {
+void Watershed::indexValley(glm::dvec2 a,glm::dvec2 b,double width) {
     constexpr double radius=4400.;
-    const auto a=reach.from.position,b=reach.to.position;
-    if (reach.kind==Watercourse::Stream || std::min(reach.from.surface,reach.to.surface)>30. ||
-        glm::length(a)>105000.) return;
     const auto d=b-a;
-    const auto width=std::max(reach.from.halfWidth,reach.to.halfWidth);
     const auto low=bucket(glm::min(a,b)-width-radius),high=bucket(glm::max(a,b)+width+radius);
     const double length2=std::max(1.e-9,glm::dot(d,d));
     for (int z=low.y;z<=high.y;++z) for (int x=low.x;x<=high.x;++x) {
@@ -23,6 +19,19 @@ void Watershed::indexValley(const RiverReach& reach) {
         auto& cell=index_[grid::pack(x,z)];
         const float influence=float(1.-glm::smoothstep(530.,radius,glm::length(r)-width));
         cell.valley=std::max(cell.valley,influence);
+    }
+}
+
+void Watershed::protectBasin(glm::dvec2 centre,double radius) {
+    indexValley(centre,centre,radius);
+}
+
+// Rebuilding the channel lookup with the woodland streams must not
+// undo land reservations made when the roads were surveyed.
+void Watershed::retainBasins(const Watershed& old) {
+    for (const auto& [key,cell]:old.index_) if (cell.valley>0.f) {
+        auto& next=index_[key];
+        next.valley=std::max(next.valley,cell.valley);
     }
 }
 
