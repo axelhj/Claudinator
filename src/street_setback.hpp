@@ -6,6 +6,30 @@
 
 namespace town {
 
+struct BridgeReservation {
+    glm::dvec2 a, b;
+    double width;
+};
+inline std::vector<BridgeReservation> bridgeReservations(const Plan& plan, glm::dvec2 lo, glm::dvec2 hi) {
+    std::vector<BridgeReservation> out;
+    for (const auto& deck : plan.roads().viaducts) {
+        if (!deck.localSpan() || !plan.roads().near(deck.road, (lo + hi) * 0.5, kLayoutSize)) continue;
+        const auto& road = plan.roads().roads[deck.road];
+        double arc = 0.0;
+        for (std::size_t i = 1; i < road.pts.size() && arc < deck.s1; ++i) {
+            const auto a = road.pts[i - 1], b = road.pts[i];
+            const double length = glm::distance(a, b), end = arc + length;
+            if (end > deck.s0 && length > 0.0) {
+                const auto from = glm::mix(a, b, std::clamp((deck.s0 - arc) / length, 0.0, 1.0));
+                const auto to = glm::mix(a, b, std::clamp((deck.s1 - arc) / length, 0.0, 1.0));
+                out.push_back({from, to, road.halfCorridor() + 16.0});
+            }
+            arc = end;
+        }
+    }
+    return out;
+}
+
 // Hillside roads can follow the block of slip roads in a finished plan.
 inline auto lastSlip(const RoadNet& net) {
     return std::find_if(net.roads.rbegin(),net.roads.rend(),[](const auto& road){ return road.slip; });
@@ -94,10 +118,22 @@ inline void connectFrontages(RoadNet& district,const Plan& plan,glm::dvec2 lo,gl
     if (district.roads.size()!=count) nodeCrossings(district,false);
 }
 
+// Broad urban lakes are seeded within 138 m of the district centre. The
+// metres beyond their banks include the full terrain grading apron.
+inline const terrain::Pond* districtBasin(const Plan& plan,glm::ivec2 cell) {
+    const auto& ponds=plan.island().ponds();
+    for (auto id:ponds.near(layoutCentre(cell))) {
+        const auto& lake=ponds.all()[id];
+        if (lake.urban && lake.half.x>=180. && layoutAt(lake.centre)==cell) return &lake;
+    }
+    return nullptr;
+}
+
 struct StreetSetback {
     struct Route { const Road* road; RoadNet::Box bounds; };
     std::vector<Route> highways;
-    StreetSetback(const RoadNet& net, glm::dvec2 centre, double reach) {
+    const terrain::Pond* lake;
+    StreetSetback(const RoadNet& net, glm::dvec2 centre, double reach,const terrain::Pond* basin=nullptr) : lake(basin) {
         for (std::size_t i=0; i<net.roads.size(); ++i)
             if ((net.roads[i].kind==RoadKind::Highway || net.roads[i].slip) && net.near(i,centre,reach)) {
                 const auto& road=net.roads[i];
@@ -112,27 +148,30 @@ struct StreetSetback {
                 highways.push_back({&road,{box.lo-margin,box.hi+margin}});
             }
     }
+    bool clear(glm::dvec2 a,glm::dvec2 b,double corridor,const MetroPark* park) const {
+        if (park && segmentDistance(park->centre,a,b)<=std::min(park->radius.y*.64,112.)) return false;
+        if (lake && segmentDistance(lake->centre,a,b)<=lake->reach()+corridor+6.) return false;
+        if (highways.empty()) return true;
+        const double length=glm::distance(a,b), setback=corridor+9.;
+        if (length<.001) return false;
+        const auto mid=(a+b)*.5;
+        const glm::dvec2 half(setback,length*.5+setback);
+        const double reach=half.x+half.y;
+        for (const auto& [highway,bounds]:highways) {
+            if (glm::any(glm::lessThan(mid+reach,bounds.lo)) ||
+                glm::any(glm::greaterThan(mid-reach,bounds.hi))) continue;
+            if (!footprintClearOfRoad(mid,(b-a)/length,half,*highway)) return false;
+        }
+        return true;
+    }
     void trim(Road& street, const MetroPark* park = nullptr) const {
-        if (highways.empty() && !park) return;
+        if (highways.empty() && !park && !lake) return;
         auto& pts=street.pts;
         std::size_t start=0, first=0, end=0;
         double run=0, longest=0;
         for (std::size_t i=1; i<pts.size(); ++i) {
-            const auto segment=pts[i]-pts[i-1];
-            const double length=glm::length(segment);
-            const auto mid=(pts[i]+pts[i-1])*.5;
-            const double setback=street.halfCorridor()+9.;
-            const glm::dvec2 half(setback, length*.5+setback);
-            bool clear = !park || segmentDistance(park->centre, pts[i-1], pts[i]) > std::min(park->radius.y * .64, 112.);
-            const double reach=half.x+half.y;
-            for (const auto& [highway,bounds]:highways) {
-                if (!clear) break;
-                if (glm::any(glm::lessThan(mid+reach,bounds.lo)) ||
-                    glm::any(glm::greaterThan(mid-reach,bounds.hi))) continue;
-                if (!footprintClearOfRoad(mid,segment/length,half,*highway)) clear=false;
-            }
-            if (!clear) { start=i; run=0; continue; }
-            run+=length;
+            if (!clear(pts[i-1],pts[i],street.halfCorridor(),park)) { start=i; run=0; continue; }
+            run+=glm::distance(pts[i-1],pts[i]);
             if (run>longest) { first=start; end=i; longest=run; }
         }
         if (end+1==pts.size() && first==0) return;

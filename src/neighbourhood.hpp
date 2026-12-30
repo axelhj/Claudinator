@@ -59,6 +59,11 @@ struct Neighbourhood {
     PublicSite site = PublicSite::None;
     bool seaside = false;
     bool archipelago = false;
+    std::uint8_t districtGroup = 0; // Joined street plan inside one layout tile.
+    std::uint8_t polygonSides = 0;  // A convex perimeter and its local streets.
+    bool sharesGrid(const Neighbourhood& h) const {
+        return districtGroup!=0 && districtGroup==h.districtGroup;
+    }
     bool inCentre(glm::dvec2 p, double fringe = 0.0) const {
         return centreReach > 0.0 && glm::length(p - centre) < centreReach + fringe;
     }

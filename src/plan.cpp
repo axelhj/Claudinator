@@ -16,6 +16,7 @@
 #include "mountain_roads.hpp"
 #include "woodland_streams.hpp"
 #include "desert_oases.hpp"
+#include "district_lakes.hpp"
 #include "road_finalize.hpp"
 #include "rng.hpp"
 #include <algorithm>
@@ -165,6 +166,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     runs_=std::make_shared<RoadRuns>(roads_);
     island_.setRoadCuts(roadCuts(roads_, island_));
     if (survey) survey->advance(Survey::Phase::Parks);
+    reserveDistrictLakes(*this,island_);
     planMetroParks();
     if (survey) survey->check();
     removeRoadConflicts(plots_, *this);

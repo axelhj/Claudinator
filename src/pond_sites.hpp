@@ -234,6 +234,8 @@ namespace town {
 inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Clearances& mask) {
     using namespace pond_sites;
     Distribution spacing(plan);
+    const auto urbanLakes=plan.island().ponds().all();
+    for (const auto& lake:urbanLakes) spacing.plant(lake.centre);
     std::vector<terrain::Pond> ponds;
 
     // Park ponds fit between the two axial paths and inside the loop
@@ -321,6 +323,7 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Cleara
     }
     mask.protectStreams(plan.island().watershed());
     lakeDistricts(plan,mask,spacing,ponds);
+    ponds.insert(ponds.end(),urbanLakes.begin(),urbanLakes.end());
     return ponds;
 }
 

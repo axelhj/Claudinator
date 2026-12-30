@@ -43,6 +43,7 @@ struct Plot {
     PublicSite site = PublicSite::None;
     bool news = false;
     std::uint8_t rowFloors = 0; // A compact frontage added inside a town centre.
+    bool cornerShop = false;
                                                                                        
     glm::dvec2 right() const { return {front.y, -front.x}; }
     glm::dvec2 corner(int k) const {                                               

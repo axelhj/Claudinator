@@ -1,6 +1,7 @@
                                                                                
 #pragma once
 #include "continental_villages.hpp"
+#include "district_hills.hpp"
 #include "metro.hpp"
 #include "roads.hpp"
 #include "route.hpp"
@@ -67,25 +68,45 @@ inline MetroLayout connectedMetro(RoadNet& net, const terrain::Island& land,
 
 
 
-inline void spaceRegionalCentres(const terrain::Island& land, const MetroLayout& layout,
-                                 std::vector<glm::dvec2>& candidates) {
+inline RegionalHints spaceRegionalCentres(const Plan& plan,const MetroLayout& layout,
+                                          std::vector<glm::dvec2>& candidates) {
+    const auto& land=plan.island();
+    RegionalHints hints{};
     std::vector<glm::dvec2> selected;
-    for (const auto& city : layout.metros()) selected.push_back(city.centre);
-    for (std::size_t n=0; n<std::min<std::size_t>(16,candidates.size()); ++n) {
-        if (n%2==1) {
-            double best=0.;
-            auto choice=candidates.begin()+n;
-            for (auto it=choice; it!=candidates.end(); ++it) {
-                double d=1e12;
-                for (auto centre : selected) d=std::min(d,glm::distance(*it,centre));
-                if (d<=best || land.shore(*it)<2300. || land.height(*it)>190. || slopeAt(land,*it)>.08) continue;
-                best=d;
-                choice=it;
-            }
-            std::rotate(candidates.begin()+n,choice,choice+1);
-        }
-        selected.push_back(candidates[n]);
+    for (const auto& city:layout.metros()) selected.push_back(city.centre);
+    std::vector<HillsideSite> survey;
+    if (land.planetary() && !land.jungle()) {
+        survey.reserve(candidates.size());
+        for (auto p:candidates) survey.push_back(HillsideSite::survey(plan,p));
     }
+    for (std::size_t n=0;n<std::min(hints.size(),candidates.size());++n) {
+        if (n%2==1) {
+            double best=0.,hillScore=0.;
+            auto choice=n,hill=n;
+            for (std::size_t i=n;i<candidates.size();++i) {
+                const auto p=candidates[i];
+                double d=1e12;
+                for (auto centre:selected) d=std::min(d,glm::distance(p,centre));
+                if (n%4==3 && !survey.empty() && d>72000. && survey[i].score>0.) {
+                    const double score=survey[i].score+.4*glm::smoothstep(72000.,640000.,d);
+                    if (score>hillScore) hill=i,hillScore=score;
+                }
+                if (d<=best || land.shore(p)<2300. || land.height(p)>190. || slopeAt(land,p)>.08) continue;
+                best=d,choice=i;
+            }
+            if (hillScore>0.) {
+                choice=hill;
+                hints[n]=survey[hill].point;
+            }
+            const auto select=[&](auto& rows) {
+                std::rotate(rows.begin()+n,rows.begin()+choice,rows.begin()+choice+1);
+            };
+            select(candidates);
+            if (!survey.empty()) select(survey);
+        }
+        selected.push_back(hints[n].value_or(candidates[n]));
+    }
+    return hints;
 }
 
 inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::Island& land,
@@ -135,11 +156,13 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
             walked = 0.0;
         }
     }
+    RegionalHints hills{};
     if (mainland) {
         candidates = distributeSettlementAnchors(land, candidates);
-        spaceRegionalCentres(land,layout,candidates);
+        hills=spaceRegionalCentres(*mainland,layout,candidates);
     }
-    for (const auto anchor : candidates) {
+    for (std::size_t i=0;i<candidates.size();++i) {
+        const auto anchor=candidates[i];
         if (layout.metros().size() >= (land.jungle() ? 10u : 26u)) break;
         bool apart = true;
         for (const auto& city : layout.metros())
@@ -152,7 +175,8 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
                 return glm::distance(city.centre,anchor)<72000.;
             });
         const int people = land.jungle() ? random.range(5, 14)*1000 : (hub ? random.range(92,185) : mainland ? random.range(48,68) : random.range(8,42))*10000;
-        auto city = buildMetros(land, towns, bounds, fields, people, anchor);
+        const auto preferred=i<hills.size() ? hills[i].value_or(anchor) : anchor;
+        auto city = buildMetros(land, towns, bounds, fields, people, preferred);
         if (city.metros().empty()) continue;
         const auto centre = city.metros().front().centre;
         if (glm::distance(anchor, centre) > 8500.0 ||

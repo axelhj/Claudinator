@@ -1,5 +1,7 @@
 #include "layout.hpp"
+#include "district_access.hpp"
 #include "district_junctions.hpp"
+#include "district_streets.hpp"
 #include "plan.hpp"
 #include "regional_style.hpp"
 #include "historic_quarter.hpp"
@@ -17,29 +19,6 @@
 #include <numbers>
 namespace town {
 namespace {
-struct BridgeReservation {
-    glm::dvec2 a, b;
-    double width;
-};
-std::vector<BridgeReservation> bridgeReservations(const Plan& plan, glm::dvec2 lo, glm::dvec2 hi) {
-    std::vector<BridgeReservation> out;
-    for (const auto& deck : plan.roads().viaducts) {
-        if (!deck.localSpan() || !plan.roads().near(deck.road, (lo + hi) * 0.5, kLayoutSize)) continue;
-        const auto& road = plan.roads().roads[deck.road];
-        double arc = 0.0;
-        for (std::size_t i = 1; i < road.pts.size() && arc < deck.s1; ++i) {
-            const auto a = road.pts[i - 1], b = road.pts[i];
-            const double length = glm::distance(a, b), end = arc + length;
-            if (end > deck.s0 && length > 0.0) {
-                const auto from = glm::mix(a, b, std::clamp((deck.s0 - arc) / length, 0.0, 1.0));
-                const auto to = glm::mix(a, b, std::clamp((deck.s1 - arc) / length, 0.0, 1.0));
-                out.push_back({from, to, road.halfCorridor() + 16.0});
-            }
-            arc = end;
-        }
-    }
-    return out;
-}
 void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::size_t targetBegin,
                    std::size_t targetEnd, int town, bool seam = false) {
     const auto& land = plan.island();
@@ -73,6 +52,8 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
         }
     }
     if (target == net.roads.size()) return;
+    if (const auto* lake=districtBasin(plan,layoutAt((a+b)*.5));
+        lake && segmentDistance(lake->centre,a,b)<lake->reach()+11.) return;
     for (int i = 0; i <= 8; ++i) {
         const glm::dvec2 p = glm::mix(a, b, i / 8.0);
         if (land.shore(p) < 70.0 || plan.waterReserved(p, 14.0) || slopeAt(land, p) > 0.14 || plan.onAirfield(p, 20.0) ||
@@ -102,6 +83,7 @@ std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
         const auto base = glm::min(cell, adjacent);
         Rng r(rng::hash(plan.seed(), 0x5E4A, base.x, base.y, int(horizontal)));
         const glm::dvec2 normal(dir);
+        const auto begin=roads.size();
         for (float slot : {.19f, .51f, .82f}) {
             const double offset = (slot + r.uniform(-.045f, .045f)) * kLayoutSize;
             const glm::dvec2 tangent(-normal.y, normal.x);
@@ -127,6 +109,8 @@ std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
             roads.push_back({RoadKind::Collector, 9.0, 2.0, -1, false,
                                  {seam, seam - across * (reach / 2.0), seam - across * reach}, 0, town});
         }
+        if (roads.size()==begin)
+            blocks::hillsideSeam(roads,plan,cell,dir,plan.metro().metros()[district->metro].town);
     }
     return roads;
 }
@@ -223,6 +207,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         Rng r(salt);
         auto& hoods = out.hoods;
         const auto* park = plan.metroPark(cell);
+        const auto* basin=districtBasin(plan,cell);
         hoods.push_back(plan.hoods().front());
         const int count = district ? 4 : use == District::Commercial ? 3 : use == District::Industrial ? 2 : 1;
         const double pitch = kLayoutSize / count;
@@ -231,6 +216,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 const double jx = r.uniform(0.39f, 0.61f), jz = r.uniform(0.39f, 0.61f);
                 const glm::dvec2 p = lo + pitch * glm::dvec2(x + jx, z + jz);
                 if ((park && park->coverage(p) > 0.35f) || (district && metro.builtCoverage(p) < .15f)) continue;
+                if (basin && glm::distance(p,basin->centre)<basin->reach()+10.) continue;
                 if (land.shore(p)<180. || plan.onAirfield(p,200) || plan.onHarbour(p,180) || plan.nearRail(p,180)) continue;
                 const double slope=slopeAt(land,p);
                 if (slope>(zone==grid::Zone::Residential ? kMaxBuildSlope : .14) || hoodAt(land,plan.hoods(),p).hood>=0) continue;
@@ -263,11 +249,15 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 if (zone == grid::Zone::Downtown) hood.centreReach = pitch * 0.41;
                 hoods.push_back(hood);
             }
-        const StreetSetback setback(plan.roads(),(lo+hi)*.5,kLayoutSize);
+        const StreetSetback setback(plan.roads(),(lo+hi)*.5,kLayoutSize,basin);
+        auto joined=district ? blocks::design(plan,out,metro.metros()[district->metro],salt,setback,park)
+                                   : std::vector<std::vector<Road>>{};
         for (int i = 1; i < int(hoods.size()); ++i) {
             std::optional<SquareSite> square;
             const std::size_t first = net.roads.size();
-            for (Road& road : buildStreets(land, hoods, i, square, salt)) {
+            if (hoods[i].districtGroup) {
+                for (Road& road:joined[i]) net.roads.push_back(std::move(road));
+            } else for (Road& road : buildStreets(land, hoods, i, square, salt)) {
                 if (road.pts.size() < 2) continue;
                 for (auto& p : road.pts) p = glm::clamp(p, lo + 4.0, hi - 4.0);
                 road.pts.erase(std::unique(road.pts.begin(), road.pts.end()), road.pts.end());
@@ -278,7 +268,9 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 net.roads.push_back(std::move(road));
             }
             if (first < net.roads.size()) connectStreet(net, plan, first, 0, first, town);
-            if (square) net.squares.push_back(*square);
+            if (square && (!basin || (glm::distance(square->centre,basin->centre)>basin->reach()+glm::length(square->size)*.5 &&
+                                     glm::distance(square->civic,basin->centre)>basin->reach()+glm::length(square->civicSize)*.5)))
+                net.squares.push_back(*square);
         }
         const std::size_t localEnd = net.roads.size();
         for (std::size_t i = first; i < seamEnd; ++i)
@@ -295,6 +287,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     if (!net.roads.empty()) {
         joinDistrict(net, plan.roads(), (lo + hi) * .5, kLayoutSize * .5);
         connectFrontages(net,plan,lo,hi);
+        blocks::connectBlocks(plan,out);
     }
     return out;
 }
@@ -310,6 +303,7 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
         const auto& metro = plan.metro();
         const auto* district = metro.tile(out.cell);
         const auto* park = plan.metroPark(out.cell);
+        const auto* basin=districtBasin(plan,out.cell);
         const glm::dvec2 lo = glm::dvec2(out.cell) * kLayoutSize, hi = lo + kLayoutSize;
         const int village = plan.villageAt(out.cell);
         // Most tiles lie outside every regional neighbourhood. Their
@@ -331,6 +325,7 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
             for (const auto& ref : links.roads)
                 if (!footprintClearOfRoad(p.centre, p.front, p.size * 0.5 + kPlotGap, *ref.road)) return true;
             if (park && park->coverage(p.centre) > 0.30f) return true;
+            if (basin && glm::distance(p.centre,basin->centre)<basin->reach()+glm::length(p.size)*.5) return true;
             for (int i = 0; i < 4; ++i) {
                 const glm::dvec2 q = p.corner(i);
                 const int owner = overlap ? hoodAt(land, plan.hoods(), q).hood : -1;

@@ -87,7 +87,8 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
         const auto& city=plan.metro().metros()[district->metro];
         const bool mediterranean=town::mediterraneanSun(plan,city.centre)>.5f;
         const bool secondary=district->use==town::District::Downtown && town::layoutAt(city.centre)!=district->cell;
-        const int rows = skylineRows(district->use);
+        const bool market=plan.frame().jungle();
+        const int rows = std::min(skylineRows(district->use),market ? 3 : 5);
         const auto salt = rng::hash(plan.seed(),0xC17A,district->cell.x,district->cell.y);
 
 
@@ -97,6 +98,8 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
             if (mediterranean && type!=gen::BuildingType::Villa &&
                 (district->use==town::District::Midtown || district->use==town::District::InnerResidential ||
                  (district->use==town::District::Downtown && i%(secondary ? 2 : 4)!=0))) type=gen::BuildingType::Loft;
+            if (market && type!=gen::BuildingType::Warehouse)
+                type=district->use==town::District::Downtown && i%3==1 ? gen::BuildingType::Loft : gen::BuildingType::Villa;
             const bool homes = type==gen::BuildingType::Villa;
             if (homes && tile.level>1) continue;
             const double pitch = (district->use==town::District::Downtown ? 1180. : 1700.)/rows;
@@ -113,17 +116,25 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
                 const std::uint64_t seed = rng::hash(salt,0xC17B,i,j);
                 const glm::vec2 half = skylineLot(type) * 0.5f;
                 const gen::Footprint lot{-half, half};
-                const auto model = gen::randomBuilding(type, seed, lot, 0, mediterranean);
                 gen::Placement building;
-                building.mediterranean=mediterranean;
+                building.mediterranean=mediterranean || (market && type==gen::BuildingType::Loft);
+                if (market && type==gen::BuildingType::Loft) building.rowFloors=std::uint8_t(2+seed%2);
                 building.type = type;
                 building.seed = seed;
                 building.lot = lot;
+                auto model=building.model();
+                if (plan.frame().desert() && homes) {
+                    // Match the flat white roofs without building courtyards
+                    // and watch towers for a group only a few pixels wide.
+                    model.villa.pitch=0;
+                    model.villa.facade.wall={Material::Concrete,{.93f,.84f,.68f}};
+                    model.villa.facade.floors=2+int(seed%2);
+                }
                 building.footprint = gen::footprintOf(model);
                 building.forward = forward;
 
                 const std::size_t first = out.size();
-                gen::addDistantBuilding(mesh, building);
+                gen::addDistantBuilding(mesh,building,model);
                 const glm::vec2 local(float(at.x - origin.x), float(at.y - origin.y));
                 for (std::size_t v = first; v < out.size(); ++v) {
                     const glm::vec3 p = out[v].pos;

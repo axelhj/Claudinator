@@ -1,0 +1,211 @@
+#pragma once
+
+#include "district_groups.hpp"
+#include "street_setback.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace town::blocks {
+
+struct Station {
+    glm::dvec2 p{};
+    double height=0.;
+    int owner=0;
+    int across=0,down=0;
+};
+
+struct Survey {
+    const Plan& plan;
+    const StreetSetback& setback;
+    const MetroPark* park;
+    const glm::dvec2 origin;
+    const std::vector<Neighbourhood>& hoods;
+
+    bool clear(glm::dvec2 p) const {
+        return !plan.onAirfield(p,28.) && !plan.onHarbour(p,28.) && !plan.nearRail(p,23.) &&
+               !plan.waterReserved(p,21.) && plan.island().shore(p)>85.;
+    }
+
+    int owner(glm::dvec2 p,int group) const {
+        const auto d=p-origin;
+        if (std::min(d.x,d.y)<24. || std::max(d.x,d.y)>kLayoutSize-24.) return 0;
+        // A shared boundary is a building line, not a strip of grass.
+        // Leave the usual buffer against independently surveyed streets.
+        int result=0;
+        double inside=405.*405.,outside=1e12;
+        for (int i=1;i<int(hoods.size());++i) {
+            const auto v=p-hoods[i].centre;
+            const double rr=glm::dot(v,v);
+            if (hoods[i].districtGroup!=group) outside=std::min(outside,rr);
+            else if (rr<inside) inside=rr,result=i;
+        }
+        if (!result || std::sqrt(outside)<std::sqrt(inside)+57.) return 0;
+        return result;
+    }
+
+    // Use shared heights at all crossings, including the boundary between
+    // adjacent neighbourhoods. Probe the intervening grade before adding
+    // a block, so a dip, rail line or stream can interrupt one street only.
+    int route(const Station& a,const Station& b,int group,double corridor) const {
+        if (!a.owner || !b.owner) return 0;
+        const double length=glm::distance(a.p,b.p);
+        if (length<42. || std::abs(a.height-b.height)>.125*length) return 0;
+        const int id=owner((a.p+b.p)*.5,group);
+        if (!id || !setback.clear(a.p,b.p,corridor,park)) return 0;
+        const int samples=int(std::ceil(length/18.));
+        double prev=a.height;
+        for (int i=1;i<=samples;++i) {
+            const auto p=glm::mix(a.p,b.p,double(i)/samples);
+            if (i<samples && !clear(p)) return 0;
+            const double y=i<samples ? plan.island().ground(p) : b.height;
+            if (std::abs(y-prev)*samples>.14*length) return 0;
+            prev=y;
+        }
+        return id;
+    }
+};
+
+struct Section {
+    float pitchX, pitchY;
+    double width,sidewalk;
+    double verge() const { return width*.5+sidewalk; }
+};
+
+inline Section section(District use,const Group& group) {
+    if (group.historic) return {65,65,5.3,1.45};
+    switch (use) {
+        case District::Industrial: return {173,144,11.,1.85};
+        case District::Commercial: return {132,109,10.5,2.85};
+        case District::Suburb: return {127,87,7.3,1.95};
+        case District::Upscale: return {145,108,7.8,2.4};
+        case District::InnerResidential: return {97,75,7.1,2.5};
+        default: return {109,83,8.5,2.75};
+    }
+}
+
+struct Lattice {
+    std::vector<Station> nodes;
+    int width=0,height=0;
+
+    static std::vector<double> lines(double minimum,double maximum,float pitch,Rng& r) {
+        // Use the same coordinates on both sides of any plot boundary.
+        std::vector<double> result;
+        for (double y=0.;y>=minimum;y-=pitch*r.uniform(.88f,1.12f)) result.push_back(y);
+        std::reverse(result.begin(),result.end());
+        for (double y=pitch*r.uniform(.88f,1.12f);y<=maximum;y+=pitch*r.uniform(.88f,1.12f)) result.push_back(y);
+        return result;
+    }
+
+    Lattice(const Group& g,const Survey& survey,const Section style,int group) {
+        Rng r(rng::hash(g.seed,0xF479));
+        const auto u=glm::dvec2(std::cos(g.angle),std::sin(g.angle)),v=glm::dvec2(-u.y,u.x);
+        glm::dvec2 lo(0.),hi(0.);
+        eachSlot(g.slots,[&](int i) {
+            const auto d=survey.origin+kPitch*glm::dvec2(i%kSide+.5,i/kSide+.5)-g.centre;
+            const glm::dvec2 local{glm::dot(d,u),glm::dot(d,v)};
+            lo=glm::min(lo,local-408.);hi=glm::max(hi,local+408.);
+        });
+        auto x=lines(lo.x,hi.x,style.pitchX,r);
+        auto y=lines(lo.y,hi.y,style.pitchY,r);
+        if (g.largeQuarter()) {
+            x.resize(15);y.resize(15);
+            for (int i=0;i<15;++i) {
+                x[i]=(i-7)*64.+r.uniform(-3.f,3.f);
+                y[i]=(i-7)*64.+r.uniform(-3.f,3.f);
+            }
+        }
+        width=int(x.size());height=int(y.size());
+        const auto wave=r.uniform(0.f,6.28f);
+        const double shift=g.historic ? 12. : r.uniform(8.f,33.f);
+        const double period=g.historic ? 142. : r.uniform(240.f,426.f);
+        nodes.resize(width*height);
+        for (int j=0;j<height;++j) for (int i=0;i<width;++i) {
+            const double dx=shift*std::sin(y[j]/period+wave), dz=shift*std::cos(x[i]/period-wave);
+            auto& current=nodes[j*width+i];
+            current.p=g.centre+(x[i]+dx)*u+(y[j]+dz)*v;
+            current.owner=survey.owner(current.p,group);
+            if (!current.owner) continue;
+            if (!survey.clear(current.p)) { current.owner=0;continue; }
+            current.height=survey.plan.island().ground(current.p);
+        }
+        for (int j=0;j<height;++j) for (int i=0;i<width;++i) {
+            const int index=j*width+i;
+            auto& here=nodes[index];
+            if (i+1<width) here.across=survey.route(here,nodes[index+1],group,style.verge());
+            if (j+1<height) here.down=survey.route(here,nodes[index+width],group,style.verge());
+        }
+        prune();
+    }
+
+    // Peel dangling branches made by the clipping pass. All surviving
+    // streets run into a junction or a corner at both ends.
+    void prune() {
+        bool changed;
+        do {
+            changed=false;
+            for (int j=0;j<height;++j) for (int i=0;i<width;++i) {
+                const int k=j*width+i;
+                int* edge=nullptr;
+                int degree=0;
+                auto add=[&](int& road) { if (road) ++degree,edge=&road; };
+                add(nodes[k].across);
+                add(nodes[k].down);
+                if (i) add(nodes[k-1].across);
+                if (j) add(nodes[k-width].down);
+                if (degree==1) *edge=0,changed=true;
+            }
+        } while (changed);
+    }
+
+    std::vector<Road> streets(Section style,int town) const {
+        std::vector<Road> out;
+        for (bool along:{true,false}) {
+            const int rows=along ? height : width, columns=along ? width : height;
+            for (int row=0;row<rows;++row) {
+                const bool main=(row-rows/2)%4==0;
+                const auto kind=main ? RoadKind::Collector : RoadKind::Street;
+                int previous=0;
+                for (int col=0;col+1<columns;++col) {
+                    const int j=along ? row*width+col : col*width+row;
+                    const auto& a=nodes[j];
+                    const int owner=along ? a.across : a.down;
+                    if (owner && owner!=previous)
+                        out.push_back({kind,style.width,style.sidewalk,owner,false,{a.p},0,town});
+                    if (owner) out.back().pts.push_back(nodes[j+(along?1:width)].p);
+                    previous=owner;
+                }
+            }
+        }
+        return out;
+    }
+};
+
+// Split only at a change of address. Every street end on such a boundary
+// is an exact shared point, preserving the lane graph and pavement edges.
+inline auto design(const Plan& plan,LayoutTile& tile,const Metro& city,std::uint64_t salt,
+                   const StreetSetback& setback,const MetroPark* park) {
+    auto& hoods=tile.hoods;
+    std::vector<std::vector<Road>> roads(hoods.size());
+    if (!plan.island().planetary() || plan.island().jungle() || hoods.size()<3) return roads;
+    const auto original=hoods;
+    const Groups survey(tile.cell,hoods,tile.use,layoutAt(city.centre)==tile.cell,salt);
+    const Survey checks{plan,setback,park,survey.origin,hoods};
+    for (const auto& g:survey.groups) {
+        const auto style=section(tile.use,g);
+        const int group=hoods[survey.owners[std::countr_zero(g.slots)]].districtGroup;
+        const Lattice grid(g,checks,style,group);
+        auto streets=grid.streets(style,city.town);
+        for (auto& road:streets) roads[road.hood].push_back(std::move(road));
+    }
+    for (std::size_t i=1;i<hoods.size();++i) {
+        if (roads[i].empty()) hoods[i]=original[i];
+        else std::stable_partition(roads[i].begin(),roads[i].end(),[](const auto& r) {
+            return r.kind==RoadKind::Collector;
+        });
+    }
+    return roads;
+}
+
+} // namespace town::blocks

@@ -91,6 +91,15 @@ inline bool desertResidence(const town::Plan& plan,const town::PlotRef& ref) {
     const auto& plot=*ref.plot;
     const auto district=plan.metro().district(plot.centre);
     using D=town::District;
+    // White courtyard houses cluster in the old lanes. A few streets of
+    // traditional houses also survive within modern apartment districts.
+    if (plot.cornerShop) return false;
+    if (plan.island().planetary() && ref.index<-1 && !plot.rowFloors) {
+        if (ref.hood->oldTown) return rng::hash(plot.seed,0xC178)%7!=0;
+        if (district==D::InnerResidential && ref.hood->districtGroup &&
+            rng::hash(plan.seed(),int(ref.hood->centre.x),int(ref.hood->centre.y))%4==0)
+            return plot.size.x>=11. && plot.size.y>=14.;
+    }
     if (!ref.hood->village &&
         (district==D::Downtown || district==D::Midtown || district==D::InnerResidential ||
          district==D::Commercial || plot.zone==grid::Zone::Industrial ||

@@ -155,11 +155,12 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     glm::dvec2 centre = centreHint.value_or(population >= 300000
         ? land.mainCentre() + land.beachDir() * (land.mainlandRadius() * 0.28)
         : city.centre);
+    const double heightLimit=land.planetary() && !land.jungle() ? 780. : 240.;
     const auto coreSite = [&](glm::dvec2 p) {
         const auto dry = layoutCentre(layoutAt(p));
         if (land.massif().reserves(dry, kLayoutSize * 0.71) ||
             !bounds.contains(grid::cellAt(p.x, p.y)) || land.shore(dry) < 650.0 ||
-            land.shore(p) < 650.0 || slopeAt(land, p) > 0.10 || land.height(p) > 240.0 ||
+            land.shore(p) < 650.0 || slopeAt(land, p) > 0.10 || land.height(p) > heightLimit ||
             std::any_of(fields.begin(), fields.end(), [&](const Airfield& a) { return a.covers(p, 650.0); }))
             return false;
         int clear = 0;

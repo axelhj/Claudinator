@@ -10,6 +10,8 @@ namespace town::desert {
 inline void survey(const Plan& plan,terrain::Island& land) {
     pond_sites::Clearances mask(plan);
     pond_sites::Distribution spacing(plan);
+    const auto urbanLakes=land.ponds().all();
+    for (const auto& lake:urbanLakes) spacing.plant(lake.centre);
     std::vector<terrain::Pond> ponds;
     const auto extent=plan.bounds().half();
     const auto spring=[&](glm::dvec2 p,Rng& rng) {
@@ -56,6 +58,7 @@ inline void survey(const Plan& plan,terrain::Island& land) {
             if (central==(glm::length(p)<510000.)) spring(p,rng);
         }
     }
+    ponds.insert(ponds.end(),urbanLakes.begin(),urbanLakes.end());
     land.setPonds(std::move(ponds));
 }
 }

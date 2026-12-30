@@ -126,7 +126,8 @@ struct Builder {
                 if (!clearOfRoads(q, 0.3)) return false;
                 if (boulevard) {
                     if (boulevardOwner(hoods,q)<0 || island.shore(q)<kBeachBelt+kGreenbelt) return false;
-                } else if (const auto r=hoodAt(island,hoods,q); r.hood!=p.hood || r.green) return false;
+                } else if (const auto r=hoodAt(island,hoods,q);
+                           r.green || (r.hood!=p.hood && (r.hood<0 || !hoods[p.hood].sharesGrid(hoods[r.hood])))) return false;
                 if (island.reservesWater(q,14.)) return false;
                 if (!island.planetary() && p.hood == 0 && glm::length(q - grid::kTownCentre) < kPlazaClear) return false;
             }
