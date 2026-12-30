@@ -1,6 +1,7 @@
 #include "gen/railway.hpp"
+#include "gen/approach.hpp"
+#include "gen/abutment_detail.hpp"
 #include "gen/platform_detail.hpp"
-
 #include "mesh.hpp"
 
 #include <algorithm>
@@ -62,10 +63,11 @@ struct Ctx {
 void face(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, glm::vec3 out) {
     glm::vec3 n = glm::cross(b - a, c - a);
     if (glm::dot(n, out) < 0.0f) std::swap(b, d), n = -n;
-    const bool flat = std::abs(out.y) > 0.7f, ground = m.surface.material == Material::Ground;
+    const bool flat=std::abs(out.y)>.7f || (m.surface.material==Material::Rock && out.y>.3f);
+    const bool ground=m.surface.material==Material::Ground;
     const float steep = glm::length(n) > 1e-9f ? 1.0f - glm::normalize(n).y : 0.0f;
     const auto uv = [&](glm::vec3 p) {
-        return ground ? glm::vec2(steep, 0.0f) : flat ? glm::vec2(p.x, p.z) : glm::vec2(p.x + p.z, p.y);
+        return ground ? glm::vec2(steep,0.f) : flat ? glm::vec2(p.x,p.z) : glm::vec2(p.x+p.z,p.y);
     };
     m.quad(a, b, c, d, uv(a), uv(b), uv(c), uv(d));
 }
@@ -357,9 +359,13 @@ void portal(const Ctx& c, std::size_t i, float side) {
 }              
 
 void addRailway(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool collide) {
+    const auto first=out.size();
     localRailway(out,plan,cell,lod,collide);
     const town::Railway& rail = plan.railway();
-    if (rail.empty()) return;
+    if (rail.empty()) {
+        if (!collide) tintEmbankments(plan.island(),grid::cellOrigin(cell),out,first);
+        return;
+    }
     MeshBuilder m(out);
     const Ctx c{plan, rail, grid::cellOrigin(cell), m, lod, collide};
     const std::size_t n = rail.pts.size();
@@ -387,6 +393,7 @@ void addRailway(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
         segment(c, i);
         if (rail.bridge[i] == 1 && rail.bridge[(i + n - 1) % n] == 1 && i % 2 == 0) pier(c, i);
     }
+    if (!collide) tintEmbankments(plan.island(),c.origin,out,first);
 }
 
 }                  

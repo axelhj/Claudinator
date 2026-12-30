@@ -1,10 +1,13 @@
 #include "gen/viaduct.hpp"
+#include "gen/approach.hpp"
+#include "gen/abutment_detail.hpp"
 
 #include "gen/road_parts.hpp"
 #include "mesh.hpp"
 
 #include <algorithm>
-#include "cmath"
+#include <array>
+#include <cmath>
 #include <limits>
 
 namespace gen {
@@ -38,6 +41,7 @@ const Profile kParapetLow{{-0.3, -0.05}, {0.0, -0.05}, {0.0, 1.0}, {-0.3, 1.0}};
 struct Station {
     double s;
     glm::dvec2 c, n;
+    double room[2]{18.,18.};
     glm::dvec2 along() const { return glm::normalize(glm::dvec2(n.y, -n.x)); }
 };
 
@@ -142,23 +146,26 @@ struct Builder {
     }
 
                                                                                             
-    void deckPiece(const Station& a, const Station& b) {
-        const double hw = halfWidth, mid = (a.s + b.s) * 0.5;
-        const bool open = (v.river && !v.pylons.empty()) || (mid > v.a0 && mid < v.a1);
-        const double beam = lod == 2 || (v.river && v.pylons.empty()) ? kDeckDepth : kSlab;
-        m.surface = kWall;
-        for (const double side : {-1.0, 1.0}) {
-            const glm::dvec2 p = a.c + a.n * (side * hw), q = b.c + b.n * (side * hw);
-            const double pt = top(a, side * hw), qt = top(b, side * hw);
-            const glm::vec3 out = flat(glm::normalize(a.n + b.n) * side);
-            if (open) quad(local(p, pt - beam), local(q, qt - beam), local(q, qt), local(p, pt), out);
-            else quad(local(p, ground(p)), local(q, ground(q)), local(q, qt), local(p, pt), out);
+    double endDepth() const { return v.river && v.pylons.empty() ? kDeckDepth : kSlab; }
+    void deckPiece(const Station& a,const Station& b,glm::dvec2 opening) {
+        const double hw=halfWidth;
+        const double beam=lod==2 ? kDeckDepth : endDepth();
+        const auto depth=[&](const Station& q) {
+            if (std::abs(q.s-opening.x)>1.e-6 && std::abs(q.s-opening.y)>1.e-6) return beam;
+            return endDepth()+(plan.roads().roads[v.road].highwayRoute() ? 0. : roadparts::roadLodLift(lod));
+        };
+        const double da=depth(a),db=depth(b);
+        m.surface=kWall;
+        for (double side:{-1.,1.}) {
+            const auto p=a.c+a.n*(side*hw),q=b.c+b.n*(side*hw);
+            const double pt=top(a,side*hw),qt=top(b,side*hw);
+            const auto out=flat(glm::normalize(a.n+b.n)*side);
+            quad(local(p,pt-da),local(q,qt-db),local(q,qt),local(p,pt),out);
         }
-        if (!open) return;
-        m.surface = kSoffit;
-        const auto under = [&](const Station& q, double u, double d) { return local(q.c + q.n * u, top(q, u) - d); };
-        quad(under(a, -hw, beam), under(a, hw, beam), under(b, hw, beam), under(b, -hw, beam), {0, -1, 0});
-        if (lod == 2 || (v.river && v.pylons.empty())) return;
+        m.surface=kSoffit;
+        const auto under=[&](const Station& q,double u,double d) { return local(q.c+q.n*u,top(q,u)-d); };
+        quad(under(a,-hw,da),under(a,hw,da),under(b,hw,db),under(b,-hw,db),{0,-1,0});
+        if (lod==2 || (v.river && v.pylons.empty())) return;
         for (const double g : kGirders) {
             if (std::abs(g) + .3 > hw) continue;
             sweep({{-.3, -kDeckDepth}, {.3, -kDeckDepth}, {.3, -kSlab}, {-.3, -kSlab}}, g, a, b, true);
@@ -245,15 +252,22 @@ struct Builder {
     }
 };
 
+#include "gen/viaduct_fill.hpp"
+
 }              
 
 void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+    const auto first=out.size();
+    FillClearance space(plan,cell);
     for (const town::Viaduct& v : plan.roads().viaducts) {
         const town::Road& r = plan.roads().roads[v.road];
-        if (v.localSpan() && !plan.roads().near(v.road, grid::cellOrigin(cell) + grid::kCellSize * 0.5, grid::kCellSize)) continue;
-        const auto st = stations(r, v);
+        if (!plan.roads().near(v.road, grid::cellOrigin(cell) + grid::kCellSize * 0.5, grid::kCellSize)) continue;
+        auto st = stations(r, v);
         if (st.empty()) continue;
         const double len = st.back().s, hw = r.width * 0.5;
+        const auto opening=roadOpening(v,st);
+        bool limited=false;
+        RampSample last;
         Builder b{plan, v, cell, grid::cellOrigin(cell), lod, hw, MeshBuilder(out)};
         const auto median = [&](double s) {
             if ((v.localSpan() && (r.kind != town::RoadKind::Highway || !v.over(s))) ||
@@ -272,7 +286,11 @@ void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoo
                 if (!median(e.s + 0.5)) b.cap(kJersey, 0.0, e, dir);
             }
             if (!v.over(mid)) continue;
-            b.deckPiece(a, e);
+            if (mid>opening.x && mid<opening.y) b.deckPiece(a,e,opening);
+            else {
+                if (!limited) { slopeLimits(st,hw); limited=true; }
+                roadRamp(b,a,e,opening,space,last);
+            }
             b.m.surface = kBarrier;
             for (const double side : {-1.0, 1.0}) {
                 Profile p = lod == 2 ? kParapetLow : kParapet;
@@ -283,22 +301,13 @@ void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoo
                 if (!v.over(e.s + 0.5)) b.cap(p, side * hw, e, dir);
             }
         }
-        for (const Station& q : st) {                                                                
-            if (!b.owns(q.c) || (v.river && !v.pylons.empty())) continue;
-            for (const auto [s, toward] : {std::pair{v.a0, 1.0}, std::pair{v.a1, -1.0}}) {
-                if (std::abs(q.s - s) > 1e-6) continue;
-                const glm::dvec2 l = q.c - q.n * hw, rr = q.c + q.n * hw;
-                b.m.surface = kWall;
-                b.quad(b.local(l, b.ground(l)), b.local(rr, b.ground(rr)), b.local(rr, b.top(q, hw)), b.local(l, b.top(q, -hw)),
-                       Builder::flat(q.along() * toward));
-            }
-        }
         for (const double s : v.piers) b.pier(r, s);
         for (const double s : v.pylons) b.pylon(r, s);
         if (lod < 2)
             for (double s = kPoleEvery * 0.5; s < len - kMedianGap; s += kPoleEvery)
                 if (median(s)) b.pole(Builder::stationAt(r, s));
     }
+    tintEmbankments(plan.island(),grid::cellOrigin(cell),out,first);
 }
 
 }                  

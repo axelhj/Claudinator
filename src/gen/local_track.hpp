@@ -1,12 +1,14 @@
 #pragma once
 
+#include "gen/local_abutment.hpp"
+
 // Included inside railway.cpp so both services use the same local origin,
 // winding order, track materials and physical ticket machines.
-void localSegment(const Ctx& c,const town::LocalLine& line,std::size_t i) {
+void localSegment(const Ctx& c,FillClearance& space,PreviousBank& last,const town::LocalLine& line,std::size_t i) {
     const auto& r=c.rail;
     const auto j=r.next(i);
     const bool crossing=line.crossing[i];
-    constexpr double edge=2.3;
+    constexpr double edge=kLocalHalf;
     c.m.surface=crossing ? kDeck : kBallast;
     const auto deck=[&](std::size_t k) {
         const auto prev=(k+r.pts.size()-1)%r.pts.size();
@@ -14,22 +16,16 @@ void localSegment(const Ctx& c,const town::LocalLine& line,std::size_t i) {
     };
     const auto deckA=deck(i),deckB=deck(j);
     face(c.m,c.at(i,-edge,deckA),c.at(j,-edge,deckB),c.at(j,edge,deckB),c.at(i,edge,deckA),{0,1,0});
-    const auto foot=[&](std::size_t k,double side) {
-        const auto prev=(k+r.pts.size()-1)%r.pts.size();
-        if (r.bridge[prev] || r.bridge[k]) return c.at(k,side*edge,-1.23);
-        const double off=side*(edge+(deck(k)>0. ? 1.7 : 2.85));
-        return c.at(k,off,std::min(-.36,c.groundAt(k,off)-r.height[k]-.48));
-    };
-    for (double side:{-1.,1.}) {
-        c.m.surface=r.bridge[i] ? kDeck : crossing ? kDeck : kFormation;
-        const auto n=glm::vec2(c.normal(i)*side);
-        const auto a=c.at(i,side*edge,deckA),b=c.at(j,side*edge,deckB);
-        face(c.m,a,b,foot(j,side),foot(i,side),{n.x,.2f,n.y});
-    }
-    if (r.bridge[i]) {
+    if (!r.bridge[i]) {
+        localFormation(c,space,last,i,j,deckA,deckB,crossing);
+    } else {
         c.m.surface=kDeck;
-        strip(c,i,j,{-edge,-1.23},{edge,-1.23},{0.,-1.});
+        strip(c,i,j,{-edge,kLocalSoffit},{edge,kLocalSoffit},{0.,-1.});
         for (const double side:{-1.,1.}) {
+            c.m.surface=kDeck;
+            const auto n=glm::vec2(c.normal(i)*side);
+            face(c.m,c.at(i,side*edge,deckA),c.at(j,side*edge,deckB),
+                 c.at(j,side*edge,kLocalSoffit),c.at(i,side*edge,kLocalSoffit),{n.x,0.f,n.y});
             c.m.surface=kMast;
             strip(c,i,j,{side*2.15,.84},{side*2.15,.94},{side,0.});
             if (c.lod==0) for (int k=0;k<5;++k) {
@@ -104,7 +100,7 @@ void crossbucks(const Ctx& c,const town::LevelCrossing& road) {
     }
 }
 
-void localPlatform(const Ctx& c,const town::LocalStation& st,std::size_t i) {
+void localPlatform(const Ctx& c,FillClearance& space,const town::LocalStation& st,std::size_t i) {
     const auto& r=c.rail;
     const float sign=glm::dot(st.platform.right,r.normalAt(i))>0. ? 1.f : -1.f;
     const auto box=[&](Surface s,float x,float y,float z,float w,float h,float d) {
@@ -202,15 +198,30 @@ void localPlatform(const Ctx& c,const town::LocalStation& st,std::size_t i) {
         const auto d=x-c.origin+across*double(offset);
         return glm::vec3(d.x,h,d.y);
     };
+    // A solid slab keeps the soffit and both end faces visible from
+    // below an elevated stop. Preserve the walking surface at each end.
     c.m.surface=kDeck;
-    face(c.m,pos(edge,start,-1.5f),pos(edge,start,1.5f),pos(to,end,1.5f),pos(to,end,-1.5f),{0,1,0});
+    const auto width=glm::vec3(across.x,0.,across.y);
+    c.m.beam(pos(edge,start-.28,-1.5f),pos(to,end-.28,-1.5f),width*3.f,{0,.28f,0});
+    const auto run=glm::distance(edge,to);
+    if (!st.interchange && run>=17.) {
+        const auto axis=(to-edge)/run;
+        const auto depth=glm::vec3(axis.x,0.,axis.y)*.32f;
+        const int spans=int(std::ceil(run/10.));
+        for (int k=0;k<spans;++k) {
+            const double t=std::max(.4/run,double(k)/spans);
+            const auto at=glm::mix(edge,to,t);
+            const double foot=c.plan.island().ground(at)-.5;
+            const double y=glm::mix(start,end,t)-.15;
+            if (foot>=y-.9 || !space.allows(at-across,at+across,nullptr,&r)) continue;
+            c.m.surface=kPier;
+            c.m.beam(pos(at,foot,-.56f)-depth*.5f,pos(at,y,-.56f)-depth*.5f,width*1.12f,depth);
+        }
+    }
+    if (c.collide || c.lod>0) return;
     for (float s:{-1.f,1.f}) {
-        c.m.surface=kDeck;
         const auto a=pos(edge,start,s*1.5f),b=pos(to,end,s*1.5f);
-        const auto up=glm::vec3(0,.28f,0);
-        const auto out=glm::vec3(across.x*s,0,across.y*s);
-        face(c.m,a,b,b-up,a-up,out);
-        if (c.collide || c.lod>0) continue;
+        const auto out=width*s;
         c.m.surface=kMast;
         for (int j=0;j<=7;++j)
             c.m.box(glm::mix(a,b,j/7.f)+glm::vec3(0,.43f,0),{.038f,.5f,.038f});
@@ -221,18 +232,20 @@ void localPlatform(const Ctx& c,const town::LocalStation& st,std::size_t i) {
 void localRailway(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoord cell,int lod,bool collide) {
     const auto& net=plan.localRail();
     MeshBuilder m(out);
+    FillClearance space(plan,cell);
     for (const auto id:net.in(cell)) {
         const auto& line=net.lines[id];
         const auto& r=line.route;
         const Ctx c{plan,r,grid::cellOrigin(cell),m,lod,collide};
+        PreviousBank last;
         for (const auto i:r.segmentsIn(cell)) {
             const auto p=r.pts[i];
-            if (grid::cellAt(p.x,p.y)==cell) localSegment(c,line,i);
+            if (grid::cellAt(p.x,p.y)==cell) localSegment(c,space,last,line,i);
         }
         for (std::size_t k=0;k<r.stations.size();++k) {
             const auto i=std::size_t(std::lround(r.stations[k].s/r.step));
             const auto p=r.pts[i];
-            if (grid::cellAt(p.x,p.y)==cell) localPlatform(c,net.stations[line.firstStation+k],i);
+            if (grid::cellAt(p.x,p.y)==cell) localPlatform(c,space,net.stations[line.firstStation+k],i);
         }
         if (lod<2) for (const auto& road:line.signs)
             if (grid::cellAt(road.centre.x,road.centre.y)==cell) crossbucks(c,road);
