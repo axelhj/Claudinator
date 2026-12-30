@@ -3,7 +3,8 @@
 #include "gen/stop_clearance.hpp"
 #include "gen/workplace.hpp"
 #include "mesh_checks.hpp"
-#include <string>
+#include "gen/roof_plan.hpp"
+#include "surface_audit.hpp"
 #include "interior_draw.hpp"
 #include "map_fuel.hpp"
 #include "play.hpp"
@@ -13,6 +14,7 @@
 #include <doctest.h>
 #include <chrono>
 #include <set>
+#include <string>
 #include <thread>
 
 using gen::BuildingType;
@@ -278,4 +280,80 @@ TEST_CASE("industrial halls keep the same clear routes with active signs, rack l
                 <<" peak near / middle / far "<<counts[0]<<" / "<<counts[1]<<" / "<<counts[2]
                 <<", active fittings "<<extra);
     }
+}
+
+TEST_CASE("office roof fixtures have matching colliders and leave one uninterrupted deck underfoot") {
+    using namespace gen::rooftop;
+    std::array<int,6> kinds{};
+    std::array<std::size_t,3> maxRoof{};
+    int roofs=0;
+    for (int i=0;i<42;++i) {
+        CAPTURE(i);
+        gen::Placement p;
+        p.seed=rng::hash(42,i);
+        p.type=i%3 ? BuildingType::Loft : BuildingType::Office;
+        p.mediterranean=i%3==2;
+        if (i%5==1) p.rowFloors=6;
+        p.centre={128,128};
+        const auto half=i%7 ? glm::vec2{11,10} : glm::vec2{6,6};
+        p.lot={-half,half};
+        const auto model=p.model();
+        p.footprint=gen::footprintOf(model);
+        const auto& office=model.office;
+        const auto& f=office.facade;
+        if (!gen::accessibleRoof(office)) continue;
+        ++roofs;
+        const auto plan=gen::interiorPlan(p,{});
+        REQUIRE(plan);
+        REQUIRE(plan->stairs);
+        const auto stair=*plan->stairs;
+        const auto h=gen::facadeHeight(f);
+        const auto shell=gen::interiorShell(*plan,f.floors-1);
+        layout(office.box,stair,h,p.seed,office.waterTank,f.frenchBalconies,
+               [&](Fixture kind,gen::LocalBox b) {
+            CAPTURE(int(kind));
+            ++kinds[std::size_t(kind)];
+            const auto c=(b.max+b.min)*.5f+glm::vec3(128,0,128),r=(b.max-b.min)*.5f;
+            CHECK(std::any_of(shell.collision.boxes.begin(),shell.collision.boxes.end(),[&](const auto& box) {
+                return glm::distance(box.centre,c)<.001f && glm::distance(box.half,r)<.001f;
+            }));
+            CHECK(b.min.x>office.box.min.x);
+            CHECK(b.max.x<office.box.max.x);
+            CHECK(b.min.z>office.box.min.y);
+            CHECK(b.max.z<office.box.max.y);
+            // The player can still walk a metre out from the stairs.
+            if (b.min.z<stair.max.y+1.f && b.max.z>stair.min.y && b.min.y<h+2.1f)
+                CHECK(std::abs(c.x-128.f-stair.centre().x)>r.x+.619f);
+        });
+
+        for (int lod=0;lod<3;++lod) {
+            CAPTURE(lod);
+            std::vector<Vertex> mesh,deck;
+            MeshBuilder m(mesh);
+            gen::generateBuilding(m,model,lod);
+            float area=0;
+            std::size_t count=0;
+            const float top=lod==2 ? h+office.parapet : h;
+            mesh_checks::forEachTriangle(mesh,[&](const auto& a,const auto& b,const auto& c) {
+                if (a.pos.y>=h-.001f && b.pos.y>=h-.001f && c.pos.y>=h-.001f) count+=3;
+                if (a.normal.y<.999f || std::abs(a.pos.y-top)>.002f) return;
+                const auto centre=(a.pos+b.pos+c.pos)/3.f;
+                const glm::vec2 xz(centre.x,centre.z);
+                if (glm::any(glm::lessThan(xz,office.box.min)) || glm::any(glm::greaterThan(xz,office.box.max))) return;
+                area+=mesh_checks::triArea(a,b,c);
+                deck.insert(deck.end(),{a,b,c});
+            });
+            maxRoof[lod]=std::max(maxRoof[lod],count);
+            const auto size=office.box.size();
+            CHECK(area==doctest::Approx(size.x*size.y).epsilon(.0001));
+            const auto conflicts=surface_audit::inspect(deck);
+            CHECK(conflicts.empty());
+        }
+    }
+    for (auto n:kinds) CHECK(n>0);
+    CHECK(roofs>=32);
+    CHECK(maxRoof[0]>maxRoof[1]);
+    CHECK(maxRoof[1]>maxRoof[2]);
+    MESSAGE(roofs<<" office and loft roofs, peak vertices near / middle / far "
+            <<maxRoof[0]<<" / "<<maxRoof[1]<<" / "<<maxRoof[2]);
 }

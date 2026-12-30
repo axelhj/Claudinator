@@ -5,7 +5,7 @@
 #include "gen/lobby_tree.hpp"
 #include "gen/workplace.hpp"
 #include "gen/windows.hpp"
-#include "gen/office_roof.hpp"
+#include "gen/roof_plan.hpp"
 #include "rng.hpp"
 #include <algorithm>
 #include <array>
@@ -207,13 +207,9 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             if (p.use == InteriorUse::Tower) {
                 const auto plant = towerPlant(f.bounds, *p.stairs, h, p.crown);
                 block(plant.min, plant.max, guard, true, false);
-            } else if (!p.hall && !f.facade.frenchBalconies) {
-                auto unit = roofUnit(f.bounds, *p.stairs, h);
-                if (p.waterTank) {
-                    unit.min -= glm::vec3(.27f, 0, .68f);
-                    unit.max += glm::vec3(.27f, 4.8f, .68f);
-                }
-                block(unit.min, unit.max, guard, true, false);
+            } else if (!p.hall) {
+                rooftop::layout(f.bounds,*p.stairs,h,p.seed,p.waterTank,f.facade.frenchBalconies,
+                                [&](rooftop::Fixture,LocalBox b) { block(b.min,b.max,guard,true,false); });
             } else if (p.hall && p.hall->workshop) {
                 const glm::vec3 c(f.bounds.centre().x + f.bounds.size().x * .2f, h + .7f, f.bounds.centre().y);
                 const glm::vec3 half(1, .7f, .7f);

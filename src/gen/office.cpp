@@ -1,7 +1,7 @@
 #include "gen/building.hpp"
 #include "gen/commercial_detail.hpp"
 #include "gen/shopfront.hpp"
-#include "gen/office_roof.hpp"
+#include "gen/roof_plant.hpp"
 #include "gen/news.hpp"
 #include "gen/mediterranean.hpp"
 #include "gen/stone_house.hpp"
@@ -181,28 +181,27 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     }
     const bool access = accessibleRoof(p);
     const auto stairs = stairFootprint(p.box, false, p.seed, f.groundHeight);
-    flatRoof(m, p.box, H, p.parapet, parapetWall, lod);
+    rooftop::deck(m,p,stairs,H,parapetWall,lod);
     if (p.style == OfficeStyle::Loft) commercial::loftFront(m,p,lod);
 
-    if (access && lod < 2) {
-        drawEntry(m, stairs, H, false, lod);
-        const auto unit = roofUnit(p.box, stairs, H);
-        const auto c = (unit.min + unit.max) * .5f;
-        if (p.waterTank) {
-            m.surface = {Material::Aluminum, {.18f, .18f, .18f}};
-            for (float dx : {-1.f, 1.f}) for (float dz : {-1.f, 1.f})
-                m.cylinder({c.x + dx, H, c.z + dz}, .12f, 3.f, lod ? 4 : 6, false);
-            m.surface = {Material::Clapboard, {.42f, .3f, .2f}};
-            m.cylinder({c.x, H + 3.f, c.z}, 1.6f, 3.2f, lod ? 10 : 16, true);
-            m.surface = {Material::StandingSeam, {.3f, .3f, .3f}};
-            m.cone({c.x, H + 6.2f, c.z}, 1.75f, 1.2f, lod ? 10 : 16);
-        } else if (f.frenchBalconies) {
-            if (p.seed % 3 == 2 && p.box.size().x > 14.f) {
-                auto terrace = p;
-                terrace.box = {glm::vec2(c.x, c.z) - 2.6f, glm::vec2(c.x, c.z) + 2.6f};
-                mediterraneanRoof(m, terrace, H, lod);
+    if (access && lod<2) {
+        rooftop::stairHouse(m,p,stairs,H,lod);
+        rooftop::layout(p.box,stairs,H,p.seed,p.waterTank,f.frenchBalconies,
+                        [&](rooftop::Fixture kind,LocalBox b) {
+            const auto c=(b.max+b.min)*.5f;
+            switch (kind) {
+                case rooftop::Fixture::Tank: return rooftop::tank(m,{c.x,H,c.z},lod);
+                case rooftop::Fixture::AirHandler: return rooftop::airHandler(m,b,p.seed,lod);
+                case rooftop::Fixture::Collector: return rooftop::collectors(m,b,lod);
+                case rooftop::Fixture::FlowerBed: return rooftop::garden(m,b,p.seed,lod);
+                case rooftop::Fixture::Shade: {
+                    auto terrace=p;
+                    terrace.box={{b.min.x,b.min.z},{b.max.x,b.max.z}};
+                    return mediterraneanRoof(m,terrace,H,lod);
+                }
+                case rooftop::Fixture::ShadePost: return; // Built together with the cloth.
             }
-        } else hvacUnit(m, {c.x, c.z}, {1.25f, .85f}, H, lod);
+        });
     } else if (!access) mediterraneanRoof(m, p, H, lod);
     if (lod >= 2) return;
     const auto front = footprintWalls(p.box.min,p.box.max,0)[p.front];

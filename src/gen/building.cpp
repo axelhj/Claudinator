@@ -1,5 +1,6 @@
 #include "gen/building.hpp"
 #include "gen/house_finish.hpp"
+#include "gen/roof_rim.hpp"
 #include "gen/exterior_detail.hpp"
 #include "gen/mediterranean.hpp"
 
@@ -11,18 +12,6 @@ namespace {
 
 constexpr std::array<const char*, kBuildingTypes> kNames{"office", "highrise", "victorian",
                                                          "barn", "warehouse", "shed", "civic", "loft", "villa", "flex"};
-
-                                                                                         
-void ring(MeshBuilder& m, const Footprint& f, float y0, float y1, float t, float out) {
-    const glm::vec2 lo = f.min - out, hi = f.max + out;
-    const float cy = (y0 + y1) * 0.5f, hy = (y1 - y0) * 0.5f, w = t + out;
-    const float cx = (lo.x + hi.x) * 0.5f, hx = (hi.x - lo.x) * 0.5f;
-    const float cz = (lo.y + hi.y) * 0.5f, hz = (hi.y - lo.y) * 0.5f - w;
-    m.box({cx, cy, lo.y + w * 0.5f}, {hx, hy, w * 0.5f}, kNoBottom);
-    m.box({cx, cy, hi.y - w * 0.5f}, {hx, hy, w * 0.5f}, kNoBottom);
-    m.box({lo.x + w * 0.5f, cy, cz}, {w * 0.5f, hy, hz}, kNoBottom);
-    m.box({hi.x - w * 0.5f, cy, cz}, {w * 0.5f, hy, hz}, kNoBottom);
-}
 
 }              
 
@@ -87,13 +76,8 @@ void wallWithOpenings(MeshBuilder& m, const Wall& w, float height,
 void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const Surface& wall,
               int lod, const Footprint* opening) {
     const Surface roof{Material::Concrete, {0.6f, 0.6f, 0.58f}};
-    if (lod >= 2) {                     
-        m.surface = wall;
-        for (const Wall& w : footprintWalls(f.min, f.max, y)) m.face(w.frame, {{0, 0}, {w.width, parapet}});
-        // The coarse terrace still surrounds the next tower tier. A
-        // solid cap here would extend into the exposed room above it.
-        y += parapet;
-    }
+    const float base=y;
+    if (lod>=2) y+=parapet;
     m.surface = roof;
     const auto deck = [&](float x0, float z0, float x1, float z1) {
         m.quad({(x0+x1)*.5f,y,(z0+z1)*.5f}, {0,0,(z1-z0)*.5f}, {(x1-x0)*.5f,0,0});
@@ -106,11 +90,7 @@ void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const 
         deck(opening->min.x,f.min.y,opening->max.x,opening->min.y);
         deck(opening->min.x,opening->max.y,opening->max.x,f.max.y);
     } else deck(f.min.x,f.min.y,f.max.x,f.max.y);
-    if (lod>=2) return;
-    m.surface = wall;
-    ring(m, f, y, y + parapet, 0.3f, 0.0f);
-    m.surface = {Material::Concrete, {0.85f, 0.85f, 0.82f}};           
-    ring(m, f, y + parapet, y + parapet + 0.08f, 0.3f, 0.05f);
+    roofRim(m,f,base,parapet,wall,lod);
 }
 
 void hvacUnit(MeshBuilder& m, glm::vec2 c, glm::vec2 half, float y, int lod) {

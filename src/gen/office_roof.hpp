@@ -74,10 +74,11 @@ inline std::vector<RoofPart> roofEntry(Footprint stairs, float h, bool returning
     return parts;
 }
 
-inline void drawEntry(MeshBuilder& m, Footprint stair, float h, bool returning, int lod) {
+inline void drawEntry(MeshBuilder& m, Footprint stair, float h, bool returning, int lod,
+                      const Surface* render=nullptr) {
     for (const auto& part : roofEntry(stair, h, returning)) {
         const auto& b = part.bounds;
-        m.surface = part.finish;
+        m.surface=render && part.finish.material==Material::TrimPaint ? *render : part.finish;
         m.box((b.min + b.max) * .5f, (b.max - b.min) * .5f, b.min.y == h ? kNoBottom : kAllFaces);
     }
     if (lod) return;
