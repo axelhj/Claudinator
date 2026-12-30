@@ -17,7 +17,6 @@ inline constexpr Surface teal{Material::TrimPaint,{.044f,.19f,.17f}};
 inline constexpr Surface oak{Material::FloorBoards,{.54f,.31f,.16f}};
 inline constexpr Surface plaster{Material::Concrete,{.86f,.82f,.64f}};
 inline constexpr Surface lamp{Material::Lamp,{1.14f,.83f,.49f}};
-inline constexpr Surface amber{Material::Lamp,{1.32f,.42f,.058f}};
 
 // Every navigable part has identical extents on the renderer and in
 // Jolt. Retain the steps as solid treads for the character step solver.
@@ -47,40 +46,6 @@ void envelope(const Site& s,Emit box) {
     box(oak,{-3.56f,.975f,2.91f},{3.52f,1.05f,3.86f});
     box(teal,{left+.17f,.0f,.24f},{left+.74f,1.01f,2.85f});
     box(steel,{right-.68f,.0f,.72f},{right-.17f,2.19f,2.72f});
-}
-
-// Place planar letters on either face, reading left to right from the
-// viewer. The gold return arrow points into the descending passage.
-inline void lettering(MeshBuilder& m,Point at,Point axis,float scale,bool arrow=false) {
-    const Point up(0,1,0);
-    const auto line=[&](float x,float y,float a,float b) {
-        const auto d=axis*(a-x)+up*(b-y);
-        const auto half=glm::normalize(d)*.102f;
-        const auto side=(axis*-half.y+up*glm::dot(axis,half));
-        m.quad(at+scale*(axis*(a+x)+up*(b+y))*.5f,scale*(.5f*d+half),scale*side);
-    };
-    m.surface=lamp;
-    line(-3.f,.68f,-2.f,.68f);
-    line(-3.f,.68f,-3.f,-.68f);
-    line(-3.f,-.68f,-2.f,-.68f);
-    line(-2.f,-.68f,-2.f,-.01f);
-    line(-2.f,-.01f,-2.36f,-.01f);
-    line(-1.36f,.68f,-1.36f,-.68f);
-    line(-1.36f,-.68f,-.38f,-.68f);
-    line(-.38f,-.68f,-.38f,.68f);
-    line(.29f,.68f,.29f,-.68f);
-    line(.29f,.68f,1.3f,-.68f);
-    line(1.3f,-.68f,1.3f,.68f);
-    line(1.97f,.68f,3.f,.68f);
-    line(1.97f,.68f,1.97f,0.f);
-    line(1.97f,0.f,3.f,0.f);
-    line(3.f,0.f,3.f,-.68f);
-    line(3.f,-.68f,1.97f,-.68f);
-    if (!arrow) return;
-    m.surface=amber;
-    line(4.14f,.68f,4.14f,-.61f);
-    line(4.14f,-.61f,3.72f,-.19f);
-    line(4.14f,-.61f,4.56f,-.19f);
 }
 
 // Large enough for a player to brace against, with open ironwork above
@@ -114,16 +79,6 @@ inline void access(MeshBuilder& m,const Site& s,int lod) {
             if (post) part(brass,p+Point(0,.437f,0),{.043f,.022f,.043f});
         }
     });
-    const auto street=Point(2.55f,s.facadeBase+3.46f,s.facade+.79f);
-    part(steel,street+Point(0,.37f,0),{.043f,.046f,.80f});
-    part(teal,street,{.074f,.292f,.78f});
-    part(brass,street-Point(0,.299f,0),{.083f,.019f,.81f});
-    for (float dir:{-1.f,1.f})
-        lettering(m,street+Point(dir*.080f,0,dir*.14f),{0,0,-dir},.17f,true);
-    const auto alley=Point(-2.2f,s.facadeBase+2.52f,-.19f);
-    part(teal,alley,{1.14f,.355f,.19f});
-    part(brass,alley+Point(0,.36f,0),{1.164f,.025f,.206f});
-    lettering(m,alley+Point(.19f,0,-.197f),{-1,0,0},.251f,true);
     if (lod) return;
 
     const float run=(end-start)/s.steps, rise=s.lip/s.steps;
@@ -143,8 +98,6 @@ inline void access(MeshBuilder& m,const Site& s,int lod) {
     for (float x:{doorLeft,doorRight}) part(teal,{x,1.12f,-.067f},{.073f,1.12f,.113f});
     part(teal,{2.41f,2.24f,-.068f},{.772f,.074f,.113f});
     part(lamp,{2.41f,2.152f,-.068f},{.596f,.012f,.056f});
-    part(teal,{2.41f,2.59f,-.152f},{.782f,.246f,.046f});
-    lettering(m,{2.41f,2.59f,-.206f},{-1,0,0},.187f);
 }
 
 inline void furnishings(MeshBuilder& m,const Site& s,int lod) {
@@ -159,8 +112,6 @@ inline void furnishings(MeshBuilder& m,const Site& s,int lod) {
     part(walnut,{0,1.58f,4.677f},{3.59f,.9f,.033f});
     part(steel,{0,2.4f,4.37f},{3.58f,.113f,.312f});
     part(lamp,{0,2.28f,4.19f},{3.38f,.017f,.048f});
-    part(teal,{-.44f,2.09f,.056f},{1.37f,.331f,.056f});
-    lettering(m,{-.44f,2.09f,.117f},{1,0,0},.287f);
     for (float x:{-2.37f,0.f,2.37f}) {
         part(steel,{x,2.46f,1.72f},{.79f,.07f,.145f});
         part(lamp,{x,2.374f,1.72f},{.724f,.023f,.112f});

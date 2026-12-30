@@ -43,6 +43,22 @@ TEST_CASE("armoury: both maps mark the outside step of a rotated court at distan
     CHECK(std::abs(curb.z+.5f*store::width)<.001f);
 }
 
+TEST_CASE("armoury: the entrance stays behind the house and below the iron railing") {
+    auto site=store::locate(sampleShop());
+    site.steps=18;
+    for (int lod:{0,1}) {
+        CAPTURE(lod);
+        std::vector<Vertex> mesh;
+        store::draw(mesh,site,lod);
+        REQUIRE_FALSE(mesh.empty());
+        const auto exposed=[&](const Vertex& v) {
+            const auto q=site.local(v.pos,glm::dvec2(0));
+            return q.z>store::depth+.001f || q.y>site.rim+1.01f;
+        };
+        CHECK(std::none_of(mesh.begin(),mesh.end(),exposed));
+    }
+}
+
 TEST_CASE("armoury: reserve only a wide court and keep the stair cut in its cell") {
     auto p=sampleShop();
     REQUIRE(store::fits(p));

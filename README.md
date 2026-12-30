@@ -61,7 +61,7 @@ Look for **Odd** behind the fuel pumps or **Sandwiches** on the runway
 side of the airport tower. Walk inside and press **F** at
 the counter. Each $5 sandwich restores up to half your health. Cash is unlimited.
 
-In dense neighbourhoods, follow the **GUNS** sign around the block into the alley. Walk down the steps and press **F** at the counter. Use the arrows to preview weapons, **F** or **Enter** to buy or refill, **1–9** to buy directly, or **Esc** to close.
+Look for green circles on either map to find basement shops in dense neighbourhoods. Find the iron railing in the back alley, walk down the steps and press **F** at the counter. Use the arrows to preview weapons, **F** or **Enter** to buy or refill, **1–9** to buy directly, or **Esc** to close.
 
 Showrooms have an open entrance between two breakable glass displays.
 You can ride through a display or shoot it out. Inside an office lobby,
