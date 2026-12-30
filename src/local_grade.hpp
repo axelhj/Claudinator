@@ -103,8 +103,9 @@ inline void grade(const Plan& plan,LocalRail& net,terrain::Island& land) {
             const auto over=[&](const Railway& other,double reach) {
                 if (const auto s=other.arcNear(p,reach); s>=0.) raise(i,2,other.heightAt(s)+10.5,2);
             };
-            over(plan.railway(),14.);
-            for (const auto l:net.in(grid::cellAt(p.x,p.y))) if (l<id) over(net.lines[l].route,11.);
+            const double clearance=line.regional()?r.step*.5+std::abs(line.mainOffset[i]):0.;
+            over(plan.railway(),14.+clearance);
+            for (const auto l:net.in(grid::cellAt(p.x,p.y))) if (l<id) over(net.lines[l].route,11.+clearance);
         }
         // Clearance on a viaduct is a lower bound. On a minor level
         // road try a flush crossing only when both approaches permit it.
@@ -132,11 +133,15 @@ inline void grade(const Plan& plan,LocalRail& net,terrain::Island& land) {
             const auto& road=x.road;
             bool level=x.candidate && std::abs(road.height-r.ground[i])<.52 &&
                        std::abs(road.height-r.ground[r.next(i)])<.52;
-            for (const auto& st:r.stations) if (glm::distance(r.at(st.s),road.centre)<155.) level=false;
+            const double stationClear=line.regional()?390.:155.;
+            for (const auto& st:r.stations) if (glm::distance(r.at(st.s),road.centre)<stationClear) level=false;
             for (const auto& other:crossings[id])
                 if (&other!=&x && glm::distance(other.road.centre,road.centre)<75.) level=false;
             if (level) possible.push_back(x);
-            else raise(i,int(std::ceil((road.halfWidth+6.)/(r.step*std::max(.07,x.sine))))+1,road.height+9.,2);
+            else {
+                const double margin=line.regional()?6.+std::abs(line.mainOffset[i]):6.;
+                raise(i,int(std::ceil((road.halfWidth+margin)/(r.step*std::max(.07,x.sine))))+1,road.height+9.,2);
+            }
         }
         const auto solve=[&] {
             for (std::size_t i=0;i<n;++i) g[i]=std::max(g[i],base[i]);
@@ -205,7 +210,7 @@ inline void grade(const Plan& plan,LocalRail& net,terrain::Island& land) {
             cut.pts.push_back(r.pts[j]);
             const bool level=line.crossing[j] || line.crossing[ix(j,-1)];
             cut.floor.push_back(float(g[j]+(level ? .09 : -.58)));
-            cut.widths.push_back(6.7f);
+            cut.widths.push_back(6.7f+(line.regional()?std::abs(line.mainOffset[j]):0.f));
             cut.approaches.push_back(level ? 8.f : 0.f);
         }
     }

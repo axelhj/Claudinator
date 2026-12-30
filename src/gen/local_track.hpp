@@ -1,6 +1,8 @@
 #pragma once
 
 #include "gen/local_abutment.hpp"
+#include "gen/local_switch.hpp"
+#include "gen/local_walk.hpp"
 
 // Included inside railway.cpp so both services use the same local origin,
 // winding order, track materials and physical ticket machines.
@@ -8,38 +10,16 @@ void localSegment(const Ctx& c,FillClearance& space,PreviousBank& last,const tow
     const auto& r=c.rail;
     const auto j=r.next(i);
     const bool crossing=line.crossing[i];
-    constexpr double edge=kLocalHalf;
     c.m.surface=crossing ? kDeck : kBallast;
     const auto deck=[&](std::size_t k) {
         const auto prev=(k+r.pts.size()-1)%r.pts.size();
         return line.crossing[prev] || line.crossing[k] ? .122 : -.126;
     };
     const auto deckA=deck(i),deckB=deck(j);
-    face(c.m,c.at(i,-edge,deckA),c.at(j,-edge,deckB),c.at(j,edge,deckB),c.at(i,edge,deckA),{0,1,0});
-    if (!r.bridge[i]) {
-        localFormation(c,space,last,i,j,deckA,deckB,crossing);
-    } else {
-        c.m.surface=kDeck;
-        strip(c,i,j,{-edge,kLocalSoffit},{edge,kLocalSoffit},{0.,-1.});
-        for (const double side:{-1.,1.}) {
-            c.m.surface=kDeck;
-            const auto n=glm::vec2(c.normal(i)*side);
-            face(c.m,c.at(i,side*edge,deckA),c.at(j,side*edge,deckB),
-                 c.at(j,side*edge,kLocalSoffit),c.at(i,side*edge,kLocalSoffit),{n.x,0.f,n.y});
-            c.m.surface=kMast;
-            strip(c,i,j,{side*2.15,.84},{side*2.15,.94},{side,0.});
-            if (c.lod==0) for (int k=0;k<5;++k) {
-                const float f=k*.2f;
-                boxAt(c,i,{float(side*2.15),.41f+(r.height[j]-r.height[i])*f,float(f*r.step)},
-                      {.04f,.56f,.04f});
-            }
-        }
-        if (r.bridge[i]==1 && i%2==0 && r.bridge[(i+r.pts.size()-1)%r.pts.size()]==1) {
-            const float bottom=float(c.groundAt(i,0.)-r.height[i])-1.9f;
-            c.m.surface=kPier;
-            if (bottom<-1.4f) boxAt(c,i,{0,(bottom-1.14f)*.5f,0},{1.6f,(-1.14f-bottom)*.5f,.85f});
-        }
-    }
+    face(c.m,c.at(i,localEdge(line,i,-1.),deckA),c.at(j,localEdge(line,j,-1.),deckB),
+         c.at(j,localEdge(line,j,1.),deckB),c.at(i,localEdge(line,i,1.),deckA),{0,1,0});
+    if (r.bridge[i]) localSpan(c,line,i,j,deckA,deckB);
+    else localFormation(c,space,last,line,i,j,deckA,deckB,crossing);
     if (c.collide || c.lod>=2) return;
     c.m.surface=kRail;
     for (double side:{-1.,1.}) {
@@ -53,14 +33,22 @@ void localSegment(const Ctx& c,FillClearance& space,PreviousBank& last,const tow
             c.m.surface=kRail;
         }
     }
+    const float a=line.regional()?line.mainOffset[i]:0.f;
+    const float b=line.regional()?line.mainOffset[j]:0.f;
+    if (line.regional()) throughRails(c,i,j,a,b);
     if (crossing || c.lod!=0) return;
     c.m.surface={Material::TrimPaint,{.32f,.25f,.19f}};
     const auto count=std::max(1,int(r.step/.65));
     for (int k=0;k<count;++k) {
         const float u=(k+.5f)/count;
         if (glm::mix(deckA,deckB,double(u))>-.01) continue;
-        boxAt(c,i,{0,-.091f+(r.height[j]-r.height[i])*u,float(r.step*u)},
-              {1.24f,.091f,.107f},kAllFaces&~kBottom);
+        const auto sleeper=[&](float x,float half) {
+            boxAt(c,i,{x,-.091f+(r.height[j]-r.height[i])*u,float(r.step*u)},
+                  {half,.091f,.107f},kAllFaces&~kBottom);
+        };
+        const float side=glm::mix(a,b,u);
+        if (std::abs(side)<2.64f) sleeper(side*.5f,1.24f+std::abs(side)*.5f);
+        else { sleeper(0,1.24f); sleeper(side,1.24f); }
     }
 }
 
@@ -163,6 +151,7 @@ void localPlatform(const Ctx& c,FillClearance& space,const town::LocalStation& s
         station::clock(c.m,c.at(i,3.61*sign,top+2.536),{float(d.x),0,float(d.y)});
     }
     if (c.lod<2) ticketMachine(c,st.platform);
+    if (st.walk.road>=0) return;
     // A real, walkable link at the quiet end of the canopy. Interchanges
     // use the facing high-speed platform, clear of the station building.
     const auto along=r.dir(st.s);
@@ -238,6 +227,8 @@ void localRailway(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoor
         const auto& r=line.route;
         const Ctx c{plan,r,grid::cellOrigin(cell),m,lod,collide};
         PreviousBank last;
+        if (auto walk=line.walks.find(grid::key(cell));walk!=line.walks.end())
+            regionalWalk(c,space,net.stations[walk->second],cell);
         for (const auto i:r.segmentsIn(cell)) {
             const auto p=r.pts[i];
             if (grid::cellAt(p.x,p.y)==cell) localSegment(c,space,last,line,i);

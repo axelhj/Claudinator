@@ -1,6 +1,7 @@
 #pragma once
 
 #include "local_grade.hpp"
+#include "regional_service.hpp"
 
 #include <numbers>
 
@@ -153,13 +154,14 @@ inline bool add(const Plan& plan,LocalRail& net,const Seed& seed) {
 }
 
 inline void survey(const Plan& plan,LocalRail& net,terrain::Island& land) {
+    const auto previous=net.lines.size();
     const auto& towns=plan.towns();
     const auto& trunk=plan.railway();
     std::vector<int> villages;
     for (int i=0;i<int(towns.size());++i) if (towns[i].village) villages.push_back(i);
     std::vector<bool> used(towns.size());
     // Start several circuits directly beside a high-speed station.
-    for (int k=0;k<int(trunk.stations.size()) && net.lines.size()<7;++k) {
+    for (int k=0;k<int(trunk.stations.size()) && net.lines.size()<previous+7;++k) {
         const auto st=trunk.stations[k];
         const P centre=trunk.at(st.s), tangent=trunk.dir(st.s);
         std::vector<std::pair<double,int>> dest;
@@ -198,7 +200,7 @@ inline void survey(const Plan& plan,LocalRail& net,terrain::Island& land) {
     order.insert(order.end(),bands[3].begin(),bands[3].end());
     int tries=0;
     for (int a:order) {
-        if (net.lines.size()>=26 || ++tries>135) break;
+        if (net.lines.size()>=previous+26 || ++tries>135) break;
         if (used[a]) continue;
         const auto start=towns[a].centre;
         std::vector<std::pair<double,int>> dest;

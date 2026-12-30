@@ -4,12 +4,17 @@
 // sample's own normal, including at a change of cell or detail level.
 constexpr double kLocalHalf=2.3,kLocalSoffit=-1.23;
 
+double localEdge(const town::LocalLine& line,std::size_t i,double side) {
+    const double offset=line.regional()?line.mainOffset[i]:0.;
+    return side*(kLocalHalf+std::max(0.,offset*side));
+}
+
 struct LocalBank {
     glm::vec3 edge[2],shoulder[2],crest[2],drain[2],toe[2],base[2];
     bool wall[2];
 };
 
-LocalBank localBank(const Ctx& c,FillClearance& space,std::size_t i,double deck) {
+LocalBank localBank(const Ctx& c,FillClearance& space,const town::LocalLine& line,std::size_t i,double deck) {
     LocalBank b;
     const auto& r=c.rail;
     const double h=r.height[i];
@@ -19,7 +24,8 @@ LocalBank localBank(const Ctx& c,FillClearance& space,std::size_t i,double deck)
     for (int k=0;k<2;++k) {
         const double side=k ? 1. : -1.;
         const auto n=c.normal(i)*side;
-        const auto edge=r.pts[i]+n*kLocalHalf;
+        const double half=localEdge(line,i,side)*side;
+        const auto edge=r.pts[i]+n*half;
         double run=crossing ? 1.7 : 2.85;
         b.wall[k]=false;
         // Don't widen level crossings or the formation down in a cutting.
@@ -36,7 +42,7 @@ LocalBank localBank(const Ctx& c,FillClearance& space,std::size_t i,double deck)
                 for (const auto j:{prev,r.next(i)}) {
                     const auto chord=r.pts[j]-r.pts[i];
                     const double inward=glm::dot(chord,n-c.normal(j)*side);
-                    if (inward>0.) run=std::min(run,.87*glm::dot(chord,chord)/inward-kLocalHalf);
+                    if (inward>0.) run=std::min(run,.87*glm::dot(chord,chord)/inward-half);
                 }
                 const auto foot=edge+n*run;
                 if (b.wall[k] || run<drop || h-c.plan.island().ground(foot)>run+1. ||
@@ -46,10 +52,10 @@ LocalBank localBank(const Ctx& c,FillClearance& space,std::size_t i,double deck)
                 }
             }
         }
-        const double off=side*(kLocalHalf+run);
+        const double off=side*(half+run);
         const double toe=std::min(deck-.41,c.groundAt(i,off)-h-.55);
-        b.edge[k]=c.at(i,side*kLocalHalf,deck);
-        b.shoulder[k]=c.at(i,side*(kLocalHalf+.64),deck-.19);
+        b.edge[k]=c.at(i,side*half,deck);
+        b.shoulder[k]=c.at(i,side*(half+.64),deck-.19);
         b.toe[k]=c.at(i,off,toe);
         b.crest[k]=b.shoulder[k];
         b.drain[k]=b.toe[k];
@@ -75,7 +81,8 @@ void localEnd(const Ctx& c,std::size_t i,const LocalBank& bank,float sign) {
     // top, ballast, slope, buried skirt and soffit edges with its neighbours.
     glm::vec3 joint[2];
     for (int k=0;k<2;++k) {
-        joint[k]=c.at(i,k ? kLocalHalf : -kLocalHalf,kLocalSoffit);
+        joint[k]=bank.edge[k];
+        joint[k].y=c.rail.height[i]+float(kLocalSoffit);
         const auto wing=[&](glm::vec3 a,glm::vec3 b) {
             if (glm::dot(glm::cross(a-joint[k],b-joint[k]),out)<0.f) std::swap(a,b);
             const auto uv=[](glm::vec3 p) { return glm::vec2(p.x+p.z,p.y); };
@@ -98,11 +105,11 @@ struct PreviousBank {
     LocalBank value{};
 };
 
-void localFormation(const Ctx& c,FillClearance& space,PreviousBank& last,std::size_t i,std::size_t j,
-                    double deckA,double deckB,bool crossing) {
+void localFormation(const Ctx& c,FillClearance& space,PreviousBank& last,const town::LocalLine& line,
+                    std::size_t i,std::size_t j,double deckA,double deckB,bool crossing) {
     const auto& r=c.rail;
-    const auto a=last.index==i ? last.value : localBank(c,space,i,deckA);
-    const auto b=localBank(c,space,j,deckB);
+    const auto a=last.index==i ? last.value : localBank(c,space,line,i,deckA);
+    const auto b=localBank(c,space,line,j,deckB);
     last={j,b};
     for (int k=0;k<2;++k) {
         const auto n=glm::vec2(c.normal(i))*(k ? 1.f : -1.f);

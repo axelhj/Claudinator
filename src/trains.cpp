@@ -13,6 +13,11 @@ Trains::Trains(const town::Railway& rail,const town::LocalRail* local) : rail_(r
         // Three minute service on a single-direction circuit. The train
         // runs through the village and stops centred on the short platform.
         tt.count=std::max(1,int(std::round(tt.period/180.)));
+        if (line.regional()) {
+            tt.regional=&line;
+            passingPaths(tt);
+            if (!tt.bypass.empty()) tt.count*=2;
+        }
         extra+=tt.count;
     }
     if (rail_.empty() || rail_.stations.empty()) {
@@ -102,6 +107,43 @@ double Trains::arcOf(const Timetable& tt, int dir, double tau, double& speed, in
     return rail.wrap(double(tt.point[0]) * rail.step + dir * along);
 }
 
+// Every fifth halt is served by both local and limited-stop trains.
+// Over each skipped stop's braking and departure approaches, match the
+// all-stops timetable at both ends. The velocity is a positive cubic
+// whose integral is exactly the track distance, so a through unit
+// cannot catch the stopping service ahead on the common line.
+void Trains::passingPaths(Timetable& tt) {
+    const auto& rail=*tt.rail;
+    const auto half=std::size_t(std::ceil(1900./rail.step));
+    for (std::size_t k=half;k+half<tt.point.size();++k) {
+        if (tt.station[k]<0 || tt.station[k]%5==0) continue;
+        const auto a=k-half,b=k+half;
+        const double begin=tt.arrive[a],end=tt.arrive[b],v0=tt.v[a],v1=tt.v[b];
+        const double minimum=4.*half*rail.step/(end-begin)-.5*(v0+v1);
+        if (minimum<1. || minimum>std::min(v0,v1)) continue;
+        tt.bypass.push_back({begin,end,tt.point[a]*rail.step,v0,v1,minimum});
+    }
+}
+
+double Trains::localArc(const Timetable& tt,Train& t,double phase,bool limited) const {
+    t.through=false;
+    if (limited) {
+        const auto it=std::lower_bound(tt.bypass.begin(),tt.bypass.end(),phase,
+            [](const Passage& pass,double time) { return pass.end<time; });
+        if (it!=tt.bypass.end() && phase>=it->begin) {
+            const double duration=it->end-it->begin;
+            const double u=(phase-it->begin)/duration,v=1.-u;
+            const double a=it->entry-it->minimum,b=it->exit-it->minimum;
+            t.through=true;
+            t.stopped=-1;
+            t.speed=it->minimum+a*v*v*v+b*u*u*u;
+            const double along=duration*(it->minimum*u+.25*(a*(1.-v*v*v*v)+b*u*u*u*u));
+            return tt.rail->wrap(it->s+along);
+        }
+    }
+    return arcOf(tt,1,phase,t.speed,t.stopped);
+}
+
 void Trains::update(double time) {
     std::size_t i = 0;
     for (const int dir : {1, -1}) {
@@ -120,7 +162,7 @@ void Trains::update(double time) {
             Train& t=trains_[i++];
             t.line=int(line);
             const double tau=std::fmod(time+double(j)*tt.period/tt.count,tt.period);
-            const double mid=arcOf(tt,1,tau<0. ? tau+tt.period : tau,t.speed,t.stopped);
+            const double mid=localArc(tt,t,tau<0. ? tau+tt.period : tau,tt.regional && (j&1));
             t.head=tt.rail->wrap(mid+t.length()*.5);
         }
     }
@@ -128,7 +170,8 @@ void Trains::update(double time) {
 
                                                                                             
 glm::dvec3 Trains::trackAt(double s,const Train& t) const {
-    const glm::dvec2 p = route(t).track(s,t.line<0 ? t.dir : 0);
+    auto p=route(t).track(s,t.line<0 ? t.dir : 0);
+    if (t.through) p+=route(t).normal(s)*local_[t.line].regional->offset(s);
     return {p.x, route(t).heightAt(s) + kRailTop, p.y};
 }
 

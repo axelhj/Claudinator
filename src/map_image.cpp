@@ -185,10 +185,29 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         if (!visible(line.lo-20.,line.hi+20.)) continue;
         const auto& route=line.route;
         const std::size_t stride=std::size_t(std::clamp(texel/route.step,1.,15.));
-        for (std::size_t i=0;i<route.pts.size();i+=stride) {
-            const auto next=(i+stride>=route.pts.size() ? 0 : i+stride);
-            const auto color=(i/(stride*4))%2 ? glm::dvec3(.78,.89,.92) : glm::dvec3(.16,.27,.34);
-            stroke(route.pts[i],route.pts[next],std::max(.45,1.3/texel),[&](glm::dvec2){return color;});
+        // A regional service spans about 170,000 samples. Reject whole
+        // ranges by arc length before rasterizing a neighbourhood map.
+        const auto batch=128*stride;
+        for (std::size_t k=0;k<route.pts.size();k+=batch) {
+            const auto end=std::min(k+batch,route.pts.size());
+            const double reach=(end-k)*route.step*1.1+24.;
+            if (line.regional() && !visible(route.pts[k]-reach,route.pts[k]+reach)) continue;
+            for (std::size_t i=k;i<end;i+=stride) {
+                const auto next=(i+stride>=route.pts.size()?0:i+stride);
+                const auto color=(i/(stride*4))%2?glm::dvec3(.78,.89,.92):glm::dvec3(.16,.27,.34);
+                const auto tint=[&](glm::dvec2){return color;};
+                stroke(route.pts[i],route.pts[next],std::max(.45,1.3/texel),tint);
+                if (line.regional() && texel<4. && (line.mainOffset[i] || line.mainOffset[next])) {
+                    const auto track=[&](std::size_t j) {
+                        return route.pts[j]+route.normalAt(j)*double(line.mainOffset[j]);
+                    };
+                    stroke(track(i),track(next),std::max(.45,1.3/texel),tint);
+                }
+            }
+        }
+        if (line.regional() && texel<6.) for (std::size_t k=0;k<route.stations.size();++k) {
+            const auto& walk=plan.localRail().stations[line.firstStation+k].walk;
+            stroke(walk.from,walk.to,std::max(.4,1.5/texel),[](glm::dvec2){return glm::dvec3(.85,.85,.77);});
         }
         for (const auto& st:route.stations) {
             const auto p=route.at(st.s), delta=route.dir(st.s)*36.;

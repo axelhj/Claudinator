@@ -33,6 +33,7 @@ public:
         double speed = 0.0;         
         int stopped = -1;
         int line = -1;
+        bool through=false;
         int cars() const { return line<0 ? gen::kTrainCars : 2; }
         double length() const { return cars()*(gen::kCarLength+gen::kCarGap)-gen::kCarGap; }
     };
@@ -56,6 +57,9 @@ public:
     std::optional<glm::vec3> hit(glm::vec3 p, float margin) const;
 
 private:
+    struct Passage {
+        double begin,end,s,entry,exit,minimum;
+    };
     struct Timetable {
         std::vector<std::size_t> point;                                                           
         std::vector<double> v, arrive, leave;
@@ -63,9 +67,13 @@ private:
         double period = 0.0;
         int count = 0;
         const town::Railway* rail=nullptr;
+        const town::LocalLine* regional=nullptr;
+        std::vector<Passage> bypass;
     };
     void build(Timetable& tt, const town::Railway& rail, int dir,bool local);
     double arcOf(const Timetable& tt, int dir, double tau, double& speed, int& stopped) const;
+    static void passingPaths(Timetable& tt);
+    double localArc(const Timetable& tt,Train& t,double phase,bool limited) const;
     glm::dvec3 trackAt(double s,const Train& t) const;
     const town::Railway& route(const Train& t) const { return t.line<0 ? rail_ : *local_[t.line].rail; }
     float platformSide(const Train& t,const Pose& car) const;

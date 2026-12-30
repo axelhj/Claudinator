@@ -88,6 +88,7 @@ SmallLakes::SmallLakes(const town::Plan& plan) : serial_(nextId.fetch_add(1)),se
     for (const auto& s:plan.localRail().stations) {
         const Point c(s.platform.machine.x,s.platform.machine.z);
         protect(c,c,120.);
+        if (s.walk.road>=0) protect(s.walk.from,s.walk.to,12.);
     }
     for (const auto& stop:plan.stops()) protect(stop.centre,stop.centre,85.);
     for (const auto& shop:plan.showrooms()) protect(shop.plot,shop.plot,100.);

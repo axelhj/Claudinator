@@ -38,6 +38,13 @@ public:
         // edge. Wide basins can reach a whole cell beyond their centre.
         const auto& rail=plan.railway();
         for (std::size_t k=0;k<rail.pts.size();++k) add(rail.pts[k],rail.pts[rail.next(k)],39.);
+        for (const auto& line:plan.localRail().lines) {
+            const auto& pts=line.route.pts;
+            for (std::size_t k=0;k<pts.size();k+=6)
+                add(pts[k],pts[std::min(k+6,pts.size())%pts.size()],65.);
+        }
+        for (const auto& st:plan.localRail().stations)
+            if (st.walk.road>=0) add(st.walk.from,st.walk.to,12.);
         for (const auto& plot:plan.plots()) add(plot.centre,plot.centre,glm::length(plot.size)*.5+7.);
         for (const auto& sq:plan.roads().squares) {
             add(sq.centre,sq.centre,glm::length(sq.size)*.5+10.);

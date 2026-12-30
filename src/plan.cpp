@@ -142,6 +142,9 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     if (survey) survey->check();
     sites_->index(tracks_);
     for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));
+    // Reserve the through alignment along with the other permanent
+    // routes, before extra ridges, stream beds or pads can cut it off.
+    regional::running::survey(*this,localRail_);
     terrain::ReliefMask relief;
     const auto protect = [&](glm::dvec2 p, double radius) { relief.protect(p - radius, p + radius); };
     const auto protectSegment = [&](glm::dvec2 a, glm::dvec2 b, double radius) {
@@ -159,6 +162,8 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     for (const auto& track : tracks_) protectPath(track.pts, 120.0);
     for (const auto& field : airfields_) protect(field.centre, field.length * 0.5 + field.apronTo() + 150.0);
     for (const auto& p : rail_.pts) protect(p, 160.0);
+    for (const auto& line : localRail_.lines)
+        for (std::size_t k=0;k<line.route.pts.size();k+=6) protect(line.route.pts[k],200.);
     for (const auto& r : island_.watershed().reaches())
         protectSegment(r.from.position, r.to.position, 1.6*std::max(r.from.halfWidth,r.to.halfWidth) + 230.);
     island_.setReliefMask(std::move(relief));
