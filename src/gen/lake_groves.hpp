@@ -28,15 +28,16 @@ void courtyardPalms(Context& c) {
             Rng r(rng::hash(plot.seed,0xC047,side,j));
             const auto across=right*(side*std::clamp(half.x*.62,2.4,half.x-1.6));
             const double z=((j+.5)/rows*2.-1.)*(half.y-1.2);
-            const auto trunk=plot.centre+across+plot.front*(std::abs(z)<1.9 ? side*2.15 : z);
+            const double along=std::abs(z)<1.9 ? side*2.15 : z;
+            const auto trunk=plot.centre+across+plot.front*along;
             if (!c.owns(trunk) || !c.clearOfTrees(trunk,3.8) || !c.clear(trunk,1.8)) continue;
             const auto kind=Model(int(Model::PalmA)+int(r.below(3)));
             c.put(kind,trunk,r,r.uniform(.81f,1.05f));
             if (!c.bushes) continue;
-            const auto foot=trunk+plot.front*1.17;
+            const auto foot=trunk+right*(1.17*side);
             if (c.owns(foot) && c.clear(foot,.65)) c.put(Model::PalmettoA,foot,r,.75f);
-            if (!j && half.y>6. && half.x>5. && r.chance(.62f)) {
-                const auto seat=trunk-plot.front*1.7;
+            if (!j && half.y-std::abs(along)>3. && half.x>5. && r.chance(.35f)) {
+                const auto seat=trunk+plot.front*std::copysign(1.7,along);
                 if (c.owns(seat) && c.clear(seat,.81)) c.bench(seat,-right*double(side),c.plan.island().ground(seat));
             }
         }

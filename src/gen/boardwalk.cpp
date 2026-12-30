@@ -1,6 +1,7 @@
 #include "gen/boardwalk.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/public_space.hpp"
+#include "gen/service_letters.hpp"
 #include "gen/road_mesh.hpp"
 
 namespace gen {
@@ -20,7 +21,7 @@ constexpr Surface sea{Material::TrimPaint,{.05f,.4f,.42f}};
 
 V at(Point p,float y) { return {float(p.x),y,float(p.y)}; }
 
-void kiosk(MeshBuilder& m,int lod,bool collision) {
+void kiosk(MeshBuilder& m,int lod,bool collision,bool broad) {
     // Lake-facing hatch, glazed returns and a shaded counter.
     m.surface=cream;
     m.box({0,.91f,0},{2.96f,1.48f,1.92f},kNoBottom);
@@ -30,6 +31,13 @@ void kiosk(MeshBuilder& m,int lod,bool collision) {
     m.surface={Material::StandingSeam,{.29f,.49f,.52f}};
     m.hipRoof({-3.18f,-2.14f},{3.18f,2.14f},2.55f,1.42f,.18f);
     if (lod>=2) return;
+    if (broad) {
+        m.surface=sea;
+        m.box({0,2.65f,2.21f},{1.07f,.26f,.11f});
+        m.surface=cream;
+        m.box({0,2.91f,2.21f},{1.10f,.027f,.137f});
+        if (!lod) lettering::text(m,{},0,2.66f,2.327f,"KIOSK",.35f,false);
+    }
     m.surface={Material::Glass,{.16f,.29f,.32f}};
     m.box({0,1.59f,1.93f},{2.51f,.64f,.026f});
     for (float s:{-1.f,1.f}) m.box({s*2.97f,1.59f,0},{.02f,.62f,1.31f});
@@ -84,7 +92,7 @@ void produceStand(MeshBuilder& m,int lod) {
     m.box({1.53f,1.57f,.73f},{.22f,.025f,.24f});
 }
 
-void bay(MeshBuilder& m,Use use,int lod,bool collision) {
+void bay(MeshBuilder& m,Use use,int lod,bool collision,bool broad,bool alternate) {
     // Local +z faces the water. Landings overlap the deck by half a
     // metre and stand just above the boards, leaving the full lane free.
     const bool pier=use==Use::Lookout;
@@ -102,9 +110,10 @@ void bay(MeshBuilder& m,Use use,int lod,bool collision) {
             m.cylinder({s*2.76f,.61f,2.53f},.145f,.12f,8);
         }
         if (lod<2) bench(m,{0,.13f,-.5f},{0,1},lod);
-    } else if (use==Use::Pavilion) kiosk(m,lod,collision);
+    } else if (use==Use::Pavilion) kiosk(m,lod,collision,broad);
     else if (use==Use::Counter) {
         if (collision) m.box({0,.79f,.67f},{1.72f,.68f,.65f});
+        else if (alternate) marketStall(m,0,.13f,.67f,1,lod);
         else produceStand(m,lod);
     } else if (collision) m.box({0,.54f,0},{1.29f,.41f,.68f});
     else outdoorCafe(m,0,.13f,0,lod);
@@ -138,9 +147,49 @@ void path(std::vector<Vertex>& out,const TerrainSurface& surface,const Walk& w,
     drape::polygon(out,surface,{apron-n,b-n,b+n,apron+n},.055,vertex);
 }
 
+// The gap at each viewing platform is measured in metres. Opening a
+// whole segment for a long section of wall can leave it unprotected
+// beyond the actual platform, especially around a broad, gentle curve.
+void waterside(MeshBuilder& m,const Walk& w,const Walk::Station& a,const Walk::Station& b,
+               V p,V q,V u,V v,int lod,bool collision,bool wall,bool broad) {
+    double first=0.,last=1.;
+    for (const auto& bay:w.bays) if (bay.use==Use::Lookout) {
+        const auto centre=w.ring[bay.station].at;
+        const double left=glm::distance(a.at,centre),right=glm::distance(b.at,centre);
+        constexpr double door=2.53;
+        if (left<=door && right<=door) return;
+        if (left<door) first=(door-left)/(right-left);
+        if (right<door) last=(left-door)/(left-right);
+    }
+    if (last-first<.016) return;
+    const V one=glm::mix(p,u,.047f),two=glm::mix(q,v,.047f);
+    const V start=glm::mix(one,two,float(first)),end=glm::mix(one,two,float(last));
+    const V side=.055f*glm::normalize(u-p);
+    if (collision) {
+        m.beam(start,end,side,up*1.03f);
+        return;
+    }
+    if (lod>1) return;
+    if (!wall) m.cylinder(start-up*2.44f,.13f,2.22f,7);
+    if (broad) {
+        m.surface=stone;
+        m.beam(start-side*2.f,end-side*2.f,side*4.f,up*.19f);
+    }
+    m.surface=iron;
+    m.cylinder(start,.055f,1.02f,6);
+    if (last<1.) m.cylinder(end,.055f,1.02f,6);
+    if (!lod) {
+        if (broad && glm::length(end-start)>3.f) m.cylinder((start+end)*.5f,.037f,1.02f,6);
+        for (float y:{.34f,.64f}) m.beam(start+y*up,end+y*up,side*.4f,up*.031f);
+    }
+    m.surface=timber;
+    m.beam(start+up*.98f-side,end+up*.98f-side,side*2.f,up*.072f);
+}
+
 void deck(MeshBuilder& m,const Walk& w,const terrain::Pond& lake,grid::CellCoord cell,int lod,bool collision) {
     const auto origin=grid::cellOrigin(cell);
     const auto owns=[&](Point p){return grid::cellAt(p.x,p.y)==cell;};
+    const bool broad=lake.urban && lake.half.x>=180.;
     const bool canal=lake.rim==terrain::Pond::Rim::Canal;
     const bool dam=lake.rim==terrain::Pond::Rim::Dam;
     const double width=w.width;
@@ -155,33 +204,27 @@ void deck(MeshBuilder& m,const Walk& w,const terrain::Pond& lake,grid::CellCoord
         if (!owns(.5*(a.at+b.at))) continue;
         const V p=at(a.edge(-width)-origin,h),q=at(b.edge(-width)-origin,h);
         const V u=at(a.edge(width)-origin,h),v=at(b.edge(width)-origin,h);
-        const bool wall=canal || (dam && glm::dot(lake.axis,a.outward)>.98);
-        m.surface=wall ? stone : oak;
-        m.quad(p,q,v,u,{0,start},{0,float(length)},{4,float(length)},{4,start});
-        const Point mid=.5*(a.at+b.at);
-        bool landing=false;
-        for (const auto& bay:w.bays)
-            if (bay.use==Use::Lookout && glm::length(mid-w.ring[bay.station].at)<3.15) landing=true;
-        const V rail0=glm::mix(p,u,.047f),rail1=glm::mix(q,v,.047f);
-        const V side=.055f*glm::normalize(u-p);
-        if (!landing && collision) {
-            m.beam(rail0,rail1,side,up*1.03f);
-            continue;
+        const bool wall=broad || canal || (dam && glm::dot(lake.axis,a.outward)>.98);
+        if (broad) {
+            // Carry the slate borders continuously around the embankment.
+            // Each cell uses the same cumulative distance from station 0.
+            m.surface={Material::Paving,{1,1,1}};
+            m.windowId=0x53510000u | (w.pond%3u);
+            const float s=start+12.f,t=float(length)+12.f;
+            m.quad(p,q,v,u,{-5.88f,s},{-5.88f,t},{5.88f,t},{5.88f,s});
+            m.windowId=0;
+        } else {
+            m.surface=wall ? stone : oak;
+            m.quad(p,q,v,u,{0,start},{0,float(length)},{4,float(length)},{4,start});
         }
-        if (collision) continue;
-        const V drop=up*(wall ? 2.3f : .32f);
-        m.surface=wall ? stone : timber;
-        m.quad(q,p,p-drop,q-drop,{0,0},{2,0},{2,1},{0,1});
-        m.quad(u,v,v-drop,u-drop,{0,0},{2,0},{2,1},{0,1});
-        if (lod>1) continue;
-        if (!wall) m.cylinder(rail0-up*2.44f,.13f,2.22f,7);
-        if (!landing) {
-            m.surface=iron;
-            m.cylinder(rail0,.055f,1.02f,6);
-            if (!lod) for (float y:{.34f,.64f}) m.beam(rail0+y*up,rail1+y*up,side*.4f,up*.031f);
-            m.surface=timber;
-            m.beam(rail0+up*.98f-side,rail1+up*.98f-side,side*2.f,up*.072f);
+        if (!collision) {
+            const V drop=up*(wall ? 2.3f : .32f);
+            m.surface=wall ? stone : timber;
+            m.quad(q,p,p-drop,q-drop,{0,0},{2,0},{2,1},{0,1});
+            m.quad(u,v,v-drop,u-drop,{0,0},{2,0},{2,1},{0,1});
         }
+        waterside(m,w,a,b,p,q,u,v,lod,collision,wall,broad);
+        if (collision || lod>1) continue;
         if (!w.clearOfGates(a.at,4.)) continue;
         bool free=true;
         for (const auto& bay:w.bays) if (glm::length(a.at-w.ring[bay.station].at)<6.) free=false;
@@ -189,12 +232,14 @@ void deck(MeshBuilder& m,const Walk& w,const terrain::Pond& lake,grid::CellCoord
         if (j%9==0 && lake.urban) lamp(m,at(a.edge(width-.22)-origin,h));
         if (j%12==4) bench(m,at(a.edge(width-.42)-origin,h),-glm::vec2(a.outward),lod);
     }
+    unsigned stalls=0;
     for (const auto& b:w.bays) {
+        if (b.use==Use::Counter) ++stalls;
         const auto& q=w.ring[b.station];
         const auto centre=q.edge((b.use==Use::Lookout ? -1. : 1.)*(width+1.84));
         if (!owns(centre)) continue;
         const auto first=m.size();
-        bay(m,b.use,lod,collision);
+        bay(m,b.use,lod,collision,broad,broad && stalls==2);
         const auto front=-glm::vec2(q.outward);
         const Frame frame{at(centre-origin,h),{front.y,0,-front.x},up,{front.x,0,front.y}};
         for (auto k=first;k<m.size();++k) {

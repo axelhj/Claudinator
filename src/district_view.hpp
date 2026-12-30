@@ -25,19 +25,54 @@ inline View camera(View v,const town::Plan& plan,glm::dvec2 eye,double level,glm
     return v;
 }
 
-inline View lakeside(View view,const town::Plan& plan) {
+inline const town::Waterfront* circuit(const town::Plan& plan,const terrain::Pond& lake) {
+    const auto& walks=plan.waterfronts();
+    for (const auto id:walks.in(grid::cellAt(lake.centre.x,lake.centre.y))) {
+        const auto* path=walks.find(plan,id);
+        if (path && &plan.island().ponds().all()[path->pond]==&lake) return path;
+    }
+    return nullptr;
+}
+
+inline View lakeside(View view,const town::Plan& plan,bool close) {
     double best=0.;
     for (const auto& lake:plan.island().ponds().all()) {
         if (!lake.urban || lake.half.x<180.) continue;
         const auto tile=plan.layout(town::layoutAt(lake.centre));
         if (!tile) continue;
+        const auto* walk=circuit(plan,lake);
+        if (close) {
+            if (!walk) continue;
+            for (const auto& bay:walk->bays) {
+                if (bay.use!=town::Waterfront::Use::Pavilion) continue;
+                const auto& q=walk->ring[bay.station];
+                const glm::dvec2 side(-q.outward.y,q.outward.x);
+                for (const double sign:{-1.,1.}) {
+                    const auto from=q.edge(-9.8)+side*(sign*12.7),to=q.edge(.59)-side*(sign*2.74);
+                    const auto aim=glm::normalize(to-from);
+                    double score=0.;
+                    for (const auto& p:tile->plots) {
+                        auto v=p.centre-from;
+                        const double d=glm::length(v);
+                        if (d<1. || d>680.) continue;
+                        const double visible=glm::smoothstep(.75,.95,glm::dot(v,aim)/d);
+                        score+=visible/(1.+.0017*d);
+                    }
+                    if (score<=best) continue;
+                    best=score;
+                    view=camera(view,plan,from,walk->height+2.94,to,walk->height+1.91,56.f);
+                }
+            }
+            if (best>=85.) break;
+            continue;
+        }
         std::array<double,12> score{};
         for (const auto& plot:tile->plots) {
             const auto v=plot.centre-lake.centre;
             const double d=glm::length(v);
             if (d<1. || d>lake.reach()+300.) continue;
             const auto i=grid::floorMod(int(std::round(std::atan2(v.y,v.x)*6./std::numbers::pi)),12);
-            const double weight=1.-.6*glm::smoothstep(lake.reach(),lake.reach()+240.,d);
+            const double weight=(walk ? 1. : .36)*(1.-.6*glm::smoothstep(lake.reach(),lake.reach()+240.,d));
             score[i]+=weight;
             score[(i+11)%12]+=.6*weight;
             score[(i+1)%12]+=.6*weight;
@@ -50,7 +85,7 @@ inline View lakeside(View view,const town::Plan& plan) {
             const auto at=lake.centre+direction*(lake.reach()*.86);
             view=camera(view,plan,from,lake.surface+65.,at,lake.surface+11.,55.f);
         }
-        if (best>=120.) break;
+        if (walk && best>=120.) break;
     }
     return view;
 }
@@ -194,7 +229,7 @@ inline View centre(View view,const town::Plan& plan) {
 inline View districtView(View view,const town::Plan& plan) {
     const std::string_view name(view.name);
     if (name=="district-court" || name=="district-corner") return districts::court(view,plan,name=="district-court");
-    if (name=="district-lake") return districts::lakeside(view,plan);
+    if (name=="district-lake" || name=="district-promenade") return districts::lakeside(view,plan,name=="district-promenade");
     if (name=="district-slope") return districts::hillside(view,plan);
     return districts::centre(view,plan);
 }
