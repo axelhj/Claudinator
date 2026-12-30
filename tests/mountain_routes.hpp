@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mountain_grade.hpp"
+#include "ridge_profile.hpp"
 #include "gen/viaduct.hpp"
 #include "gen/pass_guard.hpp"
 #include "mesh_checks.hpp"
@@ -211,5 +212,33 @@ TEST_CASE("mountain roads: the outside guard follows the steep bank and opens fo
         gen::roadparts::passGuards(ctx,near);
         mesh_checks::checkValid(mesh,.65f);
         CHECK(std::any_of(mesh.begin(),mesh.end(),[](const auto& v){ return v.pos.y>122.f; })==visible);
+    }
+}
+
+TEST_CASE("mountain roads: a short ravine and a shelf over a cliff both carry a supported deck") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t,glm::dvec2 p) {
+        if (p.x>72. && p.x<96.) return 38.;
+        if (p.x>116. && p.x<180. && p.y<3.) return 86.;
+        return 121.;
+    });
+    town::mountain::ridge::Grade survey;
+    std::vector<glm::dvec2> line;
+    for (int k=0;k<=64;++k) {
+        if (k) survey.arc.push_back(k*4.);
+        line.emplace_back(k*4.,0.);
+        survey.profile.grade.push_back(120.f);
+    }
+    const auto spans=town::mountain::ridge::supports(land,line,survey,0);
+    REQUIRE(spans.size()==2);
+    CHECK(spans[0].s0==72.);
+    CHECK(spans[0].s1==96.);
+    CHECK(spans[1].s0==116.);
+    CHECK(spans[1].s1==180.);
+    for (const auto& deck:spans) {
+        REQUIRE(deck.piers.size()>=2);
+        CHECK(deck.piers.front()-deck.s0<=3.);
+        CHECK(deck.s1-deck.piers.back()<=3.);
+        for (auto s:deck.piers) CHECK(land.ground({s,0.})<100.);
     }
 }

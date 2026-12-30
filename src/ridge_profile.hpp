@@ -65,33 +65,35 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
     return result;
 }
 
-// Wherever both shoulders stand clear of the hillside, a bridge can
-// replace a deep embankment. Leave the start and end on actual road
-// vertices shared by the road mesh, the deck and the earthworks.
+// Survey each bearing on the centreline. A deep ravine can be narrower
+// than the usual 38 m span or cut into one side of the road. In both
+// cases it needs a deck even if one girder enters the rock at its edge.
 inline std::vector<Viaduct> supports(const terrain::Island& land,const std::vector<Point>& line,
                                       const Grade& grade,std::size_t road) {
     std::vector<Viaduct> decks;
     const auto& arc=grade.arc;
     std::size_t start=0;
-    double peak=0.;
+    double peak=0.,longest=0.;
     const auto headroom=[&](Point p,Point side,double level) {
         const double centre=land.ground(p);
-        if (centre+2.9>=level) return 0.;
+        if (level-centre>7.5 || level-centre<=2.9) return level-centre;
         return level-std::max({centre,land.ground(p+side),land.ground(p-side)});
     };
     for (std::size_t i=1;i<line.size();++i) {
         const auto d=glm::normalize(line[i]-line[i-1]);
         const Point side(-d.y*4.55,d.x*4.55);
-        const double h=grade.profile.baseHeight(arc[i]);
-        const auto gap=arc[i]>55. && arc.back()-arc[i]>55. ? headroom(line[i],side,h) : 0.;
-        if (gap>2.9 && headroom((line[i-1]+line[i])*.5,side,h-.32)>2.9) {
-            if (!start) start=i;
+        const auto bearing=(arc[i-1]+arc[i])*.5;
+        const double gap=arc[i-1]>55. && arc.back()-arc[i]>55. ?
+            headroom((line[i-1]+line[i])*.5,side,grade.profile.baseHeight(bearing)) : 0.;
+        if (gap>2.9) {
+            if (!start) start=i-1;
             peak=std::max(peak,gap);
+            longest=std::max(longest,arc[i]-arc[i-1]);
             continue;
         }
         if (!start) continue;
         const auto end=i-1;
-        if (peak>7.5 && arc[end]-arc[start]>38.) {
+        if (end>start+1 && peak>7.5 && arc[end]-arc[start]>(peak>12. ? 12. : 38.)) {
             Viaduct deck;
             deck.road=road;
             deck.crossing=true;
@@ -103,13 +105,19 @@ inline std::vector<Viaduct> supports(const terrain::Island& land,const std::vect
             deck.ramp=std::min(2.,.045*(deck.s1-deck.s0));
             deck.a0=deck.s0+deck.ramp;
             deck.a1=deck.s1-deck.ramp;
-            const auto length=deck.a1-deck.a0-2.;
-            const int bays=std::max(1,int(std::ceil(length/kPierSpacing)));
-            for (int k=0;k<=bays;++k) deck.piers.push_back(deck.a0+1.+length*k/bays);
+            // Snap every pier to a surveyed midpoint, balancing the
+            // bays without exceeding the permitted girder span.
+            const auto stride=std::max<std::size_t>(1,std::size_t(kPierSpacing/longest));
+            const auto steps=end-start-1;
+            const auto bays=(steps+stride-1)/stride;
+            for (std::size_t k=0;k<=bays;++k) {
+                const auto j=start+(k*steps+bays/2)/bays;
+                deck.piers.push_back((arc[j]+arc[j+1])*.5);
+            }
             decks.push_back(std::move(deck));
         }
         start=0;
-        peak=0.;
+        peak=longest=0.;
     }
     return decks;
 }
