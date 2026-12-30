@@ -32,6 +32,9 @@ void main() {
     float coverage = clamp((n - threshold) / mix(0.20, 0.26, big), 0.0, 1.0);
     float height = mix(0.29, 1.0, big) * mix(0.78, 1.0, open);
     float dark = smoothstep(0.44, 0.72, fbm(uv, 8, 50, 3)) * mix(0.24, 0.85, big);
-    float detail = fbm(uv, 5, 70, 5);
+    // Warp the small-scale erosion field before baking it. Both inputs
+    // wrap across the texture edges, including when a front crosses a seam.
+    vec2 eddy = vec2(fbm(uv, 4, 80, 3), fbm(uv, 4, 90, 3));
+    float detail = fbm(uv + .095 * (eddy - .5), 6, 70, 5);
     oCoverage = vec4(coverage, dark, height, detail);
 }

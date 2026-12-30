@@ -31,29 +31,7 @@ vec3 waterScatter(float warm, float sediment) {
     return mix(cold, vec3(.009, .052, .057), warm);
 }
 
-float hash2(ivec2 c) {                                              
-    uint h = uint(c.x) * 0x8da6b343u ^ uint(c.y) * 0xd8163841u;
-    h ^= h >> 15;
-    h *= 0x2c1b3c6du;
-    h ^= h >> 12;
-    h *= 0x297a2d39u;
-    h ^= h >> 15;
-    return float(h) / 4294967296.0;
-}
-
-
-
-float anchoredNoise(vec2 local, int numerator, int denominator) {
-    ivec2 scaled = ivec2(uRenderOrigin) * numerator;
-    ivec2 base = scaled / denominator;
-    vec2 p = (vec2(scaled-base*denominator) + local*float(numerator))/float(denominator);
-    vec2 f = fract(p);
-    ivec2 i = base + ivec2(floor(p));
-    f = f * f * (3.0 - 2.0 * f);
-    float a = hash2(i), b = hash2(i + ivec2(1, 0));
-    float c = hash2(i + ivec2(0, 1)), d = hash2(i + ivec2(1, 1));
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
+#include "sea_noise.glsl"
 
                                                                                                
                                                          
@@ -79,18 +57,25 @@ vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost, out fl
         }
     }
                                                                      
-    for (int o = 0; o < 2; ++o) {
-        float cell = o == 0 ? 9.0 : 3.5;
-        float fade = smoothstep(2.0, 5.0, cell / footprint);
-        vec2 q = p + cell*uTime*(o==0 ? vec2(.05,.03) : vec2(-.04,.07));
-        const float e = .05;
-        int divisor = o==0 ? 18 : 7;
-        float c = anchoredNoise(q,2,divisor);
-        vec2 g = vec2(anchoredNoise(q+vec2(cell*e,0),2,divisor)-c,
-                      anchoredNoise(q+vec2(0,cell*e),2,divisor)-c)/e;
-        slope += 0.05 * fade * g;
-        lost += 0.05 * (1.0 - fade);
+    // As short crests disappear into a pixel, keep long broken fronts
+    // instead of the repeating interference of two surviving sine waves.
+    // The drift is anchored to the ocean across camera-origin changes.
+    float openWater = smoothstep(1.3, 5.5, footprint);
+    slope *= 1. - .43 * openWater;
+    for (int o = 0; o < 4; ++o) {
+        const ivec4 divisors = ivec4(93, 39, 18, 7);
+        const vec4 weights = vec4(.047, .076, .055, .05);
+        int divisor = divisors[o];
+        float cell = .5 * float(divisor);
+        float fade = smoothstep(1.4, 4.4, cell / footprint);
+        if (fade <= 0.) break;
+        vec2 speed = vec2(.69, .31) + vec2(.22 * float(o), o % 2 == 0 ? -.38 : .48);
+        vec2 q = p + drift * (.26 + .21 * float(o)) - speed * (sqrt(cell) * uTime);
+        vec2 gradient = anchoredField(q, 2, divisor).yz;
+        slope += weights[o] * fade * gradient;
     }
+    lost += .05 * (2. - smoothstep(2., 5., 9. / footprint) - smoothstep(2., 5., 3.5 / footprint));
+
     // Short, wind-driven capillary waves break up the mirror-like patches
     // between swells. Filter each scale separately as the footprint grows.
     for (int octave = 0; octave < 3; ++octave) {

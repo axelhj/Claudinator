@@ -43,15 +43,27 @@ float cloudDensity(vec3 p, float seconds, bool lumpy, float footprint, out float
                                                                                                 
                                                                                                 
                                                                                          
-    float detailMip = log2(max(1.0, texels / 3100.0));
-    vec2 detailUv = (p.xz - kCloudWind * seconds) / 3100.0 + vec2(p.y / 1900.0, -p.y / 2700.0);
-    float lumps = lumpy ? textureLod(uCloudMap, detailUv, detailMip).a : 0.5;
-    float base = 0.065 * (1.0 - c.r) + 0.10 * (lumps - 0.25);
-    float hr = (h - base) / max(c.b - base, 0.05);
-    float dome = pow(c.r, 0.38) - hr - 0.08;
-    float erosion = (lumps - 0.5) * mix(0.30, 0.75, clamp(hr, 0.0, 1.0));
-    float layerEdge = smoothstep(0.0, 0.035, h) * (1.0 - smoothstep(0.965, 1.0, h));
-    return layerEdge * smoothstep(0.0, 0.15, dome - erosion) * smoothstep(0.0, 0.045, h - base);
+    // Two oblique cuts through the same drifting field. A single cut
+    // extruded the same ridge from the cloud base to its sunlit crown.
+    float broad = 0., fine = 0.;
+    if (lumpy) {
+        vec2 q = p.xz - kCloudWind * seconds;
+        vec2 buoyancy = vec2(.37, -.22) * (p.y - kCloudBase);
+        float mipBroad = log2(max(1., texels / 3690.));
+        float mipFine = log2(max(1., texels / 1420.));
+        broad = textureLod(uCloudMap, (q + buoyancy) / 3690., mipBroad).a - .5;
+        vec2 curl = vec2(-.61, -.9) * (p.y - kCloudBase) + broad * vec2(191., -94.);
+        vec2 cell = mat2(.8, .6, -.6, .8) * (q + curl);
+        fine = textureLod(uCloudMap, cell / 1420., mipFine).a - .5;
+    }
+    float base = .026 + .062 * (1. - c.r) + .118 * broad + .072 * fine;
+    float hr = (h - base) / max(c.b - base, .05);
+    float dome = pow(c.r, .46) - hr - .07;
+    float rim = smoothstep(.08, .68, hr);
+    float erosion = mix(.36, .86, rim) * broad + mix(.22, .45, rim) * fine;
+    float layerEdge = smoothstep(0., .035, h) * (1. - smoothstep(.965, 1., h));
+    float edge = smoothstep(-.02, .19, dome - erosion);
+    return layerEdge * edge * smoothstep(0., .056, h - base);
 }
 
 float cloudDensity(vec3 p, float seconds, float footprint) {                                           
