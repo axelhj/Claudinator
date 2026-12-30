@@ -12,7 +12,8 @@ inline View ridgePassView(View v,const town::Plan& plan) {
     const auto& net=plan.roads();
     const auto& land=plan.island();
     const std::string_view name=v.name;
-    const bool pier=name=="ridge-viaduct",rock=name=="ridge-cut";
+    const bool bearing=name=="bearing-joint",driver=name=="bearing-road";
+    const bool pier=name=="ridge-viaduct" || bearing || driver,rock=name=="ridge-cut";
     const auto point=[&](Point p,double h) {
         const auto q=Point(glm::vec2(p));
         return glm::vec3(q.x,h-land.ground(q),q.y);
@@ -46,9 +47,29 @@ inline View ridgePassView(View v,const town::Plan& plan) {
                 const auto p=path[k-1]+d*(s-arc[k-1]);
                 const auto h=r.gradeAt(s),drop=h-land.ground(p),len=deck.a1-deck.a0;
                 const auto reach=glm::clamp(.65*len,85.,245.);
+                const double score=drop+.086*std::min(len,365.)+h*.015;
+                if (driver) {
+                    if (deck.s1-deck.s0<55.) continue;
+                    const auto roadPoint=[&](double station) {
+                        const auto i=std::size_t(std::lower_bound(arc.begin(),arc.end(),station)-arc.begin());
+                        return glm::mix(path[i-1],path[i],(station-arc[i-1])/(arc[i]-arc[i-1]));
+                    };
+                    for (double dir:{-1.,1.}) {
+                        const double from=dir<0. ? deck.s1-4. : deck.s0+4.,to=from+dir*27.;
+                        const auto a=roadPoint(from),b=roadPoint(to);
+                        const auto tangent=glm::normalize(roadPoint(from+dir)-a);
+                        const auto eye=a+Point(-tangent.y,tangent.x)*1.52;
+                        aim(score,eye,r.gradeAt(from)+1.42,b,r.gradeAt(to)+1.22,66.f);
+                    }
+                    continue;
+                }
                 for (double sign:{-1.,1.}) for (double dir:{-1.,1.}) {
-                    const auto eye=p+reach*(side*sign+d*(dir*.51));
-                    const double score=drop+.086*std::min(len,365.)+h*.015;
+                    const auto offset=side*sign+d*(dir*.51);
+                    if (bearing) {
+                        aim(score,p+offset*23.,h-8.3,p,h-3.1,55.f);
+                        continue;
+                    }
+                    const auto eye=p+reach*offset;
                     aim(score,eye,h+.16*reach,p,h-.21*drop,58.f);
                     aim(score-9.,eye,h+.56*reach,p,h-.19*drop,61.f);
                 }
