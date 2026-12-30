@@ -38,7 +38,7 @@ vec3 serviceWall(uint kind, vec2 face, float extent, float aa, vec3 albedo) {
 }
 
 vec3 roomFinish(uint cls, uint room, uint style, vec2 face, float extent, float aa,
-                bool furniture, float fh, vec3 albedo) {
+                bool furniture, bool rear, float fh, vec3 albedo) {
     uint kind = (room >> 1u) & 31u;
     bool shop = cls == kGlassShop;
     if (style == kShelf || (!furniture && shop && (kind == 12u || kind == 28u))) {
@@ -57,7 +57,7 @@ vec3 roomFinish(uint cls, uint room, uint style, vec2 face, float extent, float 
         if (kind == 11u || kind == 21u || kind == 27u) {
             float edge = min(min(face.x,extent-face.x)-.24,2.38-face.y);
             albedo = mix(albedo,garments(room,face,aa),smoothstep(-aa,aa,edge));
-        } else {
+        } else if (rear || kind == 5u) {
             albedo = serviceWall(kind, face, extent, aa, albedo);
         }
     } else if (furniture && cls == kGlassShop) {

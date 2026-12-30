@@ -1,6 +1,7 @@
 #include "vertex_pack.hpp"
 #include "gen/airfield.hpp"
 #include "gen/interior.hpp"
+#include "gen/entry_light.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -120,6 +121,12 @@ Mesh indexedCell(const std::vector<Vertex>& triangles, std::vector<cull::Buildin
         if (next<buildings.size() && i==buildings[next].first)
             buildings[next].first=std::uint32_t(ordinary);
         const auto material = Material(triangles[i + 2].material);                          
+        if (material==Material::Lamp && triangles[i+2].windowId==gen::kEntryLight) {
+            const auto a=triangles[i].pos,b=triangles[i+1].pos,c=triangles[i+2].pos;
+            const auto lamp=(glm::min(a,glm::min(b,c))+glm::max(a,glm::max(b,c)))*.5f;
+            if (mesh.lamps.empty() || glm::distance(glm::vec3(mesh.lamps.back()),lamp)>.87f)
+                mesh.lamps.emplace_back(lamp,.68f);
+        }
         // Actual shop panes are tagged by the facade. Store a few low
         // area-light approximations rather than a light per triangle.
         // Destroyed shop glass disappears here with the replacement cell.

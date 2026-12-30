@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/placement.hpp"
+#include "gen/entry_light.hpp"
 #include "gen/building.hpp"
 
 #include <algorithm>
@@ -127,7 +128,9 @@ inline void dress(MeshBuilder& m,const OfficeParams& p,int lod) {
     box(accent,x-1.42f,2.733f,x+1.42f,2.89f,-.015f,1.31f);
     box(stone,0,top-.12f,w,top+.036f,.012f,.28f);
     if (lod) return;
+    m.windowId=kEntryLight;
     box({Material::Lamp,{1.14f,.90f,.63f}},x-.35f,2.692f,x+.35f,2.73f,.48f,.68f);
+    m.windowId=0;
     // Mail slots and intercom beside the common entrance.
     box(charcoal,x-.999f,1.1f,x-.866f,1.6f,.027f,.091f);
     for (int i=0;i<5;++i)

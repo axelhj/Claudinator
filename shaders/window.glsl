@@ -119,7 +119,7 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
         float aa = max(.003, pixel * (1. + .15*t));
         vec2 face = vec2(furniture ? h.x - fx0 : t == ts.z ? h.x - r.lo.x : h.z, h.y - r.lo.y);
         float extent = furniture ? fx1 - fx0 : t == ts.z ? w : r.depth;
-        albedo = roomFinish(cls, room, style, face, extent, aa, furniture, fh, albedo);
+        albedo = roomFinish(cls, room, style, face, extent, aa, furniture, t == ts.z, fh, albedo);
     }
     float ao = mix(0.55, 1.0, smoothstep(0.0, 0.5, edge));
     float day = 0.1 * mix(1.0, 0.35, h.z / r.depth) * (ceiling ? 0.6 : 1.0);

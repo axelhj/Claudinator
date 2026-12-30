@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/building.hpp"
+#include "gen/entry_light.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -211,7 +212,9 @@ inline void entrance(MeshBuilder& m, const CivicParams& p, const Wall& wall, int
         m.block(f,{{a-.165f,1.86f},{a+.165f,1.948f}},.091f,.418f,kAllFaces);
         m.block(f,{{a-.181f,2.376f},{a+.181f,2.46f}},.091f,.432f,kAllFaces);
         m.surface = {Material::Lamp,{1.f,.72f,.41f}};
+        m.windowId=kEntryLight;
         m.block(f,{{a-.127f,1.948f},{a+.127f,2.376f}},.134f,.38f,kFront|kRight|kLeft|kBack);
+        m.windowId=0;
     }
     m.surface = p.stone;
     m.block(f,{{w*.5f-half-.335f,3.124f},{w*.5f+half+.335f,3.32f}},0,.258f);

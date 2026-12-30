@@ -21,6 +21,8 @@ vec3 lanterns(vec3 n, vec3 base, vec3 view, float roughness) {
         float cone = smoothstep(mix(-.43,.04,road),mix(.21,.56,road),l.y);
         float attenuation = (1.-falloff)*(1.-falloff) / (.21+4.4*falloff);
         vec3 hue = mix(vec3(1.,.60,.26),vec3(1.,.79,.52),road);
+        // A cool ring light sits under the central fountain bowl.
+        if (abs(lamp.w-.78)<.001) hue=vec3(.39,.73,.81);
         float spec = 0.;
         if (roughness<.78) {
             vec3 sum = view+l;

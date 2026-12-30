@@ -178,7 +178,11 @@ void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
         wall(q(0, 0), q(0, ny), ny);
         wall(q(nx, 0), q(nx, ny), ny);
         const SquareLayout l = squareLayout(plot);
-        if (l.basin) plaza::fountain(m,top({0,l.basin}),lod,collision);
+        if (l.basin) {
+            const auto centre=top({0,l.basin});
+            plaza::fountain(m,centre,lod,collision);
+            if (lamps && !collision && lod<2) lamps->emplace_back(centre+glm::vec3(0,2.11f,0),.78f);
+        }
         if (lod == 2) continue;
         for(auto q:l.beds) plaza::treeWell(m,top(q),lod,collision,rng::hash(plot.seed,int(q.y)));
         for(auto q:l.lamps) {

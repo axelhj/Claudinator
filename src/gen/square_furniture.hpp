@@ -115,6 +115,7 @@ inline void fountain(MeshBuilder& m,glm::vec3 p,int lod,bool collision) {
     profile(m,p,n,bronze,{{.43f,1.31f},{.95f,1.51f},{1.04f,1.65f},{1.04f,1.72f},{.15f,1.72f}});
     m.surface=gilt;
     m.cone(p+glm::vec3(0,1.67f,0),.22f,.33f,8);
+    if (lod<2) profile(m,p,n,{Material::Lamp,{.39f,.79f,.84f}},{{.633f,.62f},{.523f,.666f}});
     if (lod) return;
     profile(m,p,n,gilt,{{1.04f,1.655f},{1.06f,1.69f},{1.04f,1.708f}});
     m.surface={Material::TrimPaint,{.71f,.91f,.98f}};

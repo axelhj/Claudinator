@@ -1,6 +1,7 @@
 #include "gen/apartment_blocks.hpp"
 #include "gen/interior.hpp"
 #include "mesh_checks.hpp"
+#include "vertex_pack.hpp"
 #include "shared_plan.hpp"
 #include <doctest.h>
 #include <set>
@@ -90,7 +91,15 @@ TEST_CASE("apartment wings have residential interiors, stairs, balconies and sim
             float projection=0.f;
             for (const auto& vert:v) projection=std::max(projection,vert.pos.z-p.box.max.y);
             CHECK(projection<1.41f);
-            if (!lod) CHECK(projection>1.25f);
+            if (!lod) {
+                CHECK(projection>1.25f);
+                const auto mesh=pack::indexedCell(v);
+                REQUIRE(mesh.lamps.size()==1);
+                const auto door=plan->door;
+                CHECK(std::abs(mesh.lamps.front().x-door.x)<.45f);
+                CHECK(mesh.lamps.front().z>door.z);
+                CHECK(mesh.lamps.front().y>2.65f);
+            }
             if (lod) CHECK(v.size()<last);
             peak[lod]=std::max(peak[lod],v.size());
             last=v.size();
