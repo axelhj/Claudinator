@@ -182,11 +182,19 @@ double Viaduct::ease(double s) const {
 }
 
 double Viaduct::top(double s, double ground) const {
-    const double e = ease(s);
+    double e = ease(s);
     if (e <= 0.0) return ground;
     const double base = glm::mix(h0, h1, std::clamp((s - s0) / (s1 - s0), 0.0, 1.0));
-
-
+    // A bend can bring the bank almost to the village stop line. Keep
+    // the clear opening over the bank but let the deck finish climbing
+    // above the shallow margins. The middle 60% of the span retains the
+    // full surveyed clearance. Normal approaches keep their exact profile.
+    if (river && rise>.136*ramp) {
+        const double slope=std::abs(h1-h0)/(s1-s0);
+        const double run=std::min(.2*(s1-s0),1.25*rise/std::max(.04,.152-slope));
+        const double gap=std::min(s-s0,s1-s);
+        if (run>ramp && gap<run) e=ease(s0+ramp*(gap/run));
+    }
     return (river ? base : glm::mix(ground, base, e)) + rise * e;
 }
 
