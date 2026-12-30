@@ -4,6 +4,7 @@
 
 #include "gen/road_parts.hpp"
 #include "mesh.hpp"
+#include "mountain_grade.hpp"
 
 #include <algorithm>
 #include <array>
@@ -86,12 +87,16 @@ struct Builder {
     MeshBuilder m;
 
     glm::vec3 local(glm::dvec2 p, double y) const { return {float(p.x - origin.x), float(y), float(p.y - origin.y)}; }
+    double liftAtLod() const {
+        const auto& road=plan.roads().roads[v.road];
+        return road.highwayRoute() || town::mountainRoad(road) ? 0. : roadparts::roadLodLift(lod);
+    }
     double top(const Station& q, double off) const {
         const auto& road = plan.roads().roads[v.road];
         const double pavement = road.grade ? road.gradeAt(q.s)
             : v.top(q.s,roadHeight(plan.island(),q.c + q.n*off));
         const double lift = roadparts::liftOf(road.kind) + town::kLayerLift*road.layer;
-        return pavement + lift + (road.highwayRoute() ? 0. : roadparts::roadLodLift(lod));
+        return pavement+lift+liftAtLod();
     }
     double ground(glm::dvec2 p) const { return plan.island().ground(p) - kSink; }
     bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
@@ -152,7 +157,7 @@ struct Builder {
         const double beam=lod==2 ? kDeckDepth : endDepth();
         const auto depth=[&](const Station& q) {
             if (std::abs(q.s-opening.x)>1.e-6 && std::abs(q.s-opening.y)>1.e-6) return beam;
-            return endDepth()+(plan.roads().roads[v.road].highwayRoute() ? 0. : roadparts::roadLodLift(lod));
+            return endDepth()+liftAtLod();
         };
         const double da=depth(a),db=depth(b);
         m.surface=kWall;
@@ -166,10 +171,15 @@ struct Builder {
         const auto under=[&](const Station& q,double u,double d) { return local(q.c+q.n*u,top(q,u)-d); };
         quad(under(a,-hw,da),under(a,hw,da),under(b,hw,db),under(b,-hw,db),{0,-1,0});
         if (lod==2 || (v.river && v.pylons.empty())) return;
-        for (const double g : kGirders) {
-            if (std::abs(g) + .3 > hw) continue;
+        // A two-lane bridge is too narrow for the four motorway beams.
+        // Carry two girders inside the cap instead of leaving an air gap.
+        const auto girder=[&](double g) {
             sweep({{-.3, -kDeckDepth}, {.3, -kDeckDepth}, {.3, -kSlab}, {-.3, -kSlab}}, g, a, b, true);
-        }
+        };
+        if (hw<4.6) {
+            girder(-hw*.51);
+            girder(hw*.51);
+        } else for (double g:kGirders) if (std::abs(g)+.3<=hw) girder(g);
     }
 
     void pier(const town::Road& r, double s) {
@@ -185,7 +195,16 @@ struct Builder {
         for (const double off : town::kPierColumns) {
             if (std::abs(off) + town::kColumnRadius > reach) continue;
             const glm::dvec2 p = q.c + n * off;
-            column(p, town::kColumnRadius, ground(p), capBottom);
+            const auto foot=ground(p);
+            if (foot>=capBottom) continue;
+            if (town::engineeredPass(r) && capBottom-foot>11.) {
+                // A taller shaft flares into a rock footing and a deep
+                // concrete head below the paired bearings.
+                const double size=std::min(1.34,.66+.012*(capBottom-foot));
+                box(p,a,n,size*1.36,size*1.5,foot-2.4,foot+1.32,true);
+                box(p,a,n,size*.86,size,foot+1.32,capBottom-1.42,false);
+                box(p,a,n,size,reach*.73,capBottom-1.42,capBottom,true);
+            } else column(p,town::kColumnRadius,foot,capBottom);
         }
     }
 

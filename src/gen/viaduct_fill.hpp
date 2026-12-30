@@ -49,7 +49,7 @@ RampSide rampSide(const Builder& b,const Station& q,int k,bool abutment,FillClea
     // The distant pavement floats up a little against coarser ground.
     // Absorb this in the coping, keeping all earthworks identical at a
     // mixed-detail seam. At a span the lip meets the soffit exactly.
-    const double level=deck-(road.highwayRoute() ? 0. : roadparts::roadLodLift(b.lod));
+    const double level=deck-b.liftAtLod();
     const double land=b.plan.island().ground(p),drop=level-land;
     const double lip=level-(abutment ? b.endDepth() : .28);
     const auto edge=b.local(p,lip);
