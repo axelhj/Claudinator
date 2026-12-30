@@ -1,3 +1,4 @@
+#include "gen/parcel_house.hpp"
                                                                                             
                                                                                                
                                                                                              
@@ -115,6 +116,10 @@ BuildingParams Placement::model() const {
         auto& office=b.office;
         office.facade.floors=rowFloors;
         office.facade.detailFloors=4;
+        if (outline.angular()) {
+            parcel::shopHouse(office,lot,outline);
+            return b;
+        }
         if (cornerShop) {
             // Centre the door on the street angle. An even pane count
             // would shift the actual doorway to the right of the bisector.

@@ -22,8 +22,9 @@ public:
 
     bool obstructed(glm::vec2 from, glm::vec2 to) {
         const auto delta = to - from;
+        const JPH::RVec3 start(from.x,centre_,from.y);
         const JPH::RShapeCast path(&body_, JPH::Vec3::sReplicate(1.f),
-            JPH::RMat44::sTranslation(JPH::RVec3(from.x, centre_, from.y)),
+            JPH::RMat44::sTranslation(start),
             JPH::Vec3(delta.x, from == to ? .001f : 0.f, delta.y));
         JPH::AnyHitCollisionCollector<JPH::CastShapeCollector> hit;
         struct Obstacles final : JPH::BodyFilter {
@@ -32,7 +33,7 @@ public:
                        (body.GetUserData()&phys::tag::kKind)!=phys::tag::kCar);
             }
         };
-        world_.system().GetNarrowPhaseQuery().CastShape(path, JPH::ShapeCastSettings{}, JPH::RVec3::sZero(),
+        world_.system().GetNarrowPhaseQuery().CastShape(path, JPH::ShapeCastSettings{}, start,
                                                         hit, {}, {}, Obstacles{});
         if (hit.HadHit()) return true;
         const auto y = floor(to);

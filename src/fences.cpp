@@ -129,7 +129,7 @@ void Fences::pushThrough(JPH::BodyID mover, glm::vec3 movement, bool vehicle) {
     const auto start = JPH::RMat44::sRotationTranslation(body->GetRotation(), previous);
     const JPH::RShapeCast path(body->GetShape(), JPH::Vec3::sReplicate(1.f), start, toJolt(movement));
     JPH::AllHitCollisionCollector<JPH::CastShapeCollector> hits;
-    world_.system().GetNarrowPhaseQuery().CastShape(path, {}, JPH::RVec3::sZero(), hits, {},
+    world_.system().GetNarrowPhaseQuery().CastShape(path, {}, previous, hits, {},
         JPH::SpecifiedObjectLayerFilter(layers::kMoving), Filter(byBody_));
     if (!hits.HadHit()) return;
     const glm::vec3 kick = (flat / distance) * (vehicle ? 6.f : 2.4f) + glm::vec3(0, .45f, 0);

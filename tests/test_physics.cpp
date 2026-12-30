@@ -380,3 +380,5 @@ TEST_CASE("window jump ignores the entrance and positions away from the glass") 
     }
     world.remove(bodies);
 }
+
+#include "parcel_collision.hpp"

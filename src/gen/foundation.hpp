@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/placement.hpp"
+#include "gen/parcel_geometry.hpp"
 #include "gen/historic_steps.hpp"
 #include "gen/terrain_drape.hpp"
 
@@ -53,6 +54,11 @@ inline void foundation(MeshBuilder& m, const Placement& p, const BuildingParams&
     m.windowId = 0;
     m.surface = p.cottage ? Surface{Material::Brick,{.46f,.34f,.28f}}
                           : Surface{Material::Concrete,{.72f,.68f,.62f}};
+    if (p.outline.angular()) {
+        const auto r=p.outline.ring(p.footprint.min,p.footprint.max);
+        parcel::prism(m,r,r.count,bottom,0);
+        return;
+    }
     const auto slab = [&](Footprint box) {
         const auto c=box.centre(), d=box.size();
         if (d.x > 0 && d.y > 0)

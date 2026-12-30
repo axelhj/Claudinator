@@ -1,4 +1,5 @@
 #include "gen/interior.hpp"
+#include "gen/parcel_geometry.hpp"
 #include "gen/historic_stock.hpp"
 #include "gen/estate_rooms.hpp"
 #include "gen/facility_rooms.hpp"
@@ -7,7 +8,6 @@
 #include "gen/house_access.hpp"
 #include "gen/office_roof.hpp"
 #include "rng.hpp"
-
 #include <algorithm>
 #include <cmath>
 namespace gen {
@@ -72,7 +72,7 @@ static bool shopHouse(const InteriorPlan& p) {
 }
 
 void planInteriorCore(InteriorPlan& p) {
-    const auto& core = p.floors.back().bounds;
+    const auto core=parcel::core(p.floors.back().bounds,p.outline);
     if (p.floors.size()<2 || core.size().x<=4.f || core.size().y<=5.f) return;
     const bool home=(p.use==InteriorUse::House || shopHouse(p)) && !p.apartments;
     const auto key=rng::hash(p.seed,0x71A2);
@@ -131,9 +131,10 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
     if (p.facility != Facility::None) return facilityRooms(p,index);
     InteriorLayout out;
     const auto& f = p.floors[std::size_t(index)];
-    const Footprint b = f.bounds.inset(.31f);
+    const auto room=parcel::core(f.bounds,p.outline);
+    const Footprint b = room.inset(.31f);
     const float y = index == 0 ? p.door.y : f.base;
-    const Footprint shell = f.bounds.inset(kInteriorWallDepth);
+    const Footprint shell = room.inset(kInteriorWallDepth);
     const HouseAccess access(p,b,index);
     const bool dwelling=p.use==InteriorUse::House || (index && (p.apartments || shopHouse(p)));
     const bool house=(dwelling || p.apartments || shopHouse(p)) && !hasGallery(p);

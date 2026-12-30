@@ -3,6 +3,7 @@
 #include "gen/commercial_detail.hpp"
 #include "gen/shopfront.hpp"
 #include "gen/roof_plant.hpp"
+#include "gen/parcel_house.hpp"
 #include "gen/news.hpp"
 #include "gen/mediterranean.hpp"
 #include "gen/stone_house.hpp"
@@ -161,7 +162,9 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     if (p.stone != StoneHouse::None) return stone::draw(m,p,lod);
     const FacadeSpec& f = p.facade;
     const float H = facadeHeight(f);
-    facadeAround(m, p.box, f, p.front, lod);
+    const auto walls=parcel::walls(p.box,p.outline,0);
+    for (int i=0;i<walls.count;++i)
+        buildFacade(m,walls[i],f,(i+walls.count-p.front)%walls.count,lod);
     const Surface parapetWall = p.style == OfficeStyle::Curtain
                                     ? Surface{Material::Aluminum, {0.7f, 0.72f, 0.74f}}
                                     : f.wall;
@@ -181,14 +184,17 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
             }
     }
     const bool access = accessibleRoof(p);
-    const auto stairs = stairFootprint(p.box, false, p.seed, f.groundHeight);
-    rooftop::deck(m,p,stairs,H,parapetWall,lod);
+    const auto core=parcel::core(p.box,p.outline);
+    const auto stairs=stairFootprint(core,false,p.seed,f.groundHeight);
+    if (p.outline.angular()) parcel::roof(m,p,H,lod);
+    else rooftop::deck(m,p,stairs,H,parapetWall,lod);
     if (p.apartments) apartments::dress(m,p,lod);
     else if (p.style == OfficeStyle::Loft) commercial::loftFront(m,p,lod);
 
     if (access && lod<2) {
         rooftop::stairHouse(m,p,stairs,H,lod);
-        rooftop::layout(p.box,stairs,H,p.seed,p.waterTank,f.frenchBalconies,
+        if (!p.outline.angular() || core.size().x>=8.5f)
+            rooftop::layout(core,stairs,H,p.seed,p.waterTank,f.frenchBalconies,
                         [&](rooftop::Fixture kind,LocalBox b) {
             const auto c=(b.max+b.min)*.5f;
             switch (kind) {
@@ -204,9 +210,9 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
                 case rooftop::Fixture::ShadePost: return; // Built together with the cloth.
             }
         });
-    } else if (!access) mediterraneanRoof(m, p, H, lod);
+    } else if (!access && !p.outline.angular()) mediterraneanRoof(m, p, H, lod);
     if (lod >= 2) return;
-    const auto front = footprintWalls(p.box.min,p.box.max,0)[p.front];
+    const auto& front=walls[p.front];
     if (p.shops) shopfront(m,front,f,p.seed,lod);
     else {
         lobbyPortal(m,front,f,lod,!p.canopy);

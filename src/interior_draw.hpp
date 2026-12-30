@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/interior.hpp"
+#include "gen/parcel_geometry.hpp"
 #include "gen/office_roof.hpp"
 #include "vulkan_draw.hpp"
 #include "showrooms.hpp"
@@ -70,8 +71,9 @@ inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, gl
             uncover(gen::hallStairs(p.hall->bounds), p.hall->height);
     }
     for (const auto& pane : p.broken) {
+        if (std::size_t(pane.floor)>=p.floors.size() || pane.face<0 || pane.face>=p.outline.sides()) continue;
         const auto& f = p.floors[std::size_t(pane.floor)];
-        const auto frame = footprintWalls(f.bounds.min,f.bounds.max,f.base)[std::size_t(pane.face)].frame;
+        const auto frame=gen::parcel::walls(f.bounds,p.outline,f.base)[std::size_t(pane.face)].frame;
         const auto& r = pane.opening;
         add(frame.at(r.centre().x,r.min.y),right*frame.out.x+p.front*frame.out.z,r.w()*.5f,r.h(),.4f);
     }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/placement.hpp"
+#include "gen/parcel_geometry.hpp"
 #include "street_block.hpp"
 
 namespace gen {
@@ -13,7 +14,7 @@ inline cull::Shell streetShell(const Placement& p,const BuildingParams& model) {
     float height;
     if (model.type==BuildingType::Loft || model.type==BuildingType::Office) {
         if (p.facility!=Facility::None) return {};
-        box=model.office.box;
+        box=parcel::core(model.office.box,p.outline);
         height=facadeHeight(model.office.facade);
     } else if (model.type==BuildingType::HighRise) {
         const auto sections=highRiseSections(model.highRise);

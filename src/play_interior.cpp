@@ -2,6 +2,7 @@
 #include "lobby_preview.hpp"
 #include "air_travel.hpp"
 #include "gen/showroom.hpp"
+#include "gen/parcel_geometry.hpp"
 #include "gen/blast_openings.hpp"
 
 #include <cmath>
@@ -42,13 +43,12 @@ bool Play::insideBuilding() const {
     }
     const auto& roof = p.floors.back();
     if (p.roofParapet && at.y >= roof.top-.3f && at.y < roof.top+4.5f &&
-        at.x >= roof.bounds.min.x && at.x <= roof.bounds.max.x &&
-        at.z >= roof.bounds.min.y && at.z <= roof.bounds.max.y) return true;
+        gen::parcel::inside(roof.bounds,p.outline,{at.x,at.z})) return true;
     // The walkable top of an active shell is recessed 2 cm. Feet on
     // that slab (notably the studio helipad) are above the occupied room.
     for (const auto& f : p.floors)
-        if (at.y >= f.base - .3f && at.y < f.top-gen::blast::slabDepth && at.x >= f.bounds.min.x && at.x <= f.bounds.max.x &&
-            at.z >= f.bounds.min.y && at.z <= f.bounds.max.y) return true;
+        if (at.y>=f.base-.3f && at.y<f.top-gen::blast::slabDepth &&
+            gen::parcel::inside(f.bounds,p.outline,{at.x,at.z})) return true;
     return false;
 }
 
@@ -92,8 +92,7 @@ bool Play::openInterior(glm::vec2 input) {
                     if (!p->roofParapet || !p->stairs || p->floors.empty()) continue;
                     const auto& top = p->floors.back();
                     const auto at = p->local(feet);
-                    if (std::abs(at.y-top.top) > .85f || at.x < top.bounds.min.x || at.x > top.bounds.max.x ||
-                        at.z < top.bounds.min.y || at.z > top.bounds.max.y) continue;
+                    if (std::abs(at.y-top.top)>.85f || !gen::parcel::inside(top.bounds,p->outline,{at.x,at.z})) continue;
                     const int floor = int(p->floors.size())-1;
                     find = ActiveInterior{std::move(*p), c.buildingBodies[k], {}, coord, floor};
                     best = 0.f;
@@ -136,7 +135,7 @@ bool Play::toggleInterior() {
             if (!gen::isBike(v->spec().model)) continue;
             const auto pos=in.plan.local(v->precisePosition());
             const glm::vec2 p(pos.x,pos.z);
-            if (p!=glm::clamp(p,bounds.min,bounds.max)) continue;
+            if (!gen::parcel::inside(bounds,in.plan.outline,p)) continue;
             if (glm::distance(player_->feet(),v->position())<Cars::kReach+v->spec().half.z)
                 return false;
         }
@@ -184,7 +183,7 @@ void Play::updateInterior(const phys::PlayerInput& input) {
         const int level=p.floorAt(at.y);
         const auto& f=p.floors[std::size_t(level)];
         const glm::vec2 xz(at.x,at.z);
-        if (at.y>=f.base-.3f && at.y<f.top-gen::blast::slabDepth && xz==glm::clamp(xz,f.bounds.min,f.bounds.max)) {
+        if (at.y>=f.base-.3f && at.y<f.top-gen::blast::slabDepth && gen::parcel::inside(f.bounds,p.outline,xz)) {
             interior_.swap(outsideRoom_);
             rebuildInterior(level);
         }
@@ -199,7 +198,7 @@ void Play::updateInterior(const phys::PlayerInput& input) {
 
             const auto& b = plan.floors[std::size_t(plan.floorAt(at.y))].bounds;
             const glm::vec2 xz(at.x,at.z);
-            if (glm::distance(xz,glm::clamp(xz,b.min,b.max)) > .85f || at.y < -.5f)
+            if (gen::parcel::distance(b,plan.outline,xz)>.85f || at.y < -.5f)
                 closeInterior();
         }
     } else if (glm::dot(input.move, input.move) > .01f) {
@@ -228,7 +227,7 @@ void Play::updateOutsideRoom(glm::dvec3 feet) {
             if (c.buildingBodies[k].empty() || !shots->second.contains(b.seed)) continue;
             const auto d=at-b.centre;
             const glm::vec2 q(glm::dot(glm::vec2(b.forward.y,-b.forward.x),d),glm::dot(b.forward,d));
-            const float distance=glm::distance(q,glm::clamp(q,b.footprint.min,b.footprint.max));
+            const float distance=gen::parcel::distance(b.footprint,b.outline,q);
             const bool same=outsideRoom_ && outsideRoom_->cell==coord && outsideRoom_->plan.seed==b.seed;
             const float score=distance-(same ? 2.f : 0.f);
             if (score>=best) continue;

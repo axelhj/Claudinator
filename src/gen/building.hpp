@@ -6,6 +6,7 @@
 
 #include "gen/facade.hpp"
 #include "mesh.hpp"
+#include "parcel.hpp"
 #include "rng.hpp"
 
 #include <cstdint>
@@ -49,6 +50,7 @@ struct OfficeParams {
     StoneHouse stone = StoneHouse::None;
     std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.
     bool historic = false; // Original town houses, separate from taller residential terraces.
+    town::Outline outline{};
 };
 OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed);
 OfficeParams randomLoft(Rng& r, Footprint lot, int front, std::uint64_t seed);

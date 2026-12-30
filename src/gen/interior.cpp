@@ -1,6 +1,6 @@
 #include "gen/interior.hpp"
 #include "gen/interior_core.hpp"
-#include "gen/interior_wreck.hpp"
+#include "gen/parcel_interior.hpp"
 #include "gen/outbuilding_preview.hpp"
 #include "gen/facility_interior.hpp"
 #include "gen/lobby_tree.hpp"
@@ -63,8 +63,8 @@ bool InteriorPlan::breakWindow(glm::dvec3 hit) {
     const auto at = local(hit);
     const int level = floorAt(at.y);
     const auto& floor = floors[std::size_t(level)];
-    const auto walls = footprintWalls(floor.bounds.min,floor.bounds.max,floor.base);
-    for (int face = 0; face < 4; ++face) {
+    const auto walls=parcel::walls(floor.bounds,outline,floor.base);
+    for (int face=0;face<walls.count;++face) {
         if (partyWalls & (1u << face)) continue;
         if (hall && (hall->officeFace == -1 || hall->officeFace == face)) continue;
         const Wall& wall = walls[std::size_t(face)];
@@ -117,27 +117,16 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     constexpr Surface light{Material::TrimPaint, {2.1f, 1.9f, 1.45f}};
     const auto holesAt = [&](int floor) { return slabOpenings(p,floor); };
     const auto slabWithVoids = [&](Footprint bounds, int floorIndex, float low, float high, const Surface* finish = nullptr) {
-        std::vector<Footprint> pieces{bounds};
-        for (const Footprint& hole : holesAt(floorIndex)) {
-            std::vector<Footprint> next;
-            for (const auto& a : pieces) {
-                const auto lo = glm::max(a.min, hole.min), hi = glm::min(a.max, hole.max);
-                if (glm::any(glm::greaterThanEqual(lo, hi))) {
-                    next.push_back(a);
-                    continue;
-                }
-                next.push_back({a.min, {lo.x, a.max.y}});
-                next.push_back({{hi.x, a.min.y}, a.max});
-                next.push_back({{lo.x, a.min.y}, {hi.x, lo.y}});
-                next.push_back({{lo.x, hi.y}, {hi.x, a.max.y}});
-            }
-            pieces = std::move(next);
-        }
+        const auto pieces=parcel::floorSections(bounds,holesAt(floorIndex));
         const auto start=m.size();
-        for (const auto& a : pieces)
+        if (p.outline.angular()) {
+            m.surface=slab;
+            parcel::slab(m,p,pieces,low,high,out.collision,begin);
+        } else for (const auto& a:pieces)
             block({a.min.x, low, a.min.y}, {a.max.x, high, a.max.y}, slab);
         finishSlab(p,floorIndex,out.mesh,start,finish);
     };
+    const parcel::Lining lining{m,p,out.collision,begin};
     constexpr Surface guard{Material::TrimPaint, {.24f, .29f, .33f}};
     if (p.hall) {
         buildHall(p,m,detail,block);
@@ -209,15 +198,16 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 const auto plant = towerPlant(f.bounds, *p.stairs, h, p.crown);
                 block(plant.min, plant.max, guard, true, false);
             } else if (!p.hall) {
-                rooftop::layout(f.bounds,*p.stairs,h,p.seed,p.waterTank,f.facade.frenchBalconies,
-                                [&](rooftop::Fixture,LocalBox b) { block(b.min,b.max,guard,true,false); });
+                const auto core=parcel::core(f.bounds,p.outline);
+                if (!p.outline.angular() || core.size().x>=8.5f)
+                    rooftop::layout(core,*p.stairs,h,p.seed,p.waterTank,f.facade.frenchBalconies,
+                                    [&](rooftop::Fixture,LocalBox b) { block(b.min,b.max,guard,true,false); });
             } else if (p.hall && p.hall->workshop) {
                 const glm::vec3 c(f.bounds.centre().x + f.bounds.size().x * .2f, h + .7f, f.bounds.centre().y);
                 const glm::vec3 half(1, .7f, .7f);
                 block(c - half, c + half, guard, true, false);
             }
-            for (float x : {x0,x1-.25f}) block({x,h,z0},{x+.25f,top,z1},guard,true,false);
-            for (float z : {z0,z1-.25f}) block({x0,h,z},{x1,top,z+.25f},guard,true,false);
+            lining.parapet(f.bounds,h,top,guard);
         }
         if (wrecked) wreckFloor(p,int(i),y0,y1,block);
         else buildVerticalCore(m,p,int(i),y0,y1,furnished,block);
@@ -251,8 +241,8 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         // Seen through another breach, the opposite wall is the same
         // scorched lining as in the streamed shell, without indoor lights.
         if (wrecked) m.windowId=0;
-        const auto walls = footprintWalls(f.bounds.min, f.bounds.max, f.base);
-        for (int face = 0; face < 4; ++face) {
+        const auto walls=parcel::walls(f.bounds,p.outline,f.base);
+        for (int face=0;face<walls.count;++face) {
             const Wall& side = walls[std::size_t(face)];
             if (p.hall && p.hall->officeFace == face) {
                 hallWall(p,side, y0, y1, i == 0 ? &p.hall->opening : nullptr, .91f, 2.45f, block);
@@ -263,9 +253,8 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 // Keep the decorative lining behind the recessed lobby panes.
                 const float inset = !collision && !i ? .18f : .05f;
                 intactWall(p,side,(y0+y1)*.5f,a,b,[&](float start,float end) {
-                    const auto lo = side.frame.at(start, bottom - f.base, -inset);
-                    const auto hi = side.frame.at(end, top - f.base, -kInteriorWallDepth);
-                    block(glm::min(lo, hi), glm::max(lo, hi), wrecked ? blast::charred : wall, collision, !collision);
+                    lining.wall(side,start,end,bottom,top,-kInteriorWallDepth,-inset,
+                                wrecked ? blast::charred : wall,collision,!collision);
                 });
             };
             const float edge = std::min(f.facade.corner, side.width * .25f);
@@ -318,17 +307,13 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 part(cursor, lo, y0, y1, false);
                 part(lo, hi, y0, bottom, false);
                 if (!door && furnished) {
-                    const auto a = side.frame.at(lo-.04f,bottom-f.base-.06f,-.21f);
-                    const auto b = side.frame.at(hi+.04f,bottom-f.base,-.31f);
-                    block(glm::min(a,b),glm::max(a,b),slab,false);
+                    lining.wall(side,lo-.04f,hi+.04f,bottom-.06f,bottom,-.31f,-.21f,slab,false,true);
                     const float gap = (bays.step - (hi-lo))*.5f;
                     if (p.use == InteriorUse::House && gap > .26f && top+.13f < y1) {
                         const auto cloth = rng::hash(p.seed, i, face) % 3;
                         constexpr glm::vec3 colours[] = {{.21f,.36f,.34f},{.58f,.33f,.21f},{.44f,.42f,.34f}};
                         const auto panel = [&](float x, float width, float low, float high, float depth, Surface finish) {
-                            const auto l = side.frame.at(x-width,low-f.base,-.24f);
-                            const auto h = side.frame.at(x+width,high-f.base,-depth);
-                            block(glm::min(l,h),glm::max(l,h),finish,false);
+                            lining.wall(side,x-width,x+width,low,high,-depth,-.24f,finish,false,true);
                         };
                         panel((lo+hi)*.5f,(hi-lo)*.5f+.25f,top+.07f,top+.11f,.312f,guard);
                         for (float end : {-1.f,1.f}) {
@@ -345,9 +330,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 if (!door && furnished &&
                     std::none_of(exits.begin(),exits.end(),[&](Rect r) { return r.min.x == lo; })) {
                     const float x = (lo+hi)*.5f;
-                    const auto a = side.frame.at(x-.018f,bottom-f.base,-.20f);
-                    const auto b = side.frame.at(x+.018f,top-f.base,-.23f);
-                    block(glm::min(a,b),glm::max(a,b),guard,false);
+                    lining.wall(side,x-.018f,x+.018f,bottom,top,-.23f,-.20f,guard,false,true);
                 }
                 cursor = hi;
             }
@@ -355,9 +338,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             if (furnished) {
                 const auto trim = [&](float a, float b) {
                     if (b-a < .05f) return;
-                    const auto l = side.frame.at(a,y0-f.base,-.225f);
-                    const auto h = side.frame.at(b,y0-f.base+.125f,-.265f);
-                    block(glm::min(l,h),glm::max(l,h),slab,false);
+                    lining.wall(side,a,b,y0,y0+.125f,-.265f,-.225f,slab,false,true);
                 };
                 if (!i && !face) {
                     const float x = p.door.x-side.frame.origin.x;
@@ -383,6 +364,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             for (int iz = 0; iz < nz; ++iz) {
                 const float x = glm::mix(x0, x1, (float(ix) + .5f) / float(nx));
                 const float z = glm::mix(z0, z1, (float(iz) + .5f) / float(nz));
+                if (p.outline.angular() && !parcel::inside(f.bounds,p.outline,{x,z},.91f)) continue;
                 const auto holes = holesAt(int(i) + 1);
                 if (std::any_of(holes.begin(), holes.end(), [&](const Footprint& h) {
                     return x > h.min.x - .32f && x < h.max.x + .32f && z > h.min.y - .62f && z < h.max.y + .62f;

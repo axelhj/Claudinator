@@ -12,6 +12,7 @@
 
 #include "neighbourhood.hpp"
 #include "roads.hpp"
+#include "parcel.hpp"
 
 #include <glm/glm.hpp>
 
@@ -39,6 +40,7 @@ struct Plot {
     bool park = false;                                                                 
     bool tight = false;                                                               
     ParkingUse parking = ParkingUse::None;
+    Outline outline{};
     float verge = .9f;
     PublicSite site = PublicSite::None;
     bool news = false;
@@ -46,6 +48,14 @@ struct Plot {
     bool cornerShop = false;
                                                                                        
     glm::dvec2 right() const { return {front.y, -front.x}; }
+    ParcelRing<double> boundary() const {
+        auto r=outline.ring(-size*.5,size*.5);
+        for (int i=0;i<r.count;++i) {
+            auto& p=r.vertices[std::size_t(i)];
+            p=centre+right()*p.x+front*p.y;
+        }
+        return r;
+    }
     glm::dvec2 corner(int k) const {                                               
         const glm::dvec2 h = size * 0.5;
         const double sx = (k == 1 || k == 2) ? 1.0 : -1.0, sy = k >= 2 ? 1.0 : -1.0;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/interior.hpp"
+#include "gen/parcel_geometry.hpp"
 #include "player.hpp"
 
 #include <algorithm>
@@ -24,12 +25,12 @@ struct WindowJump {
         const int level=p.floorAt(at.y);
         const auto& f=p.floors[std::size_t(level)];
         if (std::abs(at.y-(level ? f.base : p.door.y))>.2f) return {};
-        const auto walls=footprintWalls(f.bounds.min,f.bounds.max,f.base);
+        const auto walls=gen::parcel::walls(f.bounds,p.outline,f.base);
         float nearest=1.55f;
         std::optional<WindowJump> result;
         for (std::size_t i=0;i<p.broken.size();++i) {
             const auto& pane=p.broken[i];
-            if (pane.floor!=level) continue;
+            if (pane.floor!=level || pane.face<0 || pane.face>=walls.count) continue;
             const auto& frame=walls[std::size_t(pane.face)].frame;
             const auto delta=at-frame.origin;
             const float distance=-glm::dot(delta,frame.out);

@@ -7,6 +7,7 @@
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -230,13 +231,26 @@ std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c, std::vect
             ids.push_back(bi.CreateAndAddBody(s, JPH::EActivation::DontActivate));
         }
     }
-    for (const gen::ColliderBox& b : c.boxes) {
+    for (std::size_t i=0;i<c.boxes.size();++i) {
+        const auto& b=c.boxes[i];
         const JPH::Quat turn = JPH::Quat::sRotation(JPH::Vec3::sAxisY(),
                                                     std::atan2(b.forward.x, b.forward.y));
-                                                                                    
-        const float radius = std::min(JPH::cDefaultConvexRadius, 0.9f * std::min({b.half.x, b.half.y, b.half.z}));
-        JPH::BodyCreationSettings s(new JPH::BoxShape(toJolt(b.half), radius), origin + toJolt(b.centre),
-                                    turn, JPH::EMotionType::Static, layers::kStatic);
+        // The first box per building represents its removable shell. Keep
+        // a single body and its stable index even for triangular parcels,
+        // so opening a door or blowing a hole retires the whole hull.
+        const auto shape=[&]() -> JPH::RefConst<JPH::Shape> {
+            if (i<c.buildings.size() && c.buildings[i].outline.angular()) {
+                const auto half=glm::vec2(b.half.x,b.half.z);
+                JPH::Array<JPH::Vec3> points;
+                for (auto v:c.buildings[i].outline.ring(-half,half))
+                    for (float y:{-b.half.y,b.half.y}) points.emplace_back(v.x,y,v.y);
+                auto hull=JPH::ConvexHullShapeSettings(std::move(points),.018f).Create();
+                if (hull.IsValid()) return hull.Get();
+            }
+            const float radius=std::min(JPH::cDefaultConvexRadius,.9f*std::min({b.half.x,b.half.y,b.half.z}));
+            return new JPH::BoxShape(toJolt(b.half),radius);
+        };
+        JPH::BodyCreationSettings s(shape(),origin+toJolt(b.centre),turn,JPH::EMotionType::Static,layers::kStatic);
         s.mFriction = World::kGroundFriction;
         ids.push_back(bi.CreateAndAddBody(s, JPH::EActivation::DontActivate));
     }
@@ -289,7 +303,10 @@ float World::sphereCast(glm::dvec3 from, glm::vec3 dir, float maxDist, float rad
                                JPH::RMat44::sTranslation(toJoltPos(from)), toJolt(dir * maxDist));
     JPH::ShapeCastSettings settings;
     JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> hit;
-    system_->GetNarrowPhaseQuery().CastShape(cast, settings, JPH::RVec3::sZero(), hit, {}, layersHit, notIgnored);
+    // Jolt computes the shape pair in float coordinates relative to this
+    // offset. Anchor to the probe so a distant oblique wall does not jump
+    // by several tenths of a metre between casts.
+    system_->GetNarrowPhaseQuery().CastShape(cast,settings,toJoltPos(from),hit,{},layersHit,notIgnored);
     return hit.HadHit() ? hit.mHit.mFraction * maxDist : maxDist;
 }
 

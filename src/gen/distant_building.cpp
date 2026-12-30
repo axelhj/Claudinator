@@ -6,7 +6,7 @@ namespace gen {
 
 
 void addDistantBuilding(MeshBuilder& m, const Placement& p, const BuildingParams& model) {
-    if (p.desert || p.cottage || p.stone != StoneHouse::None) { generateBuilding(m, model, 2); return; }
+    if (p.outline.angular() || p.desert || p.cottage || p.stone != StoneHouse::None) { generateBuilding(m, model, 2); return; }
     float h = 0.0f, rise = 0.0f;
     Surface wall{Material::Concrete}, roof{Material::Concrete};
     const FacadeSpec* spec = nullptr;

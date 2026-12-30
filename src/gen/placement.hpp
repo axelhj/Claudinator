@@ -89,6 +89,7 @@ struct Placement {
     StoneHouse stone = StoneHouse::None;
     std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.
     bool cornerShop = false; // Cut-back entrance facing the two adjacent pavements.
+    town::Outline outline{};
     BuildingParams model() const;
     bool mownLawn() const { return !cottage && !desert && type == BuildingType::Villa && rng::hash(seed, 0x7A4F) % 4 == 0; }
     // Houses can move laterally by 80 cm. Leave a border inside the plot

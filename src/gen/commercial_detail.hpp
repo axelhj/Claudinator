@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/exterior_detail.hpp"
+#include "gen/parcel_geometry.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -41,7 +42,7 @@ inline void arch(MeshBuilder& m, const Frame& f, Rect opening, Surface trim) {
 inline void loftFront(MeshBuilder& m, const OfficeParams& p, int lod) {
     if (lod>=2) return;
     const auto& s = p.facade;
-    const auto walls = footprintWalls(p.box.min,p.box.max,0);
+    const auto walls = parcel::walls(p.box,p.outline,0);
     const auto& [f,w] = walls[p.front];
     const auto stone = dressStone(s);
     const auto style = rng::hash(p.seed,0x519E)%3;
@@ -52,7 +53,10 @@ inline void loftFront(MeshBuilder& m, const OfficeParams& p, int lod) {
     // A projecting cornice, with a shadow reveal under the leading edge.
     // The thin profile leaves the heads of the top-storey windows clear.
     m.surface = stone;
-    m.trimBand(p.box.min,p.box.max,top-.179f,top+.066f,.32f);
+    if (p.outline.angular()) {
+        const auto r=p.outline.ring(p.box.min,p.box.max);
+        parcel::belt(m,parcel::inset(r,-.273f),parcel::inset(r,.025f),top-.179f,top+.066f);
+    } else m.trimBand(p.box.min,p.box.max,top-.179f,top+.066f,.32f);
     m.surface = {stone.material,stone.tint*.65f};
     m.block(f,{{-.122f,top+.066f},{w+.122f,top+.182f}},0,.205f,lod ? kFront : kNoBack);
     m.surface = stone;

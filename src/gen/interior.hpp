@@ -52,6 +52,7 @@ struct InteriorPlan {
     std::uint8_t partyWalls = 0;
     bool apartments=false;
     Facility facility = Facility::None;
+    town::Outline outline{};
     std::vector<fire::Breach> breaches{};
     bool breakWindow(glm::dvec3 hit);
     int floorAt(float localY) const;

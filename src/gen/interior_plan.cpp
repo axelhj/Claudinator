@@ -1,3 +1,4 @@
+#include "gen/parcel_geometry.hpp"
 #include "gen/interior.hpp"
 #include "gen/office_roof.hpp"
 #include "gen/windows.hpp"
@@ -14,7 +15,7 @@ void addLevels(InteriorPlan& out, Footprint box, const FacadeSpec& f, float& y) 
 }
 
 void entrance(InteriorPlan& p, Footprint box, const FacadeSpec& f, float y) {
-    const Wall w = footprintWalls(box.min, box.max, y)[0];
+    const Wall w=parcel::walls(box,p.outline,y)[0];
     const float corner = std::min(f.corner, w.width * .25f);
     const Repeat bays = repeatAlong(w.width - 2.0f * corner, f.bay);
     const float left = corner + bays.step * float(bays.count / 2);
@@ -151,7 +152,8 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
             if (p.facility == Facility::None && accessibleRoof(b.office)) out.roofParapet = b.office.parapet;
             out.waterTank = b.office.waterTank;
             out.partyWalls = b.office.partyWalls;
-            out.apartments=b.office.apartments || p.cornerShop;
+            out.outline=b.office.outline;
+            out.apartments=b.office.apartments || p.cornerShop || p.outline.angular();
             out.use = b.office.shops ? InteriorUse::Shop :
                       b.office.stone != StoneHouse::None || out.apartments ? InteriorUse::House : InteriorUse::Office;
             entrance(out, b.office.box, b.office.facade, floor);
