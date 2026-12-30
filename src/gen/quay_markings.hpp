@@ -9,7 +9,15 @@ namespace gen::quay {
 inline void strip(const auto& s,glm::vec3 at,float w,float d,Surface paint) {
     s.part(at,[&](MeshBuilder& m) {
         m.surface=paint;
-        m.quad(at,{w,0,0},{0,0,-d});
+        // Asphalt uses U across the lane, V along the direction of travel.
+        // On the long loading bays a generic quad put a tyre stripe across
+        // the lane every 3.5 metres.
+        if (paint.material==Material::Asphalt) {
+            const glm::vec3 u=w>d ? glm::vec3(0,0,d) : glm::vec3(w,0,0);
+            const glm::vec3 v=w>d ? glm::vec3(w,0,0) : glm::vec3(0,0,-d);
+            const float half=std::min(w,d),length=2.f*std::max(w,d);
+            m.quad(at-u-v,at+u-v,at+u+v,at-u+v,{-half,0},{half,0},{half,length},{-half,length});
+        } else m.quad(at,{w,0,0},{0,0,-d});
     });
 }
 

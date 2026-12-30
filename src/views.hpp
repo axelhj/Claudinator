@@ -160,7 +160,7 @@ constexpr View kViews[] = {{"waterfront-survey",{},{}},{"boardwalk",{},{}},{"boa
     {"island-cliffs", {}, {}, 61.f}, {"island-boathouse", {}, {}, 53.f}, {"island-concrete", {}, {}, 51.f},
     {"pine-floor",{-48127.1f,2.1f,-5244.f},{-48124.4f,.12f,-5242.4f},61.f}, {"leaf-floor",{-2305.f,1.29f,-1148.f},{-2304.f,.04f,-1149.f},55.f},
     {"island-chain", {}, {}, 57.f}, {"island-pier", {}, {}, 54.f}, {"island-homestead", {}, {}, 53.f},
-    {"roof-entry", {}, {}, 72.f}, {"foundation", {}, {}, 68.f}, {"stone-quarter", {}, {}, 61.f}, {"city-pond", {}, {}, 61.f},
+    {"roof-entry", {}, {}, 72.f}, {"foundation", {}, {}, 68.f}, {"stone-quarter", {}, {}, 61.f}, {"stone-door", {}, {}, 66.f}, {"stone-corner", {}, {}, 66.f}, {"stone-roofs", {}, {}, 61.f}, {"stone-limestone", {}, {}, 63.f}, {"stone-survey", {}, {}, 61.f}, {"city-pond", {}, {}, 61.f},
     {"lake-cottage", {}, {}, 49.0f}, {"lake-cottage-high", {}, {}, 55.0f},
     {"canopy-50m",{-1360.f,50.f,-1030.f},{-1346.f,0.f,-1002.f},67.f},
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},                              
