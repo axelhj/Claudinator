@@ -284,7 +284,6 @@ inline View settlementView(View v, const town::Plan& plan) {
         return v;
     }
     if (name=="parcels") {
-
         const auto start=grid::cellAt(v.pos.x,v.pos.z);
         double best=0;
         for (int z=-8;z<=8;z+=2) for (int x=-8;x<=8;x+=2) {

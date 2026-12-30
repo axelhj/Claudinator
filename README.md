@@ -1,8 +1,7 @@
 # town: a procedural coastal island town
 
-A seeded open world built from scratch, with no engine: a sunny US-coast island town
-(Charleston / Savannah / Galveston feel), streamed in 256 m cells with LOD. On top of it is a
-third-person game: walking, driving, traffic, pedestrians and shooting, with missions.
+An open-world game with eight connected regions. Each seed picks an ordinary mainland city
+for your first missions. Explore on foot or by road, rail, sea and air. Terrain and buildings stream in 256 m cells.
 
 | File | What it is |
 |---|---|
@@ -41,9 +40,8 @@ Cars and boats travel with you and stop. Aircraft arrive in level flight.
 On foot or by car, a click on open water seeks dry land. A bridge remains a valid
 destination. Travelling from a train leaves you on foot.
 
-In flight, under a parachute and in the free camera, the minimap smoothly
-zooms with horizontal speed. Hover or climb vertically for a 200 m radius
-with street detail. The expanded map keeps its own zoom controls.
+In flight, under a parachute and in the free camera, the minimap follows horizontal speed.
+Hover or climb vertically for a 200 m radius with street detail. The expanded map has its own zoom.
 
 Airport, harbour and showroom markers appear when the map opens.
 Mint triangles mark showrooms. Hover over one for the showroom type. Terrain
@@ -51,14 +49,12 @@ tiles, local roads and smaller village markers fill in as you pan and zoom.
 On seed 42, `--view farm-entrance` shows the shared drive and tyre tracks
 by the farm at X −472, Z 8579. Grass and shrubs leave the paths clear.
 
-On seed 42, use `--view airport-gate --play --act map` for the first jet airport
-or `--view runway-approach --play --act map` for the second. Replace `map`
-with `map-travel` to test landing at the gate.
+On seed 42, use `--view airport-gate --play --act map` for the first jet airport or
+`--view runway-approach --play --act map` for the second. Use `map-travel` to test landing at the gate.
 
-Press **F** to interact, board or exit a vehicle, use a lift or accept a
-job. **Shift+F** takes over a nearby boat from the helm. **E** draws or
-holsters your weapon. In the developer and replay cameras, **E** still
-moves the camera up.
+Press **F** to interact, board or exit a vehicle, use a lift or accept a job.
+**Shift+F** takes over a nearby boat from the helm. **E** draws or holsters
+your weapon. In the developer and replay cameras, **E** still moves the camera up.
 
 ## Shops and health
 

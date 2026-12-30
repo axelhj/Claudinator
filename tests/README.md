@@ -42,3 +42,22 @@ Release, including live traffic, pedestrians, detailed buildings and trees.
   camera stays fixed as a widebody taxis and lifts off. Each live frame
   must match the same pose rendered after a shadow cache reset. A failure
   names the frame. Compare `live-N.png` with `refresh-N.png` in that directory.
+
+## Street visibility and distant forests
+
+- Use `town --headless --seed 42 --view housing-survey --check-street-cull --shot housing.png`
+  to compare the same loaded scene with street culling off and on. Both draws
+  rebuild the shadow cascades. The comparison reports changed pixels and
+  submitted triangles. A difference fails the run and saves the two images
+  with `-reference` and `-culled` suffixes. Repeat with `--view stone-survey`.
+- Use `--view market-street --profile-view` with a headless shot to measure
+  180 settled frames. Repeat with `--off street-cull`. Include `--render-scale 100`
+  in both runs to keep the pixel count fixed.
+- Use `town --headless --seed 42 --view treeline-survey --tree-season autumn --shot woods.png`
+  for three views of the same hillside, followed by two views of a high
+  mountain road. Compare with `--off distant-forest` at the same time and
+  season. The `distant forest:*` tests compare generated silhouettes to
+  actual trunk positions across 64 local cells. Use `--view forest-transition`
+  to keep the framing fixed as the camera moves from 3.05 to 5.73 km away.
+- Use `--view pool-survey` for near and aerial lake checks, and
+  `--view bridge-survey` for regional rail and road earthworks.
