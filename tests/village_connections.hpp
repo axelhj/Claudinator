@@ -23,6 +23,11 @@ TEST_CASE("village roads: leave room for a turn before the bridge parapet") {
 }
 
 inline void checkPhysicalVillageExits(const town::Plan& plan) {
+    for (const auto& stop:plan.localRail().stations) if (stop.walk.road>=0) {
+        const auto& walk=stop.walk;
+        CAPTURE(stop.town);
+        CHECK(std::abs(walk.height-stop.platform.arrival.y)<.18*glm::distance(walk.from,walk.to));
+    }
     town::RuralNetwork network(plan);
     std::vector<town::RuralNetwork::Cost> gates;
     const auto add=[&](glm::dvec2 gate) {

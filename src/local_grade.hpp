@@ -127,6 +127,22 @@ inline void grade(const Plan& plan,LocalRail& net,terrain::Island& land) {
         };
         envelope(g,-1.);
         for (std::size_t i=0;i<n;++i) g[i]=std::max(g[i],r.ground[i]-2.4);
+        // A distant summit can lift the railway tens of metres above
+        // a village on otherwise level ground. Work back from the highest
+        // platform an accessible street approach permits. Trim the crest
+        // before restoring the hard bridge and water clearance floors.
+        if (line.regional()) {
+            std::vector<double> ceiling(n,1.e6);
+            for (std::size_t i=0;i<r.stations.size();++i) {
+                const auto& walk=net.stations[line.firstStation+i].walk;
+                const auto mid=std::size_t(std::lround(r.stations[i].s/r.step));
+                const double level=walk.height+.153*glm::distance(walk.from,walk.to)-kPlatformUp;
+                for (int k=-4;k<=4;++k) ceiling[ix(mid,k)]=level;
+            }
+            envelope(ceiling,-1.);
+            for (std::size_t i=0;i<n;++i)
+                g[i]=std::min(g[i],std::max(ceiling[i],double(r.ground[i])-27.));
+        }
         std::vector<Crossing> possible;
         for (const auto& x:crossings[id]) {
             const auto i=x.sample;
