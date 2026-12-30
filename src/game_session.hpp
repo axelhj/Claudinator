@@ -325,7 +325,7 @@ inline bool captureScene(const std::string& path, int w, int h, long frame, cons
     const World::Stats& ws = world.stats();
     const Renderer::Stats& rs = renderer.stats();
     std::printf("shadow culling skipped %u and %u triangles on last refresh\n",rs.shadowSkipped[0],rs.shadowSkipped[1]);
-    std::printf("street culling skipped %u triangles (%u occluded), %u prop groups, %u runs\n",rs.streetTriangles,rs.occludedTriangles,rs.streetProps,rs.streetDraws);
+    std::printf("street culling skipped %u building triangles in retained cells (%u occluded), %u prop groups, %u runs\n",rs.streetTriangles,rs.occludedTriangles,rs.streetProps,rs.streetDraws);
     std::printf("cells L0 %d  L1 %d  L2 %d  %.0f MB; drawn %d meshes + %lld plants "
                 "%.2f Mtri, shadow %.2f Mtri\n",
                 ws.resident[0], ws.resident[1], ws.resident[2],

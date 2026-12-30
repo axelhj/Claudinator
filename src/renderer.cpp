@@ -270,7 +270,8 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 const auto end = backup ? item.mesh->groundCount() : item.mesh->count();
                 if (first >= end) continue;
                 uniforms.uOffset = glm::vec3(item.origin - origin);
-                if (!cull::visible(visible, item.bounds.offset(uniforms.uOffset))) continue;
+                const auto bounds=item.bounds.offset(uniforms.uOffset);
+                if (!cull::visible(visible,bounds) || b.street.hiddenCell(bounds,uniforms.uTerrainMorph)) continue;
                 uniforms.uTint = lodTint ? kLodTint[std::clamp(item.lod, 0, 2)] : glm::vec3(1);
                 if (transitionSide < 0) {
                     uniforms.uFarTileLevel = item.lod;

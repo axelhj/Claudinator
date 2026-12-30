@@ -90,6 +90,23 @@ TEST_CASE("street visibility uses the local roofline and requires several real b
     CHECK(v.startMask());
 }
 
+TEST_CASE("street visibility skips a whole static cell only under complete cover") {
+    const cull::Aabb cell{{455,0,-1800},{711,50,-1544}};
+    const cull::Shell wall{{10,-22},{0,1},{8,4},0,18};
+    auto v=street();
+    CHECK_FALSE(v.hiddenCell(cell,-1.f));
+    v.add(wall,{});
+    CHECK(v.hiddenCell(cell,-1.f));
+    CHECK(v.hiddenCell(cell,0.f));
+    CHECK_FALSE(v.hiddenCell(cell,.5f));
+    CHECK_FALSE(v.hiddenCell({cell.min,{711,1700,-1544}},-1.f));
+    CHECK_FALSE(v.hiddenCell({{10,0,-1800},cell.max},-1.f));
+    CHECK_FALSE(v.hiddenCell({{-128,0,-128},{128,12,128}},-1.f));
+    auto above=street({0,18,0});
+    above.add(wall,{});
+    CHECK_FALSE(above.hiddenCell(cell,-1.f));
+}
+
 TEST_CASE("street visibility protects alleys, near traffic and upper floors") {
     for(float roll : {0.f,.2f,-.5f}) {
         auto v=street({0,2,0},roll);

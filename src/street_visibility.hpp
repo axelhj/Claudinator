@@ -136,6 +136,13 @@ public:
         return true;
     }
 
+    // Test the whole mesh before binding its uniforms. The box includes
+    // the tallest crown. Keep a margin on every side and leave morphing
+    // terrain alone since its vertices can rise outside the static box.
+    bool hiddenCell(const Aabb& b,float terrainMorph) const {
+        return ready_ && terrainMorph<=0.f && !b.empty() && hidden({b.min-1.f,b.max+1.f});
+    }
+
     // Only the camera pass can use the screen-space depth mask. A tower
     // hidden behind a wall or behind the viewer may shade the entire street.
     template<class Draw>
