@@ -92,67 +92,12 @@ TEST_CASE("lanes: clear of the cars parked at the kerb; nearest finds the way") 
     CHECK(s == doctest::Approx(l.length() * 0.5).epsilon(0.05));
 }
 
-namespace {
-
-                                                                                            
-                                                                           
-traffic::Lanes squareLoop(int degree) {
-    traffic::Lanes g;
-    const glm::dvec2 c[4] = {{-50, -50}, {50, -50}, {50, 50}, {-50, 50}};
-    const auto add = [&](std::vector<glm::dvec2> pts, bool link, int node) {
-        traffic::Lane l;
-        l.pts = std::move(pts);
-        l.at.assign(l.pts.size(), 0.0);
-        for (std::size_t i = 1; i < l.pts.size(); ++i) l.at[i] = l.at[i - 1] + glm::length(l.pts[i] - l.pts[i - 1]);
-        l.link = link, l.node = node, l.speed = link ? 6.0f : 12.0f;
-        g.lanes.push_back(l);
-    };
-    for (int i = 0; i < 4; ++i) {
-        g.nodes.push_back({c[(i + 1) % 4], degree, 8.0});
-        const glm::dvec2 a = c[i], b = c[(i + 1) % 4], d = glm::normalize(b - a);
-        add({a + d * 8.0, b - d * 8.0}, false, i);
-    }
-    for (int i = 0; i < 4; ++i) {                                                          
-        const glm::dvec2 p0 = g.lanes[std::size_t(i)].pts.back(), p1 = g.lanes[std::size_t((i + 1) % 4)].pts.front();
-        const glm::dvec2 corner = c[(i + 1) % 4];
-        std::vector<glm::dvec2> pts;
-        for (int k = 0; k <= 8; ++k) {
-            const double t = k / 8.0;
-            pts.push_back((1 - t) * (1 - t) * p0 + 2 * (1 - t) * t * corner + t * t * p1);
-        }
-        add(pts, true, i);
-        g.lanes[std::size_t(i)].next = {4 + i};
-        g.lanes.back().next = {(i + 1) % 4};
-    }
-    for (int i = 0; i < 8; ++i) g.byCell[(std::uint64_t(std::uint32_t(-1)) << 32) | std::uint32_t(-1)].push_back(i);
-    for (const grid::CellCoord cell : {grid::CellCoord{0, 0}, grid::CellCoord{-1, 0}, grid::CellCoord{0, -1}})
-        for (int i = 0; i < 4; ++i)
-            g.byCell[(std::uint64_t(std::uint32_t(cell.x)) << 32) | std::uint32_t(cell.z)].push_back(i);
-    return g;
-}
-
-traffic::Sense sense(const phys::Vehicle& car) {
-    const glm::mat4 b = car.body(1.0f);
-    traffic::Sense s;
-    s.pos = {b[3].x, b[3].z};
-    s.forward = glm::normalize(glm::vec2(b[2].x, b[2].z));
-    s.speed = car.forwardSpeed();
-    s.upright = b[1].y > 0.5f;
-    return s;
-}
-
-}              
+#include "traffic_loop.hpp"
 
 TEST_CASE("driver: laps a loop on its lane, slowing for the corners") {
     const traffic::Lanes g = squareLoop(2);
     phys::World w;
-    for (int cx : {-1, 0})
-        for (int cz : {-1, 0}) {
-            gen::CellColliders c;
-            c.cell = {cx, cz};
-            c.triangles = {{0, 0, 0}, {0, 0, 256}, {256, 0, 0}, {256, 0, 0}, {0, 0, 256}, {256, 0, 256}};
-            w.addStatic(c);
-        }
+    flatJunctions(w);
     const glm::dvec2 start = g.lanes[0].point(5.0), d = g.lanes[0].dir(5.0);
     phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {float(start.x), 0.1f, float(start.y)},
                       float(std::atan2(d.x, d.y)));
@@ -171,6 +116,53 @@ TEST_CASE("driver: laps a loop on its lane, slowing for the corners") {
     MESSAGE("lanes passed ", lanesSeen, ", worst offset ", worst, " m");
     CHECK(lanesSeen >= 9);                                          
     CHECK(worst < 1.5);
+}
+
+TEST_CASE("driver: riders restart after yielding and hold the line through small junctions") {
+    const auto g=squareLoop(3,4.);
+    for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike}) {
+        CAPTURE(int(model));
+        phys::World w;
+        flatJunctions(w);
+        const auto start=g.lanes[0].point(5.);
+        const auto spec=gen::carSpec(model);
+        phys::Vehicle bike(w,spec,{start.x,.1,start.y},glm::half_pi<float>());
+        traffic::Driver driver(g,0,5.,spec.wheelbase,7);
+        int transitions=0,previous=0;
+        double worst=0.;
+        bool stopped=false;
+        for (int i=0;i<60*60;++i) {
+            auto s=sense(bike);
+            s.junctionHeld=i<900;
+            const auto cmd=driver.update(s,phys::World::kStep);
+            bike.drive(cmd,phys::World::kStep);
+            w.step();
+            bike.afterStep();
+            if (i<900 && driver.state()==traffic::DriverState::Yield && std::abs(s.speed)<.2f) stopped=true;
+            if (driver.lane()!=previous) ++transitions,previous=driver.lane();
+            const auto at=g.lanes[std::size_t(previous)].point(driver.along());
+            worst=std::max(worst,glm::distance(at,glm::dvec2(s.pos)));
+        }
+        CHECK(stopped);
+        CHECK(transitions>=8);
+        CHECK(worst<1.3);
+        CHECK_FALSE(bike.bikeDown());
+    }
+}
+
+TEST_CASE("driver: a stopped rider releases the brake before backing away") {
+    const auto g=squareLoop(3);
+    traffic::Driver driver(g,0,5.,1.44f,7);
+    traffic::Sense s;
+    s.bike=true;
+    s.pos=g.lanes[0].point(5.);
+    s.upright=false;
+    CHECK(driver.update(s,.1f).handbrake);
+    s.upright=true;
+    const auto release=driver.update(s,traffic::Driver::kCrashTime+.1f);
+    CHECK_FALSE(release.handbrake);
+    CHECK(release.throttle==0.f);
+    CHECK(driver.update(s,.1f).throttle<0.f);
 }
 
 TEST_CASE("driver: follows, yields at a held junction, recovers from a crash") {

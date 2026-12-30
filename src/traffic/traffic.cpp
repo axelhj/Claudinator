@@ -39,6 +39,7 @@ Sense Traffic::sense(Car& c, const std::vector<Obstacle>& all, int self) {
     s.forward = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
     s.speed = v.forwardSpeed();
     s.upright = b[1].y > 0.5f;
+    s.bike = gen::isBike(c.model);
                                                                          
     Driver& d = c.driver;
     const float front = v.spec().half.z;
@@ -59,7 +60,11 @@ Sense Traffic::sense(Car& c, const std::vector<Obstacle>& all, int self) {
         if(i==self || !sameLevel(o.y,b[3].y)) continue;
         const float reach=o.halfLength+o.halfWidth+1.5f;
         if(o.pos.x<lo.x-reach || o.pos.x>hi.x+reach || o.pos.y<lo.y-reach || o.pos.y>hi.y+reach) continue;
-        for(int j=0;j<first;++j) if(inside(o,probe[j],.9f)) {
+        // A bike can pass a parked car at the kerb. Keep full clearance
+        // around people and moving traffic, especially crossing vehicles.
+        const float side = s.bike && o.halfLength>1.5f && glm::dot(o.vel,o.vel)<.04f &&
+            std::abs(glm::dot(o.forward,s.forward))>.96f ? std::min(.9f,v.spec().half.x+.25f) : .9f;
+        for(int j=0;j<first;++j) if(inside(o,probe[j],side)) {
             first=j;
             s.gap=j*1.5f;
             s.gapSpeed=glm::dot(o.vel,s.forward);

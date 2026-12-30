@@ -35,7 +35,8 @@ struct Sense {
     bool upright = true;
     float gap = 1e9f;                                                         
     float gapSpeed = 0.0f;                                                  
-    bool junctionHeld = false;                                              
+    bool junctionHeld = false;
+    bool bike = false;
 };
 
 class Driver {

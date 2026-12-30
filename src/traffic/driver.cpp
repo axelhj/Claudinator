@@ -145,7 +145,10 @@ phys::DriveInput Driver::steerAt(glm::dvec2 to, float look, const Sense& in, flo
         turn -= .85f * glm::dot(in.forward, glm::vec2(dir.y, -dir.x));
     }
     const float delta = std::atan(2.0f * wheelbase_ * turn / look);
-    const float limit = 1.0f / (1.0f + std::abs(in.speed) * 0.06f);                     
+    // Invert the analogue rack the vehicle actually uses. At street speeds
+    // a motorcycle has much less steering lock than a car at the same input.
+    const float limit = in.bike ? phys::roadSteeringLimit(in.speed, wheelbase_)
+                                : 1.0f / (1.0f + std::abs(in.speed) * 0.06f);
     out.steer = std::clamp(-delta / (phys::Vehicle::kMaxSteer * limit), -1.0f, 1.0f);
     const float err = v - in.speed;
     if (v < 0.3f && in.speed < 0.8f) out.handbrake = true;
@@ -165,6 +168,12 @@ phys::DriveInput Driver::update(const Sense& in, float dt) {
         if (timer_ > kCrashTime && in.upright) {
             const glm::dvec2 to = ahead(6.0) - pos;
             awaySteer_ = float(in.forward.y * to.x - in.forward.x * to.y) > 0.0f ? 1.0f : -1.0f;
+            // The bike holds its service brake through zero while a brake
+            // request persists. Release it before asking for reverse.
+            if (in.bike) {
+                if (in.speed > .06f) return out;
+                out.handbrake = false;
+            }
             enter(DriverState::Recover);
         }
         return out;
@@ -243,7 +252,8 @@ phys::DriveInput Driver::update(const Sense& in, float dt) {
 
                                                   
     const double look = pass_.active() ? std::clamp(4. + in.speed * .55, 9., 19.)
-                                        : std::clamp(4.0 + in.speed * 0.6, 5.0, 18.0);
+                          : in.bike ? std::clamp(2.6 + in.speed * .54, 4., 19.)
+                                    : std::clamp(4.0 + in.speed * 0.6, 5.0, 18.0);
     return steerAt(ahead(look), float(look), in, v);
 }
 
