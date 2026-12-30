@@ -25,7 +25,8 @@ inline View formulaView(View v,const town::Plan& plan) {
         v.target=at(.08,0,.49);
         if (name=="formula-green") {
             v.pos=at(-4.3,3.8,1.93);
-            v.fov=32.f;
+            v.target=at(-.1,0,.49);
+            v.fov=35.f;
         } else if (name=="formula-blue") {
             v.pos=at(1.34,6.21,1.27);
             v.fov=31.f;
@@ -35,7 +36,7 @@ inline View formulaView(View v,const town::Plan& plan) {
             v.fov=65.f;
         } else {
             v.pos=at(4.79,3.42,1.705);
-            v.fov=31.f;
+            v.fov=34.f;
         }
     }
     return v;
