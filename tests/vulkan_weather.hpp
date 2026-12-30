@@ -38,6 +38,16 @@ void main() {
 #include "pbr.glsl"
 #undef main
 void main() {
+    if (uRenderOrigin.x!=0.) {
+        vec2 p=vec2(vUv.x,8.75);
+        vec3 rock=vec3(p.x,419.5,p.y);
+        const mat3 turn=mat3(.8,-.6,0., .48,.64,-.6, .36,.48,.8);
+        oColor=vec4(groundNoise(p,ivec2(8,6),13,vec2(9.),.01),
+                    groundNoise(p,ivec2(7,24),20,vec2(31.),.01),
+                    stoneNoise(rock,turn,3.7,false).w,
+                    stoneNoise(rock,turn,.068,true).w);
+        return;
+    }
     vec3 n = vNormal, base = vColor;
     float roughness = .7, metal = 0.;
     surfaceWeather(vNormal, base, roughness, metal, n);
@@ -50,7 +60,7 @@ void main() {
     const auto pipeline = vk::GraphicsPipeline::create(context.device(), {target->renderPass(), bindings->layout(),
         shader.vertex, shader.fragment, {}, {}});
     auto patch = [&](Material material, float snow, float rain, float lateral = 0.f,
-                     bool vertical = false, bool moving = false) {
+                     bool vertical = false, bool moving = false, glm::vec2 origin = {}) {
         bindings->reset();
         dayclock::Light light;
         light.weather = {snow, rain, .8f, 0};
@@ -63,6 +73,7 @@ void main() {
                 u.uTint = vertical ? glm::vec3(0,0,1) : glm::vec3(0,1,0);
                 u.uMoving = moving;
                 u.uFade = lateral;
+                u.uRenderOrigin = origin;
                 bindings->bind(cmd, u);
                 vkCmdDraw(cmd, 3, 1, 0, 0);
             });
@@ -72,6 +83,16 @@ void main() {
         std::memcpy(&pixel, readback->view().data(), sizeof(pixel));
         return glm::unpackHalf4x16(pixel);
     };
+    // Two cameras on opposite sides of a streaming boundary see the
+    // same physical stone, including 6.8 cm grit near the edge of a chart.
+    for (glm::vec2 origin : {glm::vec2(4006400,32512),glm::vec2(-10240000,9499904)}) {
+        auto sample = [&](float offset, float shift) {
+            return patch(Material::Ground,0,0,offset-shift,false,false,origin+glm::vec2(shift,0));
+        };
+        const auto a=sample(255.9375f,0), b=sample(255.9375f,256.f), c=sample(256.f,256.f);
+        if (!(glm::length(a-b)<.003f && glm::length(b-c)>.01f))
+            throw std::runtime_error("Terrain detail moved at a cell edge or lost its centimetre-scale variation");
+    }
     auto dry = patch(Material::Asphalt, 0, 0);
     auto wet = patch(Material::Asphalt, 0, 1);
     auto centre = patch(Material::Asphalt, 1, 0, 1.75f);

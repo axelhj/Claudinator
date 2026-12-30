@@ -75,7 +75,7 @@ TerrainSurface desertSurface(vec3 pos,vec3 normal,vec2 world,float span,float pa
     t.albedo=mix(t.albedo,green,fringe);
     float city=smoothstep(.09,.68,abs(paved));
     if (city>0.) {
-        TerrainSurface slab=pavedSlab(world,uv,frame);
+        TerrainSurface slab=pavedSlab(pos.xz,uv,frame);
         t.albedo=mix(t.albedo,slab.albedo,city);
         t.roughness=mix(t.roughness,slab.roughness,city);
         t.n=normalize(mix(t.n,slab.n,city));

@@ -1,7 +1,8 @@
 // A filtered crown height and its analytic gradient in local XZ. Reuse
 // four lattice values for both colour and slope without texture fetches.
-vec3 reliefNoise(vec2 p) {
-    ivec2 c = ivec2(floor(p));
+vec3 reliefNoise(GroundGrid grid, vec2 offset) {
+    vec2 p=grid.uv+offset;
+    ivec2 c=grid.origin+ivec2(floor(p));
     float a=terrainHash(c), b=terrainHash(c+ivec2(1,0));
     float d=terrainHash(c+ivec2(0,1)), e=terrainHash(c+ivec2(1));
     vec2 f=fract(p), t=f*f*(3.-2.*f);
@@ -9,6 +10,8 @@ vec3 reliefNoise(vec2 p) {
     float h=mix(mix(a,b,t.x),mix(d,e,t.x),t.y);
     return vec3(slope,h-.5);
 }
+
+vec3 reliefNoise(vec2 p) { return reliefNoise(GroundGrid(ivec2(0),p),vec2(0)); }
 
 // The density channel is the probability of a tree in each 8 m planting
 // square. Approximate the fraction of unoccluded ground by the probability
@@ -34,22 +37,22 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
         density += 1.15*broad*(standTone-.5)*density*(1.-density);
     }
     vec3 relief = vec3(0.);
-    if (span<5.) relief=reliefNoise((pos.xz+uRenderOrigin+vec2(crowns,cluster)*5.)/4.3)
+    if (span<5.) relief=reliefNoise(groundGrid(pos.xz,ivec2(10,0),43),vec2(crowns,cluster)*(5./4.3))
                       *(1.-smoothstep(.8,5.,span));
     // Merge individual crowns into sun-facing groups before fading
     // their gradient. The 27 m features stay fixed through LOD changes
     // and render-origin shifts, including on oblique hillside views.
     if (distant && span>1. && span<24. && handoff>0.) {
         float groups = smoothstep(1.,4.,span)*(1.-smoothstep(7.,24.,span));
-        relief += reliefNoise((pos.xz+uRenderOrigin)/27.)*(.46*handoff*groups);
+        relief += reliefNoise(groundGrid(pos.xz,ivec2(1,0),27),vec2(0))*(.46*handoff*groups);
     }
     // Keep a layer of overlapping crowns behind the isolated skyline
     // silhouettes. Follow the projected footprint across a mountainside,
     // blurring out the 8 m planting scale before the wider groves.
     float woods = distant ? handoff*smoothstep(.12,.67,density) : 0.;
     if (woods>0. && span<13.) {
-        vec2 spot=(pos.xz+uRenderOrigin)/8.;
-        vec3 layer=reliefNoise(spot+vec2(cluster,standTone));
+        GroundGrid spot=groundGrid(pos.xz,ivec2(1,0),8);
+        vec3 layer=reliefNoise(spot,vec2(cluster,standTone));
         float resolved=1.-smoothstep(3.,13.,span);
         relief+=layer*(.75*resolved*woods);
     }
