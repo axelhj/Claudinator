@@ -370,7 +370,7 @@ private:
             const auto view = plan->roadsNear(lo, hi);
             for (const auto& ref : view.roads) {
                 const auto& road = *ref.road;
-                if (road.highwayRoute()) continue;
+                if (road.highwayRoute() || road.kind==town::RoadKind::Ring) continue;
                 for (std::size_t i = 1; i < road.pts.size(); ++i) {
                     const auto a = road.pts[i - 1], b = road.pts[i];
                     if (intersects(a, b, lo, hi))

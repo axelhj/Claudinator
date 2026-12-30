@@ -23,10 +23,10 @@ TEST_CASE("map: the highways as lines, on their viaducts where they are") {
     CHECK(decks == on);
     CHECK(far > 20);
     std::size_t total = 0;
-    for (const Road& r : plan.roads().roads) total += r.highwayRoute() ? r.pts.size() - 1 : 0;
+    for (const Road& r : plan.roads().roads) total += (r.highwayRoute() || r.kind==RoadKind::Ring) ? r.pts.size() - 1 : 0;
     std::size_t urban = 0;
     for (const auto& road : plan.roads().roads)
-        if (road.crosstown && road.highwayRoute()) urban += road.pts.size()-1;
+        if (road.kind==RoadKind::Ring || (road.crosstown && road.highwayRoute())) urban += road.pts.size()-1;
     for (const auto& road : plan.metro().roads())
         if (road.kind != MetroRoadKind::Arterial) ++total, ++urban;
     CHECK(urban > 0);

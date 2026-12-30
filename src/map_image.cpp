@@ -224,7 +224,7 @@ std::vector<MapLine> mapHighways(const Plan& plan) {
     const std::vector<Road>& roads = plan.roads().roads;
     for (std::size_t ri = 0; ri < roads.size(); ++ri) {
         const Road& r = roads[ri];
-        if (!r.highwayRoute()) continue;
+        if (!r.highwayRoute() && r.kind!=RoadKind::Ring) continue;
         std::vector<const Viaduct*> decks;
         for (const Viaduct& v : plan.roads().viaducts)
             if (v.road == ri) decks.push_back(&v);
@@ -232,7 +232,7 @@ std::vector<MapLine> mapHighways(const Plan& plan) {
         for (std::size_t i = 1; i < r.pts.size(); ++i) {
             const double len = glm::length(r.pts[i] - r.pts[i - 1]);
             const bool bridge = std::any_of(decks.begin(), decks.end(), [&](const auto* v) { return v->over(s + len * 0.5); });
-            out.push_back({r.pts[i - 1], r.pts[i], r.width, bridge, r.crosstown});
+            out.push_back({r.pts[i - 1], r.pts[i], r.width, bridge, r.crosstown || r.kind==RoadKind::Ring});
             s += len;
         }
     }
