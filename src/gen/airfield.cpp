@@ -3,6 +3,7 @@
 #include "gen/terminal_detail.hpp"
 #include "gen/hub_apron.hpp"
 #include "gen/airport_carts.hpp"
+#include "gen/formula_stand.hpp"
 #include "gen/airfield_tower.hpp"
 #include "gen/airfield_hangar.hpp"
 
@@ -49,6 +50,10 @@ void drapedPavement(std::vector<Vertex>& out, const town::Airfield& a, glm::dvec
     };
     pavement(-half, half, -width, width, runwaySurface(a), true);
     pavement(-a.apronHalf(), a.apronHalf(), a.apronFrom(), a.apronTo(), kApron, false);
+    if (!a.military) {
+        const auto lane=a.serviceLane();
+        pavement(lane.u0,lane.u1,lane.v0,lane.v1,kApron,false);
+    }
     if (a.widebodyAirport()) {
         for (auto r : town::hub::runway) pavement(r.u0,r.u1,r.v0,r.v1,runwaySurface(a),true);
         hub_apron::concrete(pavement);
@@ -161,6 +166,12 @@ void apron(const Ctx& c, const Hangar& h, int lod) {
     const town::Airfield& a = c.a;
     c.flat(-a.apronHalf(), a.apronHalf(), a.apronFrom(), a.apronTo(), kApronLift, kApron,
            [&](double u,double v){return glm::vec2(float(u+(a.widebodyAirport()?4000.:0.)),float(v));});
+    if (!a.military) {
+        const auto lane=a.serviceLane();
+        c.flat(lane.u0,lane.u1,lane.v0,lane.v1,kApronLift,kApron,
+               [&](double u,double v){return glm::vec2(float(u+(a.widebodyAirport()?4000.:0.)),float(v));});
+        if (lod<2) formula::markings(c);
+    }
     if (lod >= 2) return;
     const auto helipad = [&](glm::dvec2 p, double half) {
         const double x = p.x, y = p.y;

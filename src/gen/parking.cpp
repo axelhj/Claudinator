@@ -8,6 +8,7 @@
 
 #include "gen/car.hpp"
 #include "gen/airport_carts.hpp"
+#include "gen/formula_stand.hpp"
 #include "gen/showroom.hpp"
 #include "gen/parking_lots.hpp"
 #include "parking_sites.hpp"
@@ -257,7 +258,10 @@ std::vector<Plant> parkCars(const town::Plan& plan, grid::CellCoord cell,
     kerbside(out, plan, cell, buildings);
     std::vector<Plant> clear;
     clear.reserve(out.size());
-    for (const auto& field:plan.airfields()) cart::park(clear,field,cell);
+    for (const auto& field:plan.airfields()) {
+        cart::park(clear,field,cell);
+        formula::park(clear,field,cell,plan.seed());
+    }
     for (const auto& candidate : out) {
         const glm::vec2 p(candidate.pos.x, candidate.pos.z);
         const bool overlap = std::any_of(clear.begin(), clear.end(), [&](const Plant& other) {

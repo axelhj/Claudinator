@@ -6,6 +6,7 @@
 #include "gen/car.hpp"
 #include "gen/motorcycle.hpp"
 #include "gen/fence.hpp"
+#include "gen/formula.hpp"
 #include "gen/train.hpp"
 #include "gen/weapon.hpp"
 #include "mesh.hpp"
@@ -80,12 +81,13 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                 meshes.body = uploadPart(std::move(parts.body));
                 for (int side = 0; side < 2; ++side) meshes.doors[side] = uploadPart(std::move(parts.doors[side]));
                 meshes.steering = uploadPart(std::move(parts.steering));
+                if (gen::isFormula(car.model) && cabin) meshes.needle = uploadPart(gen::formula::bar());
             }
         }
         const auto body = sprungBody(car.joints[0], car.sway);
         const auto front = bike ? gen::bike::frontPose(car.model,body,car.joints[1]) : gen::bike::FrontPose{};
         const bool freight=car.model==gen::Model::FreightTrailer;
-        if (!freight && !car.burnt && distance < 125.0) {
+        if (!freight && !gen::isFormula(car.model) && !car.burnt && distance < 125.0) {
             const auto half = gen::carHalfExtents(car.model);
             const auto lamp = bike && car.model!=gen::Model::SuperBike ? body*front.bars : body;
             const glm::dvec3 lamps(lamp * glm::vec4(0.0f, bike ? .94f : half.y * .83f, bike ? .65f : half.z - .05f, 1.0f));
@@ -118,7 +120,12 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                 add(meshes.needle,car.origin,glm::rotate(bars*dial(car.model),dialAngle(car.speedKph),ahead));
             }
         } else {
-            if (!freight) add(meshes.steering, car.origin, body * gen::carSteeringFrame(car.model, car.steer));
+            if (!freight) {
+                const auto rim = body * gen::carSteeringFrame(car.model, car.steer);
+                add(meshes.steering, car.origin, rim);
+                if (gen::isFormula(car.model) && cabin)
+                    add(meshes.needle, car.origin, rim * gen::formula::barFrame(car.speedKph));
+            }
             for (int i = 1; i < 5; ++i)
                 add(meshes.wheel, car.origin, wheelTransform(car.joints[i]));
             if (!freight) for (int side = 0; side < 2; ++side)

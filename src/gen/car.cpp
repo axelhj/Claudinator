@@ -1,5 +1,6 @@
 #include "gen/car.hpp"
 #include "gen/airport_carts.hpp"
+#include "gen/formula.hpp"
 #include "gen/car_design.hpp"
 #include "gen/roadster.hpp"
 #include "gen/freight.hpp"
@@ -163,6 +164,7 @@ void addBox(MeshBuilder& m, const Shape& s, int lod) {
 std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors = nullptr, bool detailed = false, int study = 1);
 }              
 CarSpec carSpec(Model m, glm::vec3 paint) {
+    if (isFormula(m)) return formula::spec(m);
     if (isCart(m)) return cart::spec(m);
     if (isBike(m)) return bike::spec(m,paint);
     const Shape s = shapeOf(m);
@@ -187,6 +189,7 @@ CarSpec carSpec(Model m, glm::vec3 paint) {
     }
 }
 std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom) {
+    if (isFormula(model)) return formula::hull(bottom);
     if (isCart(model)) return cart::hull(model,bottom);
     if (isBike(model)) return bike::hull(model, bottom);
     // Sedan and taxi share the original crash rails. Raising the window
@@ -227,6 +230,7 @@ std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom
     return parts;
 }
 std::vector<Vertex> carMesh(Model model, int lod) {
+    if (isFormula(model)) return formula::parts(model,true,lod==0).body;
     if (isCart(model)) return cart::parts(model,true,lod==0).body;
     return isBike(model) ? bike::mesh(model, true, lod == kBikeDetailLod) : build(model, lod, true, lod == 0);
 }
@@ -234,6 +238,7 @@ std::vector<Vertex> car_detail::preview(Model model, int option) {
     return build(model,0,true,true,nullptr,false,option);
 }
 CarParts carParts(Model model, bool interior, bool detailed) {
+    if (isFormula(model)) return formula::parts(model,false,interior);
     if (isCart(model)) return cart::parts(model,false,interior);
     CarParts p;
     if (isBike(model)) { p.body = bike::mesh(model, false, detailed); return p; }
@@ -246,6 +251,7 @@ CarParts carParts(Model model, bool interior, bool detailed) {
     return p;
 }
 std::vector<Vertex> carWheel(Model model) {
+    if (isFormula(model)) return formula::wheel();
     if (isCart(model)) return cart::wheel(model);
     if (isBike(model)) return bike::wheel(model);
     std::vector<Vertex> v;
@@ -261,10 +267,12 @@ static float heightOf(Model m, const Shape& s) {
     return top;
 }
 float carInertiaHeight(Model m) {
+    if (isFormula(m)) return .811f;
     if (isCart(m)) return m==Model::GoKart ? .65f : 1.2f;
     return isBike(m) ? 1.4f : heightOf(m, bodyDimensions(m));
 }
 glm::vec3 carHalfExtents(Model m) {
+    if (isFormula(m)) return formula::half;
     if (isCart(m)) return cart::spec(m).half;
     if (isBike(m)) return bike::spec(m).half;
     const Shape s = shapeOf(m);

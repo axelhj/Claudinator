@@ -57,8 +57,8 @@ public:
     const std::vector<weapons::Table>& weaponTables() const { return supplies_.tables; }
     bool spawnAtStation(int station,bool airport=false);
     bool atAirTicket() const, atTicketMachine() const;
-    bool inSandwichShop(bool counterOnly=false) const;
-    bool buySandwich();
+    bool inSandwichShop(bool counterOnly=false) const, buySandwich();
+    bool inArmoury(bool counterOnly=false) const, buyWeapon(weapons::Id);
     bool toggleInterior();
     bool atLadder() const;
     bool climbing(std::uint32_t key) const { return climb_ && climb_->pit.key==key; }
@@ -137,7 +137,7 @@ public:
     bool cameraInCabin() const {
         return vehicleView() == CarCamera::View::FirstPerson &&
                (flying() || riding() || (driving() && !gen::isBike(cars_.drivenModel()) &&
-                !gen::isCart(cars_.drivenModel()) && cars_.drivenModel()!=gen::Model::Roadster));
+                !gen::openSeat(cars_.drivenModel()) && cars_.drivenModel()!=gen::Model::Roadster));
     }
     void inheritCameraModes(const Play& from) {
         footFirstPerson_ = from.footFirstPerson_;
@@ -208,7 +208,7 @@ public:
     const crowd::Crowd* crowd() const { return crowd_ ? &*crowd_ : nullptr; }
     const std::vector<glm::dvec3>& hiddenCars() const { return cars_.hidden(); }
     bool body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
-    int outfit() const { return outfit_; }
+    int outfit() const;
     const anim::Animator* animator() const { return animator_ ? &*animator_ : nullptr; }
     bool spawned() const { return player_ != nullptr; }
     bool onGround() const { return player_ && player_->onGround(); }

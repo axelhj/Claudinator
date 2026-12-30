@@ -81,7 +81,7 @@ bool Play::toggleCar(float reach) {
     if (cars_.driving()) {
         const auto& car = *cars_.driven();
         const glm::vec3 velocity = car.velocity();
-        if (glm::length(velocity) >= 1.0f || gen::isBike(cars_.drivenModel()) || gen::isCart(cars_.drivenModel())) {
+        if (glm::length(velocity) >= 1.0f || gen::isBike(cars_.drivenModel()) || gen::openSeat(cars_.drivenModel())) {
             const glm::mat4 body = car.body(1.0f);
             const glm::vec3 feet(body * glm::vec4(car.spec().half.x + 0.8f, 0.35f, 0.4f, 1.0f));
             cars_.leave();
@@ -106,7 +106,7 @@ bool Play::toggleCar(float reach) {
         cars_.adopt(std::move(taken->vehicle), taken->model, taken->paint);
     }
     const glm::mat4 body = cars_.driven()->body(1.0f);
-    if (gen::isCart(cars_.drivenModel())) {
+    if (gen::openSeat(cars_.drivenModel())) {
         if (jacked_ >= 0 && crowd_) {
             const glm::vec3 dir(body[0]);
             const auto at = glm::vec3(body[3]) + dir * 1.3f;
@@ -272,6 +272,12 @@ bool Play::boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     return true;
 }
 
+int Play::outfit() const {
+    // Race in a full-face helmet. Keep the player's clothes on leaving.
+    const auto model=cars_.drivenModel();
+    return driving() && gen::isFormula(model) ? People::rider(int(model)-int(gen::Model::FormulaRed)) : outfit_;
+}
+
 int Play::driverLook(int car) {
     return 1 + car % (People::kVariants - 1);
 }
@@ -336,7 +342,7 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
         const SeatFrame frame(car,world_.alpha());
         if (boarding() && gen::isBike(car.spec().model) && follow_.distance<.36f) return false;
         if (driving() || board_->stage() == boarding::Stage::OpenOut) {
-            atWheel(cars_.drivenModel(), car.steering(), outfit_, frame, feet, joints);
+            atWheel(cars_.drivenModel(), car.steering(), outfit(), frame, feet, joints);
         } else {
             std::vector<glm::mat4> pose;
             const auto person = boardPose(frame.body);
