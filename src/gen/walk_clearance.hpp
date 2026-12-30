@@ -112,7 +112,7 @@ struct WalkClearance {
             a=b;
         }
     }
-    void apply(std::vector<Vertex>& v,std::size_t first) const {
+    void apply(std::vector<Vertex>& v,std::size_t first,bool onlyBanks=false) const {
         const auto count=v.size();
         auto write=first;
         std::vector<Face> faces;
@@ -121,10 +121,13 @@ struct WalkClearance {
             const auto mat=Material(v[k].material);
             // This range contains only the road mesh. Its ground triangles
             // are embankments, whose toes can extend beyond a junction mouth.
-            if(mat==Material::Kerb || mat==Material::Paving || mat==Material::Ground) {
+            if(mat==Material::Ground || (!onlyBanks && (mat==Material::Kerb || mat==Material::Paving))) {
                 const auto a=v[k].pos,b=v[k+1].pos,c=v[k+2].pos;
                 const auto lo=flat(glm::min(a,glm::min(b,c))),hi=flat(glm::max(a,glm::max(b,c)));
                 const float top=std::max({a.y,b.y,c.y});
+                // A long sloped bank may span more than a metre at the
+                // middle LOD. Test its whole interval against stair aprons.
+                const float bottom=onlyBanks ? std::min({a.y,b.y,c.y}) : top;
                 faces.clear();
                 cuts.clear();
                 bool changed=false;
@@ -133,7 +136,7 @@ struct WalkClearance {
                 for(auto index:bins[z*side+x]) {
                     const auto& s=strips[index];
                     if(bin(std::max(lo.x,s.lo.x))!=x || bin(std::max(lo.y,s.lo.y))!=z) continue;
-                    if(s.low>top+1.f || s.high<top-1.f || s.lo.x>hi.x || s.lo.y>hi.y ||
+                    if(s.low>top+1.f || s.high<bottom-1.f || s.lo.x>hi.x || s.lo.y>hi.y ||
                        s.hi.x<lo.x || s.hi.y<lo.y) continue;
                     if(faces.empty()) faces.push_back({v[k],v[k+1],v[k+2]});
                     for(auto n=faces.size();n-->0;) {

@@ -327,12 +327,12 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     if (lod <= 1) addRiverStones(v, plan, cell);
     if (lod <= 1) addPondStones(v, plan, cell, lod);
     if (plan.showcase() == town::Showcase::None) addFields(v, plan, cell, lod, surface);
-    addFrontWalks(v, plan, cell, lod, surface);
+    const auto aprons=addFrontWalks(v, plan, cell, lod, surface, &city.roads());
     addTrails(v, plan, cell, lod, surface);
     addBoardwalks(v,plan,cell,lod,surface);
     addTracks(v, plan, cell, lod, surface);
     addRoadBed(v, plan, cell, surface, city.roads());
-    addRoads(v, plan, cell, lod);
+    aprons.addStreets(v,plan,cell,lod);
     addViaducts(v, plan, cell, lod);
     addMonument(v, plan, cell, lod);
     addSquares(v, plan, cell, lod, false, lamps);
@@ -388,7 +388,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         }
         if (burn && !ruin) { burnFacade(v,first,*burn); blastFacade(m,first,p,*burn,simplified ? 2 : lod,&plan.island(),grid::cellOrigin(cell)); }
         const std::size_t end = v.size();
-        if (!ruin && lod < 2 && !simplified) { drawApproach(m,p); stone::stoop(m,p); }
+        if (!ruin && lod < 2 && !simplified) { drawApproach(m,p); stone::stoop(m,p,lod); }
         if (!ruin && p.patio.present() && !simplified) drawPatio(m,p,lod);
         if (!ruin && lod<2 && p.gatehouse() && !simplified) drawGatehouse(m,gatehouseBase(plan,cell,p),lod);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;

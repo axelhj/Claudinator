@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/placement.hpp"
+#include "gen/historic_steps.hpp"
 #include "gen/terrain_drape.hpp"
 
 namespace gen {
@@ -65,6 +66,15 @@ inline void foundation(MeshBuilder& m, const Placement& p, const BuildingParams&
     if (simplified && !p.cottage && !p.desert && (p.type == BuildingType::Villa || p.type == BuildingType::Victorian ||
                                     p.type == BuildingType::Warehouse || p.type == BuildingType::Flex)) {
         slab(p.footprint);
+        return;
+    }
+    if (model.type==BuildingType::Loft && model.office.historic) {
+        m.surface={Material::Concrete,model.office.facade.groundWall.tint*.742f};
+        if (!simplified && lod<2)
+            m.windowId=0x5A000000u | unsigned(p.seed&0x7fff00u) | 126u;
+        slab(p.footprint);
+        m.windowId=0;
+        if (!simplified) stone::historic::cellar(m,model.office,bottom,lod);
         return;
     }
     switch (p.type) {

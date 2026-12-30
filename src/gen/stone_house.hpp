@@ -1,7 +1,11 @@
 #pragma once
 
 #include "gen/building_condition.hpp"
+#include "gen/entry_light.hpp"
 #include "gen/placement.hpp"
+#include "gen/historic_roof.hpp"
+#include "gen/historic_gardens.hpp"
+#include "gen/historic_steps.hpp"
 
 namespace gen::stone {
 
@@ -11,6 +15,7 @@ inline BuildingParams house(const Placement& placement) {
     auto& p = b.office;
     p.stone = placement.stone;
     p.partyWalls = placement.partyWalls;
+    p.historic = !placement.rowFloors;
     p.seed = placement.seed;
     p.style = OfficeStyle::Loft;
     p.box = placement.lot;
@@ -71,12 +76,13 @@ inline BuildingParams house(const Placement& placement) {
     f.doorSpec.width = 1.39f;
     f.doorSpec.frameSurface = {Material::TrimPaint, wood};
     p.parapet = r.uniform(.48f, .74f);
+    if (p.historic) historic::decorate(p);
     return b;
 }
 
 inline constexpr Surface iron{Material::Aluminum,{.092f,.106f,.12f}};
 
-inline void lintels(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int lod, bool front) {
+inline void lintels(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int lod, bool front,bool old) {
     const auto bays = repeatAlong(wall.width-2.f*f.corner, f.bay);
     const auto& frame = wall.frame;
     const auto stone = f.a.trimSurface;
@@ -86,8 +92,25 @@ inline void lintels(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int l
             const auto& pane = windowAt(f,level,i,bays.count,front);
             const float x = f.corner+i*bays.step;
             const auto o = openingIn({{x,y},{x+bays.step,y+(level ? f.floorHeight : f.groundHeight)}},pane);
+            if (old && front) {
+                if (!pane.door) historic::sill(m,frame,o,pane,level,lod);
+                else if (!lod) historic::doorFurniture(m,frame,o,f);
+                if (!pane.arch) {
+                    historic::lintel(m,frame,o,f,level,i,bays.count,lod);
+                    continue;
+                }
+            }
+            if (old && !front && (lod || level>1)) {
+                historic::mullions(m,frame,o,pane,!lod);
+                m.surface=stone;
+                m.face(frame,{{o.min.x-.13f,o.min.y-.093f},{o.max.x+.13f,o.min.y}},.094f);
+            }
             m.surface = stone;
             if (!pane.arch) {
+                if (old && (lod || level>1)) {
+                    m.face(frame,{{o.min.x-.13f,o.max.y},{o.max.x+.13f,o.max.y+.14f}},.088f);
+                    continue;
+                }
                 m.block(frame,{{o.min.x-.13f,o.max.y},{o.max.x+.13f,o.max.y+.14f}},.0f,.155f);
                 if (lod == 0 && level == 1)
                     m.block(frame,{{o.min.x-.19f,o.max.y+.14f},{o.max.x+.19f,o.max.y+.21f}},0,.205f);
@@ -110,6 +133,7 @@ inline void lintels(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int l
                 const auto c = point(j+1,radius+trim,trim), d = point(j,radius+trim,trim);
                 m.surface.tint = stone.tint*(j%2 ? 1.f : .91f);
                 m.quad(a,d,c,b,{0,0},{.18f,0},{.18f,.31f},{0,.31f});
+                if (old && lod) continue;
                 m.quad(d,point(j,radius+trim,0),point(j+1,radius+trim,0),c,{0,0},{.15f,0},{.15f,.31f},{0,.31f});
                 m.quad(a,b,point(j+1,radius,0),point(j,radius,0),{0,0},{.31f,0},{.31f,.15f},{0,.15f});
             }
@@ -120,7 +144,7 @@ inline void lintels(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int l
     }
 }
 
-inline void endTrim(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, float rise, int lod) {
+inline void endTrim(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, float rise, int lod,bool old) {
     const auto& [frame,w] = wall;
     const auto h = facadeHeight(f);
     m.surface = f.a.trimSurface;
@@ -135,6 +159,7 @@ inline void endTrim(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, float
     }
     if (rise < 1.83f) return;
     const float x = w*.5f, y = h+rise*.39f;
+    if (old && (f.seed&2)) return roof::roundVent(m,frame,f,x,y,lod);
     m.block(frame,{{x-.57f,y-.53f},{x+.57f,y+.53f}},0,.087f);
     m.surface = iron;
     m.face(frame,{{x-.45f,y-.41f},{x+.45f,y+.41f}},.092f);
@@ -159,8 +184,11 @@ inline void lantern(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int l
         for (float dx : {-.16f,.16f}) for (float dz : {.53f,.85f})
             m.block(frame,{{x+dx-.018f,2.245f},{x+dx+.018f,2.67f}},dz-.018f,dz+.018f);
     }
+    const auto saved=m.windowId;
+    m.windowId=kEntryLight;
     m.surface = {Material::Lamp,{1.f,.82f,.54f}};
     m.block(frame,{{x-.157f,2.245f},{x+.157f,2.67f}},.533f,.847f);
+    m.windowId=saved;
 }
 
 inline void awnings(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int lod) {
@@ -205,8 +233,9 @@ inline void balcony(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int l
         m.block(frame,{{x-.032f,h+.94f},{x+.032f,h+1.002f}},0,.72f);
 }
 
-inline void stoop(MeshBuilder& m, const Placement& p) {
+inline void stoop(MeshBuilder& m, const Placement& p,int lod) {
     if (p.stone == StoneHouse::None || p.entry.count < 2) return;
+    if (!p.rowFloors) return historic::rail(m,p,lod);
     const auto& a = p.entry;
     m.surface = iron;
     for (float side : {-1.f,1.f}) {
@@ -219,37 +248,12 @@ inline void stoop(MeshBuilder& m, const Placement& p) {
     }
 }
 
-inline void draw(MeshBuilder& m, const OfficeParams& p, int lod) {
-    const auto& f = p.facade;
-    const auto& box = p.box;
-    const auto walls = footprintWalls(box.min,box.max,0);
-    const float h = facadeHeight(f);
-    const bool dark = p.stone == StoneHouse::Brownstone;
-    const auto start = m.size();
-    buildFacade(m,walls[0],f,0,lod);
-    buildFacade(m,walls[2],f,2,std::max(lod,1));
-    for (int face : {1,3}) {
-        if (p.partyWalls & (1u << face)) {
-            m.surface = f.wall;
-            m.face(walls[face].frame,{{0,0},{walls[face].width,h}});
-        } else {
-            auto side = f;
-            side.detailFloors = 2;
-            buildFacade(m,walls[face],side,face,lod);
-        }
-    }
-    if (lod < 2) {
-        const auto condition = buildingCondition(BuildingType::Loft,p.seed);
-        const unsigned wear = condition == Condition::Maintained ? 0u : condition == Condition::Worn ? 145u : 246u;
-        for (auto k=start; k<m.size(); ++k) {
-            auto& v = m.vertices()[k];
-            if (v.material == unsigned(Material::Concrete) && !v.windowId && std::abs(v.normal.y)<.1f)
-                v.windowId = 0x5A000000u | unsigned(p.seed & 0x7fff00) | wear;
-        }
-    }
-    const auto& front = walls[0];
-    const auto& frame = front.frame;
-    const float w = front.width;
+inline float terraceRoof(MeshBuilder& m,const OfficeParams& p,const Wall& front,int lod) {
+    const auto& f=p.facade;
+    const auto& box=p.box;
+    const auto& frame=front.frame;
+    const float w=front.width, h=facadeHeight(f);
+    const bool dark=p.stone==StoneHouse::Brownstone;
     const bool slate = !dark || p.seed%5 == 0;
     const float rise = slate ? std::min(3.5f,box.size().y*.305f) : p.parapet;
     if (slate) {
@@ -270,7 +274,7 @@ inline void draw(MeshBuilder& m, const OfficeParams& p, int lod) {
     const auto chimney = glm::vec3(box.min.x+.56f,stack,box.centre().y);
     m.surface = {Material::Brick,{.67f,.46f,.38f}};
     m.box(chimney-glm::vec3(0,.72f,0),{.34f,.72f,.49f});
-    if (lod == 2) return;
+    if (lod == 2) return rise;
     m.surface = f.a.trimSurface;
     m.box(chimney,{.41f,.09f,.56f});
     for (float dz : {-.26f,.26f}) {
@@ -280,6 +284,38 @@ inline void draw(MeshBuilder& m, const OfficeParams& p, int lod) {
         m.surface = iron;
         m.box(chimney+glm::vec3(0,.525f,dz),{.102f,.004f,.102f},kTop);
     }
+    return rise;
+}
+
+inline void draw(MeshBuilder& m, const OfficeParams& p, int lod) {
+    const auto& f = p.facade;
+    const auto& box = p.box;
+    const auto walls = footprintWalls(box.min,box.max,0);
+    const float h = facadeHeight(f);
+    const bool dark = p.stone == StoneHouse::Brownstone;
+    const auto start = m.size();
+    if (p.historic && !lod) {
+        auto street=f;
+        street.a.sillTrim=street.b.sillTrim=street.top.sillTrim=street.ground.sillTrim=false;
+        buildFacade(m,walls[0],street,0,lod);
+    } else buildFacade(m,walls[0],f,0,lod);
+    buildFacade(m,walls[2],f,2,std::max(lod,1));
+    for (int face : {1,3}) {
+        if (p.partyWalls & (1u << face)) {
+            m.surface = f.wall;
+            m.face(walls[face].frame,{{0,0},{walls[face].width,h}});
+        } else {
+            auto side = f;
+            side.detailFloors = 2;
+            buildFacade(m,walls[face],side,face,lod);
+        }
+    }
+    const auto& front = walls[0];
+    const auto& frame = front.frame;
+    const float w = front.width;
+    const float rise=p.historic ? roof::draw(m,p,front,lod) : terraceRoof(m,p,front,lod);
+    if (lod>=2) return;
+    historic::masonry(m.vertices(),start,p);
     m.surface = f.a.trimSurface;
     m.block(frame,{{0,h-.19f},{w,h+.08f}},0,.32f);
     if (!lod) {
@@ -290,18 +326,33 @@ inline void draw(MeshBuilder& m, const OfficeParams& p, int lod) {
             m.block(frame,{{x-.074f,h-.48f},{x+.074f,h-.21f}},.02f,.25f);
         }
     }
-    if (!dark && p.seed%4) balcony(m,front,f,lod);
+    if (p.historic) {
+        historic::piers(m,p,front,lod);
+        historic::balconies(m,p,front,lod);
+    } else if (!dark && p.seed%4) balcony(m,front,f,lod);
     else m.block(frame,{{0,f.groundHeight-.18f},{w,f.groundHeight}},0,.19f);
-    lintels(m,front,f,lod,true);
+    lintels(m,front,f,lod,true,p.historic);
     for (int face : {1,3}) {
         if (p.partyWalls & (1u << face)) continue;
-        endTrim(m,walls[face],f,rise,lod);
-        lintels(m,walls[face],f,lod,false);
+        endTrim(m,walls[face],f,rise,lod,p.historic);
+        lintels(m,walls[face],f,lod,false,p.historic);
     }
     lantern(m,front,f,lod);
     if (p.seed%5 == 2) awnings(m,front,f,lod);
-    m.surface = iron;
-    m.block(frame,{{.16f,0},{.247f,h-.47f}},.01f,.118f);
+    if (p.historic) {
+        historic::threshold(m,p,front,lod);
+        historic::drain(m,front,f,lod);
+        if (!lod) {
+            historic::courtyard(m,walls[2],f);
+            historic::lanternCap(m,front,f);
+            const auto bays=repeatAlong(w-2.f*f.corner,f.bay);
+            const float x=f.corner+bays.step*(bays.count/2);
+            porchSpill(m.vertices(),start,frame.at(x,2.447f,.69f));
+        }
+    } else {
+        m.surface=iron;
+        m.block(frame,{{.16f,0},{.247f,h-.47f}},.01f,.118f);
+    }
 }
 
 }

@@ -3,6 +3,8 @@
 #include "gen/square.hpp"
 #include "gen/public_space.hpp"
 #include "mesh_checks.hpp"
+#include "historic_details.hpp"
+#include "historic_paving.hpp"
 #include "gen/city_ground.hpp"
 #include "parking_sites.hpp"
 #include "shared_plan.hpp"

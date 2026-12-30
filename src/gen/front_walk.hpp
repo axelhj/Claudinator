@@ -1,6 +1,7 @@
 #pragma once
 #include "gen/cell.hpp"
 #include "gen/driveway_surface.hpp"
+#include "gen/historic_paving.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/rural.hpp"
 #include "gen/works.hpp"
@@ -222,10 +223,13 @@ inline void addGarageRamps(std::vector<Vertex>& out, const town::Plan& plan, gri
     }
 }
 
-inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
-                          const TerrainSurface& surface) {
-    if (lod > 1) return;
+inline stone::StairAprons addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
+                          const TerrainSurface& surface,const town::RoadView* roads=nullptr) {
+    if (lod > 1) return {};
+    stone::StairAprons aprons;
     const auto origin = grid::cellOrigin(cell);
+    std::optional<town::RoadView> local;
+    std::optional<stone::HistoricPaving> oldTown;
     for (int z = -1; z <= 1; ++z) for (int x = -1; x <= 1; ++x) {
         const grid::CellCoord other{cell.x+x,cell.z+z};
         const auto shift = grid::cellOrigin(other) - origin;
@@ -261,11 +265,17 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
                     });
             }
             if (!nearWalk(c) || p.dealership()) continue;
+            if (stone::HistoricPaving::applies(p)) {
+                if (!roads) roads=&local.emplace(plan.roadsNear(cell,kPaveReach));
+                if (!oldTown) oldTown.emplace(plan.island(),origin,lod,plan.roads(),*roads);
+                if (oldTown->draw(out,surface,c,p,&aprons)) continue;
+            }
             drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f,
                      p.worksParking() ? Material::Asphalt : Material::Concrete);
             if (p.worksParking() && !lod) paintBays(out,surface,c,p);
             if (p.drive.width>0) drawDrive(out,surface,c,p,lod,plan.island(),origin);
         }
     }
+    return aprons;
 }
 }

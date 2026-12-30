@@ -48,6 +48,7 @@ struct OfficeParams {
     std::uint64_t seed = 0;
     StoneHouse stone = StoneHouse::None;
     std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.
+    bool historic = false; // Original town houses, separate from taller residential terraces.
 };
 OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed);
 OfficeParams randomLoft(Rng& r, Footprint lot, int front, std::uint64_t seed);
