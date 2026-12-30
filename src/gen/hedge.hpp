@@ -45,6 +45,21 @@ inline void sizeForGarden(FenceSpec& s,bool front) {
     s.height=form(s.seed).height(front,relative);
 }
 
+// Choose once for the field, so every streamed portion and both sides
+// of the tractor gate have the same age and dominant species.
+inline void fieldBoundary(FenceSpec& s,std::uint64_t field) {
+    if (s.style!=FenceStyle::PostRail) return;
+    Rng r(rng::hash(field,0xF035));
+    if (!r.chance(.26f)) return;
+    const auto seed=r.next();
+    const auto style=form(seed);
+    s.style=FenceStyle::Hedge;
+    s.seed=seed;
+    s.height=glm::mix(style.front,style.rear,r.uniform(.22f,.81f));
+    s.color=glm::vec3(.85f,1.f,.88f)*r.uniform(.82f,1.08f);
+    s.lean=s.missing=0.f;
+}
+
 inline void draw(MeshBuilder& m,const Frame& f,float length,float h,const FenceSpec& s,
                  const Form& style,int panel,int lod) {
     Rng r(rng::hash(s.seed,panel,0xE747));

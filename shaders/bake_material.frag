@@ -81,6 +81,7 @@ ivec2 bond(vec2 p, int cols, int rows, out vec2 local) {
                                                                                             
                                                                                            
 #include "bake_masonry.glsl"
+#include "bake_hedge.glsl"
 
 void cloth(inout Surface s, vec2 p) {
     float fold = 1.0 - abs(2.0 * noise(p + vec2(0.0, 0.03 * fbm(p, 8, 381)), ivec2(4, 36), 380) - 1.0);
@@ -240,14 +241,7 @@ Surface material(int id, vec2 p) {
         s.roughness = 0.6;
         s.height = 0.0004 * grain;
     } else if (id == HEDGE) {
-                                                                               
-        float leaves = 1.0 - voronoiEdge(p, 24, 260), clumps = fbm(p, 6, 265);
-        float tips = noise(p, 96, 270);
-        s.albedo = mix(vec3(0.03, 0.06, 0.02), vec3(0.12, 0.2, 0.06), smoothstep(0.55, 0.95, leaves));
-        s.albedo *= 0.75 + 0.5 * clumps + 0.15 * tips;
-        s.roughness = 0.8;
-        s.height = 0.03 * leaves + 0.02 * clumps;
-        s.ao = 0.55 + 0.45 * smoothstep(0.4, 0.9, leaves);
+        hedgeLeaves(s,p);
     } else if (id == CROP) {
                                                                                                
                                                   

@@ -3,6 +3,7 @@
 
 #include "gen/car.hpp"
 #include "gen/cell.hpp"
+#include "gen/city_ground.hpp"
 #include "gen/plant_parts.hpp"
 #include "gen/rural.hpp"
 #include "gen/road_mesh.hpp"
@@ -254,7 +255,9 @@ void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCo
     const auto plots = plan.plotsAt(cell);
     for (const auto& ref : plots.plots) {
         const auto& plot = *ref.plot;
-        if (plot.square || plot.parking != town::ParkingUse::None || plot.size.x < 6) continue;
+        // Park hedges sit half a metre inside their boundary, exactly
+        // where a house normally has room for a service box or hydrant.
+        if (plot.square || isPark(plot) || plot.parking != town::ParkingUse::None || plot.size.x < 6) continue;
         Rng r(rng::hash(plot.seed,0xF017));
         const auto f = plot.front, right = plot.right()*(r.chance(.5f) ? 1. : -1.);
         const auto front = plot.centre+f*(plot.size.y*.5);
@@ -265,7 +268,7 @@ void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCo
         } else if (plot.zone == grid::Zone::Industrial && r.chance(.7f))
             put(r.chance(.5f) ? Model::Pallet : Model::Barrels,front+right*(plot.size.x*.31)-f*1.6,f,.85f);
         if (r.chance(.28f)) put(r.chance(.65f) ? Model::Hydrant : Model::Cabinet,
-                              front-right*(plot.size.x*.38)-f*.43,f,.52f);
+                              front-right*(plot.size.x*.38)-f*.98,f,.52f);
     }
     for (const auto& farm : farmsteadsIn(plan,cell)) {
         Rng r(rng::hash(farm.seed,0xBA1E));

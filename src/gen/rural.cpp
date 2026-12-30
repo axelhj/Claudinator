@@ -3,6 +3,7 @@
 #include "gen/rural.hpp"
 
 #include "gen/fence.hpp"
+#include "gen/hedge.hpp"
 #include "gen/field_mesh.hpp"
 #include "rng.hpp"
 
@@ -95,6 +96,7 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
         spec.style = field.stone ? FenceStyle::DryStone : FenceStyle::PostRail;
         if (field.stone) spec.height *= .7f;
         spec.lean = spec.missing = 0.0f;
+        if (!plan.island().desert()) hedges::fieldBoundary(spec,field.seed);
         const auto edge = layout.below(static_cast<std::uint32_t>(field.poly.size()));
         const auto a = field.poly[edge], b = field.poly[(edge + 1) % field.poly.size()];
         const auto ray = b - a;
@@ -115,7 +117,7 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
                         clear = town::segmentDistance(centre, road.road->pts[k - 1], road.road->pts[k]) >
                             road.road->halfCorridor() + glm::length(q - p) * .5 + .6;
                 if (!clear || banks.covers(centre,.5*glm::distance(p,q)+.3)) continue;
-                spec.seed = rng::hash(field.seed, int(start), i);
+                if (spec.style!=FenceStyle::Hedge) spec.seed = rng::hash(field.seed, int(start), i);
                 fenceRun(m, {local(p), local(q)}, spec, ground, lod, panels, damage);
             }
         };
@@ -157,7 +159,9 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
                     while (e < pieces - 1 && owned(e)) ++e;
                     const glm::dvec2 a0 = start + a * (k * kPiece), a1 = start + a * (e * kPiece);
                     const Farm f = plan.farmAt((a0 + a1) * 0.5);
-                    fenceRun(m, {local(a0), local(a1)}, roadside(rng::hash(f.seed, i, k, int(s))), ground, lod, panels, damage);
+                    auto spec=roadside(rng::hash(f.seed, i, k, int(s)));
+                    if (!plan.island().desert()) hedges::fieldBoundary(spec,rng::hash(f.seed,0xEDF1,int(s)));
+                    fenceRun(m, {local(a0), local(a1)}, spec, ground, lod, panels, damage);
                     k = e;
                 }
             }
