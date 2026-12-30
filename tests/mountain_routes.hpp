@@ -164,11 +164,44 @@ TEST_CASE("mountain roads: engineered passes scale high ridges on graded cutting
     CHECK(cut>5.);
     CHECK(height>11.);
     REQUIRE(cell);
+    std::vector<Vertex> collision;
+    gen::addViaductColliders(collision,plan,*cell);
+    mesh_checks::checkValid(collision,.3f);
+    const auto bearings=[](const std::vector<Vertex>& vertices) {
+        std::vector<glm::vec3> pads;
+        for (const auto& v:vertices)
+            if (v.material==std::uint32_t(Material::Rubber)) pads.push_back(v.pos);
+        return pads;
+    };
+    const auto bounds=[](const std::vector<Vertex>& vertices) {
+        glm::vec3 lo(1.e7f),hi(-1.e7f);
+        for (const auto& v:vertices) lo=glm::min(lo,v.pos),hi=glm::max(hi,v.pos);
+        return std::pair{lo,hi};
+    };
+    const auto rubber=bearings(collision);
+    REQUIRE_FALSE(rubber.empty());
+    const auto reflectors=[](const std::vector<Vertex>& vertices) {
+        return std::count_if(vertices.begin(),vertices.end(),[](const auto& v) {
+            return v.material==std::uint32_t(Material::Aluminum) && v.color.x>.96f && v.color.z<.12f;
+        });
+    };
+    CHECK(reflectors(collision)==0);
     for (int lod:{0,1,2}) {
         std::vector<Vertex> mesh;
         gen::addViaducts(mesh,plan,*cell,lod);
         REQUIRE_FALSE(mesh.empty());
         mesh_checks::checkValid(mesh,.3f);
+        // The panel recesses, bearing shoes and reflectors are only
+        // visible details. The envelope and rubber contact faces stay put.
+        if (lod<2) CHECK(bool(bearings(mesh)==rubber));
+        if (!lod) {
+            const auto [low,high]=bounds(mesh);
+            const auto [a,b]=bounds(collision);
+            CHECK(glm::distance(low,a)<.01f);
+            CHECK(glm::distance(high,b)<.01f);
+            CHECK(reflectors(mesh)>0);
+        } else CHECK(reflectors(mesh)==0);
+        if (lod==2) CHECK(bearings(mesh).empty());
         // Every lower plinth corner must enter the visible ground as
         // well as the continuous heightfield, even on a steep face.
         gen::TerrainProbe terrain(land);

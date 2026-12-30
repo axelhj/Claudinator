@@ -22,5 +22,6 @@
 namespace gen {
 
 void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod);
+void addViaductColliders(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoord cell);
 
 }                  

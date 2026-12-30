@@ -79,6 +79,7 @@ std::vector<Station> stations(const town::Road& r, const town::Viaduct& v) {
     return out;
 }
 
+#include "gen/ridge_finish.hpp"
 #include "gen/ridge_pier.hpp"
 
 struct Builder {
@@ -89,7 +90,7 @@ struct Builder {
     int lod;
     double halfWidth;
     MeshBuilder m;
-    bool city=false;
+    bool city=false,ridge=false;
 
     glm::vec3 local(glm::dvec2 p, double y) const { return {float(p.x - origin.x), float(y), float(p.y - origin.y)}; }
     double top(const Station& q, double off) const {
@@ -166,7 +167,8 @@ struct Builder {
             const auto p=a.c+a.n*(side*hw),q=b.c+b.n*(side*hw);
             const double pt=top(a,side*hw),qt=top(b,side*hw);
             const auto out=flat(glm::normalize(a.n+b.n)*side);
-            quad(local(p,pt-da),local(q,qt-db),local(q,qt),local(p,pt),out);
+            if (ridge) ridgeFascia(*this,p,q,pt,qt,out);
+            else quad(local(p,pt-da),local(q,qt-db),local(q,qt),local(p,pt),out);
         }
         m.surface=kSoffit;
         const auto under=[&](const Station& q,double u,double d) { return local(q.c+q.n*u,top(q,u)-d); };
@@ -310,7 +312,7 @@ struct Builder {
 
 }              
 
-void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+static void buildViaducts(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoord cell,int lod,bool collision) {
     const auto first=out.size();
     FillClearance space(plan,cell);
     for (const town::Viaduct& v : plan.roads().viaducts) {
@@ -326,7 +328,9 @@ void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoo
         const auto opening=town::engineeredPass(r) ? glm::dvec2(v.s0,v.s1) : roadOpening(v,st);
         bool limited=false;
         RampSample last;
+        const auto start=out.size();
         Builder b{plan, v, cell, grid::cellOrigin(cell), lod, hw, MeshBuilder(out)};
+        b.ridge=!collision && lod<2 && town::engineeredPass(r);
         b.city=v.crossing && !town::engineeredPass(r) && town::flyovers::business(plan.metro().district(st[st.size()/2].c));
         const auto median = [&](double s) {
             if ((v.localSpan() && (r.kind != town::RoadKind::Highway || !v.over(s))) ||
@@ -356,6 +360,7 @@ void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoo
                 if (side < 0.0)
                     for (glm::dvec2& q : p) q.x = -q.x;
                 b.sweep(p, side * hw, a, e);
+                if (b.ridge && !lod) ridgeStud(b,a,e,side);
                 if (!v.over(a.s - 0.5)) b.cap(p, side * hw, a, -dir);
                 if (!v.over(e.s + 0.5)) b.cap(p, side * hw, e, dir);
             }
@@ -365,8 +370,17 @@ void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoo
         if (lod < 2)
             for (double s = kPoleEvery * 0.5; s < len - kMedianGap; s += kPoleEvery)
                 if (median(s)) b.pole(Builder::stationAt(r, s));
+        if (b.ridge) ridgeTint(b,start);
     }
     tintEmbankments(plan.island(),grid::cellOrigin(cell),out,first);
+}
+
+void addViaducts(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoord cell,int lod) {
+    buildViaducts(out,plan,cell,lod,false);
+}
+
+void addViaductColliders(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoord cell) {
+    buildViaducts(out,plan,cell,0,true);
 }
 
 }                  

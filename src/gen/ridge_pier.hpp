@@ -39,14 +39,16 @@ void ridgePier(Builder& b,const Station& q) {
         const auto corner=ring.corner(i,count);
         return q.c+along*corner.x+side*corner.y;
     };
-    const auto course=[&](Ring bottom,Ring top) {
+    const auto course=[&](Ring bottom,Ring top,double recess0=0.,double recess1=0.) {
         const auto base=[&](glm::dvec2 p) { return b.local(p,bottom.y); };
         auto p=xy(bottom,0),u=xy(top,0);
         auto prev=base(p);
         for (int i=1;i<=count;++i) {
             const auto v=xy(bottom,i%count),w=xy(top,i%count);
             const auto next=base(v);
-            b.quad(prev,next,b.local(w,top.y),b.local(u,top.y),Builder::flat((p+v)*.5-q.c));
+            if ((recess0 || recess1) && (i&1))
+                ridgePanel(b,p,v,u,w,bottom.y,top.y,recess0,recess1);
+            else b.quad(prev,next,b.local(w,top.y),b.local(u,top.y),Builder::flat((p+v)*.5-q.c));
             p=v; u=w; prev=next;
         }
     };
@@ -61,7 +63,10 @@ void ridgePier(Builder& b,const Station& q) {
     const Ring base{baseY,depth+toe,neck+toe};
     const Ring capital{crownY-std::min(4.2,1.68+.021*height),depth,neck};
 
-    const Ring foundation{baseY-.39,pad.depth,pad.width};
+    // A projecting level lip can poke out of a steep slope separately
+    // from the shaft. On such sites taper from just below the bedrock.
+    const bool hillside=b.ridge && seat(q.c)>baseY;
+    const Ring foundation{hillside ? foot-.15 : baseY-.39,pad.depth,pad.width};
     b.m.surface=kSoffit;
     course({foot-1.55,pad.depth,pad.width},foundation);
     b.m.surface=kWall;
@@ -70,7 +75,23 @@ void ridgePier(Builder& b,const Station& q) {
     const auto section=[&](double t) {
         return Ring{glm::mix(base.y,capital.y,t),glm::mix(base.depth,depth,t),glm::mix(base.width,neck,t)};
     };
-    for (int k=0;k<sections;++k) {
+    const double shaft=capital.y-base.y;
+    if (b.ridge && shaft>6.) {
+        const double blend=std::min(.12,1.3/shaft);
+        const double inset=std::min(.102,.06*depth);
+        const double pitch=(1.-2.*blend)/sections;
+        b.m.surface={Material::Concrete,kWall.tint*.85f};
+        course(base,section(blend),0.,inset);
+        for (int k=0;k<sections;++k) {
+            // Alternating concrete lifts make the height legible without
+            // another layer of coplanar faces at every construction joint.
+            const float shade=k%2 ? .99f : .929f;
+            b.m.surface={Material::Concrete,kWall.tint*shade};
+            course(section(blend+k*pitch),section(blend+(k+1)*pitch),inset,inset);
+        }
+        b.m.surface=kSoffit;
+        course(section(1.-blend),capital,inset,0.);
+    } else for (int k=0;k<sections;++k) {
         b.m.surface=kWall;
         const double a=double(k)/sections,z=double(k+1)/sections;
         const auto joint=section(k+1==sections ? z : z-.013/sections);
@@ -84,13 +105,24 @@ void ridgePier(Builder& b,const Station& q) {
     // Haunched crosshead, with a projecting lip and two dark bearings.
     const double thickness=std::clamp(.52+height*.004,.58,.98);
     b.m.surface=kWall;
-    course(capital,{crownY-thickness+.04,depth+.19,head-.12});
+    const Ring top{crownY-thickness+.04,depth+.19,head-.12};
+    if (b.ridge) {
+        const Ring shoulder{glm::mix(capital.y,top.y,.36),depth+.036,glm::mix(neck,top.width,.169)};
+        b.m.surface={Material::Concrete,kWall.tint*.93f};
+        course(capital,shoulder);
+        b.m.surface=kWall;
+        course(shoulder,top);
+    } else course(capital,top);
     b.box(q.c,along,side,depth+.27,head,crownY-thickness,crownY,true);
     if (b.lod==2) return;
     b.m.surface=kSoffit;
     b.box(q.c,along,side,depth+.32,head+.04,crownY-.22,crownY-.12,true);
     for (double sign:{-1.,1.}) {
         const auto p=q.c+side*(sign*b.halfWidth*.51);
+        if (b.ridge) {
+            b.m.surface={Material::Aluminum,{.31f,.345f,.38f}};
+            b.box(p,along,side,.75,.585,crownY-.008,crownY+.053,false);
+        }
         b.m.surface={Material::Rubber,{.13f,.145f,.16f}};
         b.box(p,along,side,.63,.52,crownY-.01,crownY+.17,false);
         b.m.surface=kPole;
