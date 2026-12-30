@@ -2,6 +2,7 @@
 #include "motorway.hpp"
 #include "interchange_coverage.hpp"
 #include "village_access.hpp"
+#include "village_connections.hpp"
 #include "gen/embankment.hpp"
 #include "road_demo.hpp"
 #include "gen/road_stop.hpp"

@@ -211,10 +211,11 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
         if (const auto root = components.rootAt(city.centre)) terminals[*root].push_back({city.centre,island(city.centre)});
     for (const auto& field : plan.airfields()) {
         if (field.town >= 0) continue;
-        const auto root = components.rootAt(field.accessEnd());
-
-
-        if (root && (terminals.contains(*root) || glm::length(field.centre) > 800000.0))
+        // A short airport road also serves its surrounding villages.
+        // Include it even when its component has no city and lies close
+        // to the chart origin. The shoreline survey still keeps islands
+        // on opposite banks of the strait separate.
+        if (const auto root=components.rootAt(field.accessEnd()))
             terminals[*root].push_back({field.accessEnd(),island(field.accessEnd())});
     }
     for (auto& road : net.roads) {

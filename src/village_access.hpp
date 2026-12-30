@@ -2,6 +2,7 @@
 #include "plan.hpp"
 #include "junction.hpp"
 #include "intercity.hpp"
+#include "village_links.hpp"
 #include <queue>
 
 namespace town {
@@ -64,6 +65,7 @@ struct RuralNetwork {
 };
 
 inline void villageAccess(const Plan& plan,RoadNet& net) {
+    joinStrandedVillages(plan,net);
     const RuralNetwork g(plan);
     auto cost=g.motorwayDistance();
     auto order=g.villages;
