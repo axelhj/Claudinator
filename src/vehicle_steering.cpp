@@ -1,4 +1,5 @@
 #include "vehicle.hpp"
+#include "saetta_grip.hpp"
 
 namespace phys {
 
@@ -42,10 +43,11 @@ float Vehicle::carKeyAuthority(const DriveInput& in,float speed,float dt) {
     const float precision=tapSteering(speed,spec_.wheelbase,kMaxSteer);
     const float ordinary=slow ? 1.f : steeringGripLimit(steeringGrip_,in.steer,kMaxSteer,precision);
     steeringAuthority_=steeringAuthority(steeringAuthority_,in.steer,ordinary,dt);
-    if (gen::isSaetta(spec_.model) && in.asphalt && !in.handbrake && speed>12.f) {
+    if (fastCar(spec_) && in.asphalt && !in.handbrake && speed>12.f) {
         // Full rack lock scrubs across the bend. Retain the tap window,
         // then let a held key use the tyre's peak plus some oversteer.
-        const float turn=std::atan(spec_.wheelbase*12.f/(speed*speed));
+        const float bite=gen::isFormula(spec_.model) ? 14.f+roadDownforce(spec_,speed)/spec_.mass : 12.f;
+        const float turn=std::atan(spec_.wheelbase*bite/(speed*speed));
         const float rack=std::lerp(1.f,(turn+.086f)/kMaxSteer,glm::smoothstep(12.f,23.f,speed));
         return std::min(steeringAuthority_.limit,rack);
     }
@@ -72,8 +74,10 @@ void Vehicle::steerCar(const DriveInput& in, float speed, float dt) {
     }
     if (!in.keys && in.asphalt) {
         limit = roadSteeringLimit(speed, spec_.wheelbase);
-        if (gen::isSaetta(spec_.model) && !in.handbrake)
+        if (fastCar(spec_) && !in.handbrake)
             limit *= 1.f + .62f*glm::smoothstep(12.f,23.f,speed);
+        if (gen::isFormula(spec_.model) && !in.handbrake)
+            limit *= 1.f+roadDownforce(spec_,speed)/(9.81f*spec_.mass);
         want = std::clamp(in.steer, -1.0f, 1.0f);
         response = 1 - std::exp(-(want == 0 ? 10.5f : 8.0f) * dt);
     }
@@ -91,7 +95,7 @@ void Vehicle::steerCar(const DriveInput& in, float speed, float dt) {
         roadKeys_.reset();
         steer_ += (want * limit - steer_) * response;
     }
-    if (!gen::isSaetta(spec_.model) || !in.asphalt || in.handbrake || speed<=9.f ||
+    if (!fastCar(spec_) || !in.asphalt || in.handbrake || speed<=9.f ||
         flat_[0] || flat_[1] || flat_[2] || flat_[3] || wheelsOnGround()<3) return;
     // A small yaw moment models differential braking. Allow normal tyre
     // slip, then oppose excess rotation as well as a tail already stepping
@@ -102,12 +106,13 @@ void Vehicle::steerCar(const DriveInput& in, float speed, float dt) {
     const float slip=std::atan2(glm::dot(velocity(),across),speed);
     const float rate=glm::dot(toGlm(world_.bodies().GetAngularVelocity(body_)),up);
     const float target=-speed*std::tan(steer_*kMaxSteer)/spec_.wheelbase;
-    const float turn=std::clamp(target,-14.f/speed,14.f/speed);
+    const float bite=gen::isFormula(spec_.model) ? 14.f+roadDownforce(spec_,speed)/spec_.mass : 14.f;
+    const float turn=std::clamp(target,-bite/speed,bite/speed);
     const float drift=slip-std::clamp(slip,-.056f,.056f);
     const float gain=glm::smoothstep(9.f,21.f,speed)*glm::smoothstep(.048f,.13f,std::abs(slip));
     if (gain==0.f) return;
     const float moment=std::clamp(8.f*drift+1.05f*(turn-rate),-1.f,1.f);
-    const float load=spec_.mass*9.81f+wingLoad(speed)*(spec_.model==gen::Model::SaettaSport?1.3f:1.f);
+    const float load=spec_.mass*9.81f+roadDownforce(spec_,speed);
     world_.bodies().AddTorque(body_,toJolt(up*(gain*moment*.52f*load*spec_.track)));
 }
 

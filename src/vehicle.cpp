@@ -3,6 +3,7 @@
 #include "bike_suspension.hpp"
 #include "cart_drive.hpp"
 #include "saetta_grip.hpp"
+#include "road_drivetrain.hpp"
 #include "vehicle_draw.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -55,14 +56,17 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
 Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Quat rotation)
     : world_(world), spec_(spec) {
     const bool trailer = spec.model==gen::Model::FreightTrailer;
-    const bool bike = gen::isBike(spec.model);
+    const bool bike = gen::isBike(spec.model), formula=gen::isFormula(spec.model);
     const bool cart=gen::isCart(spec.model), kart=spec.model==gen::Model::GoKart;
     const auto placed = carCollisionShape(spec, spec.wheelR);
+    // The aft powertrain puts 58% of the racer's stationary load over the
+    // driven axle. Leave the wheel and mesh origins at the chassis centre.
+    const float comZ=formula ? -.26f : 0.f;
     const auto withCom = [&](float com) {
         return JPH::RefConst<JPH::Shape>(
-            JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, com, 0.0f) - placed->GetCenterOfMass(), placed).Create().Get());
+            JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, com, comZ) - placed->GetCenterOfMass(), placed).Create().Get());
     };
-    JPH::BodyCreationSettings body(withCom(bike ? .19f : kart ? .21f : cart ? .36f : kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
+    JPH::BodyCreationSettings body(withCom(formula ? .255f : bike ? .19f : kart ? .21f : cart ? .36f : kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
                                    rotation,
                                    JPH::EMotionType::Dynamic, layers::kMoving);
     const float lower = spec.wheelR, upper = gen::carInertiaHeight(spec.model);
@@ -95,8 +99,9 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
             w->mAngularDamping = .01f;
         }
         if (cart) cartWheel(*w,kart);
+        if (formula) formulaWheel(*w);
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
-        const float braking = bike ? (i<2 ? .80f : .22f) : .55f;
+        const float braking = formula ? (i<2 ? 1.37f : 1.03f) : bike ? (i<2 ? .80f : .22f) : .55f;
         w->mMaxBrakeTorque = spec.mass * 9.81f * spec.wheelR * braking;
         w->mMaxHandBrakeTorque = i < 2 ? 0.0f : 4000.0f;
         setLongitudinalGrip(i);
@@ -108,42 +113,22 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     controller->mEngine.mMaxTorque = spec.torqueNm;
     controller->mEngine.mMaxRPM = spec.maxRpm;
     const bool v8 = gen::isSaetta(spec.model);
-    if (v8) {
-        auto& curve = controller->mEngine.mNormalizedTorque;
-        curve.Clear();
-        curve.AddPoint(0.f,.44f);
-        curve.AddPoint(.40f,.81f);
-        curve.AddPoint(.675f,1.f);
-        curve.AddPoint(kV8PeakRpm/spec.maxRpm,kV8PeakTorqueAtPower/spec.torqueNm);
-        curve.AddPoint(1.f,.78f);
-        auto& box = controller->mTransmission;
-        box.mGearRatios = {3.27f,2.16f,1.65f,1.32f,1.08f,.919f,.795f};
-        box.mShiftUpRPM = 7650.f;
-        box.mShiftDownRPM = 3100.f;
-        box.mSwitchTime = .085f;
-    } else if (spec.broadTorque) {
-        auto& curve = controller->mEngine.mNormalizedTorque;
-        curve.Clear();
-        curve.AddPoint(0.0f, .8f);
-        curve.AddPoint(.33f, .9f);
-        curve.AddPoint(.55f, 1.0f);
-        curve.AddPoint(.85f, 1.0f);
-        curve.AddPoint(1.0f, .9f);
-    }
+    roadTransmission(controller,spec);
     if (bike) bikeGearbox(*controller,spec);
     if (cart) cartDrive(*controller,kart);
     controller->mTransmission.mClutchStrength = kClutch;
     // The supersport must be able to shift with its front wheel in the air.
     // Only the driven pair should participate in that gearbox's contact test.
-    const int first = cart || spec.model==gen::Model::SuperBike ? 1 : 0;
+    const int first = cart || formula || spec.model==gen::Model::SuperBike ? 1 : 0;
     controller->mDifferentials.resize(2-first);
     for (int d = first; d < 2; ++d) {
         auto& diff = controller->mDifferentials[std::size_t(d-first)];
         if (bike) diff.mDifferentialRatio = bikeFinalDrive(spec.model);
         if (cart) diff.mDifferentialRatio = cartDriveRatio(spec);
+        if (formula) diff.mDifferentialRatio = kFormulaDrive;
         diff.mLeftWheel = 2*d;
         diff.mRightWheel = 2*d+1;
-        diff.mEngineTorqueRatio = (bike || cart) ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
+        diff.mEngineTorqueRatio = (bike || cart || formula) ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
     }
     vehicle.mController = controller;
     vehicle.mAntiRollBars.resize(2);
@@ -223,7 +208,12 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         if (rider_.lifted && rider_.liftTime && !rider_.stoppie) drive.throttle=forward;
         forward = bikeGrip(drive, speed, dt, forward);
         forward = bikeClutch(*c, spec_, drive, speed, forward, steer_, serviceBrake_);
-    } else steerCar(in, speed, dt);
+    } else {
+        steerCar(in,speed,dt);
+        c->GetTransmission().mClutchStrength = roadStop && serviceBrake_ ? .01f : kClutch;
+        if (gen::isFormula(spec_.model) && in.asphalt && !serviceBrake_ && !in.handbrake)
+            forward=formulaThrottle(*c,spec_,speed,forward);
+    }
     c->SetDriverInput(forward, steer_, brake, in.handbrake && !frontBrake ? 1.0f : 0.0f);
     braking_ = brake > 0.0f && std::abs(speed) > 3.0f ? braking_ + dt : 0.0f;
     if (!bike) {
@@ -231,11 +221,11 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         const float lock = in.asphalt ? 0.0f : smooth((braking_ - kLockAfter) / 1.5f), fast = smooth((std::abs(speed) - 38.0f) / 7.0f);
         const float push = in.asphalt ? 1.0f : 1.0f - 0.35f * smooth((std::abs(speed) - 14.0f) / 32.0f);
         const float power = in.asphalt ? 1.0f : 1.0f - 0.35f * std::max(forward, 0.0f) * std::abs(steer_) * smooth((std::abs(speed) - 4.0f) / 6.0f);
-        const auto grip=gen::isSaetta(spec_.model) && in.asphalt && !in.handbrake
+        const auto grip=gen::isFormula(spec_.model) && in.asphalt ? RoadGrip{1.28f,1.41f,1.15f}
+            : gen::isSaetta(spec_.model) && in.asphalt && !in.handbrake
             ? saettaRoadGrip(speed,in.brake ? 0.f : forward,steer_,glm::dot(velocity(),cur_.rot*glm::vec3(1,0,0)))
             : RoadGrip{(1.f-.55f*lock)*push,(1.f-lock*(.2f+.6f*fast))*power};
         if (roadStop && serviceBrake_) roadCarOverrun(*c,spec_,speed);
-        c->GetTransmission().mClutchStrength = roadStop && serviceBrake_ ? .01f : kClutch;
         driveGrip_=roadStop && serviceBrake_ && gen::isSaetta(spec_.model) ? saettaBrakeGrip(speed,steer_) : grip.drive;
         for (int i=0;i<4;++i) setGrip(i,i<2 ? grip.front : in.handbrake ? std::min(grip.rear,.15f) : grip.rear,surfaceChanged);
     }
@@ -271,8 +261,8 @@ void Vehicle::afterStep() {
         const float resistance = std::min(resistanceForce(spec_, roadSpeed, wheelsOnGround() > 0), spec_.mass * roadSpeed / World::kStep);
         world_.bodies().AddForce(body_, toJolt(-horizontal * (resistance / roadSpeed)));
     }
-    const float push = gen::isBike(spec_.model) ? 0.f : gen::isSaetta(spec_.model)
-        ? wingLoad(forwardSpeed()) * (spec_.model==gen::Model::SaettaSport ? 1.3f : 1.f)
+    const float push = gen::isBike(spec_.model) ? 0.f : fastCar(spec_)
+        ? roadDownforce(spec_,forwardSpeed())
         : kDownforce * 9.81f * spec_.mass * glm::dot(v, v) / (30.0f * 30.0f);
     const float fall = wheelsOnGround() == 0 ? kAirGravity * 9.81f * spec_.mass : 0.0f;
     if (fall > 0.0f) world_.bodies().AddForce(body_, JPH::Vec3(0.0f, -fall, 0.0f));

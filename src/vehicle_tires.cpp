@@ -50,7 +50,8 @@ void Vehicle::configureTireFriction() {
             lateral*=ice;
             return;
         }
-        const float budget = flat_[wheel] ? kFlatGrip : paved_ ? kDryGrip : kLooseGrip;
+        const float budget = flat_[wheel] ? kFlatGrip : !paved_ ? kLooseGrip :
+            gen::isFormula(spec_.model) ? 4.65f : kDryGrip;
 
 
         const float scale = ice*std::sqrt(ground.GetFriction() / std::max(1.0f, (longitudinal + lateral) / budget));
@@ -66,6 +67,15 @@ void Vehicle::setLongitudinalGrip(int wheel) {
     // A rolling contact must transmit torque even at zero slip. Dropping
     // to zero each time the wheel catches up causes wheelspin every other
     // tick and prevents the automatic transmission from shifting up.
+    // Slicks need useful grip even at tiny slip ratios, or the lightly
+    // loaded rear axle flares to the limiter between contact impulses.
+    if (gen::isFormula(spec_.model)) {
+        curve.AddPoint(0.f,3.8f);
+        curve.AddPoint(.08f,4.7f);
+        curve.AddPoint(.25f,3.9f);
+        curve.AddPoint(1.f,2.85f);
+        return;
+    }
     const bool roadBike=gen::isBike(spec_.model) && paved_ && !serviceBrake_ && wheel>=2;
     const bool sport=spec_.model==gen::Model::SuperBike;
     if (gen::isBike(spec_.model) && paved_ && serviceBrake_) {

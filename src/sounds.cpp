@@ -19,7 +19,7 @@ audio::Engine::Layout engineLayout(const gen::CarSpec& spec) {
     if (model == gen::Model::SuperBike) return Layout::SportFour;
     if (model == gen::Model::CafeBike) return spec.maxRpm>=12000.f ? Layout::CafeSportTwin : Layout::CafeTwin;
     if (model == gen::Model::CruiserBike) return Layout::CruiserTwin;
-    return gen::isSaetta(model) ? Layout::V8 : Layout::Four;
+    return gen::isSaetta(model) || gen::isFormula(model) ? Layout::V8 : Layout::Four;
 }
 
 template <class T>
@@ -126,7 +126,7 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
         return;
     }
     const glm::mat4 b = v->body(1.0f);
-    const bool midEngine=gen::isSaetta(v->spec().model);
+    const bool midEngine=gen::isSaetta(v->spec().model) || gen::isFormula(v->spec().model);
     const float offset=(gen::isBike(v->spec().model) || gen::isCart(v->spec().model)) ? 0.f : midEngine ? -1.1f : 1.5f;
     const glm::vec3 motor=v->position()+glm::vec3(b[2])*offset+glm::vec3(0,.6f,0);
     if (!m.playing(engine_)) engine_ = m.play(std::make_unique<audio::Engine>(seed()), motor, 0.9f, 250.0f);

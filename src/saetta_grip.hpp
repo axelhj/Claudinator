@@ -1,12 +1,23 @@
 #pragma once
 
-#include "gen/car.hpp"
+#include "vehicle.hpp"
 #include <glm/glm.hpp>
 
 #include <algorithm>
 #include <cmath>
 
 namespace phys {
+
+inline bool fastCar(const gen::CarSpec& spec) {
+    return gen::isSaetta(spec.model) || gen::isFormula(spec.model);
+}
+
+inline float roadDownforce(const gen::CarSpec& spec,float speed) {
+    // Scale the base 1.05 m² negative lift area to the full-width open
+    // wheel wings and floor. About 23 kN presses the racer down at 100 m/s.
+    const float area=gen::isFormula(spec.model) ? 3.6f : spec.model==gen::Model::SaettaSport ? 1.3f : 1.f;
+    return wingLoad(speed)*area;
+}
 
 inline bool roadCar(gen::Model model) {
     return gen::isCar(model) && !gen::isBike(model) && !gen::isCart(model) && model!=gen::Model::Semi;

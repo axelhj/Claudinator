@@ -1,0 +1,99 @@
+#pragma once
+
+#include "bike_clutch.hpp"
+#include "saetta_grip.hpp"
+
+namespace phys {
+
+inline constexpr float kFormulaWheelInertia=1.12f;
+
+// Short-travel, high-rate suspension keeps the floor clear as the wings
+// put several times the stationary weight through the four contact patches.
+inline void formulaWheel(JPH::WheelSettingsWV& w) {
+    w.mSuspensionMinLength=.062f;
+    w.mSuspensionMaxLength=.18f;
+    w.mPosition.SetY(w.mRadius+.162f);
+    w.mSuspensionSpring.mFrequency=4.5f;
+    w.mSuspensionSpring.mDamping=.86f;
+    w.mInertia=kFormulaWheelInertia;
+    w.mAngularDamping=.015f;
+}
+
+inline constexpr float kFormulaDrive=4.45f;
+inline void formulaTransmission(JPH::WheeledVehicleControllerSettings& c) {
+    auto& engine=c.mEngine;
+    engine.mMinRPM=2800.f;
+    engine.mInertia=.083f;
+    engine.mAngularDamping=.023f;
+    auto& curve=engine.mNormalizedTorque;
+    curve.Clear();
+    curve.AddPoint(0.f,.37f);
+    curve.AddPoint(.28f,.61f);
+    curve.AddPoint(.52f,.82f);
+    curve.AddPoint(.77f,1.f);
+    curve.AddPoint(.91f,.92f);
+    curve.AddPoint(1.f,.72f);
+    auto& box=c.mTransmission;
+    box.mGearRatios={3.1f,2.52f,2.074f,1.759f,1.508f,1.305f,1.135f,1.f};
+    box.mReverseGearRatios={-7.f};
+    box.mShiftUpRPM=12800.f;
+    box.mShiftDownRPM=7300.f;
+    box.mSwitchTime=.04f;
+    box.mClutchReleaseTime=.055f;
+}
+
+// Meter rear-axle torque against the load on the slicks. Launch with a
+// slipping clutch, then let the extra normal force from the wings hand
+// control back to the driver as the engine becomes the limiting factor.
+inline float formulaThrottle(JPH::WheeledVehicleController& c,const gen::CarSpec& spec,float speed,float pedal) {
+    auto& box=c.GetTransmission();
+    const float ratio=box.GetCurrentRatio()*kFormulaDrive;
+    if (pedal<=0.f || ratio<=0.f || speed<-.08f) return pedal;
+    auto& engine=c.GetEngine();
+    const float radius=spec.wheelR;
+    const float rpm=engine.GetCurrentRPM();
+    const float omega=rpm*(glm::two_pi<float>()/60.f);
+    const float rolling=std::max(0.f,speed)*ratio/radius;
+    const float load=spec.mass*9.81f+roadDownforce(spec,speed);
+    const float torque=1.2f*load*radius/ratio;
+    const float available=spec.torqueNm*engine.mNormalizedTorque.GetValue(rpm/spec.maxRpm);
+    const float inertia=(4.f*kFormulaWheelInertia+engine.mInertia*ratio*ratio)/(spec.mass*radius*radius);
+    const float limit=torque*(1.f+inertia)/available;
+    const float correction=std::clamp(.004f*(rolling*1.04f-omega),-.47f,0.f);
+    const float gas=limit+correction;
+    if (box.GetCurrentGear()!=1 || speed>22.f || omega<=rolling)
+        return std::min(pedal,std::max(.03f,gas));
+    const float bite=glm::smoothstep(3100.f,5400.f,rpm);
+    const float clutch=std::min(torque,available*pedal)*(.09f+.94f*bite)/(omega-rolling);
+    box.mClutchStrength=std::clamp(clutch,.01f,kClutch);
+    const float target=torque/available+.002f*(680.f-omega);
+    return std::min(pedal,glm::clamp(std::max(gas,target),.03f,1.f));
+}
+
+inline void roadTransmission(JPH::WheeledVehicleControllerSettings* controller,const gen::CarSpec& spec) {
+    if (gen::isFormula(spec.model)) return formulaTransmission(*controller);
+    if (gen::isSaetta(spec.model)) {
+        auto& curve = controller->mEngine.mNormalizedTorque;
+        curve.Clear();
+        curve.AddPoint(0.f,.44f);
+        curve.AddPoint(.40f,.81f);
+        curve.AddPoint(.675f,1.f);
+        curve.AddPoint(kV8PeakRpm/spec.maxRpm,kV8PeakTorqueAtPower/spec.torqueNm);
+        curve.AddPoint(1.f,.78f);
+        auto& box = controller->mTransmission;
+        box.mGearRatios = {3.27f,2.16f,1.65f,1.32f,1.08f,.919f,.795f};
+        box.mShiftUpRPM = 7650.f;
+        box.mShiftDownRPM = 3100.f;
+        box.mSwitchTime = .085f;
+    } else if (spec.broadTorque) {
+        auto& curve = controller->mEngine.mNormalizedTorque;
+        curve.Clear();
+        curve.AddPoint(0.0f, .8f);
+        curve.AddPoint(.33f, .9f);
+        curve.AddPoint(.55f, 1.0f);
+        curve.AddPoint(.85f, 1.0f);
+        curve.AddPoint(1.0f, .9f);
+    }
+}
+
+}
