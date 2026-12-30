@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/armoury.hpp"
+#include "gen/drain_grate.hpp"
 #include "gen/historic_paving.hpp"
 #include "gen/parcel_clip.hpp"
 #include "gen/parcel_ground.hpp"
@@ -67,8 +68,10 @@ struct Paving {
             holes.push_back({{c-armoury::halfRun,top-armoury::width},{c+armoury::halfRun,top}});
         }
         const auto parts=floorSections({{-x,low},{x,top}},holes);
-        const auto band=[&](float lo,float hi,Surface surface,float repeat) {
+        const auto band=[&](float lo,float hi,Surface surface,float repeat,float a=-1.e4f,float b=1.e4f) {
             for (auto section:parts) {
+                section.min.x=std::max(section.min.x,a);
+                section.max.x=std::min(section.max.x,b);
                 section.min.y=std::max(section.min.y,lo);
                 section.max.y=std::min(section.max.y,hi);
                 const auto cut=clip(ring,section);
@@ -83,9 +86,21 @@ struct Paving {
         constexpr Surface edging{Material::Kerb,{.51f,.53f,.52f}};
         const float rim=lod ? 0.f : .34f;
         if (!lod) band(low,low+rim,edging,1.16f);
-        band(low+rim,mid-.176f,path,brick ? .727f : 1.f);
-        band(mid-.176f,mid+.176f,{Material::Kerb,{.362f,.373f,.382f}},2.16f);
-        band(mid+.176f,top-rim,path,brick ? .727f : 1.f);
+        band(low+rim,mid-drain::radius,path,brick ? .727f : 1.f);
+        // Both inlets are out beyond the landing and stair guardrails.
+        const float offset=std::clamp(.65f*half,5.25f,8.5f);
+        const auto channel=[&](float a,float b) {
+            band(mid-drain::radius,mid+drain::radius,{Material::Kerb,{.362f,.373f,.382f}},2.16f,a,b);
+        };
+        channel(-x,-offset-drain::half);
+        channel(-offset+drain::half,offset-drain::half);
+        channel(offset+drain::half,x);
+        const bool left=(rng::hash(p.seed,0x4316)%2)==1;
+        for (float at:{-offset,offset})
+            drain::cover(at,mid,(at<0)==left,lod,[&](float l,float r,float a,float b,Surface metal) {
+                band(a,b,metal,1.f,l,r);
+            });
+        band(mid+drain::radius,top-rim,path,brick ? .727f : 1.f);
         if (!lod) band(top-rim,top,edging,1.16f);
     }
 

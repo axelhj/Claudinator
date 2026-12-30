@@ -148,7 +148,7 @@ TEST_CASE("parcels: court paving follows the hill across cell seams and leaves a
                              (hole ? 2.*armoury::halfRun*armoury::width : 0.);
             const auto side=glm::vec2(p.forward.y,-p.forward.x);
             for (int lod:{0,1}) {
-                int count=0;
+                int count=0,iron=0;
                 double surface=0.,lip=0.;
                 for (double x:{0.,32.}) for (double z:{0.,32.}) {
                     std::vector<Vertex> land;
@@ -188,8 +188,14 @@ TEST_CASE("parcels: court paving follows the hill across cell seams and leaves a
                     };
                     for (const auto& v:mesh) {
                         CHECK(std::abs(v.pos.y-ground(x+v.pos.x,z+v.pos.z)-(lod ? .052 : .016))<.00002);
-                        if (!hole) continue;
                         const auto q=local(v);
+                        if (v.material==unsigned(Material::Aluminum)) {
+                            ++iron;
+                            CHECK(pair);
+                            CHECK(std::abs(q.x)>armoury::halfRun+1.4f);
+                            CHECK(std::abs(q.y+parcel::alleyWidth(p.outline)*.5f)<.177f);
+                        }
+                        if (!hole) continue;
                         CHECK_FALSE((std::abs(q.x)<armoury::halfRun-.0001f &&
                                     q.y> -armoury::width+.0001f && q.y<-.0001f));
                     }
@@ -205,6 +211,10 @@ TEST_CASE("parcels: court paving follows the hill across cell seams and leaves a
                         }
                     });
                 }
+                if (pair) {
+                    if (lod) CHECK((iron>=12 && iron<90));
+                    else CHECK(iron>=90);
+                } else CHECK(iron==0);
                 CHECK(std::abs(surface-net)<.003);
                 if (hole) CHECK(std::abs(lip-armoury::width)<.0001);
                 peak[lod]=std::max(peak[lod],count);
