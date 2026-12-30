@@ -48,7 +48,18 @@ public:
         return {glm::smoothstep(.97f,2.83f,cover.x),cover.y/std::max(.01f,cover.x)};
     }
 
-    enum class Layer { Grass, Soil, Plant };
+    enum class Layer { Grass, Soil, Plant, Glade };
+    // Small leaf-coloured tufts among taller drifts. Expose scattered
+    // patches of the forest floor without reducing open meadow coverage.
+    static void glade(Plant& grass,Rng r,float patch,float clumps) {
+        const float growth=glm::smoothstep(-.34f,.36f,clumps+.52f*patch);
+        const float h=r.uniform(.48f,1.28f)*(.62f+.79f*growth);
+        grass.scale=std::min(3.35f,h*grass.scale);
+        const auto straw=glm::vec3(1.37f,1.12f,.89f);
+        const auto leaf=glm::vec3(.76f,1.19f,1.26f);
+        grass.tint*=glm::mix(straw,leaf,.67f*growth+.33f*r.uniform());
+    }
+
     Layer scatter(std::vector<Plant>& out,Rng r,glm::vec3 at,glm::vec2 slope,
                float patch,float clumps,float damp) const {
         const auto cover=shade({at.x,at.z});
@@ -62,7 +73,8 @@ public:
             // Between the tall drifts on the darkest patches, expose the
             // moss and fallen needles instead of another wall of cut grass.
             const float bare=cover.x*(.21f+.51f*cover.y)*(1.f-.91f*drift);
-            return r.chance(bare) ? Layer::Soil : Layer::Grass;
+            if (r.chance(bare)) return Layer::Soil;
+            return r.chance(cover.x) ? Layer::Glade : Layer::Grass;
         }
         const auto p=[&](Model m,float scale,glm::vec3 color,float yaw) {
             out.push_back({m,at,yaw,scale,color*r.uniform(.81f,1.12f)});

@@ -138,17 +138,29 @@ float bladesCard(uint seed, vec2 uv, float pixel, bool dense) {
     float dome = 1.0 - (dense ? 0.28 : 0.6) * edge * edge;
     if (pixel * n > 1.5) return 0.8 * leafCoverage(0.68 * (1.0 - uv.y / dome));
     float col = floor(uv.x * n), best = 0.0;
-    for (int k = -1; k <= 1; ++k) {
+    // Evaluated once into the leaf atlas. Neighbouring blades bend in
+    // clusters and fan out, with sufficient room to cross several roots.
+    int radius = dense ? 7 : 1;
+    for (int k = -radius; k <= radius; ++k) {
         float c = col + float(k);
         uint h = foliageHash(seed * 31u + uint(c + 32.0));
         if (dense && foliageRand(h, 5u) < 0.10) continue;
         float height = mix(dense ? 0.29 : 0.45, 1.0, foliageRand(h, 1u)) * dome;
+        float lean = (foliageRand(h, 2u) - 0.5) * 2.0;
+        float stem = .38;
+        if (dense) {
+            uint tuft = foliageHash(seed + uint(c+32.)/9u);
+            height *= .69+.31*foliageRand(tuft,1u);
+            lean = 4.7*lean+4.4*(foliageRand(tuft,2u)-.5);
+            stem *= .72+.56*foliageRand(h,6u);
+        }
         float y = uv.y / height;
         if (y > 1.0) continue;
-        float lean = (foliageRand(h, 2u) - 0.5) * 2.0;                       
-        float x = uv.x * n - (c + 0.5 + (foliageRand(h, 3u) - 0.5) * 0.6) - lean * y * y;
-        float width = dense ? .38*(1.-y*y) : .42 * (1. - y);
-        if (abs(x) < width) best = max(best, (0.75 + 0.4 * foliageRand(h, 4u)) * (0.55 + 0.45 * y));
+        float bend = dense ? y*(.34+.66*y) : y*y;
+        float x = uv.x * n - (c + 0.5 + (foliageRand(h, 3u) - 0.5) * 0.6) - lean * bend;
+        float width = dense ? stem*(1.-y*y) : .42 * (1. - y);
+        float light = dense ? .47+.75*y : .55+.45*y;
+        if (abs(x) < width) best = max(best, (.75+.4*foliageRand(h,4u))*light);
     }
     return best;
 }

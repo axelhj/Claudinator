@@ -1,6 +1,7 @@
 #version 460 core
 #include "draw.glsl"
 #include "tree_view.glsl"
+#include "grass_grade.glsl"
 #include "distant_forest.glsl"
                                                                                            
                                                                    
@@ -70,6 +71,7 @@ void main() {
         float scale = iTintScale.w;
         if (aMaterial == 16u && (aWindowId & 15u) == 11u) {
             pos.y *= scale * (1. - smoothstep(32.,49.,length((uEye-iPosYaw.xyz-uOffset).xz)));
+            pos.y += grassRise(iTintScale.rb,mat2(c,-s,s,c)*pos.xz);
             scale = 1.;
         }
         if (uParkedCar) {

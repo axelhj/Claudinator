@@ -128,6 +128,40 @@ TEST_CASE("understory: solid local models leave no distant draws or shadow caste
 // Exercise the same fade function compiled by the Vulkan pipeline.
 namespace shade_check {
 using glm::smoothstep;
+using glm::vec2,glm::floatBitsToUint;
+#include "../shaders/grass_grade.glsl"
+
+TEST_CASE("understory: every blade row sits on the tilted ground at any yaw and fade") {
+    using namespace gen;
+    for (const auto model:{Model::GrassA,Model::GrassB}) {
+        const auto mesh=plantMesh(model,0);
+        float worst=0;
+        for (const auto slope:{vec2(.0f),vec2(.12f,-.17f),vec2(-.32f,.32f),vec2(-.3f,-.22f)})
+            for (float yaw:{.0f,.49f,1.58f,3.98f,5.86f}) {
+                const Plant p{model,{81,72,17},yaw,.89f,{.734f,1.07f,1.562f},slope.x,slope.y};
+                const auto g=packPlants({p}).data.front();
+                CHECK(g.pos==p.pos);
+                CHECK(g.yaw==p.yaw);
+                CHECK(g.scale==p.scale);
+                CHECK(glm::length(g.tint-p.tint)<.0005f);
+                const auto tint=vec2(g.tint.r,g.tint.b);
+                const float c=std::cos(g.yaw),s=std::sin(g.yaw);
+                for (const auto& v:mesh) {
+                    const auto d=glm::mat2(c,-s,s,c)*vec2(v.pos.x,v.pos.z);
+                    const float plane=glm::dot(d,slope);
+                    const float height=grassRise(tint,d);
+                    worst=std::max(worst,std::abs(plane-height));
+                    for (float fade:{1.f,.31f,0.f}) {
+                        const float y=height+fade*g.scale*v.pos.y;
+                        if (v.pos.y<0.f) CHECK(y<=plane+.0004f);
+                        else CHECK(y>=plane-.0004f);
+                    }
+                }
+            }
+        CHECK(worst<.0004f);
+    }
+}
+
 #include "../shaders/woodland_shade.glsl"
 
 TEST_CASE("woodland shade: leave the mapped area alone and finish at twice the cascade range") {

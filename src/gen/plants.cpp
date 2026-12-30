@@ -9,6 +9,7 @@
 #include "gen/tree.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/woodland_mesh.hpp"
+#include <bit>
 
 #include <algorithm>
 #include <array>
@@ -196,8 +197,20 @@ Instances packPlants(std::vector<Plant> plants) {
         g->lo = glm::min(g->lo, p.pos);
         g->hi = glm::max(g->hi, p.pos);
         g->maxScale = isCar(p.model) ? 1.f : std::max(g->maxScale, p.scale);
-        if (p.model == Model::GrassA || p.model == Model::GrassB) g->maxScale = std::max(1.f, g->maxScale);
-        out.data.push_back({p.pos, p.yaw, p.tint, isCar(p.model) ? p.packedTilt() : p.scale});
+        auto tint=p.tint;
+        if (p.model == Model::GrassA || p.model == Model::GrassB) {
+            g->maxScale = std::max(1.f, g->maxScale);
+            // Grass already needs scale and yaw. Preserve both, using the
+            // lowest mantissa bits of the two 32-bit colour channels. The
+            // change in tint stays under 1/4096. See grass_grade.glsl.
+            const auto carry=[](float channel,ParkAngle grade) {
+                const auto slope=std::uint32_t(std::clamp(int(grade.steps)+1024,0,2047));
+                return std::bit_cast<float>((std::bit_cast<std::uint32_t>(channel)&~2047u)|slope);
+            };
+            tint.r=carry(tint.r,p.pitch);
+            tint.b=carry(tint.b,p.roll);
+        }
+        out.data.push_back({p.pos, p.yaw, tint, isCar(p.model) ? p.packedTilt() : p.scale});
     }
     return out;
 }

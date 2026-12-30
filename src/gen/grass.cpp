@@ -218,8 +218,10 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const float dry = std::clamp(.50f - float(patch) - .55f * cover.x - .70f * damp +
                                          .70f * slope + r.uniform(-.15f, .15f), 0.f, 1.f) * (1.f - .86f * meadow);
             const bool pitch = trail && trail->onPitch(p, 2.);
-            if (!pitch && !lawn && (m & ~32u)==1 &&
-                floor.scatter(out,r,{f.x,y,f.y},grade,float(patch),clumps,damp)!=woodland::Understory::Layer::Grass) continue;
+            using Layer=woodland::Understory::Layer;
+            const auto layer=!pitch && !lawn && (m & ~32u)==1 ?
+                floor.scatter(out,r,{f.x,y,f.y},grade,float(patch),clumps,damp) : Layer::Grass;
+            if (layer==Layer::Soil || layer==Layer::Plant) continue;
             const auto style = grassStyle(pitch || lawn, m & 8, (m & 22) != 0 || y > 670.f, dry, damp);
             const bool meadowInterior = natural && ((!pond && !river) || meadow > .5f);
             if (!r.chance(grassCoverage(style, .23f * clumps + .12f * float(patch) - worn, meadowInterior))) continue;
@@ -231,6 +233,11 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 grass.tint *= glm::mix(glm::vec3(1.f), glm::vec3(1.64f, 1.09f, .88f), gold);
                 grass.scale *= 1.f + .18f * meadow;
             }
+            if (layer==Layer::Glade) woodland::Understory::glade(grass,r,float(patch),clumps);
+            // Store the tangent of this terrain triangle. The cards stay
+            // upright, with their entire lower edge following the slope.
+            grass.pitch=grade.x;
+            grass.roll=grade.y;
             out.push_back(grass);
         }
 }

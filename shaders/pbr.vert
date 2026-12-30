@@ -3,6 +3,7 @@
 #include "woodland_shade.glsl"
 #include "daylight.glsl"
 #include "tree_view.glsl"
+#include "grass_grade.glsl"
 #include "distant_forest.glsl"
                                                               
 
@@ -263,6 +264,7 @@ void main() {
             }
             float fade = 1. - smoothstep(band.x,band.y,dist);
             pos.y *= scale * (1. - smoothstep(.08,.86,uWeather.x)) * fade;
+            pos.y += grassRise(iTintScale.rb,turn*pos.xz);
             scale = 1.;
         }
         if (!grassCard && uPlantVisibility.y > 0) scale *= 1 - smoothstep(uPlantVisibility.x, uPlantVisibility.y, length(uEye - iPosYaw.xyz - uOffset));
