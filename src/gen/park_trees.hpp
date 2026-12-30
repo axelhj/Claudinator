@@ -10,12 +10,8 @@ namespace gen {
 
 // Small shaded seating areas on free corners in the paved parts of town.
 template<class Context>
-void cornerGardens(Context& c) {
-    if(c.roads.empty() || !c.plan.island().planetary()) return;
-    if(std::none_of(c.roads.begin(),c.roads.end(),[](auto* r) {
-        return r->hood>=0 && r->sidewalk>=1.;
-    })) return;
-    const CityGround city(c.plan,c.cell);
+void cornerGardens(Context& c,const CityGround& city) {
+    if (!c.plan.island().planetary()) return;
     for(const auto& site:city.gardens()) {
         const auto p=site.at,n=site.front;
         const auto t=glm::dvec2(n.y,-n.x);

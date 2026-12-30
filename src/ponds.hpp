@@ -6,6 +6,7 @@
 #include <array>
 #include <bitset>
 #include <cmath>
+#include <memory>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -66,15 +67,19 @@ struct Pond {
     }
 };
 
+class SmallLakes;
 class Ponds {
     std::vector<Pond> ponds_;
     std::unordered_map<std::uint64_t,std::vector<unsigned>> index_;
     std::bitset<65536> occupied_;
+    std::shared_ptr<const SmallLakes> field_;
     static glm::ivec2 bin(glm::dvec2 p) { return glm::ivec2(glm::floor(p/512.)); }
     static unsigned slot(glm::ivec2 b) { return (unsigned(b.x)*379u+unsigned(b.y))&65535u; }
 
 public:
-    explicit Ponds(std::vector<Pond> ponds={}) : ponds_(std::move(ponds)) {
+    const SmallLakes* field() const { return field_.get(); }
+    explicit Ponds(std::vector<Pond> ponds={},std::shared_ptr<const SmallLakes> field={})
+        : ponds_(std::move(ponds)),field_(std::move(field)) {
         for (unsigned i=0; i<ponds_.size(); ++i) {
             const auto& lake=ponds_[i];
             const double reach=lake.reach()+grid::kCellSize;

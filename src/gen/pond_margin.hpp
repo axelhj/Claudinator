@@ -47,8 +47,7 @@ void patches(const terrain::Pond& lake,std::uint64_t seed,grid::CellCoord cell,E
 
 inline void reeds(std::vector<Plant>& out,const terrain::Island& land,grid::CellCoord cell,int lod) {
     const auto origin=grid::cellOrigin(cell);
-    for (unsigned id:land.ponds().near(origin+grid::kCellSize*.5)) {
-        const auto& lake=land.ponds().all()[id];
+    const auto add=[&](const terrain::Pond& lake) {
         patches(lake,land.seed(),cell,[&](auto p,bool pads,Rng& r) {
             const auto sparse=r.next()&1u;
             if (pads || (lod && sparse)) return;
@@ -61,7 +60,9 @@ inline void reeds(std::vector<Plant>& out,const terrain::Island& land,grid::Cell
             const auto tint=glm::mix(green,straw,r.uniform(.01f,.55f));
             out.push_back({Model::Reeds,{float(q.x),floor-.055f,float(q.y)},r.uniform(0.f,6.28f),height,tint});
         });
-    }
+    };
+    for (unsigned id:land.ponds().near(origin+grid::kCellSize*.5)) add(land.ponds().all()[id]);
+    if (const auto* pools=land.ponds().field()) pools->visit(land,origin,grid::kCellSize,add);
 }
 
 // Shallow, notched pads with the lip just above the water plane.

@@ -151,7 +151,8 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 return town::insideParcel(field->poly,p);
             })) continue;
             if (onTrail(trail, p, 1.95)) continue;
-            const auto* pond = nearPond ? island.ponds().at(p, 3.8) : nullptr;
+            const auto pool=island.smallLake(p,3.8);
+            const auto* pond=pool ? &*pool : nearPond ? island.ponds().at(p,3.8) : nullptr;
             if (pond && pond->bank(p) < .7) continue;
             float slope = 0.0f;
             const float y = heightAt(q, slope);

@@ -157,7 +157,6 @@ double Island::shore(glm::dvec2 xz) const {
     const double mainland = std::max(core, outerShore(xz));
     return islets_.near(xz) ? std::max(mainland,islets_.shore(xz)) : mainland;
 }
-double Island::ground(glm::dvec2 xz) const { return sampleGround(xz, true); }
 double Island::groundBeforeRoadCuts(glm::dvec2 xz) const { return sampleGround(xz, false); }
 double Island::sampleGround(glm::dvec2 xz, bool roadCuts) const {
     if (groundProfile_) return groundProfile_(seed_, xz);

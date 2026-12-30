@@ -106,7 +106,7 @@ add_library(town_generation STATIC
     src/gen/military.cpp src/anim/field_kit.cpp src/anim/rig.cpp
     src/anim/human.cpp src/anim/human_clips.cpp src/anim/human_seated.cpp src/anim/skin_builder.cpp
     src/anim/human_mesh.cpp src/anim/human_head.cpp src/anim/human_hair.cpp src/anim/look.cpp
-    src/city_plan.cpp src/scene.cpp src/mesh.cpp src/world_far.cpp src/terrain.cpp src/terrain_massif.cpp src/watershed.cpp src/neighbourhood.cpp
+    src/city_plan.cpp src/scene.cpp src/mesh.cpp src/world_far.cpp src/terrain.cpp src/small_lakes.cpp src/terrain_massif.cpp src/watershed.cpp src/neighbourhood.cpp
     src/roads.cpp src/road_links.cpp src/interchanges.cpp src/river_bridges.cpp src/highway.cpp src/grade.cpp src/streets.cpp
     src/plots.cpp src/parking_sites.cpp src/fields.cpp src/tracks.cpp src/wild.cpp
     src/route.cpp src/intercity.cpp src/country_roads.cpp src/country_links.cpp src/towns.cpp src/metro.cpp src/layout.cpp src/regions.cpp
@@ -217,7 +217,7 @@ set(TOWN_TEST_FILES tests/test_replay.cpp tests/test_replay_damage.cpp tests/tes
     tests/test_shadow.cpp tests/test_daylight.cpp tests/test_sh.cpp tests/test_rng.cpp
     tests/test_grid.cpp tests/test_regions.cpp tests/test_harbour.cpp tests/test_boats.cpp tests/test_world.cpp tests/test_stream_policy.cpp tests/test_far.cpp tests/test_wild.cpp tests/test_towns.cpp tests/test_railway.cpp tests/test_trains.cpp tests/test_cull.cpp
     tests/test_apartments.cpp tests/test_mesh.cpp tests/test_ground_surface.cpp tests/test_gen.cpp tests/test_cell.cpp tests/test_cell_detail.cpp tests/test_crops.cpp
-    tests/test_terrain.cpp tests/test_terrain_mesh.cpp tests/test_watershed.cpp
+    tests/test_terrain.cpp tests/test_small_lakes.cpp tests/test_terrain_mesh.cpp tests/test_watershed.cpp
     tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_highway.cpp tests/test_motorway.cpp tests/test_map.cpp tests/test_map_highways.cpp tests/test_waterfront.cpp tests/test_minimap_range.cpp tests/test_teleport.cpp tests/test_bushes.cpp tests/test_particles.cpp tests/test_road_mesh.cpp tests/test_parking.cpp tests/test_driveways.cpp
     tests/test_plants.cpp tests/test_tree_lod.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_interiors.cpp tests/test_workplace.cpp tests/test_weapons.cpp tests/test_air_weapons.cpp tests/test_fire.cpp tests/test_cars.cpp tests/test_boarding.cpp tests/test_anim.cpp tests/test_vehicle.cpp tests/test_aircraft.cpp tests/test_beach_planes.cpp tests/test_rotor.cpp tests/test_traffic.cpp tests/test_crowd.cpp tests/test_crowd_response.cpp tests/test_human.cpp tests/test_ragdoll.cpp tests/test_crash.cpp tests/test_fences.cpp tests/test_missions.cpp tests/test_mission_play.cpp tests/test_audio.cpp tests/test_sport_engine.cpp
     tests/test_traffic_sampling.cpp tests/test_traffic_density.cpp tests/test_handgun_accuracy.cpp tests/test_steering.cpp tests/test_urban_area.cpp tests/test_urban_frontage.cpp tests/test_vehicle_resistance.cpp tests/test_window_continuity.cpp)

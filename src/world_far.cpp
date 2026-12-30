@@ -274,6 +274,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
     }
     const auto firstFeature=out.size();
     gen::addLakeSurface(out, plan, t.origin(), size);
+    if (!t.level) gen::addFarPools(out,plan.island(),t.origin(),size,surface);
     gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size);
     gen::addFarRoads(out, plan, t.origin(), size, surface, t.level == 0);
     gen::addFarAirfields(out, plan, t.origin(), size, surface);

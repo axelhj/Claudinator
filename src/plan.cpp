@@ -191,6 +191,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     if (survey) survey->advance(Survey::Phase::Stations);
     regional::survey(*this,localRail_,island_);
     if (!frame.desert()) waterfronts_.survey(*this);
+    if (frame.planetary && !frame.desert()) island_.setSmallLakes(std::make_shared<terrain::SmallLakes>(*this));
     if (survey) survey->advance(Survey::Phase::Ready);
 }
 Land Plan::land(glm::dvec2 p) const {

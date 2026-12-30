@@ -344,7 +344,11 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
         gardens(c);
     }
     streetTrees(c, roads, lod);
-    if (!arid) cornerGardens(c);
+    std::optional<CityGround> pavements;
+    if (!arid && std::any_of(c.roads.begin(),c.roads.end(),[](auto* r){return r->sidewalk>=1.;})) {
+        pavements.emplace(plan,cell);
+        cornerGardens(c,*pavements);
+    }
     const auto nearby=buildingsAround(plan,cell);
     if(c.bushes && !arid) verges(c,roads);
     if (arid) for (auto& t:c.out) if (hasImpostor(t.model) && (t.model<Model::PalmA || t.model>Model::PalmC)) {
@@ -363,8 +367,8 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
         for(const auto* stop:stops) if(stop->contains(p,6.)) return true;
         if (!hasImpostor(t.model) && !shrub(t.model)) return false;
         if (banks.covers(p,.65) || (rail && plan.nearRail(p,5.))) return true;
-        if (shrub(t.model)) return plan.waterReserved(p, .85 * t.scale) || plan.onAirfield(p);
-        return plan.island().ponds().at(p,1.) != nullptr;
+        if (shrub(t.model)) return (pavements && pavements->paved(p)>.46f) || plan.waterReserved(p,.85*t.scale) || plan.onAirfield(p);
+        return plan.island().ponds().at(p,1.) || plan.island().smallLake(p,1.).has_value();
     });
     const auto kept = c.out.size();
     if (lod < 2) {                                 

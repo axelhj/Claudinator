@@ -48,6 +48,13 @@ static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int l
             return pondLod==0 ? 64 : 32;
     }
 
+    if (const auto* fields=island.ponds().field();fields && pondLod<=2) {
+        bool wet=false;
+        fields->visit(island,origin,size,[&](const auto&){wet=true;});
+        // Keep even small ponds visible in the last ring of cells,
+        // without coarsening the ground of an adjacent road cut.
+        if (wet) return std::max(terrainQuads(lod),64>>std::clamp(pondLod,0,2));
+    }
     if (island.desert() && island.reliefWeight(mid)>0. && island.shore(mid)>0.)
         return 64 >> std::clamp(lod,0,2);
     // Keep pitch changes to a factor of two on steep ground. The outer
