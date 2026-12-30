@@ -8,6 +8,7 @@
 #include "gen/road_mesh.hpp"
 #include "road_surface.hpp"
 #include "road_components.hpp"
+#include "terrain_outer.hpp"
 
 #include <doctest.h>
 
@@ -299,7 +300,9 @@ TEST_CASE("intercity highways: remote metros share continental networks and keep
     const auto& plan = plan42();
     const auto& net = plan.roads();
     RoadComponents network(net);
-    std::map<std::size_t, int> cities, airports;
+    std::map<std::size_t, int> cities, airports, islands;
+    const auto& land=plan.island();
+    const auto axis=-land.beachDir();
     for (const auto& field : plan.airfields())
         if (auto id = network.rootAt(field.gate())) ++airports[*id];
     int multiple = 0;
@@ -308,6 +311,10 @@ TEST_CASE("intercity highways: remote metros share continental networks and keep
         REQUIRE(id);
         CHECK(airports[*id] > 0);
         ++cities[*id];
+        const auto p=city.centre-land.mainCentre();
+        const int group=terrain::outer::landmass(land.seed(),{glm::dot(p,axis),glm::dot(p,glm::dvec2(-axis.y,axis.x))});
+        const auto [it,inserted]=islands.emplace(*id,group);
+        if (!inserted) CHECK(it->second==group);
         if (city.population < 600000) continue;
         const auto nearby = std::count_if(plan.airfields().begin(), plan.airfields().end(), [&](const auto& field) {
             return !field.military && glm::distance(city.centre, field.centre) < 40000.0 &&
@@ -323,8 +330,11 @@ TEST_CASE("intercity highways: remote metros share continental networks and keep
         shared += count >= 2;
         isolated += count == 1;
     }
-    CHECK(shared == 2);
-    CHECK(isolated <= 2);
+    // Each continent now has three separate islands. A single-city
+    // island can only join the other networks by air or sea.
+    CHECK(shared >= 4);
+    CHECK(isolated <= 3);
+    CHECK(cities.size()<=7);
     double distance = 0;
     int checked = 0;
     for (std::size_t i = 0; i < net.roads.size(); ++i) {

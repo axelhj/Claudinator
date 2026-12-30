@@ -301,14 +301,27 @@ std::optional<Airfield> findIslandAirfield(const terrain::Island& land, grid::Bo
 void distantAirfields(std::vector<Airfield>& out, terrain::Island& land, grid::Bounds bounds) {
     const auto inland = -land.beachDir();
     const glm::dvec2 across(-inland.y,inland.x);
-    for (int sector=0;sector<14;++sector) {
+    for (int sector=0;sector<18;++sector) {
         Rng r(rng::hash(land.seed(),0xD157,sector));
         for (int trial=0;trial<20;++trial) {
             const double a = (sector/2 + r.uniform(-.27f,.27f)) * (2.*kPi / 6.);
             const double t = r.uniform(.4f,.82f);
             glm::dvec2 site = sector%2 ? glm::dvec2(-1740000.+1210000.*t*std::cos(a),135000.+930000.*t*std::sin(a))
                                        : glm::dvec2(2190000.+1750000.*t*std::cos(a),1390000.*t*std::sin(a));
-            if (sector >= 12) site = terrain::outer::chainCentre(land.seed(),sector-12, (5+trial)%11);
+            if (sector==12 || sector==13) site=terrain::outer::chainCentre(land.seed(),sector-12,(5+trial)%11);
+            if (sector>=14) {
+                // One additional destination on each side of the branch
+                // strait. Keep a useful overland distance to the next strip.
+                const bool west=sector%2;
+                const double u=r.uniform(2100000.f,west ? 2680000.f : 3160000.f);
+                const double v=r.uniform(255000.f,west ? 680000.f : 940000.f);
+                site={west ? -u : u,(west ? 135000. : -98000.)+(sector<16 ? -v : v)};
+                if (terrain::outer::landmass(land.seed(),site)!=(west ? 3 : 0)+(sector<16 ? 1 : 2)) continue;
+                const auto p=land.mainCentre()+site.x*inland+site.y*across;
+                if (land.shore(p)<42000. || std::any_of(out.begin(),out.end(),[&](const auto& a) {
+                    return glm::distance(p,a.centre)<195000.;
+                })) continue;
+            }
             const auto centre = land.mainCentre()+site.x*inland+site.y*across;
             if (auto strip = findIslandAirfield(land,bounds,{sector,trial},centre)) {
                 land.level(strip->pad());

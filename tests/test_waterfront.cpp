@@ -56,6 +56,9 @@ TEST_CASE("waterfront: closed circuits lead to roads, with multiple urban approa
     }
     MESSAGE(plan.parks().size()," parks, ",urban," city circuits (",park," in parks), ",country,
         " rural, ",multiple," multiple gates, ",sidewalk," sidewalk gates, ",canals," canals, ",dams," dams");
+    const auto total=plan.island().ponds().all().size();
+    MESSAGE((urban+country)," boardwalks around ",total," lakes and ponds");
+    CHECK((urban+country)*10<total);
     CHECK(urban>20);
     CHECK(park>5);
     CHECK(country>5);

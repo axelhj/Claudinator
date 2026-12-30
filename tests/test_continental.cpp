@@ -14,6 +14,38 @@
 
 namespace {
 
+TEST_CASE("continental straits split each outer island in two in the home and desert regions") {
+    for (auto seed:{42u,50u,139u}) for (auto id:{0u,town::kDesertRegion}) {
+        const auto frame=town::catalogue(seed)[id];
+        terrain::Island land(frame.terrainSeed,frame.coreBounds());
+        land.extendMainland();
+        const auto axis=-land.beachDir();
+        const glm::dvec2 side(-axis.y,axis.x);
+        int counts[6]{};
+        const auto limit=frame.bounds.half()-1.;
+        for (int i=-128;i<=128;++i) {
+            for (double sideSign:{-1.,1.}) {
+                CHECK(land.shore(limit*glm::dvec2(sideSign,i/128.))<0.);
+                CHECK(land.shore(limit*glm::dvec2(i/128.,sideSign))<0.);
+            }
+        }
+        for (int j=-94;j<=94;++j) for (int i=-164;i<=164;++i) {
+            const glm::dvec2 q(i*24000.,j*24000.);
+            const auto p=land.mainCentre()+axis*q.x+side*q.y;
+            if (std::abs(q.x)<840000. || !frame.bounds.contains(grid::cellAt(p.x,p.y))) continue;
+            const auto shore=land.shore(p);
+            const auto d=terrain::outer::divides(land.seed(),q);
+            if (std::abs(d.x)<20000. || (d.x>0. && std::abs(d.y)<8500.)) {
+                REQUIRE(shore<0.);
+                REQUIRE(land.ground(p)<0.);
+            }
+            if (shore>40000.) ++counts[terrain::outer::landmass(land.seed(),q)];
+        }
+        CAPTURE(seed); CAPTURE(id);
+        for (int samples:counts) CHECK(samples>140);
+    }
+}
+
 TEST_CASE("continental relief: broad high plains, low basins and remote alpine chains") {
     const auto& land = plan42().island();
     const auto level = [&](glm::dvec2 p) {

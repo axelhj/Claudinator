@@ -4,9 +4,11 @@
 #include "plan.hpp"
 #include "noise.hpp"
 #include "road_bends.hpp"
+#include "terrain_outer.hpp"
 #include "road_components.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <numeric>
@@ -215,14 +217,17 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
         Point a, b;
     };
     std::vector<Link> links;
-    const auto overseas = [&](Point p) { return glm::dot(p - land.mainCentre(), land.beachDir()) > 120000.0; };
+    const auto island = [&](Point p) {
+        const auto d=p-land.mainCentre(),axis=-land.beachDir();
+        return terrain::outer::landmass(land.seed(),{glm::dot(d,axis),glm::dot(d,Point(-axis.y,axis.x))});
+    };
     for (const auto& [u, first] : terminals)
         for (const auto& [v, second] : terminals) {
             if (u >= v) continue;
             for (auto a : first)
                 for (auto b : second) {
                     const double distance = glm::distance(a, b);
-                    if (distance > 1000.0 && overseas(a) == overseas(b)) links.push_back({distance, u, v, a, b});
+                    if (distance > 1000.0 && island(a) == island(b)) links.push_back({distance, u, v, a, b});
                 }
         }
     std::stable_sort(links.begin(), links.end(), [](const auto& a, const auto& b) { return a.distance < b.distance; });
@@ -245,9 +250,12 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
     }
     // A spanning tree strands long rural routes on a single itinerary.
     // Close loops between different terminal pairs with a distinct bearing.
-    int added=0, tried=0;
+    std::array<int,6> extra{},tried{};
     for (const auto& link : links) {
-        if (added>=4 || tried>=20) break;
+        // Preserve the original four loops on the inner island and
+        // budget a separate return route on each outlying island.
+        const auto group=island(link.a);
+        if (extra[group]>=(group==0 ? 4 : 1) || tried[group]>=10) continue;
         if (link.distance<35000. || link.distance>1100000. || root(link.u)!=root(link.v)) continue;
         const auto axis=glm::normalize(link.b-link.a);
         const auto duplicate=[&](const auto& other) {
@@ -257,12 +265,12 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
                              glm::distance(link.a,b),glm::distance(link.b,a)})<18000.;
         };
         if (std::any_of(built.begin(),built.end(),duplicate)) continue;
-        ++tried;
+        ++tried[group];
         auto path=alignment(plan,link.a,link.b);
         if (path.empty()) continue;
         publish(net,path);
         built.emplace_back(link.a,link.b);
-        ++added;
+        ++extra[group];
     }
     crosstown::add(plan,net);
 }

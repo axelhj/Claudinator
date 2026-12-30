@@ -127,6 +127,43 @@ inline double continent(std::uint64_t seed, glm::dvec2 p, int index) {
     return coast;
 }
 
+// Two distances in the mainland's own frame. The first separates the
+// inner and outer islands. The second runs out to sea only on the far
+// side, so its mouth meets the main strait without cutting the inner island.
+inline glm::dvec2 divides(std::uint64_t seed, glm::dvec2 local) {
+    const bool west=local.x<0.;
+    const auto salt=rng::hash(seed,0xC04712,west);
+    const double u=std::abs(local.x), v=local.y;
+    const auto bend=[&](double t,int i) {
+        const glm::dvec2 p(t/590000.,1.43+i);
+        return 226000.*noise::fbm(salt+i,p,3)+48000.*noise::fbm(salt+2+i,p*4.2,3);
+    };
+    const double first=u-(west ? 1550000. : 1860000.)+(west ? -.13 : .105)*v-bend(v,0);
+    const double second=v-(west ? 175000. : -98000.)+(west ? .22 : -.17)*(u-2140000.)-bend(u,1);
+    return {first,second};
+}
+
+// Used by the trunk-road planner as well. Never search for an overland
+// path to a city on the opposite bank of an open strait.
+inline int landmass(std::uint64_t seed,glm::dvec2 local) {
+    const auto d=divides(seed,local);
+    return (local.x< -120000. ? 3 : 0)+(d.x<0. ? 0 : d.y<0. ? 1 : 2);
+}
+
+inline double islandShore(std::uint64_t seed,glm::dvec2 local,double coast) {
+    if (coast < -120000. || std::abs(local.x)<850000.) return coast;
+    const auto d=divides(seed,local);
+    double gap=std::abs(d.x)-53500.;
+    if (d.x>0.) gap=std::min(gap,std::abs(d.y)-37200.);
+    if (gap<std::min(180000.,coast+49000.)) {
+        const auto salt=rng::hash(seed,0xC04713);
+        gap+=glm::clamp(34000.*noise::fbm(salt,local/154000.,3)+10800.*noise::fbm(salt+1,local/39600.,3)
+             +3700.*noise::fbm(salt+2,local/7300.,3),-27500.,27500.);
+        coast=glm::mix(std::min(coast,gap),coast,glm::smoothstep(90000.,150000.,gap));
+    }
+    return coast;
+}
+
 inline double worldShore(std::uint64_t seed, glm::dvec2 p, bool home, glm::dvec2 mainland, glm::dvec2 inland) {
     if (!home) return shore(seed,p);
     const glm::dvec2 across(-inland.y,inland.x), delta=p-mainland;
@@ -151,7 +188,7 @@ inline double worldShore(std::uint64_t seed, glm::dvec2 p, bool home, glm::dvec2
     }
     if (local.y>1320000.) d=std::max(d,archipelago(seed,local,0));
     if (local.y< -990000.) d=std::max(d,archipelago(seed,local,1));
-    return d;
+    return islandShore(seed,local,d);
 }
 
 inline double province(std::uint64_t seed, glm::dvec2 p) {
