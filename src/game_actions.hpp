@@ -69,6 +69,10 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
     if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
         demoCarHit(play, camera.yaw);
     setDriveControls(play, opt);
+    // The parking stand faces across the runway. Start this scripted
+    // cruise via the same airborne relocation as a map destination.
+    if (opt.act=="fly-hold" && !play.flying() && play.settled() &&
+        play.toggleCar() && play.flying()) play.teleport(game.at(),camera);
     setFlightControls(play, opt);
     if (opt.act=="fly-replay" && acted>=16.f && play.armedAircraft() && play.shotsFired()==0)
         play.firePayload();
@@ -80,7 +84,8 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
 // next world cell may still be streaming after the pilot leaves a jet.
 inline bool captureAction(const Options& opt,const Play& play,bool settled) {
     if (opt.act=="fly-hold" && play.plane() && !play.plane()->heli())
-        return play.plane()->flightHold() && std::abs(play.plane()->velocity().y)<.12f;
+        return play.plane()->flightHold() && std::abs(play.plane()->velocity().y)<.12f &&
+               std::abs(play.plane()->body(1.f)[0].y)<.008f;
     if (opt.act=="fly-hover" && play.plane() && play.plane()->heli())
         return play.plane()->flightHold() && glm::length(play.plane()->velocity())<.2f;
     if (opt.act=="parachute") return play.descent().elapsed>4.5f;

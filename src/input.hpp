@@ -132,7 +132,7 @@ inline void setFlightControls(Play& play, const Options& opt) {
     if (opt.act == "fly-cockpit") play.setCarView(CarCamera::View::FirstPerson);
     if (opt.act.starts_with("knife") && play.inventory().selected() != weapons::Id::Knife) play.selectWeapon(1);
     if (opt.act.starts_with("fly")) {
-        if (!play.flying() && play.settled()) play.toggleCar();
+        if (!play.flying() && play.settled() && opt.act!="fly-hold") play.toggleCar();
         flight.throttle = 1.0f;
         const phys::Aircraft* a = play.plane();
         if (a && a->heli()) {
@@ -151,9 +151,17 @@ inline void setFlightControls(Play& play, const Options& opt) {
                 flight.pitch=std::clamp(2.f*(climb-a->forward().y),-.7f,.7f);
             }
             flight.roll = std::clamp(-3.f * a->body(1.f)[0].y, -1.f, 1.f);
-            if (opt.act=="fly-hold" && (a->flightHold() || a->altitude()>180.f)) {
-                if (!a->flightHold()) play.toggleFlightHold();
+            if (opt.act=="fly-hold") {
                 flight={};
+                if (!a->flightHold() && a->altitude()>=170.f) {
+                    // Accelerate in a shallow climb before engaging the
+                    // same hold that H applies to manual flight.
+                    if (glm::length(a->velocity())<a->spec().vTakeoff*2.35f) {
+                        flight.throttle=1.f;
+                        flight.pitch=std::clamp(2.f*(.105f-a->forward().y),-.45f,.45f);
+                        flight.roll=std::clamp(.17f-a->body(1.f)[0].y,-.25f,.25f);
+                    } else play.toggleFlightHold();
+                }
             }
         }
     }

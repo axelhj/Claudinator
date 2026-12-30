@@ -1,4 +1,5 @@
 #include "aircraft.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 #include <cmath>
@@ -143,4 +144,40 @@ TEST_CASE("autopilot: high cruise trim survives a gust and configuration changes
         CHECK(std::abs(a.velocity().y)<.12f);
         CHECK(std::abs(glm::length(a.velocity())-v)<1.f);
     }
+}
+
+TEST_CASE("fixed-wing departure: take off along the runway and hold after a climb") {
+    const auto& plan=planOf(town::planet(42).front());
+    const auto& strips=plan.airfields();
+    const auto which=std::find_if(strips.begin(),strips.end(),[](const auto& a){return a.military;});
+    REQUIRE(which!=strips.end());
+    const auto& base=*which;
+    phys::World w;
+    const auto p=base.at(-base.length*.5+30.,0.);
+    const float yaw=float(std::atan2(base.along.x,base.along.y));
+    phys::Aircraft a(w,gen::Craft::Fighter,plan.island(),{p.x,base.height,p.y},yaw);
+    REQUIRE(fly(w,a,1.5f));
+    REQUIRE(a.onGround());
+    for (int i=0;i<60*20 && a.altitude()<210.f;++i) {
+        phys::FlightInput in{.throttle=1.f,.piloted=true};
+        if (glm::length(a.velocity())>a.spec().vTakeoff*.9f)
+            in.pitch=std::clamp(2.f*(.22f-a.forward().y),-.6f,.6f);
+        in.roll=std::clamp(-2.f*a.body(1.f)[0].y,-1.f,1.f);
+        a.fly(in,phys::World::kStep);
+        w.step();
+        a.afterStep();
+        REQUIRE_FALSE(a.crashed());
+    }
+    REQUIRE(a.altitude()>200.f);
+    a.toggleGear();
+    const auto height=a.precisePosition().y;
+    const float speed=glm::length(a.velocity());
+    REQUIRE(a.toggleFlightHold());
+    REQUIRE(fly(w,a,32.f));
+    REQUIRE(a.flightHold());
+    MESSAGE("Fighter from runway at " << speed*3.6f << " km/h, delta Y "
+            << a.precisePosition().y-height << " m, final climb " << a.velocity().y << " m/s");
+    CHECK(std::abs(a.precisePosition().y-height)<1.5);
+    CHECK(std::abs(glm::length(a.velocity())-speed)<.8f);
+    CHECK(std::abs(a.velocity().y)<.12f);
 }
