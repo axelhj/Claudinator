@@ -25,7 +25,9 @@ Walker::Walker(const traffic::Lanes& walks, int lane, double s, std::uint64_t se
 glm::vec2 Walker::graphPos() const {
     const traffic::Lane& l = walks_->lanes[std::size_t(lane_)];
     const glm::vec2 d(l.dir(s_));
-    return glm::vec2(l.point(s_)) + rightOf(d) * (l.link ? 0.0f : (reversing_ ? -side_ : side_) - l.roadSide * dodge_) + offset_;
+    // A walker from a wide promenade can turn into a narrow passage.
+    const auto offset=std::min(side_,std::max(.2f,float(l.halfWidth)-.35f));
+    return glm::vec2(l.point(s_)) + rightOf(d) * (l.link ? 0.0f : (reversing_ ? -offset : offset) - l.roadSide * dodge_) + offset_;
 }
 
 void Walker::knock(glm::vec2 vel) {

@@ -1,4 +1,5 @@
 #include "crowd/sidewalks.hpp"
+#include "crowd/service_walks.hpp"
 
 #include "gen/square.hpp"
 #include "regional_style.hpp"
@@ -152,7 +153,8 @@ void waterfrontLoops(const town::Plan& plan,traffic::Lanes& out,const town::Road
     }
 }
 
-void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadView* view) {
+void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadView* view,
+                 std::vector<std::shared_ptr<const town::LayoutTile>>& districts) {
     std::vector<town::Plot> squares;
     for (const auto& plot : plan.plots()) if (plot.square || plot.site==town::PublicSite::Paseo) squares.push_back(plot);
 
@@ -165,10 +167,12 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadVie
                plan.island().shore(p)>3000.) continue;
             const auto cell=town::layoutAt(p);
             if (!seen.emplace(cell.x,cell.y).second) continue;
-            if (const auto tile=plan.layout(cell))
+            if (const auto tile=plan.layout(cell)) {
+                if (!tile->plots.empty()) districts.push_back(tile);
                 for (const auto& plot : tile->plots)
                     if (plot.site!=town::PublicSite::None && plot.site!=town::PublicSite::Arena)
                         squares.push_back(plot);
+            }
         }
     }
     for (const auto& plot : squares) {
@@ -350,8 +354,24 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
                 out.lanes.push_back(std::move(link));
             }
     }
-    squareLoops(plan, out, view);
+    std::vector<std::shared_ptr<const town::LayoutTile>> districts;
+    squareLoops(plan,out,view,districts);
     if (view) waterfrontLoops(plan,out,*view);
+    // Finish after the squares and promenades. Their street entrances
+    // should never attach to an internal path behind a row of houses.
+    for (const auto& tile:districts) {
+        service::passages(plan,*tile,out,[&](service::Gates g,traffic::Lane passage) {
+            const int onward=split(out,g.lane,g.leave);
+            const int straight=split(out,g.lane,g.enter);
+            connect(out,g.lane,straight);
+            connect(out,straight,onward);
+            const int id=int(out.lanes.size());
+            out.lanes.push_back(std::move(passage));
+            index(out,id);
+            connect(out,g.lane,id);
+            connect(out,id,onward);
+        });
+    }
     return out;
 }
 
