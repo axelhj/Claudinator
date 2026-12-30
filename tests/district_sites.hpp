@@ -114,3 +114,103 @@ TEST_CASE("parcels: street corners and rear addresses occupy their own legal lot
     for (auto shape:{Profile::Triangle,Profile::Splay,Profile::Skew,Profile::Bevel})
         CHECK(profiles[int(shape)]>15);
 }
+
+TEST_CASE("parcels: court paving follows the hill across cell seams and leaves a clear stair mouth") {
+    using namespace gen;
+    using namespace town;
+    const auto ground=[](double x,double z) { return 18.+.07*(x-32.)-.06*(z-32.); };
+    const auto area=[](const Placement& p) {
+        return parcel_checks::area(p.outline.ring(p.footprint.min,p.footprint.max));
+    };
+    Plot plot;
+    plot.hood=1;
+    plot.rowFloors=6;
+    plot.size={29.,34.};
+    plot.front={.6,.8};
+    plot.centre={31.625,32.375};
+    Neighbourhood hood;
+    const PlotRef ref{&plot,&hood,-2};
+    int peak[2]{};
+    for (auto shape:{Profile::Triangle,Profile::Splay,Profile::Bevel,Profile::Court})
+        for (std::uint8_t tilt:{0,9,16,31}) {
+            INFO("shape ",int(shape),", tilt ",int(tilt));
+            plot.outline={shape,tilt};
+            const bool pair=shape==Profile::Court;
+            auto p=pair ? parcel::wing(ref,{},true) : parcel::address(ref,{},shape);
+            p.footprint=footprintOf(p.model());
+            p.base=18.f;
+            p.footing=17.25f;
+            const auto back=parcel::wing(ref,{},false);
+            const bool hole=armoury::fits(p);
+            CHECK(hole==(pair && tilt>=16));
+            const double site=parcel_checks::area(plot.boundary());
+            const double net=site-area(p)-(pair ? area(back) : 0.)-
+                             (hole ? 2.*armoury::halfRun*armoury::width : 0.);
+            const auto side=glm::vec2(p.forward.y,-p.forward.x);
+            for (int lod:{0,1}) {
+                int count=0;
+                double surface=0.,lip=0.;
+                for (double x:{0.,32.}) for (double z:{0.,32.}) {
+                    std::vector<Vertex> land;
+                    TerrainSurface height(land,4,32.);
+                    const auto point=[&](float i,float j) {
+                        return Vertex{{i,float(ground(x+i,z+j)),j},{0,1,0},{},{},0,0};
+                    };
+                    for (int j=0;j<32;j+=8) for (int i=0;i<32;i+=8) {
+                        height.quadOffsets.push_back(land.size());
+                        for (auto v:{point(i,j),point(i,j+8),point(i+8,j),point(i+8,j),point(i,j+8),point(i+8,j+8)})
+                            land.push_back(v);
+                    }
+                    height.quadOffsets.push_back(land.size());
+                    std::vector<Vertex> mesh;
+                    const auto c=plot.centre-glm::dvec2(x,z);
+                    const parcel::Paving paving{mesh,height,c,side,p.forward,lod};
+                    paving.draw(p,pair ? &back : nullptr);
+                    if (pair) paving.draw(back,nullptr);
+                    if (mesh.empty()) continue;
+                    mesh_checks::checkValid(mesh);
+                    if (hole) {
+                        // Re-cutting the terrain must leave the pre-cut
+                        // paving alone, even at coarse float precision.
+                        auto shifted=mesh;
+                        for (auto& v:shifted) v.pos+=glm::vec3(188,0,188);
+                        auto owner=p;
+                        owner.centre=glm::vec2(c)+188.f;
+                        REQUIRE(armoury::fits(owner));
+                        armoury::cut(shifted,owner);
+                        CHECK(shifted.size()==mesh.size());
+                        mesh_checks::checkValid(shifted,.995f);
+                    }
+                    count+=int(mesh.size()/3);
+                    const auto local=[&](const Vertex& v) {
+                        const auto d=glm::vec2(glm::dvec2(v.pos.x,v.pos.z)-c);
+                        return glm::vec2(glm::dot(d,side),glm::dot(d,p.forward)-p.footprint.min.y);
+                    };
+                    for (const auto& v:mesh) {
+                        CHECK(std::abs(v.pos.y-ground(x+v.pos.x,z+v.pos.z)-(lod ? .052 : .016))<.00002);
+                        if (!hole) continue;
+                        const auto q=local(v);
+                        CHECK_FALSE((std::abs(q.x)<armoury::halfRun-.0001f &&
+                                    q.y> -armoury::width+.0001f && q.y<-.0001f));
+                    }
+                    mesh_checks::forEachTriangle(mesh,[&](const auto& a,const auto& b,const auto& c) {
+                        surface+=mesh_checks::triCross(a,b,c).y*.5;
+                        if (!hole) return;
+                        const glm::vec2 q[]{local(a),local(b),local(c)};
+                        for (int i=0;i<3;++i) {
+                            const auto u=q[i],v=q[(i+1)%3];
+                            if (std::abs(u.x+armoury::halfRun)>.0001f || std::abs(v.x+armoury::halfRun)>.0001f)
+                                continue;
+                            lip+=std::abs(std::clamp(u.y,-armoury::width,0.f)-std::clamp(v.y,-armoury::width,0.f));
+                        }
+                    });
+                }
+                CHECK(std::abs(surface-net)<.003);
+                if (hole) CHECK(std::abs(lip-armoury::width)<.0001);
+                peak[lod]=std::max(peak[lod],count);
+            }
+        }
+    MESSAGE("four terrain cells, peak paving triangles per lot ",peak[0],"/",peak[1]);
+    CHECK(peak[0]<650);
+    CHECK(peak[1]<550);
+}

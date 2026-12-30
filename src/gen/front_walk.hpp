@@ -2,6 +2,7 @@
 #include "gen/cell.hpp"
 #include "gen/driveway_surface.hpp"
 #include "gen/historic_paving.hpp"
+#include "gen/parcel_paving.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/rural.hpp"
 #include "gen/works.hpp"
@@ -286,7 +287,9 @@ inline stone::StairAprons addFrontWalks(std::vector<Vertex>& out, const town::Pl
         if (farms.empty() && !outpost && !islandHome && !lakeBorderCell(plan,other) && std::none_of(plots.plots.begin(),plots.plots.end(),[&](const auto& ref) {
             return nearWalk(ref.plot->centre-origin);
         })) continue;
-        for (const auto& p : planCell(plan,other)) {
+        const auto sites=planCell(plan,other);
+        for (std::size_t i=0;i<sites.size();++i) {
+            const auto& p=sites[i];
             const auto c = shift + glm::dvec2(p.centre);
             if (p.mownLawn()) {
                 const auto half = p.lawnHalf();
@@ -298,6 +301,10 @@ inline stone::StairAprons addFrontWalks(std::vector<Vertex>& out, const town::Pl
                     });
             }
             if (!nearWalk(c) || p.dealership()) continue;
+            if (p.outline.angular()) {
+                const parcel::Paving paving{out,surface,c,p.walk.right(),p.forward,lod};
+                paving.draw(p,i+1<sites.size() ? &sites[i+1] : nullptr);
+            }
             if (stone::HistoricPaving::applies(p)) {
                 if (!roads) roads=&local.emplace(plan.roadsNear(cell,kPaveReach));
                 if (!oldTown) oldTown.emplace(plan.island(),origin,lod,plan.roads(),*roads);
