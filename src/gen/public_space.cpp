@@ -1,4 +1,5 @@
 #include "gen/public_space.hpp"
+#include "gen/market_detail.hpp"
 #include "gen/boutiques.hpp"
 #include "gen/interior.hpp"
 #include "gen/shopfront.hpp"
@@ -54,13 +55,25 @@ void marketStall(MeshBuilder& m,float x,float y,float z,int index,int lod) {
     for (int i=-4;i<=4;++i) {
         m.surface=i%2 ? chalk : index%2 ? copper : Surface{Material::Cloth,{.08f,.42f,.38f}};
         const float u=x+i*.46f;
-        for (float sign : {-1.f,1.f})
+        for (float sign : {-1.f,1.f}) {
             m.beam({u-.23f,y+2.6f,z},{u-.23f,y+2.14f,z+sign*1.46f},{.46f,0,0},{0,.09f,0});
+            if (lod) continue;
+            const auto corner=[&](int j,bool hem) {
+                const float f=j*.25f;
+                const float drop=hem ? .13f+.069f*std::sin(f*3.14159265f) : 0.f;
+                return glm::vec3(u+.46f*(f-.5f),y+2.152f-drop,z+sign*1.457f);
+            };
+            for (int j=0;j<4;++j) {
+                const int a=sign>0 ? j : j+1,b=sign>0 ? j+1 : j;
+                m.quad(corner(a,true),corner(b,true),corner(b,false),corner(a,false),
+                       {0,0},{.115f,0},{.115f,.16f},{0,.16f});
+            }
+        }
     }
-    if (lod) return;
-    for (int i=-2;i<=2;++i) {
+    if (!lod) market::display(m,{x,y,z},index);
+    else for (int i=-2;i<=2;++i) {
         m.surface={Material::TrimPaint,i%2 ? glm::vec3(.85f,.24f,.08f) : glm::vec3(.84f,.68f,.16f)};
-        m.box({x+.51f*i,y+1.1f,z},{.22f,.12f,.43f});
+        m.box({x+.567f*i,y+1.085f,z},{.25f,.106f,.49f});
     }
 }
 
@@ -78,6 +91,7 @@ void outdoorCafe(MeshBuilder& m,float x,float y,float z,int lod) {
     }
     m.surface={Material::Cloth,x>0 ? glm::vec3(.94f,.7f,.28f) : glm::vec3(.92f,.38f,.19f)};
     m.cone({x,y+2.32f,z},1.95f,.58f,lod ? 6 : 12);
+    if (!lod) market::terrace(m,{x,y,z});
 }
 
 

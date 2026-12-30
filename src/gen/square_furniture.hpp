@@ -136,7 +136,7 @@ inline void pitch(MeshBuilder& m,glm::vec3 p,glm::vec2 front,bool cafe,int colou
         m.surface=stone;
         m.box({0,.34f,0},{1.71f,.64f,.65f});
         m.box({0,2.37f,0},{2.12f,.26f,1.46f});
-    } else if (cafe) outdoorCafe(m,0,0,0,lod);
+    } else if (cafe) outdoorCafe(m,0,0,0,collision ? 1 : lod);
     else marketStall(m,0,0,0,colour,lod);
     const auto rotate=[&](glm::vec3 a) {
         return glm::vec3(front.y*a.x+front.x*a.z,a.y,front.y*a.z-front.x*a.x);

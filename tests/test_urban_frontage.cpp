@@ -1,6 +1,8 @@
 #include "urban_frontage.hpp"
 #include "gen/cell.hpp"
 #include "gen/square.hpp"
+#include "gen/public_space.hpp"
+#include "mesh_checks.hpp"
 #include "gen/city_ground.hpp"
 #include "parking_sites.hpp"
 #include "shared_plan.hpp"
@@ -190,4 +192,24 @@ TEST_CASE("corner gardens use only unclaimed city land, continuous across stream
     }
     MESSAGE("Unallocated corners planted ",sites,", crossing a cell boundary ",seams);
     CHECK(sites>=6);
+}
+
+TEST_CASE("market merchandise and cafe settings fit inside the awnings and simplify away at distance") {
+    for(bool cafe:{true,false}) {
+        std::size_t near=0;
+        for(int lod:{0,1,2}) {
+            std::vector<Vertex> v;
+            MeshBuilder m(v);
+            if (cafe) gen::outdoorCafe(m,0,0,0,lod);
+            else gen::marketStall(m,0,0,0,-1,lod);
+            mesh_checks::checkValid(v,.75f);
+            for (auto& vertex:v) {
+                CHECK(std::abs(vertex.pos.x)<2.13f);
+                CHECK(std::abs(vertex.pos.z)<(cafe ? 1.96f : 1.47f));
+                CHECK(vertex.pos.y<3.f);
+            }
+            if (!lod) near=v.size();
+            else CHECK(v.size()*2<near);
+        }
+    }
 }

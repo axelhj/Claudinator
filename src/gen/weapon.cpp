@@ -155,6 +155,35 @@ std::vector<Vertex> weaponTable() {
                                 Surface{Material::TrimPaint, {0.19f, 0.24f, 0.20f}};
         mesh.box(part.centre, part.half);
     }
+    // Keep the pickup plane and the original frame clear. Fit battens
+    // and a row of recessed field drawers under the solid top.
+    constexpr Surface steel{Material::TrimPaint,{.17f,.22f,.19f}};
+    constexpr Surface lip{Material::TrimPaint,{.48f,.52f,.45f}};
+    constexpr Surface wood{Material::FloorBoards,{.55f,.37f,.225f}};
+    constexpr Surface shade{Material::TrimPaint,{.071f,.086f,.067f}};
+    for (float side:{-1.f,1.f}) {
+        mesh.surface=steel;
+        mesh.box({0,.736f,side*.425f},{1.36f,.044f,.036f});
+        mesh.box({side*1.42f,.175f,0},{.042f,.047f,.402f});
+        mesh.box({side*1.42f,.73f,0},{.036f,.046f,.4f});
+        for (float end:{-1.f,1.f}) {
+            mesh.surface=shade;
+            mesh.box({side*1.42f,.04f,end*.43f},{.064f,.04f,.064f});
+            mesh.surface=lip;
+            mesh.box({side*1.42f,.68f,end*.484f},{.038f,.032f,.009f});
+        }
+        mesh.surface=wood;
+        mesh.box({0,.724f,side*.514f},{1.31f,.059f,.041f});
+        for (int j=-1;j<=1;++j) {
+            const float x=j*.862f;
+            mesh.surface=steel;
+            mesh.box({x,.717f,side*.562f},{.411f,.066f,.008f});
+            mesh.surface=shade;
+            mesh.box({x,.715f,side*.571f},{.116f,.032f,.004f});
+            mesh.surface=lip;
+            mesh.box({x,.728f,side*.578f},{.094f,.009f,.006f});
+        }
+    }
     return source;
 }
 
