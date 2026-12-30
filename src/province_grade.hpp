@@ -1,0 +1,99 @@
+#pragma once
+
+#include "roads.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace town::province {
+
+// Several thousand kilometres of country roads can share a planning
+// window. Survey the centreline at civil alignment scale, then restore
+// the four-metre grid for the terrain, tyre and road mesh consumers.
+// Join anchors use exactly the same footprint as the local streets.
+struct Level {
+    double s,h,slope=0.;
+    bool anchor=false;
+};
+
+inline RoadProfile profile(const Road& road,const terrain::Island& land,const auto& junctions) {
+    constexpr double stride=32.;
+    const double limit=road.kind==RoadKind::Highway ? .066 : .084;
+    std::vector<Level> levels;
+    std::vector<std::size_t> anchors;
+    double arc=0.,next=stride;
+    auto join=junctions.begin();
+    for (std::size_t k=0;k<road.pts.size();++k) {
+        const auto p=road.pts[k];
+        if (k) {
+            const auto prior=road.pts[k-1];
+            const double length=glm::distance(prior,p);
+            while (next<arc+length) {
+                if (levels.empty() || next>levels.back().s+3.) {
+                    const auto q=glm::mix(prior,p,(next-arc)/length);
+                    levels.push_back({next,land.ground(q)+.19});
+                }
+                next+=stride;
+            }
+            arc+=length;
+        }
+        if (join==junctions.end() || join->vertex!=k) continue;
+        ++join;
+        if (!levels.empty() && !levels.back().anchor && levels.back().s>arc-3.) levels.pop_back();
+        if (!levels.empty() && arc-levels.back().s<1.e-6) continue;
+        anchors.push_back(levels.size());
+        levels.push_back({arc,roadHeight(land,p),0.,true});
+    }
+    RoadProfile out;
+    if (levels.size()<2) return out;
+    // Keep an approach slope feasible on both sides of each anchor.
+    // Lower an isolated peak by cutting the ridge, rather than pulling
+    // all the roads in the valley up to an elevated embankment.
+    for (std::size_t j=1;j<anchors.size();++j) {
+        const auto first=anchors[j-1],last=anchors[j];
+        const auto a=levels[first],b=levels[last];
+        const auto grade=std::max(limit,std::abs(b.h-a.h)/(b.s-a.s));
+        for (auto k=first+1;k<last;++k) {
+            auto& p=levels[k];
+            const auto& prior=levels[k-1];
+            const auto step=grade*(p.s-prior.s);
+            p.h=std::max(std::clamp(p.h,prior.h-step,prior.h+step),b.h-grade*(b.s-p.s));
+            p.h=std::min(p.h,b.h+grade*(b.s-p.s));
+        }
+        for (auto k=last-1;k>first;--k) {
+            auto& p=levels[k];
+            const auto& next=levels[k+1];
+            p.h=std::min(p.h,next.h+grade*(next.s-p.s));
+        }
+    }
+    // Monotone cubic interpolation rounds the crests without overshoot.
+    for (std::size_t k=1;k+1<levels.size();++k) {
+        auto& p=levels[k];
+        if (p.anchor) continue;
+        const auto& a=levels[k-1];
+        const auto& b=levels[k+1];
+        const double left=(p.h-a.h)/(p.s-a.s),right=(b.h-p.h)/(b.s-p.s);
+        if (left*right>0.) p.slope=2.*left*right/(left+right);
+    }
+    const auto count=std::size_t(std::ceil(arc/kGradeStep))+1;
+    out.grade.resize(count);
+    std::size_t k=1;
+    for (std::size_t i=0;i<count;++i) {
+        const auto s=std::min(arc,kGradeStep*i);
+        while (k+1<levels.size() && levels[k].s<s) ++k;
+        const auto& a=levels[k-1];
+        const auto& b=levels[k];
+        const auto d=b.s-a.s,t=(s-a.s)/d;
+        out.grade[i]=float(glm::mix(a.h,b.h,t*t*(3.-2.*t))+
+                           d*t*(1.-t)*(a.slope*(1.-t)-b.slope*t));
+    }
+    for (auto i:anchors) {
+        const auto a=levels[i];
+        out.pins.emplace_back(a.s,a.h-out.baseHeight(a.s));
+    }
+    return out;
+}
+
+void surveyLevels(RoadNet& net);
+
+}

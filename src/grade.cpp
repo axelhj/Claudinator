@@ -1,5 +1,6 @@
 #include "mountain_grade.hpp"
 #include "motorway.hpp"
+#include "province_grade.hpp"
 
 #include "grid.hpp"
 
@@ -60,6 +61,16 @@ struct LazyGrade {
     std::optional<glm::dvec2> joins;
     std::unique_ptr<PassArcs> pass;
 };
+
+void province::surveyLevels(RoadNet& net) {
+    for (const auto& road:net.roads) {
+        if (!road.continental || road.sidewalk>0. || !road.grade || road.pts.size()<2) continue;
+        auto& grade=*road.grade;
+        // Bridge spans keep their detailed, clearance-constrained solver.
+        if (!grade.spans.empty() || !grade.terrain) continue;
+        std::call_once(grade.ready,[&] { grade.data=profile(road,*grade.terrain,grade.junctions); });
+    }
+}
 
 bool mountainRoad(const Road& road) { return road.grade && road.grade->joins; }
 
