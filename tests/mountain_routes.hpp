@@ -1,0 +1,90 @@
+#pragma once
+
+#include "mountain_grade.hpp"
+#include "shared_plan.hpp"
+
+#include <doctest.h>
+#include <algorithm>
+#include <cmath>
+#include <set>
+
+TEST_CASE("mountain roads: passes are distributed, with visible junctions and room for both banks") {
+    const auto& plan=plan42();
+    const auto& net=plan.roads();
+    std::set<std::pair<int,int>> districts;
+    int count=0, urban=0, high=0, remote=0;
+    double distance=0., tightest=2., worst=1.;
+    for (std::size_t id=0;id<net.roads.size();++id) {
+        const auto& road=net.roads[id];
+        if (!town::mountainRoad(road)) continue;
+        CAPTURE(id);
+        const auto& p=road.pts;
+        REQUIRE(p.size()>3);
+        const auto mid=p[p.size()/2];
+        districts.emplace(int(std::floor(mid.x/50000.)),int(std::floor(mid.y/50000.)));
+        ++count;
+        remote+=glm::length(mid)>650000.;
+        urban+=std::any_of(plan.towns().begin(),plan.towns().end(),[&](const auto& t) {
+            return t.city && glm::distance(mid,t.centre)<32000.;
+        });
+        double arc=0., peak=0.;
+        for (std::size_t j=1;j<p.size();++j) {
+            const auto v=p[j]-p[j-1], q=(p[j]+p[j-1])*.5;
+            const double len=glm::length(v);
+            REQUIRE(len>1.);
+            if (j>1) worst=std::min(worst,glm::dot(v/len,glm::normalize(p[j-1]-p[j-2])));
+            peak=std::max(peak,road.gradeAt(arc+len*.5));
+            CHECK_FALSE(plan.onAirfield(q,140.));
+            CHECK_FALSE(plan.onHarbour(q,120.));
+            CHECK(plan.trackDistance(q,17.)>=17.);
+            // Express rail exists at survey time. A local line added
+            // afterwards can cross the pass if it has a viaduct.
+            constexpr double margin=town::kRailHalf+60.;
+            CHECK(plan.railway().distance(q,margin)>=margin);
+            const auto cell=grid::cellAt(q.x,q.y);
+            for (auto line:plan.localRail().in(cell)) {
+                const auto& rail=plan.localRail().lines[line].route;
+                for (auto k:rail.segmentsIn(cell)) {
+                    const auto hit=town::segmentCross(p[j-1],p[j],rail.pts[k],rail.pts[rail.next(k)]);
+                    if (!hit) continue;
+                    CHECK(rail.bridge[k]!=0);
+                    CHECK(rail.heightAt((k+hit->y)*rail.step)>road.gradeAt(arc+len*hit->x)+8.);
+                }
+            }
+            arc+=len;
+        }
+        high+=peak>300.;
+        distance+=arc;
+        for (bool end:{false,true}) {
+            const auto at=end ? p.back() : p.front();
+            const auto direction=glm::normalize((end ? p[p.size()-2] : p[1])-at);
+            bool joined=false;
+            for (std::size_t i=0;i<id;++i) {
+                if (!net.near(i,at,.1) || !plan.roadHasAccess(i)) continue;
+                const auto& parent=net.roads[i];
+                if (parent.kind!=town::RoadKind::Arterial || parent.pts.size()<3) continue;
+                const auto node=std::find(parent.pts.begin()+1,parent.pts.end()-1,at);
+                if (node==parent.pts.end()-1) continue;
+                const double s=town::arcLength(parent,at);
+                for (const auto& deck:net.viaducts)
+                    if (deck.road==i) CHECK((s<deck.s0-55. || s>deck.s1+55.));
+                for (auto v:{node[-1],node[1]}) {
+                    const double cosine=std::abs(glm::dot(glm::normalize(v-at),direction));
+                    tightest=std::min(tightest,std::acos(glm::clamp(cosine,0.,1.)));
+                }
+                joined=true;
+            }
+            CHECK(joined);
+        }
+    }
+    MESSAGE(count," passes, ",distance*.001," km, ",districts.size()," districts, ",urban,
+            " near cities, ",high," above 300 m, ",remote," remote");
+    CHECK(count>=45);
+    CHECK(distance>80000.);
+    CHECK(districts.size()>=26);
+    CHECK(urban>=6);
+    CHECK(high>=6);
+    CHECK(remote>=8);
+    CHECK(tightest>.47);
+    CHECK(worst>.90);
+}
