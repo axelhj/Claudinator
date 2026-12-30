@@ -69,6 +69,64 @@ bool separated(const Near& near,const town::Road& road,double station) {
     return deck && station>deck->s0+.1 && station<deck->s1-.1;
 }
 
+// Two roads can share a strip of pavement for a long distance without
+// sharing a node. Clip the longitudinal interval against both ribbons and
+// the local cell halo. A multi-kilometre leg costs only a few local samples.
+void alongside(const Near& near,std::vector<PavementRange>& ranges,const Segment& a,const Segment& b) {
+    const auto& ra=*ranges[a.road].road;
+    const auto& rb=*ranges[b.road].road;
+    const double cosine=glm::dot(a.d,b.d);
+    if (std::abs(cosine)<.91 || ra.dirt || rb.dirt || ra.sidewalk || rb.sidewalk ||
+        ra.slip || rb.slip || ra.kind==RoadKind::Highway || rb.kind==RoadKind::Highway) return;
+    const double width=.5*(ra.width+rb.width);
+    if (width>12.) return;
+    const auto d=a.a-b.a;
+    double start=0.,end=a.length;
+    const auto clip=[&](double value,double rate,double low,double high) {
+        if (std::abs(rate)<1.e-9) return value>=low && value<=high;
+        const double s=(low-value)/rate,t=(high-value)/rate;
+        start=std::max(start,std::min(s,t));
+        end=std::min(end,std::max(s,t));
+        return end>start;
+    };
+    if (!clip(glm::dot(d,b.d),cosine,0.,b.length) ||
+        !clip(cross(d,b.d),cross(a.d,b.d),.005-width,width-.005) ||
+        !clip(a.a.x,a.d.x,-35.,grid::kCellSize+35.) || !clip(a.a.y,a.d.y,-35.,grid::kCellSize+35.)) return;
+    // A real junction nearby already chose the owner. Never cut the
+    // counterpart out from under that patch or trim a bridge approach.
+    // Test the full roads only for actual overlaps. A diverging branch
+    // must keep giving way to the through road beyond its first segment.
+    const auto endsOn=[](const town::Road& r,const town::Road& through) {
+        for (std::size_t k=1;k<through.pts.size();++k) {
+            const auto p=through.pts[k-1],q=through.pts[k];
+            if (town::segmentDistance(r.pts.front(),p,q)<.015 || town::segmentDistance(r.pts.back(),p,q)<.015)
+                return true;
+        }
+        return false;
+    };
+    const bool retain=priority(ra,!endsOn(ra,rb))>priority(rb,!endsOn(rb,ra));
+    const auto firstId=retain ? a.road : b.road,secondId=retain ? b.road : a.road;
+    auto& host=ranges[firstId];
+    auto& side=ranges[secondId];
+    const auto covered=[](const auto& range,std::size_t id,glm::vec2 p) {
+        return std::any_of(range.mouths.begin(),range.mouths.end(),[&](const auto& m){
+            return m.through==id && glm::distance(m.node,p)<(m.alongside ? 3.f : m.overlap);
+        });
+    };
+    // Anchor samples to the same segment on both sides of a cell border.
+    const double first=12.*std::ceil(start/12.);
+    for (double s=first-12.;s<end+12.;s+=12.) {
+        const double u=std::clamp(s,start,end);
+        const double v=glm::dot(d,b.d)+cosine*u;
+        const glm::vec2 node(.5*(a.a+u*a.d+b.a+v*b.d));
+        const double sa=a.station+u,sb=b.station+v;
+        if (!covered(host,secondId,node) && !covered(side,firstId,node) &&
+            (!ra.grade || !rb.grade || std::abs(ra.gradeAt(sa)-rb.gradeAt(sb))<.38) &&
+            !near.deckOf(&ra,sa-20.,sa+20.) && !near.deckOf(&rb,sb-20.,sb+20.))
+            side.mouths.push_back({.through=firstId,.node=node,.overlap=11.f,.blend=7.f,.shared=false,.alongside=true});
+    }
+}
+
 } // namespace
 
 void JunctionLayout::discover(const Near& near,glm::dvec2 origin,std::span<const TerminalJunction> fans) {
@@ -121,6 +179,18 @@ void JunctionLayout::discover(const Near& near,glm::dvec2 origin,std::span<const
                                              (town::mountainRoad(rb) && ra.kind==RoadKind::Arterial));
             if (it==target.mouths.end()) target.mouths.push_back({through,p,overlap,blend,hit->shared,pass});
             else it->overlap=std::max(it->overlap,overlap);
+        }
+    }
+    for (std::size_t i=0;i<local.size();++i) {
+        const auto& a=local[i];
+        for (std::size_t j=i+1;j<local.size();++j) {
+            const auto& b=local[j];
+            if (b.low.x>a.high.x+12.) break;
+            if (a.road==b.road || b.low.y>a.high.y+12. || b.high.y<a.low.y-12.) continue;
+            const auto& ra=*ranges[a.road].road;
+            const auto& rb=*ranges[b.road].road;
+            if (priority(ra,true)>priority(rb,true)) alongside(near,ranges,a,b);
+            else alongside(near,ranges,b,a);
         }
     }
 }

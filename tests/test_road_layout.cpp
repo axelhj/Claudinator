@@ -71,6 +71,48 @@ struct Fixture {
 
 #include "edge_runout.hpp"
 
+TEST_CASE("junction layout: a long shallow overlap shares one edge even without a centreline crossing") {
+    for (bool reverse:{false,true}) for (bool order:{false,true}) {
+        Fixture f({4109216.,-2813952.});
+        const auto first=[&] { f.ribbon(K::Arterial,{12,128},{244,128},8.,deck); };
+        const auto second=[&] {
+            const P left(24,134.5),right(232,134.5);
+            f.ribbon(K::Arterial,reverse ? right : left,reverse ? left : right,8.,
+                     [](P p){return deck(p)+.23;},true,true);
+        };
+        if (order) first(),second();
+        else second(),first();
+        f.join();
+        CHECK(std::abs(f.area()-(232.*8.+208.*6.5))<.035);
+        int edge=0;
+        for (const auto& v:f.vertices) {
+            if (v.pos.x<35 || v.pos.x>220 || std::abs(v.pos.z-130.5f)>.001f) continue;
+            CHECK(std::abs(v.pos.y-deck({v.pos.x,v.pos.z})-.23)<.0002);
+            ++edge;
+        }
+        CHECK(edge>10);
+    }
+}
+
+TEST_CASE("junction layout: a neighbouring air gap, separate level or bridge remains intact") {
+    for (int kind:{0,1,2}) {
+        Fixture f;
+        f.ribbon(K::Arterial,{0,128},{256,128},8.,[](P){return 20.;});
+        const double z=kind==0 ? 136.1 : 134.;
+        f.ribbon(K::Arterial,{4,z},{252,z},8.,[&](P){return kind==1 ? 21. : 20.25;});
+        if (kind==2) {
+            auto& span=f.net.viaducts.emplace_back();
+            span.road=0;
+            span.s0=0.; span.s1=256.;
+        }
+        const auto original=f.vertices;
+        f.join();
+        REQUIRE(f.vertices.size()==original.size());
+        for (std::size_t k=0;k<original.size();++k) CHECK(f.vertices[k].pos==original[k].pos);
+    }
+}
+
+
 TEST_CASE("junction layout: clipped sidewalk splinters cannot extrude invisible kerbs in a lane") {
     WalkClearance::Face edge(3);
     edge[0].pos={180.f,63.14f,40.f};

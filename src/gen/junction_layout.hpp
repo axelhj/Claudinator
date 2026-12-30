@@ -21,6 +21,7 @@ struct Mouth {
     float overlap, blend;
     bool shared;                        // a topological join, including ramp feet
     bool surveyed=false;                // both arms use one surveyed plane before clipping
+    bool alongside=false;               // overlap without a centreline crossing
 };
 
 struct PavementRange {

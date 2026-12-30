@@ -69,7 +69,7 @@ struct Contact {
 
     // A real underpass can be within a few horizontal centimetres of
     // the other route. Only fit roads on the same level.
-    float tolerance() const { return mouth.shared ? 3.2f : 1.15f; }
+    float tolerance() const { return mouth.shared ? 3.2f : mouth.alongside ? .38f : 1.15f; }
 
     Sample closest(glm::vec2 p,float y) const {
         Sample best{mouth.blend*mouth.blend,y};

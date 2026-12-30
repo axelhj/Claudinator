@@ -39,6 +39,7 @@ inline void wearAtCrossings(std::vector<Vertex>& out,const JunctionLayout& layou
     for (const auto& approach:layout.ranges) {
         if (approach.road->dirt) continue;
         for (const auto& m:approach.mouths) {
+            if (m.alongside) continue;
             const auto& through=layout.ranges[m.through];
             const auto a=heightAt(approach,clearance,m.node),b=heightAt(through,clearance,m.node);
             if (a.gap2>=.04f || b.gap2>=.04f || std::abs(a.height-b.height)>(m.shared ? 3.2f : 1.15f)) continue;
