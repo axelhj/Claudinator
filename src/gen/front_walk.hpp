@@ -32,6 +32,14 @@ inline void planWalk(Placement& p, const town::Plot& plot, glm::dvec2 origin) {
         w.width = std::max(2.f, p.footprint.size().x * .5f - .16f);
     w.mouth = w.truck ? std::min(3.55f, w.width) : w.width;
     if (p.fuel) w.mouth = w.width;
+    if (p.cornerShop) {
+        // Span the tapered forecourt to the inside of the mitred kerb.
+        // Leave the full width of the ground-floor displays accessible.
+        w.gate.y+=plot.verge-.8f;
+        w.verge=.54f;
+        w.width=float(plot.size.x*.5-.48);
+        w.mouth=.91f;
+    }
     if (plot.zone==grid::Zone::Industrial && !p.fuel && p.type==BuildingType::Warehouse &&
         plot.size.x>=18. && w.gate.y-p.footprint.max.y>=12.1f) {
         auto& pad=p.drive;

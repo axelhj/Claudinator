@@ -1,5 +1,7 @@
 #pragma once
 
+#include "district_corner_plots.hpp"
+#include "gen/cell.hpp"
 #include "plan.hpp"
 #include "views.hpp"
 
@@ -86,6 +88,56 @@ inline View hillside(View view,const town::Plan& plan) {
     return view;
 }
 
+inline View court(View view,const town::Plan& plan,bool aerial) {
+    double best=0.;
+    for (const auto& city:plan.metro().metros()) {
+        const auto tile=plan.layout(town::layoutAt(city.centre));
+        if (!tile) continue;
+        for (std::size_t owner=1;owner<tile->hoods.size();++owner) {
+            const auto& h=tile->hoods[owner];
+            if (!h.polygonSides) continue;
+            const town::blocks::Polygon ring(h,plan.island().seed());
+            int shops=0,homes=0;
+            for (std::size_t k=0;k<tile->plots.size();++k) {
+                const auto& lot=tile->plots[k];
+                if (lot.hood!=int(owner)) continue;
+                if (!lot.park && lot.site==town::PublicSite::None) ++homes;
+                if (!lot.cornerShop) continue;
+                const auto cell=grid::cellAt(lot.centre.x,lot.centre.y);
+                const auto buildings=gen::planCell(plan,cell);
+                const auto match=std::find_if(buildings.begin(),buildings.end(),[&](const auto& p) {
+                    return p.cornerShop && p.plot==-int(k)-2;
+                });
+                if (match==buildings.end()) continue;
+                ++shops;
+                if (aerial) continue;
+                const auto axis=lot.front,right=lot.right();
+                const auto setback=lot.size.y*.5+lot.verge;
+                int wings=0;
+                for (const auto& next:tile->plots)
+                    if (next.hood==int(owner) && next.rowFloors && !next.cornerShop &&
+                        glm::distance(lot.centre,next.centre)<32.) ++wings;
+                const double score=4.*std::min(wings,4)+lot.verge-
+                    2.5*std::abs(lot.rowFloors-4)-10.*town::slopeAt(plan.island(),lot.centre);
+                if (score<=best) continue;
+                const auto eye=lot.centre+axis*(setback+12.)+right*3.1;
+                view=camera(view,plan,eye,plan.island().ground(eye)+4.8,lot.centre,match->base+6.6,61.f);
+                best=score;
+            }
+            if (!aerial || !shops) continue;
+            const double score=100.*shops+homes+28.*ring.count;
+            if (score<=best) continue;
+            const auto at=h.centre;
+            const double level=plan.island().ground(at);
+            const auto side=(ring.outer[0].gate-at);
+            view=camera(view,plan,at+side*.88,level+h.centreReach*1.78,at,level+9.,62.f);
+            best=score;
+        }
+        if (best>(aerial ? 685. : 28.)) break;
+    }
+    return view;
+}
+
 struct Area {
     int homes=0,hoods=0;
     bool old=false;
@@ -141,6 +193,7 @@ inline View centre(View view,const town::Plan& plan) {
 
 inline View districtView(View view,const town::Plan& plan) {
     const std::string_view name(view.name);
+    if (name=="district-court" || name=="district-corner") return districts::court(view,plan,name=="district-court");
     if (name=="district-lake") return districts::lakeside(view,plan);
     if (name=="district-slope") return districts::hillside(view,plan);
     return districts::centre(view,plan);

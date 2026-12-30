@@ -135,8 +135,8 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
     const float y = index == 0 ? p.door.y : f.base;
     const Footprint shell = f.bounds.inset(kInteriorWallDepth);
     const HouseAccess access(p,b,index);
-    const bool dwelling=p.use==InteriorUse::House || (index && shopHouse(p));
-    const bool house=(dwelling || shopHouse(p)) && !hasGallery(p);
+    const bool dwelling=p.use==InteriorUse::House || (index && (p.apartments || shopHouse(p)));
+    const bool house=(dwelling || p.apartments || shopHouse(p)) && !hasGallery(p);
     const auto add = [&](glm::vec3 lo, glm::vec3 hi, Surface surface, bool solid = true, bool partition = false) {
         const Footprint& limit = partition ? shell : b;
         const Footprint spot{{lo.x, lo.z}, {hi.x, hi.z}};

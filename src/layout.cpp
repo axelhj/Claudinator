@@ -255,7 +255,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         for (int i = 1; i < int(hoods.size()); ++i) {
             std::optional<SquareSite> square;
             const std::size_t first = net.roads.size();
-            if (hoods[i].districtGroup) {
+            if (hoods[i].districtGroup || hoods[i].polygonSides) {
                 for (Road& road:joined[i]) net.roads.push_back(std::move(road));
             } else for (Road& road : buildStreets(land, hoods, i, square, salt)) {
                 if (road.pts.size() < 2) continue;

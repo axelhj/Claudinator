@@ -1,4 +1,5 @@
 #include "plots.hpp"
+#include "district_corner_plots.hpp"
 #include "boulevards.hpp"
 #include "public_sites.hpp"
 #include "layout.hpp"
@@ -11,8 +12,6 @@ namespace {
 constexpr double kBucket = 64.0;                                        
 constexpr double kVerge = 2.0;                                                   
 
-                                                                                                
-                                                                                        
 struct Frontage {
     double w0, w1, d0, d1;
     float touch;
@@ -37,7 +36,6 @@ std::uint64_t key(glm::dvec2 p) {
     return grid::pack(i, j);
 }
 
-                                                        
 template <typename Map>
 void addBox(Map& m, glm::dvec2 lo, glm::dvec2 hi, std::uint32_t item) {
     for (double y = std::floor(lo.y / kBucket) * kBucket; y <= hi.y; y += kBucket)
@@ -45,8 +43,7 @@ void addBox(Map& m, glm::dvec2 lo, glm::dvec2 hi, std::uint32_t item) {
             m[key({x + 1.0, y + 1.0})].push_back(item);
 }
 
-                                                                          
-bool overlap(const Plot& a, const Plot& b, double margin) {
+bool boxesOverlap(const Plot& a, const Plot& b, double margin) {
     const glm::dvec2 axes[4] = {a.right(), a.front, b.right(), b.front};
     const glm::dvec2 ha = a.size * 0.5 + kPlotGap + margin, hb = b.size * 0.5 + kPlotGap + margin;
     for (const glm::dvec2 ax : axes) {
@@ -55,6 +52,12 @@ bool overlap(const Plot& a, const Plot& b, double margin) {
         if (std::abs(glm::dot(b.centre - a.centre, ax)) >= ra + rb) return false;
     }
     return true;
+}
+
+bool overlap(const Plot& a,const Plot& b,double margin) {
+    return boxesOverlap(a,b,margin) ||
+           (a.cornerShop && boxesOverlap(blocks::cornerApron(a),b,.15)) ||
+           (b.cornerShop && boxesOverlap(a,blocks::cornerApron(b),.15));
 }
 
 struct Builder {
@@ -76,7 +79,6 @@ struct Builder {
             }
     }
 
-                                                                            
     bool clearOfRoads(glm::dvec2 p, double margin) const {
         const auto it = segs.find(key(p));
         if (it == segs.end()) return true;
@@ -154,13 +156,11 @@ struct Builder {
     }
 
     void add(const Plot& p) {
-        const double r = glm::length(p.size) * 0.5 + kPlotGap + 1.0;
+        const double r = glm::length(p.size) * 0.5 + kPlotGap + 1.0 + (p.cornerShop ? p.verge : 0.);
         addBox(plots, p.centre - r, p.centre + r, std::uint32_t(out.size()));
         out.push_back(p);
     }
 
-                                                                                               
-                                                                            
     bool roomy(const Plot& p) const {
         const glm::ivec2 n(glm::ceil(p.size / 10.0));
         for (int j = 0; j <= n.y; ++j)
@@ -171,8 +171,6 @@ struct Builder {
         return true;
     }
 
-                                                                                              
-                                                             
     void square(const SquareSite& site) {
         const Neighbourhood& nb = hoods[std::size_t(site.hood)];
         const grid::Zone zone = nb.inCentre(site.centre, kCentreFringe) ? grid::Zone::Downtown : nb.zone;
@@ -200,9 +198,6 @@ struct Builder {
         if (fits(civic) && roomy(civic)) add(civic);
     }
 
-                                                                                          
-                                                                                        
-                                                                                            
     void oldTownRow(const Road& road,std::size_t ri,double side) {
         Rng r(rng::hash(island.seed(),0xCAB0,ri,side>0.));
         for (std::size_t i=1;i<road.pts.size();++i) {
@@ -253,7 +248,6 @@ struct Builder {
         for (int n = 0; t < arc.back(); ++n) {
             glm::dvec2 dir;
             const glm::dvec2 here = at(t, dir);
-                                                                                        
             const int hood = hoodOf(here + glm::dvec2(-dir.y, dir.x) * (s * (setback + 20.0)));
             if (hood < 0) {
                 t += 8.0, touching = false;
@@ -349,8 +343,8 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
     Builder b(island, hoods, roads);
     reservePublicSites(b);
     for (const SquareSite& site : roads.squares) b.square(site);
+    if (metro) blocks::cornerPlots(b);
     infillStreets(b,FrontagePass::Row);
-                                                                           
     for (std::size_t i = 0; i < roads.roads.size(); ++i)
         if (i == 0 || roads.roads[i].hood >= 0 || (metro && roads.roads[i].kind == RoadKind::Collector))
             for (const double s : {1.0, -1.0}) b.line(i, s);
@@ -374,8 +368,6 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
         if (nearest < out.size()) out[nearest].flex = true;
         if (furthest < out.size() && rng::hash(island.seed(), 0xF1E7, h) % 2 == 0) out[furthest].flex = true;
     }
-                                                                                            
-                                                        
     for (std::size_t h = 0; h < hoods.size(); ++h) {
         const Neighbourhood& nb = hoods[h];
         if (nb.zone != grid::Zone::Downtown && !metro) continue;

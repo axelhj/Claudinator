@@ -115,6 +115,20 @@ BuildingParams Placement::model() const {
         auto& office=b.office;
         office.facade.floors=rowFloors;
         office.facade.detailFloors=4;
+        if (cornerShop) {
+            // Centre the door on the street angle. An even pane count
+            // would shift the actual doorway to the right of the bisector.
+            auto& f=office.facade;
+            f.door=true;
+            f.groundOwn=true;
+            f.ground=defaultWindow(WindowKind::Storefront);
+            f.corner=.72f;
+            const float span=lot.size().x-.08f-2.f*f.corner;
+            const float pane=span/3.f-.6f-2.f*f.doorSpec.frame;
+            f.bay=span/(pane>2.36f ? 5.f : 3.f);
+            office.shops=true;
+            office.parapet=1.25f;
+        }
         if (stone==StoneHouse::None) {
             // A shallow shop-house has a continuous street wall. Keep the
             // shop threshold in line with its neighbours' stoops.

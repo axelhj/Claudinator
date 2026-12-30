@@ -1,6 +1,7 @@
 #pragma once
 
 #include "district_groups.hpp"
+#include "district_courts.hpp"
 #include "street_setback.hpp"
 
 #include <algorithm>
@@ -200,8 +201,10 @@ inline auto design(const Plan& plan,LayoutTile& tile,const Metro& city,std::uint
         for (auto& road:streets) roads[road.hood].push_back(std::move(road));
     }
     for (std::size_t i=1;i<hoods.size();++i) {
-        if (roads[i].empty()) hoods[i]=original[i];
-        else std::stable_partition(roads[i].begin(),roads[i].end(),[](const auto& r) {
+        if (roads[i].empty()) {
+            hoods[i]=original[i];
+            court(checks,tile,int(i),roads[i]);
+        } else std::stable_partition(roads[i].begin(),roads[i].end(),[](const auto& r) {
             return r.kind==RoadKind::Collector;
         });
     }

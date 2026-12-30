@@ -68,11 +68,12 @@ inline void setFrontage(Placement& p, const town::Plan& plan, const town::PlotVi
     }
     if (plot.rowFloors) {
         p.rowFloors=plot.rowFloors;
+        p.cornerShop=plot.cornerShop;
         p.type=BuildingType::Loft;
         // A street has a dominant finish. Brick shop-houses break up the
         // residential terraces. Keep warm plaster in Mediterranean districts.
         const auto street=rng::hash(plan.seed(),int(h.centre.x),int(h.centre.y));
-        if (!p.mediterranean && p.seed%5>=2)
+        if (!p.cornerShop && !p.mediterranean && p.seed%5>=2)
             p.stone=((street&1) ^ (p.seed%7==0)) ? StoneHouse::Limestone : StoneHouse::Brownstone;
         if (p.mediterranean && p.rowFloors>4) p.avenue=true;
     } else {

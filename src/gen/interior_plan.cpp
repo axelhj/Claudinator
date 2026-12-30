@@ -151,7 +151,7 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
             if (p.facility == Facility::None && accessibleRoof(b.office)) out.roofParapet = b.office.parapet;
             out.waterTank = b.office.waterTank;
             out.partyWalls = b.office.partyWalls;
-            out.apartments=b.office.apartments;
+            out.apartments=b.office.apartments || p.cornerShop;
             out.use = b.office.shops ? InteriorUse::Shop :
                       b.office.stone != StoneHouse::None || out.apartments ? InteriorUse::House : InteriorUse::Office;
             entrance(out, b.office.box, b.office.facade, floor);

@@ -326,3 +326,5 @@ TEST_CASE("districts: the desert combines white courtyard streets and occupied m
     CHECK(modern>500);
     CHECK(towers>45);
 }
+
+#include "district_corners.hpp"
