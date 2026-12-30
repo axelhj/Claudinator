@@ -3,7 +3,7 @@
 #include "gen/showroom.hpp"
 #include "gen/patio.hpp"
 #include "gen/building_mix.hpp"
-#include "gen/front_walk.hpp"
+#include "gen/apartment_blocks.hpp"
 #include "gen/cell.hpp"
 #include "gen/street_shell.hpp"
 #include "gen/ruins.hpp"
@@ -234,6 +234,9 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             candidate.footprint={{-10,half.y-22.4f},{10,half.y-.4f}};
             if (fitPad(plan.island(),origin,candidate,half.y) && candidate.base-candidate.footing<.94f) p=candidate;
         }
+        if (!p.fuel && !(p.type==BuildingType::HighRise && model.highRise.floors>=16) &&
+            apartments::build(out,plan,ref,origin,[&](Placement& b){
+            return !overlapsRoad(b) && fitPad(plan.island(),origin,b,half.y); })) continue;
         if (overlapsRoad(p) || (!p.fuel && !fitPad(plan.island(), origin, p, half.y))) continue;
         planWalk(p, plot, origin);
         if (p.type == BuildingType::Villa) planDrive(p, model.villa, plot, origin);

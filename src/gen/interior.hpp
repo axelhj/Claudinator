@@ -50,6 +50,7 @@ struct InteriorPlan {
     bool switchback=false, reverse=false, enclosed=false;
     std::optional<IndustrialHall> hall{};
     std::uint8_t partyWalls = 0;
+    bool apartments=false;
     Facility facility = Facility::None;
     std::vector<fire::Breach> breaches{};
     bool breakWindow(glm::dvec3 hit);

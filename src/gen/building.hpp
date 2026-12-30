@@ -43,6 +43,7 @@ struct OfficeParams {
     int hvac = 2;                          
     bool canopy = true;
     bool waterTank = false;         
+    bool apartments = false;
     bool shops = false;                                                                                 
     std::uint64_t seed = 0;
     StoneHouse stone = StoneHouse::None;

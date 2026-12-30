@@ -32,6 +32,22 @@ class TravelSurvey {
 public:
     explicit TravelSurvey(const Options& opt) {
         if (opt.play || opt.shot.empty()) return;
+        if (opt.view=="housing-survey")
+            names={"apartments","apartment-roofs","apartment-entry","market-roofs","market-cross","market-street","square-walk","square-overview"};
+        if (opt.view=="motoring-survey")
+            names={"showroom","showroom-inside","showroom-classic","fuel","farm-entrance","villa-lawn"};
+        if (opt.view=="port-survey")
+            names={"port-yard","port-cargo","port-marina","port-cranes","costa-shore","coastal-range"};
+        if (opt.view=="nature-survey")
+            names={"lake-meadow","stream-bank","mountain-lake","lake-island","hill-pass","far-peaks"};
+        if (opt.view=="district-survey")
+            names={"costa-street","costa-plaza","costa-garden","costa-paseo","inland-city","megacity-street","regional-city-street"};
+        if (opt.view=="transit-survey")
+            names={"terminal","terminal-hall","air-tickets","airport-carts","hub-apron","airport-gate","local-station","local-platform","local-interchange"};
+        if (opt.view=="evening-survey")
+            names={"market-street","apartments","square-walk","terminal","local-platform","port-marina","lake-meadow"};
+        if (opt.view=="dune-survey")
+            names={"dunes","oasis","desert-village","desert-fort","desert-door","desert-banks","cactus"};
         if (opt.view=="waterfront-survey")
             names={"boardwalk-overview","boardwalk","boardwalk-pier","boardwalk-canal","boardwalk-dam"};
         if (opt.view=="desert-survey")

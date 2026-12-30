@@ -83,7 +83,7 @@ struct Placement {
     }
     Patio patio{};
     bool mediterranean=false, avenue=false;
-    std::uint8_t rowFloors=0;
+    std::uint8_t rowFloors=0, apartments=0;
     bool cottage = false, desert = false;
     Facility facility = Facility::None;
     StoneHouse stone = StoneHouse::None;

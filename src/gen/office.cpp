@@ -1,4 +1,5 @@
 #include "gen/building.hpp"
+#include "gen/apartment_facade.hpp"
 #include "gen/commercial_detail.hpp"
 #include "gen/shopfront.hpp"
 #include "gen/roof_plant.hpp"
@@ -182,7 +183,8 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     const bool access = accessibleRoof(p);
     const auto stairs = stairFootprint(p.box, false, p.seed, f.groundHeight);
     rooftop::deck(m,p,stairs,H,parapetWall,lod);
-    if (p.style == OfficeStyle::Loft) commercial::loftFront(m,p,lod);
+    if (p.apartments) apartments::dress(m,p,lod);
+    else if (p.style == OfficeStyle::Loft) commercial::loftFront(m,p,lod);
 
     if (access && lod<2) {
         rooftop::stairHouse(m,p,stairs,H,lod);

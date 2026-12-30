@@ -69,7 +69,7 @@ static bool planLift(InteriorPlan& p, Footprint core) {
 void planInteriorCore(InteriorPlan& p) {
     const auto& core = p.floors.back().bounds;
     if (p.floors.size()<2 || core.size().x<=4.f || core.size().y<=5.f) return;
-    const bool home=p.use==InteriorUse::House;
+    const bool home=p.use==InteriorUse::House && !p.apartments;
     const auto key=rng::hash(p.seed,0x71A2);
     const float rise = p.floors.front().top - p.floors.front().base;
     p.stairs = stairFootprint(core, home, p.seed, rise);

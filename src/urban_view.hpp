@@ -24,6 +24,50 @@ inline View townStreet(View view,const town::Plan& plan) {
         return view;
     }
 
+    if (name.starts_with("apartment")) {
+        struct Home { glm::dvec2 gate,front,door; int plot,levels; };
+        std::vector<Home> homes;
+        const auto inspect=[&](glm::dvec2 anchor) {
+            const auto centre=grid::cellAt(anchor.x,anchor.y);
+            for (int dx=-1;dx<=1;++dx) for (int dz=-1;dz<=1;++dz) {
+                const grid::CellCoord cell{centre.x+dx,centre.z+dz};
+                for (const auto& b:gen::planCell(plan,cell)) if (b.apartments) {
+                    const auto mid=grid::cellOrigin(cell)+glm::dvec2(b.centre);
+                    const auto door=mid+glm::dvec2(b.walk.at(0.f));
+                    homes.push_back({mid+glm::dvec2(b.walk.at(1.f)),b.forward,door,b.plot,b.apartments});
+                }
+            }
+        };
+        inspect(start);
+        for (const auto& city:plan.metro().metros()) {
+            if (homes.size()>20) break;
+            inspect(city.centre);
+        }
+        double best=-1.;
+        for (const auto& h:homes) for (double sign:{-1.,1.}) {
+            const glm::dvec2 side=sign*glm::dvec2(h.front.y,-h.front.x);
+            double score=0.;
+            for (const auto& p:homes) {
+                const auto x=glm::dot(p.gate-h.gate,side),z=glm::dot(p.gate-h.gate,h.front);
+                if (x<-.001 || x>102. || std::abs(z)>6. || glm::dot(h.front,p.front)<.99) continue;
+                score+=(1.-x/125.)*(h.plot==p.plot ? 1.65 : 1.)+.05*p.levels;
+            }
+            if (score<=best) continue;
+            best=score;
+            const auto eye=h.gate+8.9*h.front;
+            view.pos=at(eye,1.82);
+            view.target=at(h.door+18.*side,6.6);
+            if (name=="apartment-roofs") {
+                view.pos=at(eye-21.*side+38.*h.front,53.);
+                view.target=at(h.door+29.*side,6.);
+            } else if (name=="apartment-entry") {
+                view.pos=at(h.gate+4.*h.front+2.1*side,1.73);
+                view.target=at(h.door,3.8);
+            }
+        }
+        return view;
+    }
+
     struct Site {
         glm::dvec2 gate,front;
         bool shop;

@@ -14,6 +14,8 @@ namespace views {
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {{"waterfront-survey",{},{}},{"boardwalk",{},{}},{"boardwalk-overview",{},{}},{"boardwalk-pier",{},{}},{"boardwalk-canal",{},{}},{"boardwalk-dam",{},{}},{"desert-survey",{},{}},{"travel-survey",{},{}},{"terminal",{},{}},{"terminal-hall",{},{}},{"air-tickets",{},{}},{"desert-village",{},{}},{"desert-fort",{},{}},{"desert-door",{},{}},{"dunes",{},{}},{"oasis",{},{}},{"cactus",{},{}},{"local-station",{},{}},{"local-platform",{},{}},{"local-interchange",{},{}},{"local-crossing",{},{}},
+    {"housing-survey",{},{}}, {"motoring-survey",{},{}}, {"port-survey",{},{}}, {"nature-survey",{},{}}, {"district-survey",{},{}}, {"transit-survey",{},{}}, {"evening-survey",{},{}}, {"dune-survey",{},{}},
+    {"apartments",{},{},68.f}, {"apartment-roofs",{},{},54.f}, {"apartment-entry",{},{},69.f},
     {"market-street",{},{},68.f}, {"market-roofs",{},{},59.f}, {"market-cross",{},{},65.f}, {"square-overview",{},{},66.f}, {"square-walk",{},{},67.f}, {"battle-transport",{},{}}, {"battle-cover",{},{}}, {"battle-ladder",{},{}}, {"battle-dugout",{},{}}, {"battle-losses",{},{}},
     {"battle-horizon",{},{}}, {"battle-front",{},{}}, {"battle-after",{},{}}, {"battle-troops",{},{}}, {"battle-motor",{},{}},
     {"fire-dust-bay",{},{}}, {"fire-dust-floor",{},{}}, {"fire-dust-block",{},{}},
@@ -390,11 +392,8 @@ inline View equipmentView(View view, const weapons::Table& table, const terrain:
     return view;
 }
 inline void placeView(Camera& cam, const View& v, const terrain::Island& island) {
-    const auto lift = [&](glm::vec3 p) {
-        return p + glm::vec3(0.0f, float(island.ground({p.x, p.z})), 0.0f);
-    };
+    const auto lift = [&](glm::vec3 p) { return p+glm::vec3(0.f,float(island.ground({p.x,p.z})),0.f); };
     cam.fovY = glm::radians(v.fov);
-    cam.pos = lift(v.pos);
-    cam.lookAt(lift(v.target));
+    cam.pos = lift(v.pos); cam.lookAt(lift(v.target));
 }
 }                    

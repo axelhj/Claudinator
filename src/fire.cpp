@@ -70,7 +70,7 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
     s.bottom=std::max(0.f,std::floor(s.hit.y/3.5f)*3.5f);
     b.nextFloor=s.top=s.bottom+3.5f;
     if (const auto plan=gen::interiorPlan(p,grid::cellOrigin(cell)); plan && !plan->floors.empty()) {
-        s.house=s.house || plan->use==gen::InteriorUse::House;
+        s.house=s.house || (plan->use==gen::InteriorUse::House && !p.apartments);
         s.floors=int(plan->floors.size());
         const auto level=std::size_t(plan->floorAt(s.hit.y));
         s.bottom=plan->floors[level].base;

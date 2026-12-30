@@ -3,6 +3,7 @@
                                                                                              
                                                                                       
 #include "gen/building.hpp"
+#include "gen/apartment_facade.hpp"
 #include "gen/facility.hpp"
 #include "gen/cottage.hpp"
 #include "gen/desert_architecture.hpp"
@@ -106,6 +107,7 @@ LocalBox placed(const VillaParams& p, glm::vec3 lo, glm::vec3 hi) {
 
 BuildingParams Placement::model() const {
     if (facility != Facility::None) return facilityModel(*this);
+    if (apartments) return gen::apartments::model(*this);
     if (desert) return gen::desert::house(*this);
     if (rowFloors && type==BuildingType::Loft) {
         auto b = stone != StoneHouse::None ? gen::stone::house(*this)
