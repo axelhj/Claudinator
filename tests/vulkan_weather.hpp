@@ -27,6 +27,7 @@ void main() {
     vNormal = uTint;
     vWorldPos = vec3(p.x, 0., p.y) * .01;
     vColor = vec3(.14);
+    vPineCover = 0.;
     vTransitionId = 0u;
     vMiddlePhase = 0;
     vFade = 1.;

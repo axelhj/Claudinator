@@ -15,12 +15,14 @@ void checkWindowInteriors(const vk::Context& context, const ShaderLoader& load) 
 #include "draw.glsl"
 #include "common.glsl"
 #include "window.glsl"
+#include "lighting.glsl"
 layout(location = 0) in vec2 vNdc;
 layout(location = 0) out vec4 oColor;
 #include "sign.glsl"
 const uint kFenceMaterial = 13u, kCarGlassMaterial = 29u;
 uint vMaterial = kGlassMaterial, vWindowId = (kGlassShop << 28) | 1u;
-const vec3 vColor = vec3(1);
+vec3 vColor = vec3(1);
+float vPineCover = 0.;
 vec2 vUv;
 vec3 vWorldPos;
 vec3 metroCover(vec2 p, vec2 dx, vec2 dy) { return vec3(0); }
@@ -37,6 +39,12 @@ void main() {
     vUv = (vNdc * .5 + .5) * uFade;
     vWorldPos = vec3(vUv * vec2(4, 3), 0);
     vec3 n = vec3(0, 0, 1), base = vec3(0), f0 = vec3(.04), emissive = vec3(0);
+    if (uLayer < 0) {
+        vColor = vec3(0., 6., 0.);
+        vPineCover = -3.8;
+        oColor = vec4(laneReflection(vec3(1), normalize(uTint), n, vec3(1)), 1.);
+        return;
+    }
     if (uLayer > 35) {
         vMaterial = 2u;
         vWindowId = uint(uLayer);
@@ -79,6 +87,15 @@ void main() {
         std::memcpy(pixels.data(), readback->view().data(), sizeof(pixels));
         return pixels;
     };
+    // A close wall fills the middle of the reflection. Looking along
+    // either end of the lane, over the roof, or away should leave sky.
+    const auto reflect = [&](glm::vec3 ray) {
+        auto pane = render(ray, 0, 1, 0, {}, -1);
+        return glm::unpackHalf4x16(pane[pane.size()/2]).r;
+    };
+    if (!(reflect({0,0,1}) < .32f && reflect({2,0,1}) == 1.f && reflect({-2,0,1}) == 1.f &&
+          reflect({0,6,1}) == 1.f && reflect({0,0,-1}) == 1.f))
+        throw std::runtime_error("Lane reflection failed to clear the opposite wall");
     // The projected lamp at (2,2) should illuminate the wall around it
     // at night. Check that the falloff ends before the edge of this wall.
     constexpr int lantern = 0x5D000000 | (288 << 14) | (160 << 5) | 3;

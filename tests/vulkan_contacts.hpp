@@ -3,7 +3,7 @@
 namespace {
 // A flat wall meets a receding floor at x = 18. Past x = 45 the background
 // is several metres away. The active viewport excludes the last few columns.
-void checkContactShade(const vk::Context& context, const ShaderLoader& load) {
+void checkContactShade(const vk::Context& context, const ShaderLoader& load, float scale) {
     constexpr VkExtent2D extent{64, 40}, active{57, 35};
     constexpr std::array format{VK_FORMAT_R32_SFLOAT}, colour{VK_FORMAT_R16G16B16A16_SFLOAT};
     constexpr auto count = extent.width * extent.height;
@@ -34,7 +34,7 @@ void checkContactShade(const vk::Context& context, const ShaderLoader& load) {
             samples.bind(cmd, draws->layout());
             vk::DrawUniforms u{};
             u.uSceneSize = {active.width, active.height};
-            u.uViewProj[1][1] = -2.f;
+            u.uViewProj[1][1] = -2.f * scale;
             u.uViewProj[2][2] = .000001f;
             u.uViewProj[3][2] = .1f;
             draws->bindScene(cmd, u);
@@ -44,8 +44,16 @@ void checkContactShade(const vk::Context& context, const ShaderLoader& load) {
     });
     std::memcpy(output.data(), readback->view().data(), sizeof(output));
     const auto shade = [&](int x, int y) { return glm::unpackHalf4x16(output[y * extent.width + x]).a; };
-    if (!(shade(18, 19) > .1f && shade(18, 19) < .5f &&
+    if (!(shade(18, 19) > .1f && shade(18, 19) < (scale > 1.f ? .72f : .5f) &&
           shade(31, 19) < .001f && shade(46, 19) < .001f && shade(56, 34) < .001f))
         throw std::runtime_error("Contact shading missed a join or leaked across a gap, plane or viewport edge");
+    // The wide ring reaches a wall seven pixels away only at close range.
+    if (scale > 1.f ? shade(11, 19) < .024f : shade(11, 19) > .001f)
+        throw std::runtime_error("Contact support must follow the projected scale");
+}
+
+void checkContactShade(const vk::Context& context, const ShaderLoader& load) {
+    checkContactShade(context, load, 1.f);
+    checkContactShade(context, load, 13.f);
 }
 }

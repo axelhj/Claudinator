@@ -29,11 +29,23 @@ void main() {
     float inv = 1. / (d + uViewProj[2][2]);
     float metres = inv * uViewProj[3][2];
     if (metres >= 50.) discard;
-    float pixels = .5 * abs(uViewProj[1][1]) * float(uSceneSize.y) * inv;
+    float focal = .5 * abs(uViewProj[1][1]) * float(uSceneSize.y);
+    float pixels = focal * inv;
     const ivec2 taps[8] = ivec2[8](ivec2(1,0), ivec2(0,1), ivec2(2,2), ivec2(-2,2),
                                   ivec2(4,1), ivec2(-1,4), ivec2(5,-4), ivec2(4,5));
     float shade = 0.;
     for (int i = 0; i < 8; ++i) shade += contactPair(pixel, d, metres, pixels, taps[i]);
-    float opacity = .52 * (1. - smoothstep(25., 50., metres)) * shade / 8.;
+    shade *= .065;
+    // At arm's length the inner ring reaches only a couple of centimetres.
+    // Fade in broader support by ground scale. Fixed taps avoid jumps when
+    // a camera movement would otherwise round a sample to a new pixel.
+    float close = 1. - smoothstep(.007, .021, metres / focal);
+    if (close > 0.) {
+        const ivec2 outer[4] = ivec2[4](ivec2(9,-2), ivec2(2,9), ivec2(10,13), ivec2(-13,10));
+        float broad = 0.;
+        for (int i = 0; i < 4; ++i) broad += contactPair(pixel, d, metres, pixels, outer[i]);
+        shade += .072 * close * broad;
+    }
+    float opacity = (1. - smoothstep(25., 50., metres)) * shade;
     oColour = vec4(0., 0., 0., opacity);
 }

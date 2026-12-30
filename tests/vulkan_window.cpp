@@ -96,13 +96,16 @@ void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load
 
 int main(int argc, char** argv) {
     const std::string_view mode = argc > 1 ? argv[1] : "";
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
-        return 1;
-    }
-    const QuitSDL quit;
-
     try {
+        // The pixel checks draw into attachments and need no desktop or swapchain.
+        if (mode == "--transitions") {
+            const auto context = vk::Context::create(nullptr);
+            checkVulkanTransitions(*context, loadProjectShader);
+            return 0;
+        }
+        if (!SDL_Init(SDL_INIT_VIDEO))
+            throw std::runtime_error(std::string("SDL_Init: ") + SDL_GetError());
+        const QuitSDL quit;
         if (!SDL_Vulkan_LoadLibrary(TOWN_VULKAN_LOADER))
             throw std::runtime_error(SDL_GetError());
 
@@ -112,10 +115,6 @@ int main(int argc, char** argv) {
         if (!window) throw std::runtime_error(SDL_GetError());
 
         const auto context = vk::Context::create(window.get());
-        if (mode == "--transitions") {
-            checkVulkanTransitions(*context, loadProjectShader);
-            return 0;
-        }
         SDL_PumpEvents();
         const auto swapchain = vk::Swapchain::create(*context, {320, 240});
         const auto ui = vk::Ui::create(window.get(), *context, *swapchain);
