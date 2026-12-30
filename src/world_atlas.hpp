@@ -14,7 +14,7 @@ namespace town::atlas {
 // A single, continuous metric projection. Adjacent chart edges and
 // player coordinates use the same scale even on narrow displays.
 inline double chartWidth(glm::dvec2 size) {
-    return std::min(.944*size.x,.752*size.y)/kChartSide;
+    return std::min(.944*size.x,.87*size.y)/kChartSide;
 }
 inline bool onSheet(glm::dvec2 global) {
     const auto index=glm::floor(global/kChartSpan+.5);

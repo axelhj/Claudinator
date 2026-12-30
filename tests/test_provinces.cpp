@@ -1,6 +1,7 @@
 #include "province_atlas.hpp"
 #include "plan.hpp"
 #include "road_components.hpp"
+#include "gen/stop_clearance.hpp"
 #include "missions/generate.hpp"
 #include "weapons.hpp"
 #include "vehicle_test.hpp"
@@ -224,6 +225,24 @@ TEST_CASE("regional planning seed 42 puts gameplay in an ordinary reachable city
     CHECK(missions::generateMissions(plan).size()==missions::kMissions);
     CHECK_FALSE(plan.showrooms().empty());
     CHECK_FALSE(plan.studios().empty());
+    int motorways=0,arterials=0,visited=0;
+    for (const auto& stop:plan.stops()) {
+        REQUIRE(stop.road<plan.roads().roads.size());
+        const auto& road=plan.roads().roads[stop.road];
+        REQUIRE(stop.segment>0);
+        REQUIRE(stop.segment<road.pts.size());
+        CHECK(road.continental);
+        CHECK_FALSE(plan.island().reservesWater(stop.centre,40.));
+        CHECK_FALSE(plan.nearRail(stop.centre,36.));
+        CHECK_FALSE(plan.onAirfield(stop.centre,44.));
+        for (auto h:stop.joins) CHECK(std::abs(h)<=1.1f);
+        if (road.kind==town::RoadKind::Highway) ++motorways;
+        else if (road.kind==town::RoadKind::Arterial) ++arterials;
+        if (visited<3 && gen::stopClear(plan,stop,grid::cellAt(stop.centre.x,stop.centre.y))) ++visited;
+    }
+    CHECK(motorways>=10);
+    CHECK(arterials>=20);
+    CHECK(visited==3);
     town::RoadComponents routes(plan.roads());
     for (const auto& field:plan.airfields()) {
         CHECK(routes.rootAt(field.gate()).has_value());

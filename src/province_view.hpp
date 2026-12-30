@@ -1,6 +1,7 @@
 #pragma once
 
 #include "district_view.hpp"
+#include "gen/stop_clearance.hpp"
 
 namespace views {
 
@@ -8,6 +9,15 @@ namespace views {
 // suburbs. Frame the actual civic plot or office quadrangle used in play.
 inline View provinceView(View view,const town::Plan& plan) {
     using Point=glm::dvec2;
+    if (std::string_view(view.name)=="road-services") {
+        for (auto& site:plan.stops()) {
+            const auto p=site.centre;
+            if (plan.roads().roads[site.road].kind!=town::RoadKind::Highway ||
+                !gen::stopClear(plan,site,grid::cellAt(p.x,p.y))) continue;
+            const Point eye=p+site.front*96.+Point(site.front.y,-site.front.x)*52.;
+            return districts::camera(view,plan,eye,site.base+38.,p+site.front*6.,site.base+3.,62.f);
+        }
+    }
     const bool business=std::string_view(view.name)=="campus";
     const auto& hoods=plan.hoods();
     struct Places {

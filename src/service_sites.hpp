@@ -1,26 +1,15 @@
 #pragma once
 #include "village_access.hpp"
 #include "parking_sites.hpp"
+#include "province.hpp"
 
 namespace town {
 inline constexpr double kServiceDrive=18000.; // Thirty minutes at a conservative 36 km/h.
 
 inline std::vector<RoadStop> serviceSites(const Plan& plan) {
     const auto& net=plan.roads();
-    const RuralNetwork g(plan);
-    std::vector<double> distance(g.nodes.size(),1e20);
     std::vector<RoadStop> stops;
     struct Option { std::size_t road,segment; glm::dvec2 p; double length; int a,b; };
-    std::vector<Option> options;
-    for(std::size_t i=0;i<net.roads.size();++i) {
-        const auto& r=net.roads[i];
-        if(r.hood>=0 || r.kind!=RoadKind::Arterial || r.dirt || r.slip || r.sidewalk>0.) continue;
-        for(std::size_t j=1;j<r.pts.size();++j) {
-            const auto a=r.pts[j-1],b=r.pts[j];
-            if(glm::distance(a,b)<35.) continue;
-            options.push_back({i,j,(a+b)*.5,glm::distance(a,b),g.ids.at(JunctionKey(a)),g.ids.at(JunctionKey(b))});
-        }
-    }
     const auto locate=[&](const Option& o,double sign,int alternative=-1)->std::optional<RoadStop>{
         const auto& road=net.roads[o.road];
         const auto axis=sign*glm::normalize(road.pts[o.segment]-road.pts[o.segment-1]);
@@ -32,8 +21,10 @@ inline std::vector<RoadStop> serviceSites(const Plan& plan) {
         for(const auto& hood:plan.hoods()) if(glm::distance(centre,hood.centre)<hood.reach+60.) return {};
         for(int i=0;i<int(stops.size());++i) if(i!=alternative && stops[i].fallbackFor<0 &&
             glm::distance(stops[i].centre,centre)<(alternative<0?3200.:2100.)) return {};
+        const auto arc=arcLength(road,o.p);
         for(const auto& v:net.viaducts)
-            if(v.road==o.road && v.over(arcLength(road,o.p))) return {};
+            if(v.road==o.road && (v.over(arc) || (plan.frame().streaming &&
+                (v.over(arc-45.) || v.over(arc+45.))))) return {};
         const auto& land=plan.island();
         const auto roadY=[&](glm::dvec2 p) { return surfaceHeight(land,net,int(o.road),p)+.045+kLayerLift*road.layer; };
         const double y=roadY(o.p);
@@ -68,6 +59,57 @@ inline std::vector<RoadStop> serviceSites(const Plan& plan) {
         stop.fallbackFor=alternative;
         return stop;
     };
+    if (plan.frame().streaming) {
+        // A village can be a day's walk from its nearest neighbour.
+        // Look along the actual through routes. Tie each search to the
+        // physical road so overlapping planning windows agree.
+        for (std::size_t i=0;i<net.roads.size();++i) {
+            const auto& r=net.roads[i];
+            if (!r.continental || r.slip || r.dirt || r.pts.size()<2) continue;
+            const auto& pts=r.pts;
+            const auto key=JunctionKey(pts.front());
+            Rng random(rng::hash(plan.seed(),0xFEA8,key.x,key.z));
+            const bool motorway=r.kind==RoadKind::Highway;
+            const double interval=motorway ? 35200. : 45600.;
+            double wanted=random.uniform(.27f,.72f)*interval;
+            double arc=0.;
+            for (std::size_t j=1;j<pts.size();++j) {
+                const double length=glm::distance(pts[j-1],pts[j]);
+                const auto from=arc;
+                arc+=length;
+                if (length<86. || arc<wanted+42.) continue;
+                // The shared gate stays free even when the adjoining
+                // road has not yet been surveyed.
+                const auto axis=glm::normalize(pts[j]-pts[j-1]);
+                const auto p=pts[j-1]+axis*std::clamp(wanted-from,43.,length-43.);
+                const auto d=glm::abs(p-province::centre(province::cell(p)));
+                if (std::max(d.x,d.y)>province::span*.5-2100.) continue;
+                const Option o{i,j,p,length,-1,-1};
+                const double sign=random.chance(.5f) ? 1. : -1.;
+                auto site=locate(o,sign);
+                if (!site) site=locate(o,-sign);
+                if (!site) {
+                    wanted=arc+650.;
+                    continue;
+                }
+                stops.push_back(*site);
+                wanted=arc+random.uniform(.76f,1.27f)*interval;
+            }
+        }
+        return stops;
+    }
+    const RuralNetwork g(plan);
+    std::vector<double> distance(g.nodes.size(),1e20);
+    std::vector<Option> options;
+    for(std::size_t i=0;i<net.roads.size();++i) {
+        const auto& r=net.roads[i];
+        if(r.hood>=0 || r.kind!=RoadKind::Arterial || r.dirt || r.slip || r.sidewalk>0.) continue;
+        for(std::size_t j=1;j<r.pts.size();++j) {
+            const auto a=r.pts[j-1],b=r.pts[j];
+            if(glm::distance(a,b)<35.) continue;
+            options.push_back({i,j,(a+b)*.5,glm::distance(a,b),g.ids.at(JunctionKey(a)),g.ids.at(JunctionKey(b))});
+        }
+    }
     for(int id:g.villages) {
         if(distance[id]<=kServiceDrive) continue;
         const auto p=g.nodes[id].p;
