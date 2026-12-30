@@ -73,6 +73,7 @@ public:
     const std::vector<std::size_t>& roadsIn(glm::ivec2 cell) const;
 
 private:
+    friend struct ProvinceDistricts;
     friend MetroLayout buildMetros(const terrain::Island&, const std::vector<Town>&, grid::Bounds, std::span<const Airfield>, int, std::optional<glm::dvec2>);
     std::uint64_t seed_ = 0;
     std::vector<Metro> metros_;

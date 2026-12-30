@@ -87,7 +87,9 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     }
     if (plot.zone != grid::Zone::Residential) return;
 
-    Rng hood(rng::hash(plan.seed(), 0xFE7C, plot.hood));                                
+    const auto block=glm::ivec2(glm::floor(plot.centre/360.));
+    Rng hood(plan.frame().streaming ? rng::hash(plan.seed(),0xFE7C,block.x,block.y)
+                                    : rng::hash(plan.seed(),0xFE7C,plot.hood));
     const S frontA = hood.pick(kFronts), frontB = hood.pick(kFronts), back = hood.pick(kBacks);
     Rng rr(rng::hash(plot.seed, 0xFE12));
     if (!plot.tight && !rr.chance(0.08f)) {                                                                      

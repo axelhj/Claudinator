@@ -1,10 +1,13 @@
 #include "plan.hpp"
 #include "gen/city_ground.hpp"
 #include "parking_sites.hpp"
+#include "province.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
 #include <future>
+#include <map>
+#include <tuple>
 
 namespace town {
 namespace {
@@ -38,6 +41,66 @@ std::optional<ShowroomSite> fit(const Plan& plan,const Plot& p,Showroom kind) {
 }
 
 void Plan::planShowrooms() {
+    constexpr Showroom kinds[]{Showroom::Combined,Showroom::Motorcycles,Showroom::Performance,Showroom::Classics};
+    const auto place=[&](const Plot& p,double separation,Showroom kind) {
+        if (!retail(p) || showroomIn(grid::cellAt(p.centre.x,p.centre.y))) return false;
+        for (const auto& s:showrooms_) if (glm::distance(s.plot,p.centre)<separation) return false;
+        const auto site=fit(*this,p,kind);
+        if (!site) return false;
+        showroomIndex_.emplace(grid::key(site->cell()),showrooms_.size());
+        showrooms_.push_back(*site);
+        return true;
+    };
+    if (frame_.streaming) {
+        // The neighbouring eight provinces change as the player travels.
+        // Quotas, candidate order and vehicle stock belong to one province.
+        struct Region {
+            int airports=0;
+            bool city=false;
+            std::vector<const Plot*> lots;
+            std::vector<glm::ivec2> districts;
+        };
+        std::map<std::pair<int,int>,Region> regions;
+        const auto area=[&](glm::dvec2 p) -> Region& {
+            const auto key=province::cell(p);
+            return regions[{key.x,key.y}];
+        };
+        for (const auto& a:airfields_) if (!a.military) ++area(a.centre).airports;
+        for (const auto& t:towns_) if (t.city) area(t.centre).city=true;
+        for (const auto& m:metro_.metros()) area(m.centre).districts.push_back(layoutAt(m.centre));
+        for (const auto& p:plots_) if (retail(p)) area(p.centre).lots.push_back(&p);
+        for (auto& [key,region]:regions) {
+            const int quota=std::max(region.airports,region.city ? 2 : 1);
+            // Any two-by-two group with a dealer in each town has all
+            // four trades. Additional sites cycle through the same list.
+            const auto first=unsigned(key.first)+2u*unsigned(key.second)+unsigned(rng::hash(seed(),0x5107));
+            int n=0;
+            const auto reserve=[&](const Plot& p,double gap) {
+                if (place(p,gap,kinds[(first+n)%4])) ++n;
+            };
+            std::sort(region.lots.begin(),region.lots.end(),[&](const auto* a,const auto* b) {
+                const auto rank=[&](const Plot& p) {
+                    return std::tuple(rng::hash(seed(),p.seed,0x5107),p.centre.x,p.centre.y);
+                };
+                return rank(*a)<rank(*b);
+            });
+            for (double gap:{2400.,430.,325.}) for (const auto* p:region.lots) {
+                if (n>=quota) break;
+                reserve(*p,gap);
+            }
+            // Only pay for a streamed district when flat permanent lots
+            // run out, e.g. in cities straddling a steep valley.
+            for (auto c:region.districts) {
+                if (n>=quota) break;
+                const auto tile=layout(c);
+                if (tile) for (const auto& p:tile->plots) {
+                    if (n>=quota) break;
+                    reserve(p,325.);
+                }
+            }
+        }
+        return;
+    }
     const auto count=std::count_if(airfields_.begin(),airfields_.end(),[](const auto& a){return !a.military;});
     const std::size_t target=std::max<std::size_t>(4,count);
     // In regions with just a few large cities, use secondary shopping
@@ -61,15 +124,8 @@ void Plan::planShowrooms() {
     };
     std::vector<std::future<void>> tasks;
     for (unsigned i=1;i<4 && i<districts.size();++i) tasks.push_back(std::async(std::launch::async,fetch,i));
-    constexpr Showroom kinds[]{Showroom::Combined,Showroom::Motorcycles,Showroom::Performance,Showroom::Classics};
     const auto reserve=[&](const Plot& p,double separation) {
-        if (!retail(p) || showroomIn(grid::cellAt(p.centre.x,p.centre.y))) return false;
-        for (const auto& s:showrooms_) if (glm::distance(s.plot,p.centre)<separation) return false;
-        const auto site=fit(*this,p,kinds[showrooms_.size()%4]);
-        if (!site) return false;
-        showroomIndex_.emplace(grid::key(site->cell()),showrooms_.size());
-        showrooms_.push_back(*site);
-        return true;
+        return place(p,separation,kinds[showrooms_.size()%4]);
     };
     std::vector<const Plot*> local;
     for (const auto& p:plots_) if (retail(p)) local.push_back(&p);

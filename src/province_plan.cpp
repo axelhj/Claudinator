@@ -36,6 +36,7 @@ void Plan::buildProvinces(Survey* survey) {
     nodeCrossings(roads_,false);
     finalizeRoads(roads_,island_,towns_.size());
     addRiverBridges(roads_,island_);
+    province::installFlyovers(*this,roads_);
     province::surveyLevels(roads_);
     if (survey) survey->advance(Survey::Phase::Rail);
     province::buildRail(*this,areas,island_,rail_,localRail_);

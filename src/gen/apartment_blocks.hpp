@@ -31,6 +31,10 @@ inline bool eligible(const town::Plan& plan,const town::PlotRef& ref) {
         if (id>=plan.towns().size() || !plan.towns()[id].city || h.suburb) return false;
         city=plan.metro().metros().size()+id;
     }
+    if (plan.frame().streaming) {
+        const auto centre=tile ? plan.metro().metros()[tile->metro].centre : plan.towns()[h.town].centre;
+        city=grid::pack(int(centre.x),int(centre.y));
+    }
     if (!selected(plan.seed(),city)) return false;
     // Mediterranean cities use avenues for most of the housing district.
     // Keep the arcaded core and the terraced rows on those avenues intact.

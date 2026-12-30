@@ -340,6 +340,7 @@ TEST_CASE("districts: the desert combines white courtyard streets and occupied m
 #include "district_market.hpp"
 #include "district_mews.hpp"
 #include "district_cover.hpp"
+#include "district_provinces.hpp"
 
 TEST_CASE("districts: a duplicated collector run is removed without losing either exit") {
     using namespace town;

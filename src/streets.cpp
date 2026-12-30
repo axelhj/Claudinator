@@ -6,8 +6,7 @@
 #include <optional>
 namespace town {
 namespace {
-constexpr double kPi = 3.14159265358979323846;
-constexpr double kStep=16.,kJoin=22.,kRingInside=40.;
+constexpr double kPi=3.14159265358979323846,kStep=16.,kJoin=22.,kRingInside=40.;
 struct Style {
     double width,sidewalk;
     double spacing0,spacing1,length0,length1;
@@ -39,6 +38,7 @@ struct Ctx {
     Rng r;
     std::vector<Road> streets;
     std::vector<Box> keepOut;                                                            
+    bool named() const { return hoods[hood].town>0 || hoods.front().town<0; }
     bool ok(glm::dvec2 p) const {
         for (const Box& b : keepOut)
             if (b.contains(p, 4.0)) return false;
@@ -92,7 +92,7 @@ Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& 
     glm::dvec2 p = start;
     double len = 0.0, turn = 0.0, previous=0.;
     const auto& place = c.hoods[std::size_t(c.hood)];
-    const bool organic=place.town>0 || place.village || place.suburb;
+    const bool organic=c.named() || place.village || place.suburb;
     const auto turns=bends(organic && outerStreet(c.island,place.centre) ? maxLen : 0.,c.r,kStreetBends);
     bool joined = false;
     while (len < maxLen && !joined) {
@@ -159,7 +159,7 @@ void branchOff(Ctx& c, std::size_t i, int gen, const Style& st) {
                 const double factor = gen ? .72 : detail.uniform(.8f,.98f);
                 branch.width = std::max(5.2,st.width*factor);
                 branch.sidewalk = std::max(1.15,st.sidewalk*factor);
-                if (gen || hood.village || hood.town > 0) branch.drift *= detail.uniform(1.15f,1.8f);
+                if (gen || hood.village || c.named()) branch.drift *= detail.uniform(1.15f,1.8f);
             }
             Road b = grow(c, pts[k], h, len, branch, RoadKind::Street, branch.drift);
             if (b.pts.empty()) continue;
@@ -378,7 +378,7 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
                    : styleOf(h.zone, h.village, h.dense);
     const bool squared = (h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office) && !h.suburb && !h.village;
     if (h.centreReach > 0.0) return centreStreets(c, st, square);
-    const bool terrace = h.village || (h.suburb && (layoutSalt || h.town > 0));
+    const bool terrace = h.village || (h.suburb && (layoutSalt || c.named()));
     double heading = h.angle + c.r.uniform(-0.2f, 0.2f);
     if (terrace) heading = climbingHeading(island,h.centre,heading);
     Road a = grow(c, h.centre, heading, h.reach * 1.6, st, RoadKind::Collector, st.drift * 0.6);

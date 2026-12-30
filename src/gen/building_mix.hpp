@@ -13,8 +13,13 @@
 namespace gen {
 namespace {
 
+inline bool workplace(const town::Neighbourhood& h) {
+    return h.districtGroup>=128 && (h.zone==grid::Zone::Office || h.zone==grid::Zone::Industrial);
+}
+
 inline float streetOccupancy(float density, const town::Plot& p, const town::Neighbourhood& h) {
     if (p.rowFloors) return 1.f;
+    if (workplace(h)) return std::max(.95f,density);
     if (density >= 1.f || !town::inUrbanCore(h,p.centre)) return density;
     return glm::mix(density,1.f,.43f);
 }
@@ -104,7 +109,7 @@ inline bool desertResidence(const town::Plan& plan,const town::PlotRef& ref) {
     if (!ref.hood->village &&
         (district==D::Downtown || district==D::Midtown || district==D::InnerResidential ||
          district==D::Commercial || plot.zone==grid::Zone::Industrial ||
-         (ref.hood->town==0 && plot.zone!=grid::Zone::Residential))) return false;
+         ((plan.frame().streaming || ref.hood->town==0) && plot.zone!=grid::Zone::Residential))) return false;
     return plot.zone==grid::Zone::Residential || plot.civic || rng::hash(plot.seed,0xC457)%16!=0;
 }
 

@@ -1,6 +1,7 @@
 #include "road_components.hpp"
 #include "interchange_paths.hpp"
 #include "urban_flyovers.hpp"
+#include "province_towns.hpp"
 #include "road_finalize.hpp"
 #include "plan.hpp"
 
@@ -353,6 +354,12 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
     const bool urban=plan && flyovers::install(net,*plan,insert);
     if (urban || !slips.empty() || std::any_of(cuts.begin(),cuts.end(),[](const auto& points){return !points.empty();}))
         gradeRoads(net,land,true);
+}
+
+void province::installFlyovers(const Plan& plan,RoadNet& net) {
+    // The local ramps have to be part of the final grade seen by rail
+    // crossings. Leave the regional road routing and its gates intact.
+    if (flyovers::install(net,plan,insert)) gradeRoads(net,plan.island(),true);
 }
 
 void addInterchanges(RoadNet& net, const terrain::Island& land) { buildInterchanges(net,land,nullptr); }

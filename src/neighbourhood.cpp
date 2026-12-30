@@ -24,8 +24,12 @@ double reachAt(const terrain::Island& island, const std::vector<Neighbourhood>& 
         const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
         return ringRadius(island, hoods, deg) + kPastRing;
     }
-    return hoods[i].reach *
-           (1.0 + 0.22 * noise::fbm(rng::hash(island.seed(), 0x2EAC, i), p / 450.0, 3));
+    // Provincial groups use the upper half of the byte. Their indices
+    // change with the active window but their local street survey does not.
+    const auto& h=hoods[i];
+    const auto seed=h.districtGroup>=128 ? rng::hash(island.seed(),0x2EAC,int(h.centre.x),int(h.centre.y))
+                                         : rng::hash(island.seed(),0x2EAC,i);
+    return h.reach*(1.+.22*noise::fbm(seed,p/450.,3));
 }
 
 }              

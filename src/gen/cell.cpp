@@ -135,6 +135,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         }
         const town::Neighbourhood& nb = *ref.hood;
         const bool city = plot.zone == grid::Zone::Downtown;
+        const bool local=plan.frame().streaming || plot.hood!=0;
         const auto district = ref.index < -1 ? plan.metro().district(plot.centre) : town::District::Rural;
         Mix mix = plan.frame().jungle() && plot.zone==grid::Zone::Residential ? kMarketTown
                          : district == town::District::Downtown            ? kMetroCore
@@ -143,8 +144,8 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
                          : district == town::District::Suburb            ? kMetroSuburb
                          : nb.suburb                                         ? kSuburb
                          : nb.dense && plot.zone == grid::Zone::Residential ? kDense
-                         : city && plot.hood != 0 && nb.zone == grid::Zone::Downtown ? kCity
-                         : city && plot.hood != 0                          ? kCentre
+                         : city && local && nb.zone == grid::Zone::Downtown ? kCity
+                         : city && local                                   ? kCentre
                          : city && lowDowntown(plan, plot.centre)          ? kLowDowntown
                                                                            : kMixes[std::size_t(plot.zone)];
         const auto use = ref.index < -1 ? plots.tile->use : district;
@@ -154,9 +155,9 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             const float patch = float(noise::fbm(rng::hash(plan.seed(),0xB10C),plot.centre/310.,3));
             const auto* tile = plan.metro().tile(town::layoutAt(plot.centre));
             const auto& towns = plan.towns();
-            const auto centre = nb.town > 0 && std::size_t(nb.town) < towns.size()
-                                ? towns[std::size_t(nb.town)].centre : grid::kTownCentre;
-            const double radius = nb.village ? nb.reach : nb.town > 0 ? 1200. : 2600.;
+            const bool named=nb.town>0 || (plan.frame().streaming && nb.town==0);
+            const auto centre=named && std::size_t(nb.town)<towns.size() ? towns[nb.town].centre : grid::kTownCentre;
+            const double radius=nb.village ? nb.reach : named ? 1200. : 2600.;
             const double distance = tile ? glm::distance(plot.centre,plan.metro().metros()[tile->metro].centre) /
                                            plan.metro().metros()[tile->metro].radius :
                                            glm::distance(plot.centre,centre)/radius;
@@ -215,7 +216,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             p.forward = {c * p.forward.x - s * p.forward.y, s * p.forward.x + c * p.forward.y};
             p.centre += glm::vec2(p.forward.y, -p.forward.x) * r.uniform(-0.8f, 0.8f);
         }
-        if (plan.showcase()==town::Showcase::None && half.x>10.55f && half.x<31.f && half.y>11.45f && !plot.tight &&
+        if (plan.showcase()==town::Showcase::None && half.x>10.55f && half.x<31.f && half.y>11.45f && !plot.tight && !workplace(nb) &&
             (p.type==BuildingType::Warehouse || p.type==BuildingType::Office) && rng::hash(p.seed,0xF0E1)%5==0) {
             Placement candidate=p;
             candidate.fuel=true;

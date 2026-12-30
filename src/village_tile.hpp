@@ -7,6 +7,17 @@
 
 namespace town {
 
+// Entry zero represents the district outside the tile. The first active
+// town is unrelated and can change as the streaming window moves.
+inline Neighbourhood outsideHood(const Plan& plan,glm::ivec2 cell) {
+    if (!plan.frame().streaming && !plan.hoods().empty()) return plan.hoods().front();
+    Neighbourhood edge;
+    edge.centre=layoutCentre(cell)+glm::dvec2(4.*kLayoutSize,0.);
+    edge.reach=0.;
+    edge.town=-1; // There is no designated city-zero plan for streets to inherit.
+    return edge;
+}
+
 // Short cross streets between gently curved lanes. Each street ends on
 // another street, and the centre cross street receives the access road.
 inline std::vector<Road> beachBlocks(const Neighbourhood& h, std::uint64_t seed) {
@@ -35,7 +46,7 @@ inline LayoutTile villageTile(const Plan& plan, LayoutTile out, int index) {
     const auto& hood = plan.hoods()[index];
     const auto entry = plan.towns()[hood.town].villageEntry;
     out.use = District::Suburb;
-    out.hoods = {plan.hoods().front(), hood};
+    out.hoods = {outsideHood(plan,out.cell), hood};
     std::optional<SquareSite> square;
     auto& net = out.streets;
     const auto first = net.roads.size();

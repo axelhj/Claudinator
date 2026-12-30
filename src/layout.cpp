@@ -4,6 +4,7 @@
 #include "district_shapes.hpp"
 #include "district_streets.hpp"
 #include "plan.hpp"
+#include "province_clearance.hpp"
 #include "regional_style.hpp"
 #include "historic_quarter.hpp"
 #include "noise.hpp"
@@ -119,8 +120,8 @@ std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
 District settlementDistrict(const Plan& plan, glm::ivec2 cell) {
     if (plan.villageAt(cell) >= 0) return District::Suburb;
     const auto at = layoutCentre(cell);
-    if (plan.island().massif().reserves(at, kLayoutSize * 0.71) ||
-        plan.metro().reserveAt(cell) != ReserveUse::None) return District::Rural;
+    if (plan.frame().streaming && province::wilderness(plan.island(),at)) return District::Rural;
+    if (plan.island().massif().reserves(at,kLayoutSize*.71) || plan.metro().reserveAt(cell)!=ReserveUse::None) return District::Rural;
     if (const auto& lake = plan.lake();
         lake && glm::all(glm::lessThan(at - kLayoutSize * 0.5, lake->hi)) &&
                 glm::all(glm::greaterThan(at + kLayoutSize * 0.5, lake->lo))) return District::Rural;
@@ -151,9 +152,7 @@ District settlementDistrict(const Plan& plan, glm::ivec2 cell) {
     }
     return District::Rural;
 }
-
 namespace {
-
 LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     LayoutTile out{};
     out.cell = cell;
@@ -209,7 +208,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         auto& hoods = out.hoods;
         const auto* park = plan.metroPark(cell);
         const auto* basin=districtBasin(plan,cell);
-        hoods.push_back(plan.hoods().front());
+        hoods.push_back(outsideHood(plan,cell));
         const int count = district ? 4 : use == District::Commercial ? 3 : use == District::Industrial ? 2 : 1;
         const double pitch = kLayoutSize / count;
         for (int z = 0; z < count; ++z)
@@ -293,10 +292,10 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         joinDistrict(net, plan.roads(), (lo + hi) * .5, kLayoutSize * .5);
         connectFrontages(net,plan,lo,hi);
         blocks::connectBlocks(plan,out);
+        if (plan.frame().streaming) province::retainFrontages(plan,out);
     }
     return out;
 }
-
 void populatePlots(const Plan& plan, LayoutTile& out) {
     if (out.use == District::Rural && out.streets.roads.empty() && settlementDistrict(plan, out.cell) == District::Rural) {
         std::call_once(out.buildings->plotsReady, [&] { countryHomes(plan, out); });
@@ -343,6 +342,7 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
             }
             return false;
         });
+        if (plan.frame().streaming && village>=0) province::villageGreen(plots);
         if (out.use != District::InnerResidential) reserveParking(plots, land, nullptr, &out.streets);
         for (auto& plot : plots)
             if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, plan.roads())) plot.parking = ParkingUse::None;

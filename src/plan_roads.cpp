@@ -68,7 +68,7 @@ RoadView Plan::roadsNear(glm::dvec2 lo, glm::dvec2 hi) const {
         if (overlaps(i) && intersects(road,1,road.pts.size())) view.roads.push_back({&road,i});
     }
     country_.append(*this, view, lo, hi);
-    if (metro_.metros().empty()) return view;
+    if (metro_.metros().empty() && !frame_.streaming) return view;
     const auto min = layoutAt(lo), max = layoutAt(hi);
     for (int z = min.y; z <= max.y; ++z)
         for (int x = min.x; x <= max.x; ++x) {
