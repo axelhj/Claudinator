@@ -174,7 +174,7 @@ TEST_CASE("motorway: through crossings have separate levels and directional diam
     motorway_test::coverage(net,graph);
     int spans=0,under=0,slips=0;
     for (const auto& v : net.viaducts) {
-        if (!v.crossing) continue;
+        if (!motorway_test::motorwayCrossing(plan,v)) continue;
         ++spans;
         const auto& h=net.roads[v.road];
         REQUIRE(h.kind==town::RoadKind::Highway);

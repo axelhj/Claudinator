@@ -1,9 +1,34 @@
 #pragma once
 #include "junction.hpp"
+#include "mountain_grade.hpp"
+#include "urban_flyovers.hpp"
 #include "roads.hpp"
 #include "traffic/lanes.hpp"
 #include <doctest.h>
 namespace motorway_test {
+// The same draw path carries mountain viaducts over ravines and
+// urban flyovers over district roads. Neither lower route appears
+// as another permanent motorway junction in the through-road graph.
+inline bool motorwayCrossing(const town::Plan& plan,const town::Viaduct& deck) {
+    if (!deck.crossing) return false;
+    const auto& road=plan.roads().roads[deck.road];
+    if (town::engineeredPass(road)) {
+        CHECK(road.kind==town::RoadKind::Collector);
+        CHECK(deck.under.empty());
+        CHECK_FALSE(deck.piers.empty());
+        return false;
+    }
+    if (const auto street=town::flyovers::crossing(plan,deck)) {
+        CHECK((road.kind==town::RoadKind::Arterial || road.kind==town::RoadKind::Highway));
+        CHECK(deck.clearUnder(street->arc));
+        const double ground=town::roadHeight(plan.island(),street->at);
+        const double top=town::surfaceHeight(plan.island(),plan.roads(),int(deck.road),street->at);
+        CHECK(top-ground-town::kDeckDepth>=town::kClearance);
+        return false;
+    }
+    return true;
+}
+
 inline void coverage(const town::RoadNet& net, const traffic::Lanes& graph) {
     using Kind=town::RoadKind;
     struct Counts { int through=0, ends=0, highway=0, walk=0, narrow=0, slips=0; };
