@@ -148,7 +148,13 @@ SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
 #if defined(__APPLE__)
     findBundledDriver();
 #endif
+    // The dummy driver supplies SDL's input and sizing API to scripted captures.
+    // Fail closed on platforms without it. Never fall back to a visible window.
+    if (opt.headless && !SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE))
+        throw std::runtime_error("Unable to select the SDL dummy video driver");
     if (!SDL_Init(SDL_INIT_VIDEO)) throw std::runtime_error(SDL_GetError());
+    if (opt.headless && std::string_view(SDL_GetCurrentVideoDriver()) != "dummy")
+        throw std::runtime_error("A headless capture requires the SDL dummy video driver");
 #if defined(_WIN32)
     const char* base = SDL_GetBasePath();
     if (!base) throw std::runtime_error(SDL_GetError());
@@ -157,20 +163,21 @@ SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
 #else
     const auto* loaderPath = TOWN_VULKAN_LOADER;
 #endif
-    if (!SDL_Vulkan_LoadLibrary(loaderPath)) throw std::runtime_error(SDL_GetError());
+    if (!opt.headless && !SDL_Vulkan_LoadLibrary(loaderPath)) throw std::runtime_error(SDL_GetError());
     SDL_Rect usable{};
     if (!SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable)) usable = {};
-    const auto size = !opt.hillStage.empty() ? glm::ivec2(1280, 720)
+    const auto size = opt.headless ? kShotSize : !opt.hillStage.empty() ? glm::ivec2(1280, 720)
                     : !opt.treeStage.empty() ? glm::ivec2(640)
                     : windowSize({usable.w, usable.h}, !opt.shot.empty() && !opt.flyover && !opt.streetBenchmark);
     SDL_WindowFlags flags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE;
     if (opt.shot.empty() && opt.treeStage.empty() && opt.hillStage.empty()) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    if (opt.headless) flags = SDL_WINDOW_HIDDEN;
     teardown.window = SDL_CreateWindow("town", size.x, size.y, flags);
     if (!teardown.window) throw std::runtime_error(SDL_GetError());
 #if defined(__APPLE__)
-    townDisableCloseShortcuts();
+    if (!opt.headless) townDisableCloseShortcuts();
 #endif
-    auto context = vk::Context::create(teardown.window);
+    auto context = vk::Context::create(opt.headless ? nullptr : teardown.window);
     graphics = std::make_unique<Graphics>();
     graphics->context = std::move(context);
     graphics->renderScale = opt.renderScale;

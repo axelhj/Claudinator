@@ -57,7 +57,7 @@ struct Options {
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
     bool streetBenchmark = false, descent = false, fastFlyover = false, captureFades = false, watersheds = false;
     bool roadDemo=false, profileView=false;
-    bool help = false, shortDrawDistance = false;
+    bool help = false, shortDrawDistance = false, headless = false;
     int mission = -1;                              
     bool overrideTime = false;
     long time = 60;                                                                               
@@ -72,6 +72,7 @@ struct Options {
 
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
+    "  --headless --shot PATH  render directly to an image without opening a desktop window\n"
     "  --profile-view --shot PATH  measure 180 settled frames at the selected fixed view\n"
     "  --road-demo  tour the road network from the selected view (F9 to toggle, +/- for speed)\n"
     "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter  --weather auto|clear|rain|snow|sunshine\n"
@@ -126,6 +127,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             return o;
         }
         if (a == "--lod-tint") o.lodTint = true;
+        else if (a == "--headless") o.headless = true;
         else if (a == "--profile-view") o.profileView=true;
         else if (a == "--road-demo") o.roadDemo=true;
         else if (a == "--flyover") o.flyover = true;
@@ -214,6 +216,8 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             return bad("unknown flag", argv[i]);
         }
     }
+    if (o.headless && (o.shot.empty() || !o.map.empty() || !o.treeStage.empty() || !o.hillStage.empty()))
+        return bad("requires a game --shot", "--headless");
     if (o.showcase != town::Showcase::None &&
         (o.shot.empty() || !o.map.empty() || o.play || !o.act.empty() || o.flyover || o.lineup ||
          o.streetBenchmark || o.frames >= 0 || o.region || o.mission >= 0))

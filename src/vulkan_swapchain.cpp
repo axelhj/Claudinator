@@ -63,12 +63,14 @@ Swapchain::~Swapchain() {
         if (target.ready) vkDestroySemaphore(device, target.ready, nullptr);
         if (target.framebuffer) vkDestroyFramebuffer(device, target.framebuffer, nullptr);
         if (target.view) vkDestroyImageView(device, target.view, nullptr);
+        if (!swapchain_ && target.image) vkDestroyImage(device, target.image, nullptr);
+        if (target.ownedMemory) vkFreeMemory(device, target.ownedMemory, nullptr);
     }
     if (renderPass_) vkDestroyRenderPass(device, renderPass_, nullptr);
     if (swapchain_) vkDestroySwapchainKHR(device, swapchain_, nullptr);
 }
 
-void Swapchain::initialize(VkExtent2D pixelSize, bool uncapped) {
+void Swapchain::createSurfaceImages(VkExtent2D pixelSize, bool uncapped) {
     const auto device = context_.device();
     VkSurfaceCapabilitiesKHR caps{};
     require(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(context_.physicalDevice(), context_.surface(), &caps),
@@ -119,15 +121,59 @@ void Swapchain::initialize(VkExtent2D pixelSize, bool uncapped) {
     swapchainInfo.clipped = VK_TRUE;
     require(vkCreateSwapchainKHR(device, &swapchainInfo, nullptr, &swapchain_), "vkCreateSwapchainKHR");
 
+    require(vkGetSwapchainImagesKHR(device, swapchain_, &imageCount, nullptr), "vkGetSwapchainImagesKHR");
+    std::vector<VkImage> images(imageCount);
+    require(vkGetSwapchainImagesKHR(device, swapchain_, &imageCount, images.data()), "vkGetSwapchainImagesKHR");
+    targets_.resize(imageCount);
+    for (std::size_t i = 0; i < targets_.size(); ++i) targets_[i].image = images[i];
+}
+
+void Swapchain::createOffscreenImages(VkExtent2D pixelSize) {
+    extent_ = pixelSize;
+    format_ = VK_FORMAT_R8G8B8A8_UNORM;
+    canReadback_ = true;
+    const auto device = context_.device();
+    VkImageCreateInfo image{};
+    image.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    image.imageType = VK_IMAGE_TYPE_2D;
+    image.format = format_;
+    image.extent = {extent_.width, extent_.height, 1};
+    image.mipLevels = image.arrayLayers = 1;
+    image.samples = VK_SAMPLE_COUNT_1_BIT;
+    image.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    image.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    // ImGui uses at least two frame resources. The same completion fence as
+    // normal presentation protects each reuse of these local images.
+    targets_.resize(2);
+    for (auto& target : targets_) {
+        require(vkCreateImage(device, &image, nullptr, &target.image), "vkCreateImage");
+        VkMemoryRequirements requirements{};
+        vkGetImageMemoryRequirements(device, target.image, &requirements);
+        VkMemoryAllocateInfo allocation{};
+        allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        allocation.allocationSize = requirements.size;
+        allocation.memoryTypeIndex = findMemoryType(context_.physicalDevice(), requirements.memoryTypeBits,
+                                                     VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        require(vkAllocateMemory(device, &allocation, nullptr, &target.ownedMemory), "vkAllocateMemory");
+        require(vkBindImageMemory(device, target.image, target.ownedMemory, 0), "vkBindImageMemory");
+    }
+}
+
+void Swapchain::initialize(VkExtent2D pixelSize, bool uncapped) {
+    const auto device = context_.device();
+    if (context_.surface()) createSurfaceImages(pixelSize, uncapped);
+    else createOffscreenImages(pixelSize);
+
     VkAttachmentDescription color{};
-    color.format = format.format;
+    color.format = format_;
     color.samples = VK_SAMPLE_COUNT_1_BIT;
     color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     color.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     color.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
     color.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    color.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    color.finalLayout = swapchain_ ? VK_IMAGE_LAYOUT_PRESENT_SRC_KHR : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 
     const VkAttachmentReference colorTarget{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
     VkSubpassDescription subpass{};
@@ -152,21 +198,14 @@ void Swapchain::initialize(VkExtent2D pixelSize, bool uncapped) {
     passInfo.pDependencies = &dependency;
     require(vkCreateRenderPass(device, &passInfo, nullptr, &renderPass_), "vkCreateRenderPass");
 
-    require(vkGetSwapchainImagesKHR(device, swapchain_, &imageCount, nullptr), "vkGetSwapchainImagesKHR");
-    std::vector<VkImage> images(imageCount);
-    require(vkGetSwapchainImagesKHR(device, swapchain_, &imageCount, images.data()), "vkGetSwapchainImagesKHR");
-    targets_.resize(imageCount);
-
     VkSemaphoreCreateInfo semaphoreInfo{};
     semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-    for (std::size_t i = 0; i < targets_.size(); ++i) {
-        auto& target = targets_[i];
-        target.image = images[i];
+    for (auto& target : targets_) {
         VkImageViewCreateInfo viewInfo{};
         viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
         viewInfo.image = target.image;
         viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-        viewInfo.format = format.format;
+        viewInfo.format = format_;
         viewInfo.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
         require(vkCreateImageView(device, &viewInfo, nullptr, &target.view), "vkCreateImageView");
 
@@ -179,9 +218,9 @@ void Swapchain::initialize(VkExtent2D pixelSize, bool uncapped) {
         frameInfo.height = extent_.height;
         frameInfo.layers = 1;
         require(vkCreateFramebuffer(device, &frameInfo, nullptr, &target.framebuffer), "vkCreateFramebuffer");
-        require(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &target.ready), "vkCreateSemaphore");
+        if (swapchain_) require(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &target.ready), "vkCreateSemaphore");
     }
-    require(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &acquired_), "vkCreateSemaphore");
+    if (swapchain_) require(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &acquired_), "vkCreateSemaphore");
 
     VkFenceCreateInfo fenceInfo{};
     fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
@@ -224,7 +263,9 @@ bool Swapchain::present(VkClearColorValue clear, const std::function<void(VkComm
     }
 
     std::uint32_t imageIndex = 0;
-    const auto acquired = vkAcquireNextImageKHR(device, swapchain_, forever, acquired_, nullptr, &imageIndex);
+    const auto acquired = swapchain_ ? vkAcquireNextImageKHR(device, swapchain_, forever, acquired_, nullptr, &imageIndex)
+                                     : VK_SUCCESS;
+    if (!swapchain_) std::swap(targets_[0], targets_[1]);
     if (acquired == VK_ERROR_OUT_OF_DATE_KHR) return false;
     if (acquired != VK_SUBOPTIMAL_KHR) require(acquired, "vkAcquireNextImageKHR");
     const Target& target = targets_[imageIndex];
@@ -263,12 +304,12 @@ bool Swapchain::present(VkClearColorValue clear, const std::function<void(VkComm
     constexpr VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     VkSubmitInfo submit{};
     submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submit.waitSemaphoreCount = 1;
+    submit.waitSemaphoreCount = swapchain_ ? 1u : 0u;
     submit.pWaitSemaphores = &acquired_;
     submit.pWaitDstStageMask = &waitStage;
     submit.commandBufferCount = 1;
     submit.pCommandBuffers = &commands_;
-    submit.signalSemaphoreCount = 1;
+    submit.signalSemaphoreCount = swapchain_ ? 1u : 0u;
     submit.pSignalSemaphores = &target.ready;
     require(vkResetFences(device, 1, &completed_), "vkResetFences");
     require(vkQueueSubmit(context_.queue(), 1, &submit, completed_), "vkQueueSubmit");
@@ -280,7 +321,7 @@ bool Swapchain::present(VkClearColorValue clear, const std::function<void(VkComm
     presentInfo.swapchainCount = 1;
     presentInfo.pSwapchains = &swapchain_;
     presentInfo.pImageIndices = &imageIndex;
-    const auto result = vkQueuePresentKHR(context_.queue(), &presentInfo);
+    const auto result = swapchain_ ? vkQueuePresentKHR(context_.queue(), &presentInfo) : VK_SUCCESS;
     if (screenshot) {
         require(vkWaitForFences(device, 1, &completed_, VK_TRUE, forever), "vkWaitForFences");
         readScreenshot(*screenshot);
@@ -295,7 +336,7 @@ void Swapchain::recordScreenshot(VkImage image) {
     transition.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     transition.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
     transition.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-    transition.oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    transition.oldLayout = swapchain_ ? VK_IMAGE_LAYOUT_PRESENT_SRC_KHR : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     transition.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     transition.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     transition.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -323,7 +364,7 @@ void Swapchain::recordScreenshot(VkImage image) {
     transition.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
     transition.dstAccessMask = 0;
     vkCmdPipelineBarrier(commands_, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
-                         0, 0, nullptr, 1, &host, 1, &transition);
+                         0, 0, nullptr, 1, &host, swapchain_ ? 1u : 0u, &transition);
 }
 
 void Swapchain::readScreenshot(std::vector<unsigned char>& rgb) const {

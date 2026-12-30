@@ -59,7 +59,8 @@ inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pend
 }
 
 inline auto gameLauncher(const Options& opt,float scale,bool immediate,RegionCache& regions) {
-    const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
+    const int threads = opt.headless && !opt.streetBenchmark && !opt.flyover && !opt.profileView ? 2 :
+                        std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     return [cache=&regions,threads,scale,immediate,showcase=opt.showcase,fly=opt.flyover,descent=opt.descent,directory=worldDirectory(opt)]
         (town::RegionFrame frame,const views::View& pose,bool station=false,bool airport=false,std::optional<glm::dvec2> point={}) {
         return std::async(std::launch::async,[=] {

@@ -333,6 +333,9 @@ if(TOWN_GPU_TESTS AND TARGET town_vulkan)
   add_test(NAME vulkan_transitions COMMAND town_vulkan_window_test --transitions)
   add_test(NAME vulkan_window_scaled COMMAND town_vulkan_window_test --scaled)
   set_tests_properties(vulkan_window vulkan_window_scaled vulkan_transitions PROPERTIES LABELS gpu)
+  add_test(NAME vulkan_offscreen
+    COMMAND town --headless --play --short-draw-distance --shot "${CMAKE_CURRENT_BINARY_DIR}/offscreen.png")
+  set_tests_properties(vulkan_offscreen PROPERTIES LABELS gpu RUN_SERIAL TRUE TIMEOUT 180)
   add_test(NAME vulkan_town_smoke
     COMMAND town --view megacity --shot "${CMAKE_CURRENT_BINARY_DIR}/vulkan-town-smoke.png")
   set_tests_properties(vulkan_town_smoke PROPERTIES LABELS gpu RUN_SERIAL TRUE TIMEOUT 120)

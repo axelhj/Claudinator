@@ -33,11 +33,14 @@ public:
 private:
     explicit Swapchain(const Context& context);
     void initialize(VkExtent2D pixelSize, bool uncapped);
+    void createSurfaceImages(VkExtent2D pixelSize, bool uncapped);
+    void createOffscreenImages(VkExtent2D pixelSize);
     void recordScreenshot(VkImage image);
     void readScreenshot(std::vector<unsigned char>& rgb) const;
 
     struct Target {
         VkImage image = VK_NULL_HANDLE;
+        VkDeviceMemory ownedMemory = VK_NULL_HANDLE;
         VkImageView view = VK_NULL_HANDLE;
         VkFramebuffer framebuffer = VK_NULL_HANDLE;
         VkSemaphore ready = VK_NULL_HANDLE;

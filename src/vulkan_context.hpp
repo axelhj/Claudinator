@@ -17,6 +17,7 @@ std::uint32_t findMemoryType(VkPhysicalDevice device, std::uint32_t compatibleTy
 class Context {
 public:
 
+    // A null window requests an offscreen device without platform surface extensions.
     static std::unique_ptr<Context> create(SDL_Window* window);
     ~Context();
 

@@ -44,6 +44,7 @@ std::optional<std::uint32_t> findGraphicsQueue(VkPhysicalDevice device, VkSurfac
     for (std::uint32_t i = 0; i < count; ++i) {
         if (!(families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)) continue;
 
+        if (!surface) return i;
         VkBool32 present = VK_FALSE;
         require(vkGetPhysicalDeviceSurfaceSupportKHR(device, i, surface, &present),
                 "vkGetPhysicalDeviceSurfaceSupportKHR");
@@ -71,15 +72,17 @@ Context::~Context() {
 
 void Context::initialize(SDL_Window* window) {
 
-    const auto getProc =
-        reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr());
-    if (!getProc || getProc(VK_NULL_HANDLE, "vkCreateInstance")
-                    != vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkCreateInstance"))
-        throw std::runtime_error("SDL and the game loaded different Vulkan loaders");
-
     std::uint32_t extensionCount = 0;
-    const auto* extensions = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
-    if (!extensions) throw std::runtime_error(SDL_GetError());
+    const char* const* extensions = nullptr;
+    if (window) {
+        const auto getProc =
+            reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr());
+        if (!getProc || getProc(VK_NULL_HANDLE, "vkCreateInstance")
+                        != vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkCreateInstance"))
+            throw std::runtime_error("SDL and the game loaded different Vulkan loaders");
+        extensions = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
+        if (!extensions) throw std::runtime_error(SDL_GetError());
+    }
 
     VkApplicationInfo application{};
     application.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
@@ -93,7 +96,7 @@ void Context::initialize(SDL_Window* window) {
     instanceInfo.ppEnabledExtensionNames = extensions;
     require(vkCreateInstance(&instanceInfo, nullptr, &instance_), "vkCreateInstance");
 
-    if (!SDL_Vulkan_CreateSurface(window, instance_, nullptr, &surface_))
+    if (window && !SDL_Vulkan_CreateSurface(window, instance_, nullptr, &surface_))
         throw std::runtime_error(SDL_GetError());
 
     std::uint32_t count = 0;
@@ -117,7 +120,7 @@ void Context::initialize(SDL_Window* window) {
         require(vkEnumerateDeviceExtensionProperties(candidate, nullptr, &deviceExtensionCount,
                                                       deviceExtensions.data()),
                 "vkEnumerateDeviceExtensionProperties");
-        if (!hasExtension(deviceExtensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) continue;
+        if (window && !hasExtension(deviceExtensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) continue;
 
         const int score = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 1 : 0;
         if (score <= bestScore) continue;
@@ -144,7 +147,7 @@ void Context::initialize(SDL_Window* window) {
     deviceInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     deviceInfo.queueCreateInfoCount = 1;
     deviceInfo.pQueueCreateInfos = &queueInfo;
-    deviceInfo.enabledExtensionCount = 1;
+    deviceInfo.enabledExtensionCount = window ? 1u : 0u;
     deviceInfo.ppEnabledExtensionNames = &swapchain;
     deviceInfo.pEnabledFeatures = &enabled;
     require(vkCreateDevice(physicalDevice_, &deviceInfo, nullptr, &device_), "vkCreateDevice");
