@@ -51,14 +51,16 @@ inline View townStreet(View view,const town::Plan& plan) {
         }
         if(score<=best) continue;
         best=score;
-        const auto eye=s.gate+4.8*s.front;
+        // Stay in the walk's clear strip between the stoops and
+        // parked vans, then look obliquely down the shopping street.
+        const auto eye=s.gate+1.49*s.front;
         view.pos=at(eye,1.76);
-        view.target=at(eye+24.*side-4.*s.front,5.25);
+        view.target=at(eye+24.*side+7.*s.front,5.15);
         if(name=="market-roofs") {
             view.pos=at(eye-26.*side+31.*s.front,61.);
             view.target=at(eye+26.*side,6.);
         } else if(name=="market-cross") {
-            view.pos=at(eye+4.7*s.front,1.7);
+            view.pos=at(s.gate+9.5*s.front,1.7);
             view.target=at(s.gate+5.*side,4.);
         }
     }

@@ -7,6 +7,16 @@
 namespace views {
 inline std::optional<View> transportView(View v,const town::Plan& plan) {
     const std::string_view name=v.name;
+    if (name=="port-yard" || name=="port-marina") for(const auto& h:plan.harbours()) {
+        const bool marina=name=="port-marina";
+        if(marina ? h.terminal() : !h.cargo()) continue;
+        const auto pos=[&](double x,double y,double z) {
+            const auto p=h.at(x,z);
+            return glm::vec3(p.x,h.deck+y-plan.island().ground(p),p.y);
+        };
+        if (marina) return View{v.name,pos(44.,13.,48.),pos(-19.,2.,-23.),v.fov};
+        return View{v.name,pos(-36.,3.,-188.),pos(-82.,5.,-216.),v.fov};
+    }
     if (name=="desert-banks") {
         for (const auto& road:plan.roads().roads) {
             if (!road.highwayRoute() || road.pts.size()<10) continue;
