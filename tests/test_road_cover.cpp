@@ -167,7 +167,7 @@ TEST_CASE("road cover: the far end of a shared farm lane stays clear in a neighb
 
 TEST_CASE("road cover: both cells meet at the same river bridge height for every LOD pairing") {
     const auto& plan=plan42();
-    int seams=0;
+    int seams=0,lanes=0;
     for (const auto& v:plan.roads().viaducts) {
         const auto& r=plan.roads().roads[v.road];
         if (!v.river || r.dirt || r.highwayRoute() || !r.grade) continue;
@@ -202,13 +202,34 @@ TEST_CASE("road cover: both cells meet at the same river bridge height for every
                             y=std::max(y,double(vert.pos.y));
                     REQUIRE(y>r.gradeAt(start+t)-.001);
                     lo=std::min(lo,y); hi=std::max(hi,y);
+
+                    // A continuous strip can still be pierced by a coarse
+                    // triangle from the bank. Compare the rendered faces.
+                    const double u=owner==before ? t-4. : t+4.;
+                    if (u>=len || !v.over(start+u)) continue;
+                    std::vector<Vertex> ground;
+                    gen::addTerrain(ground,plan.island(),owner,lod);
+                    if (ground.empty()) continue; // Deep water has no bed mesh.
+                    for (double offset:{-.28,0.,.28}) {
+                        const auto point=a+axis*u+glm::dvec2(-axis.y,axis.x)*(r.width*offset);
+                        if (grid::cellAt(point.x,point.y)!=owner) continue;
+                        const auto at=point-grid::cellOrigin(owner);
+                        const auto surface=top(deck,Material::Asphalt,at);
+                        REQUIRE(surface>-1.e5);
+                        CHECK(top(ground,Material::Ground,at)<surface);
+                        ++lanes;
+                    }
                 }
                 CHECK(hi-lo<.001);
-                if (++seams==8) return;
+                if (++seams==8) {
+                    CHECK(lanes>=24);
+                    return;
+                }
             }
         }
     }
     CHECK(seams>=4);
+    CHECK(lanes>=12);
 }
 
 TEST_CASE("road cover: high valley spans cannot stretch sign posts or their colliders down to the valley floor") {
