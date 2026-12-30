@@ -104,6 +104,7 @@ class HistoricPaving {
         std::sort(side.joints.begin(),side.joints.end(),[](auto a,auto b){ return a.t<b.t; });
     }
 
+public:
     // Setts are actually sloped between the two surfaces. Use their true
     // normal for wet highlights. Discard slivers at exact terrain-grid hits.
     static void finish(std::vector<Vertex>& out,std::size_t start) {
@@ -121,7 +122,6 @@ class HistoricPaving {
         out.resize(write);
     }
 
-public:
     HistoricPaving(const terrain::Island& land,P origin,int lod,const town::RoadNet& net,
                    const town::RoadView& roads)
         : land_(land),origin_(origin),lod_(lod),surface_(net,origin) {

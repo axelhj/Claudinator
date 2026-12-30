@@ -151,7 +151,7 @@ inline void driveWall(std::vector<Vertex>& out, const drape::Sample& a, const dr
 inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 centre,
                      const FrontWalk& w, std::uint64_t seed, int lod,
                      const terrain::Island& land, glm::dvec2 origin, float slab = 0.f,
-                     Material drive = Material::Concrete, double lift = 0.) {
+                     Material drive = Material::Concrete, double lift = 0., bool forecourt = false) {
     if (w.width <= 0) return;
     const bool farm=w.verge==0;
     const bool walk = !w.truck;
@@ -162,7 +162,11 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
                       material == Material::Asphalt ? glm::vec3(1.09f,1.05f,.99f) :
                       material == Material::Paving ? colors[seed % 4] :
                       farm ? glm::vec3(.78f,.61f,.41f) : glm::vec3(.62f,.62f,.59f);
-    const int steps = lod == 0 ? 5 : 2;
+    const auto first=out.size();
+    const float depth=w.gate.y-w.start.y;
+    const bool medallion=forecourt && depth>9.6f && seed%3!=0;
+    const float scale=medallion ? std::max(1.95f,21.5f/depth) : 0.f;
+    const int steps = lod == 0 || forecourt ? 5 : 2;
     const auto point = [&](int k, float side) {
         return centre + glm::dvec2(w.at(float(std::min(k,steps))/steps,side) +
                                    (k > steps ? w.front * w.verge : glm::vec2(0)));
@@ -174,8 +178,19 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
                 const auto d = glm::vec2(p-centre);
                 const float along = glm::dot(d,w.front);
                 const double h = walkHeight(w,land,origin+p,along,ground,slab,lod)+lift+extra;
-                return Vertex{{float(p.x),float(h),float(p.y)},n,{glm::dot(d,w.right()),along},
-                              c,std::uint32_t(m),0};
+                const float across=glm::dot(d,w.right());
+                glm::vec2 uv(across,along);
+                std::uint32_t pattern=0;
+                if (forecourt && m==Material::Kerb) uv={along,across};
+                else if (forecourt) {
+                    // Carry the slate and limestone bond all the way to
+                    // the angled display windows. On deeper openings,
+                    // fit a compass into the wide end by the doorway.
+                    pattern=0x53510000u | std::uint32_t((seed/3)%3);
+                    const float x=across-w.start.x,y=along-w.start.y;
+                    uv=medallion ? glm::vec2(scale*x,scale*y-5.62f) : glm::vec2(32.f+2.f*x,4.24f+2.f*y);
+                }
+                return Vertex{{float(p.x),float(h),float(p.y)},n,uv,c,std::uint32_t(m),pattern};
             };
             const bool apron = w.truck && !farm && i >= steps-1;
             if ((slab > 0 || apron) && m == material) {
@@ -185,6 +200,15 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
                 });
             } else drape::polygon(out,surface,strip,0.,paving);
         };
+        if (forecourt) {
+            // Inset the edge stones so neither the lifted sides of the
+            // walk nor a second layer can cover the public pavement.
+            constexpr glm::vec3 slate(.35f,.38f,.37f);
+            band(-1.f,-.952f,Material::Kerb,slate);
+            band(-.952f,.952f,material,{1,1,1});
+            band(.952f,1.f,Material::Kerb,slate);
+            continue;
+        }
         if (tracks && i < steps) {
             // Two worn strips with turf between them, widening into a shared apron.
             const float inner = .44f/w.width;
@@ -197,6 +221,7 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
             for (float s : {-1.f,1.f}) band(.82f*s,.845f*s,Material::TrimPaint,{1.27f,.85f,.18f},.012);
         }
     }
+    if (forecourt) stone::HistoricPaving::finish(out,first);
 }
 
 inline void drawDrive(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 centre,
@@ -279,7 +304,7 @@ inline stone::StairAprons addFrontWalks(std::vector<Vertex>& out, const town::Pl
                 if (oldTown->draw(out,surface,c,p,&aprons)) continue;
             }
             drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f,
-                     p.worksParking() ? Material::Asphalt : Material::Concrete);
+                     p.worksParking() ? Material::Asphalt : Material::Concrete,0.,p.cornerShop);
             if (p.worksParking() && !lod) paintBays(out,surface,c,p);
             if (p.drive.width>0) drawDrive(out,surface,c,p,lod,plan.island(),origin);
         }

@@ -2,6 +2,8 @@
 
 #include "district_corner_plots.hpp"
 #include "gen/interior.hpp"
+#include "gen/front_walk.hpp"
+#include "mesh_checks.hpp"
 
 #include <array>
 
@@ -130,4 +132,55 @@ TEST_CASE("districts: polygon shop entrances, domestic floors and terraces occup
     CHECK(corners>=courts*2);
     CHECK(entrances>=corners*.84);
     CHECK(wings>corners);
+}
+
+TEST_CASE("districts: cut-back shop paving follows the taper continuously across terrain cells") {
+    terrain::Island land(42);
+    land.setPlanet();
+    land.setGroundProfile([](std::uint64_t,glm::dvec2) {return 18.;});
+    const auto at=[](float x,float z) { return Vertex{{x,18,z},{0,1,0},{},{},0,0}; };
+    const std::vector<Vertex> ground{at(0,0),at(0,32),at(32,0),at(32,0),at(0,32),at(32,32)};
+    gen::TerrainSurface terrain(ground,1,32.);
+    terrain.quadOffsets={0,6};
+    gen::FrontWalk walk;
+    walk.front={.28f,.96f};
+    walk.width=6.f;
+    walk.mouth=.91f;
+    walk.start={0,0};
+    walk.gate={0,14.f};
+    walk.verge=.54f;
+    const glm::dvec2 centre(31.1,10.);
+    const double area=(walk.width+walk.mouth)*walk.gate.y+2.*walk.verge*walk.mouth;
+    for (int lod:{0,1}) {
+        int sides=0,seams=0;
+        double projected=0.;
+        for (const double x:{0.,32.}) {
+            const glm::dvec2 origin(x,0);
+            std::vector<Vertex> mesh;
+            gen::drawWalk(mesh,terrain,centre-origin,walk,7,lod,land,origin,0.f,Material::Concrete,0.,true);
+            mesh_checks::checkValid(mesh);
+            for (const auto& v:mesh) {
+                const auto p=origin+glm::dvec2(v.pos.x,v.pos.z);
+                const auto d=glm::vec2(p-centre);
+                const float across=glm::dot(d,walk.right()),along=glm::dot(d,walk.front);
+                if (v.material==unsigned(Material::Kerb)) {
+                    CHECK(v.windowId==0);
+                    CHECK(std::abs(across)>.86f);
+                    ++sides;
+                } else {
+                    CHECK(v.material==unsigned(Material::Paving));
+                    CHECK(v.windowId==0x53510002u);
+                    CHECK(std::abs(v.uv.x-1.95f*across)<.0002f);
+                    CHECK(std::abs(v.uv.y-(1.95f*along-5.62f))<.0002f);
+                    seams+=int(std::abs(p.x-32.)<.0001);
+                }
+            }
+            mesh_checks::forEachTriangle(mesh,[&](const auto& a,const auto& b,const auto& c) {
+                projected+=mesh_checks::triCross(a,b,c).y*.5;
+            });
+        }
+        CHECK(sides>12);
+        CHECK(seams>2);
+        CHECK(std::abs(projected-area)<.002);
+    }
 }
