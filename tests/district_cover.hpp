@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/grass_corridors.hpp"
+#include "region_grade.hpp"
 
 #include <doctest.h>
 #include <array>
@@ -95,4 +96,32 @@ TEST_CASE("grass verges: apron service lanes taxiways and cross strips remain cl
     }
     CHECK(clear>3000);
     CHECK(paved>3000);
+}
+
+TEST_CASE("forest ground: a measured slope preserves the regional field and greenbelt decisions") {
+    using namespace town;
+    const terrain::Island land(42);
+    for (int j=-10;j<=10;++j) for (int i=-10;i<=10;++i) {
+        const auto p=land.mainCentre()+glm::dvec2(i*847.53,j*1274.42);
+        const auto h=land.groundBeforeRoadCuts(p);
+        const glm::dvec2 rise(land.groundBeforeRoadCuts(p+glm::dvec2(6.,0.))-h,
+                               land.groundBeforeRoadCuts(p+glm::dvec2(0.,6.))-h);
+        const double slope=glm::length(rise)/6.;
+        const auto sample=grade::measure(land,p);
+        CHECK(sample.height==h);
+        CHECK(sample.slope==slope);
+        CHECK(slopeAt(land,p)==slope);
+        for (const auto input:{Region{-1,23.,false},Region{2,33.,false},Region{3,5.,true}}) {
+            const bool green=input.green || slope>kMaxBuildSlope || (input.hood<0 && h>160.);
+            const auto used=grade::classify(land,p,input,&sample);
+            CHECK(used.green==green);
+            CHECK(used.hood==input.hood);
+            CHECK(used.edge==input.edge);
+            CHECK(grade::classify(land,p,input).green==green);
+        }
+    }
+    const grade::Sample limit{160.,kMaxBuildSlope},high{160.001,.09};
+    CHECK_FALSE(grade::classify(land,{},Region{},&limit).green);
+    CHECK(grade::classify(land,{},Region{},&high).green);
+    CHECK_FALSE(grade::classify(land,{},Region{0,31.,false},&high).green);
 }

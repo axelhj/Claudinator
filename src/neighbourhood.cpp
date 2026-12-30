@@ -1,5 +1,6 @@
 #include "neighbourhood.hpp"
 #include "hood_lookup.hpp"
+#include "region_grade.hpp"
 
 #include "noise.hpp"
 #include "rng.hpp"
@@ -16,7 +17,6 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kStep = kPi / 12.0;        
 constexpr double kCandidatePitch = 480.0;
 constexpr double kMaxHoodHeight = 100.0;                                     
-constexpr double kMaxFieldHeight = 160.0;
 
 double reachAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                std::size_t i, glm::dvec2 p) {
@@ -88,10 +88,7 @@ double ringDegrees(const terrain::Island& island, glm::dvec2 p) {
 }
 
 double slopeAt(const terrain::Island& island, glm::dvec2 p) {
-    const double h = island.groundBeforeRoadCuts(p);
-    const glm::dvec2 g(island.groundBeforeRoadCuts(p + glm::dvec2(6.0, 0.0)) - h,
-                       island.groundBeforeRoadCuts(p + glm::dvec2(0.0, 6.0)) - h);
-    return glm::length(g) / 6.0;
+    return grade::measure(island,p).slope;
 }
 
                                                                                               
@@ -263,10 +260,7 @@ int HoodLookup::owner(glm::dvec2 p,bool includeGreen) const {
 
 Region regionAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                 glm::dvec2 p) {
-    Region out = hoodAt(island, hoods, p);
-    if (!out.green && out.hood < 0 && island.groundBeforeRoadCuts(p) > kMaxFieldHeight) out.green = true;
-    if (!out.green && slopeAt(island, p) > kMaxBuildSlope) out.green = true;
-    return out;
+    return grade::classify(island,p,hoodAt(island,hoods,p));
 }
 
 }                   
