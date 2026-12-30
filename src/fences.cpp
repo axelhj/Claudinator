@@ -196,7 +196,7 @@ void Fences::updateFire(float dt,fire::Scene& scene) {
 void Fences::fires(std::vector<fx::Source>& out) const {
     for (auto& b:burning_) {
         const float strength=std::min({1.f,.32f+b.age*.09f,(b.duration-b.age)*.6f});
-        out.push_back({b.at,{},.6f*strength,.93f*strength});
+        out.push_back({b.at,{},.6f*strength,.93f*strength,0.,true});
     }
 }
 

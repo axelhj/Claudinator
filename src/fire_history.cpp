@@ -1,0 +1,156 @@
+#include "fire_history.hpp"
+#include "forest_fire.hpp"
+
+#include <algorithm>
+
+namespace fire {
+
+void History::tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences) {
+    focus_=focus;
+    elapsed_+=std::max(0.,dt);
+    sync_-=dt;
+    for (auto& r:remote_) r.clock+=std::max(0.,dt);
+    const bool ready=running_.valid() &&
+        running_.wait_for(std::chrono::seconds(0))==std::future_status::ready;
+    if (sync_<=0. || ready || elapsed_>=kPeriod) {
+        sync(scene,fences);
+        sync_=.25;
+    }
+    if (ready) merge(running_.get(),scene);
+    if (elapsed_<kPeriod || running_.valid()) return;
+    elapsed_=std::fmod(elapsed_,kPeriod);
+    if (pages_.empty()) return;
+    std::array<double,town::kRegionCount> now;
+    for (unsigned i=0;i<now.size();++i) now[i]=remote_[i].clock;
+    now[frame_.id]=scene.seconds();
+    Work task{pages_,roots_,plan_,frame_,now,focus_,cursor_,scene.summer,kMemory-std::min(bytes_,kMemory),{},{}};
+    running_=std::async(std::launch::async,[task=std::move(task)]() mutable {return task.run();});
+}
+
+void History::finish(Scene& scene,phys::Fences* fences) {
+    if (!running_.valid()) return;
+    sync(scene,fences);
+    merge(running_.get(),scene);
+}
+
+void History::merge(Batch batch,Scene& scene) {
+    const auto cycles=stats_.cycles;
+    stats_=batch.stats;
+    stats_.cycles=cycles+1;
+    cursor_=batch.cursor;
+    for (auto& step:batch.steps) {
+        const auto key=step.key;
+        const auto it=pages_.find(key);
+        if (it==pages_.end() || it->second!=step.before) {
+            ++stats_.discarded;
+            step.spots.clear();
+            continue;
+        }
+        auto& next=*step.after;
+        if (key.first==frame_.id) {
+            if (step.changed) {
+                const auto& d=next.state.damage;
+                scene.edit(d.coord)=d;
+                scene.touched_.erase(key.second);
+                ++scene.revision_;
+            }
+            if (next.settled()) { set(key,{}); continue; }
+        } else remote_[key.first].dirty=true;
+        set(key,step.after);
+    }
+    distribute(batch.steps,scene);
+    for (auto& [key,roots]:batch.generated) remember(key,std::move(roots));
+    prune();
+    scene.indexed_=!pages_.empty();
+}
+
+void History::distribute(const std::vector<Step>& steps,Scene& scene) {
+    std::map<Key,std::shared_ptr<Page>> arrivals;
+    for (const auto& step:steps) for (const auto& e:step.spots) {
+        const auto c=e.tree.cell;
+        const auto id=step.key.first;
+        const Key key{id,grid::key(c)};
+        if (id==frame_.id && close(c,scene)) {
+            const auto prior=scene.embers_.size();
+            scene.light(e.tree);
+            if (prior!=scene.embers_.size()) {
+                scene.embers_.back().start=e.start;
+                ++stats_.spots;
+            }
+            continue;
+        }
+        if (bytes_>=kMemory) continue;
+        auto& p=arrivals[key];
+        if (!p) {
+            if (auto it=pages_.find(key);it!=pages_.end()) p=std::make_shared<Page>(*it->second);
+            else {
+                p=std::make_shared<Page>();
+                p->time=step.after->time;
+                p->state.damage.coord=c;
+                if (id==frame_.id) if (auto* d=scene.changes(c)) p->state.damage=*d;
+            }
+        }
+        const auto& d=p->state.damage;
+        if (d.missing(e.tree.trunk.base) ||
+            std::any_of(d.trees.begin(),d.trees.end(),[&](auto& t){return t.base==e.tree.trunk.base;}) ||
+            std::any_of(p->embers.begin(),p->embers.end(),[&](auto& t){return t.tree.trunk.base==e.tree.trunk.base;})) continue;
+        p->embers.push_back(e);
+        ++stats_.spots;
+    }
+    for (auto& [key,p]:arrivals) if (!p->settled()) set(key,std::move(p));
+}
+
+void History::capture(saves::Snapshot& snapshot,const Scene& scene) {
+    // All fires in the current chart share the existing world-save clock.
+    // Other charts need a patch only if a worker actually advanced them.
+    std::array<saves::Patch*,town::kRegionCount> patches{};
+    snapshot.away.reserve(town::kRegionCount);
+    for (unsigned i=0;i<remote_.size();++i) {
+        auto& r=remote_[i];
+        if (!r.dirty || i==frame_.id) continue;
+        auto& p=snapshot.away.emplace_back();
+        p.id=i;
+        p.fingerprint=r.layout;
+        p.region.battles=r.battles;
+        p.region.fireTime=r.clock;
+        patches[i]=&p;
+        r.writing=true;
+        r.dirty=false;
+    }
+    for (const auto& [key,p]:pages_) {
+        const auto id=key.first;
+        if (id!=frame_.id && !patches[id]) continue;
+        auto& r=id==frame_.id ? snapshot.region : patches[id]->region;
+        r.fires.insert(r.fires.end(),p->houses.begin(),p->houses.end());
+        r.embers.insert(r.embers.end(),p->embers.begin(),p->embers.end());
+        r.burning.insert(r.burning.end(),p->panels.begin(),p->panels.end());
+        if (id!=frame_.id) patches[id]->cells.push_back(p->state);
+    }
+    auto keep=[](saves::Region& r,std::uint64_t id,const std::vector<Trunk>& roots) {
+        if (!roots.empty() && !r.embers.empty())
+            r.stands.push_back({{int(std::uint32_t(id>>32)),int(std::uint32_t(id))},roots});
+    };
+    for (auto& [key,roots]:roots_) {
+        if (key.first==frame_.id) keep(snapshot.region,key.second,*roots);
+        else if (auto* p=patches[key.first]) keep(p->region,key.second,*roots);
+    }
+    if (!scene.embers().empty()) for (auto& [key,grove]:scene.groves_)
+        if (!roots_.contains({frame_.id,key})) keep(snapshot.region,key,grove.roots);
+}
+
+void History::saved(bool success) {
+    for (unsigned i=0;i<remote_.size();++i) {
+        auto& r=remote_[i];
+        if (!std::exchange(r.writing,false)) continue;
+        if (!success) { r.dirty=true; continue; }
+        if (r.dirty) continue;
+        // A settled foreign record can be dropped after the transaction.
+        // Keep the neighbouring burnt trees while the same front is live.
+        for (auto it=pages_.lower_bound({i,0});it!=pages_.end() && it->first.first==i;) {
+            auto here=it++;
+            if (here->second->settled() && !roots_.contains(here->first)) set(here->first,{});
+        }
+    }
+}
+
+} // namespace fire

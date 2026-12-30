@@ -1,6 +1,6 @@
 #pragma once
 
-#include "save_data.hpp"
+#include "fire_history.hpp"
 
 #include <future>
 #include <optional>
@@ -26,6 +26,9 @@ private:
     Play& play_;
     battle::Campaign& campaign_;
     saves::Location location_;
+    fire::History history_;
+    bool started_=false;
+    std::future<std::vector<saves::Patch>> neighbours_;
     std::optional<double> daylight_;
     bool loaded_=false, enabled_=true, pending_=false;
     double elapsed_=0.;

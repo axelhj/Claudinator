@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace fire { class Scene; }
+namespace fire { class Scene; class History; }
 namespace fx { struct Source; }
 
 class WorldSave;
@@ -25,6 +25,7 @@ namespace phys {
 
 class Fences {
     friend class ::WorldSave;
+    friend class fire::History;
     std::vector<std::uint64_t> unloadedDamage_;
 public:
     static constexpr float kMass = 20.0f;           

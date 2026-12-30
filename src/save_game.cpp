@@ -6,7 +6,7 @@
 #include <cstdio>
 
 WorldSave::WorldSave(const std::filesystem::path& directory,const town::Plan& plan,Play& play,battle::Campaign& campaign)
-    : play_(play),campaign_(campaign),location_(saves::location(directory,plan)) {
+    : play_(play),campaign_(campaign),location_(saves::location(directory,plan)),history_(plan.frame(),&plan) {
     saves::Snapshot s;
     const auto result=saves::read(location_,s);
     if (result==saves::Result::Empty) return;
@@ -38,10 +38,11 @@ bool WorldSave::restore(const town::Plan& plan,saves::Snapshot& s) {
     auto& scene=play_.fires_;
     auto& fences=play_.fences_;
     scene.now_=r.fireTime;
+    history_.restore(std::move(r.stands));
     for (auto& cell:s.cells) {
         const auto id=grid::key(cell.damage.coord);
         scene.changes_[id]=std::move(cell.damage);
-        scene.dirty_.push_back(id);
+        if (scene.queued_.insert(id).second) scene.dirty_.push_back(id);
         for (auto& w:cell.glass) play_.shotPanes_[id][w.seed]=std::move(w.panes);
         for (const auto& p:cell.panels) {
             const auto q=p.rotation;
@@ -75,6 +76,8 @@ saves::Snapshot WorldSave::capture() {
     for (auto& b:fences.burning_)
         r.burning.push_back({b.cell,std::uint32_t(b.index),b.local,b.at,b.age,b.duration});
 
+    history_.capture(s,scene);
+
     // Include both sleeping panels streamed out since the previous save
     // and panels whose pose may still be changing near the player.
     auto& dirty=scene.saveDirty_;
@@ -107,13 +110,13 @@ saves::Snapshot WorldSave::capture() {
     inFlight_.assign(dirty.begin(),dirty.end());
     dirty.clear();
     pending_=false;
-    elapsed_=0.;
     return s;
 }
 
 bool WorldSave::finish() {
     if (!writer_.valid()) return true;
     const bool success=writer_.get();
+    history_.saved(success);
     if (success) loaded_=true;
     else {
         auto& dirty=play_.fires_.saveDirty_;
@@ -128,10 +131,21 @@ void WorldSave::tick(double dt,double sun) {
     if (!enabled_) return;
     daylight_=sun;
     pending_=true;
+    // A landing can be prepared while another chart is still running.
+    // Wait until this chart owns the clock before reading the other fronts.
+    if (!started_) {
+        started_=true;
+        neighbours_=std::async(std::launch::async,[l=location_] { return saves::otherFires(l); });
+    }
+    if (neighbours_.valid() && neighbours_.wait_for(std::chrono::seconds(0))==std::future_status::ready)
+        history_.resume(neighbours_.get());
+    const auto eye=play_.debugEye_.value_or(play_.focus());
+    history_.tick(dt,{eye.x,eye.z},play_.fires_,&play_.fences_);
     elapsed_+=std::max(0.,dt);
-    if (elapsed_<15.) return;
+    if (elapsed_<30.) return;
     if (writer_.valid() && writer_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
     finish();
+    elapsed_=std::fmod(elapsed_+30.,60.)-30.;
     writer_=std::async(std::launch::async,[l=location_,s=capture(),replace=!loaded_] {
         return saves::write(l,s,replace);
     });
@@ -139,10 +153,12 @@ void WorldSave::tick(double dt,double sun) {
 
 bool WorldSave::flush() {
     if (!enabled_) return false;
+    history_.finish(play_.fires_,&play_.fences_);
     finish();
     if (!pending_ && (!daylight_ || play_.fires_.saveDirty_.empty())) return true;
     const auto s=capture();
     const bool success=saves::write(location_,s,!loaded_);
+    history_.saved(success);
     if (success) loaded_=true;
     else {
         auto& dirty=play_.fires_.saveDirty_;

@@ -39,16 +39,31 @@ struct Cell {
     std::vector<Panel> panels;
 };
 
+// Only the stands around a still-burning front need to survive a journey
+// to another island. The rest can be recovered from the local generator.
+struct Stand {
+    grid::CellCoord cell{};
+    std::vector<fire::Trunk> roots;
+};
 struct Region {
     double fireTime{};
     std::vector<fire::Building> fires;
     std::vector<fire::Ember> embers;
     std::vector<BurningPanel> burning;
     battle::CampaignState battles;
+    std::vector<Stand> stands;
+};
+
+struct Patch {
+    unsigned id{};
+    std::uint64_t fingerprint{};
+    Region region;
+    std::vector<Cell> cells;
 };
 
 struct Snapshot {
     Clock clock;
+    std::vector<Patch> away;
     Region region;
     std::vector<Cell> cells;
 };
@@ -66,6 +81,7 @@ bool decode(std::span<const std::uint8_t> data,Cell& cell);
 bool decode(std::span<const std::uint8_t> data,Region& state);
 enum class Result { Empty, GlobalClock, Loaded, Error };
 Result read(const Location& location,Snapshot& state);
+std::vector<Patch> otherFires(const Location& location);
 bool write(const Location& location,const Snapshot& state,bool replace);
 
 }

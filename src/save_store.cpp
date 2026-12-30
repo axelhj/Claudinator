@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
+#include <type_traits>
+#include <unordered_set>
 
 namespace saves {
 namespace {
@@ -90,7 +92,10 @@ struct Query {
     template<class T> bool get(int col,T& value) {
         auto* ptr=static_cast<const std::uint8_t*>(sqlite3_column_blob(q,col));
         const int length=sqlite3_column_bytes(q,col);
-        if (!ptr || length<=0 || length>128*1024*1024) return false;
+        // A region can contain several million small ember records. Single
+        // cells keep their existing validation bound.
+        constexpr int maxBlob=std::is_same_v<T,Region> ? (512<<20) : (128<<20);
+        if (!ptr || length<=0 || length>maxBlob) return false;
         const std::span data(ptr,std::size_t(length));
         return checksum(data)==integer(col+1) && decode(data,value);
     }
@@ -131,6 +136,51 @@ Result read(const Location& l,Snapshot& s) try {
     return Result::Error;
 }
 
+// One indexed read on entering a region. A pristine cell with a newly
+// burning tree has no damage row yet. Never overwrite an unreadable row.
+std::vector<Patch> otherFires(const Location& l) try {
+    if (!std::filesystem::exists(l.file)) return {};
+    Database db;
+    db.open(l);
+    db.exec("BEGIN");
+    Query time(db,"SELECT 1 FROM clock WHERE seed=?");
+    time.integer(1,bits(l.seed));
+    if (!time.next()) return {};
+    Query list(db,"SELECT id,layout,data,checkval FROM regions WHERE id<>?");
+    list.integer(1,l.region);
+    Query cell(db,"SELECT data,checkval FROM cells WHERE region=? AND x=? AND z=?");
+    std::vector<Patch> result;
+    while (list.next()) {
+        Patch p;
+        if (list.integer(0)<0 || list.integer(0)>=town::kRegionCount || !list.get(2,p.region)) continue;
+        p.id=unsigned(list.integer(0));
+        p.fingerprint=std::bit_cast<std::uint64_t>(list.integer(1));
+        auto& r=p.region;
+        if (r.embers.empty() && r.fires.empty() && r.burning.empty()) continue;
+        bool valid=true;
+        std::unordered_set<std::uint64_t> seen;
+        auto get=[&](grid::CellCoord c) {
+            if (!valid || !seen.insert(grid::key(c)).second) return;
+            cell.integer(1,p.id);
+            cell.integer(2,c.x);
+            cell.integer(3,c.z);
+            auto& data=p.cells.emplace_back();
+            data.damage.coord=c;
+            if (cell.next()) valid=cell.get(0,data) && data.damage.coord==c;
+            check(sqlite3_reset(cell.q));
+        };
+        for (auto& b:r.fires) get(b.cell);
+        for (auto& e:r.embers) get(e.tree.cell);
+        for (auto& f:r.burning) get(f.cell);
+        for (auto& stand:r.stands) get(stand.cell);
+        if (valid) result.push_back(std::move(p));
+    }
+    return result;
+} catch (const std::exception& e) {
+    std::fprintf(stderr,"Could not resume remote fires: %s\n",e.what());
+    return {};
+}
+
 bool write(const Location& l,const Snapshot& s,bool replace) try {
     Database db;
     db.open(l);
@@ -153,11 +203,22 @@ bool write(const Location& l,const Snapshot& s,bool replace) try {
     region.integer(2,bits(l.fingerprint));
     region.put(3,encode(s.region));
     Query cells(db,"INSERT OR REPLACE INTO cells VALUES(?,?,?,?,?)");
-    cells.integer(1,l.region);
-    for (const auto& c:s.cells) {
-        cells.integer(2,c.damage.coord.x);
-        cells.integer(3,c.damage.coord.z);
-        cells.put(4,encode(c));
+    auto update=[&](unsigned id,const std::vector<Cell>& changed) {
+        cells.integer(1,id);
+        for (const auto& c:changed) {
+            cells.integer(2,c.damage.coord.x);
+            cells.integer(3,c.damage.coord.z);
+            cells.put(4,encode(c));
+        }
+    };
+    update(l.region,s.cells);
+    Query remote(db,"UPDATE regions SET data=?,checkval=? WHERE id=? AND layout=?");
+    for (const auto& patch:s.away) {
+        if (patch.id==l.region || patch.id>=town::kRegionCount) continue;
+        remote.integer(3,patch.id);
+        remote.integer(4,bits(patch.fingerprint));
+        remote.put(1,encode(patch.region));
+        if (sqlite3_changes(db.db)) update(patch.id,patch.cells);
     }
     db.exec("COMMIT");
     return true;

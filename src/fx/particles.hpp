@@ -29,6 +29,7 @@ struct Particle {
     // plume coalescence independently of the size and number of sprites.
     float tonnes = 0.f;
     std::uint8_t cloud = 0;
+    bool anchored=false;
     float fade() const { return age / life; }           
 };
 
@@ -38,6 +39,7 @@ struct Source {
     glm::vec3 vel{0.0f};                             
     float smoke = 0.0f, fire = 0.0f;
     double ceiling = 0.; // Nonzero for indoor smoke pooling under a slab.
+    bool seatOfFire=false;
 };
 
 class Particles {

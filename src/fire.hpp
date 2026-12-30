@@ -12,6 +12,9 @@ class WorldSave;
 
 namespace fire {
 
+class History;
+enum class Transfer;
+
 struct Pane {
     glm::vec3 centre, normal;
     float distance=0;
@@ -78,7 +81,9 @@ enum class Payload { Standard, Missile, Napalm, Bomb };
 
 class Scene {
     friend class ::WorldSave;
-    std::unordered_set<std::uint64_t> saveDirty_;
+    friend class History;
+    std::unordered_set<std::uint64_t> saveDirty_, touched_, queued_;
+    bool indexed_=false;
 
 public:
     bool summer=true;
@@ -88,7 +93,10 @@ public:
     const Cell* changes(grid::CellCoord c) const;
     void light(const gen::Placement& house,grid::CellCoord c,glm::dvec3 at,bool explosive=false,float reach=7.f,Payload payload=Payload::Standard);
     void light(const Tree& tree);
-    void changed(grid::CellCoord c) { saveDirty_.insert(grid::key(c)); }
+    void changed(grid::CellCoord c) {
+        saveDirty_.insert(grid::key(c));
+        if (indexed_) touched_.insert(grid::key(c));
+    }
     void burnFence(grid::CellCoord cell,glm::vec2 midpoint);
     void breakDisplay(grid::CellCoord cell,int pane);
     void excavate(grid::CellCoord cell,const battle::Dugout& d,bool open);
@@ -131,12 +139,13 @@ private:
     std::vector<Building> buildings_;
     std::vector<glm::dvec3> bottleBlasts_;
     std::vector<Ember> embers_;
+    std::unordered_set<std::uint64_t> litTrees_;
     std::vector<std::uint64_t> dirty_;
     Cell& edit(grid::CellCoord cell);
     void publish(const Building& fire);
     void strike(const gen::Placement&,grid::CellCoord,glm::dvec3,bool explosive,float reach,Payload,bool exterior);
     void erode(const Building& fire,double dt,fx::Particles* particles);
-    void spread(const Ember& e,double radius,bool creep);
+    void spread(const Ember& e,Transfer pass,const terrain::Island* ground);
 };
 
 }

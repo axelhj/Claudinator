@@ -11,21 +11,22 @@ namespace fire {
 
 void Building::sources(std::vector<fx::Source>& out,double now) const {
     if (!view.burning()) return;
+    const auto first=out.size();
     if (now<start) {
         if (now<start-kExteriorBurn) return; // heat through an adjoining slab is still travelling
         // Fuel burns against the exposed face before igniting the room.
         for (const auto& pane:vents) {
-            if (pane.distance>3.5f || out.size()>=26) break;
+            if (pane.distance>3.5f || out.size()-first>=6) break;
             out.push_back({world(pane.centre+pane.normal*.58f),{},.85f,.86f});
         }
-        if (out.size()<26) out.push_back({world(view.hit),{},1.f,1.f});
+        out.push_back({world(view.hit),{},1.f,1.f,0.,true});
         return;
     }
     const bool open=view.stage==Stage::Vented;
-    if (view.house && out.size()<26) out.push_back({world(view.hit),{},.64f,.95f});
+    if (view.house) out.push_back({world(view.hit),{},.64f,.95f});
     unsigned n=0;
     for (const auto& pane:vents) {
-        if (n>=(slot ? 2u : 6u) || out.size()>=26) break;
+        if (n>=(slot ? 2u : 6u) || out.size()-first>=6) break;
         if (!view.affected(pane.centre)) continue;
         const auto dir=glm::vec3(world(pane.normal)-origin);
         const float intensity=.9f+.1f*std::sin(float(now)*3.f+pane.distance);
@@ -33,7 +34,8 @@ void Building::sources(std::vector<fx::Source>& out,double now) const {
                        dir*(open ? 2.8f : 0.f),open ? 1.f : 0.f,open ? intensity : .29f});
         ++n;
     }
-    if (!n && !view.house && open && out.size()<26) out.push_back({world(view.hit),{},.85f,.9f});
+    if (!n && !view.house && open) out.push_back({world(view.hit),{},.85f,.9f});
+    if (out.size()>first) out[first].seatOfFire=true;
 }
 
 void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool explosive,float reach,Payload payload) {

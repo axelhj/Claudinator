@@ -1,0 +1,112 @@
+#pragma once
+
+#include "save_data.hpp"
+#include "regions.hpp"
+
+#include <chrono>
+#include <future>
+#include <map>
+
+namespace phys { class Fences; }
+
+namespace fire {
+
+// Only unsettled cells enter the clock. Permanent damage stays with the
+// normal world save. Keys include the island even on the wrapped ocean.
+class History {
+public:
+    static constexpr std::size_t kMemory=500u<<20;
+    static constexpr double kRange=50'000'000.,kDetail=1'000'000.,kPeriod=60.;
+    struct Report {
+        std::size_t cells{},bytes{},processed{},discarded{},spots{},detailed{};
+        unsigned cycles{};
+        double seconds{};
+        bool limited=false;
+    };
+    explicit History(const town::RegionFrame& frame,const town::Plan* plan=nullptr);
+    void resume(std::vector<saves::Patch> patches);
+    void restore(std::vector<saves::Stand> stands);
+    void tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences=nullptr);
+    void finish(Scene& scene,phys::Fences* fences=nullptr);
+    void capture(saves::Snapshot& snapshot,const Scene& scene);
+    void saved(bool success);
+    Report report() const;
+    static double distance(const town::RegionFrame& current,glm::dvec2 focus,
+                           unsigned region,grid::CellCoord cell);
+
+private:
+    using Key=std::pair<unsigned,std::uint64_t>;
+    using Roots=std::shared_ptr<const std::vector<Trunk>>;
+    using Clock=std::chrono::steady_clock;
+    struct Page {
+        saves::Cell state;
+        std::vector<Building> houses;
+        std::vector<Ember> embers;
+        std::vector<saves::BurningPanel> panels;
+        double time{};
+        bool settled() const { return houses.empty() && embers.empty() && panels.empty(); }
+        std::size_t bytes() const;
+    };
+    using Ref=std::shared_ptr<const Page>;
+    using Index=std::map<Key,Ref>;
+    using Stands=std::map<Key,Roots>;
+    struct Remote {
+        double clock{};
+        std::uint64_t layout{};
+        battle::CampaignState battles;
+        bool dirty=false,writing=false;
+    };
+    struct Step {
+        Key key;
+        Ref before;
+        std::shared_ptr<Page> after;
+        std::vector<Ember> spots;
+        bool changed=false;
+    };
+    struct Batch {
+        std::vector<Step> steps;
+        Stands generated;
+        Key cursor{};
+        Report stats;
+    };
+    struct Work {
+        Index pages;
+        Stands roots;
+        const town::Plan* plan;
+        town::RegionFrame frame;
+        std::array<double,town::kRegionCount> now;
+        glm::dvec2 focus;
+        Key cursor;
+        bool summer;
+        std::size_t room;
+        Clock::time_point end{};
+        Batch result;
+        Batch run();
+        bool advance(const Key& key,const Ref& page,bool detailed);
+        bool trees(Step& step,double now,bool detailed);
+        Roots stand(unsigned region,grid::CellCoord c,bool generate);
+    };
+
+    const town::Plan* plan_;
+    town::RegionFrame frame_;
+    std::array<Remote,town::kRegionCount> remote_{};
+    std::size_t bytes_=0;
+    Index pages_;
+    Stands roots_;
+    glm::dvec2 focus_{};
+    double elapsed_=0.,sync_=0.;
+    Key cursor_{};
+    Report stats_{};
+    std::future<Batch> running_;
+
+    void set(Key key,Ref page);
+    void remember(Key key,Roots roots);
+    void prune();
+    bool close(grid::CellCoord c,const Scene& scene) const;
+    void wake(Key key,Scene& scene,phys::Fences* fences);
+    void sync(Scene& scene,phys::Fences* fences);
+    void merge(Batch batch,Scene& scene);
+    void distribute(const std::vector<Step>& steps,Scene& scene);
+};
+
+} // namespace fire

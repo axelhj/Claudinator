@@ -68,7 +68,7 @@ void Building::collapseDust(fx::Particles& particles,Stage before) const {
 void Building::indoorSources(std::vector<fx::Source>& out, glm::dvec3 focus, double now) const {
     const auto d=glm::vec3(focus-origin);
     const glm::vec2 eye(front.y*d.x-front.x*d.z,front.x*d.x+front.y*d.z);
-    const auto limit=std::min<std::size_t>(14,out.size()+(slot ? 5 : 12));
+    const auto limit=out.size()+(slot ? 5 : 12);
     for (const auto& level:levels) {
         if (d.y<level.base-.35f || d.y>level.top+.15f) continue;
         const auto lo=level.bounds.min+.65f,hi=level.bounds.max-.65f;

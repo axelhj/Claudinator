@@ -1,6 +1,7 @@
 #include "fire_panels.hpp"
 #include "demolition_mass.hpp"
 #include "tree_fire.hpp"
+#include "forest_fire.hpp"
 #include "gen/colliders.hpp"
 #include "gen/showroom.hpp"
 #include "gen/forecourt.hpp"
@@ -149,15 +150,17 @@ const Structure* Scene::state(grid::CellCoord c,std::uint64_t seed) const {
 Cell& Scene::edit(grid::CellCoord c) {
     changed(c);
     const auto id=grid::key(c);
-    if (std::find(dirty_.begin(),dirty_.end(),id)==dirty_.end()) dirty_.push_back(id);
+    if (queued_.insert(id).second) dirty_.push_back(id);
     Cell& cell=changes_[id];
     cell.coord=c;
     return cell;
 }
 std::vector<Snapshot> Scene::takeUpdates() {
     std::vector<Snapshot> out;
+    out.reserve(dirty_.size());
     for (auto id:dirty_) out.push_back(std::make_shared<const Cell>(changes_.at(id)));
     dirty_.clear();
+    queued_.clear();
     return out;
 }
 void Scene::burnFence(grid::CellCoord cell,glm::vec2 midpoint) {
@@ -208,6 +211,7 @@ bool Scene::shatter(gen::InteriorPlan& plan,grid::CellCoord c) const {
 }
 void Scene::load(grid::CellCoord c,std::vector<Trunk> trees) {
     groves_[grid::key(c)]={std::move(trees),true};
+    if (indexed_) touched_.insert(grid::key(c));
 }
 void Scene::unload(grid::CellCoord c) {
     auto it=groves_.find(grid::key(c));
@@ -218,7 +222,7 @@ void Scene::unload(grid::CellCoord c) {
         const bool nearFire=std::any_of(embers_.begin(),embers_.end(),[&](const auto& e) {
             const auto at=e.tree.at();
             const auto q=glm::dvec2(at.x,at.z)-o;
-            return glm::distance(q,glm::clamp(q,glm::dvec2(0.),glm::dvec2(grid::kCellSize)))<12.;
+            return glm::distance(q,glm::clamp(q,glm::dvec2(0.),glm::dvec2(grid::kCellSize)))<kSpotReach+4.;
         });
         if (nearFire) it->second.loaded=false;
         else groves_.erase(it);
@@ -229,8 +233,13 @@ void Scene::light(const Tree& t) {
         if (cell->missing(t.trunk.base)) return;
         for (const auto& other:cell->trees) if (t.trunk.base==other.base) return;
     }
-    for (const auto& e:embers_) if (e.tree.cell==t.cell && e.tree.trunk.base==t.trunk.base) return;
+    if (litTrees_.size()!=embers_.size()) {
+        litTrees_.clear();
+        for (const auto& e:embers_) litTrees_.insert(rootKey(e.tree));
+    }
+    if (!litTrees_.insert(rootKey(t)).second) return;
     embers_.push_back({t,now_});
+    if (indexed_) touched_.insert(grid::key(t.cell));
 }
 void Scene::heat(glm::dvec3 at,double r) { flame(at,at,r); }
 void Scene::flame(glm::dvec3 start,glm::dvec3 end,double reach) {
@@ -252,32 +261,20 @@ void Scene::flame(glm::dvec3 start,glm::dvec3 end,double reach) {
         }
     });
 }
-void Scene::spread(const Ember& e,double radius,bool creep) {
+void Scene::spread(const Ember& e,Transfer pass,const terrain::Island* ground) {
     const auto root=e.tree.at();
-    nearby(root,radius,[&](auto c){
+    nearby(root,kSpotReach,[&](auto c) {
         const auto it=groves_.find(grid::key(c));
         if (it==groves_.end()) return;
-        for (auto& trunk:it->second.roots) {
-            Tree target{c,trunk};
-            const auto p=target.at();
-            const auto d=glm::distance(root,p);
-            if (d<.01 || (creep && (d>radius || d<=2.))) continue;
-            if (!creep && d>radius) {
-                // A typical patch has trunks eight metres apart. Compare the
-                // dense crowns too, including vertical separation on a slope.
-                const auto& a=e.tree.trunk;
-                const double horizontal=std::max(0.,std::hypot(p.x-root.x,p.z-root.z)-a.crown-trunk.crown);
-                const double vertical=std::max({0.,root.y+.48*a.tip()-p.y-trunk.tip(),
-                                                p.y+.48*trunk.tip()-root.y-a.tip()});
-                if (a.crown<=0 || trunk.crown<=0 || std::hypot(horizontal,vertical)>radius) continue;
-            }
-            const auto chance=rng::hash(grid::key(c),std::llround(p.x*100),std::llround(p.z*100),
-                                        std::llround(root.x*100),std::llround(root.z*100));
-            if (chance%100<(creep ? 73u : 91u)) {
-                const auto before=embers_.size();
-                light(target);
-                if (embers_.size()>before) embers_.back().start=e.start+(creep ? 180. : 7.);
-            }
+        const auto origin=grid::cellOrigin(c);
+        const auto local=glm::dvec2(root.x,root.z)-origin;
+        for (const auto& trunk:it->second.roots) {
+            if (std::abs(local.x-trunk.base.x)>24. || std::abs(local.y-trunk.base.z)>24.) continue;
+            const Tree target{c,trunk};
+            if (!transfers(e.tree,target,pass,ground)) continue;
+            const auto before=embers_.size();
+            light(target);
+            if (embers_.size()>before) embers_.back().start=e.start+transferAge(pass);
         }
     });
 }
@@ -333,13 +330,11 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
     }
     // Reserve close particles for the occupied storey before window jets.
     for (const auto& b:buildings_) {
-        if (out.size()>=14) break;
         if (!b.view.burning() || b.view.radius<=0.f) continue;
         if (b.view.steel && slabGone(state(b.cell,b.view.seed)->breaches,b.view.bottom)) continue;
         b.indoorSources(out,focus,now_);
     }
     for (const auto& b:buildings_) {
-        if (out.size()>=26) break;
         if (glm::distance(focus,b.world(b.view.hit))<420.) b.sources(out,now_);
     }
     std::erase_if(buildings_,[](auto& b){ return !b.view.burning() && b.collapse<0.; });
@@ -353,29 +348,26 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
     for (std::size_t i=0;i<embers_.size();++i) {
         const auto e=embers_[i]; // Spread may grow the vector.
         const auto age=now_-e.start;
-        if (age>=7. && e.next<1) { embers_[i].next=1; spread(e,2.,false); }
-        if (age>=kSnagAge && e.next<2) {
-            embers_[i].next=2;
+        auto advanced=e;
+        burnTree(advanced,now_,summer,[&](Transfer pass) { spread(e,pass,ground); },[&] {
             edit(e.tree.cell).trees.push_back(e.tree.trunk);
             ++revision_;
-        }
-        if (age>=180. && e.next<3) {
-            embers_[i].next=3;
-            if (summer) spread(e,3.,true);
-        }
+        });
+        embers_[i].next=advanced.next;
         auto at=e.tree.at();
-        if (out.size()>=26 || glm::distance(at,focus)>320.) continue;
+        if (glm::distance(at,focus)>420.) continue;
         if (age<kSnagAge) {
             const double climb=std::clamp(age*.09,0.,1.);
             const double h=e.tree.trunk.tip()*.68*climb;
             out.push_back({at+glm::dvec3(0.,.26,0.),{},.46f,.95f});
-            out.push_back({at+glm::dvec3(0.,h,0.),{},.83f,1.f});
+            out.push_back({at+glm::dvec3(0.,h,0.),{},.83f,1.f,0.,true});
             if (h>3.) {
                 const double a=e.tree.trunk.base.x+age*.7,r=.65*e.tree.trunk.crown;
                 out.push_back({at+glm::dvec3(r*std::sin(a),h*.82,r*std::cos(a)),{},.68f,.96f});
             }
         } else if (summer && age<kEmberLife) {
             const double d=std::min(3.,(age-kSnagAge)/35.);
+            if (count>128 && glm::distance(at,focus)>40.) continue;
             for (int j=0;j<3;++j) {
                 const double angle=.49*at.x+2.0944*j+.09*std::sin(age*.36+j);
                 auto patch=at+glm::dvec3(d*std::sin(angle),.05,d*std::cos(angle));

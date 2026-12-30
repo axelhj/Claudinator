@@ -281,19 +281,47 @@ void Particles::impact(glm::dvec3 at, glm::vec3 dir, Kind material) {
 
 void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float dt) {
     if (dt <= 0.0f) return;
+    std::erase_if(p_,[](const Particle& p){return p.anchored;});
     rubble::raise(p_);
+    // Reserve a flame at each ignition before allocating the animated
+    // plume budget. No fire competes for simulation time with the effects.
+    const auto count=std::size_t(std::count_if(sources.begin(),sources.end(),
+        [](const Source& s){return s.seatOfFire && s.fire>0.f;}));
+    if (count>=24) {
+        const auto seats=std::min(count,kMax*3/4);
+        roomFor(seats);
+        std::size_t placed=0;
+        for (const auto& source:sources) {
+            if (!source.seatOfFire || source.fire<=0.f) continue;
+            const auto loc=source.at;
+            const float phase=float(std::remainder(.78*loc.x+2.35*loc.z+loc.y,6.283185));
+            const float scale=std::clamp(source.fire,.22f,1.35f);
+            Particle flame;
+            flame.kind=Kind::Fire;
+            flame.pos=loc+glm::dvec3(0.,.32*scale,0.);
+            flame.phase=phase;
+            flame.shade=.88f;
+            flame.size=1.48f*scale;
+            flame.age=.24f;
+            flame.anchored=true;
+            p_.push_back(flame);
+            if (++placed>=seats) break;
+        }
+    }
+    const float rateScale=count>=24 ? std::min(1.f,12.f/float(sources.size())) : 1.f;
     carry_.resize(sources.size() * 2, 0.0f);
     for (std::size_t i = 0; i < sources.size(); ++i)
         for (const Kind k : {Kind::Smoke, Kind::Fire}) {
             const float rate = k == Kind::Smoke ? sources[i].smoke * kSmokeRate : sources[i].fire * kFireRate;
             float& owed = carry_[i * 2 + (k == Kind::Fire)];
-            owed += rate * dt;
+            owed += rate * dt * rateScale;
             for (; owed >= 1.0f; owed -= 1.0f) spawn(sources[i], k);
         }
     const glm::vec3 w(wind.x, 0.0f, wind.y);
     struct Landing { glm::dvec3 at; float strength,tonnes; };
     std::vector<Landing> impacts;
     for (Particle& p : p_) {
+        if (p.anchored) continue;
         p.age += dt;
         if (p.kind==Kind::Powder) {
             const auto breeze=.84f*w-glm::vec3(0,.63f,0);

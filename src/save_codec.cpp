@@ -46,7 +46,9 @@ struct Archive {
             std::uint32_t count=std::uint32_t(v.size());
             field(count);
             if constexpr (reading) {
-                if (!ok || count>in.size() || count>1000000) { ok=false; return; }
+                constexpr auto limit=std::is_same_v<typename T::value_type,fire::Ember> ?
+                    (512u<<20)/sizeof(fire::Ember) : 1'000'000u;
+                if (!ok || count>in.size() || count>limit) { ok=false; return; }
                 v.clear();
                 for (std::uint32_t i=0;i<count && ok;++i) field(v.emplace_back());
             } else for (auto& item:v) field(item);
@@ -98,7 +100,13 @@ struct Archive {
         else if constexpr (std::is_same_v<T,fire::Scorch>) (*this)(v.centre,v.slope,v.radius,v.ownsDecal,v.dropped);
         else if constexpr (std::is_same_v<T,battle::Dugout>)
             (*this)(v.key,v.centre,v.front,v.seats,v.shelter,v.wall,v.bags,v.plate);
-        else if constexpr (std::is_same_v<T,Region>) (*this)(v.fireTime,v.fires,v.embers,v.burning,v.battles);
+        else if constexpr (std::is_same_v<T,Stand>) (*this)(v.cell,v.roots);
+        else if constexpr (std::is_same_v<T,Region>) {
+            (*this)(v.fireTime,v.fires,v.embers,v.burning,v.battles);
+            // Old region records end after the battle state.
+            if constexpr (reading) { if (!in.empty()) field(v.stands); }
+            else if (!v.stands.empty()) field(v.stands);
+        }
         else if constexpr (std::is_same_v<T,fire::Building>) {
             auto slot=std::uint32_t(v.slot);
             (*this)(v.cell,v.origin,v.front,v.view,v.vents,v.levels,slot,v.start,v.extent,v.nextFloor,
