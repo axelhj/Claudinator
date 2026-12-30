@@ -20,6 +20,7 @@ class Survey {
     const Sketch& area_;
     const std::vector<Airfield>& fields_;
     Point min_,max_;
+    double core_;
     static constexpr int size=48;
     static constexpr double step=span/size;
 
@@ -35,7 +36,7 @@ class Survey {
             for (int i=0;i<=n;++i) if (f.covers(glm::mix(a,b,double(i)/n),margin)) return false;
         }
         for (const auto& t:area_.settlements)
-            if (t.town>=0 && a!=t.anchor && b!=t.anchor && segmentDistance(t.centre,a,b)<175.+margin) return false;
+            if (t.town>=0 && a!=t.anchor && b!=t.anchor && segmentDistance(t.centre,a,b)<core_+margin) return false;
         return true;
     }
 
@@ -100,8 +101,8 @@ class Survey {
     }
 
 public:
-    Survey(const terrain::Island& land,const Sketch& area,const std::vector<Airfield>& fields)
-        :land_(land),area_(area),fields_(fields),min_(centre(area.key)-span*.5),max_(min_+span) {}
+    Survey(const terrain::Island& land,const Sketch& area,const std::vector<Airfield>& fields,double core=175.)
+        :land_(land),area_(area),fields_(fields),min_(centre(area.key)-span*.5),max_(min_+span),core_(core) {}
 
     bool inside(Point p) const {
         return glm::all(glm::greaterThanEqual(p,min_)) && glm::all(glm::lessThanEqual(p,max_));

@@ -28,6 +28,40 @@ Zone locate(const RoadNet& net,const Sketch& area) {
     return zone;
 }
 
+// Express terminals belong on an actual approach road outside the built
+// layout. A changing express service must not reclaim houses and streets
+// from an overlapping city's core as the active window advances.
+Zone outskirts(const Plan& plan,const Zone& zone) {
+    const auto& net=plan.roads();
+    Zone result{zone.area,{}};
+    constexpr double target=kLayoutSize*2.;
+    for (auto stop:zone.stops) {
+        const auto centre=plan.towns()[stop.town].centre;
+        double best=1.e12;
+        auto arrival=stop;
+        for (int id=0;id<int(net.roads.size());++id) {
+            const auto& road=net.roads[id];
+            if (!road.continental || road.town>=0 || road.kind!=RoadKind::Arterial ||
+                road.pts.size()<3 || !net.near(id,stop.at,1.)) continue;
+            const auto& line=road.pts;
+            const bool forward=line.front()==stop.at;
+            if (!forward && line.back()!=stop.at) continue;
+            for (std::size_t k=1;k+1<line.size();++k) {
+                const auto p=line[forward ? k : line.size()-1-k];
+                const auto d=glm::distance(p,centre);
+                if (d>target+1600.) break;
+                if (d<target-610. || std::abs(d-target)>=best || plan.metro().tile(layoutAt(p))) continue;
+                if (plan.onHarbour(p,800.) || plan.island().shore(p)<720.) continue;
+                best=std::abs(d-target);
+                arrival.at=p;
+                arrival.road=id;
+            }
+        }
+        if (arrival.at!=stop.at) result.stops.push_back(arrival);
+    }
+    return result;
+}
+
 // Prefer larger population centres on express services. A stopping
 // service instead takes the closest village on each side of the border.
 std::optional<Path> connection(const Plan& plan,const Zone& from,const Zone& to,
@@ -43,11 +77,11 @@ std::optional<Path> connection(const Plan& plan,const Zone& from,const Zone& to,
         order.push_back({a,b,rank});
     }
     std::stable_sort(order.begin(),order.end(),[](const auto& a,const auto& b){return a.rank<b.rank;});
-    const Survey front(plan.island(),from.area,plan.airfields());
-    const Survey back(plan.island(),to.area,plan.airfields());
+    const Survey front(plan.island(),from.area,plan.airfields(),kLayoutSize+420.);
+    const Survey back(plan.island(),to.area,plan.airfields(),kLayoutSize+420.);
     if (order.size()>16) order.resize(16);
     for (const auto& choice:order) for (int sign:{1,-1}) {
-        auto path=makePath(front,back,choice.a,choice.b,edge,sign,express ? 130. : 195.);
+        auto path=makePath(front,back,choice.a,choice.b,edge,sign,58.);
         if (path) return path;
     }
     return {};
@@ -72,20 +106,22 @@ void buildRail(const Plan& plan,std::span<const Sketch> sketches,terrain::Island
                Railway& express,LocalRail& local) {
     std::vector<rail::Zone> zones;
     for (const auto& s:sketches) zones.push_back(rail::locate(plan.roads(),s));
+    rail::throughServices(plan,zones,local);
+    std::vector<rail::Zone> expressZones;
+    for (const auto& z:zones) expressZones.push_back(rail::outskirts(plan,z));
     // A window can be ocean, border wilderness or an outlying islet.
     // Install train services only if two real platforms can be built.
-    for (bool central:{true,false}) for (const auto& z:zones) {
+    for (bool central:{true,false}) for (const auto& z:expressZones) {
         if (!express.empty() || (z.area.key==plan.frame().province)!=central) continue;
         if (auto path=rail::connection(plan,z,z,nullptr,true))
             rail::expressLine(plan,express,std::move(*path));
     }
-    rail::throughServices(plan,zones,local);
-    if (express.empty()) for (const auto& z:zones) for (const auto& edge:z.area.outlets) {
+    if (express.empty()) for (const auto& z:expressZones) for (const auto& edge:z.area.outlets) {
         if (!express.empty()) break;
         if (!edge.rail || edge.outward.x+edge.outward.y<0.) continue;
         const auto other=z.area.key+Key(edge.outward);
-        const auto peer=std::find_if(zones.begin(),zones.end(),[&](const auto& s){return s.area.key==other;});
-        if (peer==zones.end()) continue;
+        const auto peer=std::find_if(expressZones.begin(),expressZones.end(),[&](const auto& s){return s.area.key==other;});
+        if (peer==expressZones.end()) continue;
         auto path=rail::connection(plan,z,*peer,&edge,false);
         if (!path) continue;
         rail::expressLine(plan,express,std::move(*path));
