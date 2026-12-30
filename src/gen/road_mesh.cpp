@@ -368,7 +368,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
         for (const auto* road : near.roads) surface.add(*road);
         c.surface = &surface;
     }
-    // Even an unkerbed junction can have a wide grass bank reaching
+    // Even an unkerbed junction can have a wide bank reaching
     // across a neighbouring lane. Highways keep their banks at every LOD.
     if (lod < 2 || city.nearHighway()) c.clearance = &clearance;
     near.collectBulbs();
@@ -381,5 +381,12 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     c.lod = lod;
     for (const auto& junction : terminals) addTerminalPavement(c, near, junction);
     if(c.clearance) clearance.apply(out,first);
+    // Straight banks, junction infill and curved end caps all share
+    // Ground. Match the adjoining sand and interpolate oasis moisture.
+    if (c.island.desert()) for (std::size_t i=first;i<out.size();++i) {
+        auto& v=out[i];
+        if (v.material==std::uint32_t(Material::Ground))
+            v.color=c.island.desertTint(c.origin+glm::dvec2(v.pos.x,v.pos.z));
+    }
 }
 }                  

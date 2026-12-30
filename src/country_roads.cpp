@@ -6,6 +6,7 @@
 #include "noise.hpp"
 #include "plan.hpp"
 #include "road_bends.hpp"
+#include "road_seams.hpp"
 #include "route.hpp"
 #include "rural_surface.hpp"
 #include "terrain_outer.hpp"
@@ -266,6 +267,7 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
         const bool pass = a.mountain || b.mountain;
         auto path = corridor.connect(a.at, b.at, rng, pass);
         if (path.empty()) continue;
+        if (plan.frame().planetary) seams::connect(path);
         const bool settled=a.settled || b.settled;
         const float pick=rng.uniform();
         const bool narrow=pick<(settled ? .29f : pass ? .56f : .44f);

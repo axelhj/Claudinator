@@ -15,7 +15,7 @@
 namespace missions {
 
                                                                      
-std::vector<int> connectedRoads(const town::RoadNet& net);
+std::vector<int> connectedRoads(const town::RoadNet& net,int townId=0);
                                                                 
 std::array<int, kSeries> seriesHomes(const town::Plan& plan);
                                       

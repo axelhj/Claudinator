@@ -18,7 +18,7 @@ constexpr double kMaxFieldHeight = 160.0;
 
 double reachAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                std::size_t i, glm::dvec2 p) {
-    if (i == 0) {                                                                
+    if (i == 0 && !island.planetary()) {
         const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
         return ringRadius(island, hoods, deg) + kPastRing;
     }
@@ -117,6 +117,8 @@ void pickCentres(const terrain::Island& island, std::vector<Neighbourhood>& hood
 }
 
 std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
+    // Mainland cities and their districts are all surveyed together by placeTowns.
+    if (island.planetary()) return {};
     std::vector<Neighbourhood> out;
     const glm::dvec2 beach = island.beachDir();
     Neighbourhood down;

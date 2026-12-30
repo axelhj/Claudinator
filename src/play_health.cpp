@@ -72,7 +72,7 @@ void Play::updateHealth(float dt) {
     deathAge_ += dt;
     if (deathAge_ < 1.5f || spawnPending_) return;
 
-    glm::dvec2 plaza = grid::kTownCentre;
+    glm::dvec2 plaza = plan_.startCentre();
     const glm::dvec2 at(focus_.x, focus_.z);
     float facing = 0.0f;
     for (const town::Plot& p : plan_.plots())

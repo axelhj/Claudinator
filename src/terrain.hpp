@@ -73,6 +73,8 @@ class Island {
 public:
     explicit Island(std::uint64_t seed, grid::Bounds bounds = {}, double mainlandRadius = kMainlandRadius, bool variedPlains = true);
 
+    void setPlanet() { planetary_=true; }
+    bool planetary() const { return planetary_; }
     void setDesert() { desert_=true; }
     bool desert() const { return desert_; }
     const IsletGroup& islets() const { return islets_; }
@@ -193,7 +195,7 @@ private:
     double outerShore(glm::dvec2 at) const;
     std::uint64_t seed_;
     GroundProfile groundProfile_ = nullptr;
-    bool desert_=false;
+    bool desert_=false, planetary_=false;
     bool connectedWorld_ = false, variedPlains_;
     double mainlandRadius_;
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};

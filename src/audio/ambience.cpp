@@ -24,7 +24,9 @@ AmbienceLevels ambienceLevels(const town::Plan& plan, glm::vec3 listener) {
     const bool nature = above < 80.f && country && !downtown && plan.zoneAt(p) == grid::Zone::Rural &&
                         !plan.waterReserved(p) && !plan.onAirfield(p, 20.) && !plan.onHarbour(p, 20.);
     if (nature) l.birds = .6f * std::clamp(1.f - above / 80.f, 0.f, 1.f);
-    const float centre = float(glm::length(p - grid::kTownCentre));
+    const auto city=std::size_t(r.hood)<plan.hoods().size() ? plan.hoods()[r.hood].town : -1;
+    const float centre=island.planetary() ? (std::size_t(city)<plan.towns().size() && plan.towns()[city].city ?
+                       float(glm::distance(p,plan.towns()[city].centre)) : 900.f) : float(glm::length(p-grid::kTownCentre));
     l.hum = std::max(downtown ? 0.6f : 0.0f, 0.6f * std::clamp(1.0f - centre / 900.0f, 0.0f, 1.0f));
     return l;
 }

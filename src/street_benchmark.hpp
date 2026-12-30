@@ -10,11 +10,12 @@
 class StreetBenchmark {
 public:
     StreetBenchmark(const town::Plan& plan, glm::dvec2 anchor) : plan_(plan) {
+        if (plan.island().planetary()) anchor=plan.startCentre();
         const auto& roads = plan.roads().roads;
         double best = 140.0;
         for (std::size_t i = 0; i < roads.size(); ++i) {
             const auto& road = roads[i];
-            if (road.town != 0 || road.sidewalk < 1.0 || road.pts.size() < 2) continue;
+            if (road.town != plan.starterTown() || road.sidewalk < 1.0 || road.pts.size() < 2) continue;
             traffic::Lane candidate;
             candidate.pts = road.pts;
             traffic::measure(candidate);
@@ -27,8 +28,8 @@ public:
             route_ = std::move(candidate);
             start_ = std::clamp(arc - kDistance * 0.5, kLookAhead, route_.length() - kDistance);
             if (start_ + kDistance + kLookAhead > route_.length() ||
-                glm::distance(route_.point(start_), grid::kTownCentre) <
-                glm::distance(route_.point(start_ + kDistance), grid::kTownCentre)) {
+                glm::distance(route_.point(start_), anchor) <
+                glm::distance(route_.point(start_ + kDistance), anchor)) {
                 start_ += kDistance;
                 direction_ = -1.0;
             } else {

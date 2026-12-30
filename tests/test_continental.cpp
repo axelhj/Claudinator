@@ -7,12 +7,118 @@
 #include "mountain_grade.hpp"
 #include "shared_plan.hpp"
 #include "terrain_outer.hpp"
+#include "weapons.hpp"
+#include "missions/generate.hpp"
+#include "road_seams.hpp"
 
 #include <doctest.h>
 #include <algorithm>
 #include <cmath>
 
 namespace {
+
+TEST_CASE("planetary shared road endpoints agree from either district and at four-way corners") {
+    using namespace town::seams;
+    for (Point end:{Point(90880.,12500.),Point(-74550.,94550.),Point(span*2.,span*2.)}) {
+        const Point start(-span*1.5,-span*1.5);
+        std::vector<Point> a{start,end},reverse{end,start};
+        connect(a); connect(reverse);
+        std::reverse(reverse.begin(),reverse.end());
+        CHECK(a==reverse);
+        REQUIRE(a.size()>3);
+        for (std::size_t i=1;i+1<a.size();++i) {
+            CHECK((std::fmod(a[i].x,span)==0. || std::fmod(a[i].y,span)==0.));
+            CHECK(glm::length(a[i]-a[i-1])>1.);
+        }
+        auto again=a;
+        connect(again); CHECK(a==again);
+    }
+}
+
+TEST_CASE("planetary charts wrap without clipping a coastline or losing distance at a seam") {
+    for (unsigned seed:{42u,50u,139u}) for (const auto& frame:town::planet(seed)) {
+        terrain::Island land(frame.terrainSeed,frame.coreBounds());
+        land.setPlanet(); land.extendMainland();
+        const double half=frame.bounds.mapHalf();
+        for (double s:{-1.,1.}) for (int k=-64;k<=64;++k) {
+            const glm::dvec2 p(half*s,half*k/64.);
+            REQUIRE(land.shore(p)<-50000.);
+            REQUIRE(land.shore({p.y,p.x})<-50000.);
+        }
+        for (auto v:{glm::dvec2(1.,0.),{-1.,0.},{0.,-1.},{0.,1.},{1.,-1.}}) {
+            const auto q=town::locate(frame,v*(half+123.625));
+            CHECK(q.region!=frame.id);
+            CHECK(glm::distance(q.local,-v*(half-123.625))<1.e-6);
+            const auto back=town::locate(town::planet(seed)[q.region],q.local-v*124.);
+            CHECK(back.region==frame.id);
+            CHECK(glm::distance(back.local,v*(half-.375))<1.e-6);
+        }
+    }
+}
+
+
+TEST_CASE("planetary desert highway banks use the same sand and moisture as the terrain" * doctest::test_suite("full")) {
+    const auto& plan=planOf(town::planet(42)[town::kDesertRegion]);
+    unsigned cells=0,ground=0;
+    for (const auto& r:plan.roads().roads) {
+        if (!r.highwayRoute() || r.pts.size()<5) continue;
+        const auto p=r.pts[r.pts.size()/2];
+        const auto cell=grid::cellAt(p.x,p.y);
+        const auto origin=grid::cellOrigin(cell);
+        for (int lod:{0,1,2}) {
+            std::vector<Vertex> mesh;
+            gen::addRoads(mesh,plan,cell,lod);
+            for (const auto& v:mesh) if (v.material==std::uint32_t(Material::Ground)) {
+                const auto q=origin+glm::dvec2(v.pos.x,v.pos.z);
+                REQUIRE(v.color==plan.island().desertTint(q));
+                ++ground;
+            }
+        }
+        if (++cells==6) break;
+    }
+    MESSAGE("desert road cells ",cells," bank vertices ",ground);
+    CHECK(ground>120);
+}
+
+TEST_CASE("planetary starter uses an ordinary mainland city with a dry plaza, missions and streets" * doctest::test_suite("full")) {
+    const auto& plan=planOf(town::planet(42).front());
+    const auto& land=plan.island();
+    const auto centre=plan.startCentre();
+    const auto& city=plan.towns()[plan.starterTown()];
+    CHECK(city.city);
+    CHECK_FALSE(city.far);
+    CHECK(city.population>=50000);
+    REQUIRE(land.planetary());
+    REQUIRE(glm::length(centre)>3000.);
+    CHECK(land.mainShore(centre)>500.);
+    CHECK(land.homeShore({0.,0.})<0.);
+    const auto site=weapons::starter(plan);
+    REQUIRE(site);
+    CHECK(land.ground(site->spawn)>0.);
+    CHECK(glm::distance(centre,site->spawn)<650.);
+    int squares=0,streets=0;
+    for (const auto& plot:plan.plots()) if (plot.square && glm::distance(centre,plot.centre)<650.) ++squares;
+    for (const auto& road:plan.roads().roads) if (road.town==plan.starterTown() && road.pts.size()>1) ++streets;
+    const auto lakes=land.ponds().all().size();
+    int walks=0;
+    for (unsigned id=0;id<plan.waterfronts().size();++id)
+        walks+=plan.waterfronts().find(plan,id)!=nullptr;
+    MESSAGE("starter city ",plan.starterTown()," at ",centre.x,", ",centre.y," squares ",squares," streets ",streets,
+            " lakes ",lakes," boardwalks ",walks," airports ",plan.airfields().size());
+    CHECK(squares>0);
+    CHECK(streets>5);
+    const auto tasks=missions::generateMissions(plan);
+    CHECK(tasks.size()==missions::kMissions);
+    for (auto& m:tasks) {
+        CHECK(land.ground(m.start)>0.);
+        CHECK(glm::distance(centre,m.start)<3000.);
+    }
+    for (int h:missions::seriesHomes(plan)) CHECK(plan.hoods()[h].town==plan.starterTown());
+    CHECK(plan.station().has_value());
+    CHECK(walks*10<int(lakes));
+    CHECK(plan.airfields().size()>5);
+}
+
 
 TEST_CASE("continental straits split each outer island in two in the home and desert regions") {
     for (auto seed:{42u,50u,139u}) for (auto id:{0u,town::kDesertRegion}) {

@@ -1,6 +1,7 @@
 #include "plan.hpp"
 #include "gen/city_ground.hpp"
 #include "parking_sites.hpp"
+#include "rng.hpp"
 
 #include <algorithm>
 #include <future>
@@ -72,7 +73,9 @@ void Plan::planShowrooms() {
     };
     std::vector<const Plot*> local;
     for (const auto& p:plots_) if (retail(p)) local.push_back(&p);
-    std::stable_sort(local.begin(),local.end(),[](auto a,auto b) {
+    // Give every retail district a chance independent of the spawn.
+    std::stable_sort(local.begin(),local.end(),[&](auto a,auto b) {
+        if (island_.planetary()) return rng::hash(seed(),a->seed,0x5107)<rng::hash(seed(),b->seed,0x5107);
         return glm::length(a->centre-grid::kTownCentre)<glm::length(b->centre-grid::kTownCentre);
     });
     for (const auto* p:local) {

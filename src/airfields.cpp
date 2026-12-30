@@ -317,11 +317,13 @@ void distantAirfields(std::vector<Airfield>& out, terrain::Island& land, grid::B
                 const double v=r.uniform(255000.f,west ? 680000.f : 940000.f);
                 site={west ? -u : u,(west ? 135000. : -98000.)+(sector<16 ? -v : v)};
                 if (terrain::outer::landmass(land.seed(),site)!=(west ? 3 : 0)+(sector<16 ? 1 : 2)) continue;
-                const auto p=land.mainCentre()+site.x*inland+site.y*across;
+                const auto target=land.planetary() ? terrain::outer::chartPoint(site,true) : site;
+                const auto p=land.mainCentre()+target.x*inland+target.y*across;
                 if (land.shore(p)<42000. || std::any_of(out.begin(),out.end(),[&](const auto& a) {
                     return glm::distance(p,a.centre)<195000.;
                 })) continue;
             }
+            if (land.planetary()) site=terrain::outer::chartPoint(site,true);
             const auto centre = land.mainCentre()+site.x*inland+site.y*across;
             if (auto strip = findIslandAirfield(land,bounds,{sector,trial},centre)) {
                 land.level(strip->pad());

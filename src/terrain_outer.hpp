@@ -191,6 +191,48 @@ inline double worldShore(std::uint64_t seed, glm::dvec2 p, bool home, glm::dvec2
     return islandShore(seed,local,d);
 }
 
+// Expand only the continental scale. Town streets, river gradients and
+// airport dimensions remain in metres. The forward and inverse radial
+// transform are also used by routes and destinations on distant shores.
+inline glm::dvec2 chartPoint(glm::dvec2 p,bool expand) {
+    const double r=glm::length(p);
+    constexpr double core=430000.,scale=1.72;
+    if (r<=core) return p;
+    return p*((core+(r-core)*(expand ? scale : 1./scale))/r);
+}
+
+inline double planetShore(std::uint64_t seed,glm::dvec2 at,glm::dvec2 anchor,glm::dvec2 inland) {
+    const auto p=chartPoint({glm::dot(at-anchor,inland),glm::dot(at-anchor,glm::dvec2(-inland.y,inland.x))},false);
+    // The eastern island continues uninterrupted behind the regional
+    // capital. No neck, starter spit or causeway at the old survey limit.
+    const double v=std::abs(p.y);
+    // Bend each coastline independently, keeping airport approaches and
+    // the continental straits in the same local coordinate system.
+    const auto salt=rng::hash(seed,0xC04713,p.x<0.);
+    const double r=glm::length(p);
+    if (r>4860000.) return -500000.;
+    auto q=p;
+    if (r>360000.) {
+        const double weight=glm::smoothstep(360000.,1220000.,r);
+        const double length=weight*(252000.+250000.*noise::gradient(salt,{.35,.67}));
+        q.x+=length*noise::fbm(salt+1,p/974000.,3);
+        q.y+=length*noise::fbm(salt+2,p/1380000.,4);
+        q.y+=weight*(p.x-(p.x<0 ? -1740000. : 2190000.))*noise::gradient(salt+3,{.47,.38})*.65;
+    }
+    double d=continent(seed,q,p.x<0 ? 1 : 0);
+    if (p.x<0.) d=std::min(d,-p.x-191000.+44000.*noise::fbm(seed,p/166000.,3));
+    else if (p.x<1650000.) {
+        const double setback=12500.+p.y*p.y/1840000.+glm::smoothstep(60000.,560000.,v)*
+            (158000.*noise::fbm(seed+121,p/343000.,4)+16700.*noise::fbm(seed,p/34500.,3));
+        const double shoulder=1030000.-v+146000.*noise::fbm(seed+73,p/481000.,3);
+        const double bay=std::min({p.x-std::max(7500.,setback),1480000.-p.x,shoulder});
+        d=std::max(bay,std::min(d,p.x-55000.));
+    }
+    if (p.y>1320000.) d=std::max(d,archipelago(seed,p,0));
+    if (p.y< -990000.) d=std::max(d,archipelago(seed,p,1));
+    return islandShore(seed,p,std::min(d,4710000.-r));
+}
+
 inline double province(std::uint64_t seed, glm::dvec2 p) {
     if (glm::dot(p,p) < 650000.*650000.) return 0.;
     return glm::smoothstep(650000.,900000.,glm::length(p)) *

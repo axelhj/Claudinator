@@ -30,4 +30,22 @@ RegionCatalogue catalogue(std::uint64_t seed) {
     return out;
 }
 
-}                   
+
+RegionCatalogue planet(std::uint64_t seed) {
+    auto out=catalogue(seed);
+    for (auto& f:out) {
+        f.planetary=true;
+        f.bounds.halfCells=glm::ivec2(kChartHalfCells);
+        f.origin=kChartSpan*glm::dvec2(f.id%4,f.id/4);
+    }
+    return out;
+}
+
+Passage locate(const RegionFrame& from,glm::dvec2 p) {
+    const auto offset=glm::floor(p/kChartSpan+.5);
+    const int x=grid::floorMod(int(from.id%4)+int(offset.x),4);
+    const int y=grid::floorMod(int(from.id/4)+int(offset.y),2);
+    return {unsigned(y*4+x),p-offset*kChartSpan};
+}
+
+} // namespace town

@@ -126,7 +126,9 @@ inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bo
     }
     const bool metroView = views::isMegacity(view);
     const auto& metros = plan.metro().metros();
-    const float plaza = float(plan.island().plazaHeight());
+    const auto centre=plan.island().planetary() ? plan.startCentre() : grid::kTownCentre;
+    const float plaza = float(plan.island().ground(centre));
+    const glm::vec3 offset(centre.x,plaza,centre.y);
     if (descent && !metros.empty()) {
         const glm::dvec2 end = metros.front().centre;
         const glm::dvec2 begin = end + glm::dvec2(-4200.0, 1700.0);
@@ -134,7 +136,7 @@ inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bo
         return {{float(begin.x), ground + 1550.0f, float(begin.y)},
                 {float(end.x), ground + 120.0f, float(end.y)}, 520.0f, 600.0f, ground};
     }
-    if (metros.empty() || (plan.frame().home() && !metroView)) return {kFlyFrom + glm::vec3(0, plaza, 0), kFlyTo + glm::vec3(0, plaza, 0),
+    if (metros.empty() || (plan.frame().home() && !metroView)) return {kFlyFrom+offset,kFlyTo+offset,
                                 kFlySpeed, kFlyLookAhead, plaza};
     const auto& metro = metros.front();
     const glm::dvec2 axis = glm::normalize(glm::dvec2(0.93, -0.37));

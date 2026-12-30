@@ -104,7 +104,7 @@ Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius, b
         }
     plaza_ = height(grid::kTownCentre);
 }
-double Island::homeShore(glm::dvec2 xz) const { return shoreRelative(seed_, xz - centre_); }
+double Island::homeShore(glm::dvec2 xz) const { return planetary_ ? -1e9 : shoreRelative(seed_, xz - centre_); }
 double Island::mainShore(glm::dvec2 xz) const {
     const glm::dvec2 q = xz - mainCentre_;
     const double calm = glm::smoothstep(5000.0, 11000.0, glm::length(xz - grid::kTownCentre));
@@ -147,6 +147,7 @@ double Island::farShore(glm::dvec2 xz) const {
            glm::length(q);
 }
 double Island::outerShore(glm::dvec2 at) const {
+    if (planetary_ && connectedWorld_) return outer::planetShore(seed_,at,mainCentre_,-beachDir_);
     return outer::worldShore(seed_, at, connectedWorld_, mainCentre_, -beachDir_);
 }
 double Island::shore(glm::dvec2 xz) const {
@@ -160,7 +161,7 @@ double Island::ground(glm::dvec2 xz) const { return sampleGround(xz, true); }
 double Island::groundBeforeRoadCuts(glm::dvec2 xz) const { return sampleGround(xz, false); }
 double Island::sampleGround(glm::dvec2 xz, bool roadCuts) const {
     if (groundProfile_) return groundProfile_(seed_, xz);
-    const double r = glm::length(xz - grid::kTownCentre);
+    const double r = planetary_ ? 1.e9 : glm::length(xz - grid::kTownCentre);
     if (r <= kPadRadius) return plaza_;
     const auto coastGround = [&] {
         const double h = shore_detail::ground(seed_, xz, sample(xz), inlandLake());
@@ -302,7 +303,6 @@ Sample Island::part(const Weighted& w, double shore, Shared& shared, double minW
     }
     double land = 0.0;                                                                    
     for (int i = 0; i < w.n; ++i) land += w.w[std::size_t(i)] * landHeight(*w.site[std::size_t(i)], shared);
-
     const double reliefWidth = coastalFoothills
         ? std::max(width, 2.8 * land * s.weight[std::size_t(Landscape::Mountains)]) : width;
     s.height = slope * std::min(s.shore, width) + land * glm::smoothstep(0.0, reliefWidth, s.shore);
@@ -336,7 +336,6 @@ Sample Island::sampleBase(glm::dvec2 xz) const {
     Sample core = fuse(fuse(h, m), get(farShore(xz), false, 0.0));
     core.height += glm::smoothstep(0.0, 1000.0, core.shore) * massif_.rise(seed_, xz);
     if (coast <= -kShelf || core.shore >= 3200.0) return core;
-
     const Sample inland = outer::sample(seed_, xz, coast, seaFloor(coast, .042),
                                         coast > 0.0 ? reliefMask_.weight(xz) : 0.0);
     const double overlap = glm::smoothstep(-kShelf, 0.0, coast) * (1.0 - glm::smoothstep(0.0, 3200.0, core.shore));

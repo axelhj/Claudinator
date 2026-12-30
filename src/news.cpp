@@ -44,7 +44,7 @@ std::vector<Station> reserveStudios(const terrain::Island& land, std::vector<Plo
         plots[std::size_t(site->plot)].news = true;
         studios.push_back(*site);
     };
-    reserve(placeStation(land,plots));
+    if (!land.planetary()) reserve(placeStation(land,plots));
     std::vector<glm::dvec2> markets;
     for (const Plot& p : plots) {
         if (p.zone != grid::Zone::Downtown && p.zone != grid::Zone::Office) continue;

@@ -20,10 +20,11 @@ struct RegionFrame {
     grid::Bounds bounds{glm::ivec2(19200)};
     int population = 0;                                                                    
 
+    bool planetary=false;
     bool home() const { return id == 0; }
     bool desert() const { return id == kDesertRegion; }
     grid::Bounds coreBounds() const {
-        if (home()) return {};
+        if (home() || planetary) return {};
         return {glm::max(bounds.halfCells / grid::kTravelScale, glm::ivec2(grid::kWorldCells / 2))};
     }
     glm::dvec2 toWorld(glm::dvec2 local) const { return origin + local; }
@@ -32,5 +33,17 @@ struct RegionFrame {
 
 using RegionCatalogue = std::array<RegionFrame, kRegionCount>;
 RegionCatalogue catalogue(std::uint64_t seed);
+
+// The compact local generators can also be inspected in isolation. For
+// gameplay they occupy adjacent, equal-sized ocean charts, aligned to
+// every terrain LOD. Coordinates inside a chart stay in local metres.
+inline constexpr int kChartHalfCells=32768;
+inline constexpr double kChartSpan=2.*kChartHalfCells*grid::kCellSize;
+RegionCatalogue planet(std::uint64_t seed);
+struct Passage {
+    unsigned region;
+    glm::dvec2 local;
+};
+Passage locate(const RegionFrame& from,glm::dvec2 local);
 
 }                   

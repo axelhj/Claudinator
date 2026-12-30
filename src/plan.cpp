@@ -19,12 +19,36 @@
 #include <array>
 #include <future>
 namespace town {
+// Assign gameplay only after the network, neighbourhoods and lots exist.
+// No district is built or reordered to make it the starting location.
+static int chooseStarter(const Plan& plan) {
+    std::vector<int> streets(plan.towns().size());
+    std::vector<bool> square(streets.size());
+    for (const auto& p:plan.plots()) if (p.square && std::size_t(p.hood)<plan.hoods().size()) {
+        const auto id=std::size_t(plan.hoods()[p.hood].town);
+        if (id<square.size()) square[id]=true;
+    }
+    for (const auto& r:plan.roads().roads) if (std::size_t(r.town)<streets.size() && r.sidewalk>0. && r.pts.size()>1)
+        ++streets[r.town];
+    int best=0;
+    std::pair<int,std::uint64_t> score{};
+    for (int i=0;i<int(plan.towns().size());++i) {
+        const auto& t=plan.towns()[i];
+        if (!t.city || t.far || !t.hoods || !streets[i] || plan.island().mainShore(t.centre)<0.) continue;
+        const int quality=(square[i] ? 2 : 0)+(streets[i]>=6 ? 1 : 0);
+        const auto value=std::pair{quality,rng::hash(plan.seed(),0x57A27,i)};
+        if (value>score) best=i,score=value;
+    }
+    return best;
+}
+
 Plan::Plan(std::uint64_t seed) : Plan(RegionFrame{.worldSeed = seed, .terrainSeed = seed}) {}
 Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     : cityPlan_(std::move(cityPlan)), frame_(frame),
       island_([&] {
           terrain::Island land(frame.terrainSeed, frame.coreBounds(),
                                frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius, frame.home());
+          if (frame.planetary) land.setPlanet();
           if (frame.desert()) { land.setDesert(); return land; }
           if (frame.home()) land.placeMassif();
           auto basin = land;
@@ -37,7 +61,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
       hoods_(placeNeighbourhoods(island_)),
       towns_(placeTowns(island_, hoods_, frame.population)),
       airfields_(placeAirfields(island_, hoods_, towns_, frame.home())),
-      metro_(frame.home() || frame.desert() ? MetroLayout{} : buildMetros(island_, towns_, frame.bounds, airfields_)),
+      metro_(frame.planetary || frame.home() || frame.desert() ? MetroLayout{} : buildMetros(island_, towns_, frame.bounds, airfields_)),
       harbours_(placeHarbours(island_, frame.bounds, hoods_, airfields_, towns_, metro_)),
       roads_(buildRoads(island_, hoods_, towns_, airfields_, &harbours_)) {
     addRiverBridges(roads_, island_);
@@ -50,7 +74,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
             if (nearRail(p.corner(k), 8.0) || waterReserved(p.corner(k), 14.0)) return true;
         return nearRail(p.centre, 8.0) || onHarbour(p.centre, 20.0) || waterReserved(p.centre, 14.0);
     });
-    const bool continental=frame.home() || frame.desert();
+    const bool continental=frame.planetary || frame.home() || frame.desert();
     if (continental) island_.extendMainland();
     const auto outerFields = placeContinentalAirfields(island_, frame.bounds, !continental);
     airfields_.insert(airfields_.end(), outerFields.begin(), outerFields.end());
@@ -126,7 +150,13 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     planMetroParks();
     removeRoadConflicts(plots_, *this);
     studios_ = reserveStudios(island_, plots_);
-    if (!studios_.empty()) station_ = studios_.front();
+    if (frame.planetary) starter_=chooseStarter(*this);
+    if (!studios_.empty()) {
+        const auto nearest=[&](const auto& a,const auto& b) {
+            return glm::distance(startCentre(),a.centre)<glm::distance(startCentre(),b.centre);
+        };
+        station_=frame.planetary ? *std::min_element(studios_.begin(),studios_.end(),nearest) : studios_.front();
+    }
     reserveParking(plots_, island_, &rail_, &roads_);
     for (std::uint32_t i = 0; i < plots_.size(); ++i)
         plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);

@@ -49,11 +49,14 @@ double routeDistance(const std::vector<Town>& towns, glm::dvec2 p) {
 }              
 
 std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbourhood>& hoods, int metroPopulation) {
-    std::vector<Town> towns(1);
-    towns[0].hoods = int(hoods.size());
     const bool regional = metroPopulation > 0;
-    towns[0].city = regional;
-    towns[0].population = regional ? metroPopulation : 95000;
+    std::vector<Town> towns;
+    if (!island.planetary()) {
+        auto& original=towns.emplace_back();
+        original.hoods=int(hoods.size());
+        original.city=regional;
+        original.population=regional ? metroPopulation : 95000;
+    }
 
     struct Candidate {
         glm::dvec2 pos;
@@ -210,8 +213,8 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         for (const Candidate& c : candidates) {
             if (placed >= most) break;
             const double spacing = village ? kVillageSpacing : city ? kCitySpacing : kTownSpacing;
-            bool apart = glm::length(c.pos - grid::kTownCentre) >= (city ? kCityMin : 0.0);
-            for (std::size_t t = 1; t < towns.size() && apart; ++t) apart = glm::length(c.pos - towns[t].centre) >= spacing;
+            bool apart = island.planetary() || glm::length(c.pos - towns.front().centre) >= (city ? kCityMin : 0.0);
+            for (std::size_t t = island.planetary() ? 0 : 1; t < towns.size() && apart; ++t) apart = glm::length(c.pos - towns[t].centre) >= spacing;
             if (!apart || hoodDistance(hoods, c.pos) < (village ? kVillageSpacing * 0.6 : city ? 2.0 * kTownClear : kTownClear) ||
                 !gentle(island, c.pos, village ? 110.0 : city ? 220.0 : 150.0,
                         village ? 18. : regional ? (city ? 18.0 : 14.0) : (city ? 12.0 : 9.0), village ? 285. : regional ? 155. : 90.) ||
@@ -234,8 +237,18 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     };
     const double farReach = terrain::kFarIslandRadius * 1.3, mainReach = island.mainlandRadius() * 1.25;
     settle(sites(island.mainCentre(), 0.0, mainReach, kVillagePitch, 0x705A, false), false, Kind::City, kCities);
+    if (towns.empty()) {
+        // Relax the grade preference only when the entire survey yielded
+        // no sites. Use the same street and district generator.
+        auto places=sites(island.mainCentre(),0.,mainReach,kSitePitch,0xC171,false);
+        for (const auto& c:places) {
+            if (island.mainShore(c.pos)>600. && !island.reservesWater(c.pos,250.) && slopeAt(island,c.pos)<.09 &&
+                found(c.pos,false,Kind::City,false)) break;
+        }
+        if (towns.empty()) found(island.mainCentre(),false,Kind::City,false);
+    }
     settle(sites(island.farCentre(), 0.0, farReach, kSitePitch, 0x7057, true), true, Kind::City, kIslandCities);
-    settle(sites(grid::kTownCentre, kTownMin, kTownMax, kSitePitch, 0x7055, false), false, Kind::Town, kTowns);
+    settle(sites(island.planetary() ? island.mainCentre() : towns.front().centre, kTownMin, kTownMax, kSitePitch, 0x7055, false), false, Kind::Town, kTowns);
     auto rural = sites(island.mainCentre(),0.,mainReach,kVillagePitch,0x7058,false);
 
 
@@ -257,9 +270,9 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     for (std::size_t h = 1; h < hoods.size(); ++h) {
         Neighbourhood& nb = hoods[h];
         if (nb.zone != grid::Zone::Residential || nb.suburb || nb.village || nb.centreReach > 0.0) continue;
-        const bool city = nb.town > 0 && towns[std::size_t(nb.town)].city;
+        const bool city = (island.planetary() || nb.town > 0) && towns[std::size_t(nb.town)].city;
 
-        if (regional && nb.town > 0 && rng::hash(island.seed(), nb.town, h) % 3 != 0) {
+        if (regional && (island.planetary() || nb.town > 0) && rng::hash(island.seed(), nb.town, h) % 3 != 0) {
             nb.suburb = true;
             nb.reach += 55.0 + double(rng::hash(island.seed(), h, nb.town) % 108);
             continue;

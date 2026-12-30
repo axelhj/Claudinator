@@ -4,6 +4,7 @@
 #include "plan.hpp"
 #include "noise.hpp"
 #include "road_bends.hpp"
+#include "road_seams.hpp"
 #include "terrain_outer.hpp"
 #include "road_components.hpp"
 
@@ -170,6 +171,7 @@ std::vector<Point> alignment(const Plan& plan, Point a, Point b) {
     }
     line.back() = b;
     continentalSweeps(plan,line);
+    if (plan.frame().planetary) seams::connect(line);
     return line;
 }
 
@@ -219,7 +221,8 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
     std::vector<Link> links;
     const auto island = [&](Point p) {
         const auto d=p-land.mainCentre(),axis=-land.beachDir();
-        return terrain::outer::landmass(land.seed(),{glm::dot(d,axis),glm::dot(d,Point(-axis.y,axis.x))});
+        const Point local(glm::dot(d,axis),glm::dot(d,Point(-axis.y,axis.x)));
+        return terrain::outer::landmass(land.seed(),land.planetary() ? terrain::outer::chartPoint(local,false) : local);
     };
     for (const auto& [u, first] : terminals)
         for (const auto& [v, second] : terminals) {

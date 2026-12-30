@@ -48,7 +48,7 @@ struct Ctx {
             if (b.contains(p, 4.0)) return false;
         const Region g = regionAt(island, hoods, p);
         if (g.hood != hood || g.green) return false;
-        if (hood != 0) return true;
+        if (hood != 0 || island.planetary()) return true;
         const double r = glm::length(p - grid::kTownCentre);
         const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
         return r >= kPlazaClear && r < ringRadius(island, hoods, deg) - kRingInside;
@@ -317,7 +317,8 @@ std::vector<Road> centreStreets(Ctx& c, const Style& st, std::optional<SquareSit
     const Neighbourhood& h = c.hoods[std::size_t(c.hood)];
     std::array<glm::dvec2, 4> block;
     bool hasBlock = false;
-    const std::vector<Road> grid = cityGrid(c, {64.0f, 80.0f, 52.0f, 80.0f, kCentreStreet, 3.0, h.centreReach},
+    const float pad=c.island.planetary() && h.zone==grid::Zone::Downtown ? 17.f : 0.f;
+    const std::vector<Road> grid = cityGrid(c, {64.f+pad, 80.f+pad, 52.f+pad, 80.f+pad, kCentreStreet, 3.0, h.centreReach},
                                             [&](glm::dvec2 p) { return h.inCentre(p); }, &block, &hasBlock);
     if (hasBlock) {                                                                           
         const double half = kCentreStreet * 0.5 + 3.0 + kLotGap + 1.0;                          
@@ -360,7 +361,7 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
     const std::uint64_t seed = layoutSalt == 0 ? island.seed() : layoutSalt;
     Ctx c{island, hoods, hood, Rng(rng::hash(seed, 0x57EE7, hood)), {}, {}};
     const Neighbourhood& h = hoods[std::size_t(hood)];
-    if (hood == 0) return cityGrid(c, {80.0f, 120.0f, 75.0f, 130.0f, 14.0, 3.0, h.reach * 1.3}, [](glm::dvec2) { return true; });
+    if (hood == 0 && !island.planetary()) return cityGrid(c, {80.0f, 120.0f, 75.0f, 130.0f, 14.0, 3.0, h.reach * 1.3}, [](glm::dvec2) { return true; });
     if (h.avenue) {
         const bool large=h.site==PublicSite::Arena || h.site==PublicSite::Mall;
         const float span=large ? 168.f : h.site==PublicSite::Paseo ? 138.f : 102.f;

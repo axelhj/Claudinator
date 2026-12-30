@@ -204,7 +204,7 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
     for (std::size_t h = 0; h < hoods.size() && h < verts.size(); ++h)
         if (std::size_t(hoods[h].town) < at.size())
             at[std::size_t(hoods[h].town)].insert(at[std::size_t(hoods[h].town)].end(), verts[h].begin(), verts[h].end());
-    if (!at.empty()) at[0].insert(at[0].end(), net.roads[0].pts.begin(), net.roads[0].pts.end());
+    if (!island.planetary() && !at.empty()) at[0].insert(at[0].end(), net.roads[0].pts.begin(), net.roads[0].pts.end());
     const auto inTown = [&](glm::dvec2 p, int t) {
         const Region g = hoodAt(island, hoods, p);
         return g.hood >= 0 && hoods[std::size_t(g.hood)].town == t;
@@ -272,7 +272,7 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
 RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                    const std::vector<Town>& towns, const std::vector<Airfield>& airfields, std::vector<Harbour>* harbours) {
     RoadNet net;
-    net.roads.push_back(ringRoad(island, hoods));
+    if (!island.planetary()) net.roads.push_back(ringRoad(island, hoods));
                                                                                              
     std::vector<std::vector<glm::dvec2>> verts(hoods.size());
     std::vector<std::optional<SquareSite>> squares;
@@ -285,58 +285,53 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
         }
         if (squares[std::size_t(h)]) net.squares.push_back(*squares[std::size_t(h)]);
     }
-    if (verts[0].empty()) return net;                                         
+    if (verts.empty() || (verts[0].empty() && !island.planetary())) return net;
 
                                               
-    std::vector<double> joins;                                 
-    std::vector<bool> ringed(hoods.size(), false);                                                 
-    for (std::size_t i = 1; i < net.roads.size(); ++i) {
-        Road& r = net.roads[i];
-        const std::size_t n = r.pts.size();
-        if (const auto at = joinRing(net, i, r.pts[1], r.pts[0])) {
-            r.pts.insert(r.pts.begin(), *at);
-            joins.push_back(ringDegrees(island, *at));
-            ringed[std::size_t(r.hood)] = true;
+    std::vector<bool> ringed(hoods.size(),false);
+    std::vector<glm::dvec2> ring;
+    if (!island.planetary()) {
+        std::vector<double> joins;
+        for (std::size_t i = 1; i < net.roads.size(); ++i) {
+            Road& r = net.roads[i];
+            const std::size_t n = r.pts.size();
+            if (const auto at = joinRing(net, i, r.pts[1], r.pts[0])) {
+                r.pts.insert(r.pts.begin(), *at);
+                joins.push_back(ringDegrees(island, *at));
+                ringed[std::size_t(r.hood)] = true;
+            }
+            if (const auto at = joinRing(net, i, r.pts[n - 2], r.pts[n - 1])) {
+                r.pts.push_back(*at);
+                r.deadEnd = false;
+                joins.push_back(ringDegrees(island, *at));
+                ringed[std::size_t(r.hood)] = true;
+            }
         }
-        if (const auto at = joinRing(net, i, r.pts[n - 2], r.pts[n - 1])) {
-            r.pts.push_back(*at);
-            r.deadEnd = false;
-            joins.push_back(ringDegrees(island, *at));
-            ringed[std::size_t(r.hood)] = true;
+        ring = net.roads[0].pts;
+        for (const double deg : {90.0, 180.0, 270.0}) {
+            if (std::any_of(joins.begin(), joins.end(), [&](double j) { return std::abs(j - deg) < 30.0; }))
+                continue;
+            const glm::dvec2 p = *std::min_element(ring.begin(), ring.end(), [&](glm::dvec2 a, glm::dvec2 b) {
+                return std::abs(ringDegrees(island, a) - deg) < std::abs(ringDegrees(island, b) - deg);
+            });
+            net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false,
+                                 {p, nearestPoint(verts[0], p)}});
+        }
+        for (std::size_t h = 1; h < hoods.size(); ++h) {
+            if (hoods[h].town != 0 || !hoods[h].suburb || verts[h].empty() || ringed[h]) continue;
+            const glm::dvec2 a = nearestPoint(ring, hoods[h].centre), b = nearestPoint(verts[h], a);
+            net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false, {a, b}});
         }
     }
-    const std::vector<glm::dvec2> ring = net.roads[0].pts;                              
-
-                                                                                           
-                                 
-    for (const double deg : {90.0, 180.0, 270.0}) {
-        if (std::any_of(joins.begin(), joins.end(), [&](double j) { return std::abs(j - deg) < 30.0; }))
-            continue;
-        const glm::dvec2 p = *std::min_element(ring.begin(), ring.end(), [&](glm::dvec2 a, glm::dvec2 b) {
-            return std::abs(ringDegrees(island, a) - deg) < std::abs(ringDegrees(island, b) - deg);
-        });
-        net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false,
-                             {p, nearestPoint(verts[0], p)}});
-    }
-
-                                                                                             
-    for (std::size_t h = 1; h < hoods.size(); ++h) {
-        if (hoods[h].town != 0 || !hoods[h].suburb || verts[h].empty() || ringed[h]) continue;
-        const glm::dvec2 a = nearestPoint(ring, hoods[h].centre), b = nearestPoint(verts[h], a);
-        net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false, {a, b}});
-    }
-
-                                                                                             
-                                                                                 
     const auto endpoint = [&](int h, glm::dvec2 toward) {
-        return nearestPoint(h == 0 ? ring : verts[std::size_t(h)], toward);
+        return nearestPoint(h == 0 && !ring.empty() ? ring : verts[std::size_t(h)], toward);
     };
     std::vector<int> joined{0};
     std::vector<int> waiting;
     std::vector<bool> seeded(towns.size() + 1, false);
     seeded[0] = true;
     for (int h = 1; h < int(hoods.size()); ++h) {
-        if (verts[std::size_t(h)].empty() || (hoods[std::size_t(h)].suburb && hoods[std::size_t(h)].town == 0)) continue;
+        if (verts[std::size_t(h)].empty() || (!island.planetary() && hoods[std::size_t(h)].suburb && hoods[std::size_t(h)].town == 0)) continue;
         const std::size_t t = std::size_t(hoods[std::size_t(h)].town);
         if (t < seeded.size() && !seeded[t]) seeded[t] = true, joined.push_back(h);
         else waiting.push_back(h);
@@ -364,9 +359,11 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
         joined.push_back(h);
         waiting.erase(waiting.begin() + std::ptrdiff_t(bw));
     }
-    linkDowntown(net, island, hoods, verts);
-    ringArterials(net, island, hoods, verts, ringed);
-    pickHighway(net, island);
+    if (!island.planetary()) {
+        linkDowntown(net, island, hoods, verts);
+        ringArterials(net, island, hoods, verts, ringed);
+        pickHighway(net, island);
+    }
     linkTowns(net, island, hoods, verts, towns, airfields);
     bridgeStrait(net, island, towns);
     linkAirfields(net, island, airfields);

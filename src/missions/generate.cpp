@@ -28,9 +28,9 @@ std::vector<Spot> roadSpots(const town::Plan& plan) {
     for (const town::Road& r : roads)
         for (const glm::dvec2 p : r.pts) ++through[key(p)];
     std::vector<Spot> out;
-    for (const int i : connectedRoads(plan.roads())) {
+    for (const int i : connectedRoads(plan.roads(),plan.starterTown())) {
         const town::Road& r = roads[std::size_t(i)];
-        if (r.town != 0) continue;                                 
+        if (r.town != plan.starterTown()) continue;
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
             const glm::dvec2 a = r.pts[k - 1], b = r.pts[k];
             const double len = glm::length(b - a);
@@ -59,7 +59,7 @@ double far(glm::dvec2 a, glm::dvec2 b) { return glm::length(a - b); }
 
 }              
 
-std::vector<int> connectedRoads(const town::RoadNet& net) {
+std::vector<int> connectedRoads(const town::RoadNet& net,int townId) {
     const auto& roads = net.roads;
     std::vector<int> parent(roads.size());
     std::iota(parent.begin(), parent.end(), 0);
@@ -73,12 +73,11 @@ std::vector<int> connectedRoads(const town::RoadNet& net) {
             const auto [it, fresh] = at.try_emplace({std::llround(p.x * 100.0), std::llround(p.y * 100.0)}, int(i));
             if (!fresh) parent[std::size_t(find(int(i)))] = find(it->second);
         }
-    // Mission spots belong to town zero. On seed 50 a larger disconnected
-    // network contains no home roads, leaving the starting-point pool empty.
+    // Prefer the component with the most streets in the designated city.
     std::vector<std::pair<int,int>> size(roads.size());
     for (std::size_t i = 0; i < roads.size(); ++i) {
         auto& [home,total]=size[std::size_t(find(int(i)))];
-        if (roads[i].town==0) ++home;
+        if (roads[i].town==townId) ++home;
         ++total;
     }
     const int best = int(std::max_element(size.begin(), size.end()) - size.begin());
@@ -96,13 +95,15 @@ std::array<int, kSeries> seriesHomes(const town::Plan& plan) {
     for (const town::Road& road : plan.roads().roads)
         for (std::size_t k = 1; road.hood > 0 && road.sidewalk > 0.0 && k < road.pts.size(); ++k)
             walks[std::size_t(road.hood)] += glm::length(road.pts[k] - road.pts[k - 1]);
+    const int downtown=plan.towns()[plan.starterTown()].firstHood;
     std::vector<int> others;
     for (int i = 1; i < int(plan.hoods().size()); ++i)
-        if (walks[std::size_t(i)] > 1500.0 && !plan.hoods()[std::size_t(i)].suburb && plan.hoods()[std::size_t(i)].town == 0)
+        if (walks[std::size_t(i)] > 1500.0 && !plan.hoods()[std::size_t(i)].suburb && i!=downtown && plan.hoods()[std::size_t(i)].town == plan.starterTown())
             others.push_back(i);
     for (std::size_t i = others.size(); i > 1; --i) std::swap(others[i - 1], others[r.below(std::uint32_t(i))]);
     std::array<int, kSeries> homes{};
-    for (int s = 1; s < kSeries - 1; ++s) homes[std::size_t(s)] = others.empty() ? 0 : others[std::size_t(s - 1) % others.size()];
+    homes.fill(downtown);
+    for (int s = 1; s < kSeries - 1; ++s) homes[std::size_t(s)] = others.empty() ? downtown : others[std::size_t(s - 1) % others.size()];
     return homes;                               
 }
 

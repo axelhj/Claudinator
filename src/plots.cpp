@@ -1,16 +1,12 @@
 #include "plots.hpp"
 #include "public_sites.hpp"
 #include "layout.hpp"
-
 #include "rng.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
-
 namespace town {
 namespace {
-
 constexpr double kBucket = 64.0;                                        
 constexpr double kVerge = 2.0;                                                   
 
@@ -120,7 +116,7 @@ struct Builder {
                 const glm::dvec2 q = p.centre + p.right() * (hx * i) + p.front * (hy * j);
                 const Region r = hoodAt(island, hoods, q);
                 if (r.hood != p.hood || r.green || island.reservesWater(q, 14.0)) return false;
-                if (p.hood == 0 && glm::length(q - grid::kTownCentre) < kPlazaClear) return false;
+                if (!island.planetary() && p.hood == 0 && glm::length(q - grid::kTownCentre) < kPlazaClear) return false;
                 if (!clearOfRoads(q, 0.3)) return false;
             }
                                                                                            
@@ -187,6 +183,11 @@ struct Builder {
         sq.seed = rng::hash(island.seed(), 0x590B, site.hood);
         sq.size = site.size - 2.0 * kPlotGap;
         sq.centre = site.centre;
+        // Preserve the civic square in a sloping city block by
+        // retreating from its edges. Never force it across roads or water.
+        if (island.planetary() && nb.zone==grid::Zone::Downtown) {
+            while (glm::min(sq.size.x,sq.size.y)>25. && (!fits(sq) || !roomy(sq))) sq.size-=3.;
+        }
         if (!fits(sq) || !roomy(sq)) return;
         add(sq);
         Plot civic = sq;

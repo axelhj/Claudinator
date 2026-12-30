@@ -128,6 +128,8 @@ public:
     }
     std::uint64_t seed() const { return island_.seed(); }
     const std::vector<Neighbourhood>& hoods() const { return hoods_; }
+    int starterTown() const { return starter_; }
+    glm::dvec2 startCentre() const { return towns_.empty() ? grid::kTownCentre : towns_[starter_].centre; }
     const std::vector<Town>& towns() const { return towns_; }                        
     const std::vector<Airfield>& airfields() const { return airfields_; }
     std::vector<Airfield> showcaseAirfields(glm::dvec2 lo, glm::dvec2 hi) const;
@@ -193,6 +195,7 @@ private:
     terrain::Island island_;
     std::vector<Neighbourhood> hoods_;
     std::vector<Town> towns_;
+    int starter_=0;
     std::vector<Airfield> airfields_;                                             
     MetroLayout metro_;
     std::vector<MetroPark> parks_;
