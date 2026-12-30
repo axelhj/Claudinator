@@ -1,6 +1,10 @@
 #pragma once
 
 #include "gen/grass_corridors.hpp"
+#include "gen/vegetation.hpp"
+#include "gen/car.hpp"
+#include "gen/colliders.hpp"
+#include "shared_plan.hpp"
 #include "region_grade.hpp"
 
 #include <doctest.h>
@@ -155,4 +159,55 @@ TEST_CASE("grass verges: skewed stream caps extend past the end of the widest ba
             CHECK_FALSE(water.sample(corner+glm::dvec2(side,-2.1*cap)));
         }
     }
+}
+
+TEST_CASE("grass verges: collision streaming preserves every near solid and vehicle in order" *
+          doctest::test_suite("full")) {
+    using namespace gen;
+    const auto& plan=planOf(town::planet(42).front());
+    std::size_t skipped=0,trees=0,posts=0,cars=0;
+    int cells=0;
+    for (const auto& city:plan.metro().metros()) {
+        for (auto p:{city.centre,city.centre+glm::dvec2(city.radius+1550.,-371.)}) {
+            const auto c=grid::cellAt(p.x,p.y);
+            const auto all=plantCell(plan,c,0),physical=collisionPlants(plan,c);
+            auto it=physical.groups.begin();
+            skipped+=all.data.size()-physical.data.size();
+            for (const auto& g:all.groups) {
+                float radius=0,height=0;
+                if (isGrass(g.model)) {
+                    CHECK_FALSE(plantPost(g.model,radius,height));
+                    continue;
+                }
+                // A few hand-planted flowers may be part of a garden.
+                while (it!=physical.groups.end() && groundDetail(it->model)) ++it;
+                REQUIRE(it!=physical.groups.end());
+                CHECK(it->model==g.model);
+                REQUIRE(it->count==g.count);
+                CHECK(it->lo==g.lo);
+                CHECK(it->hi==g.hi);
+                CHECK(it->maxScale==g.maxScale);
+                trees+=hasImpostor(g.model)*g.count;
+                posts+=plantPost(g.model,radius,height)*g.count;
+                cars+=isCar(g.model)*g.count;
+                for (std::size_t i=0;i<g.count;++i) {
+                    const auto& a=all.data[g.first+i];
+                    const auto& b=physical.data[it->first+i];
+                    CHECK(a.pos==b.pos);
+                    CHECK(a.yaw==b.yaw);
+                    CHECK(a.tint==b.tint);
+                    CHECK(a.scale==b.scale);
+                }
+                ++it;
+            }
+            while (it!=physical.groups.end() && groundDetail(it->model)) ++it;
+            CHECK(it==physical.groups.end());
+        }
+        if (++cells>=4) break;
+    }
+    MESSAGE("omitted ",skipped," fine plants, kept ",trees," trees, ",posts," posts and ",cars," cars");
+    CHECK(skipped>50000);
+    CHECK(trees>25);
+    CHECK(posts>trees);
+    CHECK(cars>5);
 }

@@ -251,7 +251,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
         else if (f.solid) c.boxes.push_back(wallBox(f));
         else c.panels.push_back(f);
 
-    const Instances plants = plantCell(plan, cell, 0);
+    const Instances plants=collisionPlants(plan,cell);
     c.trees=treeTrunks(plants);
     std::erase_if(c.cars, [&](const Plant& car) {                                         
         for (const InstanceGroup& g : plants.groups)

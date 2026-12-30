@@ -268,8 +268,7 @@ void prunePlants(std::vector<Plant>& plants, const std::vector<Placement>& build
         return t.scale < kMinTreeScale;
     });
 }
-}              
-Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
+Instances assemblePlants(const town::Plan& plan,grid::CellCoord cell,int lod,bool groundCover) {
     if (lod >= kPlantLods) return {};
     PlantSite c{plan, cell, grid::cellOrigin(cell), {}, {}, {}, true, {}};
     const auto roads = plan.roadsNear(cell, 88.0);
@@ -338,12 +337,14 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
             return t.model <= Model::PalmettoB && (onTrail(park, p, 2.45) || park->onPitch(p, 6.));
         });
     }
-    if (!arid && lod < 2) {
+    // These final generators append grass, crop stalks and reeds only.
+    // The complete clearance pass for all solid objects still runs.
+    if (groundCover && !arid && lod < 2) {
         std::vector<CropField> planted;
         addCropPlants(c.out, plan, cell, c.roads, lod == 0 ? &planted : nullptr);
         if (lod == 0) addGrass(c.out, plan, cell, c.roads, nearby, &planted);
     }
-    if (lod<2) margin::reeds(c.out,plan.island(),cell,lod);
+    if (groundCover && lod<2) margin::reeds(c.out,plan.island(),cell,lod);
     clearBoardwalks(c.out,plan,cell);
     if (const auto pad=plan.countryPad(town::layoutAt(c.origin))) {
         std::erase_if(c.out,[&](const Plant& t){
@@ -352,4 +353,15 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     }
     return packPlants(std::move(c.out));
 }
-}                  
+
+} // namespace
+
+Instances plantCell(const town::Plan& plan,grid::CellCoord cell,int lod) {
+    return assemblePlants(plan,cell,lod,true);
+}
+
+Instances collisionPlants(const town::Plan& plan,grid::CellCoord cell) {
+    return assemblePlants(plan,cell,0,false);
+}
+
+} // namespace gen
