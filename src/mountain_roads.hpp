@@ -2,6 +2,7 @@
 
 #include "mountain_grade.hpp"
 #include "mountain_corridor.hpp"
+#include "ridge_routes.hpp"
 #include "road_bends.hpp"
 #include "plan.hpp"
 
@@ -201,6 +202,7 @@ inline bool usable(const Plan& plan, const std::vector<Point>& line) {
 }
 
 inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access) {
+    ridge::add(plan,net,access);
     const auto& land=plan.island();
     std::array<std::vector<Site>,3> proposals;
     for (std::size_t i=0;i<net.roads.size();++i) {

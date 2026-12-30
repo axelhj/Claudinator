@@ -1,6 +1,8 @@
 #pragma once
 
 #include "mountain_grade.hpp"
+#include "gen/viaduct.hpp"
+#include "mesh_checks.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
@@ -87,4 +89,77 @@ TEST_CASE("mountain roads: passes are distributed, with visible junctions and ro
     CHECK(remote>=8);
     CHECK(tightest>.47);
     CHECK(worst>.90);
+}
+
+TEST_CASE("mountain roads: engineered passes scale high ridges on graded cuttings and supported spans") {
+    const auto& plan=plan42();
+    const auto& net=plan.roads();
+    const auto& land=plan.island();
+    int passes=0,spans=0,piers=0;
+    double longest=0.,summit=0.,gain=0.,cut=0.,height=0.;
+    std::optional<grid::CellCoord> cell;
+    for (std::size_t i=0;i<net.roads.size();++i) {
+        const auto& r=net.roads[i];
+        if (!town::engineeredPass(r)) continue;
+        ++passes;
+        CAPTURE(i);
+        REQUIRE(town::mountainRoad(r));
+        REQUIRE(plan.roadHasAccess(i));
+        REQUIRE(r.pts.size()>100);
+        double arc=0.,peak=0.;
+        for (std::size_t j=1;j<r.pts.size();++j) {
+            const auto p=r.pts[j];
+            arc+=glm::distance(p,r.pts[j-1]);
+            const auto y=r.gradeAt(arc);
+            peak=std::max(peak,y);
+            cut=std::max(cut,land.groundBeforeRoadCuts(p)-y);
+        }
+        summit=std::max(summit,peak);
+        longest=std::max(longest,arc);
+        gain=std::max(gain,peak-std::max(r.gradeAt(0.),r.gradeAt(arc)));
+        for (const auto& deck:net.viaducts) {
+            if (deck.road!=i) continue;
+            ++spans;
+            REQUIRE_FALSE(deck.piers.empty());
+            REQUIRE(deck.s0<deck.a0);
+            REQUIRE(deck.a0<deck.a1);
+            REQUIRE(deck.a1<deck.s1);
+            double previous=deck.a0;
+            auto next=std::size_t(1);
+            double before=0.;
+            for (double s:deck.piers) {
+                ++piers;
+                CHECK(s>previous);
+                CHECK(s-previous<=town::kPierSpacing+.01);
+                previous=s;
+                while (next+1<r.pts.size()) {
+                    const double step=glm::distance(r.pts[next-1],r.pts[next]);
+                    if (before+step>=s) break;
+                    before+=step;
+                    ++next;
+                }
+                const auto a=r.pts[next-1],b=r.pts[next];
+                const auto p=glm::mix(a,b,(s-before)/glm::distance(a,b));
+                const double space=r.gradeAt(s)-land.ground(p);
+                CHECK(space>town::kDeckDepth+1.);
+                if (space>height) height=space,cell=grid::cellAt(p.x,p.y);
+            }
+            CHECK(deck.a1-previous<=town::kPierSpacing+.01);
+        }
+    }
+    MESSAGE(passes," engineered passes, summit ",summit,", ascent ",gain,", longest ",longest,
+            ", greatest excavation ",cut,", spans ",spans,", piers ",piers,", highest support ",height);
+    REQUIRE(passes>0);
+    CHECK(summit>700.);
+    CHECK(gain>500.);
+    CHECK(longest>12000.);
+    CHECK(cut>5.);
+    CHECK(height>11.);
+    REQUIRE(cell);
+    for (int lod:{0,1,2}) {
+        std::vector<Vertex> mesh;
+        gen::addViaducts(mesh,plan,*cell,lod);
+        REQUIRE_FALSE(mesh.empty());
+        mesh_checks::checkValid(mesh,.3f);
+    }
 }

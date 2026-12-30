@@ -7,10 +7,7 @@
 #include <algorithm>
 #include <set>
 
-TEST_CASE("village roads: a regional village can reach a physical gate in both directions" * doctest::test_suite("full")) {
-    // The village near (-67 km,-14 km) used to have twelve local roads
-    // and no exit. Include the other shores of the same chart too.
-    const town::Plan plan(town::planet(42)[3]);
+inline void checkPhysicalVillageExits(const town::Plan& plan) {
     town::RuralNetwork network(plan);
     std::vector<town::RuralNetwork::Cost> gates;
     const auto add=[&](glm::dvec2 gate) {
@@ -50,4 +47,17 @@ TEST_CASE("village roads: a regional village can reach a physical gate in both d
     }
     MESSAGE(villages," villages, ",roots.size()," physical road networks including separate islands");
     CHECK(roots.size()<=21);
+}
+
+TEST_CASE("village roads: a regional village can reach a physical gate in both directions" * doctest::test_suite("full")) {
+    // The village near (-67 km,-14 km) used to have twelve local roads
+    // and no exit. Include the other shores of the same chart too.
+    checkPhysicalVillageExits(town::Plan(town::planet(42)[3]));
+}
+
+TEST_CASE("village roads: gates beyond the desert mountain wall remain reachable" * doctest::test_suite("full")) {
+    // Two settlements near (50 km,-3 km) shared 91 streets behind the
+    // ridge but could not drive out. A terminal street can now take a
+    // through road. Check the real topology after all routes are added.
+    checkPhysicalVillageExits(town::Plan(town::planet(42)[7]));
 }

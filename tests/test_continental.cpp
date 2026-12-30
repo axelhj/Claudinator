@@ -296,7 +296,7 @@ TEST_CASE("mountain roads: both ends meet the network and grades follow the cont
             CHECK_FALSE(plan.waterReserved(p,30.));
             CHECK_FALSE(plan.onAirfield(p,50.));
             const double across = std::abs(land.groundBeforeRoadCuts(p+side*9.)-land.groundBeforeRoadCuts(p-side*9.))/18.;
-            steepest = std::max(steepest,across);
+            if (!town::engineeredPass(r)) steepest = std::max(steepest,across);
             greatestRelief=std::max(greatestRelief,std::abs(land.ground(p+side*410.)-land.ground(p-side*410.)));
             highest=std::max(highest,land.ground(p));
             for (double offset : {-2.8,2.8}) {

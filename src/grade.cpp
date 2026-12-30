@@ -200,7 +200,10 @@ struct CutRun {
 void CutRun::build(const terrain::Island& land) {
     const auto& road = *source;
     double arc = startArc;
-    cuts.batter = mountainRoad(road) ? 1. : 1.65;
+    // The survey allows tall excavations in exposed bedrock. A steeper
+    // cut keeps those faces inside the indexed 64 m earthwork strip.
+    const bool surveyed=engineeredPass(road);
+    cuts.batter = surveyed ? .62 : mountainRoad(road) ? 1. : 1.65;
 
     const float width = float(road.halfCorridor() + (mountainRoad(road) ? 8. : 16.));
     const auto append = [&](glm::dvec2 point, double height) {
@@ -229,7 +232,11 @@ void CutRun::build(const terrain::Island& land) {
             const bool bridge = std::any_of(decks.begin(), decks.end(), [&](const auto& deck) {
                 return arc + t < deck.y && arc + next > deck.x;
             });
-            const bool cut = !bridge && needsCut(t, next);
+            // A narrow rock tooth can lie between the centre and the
+            // shoulder probes. Keep a continuous clearance plane over
+            // ridge routes, even between the bearings of a viaduct. It
+            // only removes ground above the pavement clearance.
+            const bool cut = surveyed || (!bridge && needsCut(t, next));
             if (cut) {
                 const auto grade = [&](double s) {
                     if (road.grade) return road.gradeAt(arc + s);
