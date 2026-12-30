@@ -205,10 +205,10 @@ void Play::boardingSkin(const boarding::Person& person, std::vector<glm::mat4>& 
     gen::car_detail::fitDriver(skin, joint(anim::bone::Hips), joint(anim::bone::Head), (crown - clearance) * inside);
 }
 
-void Play::inCar(const glm::mat4& body, const boarding::Person& p, const std::vector<glm::mat4>& pose,
+void Play::inCar(const SeatFrame& frame, const boarding::Person& p, const std::vector<glm::mat4>& pose,
                  glm::dvec3& feet, std::vector<glm::mat4>& out) {
-    feet = glm::dvec3(body * glm::vec4(p.at, 1.0f));
-    const glm::mat4 turn = glm::rotate(glm::mat4(glm::mat3(body)), p.yaw, glm::vec3(0, 1, 0));
+    feet = frame.at(p.at);
+    const glm::mat4 turn = glm::rotate(glm::mat4(glm::mat3(frame.body)), p.yaw, glm::vec3(0, 1, 0));
     for (const glm::mat4& joint : pose) out.push_back(turn * joint);
 }
 
@@ -254,8 +254,7 @@ bool Play::boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     }
     anim::skinMatrices(people_->rig(0), nodes, glm::mat4(1.0f), skin);
     skin.push_back(glm::mat4(0.0f));
-    inCar(body, {at, 3.14159265f, anim::Act::Sit}, skin, feet, joints);
-    feet += boat.precisePosition(alpha);
+    inCar({boat.precisePosition(alpha),body}, {at, 3.14159265f, anim::Act::Sit}, skin, feet, joints);
     return true;
 }
 
@@ -288,7 +287,7 @@ const Play::SittingPose& Play::sitting(int variant) const {
     return pose;
 }
 
-void Play::atWheel(gen::Model model, float steer, int variant, const glm::mat4& body,
+void Play::atWheel(gen::Model model, float steer, int variant, const SeatFrame& frame,
                    glm::dvec3& feet, std::vector<glm::mat4>& out) const {
     const auto cabin = gen::carCabin(model);
     const boarding::Person person{cabin.seat, 3.14159265f, anim::Act::Sit};
@@ -303,7 +302,7 @@ void Play::atWheel(gen::Model model, float steer, int variant, const glm::mat4& 
     std::vector<glm::mat4> skin;
     anim::skinMatrices(people_->rig(variant), nodes, glm::mat4(1.0f), skin);
     skin.push_back(glm::mat4(0.0f));                              
-    inCar(body, person, skin, feet, out);
+    inCar(frame, person, skin, feet, out);
 }
 
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
@@ -314,30 +313,28 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     if (const auto* assault = carAssault(); assault && assault->driver) {
         std::vector<glm::mat4> pose;
         boardingSkin(*assault->driver, pose);
-        inCar(cars_.driven()->visualBody(world_.alpha()), *assault->driver, pose, feet, joints);
+        inCar(SeatFrame(*cars_.driven(),world_.alpha()), *assault->driver, pose, feet, joints);
         return true;
     }
     if (board_) {
         if (driving() && carCam_.view == CarCamera::View::FirstPerson) return false;
         const auto& car = *cars_.driven();
-        const auto origin=car.precisePosition(world_.alpha());
-        const auto frame=car.visualBody(world_.alpha(),origin);
+        const SeatFrame frame(car,world_.alpha());
         if (boarding() && gen::isBike(car.spec().model) && follow_.distance<.36f) return false;
         if (driving() || board_->stage() == boarding::Stage::OpenOut) {
             atWheel(cars_.drivenModel(), car.steering(), outfit_, frame, feet, joints);
         } else {
             std::vector<glm::mat4> pose;
-            const auto person = boardPose(frame);
+            const auto person = boardPose(frame.body);
             if (gen::isBike(car.spec().model) && person.act==anim::Act::GetIn) {
-                feet=origin+glm::dvec3(frame[3]);
+                feet=frame.at();
                 anim::mount::draw(people_->rig(0),people_->look(0).build,car.spec().model,
-                                  frame,person.phase,0.f,car.steering(),joints);
+                                  frame.body,person.phase,0.f,car.steering(),joints);
                 return true;
             }
             boardingSkin(person, pose);
             inCar(frame, person, pose, feet, joints);
         }
-        feet+=origin;
         return true;
     }
     if (doll_) {                                         

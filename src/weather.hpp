@@ -18,6 +18,10 @@ constexpr Mode nextMode(Mode mode) {
     return Mode::Rain;
 }
 
+inline bool icyRoads(gen::TreeSeason season,Mode mode) {
+    return mode==Mode::Snow || (mode==Mode::Auto && season==gen::TreeSeason::Winter);
+}
+
 // A front first covers the sun, then brings showers. Timings are attached to
 // world time so waiting through the night and changing regions stay coherent.
 inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed, double seconds, bool desert=false) {

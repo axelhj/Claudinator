@@ -3,7 +3,7 @@
 #include "parking_sites.hpp"
 #include "rural_surface.hpp"
 namespace town {
-inline bool pavedForDriving(const Plan& plan, glm::vec3 at) {
+inline bool pavedForDriving(const Plan& plan, glm::dvec3 at) {
     const glm::dvec2 p(at.x, at.z);
     const auto cell = grid::cellAt(p.x, p.y);
     for (const auto& ref : plan.roadsNear(cell, 12).roads) {

@@ -30,18 +30,30 @@ constexpr float bikeDrivePeak(gen::Model model) {
 void Vehicle::configureTireFriction() {
     constraint_->SetCombineFriction([this](JPH::uint wheel, float& longitudinal, float& lateral,
                                           const JPH::Body& ground, const JPH::SubShapeID&) {
+        // Use the contact rather than the chassis. Front and rear axles
+        // should cross the frozen edge at different moments.
+        float ice=1.f;
+        if (world_.ice.winter && paved_) {
+            const auto* tyre=constraint_->GetWheel(wheel);
+            if (tyre->HasContact()) {
+                const auto p=fromJoltPos(tyre->GetContactPosition());
+                ice=world_.ice.grip({p.x,p.z});
+            }
+        }
         if (gen::isBike(spec_.model) && !flat_[wheel]) {
             // bikeGrip already budgets the lateral force against measured drive/brake impulse.
             const float surface=ground.GetFriction();
             longitudinal=kBikeGrip*std::sqrt(longitudinal*surface)*(paved_ ? 1.f : .66f);
             if (wheel>=2) longitudinal=std::min(longitudinal*driveGrip_,rider_.driveLimit);
             lateral=kBikeGrip*std::sqrt(lateral*surface*grip_[wheel])*(paved_ ? 1.f : .633f);
+            longitudinal*=ice;
+            lateral*=ice;
             return;
         }
         const float budget = flat_[wheel] ? kFlatGrip : paved_ ? kDryGrip : kLooseGrip;
 
 
-        const float scale = std::sqrt(ground.GetFriction() / std::max(1.0f, (longitudinal + lateral) / budget));
+        const float scale = ice*std::sqrt(ground.GetFriction() / std::max(1.0f, (longitudinal + lateral) / budget));
         longitudinal = std::sqrt(longitudinal) * scale * driveGrip_;
         lateral = std::sqrt(lateral) * scale;
     });

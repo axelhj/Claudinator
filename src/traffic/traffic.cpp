@@ -372,7 +372,7 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
 
 void Traffic::seats(float alpha, std::vector<Seat>& out,bool riders) const {
     for (const Car& c : cars_) if (!gen::isBike(c.model) || (riders && c.burning<8.f && !c.vehicle->riderFalls()))
-        out.push_back({c.model, c.vehicle->visualBody(alpha), c.id, c.vehicle->steering(), c.hostileDriver});
+        out.push_back({c.model, SeatFrame(*c.vehicle,alpha), c.id, c.vehicle->steering(), c.hostileDriver});
 }
 
 void Traffic::obstacles(std::vector<Obstacle>& out) const {

@@ -18,6 +18,7 @@
 #include "traffic/lanes.hpp"
 #include "traffic/obstacle.hpp"
 #include "vehicle.hpp"
+#include "seat_frame.hpp"
 #include "vehicle_draw.hpp"
 
 #include <glm/glm.hpp>
@@ -83,7 +84,7 @@ public:
                                                                    
     struct Seat {
         gen::Model model;
-        glm::mat4 body;
+        SeatFrame frame;
         int id;
         float steer;
         int variant = -1;

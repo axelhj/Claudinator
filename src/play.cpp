@@ -212,7 +212,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         }
         const int steps = world_.due(dt);
         auto carInput = boarding() ? phys::DriveInput{.handbrake = true, .brake = true} : drive_;
-        if (car) carInput.asphalt = town::pavedForDriving(plan_, car->position());
+        if (car) carInput.asphalt = town::pavedForDriving(plan_, car->precisePosition());
         traffic_.drive(dt);
         planes_.fly(dt);
         for (int i = 0; i < steps; ++i) {

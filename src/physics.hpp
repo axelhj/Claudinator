@@ -6,6 +6,8 @@
                                                                        
 #pragma once
 
+#include "black_ice.hpp"
+
 #include "gen/colliders.hpp"
 
 #include <Jolt/Jolt.h>
@@ -57,6 +59,8 @@ public:
     static constexpr int kMaxSteps = 4;                                             
                                                                                    
     static constexpr float kGroundFriction = 0.8f;
+
+    BlackIce ice;
 
     World();
     ~World();

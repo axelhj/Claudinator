@@ -167,7 +167,7 @@ public:
     void selectWeapon(int group) { if (onFoot() && inventory_.select(group)) equipped_ = true; }
     void cycleWeapon(int direction) { if (onFoot() && inventory_.cycle(direction)) equipped_ = true; }
     const weapons::Inventory& inventory() const { return inventory_; }
-    void inheritInventory(const Play& from) { inventory_ = from.inventory_; }
+    void inheritInventory(const Play& from) { inventory_=from.inventory_; time_=from.time_; steps_=from.steps_; }
     void weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing) const;
     weapons::Id lastWeapon() const { return lastWeapon_; }
     bool shootNearest();
@@ -299,14 +299,14 @@ private:
     void updateGraphs(glm::dvec2 at);
     void populateAround(glm::vec3 focus, const SpawnView& view, float dt);
     void updateBoarding(float dt, bool sprint);
-    static void inCar(const glm::mat4& body, const boarding::Person& p, const std::vector<glm::mat4>& pose,
+    static void inCar(const SeatFrame& frame, const boarding::Person& p, const std::vector<glm::mat4>& pose,
                       glm::dvec3& feet, std::vector<glm::mat4>& out);
     struct SittingPose {
         std::vector<glm::mat4> nodes;
         float crown = 0.0f;
     };
     const SittingPose& sitting(int variant) const;
-    void atWheel(gen::Model model, float steer, int variant, const glm::mat4& body,
+    void atWheel(gen::Model model, float steer, int variant, const SeatFrame& frame,
                  glm::dvec3& feet, std::vector<glm::mat4>& out) const;
     const crowd::CarInteraction* carAssault() const;
     boarding::Person boardPose(const glm::mat4& body) const;
