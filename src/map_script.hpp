@@ -44,7 +44,7 @@ struct MapScript {
     int remaining = 0;
 
     static int placeSelection(const Options& opt) {
-        if (opt.view=="hill-pass") return 1;
+        if (opt.view=="hill-pass" || opt.view=="summit-road") return 1;
         return opt.view == "airport-gate" ? 1 : opt.view == "runway-approach" ? 2 : 0;
     }
 
@@ -100,7 +100,8 @@ struct MapScript {
     void update(Game& game, const Options& opt, float acted) {
         if (opt.act.starts_with("atlas")) return atlas(game,opt,acted);
         const int presses=placeSelection(opt);
-        const bool mountain=opt.view=="hill-pass";
+        const bool highest=opt.view=="summit-road";
+        const bool mountain=opt.view=="hill-pass" || highest;
         const auto key=mountain ? ImGuiKey_P : ImGuiKey_J;
         if (opt.act != "map-travel" && !(presses && opt.act == "map")) {
             if (opt.act=="map" && !game.map.open() && acted>1.f) {
@@ -118,7 +119,7 @@ struct MapScript {
                     const auto& plan = game.world.plan();
                     auto places=town::MapPlaces(plan);
                     if (mountain) {
-                        auto* pass=places.passes.cycle(game.at(),false);
+                        auto* pass=places.passes.cycle(game.at(),highest);
                         if (!pass) return;
                         target=pass->at;
                     } else {
@@ -130,6 +131,7 @@ struct MapScript {
                     game.map.toggle(game.at());
                     std::printf("map opened with landmark index in %.3f ms\n",elapsedMs());
                     remaining = presses;
+                    if (highest) io.AddKeyEvent(ImGuiMod_Shift,true);
                     io.AddKeyEvent(key, true);
                     step = Step::Select;
                     return;
@@ -147,6 +149,7 @@ struct MapScript {
             case Step::Select:
                 if (presses) {
                     io.AddKeyEvent(key, false);
+                    if (highest) io.AddKeyEvent(ImGuiMod_Shift,false);
                     step = --remaining == 0 && opt.act == "map" ? Step::Done : Step::Click;
                     return;
                 }

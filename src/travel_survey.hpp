@@ -34,6 +34,7 @@ public:
         if (opt.play || opt.shot.empty()) return;
         if (opt.view=="stone-survey") names={"stone-quarter","stone-door","stone-corner","stone-roofs","stone-limestone","stone-shop"};
         if (opt.view=="bridge-survey") names={"local-abutment","bridge-bank"};
+        if (opt.view=="treeline-survey") names={"treeline-ridge","treeline-belt","treeline-horizon","summit-run","summit-road"};
         if (opt.view=="forest-survey") names={"forest-flight","ridge-country","mountain-approach"};
         if (opt.view=="pool-survey") names={"pool-flight","pool-bank","pool-hollow","high-traverse","regional-city-street"};
         if (opt.view=="housing-survey")
