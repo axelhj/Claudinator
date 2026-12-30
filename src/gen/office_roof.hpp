@@ -19,6 +19,7 @@ inline Footprint stairFootprint(Footprint core, bool house, std::uint64_t seed, 
 }
 
 inline bool accessibleRoof(const OfficeParams& office) {
+    if (office.outline.angular() && office.facade.floors<=3) return office.seed%5==0;
     return office.stone == StoneHouse::None && !(office.facade.frenchBalconies && office.seed % 3 == 0);
 }
 

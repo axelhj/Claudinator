@@ -1,4 +1,5 @@
 #include "gen/city_ground.hpp"
+#include "gen/cell.hpp"
 #include "parking_sites.hpp"
 #include "mountain_grade.hpp"
 
@@ -7,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace gen {
 
@@ -21,7 +23,9 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
     : plan_(plan), roads_(plan.roadsNear(cell, kPaveReach)) {
     for (int dz = -1; dz <= 1; ++dz)
         for (int dx = -1; dx <= 1; ++dx) {
-            const auto& view = plots_.emplace_back(plan.plotsAt({cell.x + dx, cell.z + dz}));
+            const grid::CellCoord neighbour{cell.x+dx,cell.z+dz};
+            const auto& view=plots_.emplace_back(plan.plotsAt(neighbour));
+            std::optional<std::vector<Placement>> buildings;
             for (const auto& ref : view.plots) {
                 const auto& plot = *ref.plot;
                 downtown_ = downtown_ || plot.zone == grid::Zone::Downtown;
@@ -29,6 +33,21 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
                     squares_.push_back(&plot);
                 if (isPark(plot)) parks_.push_back(&plot);
                 if (plot.parking != town::ParkingUse::None) parking_.push_back(&plot);
+                if (!plot.outline.angular() && !plot.cornerShop) continue;
+                // The display can face away from its own kerb at the point
+                // of a deep wedge. Use only shops that were actually built.
+                const auto centre=grid::cellOrigin(cell)+.5*grid::kCellSize;
+                const auto half=glm::abs(plot.right())*(.5*plot.size.x)+
+                                glm::abs(plot.front)*(.5*plot.size.y)+16.;
+                if (glm::any(glm::greaterThan(glm::abs(plot.centre-centre),half+.5*grid::kCellSize))) continue;
+                if (!buildings) buildings=planCell(plan,neighbour);
+                if (std::none_of(buildings->begin(),buildings->end(),
+                                 [&](const auto& b){ return b.plot==ref.index; })) continue;
+                const auto shape=plot.boundary();
+                Shop shop{plot.centre,half,{}};
+                shop.lot.count=shape.count;
+                for (int i=0;i<shape.count;++i) shop.lot.vertices[i]=glm::vec2(shape[i]-plot.centre);
+                shops_.push_back(shop);
             }
         }
     const glm::dvec2 o = grid::cellOrigin(cell);
@@ -138,6 +157,28 @@ bool CityGround::pavedSquare(glm::dvec2 p,double margin) const {
     return false;
 }
 
+// Unify the stone path at the windows with the coarse terrain mask.
+// Bound the fade by distance to each finite wall, including the tip of
+// an acute wedge. A line extension must not pave a whole empty block.
+float CityGround::shopPaving(glm::dvec2 p) const {
+    constexpr float full=5.5f,end=15.5f;
+    float nearest=end*end;
+    for (const auto& shop:shops_) {
+        const auto d=glm::vec2(p-shop.centre);
+        if (glm::any(glm::greaterThan(glm::abs(d),shop.half))) continue;
+        bool inside=true;
+        const auto& ring=shop.lot;
+        for (int i=0;i<ring.count;++i) {
+            const auto e=ring.next(i)-ring[i],q=d-ring[i];
+            inside&=e.x*q.y<=e.y*q.x;
+            const auto v=q-e*glm::clamp(glm::dot(q,e)/glm::dot(e,e),0.f,1.f);
+            nearest=std::min(nearest,glm::dot(v,v));
+        }
+        if (inside || nearest<=full*full) return 1.f;
+    }
+    return nearest>=end*end ? 0.f : 1.f-glm::smoothstep(full,end,std::sqrt(nearest));
+}
+
 float CityGround::paved(glm::dvec2 p) const {
     if(pavedSquare(p)) return 1.f;
     const float park = plan_.parkCoverage(p);
@@ -152,13 +193,17 @@ float CityGround::paved(glm::dvec2 p) const {
     if (!town::cityAt(plan_.hoods(), r, p) && !pavedDistrict(plan_.metro().district(p))) return 0.0f;
     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) return 0.0f;
     if (parkPlot(p)) return 0.f;
+    const float apron=shopPaving(p);
+    if (apron>=1.f) return 1.f-park;
     double d = 1e9;
     for (const town::Road* road : streets_)
         for (std::size_t k = 1; k < road->pts.size(); ++k)
             d = std::min(d, town::segmentDistance(p, road->pts[k - 1], road->pts[k]) - road->halfCorridor());
     // Keep an apron around the block but leave open land between streets.
     const double reach=glm::mix(19.,12.,double(town::mediterraneanSun(plan_,p)));
-    return (1.0f - park) * (plan_.metro().tile(town::layoutAt(p)) ? plan_.metro().builtCoverage(p) : 1.0f) * float(std::clamp((reach - d) / 8.0, 0.0, 1.0));
+    const float streets=(plan_.metro().tile(town::layoutAt(p)) ? plan_.metro().builtCoverage(p) : 1.f) *
+                        float(std::clamp((reach-d)/8.,0.,1.));
+    return (1.f-park)*std::max(apron,streets);
 }
 
 }                  

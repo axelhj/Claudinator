@@ -41,6 +41,13 @@ public:
 private:
     void plantCorners(glm::dvec2 origin);
     bool cornerClear(glm::dvec2 p) const;
+    struct Shop {
+        glm::dvec2 centre;
+        glm::vec2 half;
+        town::ParcelRing<float> lot;
+    };
+    float shopPaving(glm::dvec2 p) const;
+    std::vector<Shop> shops_;
     std::vector<CornerGarden> gardens_;
     const town::Plan& plan_;
     town::RoadView roads_;

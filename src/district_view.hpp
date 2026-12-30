@@ -183,7 +183,7 @@ struct Area {
 
 inline View centre(View view,const town::Plan& plan) {
     const std::string_view kind(view.name);
-    const bool heritage=kind=="district-heritage",jungle=kind=="district-jungle",desert=kind=="district-desert";
+    const bool heritage=kind=="district-heritage",jungle=kind=="district-jungle" || plan.frame().jungle(),desert=kind=="district-desert";
     double best=0.;
     for (const auto& city:plan.metro().metros()) {
         const auto tile=plan.layout(town::layoutAt(city.centre));

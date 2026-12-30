@@ -35,6 +35,16 @@ inline void shopHouse(OfficeParams& p,Footprint lot,town::Outline outline) {
     f.a.glass=f.b.glass=f.top.glass=Glass::Home;
     p.shops=true;
     p.parapet=1.12f;
+    if (f.floors<=3) {
+        // Timber shutters and limewash match the low market streets.
+        const auto key=rng::hash(p.seed,0xA97C);
+        constexpr glm::vec3 plaster[]={{.862f,.824f,.676f},{.79f,.895f,.812f},
+            {.953f,.721f,.448f},{.917f,.848f,.69f},{.739f,.855f,.892f}};
+        f.wall={Material::TrimPaint,plaster[key%5]};
+        f.a.shutters=f.b.shutters=true;
+        f.groundWall={Material::Concrete,f.wall.tint*.819f};
+        if (!accessibleRoof(p)) p.parapet=.47f;
+    }
     p.hvac=0;
     p.waterTank=false;
 }
@@ -51,17 +61,32 @@ inline void roof(MeshBuilder& m,const OfficeParams& p,float h,int lod) {
             m.face(w.frame,{{0,0},{w.width,p.parapet}});
         const auto c=core(p.box,p.outline).centre();
         const auto peak=at(c,top+std::min(2.94f,p.box.size().x*.194f));
-        const auto lip=inset(r,-.194f);
-        m.surface={Material::Shingles,{1.27f,.432f,.253f}};
+        const auto key=rng::hash(p.seed,0x015E);
+        const bool market=p.facade.floors<=3;
+        const auto lip=inset(r,market ? -.338f : -.194f);
+        constexpr glm::vec3 metal[]={{.368f,.478f,.446f},{.684f,.374f,.243f},
+                                    {.365f,.478f,.584f},{.673f,.52f,.35f}};
+        const auto roof=market && key%3 ? Surface{Material::CorrugatedSteel,metal[key%4]} :
+                                         Surface{Material::Shingles,{1.27f,.432f,.253f}};
         for (int i=0;i<r.count;++i) {
             const auto a=at(lip[i],top),b=at(lip.next(i),top);
             const auto e=glm::normalize(b-a);
             const float x=glm::dot(peak-a,e),y=glm::length(peak-a-e*x);
+            m.surface=roof;
             m.tri(a,b,peak,{0,0},{glm::length(b-a),0},{x,y});
             if (!lod) {
                 const auto slope=glm::normalize(peak-a);
                 const auto side=glm::normalize(glm::cross(glm::vec3(0,1,0),slope));
                 m.beam(a,peak,side*.063f,glm::cross(slope,side)*.047f);
+                if (market) {
+                    const auto inside=glm::cross(glm::vec3(0,1,0),e);
+                    m.surface={Material::TrimPaint,{.37f,.263f,.157f}};
+                    const int bays=std::max(2,int(glm::length(b-a)/1.62f));
+                    for (int j=1;j<bays;++j) {
+                        const auto end=glm::mix(a,b,float(j)/bays)-glm::vec3(0,.177f,0);
+                        m.beam(end+inside*.025f,end+inside*.391f,e*.073f,{0,.063f,0});
+                    }
+                }
             }
         }
         m.surface={Material::Concrete,p.facade.wall.tint*.72f};

@@ -13,7 +13,7 @@ inline Placement address(const town::PlotRef& ref,glm::dvec2 origin,town::Profil
     p.plot=ref.index;
     p.centre=glm::vec2(plot.centre-origin);
     p.forward=glm::vec2(plot.front);
-    p.mediterranean=ref.hood->mediterranean;
+    p.mediterranean=ref.hood->mediterranean || (plot.rowFloors && plot.rowFloors<=3);
     p.cornerShop=plot.cornerShop;
     p.rowFloors=plot.rowFloors;
     p.avenue=p.mediterranean && p.rowFloors>4;
@@ -37,7 +37,8 @@ inline Placement wing(const town::PlotRef& ref,glm::dvec2 origin,bool street) {
     else {
         p.lot={{-x,h-1.05f-.22f},{x,half.y-2.1f}};
         p.forward=-p.forward;
-        p.rowFloors=std::uint8_t(std::clamp(int(p.rowFloors)+(p.seed%3 ? -1 : 1),4,p.mediterranean ? 7 : 8));
+        p.rowFloors=p.rowFloors<=3 ? std::uint8_t(2+(p.seed%3==0)) :
+                    std::uint8_t(std::clamp(int(p.rowFloors)+(p.seed%3 ? -1 : 1),4,p.mediterranean ? 7 : 8));
         p.avenue=p.mediterranean && p.rowFloors>4;
     }
     p.footprint=footprintOf(p.model());

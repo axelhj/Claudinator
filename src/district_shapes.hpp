@@ -79,7 +79,41 @@ inline Outline parcelShape(const Plot& p,const CrossFront& edge,std::uint64_t ke
     return {Profile::Bevel,std::uint8_t(hand+int(edge.front))};
 }
 
-inline void designParcels(std::vector<Plot>& plots,const LayoutTile& tile) {
+// Only a handful of market corners in a larger tropical town. Leave
+// village streets, private gardens, and the great majority of ordinary
+// shops alone. At most one deep market yard in each eligible town.
+inline void marketCorners(std::vector<Plot>& plots,const LayoutTile& tile,const Metro& town) {
+    if (town.population<10000 || tile.cell!=layoutAt(town.centre)) return;
+    const CrossStreets streets(tile.streets);
+    Plot* court=nullptr;
+    double best=1.e6;
+    for (auto& p:plots) {
+        if (p.hood<=0 || p.square || p.civic || p.news || p.flex || p.tight ||
+            p.parking!=ParkingUse::None || p.site!=PublicSite::None || p.zone!=grid::Zone::Residential ||
+            gen::isPark(p) || p.size.x<12. || p.size.x>34. || p.size.y<14. || p.size.y>38.) continue;
+        const double distance=glm::distance(p.centre,town.centre)/town.radius;
+        if (distance>.81) continue;
+        const auto key=rng::hash(p.seed,0xF061);
+        if (p.size.x>=22.8 && p.size.y>=30.4) {
+            const double score=distance+.3*double(key%103)/103.;
+            if (score<best) { best=score; court=&p; }
+            continue;
+        }
+        if (key%101>=13) continue;
+        const auto edge=streets.beside(p);
+        if (!edge.found) continue;
+        p.outline=parcelShape(p,edge,key);
+        p.rowFloors=std::uint8_t(2+(key/101)%2);
+    }
+    if (court) {
+        const auto key=rng::hash(court->seed,0xF351);
+        court->outline={Profile::Court,std::uint8_t(key%32)};
+        court->rowFloors=std::uint8_t(2+(key/32)%2);
+    }
+}
+
+inline void designParcels(std::vector<Plot>& plots,const LayoutTile& tile,const Metro* market=nullptr) {
+    if (market) return marketCorners(plots,tile,*market);
     if (!gen::pavedDistrict(tile.use) || plots.empty()) return;
     const CrossStreets streets(tile.streets);
     for (auto& p:plots) {
