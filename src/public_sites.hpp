@@ -62,4 +62,36 @@ void reservePublicSites(Builder& builder) {
     }
 }
 
+// A rail corridor, runway or waterfront can remove a designated site after
+// the block plan is made. Reuse an already cleared, walkable lot so a city
+// centre can retain a planted public garden without moving a street.
+inline void centreGarden(std::vector<Plot>& plots,const std::vector<Neighbourhood>& hoods,
+                         const terrain::Island& land) {
+    if (std::any_of(plots.begin(),plots.end(),[](const auto& p){return p.site==PublicSite::Garden;})) return;
+    Plot* garden=nullptr;
+    double best=0;
+    for (auto& p:plots) {
+        if (p.hood<=0 || p.square || p.civic || p.news || p.flex || p.site!=PublicSite::None ||
+            p.parking!=ParkingUse::None || p.rowFloors || p.tight || p.size.x<22. || p.size.y<20.) continue;
+        const auto& h=hoods[p.hood];
+        if (h.village || h.suburb || h.oldTown || !(h.dense || h.zone==grid::Zone::Downtown)) continue;
+        const double area=p.size.x*p.size.y;
+        const double score=std::min(area,4800.)+(p.park ? 6400. : 0.)-glm::distance(p.centre,h.centre)*.5;
+        if (score<=best) continue;
+        double low=land.ground(p.centre),high=low;
+        for(int i=0;i<4;++i) {
+            const double y=land.ground(p.corner(i));
+            low=std::min(low,y);
+            high=std::max(high,y);
+        }
+        if (high-low>2.8 || low<2.) continue;
+        garden=&p;
+        best=score;
+    }
+    if (garden) {
+        garden->site=PublicSite::Garden;
+        garden->park=true;
+    }
+}
+
 }

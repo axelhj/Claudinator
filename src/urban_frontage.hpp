@@ -32,12 +32,13 @@ inline int streetStoreys(const Neighbourhood& h, std::uint64_t street, std::uint
     return std::clamp(height + step, 4, 9);
 }
 
-// Retry the gaps left by deep, freestanding lots with narrow, shallow plots.
-// This runs after the main parcels and special sites. It neither displaces
-// them nor changes their random streams. The regular site and road clearance
-// checks still apply to every additional address.
+// Reserve connected runs on selected side streets after civic sites. On
+// other streets, first lay out the usual larger lots and fit smaller houses
+// in the remaining gaps. Keep the same clearance tests for both passes.
+enum class FrontagePass { Row, Infill };
+
 template<class Builder>
-void infillStreets(Builder& b) {
+void infillStreets(Builder& b,FrontagePass pass=FrontagePass::Infill) {
     if (!b.island.planetary()) return;
     for (const Road& road : b.net.roads) {
         if (road.hood < 0 || road.sidewalk < 1. || road.dirt || road.slip ||
@@ -55,7 +56,16 @@ void infillStreets(Builder& b) {
             // Leave a mixture of open and built streets, especially along
             // the edge of a centre. Both sides share the height profile.
             if (street % 11 == 0) continue;
+            const auto quota=h.zone==grid::Zone::Downtown || h.dense ? 36u : 27u;
+            const bool terrace=road.kind==RoadKind::Street && length>=41. &&
+                               rng::hash(street,0x7183)%100<quota;
+            if (pass==FrontagePass::Row && !terrace) continue;
+            // Keep block-depth sites available opposite a row in the
+            // business district. Older avenues can have two facing rows.
+            const bool paired=h.zone!=grid::Zone::Downtown || h.avenue || h.dense || street%4==0;
             for (double side : {-1.,1.}) {
+                const bool priority=terrace && (paired || (side>0.)==bool(street&1u));
+                if ((pass==FrontagePass::Row)!=priority) continue;
                 const auto front = side * glm::dvec2(tangent.y,-tangent.x);
                 Rng r(rng::hash(street,side > 0.));
                 bool continuing = false;
@@ -75,7 +85,7 @@ void infillStreets(Builder& b) {
                         p.centre = mid - front * (road.halfCorridor() + p.verge + .5*depth);
                         if (!inUrbanCore(h,p.centre) || !b.fits(p)) continue;
                         b.add(p);
-                        x += width;
+                        x += width + (h.mediterranean ? .68 : 0.);
                         placed = continuing = true;
                         break;
                     }

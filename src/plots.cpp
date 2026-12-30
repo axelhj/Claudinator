@@ -351,6 +351,7 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
     Builder b(island, hoods, roads);
     reservePublicSites(b);
     for (const SquareSite& site : roads.squares) b.square(site);
+    infillStreets(b,FrontagePass::Row);
                                                                            
     for (std::size_t i = 0; i < roads.roads.size(); ++i)
         if (i == 0 || roads.roads[i].hood >= 0 || (metro && roads.roads[i].kind == RoadKind::Collector))

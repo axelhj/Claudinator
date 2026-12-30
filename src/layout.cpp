@@ -5,6 +5,7 @@
 #include "historic_quarter.hpp"
 #include "noise.hpp"
 #include "parking_sites.hpp"
+#include "public_sites.hpp"
 #include "rng.hpp"
 #include "outlying_streets.hpp"
 #include "rural_surface.hpp"
@@ -335,6 +336,8 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
         if (out.use != District::InnerResidential) reserveParking(plots, land, nullptr, &out.streets);
         for (auto& plot : plots)
             if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, plan.roads())) plot.parking = ParkingUse::None;
+        if (district && (out.use==District::Downtown || out.use==District::InnerResidential))
+            centreGarden(plots,out.hoods,land);
         decltype(out.byCell) byCell;
         for (std::uint32_t i = 0; i < plots.size(); ++i) {
             const auto& p = plots[i].centre;

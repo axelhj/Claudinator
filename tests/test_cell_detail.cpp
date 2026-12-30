@@ -260,7 +260,8 @@ TEST_CASE("old town streets and balconies follow the opposite continent" * docte
         CHECK(glm::dot(pos-plan.island().mainCentre(),plan.island().beachDir())>165000.);
         const glm::dvec3 eye(pos.x,50,pos.y);
         CHECK(town::regionalLight(plan,eye,200.).clearSun>.95f);
-        CHECK(town::regionalLight(plan,eye,480.).clearSun==0.f);
+        CHECK(town::regionalLight(plan,eye,480.).clearSun>.95f);
+        CHECK(town::regionalLight(plan,eye,dayclock::kDay+.5*dayclock::kNight).clearSun==0.f);
         const auto tile=plan.layout(town::layoutAt(pos));
         REQUIRE(tile);
         int narrow=0, broad=0, homes=0;
