@@ -48,7 +48,8 @@ struct MapPlaces {
         // The general cycle starts with nearby jet airports, including the
         // new long runways. Keep small airstrips in their established order.
         std::stable_sort(largeAirports.begin(), largeAirports.end(), [&](auto i, auto j) {
-            return glm::length(fields[i].gate()) < glm::length(fields[j].gate());
+            const auto focus=plan.frame().streaming ? plan.startCentre() : glm::dvec2(0.);
+            return glm::distance(focus,fields[i].gate()) < glm::distance(focus,fields[j].gate());
         });
         airports.insert(airports.begin(), largeAirports.begin(), largeAirports.end());
         for (const auto& metro : plan.metro().metros())

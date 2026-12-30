@@ -65,7 +65,7 @@ struct MapScript {
             case Step::Start:
                 if (acted<1.f) return;
                 opened=Clock::now();
-                destination=frame.desert() ? 0u : town::kDesertRegion;
+                destination=opt.act=="atlas-local" ? frame.id : frame.desert() ? 0u : town::kDesertRegion;
                 game.map.toggle(game.at(),1.95*frame.bounds.mapHalf());
                 if (opt.act=="atlas-coast") io.AddKeyEvent(ImGuiKey_G,true);
                 else io.AddMouseWheelEvent(0,-12);
@@ -78,6 +78,18 @@ struct MapScript {
                 io.AddKeyEvent(ImGuiKey_G,false);
                 const town::atlas::Projection map(town::planet(game.seed),{io.DisplaySize.x,io.DisplaySize.y});
                 target=map.centre[destination];
+                if (opt.act=="atlas-local") {
+                    const auto terrain=town::province::terrainBase(frame);
+                    const auto centre=target;
+                    for (int j=0;j<800;++j) {
+                        const double angle=j*2.399963;
+                        target=glm::round(centre+glm::dvec2(std::cos(angle),std::sin(angle))*(map.radius*(.38+.00064*j)));
+                        const auto clicked=game.map.atlasPoint(target);
+                        expected=clicked.local;
+                        if (clicked.region==frame.id && terrain.ground(expected)>10. &&
+                            glm::distance(expected,game.at())>3800000.) break;
+                    }
+                }
                 if (opt.act=="atlas-travel") {
                     // A dry hillside within the old gateway's hit radius
                     // in both directions on seed 42. Mouse input rounds to
@@ -100,6 +112,7 @@ struct MapScript {
             case Step::Arrive:
                 if (opt.act!="atlas-coast") io.AddMouseButtonEvent(ImGuiMouseButton_Right,false);
                 if (opt.act=="atlas-travel" && frame.id!=destination) return;
+                if (opt.act=="atlas-local" && frame.province!=town::province::cell(expected)) return;
                 step=Step::Done;
                 return;
             case Step::Done: return;
@@ -191,7 +204,7 @@ struct MapScript {
     }
 
     bool ready(const Game& game, const Options& opt) {
-        if (opt.act.starts_with("atlas")) return step==Step::Done && (opt.act=="atlas-travel" || game.map.captureReady());
+        if (opt.act.starts_with("atlas")) return step==Step::Done && (opt.act=="atlas-travel" || opt.act=="atlas-local" || game.map.captureReady());
         if (opt.act == "map-travel") return step == Step::Done;
         if (opt.act != "map") return true;
         if (!game.map.open()) return false;
@@ -212,6 +225,12 @@ struct MapScript {
                         3.6*glm::length(v),v.y,aircraft->body(1.f)[0].y);
             return std::abs(v.y)<.12f;
         }
+        if (opt.view=="province-crossing") {
+            const auto& f=game.world.plan().frame();
+            const auto start=town::province::startingWindow(f);
+            std::printf("Road crossing arrived in (%d,%d) on chart %u\n",f.province.x,f.province.y,f.id+1);
+            return f.streaming && f.province==start.province+glm::ivec2(1,0) && f.id==opt.region.value_or(0u);
+        }
         if (opt.view=="ocean-crossing") {
             const unsigned origin=opt.region.value_or(0u);
             const auto target=town::locate(town::planet(opt.seed)[origin],{town::kChartSpan*.5+14.,35.});
@@ -219,7 +238,7 @@ struct MapScript {
             std::printf("Open ocean from chart %u to %u, expected %u\n",origin+1,id+1,target.region+1);
             return id==target.region;
         }
-        if (opt.act=="atlas-travel") {
+        if (opt.act=="atlas-travel" || opt.act=="atlas-local") {
             const auto p=game.play.travelPosition();
             const auto error=glm::distance(glm::dvec2(p.x,p.z),expected);
             std::printf("World chart %u, click %.2f %.2f, arrived %.2f %.2f, error %.3f m\n",

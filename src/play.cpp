@@ -11,6 +11,13 @@ using grid::key;
 
 Play::Play(const town::Plan& plan, const People* people)
     : plan_(plan), people_(people), traffic_(world_, plan.seed()) {
+    if (plan.frame().streaming && plan.frame().home()) {
+        starter_=weapons::starter(plan);
+        if (starter_) {
+            weapons::addStarterPickups(supplies_.pickups,*starter_);
+            for (const auto& table:starter_->tables) supplies_.tables.push_back(table);
+        }
+    }
     for (const auto& table : supplies_.tables) addWeaponTableCollider(table);
     if (people) animator_.emplace(people->rig(0)), crowd_.emplace(*people, world_, plan.seed());
     if (crowd_) crowd_->setBusy([&plan](glm::dvec2 p) { return crowd::footfall(plan, p); });

@@ -3,6 +3,7 @@
 #include "gen/airfield.hpp"
 #include "gen/road_mesh.hpp"
 #include "plan.hpp"
+#include "province_survey.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -136,9 +137,9 @@ Supply supplies(const town::Plan& plan) {
     const auto place = [&](Id id, glm::dvec2 at, float lift) {
         out.pickups.push_back({id, {at.x, plan.island().ground(at) + lift, at.y}, false, std::nullopt});
     };
-    auto centre=plan.startCentre();
-    if (plan.island().planetary()) if (auto site=starter(plan)) centre=site->spawn;
-    for (int i = int(Id::HeavyPistol); i <= int(Id::Auto); ++i) {
+    const auto square=plan.island().planetary() ? starter(plan) : std::nullopt;
+    const auto centre=square ? square->spawn : plan.startCentre();
+    if (!plan.frame().streaming || square) for (int i = int(Id::HeavyPistol); i <= int(Id::Auto); ++i) {
         const double a = .55 * double(i);
         place(Id(i), centre + 18.0 * glm::dvec2(std::cos(a), std::sin(a)), .38f);
     }
@@ -159,7 +160,8 @@ Supply supplies(const town::Plan& plan) {
 }
 
 std::optional<Starter> starter(const town::Plan& plan) {
-    if (plan.showcase() != town::Showcase::None) return std::nullopt;
+    if (plan.showcase() != town::Showcase::None || (plan.frame().streaming &&
+        (plan.towns().empty() || !town::province::hostsStarter(plan.frame(),plan.startCentre())))) return std::nullopt;
     const auto origin = plan.startCentre();
     const town::Plot* square = nullptr;
     for (const town::Plot& p : plan.plots())

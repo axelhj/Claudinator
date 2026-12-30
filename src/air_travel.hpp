@@ -15,8 +15,9 @@ inline std::vector<const Airfield*> gateways(const Plan& plan) {
         if (largeAirport(a)) fields.push_back(&a);
         else if (!a.military && !fallback) fallback=&a;
     }
-    std::stable_sort(fields.begin(),fields.end(),[](auto* a,auto* b) {
-        return glm::length(a->gate())<glm::length(b->gate());
+    const auto focus=plan.frame().streaming ? plan.startCentre() : glm::dvec2(0.);
+    std::stable_sort(fields.begin(),fields.end(),[&](auto* a,auto* b) {
+        return glm::distance(focus,a->gate())<glm::distance(focus,b->gate());
     });
     if (fields.empty() && fallback) fields.push_back(fallback);
     return fields;

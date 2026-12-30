@@ -29,6 +29,11 @@ inline bool localDestination(const RegionFrame& f,const Passage& to) {
 }
 terrain::Island terrainBase(const RegionFrame&);
 RegionFrame startingWindow(RegionFrame frame);
+// A chart's chosen starting settlement remains the same in every
+// overlapping survey. Distant windows have no duplicate mission hub.
+inline bool hostsStarter(const RegionFrame& frame,Point settlement) {
+    return !frame.streaming || cell(settlement)==startingWindow(frame).province;
+}
 double wildShare(const terrain::Island&,Key key);
 bool wilderness(const terrain::Island&,Point p);
 Sketch survey(const terrain::Island&,Key key,bool connections=true);

@@ -1,4 +1,5 @@
 #include "missions/generate.hpp"
+#include "province_survey.hpp"
 
 #include "rng.hpp"
 
@@ -108,7 +109,7 @@ std::array<int, kSeries> seriesHomes(const town::Plan& plan) {
 }
 
 std::vector<Mission> generateMissions(const town::Plan& plan) {
-    if (!plan.frame().home()) return {};
+    if (!plan.frame().home() || plan.towns().empty() || !town::province::hostsStarter(plan.frame(),plan.startCentre())) return {};
     const std::vector<Spot> spots = roadSpots(plan);
     if (spots.empty() || plan.hoods().empty()) return {};
     const std::array<int, kSeries> homes = seriesHomes(plan);

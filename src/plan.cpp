@@ -42,13 +42,16 @@ static int chooseStarter(const Plan& plan) {
     for (const auto& r:plan.roads().roads) if (std::size_t(r.town)<streets.size() && r.sidewalk>0. && r.pts.size()>1)
         ++streets[r.town];
     int best=0;
+    const auto home=plan.frame().streaming ? province::startingWindow(plan.frame()).province : province::Key{};
     std::pair<int,std::uint64_t> score{};
     for (int i=0;i<int(plan.towns().size());++i) {
         const auto& t=plan.towns()[i];
         if (!t.city || t.far || !t.hoods || !streets[i] || (!plan.frame().streaming && plan.island().mainShore(t.centre)<0.)) continue;
-        const bool central=plan.frame().streaming && province::cell(t.centre)==plan.frame().province;
-        const int quality=(central && square[i] ? 8 : 0)+square[i]+(streets[i]>=6 ? 1 : 0);
-        const auto value=std::pair{quality,rng::hash(plan.seed(),0x57A27,i)};
+        const bool central=plan.frame().streaming && province::cell(t.centre)==home;
+        const int quality=(central ? 8 : 0)+square[i]+(streets[i]>=6 ? 1 : 0);
+        const auto key=plan.frame().streaming ? rng::hash(plan.seed(),0x57A27,int(t.centre.x),int(t.centre.y)) :
+                                              rng::hash(plan.seed(),0x57A27,i);
+        const auto value=std::pair{quality,key};
         if (value>score) best=i,score=value;
     }
     return best;

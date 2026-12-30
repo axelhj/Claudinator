@@ -3,6 +3,7 @@
 #include "flyover.hpp"
 #include "game.hpp"
 #include "game_stream.hpp"
+#include "province_crossing.hpp"
 #include "site_views.hpp"
 #include "battle_view.hpp"
 #include "showroom_view.hpp"
@@ -91,6 +92,7 @@ inline views::View regionalView(const Game& game, const views::View& view, Game*
             return {view.name,absolute(p,h+1.9),absolute(m.start,h+1.35),view.fov};
         }
     }
+    if (name=="province-crossing") return views::provinceCrossing(game.world.plan(),view);
     if (name=="ocean-crossing") return {view.name,absolute({town::kChartSpan*.5+14.,35.},180.),absolute({town::kChartSpan*.5+500.,35.},90.),view.fov};
     if (name=="default" && game.world.island().planetary() && !game.world.plan().towns().empty()) {
         auto focus=game.world.plan().startCentre();
