@@ -11,6 +11,7 @@
 
 #include <doctest.h>
 #include <chrono>
+#include <map>
 #include <unordered_set>
 
 namespace {
@@ -285,6 +286,65 @@ TEST_CASE("regional planning seed 42 puts gameplay in an ordinary reachable city
         CHECK(routes.rootAt(field.gate()).has_value());
         CHECK(plan.onAirfield(field.centre));
         CHECK(plan.island().ground(field.centre)==doctest::Approx(field.height));
+    }
+}
+
+TEST_CASE("regional planning keeps basins, streams and roadside services on an eastward drive" *
+          doctest::test_suite("full")) {
+    const auto a=startingWindow(town::planet(42)[0]), b=window(a,a.province+Key(1,0));
+    const auto shared=[&](Point p){return covers(a,p,3200.) && covers(b,p,3200.);};
+    using Feature=std::tuple<int,double,double>;
+    using Geometry=std::array<double,5>;
+    const auto collect=[&](auto frame) {
+        town::Plan plan(frame);
+        const auto& land=plan.island();
+        std::map<Feature,Geometry> result;
+        int lakes=0,large=0,services=0;
+        double riverKm=0.;
+        for (auto& pond:land.ponds().all()) {
+            const auto p=pond.centre;
+            if (!shared(p)) continue;
+            result[{0,p.x,p.y}]={pond.half.x,pond.half.y,pond.bend,pond.surface,pond.islet};
+            ++lakes;
+            large+=pond.half.x>=490.;
+        }
+        for (auto& reach:land.watershed().reaches()) {
+            const auto p=reach.from.position,q=reach.to.position;
+            if (!shared(p)) continue;
+            result[{1,p.x,p.y}]={q.x,q.y,reach.from.surface,reach.to.surface,reach.from.halfWidth};
+            const double length=glm::distance(p,q);
+            if (length<100.) continue;
+            riverKm+=length/1000.;
+            const auto mid=(p+q)*.5;
+            CHECK(reach.to.surface<reach.from.surface);
+            CHECK(land.ground(mid)<.5*(reach.from.surface+reach.to.surface));
+            CHECK_FALSE(plan.nearRail(mid,40.));
+            CHECK_FALSE(plan.onAirfield(mid,60.));
+        }
+        for (auto& stop:plan.stops()) {
+            const auto p=stop.centre;
+            if (!shared(p)) continue;
+            result[{2,p.x,p.y}]={stop.front.x,stop.front.y,stop.base,stop.footing,stop.joins[1]};
+            ++services;
+        }
+        CHECK(lakes>500);
+        CHECK(large>30);
+        CHECK(riverKm>15.);
+        CHECK(services>40);
+        return result;
+    };
+    const auto before=collect(a);
+    const auto after=collect(b);
+    CHECK(before.size()==after.size());
+    for (auto& [key,shape]:before) {
+        const auto it=after.find(key);
+        if (it==after.end() || it->second!=shape) {
+            CAPTURE(std::get<0>(key));
+            CAPTURE(std::get<1>(key));
+            CAPTURE(std::get<2>(key));
+            REQUIRE(it!=after.end());
+            REQUIRE(it->second==shape);
+        }
     }
 }
 }

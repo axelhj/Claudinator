@@ -10,7 +10,7 @@ namespace town {
 // Reserve occasional broad basins while urban side streets are still lazy.
 // Both the commercial spine and the railway have already been surveyed.
 // Keep enough dry land at the tile boundaries for all cross-district routes.
-inline void reserveDistrictLakes(const Plan& plan,terrain::Island& land) {
+inline void reserveDistrictLakes(const Plan& plan,terrain::Island& land,std::span<const Railway> otherExpress={}) {
     if (!land.planetary() || land.jungle()) return;
     const auto& metro=plan.metro();
     const auto& cities=metro.metros();
@@ -26,7 +26,7 @@ inline void reserveDistrictLakes(const Plan& plan,terrain::Island& land) {
             plan.villageAt(tile.cell)>=0 || metro.builtCoverage(centre)<.7f) continue;
         eligible[tile.metro].emplace_back(rng::hash(plan.seed(),0xCA1DE,key),key);
     }
-    pond_sites::Clearances mask(plan);
+    pond_sites::Clearances mask(plan,otherExpress);
     mask.protectStreams(land.watershed());
     std::vector<terrain::Pond> lakes;
     for (std::size_t city=0;city<cities.size();++city) {

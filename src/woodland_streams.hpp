@@ -2,6 +2,7 @@
 
 #include "gen/forest.hpp"
 #include "pond_sites.hpp"
+#include "province_rivers.hpp"
 
 namespace town::streams {
 
@@ -82,8 +83,9 @@ inline void trace(const Plan& plan,const pond_sites::Clearances& mask,Point spri
         result.push_back({rng::hash(seed,0xBB01,i),path[i-1],path[i],terrain::Watercourse::Stream});
 }
 
-inline void survey(const Plan& plan,terrain::Island& land) {
-    pond_sites::Clearances mask(plan);
+inline void survey(const Plan& plan,terrain::Island& land,std::span<const Railway> otherExpress={}) {
+    pond_sites::Clearances mask(plan,otherExpress);
+    province::rivers::install(plan,mask,land);
     land.setPonds(placePonds(plan,mask));
     const auto existing=land.watershed().reaches();
     std::vector<terrain::RiverReach> combined(existing.begin(),existing.end());

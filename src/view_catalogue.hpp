@@ -71,6 +71,7 @@ constexpr View kViews[] = {
     {"apartment-roofs",{},{},54.f},
     {"apartment-entry",{},{},69.f},
     {"market-street",{},{},68.f}, {"market-square",{},{},68.f}, {"campus",{},{},61.f}, {"road-services",{},{},62.f},
+    {"river-basin",{},{},60.f}, {"headwaters",{},{},56.f},
     {"market-roofs",{},{},59.f},
     {"market-cross",{},{},65.f},
     {"square-overview",{},{},66.f},

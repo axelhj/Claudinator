@@ -4,7 +4,7 @@
 
 #include <optional>
 
-namespace town { class Plan; }
+namespace town { class Plan; struct Railway; }
 
 namespace terrain {
 class Island;
@@ -25,7 +25,7 @@ class SmallLakes {
     const Pond* query(const Island& land,glm::ivec2 square,glm::dvec2 point,double margin) const;
 
 public:
-    explicit SmallLakes(const town::Plan& plan);
+    explicit SmallLakes(const town::Plan& plan,std::span<const town::Railway> otherExpress={});
     double shape(const Island& land,glm::dvec2 at,double ground) const;
     // Wide reservations include the entire graded rim for road and plot
     // clearance. Smaller margins follow the outline for grass and shrubs.

@@ -109,8 +109,12 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     for (const auto& field : airfields_) protect(field.centre, field.length * 0.5 + field.apronTo() + 150.0);
     for (const auto& p : rail_.pts) protect(p, 160.0);
     for (const auto& line:sites_->expressRoutes) for (auto p:line.pts) protect(p,160.);
+    // The start of a regional line can move by any number of samples
+    // when an adjacent section enters the window. Sampling every sixth
+    // point made the relief mask, and nearby streams, jump by a tile.
     for (const auto& line : localRail_.lines)
-        for (std::size_t k=0;k<line.route.pts.size();k+=6) protect(line.route.pts[k],200.);
+        for (std::size_t k=0;k<line.route.pts.size();k+=frame.streaming ? 1 : 6)
+            protect(line.route.pts[k],200.);
     for (const auto& r : island_.watershed().reaches())
         protectSegment(r.from.position, r.to.position, 1.6*std::max(r.from.halfWidth,r.to.halfWidth) + 230.);
     island_.setReliefMask(std::move(relief));
@@ -146,7 +150,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     if (survey) survey->advance(Survey::Phase::Stations);
     if (!frame.streaming) regional::survey(*this,localRail_,island_);
     if (!frame.desert()) waterfronts_.survey(*this);
-    if (frame.planetary && !frame.desert()) island_.setSmallLakes(std::make_shared<terrain::SmallLakes>(*this));
+    if (frame.planetary && !frame.desert()) island_.setSmallLakes(std::make_shared<terrain::SmallLakes>(*this,sites_->expressRoutes));
     if (survey) survey->advance(Survey::Phase::Ready);
 }
 

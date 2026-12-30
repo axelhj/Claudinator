@@ -5,6 +5,38 @@
 
 namespace views {
 
+// Follow the largest receiving valley with a clear approach to the
+// lake. Both angles look downstream and use the actual river grade.
+inline View basinView(View view,const town::Plan& plan) {
+    const bool wide=std::string_view(view.name)=="river-basin";
+    const auto& land=plan.island();
+    const auto reaches=land.watershed().reaches();
+    double best=0.;
+    std::size_t steps=0;
+    for (std::size_t i=0;i<reaches.size();++i) {
+        const auto& r=reaches[i];
+        if (r.kind!=terrain::Watercourse::Stream || glm::distance(r.from.position,r.to.position)<100.) continue;
+        steps=i>0 && reaches[i-1].to.position==r.from.position ? steps+1 : 1;
+        if (steps<14 || (i+1<reaches.size() && reaches[i+1].from.position==r.to.position)) continue;
+        const auto* lake=land.ponds().at(r.to.position,25.);
+        if (!lake) continue;
+        const auto d=glm::normalize(r.to.position-lake->centre);
+        const auto side=glm::dvec2(-d.y,d.x);
+        const auto& bank=reaches[i-(wide ? 7 : 4)].from;
+        const auto eye=bank.position+side*(wide ? 365. : 97.);
+        const auto aim=wide ? lake->centre : reaches[i-2].to.position;
+        const double level=bank.surface+(wide ? 785. : 121.);
+        const double target=wide ? lake->surface : reaches[i-2].to.surface;
+        if (land.ground(eye)+32.>level || land.ground(glm::mix(eye,aim,.5))+25.>(level+target)*.5) continue;
+        const double score=steps+lake->half.y*.08+bank.halfWidth;
+        if (score>best) {
+            view=districts::camera(view,plan,eye,level,aim,target,wide ? 68.f : 56.f);
+            best=score;
+        }
+    }
+    return view;
+}
+
 // The survey includes canonical market blocks and surrounding streamed
 // suburbs. Frame the actual civic plot or office quadrangle used in play.
 inline View provinceView(View view,const town::Plan& plan) {

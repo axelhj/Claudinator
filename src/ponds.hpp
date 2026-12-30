@@ -45,7 +45,14 @@ struct Pond {
         // The rounded corners stay within the original clearance envelope.
         if (rim==Rim::Canal) return .96/std::sqrt(std::sqrt(x*x*x*x+y*y*y*y));
         if (rim==Rim::Dam && x>.79) return .79/x;
-        const double r=1.+bend*x*(4.*x*x-3.)+scallop*y*(5.-y*y*(20.-16.*y*y));
+        double r=1.+bend*x*(4.*x*x-3.)+scallop*y*(5.-y*y*(20.-16.*y*y));
+        if (half.x>=490.) {
+            // Satellite bays soften a long oval rim. Evaluate in unit
+            // directions to keep the shore continuous past either axis.
+            const double a=8.*x-4.*y+29.*bend;
+            const double b=14.*y+5.*x+51.*scallop;
+            r=1.+.54*(r-1.)+.043*std::sin(a)+.019*std::sin(b)+.011*std::sin(a-b);
+        }
         if (inlet*y<=0.) return r;
         const double c=y*y*y*y;
         return r-std::abs(inlet)*c*c;

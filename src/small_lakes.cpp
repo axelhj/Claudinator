@@ -62,7 +62,8 @@ void SmallLakes::protect(Point a,Point b,double buffer) {
     }
 }
 
-SmallLakes::SmallLakes(const town::Plan& plan) : serial_(nextId.fetch_add(1)),seed_(plan.seed()) {
+SmallLakes::SmallLakes(const town::Plan& plan,std::span<const town::Railway> otherExpress)
+    : serial_(nextId.fetch_add(1)),seed_(plan.seed()) {
     const auto path=[&](const auto& points,double width) {
         for (std::size_t k=1;k<points.size();++k) protect(points[k-1],points[k],width);
     };
@@ -84,6 +85,7 @@ SmallLakes::SmallLakes(const town::Plan& plan) : serial_(nextId.fetch_add(1)),se
             protect(route.pts[i],route.pts[route.next(i)],36.);
     };
     rail(plan.railway());
+    for (const auto& line:otherExpress) rail(line);
     for (const auto& line:plan.localRail().lines) rail(line.route);
     for (const auto& s:plan.localRail().stations) {
         const Point c(s.platform.machine.x,s.platform.machine.z);

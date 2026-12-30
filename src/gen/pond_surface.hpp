@@ -81,7 +81,7 @@ inline void addPondSurface(std::vector<Vertex>& out,const terrain::Ponds& ponds,
         };
         // Same outline on either side of every cell seam. Extend the fan
         // just under the dry bank to cover interpolated terrain triangles.
-        const int steps=lake.half.x>=180. ? 96 : size>grid::kCellSize ? 24 : (lake.half.x<66. ? 48 : 72);
+        const int steps=lake.half.x>=490. ? 256 : lake.half.x>=180. ? 96 : size>grid::kCellSize ? 24 : (lake.half.x<66. ? 48 : 72);
         const auto point=[&](int i) {
             const double a=i*(2.*std::numbers::pi/steps);
             return centre+(lake.edge({std::cos(a),std::sin(a)})-lake.centre)*(1.+1.8/lake.half.y);

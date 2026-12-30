@@ -32,13 +32,16 @@ class Clearances {
         for (std::size_t k=1;k<pts.size();++k) add(pts[k-1],pts[k],radius);
     }
 public:
-    explicit Clearances(const Plan& plan) {
+    explicit Clearances(const Plan& plan,std::span<const Railway> otherExpress={}) {
         for (const auto& road:plan.roads().roads) path(road.pts,road.halfCorridor()+10.);
         for (const auto& road:plan.metro().roads()) add(road.a,road.b,26.);
         // The normal point query only carries a 64 m halo at the cell
         // edge. Wide basins can reach a whole cell beyond their centre.
-        const auto& rail=plan.railway();
-        for (std::size_t k=0;k<rail.pts.size();++k) add(rail.pts[k],rail.pts[rail.next(k)],39.);
+        const auto express=[&](const Railway& rail) {
+            for (std::size_t k=0;k<rail.pts.size();++k) add(rail.pts[k],rail.pts[rail.next(k)],39.);
+        };
+        express(plan.railway());
+        for (const auto& line:otherExpress) express(line);
         for (const auto& line:plan.localRail().lines) {
             const auto& pts=line.route.pts;
             for (std::size_t k=0;k<pts.size();k+=6)
@@ -179,6 +182,14 @@ inline terrain::Pond make(Rng& rng,glm::dvec2 axis,double major,bool urban) {
     return lake;
 }
 
+// A candidate in one province must not depend on a road or pond
+// outside the planning window. Keep neighbouring spacing tests local
+// and seed each attempt independently of earlier successes.
+inline bool interior(glm::dvec2 p,double margin) {
+    const auto d=glm::abs(p-province::centre(province::cell(p)));
+    return std::max(d.x,d.y)<province::span*.5-margin;
+}
+
 // Broad basins use a separate survey from roadside ponds. Follow passes
 // first so there are lakes within sight of a drive, then visit unserved land.
 inline void lakeDistricts(const Plan& plan,const Clearances& mask,Distribution& spacing,
@@ -192,6 +203,7 @@ inline void lakeDistricts(const Plan& plan,const Clearances& mask,Distribution& 
         lake.bend=std::copysign(.076+std::abs(lake.bend)*.27,lake.bend);
         lake.scallop=std::copysign(.035+std::abs(lake.scallop)*.34,lake.scallop);
         const double r=lake.reach();
+        if (plan.frame().streaming && !interior(p,r+1000.)) return false;
         if (glm::any(glm::greaterThan(glm::abs(p)+r,extent)) || spacing.tooClose(p,r+820.) ||
             land.shore(p)<r+72. || !mask.clear(p,r+12.) || !ruralTile(plan,p,r+36.) ||
             !excavate(plan,lake) || plan.farmland(p)) return false;
@@ -214,10 +226,12 @@ inline void lakeDistricts(const Plan& plan,const Clearances& mask,Distribution& 
                 const auto axis=d/length;
                 const auto anchor=road.pts[k-1]+axis*next;
                 const auto normal=glm::dvec2(-axis.y,axis.x);
-                const double major=pass ? rng.uniform(180,296) : rng.uniform(198,421);
-                const double gap=major*1.56+rng.uniform(51,168);
+                Rng keyed(rng::hash(plan.seed(),0x741B,int(anchor.x),int(anchor.y)));
+                auto& draw=plan.frame().streaming ? keyed : rng;
+                const double major=pass ? draw.uniform(180,296) : draw.uniform(198,421);
+                const double gap=major*1.56+draw.uniform(51,168);
                 for (double side:{-1.,1.})
-                    if (add(anchor+normal*(gap*side),axis,major,rng,pass)) break;
+                    if (add(anchor+normal*(gap*side),axis,major,draw,pass)) break;
             }
             next-=length;
         }
@@ -305,14 +319,17 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Cleara
                 const auto anchor=road.pts[k-1]+along*next;
                 const bool outskirts=spacing.nearTown(anchor);
                 const double gap=fill ? (outskirts ? 1730. : 5250.) : (urban ? 535. : (outskirts ? 1450. : 4640.));
+                if (plan.frame().streaming && !interior(anchor,gap+340.)) continue;
+                Rng keyed(rng::hash(plan.seed(),0xF15B,int(anchor.x),int(anchor.y),int(fill)));
+                auto& draw=plan.frame().streaming ? keyed : rng;
                 if (spacing.tooClose(anchor,gap)) continue;
-                const double major=fill ? rng.uniform(18,30) : urban ? rng.uniform(20,40) :
-                    (outskirts && rng.below(4)!=0 ? rng.uniform(22,52) :
-                    (rng.below(5)==0 ? rng.uniform(83,171) : rng.uniform(31,80)));
-                auto lake=make(rng,along,major,urban);
+                const double major=fill ? draw.uniform(18,30) : urban ? draw.uniform(20,40) :
+                    (outskirts && draw.below(4)!=0 ? draw.uniform(22,52) :
+                    (draw.below(5)==0 ? draw.uniform(83,171) : draw.uniform(31,80)));
+                auto lake=make(draw,along,major,urban);
                 const double r=lake.reach();
-                const auto side=glm::dvec2(-along.y,along.x)*(rng.below(2) ? -1. : 1.);
-                const double distance=r+road.halfCorridor()+(urban ? rng.uniform(17,57) : rng.uniform(12,26));
+                const auto side=glm::dvec2(-along.y,along.x)*(draw.below(2) ? -1. : 1.);
+                const double distance=r+road.halfCorridor()+(urban ? draw.uniform(17,57) : draw.uniform(12,26));
                 for (const double sign:{-1.,1.}) {
                     lake.centre=anchor+side*(distance*sign);
                     const auto p=lake.centre;
