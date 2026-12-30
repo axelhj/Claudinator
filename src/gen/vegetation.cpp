@@ -343,6 +343,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
         gardens(c);
     }
     streetTrees(c, roads, lod);
+    if (!arid) cornerGardens(c);
     const auto nearby=buildingsAround(plan,cell);
     if(c.bushes && !arid) verges(c,roads);
     if (arid) for (auto& t:c.out) if (hasImpostor(t.model) && (t.model<Model::PalmA || t.model>Model::PalmC)) {

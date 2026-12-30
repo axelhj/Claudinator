@@ -1,11 +1,46 @@
 #pragma once
 #include "gen/tree_habitat.hpp"
+#include "gen/city_ground.hpp"
 
 #include "gen/trails.hpp"
 #include "gen/vegetation.hpp"
 #include "rng.hpp"
 
 namespace gen {
+
+// Small shaded seating areas on free corners in the paved parts of town.
+template<class Context>
+void cornerGardens(Context& c) {
+    if(c.roads.empty() || !c.plan.island().planetary()) return;
+    if(std::none_of(c.roads.begin(),c.roads.end(),[](auto* r) {
+        return r->hood>=0 && r->sidewalk>=1.;
+    })) return;
+    const CityGround city(c.plan,c.cell);
+    for(const auto& site:city.gardens()) {
+        const auto p=site.at,n=site.front;
+        const auto t=glm::dvec2(n.y,-n.x);
+        Rng r(site.seed);
+        if(c.owns(p) && c.clearOfTrees(p,4.2)) {
+            const auto model=townTree(r,c.plan,p);
+            c.put(model,p,r,.89f);
+        }
+        if(!c.bushes) continue;
+        const auto seat=p+n*2.35;
+        if(site.seed%3 && c.owns(seat) && c.clearOfTrees(seat,1.8))
+            c.bench(seat,n,c.plan.island().ground(seat));
+        Rng flowers(rng::hash(site.seed,0xF107));
+        for(int k=-2;k<=2;++k) {
+            const auto at=p+t*(1.15*k)+n*(.29*k*k-1.6);
+            const float size=flowers.uniform(.72f,1.14f);
+            if(c.owns(at) && c.clearOfTrees(at,.83)) {
+                Rng bush(rng::hash(site.seed,0x4B,k));
+                const auto model=k%2 ? Model::BushB : (site.seed%2 ? Model::AzaleaA : Model::AzaleaB);
+                c.put(model,at,bush,size);
+            }
+        }
+    }
+}
+
 
 // Group flowering shrubs around intermittent shade trees. Leave views
 // along the approach paths and keep the open side of each counter clear.

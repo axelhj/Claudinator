@@ -49,9 +49,80 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
         const town::Region r = plan.region(c);
         downtown_ = downtown_ || town::cityAt(plan.hoods(), r, c) || pavedDistrict(plan.metro().district(c));
     }
+    plantCorners(o);
+}
+
+// Plant the excess land between kerbs only when it is genuinely unclaimed.
+// Building setbacks, private yards, service access and public plots keep the
+// ground they were allocated. Choose the same corner on either side of a
+// streaming boundary, including the 5 m falloff around the planting.
+void CityGround::plantCorners(glm::dvec2 origin) {
+    if (!downtown_ || streets_.empty() || !plan_.island().planetary() || plan_.island().desert()) return;
+    std::vector<CornerGarden> candidates;
+    const auto centre=origin+grid::kCellSize*.5;
+    const auto near=[&](glm::dvec2 point,double margin) {
+        const auto d=glm::abs(point-centre);
+        return std::max(d.x,d.y)<=grid::kCellSize*.5+margin;
+    };
+    for(const auto* road:streets_) {
+        if (road->hood<0 || road->sidewalk<1. || road->grade || road->layer!=0) continue;
+        for(std::size_t k=1;k<road->pts.size();++k) {
+            const auto a=road->pts[k-1],b=road->pts[k];
+            const double length=glm::distance(a,b);
+            if(length<17. || town::segmentDistance(centre,a,b)>grid::kCellSize*.71+48.) continue;
+            const auto tangent=(b-a)/length;
+            const int count=std::max(1,int(length/16.));
+            const double pitch=length/count, along=glm::dot(tangent,centre-a);
+            const int first=std::max(0,int(std::floor((along-240.)/pitch)));
+            for(int j=first;j<count && j*pitch<along+240.;++j) for(double sign:{-1.,1.}) {
+                const auto n=sign*glm::dvec2(tangent.y,-tangent.x);
+                const auto p=a+tangent*((j+.5)*pitch)-n*(road->halfCorridor()+5.05);
+                if(!near(p,18.)) continue;
+                const auto seed=rng::hash(plan_.seed(),0xCA70,int(p.x*8.),int(p.y*8.));
+                if(seed%8==0) continue;
+                const auto region=plan_.region(p);
+                if(!town::cityAt(plan_.hoods(),region,p) && !pavedDistrict(plan_.metro().district(p))) continue;
+                if(!cornerClear(p)) continue;
+                candidates.push_back({p,n,seed});
+            }
+        }
+    }
+    for(const auto& site:candidates) {
+        if(!near(site.at,6.)) continue;
+        // Nearby opposing road fronts compete by position, never iteration order.
+        if (std::any_of(candidates.begin(),candidates.end(),[&](const auto& other) {
+            return other.seed<site.seed && glm::distance(other.at,site.at)<11.;
+        })) continue;
+        gardens_.push_back(site);
+    }
+}
+
+bool CityGround::cornerClear(glm::dvec2 p) const {
+    for(const auto& view:plots_) for(const auto& ref:view.plots) {
+        const auto& lot=*ref.plot;
+        const auto d=p-lot.centre;
+        if(std::max(std::abs(d.x),std::abs(d.y))>lot.size.x+lot.size.y+6.) continue;
+        const auto gap=glm::abs(glm::dvec2(glm::dot(d,lot.right()),glm::dot(d,lot.front)))-lot.size*.5;
+        if(std::max(gap.x,gap.y)<4.95) return false;
+    }
+    for(const auto& ref:roads_.roads) {
+        const auto& r=*ref.road;
+        for(std::size_t i=1;i<r.pts.size();++i)
+            if(town::segmentDistance(p,r.pts[i-1],r.pts[i])<r.halfCorridor()+4.92) return false;
+    }
+    if(plan_.waterReserved(p,9.) || plan_.onAirfield(p,14.) || plan_.onHarbour(p,14.) ||
+       plan_.nearRail(p,16.) || plan_.parkCoverage(p)>.2f) return false;
+    const auto h=plan_.island().ground(p);
+    for(const auto d:{glm::dvec2(4,0),glm::dvec2(0,4)})
+        if(std::max(std::abs(plan_.island().ground(p+d)-h),std::abs(plan_.island().ground(p-d)-h))>.38) return false;
+    return h>2.;
 }
 
 bool CityGround::parkPlot(glm::dvec2 p) const {
+    for(const auto& site:gardens_) {
+        const auto d=p-site.at;
+        if(glm::dot(d,d)<14.44) return true;
+    }
     for (const town::Plot* park : parks_) {
         const glm::dvec2 d = p - park->centre, h = park->size * 0.5 + 0.5;
         if (std::abs(glm::dot(d, park->right())) < h.x && std::abs(glm::dot(d, park->front)) < h.y) return true;

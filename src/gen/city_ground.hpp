@@ -23,6 +23,11 @@ inline constexpr bool pavedDistrict(town::District district) {
 bool isPark(const town::Plot& plot);
 
                                                                                      
+struct CornerGarden {
+    glm::dvec2 at,front;
+    std::uint64_t seed;
+};
+
 class CityGround {
 public:
     CityGround(const town::Plan& plan, grid::CellCoord cell);
@@ -31,8 +36,12 @@ public:
     bool parkPlot(glm::dvec2 p) const;
     const town::RoadView& roads() const { return roads_; }
     bool nearHighway() const { return highway_; }
+    const std::vector<CornerGarden>& gardens() const { return gardens_; }
 
 private:
+    void plantCorners(glm::dvec2 origin);
+    bool cornerClear(glm::dvec2 p) const;
+    std::vector<CornerGarden> gardens_;
     const town::Plan& plan_;
     town::RoadView roads_;
     std::vector<town::PlotView> plots_;

@@ -158,3 +158,36 @@ TEST_CASE("town square paving follows the plot at every detail, with simple phys
         return v.material==unsigned(Material::Lamp) || v.material==unsigned(Material::LakeWater);
     }));
 }
+
+TEST_CASE("corner gardens use only unclaimed city land, continuous across streaming boundaries" * doctest::test_suite("full")) {
+    const auto& plan=planOf(town::planet(42).front());
+    const auto start=plan.startCentre();
+    const auto centre=grid::cellAt(start.x,start.y);
+    int sites=0,seams=0;
+    for(int dx=-1;dx<=1;++dx) for(int dz=-1;dz<=1;++dz) {
+        const grid::CellCoord cell{centre.x+dx,centre.z+dz};
+        const gen::CityGround city(plan,cell);
+        for(const auto& site:city.gardens()) {
+            const auto p=site.at;
+            CHECK(city.paved(p)<.1f);
+            CHECK_FALSE(plan.nearRail(p,16.));
+            CHECK_FALSE(plan.onAirfield(p,14.));
+            for(const auto& other:city.gardens())
+                if (other.seed!=site.seed) CHECK(glm::distance(p,other.at)>=11.);
+            for(const auto& ref:city.roads().roads) {
+                const auto& r=*ref.road;
+                for(std::size_t k=1;k<r.pts.size();++k)
+                    CHECK(town::segmentDistance(p,r.pts[k-1],r.pts[k])>=r.halfCorridor()+4.92);
+            }
+            const auto owner=grid::cellAt(p.x,p.y);
+            if(owner!=cell) {
+                const gen::CityGround adjacent(plan,owner);
+                CHECK(std::any_of(adjacent.gardens().begin(),adjacent.gardens().end(),
+                                  [&](const auto& other){return site.seed==other.seed;}));
+                ++seams;
+            } else ++sites;
+        }
+    }
+    MESSAGE("Unallocated corners planted ",sites,", crossing a cell boundary ",seams);
+    CHECK(sites>=6);
+}
