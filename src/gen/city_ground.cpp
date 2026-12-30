@@ -19,6 +19,22 @@ bool isPark(const town::Plot& plot) {
     return plot.zone == grid::Zone::Downtown && !plot.civic && !plot.flex && float(rng::hash(plot.seed, 0x9A4C) % 1000) < kParkShare * 1000.0f;
 }
 
+// MetroLayout::district classifies a populated tile at >.05 coverage.
+// Reuse that same sample for the pavement opacity. On other land only
+// an actual city hood can qualify, so avoid the region slope and
+// elevation survey in the common case of an unclaimed point.
+static std::optional<float> builtFrontage(const town::Plan& plan,glm::dvec2 p) {
+    const auto& metro=plan.metro();
+    const auto* district=metro.tile(town::layoutAt(p));
+    const float coverage=district ? metro.builtCoverage(p) : 1.f;
+    if (district && coverage>.05f && pavedDistrict(district->use)) return coverage;
+    const auto& hoods=plan.hoods();
+    const auto& land=plan.island();
+    if (!town::cityAt(hoods,town::hoodAt(land,hoods,p),p) ||
+        town::slopeAt(land,p)>town::kMaxBuildSlope) return {};
+    return coverage;
+}
+
 CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
     : plan_(plan), roads_(plan.roadsNear(cell, kPaveReach)) {
     for (int dz = -1; dz <= 1; ++dz)
@@ -38,7 +54,7 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
                 // of a deep wedge. Use only shops that were actually built.
                 const auto centre=grid::cellOrigin(cell)+.5*grid::kCellSize;
                 const auto half=glm::abs(plot.right())*(.5*plot.size.x)+
-                                glm::abs(plot.front)*(.5*plot.size.y)+16.;
+                                glm::abs(plot.front)*(.5*plot.size.y)+(plan.island().jungle() ? 26. : 16.);
                 if (glm::any(glm::greaterThan(glm::abs(plot.centre-centre),half+.5*grid::kCellSize))) continue;
                 if (!buildings) buildings=planCell(plan,neighbour);
                 if (std::none_of(buildings->begin(),buildings->end(),
@@ -65,8 +81,8 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
     }
     for (const glm::dvec2 c : {o, o + glm::dvec2(grid::kCellSize, 0.0), o + glm::dvec2(0.0, grid::kCellSize),
                                o + glm::dvec2(grid::kCellSize), o + glm::dvec2(grid::kCellSize * 0.5)}) {
-        const town::Region r = plan.region(c);
-        downtown_ = downtown_ || town::cityAt(plan.hoods(), r, c) || pavedDistrict(plan.metro().district(c));
+        if (downtown_) break;
+        downtown_=builtFrontage(plan,c).has_value();
     }
     plantCorners(o);
 }
@@ -99,10 +115,27 @@ void CityGround::plantCorners(glm::dvec2 origin) {
                 if(!near(p,18.)) continue;
                 const auto seed=rng::hash(plan_.seed(),0xCA70,int(p.x*8.),int(p.y*8.));
                 if(seed%8==0) continue;
-                const auto region=plan_.region(p);
-                if(!town::cityAt(plan_.hoods(),region,p) && !pavedDistrict(plan_.metro().district(p))) continue;
-                if(!cornerClear(p)) continue;
+                if (!cornerClear(p) || !builtFrontage(plan_,p)) continue;
                 candidates.push_back({p,n,seed});
+            }
+        }
+    }
+    if (plan_.island().jungle()) {
+        // Long, angled walls leave triangular pockets that were inside
+        // the original rectangular yards. Keep away from the shopfront
+        // and let the existing street trees compete for the same ground.
+        for (const auto& shop:shops_) {
+            const auto& q=shop.lot;
+            for (int i=1;i<q.count;++i) {
+                const auto a=glm::dvec2(q[i]),b=glm::dvec2(q.next(i));
+                if (glm::distance(a,b)<12.) continue;
+                const auto n=glm::normalize(glm::dvec2(b.y-a.y,a.x-b.x));
+                for (double t:{.31,.74}) {
+                    const auto p=shop.centre+glm::mix(a,b,t)-n*5.42;
+                    if (!near(p,18.) || !cornerClear(p)) continue;
+                    const auto seed=rng::hash(plan_.seed(),0xCA72,int(p.x*8.),int(p.y*8.));
+                    candidates.push_back({p,n,seed});
+                }
             }
         }
     }
@@ -122,7 +155,12 @@ bool CityGround::cornerClear(glm::dvec2 p) const {
         const auto d=p-lot.centre;
         if(std::max(std::abs(d.x),std::abs(d.y))>lot.size.x+lot.size.y+6.) continue;
         const auto gap=glm::abs(glm::dvec2(glm::dot(d,lot.right()),glm::dot(d,lot.front)))-lot.size*.5;
-        if(std::max(gap.x,gap.y)<4.95) return false;
+        if(std::max(gap.x,gap.y)>=4.95) continue;
+        if(!plan_.island().jungle() || !lot.outline.angular() || lot.boundary().contains(p,-4.95))
+            return false;
+        // An unoccupied residential lot can retain a perimeter hedge.
+        if (std::none_of(shops_.begin(),shops_.end(),[&](const auto& s){return s.centre==lot.centre;}))
+            return false;
     }
     for(const auto& ref:roads_.roads) {
         const auto& r=*ref.road;
@@ -161,7 +199,8 @@ bool CityGround::pavedSquare(glm::dvec2 p,double margin) const {
 // Bound the fade by distance to each finite wall, including the tip of
 // an acute wedge. A line extension must not pave a whole empty block.
 float CityGround::shopPaving(glm::dvec2 p) const {
-    constexpr float full=5.5f,end=15.5f;
+    const bool green=plan_.island().jungle();
+    const float full=green ? 1.4f : 5.5f,end=green ? 5.8f : 15.5f;
     float nearest=end*end;
     for (const auto& shop:shops_) {
         const auto d=glm::vec2(p-shop.centre);
@@ -181,6 +220,7 @@ float CityGround::shopPaving(glm::dvec2 p) const {
 
 float CityGround::paved(glm::dvec2 p) const {
     if(pavedSquare(p)) return 1.f;
+    if ((!downtown_ || streets_.empty()) && parking_.empty()) return 0.f;
     const float park = plan_.parkCoverage(p);
     if (park > 0.99f || plan_.waterReserved(p, 18.0)) return 0.0f;
     for (const auto* lot : parking_) {
@@ -189,20 +229,28 @@ float CityGround::paved(glm::dvec2 p) const {
         if ((x <= h.x && std::abs(z) <= h.y) || (x <= 3.2 && z >= h.y && z <= lot->size.y * 0.5 + 2.05)) return 1.0f;
     }
     if (!downtown_ || streets_.empty()) return 0.0f;
-    const town::Region r = plan_.region(p);
-    if (!town::cityAt(plan_.hoods(), r, p) && !pavedDistrict(plan_.metro().district(p))) return 0.0f;
-    if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) return 0.0f;
-    if (parkPlot(p)) return 0.f;
+    if (glm::length(p - grid::kTownCentre) < town::kPlazaClear || parkPlot(p)) return 0.f;
+    const auto built=builtFrontage(plan_,p);
+    if (!built) return 0.f;
     const float apron=shopPaving(p);
     if (apron>=1.f) return 1.f-park;
-    double d = 1e9;
-    for (const town::Road* road : streets_)
-        for (std::size_t k = 1; k < road->pts.size(); ++k)
-            d = std::min(d, town::segmentDistance(p, road->pts[k - 1], road->pts[k]) - road->halfCorridor());
-    // Keep an apron around the block but leave open land between streets.
-    const double reach=glm::mix(19.,12.,double(town::mediterraneanSun(plan_,p)));
-    const float streets=(plan_.metro().tile(town::layoutAt(p)) ? plan_.metro().builtCoverage(p) : 1.f) *
-                        float(std::clamp((reach-d)/8.,0.,1.));
+    // On tropical residential streets keep just the public pavement
+    // and a short verge. The front path and the shop apron are separate.
+    const double reach=plan_.island().jungle() ? 6.5 :
+                       glm::mix(19.,12.,double(town::mediterraneanSun(plan_,p)));
+    double d=reach;
+    for (const auto* road:streets_) {
+        const double half=road->halfCorridor();
+        for (std::size_t k=1;k<road->pts.size();++k) {
+            const auto a=road->pts[k-1],b=road->pts[k];
+            const auto pad=half+d;
+            if (p.x<std::min(a.x,b.x)-pad || p.x>std::max(a.x,b.x)+pad ||
+                p.y<std::min(a.y,b.y)-pad || p.y>std::max(a.y,b.y)+pad) continue;
+            d=std::min(d,town::segmentDistance(p,a,b)-half);
+            if (d<=reach-8.) return (1.f-park)*std::max(apron,*built);
+        }
+    }
+    const float streets=(*built)*float(std::clamp((reach-d)/8.,0.,1.));
     return (1.f-park)*std::max(apron,streets);
 }
 

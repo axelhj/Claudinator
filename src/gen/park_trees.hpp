@@ -20,6 +20,14 @@ void cornerGardens(Context& c,const CityGround& city) {
             const auto model=townTree(r,c.plan,p);
             c.put(model,p,r,.89f);
         }
+        const bool jungle=c.plan.island().jungle();
+        if (jungle && site.seed%3) {
+            const auto at=p+t*(site.seed%2 ? 2.65 : -2.65)-n*1.1;
+            if (c.owns(at) && c.clearOfTrees(at,2.4)) {
+                Rng sapling(rng::hash(site.seed,0xF101));
+                c.put(Model(int(Model::PalmA)+int(site.seed%3)),at,sapling,.63f);
+            }
+        }
         if(!c.bushes) continue;
         const auto seat=p+n*2.35;
         if(site.seed%3 && c.owns(seat) && c.clearOfTrees(seat,1.8))
@@ -31,7 +39,13 @@ void cornerGardens(Context& c,const CityGround& city) {
             if(c.owns(at) && c.clearOfTrees(at,.83)) {
                 Rng bush(rng::hash(site.seed,0x4B,k));
                 const auto model=k%2 ? Model::BushB : (site.seed%2 ? Model::AzaleaA : Model::AzaleaB);
-                c.put(model,at,bush,size);
+                c.put(jungle && k%2 ? Model::PalmettoA : model,at,bush,size);
+            }
+            if (jungle && k!=0) {
+                const auto q=p+t*(k*.85)+n*.73;
+                if (!c.owns(q) || !c.clearOfTrees(q,.85)) continue;
+                Rng fringe(rng::hash(site.seed,0xF103,k));
+                c.put(k%2 ? Model::ElephantEar : Model::Heliconia,q,fringe,.96f);
             }
         }
     }

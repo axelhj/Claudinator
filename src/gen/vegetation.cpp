@@ -1,5 +1,5 @@
 #include "gen/stop_clearance.hpp"
-#include "gen/parcel_ground.hpp"
+#include "gen/plant_yards.hpp"
 #include "gen/embankment.hpp"
 #include "gen/parking.hpp"
 #include "gen/park_trees.hpp"
@@ -250,29 +250,19 @@ void verges(PlantSite& c,const town::RoadView& roads) {
         }
     }
 }
-float roomAt(glm::vec2 q, const std::vector<Placement>& buildings) {
-    float room = 1e9f;
-    for (const Placement& b : buildings) {
-        const glm::vec2 d = q - b.centre, right(b.forward.y, -b.forward.x);
-        const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
-        const glm::vec2 out = glm::max(glm::max(b.footprint.min - l, l - b.footprint.max), glm::vec2(0.0f));
-        if (b.outline.angular()) {
-            const auto paving=parcel::pavingRing(b);
-            if (paving.count && paving.contains(l,-.25f)) return 0.f;
-        }
-        room = std::min(room, glm::length(out));
-        if (b.patio.present()) room=std::min(room,b.patio.distance(l));
-    }
-    return room;
-}
 void prunePlants(std::vector<Plant>& plants, const std::vector<Placement>& buildings) {
+    if (plants.empty() || buildings.empty()) return;
+    float margin=0.f;
+    for (const Plant& p:plants)
+        margin=std::max(margin,shrub(p.model) ? .75f*p.scale : crownReach(p.model)*p.scale+kCrownGap);
+    const PlantYards yards(buildings,margin);
     std::erase_if(plants, [&](Plant& t) {
         // Cottages sit outside the plot index. Keep even spreading scrub
         // clear of their walls and terraces. Driveways protects the lake path.
-        if (shrub(t.model)) return roomAt({t.pos.x, t.pos.z}, buildings) < .75f * t.scale;
+        if (shrub(t.model)) return yards.room({t.pos.x,t.pos.z}) < .75f * t.scale;
         const float reach = crownReach(t.model) * t.scale;
         if (reach <= 0.0f) return false;
-        const float room = roomAt({t.pos.x, t.pos.z}, buildings);
+        const float room = yards.room({t.pos.x,t.pos.z});
         if (reach + kCrownGap <= room) return false;
         t.scale *= std::max(room - kCrownGap, 0.0f) / reach;
         return t.scale < kMinTreeScale;
