@@ -51,20 +51,28 @@ Vertex vertex(const Vertex* v, glm::vec3 pos, glm::vec3 w, float grade) {
     return result;
 }
 
-double distanceToRim(glm::dvec2 p) { return std::max(std::abs(p.x)-10.,std::abs(p.y)-1.); }
+struct Rim {
+    glm::dvec2 centre,front,half;
+    double height,band;
+    bool shelter;
+    glm::dvec2 right() const { return {front.y,-front.x}; }
+    double offset(glm::dvec2 p) const {
+        return std::max(std::abs(p.x)-half.x,std::abs(p.y)-half.y);
+    }
+};
 
 template<class V>
 struct Cut {
     const V* v;
     std::vector<V>& patch;
-    double height;
+    const Rim& rim;
     bool skirt;
 
     V sample(Point p) const {
         auto q=glm::dvec3(position(v[0]))*p.weight.x+glm::dvec3(position(v[1]))*p.weight.y+
                glm::dvec3(position(v[2]))*p.weight.z;
-        const double grade=glm::smoothstep(0.,2.,distanceToRim(p.local));
-        q.y=glm::mix(height,q.y,grade);
+        const double grade=rim.band>0. ? glm::smoothstep(0.,rim.band,rim.offset(p.local)) : 1.;
+        q.y=glm::mix(rim.height,q.y,grade);
         return vertex(v,glm::vec3(q),glm::vec3(p.weight),float(grade));
     }
 
@@ -72,7 +80,7 @@ struct Cut {
         glm::dvec2 centre(0);
         for (int i=0;i<poly.count;++i) centre+=poly.p[i].local;
         centre/=double(poly.count);
-        if (distanceToRim(centre)<0.) return;
+        if (rim.offset(centre)<0.) return;
         // A cell seam can cross the room, whose ceiling otherwise stays buried.
         if (skirt && std::abs(centre.x)<3.7 && centre.y> -6.1 && centre.y<1.4) return;
         const auto a=sample(poly.p[0]);
@@ -88,7 +96,8 @@ struct Cut {
     // Subdivide both axes through the entire grading band. Simply removing
     // the inner rectangle leaves unsplit edges beside its four corners.
     void partition(const Polygon& poly, int first=0) const {
-        constexpr double planes[]={-12.,-10.,10.,12.,-3.,-1.,1.,3.,-3.7,3.7,-6.1,1.4};
+        const auto h=rim.half, r=h+rim.band;
+        const double planes[]={-r.x,-h.x,h.x,r.x,-r.y,-h.y,h.y,r.y,-3.7,3.7,-6.1,1.4};
         for (int i=first;i<(skirt ? 12 : 8);++i) {
             const int axis=(i>=4 && i<8) || i>=10;
             bool left=false,right=false;
@@ -120,6 +129,7 @@ struct Cut {
     }
 
     void triangle(const Polygon& tri) const {
+        if (!rim.band) return partition(tri);
         // Cell borders share 8 m samples, but a neighbouring high-detail
         // patch also has linearly interpolated midpoints. Insert these
         // before the nonlinear grading step, while the seam is still flat.
@@ -146,10 +156,11 @@ struct Cut {
 };
 
 template<class V>
-void cut(std::vector<V>& mesh, grid::CellCoord cell, const battle::Dugout& d) {
-    const auto origin=glm::dvec2(d.centre.x,d.centre.z)-grid::cellOrigin(cell);
-    const auto size=glm::max(glm::abs(d.right())*12.+glm::abs(d.front)*3.,
-                             glm::abs(d.right())*3.7+glm::abs(d.front)*6.1);
+void cut(std::vector<V>& mesh,const Rim& d) {
+    const auto origin=d.centre;
+    const auto r=d.half+d.band;
+    auto size=glm::abs(d.right())*r.x+glm::abs(d.front)*r.y;
+    if (d.shelter) size=glm::max(size,glm::abs(d.right())*3.7+glm::abs(d.front)*6.1);
     const glm::vec2 lo(origin-size),hi(origin+size);
     std::vector<V> patch;
     std::size_t keep=0;
@@ -159,7 +170,7 @@ void cut(std::vector<V>& mesh, grid::CellCoord cell, const battle::Dugout& d) {
         if (low.x>=hi.x || low.z>=hi.y || high.x<=lo.x || high.z<=lo.y) return false;
         // A 32 m terrain triangle may span a dip that the near mesh follows.
         // Leave elevated structures alone, but still open that coarse terrain.
-        if (low.y>d.centre.y+2.5 && !terrain(v[0])) return false;
+        if (low.y>d.height+(d.band>0. ? 2.5 : .25) && !terrain(v[0])) return false;
         const auto border=[&](int axis) {
             return low[axis]==high[axis] && (low[axis]==0.f || low[axis]==grid::kCellSize);
         };
@@ -175,8 +186,8 @@ void cut(std::vector<V>& mesh, grid::CellCoord cell, const battle::Dugout& d) {
         }
         const auto min=glm::min(tri.p[0].local,glm::min(tri.p[1].local,tri.p[2].local));
         const auto max=glm::max(tri.p[0].local,glm::max(tri.p[1].local,tri.p[2].local));
-        if (min.x>=12. || max.x<=-12. || min.y>=3. || max.y<=(skirt ? -6.1 : -3.)) return false;
-        Cut<V>{v,patch,d.centre.y,skirt}.triangle(tri);
+        if (min.x>=r.x || max.x<=-r.x || min.y>=r.y || max.y<=(skirt ? -6.1 : -r.y)) return false;
+        Cut<V>{v,patch,d,skirt}.triangle(tri);
         return true;
     };
     // Only the triangles touched by the cut need temporary storage.
@@ -189,9 +200,20 @@ void cut(std::vector<V>& mesh, grid::CellCoord cell, const battle::Dugout& d) {
     mesh.insert(mesh.end(),patch.begin(),patch.end());
 }
 
+Rim trench(grid::CellCoord cell,const battle::Dugout& d) {
+    const auto centre=glm::dvec2(d.centre.x,d.centre.z)-grid::cellOrigin(cell);
+    return {centre,d.front,{10.,1.},d.centre.y,2.,d.shelter};
 }
 
-void cutDugout(std::vector<Vertex>& mesh, grid::CellCoord cell, const battle::Dugout& d) { cut(mesh,cell,d); }
-void cutDugout(std::vector<glm::vec3>& mesh, grid::CellCoord cell, const battle::Dugout& d) { cut(mesh,cell,d); }
+}
+
+// Courtyard stairs meet paving without a grading band. Keep the adjacent
+// building pads, texture coordinates and kerb heights exactly as surveyed.
+void cutPaving(std::vector<Vertex>& mesh,glm::vec2 centre,glm::vec2 front,glm::vec2 half,float height) {
+    cut(mesh,{centre,glm::normalize(glm::dvec2(front)),half,height,0.,false});
+}
+
+void cutDugout(std::vector<Vertex>& mesh, grid::CellCoord cell, const battle::Dugout& d) { cut(mesh,trench(cell,d)); }
+void cutDugout(std::vector<glm::vec3>& mesh, grid::CellCoord cell, const battle::Dugout& d) { cut(mesh,trench(cell,d)); }
 
 }

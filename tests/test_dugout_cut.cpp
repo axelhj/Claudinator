@@ -136,3 +136,27 @@ TEST_CASE("a coarse ground triangle spanning a dip cannot cap the mouth from abo
     for (auto& v:visual) physical.push_back(v.pos);
     CHECK(area(physical)==doctest::Approx(32.*32.-20.*2.));
 }
+
+TEST_CASE("courtyard: a narrow rotated basement stair cut preserves the surrounding paving") {
+    Positions source;
+    for (int j=0;j<4;++j) for (int i=0;i<4;++i) tile(source,120+i*4,120+j*4,4);
+    for (float angle:{0.f,.223f,.713f,1.31f,2.1f,3.8f}) {
+        CAPTURE(angle);
+        const glm::vec2 centre(126.85f,128.54f),front(std::sin(angle),std::cos(angle)),right(front.y,-front.x);
+        const glm::vec2 half(3.35f,.975f);
+        std::vector<Vertex> v;
+        for (auto p:source) v.push_back({p,{0,1,0},{p.x,p.z},{1,1,1},unsigned(Material::Paving)});
+        gen::cutPaving(v,centre,front,half,20.86f);
+        Positions after;
+        for (const auto& a:v) {
+            after.push_back(a.pos);
+            const auto xz=glm::vec2(a.pos.x,a.pos.z);
+            const auto d=xz-centre;
+            const auto q=glm::abs(glm::vec2(glm::dot(d,right),glm::dot(d,front)))-half;
+            CHECK(std::max(q.x,q.y)>-.00004f);
+            CHECK(glm::distance(xz,a.uv)<.00004f);
+            CHECK(std::abs(a.pos.y-(20.5f+.03125f*(a.pos.z-128.f)))<.00001f);
+        }
+        CHECK(std::abs(area(after)-(16.*16.-4.*half.x*half.y))<.0002);
+    }
+}
