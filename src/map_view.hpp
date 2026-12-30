@@ -222,6 +222,8 @@ public:
         const float f = glm::length(facing);
         if (visible(screen(player))) hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
 
+        for (auto at:fuel_.gunshops())
+            if (visible(screen(at))) mapkey::gunshop(dl,screen(at),mpp>16. ? 3.2f : 5.5f);
         for (const auto i : places.bases) {
             const auto p = screen(airfields[i].gate());
             if (!visible(p)) continue;
@@ -313,6 +315,7 @@ public:
         const double edge = range * (1.0 - 8.0 / r);
         for (const auto& shop:plan_.showrooms())
             if (glm::distance(shop.gate(),player)<edge) mapkey::triangle(dl, screen(shop.gate()), mapkey::kShowroom, 6.5f);
+        for (auto at:fuel_.gunshops()) if (glm::distance(at,player)<edge) mapkey::gunshop(dl,screen(at));
         mapkey::nearbyAirports(dl, plan_, screen, player, edge, kLandmarkRange);
         for (const auto& unit:units) if (unit.inRange(player,range))
             mapkey::unit(dl,screen(unit.at),unit.kind,unit.side,range/r);

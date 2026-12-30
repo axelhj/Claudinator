@@ -1,4 +1,5 @@
 #include "armoury_raster.hpp"
+#include "map_fuel.hpp"
 #include "armoury_stock.hpp"
 #include "armoury_visit.hpp"
 #include "gen/armoury.hpp"
@@ -30,6 +31,16 @@ gen::Placement sampleShop() {
     p.footing=40.f;
     p.base=41.f;
     return p;
+}
+
+TEST_CASE("armoury: both maps mark the outside step of a rotated court at distant coordinates") {
+    const grid::CellCoord cell{-18620,23144};
+    const auto p=sampleShop();
+    const auto site=store::locate(p);
+    const auto marker=town::gunshopMarker(p,cell);
+    const auto curb=site.local({marker.x,site.floor+site.lip,marker.y},grid::cellOrigin(cell));
+    CHECK(std::abs(curb.x-store::start)<.001f);
+    CHECK(std::abs(curb.z+.5f*store::width)<.001f);
 }
 
 TEST_CASE("armoury: reserve only a wide court and keep the stair cut in its cell") {
@@ -193,6 +204,20 @@ TEST_CASE("armoury: walk in from a generated court and buy only within reach" * 
     const auto q=visit->approach();
     const auto cell=grid::cellAt(q.x,q.z);
     const auto origin=grid::cellOrigin(cell);
+    town::MapFuel map;
+    const auto step=visit->site.world({store::start,0,-.5f*store::width},origin);
+    const glm::dvec2 entrance{step.x,step.z};
+    for (double range:{96.,420.,100.}) {
+        const auto update=[&]{ map.visible(plan,entrance,glm::dvec2(range)); };
+        update();
+        for (int i=0;i<6000 && !map.ready();++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            update();
+        }
+        REQUIRE(map.ready());
+        const auto atShop=[&](auto at){ return glm::length(at-entrance)<.01; };
+        CHECK(std::count_if(map.gunshops().begin(),map.gunshops().end(),atShop)==1);
+    }
     for (int lod:{0,1,2}) {
         const auto mesh=damagedCell(plan,cell,lod,{});
         const auto eye=visit->site.world({0.f,1.65f,2.f},origin);

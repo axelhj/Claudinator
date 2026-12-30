@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/cell.hpp"
+#include "gen/armoury.hpp"
 #include "gen/sandwich.hpp"
 
 #include <algorithm>
@@ -18,7 +19,14 @@ inline glm::dvec2 fuelMarker(const gen::Placement& p,grid::CellCoord cell) {
     return grid::cellOrigin(cell)+glm::dvec2(p.centre)+right*double(at.x)+f*double(at.z-7.95f);
 }
 
-// Share the station index between the rotating minimap and the full map.
+inline glm::dvec2 gunshopMarker(const gen::Placement& p,grid::CellCoord cell) {
+    // Pin the outdoor top step so the player arrives on the right side
+    // of the block. The shop counter itself is under another building.
+    const auto at=gen::armoury::locate(p).world({gen::armoury::start,0,-.5f*gen::armoury::width},grid::cellOrigin(cell));
+    return {at.x,at.z};
+}
+
+// Share the station and shop index between the rotating minimap and the full map.
 // Both infill forecourts and motorway stops can be rejected during placement.
 // Never mark an unbuilt candidate or ask the render thread to generate a cell.
 class MapFuel {
@@ -26,7 +34,9 @@ class MapFuel {
     std::unordered_set<std::uint64_t> checked_;
     std::vector<Cell> queue_;
     std::vector<glm::dvec2> points_;
-    std::future<std::vector<glm::dvec2>> pending_;
+    std::vector<glm::dvec2> gunshops_;
+    struct Batch { std::vector<glm::dvec2> fuel,shops; };
+    std::future<Batch> pending_;
     glm::dvec2 lo_{1e9},hi_{-1e9};
     bool local_=false;
 
@@ -41,6 +51,7 @@ class MapFuel {
         if (checked_.size()>32000) {
             checked_.clear();
             points_.clear();
+            gunshops_.clear();
         }
         queue_.clear();
         const auto add=[&](Cell c) {
@@ -60,6 +71,18 @@ class MapFuel {
             };
             for (const auto& plot:plan.plots()) consider(plot.centre);
             for (const auto& stop:plan.stops()) consider(stop.centre);
+            // At city scale include generated streets, even on a first visit.
+            // At continental scale retain resolved shops and avoid loading
+            // every parcel of every city merely to display the overview.
+            if (std::max(half.x,half.y)<=34000.) {
+                const auto a=layoutAt(lo),b=layoutAt(hi);
+                constexpr int n=kCellsPerLayoutSide;
+                for (int j=a.y;j<=b.y;++j) for (int i=a.x;i<=b.x;++i) {
+                    if (!plan.metro().tile({i,j})) continue;
+                    for (int z=j*n;z<(j+1)*n;++z) for (int x=i*n;x<(i+1)*n;++x)
+                        if (x>=first.x && x<=last.x && z>=first.z && z<=last.z) add({x,z});
+                }
+            }
         }
         std::sort(queue_.begin(),queue_.end(),[&](Cell a,Cell b) {
             const auto square=[&](Cell c) {
@@ -73,12 +96,14 @@ class MapFuel {
     }
 
 public:
+    const auto& gunshops() const { return gunshops_; }
     bool ready() const { return queue_.empty() && !pending_.valid(); }
     const auto& visible(const Plan& plan,glm::dvec2 centre,glm::dvec2 half) {
         if (pending_.valid()) {
             if (pending_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return points_;
             const auto more=pending_.get();
-            points_.insert(points_.end(),more.begin(),more.end());
+            points_.insert(points_.end(),more.fuel.begin(),more.fuel.end());
+            gunshops_.insert(gunshops_.end(),more.shops.begin(),more.shops.end());
         }
         request(plan,centre,half);
         if (queue_.empty()) return points_;
@@ -92,7 +117,7 @@ public:
             batch.push_back(c);
         }
         pending_=std::async(std::launch::async,[&plan,batch=std::move(batch)] {
-            std::vector<glm::dvec2> out;
+            Batch out;
             for (auto c:batch) {
                 // In the countryside skip farm buildings and shoreline
                 // searches when there is no street plot or service site.
@@ -100,8 +125,10 @@ public:
                     std::none_of(plan.stops().begin(),plan.stops().end(),[&](const auto& s) {
                         return grid::cellAt(s.centre.x,s.centre.y)==c;
                     })) continue;
-                for (const auto& b:gen::planCell(plan,c))
-                    if (b.fuel) out.push_back(fuelMarker(b,c));
+                for (const auto& b:gen::planCell(plan,c)) {
+                    if (b.fuel) out.fuel.push_back(fuelMarker(b,c));
+                    if (gen::armoury::fits(b)) out.shops.push_back(gunshopMarker(b,c));
+                }
             }
             return out;
         });

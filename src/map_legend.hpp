@@ -101,6 +101,10 @@ inline ImU32 roadColour(bool major, bool dirt) {
     if (dirt) return mapkey::kGravel;
     return major ? IM_COL32(241, 220, 168, 255) : IM_COL32(173, 191, 206, 230);
 }
+inline void gunshop(ImDrawList* dl,ImVec2 p,float radius=5.f) {
+    dl->AddCircleFilled(p,radius+1.6f,IM_COL32(6,27,17,255),18);
+    dl->AddCircleFilled(p,radius,IM_COL32(56,240,74,255),18);
+}
 inline void fuel(ImDrawList* dl,ImVec2 p) {
     dl->AddCircleFilled(p,2.f,IM_COL32(0,0,0,255),10);
 }
@@ -229,6 +233,9 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
             fuel(dl,station);
         }
         text("Fuel");
+        const auto store=symbol();
+        if (paint) gunshop(dl,store,.31f*px);
+        text("Gunshop");
         if (battle) {
             const auto p=symbol();
             if (paint) battlefield(dl,p,.54f*px);
