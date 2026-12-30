@@ -21,12 +21,13 @@ markers. Panning leaves the 150 km radius centered on you.
 **J** cycles jet airports starting near home. Yellow marks large airports and
 red marks widebody airports with 4,400 m runways, a perpendicular 3,200 m strip,
 linked taxiways, grass infields and a second apron. Right-click either triangle to
-arrive at the gate. Look for a go-kart and an electric golf cart in the yellow
-bays beside each red airport gate. Walk up and press **F** to drive either.
+arrive at the gate. Yellow bays at red airport gates hold a go-kart and golf cart.
+Look behind civilian hangars for a Formula racer in a chequered bay. Press **F** to drive it.
+It reaches 100 km/h in about 2.7 s and tops out at 360 km/h.
 Walk into the terminal at either large airport and press **F** at the blue ticket machine.
 Choose **1** for home, **8** for the desert or **9** for the jungle. Airports 2–7 serve the other regions.
 Extra terminals in this region follow the same order as **J**. Use **Left/Right** to change pages.
-Local ticket machines open on your stop, marked in gold. Blue marks the rest of your line.
+Local ticket machines open on your stop, marked in gold. Blue marks the rest of your line. Regional trains share local tracks through turnouts and can cover nearly 4,000 km.
 **Tab** switches between local and high-speed stops. Press **F** beside a stopped train to ride.
 On a regional map, press **P** to visit the nearest mountain passes in turn, or **Shift+P** to start with the highest. The violet route shows the road. Right-click its double peak to travel to the pass.
 
@@ -46,11 +47,9 @@ Hover or climb vertically for a 200 m radius with street detail. The expanded ma
 Airport, harbour and showroom markers appear when the map opens.
 Mint triangles mark showrooms. Hover over one for the showroom type. Terrain
 tiles, local roads and smaller village markers fill in as you pan and zoom.
-On seed 42, `--view farm-entrance` shows the shared drive and tyre tracks
-by the farm at X −472, Z 8579. Grass and shrubs leave the paths clear.
+On seed 42, `--view farm-entrance` shows the shared drive and tyre tracks by the farm at X −472, Z 8579. Grass and shrubs leave the paths clear.
 
-On seed 42, use `--view airport-gate --play --act map` for the first jet airport or
-`--view runway-approach --play --act map` for the second. Use `map-travel` to test landing at the gate.
+On seed 42, use `--view airport-gate --play --act map` for the first jet airport or `--view runway-approach --play --act map` for the second. Use `map-travel` to test landing at the gate.
 
 Press **F** to interact, board or exit a vehicle, use a lift or accept a job. Stop by a coloured beacon in any vehicle you control to accept. Leaving it ends the job. A taxi picks up fares automatically.
 **Shift+F** takes over a nearby boat from the helm. **E** draws or holsters
@@ -61,6 +60,8 @@ your weapon. In the developer and replay cameras, **E** still moves the camera u
 Look for **Odd** behind the fuel pumps or **Sandwiches** on the runway
 side of the airport tower. Walk inside and press **F** at
 the counter. Each $5 sandwich restores up to half your health. Cash is unlimited.
+
+In dense neighbourhoods, follow the **GUNS** sign around the block into the alley. Walk down the steps and press **F** at the counter. Use the arrows to preview weapons, **F** or **Enter** to buy or refill, **1–9** to buy directly, or **Esc** to close.
 
 Showrooms have an open entrance between two breakable glass displays.
 You can ride through a display or shoot it out. Inside an office lobby,
@@ -212,7 +213,7 @@ Watch the wingtips near trees. A fast strike against a trunk, even high
 in the crown, can bring down a plane. In a helicopter, brushing foliage
 slows the rotor and reduces lift. Clear the branches to recover speed.
 Hitting a trunk with a spinning blade can stop the rotor entirely.
-Use `--view newsroof --play --act fly-hover` to see the minimap in a hover.
+At a news studio, press **F** by the lobby lift to reach the roof. Approach the helicopter and press **F** again to board it. Use `--view newsroof --play --act fly-hover` to see the minimap in a hover.
 
 [Battle](https://github.com/axelhj/battle/tree/c2e976bb0d687dbf7531219f709d65eb14bfda3c)
 runs both forces, including their aircraft and drones. Five independent battles
