@@ -33,6 +33,7 @@
 #include "renderer.hpp"
 #include "weather.hpp"
 #include "regions.hpp"
+#include "province.hpp"
 #include "views.hpp"
 
 #include <cstdint>
@@ -48,6 +49,7 @@
 struct Options {
     std::uint32_t seed = 42;
     std::optional<unsigned> region;
+    std::optional<town::province::Key> province;
     town::Showcase showcase = town::Showcase::None;
     bool transitions = false, vehicles = false, garage = false, buildings = false;
     std::string view = "default", treeStage, treeStudy, hillStage;
@@ -73,6 +75,7 @@ struct Options {
 
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
+    "  --province X Z  choose a planning window for a headless capture\n"
     "  --headless --shot PATH  render directly to an image without opening a desktop window\n"
     "  --check-street-cull --headless --shot PATH  compare full and culled pixels at one fixed view\n"
     "  --profile-view --shot PATH  measure 180 settled frames at the selected fixed view\n"
@@ -142,6 +145,18 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--watersheds") o.watersheds = true;
         else if (a == "--flyover-descent") o.flyover = o.descent = true;
         else if (a == "--flyover-fast") o.flyover = o.descent = o.fastFlyover = true;
+        else if (a == "--province") {
+            town::province::Key key{};
+            for (auto component:{&key.x,&key.y}) {
+                if (++i>=argc) return bad("requires X and Z","--province");
+                char* end=nullptr;
+                const long v=std::strtol(argv[i],&end,10);
+                constexpr int edge=int(town::kChartSpan/(2.*town::province::span));
+                if (end==argv[i] || *end || v< -edge || v>edge) return bad("invalid planning window",argv[i]);
+                *component=int(v);
+            }
+            o.province=key;
+        }
         else if (a == "--reference-world") o.referenceWorld=true;
         else if (a == "--short-draw-distance") o.shortDrawDistance = true;
         else if (a == "--street-benchmark") o.streetBenchmark = true;
@@ -226,6 +241,8 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             return bad("unknown flag", argv[i]);
         }
     }
+    if (o.province && (!o.headless || o.referenceWorld || o.showcase!=town::Showcase::None))
+        return bad("requires a regional --headless capture","--province");
     if (o.headless && (o.shot.empty() || !o.map.empty() || !o.treeStage.empty() || !o.hillStage.empty()))
         return bad("requires a game --shot", "--headless");
     if (o.showcase != town::Showcase::None &&
