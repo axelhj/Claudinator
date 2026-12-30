@@ -13,6 +13,7 @@
 #include "gen/vegetation.hpp"
 #include "shared_plan.hpp"
 #include "road_mesh_samples.hpp"
+#include "mediterranean_placement.hpp"
 
 #include <doctest.h>
 #include <algorithm>
@@ -252,7 +253,7 @@ TEST_CASE("old town streets and balconies follow the opposite continent" * docte
     REQUIRE_FALSE(cities.empty());
     CHECK(town::mediterraneanSun(plan,cities[0].centre)==0.f);
     int regions=0,arenas=0,malls=0,walks=0;
-    int heights[8]{};
+    int heights[8]{},angular=0;
     for (const auto& city : cities) {
         const auto pos=city.centre;
         if (town::mediterraneanSun(plan,pos)<.5f) continue;
@@ -320,19 +321,14 @@ TEST_CASE("old town streets and balconies follow the opposite continent" * docte
         for (const auto& [key,refs] : tile->byCell) {
             if (refs.empty()) continue;
             const auto c=tile->plots[refs.front()].centre;
-            for (const auto& b : planCell(plan,grid::cellAt(c.x,c.y))) {
+            const auto cell=grid::cellAt(c.x,c.y);
+            for (const auto& b : planCell(plan,cell)) {
                 if (!b.mediterranean || b.type!=BuildingType::Loft) continue;
-                const auto model=randomBuilding(b.type,b.seed,b.lot,0,true,b.avenue);
-                const auto& f=model.office.facade;
-                CHECK(f.frenchBalconies);
-                REQUIRE(f.floors<=7);
-                ++heights[f.floors];
-                if (b.avenue) CHECK(f.floors>=5);
-                else CHECK(f.floors<=4);
-                CHECK(f.a.height>2.2f);
-                CHECK(f.a.sill<.3f);
-                CHECK_FALSE(randomBuilding(b.type,b.seed,b.lot,0).office.facade.frenchBalconies);
-                CHECK(footprintOf(model).size()==b.footprint.size());
+                REQUIRE(b.plot<=-2);
+                const auto& lot=tile->plots.at(std::size_t(-2-b.plot));
+                const int floors=checkMediterraneanHome(b,lot,grid::cellOrigin(cell));
+                if (floors) ++heights[floors];
+                angular+=b.outline.angular();
                 ++homes;
             }
             if (homes>150 && heights[4] && heights[5] && heights[7]) break;
@@ -346,6 +342,7 @@ TEST_CASE("old town streets and balconies follow the opposite continent" * docte
     CHECK(arenas>=1);
     CHECK(malls>=1);
     CHECK(walks>=2);
+    CHECK(angular>20);
     CHECK(heights[4]>0);
     CHECK(heights[5]>0);
     CHECK(heights[7]>0);

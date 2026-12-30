@@ -6,10 +6,6 @@
 
 namespace gen::parcel {
 
-inline float alleyWidth(town::Outline outline) {
-    return outline.tilt<16 ? 3.2f+.07f*outline.tilt : 5.2f+.033f*(outline.tilt-16);
-}
-
 inline Placement address(const town::PlotRef& ref,glm::dvec2 origin,town::Profile shape) {
     const auto& plot=*ref.plot;
     Placement p;
@@ -41,7 +37,8 @@ inline Placement wing(const town::PlotRef& ref,glm::dvec2 origin,bool street) {
     else {
         p.lot={{-x,h-1.05f-.22f},{x,half.y-2.1f}};
         p.forward=-p.forward;
-        p.rowFloors=std::uint8_t(std::clamp(int(p.rowFloors)+(p.seed%3 ? -1 : 1),4,8));
+        p.rowFloors=std::uint8_t(std::clamp(int(p.rowFloors)+(p.seed%3 ? -1 : 1),4,p.mediterranean ? 7 : 8));
+        p.avenue=p.mediterranean && p.rowFloors>4;
     }
     p.footprint=footprintOf(p.model());
     return p;

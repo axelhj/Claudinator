@@ -5,6 +5,10 @@
 namespace gen::parcel {
 inline constexpr float kSidePassage=2.38f;
 
+inline float alleyWidth(town::Outline outline) {
+    return outline.tilt<16 ? 3.2f+.07f*outline.tilt : 5.2f+.033f*(outline.tilt-16);
+}
+
 // Recover the full paved lot, including the side passages and the gap
 // between wings. Both wings are emitted together at the same origin.
 // The street wing has the street's orientation and original front edge.
