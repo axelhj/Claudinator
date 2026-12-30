@@ -12,7 +12,7 @@ namespace {
 bool retail(const Plot& p) {
     return (p.zone==grid::Zone::Downtown || p.zone==grid::Zone::Office) &&
            p.size.x>=20. && p.size.y>=17. && !p.tight && !p.flex && !p.civic && !p.square &&
-           !p.news && p.parking==ParkingUse::None && p.site==PublicSite::None && !gen::isPark(p);
+           !p.news && !p.outline.angular() && p.parking==ParkingUse::None && p.site==PublicSite::None && !gen::isPark(p);
 }
 
 // Sample both wheel paths across the full display floor and apron.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gen/cell.hpp"
 #include "gen/cottage.hpp"
 #include "gen/interior.hpp"
 #include "terrain.hpp"
@@ -52,6 +53,27 @@ inline bool fitEntrance(const terrain::Island& land, glm::dvec2 origin, Placemen
     start.y -= step;
     p.entry = {start,count,step};
     return true;
+}
+
+inline bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p, float plotFront = 0) {
+    const Footprint& f = p.footprint;
+    const glm::vec2 right(p.forward.y, -p.forward.x);
+    const glm::vec2 span = f.size();
+    if (!(span.x > 0.0f && span.y > 0.0f)) return false;
+    const glm::ivec2 n = glm::max(glm::ivec2(1), glm::ivec2(glm::ceil(span / (p.cottage ? 2.f : float(grid::kTileSize)))));
+    float lo = 1e9f, hi = -1e9f;
+    for (int j = 0; j <= n.y; ++j)
+        for (int i = 0; i <= n.x; ++i) {
+            const glm::vec2 q = glm::mix(f.min, f.max, glm::vec2(i, j) / glm::vec2(n));
+            const glm::vec2 xz = p.centre + right * q.x + p.forward * q.y;
+            const float g = float(island.ground(origin + glm::dvec2(xz)));
+            if (!std::isfinite(g)) return false;
+            lo = std::min(lo, g), hi = std::max(hi, g);
+        }
+    if (lo < kMinPadGround || hi - lo > kMaxPadDrop) return false;
+    p.base = hi + (p.stone == StoneHouse::Brownstone ? .61f : p.stone == StoneHouse::Limestone ? .29f : .08f);
+    p.footing = lo - 0.5f;
+    return fitEntrance(island, origin, p, std::max(p.lot.max.y, plotFront));
 }
 
 inline void drawApproach(MeshBuilder& m, const Placement& p) {

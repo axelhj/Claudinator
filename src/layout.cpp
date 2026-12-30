@@ -1,6 +1,7 @@
 #include "layout.hpp"
 #include "district_access.hpp"
 #include "district_junctions.hpp"
+#include "district_shapes.hpp"
 #include "district_streets.hpp"
 #include "plan.hpp"
 #include "regional_style.hpp"
@@ -347,6 +348,7 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
             if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, plan.roads())) plot.parking = ParkingUse::None;
         if (district && (out.use==District::Downtown || out.use==District::InnerResidential))
             centreGarden(plots,out.hoods,land);
+        if (district && !plan.frame().jungle()) blocks::designParcels(plots,out);
         decltype(out.byCell) byCell;
         for (std::uint32_t i = 0; i < plots.size(); ++i) {
             const auto& p = plots[i].centre;

@@ -1,0 +1,116 @@
+#pragma once
+
+#include "gen/city_ground.hpp"
+#include "layout.hpp"
+#include "rng.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <unordered_map>
+
+namespace town::blocks {
+
+struct CrossFront {
+    double gap=7.6,turn=0.;
+    bool found=false,right=false,front=false;
+};
+
+// Classify the *second* street beside a plot. Its bearing decides which
+// side to clip and which way the site widens. A street-only layout or
+// an outlying subdivision never needs the index.
+class CrossStreets {
+    struct Side { glm::dvec2 a,b,unit; double verge; };
+    std::vector<Side> sides;
+    std::unordered_map<std::uint64_t,std::vector<std::uint32_t>> bins;
+    static glm::ivec2 bin(glm::dvec2 p) { return glm::ivec2(glm::floor(p/64.)); }
+
+public:
+    explicit CrossStreets(const RoadNet& net) {
+        for (const auto& road:net.roads) {
+            if (road.slip || road.dirt || road.highwayRoute() || road.sidewalk<.9 || road.layer) continue;
+            const double extent=road.halfCorridor()+8.;
+            for (std::size_t i=1;i<road.pts.size();++i) {
+                const auto a=road.pts[i-1],b=road.pts[i];
+                if (glm::distance(a,b)<.4) continue;
+                const auto lo=bin(glm::min(a,b)-extent),hi=bin(glm::max(a,b)+extent);
+                const auto id=std::uint32_t(sides.size());
+                sides.push_back({a,b,glm::normalize(b-a),road.halfCorridor()});
+                for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x)
+                    bins[grid::pack(x,z)].push_back(id);
+            }
+        }
+    }
+
+    CrossFront beside(const Plot& p) const {
+        CrossFront hit;
+        for (int k:{2,3,0,1}) {
+            const bool right=k==2 || k==1,front=k>=2;
+            const auto corner=p.corner(k),out=right ? p.right() : -p.right();
+            const auto cell=bin(corner);
+            const auto it=bins.find(grid::pack(cell.x,cell.y));
+            if (it==bins.end()) continue;
+            for (const auto id:it->second) {
+                const auto& road=sides[id];
+                const double along=glm::dot(p.front,road.unit);
+                if (std::abs(along)<.43) continue; // same street or a shallow bend
+                const auto delta=closestOnSegment(corner,road.a,road.b)-corner;
+                if (glm::dot(delta,out)<road.verge*.48) continue;
+                const auto gap=glm::length(delta)-road.verge+(front ? 0. : .45);
+                if (gap>=hit.gap) continue;
+                hit={gap,glm::dot(road.unit,out)/along,true,right,front};
+            }
+        }
+        return hit;
+    }
+};
+
+inline Outline parcelShape(const Plot& p,const CrossFront& edge,std::uint64_t key) {
+    const auto w=p.size.x,d=p.size.y;
+    const auto amount=std::clamp(std::abs(edge.turn)*d/w,.0,1.);
+    const auto degrees=std::uint8_t(std::clamp(int(7.*amount)+int((key/17)%4),0,7));
+    const auto hand=std::uint8_t(edge.right ? 14-2*degrees : 16+2*degrees);
+    if (w>=15.2 && d>=17.5 && d<1.38*w && w<1.42*d &&
+        key%100<(edge.turn>.26 ? 65 : 24))
+        return {Profile::Triangle,std::uint8_t(edge.right ? 18+key%14 : key%14)};
+    if (edge.turn>.22 && key%5!=0)
+        return {Profile::Skew,hand};
+    if (edge.turn<-.24 && key%3==0)
+        return {Profile::Splay,std::uint8_t(degrees*4+key%4)};
+    return {Profile::Bevel,std::uint8_t(hand+int(edge.front))};
+}
+
+inline void designParcels(std::vector<Plot>& plots,const LayoutTile& tile) {
+    if (!gen::pavedDistrict(tile.use) || plots.empty()) return;
+    const CrossStreets streets(tile.streets);
+    for (auto& p:plots) {
+        if (p.hood<=0) continue;
+        const auto& h=tile.hoods[std::size_t(p.hood)];
+        if (p.square || p.civic || p.news || p.flex || p.tight || h.oldTown ||
+            h.village || h.suburb || p.parking!=ParkingUse::None || p.site!=PublicSite::None ||
+            p.zone!=grid::Zone::Downtown || gen::isPark(p)) continue;
+        const auto key=rng::hash(p.seed,0xF061);
+        if (p.cornerShop) {
+            // A long mitre identifies an acute junction. Narrow the
+            // street face while keeping the entrance on the bisector.
+            const auto taper=std::uint8_t(std::clamp(int((p.verge-6.)*2.7),1,31));
+            p.outline=key%4 ? Outline{Profile::Splay,taper} :
+                              Outline{Profile::Bevel,std::uint8_t((key/4)%16*2)};
+            continue;
+        }
+        const auto w=p.size.x,d=p.size.y;
+        if (w<11.85 || d<12.5 || w>35. || d>38.) continue;
+        const auto choice=rng::hash(key,0xADA)%100;
+        if (w>=22.8 && d>=30.4 && choice<23) {
+            // Two independently serviced buildings and a through alley.
+            p.outline={Profile::Court,std::uint8_t((key/53)%32)};
+        } else {
+            if (choice>56) continue;
+            const auto edge=streets.beside(p);
+            if (!edge.found) continue;
+            p.outline=parcelShape(p,edge,key);
+        }
+        if (!p.rowFloors) p.rowFloors=std::uint8_t(4+(key/9)%4);
+    }
+}
+
+} // namespace town::blocks

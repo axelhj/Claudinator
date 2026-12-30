@@ -9,7 +9,7 @@
 #include "gen/ruins.hpp"
 #include "gen/blast_facade.hpp"
 #include "gen/cottage_sites.hpp"
-#include "gen/hillside.hpp"
+#include "gen/parcel_sites.hpp"
 #include "gen/forecourt.hpp"
 #include "gen/foundation.hpp"
 #include "gen/distant_building.hpp"
@@ -43,28 +43,6 @@
 #include <cmath>
 #include <array>
 namespace gen {
-namespace {
-bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p, float plotFront = 0) {
-    const Footprint& f = p.footprint;
-    const glm::vec2 right(p.forward.y, -p.forward.x);
-    const glm::vec2 span = f.size();
-    if (!(span.x > 0.0f && span.y > 0.0f)) return false;
-    const glm::ivec2 n = glm::max(glm::ivec2(1), glm::ivec2(glm::ceil(span / (p.cottage ? 2.f : float(grid::kTileSize)))));
-    float lo = 1e9f, hi = -1e9f;
-    for (int j = 0; j <= n.y; ++j)
-        for (int i = 0; i <= n.x; ++i) {
-            const glm::vec2 q = glm::mix(f.min, f.max, glm::vec2(i, j) / glm::vec2(n));
-            const glm::vec2 xz = p.centre + right * q.x + p.forward * q.y;
-            const float g = float(island.ground(origin + glm::dvec2(xz)));
-            if (!std::isfinite(g)) return false;
-            lo = std::min(lo, g), hi = std::max(hi, g);
-        }
-    if (lo < kMinPadGround || hi - lo > kMaxPadDrop) return false;
-    p.base = hi + (p.stone == StoneHouse::Brownstone ? .61f : p.stone == StoneHouse::Limestone ? .29f : .08f);
-    p.footing = lo - 0.5f;
-    return fitEntrance(island, origin, p, std::max(p.lot.max.y, plotFront));
-}
-}              
 bool lowDowntown(const town::Plan& plan, glm::dvec2 p) {
     const double out = glm::length(p - grid::kTownCentre);
     if (out < kLowFromCentre) return false;
@@ -105,6 +83,10 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         }
         Rng r(plot.seed);
         if (plot.site!=town::PublicSite::None || plot.square || plot.news || plot.parking != town::ParkingUse::None) continue;
+        if (plot.outline.angular()) {
+            parcel::place(out,plan,ref,origin,overlapsRoad);
+            continue;
+        }
         if (plan.frame().desert() && desertResidence(plan, ref)) {
             if (isPark(plot) || plot.size.x<7.8 || plot.size.y<8.) continue;
             Placement p;
