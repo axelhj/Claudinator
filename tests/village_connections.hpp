@@ -22,6 +22,41 @@ TEST_CASE("village roads: leave room for a turn before the bridge parapet") {
         CHECK(reserved.contains(town::JunctionKey(road.pts[i]))==(i>=3 && i<=14));
 }
 
+TEST_CASE("village roads: a high shore on chart three can carry a clear shipping span") {
+    // The small city and its village have no airport or dock here. Survey
+    // the two existing road ends without generating the whole region.
+    const auto frame=town::planet(50)[3];
+    terrain::Island land(frame.terrainSeed,frame.coreBounds(),
+                         frame.population>=3000000 ? 48000. : terrain::kMainlandRadius,frame.home());
+    land.setPlanet();
+    land.extendMainland();
+    const glm::dvec2 a(-21088.9171,-23315.0933),b(-21081.4930,-19664.7885);
+    const auto length=glm::distance(a,b);
+    const auto dir=(b-a)/length;
+    auto span=town::strait::survey(land,a,b);
+    REQUIRE(span);
+    REQUIRE(span->pylons.size()==2);
+    CHECK(span->pylons[1]-span->pylons[0]==doctest::Approx(town::kMainSpan));
+    double previous=town::roadHeight(land,a),grade=0.,headroom=1.e6;
+    int channel=0;
+    for (double s=1.;s<length;s+=1.) {
+        const auto p=a+dir*s;
+        const double h=span->top(s,town::roadHeight(land,p));
+        grade=std::max(grade,std::abs(h-previous));
+        previous=h;
+        if (land.shore(p)<0.) {
+            headroom=std::min(headroom,h-town::kDeckDepth);
+            if (s>span->pylons.front() && s<span->pylons.back()) ++channel;
+        }
+    }
+    CHECK(grade<.11);
+    CHECK(headroom>=town::kBridgeClear);
+    CHECK(channel>=int(town::kMainSpan)-1);
+    // Moving a landing to beach level must not produce a causeway.
+    CHECK_FALSE(town::strait::survey(land,a+dir*190.,b));
+    CHECK_FALSE(town::strait::survey(land,a,b-dir*420.));
+}
+
 inline void checkPhysicalVillageExits(const town::Plan& plan) {
     for (const auto& stop:plan.localRail().stations) if (stop.walk.road>=0) {
         const auto& walk=stop.walk;

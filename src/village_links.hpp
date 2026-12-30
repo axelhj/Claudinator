@@ -5,6 +5,7 @@
 #include "road_components.hpp"
 #include "route.hpp"
 #include "site_clearance.hpp"
+#include "strait_link.hpp"
 
 #include <algorithm>
 #include <vector>
@@ -53,11 +54,16 @@ inline void joinStrandedVillages(const Plan& plan,RoadNet& net,const JunctionSet
         checked[root]=true;
         const Point centre=plan.towns()[town].centre;
         std::vector<Point> exits;
+        bool servesTown=false,onRail=false;
         struct Target { double distance; Point at; std::size_t road; };
         std::vector<Target> targets;
         for (std::size_t i=0;i<count;++i) {
             const auto& r=net.roads[i];
             const auto other=graph.root(i);
+            if (other==root && std::size_t(r.town)<plan.towns().size()) {
+                servesTown|=!plan.towns()[r.town].village;
+                for (const auto& st:plan.railway().stations) onRail|=st.town==r.town;
+            }
             if ((other!=root && !reached[other]) || r.slip || r.dirt || r.kind==RoadKind::Highway) continue;
             for (auto p:r.pts) {
                 const double gap=glm::distance(p,centre);
@@ -70,6 +76,7 @@ inline void joinStrandedVillages(const Plan& plan,RoadNet& net,const JunctionSet
         if (exits.empty()) continue;
         std::stable_sort(targets.begin(),targets.end(),[](auto& a,auto& b){return a.distance<b.distance;});
         std::vector<Point> tried;
+        std::vector<std::pair<Point,Point>> shores;
         for (const auto& target:targets) {
             if (tried.size()>=10) break;
             const auto b=target.at;
@@ -83,13 +90,23 @@ inline void joinStrandedVillages(const Plan& plan,RoadNet& net,const JunctionSet
             // Keep the new road on exact nodes. A successful route is
             // graded, noded and indexed along with all the other links.
             auto path=routeOverLand(land,a,b,[&](Point p){return blocked(p) ? 10000. : 0.;},.109,kCountryWind);
-            if (!clear(path)) continue;
+            if (!clear(path)) {
+                if (path.empty()) shores.emplace_back(a,b);
+                continue;
+            }
             Road lane{RoadKind::Arterial,kCountryWidth,0.,-1,false,std::move(path),0,-1};
             lane.continental=true;
             net.roads.push_back(std::move(lane));
             reached[root]=true;
             break;
         }
+        // A whole island town can share its village's otherwise isolated
+        // grid. Leave tiny islets and settlements with other services alone.
+        if (!reached[root] && servesTown && !onRail && plan.island().planetary())
+            for (auto [a,b]:shores) if (strait::connect(plan,net,a,b)) {
+                reached[root]=true;
+                break;
+            }
     }
 }
 
