@@ -45,6 +45,7 @@ public:
     static double channelDepth(Watercourse kind, double width, double signedBankDistance);
     double shapeGround(glm::dvec2 point, double original) const;
     double valleyGrade(glm::dvec2 point, double original, double inland) const;
+    void clearBasins();
     void protectBasin(glm::dvec2 centre, double radius);
     void retainBasins(const Watershed& old);
 

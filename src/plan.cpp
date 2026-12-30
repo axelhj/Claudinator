@@ -66,7 +66,11 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
           if (frame.home()) basin.extendMainland();
           land.setWatershed(terrain::buildWatershed(basin));
           if (frame.home()) land.setLake(buildLake(land));
-          land.setWatershed(terrain::addInlandWater(land));
+          auto channels=terrain::addInlandWater(land);
+          // Those rivers already follow the final mainland profile.
+          // Lowering the old floodplain again would leave them aloft.
+          if (frame.home()) channels.clearBasins();
+          land.setWatershed(std::move(channels));
           return land;
       }()),
       hoods_(placeNeighbourhoods(island_)),

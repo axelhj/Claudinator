@@ -22,6 +22,11 @@ void Watershed::indexValley(glm::dvec2 a,glm::dvec2 b,double width) {
     }
 }
 
+void Watershed::clearBasins() {
+    for (auto& entry:index_) entry.second.valley=0.f;
+    std::erase_if(index_,[](const auto& entry){return entry.second.reaches.empty();});
+}
+
 void Watershed::protectBasin(glm::dvec2 centre,double radius) {
     indexValley(centre,centre,radius);
 }
@@ -29,10 +34,12 @@ void Watershed::protectBasin(glm::dvec2 centre,double radius) {
 // Rebuilding the channel lookup with the woodland streams must not
 // undo land reservations made when the roads were surveyed.
 void Watershed::retainBasins(const Watershed& old) {
-    for (const auto& [key,cell]:old.index_) if (cell.valley>0.f) {
-        auto& next=index_[key];
-        next.valley=std::max(next.valley,cell.valley);
-    }
+    if (&old==this) return;
+    // The survey can deliberately have no reservations at all. Taking
+    // a maximum here would reinstate the initial river reservations.
+    clearBasins();
+    for (const auto& [key,cell]:old.index_)
+        if (cell.valley>0.f) index_[key].valley=cell.valley;
 }
 
 double Watershed::valleyGrade(glm::dvec2 p,double original,double inland) const {

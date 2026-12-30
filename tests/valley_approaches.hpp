@@ -129,3 +129,25 @@ TEST_CASE("continental foothills respect existing street surveys away from the r
     land.setWatershed(std::move(rebuilt));
     CHECK(land.ground(street)==h);
 }
+
+TEST_CASE("a river surveyed on the expanded mainland keeps its height when streams and village basins are added") {
+    const terrain::RiverReach mouth{1,{{-71.,-148.},.2,15.},{{-71.,166.},.12,15.}};
+    const terrain::RiverReach upland{2,{{1900.,-220.},130.,29.},{{1900.,200.},128.,31.}};
+    terrain::Watershed water({mouth,upland});
+    const glm::dvec2 p(1900.,0.),village(11200.,280.);
+    REQUIRE(water.valleyGrade(p,-30.,136.)<128.);
+    water.clearBasins();
+    water.protectBasin(village,114.);
+    const auto check=[&](const auto& network) {
+        REQUIRE(network.sample(p));
+        CHECK(network.valleyGrade(p,-30.,136.)==136.);
+        CHECK(network.valleyGrade(village,4.,154.)<5.);
+        CHECK(network.shapeGround(p,136.)<network.sample(p)->surface);
+    };
+    check(water);
+    auto stream=mouth;
+    stream.kind=terrain::Watercourse::Stream;
+    terrain::Watershed rebuilt({mouth,upland,stream});
+    rebuilt.retainBasins(water);
+    check(rebuilt);
+}
