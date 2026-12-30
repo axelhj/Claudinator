@@ -39,7 +39,7 @@ void Plan::buildProvinces(Survey* survey) {
     province::installFlyovers(*this,roads_);
     province::surveyLevels(roads_);
     if (survey) survey->advance(Survey::Phase::Rail);
-    province::buildRail(*this,areas,island_,rail_,localRail_);
+    province::buildRail(*this,areas,island_,rail_,localRail_,sites_->expressRoutes);
     for (int i=0;i<int(hoods_.size());++i) if (hoods_[i].village) {
         const auto tile=layoutAt(hoods_[i].centre);
         villageIndex_.emplace(grid::pack(tile.x,tile.y),i);

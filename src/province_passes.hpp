@@ -16,7 +16,8 @@ struct Ascent {
     double score,gain;
 };
 
-inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access) {
+inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access,
+                     std::span<const Railway> reservations) {
     std::map<std::pair<int,int>,std::vector<Ascent>> candidates;
     const auto& land=plan.island();
     for (std::size_t i=0;i<net.roads.size();++i) {
@@ -61,15 +62,18 @@ inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access) {
         }
     }
     for (auto& [key,choices]:candidates) {
+        const Railway* reserve=nullptr;
+        for (const auto& r:reservations) if (!r.empty() &&
+            province::cell(r.pts.front())==province::Key(key.first,key.second)) reserve=&r;
         std::stable_sort(choices.begin(),choices.end(),[](auto& a,auto& b) { return a.score>b.score; });
         std::vector<Point> tried;
         for (const auto& candidate:choices) {
             if (tried.size()>=4) break;
             if (std::any_of(tried.begin(),tried.end(),[&](Point p){return glm::distance(p,candidate.peak)<3800.;})) continue;
             const auto& site=candidate.site;
-            if (!usable(plan,site.a) || !usable(plan,site.b)) continue;
+            if (!usable(plan,site.a,reserve) || !usable(plan,site.b,reserve)) continue;
             tried.push_back(candidate.peak);
-            if (build(plan,net,access,site,196.,candidate.gain)) break;
+            if (build(plan,net,access,site,196.,candidate.gain,reserve)) break;
         }
     }
 }

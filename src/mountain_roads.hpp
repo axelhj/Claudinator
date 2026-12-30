@@ -208,8 +208,9 @@ inline bool usable(const Plan& plan, const std::vector<Point>& line,std::size_t 
     return true;
 }
 
-inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access) {
-    if (plan.frame().streaming) return ridge::streamed(plan,net,access);
+inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access,
+                std::span<const Railway> reservations={}) {
+    if (plan.frame().streaming) return ridge::streamed(plan,net,access,reservations);
     ridge::add(plan,net,access);
     const auto& land=plan.island();
     std::array<std::vector<Site>,3> proposals;

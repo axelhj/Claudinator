@@ -5,17 +5,18 @@
 
 namespace town::mountain::ridge {
 
-inline bool build(const Plan& plan,RoadNet& net,std::vector<bool>& access,const Site& site,double pitch,double gain) {
+inline bool build(const Plan& plan,RoadNet& net,std::vector<bool>& access,const Site& site,double pitch,double gain,
+                  const Railway* reserve=nullptr) {
     const auto& land=plan.island();
     const auto a=mouth(plan,site.a),b=mouth(plan,site.b);
     if (std::abs(a.height-b.height)>.096*glm::distance(a.p,b.p)) return false;
     Survey search(a.p,b.p,site.side,pitch,site.rescue ? site.width : 1250.,site.width,glm::distance(a.p,b.p)<7000.?3270.:1850.);
     Clearance clearance(plan,site,search,pitch);
-    search.sample([&](Point p){return reserved(plan,p) ? -1. : land.ground(p);});
+    search.sample([&](Point p){return reserved(plan,p,reserve) ? -1. : land.ground(p);});
     const Point ends(a.height,b.height);
     return search.solve(a,b,gain,site.rescue,[&](const std::vector<Traverse>& path) {
         auto line=alignment(land,path);
-        if (line.empty() || !clearance.clear(plan,line)) return false;
+        if (line.empty() || !clearance.clear(plan,line,reserve)) return false;
         Grade grade;
         std::vector<Viaduct> decks;
         for (int attempt=0;;++attempt) {
@@ -29,7 +30,7 @@ inline bool build(const Plan& plan,RoadNet& net,std::vector<bool>& access,const 
             if (gaps.empty()) break;
             if (attempt>=5) return false;
             line=embed(land,line,grade,gaps);
-            if (line.empty() || !clearance.clear(plan,line)) return false;
+            if (line.empty() || !clearance.clear(plan,line,reserve)) return false;
         }
         RoadNet::Box bounds;
         for (auto p:line) bounds.lo=glm::min(bounds.lo,p),bounds.hi=glm::max(bounds.hi,p);

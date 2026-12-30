@@ -108,16 +108,17 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     for (const auto& track : tracks_) protectPath(track.pts, 120.0);
     for (const auto& field : airfields_) protect(field.centre, field.length * 0.5 + field.apronTo() + 150.0);
     for (const auto& p : rail_.pts) protect(p, 160.0);
+    for (const auto& line:sites_->expressRoutes) for (auto p:line.pts) protect(p,160.);
     for (const auto& line : localRail_.lines)
         for (std::size_t k=0;k<line.route.pts.size();k+=6) protect(line.route.pts[k],200.);
     for (const auto& r : island_.watershed().reaches())
         protectSegment(r.from.position, r.to.position, 1.6*std::max(r.from.halfWidth,r.to.halfWidth) + 230.);
     island_.setReliefMask(std::move(relief));
-    mountain::add(*this, roads_, roadAccess_);
+    mountain::add(*this, roads_, roadAccess_,sites_->expressRoutes);
     runs_=std::make_shared<RoadRuns>(roads_);
     island_.setRoadCuts(roadCuts(roads_, island_));
     if (survey) survey->advance(Survey::Phase::Parks);
-    reserveDistrictLakes(*this,island_);
+    reserveDistrictLakes(*this,island_,sites_->expressRoutes);
     planMetroParks();
     if (survey) survey->check();
     removeRoadConflicts(plots_, *this);
@@ -136,7 +137,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
         if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
     if (survey) survey->advance(Survey::Phase::Water);
     stops_=serviceSites(*this);
-    if (frame.desert()) desert::survey(*this,island_); else streams::survey(*this,island_);
+    if (frame.desert()) desert::survey(*this,island_); else streams::survey(*this,island_,sites_->expressRoutes);
     if (!frame.streaming && frame.home()) archipelago::scatter(*this,island_);
     if (survey) survey->advance(Survey::Phase::Services);
     outposts_=remoteBarracks(*this);

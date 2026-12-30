@@ -64,7 +64,7 @@ public:
         }
     }
 
-    bool clear(const Plan& plan,const std::vector<Point>& path) const {
+    bool clear(const Plan& plan,const std::vector<Point>& path,const Railway* reserve=nullptr) const {
         std::unordered_map<std::uint64_t,std::vector<std::size_t>> visited;
         for (std::size_t k=0;k<path.size();++k) {
             const auto p=path[k];
@@ -86,7 +86,7 @@ public:
                     if (prev+18<k && glm::distance(p,path[prev])<31.) return false;
             }
             visited[key(here)].push_back(k);
-            if (reserved(plan,p)) return false;
+            if (reserved(plan,p,reserve)) return false;
         }
         return true;
     }

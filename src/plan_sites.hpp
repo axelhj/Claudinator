@@ -1,6 +1,7 @@
 #pragma once
 
 #include "site_clearance.hpp"
+#include "railway.hpp"
 #include "tracks.hpp"
 
 #include <algorithm>
@@ -13,6 +14,9 @@ namespace town {
 // The original vector stays in seed order for maps and global surveys.
 struct PlanSites final : SiteClearance {
     using SiteClearance::SiteClearance;
+    // Reserve the other provinces’ express corridors while planning
+    // passes and lakes. The live service itself belongs to Plan::railway.
+    std::vector<Railway> expressRoutes;
     using Point=glm::dvec2;
     using Ids=std::vector<std::uint32_t>;
     static constexpr double halo=96.;

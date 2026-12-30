@@ -57,7 +57,8 @@ inline auto roadCrossings(const Plan& plan,const LocalRail& net) {
     return result;
 }
 
-inline void grade(const Plan& plan,LocalRail& net,terrain::Island& land) {
+inline void grade(const Plan& plan,LocalRail& net,terrain::Island& land,
+                  std::span<const Railway> reservations={}) {
     const auto crossings=roadCrossings(plan,net);
     auto cut=railCut(plan.railway());
     cut.approaches.resize(cut.pts.size());
@@ -105,6 +106,7 @@ inline void grade(const Plan& plan,LocalRail& net,terrain::Island& land) {
             };
             const double clearance=line.regional()?r.step*.5+std::abs(line.mainOffset[i]):0.;
             over(plan.railway(),14.+clearance);
+            for (const auto& line:reservations) over(line,14.+clearance);
             for (const auto l:net.in(grid::cellAt(p.x,p.y))) if (l<id) over(net.lines[l].route,11.+clearance);
         }
         // Clearance on a viaduct is a lower bound. On a minor level

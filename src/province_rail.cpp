@@ -103,7 +103,7 @@ void expressLine(const Plan& plan,Railway& express,Path path) {
 }
 
 void buildRail(const Plan& plan,std::span<const Sketch> sketches,terrain::Island& land,
-               Railway& express,LocalRail& local) {
+               Railway& express,LocalRail& local,std::vector<Railway>& reserves) {
     std::vector<rail::Zone> zones;
     for (const auto& s:sketches) zones.push_back(rail::locate(plan.roads(),s));
     rail::throughServices(plan,zones,local);
@@ -112,9 +112,13 @@ void buildRail(const Plan& plan,std::span<const Sketch> sketches,terrain::Island
     // A window can be ocean, border wilderness or an outlying islet.
     // Install train services only if two real platforms can be built.
     for (bool central:{true,false}) for (const auto& z:expressZones) {
-        if (!express.empty() || (z.area.key==plan.frame().province)!=central) continue;
-        if (auto path=rail::connection(plan,z,z,nullptr,true))
-            rail::expressLine(plan,express,std::move(*path));
+        if ((z.area.key==plan.frame().province)!=central) continue;
+        // A newly central province must not lift a local platform or
+        // take back the rock underneath a previously surveyed pass.
+        if (auto path=rail::connection(plan,z,z,nullptr,true)) {
+            auto& line=express.empty() ? express : reserves.emplace_back();
+            rail::expressLine(plan,line,std::move(*path));
+        }
     }
     if (express.empty()) for (const auto& z:expressZones) for (const auto& edge:z.area.outlets) {
         if (!express.empty()) break;
@@ -126,7 +130,7 @@ void buildRail(const Plan& plan,std::span<const Sketch> sketches,terrain::Island
         if (!path) continue;
         rail::expressLine(plan,express,std::move(*path));
     }
-    regional::grade(plan,local,land);
+    regional::grade(plan,local,land,reserves);
 }
 
 }

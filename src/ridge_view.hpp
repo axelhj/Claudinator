@@ -27,7 +27,12 @@ inline View ridgePassView(View v,const town::Plan& plan) {
         return true;
     };
     const auto aim=[&](double score,Point eye,double y,Point at,double target,float fov) {
-        if (score<=best || land.ground(eye)+1.2>y || !visible(eye,y,at,target)) return;
+        // A high wall across a ravine can be hundreds of metres above
+        // the eye’s terrain sample. Prefer an opposing slope close
+        // enough to the deck to retain its supports at normal detail.
+        const auto altitude=y-land.ground(eye);
+        if (pier) score-=std::max(0.,altitude-155.)*.68;
+        if (score<=best || altitude<1.2 || !visible(eye,y,at,target)) return;
         best=score;
         v={v.name,point(eye,y),point(at,target),fov};
     };

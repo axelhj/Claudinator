@@ -23,17 +23,18 @@ struct Site {
     bool rescue;
 };
 
-inline bool reserved(const Plan& plan,Point p) {
+inline bool reserved(const Plan& plan,Point p,const Railway* reserve=nullptr) {
     const auto cell=layoutAt(p);
     return plan.onAirfield(p,158.) || plan.onHarbour(p,136.) || plan.waterReserved(p,62.) ||
-           plan.nearRail(p,77.) || plan.metro().tile(cell) || !plan.metro().roadsIn(cell).empty();
+           plan.nearRail(p,77.) || (reserve && reserve->distance(p,kRailHalf+77.)<kRailHalf+77.) ||
+           plan.metro().tile(cell) || !plan.metro().roadsIn(cell).empty();
 }
 
-inline bool usable(const Plan& plan,const Anchor& a) {
+inline bool usable(const Plan& plan,const Anchor& a,const Railway* reserve=nullptr) {
     const auto& net=plan.roads();
     const auto& r=net.roads[a.road];
     const auto p=a.p;
-    if (reserved(plan,p) || plan.trackDistance(p,50.)<50.) return false;
+    if (reserved(plan,p,reserve) || plan.trackDistance(p,50.)<50.) return false;
     const auto h=plan.island().ground(p);
     if (h<4. || std::abs(surfaceHeight(plan.island(),net,int(a.road),p)-h)>3.2) return false;
     const auto arc=arcLength(r,p);

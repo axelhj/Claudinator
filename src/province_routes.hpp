@@ -15,7 +15,7 @@ namespace province {
 // road profiles exist so the train clears the actual crossing surface.
 void buildRoutes(const Plan&,std::span<const Sketch>,terrain::Island&,RoadNet&);
 void surveyLevels(RoadNet&);
-void buildRail(const Plan&,std::span<const Sketch>,terrain::Island&,Railway&,LocalRail&);
+void buildRail(const Plan&,std::span<const Sketch>,terrain::Island&,Railway&,LocalRail&,std::vector<Railway>&);
 
 }
 }
