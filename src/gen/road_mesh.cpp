@@ -211,7 +211,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
         k = end;
     }
 }
-void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i, glm::dvec2 trim) {
+void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i, double arc, glm::dvec2 trim) {
     const glm::dvec2 p = r.pts[i], q = r.pts[i + 1];
     const double hw = r.width * 0.5, sw = r.sidewalk, len = glm::length(q - p);
     const double m0 = halfTurn(r, i), m1 = -halfTurn(r, i + 1);
@@ -232,6 +232,7 @@ void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i, glm
             const std::vector<double> offs = s < 0 ? std::vector<double>{-hw - sw, -hw}
                                                    : std::vector<double>{hw, hw + sw};
             Strip w{p + a * t0, a, t1 - t0, offs, {Band::Walk}, 0.0, true};
+            w.s=arc+t0;
             w.bank[s < 0 ? 0 : 1] = true;                   
             w.kerbAt = s * hw, w.kerbSign = s;
             if (t0 == 0.0 && in0) w.mitre[0] = m0, w.joined[0] = true;
@@ -336,7 +337,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
         if (r.grade) road.graded = &r;
         if (!joins.empty()) road.joins = &joins;
         emitStrip(c, road, lines);
-        if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i, {road.trimStart, road.trimEnd});
+        if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i, segStart, {road.trimStart, road.trimEnd});
     }
     if (near.hasBulb(&r) && c.owns(r.pts.back())) {
         const bool walk = r.sidewalk > 0.0 && c.lod < 2;
@@ -355,9 +356,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     const CityGround city(plan, cell);
     const auto first=out.size();
     WalkClearance clearance;
-    c.rail=&plan.railway();
-    c.city = &city;
-    c.markings = markings;
+    c.rail=&plan.railway(); c.city=&city; c.markings=markings;
     Near near;
     near.net = &plan.roads();
     const auto& roads = city.roads();
@@ -378,13 +377,14 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     if (!lod) c.crests=&layout.crests;
     if (lod < 2) addCorners(c, near);
     const auto terminals = terminalJunctions(c, near);
-    for (const town::Road* r : near.roads) {
+    for (const auto& [r,id]:roads.roads) {
         c.lod = r->highwayRoute() || town::mountainRoad(*r) ? 0 : lod;
+        roadSpans(c,*near.net,id);
         const auto start=out.size(),strip=clearance.strips.size();
         addPolyline(c, near, *r, terminals);
         if (!lod) layout.ranges.push_back({r,start,out.size(),strip,clearance.strips.size()});
     }
-    c.lod = lod;
+    c.lod = lod; c.spans.clear();
     layout.build(c,near,terminals);
     for (const auto& junction : terminals) addTerminalPavement(c, near, junction);
     if(c.clearance) clearance.apply(out,first);

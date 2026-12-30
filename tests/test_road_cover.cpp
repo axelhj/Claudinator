@@ -5,6 +5,8 @@
 #include "gen/vegetation.hpp"
 #include "gen/metro_skyline.hpp"
 #include "gen/road_mesh.hpp"
+#include "gen/signs.hpp"
+#include "gen/colliders.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "shared_plan.hpp"
 
@@ -161,4 +163,65 @@ TEST_CASE("road cover: the far end of a shared farm lane stays clear in a neighb
     FAIL("No cross-cell farm lane");
 }
 
+}
+
+TEST_CASE("road cover: both cells meet at the same river bridge height for every LOD pairing") {
+    const auto& plan=plan42();
+    int seams=0;
+    for (const auto& v:plan.roads().viaducts) {
+        const auto& r=plan.roads().roads[v.road];
+        if (!v.river || r.dirt || r.highwayRoute() || !r.grade) continue;
+        double arc=0.;
+        for (std::size_t k=1;k<r.pts.size();++k) {
+            const auto a=r.pts[k-1],b=r.pts[k];
+            const double len=glm::distance(a,b),start=arc;
+            arc+=len;
+            if (start>v.s1 || arc<v.s0 || len<gen::kRoadPiece) continue;
+            const auto axis=(b-a)/len;
+            for (double t=gen::kRoadPiece;t<len;t+=gen::kRoadPiece) {
+                if (!v.over(start+t)) continue;
+                // Ownership is by the midpoint of each 8 m strip, even
+                // where the asphalt crosses a cell edge at a shallow angle.
+                const auto cell=[&](double u) {
+                    const auto p=a+axis*std::min(len,u);
+                    return grid::cellAt(p.x,p.y);
+                };
+                const auto before=cell(t-.5*gen::kRoadPiece),after=cell(t+.5*gen::kRoadPiece);
+                if (before==after) continue;
+                const auto p=a+axis*t;
+                CAPTURE(v.road); CAPTURE(p.x); CAPTURE(p.y);
+                double lo=1.e6,hi=-1.e6;
+                for (auto owner:{before,after}) for (int lod:{0,1,2}) {
+                    std::vector<Vertex> deck;
+                    gen::addRoads(deck,plan,owner,lod,false);
+                    const auto q=p-grid::cellOrigin(owner);
+                    double y=-1.e6;
+                    for (const auto& vert:deck)
+                        if (vert.material==std::uint32_t(Material::Asphalt) &&
+                            glm::distance(q,glm::dvec2(vert.pos.x,vert.pos.z))<.001)
+                            y=std::max(y,double(vert.pos.y));
+                    REQUIRE(y>r.gradeAt(start+t)-.001);
+                    lo=std::min(lo,y); hi=std::max(hi,y);
+                }
+                CHECK(hi-lo<.001);
+                if (++seams==8) return;
+            }
+        }
+    }
+    CHECK(seams>=4);
+}
+
+TEST_CASE("road cover: high valley spans cannot stretch sign posts or their colliders down to the valley floor") {
+    const auto& plan=plan42();
+    // Two offending posts on the seed 42 pass used to measure 74 and 131 m.
+    for (auto p:{glm::dvec2(-958827.4,298187.95),glm::dvec2(-958607.33,298013.9),glm::dvec2(0.)}) {
+        const auto cell=grid::cellAt(p.x,p.y);
+        const auto signs=gen::signSpots(plan,cell);
+        if (p==glm::dvec2(0.)) REQUIRE_FALSE(signs.empty());
+        const auto colliders=gen::cellColliders(plan,cell);
+        for (const auto& sign:signs) CHECK(sign.postTop()-sign.postBottom()<5.2f);
+        for (const auto& box:colliders.boxes)
+            if (box.half.x==gen::kSignPostHalfWidth && box.half.z==gen::kSignPostHalfWidth)
+                CHECK(2.f*box.half.y<5.2f);
+    }
 }

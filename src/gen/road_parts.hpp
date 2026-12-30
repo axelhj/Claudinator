@@ -150,12 +150,12 @@ struct Ctx {
         return {float(p.x - origin.x), float(y), float(p.y - origin.y)};
     }
     bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
-                                                                                        
     double lodLift() const { return roadLodLift(lod); }
     const StreetSurface* surface = nullptr;
     WalkClearance* clearance=nullptr;
     std::vector<std::size_t>* crests=nullptr;
     const town::Railway* rail=nullptr;
+    std::vector<glm::dvec2> spans{};
     double street(glm::dvec2 p, double lift = 0.) const {
         const double base = roadHeight(island, p);
         return surface ? surface->height(p, base, lift, lodLift()) : base + lift + lodLift();

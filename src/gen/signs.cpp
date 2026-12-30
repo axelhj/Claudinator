@@ -18,15 +18,13 @@ float SignSpot::postBottom() const { return float(std::min(base, ground)) - 0.3f
 
 std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
     std::vector<SignSpot> out;
-    const glm::dvec2 lo = grid::cellOrigin(cell) - 20.0, hi = grid::cellOrigin(cell) + grid::kCellSize + 20.0;
+    const glm::dvec2 centre=grid::cellOrigin(cell)+grid::kCellSize*.5;
     const auto& net = plan.roads();
     const auto& roads = net.roads;
     for (std::size_t ri = 0; ri < roads.size(); ++ri) {
         const town::Road& road = roads[ri];
         if (road.kind == town::RoadKind::Highway || road.pts.size() < 2) continue;
-        glm::dvec2 rlo(1e18), rhi(-1e18);
-        for (const glm::dvec2& p : road.pts) rlo = glm::min(rlo, p), rhi = glm::max(rhi, p);
-        if (rhi.x < lo.x || rlo.x > hi.x || rhi.y < lo.y || rlo.y > hi.y) continue;
+        if (!net.near(ri,centre,grid::kCellSize*.5+20.)) continue;
         const std::size_t n = road.pts.size();
         std::vector<double> at(n, 0.0);
         for (std::size_t i = 1; i < n; ++i) at[i] = at[i - 1] + glm::length(road.pts[i] - road.pts[i - 1]);
@@ -54,7 +52,14 @@ std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
             const glm::dvec2 on = a + dir * (c.s - at[i - 1]);
             const glm::dvec2 p = on + right * (offset * c.side);
             if (!(grid::cellAt(p.x, p.y) == cell)) continue;
+            // Freestanding posts sit outside the paved edge. On bridges
+            // that position can be hundreds of metres above the valley.
+            if (std::any_of(net.viaducts.begin(),net.viaducts.end(),[&](const auto& v) {
+                return v.road==ri && c.s>=v.s0 && c.s<=v.s1;
+            })) continue;
             const double road0 = !road.grade ? roadHeight(plan.island(), on) : road.gradeAt(c.s);
+            const double ground=plan.island().ground(p);
+            if (road0-ground>1.8 || ground-road0>1.) continue;
             bool blocksRoad = false;
             for (std::size_t other = 0; other < roads.size() && !blocksRoad; ++other) {
                 const auto& crossing = roads[other];
@@ -76,7 +81,7 @@ std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
             s.pos = p;
             s.face = -dir * double(c.side);                                            
             s.base = road0 + (road.sidewalk > 0.0 ? kKerbHeight : 0.0);
-            s.ground = plan.island().ground(p);
+            s.ground = ground;
             const std::uint64_t h = rng::hash(plan.seed(), kSalt, ri, c.key, 0x51);
             s.kind = h % 3 == 0 ? kSymbolSign : kTextSign;
             s.seed = std::uint32_t(h >> 8) & 0x0FFFFFFFu;

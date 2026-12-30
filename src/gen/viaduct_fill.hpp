@@ -45,16 +45,13 @@ RampSide rampSide(const Builder& b,const Station& q,int k,bool abutment,FillClea
     const double side=k ? 1. : -1.;
     const auto dir=glm::normalize(q.n)*side;
     const auto p=q.c+q.n*(b.halfWidth*side);
-    const double deck=b.top(q,b.halfWidth*side);
-    // The distant pavement floats up a little against coarser ground.
-    // Absorb this in the coping, keeping all earthworks identical at a
-    // mixed-detail seam. At a span the lip meets the soffit exactly.
-    const double level=deck-b.liftAtLod();
+    // The deck, abutment and earthworks share the same height at every LOD.
+    const double level=b.top(q,b.halfWidth*side);
     const double land=b.plan.island().ground(p),drop=level-land;
     const double lip=level-(abutment ? b.endDepth() : .28);
     const auto edge=b.local(p,lip);
     const auto base=b.local(p,std::min(lip,land)-1.6);
-    RampSide s{b.local(p,deck),edge,edge,edge,base,true};
+    RampSide s{b.local(p,level),edge,edge,edge,base,true};
     if (q.s<=b.v.s0+1.e-6 || q.s>=b.v.s1-1.e-6 || drop<.46 || drop>14.) return s;
 
     // Roll the toe inward on the last few courses of fill. The wing

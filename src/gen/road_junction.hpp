@@ -108,12 +108,27 @@ inline double junctionHeight(const std::vector<JunctionGrade>& joins, double s, 
     return total > 0.0 ? glm::mix(base, sum / total, strongest) : base;
 }
 
+inline void roadSpans(Ctx& c,const town::RoadNet& net,std::uint64_t id) {
+    c.spans.clear();
+    if (c.lod && id<net.roads.size())
+        for (const auto& v:net.viaducts) if (v.road==id) c.spans.emplace_back(v.s0,v.s1);
+}
+
+// The terrain needs a little separation at coarse detail, an elevated
+// deck does not. Use distance along the road so both edges of an oblique
+// approach reach the real abutment height at the same cross-section.
+inline double stripLift(const Ctx& c,double s) {
+    double gap=24.;
+    for (const auto& span:c.spans) gap=std::min(gap,std::max(span.x-s,s-span.y));
+    return c.lodLift()*glm::smoothstep(0.,24.,gap);
+}
 inline double stripHeight(const Ctx& c, const town::Road* graded, const town::Viaduct* deck,
                           const std::vector<JunctionGrade>* joins, double s, glm::dvec2 p, double lift) {
-    if (!graded && !deck) return c.street(p, lift);
+    const double extra=c.spans.empty() ? c.lodLift() : stripLift(c,s);
+    if (!graded && !deck) return c.street(p,lift)+(extra-c.lodLift());
     const double g = graded ? graded->gradeAt(s) : roadHeight(c.island, p);
     const double base = (deck && !graded ? deck->top(s, g) : g) + lift;
-    return (joins ? junctionHeight(*joins, s, p, base, c) : base) + c.lodLift();
+    return (joins ? junctionHeight(*joins, s, p, base, c) : base) + extra;
 }
 
 // The junction and incoming strip must sample the same cross-section,
