@@ -48,7 +48,7 @@ public:
     Director(const town::Plan& plan, std::filesystem::path progressFile);
 
                                                                                               
-    bool start(int id);
+    bool start(int id, Seat vehicle);
     void update(const Status& s, float dt);
     void quit() { fail(Fail::Quit); }                                       
     void fail(Fail f);                                            
@@ -56,8 +56,9 @@ public:
     float trophyAge() const { return trophyAge_; }                                               
 
                                                             
-    std::vector<Marker> markers(glm::dvec2 player, bool taxi = false) const;
-    std::vector<Blip> blips(glm::dvec2 player, bool taxi = false) const;
+    std::vector<Marker> markers(glm::dvec2 player, bool seated = false) const;
+    std::vector<Blip> blips(glm::dvec2 player, bool seated = false) const;
+    double offerHeight(glm::dvec2 p) const { return ground(p,true).y; }
     int nextFare() const;                                              
                                                                                             
     int offer(Series s) const;
@@ -70,12 +71,13 @@ public:
 
 private:
     bool open(const Mission& m) const { return !progress_.passed(seed_, m.id); }
-    glm::dvec3 ground(glm::dvec2 p) const;
+    glm::dvec3 ground(glm::dvec2 p, bool sidewalk) const;
     void finish();                                              
 
     const town::Plan& plan_;
     std::uint64_t seed_;
     std::vector<Mission> missions_;
+    mutable std::vector<glm::dvec3> street_, kerb_;
     Progress progress_;
     std::optional<Run> run_;
     Outcome outcome_;

@@ -6,7 +6,7 @@ layout(BUFFER_SET std140, binding = 7) uniform Daylight {
     float uSunshine;
     float uHourAngle;
     float uSkyGlow;
-    float uDayPad;
+    float uCloudBreaks;
     vec4 uKeyLight;
     vec4 uSunDisk;
     vec4 uMoonDisk;
@@ -24,5 +24,10 @@ vec3 nightLight(vec3 c) {
     vec3 sky = mix(c, dull, uWeather.z);
     // Snow bounces diffuse skylight back up into the forest at night.
     float ambient = uDaylight.x + .112 * uWeather.x * uDaylight.y * uDaylight.y;
-    return mix(sky, lum * vec3(0.5, 0.65, 1.0), 0.75 * uDaylight.y) * ambient;
+    vec3 shaded = mix(sky, lum * vec3(0.5, 0.65, 1.0), 0.75 * uDaylight.y) * ambient;
+    // Open the lower part of the exposure curve under a rain deck or
+    // over a snowfield. Roll off the lift before the snow and sky clip.
+    float storm = max(uWeather.y, uWeather.w);
+    float gain = .43 * uWeather.x + .68 * storm + .14 * uWeather.x * storm;
+    return shaded * (1. + gain / (1. + 2.8 * lum * ambient));
 }

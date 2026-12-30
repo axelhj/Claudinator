@@ -17,8 +17,9 @@ layout(binding = 8) uniform sampler2D uCloudMap;
 
                                                                                                  
                                                    
-vec3 cloudCoverage(vec2 worldXZ, float seconds) {
-    return texture(uCloudMap, (worldXZ - kCloudWind * seconds) / kCloudTile).rgb;
+// Open gaps in the sheet while retaining opaque cumulus cores.
+float brokenCloud(float coverage) {
+    return max(0., coverage - .24 * uCloudBreaks * (1. - coverage));
 }
 
                                                                                           
@@ -34,6 +35,7 @@ float cloudDensity(vec3 p, float seconds, bool lumpy, float footprint, out float
     // Thicken the existing bank before rainfall. A thin rolling lower
     // deck fills its gaps during a storm without a second march.
     float cover = smoothstep(.24, .93, uWeather.z);
+    c.r = brokenCloud(c.r);
     c.r = mix(c.r, max(c.r, .26 * (1. - c.g)), cover);
     c.b = max(c.b, .47 * cover);
     dark = mix(c.g, .35 + .6 * c.g, cover);
@@ -71,7 +73,7 @@ float cloudShadow(vec3 p, float seconds) {
 
     vec3 c = textureLod(uCloudMap, sampleAt / kCloudTile, 0.0).rgb;
     return mix(1.0, mix(0.43, 0.26, c.g), (1.0 - uSunshine) * (1.0 - 0.84 * uDaylight.w) *
-               (1.0 - 0.54 * uWeather.z) * smoothstep(0.12, 0.54, c.r));
+               (1.0 - 0.54 * uWeather.z) * smoothstep(0.12, 0.54, brokenCloud(c.r)));
 }
 
                                                                                               

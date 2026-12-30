@@ -36,13 +36,13 @@ inline const glm::vec3 kWest=glm::normalize(glm::vec3(.3f,0.f,-.45f));
 struct Light {
     float light=1.f,night=0.f,glow=0.f,clearSun=0.f;
     glm::vec4 weather{}; // Snow cover, rainfall, overcast, snowfall.
-    float precipitationNear=.85f,precipitationDensity=1.f,sunshine=0.f;
+    float precipitationNear=.85f,precipitationDensity=1.f,sunshine=0.f,cloudBreaks=0.f;
     float angle=0.f,skyglow=0.f,direct=1.f,starAngle=0.f;
     glm::vec3 sun=kNoon,moon=-kNoon,key=kNoon;
 
     std::array<float,24> uniforms() const {
         return {light,night,glow,clearSun,weather.x,weather.y,weather.z,weather.w,
-                sunshine,starAngle,skyglow,0.f,key.x,key.y,key.z,direct,
+                sunshine,starAngle,skyglow,cloudBreaks,key.x,key.y,key.z,direct,
                 sun.x,sun.y,sun.z,0.f,moon.x,moon.y,moon.z,0.f};
     }
 };

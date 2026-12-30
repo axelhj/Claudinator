@@ -1,6 +1,5 @@
 #include "missions/givers.hpp"
 
-#include "gen/road_mesh.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -8,12 +7,12 @@
 
 namespace missions {
 
-void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player, float speed, bool driving,
+void Givers::update(const Director& d, const town::Plan&, glm::dvec2 player, float speed, bool driving,
                     float dt, bool taxi) {
     std::vector<int> wanted;
     if (!d.run())
         for (const Mission& m : d.missions())
-            if ((m.series != Series::Taxi || taxi) && d.offered(m) && glm::length(m.start - player) < kRange)
+            if ((m.series != Series::Taxi || driving) && d.offered(m) && glm::length(m.start - player) < kRange)
                 wanted.push_back(m.id);
                                                      
     std::erase_if(givers_, [&](const Giver& g) { return std::find(wanted.begin(), wanted.end(), g.id) == wanted.end(); });
@@ -23,7 +22,7 @@ void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player
                                  
         const int variant = m.series == Series::Taxi ? 1 + int(rng::hash(std::uint64_t(id), 0xFA2E) % (People::kVariants - 1))
                                                      : People::giver(int(m.series));
-        const double y = gen::roadHeight(plan.island(), m.start) + gen::kKerbHeight;
+        const double y = d.offerHeight(m.start);
                                                              
         const float u = float(rng::hash(std::uint64_t(id), 0x701CE) % 1000) / 1000.0f;
         const float pitch = int(m.series) % 2 ? 195.0f + 40.0f * u : 100.0f + 35.0f * u;
@@ -34,7 +33,7 @@ void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player
     time_ += dt;
     stopped_ = speed < 1.0f ? stopped_ + dt : 0.0f;
     int close = near(player, driving ? kCarReach : kTalkReach);
-    if (close >= 0 && d.missions()[std::size_t(close)].series == Series::Taxi) close = -1;                 
+    if (taxi && close >= 0 && d.missions()[std::size_t(close)].series == Series::Taxi) close = -1;
     if (talking_ < 0 && close >= 0 && stopped_ > kStop) {
         talking_ = close, time_ = 0.0f;
         std::uint64_t seed = 0;

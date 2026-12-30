@@ -204,10 +204,9 @@ TEST_CASE("I switches to full night or morning without rewinding the clock") {
     CHECK(toggleDayNight(kCycle - 1.) == kCycle);
 }
 
-TEST_CASE("P cycles automatic weather, rain, snow and sunshine in every season") {
+TEST_CASE("P cycles automatic weather, rain, snow and three dry skies in every season") {
     using weather::Mode;
     using gen::TreeSeason;
-    CHECK(weather::nextMode(Mode::Clear) == Mode::Rain);
     for (auto season : {TreeSeason::Summer, TreeSeason::Spring, TreeSeason::Autumn, TreeSeason::Winter}) {
         Mode mode = Mode::Auto;
         const auto initial = weather::forecast(season, mode, 42, 140.);
@@ -220,6 +219,12 @@ TEST_CASE("P cycles automatic weather, rain, snow and sunshine in every season")
         mode = weather::nextMode(mode);
         CHECK(mode == Mode::Sunshine);
         CHECK(weather::forecast(season, mode, 42, 140.) == glm::vec4(season == TreeSeason::Winter ? 1.f : 0.f, 0.f, 0.f, 0.f));
+        mode = weather::nextMode(mode);
+        CHECK(mode == Mode::Scattered);
+        CHECK(weather::forecast(season, mode, 42, 140.) == glm::vec4(initial.x,0.f,.06f,0.f));
+        mode = weather::nextMode(mode);
+        CHECK(mode == Mode::Overcast);
+        CHECK(weather::forecast(season, mode, 42, 140.) == glm::vec4(initial.x,0.f,.94f,0.f));
         mode = weather::nextMode(mode);
         CHECK(mode == Mode::Auto);
         CHECK(weather::forecast(season, mode, 42, 140.) == initial);

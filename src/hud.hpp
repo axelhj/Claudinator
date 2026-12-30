@@ -57,7 +57,7 @@ inline void militaryMarker(ImDrawList* dl, ImVec2 p, float radius) {
     arrow(dl, p, {0.0f, -1.0f}, radius, colourOf(kAirbaseBlack), IM_COL32(221, 227, 231, 218));
 }
 
-inline void offer(glm::vec3 colour) {
+inline void offer(glm::vec3 colour, bool seated) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     const float y = size.y * 0.8f;
@@ -65,7 +65,7 @@ inline void offer(glm::vec3 colour) {
     dl->AddRectFilled({0.0f, y + 10.0f}, {size.x * 0.34f, y + 46.0f}, IM_COL32(15, 15, 20, 200));
     ImFont* font = ImGui::GetFont();
     const float px = ImGui::GetFontSize() * 1.6f;
-    dl->AddText(font, px, {24.0f, y + 16.0f}, IM_COL32(255, 255, 255, 240), "F  take the job");
+    dl->AddText(font, px, {24.0f, y + 16.0f}, IM_COL32(255, 255, 255, 240), seated ? "F  take the job" : "Return in a vehicle");
 }
 
                                                                             
@@ -74,7 +74,7 @@ inline void outcome(const missions::Outcome& o, glm::vec3 colour) {
     using missions::Fail;
     const bool passed = o.state == missions::State::Passed;
     const char* why = o.fail == Fail::Time ? "out of time" : o.fail == Fail::Wrecked ? "the car is wrecked"
-                    : o.fail == Fail::Caught ? "caught" : o.fail == Fail::LeftTaxi ? "the fare walked off"
+                    : o.fail == Fail::Caught ? "caught" : o.fail == Fail::LeftVehicle ? "left the vehicle"
                     : o.fail == Fail::Quit ? "given up" : o.fail == Fail::BlewUp ? "the car blew up"
                     : o.fail == Fail::Died ? "you died" : "";
     ImDrawList* dl = ImGui::GetForegroundDrawList();
@@ -222,7 +222,7 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
         if (run->mission().kind == missions::Kind::Checkpoints)
             std::snprintf(n, sizeof n, "%d / %d", run->next() + 1, int(run->mission().points.size()));
         else
-            std::snprintf(n, sizeof n, "%s", run->carrying() ? "drop off" : run->mission().condition == missions::Condition::KeepCar ? "pick up in a car" : "pick up");
+            std::snprintf(n, sizeof n, "%s", run->carrying() ? "drop off" : run->mission().condition == missions::Condition::KeepCar ? "keep the vehicle intact" : "pick up");
         const float px = ImGui::GetFontSize() * 1.4f;
         const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(px, 1e9f, 0.0f, n);
         const float y = 16.0f + ImGui::GetFontSize() * 2.4f;

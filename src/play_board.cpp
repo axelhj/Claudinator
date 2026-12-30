@@ -17,6 +17,20 @@ const crowd::CarInteraction* Play::carAssault() const {
     return assault && assault->target.id == cars_.drivenId() ? &*assault : nullptr;
 }
 
+// --mission starts with a seated driver once the requested street has
+// streamed in. Accepting a job during play never replaces the player's ride.
+void Play::seatDriver(bool taxi) {
+    if (!onFoot()) return;
+    const auto model = taxi ? gen::Model::Taxi : gen::Model::Sedan;
+    const auto paint = taxi ? gen::kTaxiPaint : glm::vec3(.09f,.23f,.58f);
+    const auto at = player_->position() + glm::dvec3(0.,.05,0.);
+    auto car = std::make_unique<phys::Vehicle>(world_,gen::carSpec(model,paint),at,glm::pi<float>()-spawnYaw_);
+    cars_.adopt(std::move(car),model,paint);
+    clearBoarding();
+    board_ = boarding::Sequence::seated(model);
+    aiming_ = false;
+}
+
 bool Play::toggleCar(float reach) {
     const bool exitWreck = flying() && planes_.flown()->crashed();
     if (!player_ || (down() && !exitWreck) || boarding()) return false;

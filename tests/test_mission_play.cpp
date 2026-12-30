@@ -14,10 +14,10 @@ using namespace missions;
 
 namespace {
 
-Status statusAt(glm::dvec2 p, bool taxi = false) {
+Status statusAt(glm::dvec2 p) {
     Status s;
     s.at = p;
-    s.taxi = taxi;
+    s.vehicle = 17u;
     return s;
 }
 
@@ -76,14 +76,14 @@ TEST_CASE("missions: givers stand at the offered starts near the player, in thei
     for (int i = 0; i < 20; ++i) g.update(d, plan, m.start + m.facing * 6.0, 0.2f, true, 0.05f);
     CHECK(g.talking() == m.id);
                                                                 
-    REQUIRE(d.start(m.id));
+    REQUIRE(d.start(m.id,17u));
     g.update(d, plan, m.start, 0.0f, false, 0.1f);
     CHECK(g.talking() == -1);
     CHECK(g.count() == 0);
     std::filesystem::remove(file);
 }
 
-TEST_CASE("missions: the next fare waits at its start for a taxi, and does not talk") {
+TEST_CASE("missions: the next fare is offered to any driver, taxis still collect it automatically") {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_fares_test.txt";
     std::filesystem::remove(file);
     const town::Plan& plan = plan42();
@@ -91,11 +91,21 @@ TEST_CASE("missions: the next fare waits at its start for a taxi, and does not t
     Director d(plan, file);
     Givers g(people);
     const Mission& f = d.missions()[std::size_t(d.nextFare())];
-    g.update(d, plan, f.start, 0.0f, true, 0.1f);
+    g.update(d, plan, f.start, 0.0f, false, 0.1f);
     CHECK(g.near(f.start, 1.0) == -1);                       
     for (int i = 0; i < 20; ++i) g.update(d, plan, f.start + f.facing * 4.0, 0.0f, true, 0.05f, true);
     CHECK(g.near(f.start, 1.0) == f.id);
     CHECK(g.talking() == -1);
+    g.update(d, plan, f.start + f.facing * 4.0, 0.0f, true, 0.05f);
+    CHECK(g.talking() == f.id);
+    CHECK_FALSE(d.start(f.id,{}));
+    REQUIRE(d.start(f.id,25u));
+    d.update({.at=f.points[0],.vehicle=25u},.01f);
+    REQUIRE(d.run());
+    CHECK(d.run()->carrying());
+    d.update({.at=f.points[1],.vehicle={}},.01f);
+    CHECK_FALSE(d.run());
+    CHECK(d.outcome().fail==Fail::LeftVehicle);
     std::filesystem::remove(file);
 }
 
@@ -122,10 +132,9 @@ TEST_CASE("missions: passing all 75 awards the trophy once, kept in the progress
         Director d(plan, file);
         for (const Mission& m : d.missions()) {
             CHECK(d.trophyAge() < 0.0f);
-            REQUIRE(d.start(m.id));
+            REQUIRE(d.start(m.id,17u));
             for (const glm::dvec2 p : m.points) {
-                Status s = statusAt(p, true);
-                s.driving = true;
+                Status s = statusAt(p);
                 d.update(s, 0.1f);
             }
             REQUIRE(d.outcome().state == State::Passed);

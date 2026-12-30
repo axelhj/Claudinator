@@ -15,10 +15,12 @@ glm::vec3 seriesColour(Series s) {
     return kColours[std::size_t(s)];
 }
 
-void Run::accept() {
-    if (state_ != State::Waiting) return;
+bool Run::accept(Seat vehicle) {
+    if (state_ != State::Waiting || !vehicle) return false;
+    vehicle_ = vehicle;
     state_ = State::Active;
     left_ = m_.time;
+    return true;
 }
 
 void Run::fail(Fail f) {
@@ -43,12 +45,7 @@ void Run::update(const Status& s, float dt) {
     }
     if (s.caught && m_.condition == Condition::Chaser) return failWith(Fail::Caught);
     if (s.wrecked && m_.condition == Condition::KeepCar && carrying()) return failWith(Fail::Wrecked);
-    if (m_.kind == Kind::Fare) {
-        outOfTaxi_ = s.taxi ? 0.0f : outOfTaxi_ + dt;
-        if (outOfTaxi_ > kOutOfTaxi) return failWith(Fail::LeftTaxi);
-        if (!s.taxi) return;                                              
-    }
-    if (m_.condition == Condition::KeepCar && !s.driving) return;
+    if (s.vehicle != vehicle_) return failWith(Fail::LeftVehicle);
     const glm::dvec2 p = m_.points[std::size_t(next_)];
     if (glm::length(s.at - p) > double(kReach)) return;
     if (++next_ == int(m_.points.size())) state_ = State::Passed;

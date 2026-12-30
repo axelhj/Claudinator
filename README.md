@@ -52,7 +52,7 @@ by the farm at X −472, Z 8579. Grass and shrubs leave the paths clear.
 On seed 42, use `--view airport-gate --play --act map` for the first jet airport or
 `--view runway-approach --play --act map` for the second. Use `map-travel` to test landing at the gate.
 
-Press **F** to interact, board or exit a vehicle, use a lift or accept a job.
+Press **F** to interact, board or exit a vehicle, use a lift or accept a job. Stop by a coloured beacon in any vehicle you control to accept. Leaving it ends the job. A taxi picks up fares automatically.
 **Shift+F** takes over a nearby boat from the helm. **E** draws or holsters
 your weapon. In the developer and replay cameras, **E** still moves the camera up.
 
@@ -95,13 +95,13 @@ Breaking windows still scatter reflective shards.
 In the pause menu, **Traffic density** changes moving road traffic from 2% to 600% of local demand. Reset restores 100%. The choice lasts for the session, including journeys to other regions. Extra drivers enter as lanes clear. Reducing the setting lets nearby vehicles pass out of view first.
 
 Press **O** to cycle summer, autumn, winter and spring. **P** cycles automatic
-weather, rain, snow and sunshine. The 15-minute cycle includes 30 seconds of dusk, 90 seconds of night and 30 seconds of dawn. **I** skips to night or morning. In an overturned
+weather, rain, snow, sunshine, sun with scattered clouds and dry overcast. The 15-minute cycle includes 30 seconds of dusk, 90 seconds of night and 30 seconds of dawn. **I** skips to night or morning. In an overturned
 car, **I** first rights the car and leaves the clock alone.
 
 Automatic winter weather and forced snow put invisible ice on paved roads about every 2 km.
 Winter keeps snow cover between showers. Waterways remain navigable.
 For repeatable views use `--tree-season winter` and choose
-`--weather auto`, `clear`, `rain`, `snow` or `sunshine`. Clear stops precipitation
+`--weather auto`, `clear`, `rain`, `snow`, `sunshine`, `scattered` or `overcast`. Clear stops precipitation
 while keeping the seasonal light and ground cover. Sunshine also clears the
 clouds. Winter ground snow and the day/night cycle stay in place.
 

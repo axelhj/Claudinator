@@ -50,13 +50,13 @@ public:
     static glm::dvec2 onSidewalk(const town::Plan& plan, glm::dvec2 p, float& yaw);
     void teleport(glm::dvec2 at, Camera& camera);
     void spawn(glm::dvec2 xz, float yaw);
+    void seatDriver(bool taxi);
     glm::dvec3 travelPosition() const;
     void crossOcean(const Play& old, glm::dvec3 shift);
     bool spawnStarter();
     const std::vector<weapons::Table>& weaponTables() const { return supplies_.tables; }
     bool spawnAtStation(int station,bool airport=false);
-    bool atAirTicket() const;
-    bool atTicketMachine() const;
+    bool atAirTicket() const, atTicketMachine() const;
     bool inSandwichShop(bool counterOnly=false) const;
     bool buySandwich();
     bool toggleInterior();

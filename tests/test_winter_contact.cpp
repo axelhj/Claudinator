@@ -6,12 +6,37 @@
 #include <doctest.h>
 #include <cmath>
 
+TEST_CASE("weather presets clear the last shower and animate gaps in both sky and cloud shadow") {
+    using M=weather::Mode;
+    CHECK(weather::nextMode(M::Clear)==M::Rain);
+    weather::Current weatherNow;
+    auto frame=[&](M mode) {
+        auto light=dayclock::at(375.);
+        weatherNow.update(light,weather::forecast(gen::TreeSeason::Winter,mode,12,100.),.1f,0.f,false,false,mode);
+        CHECK(light.uniforms()[11]==light.cloudBreaks);
+        return light;
+    };
+    CHECK(frame(M::Rain).weather.y==1.f);
+    auto transition=frame(M::Scattered);
+    CHECK(transition.cloudBreaks>0.f);
+    CHECK(transition.cloudBreaks<1.f);
+    for (auto mode:{M::Scattered,M::Overcast,M::Sunshine}) {
+        for (int i=0;i<60;++i) frame(mode);
+        const auto dry=frame(mode);
+        CHECK(dry.cloudBreaks==(mode==M::Scattered ? 1.f : 0.f));
+        CHECK(dry.weather.x==1.f);
+        CHECK(dry.weather.y==0.f);
+        CHECK(dry.weather.w==0.f);
+        CHECK(dry.sunshine==(mode==M::Sunshine ? 1.f : 0.f));
+    }
+}
+
 TEST_CASE("winter ice: invisible patches stay fixed in both directions and only winter enables them") {
     using M=weather::Mode;
     using S=gen::TreeSeason;
     CHECK(weather::icyRoads(S::Summer,M::Snow));
     CHECK(weather::icyRoads(S::Winter,M::Auto));
-    for (auto mode:{M::Clear,M::Sunshine,M::Rain}) {
+    for (auto mode:{M::Clear,M::Sunshine,M::Rain,M::Scattered,M::Overcast}) {
         CHECK_FALSE(weather::icyRoads(S::Winter,mode));
         CHECK_FALSE(weather::icyRoads(S::Summer,mode));
     }

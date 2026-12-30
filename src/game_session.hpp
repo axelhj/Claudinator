@@ -84,6 +84,15 @@ inline views::View regionalView(const Game& game, const views::View& view, Game*
     const auto absolute=[&](glm::dvec2 p,double altitude) {
         return glm::vec3(p.x,altitude-game.world.island().ground(p),p.y);
     };
+    if (name=="giver" || name=="mission-beacon") {
+        const auto id=game.missions.offer(missions::Series::Red);
+        if (id>=0) {
+            const auto& m=game.missions.missions()[std::size_t(id)];
+            const auto p=m.start+m.facing*(name=="giver" ? 1.8 : 9.);
+            const double h=game.world.island().ground(m.start);
+            return {view.name,absolute(p,h+1.9),absolute(m.start,h+1.35),view.fov};
+        }
+    }
     if (name=="ocean-crossing") return {view.name,absolute({town::kChartSpan*.5+14.,35.},180.),absolute({town::kChartSpan*.5+500.,35.},90.),view.fov};
     if (name=="default" && game.world.island().planetary() && !game.world.plan().towns().empty()) {
         auto focus=game.world.plan().startCentre();

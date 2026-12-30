@@ -97,28 +97,30 @@ struct Game {
         }
         if (play.health() <= 0.0f) return;
         blownUp(dt);
+        if (preview_ >= 0 && play.onFoot()) {
+            play.seatDriver(missions.missions()[std::size_t(preview_)].kind == missions::Kind::Fare);
+            missions.start(preview_,driver());
+            preview_ = -1;
+        }
         missions::Status s;
         s.at = at();
-                                                                                     
-        if (!missions.run()) kept_ = Cars::kNone;
-        s.driving = play.driving() && (kept_ == Cars::kNone || play.carId() == kept_);
-        s.wrecked = kept_ != Cars::kNone && play.carDamage(kept_) >= 1.0f;
+        s.vehicle = driver();
+        s.wrecked = play.driving() && play.carDamage(play.carId()) >= 1.0f;
         s.caught = play.traffic().caught();
-        s.taxi = play.inTaxi();
-        missions.update(s, dt);
-        if (const missions::Run* r = missions.run();
-            r && r->carrying() && r->mission().condition == missions::Condition::KeepCar && kept_ == Cars::kNone)
-            kept_ = play.carId();
+        missions.update(s,dt);
         const missions::Run* r = missions.run();                                        
         play.setChase(r && r->carrying() && r->mission().condition == missions::Condition::Chaser);
         const float speed = dt > 0.0f ? float(glm::length(s.at - last_) / double(dt)) : 0.0f;
         last_ = s.at;
-        givers.update(missions, world.plan(), s.at, speed, play.driving(), dt, play.inTaxi());
-                                                           
-        if (const int f = missions.nextFare(); !missions.run() && play.inTaxi() && f >= 0 && speed < 2.0f &&
-                                               glm::length(missions.missions()[std::size_t(f)].start - s.at) < missions::Director::kFareReach)
-            missions.start(f);
-        glm::dvec3 eye, target;
+        // A passenger is not driving. A plane passing far overhead
+        // should never be pulled into a conversation at street level.
+        const bool present = play.onFoot() || (s.vehicle && (!play.flying() || play.plane()->onGround()));
+        if (present) givers.update(missions, world.plan(), s.at, speed, bool(s.vehicle), dt, play.inTaxi());
+        else givers.stopTalk();
+        if (const int f = missions.nextFare(); !missions.run() && s.vehicle && play.inTaxi() && f >= 0 && speed < 2.0f &&
+                 glm::length(missions.missions()[std::size_t(f)].start - s.at) < missions::Director::kFareReach)
+            missions.start(f, s.vehicle);
+        glm::dvec3 eye{}, target{};
         const bool bike = play.vehicleView()==CarCamera::View::FirstPerson && play.driving() &&
                           gen::isBike(play.car()->spec().model);
         camera.fovY = givers.shot(eye, target) ? glm::radians(32.f) : bike ? CarCamera::kBikeFov : glm::radians(60.f);
@@ -126,24 +128,45 @@ struct Game {
     }
                                                                    
     void interact() {
-        if (play.descent().active() || play.flying()) { play.toggleCar(); return; }
         if (accept()) return;
+        if (play.descent().active() || play.flying()) { play.toggleCar(); return; }
         if (play.buySandwich()) sandwichUntil_=ImGui::GetTime()+1.6;
         else if (!lift.show(play) && !play.toggleInterior()) play.toggleCar();
+    }
+
+    missions::Seat driver() const {
+        if (play.driving()) return play.car()->id().GetIndexAndSequenceNumber();
+        if (play.flying()) return play.plane()->id().GetIndexAndSequenceNumber();
+        if (play.boating()) return play.boat()->id().GetIndexAndSequenceNumber();
+        return {};
     }
 
     bool accept() {
         const int id = givers.talking();
         givers.stopTalk();
-        return id >= 0 && missions.start(id);
+        return id >= 0 && missions.start(id,driver());
     }
 
                                                                                                 
     bool begin(int id) {
-        if (!missions.start(id)) return false;
+        if (id < 0 || id >= int(missions.missions().size()) || missions.progress().passed(seed,id)) return false;
+        preview_ = id;
         const missions::Mission& m = missions.missions()[std::size_t(id)];
-        const glm::dvec2 p = m.points[0], d = glm::normalize(p - m.start), at = p - d * 12.0;
-        play.spawn({float(at.x), float(at.y)}, float(std::atan2(d.x, -d.y)));
+        const auto p = m.points.front();
+        auto direction = m.facing;
+        double best = 1.e9;
+        const auto nearby = world.plan().roadsNear(p-15.,p+15.);
+        for (const auto& ref : nearby.roads) {
+            const auto& pts = ref.road->pts;
+            for (std::size_t k=1;k<pts.size();++k) {
+                const double gap = town::segmentDistance(p,pts[k-1],pts[k]);
+                if (gap>=best || glm::distance(pts[k-1],pts[k])<.01) continue;
+                best = gap;
+                direction = glm::normalize(pts[k]-pts[k-1]);
+                if (glm::distance(p,pts[k])>glm::distance(p,pts[k-1])) direction = -direction;
+            }
+        }
+        play.spawn(p-12.*direction,float(std::atan2(direction.x,-direction.y)));
         return true;
     }
                                                                                              
@@ -152,7 +175,7 @@ struct Game {
         const auto colour = [&](int id) { return missions::seriesColour(missions.missions()[std::size_t(id)].series); };
         const auto eye = cam.precisePosition();
         const glm::dvec2 here = free ? glm::dvec2(eye.x, eye.z) : at();
-        std::vector<missions::Blip> blips = missions.blips(here, play.inTaxi());
+        std::vector<missions::Blip> blips = missions.blips(here, bool(driver()));
         const town::Airfield* base = nullptr;
         double baseDistance = 1e30;
         for (const auto& field : world.plan().airfields()) {
@@ -176,7 +199,7 @@ struct Game {
             freeFrame_ = frame;
         }
         if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips, battle.mapUnits(here),battle.sites());
-        if (!free && givers.talking() >= 0) return hud::offer(colour(givers.talking()));
+        if (!free && givers.talking() >= 0) return hud::offer(colour(givers.talking()), bool(driver()));
         const bool metro = world.plan().metro().tile(town::layoutAt(here)) != nullptr;
         const bool airborne = free || play.flying() || play.descent().active();
         const float want = airborne ? hud::flightRange(velocity, metro) :
@@ -191,7 +214,9 @@ struct Game {
         if (play.inSandwichShop(true)) hud::sandwich(play.health(),ImGui::GetTime()<sandwichUntil_);
         lift.draw(play);
         if (play.onFoot()) hud::weapon(play.inventory());
-        if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
+        if (const auto* job=missions.run(); job && play.driving() &&
+            job->mission().condition==missions::Condition::KeepCar)
+            hud::damage(play.carDamage(play.carId()));
         if (const auto* a=play.plane()) {
             const float bottom=hud::flight(glm::length(a->velocity())*3.6f,a->altitude(),a->power(),
                                            a->heli() ? -1.f : a->gear(),a->flightHold());
@@ -235,7 +260,7 @@ private:
     float respawn_ = 0.0f, respawnYaw_ = 0.0f;
     glm::dvec2 respawnAt_{0.0};
     glm::dvec2 last_{0.0};
-    std::uint64_t kept_ = Cars::kNone;                                           
+    int preview_ = -1;
     int freeFrame_ = -2;
     glm::dvec2 freePosition_{};
     float miniRange_ = 200.0f;                                              
@@ -296,7 +321,7 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     draw.particles.resize(g.play.particles().size());
     if (playing) g.play.fences(draw.panels, draw.holes);
     r.setFences(draw.panels, draw.holes);
-    r.setMarkers(playing ? g.missions.markers(g.at(), g.play.inTaxi()) : std::vector<missions::Marker>{});
+    r.setMarkers(playing ? g.missions.markers(g.at(), bool(g.driver())) : std::vector<missions::Marker>{});
 }
 
 inline double toggleDayNightOrFlip(Play& play, bool playing, double clock) {

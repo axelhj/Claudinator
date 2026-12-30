@@ -12,10 +12,10 @@ Mission checkpoints() {
     return m;
 }
 
-Status at(glm::dvec2 p, bool taxi = false) {
+Status at(glm::dvec2 p, Seat vehicle = 17u) {
     Status s;
     s.at = p;
-    s.taxi = taxi;
+    s.vehicle = vehicle;
     return s;
 }
 
@@ -26,7 +26,7 @@ TEST_CASE("missions: a checkpoint run waits, then passes its points in order") {
     r.update(at({0, 100}), 0.1f);                     
     CHECK(r.state() == State::Waiting);
     CHECK_FALSE(r.target());
-    r.accept();
+    r.accept(17u);
     CHECK(r.state() == State::Active);
     CHECK(*r.target() == glm::dvec2(0, 100));
     r.update(at({100, 0}), 0.1f);                                    
@@ -45,7 +45,7 @@ TEST_CASE("missions: the timer, quitting") {
     Mission m = checkpoints();
     m.time = 10.0f;
     Run r(m);
-    r.accept();
+    r.accept(17u);
     CHECK(r.timeLeft() == doctest::Approx(10.0f));
     for (int i = 0; i < 99; ++i) r.update(at({50, 50}), 0.1f);
     CHECK(r.state() == State::Active);
@@ -55,13 +55,13 @@ TEST_CASE("missions: the timer, quitting") {
     CHECK(r.timeLeft() == 0.0f);
 
     Run q(checkpoints());
-    q.accept();
+    q.accept(17u);
     q.quit();
     CHECK(q.fail() == Fail::Quit);
     Run b(checkpoints());
     b.fail(Fail::BlewUp);                            
     CHECK(b.state() == State::Waiting);
-    b.accept();
+    b.accept(17u);
     b.fail(Fail::BlewUp);
     CHECK(b.state() == State::Failed);
     CHECK(b.fail() == Fail::BlewUp);
@@ -73,19 +73,13 @@ TEST_CASE("missions: a delivery carries after the pick-up; a kept car fails only
     m.condition = Condition::KeepCar;
     m.points = {{0, 0}, {2000, 0}};
     Run r(m);
-    r.accept();
+    r.accept(17u);
     Status wrecked = at({500, 0});
     wrecked.wrecked = true;                                              
     r.update(wrecked, 0.1f);
     CHECK(r.state() == State::Active);
     r.update(at({0, 0}), 0.1f);
-    CHECK_FALSE(r.carrying());                                              
-    Status driving = at({0, 0});
-    driving.driving = true;
-    r.update(driving, 0.1f);
     CHECK(r.carrying());
-    r.update(at({2000, 0}), 0.1f);
-    CHECK(r.state() == State::Active);                                   
     r.update(wrecked, 0.1f);
     CHECK(r.fail() == Fail::Wrecked);
 }
@@ -94,7 +88,7 @@ TEST_CASE("missions: a chaser that catches the player fails the run") {
     Mission m = checkpoints();
     m.condition = Condition::Chaser;
     Run r(m);
-    r.accept();
+    r.accept(17u);
     Status s = at({0, 100});
     r.update(s, 0.1f);
     s.caught = true;
@@ -102,31 +96,38 @@ TEST_CASE("missions: a chaser that catches the player fails the run") {
     CHECK(r.fail() == Fail::Caught);
                                                          
     Run plain(checkpoints());
-    plain.accept();
+    plain.accept(17u);
     plain.update(s, 0.1f);
     CHECK(plain.state() == State::Active);
 }
 
-TEST_CASE("missions: a fare needs the taxi, and waits a while for its driver") {
-    Mission m;
-    m.kind = Kind::Fare;
-    m.series = Series::Taxi;
-    m.points = {{0, 0}, {1500, 0}};
-    Run r(m);
-    r.accept();
-    r.update(at({0, 0}), 0.1f);                                                     
-    CHECK(r.next() == 0);
-    r.update(at({0, 0}, true), 0.1f);
-    CHECK(r.carrying());
-    for (int i = 0; i < 40; ++i) r.update(at({700, 0}), 0.1f);                        
-    CHECK(r.state() == State::Active);
-    r.update(at({1500, 0}, true), 0.1f);
-    CHECK(r.state() == State::Passed);
-
-    Run left(m);
-    left.accept();
-    for (int i = 0; i < 60; ++i) left.update(at({700, 0}), 0.1f);
-    CHECK(left.fail() == Fail::LeftTaxi);
+TEST_CASE("missions: any driver seat works, leaving or changing it fails immediately") {
+    for (auto kind : {Kind::Checkpoints,Kind::Delivery,Kind::Fare}) {
+        auto m = checkpoints();
+        m.kind = kind;
+        for (Seat seat : {Seat{0u}, Seat{83u}, Seat{0xa00004u}}) {
+            Run r(m);
+            CHECK_FALSE(r.accept({}));
+            CHECK(r.state() == State::Waiting);
+            CHECK(r.accept(seat));
+            CHECK_FALSE(r.accept(9u));
+            for (auto p : m.points) r.update(at(p,seat),.1f);
+            CHECK(r.state() == State::Passed);
+            for (Seat change : {Seat{}, Seat{145u}}) {
+                Run left(m);
+                CHECK(left.accept(seat));
+                left.update(at(m.points[0],change),.001f);
+                CHECK(left.fail() == Fail::LeftVehicle);
+                CHECK(left.next() == 0);
+                Run final(m);
+                REQUIRE(final.accept(seat));
+                final.update(at(m.points[0],seat),.1f);
+                final.update(at(m.points[1],seat),.1f);
+                final.update(at(m.points[2],change),.001f);
+                CHECK(final.fail() == Fail::LeftVehicle);
+            }
+        }
+    }
 }
 
 TEST_CASE("missions: series colours differ") {
@@ -301,28 +302,26 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
 
     const Mission& m = d.missions()[2];                                
     REQUIRE(m.kind == Kind::Checkpoints);
-    REQUIRE(d.start(m.id));
+    CHECK_FALSE(d.start(m.id,{}));
+    REQUIRE(d.start(m.id,17u));
+    CHECK_FALSE(d.start(m.id,93u));
     CHECK(d.markers(home).size() == 1);
     CHECK(d.markers(home)[0].ring);
     REQUIRE(d.blips(home).size() == 1);
     CHECK(d.blips(home)[0].objective);
     for (const glm::dvec2 p : m.points) {
-        Status s;
-        s.at = p;
-        d.update(s, 0.1f);
+        d.update(at(p), 0.1f);
     }
     CHECK_FALSE(d.run());
     CHECK(d.progress().passed(plan.island().seed(), m.id));
     CHECK(d.percent() > 1.0f);
-    CHECK_FALSE(d.start(m.id));                      
+    CHECK_FALSE(d.start(m.id,17u));
     CHECK(d.outcome().id == m.id);
     CHECK(d.outcome().state == State::Passed);
     CHECK(d.offer(Series::Red) == d.missions()[0].id);                                
-    REQUIRE(d.start(d.offer(Series::Red)));
+    REQUIRE(d.start(d.offer(Series::Red),17u));
     for (const glm::dvec2 p : d.run()->mission().points) {
-        Status s;
-        s.at = p;
-        d.update(s, 0.1f);
+        d.update(at(p), 0.1f);
     }
     CHECK(d.offer(Series::Red) == d.missions()[1].id);                           
 
@@ -331,16 +330,15 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     for (const Mission& x : d.missions())
         if (x.kind == Kind::Checkpoints && x.time > 0.0f && x.id != m.id) timed = &x;
     REQUIRE(timed);
-    REQUIRE(d.start(timed->id));
-    Status s;
-    s.at = timed->start;
+    REQUIRE(d.start(timed->id,17u));
+    Status s = at(timed->start);
     for (float t = 0.0f; t < timed->time + 1.0f && d.run(); t += 0.5f) d.update(s, 0.5f);
     CHECK_FALSE(d.run());
     CHECK(d.outcome().state == State::Failed);
     CHECK(d.outcome().fail == Fail::Time);
     d.update(s, 3.0f);
     CHECK(d.outcome().age == doctest::Approx(3.0f));
-    REQUIRE(d.start(timed->id));                                   
+    REQUIRE(d.start(timed->id,17u));
     d.quit();
     CHECK_FALSE(d.run());
     CHECK(d.outcome().fail == Fail::Quit);
@@ -357,9 +355,9 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     CHECK(hasFare(d.markers(f.start, true)));
     const std::vector<Blip> fb = d.blips(home, true);
     CHECK(std::any_of(fb.begin(), fb.end(), [&](const Blip& b) { return b.objective && b.at == f.start; }));
-    REQUIRE(d.start(fare));
+    REQUIRE(d.start(fare,17u));
     Status in = at(f.start);
-    in.taxi = true;
+
     d.update(in, 0.1f);                              
     REQUIRE(d.run());
     CHECK(d.run()->carrying());

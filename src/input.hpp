@@ -20,6 +20,8 @@ inline const char* cycleWeather(weather::Mode& mode) {
     if (mode == weather::Mode::Rain) return "Weather   Rain";
     if (mode == weather::Mode::Snow) return "Weather   Snow";
     if (mode == weather::Mode::Sunshine) return "Weather   Sunshine";
+    if (mode == weather::Mode::Scattered) return "Weather   Sun with scattered clouds";
+    if (mode == weather::Mode::Overcast) return "Weather   Overcast";
     return "Weather   Automatic";
 }
 
