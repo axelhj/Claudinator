@@ -38,8 +38,9 @@ inline void add(const Plan& plan,LocalRail& net,Railway route,const Guide& path)
         walk.height=surfaceHeight(plan.island(),plan.roads(),walk.road,walk.to)
                     +kLayerLift*plan.roads().roads[walk.road].layer;
         cover(walk.from,walk.to,kRailIndexReach,[&](std::uint64_t key) {
-            line.walks[key]=net.stations.size();
-            net.index[key].push_back(id);
+            line.walks.emplace(key,net.stations.size());
+            auto& ids=net.index[key];
+            if (ids.empty() || ids.back()!=id) ids.push_back(id);
         });
         net.stations.push_back({{},id,st.town,false,-1,st.s,walk});
     }

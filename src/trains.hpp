@@ -42,6 +42,15 @@ public:
         glm::mat3 rot{1.0f};                                                 
     };
 
+    // A route may be longer than the active planning window. Keep a
+    // chart-space fix rather than vector indices that change on a reload.
+    struct Rider {
+        glm::dvec2 centre{},forward{};
+        bool local=false,limited=false;
+    };
+    Rider rider(int train) const;
+    int resume(const Rider&,double time);
+
     explicit Trains(const town::Railway& rail,const town::LocalRail* local=nullptr);
     void update(double time);                                         
     const std::vector<Train>& trains() const { return trains_; }
@@ -65,6 +74,7 @@ private:
         std::vector<double> v, arrive, leave;
         std::vector<int> station;                                                          
         double period = 0.0;
+        double phase = 0.0;
         int count = 0;
         const town::Railway* rail=nullptr;
         const town::LocalLine* regional=nullptr;

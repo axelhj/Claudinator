@@ -34,7 +34,7 @@ struct LocalLine {
     // Signed displacement from the stopping track to the through
     // alignment, zero outside a turnout. Short circuits have no points.
     std::vector<float> mainOffset{};
-    std::unordered_map<std::uint64_t,std::size_t> walks{};
+    std::unordered_multimap<std::uint64_t,std::size_t> walks{};
     bool regional() const { return !mainOffset.empty(); }
     double offset(double s) const {
         if (mainOffset.empty()) return 0.;
@@ -62,8 +62,8 @@ struct LocalRail {
             if (!l.regional()) continue;
             const auto arc=r.arcNear(p,radius+8.);
             if (arc>=0. && glm::distance(p,r.at(arc)+r.normal(arc)*l.offset(arc))<radius) return true;
-            const auto wi=l.walks.find(grid::key(grid::cellAt(p.x,p.y)));
-            if (wi!=l.walks.end()) {
+            const auto [first,end]=l.walks.equal_range(grid::key(grid::cellAt(p.x,p.y)));
+            for (auto wi=first;wi!=end;++wi) {
                 const auto& w=stations[wi->second].walk;
                 if (w.road>=0 && segmentDistance(p,w.from,w.to)<radius+2.) return true;
             }

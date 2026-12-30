@@ -229,7 +229,8 @@ void localRailway(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoor
         const auto& r=line.route;
         const Ctx c{plan,r,grid::cellOrigin(cell),m,lod,collide};
         PreviousBank last;
-        if (auto walk=line.walks.find(grid::key(cell));walk!=line.walks.end())
+        const auto [first,end]=line.walks.equal_range(grid::key(cell));
+        for (auto walk=first;walk!=end;++walk)
             regionalWalk(c,space,net.stations[walk->second],cell);
         for (const auto i:r.segmentsIn(cell)) {
             const auto p=r.pts[i];

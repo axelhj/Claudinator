@@ -51,6 +51,7 @@ Trains::Trains(const town::Railway& rail,const town::LocalRail* local) : rail_(r
             if (safe) break;
             --count;
         }
+        tt.count=count;
         count_[dir > 0 ? 0 : 1] = count;
     }
     trains_.resize(std::size_t(count_[0] + count_[1])+extra);
@@ -144,6 +145,66 @@ double Trains::localArc(const Timetable& tt,Train& t,double phase,bool limited) 
     return arcOf(tt,1,phase,t.speed,t.stopped);
 }
 
+Trains::Rider Trains::rider(int train) const {
+    const auto& t=trains_[std::size_t(train)];
+    const auto& rail=route(t);
+    const double s=t.head-t.dir*t.length()*.5;
+    bool limited=false;
+    if (t.line>=0 && !local_[t.line].bypass.empty()) {
+        int begin=count_[0]+count_[1];
+        for (int i=0;i<t.line;++i) begin+=local_[i].count;
+        limited=(train-begin)%2!=0;
+    }
+    return {rail.at(s),rail.dir(s)*double(t.dir),t.line>=0,limited};
+}
+
+// Project onto the same physical track in the new window. Routes are
+// resampled when a distant terminus is added or removed. Invert the
+// timetable, including station bypasses, and rephase the whole service
+// together so the following train still has a full headway.
+int Trains::resume(const Rider& from,double time) {
+    double best=35.,target=0.;
+    int selected=-1,dir=1;
+    Timetable* match=nullptr;
+    auto visit=[&](Timetable& tt,int first,int travel) {
+        if (!tt.count || !tt.rail) return;
+        const auto& rail=*tt.rail;
+        const double s=rail.arcNear(from.centre,best);
+        if (s<0. || glm::dot(rail.dir(s),from.forward)*travel<.96) return;
+        best=glm::distance(rail.at(s),from.centre);
+        match=&tt;
+        dir=travel;
+        selected=first;
+        target=rail.wrap((s-tt.point[0]*rail.step)*dir+(from.local ? 0. : kLength*.5));
+    };
+    if (from.local) {
+        int first=count_[0]+count_[1];
+        for (auto& tt:local_) {
+            visit(tt,first,1);
+            first+=tt.count;
+        }
+    } else {
+        visit(table_[0],0,1);
+        visit(table_[1],count_[0],-1);
+    }
+    if (!match) return -1;
+    auto& tt=*match;
+    const bool limited=from.limited && !tt.bypass.empty();
+    Train train;
+    double lo=0.,hi=tt.period;
+    for (int i=0;i<48;++i) {
+        const double mid=(lo+hi)*.5;
+        const double at=from.local ? localArc(tt,train,mid,limited)
+                                    : arcOf(tt,dir,mid,train.speed,train.stopped);
+        const double s=tt.rail->wrap((at-tt.point[0]*tt.rail->step)*dir);
+        if (s<target) lo=mid;
+        else hi=mid;
+    }
+    tt.phase=lo-std::fmod(time,tt.period)-(limited ? tt.period/tt.count : 0.);
+    update(time);
+    return selected+int(limited);
+}
+
 void Trains::update(double time) {
     std::size_t i = 0;
     for (const int dir : {1, -1}) {
@@ -152,7 +213,7 @@ void Trains::update(double time) {
         for (int j = 0; j < count_[d]; ++j, ++i) {
             Train& t = trains_[i];
             t.dir = dir;
-            const double tau = std::fmod(time + double(j) * tt.period / count_[d], tt.period);
+            const double tau = std::fmod(time + tt.phase + double(j) * tt.period / count_[d], tt.period);
             t.head = arcOf(tt, dir, tau < 0.0 ? tau + tt.period : tau, t.speed, t.stopped);
         }
     }
@@ -161,7 +222,7 @@ void Trains::update(double time) {
         for (int j=0;j<tt.count;++j) {
             Train& t=trains_[i++];
             t.line=int(line);
-            const double tau=std::fmod(time+double(j)*tt.period/tt.count,tt.period);
+            const double tau=std::fmod(time+tt.phase+double(j)*tt.period/tt.count,tt.period);
             const double mid=localArc(tt,t,tau<0. ? tau+tt.period : tau,tt.regional && (j&1));
             t.head=tt.rail->wrap(mid+t.length()*.5);
         }
