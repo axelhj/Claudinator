@@ -1,4 +1,5 @@
 #include "map_image.hpp"
+#include "mountain_grade.hpp"
 #include "rural_surface.hpp"
 
 #include "terrain.hpp"
@@ -44,9 +45,9 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         return glm::all(glm::lessThanEqual(a, origin + half)) &&
                glm::all(glm::greaterThanEqual(b, origin - half));
     };
-    for (const auto& pond : plan.island().ponds().all()) {
+    const auto lakeShape=[&](const terrain::Pond& pond) {
         const double r = pond.reach();
-        if (!visible(pond.centre - r, pond.centre + r)) continue;
+        if (!visible(pond.centre - r, pond.centre + r)) return;
         const auto lo = glm::ivec2(glm::clamp(glm::floor(mapPixel(pond.centre - r, size)), 0., double(size)));
         const auto hi = glm::ivec2(glm::clamp(glm::ceil(mapPixel(pond.centre + r, size)), 0., double(size)));
         for (int y = lo.y; y < hi.y; ++y) for (int x = lo.x; x < hi.x; ++x) {
@@ -54,7 +55,10 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             if (bank < 0.) blend(x, y, {.19,.53,.69}, 1.);
             else if (plan.island().desert() && bank<40.) blend(x,y,{.38,.49,.21},1.-glm::smoothstep(8.,40.,bank));
         }
-    }
+    };
+    for (const auto& pond:plan.island().ponds().all()) lakeShape(pond);
+    if (const auto* pools=plan.island().ponds().field();pools && half<=8192. && 2.*half/size<=24.)
+        pools->visit(plan.island(),origin-half,2.*half,lakeShape);
     const auto paintPlot = [&](const Plot& p) {
         const double reach = std::max(p.size.x, p.size.y);
         if (!visible(p.centre - reach, p.centre + reach)) return;
@@ -157,7 +161,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
                 if (!visible(box.lo - 2.0 * texel, box.hi + 2.0 * texel)) continue;
             }
             const double radius = std::max(0.5, road.width * 0.5 / texel) + (street || texel > 256.0 ? 0.0 : 0.5);
-            const glm::dvec3 c = road.dirt ? gravel : texel > 256.0 ? glm::dvec3(0.79, 0.76, 0.65)
+            const glm::dvec3 c = mountainRoad(road) ? glm::dvec3(.79,.56,1.) : road.dirt ? gravel : texel > 256.0 ? glm::dvec3(0.79, 0.76, 0.65)
                                                : street ? glm::dvec3(0.86, 0.85, 0.82) : glm::dvec3(0.98);
             for (std::size_t i = 1; i < road.pts.size(); ++i)
                 stroke(road.pts[i - 1], road.pts[i], radius, [&](glm::dvec2) { return c; });

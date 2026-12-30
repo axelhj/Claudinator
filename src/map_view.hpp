@@ -60,6 +60,10 @@ public:
         auto& places = *places_;
         const float height = std::max(1.0f, size.y);
         const auto frame=[&](glm::dvec2 p,double metres){centre=p; mpp=metres/height;};
+        if (ImGui::IsKeyPressed(ImGuiKey_P,false)) {
+            if (const auto* pass=places.passes.cycle(player,io.KeyShift))
+                frame(pass->at,std::max(620.,2.55*pass->radius));
+        }
         if (places.showrooms && ImGui::IsKeyPressed(ImGuiKey_S,false))
             frame(plan_.showrooms()[places.nextShowroom++%places.showrooms].gate(),480.);
         if (!harbours.empty() && ImGui::IsKeyPressed(ImGuiKey_H,false))
@@ -86,8 +90,10 @@ public:
         }
         const float shopRadius = mpp > 16. ? 5.f : 9.f;
         const auto* hover = overMap ? town::closestShowroom(plan_, world(io.MousePos), (shopRadius + 2.f) * mpp) : nullptr;
+        const auto* passHere=overMap ? places.passes.under(world(io.MousePos),mpp) : nullptr;
         if (overMap && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
             auto destination = town::mapDestination(world(io.MousePos), plan_.bounds());
+            if (passHere) destination=passHere->at;
             if (hover) destination=hover->gate();
             if (const auto* field=town::closestJetAirport(plan_, world(io.MousePos), (mapkey::kJetRadius + 1.f) * mpp)) destination=field->gate();
             const auto click=world(io.MousePos)+glm::dvec2(0.,mapkey::frontLift(mpp)*mpp);
@@ -117,7 +123,7 @@ public:
             for (int pass = 0; pass < 2; ++pass)
                 for (const LocalRoad& road : localRoads_.segments)
                     if (road.major == bool(pass) && intersects(road.a, road.b, lo, hi))
-                        dl->AddLine(screen(road.a), screen(road.b), mapkey::roadColour(road.major, road.dirt), mapkey::roadWidth(road.major));
+                        dl->AddLine(screen(road.a), screen(road.b), road.pass ? mapkey::kPass : mapkey::roadColour(road.major, road.dirt), mapkey::roadWidth(road.major));
         }
 
         const float wide = mpp > 250.0 ? 1.7f : 2.5f;
@@ -169,6 +175,11 @@ public:
         const auto visible = [&](ImVec2 p) {
             return p.x >= 0 && p.y >= 0 && p.x <= size.x && p.y <= size.y;
         };
+        if (mpp<=520.) for (std::size_t i=0;i<places.passes.all.size();++i) {
+            const auto& pass=places.passes.all[i];
+            if (const auto p=screen(pass.at);visible(p)) mapkey::mountain(dl,p,pass,
+                &pass==passHere || (places.passes.selected==i && mpp<14.));
+        }
         for (auto at:fuel_.visible(plan_,centre,viewHalf))
             if (visible(screen(at))) mapkey::fuel(dl,screen(at));
         for (const auto& harbour : harbours) {
@@ -265,7 +276,7 @@ public:
             for (int pass = 0; pass < 2; ++pass)
                 for (const LocalRoad& road : localRoads_.segments)
                     if (road.major == bool(pass))
-                        line(road.a, road.b, mapkey::roadWidth(road.major), mapkey::roadColour(road.major, road.dirt));
+                        line(road.a, road.b, mapkey::roadWidth(road.major), road.pass ? mapkey::kPass : mapkey::roadColour(road.major, road.dirt));
         for (std::size_t i = 0; i < highwayBounds_.size(); ++i) {
             const auto& box = highwayBounds_[i];
             if (!intersects(box.lo, box.hi, player - range, player + range)) continue;
@@ -324,6 +335,7 @@ private:
     struct LocalRoad {
         glm::dvec2 a, b;
         bool major, dirt;
+        bool pass=false;
     };
     struct LocalRoads {
         glm::dvec2 lo{1e9}, hi{-1e9};
@@ -348,7 +360,7 @@ private:
                 for (std::size_t i = 1; i < road.pts.size(); ++i) {
                     const auto a = road.pts[i - 1], b = road.pts[i];
                     if (intersects(a, b, lo, hi))
-                        result.segments.push_back({a, b, !road.dirt && road.width>=6. && road.kind != town::RoadKind::Street, road.dirt});
+                        result.segments.push_back({a, b, !road.dirt && road.width>=6. && road.kind != town::RoadKind::Street, road.dirt, town::mountainRoad(road)});
                 }
             }
             for (const auto& track : plan->tracks()) {

@@ -1,5 +1,7 @@
 #include "minimap_range.hpp"
 #include "world_atlas.hpp"
+#include "map_passes.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -123,5 +125,34 @@ TEST_CASE("world map resolves both sides of ocean seams before choosing local st
         map.centre+=1000.*d;
         REQUIRE(map.detail(f,size));
         CHECK(map.detail(f,size)->region!=f.id);
+    }
+}
+
+TEST_CASE("mountain pass map: P starts nearby and Shift+P starts high on the road") {
+    const auto& plan=planOf(town::planet(42).front());
+    town::MapPasses passes(plan);
+    REQUIRE_FALSE(passes.all.empty());
+    const auto me=plan.startCentre();
+    auto* close=passes.cycle(me,false);
+    const auto* high=passes.cycle(me,true);
+    REQUIRE(close);
+    REQUIRE(high);
+    for (const auto& pass:passes.all) {
+        CHECK(glm::distance(close->at,me)<=glm::distance(pass.at,me));
+        CHECK(high->high>=pass.high);
+        CHECK(pass.metres>400.);
+        CHECK(pass.radius<pass.metres);
+        CHECK(plan.roadHasAccess(pass.road));
+        const auto& road=plan.roads().roads[pass.road];
+        CHECK(town::mountainRoad(road));
+        CHECK(road.pts[road.pts.size()/2]==pass.at);
+        CHECK(passes.under(pass.at+glm::dvec2(12.,0.),2.)==&pass);
+        CHECK_FALSE(passes.under(pass.at,4096.));
+    }
+    for (std::size_t i=1;i<passes.all.size();++i) {
+        auto* next=passes.cycle(me,false);
+        REQUIRE(next);
+        CHECK(glm::distance(close->at,me)<=glm::distance(next->at,me));
+        close=next;
     }
 }

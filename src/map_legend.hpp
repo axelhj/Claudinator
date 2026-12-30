@@ -20,6 +20,7 @@ inline constexpr ImU32 kVillage = IM_COL32(228, 223, 195, 255);
 inline constexpr ImU32 kHighway = IM_COL32(242, 128, 20, 255);
 inline constexpr ImU32 kUrbanHighway = IM_COL32(241, 53, 44, 255);
 inline constexpr ImU32 kBridge = IM_COL32(255, 200, 64, 255);
+inline constexpr ImU32 kPass = IM_COL32(202,144,255,255);
 inline constexpr ImU32 kGravel = IM_COL32(241, 183, 109, 250);
 
 inline constexpr ImU32 kOrange=IM_COL32(255,131,55,255),kBlue=IM_COL32(75,193,255,255);
@@ -121,6 +122,21 @@ inline void showroomLabel(ImDrawList* dl, ImVec2 p, float radius, town::Showroom
     dl->AddText(at, kShowroom, text);
 }
 
+inline void mountain(ImDrawList* dl,ImVec2 p,const town::MapPass& pass,bool caption) {
+    dl->AddCircleFilled(p,9.f,IM_COL32(37,25,52,248),12);
+    dl->AddTriangleFilled({p.x-7.f,p.y+4.f},{p.x-2.f,p.y-5.f},{p.x+3.f,p.y+4.f},kPass);
+    dl->AddTriangleFilled({p.x-1.f,p.y+4.f},{p.x+3.f,p.y-2.f},{p.x+7.f,p.y+4.f},IM_COL32(248,238,255,255));
+    if (!caption) return;
+    char title[96];
+    std::snprintf(title,sizeof title,"Mountain pass   %.1f km   ~%.0f m",pass.metres*.001,pass.high);
+    const auto size=ImGui::CalcTextSize(title);
+    const auto edge=ImGui::GetIO().DisplaySize.x;
+    const float x=std::clamp(p.x-size.x*.5f,6.f,std::max(6.f,edge-6.f-size.x));
+    const float y=p.y>size.y+23.f ? p.y-size.y-17.f : p.y+14.f;
+    dl->AddRectFilled({x-5,y-3},{x+size.x+5,y+size.y+3},IM_COL32(37,25,52,240),5.f);
+    dl->AddText({x,y},IM_COL32(250,237,255,255),title);
+}
+
 inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces& places, bool harbours, bool battle) {
     auto* font = ImGui::GetFont();
     const float px = std::min(ImGui::GetFontSize() * 0.8f, size.x / 34.0f);
@@ -190,6 +206,7 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
         road(kUrbanHighway, "Crosstown");
         road(kBridge, "Bridge");
         road(kGravel, "Gravel");
+        if (!places.passes.all.empty()) road(kPass,"Pass P / Shift+P high");
         for (int i = 0; i < missions::kSeries - 1; ++i) {
             if (paint) dl->AddCircleFilled({x + px * 0.23f, y}, px * 0.23f,
                                            hud::colourOf(missions::seriesColour(missions::Series(i))));

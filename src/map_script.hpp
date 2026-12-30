@@ -41,9 +41,10 @@ struct MapScript {
     Clock::time_point opened{};
     int frames = 0;
     bool reported = false;
-    int jetPresses = 0;
+    int remaining = 0;
 
-    static int jetSelection(const Options& opt) {
+    static int placeSelection(const Options& opt) {
+        if (opt.view=="hill-pass") return 1;
         return opt.view == "airport-gate" ? 1 : opt.view == "runway-approach" ? 2 : 0;
     }
 
@@ -98,8 +99,10 @@ struct MapScript {
 
     void update(Game& game, const Options& opt, float acted) {
         if (opt.act.starts_with("atlas")) return atlas(game,opt,acted);
-        const int jets = jetSelection(opt);
-        if (opt.act != "map-travel" && !(jets && opt.act == "map")) {
+        const int presses=placeSelection(opt);
+        const bool mountain=opt.view=="hill-pass";
+        const auto key=mountain ? ImGuiKey_P : ImGuiKey_J;
+        if (opt.act != "map-travel" && !(presses && opt.act == "map")) {
             if (opt.act=="map" && !game.map.open() && acted>1.f) {
                 opened = Clock::now();
                 openScriptedMap(game,opt,acted);
@@ -111,16 +114,23 @@ struct MapScript {
         switch (step) {
             case Step::Start:
                 if (acted < 1.0f) return;
-                if (jets) {
+                if (presses) {
                     const auto& plan = game.world.plan();
-                    const auto fields = town::MapPlaces(plan).largeAirports;
-                    if (fields.empty()) return;
-                    target = plan.airfields()[fields[(jets-1) % fields.size()]].gate();
+                    auto places=town::MapPlaces(plan);
+                    if (mountain) {
+                        auto* pass=places.passes.cycle(game.at(),false);
+                        if (!pass) return;
+                        target=pass->at;
+                    } else {
+                        const auto& fields=places.largeAirports;
+                        if (fields.empty()) return;
+                        target=plan.airfields()[fields[(presses-1)%fields.size()]].gate();
+                    }
                     opened = Clock::now();
                     game.map.toggle(game.at());
                     std::printf("map opened with landmark index in %.3f ms\n",elapsedMs());
-                    jetPresses = jets;
-                    io.AddKeyEvent(ImGuiKey_J, true);
+                    remaining = presses;
+                    io.AddKeyEvent(key, true);
                     step = Step::Select;
                     return;
                 }
@@ -135,9 +145,9 @@ struct MapScript {
                 }
                 return;
             case Step::Select:
-                if (jets) {
-                    io.AddKeyEvent(ImGuiKey_J, false);
-                    step = --jetPresses == 0 && opt.act == "map" ? Step::Done : Step::Click;
+                if (presses) {
+                    io.AddKeyEvent(key, false);
+                    step = --remaining == 0 && opt.act == "map" ? Step::Done : Step::Click;
                     return;
                 }
                 io.AddKeyEvent(ImGuiKey_A, false);
@@ -145,14 +155,14 @@ struct MapScript {
                 step = Step::Click;
                 return;
             case Step::Click:
-                if (jetPresses > 0) {
-                    io.AddKeyEvent(ImGuiKey_J, true);
+                if (remaining > 0) {
+                    io.AddKeyEvent(key, true);
                     step = Step::Select;
                     return;
                 }
                 if (!game.map.captureReady()) return;
                 // Click inside the icon but off centre to check gate snapping.
-                io.AddMousePosEvent(io.DisplaySize.x * .5f + (jets ? 6.f : 0.f), io.DisplaySize.y * .5f);
+                io.AddMousePosEvent(io.DisplaySize.x * .5f + (presses ? 6.f : 0.f), io.DisplaySize.y * .5f);
                 io.AddMouseButtonEvent(ImGuiMouseButton_Right, true);
                 step = Step::Arrive;
                 return;
@@ -171,7 +181,7 @@ struct MapScript {
         if (opt.act != "map") return true;
         if (!game.map.open()) return false;
         if (++frames == 1) std::printf("map first frame with landmarks %.1f ms\n",elapsedMs());
-        if (jetSelection(opt) && step != Step::Done) return false;
+        if (placeSelection(opt) && step != Step::Done) return false;
         if (!game.map.captureReady()) return false;
         if (!reported) std::printf("map tiles and local roads ready in %d frames, %.1f ms\n",frames,elapsedMs());
         reported=true;

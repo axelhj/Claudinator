@@ -1,6 +1,7 @@
 #pragma once
 
 #include "plan.hpp"
+#include "map_passes.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -25,7 +26,8 @@ struct MapPlaces {
     std::size_t showrooms = 0, nextShowroom = 0;
     std::size_t nextAirport = 0, nextBase = 0, nextCity = 0, nextOverseas = 0, nextHarbour = 0;
 
-    explicit MapPlaces(const Plan& plan) {
+    MapPasses passes;
+    explicit MapPlaces(const Plan& plan) : passes(plan) {
         showrooms=plan.showrooms().size();
         // Centre on the uncovered end so a map arrival lands on the platform.
         for (const auto& stop:plan.localRail().stations) {

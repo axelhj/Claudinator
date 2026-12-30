@@ -29,6 +29,8 @@ Choose **1** for home or **8** for the desert. Airports 2–7 serve the other re
 Extra terminals in this region follow the same order as **J**. Use **Left/Right** to change pages.
 Local ticket machines open on your stop, marked in gold. Blue marks the rest of your line.
 **Tab** switches between local and high-speed stops. Press **F** beside a stopped train to ride.
+On a regional map, press **P** to visit the nearest mountain passes in turn, or **Shift+P** to start with the highest. The violet route shows the road. Right-click its double peak to travel to the pass.
+
 **A** cycles all civilian airports, including blue airstrips. **R** cycles local stations. On the desert map **O** cycles oases.
 **Shift+A** cycles Miljet bases. **H** cycles harbours, **S** cycles showrooms,
 **C** cycles cities and **Shift+C** cycles overseas cities. Zoom in
