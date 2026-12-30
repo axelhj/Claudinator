@@ -7,6 +7,7 @@
 namespace gen {
 
 inline bool pineTown(const town::Plan& plan, glm::dvec2 p) {
+    if (plan.island().jungle()) return false;
     // All streets, gardens and parks in the same city share a palette.
     if (const auto* tile = plan.metro().tile(town::layoutAt(p)))
         return rng::hash(plan.seed(), 0xC17A, tile->metro) % 7 == 0;
@@ -32,6 +33,7 @@ inline Model urbanTree(Rng& r, bool conifers, bool coastal) {
 }
 
 inline Model townTree(Rng& r, const town::Plan& plan, glm::dvec2 p) {
+    if (plan.island().jungle()) return r.chance(.43f) ? Model(int(Model::PalmA)+int(r.below(3))) : leafyTree(r);
     return urbanTree(r, pineTown(plan, p), plan.island().shore(p) < 380.);
 }
 

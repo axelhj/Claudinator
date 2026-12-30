@@ -26,7 +26,7 @@ inline bool icyRoads(gen::TreeSeason season,Mode mode) {
 
 // A front first covers the sun, then brings showers. Timings are attached to
 // world time so waiting through the night and changing regions stay coherent.
-inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed, double seconds, bool desert=false) {
+inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed, double seconds, bool desert=false, bool jungle=false) {
     const bool winter = season == gen::TreeSeason::Winter;
     const bool autumn = season == gen::TreeSeason::Autumn;
     const bool spring = season == gen::TreeSeason::Spring;
@@ -46,15 +46,18 @@ inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed,
     if (desert && rng::hash(seed,front,0xA81D)%12!=0) return sky;
     const auto along = float(t - double(front) * 210.);
     Rng rng(rng::hash(seed, front, 0x5C0D));
-    const float start = rng.uniform(110.f, 122.f);
-    const float end = rng.uniform(151.f, 166.f) + (autumn || winter ? 10.f : 0.f);
+    // Earlier, longer, warmer showers in the wet tropics. Explicit
+    // weather and season choices remain available on every chart.
+    const float wet=jungle && !winter ? 1.f : 0.f;
+    const float start = rng.uniform(110.f, 122.f)-28.f*wet;
+    const float end = rng.uniform(151.f, 166.f) + 10.f*wet + (autumn || winter ? 10.f : 0.f);
     const auto band = [along](float a, float b, float edge) {
         return glm::smoothstep(a - edge, a, along) * (1.f - glm::smoothstep(b, b + edge, along));
     };
     const float peak = rng.uniform(.72f, 1.f);
     const float wave = .87f + .13f * std::sin(.21f * along + rng.uniform(0.f, 6.f));
     const float amount = peak * wave * band(start + 9.f, end - 7.f, 10.f);
-    sky.z = glm::mix(gloom, .77f + .19f * peak, band(start, end, 27.f));
+    sky.z = glm::mix(std::max(gloom,.16f*wet), .77f + .19f * peak, band(start, end, 27.f));
     if (winter && front % 3 != 1) sky.w = amount;
     else sky.y = amount;
     return sky;

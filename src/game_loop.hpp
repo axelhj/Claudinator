@@ -311,7 +311,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (game->save && active) game->save->tick(dt,dayClock);
         auto light = town::regionalLight(world.plan(), camera.precisePosition(), dayClock);
         const bool cabin = playing && play.cameraInCabin();
-        climate.update(light, weather::forecast(opt.treeLook.season, opt.weatherMode, game->seed, dayClock, world.plan().island().desert()), dt, camera.pos.y, playing && (play.insideBuilding() || play.sheltered(camera.pos.y) || town::travel::sheltered(world.plan(),camera.precisePosition())), cabin, opt.weatherMode);
+        climate.update(light, weather::forecast(opt.treeLook.season, opt.weatherMode, game->seed, dayClock, world.plan().island().desert(),world.plan().island().jungle()), dt, camera.pos.y, playing && (play.insideBuilding() || play.sheltered(camera.pos.y) || town::travel::sheltered(world.plan(),camera.precisePosition())), cabin, opt.weatherMode);
         if (recording) replay.record(*game,std::move(draws),light,sceneTime);
         if (opt.act=="fly-replay" && !opt.shot.empty() && !replay.checkStrike(play,opt.shot,acted)) return false;
         speaker.pause(menu.open || tickets.open());

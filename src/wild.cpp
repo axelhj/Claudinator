@@ -30,7 +30,7 @@ Land landAt(const terrain::Island& island, const RoadNet& roads, glm::dvec2 p) {
     if (t.height < 160.0 && t.shore > 100.0 && glm::dot(p, p) > 80000.0 * 80000.0) {
         const double activity = noise::fbm(rng::hash(island.seed(), 0xC012), p / 16400.0, 3);
         const double soil = activity + 0.42 * noise::fbm(s + 4, p / 2850.0, 3);
-        const double fields = glm::smoothstep(0.03, 0.25, soil) * glm::smoothstep(80000.0, 110000.0, glm::length(p));
+        const double fields = glm::smoothstep(0.03, 0.25, soil - (island.jungle() ? .24 : 0.)) * glm::smoothstep(80000.0, 110000.0, glm::length(p));
         land.cultivation = std::max(land.cultivation, fields);
     }
     land.cultivation *= 1.0 - glm::smoothstep(0.3, 0.7, t.weight[std::size_t(terrain::Landscape::Mountains)]);
@@ -39,6 +39,7 @@ Land landAt(const terrain::Island& island, const RoadNet& roads, glm::dvec2 p) {
     if (land.cultivation >= 1.0) return land;
     const double n = noise::fbm(s + 1, p / 1500.0, 3) + 0.25 * noise::fbm(s + 2, p / 400.0, 2);
     land.heath = glm::smoothstep(0.1, 0.25, n + 0.35 * glm::smoothstep(120.0, 400.0, t.height)) * (1.0 - land.cultivation);
+    if (island.jungle()) land.heath*=.12;
     return land;
 }
 

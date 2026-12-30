@@ -81,7 +81,8 @@ inline void draw(MeshBuilder& m,const Frame& f,float length,float h,const FenceS
         m.quad(point(i,u),point(i,v),point(i+1,v),point(i+1,u),{0,0},{2*length,0},{2*length,scale},{0,scale});
         for (int end:{0,1}) {
             const float x=end ? v : u;
-            m.tri(f.at(x,-.32f,0),point(i+end,x),point(i+1-end,x),{.5f,0},profile[i+end],profile[i+1-end]);
+            const auto uv=[&](int j){return 2.f*glm::vec2(profile[j].y,profile[j].x);};
+            m.tri(f.at(x,-.32f,0),point(i+end,x),point(i+1-end,x),{0,-.64f},uv(i+end),uv(i+1-end));
         }
     }
 

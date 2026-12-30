@@ -307,6 +307,13 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     }
     prunePlants(c.out,nearby);
     if (!arid) lotTrees(c.out, plan, cell);
+    // Park, lot and quay generators share the temperate species list.
+    // Replace any remaining conifers at the same roots in the tropics.
+    if (plan.island().jungle()) for (auto& t:c.out) if (isPineModel(t.model)) {
+        t.model=t.model==Model::GrandPine ? Model::GrandHardwood :
+            Model(int(Model::PalmA)+int(t.model)-int(Model::PineA));
+        t.tint*=glm::vec3(.86f,1.05f,.91f);
+    }
     const Driveways access(plan,cell,nearby);
     access.clear(c.out);
     const Banks banks(plan,cell,roads);

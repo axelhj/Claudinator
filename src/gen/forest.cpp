@@ -5,6 +5,7 @@
 #include "gen/desert_plants.hpp"
 #include "gen/meadow.hpp"
 #include "gen/scrub.hpp"
+#include "gen/rainforest.hpp"
 #include "gen/grass_style.hpp"
 
 #include "gen/city_ground.hpp"
@@ -30,6 +31,7 @@ Model forestTree(const town::Plan& plan, glm::dvec2 p, double height, Rng& r) {
     const terrain::Island& island = plan.island();
     if (plan.metro().district(p) != town::District::Rural || plan.region(p).hood >= 0)
         return townTree(r, plan, p);
+    if (island.jungle()) return rainforest::canopy(plan,p,height,r);
     const auto reserve = plan.metro().reserveAt(town::layoutAt(p));
     if (reserve == town::ReserveUse::Fields || (height < 130. && plan.land(p).cultivation > .32))
         return leafyTree(r);
@@ -70,6 +72,7 @@ Stand standAt(Stands& stands, const town::Plan& plan, glm::dvec2 p) {
 }              
 
 glm::vec3 regionalTint(const town::Plan& plan, glm::dvec2 p) {
+    if (plan.island().jungle()) return rainforest::floorTint(plan.seed(),p);
     const float climate = float(terrain::outer::province(plan.seed(),p));
     const auto wet = glm::mix(glm::vec3(1.f),glm::vec3(.69f,1.08f,1.16f),glm::smoothstep(.05f,.46f,climate));
     return glm::mix(wet,glm::vec3(1.63f,1.20f,1.12f),glm::smoothstep(.04f,.47f,-climate));
@@ -97,7 +100,7 @@ static ForestCover forestAt(const town::Plan& plan, glm::dvec2 p) {
     const double rise = plan.lake() ? h - plan.lake()->surface : 0.;
     const double bank = std::max(upland * glm::smoothstep(1.5, 6., rise) * (1. - glm::smoothstep(23., 70., rise)),
                                  river ? double(riverMoisture(*river, h)) : 0.);
-    const double treeline = 1.0 - glm::smoothstep(540.0, 810.0, h);
+    const double treeline = 1.0 - (island.jungle() ? glm::smoothstep(850.,1150.,h) : glm::smoothstep(540.,810.,h));
     if (h >= terrain::kAlpineGrassLimit || (treeline <= 0.0 && bank <= 0.0)) return {};
     if (town::slopeAt(island, p) > 0.8) return {};
     const town::Region r = plan.region(p);
@@ -145,6 +148,7 @@ static ForestCover forestAt(const town::Plan& plan, glm::dvec2 p) {
                                                                                            
                                                                                       
     const std::uint64_t s = rng::hash(plan.seed(), 0xF0E);
+    if (island.jungle()) return natural(rainforest::cover(s,p,treeline));
     const double n = noise::fbm(s, p / 260.0, 3) + 0.35 * noise::fbm(s + 1, p / 60.0, 2);
     const double mountain = 0.35 * glm::smoothstep(40.0, 120.0, h);
     const auto reserve = plan.metro().reserveAt(town::layoutAt(p));
@@ -279,6 +283,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
     };
 
     if (plan.island().desert()) return desertPlants(out,plan,cell,lod,clear);
+    const bool jungle=plan.island().jungle();
     if (lod < 2) addScrub(out, plan, cell, park, clear);
     Stands stands;
     const int n = int(grid::kCellSize / kForestPitch);
@@ -289,7 +294,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             static_assert(kForestPitch==ForestSample::pitch);
             ForestSample candidate(plan.seed(),g);
             const float u=candidate.chance;
-            if (u>.85f) continue;
+            if (u>(jungle ? .99f : .85f)) continue;
             const glm::dvec2 p=(glm::dvec2(g)+candidate.offset)*kForestPitch;
             auto& r=candidate.random;
             const auto site = forestAt(plan, p);
@@ -335,25 +340,27 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             const auto age = rng::hash(plan.seed(), 0xC208, g.x, g.y);
             const bool garden = park && park->coverage(p) > .6f;
             if (isPineModel(m)) scale *= 1.f + .18f * glm::smoothstep(60.f, 240.f, float(h));
-            if (!isPalmModel(m) && age % 100 < (garden ? 16u : 4u) && h < 570.) {
+            if (!jungle && !isPalmModel(m) && age % 100 < (garden ? 16u : 4u) && h < 570.) {
                 m = matureTree(m);
                 scale = matureScale(m, 28.f + float((age >> 12) % 8));
             }
             const float wet = glm::smoothstep(.15f,.48f,float(terrain::outer::province(plan.seed(),p)));
-            const glm::vec3 tint(tone * r.uniform(.86f,1.23f),tone*(1.f+.14f*wet),tone * r.uniform(.81f,1.15f));
+            glm::vec3 tint(tone * r.uniform(.86f,1.23f),tone*(1.f+.14f*wet),tone * r.uniform(.81f,1.15f));
+            if (jungle) rainforest::crown(m,scale,tint,st.age,tone,!garden &&
+                plan.metro().district(p)==town::District::Rural && plan.region(p).hood<0,r);
             if (!clear(p, std::max(3.0, 0.8 * double(crownRadius(m) * scale)))) continue;
             out.push_back({m, {float(p.x - origin.x), float(h), float(p.y - origin.y)}, yaw, scale, tint});
 
                                                                                                
                                                                              
             for (int k = 0; k < (lod < 2 ? 2 : 1); ++k) {
-                if (!r.chance(k == 0 ? .24f + .49f * (1.0f - st.age) : .59f)) continue;
+                if (!r.chance(jungle ? (k ? .82f : .68f) : (k==0 ? .24f+.49f*(1.f-st.age) : .59f))) continue;
                 const float a = r.uniform(0.0f, 2.0f * kPi);
                 const glm::dvec2 q = p + glm::dvec2(std::cos(a), std::sin(a)) * double(r.uniform(2.0f, 3.8f));
                 if (!clear(q) || grid::cellAt(q.x, q.y) != cell || plan.waterReserved(q)) continue;
                 if (k == 0)
-                    out.push_back({st.lead, {float(q.x - origin.x), float(plan.island().ground(q)), float(q.y - origin.y)},
-                                   r.uniform(0.0f, 2.0f * kPi), r.uniform(0.28f, 0.45f), glm::vec3(tone)});
+                    out.push_back({jungle && r.chance(.44f) ? rainforest::canopy(plan,q,h,r) : st.lead, {float(q.x - origin.x), float(plan.island().ground(q)), float(q.y - origin.y)},
+                                   r.uniform(0.0f, 2.0f * kPi), jungle ? r.uniform(.37f,.72f) : r.uniform(.28f,.45f), jungle ? tint : glm::vec3(tone)});
                 else
                     bush(q, m, r.uniform(0.9f, 1.4f), tone);
             }
