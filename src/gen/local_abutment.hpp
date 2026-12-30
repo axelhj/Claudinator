@@ -113,7 +113,7 @@ void localFormation(const Ctx& c,FillClearance& space,PreviousBank& last,const t
     last={j,b};
     for (int k=0;k<2;++k) {
         const auto n=glm::vec2(c.normal(i))*(k ? 1.f : -1.f);
-        c.m.surface=crossing ? kDeck : kFormation;
+        c.m.surface=kFormation;
         face(c.m,a.edge[k],b.edge[k],b.shoulder[k],a.shoulder[k],{n.x,.8f,n.y});
         const auto band=[&](glm::vec3 a0,glm::vec3 b0,glm::vec3 b1,glm::vec3 a1) {
             // When the stone band ends, put the surviving triangle first
@@ -124,7 +124,7 @@ void localFormation(const Ctx& c,FillClearance& space,PreviousBank& last,const t
         };
         c.m.surface={Material::Rock,{.63f,.535f,.431f}};
         band(a.shoulder[k],b.shoulder[k],b.crest[k],a.crest[k]);
-        c.m.surface=crossing ? kDeck : a.wall[k] && b.wall[k] ? kPier :
+        c.m.surface=crossing ? kFormation : a.wall[k] && b.wall[k] ? kPier :
                     a.wall[k] || b.wall[k] ? kFormation : kBank;
         band(a.crest[k],b.crest[k],b.drain[k],a.drain[k]);
         c.m.surface={Material::Rock,{.49f,.445f,.383f}};

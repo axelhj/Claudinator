@@ -103,6 +103,22 @@ TEST_CASE("regional running track reaches village streets and carries both servi
     CHECK(fastest<=33.34);
     MESSAGE(passes," through-car samples, minimum head spacing ",closest," m, lateral error ",worstError," m");
 
+    REQUIRE_FALSE(line->signs.empty());
+    const auto& crossing=line->signs.front();
+    const auto arc=r.arcNear(crossing.centre,3.);
+    REQUIRE(arc>=0.);
+    const auto start=r.pts[std::size_t(arc/r.step)%n];
+    const auto cell=grid::cellAt(start.x,start.y);
+    std::vector<Vertex> apron;
+    gen::addRailway(apron,plan,cell,0,false);
+    mesh_checks::checkValid(apron,.3f);
+    const auto panel=[&](const Vertex& v) {
+        const auto p=grid::cellOrigin(cell)+glm::dvec2(v.pos.x,v.pos.z);
+        return v.material==std::uint32_t(Material::Rubber) && glm::distance(p,crossing.centre)<5.
+            && std::abs(v.pos.y-crossing.height)<.04;
+    };
+    CHECK(std::count_if(apron.begin(),apron.end(),panel)>=6);
+
     for (double s:{first.s,first.s+175.,first.s-217.}) {
         const auto p=r.at(s);
         const auto cell=grid::cellAt(p.x,p.y);

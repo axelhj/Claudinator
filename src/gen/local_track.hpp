@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/local_abutment.hpp"
+#include "gen/local_crossing.hpp"
 #include "gen/local_switch.hpp"
 #include "gen/local_walk.hpp"
 
@@ -10,7 +11,7 @@ void localSegment(const Ctx& c,FillClearance& space,PreviousBank& last,const tow
     const auto& r=c.rail;
     const auto j=r.next(i);
     const bool crossing=line.crossing[i];
-    c.m.surface=crossing ? kDeck : kBallast;
+    c.m.surface=kBallast;
     const auto deck=[&](std::size_t k) {
         const auto prev=(k+r.pts.size()-1)%r.pts.size();
         return line.crossing[prev] || line.crossing[k] ? .122 : -.126;
@@ -18,6 +19,7 @@ void localSegment(const Ctx& c,FillClearance& space,PreviousBank& last,const tow
     const auto deckA=deck(i),deckB=deck(j);
     face(c.m,c.at(i,localEdge(line,i,-1.),deckA),c.at(j,localEdge(line,j,-1.),deckB),
          c.at(j,localEdge(line,j,1.),deckB),c.at(i,localEdge(line,i,1.),deckA),{0,1,0});
+    if (crossing) localCrossing(c,line,i,j);
     if (r.bridge[i]) localSpan(c,line,i,j,deckA,deckB);
     else localFormation(c,space,last,line,i,j,deckA,deckB,crossing);
     if (c.collide || c.lod>=2) return;
