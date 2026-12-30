@@ -56,6 +56,15 @@ inline void brakeOverrun(JPH::WheeledVehicleController& controller,const gen::Ca
     engine.SetCurrentRPM(rpm+std::clamp(.27f*(target-rpm),-step,step));
 }
 
+// A hard paved stop can finish before the automatic gearbox has time
+// to go through every downshift. Select first while the brake still
+// holds the car with the clutch open. Leave neutral and reverse alone.
+inline void roadCarOverrun(JPH::WheeledVehicleController& controller,const gen::CarSpec& spec,float speed) {
+    auto& box=controller.GetTransmission();
+    if (speed>0.f && speed<1.f && box.GetCurrentGear()>1) box.Set(1,1.f);
+    brakeOverrun(controller,spec,speed);
+}
+
 inline float bikeClutch(JPH::WheeledVehicleController& controller, const gen::CarSpec& spec, const DriveInput& in,
                  float speed, float forward, float steer, bool braking) {
     auto& engine=controller.GetEngine();

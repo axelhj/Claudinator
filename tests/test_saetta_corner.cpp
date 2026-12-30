@@ -143,6 +143,7 @@ TEST_CASE("braking immediately after a paved acceleration stops the car without 
             CHECK(distance>(kmh==60.f ? 8.f : 23.f));
             MESSAGE("model ",int(model)," from ",kmh," km/h stopped in ",distance," m");
             CHECK(car.gear()>=0);
+            CHECK(car.gear()<=1);
             for (int i=0;i<60;++i) steering_test::step(world,car,{.throttle=1.f,.keys=true});
             CHECK(car.forwardSpeed()>2.f);
         }
