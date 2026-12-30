@@ -25,7 +25,7 @@ bool Play::insideBuilding() const {
     // While driving, the on-foot body stays at the boarding position.
     const auto feet=cars_.driving() ? cars_.driven()->precisePosition() : player_->position();
     if (!interior_) {
-        if (inSandwichShop()) return true;
+        if (inSandwichShop() || inArmoury()) return true;
         for (const auto& [id,c]:cells_) if (c.showroom>=0 && !c.buildingBodies[c.showroom].empty()) {
             const auto& b=c.buildings[c.showroom];
             const auto d=glm::vec2(glm::dvec2(feet.x,feet.z)-grid::cellOrigin(c.cell))-b.centre;
@@ -117,7 +117,7 @@ bool Play::openInterior(glm::vec2 input) {
 
 bool Play::toggleInterior() {
     if (cars_.driving()) return false; // F must still dismount in a lobby.
-    if (useLadder()) return true;
+    if (inArmoury() || useLadder()) return true;
     // Walking across a studio threshold opens its lobby. F at the lift
     // remains the shortcut to the roof, even with the lobby already open.
     if (onFoot() && player_ && planes_.lift(player_->feet())) return false;

@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "armoury_stock.hpp"
 #include "anim/knife_pose.hpp"
 #include "anim/human.hpp"
 
@@ -281,6 +282,9 @@ void Play::updateWeapons(float dt) {
 void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing) const {
     const auto eye = camera.precisePosition();
     if (playing && crowd_) crowd_->weaponsDraws(out);
+    const auto here=grid::cellAt(eye.x,eye.z);
+    if (const auto it=cells_.find(grid::key(here)); it!=cells_.end() && it->second.loaded)
+        weapons::shop::shelves(out,it->second.buildings,here,eye);
     for (const auto& p : supplies_.pickups) {
         if (p.taken || (!playing && !p.tableYaw) || glm::distance(eye, p.at) >= 100.0) continue;
         if (p.tableYaw) {

@@ -1,4 +1,5 @@
 #include "gen/weapon.hpp"
+#include "gen/weapon_detail.hpp"
 #include "gen/parachute.hpp"
 
 #include "gen/shapes.hpp"
@@ -138,6 +139,7 @@ WeaponParts weaponParts(weapons::Id id, weapons::Visual visual) {
             tube(parts.barrels, {{-1.17f, y, .024f, .024f, x}, {-.41f, y, .024f, .024f, x}}, barrel, 8);
         }
     }
+    weaponFinish(mesh,id);
     return parts;
 }
 

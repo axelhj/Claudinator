@@ -12,6 +12,7 @@
 #include "gen/parcel_sites.hpp"
 #include "gen/forecourt.hpp"
 #include "gen/foundation.hpp"
+#include "gen/armoury.hpp"
 #include "gen/distant_building.hpp"
 #include "gen/lake_surface.hpp"
 #include "gen/river_stones.hpp"
@@ -346,6 +347,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
                           [&](const Placement& a, const Placement& b) { return rank(a) < rank(b); });
         placements.resize(limit);
     }
+    const auto bottoms=armoury::install(v,placements,cell,plan.island(),surface,simplified ? 2 : lod);
     for (const Placement& p : placements) {
         const std::size_t first = v.size();
         cull::Shell shell;
@@ -366,7 +368,8 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
                 generateBuilding(m, building, lod);
                 if (!lod && building.office.historic) ends.draw(m,plan,cell,placements,p,building.office);
             }
-            foundation(m, p, building, lod, simplified, foundationBottom(p,surface)-p.base);
+            const float bottom=bottoms.empty() ? foundationBottom(p,surface) : bottoms[std::size_t(&p-placements.data())];
+            foundation(m, p, building, lod, simplified, bottom-p.base);
         }
         if (burn && !ruin) { burnFacade(v,first,*burn); blastFacade(m,first,p,*burn,simplified ? 2 : lod,&plan.island(),grid::cellOrigin(cell)); }
         const std::size_t end = v.size();

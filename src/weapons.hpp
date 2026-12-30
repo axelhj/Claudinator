@@ -48,6 +48,7 @@ public:
     bool select(int group);
     bool cycle(int direction);
     void receive(Id id);
+    bool purchase(Id id);
     void update(float dt, bool held);
     bool fire(bool held);
 private:

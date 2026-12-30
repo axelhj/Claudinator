@@ -93,6 +93,14 @@ void Inventory::receive(Id id) {
     panel_ = 2.0f;
 }
 
+bool Inventory::purchase(Id id) {
+    // An ordinary pickup keeps the current weapon on a refill. A counter
+    // selection always equips the chosen item, even if it is already owned.
+    if (id<Id::Pistol || id>Id::Rotary) return false;
+    receive(id);
+    return choose(id);
+}
+
 void Inventory::update(float dt, bool held) {
     panel_ = std::max(0.0f, panel_ - dt);
     cooldown_ -= dt;

@@ -186,7 +186,11 @@ void cut(std::vector<V>& mesh,const Rim& d) {
         }
         const auto min=glm::min(tri.p[0].local,glm::min(tri.p[1].local,tri.p[2].local));
         const auto max=glm::max(tri.p[0].local,glm::max(tri.p[1].local,tri.p[2].local));
-        if (min.x>=r.x || max.x<=-r.x || min.y>=r.y || max.y<=(skirt ? -6.1 : -r.y)) return false;
+        // Paving can already terminate on the stair edge. Allow for
+        // float roundoff at 256 m when reprojecting those clipped edges.
+        const auto limit=r-(d.band>0. ? 0. : .00005);
+        if (min.x>=limit.x || max.x<=-limit.x || min.y>=limit.y ||
+            max.y<=(skirt ? -6.1 : -limit.y)) return false;
         Cut<V>{v,patch,d,skirt}.triangle(tri);
         return true;
     };

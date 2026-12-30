@@ -1,4 +1,5 @@
 #include "gen/craters.hpp"
+#include "gen/armoury.hpp"
 #include "tree_fire.hpp"
 #include "gen/showroom.hpp"
 #include "gen/works.hpp"
@@ -173,6 +174,7 @@ std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord c
     addSquares(v, plan, cell, 0, true);
     addRailway(v, plan, cell, 0, true);
     addGarageRamps(v,plan,cell,surface,buildings);
+    for (const auto& p:buildings) if (armoury::fits(p)) armoury::cut(v,p);
     triangles.reserve(v.size());
     for (const Vertex& x : v) triangles.push_back(x.pos);
     for(const auto& b:buildings) if(b.services || b.dealership()) {
@@ -221,6 +223,10 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
         base.y-=p.base;
         c.boxes.push_back(placeBox(p,base-glm::vec3(1.2f,.45f,1.35f),base+glm::vec3(1.2f,2.77f,1.35f)));
     }
+    // These are independent underground solids. Opening the apartment
+    // above must not remove the stair under the player.
+    for (const auto& p:buildings) if (armoury::fits(p))
+        armoury::collide(c.boxes,armoury::survey(p,cell,plan.island()));
     airfieldBoxes(c.boxes, plan, cell);
     harbourColliders(c, plan);
     parkingColliders(c, plan);

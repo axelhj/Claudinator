@@ -1,9 +1,32 @@
 #include "play.hpp"
 #include "gen/sandwich.hpp"
+#include "gen/armoury.hpp"
 #include "swimming.hpp"
 
 #include <algorithm>
 #include <cmath>
+
+bool Play::inArmoury(bool counterOnly) const {
+    if (!onFoot() || boarding() || climb_ || interior_) return false;
+    const auto feet=player_->position();
+    const auto here=grid::cellAt(feet.x,feet.z);
+    const auto it=cells_.find(grid::key(here));
+    if (it==cells_.end() || !it->second.loaded) return false;
+    for (const auto& p:it->second.buildings) {
+        if (!gen::armoury::fits(p)) continue;
+        const auto site=gen::armoury::locate(p);
+        const auto q=site.local(feet,grid::cellOrigin(here));
+        if (counterOnly ? site.counter(q) : site.inside(q)) return true;
+    }
+    return false;
+}
+
+bool Play::buyWeapon(weapons::Id id) {
+    if (!inArmoury(true) || !inventory_.purchase(id)) return false;
+    aiming_=false;
+    equipped_=true;
+    return true;
+}
 
 bool Play::inSandwichShop(bool counterOnly) const {
     if (!onFoot() || boarding() || climb_ || interior_) return false;

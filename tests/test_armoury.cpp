@@ -1,0 +1,228 @@
+#include "armoury_preview.hpp"
+#include "armoury_stock.hpp"
+#include "armoury_visit.hpp"
+#include "gen/armoury.hpp"
+#include "play.hpp"
+#include "shared_plan.hpp"
+#include <chrono>
+#include <thread>
+#include "gen/colliders.hpp"
+#include "physics.hpp"
+#include "player.hpp"
+#include "weapons.hpp"
+
+#include <doctest.h>
+#include <cmath>
+
+namespace {
+namespace store=gen::armoury;
+
+gen::Placement sampleShop() {
+    gen::Placement p;
+    p.type=gen::BuildingType::Loft;
+    p.outline={town::Profile::StreetWing,22};
+    p.centre={120,177};
+    p.footprint={{-7,-3.5f},{7,3.5f}};
+    p.forward={.6f,.8f};
+    p.footing=40.f;
+    p.base=41.f;
+    return p;
+}
+
+TEST_CASE("armoury: reserve only a wide court and keep the stair cut in its cell") {
+    auto p=sampleShop();
+    REQUIRE(store::fits(p));
+    p.outline.tilt=8;
+    CHECK_FALSE(store::fits(p));
+    p.outline.tilt=17;
+    p.outline.shape=town::Profile::RearWing;
+    CHECK_FALSE(store::fits(p));
+    p=sampleShop();
+    p.centre={2,2};
+    CHECK_FALSE(store::fits(p));
+    p=sampleShop();
+    p.base+=3.f;
+    CHECK_FALSE(store::fits(p));
+    p=sampleShop();
+    p.footprint.max.y=0.f;
+    CHECK_FALSE(store::fits(p));
+}
+
+TEST_CASE("armoury: walk down from the alley, buy at the counter and climb the flight back") {
+    for (bool far:{false,true}) {
+        CAPTURE(far);
+        const auto p=sampleShop();
+        auto s=store::locate(p);
+        s.lip=far ? 4.12f : 3.25f;
+        s.rim=s.lip+.16f;
+        s.steps=int(std::ceil(s.lip/.19f));
+        gen::CellColliders floor;
+        if (far) floor.cell={-11742,8842};
+        const auto origin=grid::cellOrigin(floor.cell);
+        store::collide(floor.boxes,s);
+        for (const auto& b:floor.boxes) CHECK(glm::all(glm::greaterThan(b.half,glm::vec3(0.f))));
+        floor.boxes.push_back({s.point({-store::halfRun-2.f,s.lip-.16f,-.95f}),{2,.11f,1.36f},p.forward});
+        phys::World world;
+        world.addStatic(floor);
+        phys::Player player(world,s.world({-4.9f,s.lip+.05f,-.98f},origin));
+        auto local=[&]{return s.local(player.position(),origin);};
+        auto step=[&](glm::vec2 m) {
+            player.step({.move=m,.walk=true},phys::World::kStep);
+            world.step();
+        };
+        auto walk=[&](int axis,float target) {
+            const float sign=glm::sign(target-local()[axis]);
+            for (int i=0;i<720;++i) {
+                if ((target-local()[axis])*sign<=.02f) {
+                    for (int j=0;j<20;++j) step({});
+                    return true;
+                }
+                step(sign*(axis==0 ? s.side() : s.front));
+            }
+            const auto v=local();
+            MESSAGE("Stopped at ",v.x,", ",v.y,", ",v.z," relative to the shop floor");
+            return false;
+        };
+        CHECK_FALSE(s.inside(local()));
+        REQUIRE(walk(0,2.38f));
+        CHECK(std::abs(local().y)<.05f);
+        CHECK(s.inside(local()));
+        CHECK_FALSE(s.counter(local()));
+        REQUIRE(walk(2,1.91f));
+        REQUIRE(walk(0,.1f));
+        CHECK(s.counter(local()));
+        CHECK(s.inside(local()));
+        for (int j=0;j<90;++j) step(s.front);
+        CHECK(local().z<2.96f);
+        REQUIRE(walk(2,1.65f));
+        REQUIRE(walk(0,2.34f));
+        REQUIRE(walk(2,-.91f));
+        REQUIRE(walk(0,-4.25f));
+        CHECK(std::abs(local().y-s.lip+.05f)<.052f);
+        CHECK_FALSE(s.inside(local()));
+        for (int lod:{0,1}) {
+            std::vector<Vertex> v;
+            store::draw(v,s,lod);
+            REQUIRE(v.size()>900);
+            CHECK(v.size()%3==0);
+            int bad=0;
+            for (const auto& q:v)
+                if (!std::isfinite(glm::length(q.pos)) || !std::isfinite(glm::length(q.normal)) ||
+                    std::abs(glm::length(q.normal)-1.f)>.003f) ++bad;
+            CHECK(bad==0);
+        }
+    }
+}
+
+TEST_CASE("armoury: real model previews fit the counter and wall rack") {
+    using namespace weapons;
+    shop::Preview preview;
+    std::array<int,kCount> rack{};
+    std::vector<Draw> displays;
+    const auto site=store::locate(sampleShop());
+    const glm::dvec2 origin(4348930,-113996);
+    shop::display(displays,site,origin);
+    REQUIRE(displays.size()==shop::count);
+    for (const auto& model:displays) {
+        const auto id=model.id;
+        CAPTURE(spec(id).name);
+        ++rack[int(id)];
+        CHECK(site.inside(site.local(model.at,origin)));
+        for (const auto time:{0.f,2.f,6.6f}) {
+            const auto& mesh=preview.project(id,time);
+            REQUIRE(mesh.size()>=10);
+            float maxEdge=0.f;
+            bool valid=true;
+            float depth=-1.e6f;
+            for (const auto& t:mesh) {
+                if (!std::isfinite(glm::length(t.colour)) || !(t.depth>=depth)) valid=false;
+                depth=t.depth;
+                for (auto v:t.points) {
+                    const float edge=std::max(std::abs(v.x),2.f*std::abs(v.y));
+                    if (!std::isfinite(edge)) valid=false;
+                    maxEdge=std::max(maxEdge,edge);
+                }
+            }
+            CHECK(valid);
+            CHECK(maxEdge>.83f);
+            CHECK(maxEdge<.88f);
+        }
+    }
+    for (int i=0;i<kCount;++i) CHECK(rack[i]==!spec(Id(i)).melee());
+}
+
+TEST_CASE("armoury: walk in from a generated court and buy only within reach" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    auto visit=weapons::shop::sample(plan);
+    REQUIRE(visit);
+    const auto q=visit->approach();
+    const auto f=visit->site.front;
+    Camera camera;
+    Play play(plan,nullptr);
+    play.spawn({q.x,q.z},std::atan2(f.x,-f.y));
+    for (int i=0;i<6000 && !play.settled();++i) {
+        play.update({}, {}, 1.f/60.f, camera);
+        std::this_thread::sleep_for(std::chrono::milliseconds(6));
+    }
+    REQUIRE(play.settled());
+    const auto local=[&]{return visit->site.local(play.travelPosition(),visit->origin);};
+    CHECK_FALSE(play.buyWeapon(weapons::Id::Pistol));
+    for (int i=0;i<630;++i) {
+        phys::PlayerInput step;
+        if (visit->walk(play.travelPosition(),step)) break;
+        play.update(step,{},1.f/60.f,camera);
+    }
+    const auto end=local();
+    INFO("Court at ",q.x,", ",q.z," leg ",visit->leg," stopped at ",end.x,", ",end.y,", ",end.z);
+    REQUIRE(visit->leg==3);
+    REQUIRE(play.inArmoury(true));
+    REQUIRE(play.insideBuilding());
+    CHECK(play.firstPerson());
+    for (auto id:weapons::shop::stock) {
+        REQUIRE(play.buyWeapon(id));
+        CHECK(play.inventory().selected()==id);
+        CHECK(play.inventory().ammo(id)==weapons::spec(id).pickupAmmo);
+    }
+    const auto go=[&](glm::vec2 m,int axis,float sign,float limit) {
+        for (int i=0;i<300 && local()[axis]*sign<limit*sign;++i)
+            play.update({.move=m,.walk=true},{},1.f/60.f,camera);
+        for (int i=0;i<12;++i) play.update({},{},1.f/60.f,camera);
+        return local()[axis]*sign>=limit*sign-.05f;
+    };
+    REQUIRE(go(visit->site.side(),0,1,2.25f));
+    REQUIRE(go(-f,2,-1,-.97f));
+    CHECK_FALSE(play.buyWeapon(weapons::Id::HeavyPistol));
+    REQUIRE(go(-visit->site.side(),0,-1,-4.13f));
+    CHECK_FALSE(play.insideBuilding());
+    CHECK_FALSE(play.inArmoury());
+    CHECK(local().y>visit->site.lip-.3f);
+}
+
+TEST_CASE("armoury: counter stocks every ranged weapon, switches selection and refills") {
+    weapons::Inventory inv;
+    int count=0;
+    for (int i=0;i<weapons::kCount;++i) {
+        const auto id=weapons::Id(i);
+        if (weapons::spec(id).melee()) {
+            CHECK_FALSE(inv.purchase(id));
+            continue;
+        }
+        REQUIRE(inv.purchase(id));
+        CHECK(inv.selected()==id);
+        CHECK(inv.owns(id));
+        CHECK(inv.ammo(id)==weapons::spec(id).pickupAmmo);
+        ++count;
+    }
+    CHECK(count==9);
+    REQUIRE(inv.purchase(weapons::Id::Pistol));
+    inv.update(2.f,false);
+    CHECK_FALSE(inv.fire(true)); // Held trigger on a semi-automatic.
+    REQUIRE(inv.fire(false));
+    CHECK(inv.ammo(weapons::Id::Pistol)<weapons::kNormalAmmo);
+    REQUIRE(inv.purchase(weapons::Id::HeavyPistol));
+    REQUIRE(inv.purchase(weapons::Id::Pistol));
+    CHECK(inv.selected()==weapons::Id::Pistol);
+    CHECK(inv.ammo(weapons::Id::Pistol)==weapons::kNormalAmmo);
+    CHECK_FALSE(inv.purchase(weapons::Id::Count));
+}
+}
