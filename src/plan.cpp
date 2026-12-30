@@ -1,4 +1,5 @@
 #include "plan.hpp"
+#include "province_survey.hpp"
 #include "farm_water.hpp"
 #include "station_clearance.hpp"
 #include "survey.hpp"
@@ -44,8 +45,9 @@ static int chooseStarter(const Plan& plan) {
     std::pair<int,std::uint64_t> score{};
     for (int i=0;i<int(plan.towns().size());++i) {
         const auto& t=plan.towns()[i];
-        if (!t.city || t.far || !t.hoods || !streets[i] || plan.island().mainShore(t.centre)<0.) continue;
-        const int quality=square[i]+(streets[i]>=6 ? 1 : 0);
+        if (!t.city || t.far || !t.hoods || !streets[i] || (!plan.frame().streaming && plan.island().mainShore(t.centre)<0.)) continue;
+        const bool central=plan.frame().streaming && province::cell(t.centre)==plan.frame().province;
+        const int quality=(central && square[i] ? 8 : 0)+square[i]+(streets[i]>=6 ? 1 : 0);
         const auto value=std::pair{quality,rng::hash(plan.seed(),0x57A27,i)};
         if (value>score) best=i,score=value;
     }
@@ -57,6 +59,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     : cityPlan_(std::move(cityPlan)), frame_(frame),
       island_([&] {
           if (survey) survey->advance(Survey::Phase::Coast);
+          if (frame.streaming) return province::terrainBase(frame);
           terrain::Island land(frame.terrainSeed, frame.coreBounds(),
                                frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius, frame.home());
           if (frame.planetary) land.setPlanet();
@@ -73,13 +76,83 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
           if (frame.home()) channels.clearBasins();
           land.setWatershed(std::move(channels));
           return land;
-      }()),
-      hoods_(placeNeighbourhoods(island_)),
-      towns_(placeTowns(island_, hoods_, frame.population)),
-      airfields_(placeAirfields(island_, hoods_, towns_, frame.home())),
-      metro_(frame.planetary || frame.home() || frame.desert() ? MetroLayout{} : buildMetros(island_, towns_, frame.bounds, airfields_)),
-      harbours_(placeHarbours(island_, frame.bounds, hoods_, airfields_, towns_, metro_)),
-      roads_(buildRoads(island_, hoods_, towns_, airfields_, &harbours_)) {
+      }()) {
+    if (frame.streaming) buildProvinces(survey);
+    else buildReference(frame,survey);
+    if (survey) survey->advance(Survey::Phase::Tracks);
+    auto tracks = std::async(std::launch::async, [this,survey] { return buildTracks(*this,survey); });
+    tracks_ = tracks.get();
+    if (survey) survey->check();
+    sites_->index(tracks_);
+    for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));
+    // Reserve the through alignment along with the other permanent
+    // routes, before extra ridges, stream beds or pads can cut it off.
+    if (!frame.streaming) regional::running::survey(*this,localRail_);
+    terrain::ReliefMask relief;
+    const auto protect = [&](glm::dvec2 p, double radius) { relief.protect(p - radius, p + radius); };
+    const auto protectSegment = [&](glm::dvec2 a, glm::dvec2 b, double radius) {
+        const int count = std::max(1, int(std::ceil(glm::distance(a, b) / 400.0)));
+        for (int j = 0; j <= count; ++j) protect(glm::mix(a, b, double(j) / count), radius);
+    };
+    const auto protectPath = [&](const std::vector<glm::dvec2>& points, double radius) {
+        for (std::size_t i = 1; i < points.size(); ++i) protectSegment(points[i - 1], points[i], radius);
+    };
+    for (const auto& hood : hoods_) protect(hood.centre, hood.reach + 180.0);
+    for (const auto& [key, district] : metro_.districts())
+        if (district.use != District::Rural) protect(layoutCentre(district.cell), kLayoutSize * 0.5 - 0.01);
+    for (const auto& road : metro_.roads()) protectSegment(road.a, road.b, 120.0);
+    for (const auto& road : roads_.roads) protectPath(road.pts, road.halfCorridor() + 120.0);
+    for (const auto& track : tracks_) protectPath(track.pts, 120.0);
+    for (const auto& field : airfields_) protect(field.centre, field.length * 0.5 + field.apronTo() + 150.0);
+    for (const auto& p : rail_.pts) protect(p, 160.0);
+    for (const auto& line : localRail_.lines)
+        for (std::size_t k=0;k<line.route.pts.size();k+=6) protect(line.route.pts[k],200.);
+    for (const auto& r : island_.watershed().reaches())
+        protectSegment(r.from.position, r.to.position, 1.6*std::max(r.from.halfWidth,r.to.halfWidth) + 230.);
+    island_.setReliefMask(std::move(relief));
+    mountain::add(*this, roads_, roadAccess_);
+    runs_=std::make_shared<RoadRuns>(roads_);
+    island_.setRoadCuts(roadCuts(roads_, island_));
+    if (survey) survey->advance(Survey::Phase::Parks);
+    reserveDistrictLakes(*this,island_);
+    planMetroParks();
+    if (survey) survey->check();
+    removeRoadConflicts(plots_, *this);
+    studios_ = reserveStudios(island_, plots_);
+    if (frame.planetary) starter_=chooseStarter(*this);
+    if (!studios_.empty()) {
+        const auto nearest=[&](const auto& a,const auto& b) {
+            return glm::distance(startCentre(),a.centre)<glm::distance(startCentre(),b.centre);
+        };
+        station_=frame.planetary ? *std::min_element(studios_.begin(),studios_.end(),nearest) : studios_.front();
+    }
+    reserveParking(plots_, island_, &rail_, &roads_);
+    for (std::uint32_t i = 0; i < plots_.size(); ++i)
+        plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
+    for (auto& plot : plots_)
+        if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
+    if (survey) survey->advance(Survey::Phase::Water);
+    stops_=serviceSites(*this);
+    if (frame.desert()) desert::survey(*this,island_); else streams::survey(*this,island_);
+    if (!frame.streaming && frame.home()) archipelago::scatter(*this,island_);
+    if (survey) survey->advance(Survey::Phase::Services);
+    outposts_=remoteBarracks(*this);
+    if (survey) survey->check();
+    planShowrooms();
+    if (survey) survey->advance(Survey::Phase::Stations);
+    if (!frame.streaming) regional::survey(*this,localRail_,island_);
+    if (!frame.desert()) waterfronts_.survey(*this);
+    if (frame.planetary && !frame.desert()) island_.setSmallLakes(std::make_shared<terrain::SmallLakes>(*this));
+    if (survey) survey->advance(Survey::Phase::Ready);
+}
+
+void Plan::buildReference(const RegionFrame& frame,Survey* survey) {
+    hoods_=placeNeighbourhoods(island_);
+    towns_=placeTowns(island_,hoods_,frame.population);
+    airfields_=placeAirfields(island_,hoods_,towns_,frame.home());
+    if (!frame.planetary && !frame.home() && !frame.desert()) metro_=buildMetros(island_,towns_,frame.bounds,airfields_);
+    harbours_=placeHarbours(island_,frame.bounds,hoods_,airfields_,towns_,metro_);
+    roads_=buildRoads(island_,hoods_,towns_,airfields_,&harbours_);
     if (survey) survey->advance(Survey::Phase::Roads);
     addRiverBridges(roads_, island_);
     auto plots = std::async(std::launch::async, [this] { return buildPlots(island_, hoods_, roads_); });
@@ -146,71 +219,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
         roadAccess_.resize(roads_.roads.size());
         for (std::size_t i = 0; i < roadAccess_.size(); ++i) roadAccess_[i] = access.contains(network.root(i));
     }
-    if (survey) survey->advance(Survey::Phase::Tracks);
-    auto tracks = std::async(std::launch::async, [this,survey] { return buildTracks(*this,survey); });
-    tracks_ = tracks.get();
-    if (survey) survey->check();
-    sites_->index(tracks_);
-    for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));
-    // Reserve the through alignment along with the other permanent
-    // routes, before extra ridges, stream beds or pads can cut it off.
-    regional::running::survey(*this,localRail_);
-    terrain::ReliefMask relief;
-    const auto protect = [&](glm::dvec2 p, double radius) { relief.protect(p - radius, p + radius); };
-    const auto protectSegment = [&](glm::dvec2 a, glm::dvec2 b, double radius) {
-        const int count = std::max(1, int(std::ceil(glm::distance(a, b) / 400.0)));
-        for (int j = 0; j <= count; ++j) protect(glm::mix(a, b, double(j) / count), radius);
-    };
-    const auto protectPath = [&](const std::vector<glm::dvec2>& points, double radius) {
-        for (std::size_t i = 1; i < points.size(); ++i) protectSegment(points[i - 1], points[i], radius);
-    };
-    for (const auto& hood : hoods_) protect(hood.centre, hood.reach + 180.0);
-    for (const auto& [key, district] : metro_.districts())
-        if (district.use != District::Rural) protect(layoutCentre(district.cell), kLayoutSize * 0.5 - 0.01);
-    for (const auto& road : metro_.roads()) protectSegment(road.a, road.b, 120.0);
-    for (const auto& road : roads_.roads) protectPath(road.pts, road.halfCorridor() + 120.0);
-    for (const auto& track : tracks_) protectPath(track.pts, 120.0);
-    for (const auto& field : airfields_) protect(field.centre, field.length * 0.5 + field.apronTo() + 150.0);
-    for (const auto& p : rail_.pts) protect(p, 160.0);
-    for (const auto& line : localRail_.lines)
-        for (std::size_t k=0;k<line.route.pts.size();k+=6) protect(line.route.pts[k],200.);
-    for (const auto& r : island_.watershed().reaches())
-        protectSegment(r.from.position, r.to.position, 1.6*std::max(r.from.halfWidth,r.to.halfWidth) + 230.);
-    island_.setReliefMask(std::move(relief));
-    mountain::add(*this, roads_, roadAccess_);
-    runs_=std::make_shared<RoadRuns>(roads_);
-    island_.setRoadCuts(roadCuts(roads_, island_));
-    if (survey) survey->advance(Survey::Phase::Parks);
-    reserveDistrictLakes(*this,island_);
-    planMetroParks();
-    if (survey) survey->check();
-    removeRoadConflicts(plots_, *this);
-    studios_ = reserveStudios(island_, plots_);
-    if (frame.planetary) starter_=chooseStarter(*this);
-    if (!studios_.empty()) {
-        const auto nearest=[&](const auto& a,const auto& b) {
-            return glm::distance(startCentre(),a.centre)<glm::distance(startCentre(),b.centre);
-        };
-        station_=frame.planetary ? *std::min_element(studios_.begin(),studios_.end(),nearest) : studios_.front();
-    }
-    reserveParking(plots_, island_, &rail_, &roads_);
-    for (std::uint32_t i = 0; i < plots_.size(); ++i)
-        plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
-    for (auto& plot : plots_)
-        if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
-    if (survey) survey->advance(Survey::Phase::Water);
-    stops_=serviceSites(*this);
-    if (frame.desert()) desert::survey(*this,island_); else streams::survey(*this,island_);
-    if (frame.home()) archipelago::scatter(*this,island_);
-    if (survey) survey->advance(Survey::Phase::Services);
-    outposts_=remoteBarracks(*this);
-    if (survey) survey->check();
-    planShowrooms();
-    if (survey) survey->advance(Survey::Phase::Stations);
-    regional::survey(*this,localRail_,island_);
-    if (!frame.desert()) waterfronts_.survey(*this);
-    if (frame.planetary && !frame.desert()) island_.setSmallLakes(std::make_shared<terrain::SmallLakes>(*this));
-    if (survey) survey->advance(Survey::Phase::Ready);
 }
 Land Plan::land(glm::dvec2 p) const {
     if (showcase_ != Showcase::None) return {.cultivation = 0.0};

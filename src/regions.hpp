@@ -26,6 +26,10 @@ struct RegionFrame {
     int population = 0;                                                                    
 
     bool planetary=false;
+    // The global chart origin is fixed. Adjacent planning windows overlap
+    // and share the same chart-local coordinates, including keys for saves.
+    bool streaming=false;
+    glm::ivec2 province{0};
     bool home() const { return id == 0; }
     bool desert() const { return id == kDesertRegion; }
     bool jungle() const { return id == kJungleRegion; }
@@ -43,7 +47,7 @@ RegionCatalogue catalogue(std::uint64_t seed);
 // The compact local generators can also be inspected in isolation. For
 // gameplay they occupy adjacent, equal-sized ocean charts, aligned to
 // every terrain LOD. Coordinates inside a chart stay in local metres.
-inline constexpr int kChartHalfCells=32768;
+inline constexpr int kChartHalfCells=40960;
 inline constexpr double kChartSpan=2.*kChartHalfCells*grid::kCellSize;
 RegionCatalogue planet(std::uint64_t seed);
 struct Passage {

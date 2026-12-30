@@ -1,9 +1,15 @@
 #include "fire_history.hpp"
+#include "plan.hpp"
 #include "forest_fire.hpp"
 
 #include <algorithm>
 
 namespace fire {
+
+void History::relocate(const town::Plan& plan) {
+    plan_=&plan;
+    frame_=plan.frame();
+}
 
 void History::tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences) {
     focus_=focus;

@@ -28,7 +28,8 @@ class RegionCache {
     static bool same(const Frame& a,const Frame& b) {
         return a.id==b.id && a.planetary==b.planetary && a.worldSeed==b.worldSeed &&
                a.terrainSeed==b.terrainSeed && a.population==b.population &&
-               a.origin==b.origin && a.bounds.halfCells==b.bounds.halfCells;
+               a.origin==b.origin && a.bounds.halfCells==b.bounds.halfCells &&
+               a.streaming==b.streaming && a.province==b.province;
     }
     Entry current_,previous_;
     std::mutex mutex_;

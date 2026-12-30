@@ -1,4 +1,5 @@
 #pragma once
+#include "province.hpp"
 
 #include "plan.hpp"
 #include "planning_batch.hpp"
@@ -225,7 +226,8 @@ inline void lakeDistricts(const Plan& plan,const Clearances& mask,Distribution& 
     // One seeded sample per remote district, without generating its roads.
     constexpr double stride=116000.;
     const auto count=glm::ivec2(glm::ceil(extent/stride));
-    for (int z=-count.y;z<count.y;++z) for (int x=-count.x;x<count.x;++x) {
+    const auto [low,high]=province::range(plan.frame(),stride,count);
+    for (int z=low.y;z<high.y;++z) for (int x=low.x;x<high.x;++x) {
         Rng rng(rng::hash(plan.seed(),0x7A25,x,z));
         const auto p=(glm::dvec2(x,z)+glm::dvec2{rng.uniform(),rng.uniform()})*stride;
         if (land.shore(p)<520.) continue;

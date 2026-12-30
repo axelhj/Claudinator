@@ -25,6 +25,43 @@ WorldSave::WorldSave(const std::filesystem::path& directory,const town::Plan& pl
 
 WorldSave::~WorldSave() { flush(); }
 
+// The old chart is still live while a neighbouring window is being built.
+// Keep the most recent in-memory fires, including damage newer than the
+// worker's read. No physics IDs or streamed collider ownership migrate.
+void WorldSave::transferDamage(Play& from,Play& to) {
+    const auto cell=[](std::uint64_t id) {
+        return grid::CellCoord{int(std::uint32_t(id>>32)),int(std::uint32_t(id))};
+    };
+    auto& fences=from.fences_;
+    while (!fences.cells_.empty()) fences.remove(cell(fences.cells_.begin()->first));
+    to.fences_.burning_=std::move(fences.burning_);
+    to.fences_.fallen_=std::move(fences.fallen_);
+    to.fences_.unloadedDamage_=std::move(fences.unloadedDamage_);
+    to.shotPanes_=std::move(from.shotPanes_);
+    auto& fire=to.fires_;
+    fire=std::move(from.fires_);
+    std::vector<std::uint64_t> loaded;
+    for (const auto& [id,grove]:fire.groves_) if (grove.loaded) loaded.push_back(id);
+    for (const auto id:loaded) fire.unload(cell(id));
+    for (const auto& [id,state]:fire.changes_)
+        if (fire.queued_.insert(id).second) fire.dirty_.push_back(id);
+    to.steps_=from.steps_;
+    to.time_=from.time_;
+}
+
+void WorldSave::handoff(WorldSave& departing) {
+    departing.flush();
+    transferDamage(departing.play_,play_);
+    history_=std::move(departing.history_);
+    history_.relocate(play_.plan_);
+    started_=departing.started_;
+    neighbours_=std::move(departing.neighbours_);
+    daylight_=departing.daylight_;
+    loaded_=departing.loaded_;
+    enabled_=enabled_ && departing.enabled_;
+    departing.enabled_=false;
+}
+
 bool WorldSave::restore(const town::Plan& plan,saves::Snapshot& s) {
     auto& r=s.region;
     for (const auto& cell:s.cells) {
@@ -34,7 +71,7 @@ bool WorldSave::restore(const town::Plan& plan,saves::Snapshot& s) {
         for (const auto& p:cell.panels) if (std::abs(glm::length(p.rotation)-1.f)>.002f) return false;
         for (const auto& w:cell.glass) if (w.panes.size()>gen::kMaxBrokenPanes) return false;
     }
-    if (!campaign_.restore(plan,std::move(r.battles))) return false;
+    if (s.hasCampaign && !campaign_.restore(plan,std::move(r.battles))) return false;
     auto& scene=play_.fires_;
     auto& fences=play_.fences_;
     scene.now_=r.fireTime;

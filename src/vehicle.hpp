@@ -115,6 +115,7 @@ public:
                                                                                               
                                                         
     void teleport(glm::dvec3 at);
+    void resume(const Vehicle& old);
     bool flip();
     static constexpr float kUpset = 0.5f;                           
                                                                                            

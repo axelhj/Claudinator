@@ -1,4 +1,5 @@
 #include "harbour.hpp"
+#include "province_docks.hpp"
 
 #include "airfields.hpp"
 #include "metro.hpp"
@@ -231,6 +232,19 @@ std::optional<Harbour> cargoSite(const Plan& plan,glm::dvec2 p,double reach) {
             if (segmentDistance(p,road.pts[k-1],road.pts[k])<580.) return {};
     return h;
 }
+}
+
+void province::buildPorts(const Plan& plan,std::span<const Sketch> sketches,terrain::Island& land,
+                          RoadNet& net,std::vector<Harbour>& ports) {
+    const auto sample=[&](glm::dvec2 p,HarbourKind type) -> std::optional<Harbour> {
+        if (type==HarbourKind::Cargo) return cargoSite(plan,p,310.);
+        if (plan.onAirfield(p,450.) || plan.metro().tile(layoutAt(p)) || plan.waterReserved(p,210.)) return {};
+        for (const auto& road:net.roads)
+            for (std::size_t k=1;k<road.pts.size();++k)
+                if (segmentDistance(p,road.pts[k-1],road.pts[k])<330.) return {};
+        return candidate(land,plan.bounds(),p,type,plan.hoods(),plan.airfields());
+    };
+    for (const auto& area:sketches) littoral(plan,area,land,net,ports,sample);
 }
 
 void addCargoHarbours(const Plan& plan,terrain::Island& land,RoadNet& net,std::vector<Harbour>& ports) {

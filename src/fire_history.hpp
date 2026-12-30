@@ -25,6 +25,7 @@ public:
     };
     explicit History(const town::RegionFrame& frame,const town::Plan* plan=nullptr);
     void resume(std::vector<saves::Patch> patches);
+    void relocate(const town::Plan& plan);
     void restore(std::vector<saves::Stand> stands);
     void tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences=nullptr);
     void finish(Scene& scene,phys::Fences* fences=nullptr);

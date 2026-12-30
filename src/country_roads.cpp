@@ -6,6 +6,7 @@
 #include "mountain_grade.hpp"
 #include "noise.hpp"
 #include "plan.hpp"
+#include "province_survey.hpp"
 #include "road_bends.hpp"
 #include "road_seams.hpp"
 #include "route.hpp"
@@ -153,6 +154,7 @@ struct Corridor {
 CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) const {
     const auto centre = layoutCentre(cell);
     const auto& land = plan.island();
+    if (land.regional() && province::wilderness(land,centre)) return {};
     if (!plan.bounds().contains(grid::cellAt(centre.x, centre.y)) || plan.metro().tile(cell) ||
         !plan.metro().roadsIn(cell).empty() || plan.villageAt(cell) >= 0 || land.shore(centre) < -1250.0) return {};
     Rng rng(rng::hash(plan.seed(), 0xC011, cell.x, cell.y));

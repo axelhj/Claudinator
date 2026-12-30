@@ -18,6 +18,8 @@ public:
     bool loaded() const { return loaded_; }
     void tick(double dt,double sun);
     bool flush();
+    void handoff(WorldSave& departing);
+    static void transferDamage(Play& from,Play& to);
 
 private:
     bool restore(const town::Plan& plan,saves::Snapshot& snapshot);

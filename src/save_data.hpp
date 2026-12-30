@@ -3,6 +3,7 @@
 #include "campaign_state.hpp"
 #include "fire.hpp"
 #include <filesystem>
+#include <optional>
 #include <span>
 
 namespace saves {
@@ -66,12 +67,14 @@ struct Snapshot {
     std::vector<Patch> away;
     Region region;
     std::vector<Cell> cells;
+    bool hasCampaign=true;
 };
 
 struct Location {
     std::filesystem::path file;
     std::uint64_t seed{}, fingerprint{};
     unsigned region{};
+    std::optional<std::uint64_t> window{};
 };
 Location location(const std::filesystem::path& directory,const town::Plan& plan);
 using Bytes=std::vector<std::uint8_t>;

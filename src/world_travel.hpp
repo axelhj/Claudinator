@@ -20,6 +20,7 @@ class WorldTravel {
         bool ocean;
         std::uint64_t revision;
         Clock::time_point started;
+        std::optional<town::RegionFrame> destination{};
         unsigned region() const { return std::visit([](const auto& t){return t.region;},target); }
         const TicketDestination* ticket() const { return std::get_if<TicketDestination>(&target); }
         std::optional<Point> point() const {
@@ -37,7 +38,7 @@ class WorldTravel {
     // Keep the previous scene playable until the destination cell has real
     // geometry. Nothing enters the live renderer or physics scene early.
     bool prepareArrival(const Request& r,float scale) {
-        if (r.ocean) return true;
+        if (r.ocean && !landing_->world.plan().frame().streaming) return true;
         auto& world=landing_->world;
         Point focus;
         if (const auto point=r.point()) focus=*point;
@@ -83,7 +84,8 @@ public:
         request_=Request{ticket,false,++revision_,Clock::now()};
     }
     void select(town::Passage destination,bool ocean) {
-        if (ocean && request_ && request_->ocean && request_->region()==destination.region)
+        if (ocean && request_ && request_->ocean && request_->region()==destination.region &&
+            town::province::cell(*request_->point())==town::province::cell(destination.local))
             request_->target=destination;
         else {
             cancel();
@@ -114,8 +116,14 @@ public:
               RegionCache& regions,const Launcher& start,const views::View& view,TicketMenu& tickets,float scale) {
         collectCancelled();
         if (!request_) return {};
-        const auto& r=*request_;
-        const auto frame=town::planet(game.seed)[r.region()];
+        auto& r=*request_;
+        if (!r.destination) {
+            auto f=town::planet(game.seed)[r.region()];
+            if (game.world.plan().frame().streaming)
+                f=r.point() ? town::province::around(f,*r.point()) : town::province::startingWindow(f);
+            r.destination=f;
+        }
+        const auto frame=*r.destination;
         if (!landing_ && !incoming_.valid()) {
             if (!regions.find(frame)) {
                 survey_=regions.prefetch(frame,nullptr,true);
@@ -154,7 +162,11 @@ public:
             cancel();
             return {};
         }
-        if (game.save) game.save->flush();
+        if (frame.streaming && game.world.plan().frame().id==frame.id) {
+            if (next->save && game.save) next->save->handoff(*game.save);
+            else WorldSave::transferDamage(game.play,next->play);
+            next->world.applyDamage(next->play.fires().takeUpdates());
+        } else if (game.save) game.save->flush();
         game.missions.quit();
         camera=pose;
         std::printf("Destination %u prepared while live in %.2f s\n",frame.id+1,

@@ -52,10 +52,12 @@ inline void survey(const Plan& plan,terrain::Island& land) {
         const bool central=stride<10000.;
         const auto limit=central ? glm::min(extent,glm::dvec2(510000.)) : extent;
         const auto count=glm::ivec2(glm::ceil(limit/stride));
-        for (int z=-count.y;z<count.y;++z) for (int x=-count.x;x<count.x;++x) {
+        if (plan.frame().streaming && !central) continue;
+        const auto [low,high]=province::range(plan.frame(),stride,count);
+        for (int z=low.y;z<high.y;++z) for (int x=low.x;x<high.x;++x) {
             Rng rng(rng::hash(plan.seed(),0x3945,x,z,int(stride)));
             const auto p=(glm::dvec2(x,z)+glm::dvec2{rng.uniform(),rng.uniform()})*stride;
-            if (central==(glm::length(p)<510000.)) spring(p,rng);
+            if (plan.frame().streaming || central==(glm::length(p)<510000.)) spring(p,rng);
         }
     }
     ponds.insert(ponds.end(),urbanLakes.begin(),urbanLakes.end());

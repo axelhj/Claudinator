@@ -2,6 +2,8 @@
 
 #include "map_tiles.hpp"
 #include "map_places.hpp"
+#include "map_legend.hpp"
+#include "province_atlas.hpp"
 #include "world_atlas.hpp"
 #include "hud.hpp"
 
@@ -34,6 +36,37 @@ class MapAtlas {
     std::future<Image> pending_,refining_;
     std::unique_ptr<MapTileImage> texture_,detail_;
     bool ready_=false;
+    using Sheet=town::province::AtlasSheet;
+    std::future<Sheet> locating_;
+    std::optional<Sheet> air_;
+
+    void airports(const Frame& f,const town::atlas::Camera& view,Point size,ImDrawList* dl) {
+        if (locating_.valid() && locating_.wait_for(std::chrono::seconds(0))==std::future_status::ready)
+            air_=locating_.get();
+        if (!air_ || !air_->covers(view,size)) {
+            ready_=false;
+            if (!locating_.valid()) locating_=std::async(std::launch::async,Sheet::make,f,view,size);
+            if (!air_ || air_->stride!=Sheet::spacing(view.mpp)) return;
+        }
+        const auto screen=[&](Point p){return size*.5+view.screen(p);};
+        const auto visible=[&](Point p){return p.x>=0. && p.y>=0. && p.x<=size.x && p.y<=size.y;};
+        if (view.mpp<2900.) for (auto town:air_->cities) {
+            const auto p=screen(town);
+            if (visible(p)) dl->AddCircleFilled(xy(p),2.3f,mapkey::kVillage);
+        }
+        const float radius=std::clamp(float(4100./view.mpp),4.6f,9.5f);
+        for (const auto& a:air_->symbols) {
+            const auto p=screen(a.position);
+            if (!visible(p)) continue;
+            const auto colour=a.rank==3 ? mapkey::kWidebodyAirport : a.rank==2 ? mapkey::kLargeAirport : mapkey::kAirport;
+            const auto mark=[&](double r,ImU32 fill) {
+                dl->AddTriangleFilled(xy(p+Point(0.,-r)),xy(p+Point(.86*r,.58*r)),xy(p+Point(-.86*r,.58*r)),fill);
+            };
+            const float size=radius*(a.rank==1?.73f:1.f);
+            mark(size+1.6f,IM_COL32(6,23,37,220));
+            mark(size,colour);
+        }
+    }
 
     static ImVec2 xy(Point p) { return {float(p.x),float(p.y)}; }
     void request(const town::RegionCatalogue& frames) {
@@ -57,7 +90,8 @@ public:
     bool ready() const { return ready_; }
     std::optional<town::Passage> draw(const Frame& frame,const town::atlas::Camera& camera,
                     Point player,glm::vec2 facing,Point size,bool overMap,bool findingStreets) {
-        const auto frames=town::planet(frame.worldSeed);
+        auto frames=town::planet(frame.worldSeed);
+        if (frame.streaming) for (auto& f:frames) f.streaming=true;
         request(frames);
         ready_=bool(texture_);
         auto* dl=ImGui::GetForegroundDrawList();
@@ -112,7 +146,8 @@ public:
             tri(6.7,IM_COL32(18,30,43,228));
             tri(4.7,IM_COL32(255,227,33,255));
         };
-        if (hubs) {
+        if (frame.streaming) airports(frame,camera,size,dl);
+        else if (hubs) {
             if (fit) for (const auto& f:frames) icon(f.origin-frame.origin);
             else for (int y=-2;y<=2;++y) for (int x=-3;x<=3;++x) icon(middle+Point(x,y)*town::kChartSpan);
         }

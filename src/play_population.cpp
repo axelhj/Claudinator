@@ -21,6 +21,7 @@ void Play::crossOcean(const Play& old,glm::dvec3 shift) {
     else player_->teleport(pos,old.player_->velocity());
     health_=old.health_; outfit_=old.outfit_; time_=old.time_; waterTime_=old.waterTime_;
     descent_=old.descent_; drive_=old.drive_; settledSteps_=old.settledSteps_;
+    if (old.riding() && shift==glm::dvec3(0.)) riding_=trains_.resume(old.trains_.rider(old.riding_),time_);
     follow_=old.follow_; followOrigin_=old.followOrigin_+shift;
     focus_=glm::vec3(pos);
     spawnAt_={pos.x,pos.z}; spawnPending_=false;

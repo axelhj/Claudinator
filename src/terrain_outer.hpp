@@ -3,6 +3,7 @@
 #include "noise.hpp"
 #include "rng.hpp"
 #include "terrain.hpp"
+#include "regions.hpp"
 
 #include <glm/glm.hpp>
 
@@ -237,6 +238,42 @@ inline double planetShore(std::uint64_t seed,glm::dvec2 at,glm::dvec2 anchor,glm
     if (p.y>1320000.) d=std::max(d,archipelago(seed,p,0));
     if (p.y< -990000.) d=std::max(d,archipelago(seed,p,1));
     return islandShore(seed,p,std::min(d,4710000.-r));
+}
+
+// The streamed world has no inset home island, centre plateau or fixed
+// coastal capital. Warp two plates in their own frame and divide the far
+// plate with straits. Only the coast is stretched, never local relief.
+inline double regionalShore(std::uint64_t seed,glm::dvec2 at,glm::dvec2 along) {
+    const double r=glm::length(at),edge=town::kChartSpan*.5;
+    if (r>edge) return -500000.;
+    const auto salt=rng::hash(seed,0xF035);
+    const auto side=glm::dvec2(-along.y,along.x);
+    glm::dvec2 q(glm::dot(at,along),glm::dot(at,side));
+    // A sinuous strait with wider inlets. Compute its signed distance
+    // identically from either bank, before choosing that bank's scale.
+    q.x+=572000.*noise::fbm(salt,glm::dvec2(q.y/1850000.,.39),4);
+    const double strait=std::abs(q.x)-72000.+45000.*noise::fbm(salt+1,q/207000.,3);
+    const bool west=q.x<0.;
+    Rng rng(salt+unsigned(west)+2);
+    const double sx=west ? rng.uniform(2.65f,3.35f) : rng.uniform(2.20f,2.52f);
+    const double sy=west ? rng.uniform(2.75f,4.55f) : rng.uniform(2.85f,4.00f);
+    glm::dvec2 p=q/glm::dvec2(sx,sy);
+    p.x+=west ? -367000. : 337000.;
+    p.y+=rng.uniform(-355000.f,355000.f)+p.x*rng.uniform(-.18f,.18f);
+    double d=continent(seed,p,west);
+    if (west) d=islandShore(seed,p,d);
+    if (p.y>1320000.) d=std::max(d,archipelago(seed,p,0));
+    if (p.y< -990000.) d=std::max(d,archipelago(seed,p,1));
+    d=std::min(d*std::min(sx,sy),strait);
+    if (r>edge*.78) {
+        const double rim=edge*.93-r+617000.*noise::fbm(salt+6,at/815000.,4);
+        d=std::min(d,rim);
+    }
+    // Local coves and beaches retain metre dimensions across all plates.
+    if (std::abs(d)<37500.)
+        d+=(1.-glm::smoothstep(6000.,37500.,std::abs(d)))*
+            (10800.*noise::fbm(salt+7,at/28600.,4)+1750.*noise::fbm(salt+8,at/5100.,3));
+    return d;
 }
 
 inline double province(std::uint64_t seed, glm::dvec2 p) {

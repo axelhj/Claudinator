@@ -56,6 +56,7 @@ struct Options {
     long frames = -1;                          
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
     bool streetBenchmark = false, descent = false, fastFlyover = false, captureFades = false, watersheds = false;
+    bool referenceWorld=false;
     bool roadDemo=false, profileView=false, checkStreetCull=false;
     bool help = false, shortDrawDistance = false, headless = false;
     int mission = -1;                              
@@ -77,7 +78,7 @@ inline constexpr const char* kUsage =
     "  --profile-view --shot PATH  measure 180 settled frames at the selected fixed view\n"
     "  --road-demo  tour the road network from the selected view (F9 to toggle, +/- for speed)\n"
     "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter  --weather auto|clear|rain|snow|sunshine|scattered|overcast\n"
-    "  --seed N  --region N  --view NAME  --shot PATH  --hill-stage DIRECTORY  --transition-stage DIRECTORY  --vehicle-stage DIRECTORY  --garage-stage DIRECTORY  --building-stage DIRECTORY  --tree-stage DIRECTORY [--tree-study portraits|roadside|seasons|shadows|distance|forest|close|grass]  --frames N  --map PATH  --lod-tint\n"
+    "  --seed N  --region N  --reference-world  --view NAME  --shot PATH  --hill-stage DIRECTORY  --transition-stage DIRECTORY  --vehicle-stage DIRECTORY  --garage-stage DIRECTORY  --building-stage DIRECTORY  --tree-stage DIRECTORY [--tree-study portraits|roadside|seasons|shadows|distance|forest|close|grass]  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
     "  --off shadows,cloud-shadows,forest-shade,woodland-shade,forest-view,distant-forest,tree-close,street-cull,coast-reflection,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
@@ -141,6 +142,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--watersheds") o.watersheds = true;
         else if (a == "--flyover-descent") o.flyover = o.descent = true;
         else if (a == "--flyover-fast") o.flyover = o.descent = o.fastFlyover = true;
+        else if (a == "--reference-world") o.referenceWorld=true;
         else if (a == "--short-draw-distance") o.shortDrawDistance = true;
         else if (a == "--street-benchmark") o.streetBenchmark = true;
         else if (a == "--play") o.play = true;

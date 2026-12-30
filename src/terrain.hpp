@@ -74,6 +74,8 @@ public:
     explicit Island(std::uint64_t seed, grid::Bounds bounds = {}, double mainlandRadius = kMainlandRadius, bool variedPlains = true);
 
     void setPlanet() { planetary_=true; }
+    void setRegional() { planetary_=connectedWorld_=regional_=true; }
+    bool regional() const { return regional_; }
     bool planetary() const { return planetary_; }
     void setDesert() { desert_=true; }
     bool desert() const { return desert_; }
@@ -207,7 +209,7 @@ private:
     std::uint64_t seed_;
     GroundProfile groundProfile_ = nullptr;
     bool desert_=false, planetary_=false, jungle_=false;
-    bool connectedWorld_ = false, variedPlains_;
+    bool connectedWorld_ = false, variedPlains_, regional_=false;
     double mainlandRadius_;
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};
     std::array<Site, 4> sites_{};                                         

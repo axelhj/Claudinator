@@ -2,6 +2,7 @@
 
 #include "map_atlas.hpp"
 #include "map_view.hpp"
+#include "province_survey.hpp"
 #include "region_cache.hpp"
 #include "world.hpp"
 
@@ -20,19 +21,23 @@ class MapView {
     std::optional<Point> teleport_;
     bool open_=false,pinClick_=false;
     unsigned lookingAt_=town::kRegionCount;
+    town::province::Key surveyCell_{};
     Clock::time_point since_{};
     Point focus_{};
 
     MapSurface* surface(const town::Passage& passage) {
         const unsigned id=passage.region;
-        if (lookingAt_!=id) {
+        const auto key=town::province::cell(passage.local);
+        if (lookingAt_!=id || (frame_.streaming && key!=surveyCell_)) {
+            surveyCell_=key;
             lookingAt_=id;
             since_=Clock::now();
         }
-        if (id==frame_.id) return &home_;
+        if (town::province::localDestination(frame_,passage)) return &home_;
         if (!regions_) return nullptr;
-        if (source_ && source_->plan().frame().id==id) return away_.get();
-        const auto frame=town::planet(frame_.worldSeed)[id];
+        if (source_ && town::province::localDestination(source_->plan().frame(),passage)) return away_.get();
+        auto frame=town::planet(frame_.worldSeed)[id];
+        if (frame_.streaming) frame=town::province::window(frame,key);
         auto source=regions_->find(frame);
         if (!source) {
             // Merely sweeping past a coast must not build the continent.
@@ -98,10 +103,11 @@ public:
         camera_.zoom(frame_,size,over ? pos-size*.5 : Point(0),io.MouseWheel);
 
         const auto local=camera_.detail(frame_,size);
-        drawing_=local ? surface(*local) : nullptr;
+        const bool fits=!frame_.streaming || std::max(size.x,size.y)*(.5*camera_.mpp)<town::province::span;
+        drawing_=local && fits ? surface(*local) : nullptr;
         if (!local) lookingAt_=town::kRegionCount;
         if (drawing_) {
-            const bool here=local->region==frame_.id;
+            const bool here=drawing_==&home_;
             const auto offset=camera_.centre-local->local;
             focus_=local->local;
             std::optional<Point> point;
@@ -115,7 +121,7 @@ public:
         }
         if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) pinClick_=false;
         if (trip_) {
-            if (trip_->region==frame_.id) {
+            if (town::province::localDestination(frame_,*trip_)) {
                 teleport_=trip_->local;
                 trip_.reset();
             }

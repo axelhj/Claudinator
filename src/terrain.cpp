@@ -147,11 +147,13 @@ double Island::farShore(glm::dvec2 xz) const {
            glm::length(q);
 }
 double Island::outerShore(glm::dvec2 at) const {
+    if (regional_) return outer::regionalShore(seed_,at,-beachDir_);
     if (planetary_ && connectedWorld_) return outer::planetShore(seed_,at,mainCentre_,-beachDir_);
     return outer::worldShore(seed_, at, connectedWorld_, mainCentre_, -beachDir_);
 }
 double Island::shore(glm::dvec2 xz) const {
     if (groundProfile_) return 1000.0;
+    if (regional_) return outerShore(xz);
     double t = 0.0;
     const double core = smax(smax(homeShore(xz), mainShore(xz), 200.0, t), farShore(xz), 200.0, t);
     const double mainland = std::max(core, outerShore(xz));
@@ -309,7 +311,7 @@ Sample Island::part(const Weighted& w, double shore, Shared& shared, double minW
 }
 Sample Island::sampleBase(glm::dvec2 xz) const {
     if (groundProfile_) return {groundProfile_(seed_, xz), shore(xz), {0.0, 1.0, 0.0}};
-    const bool remote = glm::dot(xz, xz) >= outer::kCore * outer::kCore;
+    const bool remote = regional_ || glm::dot(xz, xz) >= outer::kCore * outer::kCore;
     double coast = remote ? outerShore(xz) : -1e9;
     if (remote && (connectedWorld_ || coast > -12000.0))
         return outer::sample(seed_, xz, coast, seaFloor(coast, .042), coast > 0.0 ? reliefMask_.weight(xz) : 0.0);

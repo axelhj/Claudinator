@@ -17,6 +17,10 @@ namespace {
 constexpr unsigned version=2;
 
 std::uint64_t fingerprint(const town::Plan& p) {
+    // A window can move while every damaged building keeps its chart
+    // coordinates. Neighbour counts are not part of the world identity.
+    if (p.frame().streaming)
+        return rng::hash(p.frame().worldSeed,version,0xC41701,p.frame().id,p.seed(),town::kChartHalfCells);
     auto h=rng::hash(p.frame().worldSeed,version,p.frame().id,p.seed(),
         p.bounds().halfCells.x,p.bounds().halfCells.y,p.roads().roads.size(),p.plots().size(),
         p.airfields().size(),p.harbours().size(),p.studios().size(),p.showrooms().size());
@@ -64,6 +68,8 @@ struct Database {
         sqlite3_busy_timeout(db,3000);
         exec("CREATE TABLE IF NOT EXISTS clock(seed INTEGER PRIMARY KEY,steps INTEGER,sun REAL,seconds REAL);"
              "CREATE TABLE IF NOT EXISTS regions(id INTEGER PRIMARY KEY,layout INTEGER,data BLOB,checkval INTEGER);"
+             "CREATE TABLE IF NOT EXISTS campaigns(region INTEGER,window INTEGER,layout INTEGER,data BLOB,checkval INTEGER,"
+             "PRIMARY KEY(region,window)) WITHOUT ROWID;"
              "CREATE TABLE IF NOT EXISTS cells(region INTEGER,x INTEGER,z INTEGER,data BLOB,checkval INTEGER,"
              "PRIMARY KEY(region,x,z)) WITHOUT ROWID;");
     }
@@ -104,7 +110,11 @@ struct Query {
 
 Location location(const std::filesystem::path& directory,const town::Plan& plan) {
     auto seed=plan.frame().worldSeed;
-    return {directory/("seed-"+std::to_string(seed)+".sqlite3"),seed,fingerprint(plan),plan.frame().id};
+    const auto& f=plan.frame();
+    auto file="seed-"+std::to_string(seed)+(f.streaming ? "-regional.sqlite3" : ".sqlite3");
+    Location location{directory/file,seed,fingerprint(plan),f.id};
+    if (f.streaming) location.window=grid::pack(f.province.x,f.province.y);
+    return location;
 }
 
 Result read(const Location& l,Snapshot& s) try {
@@ -123,6 +133,16 @@ Result read(const Location& l,Snapshot& s) try {
     region.integer(1,l.region);
     if (!region.next() || region.integer(0)!=bits(l.fingerprint)) return Result::GlobalClock;
     if (!region.get(1,s.region)) return Result::Error;
+    if (l.window) {
+        Query fronts(db,"SELECT data,checkval FROM campaigns WHERE region=? AND window=? AND layout=?");
+        fronts.integer(1,l.region);
+        fronts.integer(2,bits(*l.window));
+        fronts.integer(3,bits(l.fingerprint));
+        s.hasCampaign=fronts.next();
+        Region local;
+        if (s.hasCampaign && !fronts.get(0,local)) return Result::Error;
+        s.region.battles=std::move(local.battles);
+    }
     Query cells(db,"SELECT x,z,data,checkval FROM cells WHERE region=?");
     cells.integer(1,l.region);
     while (cells.next()) {
@@ -202,6 +222,17 @@ bool write(const Location& l,const Snapshot& s,bool replace) try {
     region.integer(1,l.region);
     region.integer(2,bits(l.fingerprint));
     region.put(3,encode(s.region));
+    if (l.window) {
+        // Fronts reference local runway indices. Fire and building state
+        // stay chart-wide, but each active neighbourhood owns its battle.
+        Query fronts(db,"INSERT OR REPLACE INTO campaigns VALUES(?,?,?,?,?)");
+        fronts.integer(1,l.region);
+        fronts.integer(2,bits(*l.window));
+        fronts.integer(3,bits(l.fingerprint));
+        Region local;
+        local.battles=s.region.battles;
+        fronts.put(4,encode(local));
+    }
     Query cells(db,"INSERT OR REPLACE INTO cells VALUES(?,?,?,?,?)");
     auto update=[&](unsigned id,const std::vector<Cell>& changed) {
         cells.integer(1,id);

@@ -98,7 +98,8 @@ inline void paint(std::vector<std::uint8_t>& rgba,int stride,glm::ivec2 origin,i
                   const RegionFrame& f,glm::dvec2 centre,double pitch) {
     terrain::Island land(f.terrainSeed,f.coreBounds(),
                          f.population>=3000000 ? 48000. : terrain::kMainlandRadius,f.home());
-    if (f.planetary) land.setPlanet();
+    if (f.streaming) land.setRegional();
+    else if (f.planetary) land.setPlanet();
     if (f.desert()) land.setDesert();
     if (f.jungle()) land.setJungle();
     if (f.planetary || f.home() || f.desert()) land.extendMainland();

@@ -92,11 +92,12 @@ inline void survey(const Plan& plan,terrain::Island& land) {
     constexpr double pitch=12800.;
     const auto half=glm::min(plan.bounds().half(),Point(500000.));
     const auto extent=glm::ivec2(glm::ceil(half/pitch));
-    for (int z=-extent.y;z<extent.y;++z) for (int x=-extent.x;x<extent.x;++x) {
+    const auto [low,high]=province::range(plan.frame(),pitch,extent);
+    for (int z=low.y;z<high.y;++z) for (int x=low.x;x<high.x;++x) {
         const auto seed=rng::hash(plan.seed(),0x417A65,x,z);
         Rng rng(seed);
         const auto spring=(Point(x,z)+Point{rng.uniform(.19f,.81f),rng.uniform(.19f,.81f)})*pitch;
-        if (glm::length(spring)>497800. || glm::any(glm::greaterThan(glm::abs(spring)+2200.,half))) continue;
+        if (!plan.frame().streaming && (glm::length(spring)>497800. || glm::any(glm::greaterThan(glm::abs(spring)+2200.,half)))) continue;
         trace(plan,mask,spring,seed,combined);
     }
     if (combined.size()>existing.size()) {

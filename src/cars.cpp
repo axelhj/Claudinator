@@ -166,6 +166,7 @@ void Cars::transferDriver(const Cars& from,glm::dvec3 position) {
     // New physics world and parking identity. A map jump stops the car,
     // keeping its paint, heading and damage as it does within a region.
     auto copy=std::make_unique<phys::Vehicle>(world_,original.vehicle->spec(),position,std::atan2(axis.x,axis.z));
+    if (position==original.vehicle->precisePosition()) copy->resume(*original.vehicle);
     adopt(std::move(copy),original.model,original.paint);
     auto& arrived=driven_[std::size_t(driving_)];
     arrived.damage=original.damage;

@@ -1,4 +1,5 @@
 #include "tracks.hpp"
+#include "province_survey.hpp"
 #include "farm_water.hpp"
 #include "plan.hpp"
 #include "district_junctions.hpp"
@@ -305,6 +306,7 @@ std::vector<Track> buildTracks(const Plan& plan,const Survey* survey) {
         if (survey && survey->cancelled()) return;
         const int i = sites[index].x, j = sites[index].y;
         const auto site = farm(island.seed(), i, j);
+        if (plan.frame().streaming && province::wilderness(island,site.site)) return;
         if (blocked(site.site) || island.shore(site.site) < 0.0 || !farmSite(island,hoods,roads,site,&runs)) return;
         const Farm f = farm(island, i, j);
         const std::vector<glm::dvec2> targets = nearestRoads(roads,runs,f.site);

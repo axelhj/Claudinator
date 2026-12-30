@@ -189,6 +189,8 @@ public:
     Farm farmAt(glm::dvec2 p) const { return town::farmAt(island_, p); }
 
 private:
+    void buildProvinces(Survey* survey);
+    void buildReference(const RegionFrame& frame,Survey* survey);
     std::shared_ptr<const CityPlan> cityPlan_;
     Showcase showcase_ = Showcase::None;
     RegionFrame frame_;
