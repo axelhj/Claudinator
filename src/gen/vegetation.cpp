@@ -63,7 +63,7 @@ void streetTrees(PlantSite& c, const town::RoadView& view, int lod) {
                     const double jitter = pits ? 0.0 : double(r.uniform(-3.0f, 3.0f));
                     const glm::dvec2 p = mid + side * (s * off) + dir * jitter;
                     if (!c.owns(p) || !r.chance(density * (pits ? .85f : ring ? .55f : .62f))) continue;
-                    if (ring && plan.region(p).hood < 0) continue;
+                    if (ring && town::hoodAt(plan.island(),plan.hoods(),p).hood < 0) continue;
                     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) continue;
                     if (!c.clear(p, 7.0, 2.0f, road) || plan.island().ground(p) < kMinPadGround || c.onSquare(p, 2.0)) continue;
                     Model m = r.chance(.73f) ? lead : townTree(r, plan, p);
@@ -234,7 +234,7 @@ void verges(PlantSite& c,const town::RoadView& roads) {
                 for (const double s : {-1.0, 1.0}) {
                     Rng r(rng::hash(plan.seed(), 0x7E46E, int(ri), int(k), step, int(s)));
                     Rng clump(rng::hash(plan.seed(), 0xC1, int(ri), int(k), step / 6, int(s)));
-                    const bool urban = plan.region(mid).hood >= 0;
+                    const bool urban = town::hoodAt(plan.island(),plan.hoods(),mid).hood >= 0;
                     if (!clump.chance(urban ? .54f : .73f) || !r.chance(urban ? .35f : .77f)) continue;
                     const float size = urban ? .63f : clump.uniform(.77f, 1.68f);
                     const double room = urban ? .6 : double(size);

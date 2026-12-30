@@ -1,5 +1,6 @@
 #include "gen/trails.hpp"
 #include "gen/grass.hpp"
+#include "gen/grass_corridors.hpp"
 #include "gen/parcel_ground.hpp"
 #include "gen/mews.hpp"
 #include "gen/meadow.hpp"
@@ -23,7 +24,7 @@ namespace gen {
 
 namespace {
 constexpr float kPi = 3.14159265f;
-constexpr int kBlocks = 64;                                         
+constexpr int kBlocks = GrassCorridors::blocks;
 static_assert(int(grid::kCellSize / kGrassPitch + 0.5) == 320);
 }              
 
@@ -72,27 +73,26 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
 
                                                                                       
     std::vector<std::uint8_t> mask(kBlocks * kBlocks, 1);
+    const GrassCorridors corridors(origin,roads,plan.airfields(),mask);
     const CityGround city(plan, cell);
     const auto* trail = plan.metroPark(town::layoutAt(origin + grid::kCellSize * .5));
-    const double reach = block * 0.75;                                             
+    constexpr double reach=GrassCorridors::reach;
     for (int j = 0; j < kBlocks; ++j)
         for (int i = 0; i < kBlocks; ++i) {
             const glm::dvec2 p = origin + (glm::dvec2(i, j) + 0.5) * block;
             std::uint8_t& m = mask[std::size_t(j * kBlocks + i)];
-            for (const town::Road* road : roads)
-                for (std::size_t k = 1; k < road->pts.size() && m != 0; ++k) {
-                    const double d = town::segmentDistance(p, road->pts[k - 1], road->pts[k]) - road->halfCorridor();
-                    if (d < -reach) m = 0;
-                    else if (d < reach + 0.3) m |= 2;
-                }
-            if (m != 0 && (city.pavedSquare(p,reach+.5) || city.paved(p) > 0.5f || plan.onRunway(p, reach) || plan.onHarbour(p, reach) || plan.nearRail(p, reach + 6.0))) m = 0;
+            if (m && (city.pavedSquare(p,reach+.5) || city.paved(p)>.5f || corridors.paved(p) ||
+                      plan.onHarbour(p,reach) || plan.nearRail(p,reach+6.))) m=0;
             if (m == 0 || plan.waterReserved(p)) { m = 0; continue; }
             if (std::any_of(tracks.begin(), tracks.end(), [&](const auto& segment) {
                     return town::segmentDistance(p, segment.first, segment.second) < reach + town::kTrackHalf + tuft;
                 })) m |= 4;
             if (onLane(p-origin,float(reach)+tuft)) m |= 32;
             if (city.parkPlot(p) || (trail && trail->coverage(p) > .48f)) { m |= 8; continue; }
-            if (plan.metro().district(p) != town::District::Rural || plan.region(p).hood >= 0) m |= 16;
+            // The urban mask uses ownership alone. Steep land can be
+            // marked green by regionAt but retains the same owner.
+            if (plan.metro().district(p)!=town::District::Rural ||
+                town::hoodAt(island,plan.hoods(),p).hood>=0) m|=16;
         }
 
     // Include neighbouring yards crossing a cell seam. Bin once so each
@@ -150,7 +150,8 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
             const glm::dvec2 local = (glm::dvec2(i, j) + 0.5) * kGrassPitch;
-            const std::uint8_t m = mask[std::size_t(int(local.y / block) * kBlocks + int(local.x / block))];
+            const auto slot=std::size_t(int(local.y/block)*kBlocks+int(local.x/block));
+            const std::uint8_t m=mask[slot];
             if (m == 0) continue;
             Rng r(rng::hash(seed, 0x6A55, base.x + i, base.y + j));
             const glm::dvec2 q = local + glm::dvec2(r.uniform(-0.4f, 0.4f), r.uniform(-0.4f, 0.4f)) * kGrassPitch;
@@ -176,13 +177,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                           glm::mix(at(k.x,k.y+1), at(k.x+1,k.y+1), t.x), t.y);
             const float worn = (m & 2) != 0 ? 0.12f : 0.0f;
             const float clumps = float(noise::gradient(seed + 0x6C, p / 4.5));
-            if ((m & 2) != 0) {
-                bool clear = true;
-                for (const town::Road* road : roads)
-                    for (std::size_t k = 1; k < road->pts.size() && clear; ++k)
-                        clear = town::segmentDistance(p, road->pts[k - 1], road->pts[k]) > road->halfCorridor() + 0.3;
-                if (!clear) continue;
-            }
+            if ((m&2) && !corridors.clear(slot,p)) continue;
             if ((m & 4) != 0) {
                 double d = 1e6;
                 for (const auto& [a, b] : tracks) d = std::min(d, town::segmentDistance(p, a, b));

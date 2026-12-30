@@ -29,7 +29,7 @@ Model pick(Rng& r, Model first, int count) { return Model(int(first) + int(r.bel
                                                                                 
 Model forestTree(const town::Plan& plan, glm::dvec2 p, double height, Rng& r) {
     const terrain::Island& island = plan.island();
-    if (plan.metro().district(p) != town::District::Rural || plan.region(p).hood >= 0)
+    if (plan.metro().district(p) != town::District::Rural || town::hoodAt(plan.island(),plan.hoods(),p).hood >= 0)
         return townTree(r, plan, p);
     if (island.jungle()) return rainforest::canopy(plan,p,height,r);
     const auto reserve = plan.metro().reserveAt(town::layoutAt(p));
@@ -314,7 +314,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
                         continue;
                     }
                     const bool scrub = (!park || park->coverage(p) < .1f) &&
-                        plan.metro().district(p) == town::District::Rural && plan.region(p).hood < 0 &&
+                        plan.metro().district(p) == town::District::Rural && town::hoodAt(plan.island(),plan.hoods(),p).hood < 0 &&
                         noise::gradient(plan.seed() + 711, p / 33.) > .13;
                     bush(p, lead, scrub ? r.uniform(1.7f, 2.7f) : r.uniform(1.f, 1.6f), r.uniform(.85f, 1.1f));
                     if (scrub || riverMoisture(plan.island().watershed(),p,plan.island().ground(p))>.28f)
@@ -332,7 +332,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             if (site.stream > 0.f && r.chance(site.stream)) st.lead = leafyTree(r);
             Model m = r.chance(.89f) ? st.lead : forestTree(plan, p, h, r);
             if ((m == Model::LiveOakA || m == Model::LiveOakB) &&
-                (plan.region(p).hood >= 0 || plan.metro().district(p) != town::District::Rural) && r.chance(.38f))
+                (town::hoodAt(plan.island(),plan.hoods(),p).hood >= 0 || plan.metro().district(p) != town::District::Rural) && r.chance(.38f))
                 m = pick(r, Model::BroadleafA, 3);
             const float tone = r.uniform(0.85f, 1.1f);
             const float yaw = r.uniform(0.0f, 2.0f * kPi);
@@ -347,7 +347,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             const float wet = glm::smoothstep(.15f,.48f,float(terrain::outer::province(plan.seed(),p)));
             glm::vec3 tint(tone * r.uniform(.86f,1.23f),tone*(1.f+.14f*wet),tone * r.uniform(.81f,1.15f));
             if (jungle) rainforest::crown(m,scale,tint,st.age,tone,!garden &&
-                plan.metro().district(p)==town::District::Rural && plan.region(p).hood<0,r);
+                plan.metro().district(p)==town::District::Rural && town::hoodAt(plan.island(),plan.hoods(),p).hood<0,r);
             if (!clear(p, std::max(3.0, 0.8 * double(crownRadius(m) * scale)))) continue;
             out.push_back({m, {float(p.x - origin.x), float(h), float(p.y - origin.y)}, yaw, scale, tint});
 
@@ -372,7 +372,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
     const glm::dvec2 p = origin + glm::dvec2(a.uniform(0.15f, 0.85f), a.uniform(0.15f, 0.85f)) * grid::kCellSize;
     const terrain::Island& island = plan.island();
     const double h = island.ground(p);
-    const town::Region reg = plan.region(p);
+    const auto reg=town::hoodAt(island,plan.hoods(),p);
     if (reg.hood >= 0 || h < 5.0 || h > 200.0 || town::slopeAt(island, p) > 0.3 || forestDensity(plan, p) > 0.15f) return;
     if (plan.waterReserved(p)) return;
     if (plan.onAirfield(p, 60.0) || plan.onHarbour(p, 20.0) || plan.nearRail(p, 30.0) || !clear(p, 20.0)) return;
