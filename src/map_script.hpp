@@ -165,7 +165,7 @@ struct MapScript {
                 io.AddKeyEvent(ImGuiMod_Shift, false);
                 step = Step::Click;
                 return;
-            case Step::Click:
+            case Step::Click: {
                 if (remaining > 0) {
                     io.AddKeyEvent(key, true);
                     step = Step::Select;
@@ -179,6 +179,7 @@ struct MapScript {
                 io.AddMouseButtonEvent(ImGuiMouseButton_Right, true);
                 step = Step::Arrive;
                 return;
+            }
             case Step::Arrive:
                 io.AddMouseButtonEvent(ImGuiMouseButton_Right, false);
                 if (game.map.open()) return;
