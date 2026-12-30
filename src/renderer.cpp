@@ -219,7 +219,8 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         uniforms.uSceneSize = b.size;
         uniforms.uInvViewProj = glm::inverse(viewProj);
         uniforms.uCameraPos = localEye;
-        showroomLight(uniforms,b.showrooms,origin);
+        if (b.counterLamp) counterLight(uniforms,b.counterLamp->at-origin,b.counterLamp->front,b.counterLamp->lip);
+        else showroomLight(uniforms,b.showrooms,origin);
         if (!alpha && !backup) b.timestamp(commands, Renderer::kGpuScene, false);
         if (backup) b.timestamp(commands, Renderer::kGpuGroundBackup, false);
         const auto& pipeline = backup ? b.groundBackupPipeline :

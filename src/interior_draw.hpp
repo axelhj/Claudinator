@@ -6,6 +6,13 @@
 #include "vulkan_draw.hpp"
 #include "showrooms.hpp"
 
+// The same two uniforms describe either a showroom (positive intensity)
+// or a below-ground counter (negative stair height), in render-relative metres.
+inline void counterLight(vk::DrawUniforms& u,glm::dvec3 at,glm::vec2 front,float lip) {
+    u.uShowroom={glm::vec3(at),-lip};
+    u.uShopFront=front;
+}
+
 // Each pair of stores is separated by at least 320 m. A single set of
 // lighting coordinates therefore covers the whole visible display floor.
 inline void showroomLight(vk::DrawUniforms& u,const std::vector<town::ShowroomSite>& shops,glm::dvec3 origin) {

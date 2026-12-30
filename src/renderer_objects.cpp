@@ -9,6 +9,7 @@
 #include "gen/formula.hpp"
 #include "gen/train.hpp"
 #include "gen/weapon.hpp"
+#include "armoury_stock.hpp"
 #include "mesh.hpp"
 
 namespace {
@@ -193,7 +194,17 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         }
         add(it->second, boat.origin, boat.rotation, glm::vec3(1), false, boat.cockpit);
     }
-    for (const auto& item : items) {
+    b.counterLamp.reset();
+    b.counterStock.clear();
+    const auto here=grid::cellAt(eye.x,eye.z);
+    if (const auto it=b.cells.find(grid::key(here)); it!=b.cells.end() && !it->second.counters.empty()) {
+        const auto origin=grid::cellOrigin(here);
+        if (const auto* room=weapons::shop::nearest(it->second.counters,origin,eye)) {
+            weapons::shop::display(b.counterStock,*room,origin);
+            b.counterLamp=Backend::CounterLamp{room->world(glm::vec3(0),origin),room->front,room->lip};
+        }
+    }
+    const auto drawItem=[&](const weapons::Draw& item) {
         auto [it, created] = b.weaponModels.try_emplace(std::pair(item.id, item.visual));
         auto& model = it->second;
         if (created) {
@@ -203,7 +214,9 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         }
         add(model.body, item.at, item.pose);
         if (model.barrels) add(model.barrels, item.at, gen::barrelPose(item));
-    }
+    };
+    for (const auto& item:items) drawItem(item);
+    for (const auto& item:b.counterStock) drawItem(item);
     if (!tables.empty() && !b.tableModel) b.tableModel = upload(gen::weaponTable());
     for (const auto& table : tables)
         add(b.tableModel, table.base, glm::rotate(glm::mat4(1), table.yaw, glm::vec3(0, 1, 0)));

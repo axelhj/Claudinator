@@ -6,6 +6,7 @@
 #pragma once
 
 #include "scene.hpp"
+#include "gen/armoury_site.hpp"
 #include "street_block.hpp"
 
 #include <glm/glm.hpp>
@@ -42,6 +43,7 @@ struct Mesh {
     std::size_t opaqueIndices = 0;                                                   
     std::size_t translucentOffset = 0;
     std::vector<cull::Building> buildings{}; // CPU only, not part of the GPU upload.
+    std::vector<gen::armoury::Site> counters{}; // Origins of the displays on the basement walls.
     std::vector<glm::vec4> lamps{}; // Local light position and reach multiplier, CPU only.
     std::size_t groundIndices = 0, surfaceIndices = 0;
     bool empty() const { return indices.empty(); }

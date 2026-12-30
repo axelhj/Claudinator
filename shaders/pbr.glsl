@@ -382,7 +382,7 @@ void shadeMain() {
                 occlusion * coatF * textureLod(uEnvMap, r, kCoat * kEnvMaxLod).rgb;
     }
     vec3 glow = emissive * (1.0 - envF) * (1.0 + uDaylight.z);
-    if (uShowroom.w>0.) glow += displayLighting(vWorldPos,n,paint ? reflect(-v,geomN) : r,base,roughness,metallic,paint);
+    if (uShowroom.w!=0.) glow += displayLighting(vWorldPos,n,paint ? reflect(-v,geomN) : r,base,roughness,metallic,paint);
     facadeLighting(color,glow);
     glow += lanterns(n,base,v,roughness);
     vec3 fogRay = vWorldPos - uCameraPos;

@@ -213,6 +213,7 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
         MeshDraw ready{{pos.x, 0, pos.y}, cull::bounds(item.mesh.vertices), std::move(item.gpu), item.lod};
         ready.buildings=std::move(item.mesh.buildings);
         ready.lamps=std::move(item.mesh.lamps);
+        ready.counters=std::move(item.mesh.counters);
         // Use the final instance list so removed or damaged lights cannot
         // leave a pool of light behind. Match the bent arm of the lantern.
         for (const auto& group:item.plants.groups) if (group.model==gen::Model::Lantern)

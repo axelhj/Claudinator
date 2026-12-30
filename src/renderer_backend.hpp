@@ -35,6 +35,7 @@ struct MeshDraw {
     bool mountain = false;
     std::vector<cull::Building> buildings{};
     std::vector<glm::vec4> lamps{};
+    std::vector<gen::armoury::Site> counters{};
     std::uint32_t crowns=0;
 };
 
@@ -246,6 +247,9 @@ struct Renderer::Backend {
     std::optional<ActorDraw> interior;
     float lobbyVisibility=0.f;
     std::vector<town::ShowroomSite> showrooms;
+    struct CounterLamp { glm::dvec3 at; glm::vec2 front; float lip; };
+    std::optional<CounterLamp> counterLamp;
+    std::vector<weapons::Draw> counterStock;
     std::optional<gen::InteriorPlan> interiorPlan;
     glm::vec4 reception{};
     int interiorDetail = 0;

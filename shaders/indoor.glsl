@@ -1,11 +1,46 @@
 
 
+// The ceiling fixtures are centred at 2.37 m intervals. Resolve the
+// nearest fixture and the long light over the slotted display separately.
+vec3 counterLighting(vec3 q,vec2 side,vec3 n,vec3 ray,vec3 base,float rough,float metal) {
+    if (q.y<-.035 || abs(q.x)>3.87 || q.z< -1.96 || q.z>4.91) return vec3(0.);
+    const vec3 warm=vec3(1.,.79,.52);
+    if (q.z<0.) {
+        if (abs(q.x)>3.36 || q.y> -uShowroom.w+.19) return vec3(0.);
+        float stepY=-uShowroom.w*clamp((1.58-q.x)/4.69,0.,1.);
+        float wash=1./(1.+3.*pow(abs(stepY+.23-q.y),2.)+2.1*pow(q.z+1.79,2.));
+        vec3 lamp=vMaterial==kLampMaterial ? vColor*1.83*(1.-uDaylight.z) : vec3(0.);
+        return lamp+warm*base*(.08+.52*wash);
+    }
+    if (q.y>2.57) return vec3(0.);
+    if (vMaterial==kLampMaterial) return vColor*1.96*(1.-uDaylight.z);
+    vec3 localN=vec3(dot(n.xz,side),n.y,dot(n.xz,uShopFront));
+    vec3 strip=vec3(clamp(round(q.x/2.37),-1.,1.)*2.37,2.374,1.72)-q;
+    vec3 shelf=vec3(0.,2.28-q.y,4.19-q.z);
+    float diffuse=max(0.,dot(localN,normalize(strip)))/(1.+.22*dot(strip,strip));
+    float rack=smoothstep(2.7,4.3,q.z)*smoothstep(.72,1.05,q.y);
+    float edge=max(0.,dot(localN,normalize(shelf)))/(1.+.52*dot(shelf,shelf));
+    vec3 light=vec3(1.,.92,.8)*(.15+.65*diffuse)+warm*rack*(.36+.88*edge);
+    float shine=0.;
+    if (ray.y>.025 && q.y<2.37) {
+        vec2 r=vec2(dot(ray.xz,side),dot(ray.xz,uShopFront))/ray.y;
+        vec2 p=q.xz+r*(2.37-q.y);
+        float blur=.05+.62*rough*rough;
+        float offset=abs(p.x-clamp(round(p.x/2.37),-1.,1.)*2.37);
+        shine=(1.-smoothstep(.63,.74+blur,offset))*(1.-smoothstep(.082,.13+blur,abs(p.y-1.72)));
+        p=q.xz+r*max(0.,2.28-q.y);
+        shine+=rack*(1.-smoothstep(.04,.07+blur,abs(p.y-4.19)));
+    }
+    return base*light*(1.-.38*metal)+warm*shine*mix(.19,.89,metal)*pow(1.-rough,2.);
+}
+
 // Limit the strip lights to the open room. Project the reflected ray
 // onto the actual fixtures so highlights move across the displayed cars.
 vec3 displayLighting(vec3 position, vec3 n, vec3 ray, vec3 base, float rough, float metal, bool paint) {
     vec3 d=position-uShowroom.xyz;
     vec2 side=vec2(uShopFront.y,-uShopFront.x);
     vec3 q=vec3(dot(d.xz,side),d.y,dot(d.xz,uShopFront));
+    if (uShowroom.w<0.) return counterLighting(q,side,n,ray,base,rough,metal);
     if (abs(q.x)>9.31 || q.z< -11.88 || q.z>.1 || q.y< -.035 || q.y>4.24) return vec3(0.);
     if (vMaterial==kLampMaterial && q.y>3.98) return vColor*2.35*uShowroom.w;
     float toLamps=4.05-q.y;

@@ -300,7 +300,8 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
     return entry.buildings;
 }
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod, const fire::Cell* damage,
-                                 std::vector<cull::Building>* blocks, std::vector<glm::vec4>* lamps) {
+                                 std::vector<cull::Building>* blocks, std::vector<glm::vec4>* lamps,
+                                 std::vector<armoury::Site>* counters) {
     std::vector<Vertex> v;
     const CityGround city(plan, cell);
     TerrainSurface surface(v, terrainQuads(lod), grid::kCellSize);
@@ -329,12 +330,12 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addRuralFences(m, plan, cell, lod, nullptr, damage);
     if (plan.showcase() == town::Showcase::None) addCellFences(m, plan, cell, lod, nullptr, damage);
     addSigns(m, plan, cell, lod);
-    addCellBuildings(v, plan, cell, lod, false, false, &surface, damage, blocks);
+    addCellBuildings(v, plan, cell, lod, false, false, &surface, damage, blocks,counters);
     return v;
 }
 void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod,
                       bool simplified, bool skylineOnly, const TerrainSurface* surface, const fire::Cell* damage,
-                      std::vector<cull::Building>* blocks) {
+                      std::vector<cull::Building>* blocks,std::vector<armoury::Site>* counters) {
     MeshBuilder m(v);
     auto placements = planCell(plan, cell);
     const std::size_t towers = std::ranges::count(placements,BuildingType::HighRise,&Placement::type);
@@ -348,7 +349,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
                           [&](const Placement& a, const Placement& b) { return rank(a) < rank(b); });
         placements.resize(limit);
     }
-    const auto bottoms=armoury::install(v,placements,cell,plan.island(),surface,simplified ? 2 : lod);
+    const auto bottoms=armoury::install(v,placements,cell,plan.island(),surface,simplified ? 2 : lod,counters);
     if (!simplified && lod<2) parcel::alley::across(m,placements,damage,plan.island().desert(),lod);
     for (const Placement& p : placements) {
         const std::size_t first = v.size();

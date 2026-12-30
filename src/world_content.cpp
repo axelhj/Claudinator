@@ -127,7 +127,8 @@ CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::S
     // Keep such cells on the original whole-mesh path.
     std::vector<cull::Building> blocks;
     std::vector<glm::vec4> lamps;
-    auto vertices=gen::generateCell(plan,cell,lod,damage.get(),damage ? nullptr : &blocks,&lamps);
+    std::vector<gen::armoury::Site> counters;
+    auto vertices=gen::generateCell(plan,cell,lod,damage.get(),damage ? nullptr : &blocks,&lamps,&counters);
     gen::Instances plants;
     if (plan.showcase()==town::Showcase::None || plan.showcase()==town::Showcase::Farms ||
         plan.showcase()==town::Showcase::Dirt) plants=gen::plantCell(plan,cell,lod);
@@ -146,6 +147,7 @@ CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::S
         }
     }
     CellMesh mesh{cell,lod,pack::indexedCell(vertices,std::move(blocks)),std::move(plants)};
+    mesh.mesh.counters=std::move(counters);
     mesh.mesh.lamps.insert(mesh.mesh.lamps.end(),lamps.begin(),lamps.end());
     mesh.terrainError=terrain::projectedErrorOfCell(plan.island(),cell);
     mesh.damage=std::move(damage);

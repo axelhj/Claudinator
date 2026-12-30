@@ -64,13 +64,18 @@ void draw(std::vector<Vertex>& out,const Site& shop,int lod) {
 }
 
 std::vector<float> install(std::vector<Vertex>& ground,const std::vector<Placement>& sites,
-                           grid::CellCoord cell,const terrain::Island& land,const TerrainSurface* surface,int lod) {
+                           grid::CellCoord cell,const terrain::Island& land,const TerrainSurface* surface,int lod,
+                           std::vector<Site>* counters) {
     std::vector<float> bottoms;
     if (lod>=2 || !surface || std::none_of(sites.begin(),sites.end(),fits)) return bottoms;
     bottoms.reserve(sites.size());
     for (const auto& p:sites) bottoms.push_back(foundationBottom(p,surface));
     for (const auto& p:sites) if (fits(p)) cut(ground,p);
-    for (const auto& p:sites) if (fits(p)) draw(ground,survey(p,cell,land),lod);
+    for (const auto& p:sites) if (fits(p)) {
+        const auto room=survey(p,cell,land);
+        draw(ground,room,lod);
+        if (counters) counters->push_back(room);
+    }
     return bottoms;
 }
 

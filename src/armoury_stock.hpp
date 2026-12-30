@@ -29,18 +29,21 @@ inline void display(std::vector<Draw>& draws,const gen::armoury::Site& s,glm::dv
     }
 }
 
-// One small fraction of a cell around the stairs. During regular play
-// use the active physics cell, without any procedural queries per frame.
-inline void shelves(std::vector<Draw>& out,const std::vector<gen::Placement>& buildings,
-                    grid::CellCoord cell,glm::dvec3 eye) {
-    const auto origin=grid::cellOrigin(cell);
-    for (const auto& p:buildings) {
-        if (!gen::armoury::fits(p)) continue;
-        const auto s=gen::armoury::locate(p);
+// Use the nearest visible room. Its display belongs to the streamed
+// geometry, so a replay camera sees the same wall as a player on foot.
+inline const gen::armoury::Site* nearest(const std::vector<gen::armoury::Site>& counters,
+                                         glm::dvec2 origin,glm::dvec3 eye) {
+    const gen::armoury::Site* pick=nullptr;
+    float best=15.f*15.f;
+    for (const auto& s:counters) {
         const auto q=s.local(eye,origin);
         if (q.y>8.f || q.y<-.3f || std::abs(q.x)>12.f || q.z< -9.f || q.z>7.f) continue;
-        display(out,s,origin);
+        const float d=glm::dot(q,q);
+        if (d>=best) continue;
+        pick=&s;
+        best=d;
     }
+    return pick;
 }
 
 }
