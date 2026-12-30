@@ -1,6 +1,7 @@
 #pragma once
 
 #include "plan.hpp"
+#include "mountain_grade.hpp"
 #include "province_survey.hpp"
 #include "road_components.hpp"
 #include "trains.hpp"
@@ -14,10 +15,16 @@ namespace pv=town::province;
 
 inline auto roadSample(const town::Plan& plan,Key key) {
     std::vector<Point> sample;
-    for (const auto& road:plan.roads().roads) {
+    const auto& net=plan.roads();
+    for (std::size_t index=0;index<net.roads.size();++index) {
+        const auto& road=net.roads[index];
         if (!road.continental || road.town>=0 || road.pts.size()<2) continue;
         if (pv::cell((road.pts[0]+road.pts[1])*.5)!=key) continue;
         sample.emplace_back(road.width,road.layer);
+        for (const auto& v:net.viaducts) if (v.road==index) {
+            sample.emplace_back(v.s0,v.s1);
+            for (double s:v.piers) sample.emplace_back(s,road.gradeAt(s));
+        }
         double arc=0.;
         for (std::size_t k=0;k<road.pts.size();++k) {
             if (k) arc+=glm::distance(road.pts[k],road.pts[k-1]);
@@ -28,7 +35,45 @@ inline auto roadSample(const town::Plan& plan,Key key) {
     return sample;
 }
 
+inline void structures(const town::Plan& plan) {
+    const auto& net=plan.roads();
+    std::size_t supports=0;
+    for (const auto& deck:net.viaducts) {
+        const auto& road=net.roads[deck.road];
+        if (!road.continental || road.town>=0 || !deck.crossing || deck.ramp>5.) continue;
+        CAPTURE(deck.road);
+        REQUIRE(road.grade);
+        REQUIRE(deck.s1>deck.s0);
+        REQUIRE_FALSE(deck.piers.empty());
+        const bool mountain=town::mountainRoad(road);
+        if (mountain) CHECK(deck.s1-deck.s0<=500.);
+        const auto first=deck.piers.front(),last=deck.piers.back();
+        CHECK(first>=deck.s0);
+        CHECK(last<=deck.s1);
+        CHECK(std::is_sorted(deck.piers.begin(),deck.piers.end()));
+        double widest=0.;
+        for (std::size_t i=1;i<deck.piers.size();++i)
+            widest=std::max(widest,deck.piers[i]-deck.piers[i-1]);
+        CHECK(widest<=30.01);
+        const auto mid=deck.piers[deck.piers.size()/2];
+        double arc=0.;
+        for (std::size_t k=1;k<road.pts.size();++k) {
+            const auto a=road.pts[k-1],b=road.pts[k];
+            const auto distance=glm::distance(a,b);
+            if (arc+distance>=mid) {
+                const auto p=glm::mix(a,b,(mid-arc)/distance);
+                CHECK(town::spanInCell(road,deck,grid::cellAt(p.x,p.y)));
+                ++supports;
+                break;
+            }
+            arc+=distance;
+        }
+    }
+    CHECK(supports>0);
+}
+
 inline void inspect(const town::Plan& plan) {
+    structures(plan);
     const auto& net=plan.roads();
     town::RoadComponents network(net);
     const auto terrain=pv::terrainBase(plan.frame());

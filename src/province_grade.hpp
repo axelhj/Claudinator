@@ -1,6 +1,6 @@
 #pragma once
 
-#include "roads.hpp"
+#include "province_viaducts.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -14,9 +14,11 @@ namespace town::province {
 struct Level {
     double s,h,slope=0.;
     bool anchor=false;
+    double ground=0.;
 };
 
-inline RoadProfile profile(const Road& road,const terrain::Island& land,const auto& junctions) {
+inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island& land,const auto& junctions) {
+    const auto& road=net.roads[index];
     constexpr double stride=32.;
     const double limit=road.kind==RoadKind::Highway ? .066 : .084;
     std::vector<Level> levels;
@@ -46,25 +48,32 @@ inline RoadProfile profile(const Road& road,const terrain::Island& land,const au
     }
     RoadProfile out;
     if (levels.size()<2) return out;
-    // Keep an approach slope feasible on both sides of each anchor.
-    // Lower an isolated peak by cutting the ridge, rather than pulling
-    // all the roads in the valley up to an elevated embankment.
+    // Solve two slope envelopes, one cutting into rock and one filling
+    // out the valley. Balance the two between hard junction constraints.
+    for (auto& level:levels) level.ground=level.h;
     for (std::size_t j=1;j<anchors.size();++j) {
         const auto first=anchors[j-1],last=anchors[j];
         const auto a=levels[first],b=levels[last];
         const auto grade=std::max(limit,std::abs(b.h-a.h)/(b.s-a.s));
+        // Borrow the unused slope slot for the upper envelope.
+        for (auto k=first;k<=last;++k) levels[k].slope=levels[k].ground;
+        const auto relax=[&](auto k,auto prior) {
+            const auto& q=levels[prior];
+            auto& p=levels[k];
+            const double delta=grade*std::abs(p.s-q.s);
+            p.h=std::min(p.h,q.h+delta);
+            p.slope=std::max(p.slope,q.slope-delta);
+        };
+        for (auto k=first+1;k<last;++k) relax(k,k-1);
+        for (auto k=last-1;k>first;--k) relax(k,k+1);
         for (auto k=first+1;k<last;++k) {
             auto& p=levels[k];
-            const auto& prior=levels[k-1];
-            const auto step=grade*(p.s-prior.s);
-            p.h=std::max(std::clamp(p.h,prior.h-step,prior.h+step),b.h-grade*(b.s-p.s));
-            p.h=std::min(p.h,b.h+grade*(b.s-p.s));
+            const auto h=glm::mix(p.h,p.slope,.48);
+            const auto lo=grade*(p.s-a.s),hi=grade*(b.s-p.s);
+            p.h=std::min(std::clamp(h,a.h-lo,a.h+lo),b.h+hi);
+            p.h=std::max(p.h,b.h-hi);
         }
-        for (auto k=last-1;k>first;--k) {
-            auto& p=levels[k];
-            const auto& next=levels[k+1];
-            p.h=std::min(p.h,next.h+grade*(next.s-p.s));
-        }
+        for (auto k=first;k<=last;++k) levels[k].slope=0.;
     }
     // Monotone cubic interpolation rounds the crests without overshoot.
     for (std::size_t k=1;k+1<levels.size();++k) {
@@ -91,6 +100,7 @@ inline RoadProfile profile(const Road& road,const terrain::Island& land,const au
         const auto a=levels[i];
         out.pins.emplace_back(a.s,a.h-out.baseHeight(a.s));
     }
+    Girders(net,land,out,index,net.viaducts).survey(levels,anchors);
     return out;
 }
 

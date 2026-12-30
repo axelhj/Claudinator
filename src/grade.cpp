@@ -62,24 +62,7 @@ struct LazyGrade {
     std::unique_ptr<PassArcs> pass;
 };
 
-void province::surveyLevels(RoadNet& net) {
-    for (const auto& road:net.roads) {
-        if (!road.continental || road.sidewalk>0. || !road.grade || road.pts.size()<2) continue;
-        auto& grade=*road.grade;
-        // Bridge spans keep their detailed, clearance-constrained solver.
-        if (!grade.spans.empty() || !grade.terrain) continue;
-        std::call_once(grade.ready,[&] { grade.data=profile(road,*grade.terrain,grade.junctions); });
-    }
-}
-
-bool mountainRoad(const Road& road) { return road.grade && road.grade->joins; }
-
-// Extreme routes are solved together with their cuts and viaducts.
-// Publish the exact profile the survey tested, without resampling the
-// terrain after adjacent paths have been cut into the same mountainside.
-void surveyedPass(Road& road,glm::dvec2 ends,RoadProfile profile) {
-    road.grade=std::make_shared<LazyGrade>();
-    road.grade->joins=ends;
+static void indexSpans(const Road& road) {
     // One winding route can span several valleys. Keep a conservative
     // arc interval in each cell so only the local spans are considered.
     road.grade->pass=std::make_unique<PassArcs>();
@@ -95,13 +78,39 @@ void surveyedPass(Road& road,glm::dvec2 ends,RoadProfile profile) {
         }
         arc=next;
     }
+}
+
+void province::surveyLevels(RoadNet& net) {
+    for (std::size_t i=0;i<net.roads.size();++i) {
+        const auto& road=net.roads[i];
+        if (!road.continental || road.sidewalk>0. || !road.grade || road.pts.size()<2) continue;
+        auto& grade=*road.grade;
+        // Bridge spans keep their detailed, clearance-constrained solver.
+        if (!grade.spans.empty() || !grade.terrain) continue;
+        std::call_once(grade.ready,[&] {
+            const auto start=net.viaducts.size();
+            grade.data=profile(net,i,*grade.terrain,grade.junctions);
+            if (net.viaducts.size()>start) indexSpans(road);
+        });
+    }
+}
+
+bool mountainRoad(const Road& road) { return road.grade && road.grade->joins; }
+
+// Extreme routes are solved together with their cuts and viaducts.
+// Publish the exact profile the survey tested, without resampling the
+// terrain after adjacent paths have been cut into the same mountainside.
+void surveyedPass(Road& road,glm::dvec2 ends,RoadProfile profile) {
+    road.grade=std::make_shared<LazyGrade>();
+    road.grade->joins=ends;
+    indexSpans(road);
     std::call_once(road.grade->ready,[&]{ road.grade->data=std::move(profile); });
 }
 
-bool engineeredPass(const Road& road) { return road.grade && road.grade->pass; }
+bool engineeredPass(const Road& road) { return mountainRoad(road) && road.grade->pass; }
 
 bool spanInCell(const Road& road,const Viaduct& span,grid::CellCoord cell) {
-    if (!engineeredPass(road)) return true;
+    if (!road.grade || !road.grade->pass) return true;
     const auto& index=*road.grade->pass;
     const auto it=index.find(grid::key(cell));
     return it!=index.end() && it->second.y>=span.s0 && it->second.x<=span.s1;
