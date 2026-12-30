@@ -186,6 +186,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             if (plot.zone == grid::Zone::Residential && !nb.dense && mix.weight[std::size_t(BuildingType::Victorian)] > 0)
                 mix.weight[std::size_t(BuildingType::Villa)] += std::clamp(.17f+.47f*edge-.7f*patch,0.f,.85f);
         }
+        if (plan.island().planetary()) density=streetOccupancy(density,plot,nb);
         const float envelope = ref.index < -1 && plots.tile->use != town::District::Farmstead &&
             plan.metro().tile(town::layoutAt(plot.centre)) ? plan.metro().builtCoverage(plot.centre) : 1.0f;
         const float row = town::stoneCoverage(nb, plot.centre);
@@ -212,12 +213,8 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         if (nb.avenue && p.type==BuildingType::Loft) p.avenue=true;
         if (nb.mediterranean && p.type==BuildingType::Victorian) p.type=BuildingType::Villa;
         p.seed = r.next();
-        p.mediterranean=nb.mediterranean;
-        if (row > 0) p.stone = town::stoneStyle(plan.seed(), nb, plot);
-        if (p.stone != StoneHouse::None && ref.index < -1)
-            p.partyWalls = town::partyWalls(plots.tile->plots, -ref.index-2, isPark);
+        setFrontage(p,plan,plots,ref,r);
         const glm::vec2 half(plot.size * 0.5);
-        p.lot = nb.oldTown ? Footprint{-half,half} : buildingLot(p.type, {-half, half}, r);
         if (p.type == BuildingType::Office && glm::any(glm::lessThan(p.lot.size(), glm::vec2(9.0f)))) continue;
         if (plot.tight && p.type == BuildingType::Victorian) p.lot.max.y += kTightPull;
         const auto model = p.model();

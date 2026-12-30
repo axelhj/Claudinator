@@ -106,6 +106,22 @@ LocalBox placed(const VillaParams& p, glm::vec3 lo, glm::vec3 hi) {
 BuildingParams Placement::model() const {
     if (facility != Facility::None) return facilityModel(*this);
     if (desert) return gen::desert::house(*this);
+    if (rowFloors && type==BuildingType::Loft) {
+        auto b = stone != StoneHouse::None ? gen::stone::house(*this)
+                                          : randomBuilding(type,seed,lot,0,mediterranean,avenue);
+        auto& office=b.office;
+        office.facade.floors=rowFloors;
+        office.facade.detailFloors=4;
+        if (stone==StoneHouse::None) {
+            // A shallow shop-house has a continuous street wall. Keep the
+            // shop threshold in line with its neighbours' stoops.
+            office.box=lot.inset(.04f);
+            office.box.max.y-=.86f;
+            office.waterTank=false;
+            office.hvac=0;
+        }
+        return b;
+    }
     if (stone != StoneHouse::None) return gen::stone::house(*this);
     if (!cottage) return randomBuilding(type, seed, lot, 0, mediterranean, avenue);
     BuildingParams b;

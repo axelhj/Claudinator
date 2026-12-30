@@ -41,7 +41,8 @@ struct Plot {
     ParkingUse parking = ParkingUse::None;
     float verge = .9f;
     PublicSite site = PublicSite::None;
-    bool news = false;                                                       
+    bool news = false;
+    std::uint8_t rowFloors = 0; // A compact frontage added inside a town centre.
                                                                                        
     glm::dvec2 right() const { return {front.y, -front.x}; }
     glm::dvec2 corner(int k) const {                                               

@@ -2,12 +2,22 @@
 
 #include "gen/building.hpp"
 #include "plan.hpp"
+#include "urban_frontage.hpp"
+#include "gen/placement.hpp"
+#include "gen/city_ground.hpp"
+#include "historic_quarter.hpp"
 
 #include <algorithm>
 #include <array>
 
 namespace gen {
 namespace {
+
+inline float streetOccupancy(float density, const town::Plot& p, const town::Neighbourhood& h) {
+    if (p.rowFloors) return 1.f;
+    if (density >= 1.f || !town::inUrbanCore(h,p.centre)) return density;
+    return glm::mix(density,1.f,.43f);
+}
 
 inline Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     float fw = 1.0f, fd = 1.0f, set = 0.0f;
@@ -36,6 +46,31 @@ inline Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     const float w = std::min(size.x, std::max(minimum, size.x * fw));
     const float d = std::min(std::max(minimum, size.y * fd), size.y - set);
     return {{-w * 0.5f, plot.max.y - set - d}, {w * 0.5f, plot.max.y - set}};
+}
+
+inline void setFrontage(Placement& p, const town::Plan& plan, const town::PlotView& view,
+                        const town::PlotRef& ref, Rng& r) {
+    const auto& plot=*ref.plot;
+    const auto& h=*ref.hood;
+    const glm::vec2 half(plot.size*.5);
+    p.mediterranean=h.mediterranean;
+    if (plot.rowFloors) {
+        p.rowFloors=plot.rowFloors;
+        p.type=BuildingType::Loft;
+        // A street has a dominant finish. Brick shop-houses break up the
+        // residential terraces. Keep warm plaster in Mediterranean districts.
+        const auto street=rng::hash(plan.seed(),int(h.centre.x),int(h.centre.y));
+        if (!p.mediterranean && p.seed%5>=2)
+            p.stone=((street&1) ^ (p.seed%7==0)) ? StoneHouse::Limestone : StoneHouse::Brownstone;
+        if (p.mediterranean && p.rowFloors>4) p.avenue=true;
+    } else {
+        p.stone=town::stoneStyle(plan.seed(),h,plot);
+    }
+    if (p.stone!=StoneHouse::None) {
+        if (ref.index < -1) p.partyWalls=town::partyWalls(view.tile->plots,-ref.index-2,isPark);
+        else if (ref.index >= 0) p.partyWalls=town::partyWalls(plan.plots(),ref.index,isPark);
+    }
+    p.lot = h.oldTown || p.rowFloors ? Footprint{-half,half} : buildingLot(p.type,{-half,half},r);
 }
 
 // The high-rise business districts and industrial parks stay modern.

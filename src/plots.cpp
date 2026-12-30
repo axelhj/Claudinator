@@ -1,4 +1,5 @@
 #include "plots.hpp"
+#include "urban_frontage.hpp"
 #include "public_sites.hpp"
 #include "layout.hpp"
 #include "rng.hpp"
@@ -124,14 +125,12 @@ struct Builder {
             const auto it = plots.find(key(p.corner(k)));
             if (it == plots.end()) continue;
             for (const std::uint32_t o : it->second)
-                if (overlap(p,out[o],hoods[p.hood].oldTown && p.hood==out[o].hood
+                if (overlap(p,out[o],(hoods[p.hood].oldTown || (p.rowFloors && out[o].rowFloors)) && p.hood==out[o].hood
                     ? (!hoods[p.hood].mediterranean && glm::dot(p.front,out[o].front) > .999999
                        ? -kPlotGap - 1e-6 : -.19) : .3)) return false;
         }
         return true;
     }
-
-
 
     bool broadSite(const Plot& p) const {
         if (!fits(p) || !roomy(p)) return false;
@@ -356,6 +355,7 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
     for (std::size_t i = 0; i < roads.roads.size(); ++i)
         if (i == 0 || roads.roads[i].hood >= 0 || (metro && roads.roads[i].kind == RoadKind::Collector))
             for (const double s : {1.0, -1.0}) b.line(i, s);
+    infillStreets(b);
     std::vector<Plot>& out = b.out;
     for (std::size_t h = 1; h < hoods.size(); ++h) {
         const Neighbourhood& nb = hoods[h];

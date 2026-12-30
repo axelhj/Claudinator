@@ -14,6 +14,12 @@ inline BuildingParams house(const Placement& placement) {
     p.seed = placement.seed;
     p.style = OfficeStyle::Loft;
     p.box = placement.lot;
+    if (placement.rowFloors) {
+        // Leave a narrow isolation joint between adjacent walls. This also
+        // keeps a destroyed neighbour's exposed side clean at oblique views.
+        p.box.min.x+=.035f;
+        p.box.max.x-=.035f;
+    }
     p.box.max.y -= 1.48f;
     p.box.min.y = std::max(p.box.min.y + .16f, p.box.max.y - 13.6f);
     p.canopy = p.shops = p.waterTank = false;
