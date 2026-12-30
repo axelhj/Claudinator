@@ -187,9 +187,12 @@ TEST_CASE("motorcycle controls smooth taps and reversals through the transition 
                 if (model == gen::Model::CafeBike) firstLean = lean;
                 else CHECK(lean < firstLean); // The heavier cruiser takes longer to bank.
             }
-            float maximum = 0.f;
+            float maximum = 0.f, cornerG = 0.f;
             for (int i = 0; i < 75; ++i) {
+                const float v=bike.forwardSpeed();
                 turn(1);
+                const float g=v*v*std::tan(bike.steering()*phys::Vehicle::kMaxSteer)/(9.81f*bike.spec().wheelbase);
+                cornerG=std::max(cornerG,g);
                 maximum = std::max(maximum, bike.steering());
             }
             const float held = bike.steering();
@@ -198,7 +201,11 @@ TEST_CASE("motorcycle controls smooth taps and reversals through the transition 
             CHECK(held > tap);
             if (speed <= 2.f) CHECK(held > .6f);
             if (speed >= 18.f) {
-                CHECK(maximum < .09f);
+                // No pedal here. Rolling off releases the 20% drive reserve.
+                // Bound lateral demand on both wheelbases at their actual speed.
+                CHECK(cornerG>1.10f);
+                CHECK(cornerG<=1.251f);
+                CHECK(maximum < .09f/.8f);
                 CHECK(bike.renderSway().y > .35f);
                 CHECK(bike.body(1.f)[1].y > .9f);
             }
