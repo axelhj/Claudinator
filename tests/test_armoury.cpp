@@ -7,6 +7,8 @@
 #include <chrono>
 #include <thread>
 #include "gen/colliders.hpp"
+#include "gen/parcel_ground.hpp"
+#include "gen/vegetation.hpp"
 #include "physics.hpp"
 #include "player.hpp"
 #include "weapons.hpp"
@@ -156,6 +158,31 @@ TEST_CASE("armoury: walk in from a generated court and buy only within reach" * 
     auto visit=weapons::shop::sample(plan);
     REQUIRE(visit);
     const auto q=visit->approach();
+    const auto cell=grid::cellAt(q.x,q.z);
+    const auto plants=gen::plantCell(plan,cell,0);
+    int courts=0,blades=0,covered=0;
+    for (const auto& plot:gen::planCell(plan,cell)) {
+        const auto ring=gen::parcel::pavingRing(plot);
+        if (!ring.count) continue;
+        if (store::fits(plot)) {
+            ++courts;
+            const auto back=plot.footprint.min.y;
+            CHECK(ring.contains({0,back-.5f*store::width}));
+        }
+        const glm::vec2 side(plot.forward.y,-plot.forward.x);
+        for (const auto& g:plants.groups) {
+            if (!gen::isGrass(g.model) || g.model==gen::Model::Reeds) continue;
+            for (auto k=g.first;k<g.first+g.count;++k) {
+                ++blades;
+                const auto p=plants.data[k].pos;
+                const auto d=glm::vec2(p.x,p.z)-plot.centre;
+                if (ring.contains({glm::dot(d,side),glm::dot(d,plot.forward)},-1.f)) ++covered;
+            }
+        }
+    }
+    CAPTURE(blades);
+    CHECK(courts>0);
+    CHECK(covered==0);
     const auto f=visit->site.front;
     Camera camera;
     Play play(plan,nullptr);

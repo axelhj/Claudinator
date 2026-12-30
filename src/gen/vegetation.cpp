@@ -1,4 +1,5 @@
 #include "gen/stop_clearance.hpp"
+#include "gen/parcel_ground.hpp"
 #include "gen/embankment.hpp"
 #include "gen/parking.hpp"
 #include "gen/park_trees.hpp"
@@ -255,6 +256,10 @@ float roomAt(glm::vec2 q, const std::vector<Placement>& buildings) {
         const glm::vec2 d = q - b.centre, right(b.forward.y, -b.forward.x);
         const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
         const glm::vec2 out = glm::max(glm::max(b.footprint.min - l, l - b.footprint.max), glm::vec2(0.0f));
+        if (b.outline.angular()) {
+            const auto paving=parcel::pavingRing(b);
+            if (paving.count && paving.contains(l,-.25f)) return 0.f;
+        }
         room = std::min(room, glm::length(out));
         if (b.patio.present()) room=std::min(room,b.patio.distance(l));
     }

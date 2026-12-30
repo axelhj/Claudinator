@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/front_walk.hpp"
+#include "gen/parcel_ground.hpp"
 #include "gen/hillside.hpp"
 
 namespace gen::parcel {
@@ -35,7 +36,7 @@ inline Placement wing(const town::PlotRef& ref,glm::dvec2 origin,bool street) {
     const float h=alleyWidth(p.outline)*.5f;
     const auto half=p.lot.max;
     const float taper=.088f+.057f*float(p.outline.tilt)/31.f;
-    const float x=half.x*(street ? 1.f : 1.f-taper)-2.38f;
+    const float x=half.x*(street ? 1.f : 1.f-taper)-kSidePassage;
     if (street) p.lot={{-x,h+1.05f-.22f},{x,half.y}};
     else {
         p.lot={{-x,h-1.05f-.22f},{x,half.y-2.1f}};

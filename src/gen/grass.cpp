@@ -1,5 +1,6 @@
 #include "gen/trails.hpp"
 #include "gen/grass.hpp"
+#include "gen/parcel_ground.hpp"
 #include "gen/meadow.hpp"
 #include "gen/rural.hpp"
 #include "gen/field_mesh.hpp"
@@ -93,7 +94,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
 
     // Include neighbouring yards crossing a cell seam. Bin once so each
     // tuft checks only buildings and paths that could reach it.
-    struct Yard { const Placement* placement; bool mown; };
+    struct Yard { const Placement* placement; bool mown; const town::ParcelRing<float>* paving; };
     constexpr int bins = 16;
     constexpr float width = float(grid::kCellSize / bins);
     // A proposed field can shrink or vanish near roads, ponds and houses.
@@ -116,13 +117,16 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             crops[std::size_t(j*bins+i)].push_back(&field);
     }
     std::array<std::vector<Yard>, bins * bins> yards;
+    std::vector<town::ParcelRing<float>> paved;
+    paved.reserve(buildings.size());
     for (const auto& b : buildings) {
         const auto half = glm::max(glm::abs(b.lot.min),glm::abs(b.lot.max));
         const auto foot = glm::max(glm::abs(b.footprint.min),glm::abs(b.footprint.max));
         const float reach = glm::length(glm::max(half,foot)) + std::max(b.walk.verge,b.drive.verge) + 5.f;
         const glm::ivec2 lo(glm::max(glm::floor((b.centre-reach)/width),glm::vec2(0)));
         const glm::ivec2 hi(glm::min(glm::floor((b.centre+reach)/width),glm::vec2(bins-1)));
-        const Yard yard{&b,b.mownLawn()};
+        const auto ring=parcel::pavingRing(b);
+        const Yard yard{&b,b.mownLawn(),ring.count ? &paved.emplace_back(ring) : nullptr};
         for (int j=lo.y; j<=hi.y; ++j) for (int i=lo.x; i<=hi.x; ++i)
             yards[std::size_t(j*bins+i)].push_back(yard);
     }
@@ -187,6 +191,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 const auto& b = *yard.placement;
                 const glm::vec2 d = f - b.centre, right(b.forward.y, -b.forward.x);
                 const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
+                if (yard.paving && yard.paving->contains(l,-tuft)) { inside=true; break; }
                 if (yard.mown) {
                     const glm::vec2 offset(glm::dot(d,b.walk.right()), glm::dot(d,b.walk.front));
                     lawn |= glm::all(glm::lessThan(glm::abs(offset), b.lawnHalf()));
