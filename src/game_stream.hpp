@@ -19,7 +19,7 @@ inline void queueWorldChanges(Renderer& renderer, World::Changes& changes, bool 
 }
 
 inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, bool warming) {
-    const std::size_t budget = (warming ? 16u : 4u) << 20;                         
+    const std::size_t budget = (warming ? 16u : 4u) << 20;
     const glm::dvec3 eye = camera.precisePosition();
     const glm::dvec2 at(eye.x, eye.z);
     const double aboveGround = eye.y - std::max(0.0, world.island().ground(at));

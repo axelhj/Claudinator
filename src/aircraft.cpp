@@ -16,8 +16,8 @@ namespace phys {
 namespace {
 
 constexpr float kG = wing::gravity;
-constexpr float kAlpha0 = wing::alpha0, kStall = 0.3f;                                                 
-constexpr float kLiftAt = wing::liftAt;                                                                        
+constexpr float kAlpha0 = wing::alpha0, kStall = 0.3f;
+constexpr float kLiftAt = wing::liftAt;
 constexpr float kRest = 0.35f;                                             
 constexpr float kGearDrag = wing::gearDrag;
 constexpr float kGearTime = 2.0f;                          
