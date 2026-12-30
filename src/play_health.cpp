@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "air_travel.hpp"
 #include "gen/sandwich.hpp"
 #include "gen/armoury.hpp"
 #include "swimming.hpp"
@@ -94,6 +95,7 @@ void Play::updateHealth(float dt) {
     drive_ = {.handbrake = true, .brake = true};
     deathAge_ += dt;
     if (deathAge_ < 1.5f || spawnPending_) return;
+    if (town::travel::needsRemoteRespawn(plan_)) return; // WorldTravel is preparing the chart hub.
 
     glm::dvec2 plaza = plan_.startCentre();
     const glm::dvec2 at(focus_.x, focus_.z);

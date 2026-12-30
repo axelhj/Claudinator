@@ -1,5 +1,6 @@
 #include "play.hpp"
 #include "air_travel.hpp"
+#include "province.hpp"
 
 #include "spawn_view.hpp"
 
@@ -133,7 +134,9 @@ void Play::teleport(glm::dvec2 at, Camera& camera) {
     };
 
 
-    if (!flying() && !boating() && !dry(at)) {
+    // A swimmer can land directly on a world-map click. Cars still seek
+    // nearby land, but an empty sea window has no fallback town.
+    if (!flying() && !boating() && (!plan_.frame().streaming || driving()) && !dry(at)) {
         bool bridge = false;
         for (const auto& deck : plan_.roads().viaducts) {
             const auto& road = plan_.roads().roads[deck.road];
@@ -143,16 +146,20 @@ void Play::teleport(glm::dvec2 at, Camera& camera) {
                     bridge = true;
         }
         if (!bridge) {
-            glm::dvec2 best = plan_.towns().empty() ? glm::dvec2(0) : plan_.towns().front().centre;
-            for (const auto& place : plan_.towns())
-                if (glm::distance(at, place.centre) < glm::distance(at, best)) best = place.centre;
-            for (double r = 6.0; r < glm::distance(at, best); r *= 1.6) {
+            auto best=at;
+            double radius=town::province::span;
+            for (const auto& place : plan_.towns()) {
+                const auto distance=glm::distance(at,place.centre);
+                if (distance<radius) best=place.centre,radius=distance;
+            }
+            for (double r=6.;r<radius;r*=1.6) {
                 for (int i = 0; i < 24; ++i) {
                     const double a = i * 6.283185307179586 / 24;
                     const auto q = at + glm::dvec2(std::cos(a), std::sin(a)) * r;
                     if (!dry(q)) continue;
                     auto wet = at;
-                    best = q;
+                    best=q;
+                    radius=r;
                     while (glm::distance(wet, best) > 4.0) {
                         const auto mid = (wet + best) * 0.5;
                         if (dry(mid)) best = mid;
@@ -161,7 +168,8 @@ void Play::teleport(glm::dvec2 at, Camera& camera) {
                     break;
                 }
             }
-            at = best;
+            if (best==at && driving()) cars_.leave();
+            at=best;
         }
     }
     spawn(at, camera.yaw);

@@ -6,6 +6,12 @@
 
 namespace town::travel {
 
+// Even the outer ring can be entirely empty at sea. There is no local
+// town square in that case, and the chart origin can be an ocean away.
+inline bool needsRemoteRespawn(const Plan& plan) {
+    return plan.frame().streaming && plan.towns().empty();
+}
+
 // The order matches J on the map. A region with no jet runway uses its
 // first civil strip, with a freestanding machine beside the tower shop.
 inline std::vector<const Airfield*> gateways(const Plan& plan) {

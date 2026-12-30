@@ -1,5 +1,7 @@
 #include "play.hpp"
 #include "shared_plan.hpp"
+#include "province_survey.hpp"
+#include "air_travel.hpp"
 
 #include <doctest.h>
 #include <chrono>
@@ -62,6 +64,27 @@ TEST_CASE("map teleport: distant arrival on foot and in a helicopter") {
     }
     CHECK(play.health() == 1.0f);
     CHECK(play.controllable());
+}
+
+TEST_CASE("map teleport: an open ocean window keeps its swimmer instead of jumping to chart zero") {
+    const auto frame=town::province::window(town::planet(42)[0],{38,38});
+    const town::Plan plan(frame);
+    REQUIRE(town::travel::needsRemoteRespawn(plan));
+    const auto target=town::province::centre(frame.province)+glm::dvec2(2145.25,-3203.75);
+    REQUIRE(plan.island().ground(target)<-2.);
+    Play play(plan,nullptr);
+    Camera camera;
+    play.teleport(target,camera);
+    REQUIRE(settleAfterTravel(play,camera));
+    REQUIRE(play.swimming());
+    auto p=play.travelPosition();
+    CHECK(glm::distance(target,glm::dvec2(p.x,p.z))<1.);
+    play.hurtPlayer(1.f);
+    for (int i=0;i<130;++i) play.update({},{},1.f/60.f,camera);
+    CHECK(play.deathFade()==1.f);
+    CHECK(play.health()==0.f);
+    p=play.travelPosition();
+    CHECK(glm::distance(target,glm::dvec2(p.x,p.z))<50.);
 }
 
 TEST_CASE("map teleport: a fighter leaves the apron at flying speed") {

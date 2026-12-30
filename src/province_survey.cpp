@@ -241,13 +241,11 @@ RegionFrame startingWindow(RegionFrame f) {
         if (land.shore(centre(key))<50000.) continue;
         auto s=survey(land,key,false);
         if (std::none_of(s.settlements.begin(),s.settlements.end(),[](auto& t){return t.population>=60000;})) continue;
-        if (land.desert() || land.jungle()) {
-            // Pick an existing destination for intercontinental tickets.
-            // The chosen town and airport get no generation exceptions.
-            std::vector<Airfield> fields;
-            surveyFields(land,s,fields);
-            if (std::none_of(fields.begin(),fields.end(),[](auto& a){return !a.military;})) continue;
-        }
+        // Pick an existing destination for intercontinental tickets and
+        // sea rescues. The town and airport get no generation exceptions.
+        std::vector<Airfield> fields;
+        surveyFields(land,s,fields);
+        if (std::none_of(fields.begin(),fields.end(),[](auto& a){return !a.military;})) continue;
         return window(f,key);
     }
     return window(f,{0,0});

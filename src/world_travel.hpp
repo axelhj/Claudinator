@@ -115,6 +115,10 @@ public:
     std::unique_ptr<Game> poll(Game& game,Camera& camera,bool playing,const OceanTravel& ocean,
               RegionCache& regions,const Launcher& start,const views::View& view,TicketMenu& tickets,float scale) {
         collectCancelled();
+        const auto& plan=game.world.plan();
+        if (playing && !manual() && game.play.health()<=0.f && game.play.deathFade()>=1.f &&
+            town::travel::needsRemoteRespawn(plan))
+            select(TicketDestination{plan.frame().id,0,true,true});
         if (!request_) return {};
         auto& r=*request_;
         if (!r.destination) {

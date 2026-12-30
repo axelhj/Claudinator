@@ -65,7 +65,7 @@ struct MapScript {
             case Step::Start:
                 if (acted<1.f) return;
                 opened=Clock::now();
-                destination=opt.act=="atlas-local" ? frame.id : frame.desert() ? 0u : town::kDesertRegion;
+                destination=(opt.act=="atlas-local" || opt.act=="atlas-rescue") ? frame.id : frame.desert() ? 0u : town::kDesertRegion;
                 game.map.toggle(game.at(),1.95*frame.bounds.mapHalf());
                 if (opt.act=="atlas-coast") io.AddKeyEvent(ImGuiKey_G,true);
                 else io.AddMouseWheelEvent(0,-12);
@@ -78,6 +78,10 @@ struct MapScript {
                 io.AddKeyEvent(ImGuiKey_G,false);
                 const town::atlas::Projection map(town::planet(game.seed),{io.DisplaySize.x,io.DisplaySize.y});
                 target=map.centre[destination];
+                if (opt.act=="atlas-rescue") {
+                    target=glm::round(target+glm::dvec2(map.radius*.95));
+                    expected=game.map.atlasPoint(target).local;
+                }
                 if (opt.act=="atlas-local") {
                     const auto terrain=town::province::terrainBase(frame);
                     const auto centre=target;
@@ -111,6 +115,20 @@ struct MapScript {
                 return;
             case Step::Arrive:
                 if (opt.act!="atlas-coast") io.AddMouseButtonEvent(ImGuiMouseButton_Right,false);
+                if (opt.act=="atlas-rescue") {
+                    if (reported) {
+                        if (game.play.atAirTicket()) step=Step::Done;
+                        return;
+                    }
+                    if (!game.play.swimming() || !game.play.settled()) return;
+                    const auto p=game.play.travelPosition();
+                    const auto error=glm::distance(glm::dvec2(p.x,p.z),expected);
+                    std::printf("Offshore click error %.3f m, swimming on chart %u\n",error,frame.id+1);
+                    if (error>2. || frame.id!=destination || !town::travel::needsRemoteRespawn(game.world.plan())) return;
+                    reported=true;
+                    game.play.hurtPlayer(1.f);
+                    return;
+                }
                 if (opt.act=="atlas-travel" && frame.id!=destination) return;
                 if (opt.act=="atlas-local" && frame.province!=town::province::cell(expected)) return;
                 step=Step::Done;
@@ -204,6 +222,7 @@ struct MapScript {
     }
 
     bool ready(const Game& game, const Options& opt) {
+        if (opt.act=="atlas-rescue") return step==Step::Done;
         if (opt.act.starts_with("atlas")) return step==Step::Done && (opt.act=="atlas-travel" || opt.act=="atlas-local" || game.map.captureReady());
         if (opt.act == "map-travel") return step == Step::Done;
         if (opt.act != "map") return true;
@@ -217,6 +236,7 @@ struct MapScript {
     }
 
     bool verify(const Game& game, const Options& opt) const {
+        if (opt.act=="shop") return game.shop.open() && game.play.inArmoury(true);
         if (opt.act=="fly-hold") {
             const auto* aircraft=game.play.plane();
             if (!aircraft || aircraft->heli() || !aircraft->flightHold()) return false;
@@ -237,6 +257,11 @@ struct MapScript {
             const auto id=game.world.plan().frame().id;
             std::printf("Open ocean from chart %u to %u, expected %u\n",origin+1,id+1,target.region+1);
             return id==target.region;
+        }
+        if (opt.act=="atlas-rescue") {
+            const auto& f=game.world.plan().frame();
+            return reported && step==Step::Done && f.id==destination &&
+                f.province==town::province::startingWindow(f).province && game.play.atAirTicket() && game.play.health()==1.f;
         }
         if (opt.act=="atlas-travel" || opt.act=="atlas-local") {
             const auto p=game.play.travelPosition();
