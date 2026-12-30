@@ -2,6 +2,8 @@
 #include "plan.hpp"
 #include "district_junctions.hpp"
 #include "planning_batch.hpp"
+#include "road_runs.hpp"
+#include "site_clearance.hpp"
 #include "rng.hpp"
 #include <numbers>
 
@@ -17,17 +19,21 @@ namespace {
 
                                                                                             
                                                                                   
-std::vector<glm::dvec2> nearestRoads(const RoadNet& net, glm::dvec2 p) {
+std::vector<glm::dvec2> nearestRoads(const RoadNet& net, const RoadRuns& runs, glm::dvec2 p) {
     std::vector<glm::dvec2> out, main, alternate;
                                                                                           
                                                                                       
     std::vector<std::pair<double, std::size_t>> order;
-    for (std::size_t i = 0; i < net.roads.size(); ++i) {
+    // A crossing trunk with no segment inside the search square can
+    // never produce a gate. Rank the survivors in the original order.
+    runs.visit(p-3.*kFarmReach,p+3.*kFarmReach,[&](RoadRuns::Run run) {
+        const auto i=run.road;
         const RoadNet::Box b = i < net.bounds.size() ? net.bounds[i] : RoadNet::Box{glm::dvec2(-1e18), glm::dvec2(1e18)};
         const double bound = glm::length(glm::max(glm::max(b.lo - p, p - b.hi), 0.0));
         if (!net.roads[i].slip && bound <= 3.0 * kFarmReach) order.push_back({bound, i});
-    }
+    });
     std::sort(order.begin(), order.end());
+    order.erase(std::unique(order.begin(),order.end()),order.end());
     std::vector<double> found;                                                                
     for (const auto& [bound, i] : order) {
         if (found.size() >= 12 && bound > found.front()) break;
@@ -126,22 +132,23 @@ void curveFields(std::vector<glm::dvec2>& path, double sign, Rng random) {
     path=std::move(line);
 }
 
-bool endAtRoad(const RoadNet& net, std::vector<glm::dvec2>& pts) {
+bool endAtRoad(const RoadNet& net, const RoadRuns& runs, std::vector<glm::dvec2>& pts) {
     double walked = 0.0;
     for (std::size_t i = 1; i < pts.size(); ++i) {
         const glm::dvec2 p = pts[i - 1], q = pts[i];
         double bestT = 2.0;
         std::size_t owner=0;
         const glm::dvec2 lo = glm::min(p, q), hi = glm::max(p, q);
-        for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
-            const Road& r = net.roads[ri];
-            if (ri < net.bounds.size() && (glm::any(glm::lessThan(net.bounds[ri].hi, lo)) || glm::any(glm::greaterThan(net.bounds[ri].lo, hi))))
-                continue;                               
-            for (std::size_t k = 1; k < r.pts.size(); ++k)
-                if (const auto x = segmentCross(p, q, r.pts[k - 1], r.pts[k]); x && x->x < bestT &&
-                                                                                walked + x->x * glm::length(q - p) > 10.0)
-                    bestT = x->x, owner=ri;
-        }
+        runs.visit(lo,hi,[&](RoadRuns::Run run) {
+            const auto& road=net.roads[run.road];
+            for (std::size_t k=run.first;k<run.end;++k) {
+                const auto x=segmentCross(p,q,road.pts[k-1],road.pts[k]);
+                // Several roads may meet at the very same junction.
+                // Break equal-distance ties by original road order.
+                if (x && (x->x<bestT || (x->x==bestT && run.road<owner)) &&
+                    walked+x->x*glm::length(q-p)>10.) bestT=x->x,owner=run.road;
+            }
+        });
         walked += glm::length(q - p);
         if (bestT <= 1.0) {
             pts[i] = p + (q - p) * bestT;
@@ -220,22 +227,37 @@ std::vector<glm::dvec2> rounded(const std::vector<glm::dvec2>& pts,double radius
 
 }              
 
-bool hasFarmstead(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                  const RoadNet& roads, const Farm& f) {
-    bool near = false;                            
-    for (const RoadNet::Box& b : roads.towns)
-        near = near || (!b.empty() && glm::all(glm::greaterThanEqual(f.site, b.lo - kFarmReach)) &&
-                        glm::all(glm::lessThanEqual(f.site, b.hi + kFarmReach)));
-    if (!near) return false;
-    const Region r = regionAt(island, hoods, f.site);
-    if (r.hood >= 0 || r.green || distanceToMainRoad(roads, f.site) < 40.0) return false;
-    for (std::size_t i = 0; i < roads.roads.size(); ++i) {
-        if (!roads.near(i, f.site, kFarmReach)) continue;
-        const Road& road = roads.roads[i];
-        for (std::size_t k = 1; k < road.pts.size(); ++k)
-            if (segmentDistance(f.site, road.pts[k - 1], road.pts[k]) < kFarmReach) return true;
+static bool farmSite(const terrain::Island& island,const std::vector<Neighbourhood>& hoods,
+                     const RoadNet& roads,const Farm& f,const RoadRuns* runs) {
+    // A site needs a road within reach, with no main road closer than
+    // 40 m. Both conditions are local. Never survey an entire continent
+    // for the nearest main road just to answer the second question.
+    bool access=false,clear=true;
+    const auto test=[&](RoadRuns::Run run) {
+        const Road& road=roads.roads[run.road];
+        if (!clear || (access && road.hood>=0)) return;
+        for (std::size_t k=run.first;k<run.end;++k) {
+            const double d=segmentDistance(f.site,road.pts[k-1],road.pts[k]);
+            if (d<kFarmReach) access=true;
+            if (road.hood<0 && d<40.) { clear=false; return; }
+        }
+    };
+    if (runs) runs->visit(f.site-kFarmReach,f.site+kFarmReach,test);
+    else for (std::size_t i=0;i<roads.roads.size();++i)
+        if (roads.near(i,f.site,kFarmReach)) test({i,1,roads.roads[i].pts.size()});
+    if (!clear || !access) return false;
+    for (const RoadNet::Box& b:roads.towns) {
+        if (b.empty() || !glm::all(glm::greaterThanEqual(f.site,b.lo-kFarmReach)) ||
+            !glm::all(glm::lessThanEqual(f.site,b.hi+kFarmReach))) continue;
+        const Region r=regionAt(island,hoods,f.site);
+        return r.hood<0 && !r.green;
     }
     return false;
+}
+
+bool hasFarmstead(const terrain::Island& island,const std::vector<Neighbourhood>& hoods,
+                  const RoadNet& roads,const Farm& f) {
+    return farmSite(island,hoods,roads,f,nullptr);
 }
 
 std::vector<Track> buildTracks(const Plan& plan) {
@@ -245,8 +267,9 @@ std::vector<Track> buildTracks(const Plan& plan) {
     island.setRoadCuts(roadCuts(plan.roads(),island));
     const auto& hoods=plan.hoods();
     const auto& roads=plan.roads();
+    const SiteClearance reserved(plan.airfields(),plan.harbours(),40.);
     const auto blocked=[&](glm::dvec2 p) {
-        return plan.onAirfield(p,40.) || plan.onHarbour(p,30.) || plan.nearRail(p,25.);
+        return reserved.blocked(p,40.,30.) || plan.nearRail(p,25.);
     };
     std::vector<Track> out;
 
@@ -270,15 +293,16 @@ std::vector<Track> buildTracks(const Plan& plan) {
                 sites.emplace_back(i,j);
             }
     }
+    const RoadRuns runs(roads);
     HoodCoverage coverage;
     coverage.include(hoods);
     out.resize(sites.size());
     planBatch(sites.size(), [&](std::size_t index) {
         const int i = sites[index].x, j = sites[index].y;
         const auto site = farm(island.seed(), i, j);
-        if (blocked(site.site) || island.shore(site.site) < 0.0 || !hasFarmstead(island, hoods, roads, site)) return;
+        if (blocked(site.site) || island.shore(site.site) < 0.0 || !farmSite(island,hoods,roads,site,&runs)) return;
         const Farm f = farm(island, i, j);
-        const std::vector<glm::dvec2> targets = nearestRoads(roads, f.site);
+        const std::vector<glm::dvec2> targets = nearestRoads(roads,runs,f.site);
         bool done = false;
         Rng random(rng::hash(island.seed(),i,j,0xF13D));
         const double side=random.chance(.5f) ? 1. : -1.;
@@ -298,7 +322,7 @@ std::vector<Track> buildTracks(const Plan& plan) {
                     const auto sideway=glm::normalize(glm::dvec2(-d.y,d.x));
                     pts={f.site,gate,gate+d*.5+sideway*std::min(165.,glm::length(d)*.32)*(attempt==4 ? 1. : -1.),targets[k]};
                 } else curveFields(pts,attempt%2 ? -side : side,random);
-                if (!endAtRoad(roads,pts)) continue;
+                if (!endAtRoad(roads,runs,pts)) continue;
                 Track tr{i,j,rounded(pts,radius)};
                 if (std::any_of(tr.pts.begin(),tr.pts.end(),blocked) || !fits(coverage,island,hoods,tr.pts)) continue;
                 tr.lo = tr.hi = tr.pts[0];

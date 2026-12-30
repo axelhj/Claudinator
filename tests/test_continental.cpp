@@ -10,12 +10,71 @@
 #include "weapons.hpp"
 #include "missions/generate.hpp"
 #include "road_seams.hpp"
+#include "road_runs.hpp"
+#include "site_clearance.hpp"
 
 #include <doctest.h>
 #include <algorithm>
 #include <cmath>
 
 namespace {
+
+TEST_CASE("rural road survey clears crossing strips and quays across bin boundaries") {
+    const std::vector<town::Airfield> strips{{{-8191.,8190.},{.6,.8},{.8,-.6},4400.,60.}};
+    const std::vector<town::Harbour> ports{{town::HarbourKind::Cargo,{8194.,-8193.},{.8,.6},650.,560.,1.}};
+    const town::SiteClearance mask(strips,ports,50.);
+    const auto& a=strips.front();
+    const auto& h=ports.front();
+    for (double margin:{0.,50.,120.}) for (int i=-27;i<=27;++i)
+        for (int j=-25;j<=25;++j) {
+            for (const auto p:{a.at(i*95.,j*90.),h.at(i*33.,j*30.)}) {
+                const bool expected=a.covers(p,margin) || h.covers(p,margin);
+                CHECK(mask.blocked(p,margin,margin)==expected);
+            }
+        }
+}
+
+TEST_CASE("rural road survey finds the same nearby and crossing segments as a full scan") {
+    town::RoadNet net;
+    for (int id=0;id<14;++id) {
+        auto& road=net.roads.emplace_back();
+        road.hood=id%3 ? -1 : id;
+        const double x=id%2 ? -2461536. : 2217734.;
+        for (int k=0;k<93;++k)
+            road.pts.emplace_back(x+k*290.,id*757.+2002.*std::sin(k*.32+id));
+    }
+    const town::RoadRuns runs(net);
+    using Hit=std::pair<std::size_t,std::size_t>;
+    std::size_t hits=0,visited=0;
+    for (const auto& road:net.roads) {
+        for (std::size_t key=0;key<road.pts.size();key+=4) {
+            // Include negative coordinates, end points, and boundaries
+            // between consecutive runs as well as a wider search.
+            const auto p=road.pts[key],q=p+glm::dvec2(273.,-367.);
+            for (double r:{0.,town::kFarmReach}) {
+                const auto lo=glm::min(p,q)-r,hi=glm::max(p,q)+r;
+                const auto match=[&](town::RoadRuns::Run run,std::vector<Hit>& found) {
+                    const auto& pts=net.roads[run.road].pts;
+                    for (auto k=run.first;k<run.end;++k)
+                        if (town::segmentDistance(p,pts[k-1],pts[k])<=r ||
+                            town::segmentCross(p,q,pts[k-1],pts[k])) found.emplace_back(run.road,k);
+                };
+                std::vector<Hit> expected,actual;
+                for (std::size_t i=0;i<net.roads.size();++i)
+                    match({i,1,net.roads[i].pts.size()},expected);
+                runs.visit(lo,hi,[&](auto run) {
+                    visited+=run.end-run.first;
+                    match(run,actual);
+                });
+                std::sort(actual.begin(),actual.end());
+                CHECK(actual==expected);
+                hits+=actual.size();
+            }
+        }
+    }
+    CHECK(hits>1000);
+    CHECK(visited<300000);
+}
 
 TEST_CASE("planetary shared road endpoints agree from either district and at four-way corners") {
     using namespace town::seams;
