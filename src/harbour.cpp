@@ -81,6 +81,15 @@ void levelHarbour(terrain::Island& land, const Harbour& h) {
 std::vector<Harbour> placeHarbours(terrain::Island& land, grid::Bounds bounds, const std::vector<Neighbourhood>& hoods,
                                   const std::vector<Airfield>& airfields, const std::vector<Town>& towns,
                                   const MetroLayout& metro) {
+    // These sites are linked to the local town roads before the rest
+    // of a continent is attached. Check the berth on that coast too.
+    // An old headland can finish tens of kilometres inland, stranding
+    // the ship and putting a harbour gate at the bottom of a cliff.
+    std::optional<terrain::Island> mainlandSurvey;
+    if (land.planetary() || land.desert()) {
+        mainlandSurvey=land;
+        mainlandSurvey->extendMainland();
+    }
     auto coast = sampleCoast(land, land.centre(), terrain::kIslandRadius, 120);
     const auto mainland = sampleCoast(land, land.mainCentre(), land.mainlandRadius(), 360);
     coast.insert(coast.end(), mainland.begin(), mainland.end());
@@ -95,6 +104,9 @@ std::vector<Harbour> placeHarbours(terrain::Island& land, grid::Bounds bounds, c
             if (!out.empty() && glm::distance(out.front().shore, p) < 480.0) continue;
             const auto h = candidate(land, bounds, p, kind, hoods, airfields);
             if (!h) continue;
+            if (mainlandSurvey && (!candidate(*mainlandSurvey,bounds,p,kind,hoods,airfields) ||
+                mainlandSurvey->shore(h->at(0.,100.))>-18. ||
+                mainlandSurvey->shore(h->at(0.,320.))>-30.)) continue;
             double nearDock = 15000.0;
             for (const auto q : docks) nearDock = std::min(nearDock, glm::distance(q, p));
             const double score = approachDistance(towns, h->gate()) + 0.23 * nearDock +

@@ -3,6 +3,7 @@
 #include "junction.hpp"
 #include "intercity.hpp"
 #include "village_links.hpp"
+#include "village_approaches.hpp"
 #include <queue>
 
 namespace town {
@@ -65,7 +66,8 @@ struct RuralNetwork {
 };
 
 inline void villageAccess(const Plan& plan,RoadNet& net) {
-    joinStrandedVillages(plan,net);
+    const auto blocked=blockedVillageAnchors(net);
+    joinStrandedVillages(plan,net,blocked);
     const RuralNetwork g(plan);
     auto cost=g.motorwayDistance();
     auto order=g.villages;
@@ -77,6 +79,7 @@ inline void villageAccess(const Plan& plan,RoadNet& net) {
         for(std::size_t i=1;i+1<r.pts.size();++i) {
             const auto a=r.pts[i-1],p=r.pts[i],b=r.pts[i+1];
             if(glm::distance(p,a)<22. || glm::distance(p,b)<22. || glm::distance(a,b)<35.) continue;
+            if (blocked.contains(JunctionKey(p))) continue;
             (r.kind==RoadKind::Highway?through:approach).push_back({p,glm::normalize(b-a),g.ids.at(JunctionKey(p))});
         }
     }

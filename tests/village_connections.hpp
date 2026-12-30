@@ -2,10 +2,25 @@
 
 #include "village_access.hpp"
 #include "road_components.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 #include <algorithm>
 #include <set>
+
+TEST_CASE("village roads: leave room for a turn before the bridge parapet") {
+    town::RoadNet net;
+    auto& road=net.roads.emplace_back();
+    road.width=8.;
+    for (int i=0;i<20;++i) road.pts.emplace_back(3.e6+i*6.,4.e6+i*8.);
+    auto& deck=net.viaducts.emplace_back();
+    deck.road=0;
+    deck.river=true;
+    deck.s0=40.; deck.s1=130.;
+    const auto reserved=town::blockedVillageAnchors(net);
+    for (int i=0;i<20;++i)
+        CHECK(reserved.contains(town::JunctionKey(road.pts[i]))==(i>=3 && i<=14));
+}
 
 inline void checkPhysicalVillageExits(const town::Plan& plan) {
     town::RuralNetwork network(plan);
@@ -47,6 +62,49 @@ inline void checkPhysicalVillageExits(const town::Plan& plan) {
     }
     MESSAGE(villages," villages, ",roots.size()," physical road networks including separate islands");
     CHECK(roots.size()<=21);
+}
+
+TEST_CASE("village roads: jungle villages have an exit clear of river bridge railings" * doctest::test_suite("full")) {
+    // At 35141,37991 and 39846,55477 the only two turn-offs landed
+    // halfway up river ramps, under the parapet and metres below the deck.
+    const auto& plan=planOf(town::planet(42)[town::kJungleRegion]);
+    checkPhysicalVillageExits(plan);
+    const auto& net=plan.roads();
+    town::RoadComponents physical(net);
+    std::set<std::size_t> routes;
+    for (const auto& field:plan.airfields())
+        if (const auto gate=physical.rootAt(field.gate())) routes.insert(*gate);
+    // Two yards were levelled before mainland attachment and wound up
+    // well inland, with 55% and 106% slopes on their gate roads.
+    REQUIRE_FALSE(plan.harbours().empty());
+    for (const auto& h:plan.harbours()) {
+        CAPTURE(h.shore.x);
+        CAPTURE(h.shore.y);
+        CHECK(plan.island().shore(h.at(0.,100.))<-18.);
+        CHECK(h.roadAccess);
+        const auto gate=physical.rootAt(h.gate());
+        REQUIRE(gate);
+        CHECK(routes.contains(*gate));
+    }
+    town::JunctionSet raised;
+    for (const auto& deck:net.viaducts) {
+        const auto& road=net.roads[deck.road];
+        double arc=0.;
+        for (std::size_t k=0;k<road.pts.size();++k) {
+            if (k) arc+=glm::distance(road.pts[k],road.pts[k-1]);
+            if (arc>=deck.s1-.01) break;
+            if (arc>deck.s0+.01) raised.emplace(road.pts[k]);
+        }
+    }
+    for (const auto& road:net.roads) {
+        if (road.pts.size()<2 || road.hood>=0 || std::size_t(road.town)>=plan.towns().size() ||
+            !plan.towns()[road.town].village) continue;
+        for (auto p:{road.pts.front(),road.pts.back()}) {
+            CAPTURE(p.x);
+            CAPTURE(p.y);
+            CHECK_FALSE(raised.contains(town::JunctionKey(p)));
+        }
+    }
 }
 
 TEST_CASE("village roads: a regional village can reach a physical gate in both directions" * doctest::test_suite("full")) {

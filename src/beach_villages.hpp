@@ -69,7 +69,9 @@ inline void addBeachVillages(const Plan& plan, RoadNet& net, std::vector<Neighbo
         ++attempts;
         return connectVillageSite(plan,net,hoods,towns,anchor,p,VillageSite::Beach);
     };
+    const auto blocked=blockedVillageAnchors(net);
     for (const auto anchor : distributeSettlementAnchors(land,anchors)) {
+        if (blocked.contains(JunctionKey(anchor))) continue;
         if (!continentalRoadClear(plan,anchor,28.)) continue;
         const auto site = beachSite(land,anchor);
         if (!site) continue;

@@ -2,6 +2,7 @@
 
 #include "plan.hpp"
 #include "road_components.hpp"
+#include "village_approaches.hpp"
 #include "site_clearance.hpp"
 #include "route.hpp"
 
@@ -204,6 +205,7 @@ inline void addRiverVillages(const Plan& plan, RoadNet& net, std::vector<Neighbo
         for (auto p : r.pts)
             if (links.empty() || glm::distance(links.back(), p) > 360.) links.push_back(p);
     }
+    const auto blocked=blockedVillageAnchors(net);
     int added = 0, attempts = 0;
     for (const auto& r : land.watershed().reaches()) {
         if (r.kind != terrain::Watercourse::River || r.from.halfWidth < 12. || r.id % 2) continue;
@@ -228,6 +230,7 @@ inline void addRiverVillages(const Plan& plan, RoadNet& net, std::vector<Neighbo
             for (auto q : links) {
                 const double d = glm::distance(q,p);
                 if (d >= best || d < 470. || glm::dot(q-r.from.position,p-r.from.position) < 0.) continue;
+                if (blocked.contains(JunctionKey(q))) continue;
                 best = d;
                 anchor = q;
             }
@@ -301,10 +304,11 @@ inline void addContinentalVillages(const Plan& plan, RoadNet& net,
         }
     }
 
+    const auto blocked=blockedVillageAnchors(net);
     std::vector<glm::dvec2> villages;
     for (const auto anchor : distributeSettlementAnchors(land, anchors)) {
         if (villages.size() >= 48) break;
-        if (!clear(anchor, 35.0) ||
+        if (blocked.contains(JunctionKey(anchor)) || !clear(anchor, 35.0) ||
             std::any_of(villages.begin(), villages.end(), [&](glm::dvec2 p) { return glm::distance(p, anchor) < 9500.0; }))
             continue;
         const auto base = layoutAt(anchor);
