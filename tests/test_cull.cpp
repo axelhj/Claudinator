@@ -143,17 +143,22 @@ TEST_CASE("street visibility clips only complete opaque building spans, coalesci
     const std::vector<cull::Building> buildings{
         {30,60,1,box({0,2,-30},1),{}}, {60,81,2,box({0,2,-50},1),{}},
         {81,96,3,box({0,2,-5},1),{}}, {96,120,4,box({200,2,-37},1),{}}};
+    std::uint32_t behindWalls=0;
     const auto collect=[&](unsigned first,unsigned end) {
+        behindWalls=0;
         std::vector<unsigned> runs;
         v.draw(cull::frustum(kViewProj),{0,0,0},buildings,first,end,
-               [&](auto start,auto count){runs.push_back(start);runs.push_back(count);});
+               [&](auto start,auto count){runs.push_back(start);runs.push_back(count);},&behindWalls);
         return runs;
     };
     const std::vector<unsigned> all{0,30,81,15,120,30},mid{81,15},glass{120,30};
     CHECK(collect(0,150)==all);
+    CHECK(behindWalls==17);
     CHECK(collect(45,102)==mid);
+    CHECK(behindWalls==12);
     CHECK(collect(120,150)==glass);
     v=street({0,42,0});
     const std::vector<unsigned> aerial{0,150};
     CHECK(collect(0,150)==aerial);
+    CHECK(behindWalls==0);
 }

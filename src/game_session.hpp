@@ -341,7 +341,7 @@ inline bool captureScene(const std::string& path, int w, int h, long frame, cons
         std::printf("people %d, ragdolls %d, shots %d, hostile %d\n", play->crowd()->count(), play->crowd()->ragdolls(), play->shotsFired(), play->crowd()->hostiles());
     const World::Stats& ws = world.stats();
     const Renderer::Stats& rs = renderer.stats();
-    std::printf("street culling skipped %u triangles, submitted %u building runs\n",rs.streetTriangles,rs.streetDraws);
+    std::printf("street culling skipped %u triangles (%u occluded), %u prop groups, %u runs\n",rs.streetTriangles,rs.occludedTriangles,rs.streetProps,rs.streetDraws);
     std::printf("cells L0 %d  L1 %d  L2 %d  %.0f MB; drawn %d meshes + %lld plants "
                 "%.2f Mtri, shadow %.2f Mtri\n",
                 ws.resident[0], ws.resident[1], ws.resident[2],

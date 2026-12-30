@@ -140,7 +140,8 @@ public:
     // geometry before, between and after their ranges is never dropped.
     template<class Draw>
     std::uint32_t draw(const Frustum& frustum, glm::vec3 offset, std::span<const Building> buildings,
-                       std::uint32_t first, std::uint32_t end, Draw emit) const {
+                       std::uint32_t first, std::uint32_t end, Draw emit,
+                       std::uint32_t* behindWalls=nullptr) const {
         std::uint32_t submitted=0;
         const auto flush=[&](std::uint32_t stop) {
             if (first<stop) {
@@ -151,8 +152,12 @@ public:
         if (ready_) for(const auto& building:buildings) {
             if (building.end<=first || building.first>=end) continue;
             const auto bounds=building.bounds.offset(offset);
-            if (visible(frustum,bounds) && !hidden(bounds)) continue;
-            flush(std::max(first,building.first));
+            const auto start=std::max(first,building.first);
+            if (visible(frustum,bounds)) {
+                if (!hidden(bounds)) continue;
+                if (behindWalls) *behindWalls+=(std::min(building.end,end)-start)/3;
+            }
+            flush(start);
             first=std::min(building.end,end);
         }
         flush(end);

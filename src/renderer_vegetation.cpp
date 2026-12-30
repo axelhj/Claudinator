@@ -247,7 +247,17 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     const auto& mesh = *model.mesh;
                     if (!mesh.count()) return;
                     const auto modelBounds = model.instanceBounds(group, bendMargin);
-                    if (!cull::visible(frustum, modelBounds.offset(uniforms.uOffset))) return;
+                    const auto worldBounds=modelBounds.offset(uniforms.uOffset);
+                    if (!cull::visible(frustum,worldBounds)) return;
+                    if (street.active()) {
+                        // Test the whole group with room for canopy sway.
+                        // Retain every shadow caster on the separate sun pass.
+                        const float pad=tree ? 2.f : shrub || blades ? .55f : .08f;
+                        if (street.hidden({worldBounds.min-pad,worldBounds.max+pad})) {
+                            if(!alpha) ++stats.streetProps;
+                            return;
+                        }
+                    }
                     if (alpha && tree) {
                         const float run = std::max(0.0f, distance - 1.42f * (group.lo.x - modelBounds.min.x));
                         const float rise = std::max(0.0f, localEye.y - modelBounds.min.y);

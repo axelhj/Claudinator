@@ -7,7 +7,7 @@
 #include "vulkan_context.hpp"
 
 void Renderer::Backend::prepareStreet(const glm::mat4& vp,glm::vec3 eye,glm::dvec3 origin) {
-    stats.streetTriangles=stats.streetDraws=0;
+    stats.streetTriangles=stats.streetDraws=stats.occludedTriangles=stats.streetProps=0;
     street.begin(vp,eye);
     if (debugOff&Renderer::kNoStreetCull) return;
     const auto nearCells=[&](auto visit) {
@@ -47,7 +47,7 @@ void Renderer::Backend::drawCell(VkCommandBuffer commands,const MeshDraw& item,c
     const auto count=street.draw(frustum,offset,item.buildings,first,end,[&](auto start,auto size) {
         item.mesh->draw(commands,start,size);
         ++stats.streetDraws;
-    });
+    },&stats.occludedTriangles);
     stats.meshes[0]+=count!=0;
     stats.triangles[0]+=count/3;
     stats.streetTriangles+=(end-first-count)/3;
