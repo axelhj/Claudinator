@@ -148,13 +148,19 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
 void Traffic::populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
                        std::vector<Obstacle> all, const SpawnView& view, int budget, bool driving, bool flying) {
     if (!lanes_) return;
+    if (thinning_) thin(player,view);
+    // Let higher settings fill behind the player over several frames,
+    // keeping the existing initial arrival budget and sight-line checks.
+    const int goal=target(grid::cellAt(player.x,player.z));
+    if (count()>=goal && !(chase_ && lost_>kChaserRespawn)) return;
+    if (budget>0 && density_>100) budget=std::max(budget,1+(density_-1)/150);
     obstacles(all);
     if (chase_ && lost_ > kChaserRespawn) {
         const std::size_t before = cars_.size();
         spawn(player, loaded, all, true, &view, driving);
         if (cars_.size() > before) all.push_back(obstacleOf(*cars_.back().vehicle));
     }
-    for (int i = 0; i < budget; ++i) {
+    for (int i = 0; i < budget && count()<goal; ++i) {
         const std::size_t before = cars_.size();
         spawn(player, loaded, all, false, &view, driving, flying);
         if (cars_.size() > before) all.push_back(obstacleOf(*cars_.back().vehicle));
@@ -179,8 +185,7 @@ std::optional<glm::vec2> Traffic::chaser() const {
 void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
                     const std::vector<Obstacle>& all, bool chaser, const SpawnView* view, bool driving, bool flying) {
     const grid::CellCoord centre = grid::cellAt(player.x, player.z);
-    const int want = lanes_->carsAt(centre);
-    if (int(cars_.size()) >= (want < 0 ? kCars : std::min(want, kCars)) && !chaser) return;
+    if (!chaser && count()>=target(centre)) return;
     Rng r(rng::hash(seed_, 0x7AFF1C, std::int64_t(spawned_++)));
     for (int tries = 0; tries < 6; ++tries) {
         const grid::CellCoord cell{centre.x + r.range(-1, 1), centre.z + r.range(-1, 1)};
@@ -198,7 +203,12 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         const float minimum = view && view->unrestricted() ? 18.0f : kSpawnNear;
         if (dist < minimum || dist > (flying ? kDespawn - 12.0f : kSpawnFar) || !loaded(p)) continue;
         bool clear = true;
-        for (const Obstacle& o : all) clear = clear && glm::distance(o.pos, glm::vec2(p)) > 15.0f;
+        const float spacing=std::max(10.f,15.f-.01f*float(std::max(0,density_-100)));
+        for (const auto& o:all) {
+            const float gap=std::max(spacing,o.halfLength+6.f);
+            const auto v=o.pos-glm::vec2(p);
+            if (glm::dot(v,v)<=gap*gap) { clear=false; break; }
+        }
         if (!clear) continue;
         const auto h = lanes_->height(lane, p);                                      
         const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)

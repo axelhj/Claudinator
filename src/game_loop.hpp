@@ -89,8 +89,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     long settled = 0, shotFrom = 0;
     float acted=0.f,rode=0.f;
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
-    FlyoverReport report; FrameTimeReport gameplay;
-    float previousWorkMs = 0.0f;
+    FlyoverReport report; FrameTimeReport gameplay; float previousWorkMs = 0.0f;
     FadeCapture fadeCapture;
     auto path = flyoverPath(game->world.plan(), view->name, opt.descent);
     if (opt.fastFlyover) path.speed = 8000.0f;
@@ -98,6 +97,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const auto workStarted = std::chrono::steady_clock::now();
         World& world = game->world;
         Play& play = game->play;
+        play.setTrafficDensity(menu.trafficPercent);
         play.fires().summer=opt.treeLook.season==gen::TreeSeason::Summer;
         play.world().ice={world.plan().seed(),weather::icyRoads(opt.treeLook.season,opt.weatherMode)};
         glm::vec2 mouseDelta{0.0f};

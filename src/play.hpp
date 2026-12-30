@@ -181,6 +181,7 @@ public:
     int shotsFired() const { return shots_; }
     std::vector<weapons::Fired> takeHostileShots() { return std::exchange(hostileShots_, {}); }
     void vehicles(std::vector<VehicleDraw>& out) const;
+    void setTrafficDensity(int percent) { traffic_.setDensity(percent); }
     const traffic::Traffic& traffic() const { return traffic_; }
     int pedestrianCount() const { return crowd_ ? crowd_->count() : 0; }
     void setChase(bool on) { traffic_.setChase(on); }                                  

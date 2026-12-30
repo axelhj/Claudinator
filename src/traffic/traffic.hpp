@@ -49,6 +49,10 @@ public:
     Traffic& operator=(const Traffic&) = delete;
 
     void setLanes(std::shared_ptr<const Lanes> lanes) { lanes_ = std::move(lanes); }
+    // Apply the slider to ordinary road users. Mission pursuits can
+    // always enter, including in cells whose target rounds down to zero.
+    void setDensity(int percent);
+    int target(grid::CellCoord cell) const;
     bool ready() const { return lanes_ != nullptr; }
 
                                                                                           
@@ -122,6 +126,9 @@ private:
     std::uint64_t seed_;
     std::shared_ptr<const Lanes> lanes_;
     std::vector<Car> cars_;
+    int density_=100;
+    bool thinning_=false;
+    void thin(glm::vec3 player,const SpawnView& view);
     town::JunctionMap<int> held_;
     std::uint64_t spawned_ = 0;
     bool chase_ = false, hostileChase_ = false;

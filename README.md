@@ -94,6 +94,8 @@ Breaking windows still scatter reflective shards.
 
 ## Seasons and traffic
 
+In the pause menu, **Traffic density** changes moving road traffic from 2% to 600% of local demand. Reset restores 100%. The choice lasts for the session, including journeys to other regions. Extra drivers enter as lanes clear. Reducing the setting lets nearby vehicles pass out of view first.
+
 Press **O** to cycle summer, autumn, winter and spring. **P** cycles automatic
 weather, rain, snow and sunshine. The 15-minute cycle includes 30 seconds of dusk, 90 seconds of night and 30 seconds of dawn. **I** skips to night or morning. In an overturned
 car, **I** first rights the car and leaves the clock alone.

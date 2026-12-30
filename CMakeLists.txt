@@ -160,7 +160,7 @@ add_library(townlib STATIC
     src/save_store.cpp src/save_codec.cpp src/save_game.cpp src/campaign_state.cpp
     src/battlefield.cpp src/campaign.cpp src/battle_site.cpp src/battle_host.cpp src/shipping.cpp src/boats.cpp
     src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp src/vehicle_trailer.cpp src/vehicle_steering.cpp src/vehicle_tires.cpp
-    src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp
+    src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp src/traffic/density.cpp
     src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/crowd/hostility.cpp src/play.cpp
     src/play_board.cpp src/play_drivers.cpp src/play_population.cpp src/aircraft.cpp src/rotor.cpp src/rotor_trees.cpp src/planes.cpp src/trains.cpp
     src/play_hits.cpp src/play_health.cpp src/play_descent.cpp src/parachute_draw.cpp src/play_camera.cpp src/play_interior.cpp src/play_showroom.cpp src/play_weapons.cpp src/play_air_weapons.cpp src/play_fire.cpp src/play_ruins.cpp src/fire.cpp src/fire_indoor.cpp src/fire_blast.cpp src/weapons.cpp src/gen/weapon.cpp
@@ -220,7 +220,7 @@ set(TOWN_TEST_FILES tests/test_replay.cpp tests/test_replay_damage.cpp tests/tes
     tests/test_terrain.cpp tests/test_terrain_mesh.cpp tests/test_watershed.cpp
     tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_highway.cpp tests/test_motorway.cpp tests/test_map.cpp tests/test_map_highways.cpp tests/test_waterfront.cpp tests/test_minimap_range.cpp tests/test_teleport.cpp tests/test_bushes.cpp tests/test_particles.cpp tests/test_road_mesh.cpp tests/test_parking.cpp tests/test_driveways.cpp
     tests/test_plants.cpp tests/test_tree_lod.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_interiors.cpp tests/test_workplace.cpp tests/test_weapons.cpp tests/test_air_weapons.cpp tests/test_fire.cpp tests/test_cars.cpp tests/test_boarding.cpp tests/test_anim.cpp tests/test_vehicle.cpp tests/test_aircraft.cpp tests/test_beach_planes.cpp tests/test_rotor.cpp tests/test_traffic.cpp tests/test_crowd.cpp tests/test_crowd_response.cpp tests/test_human.cpp tests/test_ragdoll.cpp tests/test_crash.cpp tests/test_fences.cpp tests/test_missions.cpp tests/test_mission_play.cpp tests/test_audio.cpp tests/test_sport_engine.cpp
-    tests/test_traffic_sampling.cpp tests/test_handgun_accuracy.cpp tests/test_steering.cpp tests/test_urban_area.cpp tests/test_urban_frontage.cpp tests/test_vehicle_resistance.cpp tests/test_window_continuity.cpp)
+    tests/test_traffic_sampling.cpp tests/test_traffic_density.cpp tests/test_handgun_accuracy.cpp tests/test_steering.cpp tests/test_urban_area.cpp tests/test_urban_frontage.cpp tests/test_vehicle_resistance.cpp tests/test_window_continuity.cpp)
 add_executable(town_tests tests/test_main.cpp ${TOWN_TEST_FILES})
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(town_tests PRIVATE townlib town_shader_source town_vulkan_shaders glslang::glslang)

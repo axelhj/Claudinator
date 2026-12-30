@@ -16,6 +16,7 @@
 enum class MenuAction { None, NewGame, Resume, Demo, Quit };
 
 struct Menu {
+    int trafficPercent=100;
     bool touring=false;
     bool open = false;
     bool inGame = false;                                      
@@ -50,7 +51,17 @@ struct Menu {
             }
             ImGui::Separator();
             const ImVec2 wide(-1.0f, 34.0f);
-            if (inGame && ImGui::Button("Resume", wide)) action = MenuAction::Resume;
+            if (inGame) {
+                if (ImGui::Button("Resume",wide)) action=MenuAction::Resume;
+                ImGui::Spacing();
+                ImGui::TextUnformatted("Traffic density");
+                ImGui::SameLine(ImGui::GetWindowWidth()-76.f);
+                if (ImGui::SmallButton("Reset")) trafficPercent=100;
+                ImGui::SetNextItemWidth(-1.f);
+                ImGui::SliderInt("##traffic-density",&trafficPercent,2,600,"%d%%",ImGuiSliderFlags_AlwaysClamp);
+                ImGui::Spacing();
+                ImGui::Separator();
+            }
             ImGui::TextUnformatted("Seed");
             ImGui::SetNextItemWidth(200.0f);
             ImGui::InputText("##seed", seedText, sizeof seedText, ImGuiInputTextFlags_CharsDecimal);
