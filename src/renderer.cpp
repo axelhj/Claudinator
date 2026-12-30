@@ -1,6 +1,7 @@
 #include "renderer_backend.hpp"
 #include "interior_draw.hpp"
 #include "street_lights.hpp"
+#include "coast_reflection.hpp"
 #include "app_window.hpp"
 #include "cull.hpp"
 #include "vulkan_context.hpp"
@@ -167,6 +168,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     const glm::dvec3 origin(gridOrigin.x, 0.0, gridOrigin.y);
     const glm::vec3 localEye(eye - origin);
     b.updateFarCoverage({eye.x, eye.z}); b.updateCoverage(eye);
+    b.coastReflection=coastReflectionWeight(camera,b.debugOff);
     auto projection = camera.proj(float(width) / float(height));
     projection[1][1] *= -1.0f;
     const auto effectsViewProj = projection * camera.viewRotation();
@@ -196,12 +198,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         b.bindings->setDaylight(b.light.uniforms(),facades);
         if (b.stageQuery) vkCmdResetQueryPool(commands, b.stageQuery, 0, 1);
         b.recordCoverage(commands);
-        if (const auto depth = appSceneTarget().depthSnapshot(); depth != b.lastSceneDepth) {
-            b.writeTexture(5, b.shadowSampler, depth);
-            b.writeTexture(11, b.shadowSampler, depth);
-            b.lastSceneDepth = depth;
-            b.writeTexture(5, b.shadowSampler, depth, b.compositeSet);
-        }
+        b.bindSceneSnapshots();
         const auto size = appSceneTarget().extent();
         b.size = {int(size.width), int(size.height)};
         b.prepareCloudTargets();
@@ -374,6 +371,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
            b.timestamp(commands, Renderer::kGpuOverlay, true);
        },
        [&b, drawGeometry, viewProj, localEye, origin, cloudSeconds](VkCommandBuffer commands) {
+           b.prepareCoast(commands);
            b.timestamp(commands, Renderer::kGpuAlphaLayers, false);
            for (std::size_t phase = 0; phase < b.alphaTargets.size(); ++phase) {
                b.alphaNeedsClear[phase] = b.alphaTargets[phase]->recordSparse(commands, b.alphaNeedsClear[phase],

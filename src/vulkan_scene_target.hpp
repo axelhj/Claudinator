@@ -23,6 +23,8 @@ public:
     VkImageView color() const { return color_.view; }
     VkImageView depth() const { return depth_.view; }
     VkImageView depthSnapshot() const { return snapshot_.view; }
+    VkImageView coastSnapshot() const { return coast_.view; }
+    void captureCoast(VkCommandBuffer commands) const;
     void recordOverlay(VkCommandBuffer commands, const std::function<void(VkCommandBuffer)>& draw,
                        const std::function<void(VkCommandBuffer)>& prepare) const;
     // Only the active rectangle changes during FPS tuning. Its origin is (0, 0).
@@ -50,7 +52,7 @@ private:
     const VkExtent2D capacity_;
     VkExtent2D extent_;
     Attachment color_;
-    Attachment depth_, snapshot_;
+    Attachment depth_, snapshot_, coast_;
     VkRenderPass renderPass_ = VK_NULL_HANDLE, overlayPass_ = VK_NULL_HANDLE;
     VkFramebuffer framebuffer_ = VK_NULL_HANDLE;
 };

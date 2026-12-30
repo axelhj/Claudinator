@@ -5,6 +5,7 @@
 #include "sea.hpp"
 #include "vulkan_context.hpp"
 #include "vulkan_draw.hpp"
+#include "vulkan_scene_target.hpp"
 #include "vulkan_shader.hpp"
 
 #include <numbers>
@@ -30,19 +31,45 @@ const std::array<glm::vec4, 20>& chopTerms() {
 
 }
 
+void Renderer::Backend::bindSceneSnapshots() {
+    const auto& scene=appSceneTarget();
+    if (const auto depth=scene.depthSnapshot(); depth!=lastSceneDepth) {
+        writeTexture(5,shadowSampler,depth);
+        writeTexture(11,shadowSampler,depth);
+        writeTexture(5,shadowSampler,depth,compositeSet);
+        lastSceneDepth=depth;
+    }
+    if (const auto color=scene.coastSnapshot();color!=lastCoast)
+        writeTexture(18,linearSampler,color,compositeSet);
+}
+
+void Renderer::Backend::prepareCoast(VkCommandBuffer commands) {
+    const auto& scene=appSceneTarget();
+    // Initialize the sampled layout once on resize, then leave it alone
+    // inland. The weight is also zero in the shader on those frames.
+    if (scene.coastSnapshot()!=lastCoast || coastReflection>0.f) scene.captureCoast(commands);
+    lastCoast=scene.coastSnapshot();
+}
+
 void Renderer::Backend::initOcean(const ShaderLoader& load) {
     const auto& context = appGraphicsContext();
     const ShaderLoader inputs = [&](const std::string& name) -> std::optional<std::string> {
+        if (name == "ocean_coast.frag")
+            return R"(#version 460 core
+#define COAST_REFLECTIONS
+#include "ocean.frag"
+)";
         if (name == "ocean_single.frag")
             return R"(#version 460 core
 #define OCEAN_SINGLE_OUTPUT
+#define COAST_REFLECTIONS
 #include "ocean.frag"
 )";
         return load(name);
     };
     std::string log;
     const auto vertex = expandIncludes("ocean.vert", inputs, log);
-    const auto fragment = expandIncludes(context.dualSourceBlend() ? "ocean.frag" : "ocean_single.frag", inputs, log);
+    const auto fragment = expandIncludes(context.dualSourceBlend() ? "ocean_coast.frag" : "ocean_single.frag", inputs, log);
     if (!vertex || !fragment) throw std::runtime_error(log);
     const auto shaders = vk::compileProgram(*vertex, *fragment, log);
     if (!shaders) throw std::runtime_error(log);
@@ -56,6 +83,7 @@ void Renderer::Backend::drawOcean(VkCommandBuffer commands, const glm::mat4& vie
                                   glm::dvec2 origin, double seconds) {
     vk::DrawUniforms uniforms{};
     uniforms.uSceneSize = size;
+    uniforms.uCoastReflection = coastReflection;
     uniforms.uViewProj = viewProj;
     uniforms.uInvViewProj = glm::inverse(viewProj);
     uniforms.uCameraPos = eye;

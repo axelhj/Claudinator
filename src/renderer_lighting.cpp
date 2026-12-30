@@ -58,7 +58,7 @@ void Renderer::Backend::initShadow() {
         vk::require(vkCreateQueryPool(shadowDevice, &info, nullptr, &gpuQueries), "vkCreateQueryPool");
     }
 
-    constexpr std::array slots{1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 11u, 12u, 13u, 14u, 15u, 16u, 17u};
+    constexpr std::array slots{1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 11u, 12u, 13u, 14u, 15u, 16u, 17u, 18u};
     std::array<VkDescriptorSetLayoutBinding, slots.size()> binding{};
     for (std::size_t i = 0; i < slots.size(); ++i)
         binding[i] = {slots[i], VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};

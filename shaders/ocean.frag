@@ -16,6 +16,10 @@ layout(location = 0) in vec3 vWorldPos;
 layout(binding = 2) uniform samplerCube uEnvMap;
 layout(binding = 5) uniform sampler2D uSceneDepth;                          
 
+#ifdef COAST_REFLECTIONS
+#include "coast_reflection.glsl"
+#endif
+
 layout(location = 0, index = 0) out vec4 oColor;
 #ifndef OCEAN_SINGLE_OUTPUT
 layout(location = 0, index = 1) out vec4 oOpacity;
@@ -243,6 +247,12 @@ void main() {
                                            
     float fog = fogAmount(uCameraPos, vWorldPos);
     vec3 surface = nightLight(mix(color, fogRadiance(-v, dist), fog));
+#ifdef COAST_REFLECTIONS
+    // The scene sample is already lit. Replace the sky contribution
+    // after grading, leaving whitecaps, glints and transmission intact.
+    vec4 shore = coastalReflection(vWorldPos,r,dist,(1.-foam)*(1.-fog)*F);
+    surface += (shore.rgb-nightLight(reflection))*shore.a;
+#endif
     vec4 foreground = foregroundAlpha(ivec2(gl_FragCoord.xy), gl_FragCoord.z);
 
     // Let the last few centimetres of wash drain into the sand. A hard

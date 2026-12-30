@@ -116,7 +116,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     vec2 world = pos.xz + uRenderOrigin;
     if (!farTile && paved >= 0.71 && pos.y < 980.0)
         return pavedSlab(world, pos.xz / kMaterialTile, cotangentFrame(geomN, pos, pos.xz));
-    float noiseSpan = max(length(dFdx(world)), length(dFdy(world)));
+    float noiseSpan = max(length(dFdx(pos.xz)), length(dFdy(pos.xz)));
     if (tint.b<=.001 && tint.r>.95) return desertSurface(pos,geomN,world,noiseSpan,paved,tint.g);
     float heightSpan = max(abs(dFdx(pos.y)), abs(dFdy(pos.y)));
     if (((uDebugOff>>8u)&15u)==4u) {
@@ -336,7 +336,9 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         float snowline = 1640.0 + 300.0 * (wind - shelter) + 115.0 * (rolls - 0.5);
         float steepness = 1.0 - geomN.y;
         float hold = 0.08 + 0.21 * shelter + 0.15 * rolls;
-        float retain = 1.0 - smoothstep(hold, hold + 0.22, steepness);
+        // Snow fills the shelves and leaves the steeper ribs visible.
+        float ledge = .37*(t.n.y-geomN.y)*(1.-smoothstep(18.,68.,noiseSpan));
+        float retain = 1.0 - smoothstep(hold, hold + 0.22, steepness-ledge);
         float snow = smoothstep(snowline - 160.0, snowline + 140.0, h) * retain;
         float ice = smoothstep(0.51, 0.73, rolls) * smoothstep(0.4, 0.67, shelter);
         ice *= 1.0 - smoothstep(0.07, 0.28, steepness);
@@ -344,7 +346,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         vec3 iceTone = vec3(0.28, 0.44, 0.52) * (0.87 + 0.24 * rolls);
         t.albedo = mix(t.albedo, mix(snowTone, iceTone, ice), snow);
         t.roughness = mix(t.roughness, mix(0.80, 0.32, ice), snow);
-        t.n = normalize(mix(t.n, geomN, snow * 0.85));
+        t.n = normalize(mix(t.n, geomN, snow * 0.62));
     }
                                                                                  
                                                                             

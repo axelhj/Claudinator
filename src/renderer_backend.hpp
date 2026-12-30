@@ -137,7 +137,10 @@ struct Renderer::Backend {
                    std::span<const VkVertexInputAttributeDescription> attributes,
                    std::span<const VkVertexInputAttributeDescription> plantAttributes);
     void drawAlphaComposite(VkCommandBuffer commands, const glm::mat4& projection);
-    VkImageView lastSceneDepth = VK_NULL_HANDLE;
+    VkImageView lastSceneDepth = VK_NULL_HANDLE, lastCoast = VK_NULL_HANDLE;
+    float coastReflection = 0.f;
+    void bindSceneSnapshots();
+    void prepareCoast(VkCommandBuffer commands);
     void initOcean(const ShaderLoader& load);
     void drawOcean(VkCommandBuffer commands, const glm::mat4& viewProj, glm::vec3 localEye,
                    glm::dvec2 origin, double seconds);

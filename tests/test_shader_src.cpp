@@ -1,3 +1,4 @@
+#include "coast_reflection.hpp"
 #include "shader_src.hpp"
 #include "vulkan_shader.hpp"
 #include "vulkan_draw.hpp"
@@ -147,15 +148,17 @@ TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
         {"fullscreen.vert", "sky.frag"}, {"fullscreen.vert", "clouds.frag"},
         {"fullscreen.vert", "cloud_blur.frag"}, {"fullscreen.vert", "cloud_up.frag"},
         {"fullscreen.vert", "tonemap.frag"}, {"shadow.vert", "shadow.frag"},
-        {"ocean.vert", "ocean.frag"}, {"ocean.vert", "ocean_single.frag"}, {"marker.vert", "marker.frag"},
+        {"ocean.vert", "ocean.frag"}, {"ocean.vert", "ocean_single.frag"}, {"ocean.vert", "ocean_coast.frag"}, {"marker.vert", "marker.frag"},
         {"precipitation.vert", "precipitation.frag"},
         {"particle.vert", "particle.frag"}, {"fullscreen.vert", "bake_leaves.frag"},
         {"fullscreen.vert", "bake_material.frag"}, {"fullscreen.vert", "bake_clouds.frag"},
         {"fullscreen.vert", "bake_sky.frag"}, {"pbr.vert", "bake_impostor.frag"}
     };
     const ShaderLoader load = [](const std::string& name) -> std::optional<std::string> {
+        if (name == "ocean_coast.frag")
+            return "#version 460 core\n#define COAST_REFLECTIONS\n#include \"ocean.frag\"\n";
         if (name == "ocean_single.frag")
-            return "#version 460 core\n#define OCEAN_SINGLE_OUTPUT\n#include \"ocean.frag\"\n";
+            return "#version 460 core\n#define OCEAN_SINGLE_OUTPUT\n#define COAST_REFLECTIONS\n#include \"ocean.frag\"\n";
         return loadProjectShader(name);
     };
     for (const auto& files : programs) {
@@ -182,4 +185,18 @@ TEST_CASE("scene draws upload all active arrays and omit unused ocean uniforms")
     u.uFenceHoleCount=1;
     CHECK(vk::sceneDrawBytes(u) >= offsetof(vk::DrawUniforms,uFenceHoles)+sizeof(u.uFenceHoles));
     CHECK(vk::sceneDrawBytes(u) < sizeof(u));
+}
+
+TEST_CASE("coastal reflections fade equally from sea and land with no pass overhead at altitude") {
+    CHECK(coastReflectionWeight(4.,0.)==1.f);
+    CHECK(coastReflectionWeight(90.,1050.)==0.f);
+    CHECK(coastReflectionWeight(300.,30.)==0.f);
+    for (double d=0.;d<1200.;d+=5.) {
+        const auto w=coastReflectionWeight(5.,d);
+        CHECK(w==coastReflectionWeight(5.,-d));
+        CHECK(w>=coastReflectionWeight(5.,d+1.));
+        CHECK(w>=coastReflectionWeight(157.,d));
+    }
+    Camera camera;
+    CHECK(coastReflectionWeight(camera,0)==0.f);
 }

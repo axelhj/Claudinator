@@ -42,7 +42,7 @@ SceneTarget::~SceneTarget() {
     if (framebuffer_) vkDestroyFramebuffer(device_, framebuffer_, nullptr);
     if (overlayPass_) vkDestroyRenderPass(device_, overlayPass_, nullptr);
     if (renderPass_) vkDestroyRenderPass(device_, renderPass_, nullptr);
-    for (const auto* attachment : {&color_, &depth_, &snapshot_}) {
+    for (const auto* attachment : {&color_, &depth_, &snapshot_, &coast_}) {
         if (attachment->view) vkDestroyImageView(device_, attachment->view, nullptr);
         if (attachment->image) vkDestroyImage(device_, attachment->image, nullptr);
         if (attachment->memory) vkFreeMemory(device_, attachment->memory, nullptr);
@@ -88,10 +88,14 @@ void SceneTarget::initialize(const Context& context, bool captureDepth, VkFormat
     const auto physicalDevice = context.physicalDevice();
     const auto depthFormat = chooseDepthFormat(physicalDevice);
     const auto colorFormat = chooseColorFormat(physicalDevice, preferredColor);
-    createAttachment(physicalDevice, colorFormat, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+    createAttachment(physicalDevice, colorFormat, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+                     (captureDepth ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0),
                      VK_IMAGE_ASPECT_COLOR_BIT, color_);
     createAttachment(physicalDevice, depthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT |
                      (captureDepth ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0), VK_IMAGE_ASPECT_DEPTH_BIT, depth_);
+    if (captureDepth)
+        createAttachment(physicalDevice, colorFormat, VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                         VK_IMAGE_ASPECT_COLOR_BIT, coast_);
     if (captureDepth)
         createAttachment(physicalDevice, depthFormat, VK_IMAGE_USAGE_TRANSFER_DST_BIT,
                          VK_IMAGE_ASPECT_DEPTH_BIT, snapshot_);
@@ -173,9 +177,10 @@ void SceneTarget::setExtent(VkExtent2D extent) {
     extent_ = extent;
 }
 
-void SceneTarget::recordOverlay(VkCommandBuffer commands,
-                                const std::function<void(VkCommandBuffer)>& draw,
-                                const std::function<void(VkCommandBuffer)>& prepare) const {
+// Copy only the active scene rectangle. A resized render scale may use a
+// smaller rectangle than the allocation containing it.
+static void captureOpaque(VkCommandBuffer commands, VkImage source, VkImage target,
+                          VkExtent2D extent, VkImageAspectFlagBits aspect) {
     constexpr VkImageLayout sampled = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     constexpr VkImageLayout transferSrc = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     constexpr VkImageLayout transferDst = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
@@ -183,37 +188,51 @@ void SceneTarget::recordOverlay(VkCommandBuffer commands,
     for (auto& barrier : barriers) {
         barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
         barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        barrier.subresourceRange = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1};
+        barrier.subresourceRange = {aspect, 0, 1, 0, 1};
     }
-    barriers[0].image = depth_.image;
+    barriers[0].image = source;
     barriers[0].oldLayout = sampled;
     barriers[0].newLayout = transferSrc;
-    barriers[0].srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    const bool depth=aspect==VK_IMAGE_ASPECT_DEPTH_BIT;
+    barriers[0].srcAccessMask = depth ? VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT : VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
     barriers[0].dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-    barriers[1].image = snapshot_.image;
+    barriers[1].image = target;
     barriers[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     barriers[1].newLayout = transferDst;
     barriers[1].dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    constexpr auto depthStages = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
-    vkCmdPipelineBarrier(commands, depthStages | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+    const auto stages = depth ? VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT :
+                                VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    vkCmdPipelineBarrier(commands, stages | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
                          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 2, barriers.data());
 
     VkImageCopy copy{};
-    copy.srcSubresource = copy.dstSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
-    copy.extent = {extent_.width, extent_.height, 1};
-    vkCmdCopyImage(commands, depth_.image, transferSrc, snapshot_.image, transferDst, 1, &copy);
+    copy.srcSubresource = copy.dstSubresource = {aspect, 0, 0, 1};
+    copy.extent = {extent.width, extent.height, 1};
+    vkCmdCopyImage(commands, source, transferSrc, target, transferDst, 1, &copy);
 
     barriers[0].oldLayout = transferSrc;
     barriers[0].newLayout = sampled;
     barriers[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-    barriers[0].dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    barriers[0].dstAccessMask = depth ?
+        VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT :
+        VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
     barriers[1].oldLayout = transferDst;
     barriers[1].newLayout = sampled;
     barriers[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     barriers[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
     vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                         depthStages | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         stages | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
                          0, 0, nullptr, 0, nullptr, 2, barriers.data());
+}
+
+void SceneTarget::captureCoast(VkCommandBuffer commands) const {
+    captureOpaque(commands,color_.image,coast_.image,extent_,VK_IMAGE_ASPECT_COLOR_BIT);
+}
+
+void SceneTarget::recordOverlay(VkCommandBuffer commands,
+                                const std::function<void(VkCommandBuffer)>& draw,
+                                const std::function<void(VkCommandBuffer)>& prepare) const {
+    captureOpaque(commands,depth_.image,snapshot_.image,extent_,VK_IMAGE_ASPECT_DEPTH_BIT);
     if (prepare) prepare(commands);
     recordPass(commands, overlayPass_, {}, draw);
 }

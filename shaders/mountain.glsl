@@ -88,6 +88,35 @@ void nearStone(inout TerrainSurface t, vec3 point, vec3 normal, float span,
     t.n = normalize(t.n - tangent * amount * (rough+.15*joint)*(.55+.45*crisp));
 }
 
+// Above a valley the ten-metre joints are already below one pixel. Let
+// wider tilted bands, eroded gullies and quartzite ribs take over in
+// that range. Derive colour and relief from the same three-dimensional
+// field so a bend in the ridge does not switch the texture direction.
+void ridgeErosion(inout TerrainSurface t,vec3 p,vec3 n,float span,float weight) {
+    const mat3 turn=mat3(.8,0.,.6, 0.,1.,0., -.6,0.,.8);
+    vec3 q=turn*p;
+    vec4 wall=rockVolume(q/vec3(367.,284.,475.));
+    float bed=q.y+.143*q.x-.096*q.z+51.*wall.w;
+    vec4 stepField=rockVolume(vec3(q.x/272.,bed/67.,q.z/230.));
+    vec3 g=vec3(q.x+.162*q.y,q.y,q.z-.083*q.y);
+    vec4 slot=rockVolume(g/vec3(57.,286.,71.)+vec3(wall.w,0.,.83*wall.w));
+    float fine=1.-smoothstep(3.,21.,span);
+    vec4 rib=vec4(0.);
+    if (fine>.001) rib=rockPlanes(g/vec3(19.,76.,16.)+vec3(slot.w,.28*stepField.w,wall.w));
+    float joint=slot.w+.19*wall.w+.26*fine*rib.w;
+    float shadow=1.-smoothstep(.017,.136+.007*span,abs(joint));
+    float terrace=smoothstep(-.19,.13,stepField.w+.27*wall.w);
+    float strata=1.-smoothstep(.014,.055+.007*span,abs(stepField.w+.093));
+    vec3 mineral=mix(vec3(.71,.81,1.04),vec3(1.18,1.02,.824),smoothstep(-.25,.25,wall.w));
+    float colour=(.83+.39*terrace+.19*strata+.45*fine*rib.w)*(1.-.39*shadow);
+    t.albedo*=mix(vec3(1.),mineral*colour,weight);
+    t.occlusion*=1.-weight*(.27*shadow+.081*(1.-terrace));
+    vec3 slope=slot.xyz*vec3(1.,.2,.8)+fine*rib.xyz*vec3(.62,.15,.65);
+    vec3 across=stepField.xyz*vec3(.246,1.,.29);
+    vec3 gradient=transpose(turn)*(.37*sign(joint)*slope+.21*across+.13*wall.xyz);
+    t.n=normalize(t.n-weight*(gradient-n*dot(n,gradient)));
+}
+
 // Large exposed beds break up into fluted faces. Two vertical projections
 // avoid stretching on cliffs. Retire each octave once it is subpixel.
 void mountainSurface(inout TerrainSurface t,vec2 world,float h,vec3 normal,
@@ -140,6 +169,8 @@ void mountainSurface(inout TerrainSurface t,vec2 world,float h,vec3 normal,
         t.albedo=mix(t.albedo,stone,face*(.67+.22*broad));
         t.occlusion*=1.-face*(.39*fissure+.15*(1.-exposed));
     }
+    float ridge=face*smoothstep(365.,1250.,distanceToEye)*(1.-smoothstep(42.,135.,span));
+    if (style==0u && ridge>.002) ridgeErosion(t,vec3(world.x,h,world.y),normal,span,ridge);
     // Grass survives on shelves between the rock bands. Patchy talus
     // collects at their feet, with smaller, individually shaded stones close up.
     float grassy=upland*(1.-smoothstep(850.,1320.,h))*(1.-smoothstep(.09,.40,slope));
