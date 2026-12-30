@@ -60,6 +60,17 @@ struct LazyGrade {
 
 bool mountainRoad(const Road& road) { return road.grade && road.grade->joins; }
 
+// Extreme routes are solved together with their cuts and viaducts.
+// Publish the exact profile the survey tested, without resampling the
+// terrain after adjacent paths have been cut into the same mountainside.
+void surveyedPass(Road& road,glm::dvec2 ends,RoadProfile profile) {
+    road.grade=std::make_shared<LazyGrade>();
+    road.grade->joins=ends;
+    std::call_once(road.grade->ready,[&]{ road.grade->data=std::move(profile); });
+}
+
+bool engineeredPass(const Road& road) { return mountainRoad(road) && !road.grade->terrain; }
+
 void gradeMountainRoads(RoadNet& net, const terrain::Island& land, const std::vector<glm::dvec2>& joins) {
     if (net.roads.empty()) return;
     gradeRoads(net,land);
