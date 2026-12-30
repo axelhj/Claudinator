@@ -117,7 +117,6 @@ double Road::gradeAt(double s) const {
     };
     const double gap = (b != pins.end() && b != pins.begin()) ? b->x - (b - 1)->x : 1e18;
 
-
     if (gap > 1e-6 && gap < 500. && !std::any_of(grade->spans.begin(), grade->spans.end(),
             [&](const Viaduct& v) { return v.s0 < b->x && v.s1 > (b-1)->x; })) {
         const auto a = *(b - 1);
@@ -128,12 +127,13 @@ double Road::gradeAt(double s) const {
     }
     if (b != pins.begin()) h += pull(*(b - 1), gap);
     if (b != pins.end()) h += pull(*b, gap);
-    // The correction that ties an approach to a junction can extend past
-    // the bank. Fade any downward pull out over the ramp, preserving the
-    // planned channel clearance at every sample of the open span.
+    // Respect the surveyed deck over water. The unpinned profile can
+    // still follow a high ridge hundreds of metres above a river. Lifting
+    // the pinned approach back to that ridge over one ramp made a cliff.
     if (h < base)
         for (const auto& deck : grade->spans)
-            if (deck.river && deck.over(s)) return glm::mix(h,base,deck.ease(s));
+            if (deck.river && deck.over(s))
+                return glm::mix(h,std::clamp(deck.top(s,h),h,base),deck.ease(s));
     return h;
 }
 
@@ -388,7 +388,6 @@ void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting) 
                     return v.over(arc);
                 })) continue;
             const auto& at = roadsAt.at(key(r.pts[k]));
-
 
             if (endpoint || at.count >= 2) r.grade->junctions.push_back({k, !endpoint && at.narrowestGraded < r.width});
         }

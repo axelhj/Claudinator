@@ -5,6 +5,7 @@
 #include "gen/vegetation.hpp"
 #include "shared_plan.hpp"
 #include "terrain_relief.hpp"
+#include "valley_approaches.hpp"
 
 #include <doctest.h>
 

@@ -50,7 +50,8 @@ Watershed::Watershed(std::vector<RiverReach> reaches) : reaches_(std::move(reach
         hi_ = i == 0 ? high : glm::max(hi_, high);
         const auto lo = bucket(low), hi = bucket(high);
         for (int z = lo.y; z <= hi.y; ++z)
-            for (int x = lo.x; x <= hi.x; ++x) index_[grid::pack(x, z)].push_back(i);
+            for (int x = lo.x; x <= hi.x; ++x) index_[grid::pack(x, z)].reaches.push_back(i);
+        indexValley(r);
     }
     // Cell meshes query by the centre of a 256 m bucket. Include every
     // occupied bucket even when the last stream ends near its outer edge.
@@ -85,8 +86,10 @@ std::span<const std::size_t> Watershed::reachesNear(glm::dvec2 point) const {
     if (reaches_.empty() || glm::any(glm::lessThan(point, lo_)) || glm::any(glm::greaterThan(point, hi_))) return {};
     const auto p = bucket(point);
     const auto it = index_.find(grid::pack(p.x, p.y));
-    return it == index_.end() ? std::span<const std::size_t>() : it->second;
+    return it == index_.end() ? std::span<const std::size_t>() : it->second.reaches;
 }
+
+#include "seam_valley.hpp"
 
 glm::dvec2 Watershed::bankOffset(std::size_t reach, double t) const {
     return glm::mix(banks_[reach][0], banks_[reach][1], t);

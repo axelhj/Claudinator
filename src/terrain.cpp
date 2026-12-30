@@ -340,7 +340,7 @@ Sample Island::sampleBase(glm::dvec2 xz) const {
     const Sample inland = outer::sample(seed_,xz,coast,seaFloor(coast,.042),coast>0. ? reliefMask_.weight(xz) : 0.);
     const double overlap = glm::smoothstep(-kShelf, 0.0, coast) * (1.0 - glm::smoothstep(0.0, 3200.0, core.shore));
     const Sample joined = fuse(core, inland);
-    core.height = glm::mix(core.height, joined.height, overlap);
+    core.height = glm::mix(core.height, watershed_.valleyGrade(xz,core.height,joined.height), overlap);
     core.shore = std::max(core.shore, coast);
     for (int l = 0; l < kLandscapes; ++l) core.weight[l] = glm::mix(core.weight[l], joined.weight[l], overlap);
     return core;
