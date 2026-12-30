@@ -14,6 +14,35 @@ struct Workplaces {
     std::vector<Plot> courts;
     std::vector<Plot> approaches;
 
+    // A compact service lot beside the outgoing market street. Keep
+    // garages and display halls on the larger industrial parcels.
+    void serviceLot(const Plan& plan,const Road& street,std::uint64_t id) {
+        const auto axis=glm::normalize(street.pts.back()-street.pts.front());
+        const auto at=street.pts.front()+axis*50.;
+        Plot best;
+        double rise=.36;
+        for (double hand:{1.,-1.}) {
+            Plot p;
+            p.hood=1;
+            p.zone=grid::Zone::Industrial;
+            p.tight=true;
+            p.seed=rng::hash(id,0xF0E1);
+            p.size={26.,25.};
+            p.verge=1.6f;
+            p.front=Point(axis.y,-axis.x)*hand;
+            p.centre=at-p.front*(street.halfCorridor()+p.verge+p.size.y*.5);
+            double lo=1e9,hi=-1e9;
+            for (double x:{-10.,0.,10.}) for (double depth:{.4,11.4,22.4}) {
+                const auto q=p.centre+p.right()*x+p.front*(p.size.y*.5-depth);
+                const auto h=plan.island().ground(q);
+                lo=std::min(lo,h);
+                hi=std::max(hi,h);
+            }
+            if (lo>2. && hi-lo<rise) best=p,rise=hi-lo;
+        }
+        if (best.tight) approaches.push_back(best);
+    }
+
     void block(const std::vector<Road>& streets,int hood,grid::Zone zone,std::uint64_t id) {
         const int half=int(streets.size())/2;
         const int n=half/2;
@@ -92,7 +121,7 @@ struct Workplaces {
     }
 
     void allocate(std::vector<Plot>& plots,const Plan& plan,const RoadNet& net) const {
-        if (courts.empty()) return;
+        if (courts.empty() && approaches.empty()) return;
         // Frontages beyond the outer street stay in the normal allocator.
         // Our replacements are axis-aligned, so compare against the
         // projected extents of the occasionally rotated peripheral lot.
@@ -109,13 +138,22 @@ struct Workplaces {
         });
         for (const auto& range:{&courts,&approaches}) for (const auto& p:*range) {
             if (p.size.x<20. || p.size.y<20. || p.verge<.8f || !plotClearOfRoads(p,net)) continue;
-            if (std::any_of(plots.begin(),plots.end(),[&](const auto& q){return touches(p,q);})) continue;
             bool clear=true;
             for (int k=0;k<=4;++k) {
                 const auto q=k==4 ? p.centre : p.corner(k);
                 if (plan.island().reservesWater(q,14.) || plan.onAirfield(q,22.)) { clear=false; break; }
             }
-            if (clear) plots.push_back(p);
+            if (!clear) continue;
+            const auto occupied=[&](const Plot& q){return touches(p,q);};
+            if (p.tight) {
+                // A surveyed filling station replaces a generic frontage.
+                // Keep an existing civic building or public garden intact.
+                if (std::any_of(plots.begin(),plots.end(),[&](const Plot& q) {
+                    return (q.civic || q.square || q.park || q.news || q.site!=PublicSite::None) && occupied(q);
+                })) continue;
+                std::erase_if(plots,occupied);
+            } else if (std::any_of(plots.begin(),plots.end(),occupied)) continue;
+            plots.push_back(p);
         }
     }
 };

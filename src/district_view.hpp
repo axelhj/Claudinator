@@ -227,7 +227,7 @@ inline View centre(View view,const town::Plan& plan) {
 }
 
 inline View overpass(View view,const town::Plan& plan,bool below) {
-    double best=-1.;
+    double best=-1.e12;
     const auto& metro=plan.metro();
     const auto& net=plan.roads();
     for (const auto& deck:net.viaducts) {
@@ -243,19 +243,28 @@ inline View overpass(View view,const town::Plan& plan,bool below) {
         const auto use=metro.district(p);
         const bool works=use==town::District::Industrial,shops=use==town::District::Commercial;
         const double level=town::roadHeight(plan.island(),p);
+        // An oblique shot can be blocked on every side of a busy city
+        // crossing. Also look along the boulevard and along the high road.
+        // Penalise obstructions without rejecting a whole city.
+        constexpr double angles[]{.67,.36,1.45,.14,3.8,0.};
+        for (int angle=0;angle<(below ? 1 : int(std::size(angles)));++angle)
         for (const double sign:{-1.,1.}) for (const double other:{-1.,1.}) {
             const auto across=glm::dvec2(-low.y,low.x);
             const auto offset=below ? sign*low*36.+across*(other*4.) :
-                                     glm::normalize(sign*low+other*.67*high)*139.;
+                                     glm::normalize(sign*low+other*angles[angle]*high)*(angle>1 ? 114. : 139.);
             const auto axis=glm::normalize(offset);
             const double reach=glm::length(offset);
-            double score=(works ? 125. : shops ? 64. : 10.)+road.width;
+            double score=(works ? 125. : shops ? 64. : 10.)+road.width-angle*5.;
             for (const auto& lot:tile->plots) {
                 if (lot.park || lot.square) continue;
                 const auto rel=lot.centre-p;
                 const double along=glm::dot(axis,rel),side=glm::length(rel-along*axis);
-                if (along>0. && along<reach+10. && side<glm::length(lot.size)*.56+6.)
-                    score-=240.;
+                const auto local=[&](glm::dvec2 d) {
+                    return glm::dvec2(glm::dot(d,lot.right()),glm::dot(d,lot.front));
+                };
+                auto a=local(-rel),b=local(offset-rel);
+                const auto half=lot.size*.5+3.;
+                if (town::cropLine(a,b,-half,half)) score-=240.;
                 if (along<0. && along>-350. && side<.72*(reach-along))
                     score+=1.-std::abs(along)*.002;
             }
@@ -264,7 +273,7 @@ inline View overpass(View view,const town::Plan& plan,bool below) {
             const auto from=p+offset;
             if (below) view=camera(view,plan,from,town::roadHeight(plan.island(),from)+2.25,
                                     p+high*(other*5.),level+4.4,68.f);
-            else view=camera(view,plan,from,level+47.,p-axis*13.,level+3.7,57.f);
+            else view=camera(view,plan,from,level+52.,p-axis*13.,level+3.7,57.f);
         }
     }
     return view;

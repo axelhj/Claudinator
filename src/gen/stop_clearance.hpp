@@ -1,8 +1,15 @@
 #pragma once
 #include "plan.hpp"
 #include "parking_sites.hpp"
+#include "junction.hpp"
 
 namespace gen {
+inline std::uint64_t stationSeed(const town::Plan& plan,const town::RoadStop& site) {
+    if (!plan.frame().streaming) return rng::hash(plan.seed(),0xFE12,site.road,site.segment);
+    const town::JunctionKey at(site.centre);
+    return rng::hash(plan.seed(),0xFE12,at.x,at.z);
+}
+
 inline bool siteFree(const town::Plan& plan,const town::RoadStop& site,grid::CellCoord c) {
     const auto view=plan.roadsNear(site.centre-62.,site.centre+62.);
     for(const auto& ref:view.roads)

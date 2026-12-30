@@ -1,6 +1,14 @@
 #pragma once
 
+#include "district_view.hpp"
 #include "gen/city_ground.hpp"
+#include "gen/parking.hpp"
+#include "gen/sandwich.hpp"
+#include "gen/stop_clearance.hpp"
+#include "gen/street_identity.hpp"
+#include "gen/tree_habitat.hpp"
+#include "gen/vegetation.hpp"
+#include "traffic/lanes.hpp"
 #include "parking_sites.hpp"
 #include "province_survey.hpp"
 #include "province_towns.hpp"
@@ -23,7 +31,36 @@ inline Signature identity(const town::Plot& p) {
             std::uint8_t(p.outline.shape),std::uint8_t(p.outline.tilt)};
 }
 
+struct StreetScene {
+    bool pines=false;
+    int traffic=0;
+    std::vector<std::uint64_t> names;
+    std::vector<std::tuple<gen::Model,glm::vec3,glm::vec3,float,float>> props;
+    std::vector<std::tuple<gen::Model,glm::vec3,glm::vec3,float,float>> parking;
+    bool operator==(const StreetScene&) const=default;
+};
+
+// A visually identical plot is not enough if the road index changes
+// the signs, parked cars or trees on the pavement during a handoff.
+inline StreetScene streetScene(const town::Plan& plan,Point centre) {
+    const auto cell=grid::cellAt(centre.x,centre.y);
+    const auto near=plan.roadsNear(cell,42.);
+    StreetScene scene;
+    scene.pines=gen::pineTown(plan,centre);
+    scene.traffic=traffic::buildLanes(plan,&near).carsAt(cell);
+    for (const auto& ref:near.roads) scene.names.push_back(gen::streetIdentity(ref,true));
+    for (const auto& c:gen::parkCars(plan,cell,gen::planCell(plan,cell)))
+        scene.parking.emplace_back(c.model,c.pos,c.tint,c.yaw,c.packedTilt());
+    const auto all=gen::collisionPlants(plan,cell);
+    for (const auto& g:all.groups) for (std::size_t k=0;k<g.count;++k) {
+        const auto& p=all.data[g.first+k];
+        scene.props.emplace_back(g.model,p.pos,p.tint,p.yaw,p.scale);
+    }
+    return scene;
+}
+
 struct Block {
+    StreetScene scene;
     std::vector<Point> streets;
     std::vector<Signature> lots;
 };
@@ -138,6 +175,53 @@ inline void occupied(const town::Plan& plan) {
     CHECK(plan.studios().size()>=std::size_t(markets)/2);
 }
 
+inline int compactStations(const town::Plan& plan) {
+    int count=0;
+    for (std::size_t k=0;k<plan.plots().size();++k) {
+        const auto& lot=plan.plots()[k];
+        if (!lot.tight || lot.zone!=grid::Zone::Industrial || !plan.hoods()[lot.hood].dense) continue;
+        const auto c=grid::cellAt(lot.centre.x,lot.centre.y);
+        const auto origin=grid::cellOrigin(c);
+        for (const auto& b:gen::planCell(plan,c)) if (b.plot==int(k) && b.fuel) {
+            ++count;
+            CHECK_FALSE(b.services);
+            CHECK(b.walk.width>6.f);
+            const auto roads=plan.roadsNear(lot.centre-40.,lot.centre+40.);
+            const auto half=Point(b.footprint.size()*.5f);
+            const auto pad=lot.centre+lot.front*double(b.footprint.centre().y);
+            for (const auto& road:roads.roads)
+                CHECK(town::footprintClearOfRoad(pad,lot.front,half,*road.road));
+            CHECK(b.walk.gate.y>b.walk.start.y);
+            auto at=gen::sandwichCounter(b);
+            at.z+=.95f;
+            const auto world=origin+Point(b.centre+at.x*glm::vec2(b.forward.y,-b.forward.x)+at.z*b.forward);
+            CHECK(gen::inShop(b,origin,{world.x,b.base,world.y}));
+        }
+    }
+    if (!plan.stops().empty()) {
+        auto site=plan.stops().front();
+        const auto id=gen::stationSeed(plan,site);
+        ++site.road;
+        ++site.segment;
+        CHECK(gen::stationSeed(plan,site)==id);
+        site.centre.x+=12.;
+        CHECK(gen::stationSeed(plan,site)!=id);
+    }
+    return count;
+}
+
+inline void deckCameras(const town::Plan& plan) {
+    for (const auto name:{"district-overpass","district-underpass"}) {
+        const auto v=views::districtView({name,{},{},55.f},plan);
+        CHECK(glm::distance(v.pos,v.target)>25.f);
+        double distance=1.e12;
+        for (const auto& deck:plan.roads().viaducts)
+            if (const auto c=town::flyovers::crossing(plan,deck))
+                distance=std::min(distance,glm::distance(Point(v.target.x,v.target.z),c->at));
+        CHECK(distance<16.);
+    }
+}
+
 // Save the common six provinces in turn so both large plans do not have
 // to coexist. In seed 50 a large town changes its numerical index to 0.
 inline Survey overlap(town::RegionFrame frame,Key first,bool inspect) {
@@ -146,6 +230,8 @@ inline Survey overlap(town::RegionFrame frame,Key first,bool inspect) {
     if (inspect) {
         reordered(plan);
         occupied(plan);
+        CHECK(compactStations(plan)>=5);
+        deckCameras(plan);
         int decks=0;
         for (const auto& deck:plan.roads().viaducts) {
             const auto c=flyovers::crossing(plan,deck);
@@ -168,6 +254,7 @@ inline Survey overlap(town::RegionFrame frame,Key first,bool inspect) {
         if (!common(t.centre)) continue;
         CAPTURE(i);
         auto& block=snapshot.centres[{t.centre.x,t.centre.y}];
+        if (!t.village) block.scene=streetScene(plan,t.centre);
         const auto layout=plan.layout(layoutAt(t.centre));
         REQUIRE(layout);
         for (const auto& r:layout->streets.roads)
@@ -232,5 +319,22 @@ TEST_CASE("provinces: a moving window retains streets, market halls, estates and
         REQUIRE(b.centres.contains(centre));
         CHECK(block.streets==b.centres.at(centre).streets);
         CHECK(block.lots==b.centres.at(centre).lots);
+        CHECK(block.scene==b.centres.at(centre).scene);
     }
+}
+
+TEST_CASE("provinces: tropical markets keep their local shops and fuel counters" *
+          doctest::test_suite("full")) {
+    const town::Plan plan(town::province::startingWindow(town::planet(42)[town::kJungleRegion]));
+    CHECK(district_proofs::compactStations(plan)>=4);
+    CHECK_FALSE(plan.showrooms().empty());
+    int occupied=0;
+    for (const auto& t:plan.towns()) {
+        if (t.village) continue;
+        for (const auto& b:gen::planCell(plan,grid::cellAt(t.centre.x,t.centre.y))) {
+            CHECK(b.type!=gen::BuildingType::HighRise);
+            ++occupied;
+        }
+    }
+    CHECK(occupied>35);
 }

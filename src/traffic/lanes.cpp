@@ -164,6 +164,13 @@ int trafficAt(const town::Plan& plan, glm::dvec2 p) {
         return density[std::size_t(plan.metro().district(p))];
     }
     const town::Neighbourhood& h = plan.hoods()[std::size_t(g.hood)];
+    if (plan.frame().streaming) {
+        if (h.village) return 6;
+        if (h.zone==grid::Zone::Office) return 20;
+        if (h.zone==grid::Zone::Industrial) return 12;
+        if (h.zone==grid::Zone::Downtown) return 24;
+        return h.dense ? 15 : 10;
+    }
     if (h.town == 0) return h.zone == grid::Zone::Downtown || h.zone == grid::Zone::Office ? 24 : 15;
     return h.zone == grid::Zone::Downtown ? 17 : h.centreReach > 0.0 ? 10 : 6;
 }

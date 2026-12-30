@@ -59,7 +59,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
     std::vector<Placement> out;
     for(const auto& site:plan.stops()) if(grid::cellAt(site.centre.x,site.centre.y)==cell && stopClear(plan,site,cell)) {
         Placement p;
-        p.seed=rng::hash(plan.seed(),0xFE12,site.road,site.segment);
+        p.seed=stationSeed(plan,site);
         p.fuel=p.services=true; p.joins=site.joins; p.base=site.base; p.footing=site.footing;
         p.centre=glm::vec2(site.centre-origin); p.forward=glm::vec2(site.front);
         p.footprint=p.lot={{-43,-23},{43,23}};
@@ -88,6 +88,9 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         }
         Rng r(plot.seed);
         if (plot.site!=town::PublicSite::None || plot.square || plot.news || plot.parking != town::ParkingUse::None) continue;
+        if (auto stop=marketStation(plan,ref,origin); stop && !overlapsRoad(*stop)) {
+            planWalk(*stop,plot,origin); out.push_back(*stop); continue;
+        }
         if (plot.outline.angular()) {
             parcel::place(out,plan,ref,origin,overlapsRoad);
             continue;
@@ -218,10 +221,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         }
         if (plan.showcase()==town::Showcase::None && half.x>10.55f && half.x<31.f && half.y>11.45f && !plot.tight && !workplace(nb) &&
             (p.type==BuildingType::Warehouse || p.type==BuildingType::Office) && rng::hash(p.seed,0xF0E1)%5==0) {
-            Placement candidate=p;
-            candidate.fuel=true;
-            candidate.footprint={{-10,half.y-22.4f},{10,half.y-.4f}};
-            if (fitPad(plan.island(),origin,candidate,half.y) && candidate.base-candidate.footing<.94f) p=candidate;
+            fitForecourt(p,plan,origin,half.y);
         }
         if (!p.fuel && !(p.type==BuildingType::HighRise && model.highRise.floors>=16) &&
             apartments::build(out,plan,ref,origin,[&](Placement& b){

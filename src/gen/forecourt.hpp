@@ -4,8 +4,38 @@
 #include "gen/sandwich.hpp"
 #include "gen/office_roof.hpp"
 #include "gen/kiosk_detail.hpp"
+#include "gen/hillside.hpp"
+
+#include <optional>
 
 namespace gen {
+
+inline bool fitForecourt(Placement& p,const town::Plan& plan,glm::dvec2 origin,float depth) {
+    Placement candidate=p;
+    candidate.fuel=true;
+    candidate.footprint={{-10,depth-22.4f},{10,depth-.4f}};
+    if (!fitPad(plan.island(),origin,candidate,depth) || candidate.base-candidate.footing>=.94f) return false;
+    p=candidate;
+    return true;
+}
+
+inline std::optional<Placement> marketStation(const town::Plan& plan,const town::PlotRef& ref,glm::dvec2 origin) {
+    const auto& lot=*ref.plot;
+    // The survey sets aside a single compact industrial frontage on a
+    // market exit. Regular workshops and tight residential rows stay put.
+    if (!lot.tight || lot.zone!=grid::Zone::Industrial || !ref.hood->dense ||
+        ref.hood->districtGroup<128 || lot.size.x<21. || lot.size.y<23.) return {};
+    Placement p;
+    p.plot=ref.index;
+    p.seed=lot.seed;
+    p.type=BuildingType::Office;
+    p.centre=glm::vec2(lot.centre-origin);
+    p.forward=glm::vec2(lot.front);
+    const auto half=glm::vec2(lot.size*.5);
+    p.lot={-half,half};
+    if (!fitForecourt(p,plan,origin,half.y)) return {};
+    return p;
+}
 
 template<class Emit>
 void forecourt(const Placement& p, int lod, Emit emit) {

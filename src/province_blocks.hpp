@@ -156,6 +156,7 @@ struct Centre {
             // regional turn. Its far endpoint is the trunk-road anchor.
             if (planStreet(gate,gate+right*76.)) {
                 links.roads.push_back({RoadKind::Collector,9.5,2.8,-1,false,{gate,gate+right*76.}});
+                workplaces.serviceLot(plan,links.roads.back(),site.id);
                 gate+=right*76.;
             }
         }

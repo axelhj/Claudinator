@@ -4,6 +4,7 @@
 #include "gen/historic_edge.hpp"
 #include "gen/historic_gardens.hpp"
 #include "gen/historic_trade.hpp"
+#include "gen/street_identity.hpp"
 
 #include <optional>
 #include <string_view>
@@ -16,8 +17,7 @@ struct Plate {
     bool right;
 };
 
-// Both sides of a street and all its segments share the RoadView seed ID.
-// Give the same name to every corner on it, including across cell borders.
+// Both sides of a street and all its segments share one name.
 inline Plate streetName(std::uint64_t seed,std::uint64_t road,bool right) {
     constexpr std::string_view names[]={
         "RUE DES LYS","RUE HAUTE","RUE DU FOUR","RUE VERTE","RUE DU MIDI","RUE DES ARTS",
@@ -32,7 +32,7 @@ inline Plate streetName(std::uint64_t seed,std::uint64_t road,bool right) {
 }
 
 inline std::optional<Plate> cornerName(std::uint64_t seed,const town::RoadView& streets,glm::dvec2 kerb,
-                                      glm::dvec2 front,double half,std::uint8_t shared) {
+                                      glm::dvec2 front,double half,std::uint8_t shared,bool streamed=false) {
     const glm::dvec2 right(front.y,-front.x);
     for (const auto& ref:streets.roads) {
         const auto match=matchStreet(*ref.road,kerb,front);
@@ -59,7 +59,7 @@ inline std::optional<Plate> cornerName(std::uint64_t seed,const town::RoadView& 
             }
             if (gap>=nearest) continue;
             nearest=gap;
-            plate=streetName(seed,ref.seedId,sign>0.);
+            plate=streetName(seed,streetIdentity(ref,streamed),sign>0.);
         }
         return plate;
     }
@@ -184,7 +184,7 @@ public:
             if (!streets_) streets_.emplace(plan.roadsNear(cell,42.));
             const auto front=glm::normalize(glm::dvec2(p.walk.front));
             const auto kerb=grid::cellOrigin(cell)+glm::dvec2(p.centre)+front*(p.walk.gate.y+p.walk.verge-.08);
-            if (auto name=cornerName(plan.seed(),*streets_,kerb,front,box.size().x*.5,p.partyWalls))
+            if (auto name=cornerName(plan.seed(),*streets_,kerb,front,box.size().x*.5,p.partyWalls,plan.frame().streaming))
                 plaque(m,o,walls[0],*name);
         }
         for (int face:{1,3}) {

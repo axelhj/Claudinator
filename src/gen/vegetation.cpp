@@ -20,6 +20,7 @@
 #include "gen/forest.hpp"
 #include "gen/grass.hpp"
 #include "gen/square.hpp"
+#include "gen/street_identity.hpp"
 #include "rng.hpp"
 #include <algorithm>
 #include <array>
@@ -35,13 +36,15 @@ Model gardenBush(Rng& r, float palmetto) {
 void streetTrees(PlantSite& c, const town::RoadView& view, int lod) {
     std::optional<roadparts::Near> near;
     const town::Plan& plan = c.plan;
-    for (const auto& [road, ri] : view.roads) {
+    for (const auto& ref:view.roads) {
+        const auto [road,ri]=ref;
         const bool ring = road->kind == town::RoadKind::Ring;
         if (road->hood < 0 && !ring) continue;                                          
         const bool base = ri < plan.roads().roads.size();
         const grid::Zone zone = ring ? grid::Zone::Downtown : base ? plan.hoods()[std::size_t(road->hood)].zone
                                                                     : plan.zoneAt(road->pts.front());
         if (zone == grid::Zone::Industrial) continue;
+        const auto roadSeed=streetIdentity(ref,plan.frame().streaming);
         const bool pits = !ring && road->sidewalk >= 2.5;
         const auto district = grid::cellAt(road->pts.front().x,road->pts.front().y);
         Rng avenue(rng::hash(plan.seed(),0xA7E,district.x,district.z));
@@ -59,25 +62,26 @@ void streetTrees(PlantSite& c, const town::RoadView& view, int lod) {
                 const glm::dvec2 mid = a + dir * ((step + 0.5) * pitch);
                 if (glm::length(mid - (c.origin + grid::kCellSize * 0.5)) > grid::kCellSize) continue;
                 for (const double s : {-1.0, 1.0}) {
-                    Rng r(rng::hash(plan.seed(), 0x57EE7, int(ri), int(k), step, int(s)));
+                    Rng r(rng::hash(plan.seed(), 0x57EE7, int(roadSeed), int(k), step, int(s)));
                     const double jitter = pits ? 0.0 : double(r.uniform(-3.0f, 3.0f));
                     const glm::dvec2 p = mid + side * (s * off) + dir * jitter;
                     if (!c.owns(p) || !r.chance(density * (pits ? .85f : ring ? .55f : .62f))) continue;
                     if (ring && town::hoodAt(plan.island(),plan.hoods(),p).hood < 0) continue;
-                    if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) continue;
+                    if (!plan.frame().streaming && glm::length(p-grid::kTownCentre)<town::kPlazaClear) continue;
                     if (!c.clear(p, 7.0, 2.0f, road) || plan.island().ground(p) < kMinPadGround || c.onSquare(p, 2.0)) continue;
                     Model m = r.chance(.73f) ? lead : townTree(r, plan, p);
                     const bool oak = m == Model::LiveOakA || m == Model::LiveOakB;
-                    const bool mature = !pits && !isPalmModel(m) && rng::hash(plan.seed(), ri, k, step, int(s), 0xBA7) % 8 == 0;
+                    const bool mature = !pits && !isPalmModel(m) && rng::hash(plan.seed(), roadSeed, k, step, int(s), 0xBA7) % 8 == 0;
                     if (mature) m = matureTree(m);
                     c.put(m, p, r, pits ? (oak ? .78f : 1.03f) : (oak ? 1.1f : 1.36f));
                     if (mature) c.out.back().scale = matureScale(m, 27.f + float(step % 7));
                 }
                 if (!pits || road->sidewalk < 3.0 || !c.bushes || step % 3 != 1) continue;
                 for (const double s : {-1.0, 1.0}) {
-                    Rng r(rng::hash(plan.seed(), 0xBE4C, int(ri), int(k), step, int(s)));
+                    Rng r(rng::hash(plan.seed(), 0xBE4C, int(roadSeed), int(k), step, int(s)));
                     const glm::dvec2 p = mid + dir * (pitch * 0.5) + side * (s * (road->width * 0.5 + 0.55));
-                    if (!r.chance(0.6f) || !c.owns(p) || glm::length(p - grid::kTownCentre) < town::kPlazaClear) continue;
+                    if (!r.chance(0.6f) || !c.owns(p) ||
+                        (!plan.frame().streaming && glm::length(p-grid::kTownCentre)<town::kPlazaClear)) continue;
                     if (!c.clear(p, 7.0, 1.5f, road) || c.onSquare(p, 2.0)) continue;
                     if (!near) {
                         near.emplace(roadparts::Near{c.roads, &plan.roads(), {}});
@@ -221,6 +225,7 @@ void verges(PlantSite& c,const town::RoadView& roads) {
         const auto& road=*ref.road;
         const auto centre=c.origin+grid::kCellSize*.5;
         if (road.hood >= 0 || !plan.roads().near(ri,centre,grid::kCellSize)) continue;
+        const auto roadSeed=streetIdentity(ref,plan.frame().streaming);
         for (std::size_t k = 1; k < road.pts.size(); ++k) {
             const glm::dvec2 a = road.pts[k - 1], b = road.pts[k];
             const double len = glm::length(b - a);
@@ -232,8 +237,8 @@ void verges(PlantSite& c,const town::RoadView& roads) {
                 const glm::dvec2 mid = a + dir * (step * 5.0 + 2.5);
                 if (glm::length(mid - (c.origin + grid::kCellSize * 0.5)) > grid::kCellSize) continue;
                 for (const double s : {-1.0, 1.0}) {
-                    Rng r(rng::hash(plan.seed(), 0x7E46E, int(ri), int(k), step, int(s)));
-                    Rng clump(rng::hash(plan.seed(), 0xC1, int(ri), int(k), step / 6, int(s)));
+                    Rng r(rng::hash(plan.seed(), 0x7E46E, roadSeed, int(k), step, int(s)));
+                    Rng clump(rng::hash(plan.seed(), 0xC1, roadSeed, int(k), step / 6, int(s)));
                     const bool urban = town::hoodAt(plan.island(),plan.hoods(),mid).hood >= 0;
                     if (!clump.chance(urban ? .54f : .73f) || !r.chance(urban ? .35f : .77f)) continue;
                     const float size = urban ? .63f : clump.uniform(.77f, 1.68f);

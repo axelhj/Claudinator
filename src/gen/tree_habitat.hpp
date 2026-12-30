@@ -9,11 +9,17 @@ namespace gen {
 inline bool pineTown(const town::Plan& plan, glm::dvec2 p) {
     if (plan.island().jungle()) return false;
     // All streets, gardens and parks in the same city share a palette.
-    if (const auto* tile = plan.metro().tile(town::layoutAt(p)))
+    const auto palette=[&](glm::dvec2 centre) {
+        return rng::hash(plan.seed(),0xC17A,int(centre.x),int(centre.y))%7==0;
+    };
+    if (const auto* tile = plan.metro().tile(town::layoutAt(p))) {
+        if (plan.frame().streaming) return palette(plan.metro().metros()[tile->metro].centre);
         return rng::hash(plan.seed(), 0xC17A, tile->metro) % 7 == 0;
+    }
     const auto hood = plan.region(p).hood;
     if (hood < 0) return false;
     const int townId = plan.hoods()[std::size_t(hood)].town;
+    if (plan.frame().streaming && std::size_t(townId)<plan.towns().size()) return palette(plan.towns()[townId].centre);
     return townId > 0 && rng::hash(plan.seed(), 0xC17B, townId) % 7 == 0;
 }
 
