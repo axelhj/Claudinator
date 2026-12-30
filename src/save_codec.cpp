@@ -83,16 +83,17 @@ struct Archive {
             }
         } else if constexpr (std::is_same_v<T,fire::Breach>) {
             // Old records have a nonnegative wall radius. A negative tag
-            // introduces a structural hit, followed by its actual cut size.
-            float size=v.heavy ? -1.f : v.radius;
+            // identifies a structural hit or heat-shattered glass.
+            float size=v.glassOnly ? -2.f : v.heavy ? -1.f : v.radius;
             (*this)(v.hit,v.bottom,v.top,size);
             if constexpr (reading) {
-                if (size<0 && size!=-1.f) ok=false;
+                if (size<0 && size!=-1.f && size!=-2.f) ok=false;
+                v.glassOnly=size==-2.f;
                 v.heavy=size==-1.f;
-                if (v.heavy) field(v.radius);
+                if (v.heavy || v.glassOnly) field(v.radius);
                 else v.radius=size;
                 if (v.radius<0) ok=false;
-            } else if (v.heavy) field(v.radius);
+            } else if (v.heavy || v.glassOnly) field(v.radius);
         } else if constexpr (std::is_same_v<T,fire::Trunk>) (*this)(v.base,v.radius,v.height,v.crown,v.top);
         else if constexpr (std::is_same_v<T,fire::Scorch>) (*this)(v.centre,v.slope,v.radius,v.ownsDecal,v.dropped);
         else if constexpr (std::is_same_v<T,battle::Dugout>)

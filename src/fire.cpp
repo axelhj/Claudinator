@@ -5,7 +5,6 @@
 #include "gen/forecourt.hpp"
 #include "mesh.hpp"
 #include <cmath>
-
 namespace fire {
 namespace {
 glm::dvec3 offset(grid::CellCoord cell) {
@@ -15,7 +14,6 @@ glm::dvec3 offset(grid::CellCoord cell) {
 glm::vec3 rotate(glm::vec2 f,glm::vec3 q) {
     return {f.y*q.x+f.x*q.z,q.y,f.y*q.z-f.x*q.x};
 }
-
 // Take the actual facade openings, including annexes and irregular bays.
 // Sample only once on ignition, never while drawing or advancing the clock.
 void windows(Building& b,const gen::Placement& p) {
@@ -57,7 +55,6 @@ template<class Fn> void nearby(glm::dvec3 at,double r,Fn visit) {
 }
 }
 glm::dvec3 Building::world(glm::vec3 q) const { return origin+glm::dvec3(rotate(front,q)); }
-
 Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,double now,bool findWindows) {
     Building b{};
     b.start=now;
@@ -111,7 +108,6 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
     if (findWindows) windows(b,p);
     return b;
 }
-
 bool Building::advance(double now) {
     const auto age=now-start;
     const auto previous=view.stage;
@@ -140,7 +136,6 @@ bool Building::advance(double now) {
     return previous!=view.stage;
 }
 glm::dvec3 Tree::at() const { return offset(cell)+glm::dvec3(trunk.base); }
-
 const Cell* Scene::changes(grid::CellCoord c) const {
     auto it=changes_.find(grid::key(c));
     return it==changes_.end() ? nullptr : &it->second;
@@ -149,7 +144,6 @@ const Structure* Scene::state(grid::CellCoord c,std::uint64_t seed) const {
     const auto* cell=changes(c);
     return cell ? cell->find(seed) : nullptr;
 }
-
 Cell& Scene::edit(grid::CellCoord c) {
     changed(c);
     const auto id=grid::key(c);
@@ -158,27 +152,23 @@ Cell& Scene::edit(grid::CellCoord c) {
     cell.coord=c;
     return cell;
 }
-
 std::vector<Snapshot> Scene::takeUpdates() {
     std::vector<Snapshot> out;
     for (auto id:dirty_) out.push_back(std::make_shared<const Cell>(changes_.at(id)));
     dirty_.clear();
     return out;
 }
-
 void Scene::burnFence(grid::CellCoord cell,glm::vec2 midpoint) {
     if (const auto* old=changes(cell);old && old->burntFence(midpoint)) return;
     edit(cell).burntFences.push_back(midpoint);
     ++revision_;
 }
-
 void Scene::breakDisplay(grid::CellCoord cell,int pane) {
     const auto bit=1u<<pane;
     if (const auto* old=changes(cell);old && (old->showroomGlass&bit)) return;
     edit(cell).showroomGlass|=bit;
     ++revision_;
 }
-
 void Scene::publish(const Building& b) {
     ++revision_;
     auto& cell=edit(b.cell);
@@ -205,7 +195,6 @@ void Scene::publish(const Building& b) {
         if (std::find(it->broken.begin(),it->broken.end(),glass)==it->broken.end()) it->broken.push_back(glass);
     }
 }
-
 bool Scene::shatter(gen::InteriorPlan& plan,grid::CellCoord c) const {
     const auto* s=state(c,plan.seed);
     if (!s || s->ruined()) return false;
@@ -215,7 +204,6 @@ bool Scene::shatter(gen::InteriorPlan& plan,grid::CellCoord c) const {
     for (auto opening:s->broken) plan.breakWindow(plan.world(opening));
     return changed || plan.broken.size()!=count;
 }
-
 void Scene::load(grid::CellCoord c,std::vector<Trunk> trees) {
     groves_[grid::key(c)]={std::move(trees),true};
 }
@@ -318,7 +306,18 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         if (panelFloor(b.view)) erode(b,dt,distance<900. ? &particles : nullptr);
         const bool inside=b.view.radius==0.f && now_>=b.start;
         if (inside) b.view.radius=2.8f;
-        if (b.advance(now_) || inside) {
+        const bool stageChanged=b.advance(now_);
+        // The serialized and live tallies must agree between stage changes.
+        // Heat alone needs no mesh rebuild or collision invalidation.
+        if (!stageChanged && !inside && b.view.house && b.view.damage.heatJ>0.f) {
+            auto& cell=changes_.at(grid::key(b.cell));
+            for (auto& s:cell.buildings) if (s.seed==b.view.seed && s.damage.heatJ<b.view.damage.heatJ) {
+                s.damage.heatJ=b.view.damage.heatJ;
+                changed(b.cell);
+                break;
+            }
+        }
+        if (stageChanged || inside) {
             if (b.view.ruined() && visible && dt<1.) b.collapseDust(particles);
             if (b.view.ruined() && b.bottleDelay) {
                 bottleBlasts_.push_back(b.world(b.bottle));

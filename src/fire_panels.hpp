@@ -11,7 +11,7 @@ inline constexpr double kExteriorBurn=15., kVentAge=60.;
 inline bool panelFloor(const Structure& s) { return s.steel && !s.industrial && s.floors>1; }
 
 // Select bays along the actual setback perimeter, including concrete walls.
-// A direct hit opens the next nearby bay. Sustained heat releases a single
+// A direct hit opens the next nearby bay. Heat vents only the glazing in a single
 // group, counting the width already missing from earlier impacts.
 inline std::vector<Breach> panels(const Building& b,const Structure& damage,bool thermal) {
     const auto& v=b.view;
@@ -22,7 +22,7 @@ inline std::vector<Breach> panels(const Building& b,const Structure& damage,bool
     float occupied=0.f,perimeter=0.f;
     const auto gone=[&](glm::vec3 at) {
         return std::any_of(damage.breaches.begin(),damage.breaches.end(),
-            [&](const Breach& hole){return hole.covers(at);});
+            [&](const Breach& hole){return (thermal || !hole.glassOnly) && hole.covers(at);});
     };
     for (const auto& [f,w]:footprintWalls(box.min,box.max,(v.bottom+v.top)*.5f)) {
         const int count=std::max(1,int(std::round(w/3.6f)));
@@ -47,6 +47,7 @@ inline std::vector<Breach> panels(const Building& b,const Structure& damage,bool
     for (const auto& bay:bays) {
         if (thermal && occupied>=perimeter*.48f) break;
         selected.push_back(bay.hole);
+        selected.back().glassOnly=thermal;
         if (!thermal) break;
         occupied+=bay.intact;
     }

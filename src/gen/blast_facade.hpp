@@ -67,7 +67,8 @@ public:
             // eat through the raised ground finish or the ceiling below.
             const bool deck=mesh[i].material==unsigned(Material::Concrete) &&
                             (mesh[i].windowId>>24u)==0x56u && std::abs(mesh[i].normal.y)>.99f;
-            if (deck || hi.y<=b.bottom || lo.y>=b.top || gap.x*gap.x+gap.z*gap.z>=r2) {
+            const bool solid=b.glassOnly && mesh[i].material!=unsigned(Material::Glass);
+            if (solid || deck || hi.y<=b.bottom || lo.y>=b.top || gap.x*gap.x+gap.z*gap.z>=r2) {
                 if (dst!=i) std::copy_n(mesh.begin()+i,3,mesh.begin()+dst);
                 dst+=3;
                 continue;
@@ -111,7 +112,7 @@ inline void lining(MeshBuilder& m,Footprint box,float base,float top,const fire:
     const bool floorGone=fire::slabGone(s.breaches,base);
     const bool ceilingGone=fire::slabGone(s.breaches,top);
     if (!ceilingGone && std::none_of(s.breaches.begin(),s.breaches.end(),[&](const auto& b) {
-        return b.top>base && b.bottom<top && b.radius>0.f;
+        return !b.glassOnly && b.top>base && b.bottom<top && b.radius>0.f;
     })) return;
     m.windowId=0x56000000u | std::uint32_t(s.seed&0xffffffu);
     m.surface=charred;
@@ -294,6 +295,7 @@ inline void blastFacade(MeshBuilder& m,std::size_t first,const Placement& p,cons
     for (const auto& b:s.breaches) {
         if (b.radius<=0 || b.top<=b.bottom) continue;
         cutter.cut(m.vertices(),first,b);
+        if (b.glassOnly) continue;
         if (!plan) {
             blast::exposures(edges,p.footprint,b.bottom,b.top,b);
             continue;

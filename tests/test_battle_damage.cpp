@@ -357,7 +357,15 @@ TEST_CASE("residential structural joules separate sustained heat from direct mis
             fx::Particles particles;
             std::vector<fx::Source> out;
             const auto update=[&](double dt) { out.clear(); scene.update(dt,hit,particles,out); };
-            if (burn) { scene.light(p,{},hit); update(7300.); }
+            if (burn) {
+                scene.light(p,{},hit);
+                update(8.);
+                REQUIRE(scene.state({},p.seed));
+                const auto& d=scene.state({},p.seed)->damage;
+                CHECK(d.heatJ==doctest::Approx(d.roofJ()*8./kRoofBurnSeconds));
+                CHECK(d.impactJ==0.f);
+                update(7292.);
+            }
             const auto state=[&] { return scene.state({},p.seed); };
             if (burn) {
                 REQUIRE(state());

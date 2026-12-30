@@ -23,7 +23,7 @@ void panelDebris(const Building& b,fx::Particles& particles,std::span<const Brea
             const float width=edge.hi-edge.lo,h=edge.height;
             const auto normal=glm::vec3(b.world(f.out)-b.origin);
             const auto centre=b.world(f.at((edge.lo+edge.hi)*.5f,h*.5f));
-            particles.wallDebris(centre,normal,width,h,b.origin.y);
+            if (!hole.glassOnly) particles.wallDebris(centre,normal,width,h,b.origin.y);
             if (b.view.industrial) continue;
             // A curtain wall may be one long ribbon, with its only sampled
             // centre far outside this bay. Fill missing samples across the cut.

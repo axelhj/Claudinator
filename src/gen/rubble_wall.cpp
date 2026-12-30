@@ -23,7 +23,7 @@ struct Load {
     Load(const InteriorPlan& plan,const fire::Structure& s) : base(plan.floors.front().bounds) {
         const auto size=base.size();
         for (const auto& floor:plan.floors) {
-            for (const auto& b:s.breaches)
+            for (const auto& b:s.breaches) if (!b.glassOnly)
                 if (!b.airborne && b.bottom==floor.base && b.top==floor.top && b.radius>0.f)
                     blast::exposures(walls,floor.bounds,floor.base,floor.top,b);
             if (fire::deckHits(s.breaches,floor.base,true)<fire::kSlabFailureHits) continue;

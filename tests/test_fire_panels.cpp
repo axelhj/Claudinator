@@ -36,7 +36,7 @@ double coverage(const fire::Structure& s,const gen::InteriorFloor& f) {
 }
 }
 
-TEST_CASE("storey 25 of 35 loses wall sections independently before sustained heat removes half the perimeter") {
+TEST_CASE("storey 25 of 35 loses wall sections independently before sustained heat vents half the glazing") {
     const auto p=tower35();
     const grid::CellCoord cell{-37,49};
     auto plan=*gen::interiorPlan(p,grid::cellOrigin(cell));
@@ -294,7 +294,7 @@ TEST_CASE("rubble follows actual wall damage at every detail, including setbacks
     }
 }
 
-TEST_CASE("ordinary fire can strip many panels without dropping a floor") {
+TEST_CASE("ordinary fire vents glass without removing concrete, dropping a floor or leaving a rubble wall") {
     const auto p=tower35();
     auto plan=*gen::interiorPlan(p,{});
     const auto& f=plan.floors[24];
@@ -307,7 +307,16 @@ TEST_CASE("ordinary fire can strip many panels without dropping a floor") {
     const auto& s=*scene.state({},p.seed);
     REQUIRE(s.breaches.size()>4);
     CHECK_FALSE(fire::slabGone(s.breaches,f.base));
-    CHECK(crest(streetDebris(p,s,plan))>p.base);
+    for (auto& b:s.breaches) CHECK(b.glassOnly);
+    CHECK(s.settled()==0);
+    saves::Cell record,copy;
+    record.damage.buildings.push_back(s);
+    REQUIRE(saves::decode(saves::encode(record),copy));
+    const auto& saved=copy.damage.buildings.at(0);
+    REQUIRE(saved.breaches.size()==s.breaches.size());
+    CHECK(saved.settled()==0);
+    for (const auto& b:saved.breaches) CHECK(b.glassOnly);
+    CHECK(streetDebris(p,s,plan).triangles.empty());
     for (int n=0;n<6;++n) scene.light(p,{},at,true,2.45f,fire::Payload::Missile);
     CHECK(fire::slabGone(s.breaches,f.base));
 }

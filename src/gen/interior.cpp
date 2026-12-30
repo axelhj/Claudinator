@@ -4,18 +4,14 @@
 #include "gen/outbuilding_preview.hpp"
 #include "gen/lobby_tree.hpp"
 #include "gen/workplace.hpp"
-
 #include "gen/windows.hpp"
 #include "gen/office_roof.hpp"
 #include "rng.hpp"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
-
 namespace gen {
 namespace {
-
 Surface floorFinish(const InteriorPlan& plan) {
     const auto finish = rng::hash(plan.seed, 0xF1002) % 12u;
     if (plan.use == InteriorUse::House || (finish >= 9u && plan.use != InteriorUse::Tower))
@@ -23,12 +19,9 @@ Surface floorFinish(const InteriorPlan& plan) {
     if (finish < 4u) return {Material::Concrete, {.77f, .78f, .78f}};
     return {Material::FloorTile, {.94f, .93f, .9f}};
 }
-
 Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay, bool broken = false) {
     const float a = edge + bays.step * float(bay);
     auto spec = windowAt(f.facade, f.storey, bay, bays.count, face == 0);
-
-
     if (broken && !spec.door && !f.facade.frenchBalconies) {
         spec.sill = std::min(spec.sill, .34f);
         spec.height = std::max(spec.height, 2.92f - spec.sill);
@@ -40,9 +33,7 @@ Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay
     rect.max.y = std::min(f.top-f.base-.18f,rect.max.y);
     return rect;
 }
-
 }              
-
 int InteriorPlan::floorAt(float y) const {
     for (std::size_t i = floors.size(); i-- > 0;)
         if (y + .045f >= floors[i].base) return int(i);
@@ -182,7 +173,10 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
         const auto& f = p.floors[i];
         const bool wrecked=wreckedLevel(p,int(i));
-        const bool exposed=wrecked || fire::slabGone(p.breaches,f.top) || std::any_of(p.broken.begin(),p.broken.end(),[&](const auto& pane) {
+        const bool vented=std::any_of(p.breaches.begin(),p.breaches.end(),[&](const auto& cut) {
+            return cut.glassOnly && cut.bottom==f.base;
+        });
+        const bool exposed=vented || wrecked || fire::slabGone(p.breaches,f.top) || std::any_of(p.broken.begin(),p.broken.end(),[&](const auto& pane) {
             return pane.floor==int(i);
         });
         if (detail<0 && !exposed && i>=std::size_t(std::max(1,p.atriumStoreys))) {
@@ -288,9 +282,19 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 const glm::vec2 offset(0,f.base);
                 exits.push_back({pane.opening.min+offset,pane.opening.max+offset});
             }
+            if (vented) for (int bay=0;bay<bays.count;++bay) {
+                if (!i && !face && bay==bays.count/2) continue;
+                const auto pane=paneRect(f,edge,bays,face,bay);
+                const auto mid=(pane.min+pane.max)*.5f;
+                const auto at=side.frame.at(mid.x,mid.y);
+                if (std::any_of(p.breaches.begin(),p.breaches.end(),[&](const auto& cut) {
+                        return cut.glassOnly && cut.covers(at);
+                    })) exits.push_back({pane.min+glm::vec2(0,f.base),pane.max+glm::vec2(0,f.base)});
+            }
             std::sort(exits.begin(),exits.end(),[](Rect a, Rect b) { return a.min.x < b.min.x; });
             float solid = 0;
             for (const auto& hole : exits) {
+                if (hole.max.x<=solid) continue;
                 part(solid,hole.min.x,y0,y1,true);
                 part(hole.min.x,hole.max.x,y0,hole.min.y,true);
                 part(hole.min.x,hole.max.x,hole.max.y,y1,true);

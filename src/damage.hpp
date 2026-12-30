@@ -33,6 +33,7 @@ struct Breach {
     // A missile through an already open bay can load the deck without
     // removing any more wall. That impact has a zero wall radius.
     bool heavy=false;
+    bool glassOnly=false; // Vented windows leave concrete, support and cladding in place.
     bool airborne=false; // Transient only. Restored debris is already on the ground.
     bool covers(glm::vec3 p) const {
         if (radius<=0.f) return false;
@@ -63,7 +64,7 @@ struct Structure : BurnArea {
     std::vector<Breach> breaches;
     StructuralDamage damage{};
     std::size_t settled() const {
-        return std::count_if(breaches.begin(),breaches.end(),[](const auto& cut){return !cut.airborne;});
+        return std::count_if(breaches.begin(),breaches.end(),[](const auto& cut){return !cut.glassOnly && !cut.airborne;});
     }
     bool ruined() const { return stage>=Stage::Collapsed; }
     bool burning() const {

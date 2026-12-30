@@ -247,7 +247,7 @@ void Play::updateOutsideRoom(glm::dvec3 feet) {
     auto shell=gen::interiorShell(*p,0);
     const auto o=grid::cellOrigin(shell.collision.cell);
     const auto door=p->world(p->door+glm::vec3(0,p->aperture.y*.5f,-.1f));
-    if (std::none_of(p->breaches.begin(),p->breaches.end(),[&](const auto& b){return b.covers(p->local(door));}))
+    if (std::none_of(p->breaches.begin(),p->breaches.end(),[&](const auto& b){return !b.glassOnly && b.covers(p->local(door));}))
         shell.collision.boxes.push_back({{float(door.x-o.x),float(door.y),float(door.z-o.y)},
                                      {p->aperture.x,p->aperture.y*.5f,.1f},p->front});
     outsideRoom_=ActiveInterior{std::move(*p),selected->buildingBodies[index],world_.addStatic(shell.collision),coord};

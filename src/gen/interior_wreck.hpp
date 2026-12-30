@@ -9,7 +9,7 @@ namespace gen {
 inline bool wreckedLevel(const InteriorPlan& p,int level) {
     const auto& f=p.floors[level];
     return std::any_of(p.breaches.begin(),p.breaches.end(),[&](const auto& b){
-        return b.bottom==f.base && b.top==f.top;
+        return !b.glassOnly && b.bottom==f.base && b.top==f.top;
     });
 }
 
@@ -55,6 +55,7 @@ void intactWall(const InteriorPlan& p,const Wall& wall,float level,float a,float
     if (p.breaches.empty()) return emit(a,b);
     std::vector<glm::vec2> intervals{{a,b}};
     for (const auto& breach:p.breaches) {
+        if (breach.glassOnly) continue;
         if (level<=breach.bottom || level>=breach.top) continue;
         const auto d=breach.hit-wall.frame.origin;
         const float gap=glm::dot(d,wall.frame.out);

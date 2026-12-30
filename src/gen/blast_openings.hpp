@@ -72,7 +72,7 @@ inline void supports(const InteriorPlan& p,int level,Emit emit) {
     const auto& floor=p.floors[level];
     std::vector<Opening> edges;
     for (const auto& b:p.breaches) {
-        if (b.bottom!=floor.base || b.top!=floor.top) continue;
+        if (b.glassOnly || b.bottom!=floor.base || b.top!=floor.top) continue;
         exposures(edges,floor.bounds,floor.base,floor.top,b);
         if (p.hall && p.hall->officeFace>=0)
             exposures(edges,p.hall->bounds,0,p.hall->height,b);

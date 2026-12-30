@@ -91,7 +91,7 @@ void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool
             v.hit.y=glm::clamp(v.hit.y,v.bottom+.2f,v.top-.2f);
             bool repeated=false,open=false;
             if (s) for (const auto& hole:s->breaches) {
-                if (hole.bottom!=v.bottom || hole.top!=v.top) continue;
+                if (hole.glassOnly || hole.bottom!=v.bottom || hole.top!=v.top) continue;
                 repeated=true;
                 open|=hole.covers(v.hit);
             }
@@ -196,7 +196,7 @@ void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,fl
 // The deck and wall open immediately. Only their share of the street pile
 // waits for the fall, even if the particle pool fills or the cell streams out.
 void Scene::drop(grid::CellCoord cell,Structure& s,std::size_t index,double when) {
-    if (s.industrial || s.floors<2) return;
+    if (s.industrial || s.floors<2 || s.breaches[index].glassOnly) return;
     auto& cut=s.breaches[index];
     const double lands=when+std::sqrt(std::max(0.f,cut.hit.y)*2./9.81);
     if (lands<=now_) return;
@@ -217,10 +217,8 @@ void Scene::land() {
     });
 }
 
-// The first fire to vent on this storey releases all weakened bays together.
-// Record each fall against that instant, including when a time skip carries
-// us past both the blowout and the last piece landing. The following stage
-// publication exposes the entire change to the mesh and collision systems.
+// Vent a group of windows once per storey. The glass never joins the
+// street rubble and cannot count towards a later structural hit.
 void Scene::erode(const Building& b,double dt,fx::Particles* particles) {
     const double when=b.start+kVentAge;
     if (now_<when || b.view.stage>=Stage::Vented) return;
@@ -234,10 +232,7 @@ void Scene::erode(const Building& b,double dt,fx::Particles* particles) {
     auto& cell=edit(b.cell);
     auto& damage=*std::find_if(cell.buildings.begin(),cell.buildings.end(),
         [&](const auto& a){return a.seed==b.view.seed;});
-    for (const auto& cut:cuts) {
-        damage.breaches.push_back(cut);
-        drop(b.cell,damage,damage.breaches.size()-1,when);
-    }
+    damage.breaches.insert(damage.breaches.end(),cuts.begin(),cuts.end());
     if (particles && dt<1.) panelDebris(b,*particles,cuts);
 }
 
