@@ -3,6 +3,7 @@
 #include "damage.hpp"
 #include "gen/entry_light.hpp"
 #include "gen/parcel_geometry.hpp"
+#include "gen/parcel_canvas.hpp"
 #include "gen/parcel_ground.hpp"
 #include "gen/parcel_windows.hpp"
 
@@ -167,7 +168,8 @@ inline void span(MeshBuilder& m,const Placement& front,const Placement& back) {
     m.windowId=prev;
 }
 
-inline void across(MeshBuilder& m,const std::vector<Placement>& sites,const fire::Cell* damage) {
+inline void across(MeshBuilder& m,const std::vector<Placement>& sites,const fire::Cell* damage,
+                   bool desert,int lod) {
     const auto broken=[&](const Placement& p) {
         const auto* burn=damage ? damage->find(p.seed) : nullptr;
         return burn && (burn->ruined() || !burn->breaches.empty());
@@ -177,7 +179,8 @@ inline void across(MeshBuilder& m,const std::vector<Placement>& sites,const fire
         if (a.outline.shape!=town::Profile::StreetWing) continue;
         const auto& b=sites[i+1];
         if (b.outline.shape!=town::Profile::RearWing || a.plot!=b.plot || broken(a) || broken(b)) continue;
-        span(m,a,b);
+        if (!lod) span(m,a,b);
+        if (shaded(a,desert)) courtyardShade(m,a,b,lod);
     }
 }
 

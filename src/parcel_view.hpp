@@ -2,6 +2,7 @@
 
 #include "gen/armoury.hpp"
 #include "gen/cell.hpp"
+#include "gen/parcel_canvas.hpp"
 #include "plan.hpp"
 
 #include <optional>
@@ -32,7 +33,8 @@ inline bool sightline(const town::LayoutTile& tile,const town::Plot& subject,
 
 inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view name) {
     using town::Profile;
-    const bool flatiron=name=="district-flatiron",alley=name=="district-alley";
+    const bool shade=name=="district-shade";
+    const bool flatiron=name=="district-flatiron",alley=name=="district-alley" || shade;
     const bool pair=alley || name=="district-parcel";
     const auto kind=pair ? Profile::Court : name=="district-triangle" ? Profile::Triangle :
                     name=="district-skew" ? Profile::Skew : name=="district-pentagon" ? Profile::Bevel :
@@ -64,6 +66,7 @@ inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view 
             const auto ring=b.outline.ring(b.footprint.min,b.footprint.max);
             if (pair) {
                 if (b.outline.shape!=Profile::StreetWing || it+1==sites.end()) continue;
+                if (shade && !gen::parcel::alley::shaded(b,plan.island().desert())) continue;
                 const auto& rear=*(it+1);
                 const double width=b.footprint.min.y+rear.footprint.min.y;
                 const double gap=.5*(b.footprint.min.y-rear.footprint.min.y);
@@ -73,10 +76,11 @@ inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view 
                     const double score=size.x+.75*h-2.8*rise-3.*std::abs(width-4.)-
                                        (gen::armoury::fits(b) ? 18. : 0.);
                     if (score<=best) continue;
-                    const auto side=glm::dot(right,light)>.0 ? -right : right;
+                    const auto side=shade ? (rng::hash(b.seed,0xCAC4)%2 ? -right : right) :
+                                    glm::dot(right,light)>.0 ? -right : right;
                     const auto from=at-side*(size.x*.46)+axis*(width*.098);
                     const auto to=at+side*(size.x*.27)-axis*.72;
-                    view=ParcelView{from,to,plan.island().ground(from)+1.76,level+3.75,68.f};
+                    view=ParcelView{from,to,plan.island().ground(from)+1.76,level+(shade ? 5.2 : 3.75),68.f};
                     best=score;
                 } else {
                     const double score=size.x+width*2.7-std::abs(h-17.)-rise;

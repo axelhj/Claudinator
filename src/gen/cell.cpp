@@ -349,7 +349,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         placements.resize(limit);
     }
     const auto bottoms=armoury::install(v,placements,cell,plan.island(),surface,simplified ? 2 : lod);
-    if (!simplified && !lod) parcel::alley::across(m,placements,damage);
+    if (!simplified && lod<2) parcel::alley::across(m,placements,damage,plan.island().desert(),lod);
     for (const Placement& p : placements) {
         const std::size_t first = v.size();
         cull::Shell shell;

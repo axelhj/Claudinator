@@ -73,9 +73,13 @@ TEST_CASE("parcels: stockroom glass, lamps and span wires leave the service lane
             }
         }
         vertices.clear();
-        parcel::alley::across(m,sites,nullptr);
-        CHECK(m.windowId==17);
+        parcel::alley::span(m,sites.front(),sites.back());
         wirePeak=std::max(wirePeak,vertices.size()/3);
+        mesh_checks::checkValid(vertices);
+        vertices.clear();
+        parcel::alley::across(m,sites,nullptr,true,0);
+        CHECK(m.windowId==17);
+        CHECK(vertices.size()/3<300);
         mesh_checks::checkValid(vertices);
         CHECK(std::all_of(vertices.begin(),vertices.end(),[&](const auto& v){
             const auto local=glm::vec2(v.pos.x,v.pos.z)-sites.front().centre;
@@ -84,17 +88,26 @@ TEST_CASE("parcels: stockroom glass, lamps and span wires leave the service lane
                    z>=-sites.back().footprint.min.y-.002f;
         }));
         pendant+=std::any_of(vertices.begin(),vertices.end(),[](auto& v){ return v.windowId==kEntryLight; });
+        const bool cloth=parcel::alley::shaded(sites.front(),true);
+        CHECK(cloth==std::any_of(vertices.begin(),vertices.end(),[](auto& v){
+            return v.material==unsigned(Material::Cloth);
+        }));
+        vertices.clear();
+        parcel::alley::across(m,sites,nullptr,true,1);
+        CHECK(vertices.empty()==!cloth);
+        CHECK(vertices.size()/3<=36);
+        if (cloth) mesh_checks::checkValid(vertices);
         for (const auto& p:sites) {
             fire::Cell damage;
             auto& breach=damage.buildings.emplace_back();
             breach.seed=p.seed;
             breach.breaches.emplace_back();
             vertices.clear();
-            parcel::alley::across(m,sites,&damage);
+            parcel::alley::across(m,sites,&damage,true,0);
             CHECK(vertices.empty());
         }
         sites.back().plot=-3;
-        parcel::alley::across(m,sites,nullptr);
+        parcel::alley::across(m,sites,nullptr,true,0);
         CHECK(vertices.empty());
     }
     MESSAGE("Rear detail triangles ",peak[0],", ",peak[1],", wire ",wirePeak);
@@ -102,6 +115,45 @@ TEST_CASE("parcels: stockroom glass, lamps and span wires leave the service lane
     CHECK(peak[1]<100);
     CHECK(wirePeak<150);
     CHECK(pendant>0);
+}
+
+TEST_CASE("parcels: cloth shades stay above the service path and vary by climate") {
+    using namespace gen;
+    Placement p;
+    int desert=0,warm=0;
+    for (std::uint64_t seed=0;seed<1000;++seed) {
+        p.seed=seed;
+        p.mediterranean=false;
+        CHECK_FALSE(parcel::alley::shaded(p,false));
+        desert+=parcel::alley::shaded(p,true);
+        p.mediterranean=true;
+        warm+=parcel::alley::shaded(p,false);
+    }
+    CHECK(desert>500);
+    CHECK(desert<660);
+    CHECK(warm>290);
+    CHECK(warm<440);
+    for (float gap:{3.2f,5.695f,7.8f}) for (int lod:{0,1}) {
+        std::vector<Vertex> vertices;
+        MeshBuilder m(vertices);
+        const glm::vec3 a(17,12.f+3.685f,30),b(17.27f,12.f+3.61f,30-gap);
+        parcel::alley::canvas(m,a,b,{1,0,0},4.6f,42,lod);
+        mesh_checks::checkValid(vertices);
+        int under=0,over=0;
+        bool low=false,badUV=false;
+        for (const auto& v:vertices) {
+            low|=v.pos.y<15.15f;
+            if (v.material!=unsigned(Material::Cloth)) continue;
+            under+=v.normal.y<-.8f;
+            over+=v.normal.y>.8f;
+            badUV|=std::min(v.uv.x,v.uv.y)<0.f || std::max(v.uv.x,v.uv.y)>1.f;
+        }
+        CHECK(under>0);
+        CHECK(over==under);
+        CHECK_FALSE(low);
+        CHECK_FALSE(badUV);
+        CHECK(vertices.size()/3<=(lod ? 36 : 144));
+    }
 }
 
 TEST_CASE("parcels: turning the shopfront onto the cross street keeps the signs and stock together") {
