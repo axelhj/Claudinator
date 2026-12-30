@@ -1,9 +1,8 @@
 #pragma once
 #include "hud.hpp"
 #include "battle_site.hpp"
-#include "map_tiles.hpp"
+#include "map_atlas.hpp"
 #include "map_fuel.hpp"
-#include "map_places.hpp"
 #include "map_legend.hpp"
 #include "rural_surface.hpp"
 #include "missions/director.hpp"
@@ -21,7 +20,7 @@
 class MapView {
 public:
     explicit MapView(const town::Plan& plan)
-        : plan_(plan), worldHalf_(plan.bounds().mapHalf()), planHalf_(plan.bounds().half()),
+        : plan_(plan), planHalf_(plan.bounds().half()),
           highways_(town::mapHighways(plan)) {
 
         for (std::size_t i = 0; i < highways_.size(); i += kBatch) {
@@ -35,8 +34,11 @@ public:
     }
     std::optional<glm::dvec2> takeTeleport() { return std::exchange(teleport_, std::nullopt); }
     bool open() const { return open_; }
+    bool worldOpen() const { return atlas_.open(); }
+    auto takeTrip() { return atlas_.takeTrip(); }
     bool captureReady() const {
         if (!open_) return false;
+        if (atlas_.open()) return atlas_.ready();
         const ImVec2 size = ImGui::GetIO().DisplaySize;
         const glm::dvec2 half = glm::dvec2(size.x, size.y) * (.5 * mpp_);
         return tiles_.ready() && (std::max(half.x, half.y) > kMapStreetHalf ||
@@ -46,6 +48,7 @@ public:
 
     void toggle(glm::dvec2 player, double height = 2500.0) {
         open_ = !open_;
+        atlas_.close();
         pinClick_ = false;
         if (open_) {
             if (!places_) places_.emplace(plan_);
@@ -63,11 +66,7 @@ public:
         const auto screen = [&](glm::dvec2 w) { const glm::dvec2 s = mid + (w - centre_) / mpp_; return ImVec2(float(s.x), float(s.y)); };
         const auto world = [&](ImVec2 s) { return centre_ + (glm::dvec2(s.x, s.y) - mid) * mpp_; };
 
-        if (io.MouseWheel != 0.0f) {
-            const glm::dvec2 under = world(io.MousePos);
-            mpp_ = std::clamp(mpp_ * std::pow(0.8, double(io.MouseWheel)), 0.4, 2.0 * worldHalf_ / std::max(1.0f, size.y));
-            centre_ += under - world(io.MousePos);
-        }
+        if (atlas_.draw(plan_.frame(),player,centre_,mpp_,open_,pinClick_)) return;
         const bool overMap = ImGui::IsMousePosValid() && io.MousePos.x >= 0.0f && io.MousePos.x < size.x &&
                              io.MousePos.y >= 0.0f && io.MousePos.y < size.y;
         if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
@@ -333,7 +332,7 @@ private:
     town::MapFuel fuel_;
     const town::Plan& plan_;
     std::size_t nextFront_=0;
-    const double worldHalf_;
+    MapAtlas atlas_;
     const glm::dvec2 planHalf_;
     std::optional<glm::dvec2> pin_;
     bool pinClick_ = false;

@@ -27,9 +27,6 @@
 #include <cstdio>
 #include "game_start.hpp"
 #include <optional>
-#ifndef TOWN_SHADER_DIR
-#error "TOWN_SHADER_DIR must be defined by the build"
-#endif
 namespace {
 using views::kViews, views::View;
 constexpr long kShotSettleFrames = 3, kShotTimeoutFrames = 3000;
@@ -91,8 +88,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     FrameStats stats;
     bool running=!quitAsked, shotOk=true, captured=false, rightHeld=false, aimOn=false, showCoordinates=false;
     long settled = 0, shotFrom = 0;
-    float acted = 0.0f;
-    float rode = 0.0f;
+    float acted=0.f,rode=0.f;
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     FlyoverReport report;
     FrameTimeReport gameplay;
@@ -186,28 +182,29 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             }
         }
         if (ticketAct && !travelled && opt.act=="travel") destination=scriptedTicket(world.plan(),play,tickets,travelled);
+        const auto trip=game->map.takeTrip();
+        if (trip) {
+            destination=TicketDestination{trip->region,0,true};
+            demo.reset(); menu.touring=rightHeld=aimOn=false; captured=playing;
+        }
         if (destination) {
             replay.reset(world);
             sceneVisible = showImmediately;
-            if (destination->region == world.plan().frame().id) { game->missions.quit(); if (!game->arrive(destination->station,camera,destination->airport)) tickets.unavailable(); }
-            else {
-                if (game->save) game->save->flush();
-                auto pending = startGame(town::catalogue(game->seed)[destination->region],*view,true,destination->airport);
-                auto next = finishGame(pending, loading);
-                const int target=destination->airport ? destination->station : next->mainStation();
-                if (!town::travel::arrival(next->world.plan(),target,destination->airport)) { tickets.unavailable(); sceneVisible=true; continue; }
-                game->missions.quit();
-                next->play.inheritInventory(play);
-                next->play.inheritCameraModes(play);
+            if (destination->region == world.plan().frame().id) {
+                if (!localArrival(*game,camera,*destination,trip.has_value(),playing)) tickets.unavailable();
+                mapLoading=trip && playing;
+            } else {
+                const auto point=trip ? trip->point : std::nullopt;
+                auto next=loadDestination(*game,*destination,point,startGame,*view,loading);
+                if (!next) { tickets.unavailable(); sceneVisible=true; continue; }
                 game = std::move(next);
                 renderer = Renderer();
                 if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale, opt.treeLook)) return false;
                 setUp(*view);
-                game->arrive(target,camera,destination->airport);
+                if (point) game->teleport(*point,camera,!playing);
+                else game->arrive(destination->airport ? destination->station : game->mainStation(),camera,destination->airport);
                 speaker.with([](audio::Mixer& m) { m.stopAll(); });
-                sounds = Sounds{};
-                running = !quitAsked;
-                acted = 0.0f;
+                sounds=Sounds{}; running=!quitAsked; acted=0.f;
                 continue;
             }
         }

@@ -51,7 +51,49 @@ struct MapScript {
         return std::chrono::duration<double,std::milli>(Clock::now()-opened).count();
     }
 
+    unsigned destination=0;
+
+    // Exercise the real wheel limit and hit testing, including a trip
+    // out of the desert. The coast survey uses the keyboard shortcut.
+    void atlas(Game& game,const Options& opt,float acted) {
+        auto& io=ImGui::GetIO();
+        const auto& frame=game.world.plan().frame();
+        switch (step) {
+            case Step::Start:
+                if (acted<1.f) return;
+                opened=Clock::now();
+                destination=frame.desert() ? 0u : town::kDesertRegion;
+                game.map.toggle(game.at(),1.95*frame.bounds.mapHalf());
+                if (opt.act=="atlas-coast") io.AddKeyEvent(ImGuiKey_G,true);
+                else io.AddMouseWheelEvent(0,-1);
+                step=Step::Select;
+                return;
+            case Step::Select: {
+                if (!game.map.worldOpen() || !game.map.captureReady()) return;
+                std::printf("World chart ready from region %u in %.1f ms\n",frame.id+1,elapsedMs());
+                if (opt.act=="atlas") { step=Step::Done; return; }
+                io.AddKeyEvent(ImGuiKey_G,false);
+                const town::atlas::Projection map(town::catalogue(game.seed),{io.DisplaySize.x,io.DisplaySize.y});
+                const auto p=map.centre[destination];
+                io.AddMousePosEvent(float(p.x),float(p.y));
+                step=Step::Click;
+                return;
+            }
+            case Step::Click:
+                io.AddMouseButtonEvent(opt.act=="atlas-coast" ? ImGuiMouseButton_Left : ImGuiMouseButton_Right,true);
+                step=Step::Arrive;
+                return;
+            case Step::Arrive:
+                io.AddMouseButtonEvent(opt.act=="atlas-coast" ? ImGuiMouseButton_Left : ImGuiMouseButton_Right,false);
+                if (opt.act=="atlas-travel" && frame.id!=destination) return;
+                step=Step::Done;
+                return;
+            case Step::Done: return;
+        }
+    }
+
     void update(Game& game, const Options& opt, float acted) {
+        if (opt.act.starts_with("atlas")) return atlas(game,opt,acted);
         const int jets = jetSelection(opt);
         if (opt.act != "map-travel" && !(jets && opt.act == "map")) {
             if (opt.act=="map" && !game.map.open() && acted>1.f) {
@@ -120,6 +162,7 @@ struct MapScript {
     }
 
     bool ready(const Game& game, const Options& opt) {
+        if (opt.act.starts_with("atlas")) return step==Step::Done && (opt.act=="atlas-travel" || game.map.captureReady());
         if (opt.act == "map-travel") return step == Step::Done;
         if (opt.act != "map") return true;
         if (!game.map.open()) return false;
@@ -132,6 +175,12 @@ struct MapScript {
     }
 
     bool verify(const Game& game, const Options& opt) const {
+        if (opt.act=="atlas-travel") {
+            const bool arrived=game.world.plan().frame().id==destination && game.play.atAirTicket();
+            std::printf("World chart airport %u, at kiosk %s\n",destination+1,arrived ? "yes" : "no");
+            return step==Step::Done && arrived && !game.map.open();
+        }
+        if (opt.act.starts_with("atlas")) return step==Step::Done && game.map.worldOpen();
         if (opt.act != "map-travel") return true;
         const double error = glm::distance(target, game.at());
         std::printf("map travel landing error %.3f m, map open %d\n", error, int(game.map.open()));
