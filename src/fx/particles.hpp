@@ -66,12 +66,13 @@ public:
     void flameJet(glm::dvec3 at, glm::vec3 dir, float reach);
     void stream(glm::dvec3 at, glm::vec3 dir, float reach);
     const std::vector<Particle>& all() const { return p_; }
-    void clear() { p_.clear(), carry_.clear(), glassBreaks_.clear(); }
+    void clear() { p_.clear(), carry_.clear(), glassBreaks_.clear(); pulse_=0.; }
 
 private:
     void roomFor(std::size_t count);
     void spawn(const Source& s, Kind k);
     Rng rng_;
+    double pulse_=0.;
     std::vector<Particle> p_;
     std::vector<glm::dvec3> glassBreaks_;
     std::vector<float> carry_;                                                         

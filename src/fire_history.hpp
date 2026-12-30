@@ -81,6 +81,7 @@ private:
         std::size_t room;
         Clock::time_point end{};
         Batch result;
+        std::map<Key,Neighbours> neighbours{};
         Batch run();
         bool advance(const Key& key,const Ref& page,bool detailed);
         bool trees(Step& step,double now,bool detailed);

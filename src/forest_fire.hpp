@@ -17,6 +17,18 @@ inline std::uint64_t rootKey(const Tree& tree) {
                      std::bit_cast<std::uint32_t>(p.y),std::bit_cast<std::uint32_t>(p.z));
 }
 
+inline double transferRadius(Transfer pass) {
+    return pass==Transfer::Spot ? kSpotReach : pass==Transfer::Grass ? 3. : 24.;
+}
+
+// The crown envelope is usually much smaller than the search window.
+// Reject gaps before either hashing a tree or asking for water levels.
+inline bool inEnvelope(glm::dvec2 source,float crown,const Trunk& t,Transfer pass) {
+    const double r=pass==Transfer::Crown ? 2.+std::max(0.f,crown)+std::max(0.f,t.crown) : transferRadius(pass);
+    const double x=source.x-t.base.x,z=source.y-t.base.z;
+    return x*x+z*z<=r*r+.00001;
+}
+
 inline double transferAge(Transfer pass) {
     return pass==Transfer::Spot ? kSpotAge : pass==Transfer::Crown ? 7. : 180.;
 }

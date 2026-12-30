@@ -263,19 +263,23 @@ void Scene::flame(glm::dvec3 start,glm::dvec3 end,double reach) {
 }
 void Scene::spread(const Ember& e,Transfer pass,const terrain::Island* ground) {
     const auto root=e.tree.at();
-    nearby(root,kSpotReach,[&](auto c) {
+    const auto reach=transferRadius(pass);
+    nearby(root,reach,[&](auto c) {
         const auto it=groves_.find(grid::key(c));
         if (it==groves_.end()) return;
         const auto origin=grid::cellOrigin(c);
         const auto local=glm::dvec2(root.x,root.z)-origin;
-        for (const auto& trunk:it->second.roots) {
-            if (std::abs(local.x-trunk.base.x)>24. || std::abs(local.y-trunk.base.z)>24.) continue;
+        auto& grove=it->second;
+        grove.neighbours.each(grove.roots,local,reach,now_,[&](const Trunk& trunk) {
+            if (!inEnvelope(local,e.tree.trunk.crown,trunk,pass)) return false;
             const Tree target{c,trunk};
-            if (!transfers(e.tree,target,pass,ground)) continue;
+            if (litTrees_.contains(rootKey(target))) return true;
+            if (!transfers(e.tree,target,pass,ground)) return false;
             const auto before=embers_.size();
             light(target);
             if (embers_.size()>before) embers_.back().start=e.start+transferAge(pass);
-        }
+            return true;
+        });
     });
 }
 void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vector<fx::Source>& out,

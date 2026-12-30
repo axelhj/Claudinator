@@ -287,6 +287,7 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
     // plume budget. No fire competes for simulation time with the effects.
     const auto count=std::size_t(std::count_if(sources.begin(),sources.end(),
         [](const Source& s){return s.seatOfFire && s.fire>0.f;}));
+    pulse_=std::fmod(pulse_+dt,6.283185307179586);
     if (count>=24) {
         const auto seats=std::min(count,kMax*3/4);
         roomFor(seats);
@@ -296,13 +297,15 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
             const auto loc=source.at;
             const float phase=float(std::remainder(.78*loc.x+2.35*loc.z+loc.y,6.283185));
             const float scale=std::clamp(source.fire,.22f,1.35f);
+            const float beat=std::sin(11.f*float(pulse_)+phase),flutter=std::sin(19.f*float(pulse_)-2.f*phase);
             Particle flame;
             flame.kind=Kind::Fire;
-            flame.pos=loc+glm::dvec3(0.,.32*scale,0.);
-            flame.phase=phase;
-            flame.shade=.88f;
-            flame.size=1.48f*scale;
-            flame.age=.24f;
+            const auto drift=glm::clamp(wind,glm::vec2(-10),glm::vec2(10))*(.022f+.009f*beat);
+            flame.pos=loc+glm::dvec3(drift.x,.39+.11*beat,drift.y)*double(scale);
+            flame.phase=phase+.13f*flutter;
+            flame.shade=.88f+.076f*flutter;
+            flame.size=(1.48f+.18f*beat+.08f*flutter)*scale;
+            flame.age=.24f+.064f*beat;
             flame.anchored=true;
             p_.push_back(flame);
             if (++placed>=seats) break;

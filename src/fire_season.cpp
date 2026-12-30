@@ -120,7 +120,7 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
         auto e=embers[i];
         const auto root=e.tree.at();
         burnTree(e,to,summer,[&](Transfer mode) {
-            const double reach=mode==Transfer::Grass ? 3. : 24.;
+            const double reach=transferRadius(mode);
             auto lo=grid::cellAt(root.x-reach,root.z-reach),hi=grid::cellAt(root.x+reach,root.z+reach);
             for (int j=lo.z;j<=hi.z;++j) for (int x=lo.x;x<=hi.x;++x) {
                 const grid::CellCoord c{x,j};
@@ -129,16 +129,18 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
                 const auto trees=stand(id,c,detailed || c==here);
                 if (!trees) continue;
                 const auto q=glm::dvec2(root.x,root.z)-grid::cellOrigin(c);
-                for (const auto& t:*trees) {
-                    if (std::abs(t.base.x-q.x)>reach || std::abs(t.base.z-q.y)>reach) continue;
+                neighbours[{id,grid::key(c)}].each(*trees,q,reach,double(result.steps.size()),[&](const Trunk& t) {
+                    if (!inEnvelope(q,e.tree.trunk.crown,t,mode)) return false;
                     const Tree target{c,t};
                     const auto key=rootKey(target);
-                    if (occupied.contains(key) || !transfers(e.tree,target,mode,land)) continue;
+                    if (occupied.contains(key)) return true;
+                    if (!transfers(e.tree,target,mode,land)) return false;
                     occupied.insert(key);
                     Ember next{target,e.start+transferAge(mode)};
                     if (c==here) embers.push_back(next);
                     else step.spots.push_back(next);
-                }
+                    return true;
+                });
             }
         },[&] {
             page.state.damage.trees.push_back(e.tree.trunk);

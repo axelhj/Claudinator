@@ -48,6 +48,7 @@ TEST_CASE("fire history: a thousand simultaneous nearby ignitions retain a flame
         const auto trunk=tree(4.f+float(i%40)*5,4.f+float(i/40)*5);
         for (int j=0;j<2;++j) f.scene.light({{},trunk});
     }
+    std::optional<fx::Particle> previous;
     for (int frame=0;frame<80;++frame) {
         f.pass(1./60.);
         f.fx.update(f.sources,{3,0},1.f/60);
@@ -57,12 +58,44 @@ TEST_CASE("fire history: a thousand simultaneous nearby ignitions retain a flame
         CHECK(std::count_if(particles.begin(),particles.end(),[](auto& p) {
             return p.anchored && p.kind==fx::Kind::Fire;
         })==1000);
+        const auto first=std::find_if(particles.begin(),particles.end(),[](auto& p){return p.anchored;});
+        REQUIRE(first!=particles.end());
+        if (previous) CHECK(first->age!=previous->age);
+        previous=*first;
     }
     f.history.tick(1.,{4.e6,4.e6},f.scene);
     CHECK(f.scene.embers().empty());
     CHECK(f.checkpoint().region.embers.size()==1000);
     f.history.tick(1.,{},f.scene);
     CHECK(f.scene.embers().size()==1000);
+}
+
+TEST_CASE("fire history: the stand index matches a full search at plot and cell edges") {
+    for (int count:{0,25,63,64,2000,7200}) {
+        fire::Neighbours index;
+        std::vector<fire::Trunk> stand;
+        Rng random(4567);
+        for (int i=0;i<count;++i) stand.push_back(tree(random.uniform(-5.f,261.f),random.uniform(-5.f,261.f)));
+        for (auto mode:{fire::Transfer::Spot,fire::Transfer::Crown,fire::Transfer::Grass}) {
+            const auto reach=fire::transferRadius(mode);
+            for (double x:{-16.,0.,16.,31.9,127.5,240.,256.,268.}) for (double z:{-6.,17.,80.,165.,256.}) {
+                std::vector<bool> expected(count,false);
+                int duplicates=0;
+                for (int i=0;i<count;++i) {
+                    const auto p=stand[i].base;
+                    expected[i]=std::abs(p.x-x)<=reach && std::abs(p.z-z)<=reach;
+                }
+                index.each(stand,{x,z},reach,x*1000.+z+reach*1.e6,[&](const fire::Trunk& t) {
+                    const auto id=&t-stand.data();
+                    if (!expected[id]) ++duplicates;
+                    expected[id]=false;
+                    return true;
+                });
+                CHECK(duplicates==0);
+                CHECK(std::count(expected.begin(),expected.end(),true)==0);
+            }
+        }
+    }
 }
 
 TEST_CASE("fire history: summer spotting crosses sparse crowns, winter and cliffs interrupt it") {

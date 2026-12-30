@@ -1,6 +1,7 @@
 #pragma once
 
 #include "damage.hpp"
+#include "fire_neighbours.hpp"
 #include "fx/particles.hpp"
 #include "gen/interior.hpp"
 
@@ -120,7 +121,7 @@ public:
     const auto& embers() const { return embers_; }
     bool shatter(gen::InteriorPlan& plan,grid::CellCoord cell) const;
 private:
-    struct Grove { std::vector<Trunk> roots; bool loaded=true; };
+    struct Grove { std::vector<Trunk> roots; bool loaded=true; Neighbours neighbours{}; };
     std::uint64_t revision_=0;
     double now_=0.;
     std::unordered_map<std::uint64_t,Grove> groves_;
