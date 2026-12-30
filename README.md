@@ -302,9 +302,9 @@ At walking speed the bars turn a long way with little lean. Banking builds
 from about 17 km/h and reaches its full range by 30 km/h. Tap **A** or **D**
 for up to 150 ms to make a small correction. Hold to build up to about 1 g
 on pavement. After 0.4 seconds, switch sides for rapid countersteering.
-The bike eases the throttle as it tips in. Hold **W** through the bend to
-accelerate gently. Once banked at speed, it uses 5–15% of the power left
-after maintaining speed, subject to rear tyre grip.
+Hold **W** to keep at least 20% of grip for drive. Up to half the available turn
+the engine can use all remaining grip. Beyond that it eases back, using
+5–15% of surplus power at full lean and high speed.
 
 Full throttle on pavement brings the supersport and red café bikes to
 about 4,000 RPM as the clutch engages. On any bike, hold **S** through

@@ -1,5 +1,6 @@
 #include "vehicle.hpp"
 #include "saetta_grip.hpp"
+#include "bike_corner.hpp"
 
 namespace phys {
 
@@ -142,8 +143,15 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
         keys.gap += dt;
         if (keys.gap>.1f) keys = {};
     } else keys = {};
-    if (in.keys && in.asphalt && !in.handbrake && spec_.model==gen::Model::SuperBike)
-        input *= 1.f+.05f*glm::smoothstep(25.f,36.f,speed);
+    input*=bikeSteerGain(in,spec_.model,speed);
+    // Keep a fifth of the contact budget for driving while under power.
+    // The dry steering range already fits. On gravel the limit comes
+    // earlier. A locked wheel, catch or unpowered turn retains full lock.
+    if (!in.asphalt && in.throttle>0 && !in.brake && !in.handbrake && !rider_.slide && v>4.f) {
+        const float cap=(1.f-kBikeDriveReserve)*kBikeLoose;
+        const float limit=std::lerp(1.f,cap,balance);
+        input=std::clamp(input,-limit,limit);
+    }
 
     const float inertia = (spec_.mass / 288.f) * (spec_.wheelbase / 1.44f);
     const float bankRate = spec_.model==gen::Model::SuperBike ? 19.f : std::lerp(12.f,14.7f,glm::smoothstep(20.f,35.f,v));

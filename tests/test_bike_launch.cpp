@@ -1,4 +1,5 @@
 #include "steering_scenarios.hpp"
+#include "bike_corner.hpp"
 
 static void clutchLaunch(const gen::CarSpec& spec) {
     CAPTURE(spec.maxRpm);
@@ -217,5 +218,74 @@ TEST_CASE("hard braking carries the engine note down through the road gears") {
         CHECK(car.forwardSpeed()<.2f);
         CHECK_FALSE(car.bikeDown());
         if (model==M::SuperBike) CHECK(glm::distance(start,car.position())<70.f);
+    }
+}
+
+TEST_CASE("powered motorcycle turns meter drive relative to model, speed and road surface") {
+    for (auto model:{gen::Model::SuperBike,gen::Model::CruiserBike,gen::Model::CafeBike})
+    for (float speed:{3.f,6.f,12.f,25.f,40.f,67.f})
+    for (bool keys:{false,true}) for (bool paved:{false,true}) {
+        const auto spec=gen::carSpec(model);
+        const float grip=paved ? phys::kBikeAsphalt : phys::kBikeLoose;
+        const auto at=[&](float lateral) {
+            return phys::poweredCorner({.throttle=1.f,.steer=1.f,.keys=keys,.asphalt=paved},spec,speed,lateral,grip);
+        };
+        CAPTURE(model);
+        CAPTURE(speed);
+        CAPTURE(keys);
+        CAPTURE(paved);
+        const auto max=at(0.f).maximum;
+        CHECK(max>0.f);
+        CHECK(max<=.80f*grip+.0001f);
+        if (keys && speed>10.f) CHECK(max==doctest::Approx(!paved ? .672f :
+            model==gen::Model::SuperBike && speed>=36.f ? 1.05f : 1.f));
+        CHECK(at(max*.50f).taper==0.f);
+        CHECK(at(max*.75f).taper==doctest::Approx(.5f));
+        CHECK(at(max).taper==1.f);
+        CHECK(at(max).drive>=.20f);
+        CHECK(at(max).request==doctest::Approx(1.f));
+        CHECK(at(max).drive<=at(max*.5f).drive);
+    }
+}
+
+namespace {
+glm::vec2 bankedDrive(gen::CarSpec spec,float speed,float steer,bool paved) {
+    phys::World world;
+    steering_test::runway(world);
+    phys::Vehicle bike(world,spec,{0,.25f,0},0.f);
+    steering_test::accelerate(world,bike,speed);
+    float start=0,load=0;
+    for (int i=0;i<150;++i) {
+        steering_test::step(world,bike,{.throttle=1.f,.steer=steer,.keys=true,.asphalt=paved});
+        if (i==29) start=bike.forwardSpeed();
+        if (i>=30) load+=bike.load()/120.f;
+        REQUIRE_FALSE(bike.bikeDown());
+        REQUIRE(bike.bikeSlide()==0.f);
+    }
+    return {load,(bike.forwardSpeed()-start)*3.6f};
+}
+}
+
+TEST_CASE("a superbike can use straight line power through half lock and still pull at full lock") {
+    const auto spec=gen::carSpec(gen::Model::SuperBike);
+    for (float kmh:{135.f,200.f}) for (float side:{-1.f,1.f}) {
+        CAPTURE(kmh);
+        CAPTURE(side);
+        const auto run=[&](float steering) { return bankedDrive(spec,kmh/3.6f,steering*side,true); };
+        const auto straight=run(0),half=run(.5f),threeQuarter=run(.75f),full=run(1.f);
+        CHECK(half.x>.99f);
+        CHECK(half.y>straight.y-.8f);
+        CHECK(threeQuarter.x<half.x-.10f);
+        CHECK(threeQuarter.x>full.x+.10f);
+        CHECK(full.y>.5f);
+        CHECK(full.y<6.f);
+    }
+}
+
+TEST_CASE("an upshift on gravel at half of available lock leaves enough grip to turn") {
+    for (auto spec:{gen::carSpec(gen::Model::CafeBike,gen::kScarlet),gen::carSpec(gen::Model::SuperBike),
+                    gen::carSpec(gen::Model::CruiserBike)}) {
+        const auto half=bankedDrive(spec,27.f,.33f,false);
+        CHECK(half.y>5.f);
     }
 }
