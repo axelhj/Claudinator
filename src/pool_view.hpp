@@ -21,10 +21,11 @@ inline View poolCamera(View v,const town::Plan& plan) {
         terrain::Pond widest;
         field->visit(land,origin,1024.,[&](const auto& pond){
             ++count;
-            if (pond.half.y>widest.half.y) widest=pond;
+            const auto score=[](const auto& lake) { return lake.half.x+lake.half.y+40.*std::abs(lake.inlet); };
+            if (score(pond)>score(widest)) widest=pond;
         });
         if (!count) continue;
-        const double rating=(name=="pool-flight" ? 9. : 1.)*count+widest.half.x+2.*widest.half.y;
+        const double rating=(name=="pool-flight" ? 9. : 1.)*count+widest.half.x+1.35*widest.half.y+35.*std::abs(widest.inlet);
         if (rating>best) { best=rating; choice=widest; }
     }
     if (best<=0.) return v;
@@ -41,8 +42,8 @@ inline View poolCamera(View v,const town::Plan& plan) {
         v.pos=point(p+right*(choice.half.y+43.)+axis*24.,50.);
         v.target=point(p,0.);
     } else {
-        v.pos=point(glm::mix(p,choice.edge({-1.,0.}),.93),1.85);
-        v.target=point(p+axis*choice.half.x,-1.);
+        v.pos=point(choice.edge({-1.,0.})-axis*1.3,1.93);
+        v.target=point(p+axis*choice.half.x+right*(.36*choice.half.y),-1.6);
     }
     return v;
 }

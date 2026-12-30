@@ -36,6 +36,13 @@ inline Meadow meadowAt(const terrain::Island& land, glm::dvec2 p, double upland)
         const double width = (66. + 36. * glm::smoothstep(35., 310., lake->half.x)) *
                              std::clamp(1. + shape * .55, .50, 1.17);
         edge = 1. - glm::smoothstep(.47 * width, width, lake->bank(p));
+    } else if (const auto pool=land.smallLake(p,28.)) {
+        // Keep small, irregular clearings. Allow a wooded side to reach
+        // down to the pool while the opposite margin opens to long grass.
+        const auto d=p-pool->centre;
+        const double side=glm::dot(pool->axis,d)/pool->half.x;
+        const double width=std::clamp(14.+7.*side+13.*shape,5.,28.);
+        edge=std::max(edge,1.-glm::smoothstep(.24*width,width,pool->bank(p)));
     }
     const double shore = edge * glm::smoothstep(-.55, -.25, shape);
     return {float(std::max(glade, shore)), float(shore)};

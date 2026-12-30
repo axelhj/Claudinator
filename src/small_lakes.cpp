@@ -40,6 +40,10 @@ Pond proposal(std::uint64_t seed,glm::ivec2 tile) {
     p.bend=r.uniform(-.098f,.098f);
     p.scallop=r.uniform(-.054f,.054f);
     p.depth=float(std::min(5.,p.half.y*double(r.uniform(.14f,.29f))));
+    // Recesses in one bank and a short spur on the opposite side.
+    // Keep the entire blend inside the original reservation.
+    if (width>15. && r.chance(.73f))
+        p.inlet=(r.chance(.5f) ? -1.f : 1.f)*r.uniform(.19f,.46f);
     return p;
 }
 }

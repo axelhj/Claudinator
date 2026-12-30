@@ -25,6 +25,7 @@ struct Pond {
     double islet=0.;
     enum class Rim { Natural, Canal, Dam };
     Rim rim=Rim::Natural;
+    float inlet=0.f; // Signed indentation on one long bank of a small pond.
     glm::dvec2 islandCentre() const {
         return centre+axis*(.43*half.x)+glm::dvec2(-axis.y,axis.x)*(.097*half.y);
     }
@@ -44,7 +45,10 @@ struct Pond {
         // The rounded corners stay within the original clearance envelope.
         if (rim==Rim::Canal) return .96/std::sqrt(std::sqrt(x*x*x*x+y*y*y*y));
         if (rim==Rim::Dam && x>.79) return .79/x;
-        return 1.+bend*x*(4.*x*x-3.)+scallop*y*(5.-y*y*(20.-16.*y*y));
+        const double r=1.+bend*x*(4.*x*x-3.)+scallop*y*(5.-y*y*(20.-16.*y*y));
+        if (inlet*y<=0.) return r;
+        const double c=y*y*y*y;
+        return r-std::abs(inlet)*c*c;
     }
     glm::dvec2 edge(glm::dvec2 d) const {
         const auto q=d*radius(d)*half;

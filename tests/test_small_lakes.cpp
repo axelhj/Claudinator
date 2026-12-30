@@ -1,5 +1,6 @@
 #include "gen/lake_surface.hpp"
 #include "shared_plan.hpp"
+#include "gen/meadow.hpp"
 
 #include <doctest.h>
 #include <future>
@@ -113,4 +114,55 @@ TEST_CASE("small lakes: a repeated visit on another worker gives identical water
     const auto capped=far.size();
     gen::addFarPools(far,land,tile,8192.,surface);
     CHECK(far.size()==capped);
+}
+
+TEST_CASE("small lakes: recessed banks agree with the graded shore, meadow and plant line") {
+    const auto& plan=planOf(town::planet(42).front());
+    const auto& land=plan.island();
+    const auto* field=land.ponds().field();
+    REQUIRE(field);
+    int inlets=0,wet=0,plants=0,stones=0;
+    // Cover the inland grid in both axes. A single diagonal spends most
+    // of its length out to sea on this chart.
+    for (int i=0;i<33*31 && inlets<20;++i) {
+        const auto origin=glm::dvec2(i%33-16,i/33-15)*20480.;
+        field->visit(land,origin,1024.,[&](const terrain::Pond& lake) {
+            if (std::abs(lake.inlet)<.21f) return;
+            ++inlets;
+            const auto cell=grid::cellAt(lake.centre.x,lake.centre.y);
+            const auto tile=grid::cellOrigin(cell);
+            for (int k=0;k<32;++k) {
+                const double a=k*2.*std::numbers::pi/32;
+                const auto edge=lake.edge({std::cos(a),std::sin(a)});
+                const auto out=glm::normalize(edge-lake.centre);
+                CHECK(std::abs(lake.bank(edge))<.001);
+                CHECK(std::abs(land.ground(edge)-lake.surface)<.01);
+                CHECK(land.lakeDepth(edge-out)>0.);
+                CHECK_FALSE(land.inlandWaterLevel(edge+out));
+                CHECK(grid::cellAt(edge.x,edge.y)==cell);
+                wet+=gen::meadowAt(land,edge+out).shore>.35;
+            }
+            std::vector<gen::Plant> grass;
+            gen::margin::reeds(grass,land,cell,0);
+            for (const auto& p:grass) {
+                const auto at=tile+glm::dvec2(p.pos.x,p.pos.z);
+                if (std::abs(lake.bank(at))>3.) continue;
+                ++plants;
+                CHECK(std::abs(land.ground(at)-p.pos.y)<.06);
+            }
+            std::vector<Vertex> rocks;
+            gen::addPondStones(rocks,plan,cell,0);
+            for (const auto& v:rocks) {
+                if (v.material!=std::uint32_t(Material::Rock)) continue;
+                const auto at=tile+glm::dvec2(v.pos.x,v.pos.z);
+                if (std::abs(lake.bank(at))<5.) ++stones;
+            }
+        });
+    }
+    MESSAGE(inlets << " small ponds with a recessed bank, " << wet << " meadow samples, "
+            << plants << " reed clusters, " << stones << " rock vertices");
+    CHECK(inlets>=20);
+    CHECK(wet>inlets*16);
+    CHECK(plants>inlets*12);
+    CHECK(stones>inlets*100);
 }

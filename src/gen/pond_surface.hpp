@@ -22,14 +22,7 @@ inline glm::dvec2 isletShore(const terrain::Pond& lake,glm::dvec2 dir,double cov
 inline void addPondStones(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoord cell,int lod) {
     const auto& land=plan.island();
     const auto origin=grid::cellOrigin(cell);
-    for (const auto i:land.ponds().near(origin+grid::kCellSize*.5)) {
-        const auto& lake=land.ponds().all()[i];
-        if (glm::distance(lake.centre,glm::clamp(lake.centre,origin,origin+grid::kCellSize))>lake.reach()) continue;
-        const auto& paths=plan.waterfronts();
-        if (std::ranges::any_of(paths.in(cell),[&](unsigned j){
-            const auto* walk=paths.find(plan,j);
-            return walk && walk->pond==i;
-        })) continue;
+    const auto dress=[&](const terrain::Pond& lake) {
         if (!lod && !land.desert()) {
             MeshBuilder m(out);
             margin::patches(lake,land.seed(),cell,[&](auto p,bool pads,Rng& r) {
@@ -59,7 +52,18 @@ inline void addPondStones(std::vector<Vertex>& out,const town::Plan& plan,grid::
                 plant::blob(out,centre,scale*glm::vec3(1.f,.66f,.84f),0,.22f,rock,centre,{Material::Rock,tint});
             }
         }
+    };
+    for (const auto i:land.ponds().near(origin+grid::kCellSize*.5)) {
+        const auto& lake=land.ponds().all()[i];
+        if (glm::distance(lake.centre,glm::clamp(lake.centre,origin,origin+grid::kCellSize))>lake.reach()) continue;
+        const auto& paths=plan.waterfronts();
+        if (std::ranges::any_of(paths.in(cell),[&](unsigned j){
+            const auto* walk=paths.find(plan,j);
+            return walk && walk->pond==i;
+        })) continue;
+        dress(lake);
     }
+    if (const auto* field=land.ponds().field()) field->visit(land,origin,grid::kCellSize,dress);
 }
 
 inline void addPondSurface(std::vector<Vertex>& out,const terrain::Ponds& ponds,glm::dvec2 origin,double size) {
