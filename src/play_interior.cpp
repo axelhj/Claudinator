@@ -2,6 +2,7 @@
 #include "lobby_preview.hpp"
 #include "air_travel.hpp"
 #include "gen/showroom.hpp"
+#include "gen/blast_openings.hpp"
 
 #include <cmath>
 
@@ -43,8 +44,10 @@ bool Play::insideBuilding() const {
     if (p.roofParapet && at.y >= roof.top-.3f && at.y < roof.top+4.5f &&
         at.x >= roof.bounds.min.x && at.x <= roof.bounds.max.x &&
         at.z >= roof.bounds.min.y && at.z <= roof.bounds.max.y) return true;
+    // The walkable top of an active shell is recessed 2 cm. Feet on
+    // that slab (notably the studio helipad) are above the occupied room.
     for (const auto& f : p.floors)
-        if (at.y >= f.base - .3f && at.y < f.top && at.x >= f.bounds.min.x && at.x <= f.bounds.max.x &&
+        if (at.y >= f.base - .3f && at.y < f.top-gen::blast::slabDepth && at.x >= f.bounds.min.x && at.x <= f.bounds.max.x &&
             at.z >= f.bounds.min.y && at.z <= f.bounds.max.y) return true;
     return false;
 }
@@ -181,7 +184,7 @@ void Play::updateInterior(const phys::PlayerInput& input) {
         const int level=p.floorAt(at.y);
         const auto& f=p.floors[std::size_t(level)];
         const glm::vec2 xz(at.x,at.z);
-        if (at.y>=f.base-.3f && at.y<f.top && xz==glm::clamp(xz,f.bounds.min,f.bounds.max)) {
+        if (at.y>=f.base-.3f && at.y<f.top-gen::blast::slabDepth && xz==glm::clamp(xz,f.bounds.min,f.bounds.max)) {
             interior_.swap(outsideRoom_);
             rebuildInterior(level);
         }
