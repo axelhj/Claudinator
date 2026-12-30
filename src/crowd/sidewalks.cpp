@@ -1,5 +1,6 @@
 #include "crowd/sidewalks.hpp"
 #include "crowd/service_walks.hpp"
+#include "crowd/mews.hpp"
 
 #include "gen/square.hpp"
 #include "regional_style.hpp"
@@ -369,6 +370,17 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
             out.lanes.push_back(std::move(passage));
             index(out,id);
             connect(out,g.lane,id);
+            connect(out,id,onward);
+        });
+        mews::passages(plan,*tile,out,[&](mews::Gate a,mews::Gate b,traffic::Lane route) {
+            const int straight=split(out,a.lane,a.s);
+            const int onward=split(out,b.lane,b.s);
+            connect(out,a.lane,straight);
+            connect(out,b.lane,onward);
+            const int id=int(out.lanes.size());
+            out.lanes.push_back(std::move(route));
+            index(out,id);
+            connect(out,a.lane,id);
             connect(out,id,onward);
         });
     }

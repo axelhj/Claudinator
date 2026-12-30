@@ -12,7 +12,8 @@ namespace gen::parcel::alley {
 // Roll cloth between two façades. The hems and narrow colour stripes
 // follow the same hanging curve. Keep both sides for balcony views.
 inline void canvas(MeshBuilder& m,glm::vec3 a,glm::vec3 b,glm::vec3 along,
-                   float width,std::uint64_t seed,int lod) {
+                   float width,std::uint64_t seed,int lod,glm::vec3 farAlong={}) {
+    if (farAlong==glm::vec3(0)) farAlong=along;
     constexpr glm::vec3 sail{.985f,.905f,.751f};
     constexpr std::array<glm::vec3,5> thread{{
         {.628f,.288f,.179f},{.258f,.453f,.469f},{.859f,.604f,.238f},
@@ -21,7 +22,7 @@ inline void canvas(MeshBuilder& m,glm::vec3 a,glm::vec3 b,glm::vec3 along,
     const float fall=std::min(.455f,glm::distance(a,b)*.079f);
     const int steps=lod ? 3 : 6;
     const auto sample=[&](float t,float x) {
-        const auto centre=glm::mix(a,b,t)+along*(width*(x-.5f));
+        const auto centre=glm::mix(a,b,t)+glm::mix(along,farAlong,t)*(width*(x-.5f));
         const float slack=4.f*t*(1.f-t);
         return centre-glm::vec3(0,fall*slack,0);
     };
@@ -44,12 +45,15 @@ inline void canvas(MeshBuilder& m,glm::vec3 a,glm::vec3 b,glm::vec3 along,
         strip(.964f-edge,1.f-edge,glm::mix(sail,warp,.47f));
         strip(1.f-edge,1.f,warp);
     }
-    const auto across=glm::cross(glm::vec3(0,1,0),along);
-    const auto toward=across*(glm::dot(b-a,across)>0 ? .042f : -.042f);
-    const auto d=along*(width*.5f+.09f);
-    m.surface={Material::Aluminum,{.156f,.163f,.149f}};
-    m.beam(a-d,a+d,toward,{0,.056f,0});
-    m.beam(b-d,b+d,-toward,{0,.056f,0});
+    const auto rail=[&](glm::vec3 p,glm::vec3 q,glm::vec3 axis) {
+        const auto across=glm::cross(glm::vec3(0,1,0),axis);
+        const auto toward=across*(glm::dot(q-p,across)>0 ? .042f : -.042f);
+        const auto d=axis*(width*.5f+.09f);
+        m.surface={Material::Aluminum,{.156f,.163f,.149f}};
+        m.beam(p-d,p+d,toward,{0,.056f,0});
+    };
+    rail(a,b,along);
+    rail(b,a,farAlong);
 }
 
 inline bool shaded(const Placement& front,bool desert) {

@@ -3,6 +3,7 @@
 #include "gen/plants.hpp"
 #include "gen/rural.hpp"
 #include "gen/parcel_ground.hpp"
+#include "gen/mews.hpp"
 #include "gen/car.hpp"
 #include <algorithm>
 
@@ -31,6 +32,7 @@ class Driveways {
     };
     std::vector<Mouth> lanes;
     std::vector<FarmLane> farm;
+    std::vector<mews::Path> passages;
 
     void add(glm::vec2 at, glm::vec2 front, float width, float length = 0,
              float innerWidth = 0, float reach = 10.f) {
@@ -40,7 +42,7 @@ class Driveways {
     }
 public:
     Driveways(const town::Plan& plan, grid::CellCoord cell, const std::vector<Placement>& nearby)
-        : farm(farmLanesNear(plan,cell,nearby)) {
+        : farm(farmLanesNear(plan,cell,nearby)), passages(mews::paths(nearby)) {
         for (const auto& b : nearby) {
             // A pair of shops has two public entrances to the service lane.
             // Protect these on both sides of the cell boundary, including the
@@ -74,6 +76,7 @@ public:
     }
 
     bool blocked(glm::vec2 p, float room, bool vehicle = false, float spread = 0.f) const {
+        for (const auto& path:passages) if (path.covers(p,std::max(room,spread))) return true;
         if (!vehicle) for (const auto& lane : farm)
             if (lane.covers(p,std::max(room,spread))) return true;
         for (const auto& lane : lanes) {
@@ -91,7 +94,7 @@ public:
     }
 
     void clear(std::vector<Plant>& objects, std::size_t first = 0) const {
-        if (lanes.empty() && farm.empty()) return;
+        if (lanes.empty() && farm.empty() && passages.empty()) return;
         objects.erase(std::remove_if(objects.begin()+first,objects.end(),[&](const Plant& p) {
             const bool vehicle = isCar(p.model);
             const float room = vehicle ? carHalfExtents(p.model).z :
@@ -99,7 +102,7 @@ public:
             // Rural scrub and low saplings can cover the whole track
             // even with their trunks well outside the travelled strip.
             float spread = 0.f;
-            if (!farm.empty()) {
+            if (!farm.empty() || !passages.empty()) {
                 if (shrub(p.model)) spread = 1.7f * p.scale;
                 if (hasImpostor(p.model)) spread = std::min(3.f,crownRadius(p.model)*p.scale);
             }

@@ -60,6 +60,10 @@ struct Patio {
 
 struct Placement {
     BuildingType type = BuildingType::Office;
+    // Signed side and relative index of an opposite-street partner.
+    // The pair is local to one cell and stable in its placement order.
+    std::int8_t mewsSide=0;
+    std::int16_t mewsStep=0;
     Footprint lot;                                                                       
     Footprint footprint;                                            
     glm::vec2 centre{0.0f}, forward{0.0f, 1.0f};

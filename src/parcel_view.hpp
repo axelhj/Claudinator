@@ -3,6 +3,7 @@
 #include "gen/armoury.hpp"
 #include "gen/cell.hpp"
 #include "gen/parcel_canvas.hpp"
+#include "gen/mews.hpp"
 #include "plan.hpp"
 
 #include <optional>
@@ -31,7 +32,35 @@ inline bool sightline(const town::LayoutTile& tile,const town::Plot& subject,
     return true;
 }
 
+inline std::optional<ParcelView> mews(const town::Plan& plan) {
+    std::optional<ParcelView> view;
+    double best=-1e9;
+    constexpr int n=town::kCellsPerLayoutSide;
+    for (const auto& city:plan.metro().metros()) {
+        const auto tile=plan.layout(town::layoutAt(city.centre));
+        if (!tile) continue;
+        for (int z=0;z<n;++z) for (int x=0;x<n;++x) {
+            const grid::CellCoord cell{tile->cell.x*n+x,tile->cell.y*n+z};
+            const auto o=grid::cellOrigin(cell);
+            const auto sites=gen::planCell(plan,cell);
+            gen::mews::each(sites,[&](const auto& a,const auto& b,const gen::mews::Path& path) {
+                const double span=path.last-path.first;
+                const double width=path.half.x+path.half.y;
+                const double score=span-std::abs(4.4-width)*3.-std::abs(a.base-b.base)*1.5;
+                if (score<=best) return;
+                const auto eye=o+glm::dvec2(path.at(path.first+.16f)-path.across*.143f);
+                const auto aim=o+glm::dvec2(path.at(path.last-.54f)+path.across*.55f);
+                view=ParcelView{eye,aim,plan.island().ground(eye)+1.77,a.base+3.46,74.f};
+                best=score;
+            });
+        }
+        if (best>15.) break;
+    }
+    return view;
+}
+
 inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view name) {
+    if (name=="district-mews") return plan.frame().jungle() ? std::nullopt : mews(plan);
     using town::Profile;
     const bool shade=name=="district-shade";
     const bool flatiron=name=="district-flatiron",alley=name=="district-alley" || shade;
@@ -76,7 +105,7 @@ inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view 
                     const double score=size.x+.75*h-2.8*rise-3.*std::abs(width-4.)-
                                        (gen::armoury::fits(b) ? 18. : 0.);
                     if (score<=best) continue;
-                    const auto side=shade ? (rng::hash(b.seed,0xCAC4)%2 ? -right : right) :
+                    const auto side=shade ? (rng::hash(b.seed,0xCAC4)%2 ? right : -right) :
                                     glm::dot(right,light)>.0 ? -right : right;
                     const auto from=at-side*(size.x*.46)+axis*(width*.098);
                     const auto to=at+side*(size.x*.27)-axis*.72;

@@ -10,6 +10,8 @@
 #include "gen/blast_facade.hpp"
 #include "gen/cottage_sites.hpp"
 #include "gen/parcel_sites.hpp"
+#include "gen/mews_plan.hpp"
+#include "gen/mews_detail.hpp"
 #include "gen/parcel_alley.hpp"
 #include "gen/forecourt.hpp"
 #include "gen/foundation.hpp"
@@ -289,6 +291,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
     islandCottages(plan.island(),cell,fitPad,out);
     if (lakeBorderCell(plan,cell))
         if (auto house = lakeCottage(plan,cell,plots,fitPad)) out.push_back(*house);
+    if (plots.tile) mews::assign(out,plan,cell,*plots.tile,roads);
     return out;
 }
 std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
@@ -349,6 +352,8 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
                           [&](const Placement& a, const Placement& b) { return rank(a) < rank(b); });
         placements.resize(limit);
     }
+    // Mews paving uses the uncut terrain offsets, as do the shop steps.
+    if (!simplified && lod<2) mews::draw(m,placements,surface,damage,plan.island().desert(),lod);
     const auto bottoms=armoury::install(v,placements,cell,plan.island(),surface,simplified ? 2 : lod,counters);
     if (!simplified && lod<2) parcel::alley::across(m,placements,damage,plan.island().desert(),lod);
     for (const Placement& p : placements) {

@@ -123,19 +123,9 @@ inline void rear(MeshBuilder& m,const Wall& wall,const OfficeParams& p,int lod) 
     m.face(f,{{x-.066f,3.403f},{x+.066f,3.476f}},.184f);
 }
 
-// A line spans two separate buildings. The endpoints sit in the
-// stockroom lintels at their actual heights, even on an inclined lot.
-inline void span(MeshBuilder& m,const Placement& front,const Placement& back) {
-    const float width=alleyWidth(front.outline);
-    const auto key=rng::hash(front.seed,0xCAC4);
-    const float halfX=.5f*std::min(front.footprint.size().x,back.footprint.size().x);
-    const auto point=[&](float x,float t,float sag) {
-        const auto side=glm::vec2(front.forward.y,-front.forward.x);
-        const auto v=front.centre+side*x+front.forward*(front.footprint.min.y-width*t);
-        const float y=glm::mix(front.base,back.base,t)+3.426f-4.f*t*(1.f-t)*sag;
-        return glm::vec3(v.x,y,v.y);
-    };
-    const glm::vec3 up(0,1,0),side(front.forward.y,0,-front.forward.x);
+template<class Point>
+void pendant(MeshBuilder& m,const Point& point,glm::vec3 side,float x,std::uint64_t key) {
+    constexpr glm::vec3 up(0,1,0);
     const auto wire=[&](float x,float sag) {
         m.surface=iron;
         auto a=point(x,0,sag);
@@ -151,7 +141,6 @@ inline void span(MeshBuilder& m,const Placement& front,const Placement& back) {
             a=b;
         }
     };
-    const float x=halfX*(key%2 ? .367f : -.367f);
     wire(x,.247f);
     if (key%3) wire(x+.17f,.353f);
     if (key%4==0) return;
@@ -166,6 +155,23 @@ inline void span(MeshBuilder& m,const Placement& front,const Placement& back) {
     m.windowId=kEntryLight;
     m.box(c-up*.258f,{.137f,.039f,.104f},kAllFaces&~kTop);
     m.windowId=prev;
+}
+
+// A line spans two separate buildings. The endpoints sit in the
+// stockroom lintels at their actual heights, even on an inclined lot.
+inline void span(MeshBuilder& m,const Placement& front,const Placement& back) {
+    const float width=alleyWidth(front.outline);
+    const auto key=rng::hash(front.seed,0xCAC4);
+    const float halfX=.5f*std::min(front.footprint.size().x,back.footprint.size().x);
+    const auto point=[&](float x,float t,float sag) {
+        const auto side=glm::vec2(front.forward.y,-front.forward.x);
+        const auto v=front.centre+side*x+front.forward*(front.footprint.min.y-width*t);
+        const float y=glm::mix(front.base,back.base,t)+3.426f-4.f*t*(1.f-t)*sag;
+        return glm::vec3(v.x,y,v.y);
+    };
+    const glm::vec3 side(front.forward.y,0,-front.forward.x);
+    const float x=halfX*(key%2 ? .367f : -.367f);
+    pendant(m,point,side,x,key);
 }
 
 inline void across(MeshBuilder& m,const std::vector<Placement>& sites,const fire::Cell* damage,

@@ -22,23 +22,24 @@ struct Gates {
     int side;
 };
 
+inline double station(const traffic::Lane& l,glm::dvec2 gate) {
+    double best=.44,station=-1.;
+    for (std::size_t k=1;k<l.pts.size();++k) {
+        const auto v=town::closestOnSegment(gate,l.pts[k-1],l.pts[k]);
+        const auto d=glm::distance(gate,v);
+        if (d>=best) continue;
+        best=d;
+        station=l.at[k-1]+glm::distance(v,l.pts[k-1]);
+    }
+    return station;
+}
+
 inline std::optional<Gates> gates(const traffic::Lanes& walks,const town::Plot& p) {
     const auto at=p.centre+p.front*(p.size.y*.5+p.verge);
     const auto c=grid::cellAt(at.x,at.y);
     const int hand=p.seed&1u ? -1 : 1;
     const auto side=p.right()*double(hand);
     const auto first=at+side*(p.size.x*.5-gen::parcel::kGateInset),last=at-(first-at);
-    const auto along=[](const traffic::Lane& l,glm::dvec2 gate) {
-        double best=.44,station=-1.;
-        for (std::size_t k=1;k<l.pts.size();++k) {
-            const auto v=town::closestOnSegment(gate,l.pts[k-1],l.pts[k]);
-            const auto d=glm::distance(gate,v);
-            if (d>=best) continue;
-            best=d;
-            station=l.at[k-1]+glm::distance(v,l.pts[k-1]);
-        }
-        return station;
-    };
     for (int z:{0,-1,1}) for (int x:{0,-1,1}) {
         const auto it=walks.byCell.find(grid::key({c.x+x,c.z+z}));
         if (it==walks.byCell.end()) continue;
@@ -49,9 +50,9 @@ inline std::optional<Gates> gates(const traffic::Lanes& walks,const town::Plot& 
             const auto reach=l.length()+l.halfWidth+.5;
             if (glm::dot(d,d)>reach*reach) continue;
             const auto offset=p.front*l.halfWidth;
-            const auto begin=along(l,first+offset);
+            const auto begin=station(l,first+offset);
             if (begin<1.35 || glm::dot(l.dir(begin),side)>-.98) continue;
-            const auto end=along(l,last+offset);
+            const auto end=station(l,last+offset);
             if (end>l.length()-1.35 || end<begin+10. || glm::dot(l.dir(end),side)>-.98) continue;
             if (std::abs(end-begin-glm::distance(first,last))>.55) continue;
             return Gates{id,begin,end,hand};

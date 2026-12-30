@@ -1,6 +1,7 @@
 #include "gen/trails.hpp"
 #include "gen/grass.hpp"
 #include "gen/parcel_ground.hpp"
+#include "gen/mews.hpp"
 #include "gen/meadow.hpp"
 #include "gen/rural.hpp"
 #include "gen/field_mesh.hpp"
@@ -49,7 +50,9 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     // conditions, but the vertex shader preserves their horizontal reach.
     constexpr float tuft = 1.08f;
     const auto lanes = farmLanesNear(plan,cell,buildings);
+    const auto passages=mews::paths(buildings);
     const auto onLane = [&](glm::dvec2 q, float room) {
+        for (const auto& path:passages) if (path.covers(glm::vec2(q),room)) return true;
         return std::any_of(lanes.begin(),lanes.end(),[&](const auto& lane) { return lane.covers(q,room); });
     };
     std::vector<std::pair<glm::dvec2, glm::dvec2>> tracks;
