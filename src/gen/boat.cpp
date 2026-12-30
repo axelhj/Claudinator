@@ -1,5 +1,6 @@
 #include "gen/boat.hpp"
 #include "gen/boat_crew.hpp"
+#include "gen/freighter.hpp"
 
 #include "mesh.hpp"
 #include "rng.hpp"
@@ -16,7 +17,7 @@ void panel(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, g
     m.quad(a, b, c, d, {0, 0}, {1, 0}, {1, 1}, {0, 1});
 }
 
-void hull(MeshBuilder& mesh, BoatSize size, glm::vec3 tone, bool cargo, bool open, int lod) {
+void hull(MeshBuilder& mesh, BoatSize size, glm::vec3 tone, bool cargo, bool open, int lod,bool ship) {
                                                              
     const std::array<glm::vec3, 5> sections{{
         {-0.50f, cargo ? 0.82f : 0.69f, 0.22f}, {-0.32f, 0.98f, 0.0f},
@@ -88,6 +89,8 @@ void hull(MeshBuilder& mesh, BoatSize size, glm::vec3 tone, bool cargo, bool ope
         } else {
             panel(mesh, point(a, 1, -1), point(a, 1, 1), point(b, 1, 1), point(b, 1, -1), {0, 1, 0});
         }
+        if (ship) for (float side:{-1.f,1.f})
+            freighter::rail(mesh,point(a,1,side),point(b,1,side),side,lod);
         mesh.surface = {Material::TrimPaint, glm::vec3(0.26f, 0.042f, 0.026f)};
         panel(mesh, point(a, 0, -1), point(a, 0, 1), point(b, 0, 1), point(b, 0, -1), {0, -1, 0});
     }
@@ -131,7 +134,7 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool de
     const auto paint = colours[r.below(colours.size())];
     hull(m, size, kind >= BoatKind::Fishing ? paint :
          cargo ? paint * 0.68f : glm::mix(paint, glm::vec3(0.92f), 0.57f),
-         cargo || kind == BoatKind::Transport, kind == BoatKind::Motor || kind == BoatKind::Rowboat, lod);
+         cargo || kind == BoatKind::Transport, kind == BoatKind::Motor || kind == BoatKind::Rowboat, lod,cargo);
     if (kind >= BoatKind::Fishing) {
         const auto seat = helm(kind);
         constexpr Surface wood{Material::FloorBoards,{.59f,.31f,.13f}};
@@ -219,19 +222,8 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool de
         return;
     }
     if (cargo) {
-        cabin(m, {0, 12.5f, -47}, {8.3f, 7.3f, 8});
-        m.surface = {Material::TrimPaint, paint};
-        // The funnel runs all the way down to the engine room aft of the bridge.
-        m.box({-3.5f, 13.6f, -61}, {2.2f, 8.4f, 2.2f});
-        m.surface = {Material::TrimPaint, {.085f, .095f, .11f}};
-        m.box({-3.5f, 21.3f, -61}, {2.27f, .76f, 2.27f});
-        for (float x : {-4.44f,-2.56f}) m.cylinder({x,22.f,-61.f},.68f,1.18f,8);
-        for (int row = -2; row <= 2; ++row)
-            for (int col = 0; col < 7; ++col)
-                for (unsigned tier = 0, top = 2 + r.below(3); tier < top; ++tier) {
-                    m.surface = {Material::CorrugatedSteel, colours[r.below(colours.size())]};
-                    m.box({float(row) * 3.75f, 6.46f + float(tier) * 2.52f, -28 + float(col) * 12.25f}, {1.19f, 1.25f, 6.05f});
-                }
+        freighter::bridge(m,paint,lod);
+        freighter::holds(m,r,seed,lod);
     } else if (kind == BoatKind::Motor) {
         m.surface = {Material::TrimPaint, {0.86f, 0.87f, 0.83f}};
         m.box({0, 0.85f, 0.62f}, {0.39f, 0.33f, 0.32f});

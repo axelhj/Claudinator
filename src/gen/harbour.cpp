@@ -94,6 +94,8 @@ void shed(const Scene& s, float u, float v, float y, float halfW, float halfD, f
     s.box({u, y + height * 0.5f, v}, {halfW, height * 0.5f, halfD}, {Material::CorrugatedSteel, tone});
     s.box({u, y + height + 0.17f, v}, {halfW + 0.42f, 0.17f, halfD + 0.45f},
           {Material::StandingSeam, glm::vec3(0.42f, 0.46f, 0.47f)}, false);
+    if (s.harbour.terminal())
+        return quay::distribution(s,u,v,y,halfW,halfD,height,rng::hash(0x54ED,int(u),int(v)));
     for (float x = -halfW + 4.0f; x < halfW - 2.0f; x += 8.0f)
         s.box({u + x, y + height * 0.36f, v + halfD}, {2.35f, height * 0.36f, 0.10f},
               {Material::CorrugatedSteel, {0.24f, 0.25f, 0.27f}}, false);
@@ -167,6 +169,7 @@ void cargoTerminal(const Scene& s,std::uint64_t seed) {
             s.box({u,(y+floor)*.5f,-235.f+64.f*j},{36.f,(y-floor)*.5f,32.f},
                   {Material::Concrete,{tone,tone,tone*.94f}});
         }
+        quay::quayside(s,u,y);
         for (float v : {5.f,42.f}) s.box({u,y+.031f,v},{36.f,.031f,.155f},cargo::steel,false);
         s.box({u,y+.012f,51.f},{36.f,.012f,.28f},cargo::warning,false);
         for (int k=-2;k<2;++k) s.box({u+9.f+k*18.f,.8f,53.42f},{.85f,2.88f,.5f},cargo::rubber);
@@ -178,13 +181,15 @@ void cargoTerminal(const Scene& s,std::uint64_t seed) {
     for (int i=-2;i<=2;++i) {
         const float u=171.f*i;
         const Surface paint{Material::TrimPaint,(i<1) ? glm::vec3(.72f,.19f,.075f) : glm::vec3(.045f,.38f,.46f)};
-        for (float dx : {-26.f,32.f}) cargo::gantry(s,u+dx,y,paint,i!=empty && dx>0);
+        for (float dx : {-26.f,32.f})
+            cargo::gantry(s,u+dx,y,paint,i!=empty && dx>0,2*(i+2)+(dx>0 ? 2 : 1));
         if (i!=empty) s.boat({u,0,68},BoatKind::Freighter,true,rng::hash(key,i));
     }
     for (int sign : {-1,1}) {
         for (int i=0;i<3;++i) {
             const float x=sign*(77.f+134.f*i);
             for (float z : {-72.f,-154.f}) cargo::stacks(s,x,y,z,rng::hash(key,sign,i,int(z)));
+            for (float z:{-104.f,-185.f}) quay::floodlights(s,x+sign*58.f,y,z);
             if (i==2) cargo::tankFarm(s,x,y);
             else shed(s,x,-236.f,y,54.f,24.f,i==0 ? 13.f : 11.f,{.55f,.61f,.65f});
         }

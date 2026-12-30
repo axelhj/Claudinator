@@ -1,6 +1,8 @@
 #pragma once
 
 #include "gen/boat.hpp"
+#include "gen/quay_equipment.hpp"
+#include "gen/quay_markings.hpp"
 #include "mesh.hpp"
 #include "rng.hpp"
 
@@ -12,9 +14,6 @@ constexpr Surface warning{Material::TrimPaint,{1.f,.63f,.08f}};
 constexpr Surface rubber{Material::Rubber,{.12f,.13f,.15f}};
 constexpr Surface glass{Material::Glass,{.20f,.38f,.46f}};
 constexpr Surface road{Material::Asphalt,{.60f,.61f,.63f}};
-constexpr glm::vec3 colours[]={{.57f,.12f,.07f},{.80f,.29f,.08f},{.16f,.31f,.45f},{.15f,.34f,.29f},
-                                {.65f,.54f,.31f},{.74f,.74f,.67f},{.15f,.43f,.50f},{.33f,.21f,.19f}};
-
 inline void girder(MeshBuilder& m,glm::vec3 a,glm::vec3 b,float width) {
     const auto axis=glm::normalize(b-a);
     const auto up=std::abs(axis.y)>.9f ? glm::vec3(1,0,0) : glm::vec3(0,1,0);
@@ -24,7 +23,7 @@ inline void girder(MeshBuilder& m,glm::vec3 a,glm::vec3 b,float width) {
 
 // A rail-mounted portal straddles the truck lanes. The waterside stays
 // carry the cantilever over the vessel, clear of the bridge and funnel.
-inline void gantry(const auto& s,float x,float y,Surface paint,bool lifting) {
+inline void gantry(const auto& s,float x,float y,Surface paint,bool lifting,int number) {
     const float z= lifting ? 68.f : 17.f;
     for (float side : {-1.f,1.f}) {
         for (float rail : {5.f,42.f}) {
@@ -72,6 +71,7 @@ inline void gantry(const auto& s,float x,float y,Surface paint,bool lifting) {
                 m.box({x+side*6.f,y+39.75f,36.f},{.085f,.085f,64.f});
             }
         }
+        quay::crane(m,x,y,z,lift,number,s.lod);
         m.surface=paint;
         m.box({x,y+63.f,36.f},{5.67f,.83f,.85f});
         for (int i=0;i<11;++i) {
@@ -83,33 +83,31 @@ inline void gantry(const auto& s,float x,float y,Surface paint,bool lifting) {
 }
 
 inline void stacks(const auto& s,float x,float y,float z,std::uint64_t seed) {
+    // Resolve the original tier sequence once, then spend detail only
+    // on outside faces and on internal faces exposed by a lower stack.
     Rng r(seed);
+    int heights[8][8]{};
+    for (auto& row:heights) for (int& n:row) if (r.chance(.88f)) n=r.range(1,5);
     for (int row=0;row<8;++row) for (int col=0;col<8;++col) {
+        const int tiers=heights[row][col];
+        if (!tiers) continue;
         const float u=x+(col-3.5f)*12.7f;
         const float v=z+(row-3.5f)*3.1f+(row<4 ? -8.f : 8.f);
-        if (!r.chance(.88f)) continue;
-        const int tiers=r.range(1,5);
-        const auto key=rng::hash(seed,col,row);
         const auto at=glm::vec3(u,y+1.295f*tiers,v);
         if (!s.owns(at)) continue;
         if (s.collision) s.collision->boxes.push_back({s.point(at),{6.05f,1.295f*tiers,1.22f},glm::vec2(s.harbour.sea)});
         s.part(at,[&](MeshBuilder& m) {
+            const auto key=rng::hash(seed,col,row);
             Rng paint(key);
             for (int i=0;i<tiers;++i) {
-                const auto tone=colours[paint.below(std::size(colours))];
-                const auto c=glm::vec3(u,y+1.295f+2.59f*i,v);
-                m.surface={Material::CorrugatedSteel,tone};
-                m.box(c,{6.05f,1.29f,1.22f},kNoBottom);
-                if (s.lod==0) {
-                    m.surface={Material::TrimPaint,.62f*tone};
-                    m.box(c+glm::vec3(0,1.21f,0),{6.07f,.075f,1.245f});
-                    for (float dz : {-.79f,-.2f,.2f,.79f}) {
-                        m.surface=ivory;
-                        m.box(c+glm::vec3(6.08f,0,dz),{.027f,1.16f,.032f});
-                    }
-                    m.surface=steel;
-                    m.box(c+glm::vec3(6.075f,0,0),{.025f,1.22f,.028f});
-                }
+                unsigned visible=0;
+                if (i==tiers-1) visible|=kTop;
+                if (col==0 || heights[row][col-1]<=i) visible|=kLeft;
+                if (col==7 || heights[row][col+1]<=i) visible|=kRight;
+                if (row%4==0 || heights[row-1][col]<=i) visible|=kBack;
+                if (row%4==3 || heights[row+1][col]<=i) visible|=kFront;
+                const Frame f{{u,y+1.295f+2.59f*i,v}};
+                intermodal::container(m,f,1.295f,1.22f,paint.pick(intermodal::colours),visible,rng::hash(key,i),s.lod);
             }
         });
     }
@@ -117,6 +115,7 @@ inline void stacks(const auto& s,float x,float y,float z,std::uint64_t seed) {
 
 // Bunded storage, with individual tanks solid all the way to their lids.
 inline void tankFarm(const auto& s,float x,float y) {
+    quay::manifold(s,x,y);
     for (float dx : {-54.f,54.f}) s.box({x+dx,y+.58f,-234.f},{.24f,.58f,28.f},steel);
     for (float z : {-206.f,-262.f}) s.box({x,y+.58f,z},{54.f,.58f,.24f},steel);
     for (int i=0;i<4;++i) for (int j=0;j<2;++j) {
@@ -134,31 +133,35 @@ inline void tankFarm(const auto& s,float x,float y) {
             m.cylinder(base+glm::vec3(0,h+.4f,0),1.1f,.42f,10);
             if (s.lod<2) {
                 for (float a : {-.49f,.49f}) m.box(base+glm::vec3(a,h*.5f,11.02f),{.044f,h*.5f+.7f,.06f});
-                for (float v=1;v<h+.55f;v+=.48f) m.box(base+glm::vec3(0,v,11.02f),{.5f,.035f,.055f});
+                if (!s.lod) for (float v=1;v<h+.55f;v+=.48f)
+                    m.box(base+glm::vec3(0,v,11.02f),{.5f,.035f,.055f});
             }
+            quay::tank(m,base,h,1+2*i+j+(x>0 ? 8 : 0),s.lod);
         });
     }
 }
 
 inline void entrance(const auto& s,float y) {
-    s.box({0,y+.016f,-141},{8.f,.016f,125.9f},road,false);
+    quay::control(s,y);
+    quay::yard(s,y);
+    quay::strip(s,{0,y+.032f,-141},8.f,125.9f,road);
     for (float sign : {-1.f,1.f}) {
         s.box({sign*8.46f,y+3.66f,-249.f},{.68f,3.66f,.78f},steel);
         s.box({sign*12.f,y+1.7f,-249.f},{3.5f,1.7f,4.4f},ivory);
         s.box({sign*12.f,y+2.26f,-249.f},{3.53f,.69f,4.48f},glass,false);
         s.box({sign*12.f,y+3.58f,-249.f},{4.f,.2f,4.8f},steel,false);
-        s.box({sign*7.42f,y+.048f,-141},{.11f,.014f,125.f},ivory,false);
+        quay::strip(s,{sign*7.42f,y+.062f,-141},.11f,125.f,ivory);
     }
     s.box({0,y+7.61f,-249.f},{17.f,.66f,5.1f},steel);
     s.box({0,y+6.88f,-254.f},{8.f,.16f,.23f},warning,false);
-    for (int j=0;j<25;++j) s.box({0,y+.05f,-260.f+j*10.f},{.09f,.016f,2.72f},warning,false);
+    for (int j=0;j<25;++j) quay::strip(s,{0,y+.066f,-260.f+j*10.f},.09f,2.72f,warning);
     for (float z : {-193.f,-114.f,-32.f}) for (int i=-5;i<5;++i) {
         const auto c=glm::vec3(84.f*i+42.f,y+.016f,z);
         const float shift=i==0 ? 4.f : i==-1 ? -4.f : 0.f;
-        s.box(c+glm::vec3(shift,0,0),{42.f-std::abs(shift),.016f,6.f},road,false);
+        quay::strip(s,c+glm::vec3(shift,.016f,0),42.f-std::abs(shift),6.f,road);
         for (int j=1;j<=6;++j) {
             const float x=84.f*i+j*12.f;
-            if (std::abs(x)>10) s.box({x,y+.048f,z},{3.f,.014f,.11f},ivory,false);
+            if (std::abs(x)>10) quay::strip(s,{x,y+.062f,z},3.f,.11f,ivory);
         }
     }
 }
