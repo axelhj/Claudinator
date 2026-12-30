@@ -1,4 +1,4 @@
-#include "urban_frontage.hpp"
+#include "boulevards.hpp"
 #include "gen/cell.hpp"
 #include "gen/square.hpp"
 #include "gen/public_space.hpp"
@@ -215,4 +215,69 @@ TEST_CASE("market merchandise and cafe settings fit inside the awnings and simpl
             else CHECK(v.size()*2<near);
         }
     }
+}
+
+TEST_CASE("urban boulevards only bridge gaps between existing city blocks") {
+    std::vector<town::Neighbourhood> hoods(3);
+    hoods[1].centre={-335.,0.};
+    hoods[2].centre={335.,0.};
+    for (auto& h:hoods) { h.zone=grid::Zone::Downtown; h.reach=290.; }
+    CHECK(town::boulevardOwner(hoods,{-11.,0.})==1);
+    CHECK(town::boulevardOwner(hoods,{11.,0.})==2);
+    CHECK(town::boulevardOwner(hoods,{610.,0.})==-1);
+    hoods[2].village=true;
+    CHECK(town::boulevardOwner(hoods,{0.,0.})==-1);
+    CHECK(town::boulevardOwner(hoods,hoods[2].centre)==-1);
+    hoods[1].suburb=true;
+    CHECK(town::boulevardOwner(hoods,hoods[1].centre)==-1);
+}
+
+TEST_CASE("urban boulevards have addresses on both sides without closing the verge" * doctest::test_suite("full")) {
+    const auto& plan=planOf(town::planet(42).front());
+    const auto& cities=plan.metro().metros();
+    REQUIRE(cities.size()>=3);
+    int left=0,right=0,inner=0;
+    std::set<std::uint64_t> seeds;
+    for (int i=0;i<3;++i) {
+        const auto tile=plan.layout(town::layoutAt(cities[i].centre));
+        REQUIRE(tile);
+        const auto* park=plan.metroPark(tile->cell);
+        for (const auto& plot:tile->plots) {
+            if (!plot.rowFloors || plot.verge<3.f) continue;
+            REQUIRE(plot.hood>0);
+            CHECK(town::hasUrbanFrontage(tile->hoods.at(plot.hood)));
+            CHECK(seeds.insert(plot.seed).second);
+            CHECK(plot.rowFloors>=4);
+            CHECK(plot.rowFloors<=9);
+            CHECK((!park || park->coverage(plot.centre)<=.3f));
+            const auto entrance=plot.centre+plot.front*(plot.size.y*.5);
+            double best=1.e6;
+            bool handed=false;
+            for (const auto& road:tile->streets.roads) {
+                if (road.hood>=0 || road.sidewalk<1. || road.highwayRoute()) continue;
+                for (std::size_t k=1;k<road.pts.size();++k) {
+                    const auto a=road.pts[k-1],b=road.pts[k];
+                    const double d=town::segmentDistance(entrance,a,b)-road.halfCorridor();
+                    if (d>=best) continue;
+                    best=d;
+                    handed=glm::dot(b-a,plot.right())>0.;
+                }
+            }
+            CHECK(best>=2.79);
+            CHECK(best<3.12);
+            if (handed) ++left;
+            else ++right;
+            if (glm::distance(plot.centre,cities[i].centre)<450.) ++inner;
+            if (seeds.size()%11==0) {
+                CHECK(town::plotClearOfRoads(plot,tile->streets));
+                for (int j=0;j<4;++j) {
+                    CHECK_FALSE(plan.nearRail(plot.corner(j),10.));
+                    CHECK_FALSE(plan.waterReserved(plot.corner(j),14.));
+                }
+            }
+        }
+    }
+    MESSAGE("New addresses on main streets " << left << " and " << right << ", central " << inner);
+    CHECK(std::min(left,right)>140);
+    CHECK(inner>60);
 }

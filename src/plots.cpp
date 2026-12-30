@@ -1,5 +1,5 @@
 #include "plots.hpp"
-#include "urban_frontage.hpp"
+#include "boulevards.hpp"
 #include "public_sites.hpp"
 #include "layout.hpp"
 #include "rng.hpp"
@@ -93,7 +93,7 @@ struct Builder {
         return true;
     }
 
-    bool fits(const Plot& p) const {
+    bool fits(const Plot& p,bool boulevard=false) const {
         const double hx = p.size.x * 0.5 + kPlotGap, hy = p.size.y * 0.5 + kPlotGap;
         const double radius = std::hypot(hx, hy);
         const glm::ivec2 lo(glm::floor((p.centre - radius) / kBucket)), hi(glm::floor((p.centre + radius) / kBucket));
@@ -124,8 +124,10 @@ struct Builder {
             for (int i = -1; i <= 1; ++i) {
                 const glm::dvec2 q = p.centre + p.right() * (hx * i) + p.front * (hy * j);
                 if (!clearOfRoads(q, 0.3)) return false;
-                const Region r = hoodAt(island, hoods, q);
-                if (r.hood != p.hood || r.green || island.reservesWater(q, 14.0)) return false;
+                if (boulevard) {
+                    if (boulevardOwner(hoods,q)<0 || island.shore(q)<kBeachBelt+kGreenbelt) return false;
+                } else if (const auto r=hoodAt(island,hoods,q); r.hood!=p.hood || r.green) return false;
+                if (island.reservesWater(q,14.)) return false;
                 if (!island.planetary() && p.hood == 0 && glm::length(q - grid::kTownCentre) < kPlazaClear) return false;
             }
         return true;
@@ -200,8 +202,6 @@ struct Builder {
                                                                                           
                                                                                         
                                                                                             
-
-
     void oldTownRow(const Road& road,std::size_t ri,double side) {
         Rng r(rng::hash(island.seed(),0xCAB0,ri,side>0.));
         for (std::size_t i=1;i<road.pts.size();++i) {
@@ -275,8 +275,6 @@ struct Builder {
             }
             const double w = r.uniform(float(f.w0), float(f.w1)), depth = r.uniform(float(f.d0), float(f.d1));
             if (t + w > arc.back()) break;
-
-
             auto seed = rng::hash(island.seed(),0x9108,ri,s>0.,n);
             if (subdivision || nb.mediterranean || island.desert()) seed=rng::hash(seed,int(here.x),int(here.y));
             Rng sites(rng::hash(seed,0xF107));
@@ -356,6 +354,7 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
         if (i == 0 || roads.roads[i].hood >= 0 || (metro && roads.roads[i].kind == RoadKind::Collector))
             for (const double s : {1.0, -1.0}) b.line(i, s);
     infillStreets(b);
+    if (metro) infillBoulevards(b);
     std::vector<Plot>& out = b.out;
     for (std::size_t h = 1; h < hoods.size(); ++h) {
         const Neighbourhood& nb = hoods[h];
