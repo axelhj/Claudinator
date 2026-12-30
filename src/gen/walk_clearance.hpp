@@ -92,6 +92,21 @@ struct WalkClearance {
         }
         return true;
     }
+    // Consecutive cuts along a shared strip seam can leave a one-ULP
+    // sliver. Its top is invisible, but extruding a metre-long kerb
+    // down from it would put a vertical collision face in a traffic lane.
+    static bool sliver(const Face& face) {
+        const auto origin=flat(face.front().pos);
+        float extent=0.f,area=0.f;
+        auto last=glm::vec2(0.f);
+        for (const auto& v:face) {
+            const auto d=flat(v.pos)-origin;
+            extent=std::max(extent,glm::dot(d,d));
+            area+=d.x*last.y-d.y*last.x;
+            last=d;
+        }
+        return std::abs(area)<=.000065f*std::sqrt(extent);
+    }
     // A clipped top can acquire a new exposed edge beside the asphalt.
     // Seal only finite edges of the cutting strips. Extending their lines
     // through the other pieces would create upright fins inside the paving.
@@ -163,7 +178,10 @@ struct WalkClearance {
                     if(faces.empty()) break;
                 }
                 if(changed) {
-                    if (!cuts.empty()) for (const auto& f:faces) cutKerbs(v,f,cuts);
+                    if (!cuts.empty()) {
+                        std::erase_if(faces,sliver);
+                        for (const auto& f:faces) cutKerbs(v,f,cuts);
+                    }
                     for(const auto& f:faces) for(std::size_t j=2;j<f.size();++j) {
                         const auto n=glm::cross(f[j-1].pos-f[0].pos,f[j].pos-f[0].pos);
                         if(glm::dot(n,n)>1e-12f) v.insert(v.end(),{f[0],f[j-1],f[j]});

@@ -1,4 +1,5 @@
 #include "gen/colliders.hpp"
+#include "highway_alignment.hpp"
 #include "gen/road_mesh.hpp"
 #include "gen/viaduct.hpp"
 #include "plan.hpp"

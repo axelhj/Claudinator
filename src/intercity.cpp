@@ -4,6 +4,7 @@
 #include "plan.hpp"
 #include "noise.hpp"
 #include "road_bends.hpp"
+#include "highway_survey.hpp"
 #include "road_seams.hpp"
 #include "terrain_outer.hpp"
 #include "road_components.hpp"
@@ -177,6 +178,9 @@ std::vector<Point> alignment(const Plan& plan,const SiteClearance& mask,Point a,
     }
     line.back() = b;
     continentalSweeps(plan,mask,line);
+    survey::bypassRidges(line,[&](Point p){return land.ground(p);},[&](Point mid,double reach){
+        return land.shore(mid)>=reach && !mask.blocked(mid,reach,reach) && !plan.nearRail(mid,reach);
+    });
     if (plan.frame().planetary) seams::connect(line);
     return line;
 }

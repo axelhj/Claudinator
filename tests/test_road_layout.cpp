@@ -68,6 +68,16 @@ struct Fixture {
     }
 };
 
+TEST_CASE("junction layout: clipped sidewalk splinters cannot extrude invisible kerbs in a lane") {
+    WalkClearance::Face edge(3);
+    edge[0].pos={180.f,63.14f,40.f};
+    edge[1].pos={181.f,63.13f,40.5f};
+    edge[2].pos={180.000015f,63.14f,40.000015f};
+    CHECK(WalkClearance::sliver(edge));
+    edge[2].pos.z+=.003f;
+    CHECK_FALSE(WalkClearance::sliver(edge));
+}
+
 TEST_CASE("junction layout: a skew approach matches highway grade and bank without double asphalt") {
     for (bool reverse : {false,true}) for (bool split : {false,true}) {
         Fixture f({4100096.,-3999744.});
