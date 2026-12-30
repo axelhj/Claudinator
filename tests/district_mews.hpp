@@ -2,6 +2,8 @@
 
 #include "crowd/mews.hpp"
 #include "gen/mews_detail.hpp"
+#include "gen/mews_glass.hpp"
+#include "vertex_pack.hpp"
 #include "mesh_checks.hpp"
 
 #include <doctest.h>
@@ -46,6 +48,44 @@ inline float distance(glm::vec2 pos,const std::vector<gen::Placement>& sites) {
 }
 
 } // namespace mews_checks
+
+TEST_CASE("mews: a facing wall projects only on rear lobby glass at either detail level") {
+    for (float yaw:{0.f,.67f,2.1f}) for (float taper:{0.f,.025f,-.04f}) {
+        auto sites=mews_checks::pair(yaw,taper,4.85f,1);
+        auto& p=sites[0];
+        auto& other=sites[1];
+        p.type=gen::BuildingType::HighRise;
+        for (int lod:{0,1}) {
+            const unsigned material=unsigned(lod ? Material::Glass : Material::CarGlass);
+            const unsigned tag=lod ? 0x57000000u : 0x57123456u;
+            const auto glass=[&](float x,float z,float n) {
+                return Vertex{{x,1.3f,z},{0.f,0.f,n},{.1f,.26f},{1,1,1},material,tag};
+            };
+            std::array v{glass(-6,-7,-1),glass(6,-7,-1),glass(1,7,1),glass(-1,-7,-1),glass(-2,-7,-1)};
+            v[3].windowId=0x58000000u;
+            v[4].material=unsigned(Material::Lamp);
+            const auto before=v;
+            gen::mews::lobbyReflection(v,p,other);
+            for (std::size_t i=0;i<v.size();++i) {
+                CHECK(v[i].uv==before[i].uv);
+                CHECK(v[i].pos==before[i].pos);
+                CHECK(v[i].windowId==before[i].windowId);
+                CHECK(v[i].material==before[i].material);
+                if (i>=2) {
+                    CHECK(v[i].color==before[i].color);
+                    continue;
+                }
+                const auto c=pack::unpack(pack::vertex(v[i])).color;
+                const float along=c.g<1 ? -c.r : c.r;
+                const float extent=c.g<1 ? c.g*128.f : c.g;
+                CHECK(std::abs(extent-8.f)<.09f);
+                CHECK(std::abs(along-v[i].pos.x)<.38f);
+                const auto hit=p.centre+gen::mews::right(p)*v[i].pos.x-p.forward*(c.b+7.f);
+                CHECK(std::abs(gen::mews::local(other,hit).y+7.f)<.085f);
+            }
+        }
+    }
+}
 
 TEST_CASE("mews: oblique rear walls connect two streets without crossing structures or cut-through gates") {
     using namespace gen;

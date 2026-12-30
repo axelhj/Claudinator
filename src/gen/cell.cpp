@@ -11,6 +11,7 @@
 #include "gen/cottage_sites.hpp"
 #include "gen/parcel_sites.hpp"
 #include "gen/mews_plan.hpp"
+#include "gen/mews_glass.hpp"
 #include "gen/mews_detail.hpp"
 #include "gen/parcel_alley.hpp"
 #include "gen/forecourt.hpp"
@@ -380,6 +381,11 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
             foundation(m, p, building, lod, simplified, bottom-p.base);
         }
         if (burn && !ruin) { burnFacade(v,first,*burn); blastFacade(m,first,p,*burn,simplified ? 2 : lod,&plan.island(),grid::cellOrigin(cell)); }
+        if (p.mewsStep && p.type==BuildingType::HighRise && !simplified && lod<2 && !ruin) {
+            const auto& facing=placements[std::size_t(&p-placements.data()+p.mewsStep)];
+            const auto* other=damage ? damage->find(facing.seed) : nullptr;
+            if (!other || !other->ruined()) mews::lobbyReflection(std::span(v).subspan(first),p,facing);
+        }
         const std::size_t end = v.size();
         if (!ruin && lod < 2 && !simplified) { drawApproach(m,p); stone::stoop(m,p,lod); }
         if (!ruin && p.patio.present() && !simplified) drawPatio(m,p,lod);

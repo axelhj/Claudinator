@@ -314,6 +314,13 @@ void main() {
         color=mix(color,vec3(.98,.96,.93),vPineCover);
         vWindowId=0u;
     }
+    // The white lobby tint stores the interval across a paired rear lane.
+    // Decode its signed coordinate before interpolation (mews_glass.hpp).
+    if ((aWindowId>>24u)==0x57u && (aMaterial==10u || aMaterial==29u) && aColor.b>1.25) {
+        bool left=aColor.g<1.;
+        color=left ? vec3(-aColor.r,aColor.g*128.,1.) : vec3(aColor.rg,1.);
+        vPineCover=-aColor.b;
+    }
     vColor = uTintCarPaintOnly && aMaterial != 19u ? color : color * uTint;
     vMaterial = aMaterial;
     gl_Position = uViewProj * vec4(vWorldPos, 1.0);

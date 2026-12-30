@@ -95,3 +95,44 @@ void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float
         }
     }
 }
+
+// Reflection of the wall across a narrow rear lane. Its local interval
+// projects onto the glass as the eye moves, leaving sky at either end.
+// Filter the reflected bays sooner than the real ones at grazing angles.
+vec3 laneReflection(vec3 outside,vec3 r,vec3 wall,vec3 light) {
+    float cosine=dot(r,wall);
+    if (cosine<=.01) return outside;
+    float t=-vPineCover/cosine;
+    float x=vColor.x+t*dot(r.xz,vec2(-wall.z,wall.x));
+    float y=vUv.y*4.3+t*r.y;
+    float edge=vColor.y-abs(x);
+    float blur=.16+.045*t;
+    float cover=smoothstep(-blur,blur,edge)*(1.-smoothstep(10.,23.,y));
+    float street=1.-smoothstep(-.8,.18,y);
+    vec2 grid=vec2(x/3.3,(y-.35)/3.7);
+    vec2 span=abs(fract(grid)-.5);
+    float pane=(1.-smoothstep(.26,.39,span.x))*(1.-smoothstep(.29,.41,span.y));
+    pane=mix(pane,.43,smoothstep(4.,28.,t));
+    vec3 surface=mix(vec3(.132,.12,.112),vec3(.043,.061,.084),pane);
+    surface*=mix(.53,1.22,smoothstep(-1.,8.,y));
+    surface=mix(surface,vec3(.055,.047,.044),street);
+    return mix(outside,light*surface,cover*.88);
+}
+
+vec3 lobbyGlass(vec3 direct,vec3 r,vec3 geomN,vec3 n,vec3 envSpec,bool proxy) {
+    // Keep the same sky and street reflection throughout the lobby fade.
+    float horizon=smoothstep(-.19,.25,r.y);
+    vec3 tint=mix(vec3(.067,.080,.086),vec3(.16,.218,.268),horizon);
+    vec3 light=skyIrradiance(n);
+    vec3 reflection=.27*envSpec+tint*light;
+    if (vPineCover<0.) reflection=laneReflection(reflection,r,geomN,light);
+    vec3 result=.24*direct+reflection;
+    if (proxy || vMaterial==kCarGlassMaterial) {
+        // Fade the frosted safety band before it becomes subpixel.
+        float band=abs(vUv.y-.26);
+        float fw=max(fwidth(vUv.y),.0001);
+        float frost=(1.-smoothstep(.004,.006+fw,band))*(1.-smoothstep(.003,.018,fw));
+        result=mix(result,vec3(.52,.57,.56)*light,.54*frost);
+    }
+    return result;
+}

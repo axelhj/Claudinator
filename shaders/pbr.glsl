@@ -236,7 +236,7 @@ void shadeMain() {
         roughness = clamp(albedoRough.a, 0.04, 1.0);
         metallic = detail.a;
         occlusion = detail.b;
-        base = vColor * albedoRough.rgb * leafShade;
+        base = (vPineCover<0. ? vec3(1.) : vColor) * albedoRough.rgb * leafShade;
         if (((vWindowId>>24u)==0x59u || (vWindowId>>24u)==0x5Au) && vMaterial>=2u && vMaterial<=8u)
             weatherFacade(vWindowId,vWorldPos-uOffset,geomN,length(uCameraPos-vWorldPos),base,roughness,n);
         if (moss) base = vColor * leafShade;
@@ -352,18 +352,7 @@ void shadeMain() {
     color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envF);
     if (lobbyProxy || (vMaterial==kCarGlassMaterial && (vWindowId>>24u)==0x57u) ||
         (glass && vWindowId==0x58000000u)) {
-        // Keep the same sky and street reflection throughout the lobby fade.
-        float horizon=smoothstep(-.19,.25,r.y);
-        vec3 tint=mix(vec3(.067,.080,.086),vec3(.16,.218,.268),horizon);
-        color=.24*color+.27*envSpec+tint*skyIrradiance(n);
-        if (lobbyProxy || vMaterial==kCarGlassMaterial) {
-            // Frosted safety markings on the lobby glazing. Fade the narrow
-            // strip before it becomes subpixel, including at grazing angles.
-            float band=abs(vUv.y-.26);
-            float fw=max(fwidth(vUv.y),.0001);
-            float frost=(1.-smoothstep(.004,.006+fw,band))*(1.-smoothstep(.003,.018,fw));
-            color=mix(color,vec3(.52,.57,.56)*skyIrradiance(n),.54*frost);
-        }
+        color=lobbyGlass(color,r,geomN,n,envSpec,lobbyProxy);
     }
     if (hair) {
         vec3 t2 = normalize(strand - n * 0.15);
