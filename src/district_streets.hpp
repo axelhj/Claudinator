@@ -110,7 +110,15 @@ struct Lattice {
         });
         auto x=lines(lo.x,hi.x,style.pitchX,r);
         auto y=lines(lo.y,hi.y,style.pitchY,r);
-        if (g.largeQuarter()) {
+        if (g.borough) {
+            // Fixed crossings along each axis keep opposing frontages in
+            // step. Shorten streets at a setback instead of rotating lots
+            // through a protected bank, railway or park.
+            const double pitch=(.5*kPitch*std::popcount(g.slots)-184.)/16.;
+            x.resize(17); y.resize(8);
+            for (int i=0;i<17;++i) x[i]=(i-8)*pitch+r.uniform(-4.f,4.f);
+            for (int j=0;j<8;++j) y[j]=(j-3.5)*117.+r.uniform(-5.f,5.f);
+        } else if (g.largeQuarter()) {
             x.resize(15);y.resize(15);
             for (int i=0;i<15;++i) {
                 x[i]=(i-7)*64.+r.uniform(-3.f,3.f);
@@ -121,9 +129,17 @@ struct Lattice {
         const auto wave=r.uniform(0.f,6.28f);
         const double shift=g.historic ? 12. : r.uniform(8.f,33.f);
         const double period=g.historic ? 142. : r.uniform(240.f,426.f);
+        const int kink=g.borough ? 4+int(r.below(9)) : 0;
         nodes.resize(width*height);
         for (int j=0;j<height;++j) for (int i=0;i<width;++i) {
-            const double dx=shift*std::sin(y[j]/period+wave), dz=shift*std::cos(x[i]/period-wave);
+            double dx=shift*std::sin(y[j]/period+wave),dz=shift*std::cos(x[i]/period-wave);
+            if (g.borough) {
+                // A short dogleg and two splayed edge streets produce
+                // angled corners using the same inexpensive plot survey.
+                const double bend=std::max(0.,1.-std::abs(i-kink)*.5);
+                dz+=bend*(j<4 ? -29. : 17.);
+                dx+=std::max(0.,1.-std::abs(j-3)*.5)*(i<5 ? 29. : -13.);
+            }
             auto& current=nodes[j*width+i];
             current.p=g.centre+(x[i]+dx)*u+(y[j]+dz)*v;
             current.owner=survey.owner(current.p,group);

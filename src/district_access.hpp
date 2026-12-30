@@ -272,8 +272,10 @@ public:
             ++next;
         }
         net.roads.resize(next);
-        for (std::size_t i=1;i<built.size();++i) if (!built[i])
+        for (std::size_t i=1;i<built.size();++i) if (!built[i]) {
             tile.hoods[i].districtGroup=tile.hoods[i].polygonSides=0;
+            tile.hoods[i].borough=false;
+        }
         std::erase_if(net.squares,[&](const auto& sq){return sq.hood>0 && !built[sq.hood];});
     }
 };

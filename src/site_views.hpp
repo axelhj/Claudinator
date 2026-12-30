@@ -2,6 +2,7 @@
 
 #include "armoury_view.hpp"
 #include "district_view.hpp"
+#include "borough_view.hpp"
 #include "formula_view.hpp"
 #include "express_view.hpp"
 #include "ridge_view.hpp"
@@ -26,6 +27,7 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
     if (name=="ridge-summit" || name=="ridge-viaduct" || name=="ridge-cut") return ridgePassView(view,plan);
     if (name.starts_with("wood-")) return woodland(view,plan);
     if (name.starts_with("hedge-")) return gardenHedge(view,plan);
+    if (name.starts_with("district-borough")) return boroughView(view,plan);
     if (name.starts_with("district-") && name!="district-survey") return districtView(view,plan);
     if (name.starts_with("market-") || name.starts_with("square-") || name.starts_with("apartment"))
         return townStreet(view,plan);

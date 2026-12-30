@@ -19,7 +19,7 @@ constexpr View kViews[] = {
     {"parcel-survey",{},{}}, {"district-triangle",{},{}}, {"district-skew",{},{}},
     {"district-pentagon",{},{}}, {"district-flatiron",{},{}}, {"district-alley",{},{}}, {"district-parcel",{},{}},
     {"district-crossings",{},{}}, {"district-overpass",{},{}}, {"district-underpass",{},{}},
-    {"district-corner",{},{}}, {"district-shade",{},{}}, {"district-mews",{},{}}, {"district-court",{},{}}, {"district-promenade",{},{}},
+    {"district-wynd",{},{}}, {"district-crook",{},{}}, {"district-borough",{},{}}, {"district-borough-corner",{},{}}, {"district-corner",{},{}}, {"district-shade",{},{}}, {"district-mews",{},{}}, {"district-court",{},{}}, {"district-promenade",{},{}},
     {"join-survey",{},{}}, {"valley-survey",{},{}},
     {"valley-road",{39232,22,53007},{39221,15,53076},65.f},
     {"valley-feeder",{39767.7f,53,55077},{39765,44,55140},68.f},

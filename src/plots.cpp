@@ -22,6 +22,7 @@ constexpr Frontage kFrontage[4] = {{18.0, 34.0, 20.0, 34.0, 0.8f, 1.0, 4.0, 0.05
                                    {35.0, 70.0, 35.0, 58.0, 0.2f, 4.0, 16.0, 0.15f},
                                    {16.0, 30.0, 26.0, 42.0, 0.45f, 2.0, 12.0, 0.14f},
                                    {45.0, 85.0, 45.0, 75.0, 0.1f, 6.0, 20.0, 0.2f}};
+constexpr Frontage kBorough{23.,35.,27.,38.,.62f,1.1,3.8,.04f};
 constexpr Frontage kAvenue{18.,31.,23.,35.,.32f,.85,3.8,.04f};
 constexpr Frontage kOldTown{10.5,16.,13.,21.,.95f,.4,1.2,.015f};
 constexpr Frontage kSubdivision{15.5,23.,25.,34.,.57f,.8,2.4,.05f};
@@ -262,7 +263,7 @@ struct Builder {
             const bool cottage = hoods[std::size_t(hood)].village && zone == grid::Zone::Residential;
             const auto& nb = hoods[std::size_t(hood)];
             const bool subdivision = nb.suburb && nb.density>1.f && zone==grid::Zone::Residential;
-            const Frontage& f = cottage && island.desert() ? kDesertVillage :
+            const Frontage& f = nb.borough && zone!=grid::Zone::Industrial ? kBorough : cottage && island.desert() ? kDesertVillage :
                                 nb.oldTown ? kOldTown : nb.avenue ? kAvenue : cottage ? kCottage : dense ? kDense : subdivision ? kSubdivision : kFrontage[std::size_t(zone)];
             if (r.chance(f.empty)) {
                 t += r.uniform(float(f.w0), float(f.w1)), touching = false;

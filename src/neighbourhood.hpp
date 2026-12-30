@@ -61,6 +61,7 @@ struct Neighbourhood {
     bool archipelago = false;
     std::uint8_t districtGroup = 0; // Joined street plan inside one layout tile.
     std::uint8_t polygonSides = 0;  // A convex perimeter and its local streets.
+    bool borough = false;           // Long city grid with broad frontages.
     bool sharesGrid(const Neighbourhood& h) const {
         return districtGroup!=0 && districtGroup==h.districtGroup;
     }

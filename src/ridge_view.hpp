@@ -18,12 +18,15 @@ inline View ridgePassView(View v,const town::Plan& plan) {
         return glm::vec3(q.x,h-land.ground(q),q.y);
     };
     double best=-1.e9;
-    const auto aim=[&](double score,Point eye,double y,Point at,double target,float fov) {
-        if (score<=best || land.ground(eye)+1.2>y) return;
-        for (int k=1;k<16;++k) {
-            const double t=k/16.;
-            if (land.ground(glm::mix(eye,at,t))+.7>glm::mix(y,target,t)) return;
+    const auto visible=[&](Point eye,double y,Point at,double target) {
+        for (int k=1;k<32;++k) {
+            const double t=k/32.;
+            if (land.ground(glm::mix(eye,at,t))+.7>glm::mix(y,target,t)) return false;
         }
+        return true;
+    };
+    const auto aim=[&](double score,Point eye,double y,Point at,double target,float fov) {
+        if (score<=best || land.ground(eye)+1.2>y || !visible(eye,y,at,target)) return;
         best=score;
         v={v.name,point(eye,y),point(at,target),fov};
     };
@@ -69,8 +72,18 @@ inline View ridgePassView(View v,const town::Plan& plan) {
                 for (double sign:{-1.,1.}) {
                     const auto eye=p+side*(sign*128.)-d*94.;
                     const double score=h+std::min(1.2,turn)*147.;
-                    aim(score,eye,h+74.,p,h+3.1,62.f);
-                    aim(score-35.,eye,h+122.,p,h+3.1,64.f);
+                    // A spur can hide the carriageway just beside a visible
+                    // summit. Show the approach and the continuation too.
+                    const auto summit=[&](double rank,double y,float fov) {
+                        if (rank<=best) return;
+                        for (int step=-8;step<=8;step+=2) {
+                            const auto j=std::size_t(int(k)+step);
+                            if (!visible(eye,y,path[j],r.gradeAt(arc[j])+.35)) return;
+                        }
+                        aim(rank,eye,y,p,h+3.1,fov);
+                    };
+                    summit(score,h+74.,62.f);
+                    summit(score-35.,h+122.,64.f);
                 }
             }
         }

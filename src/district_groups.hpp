@@ -16,7 +16,7 @@ inline constexpr double kPitch=kLayoutSize/kSide;
 
 struct Group {
     unsigned slots=0;
-    bool historic=false;
+    bool historic=false,borough=false;
     glm::dvec2 centre{};
     double angle=0.;
     std::uint64_t seed=0;
@@ -54,15 +54,21 @@ struct Groups {
         }
         Rng r(rng::hash(salt,0xC17A));
         int needed=(3*int(hoods.size()-1)+int(r.below(5)))/5;
-        auto take=[&](unsigned mask,bool historic) {
+        auto take=[&](unsigned mask,bool historic,bool borough=false) {
             Group g;
             g.slots=mask;
             g.historic=historic;
+            g.borough=borough;
             g.seed=rng::hash(salt,0xD157,mask);
             Rng grid(g.seed);
             g.angle=g.largeQuarter() ? grid.uniform(-.08f,.08f) : grid.uniform(-.72f,.72f);
+            if (borough) {
+                const bool tall=std::popcount((mask>>std::countr_zero(mask))&15u)==2;
+                g.angle=(tall ? .5*std::numbers::pi : 0.)+grid.uniform(-.041f,.041f);
+            }
             eachSlot(mask,[&](int i) {
                 auto& h=hoods[owners[i]];
+                h.borough=borough;
                 h.districtGroup=std::uint8_t(groups.size()+1);
                 h.angle=g.angle;
                 h.reach=std::max(h.reach,.87*kPitch);
@@ -114,6 +120,26 @@ struct Groups {
                 take(pair,true);
                 take(mask&~pair,true);
             } else if (std::popcount(mask)>=2) take(mask,true);
+        }
+        // Reserve a long run of ordinary blocks for broader lots before
+        // filling the remaining allocation. Parks and missing slots break
+        // the run. The historic centre has first choice of its footprint.
+        Rng districts(rng::hash(salt,0xB070));
+        if (needed>=6 && districts.chance(.27f)) {
+            unsigned mask=0,count=0;
+            for (int length:{4,3}) {
+                if (needed<2*length) continue;
+                for (int w:{length,2}) {
+                    const int h=w==2 ? length : 2;
+                    for (int z=0;z+h<=kSide;++z) for (int x=0;x+w<=kSide;++x) {
+                        unsigned rectangle=0;
+                        for (int j=0;j<h;++j) rectangle|=((1u<<w)-1)<<(kSide*(z+j)+x);
+                        if ((available&rectangle)==rectangle && districts.below(++count)==0) mask=rectangle;
+                    }
+                }
+                if (mask) break;
+            }
+            if (mask) take(mask,false,true);
         }
         // Grow towards neighbouring districts. Prefer compact shapes over
         // ribbons, but let parks, rail and the urban fringe interrupt them.

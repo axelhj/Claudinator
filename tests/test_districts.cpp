@@ -75,6 +75,8 @@ std::vector<town::Neighbourhood> dryDistrict(std::uint64_t salt) {
     return hoods;
 }
 
+#include "district_borough.hpp"
+
 void verifyExits(const town::Plan& plan,const town::LayoutTile& tile) {
     using namespace town;
     const auto& roads=tile.streets.roads;
