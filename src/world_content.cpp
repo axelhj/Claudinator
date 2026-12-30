@@ -156,7 +156,8 @@ namespace {
 
 class GeneratedWorldContent final : public WorldContent {
 public:
-    explicit GeneratedWorldContent(const town::RegionFrame& frame) : plan_(frame) {}
+    explicit GeneratedWorldContent(const town::RegionFrame& frame, town::Survey* survey=nullptr)
+        : plan_(frame,{},survey) {}
     GeneratedWorldContent(const town::RegionFrame& frame, town::Showcase showcase) : plan_(frame, showcase) {}
     const town::Plan& plan() const override { return plan_; }
     grid::Bounds bounds() const override { return plan_.bounds(); }
@@ -188,6 +189,10 @@ private:
 
 std::shared_ptr<const WorldContent> generateRegion(const town::RegionFrame& frame) {
     return std::make_shared<GeneratedWorldContent>(frame);
+}
+
+std::shared_ptr<const WorldContent> surveyRegion(const town::RegionFrame& frame,town::Survey& survey) {
+    return std::make_shared<GeneratedWorldContent>(frame,&survey);
 }
 
 World::World(const town::RegionFrame& frame, int threads, town::Showcase showcase)

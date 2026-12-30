@@ -18,7 +18,7 @@ float soilRadius(const town::Plan& plan,glm::dvec2 at,float maxRadius) {
     const double margin=maxRadius+1.;
     if (plan.onAirfield(at,margin) || plan.onHarbour(at,margin) || plan.nearRail(at,margin) ||
         plan.waterReserved(at,margin) || plan.island().shore(at)<margin ||
-        town::trackDistance(plan.tracks(),at,margin+town::kTrackHalf)<margin+town::kTrackHalf) return 0.f;
+        plan.trackDistance(at,margin+town::kTrackHalf)<margin+town::kTrackHalf) return 0.f;
     float radius=maxRadius;
     const auto roads=plan.roadsNear(at-margin-24.,at+margin+24.);
     for (const auto& ref:roads.roads) {

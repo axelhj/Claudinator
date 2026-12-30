@@ -292,7 +292,7 @@ void verges(Ctx& c,const town::RoadView& roads) {
                     const glm::dvec2 p = mid + side * (s * off) + dir * double(r.uniform(-2.0f, 2.0f));
                     if (!c.owns(p) || !c.clear(p, room) || plan.onAirfield(p,4.)) continue;
                     const double h = plan.island().ground(p);
-                    if (h < kMinPadGround || town::trackDistance(plan.tracks(), p, 4.) < town::kTrackHalf + room) continue;
+                    if (h < kMinPadGround || plan.trackDistance(p, 4.) < town::kTrackHalf + room) continue;
                     const bool palm = h < 70. && r.chance(.15f);
                     c.put(palm ? Model::PalmettoA : Model(int(Model::BushA) + int(r.below(3))), p, r, size);
                 }

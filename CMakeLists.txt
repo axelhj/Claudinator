@@ -110,7 +110,7 @@ add_library(town_generation STATIC
     src/roads.cpp src/road_links.cpp src/interchanges.cpp src/river_bridges.cpp src/highway.cpp src/grade.cpp src/streets.cpp
     src/plots.cpp src/parking_sites.cpp src/fields.cpp src/tracks.cpp src/wild.cpp
     src/route.cpp src/intercity.cpp src/country_roads.cpp src/country_links.cpp src/towns.cpp src/metro.cpp src/layout.cpp src/regions.cpp
-    src/plan.cpp src/waterfront.cpp src/gen/boardwalk.cpp src/showrooms.cpp src/lakes.cpp src/news.cpp src/railway.cpp src/terrain_cut.cpp src/airfields.cpp
+    src/plan.cpp src/plan_roads.cpp src/waterfront.cpp src/gen/boardwalk.cpp src/showrooms.cpp src/lakes.cpp src/news.cpp src/railway.cpp src/terrain_cut.cpp src/airfields.cpp
     src/harbour.cpp src/gen/interior.cpp src/gen/interior_plan.cpp src/gen/interior_layout.cpp src/gen/colliders.cpp src/gen/craters.cpp src/gen/ruins.cpp src/gen/rubble_wall.cpp src/gen/car.cpp
     src/gen/car_body.cpp src/gen/car_interior.cpp src/gen/parking.cpp src/gen/parking_lots.cpp src/gen/signs.cpp
     src/gen/airfield.cpp src/gen/airport_carts.cpp src/gen/harbour.cpp src/gen/boat.cpp src/gen/aircraft.cpp src/gen/shapes.cpp
@@ -210,7 +210,7 @@ set(TOWN_TEST_FILES tests/test_replay.cpp tests/test_replay_damage.cpp tests/tes
     tests/test_widebody.cpp tests/test_cargo_ports.cpp tests/test_cabins.cpp tests/test_vehicle_surfaces.cpp
     tests/test_saetta_corner.cpp tests/test_crosstown.cpp tests/test_rural_paving.cpp tests/test_dirt_surface.cpp tests/test_bike_bumps.cpp tests/test_bike_weave.cpp
     tests/test_craters.cpp tests/test_demolition_mass.cpp tests/test_fire_panels.cpp tests/test_blast_facade.cpp tests/test_ruin_stages.cpp
-    tests/test_save_game.cpp tests/test_ground_floor.cpp tests/test_continental.cpp tests/test_airport_carts.cpp tests/test_tree_strike.cpp tests/test_road_cover.cpp tests/test_swimming.cpp tests/test_parachute.cpp tests/test_air_water_pose.cpp
+    tests/test_save_game.cpp tests/test_ground_floor.cpp tests/test_continental.cpp tests/test_airport_carts.cpp tests/test_world_travel.cpp tests/test_tree_strike.cpp tests/test_road_cover.cpp tests/test_swimming.cpp tests/test_parachute.cpp tests/test_air_water_pose.cpp
     tests/test_bikes.cpp tests/test_bike_launch.cpp tests/test_bike_models.cpp tests/test_bike_stability.cpp tests/test_showrooms.cpp tests/test_distant_audio.cpp tests/test_smoke.cpp tests/test_plumes.cpp
     tests/test_turbine.cpp tests/test_battle_contact.cpp tests/test_battle.cpp tests/test_battle_damage.cpp tests/test_hardware.cpp tests/test_uniforms.cpp tests/test_camera.cpp tests/test_shader_src.cpp
     tests/test_shadow.cpp tests/test_daylight.cpp tests/test_sh.cpp tests/test_rng.cpp

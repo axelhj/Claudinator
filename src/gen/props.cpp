@@ -273,7 +273,7 @@ void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCo
         for (int i = 0; i < 8; ++i) {
             const auto p = farm.site+farm.front*double(r.uniform(-24,24))+
                            farm.side*double(r.uniform(14,32))*(i%2 ? -1. : 1.);
-            if (town::trackDistance(plan.tracks(),p) > 4.) put(r.pick(goods),p,farm.front,1.9f);
+            if (plan.trackDistance(p) > 4.) put(r.pick(goods),p,farm.front,1.9f);
         }
     }
 }

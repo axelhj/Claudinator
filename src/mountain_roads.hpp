@@ -109,7 +109,8 @@ inline bool usable(const Plan& plan, const std::vector<Point>& line) {
         if (near(field.centre,2600.) || field.covers(mid,reach*.7)) return false;
     for (const auto& port : plan.harbours())
         if (port.covers(mid,reach*.7+120.)) return false;
-    for (const auto& farm : plan.tracks()) {
+    const auto range=reach*.7+97.;
+    for (const Track& farm : plan.tracksIn(mid-range,mid+range)) {
         if (near(farm.pts.front(),96.)) return false;
         // A later hillside cutting must not gouge a steep trench across
         // a surveyed farm lane. Check between the parcel corners too.

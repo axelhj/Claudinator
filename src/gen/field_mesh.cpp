@@ -53,10 +53,10 @@ double segmentGap(P2 a, P2 b, P2 c, P2 d) {
 }
 
                                                             
-bool nearTrack(const std::vector<town::Track>& tracks, const std::vector<P2>& poly, double gap) {
+bool nearTrack(const town::Plan& plan, const std::vector<P2>& poly, double gap) {
     P2 pl(1e9), ph(-1e9);
     for (const P2 p : poly) pl = glm::min(pl, p), ph = glm::max(ph, p);
-    for (const town::Track& t : tracks) {
+    for (const town::Track& t : plan.tracksIn(pl-gap,ph+gap)) {
         if (t.hi.x < pl.x - gap || t.lo.x > ph.x + gap || t.hi.y < pl.y - gap || t.lo.y > ph.y + gap) continue;
         for (std::size_t k = 1; k < t.pts.size(); ++k) {
             const P2 a = t.pts[k - 1], b = t.pts[k];
@@ -178,7 +178,7 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                     }
                     for (std::size_t j=0; j<poly.size(); ++j)
                         area += cross(poly[j]-centre,poly[(j+1)%poly.size()]-centre);
-                    if (area<640. || nearTrack(plan.tracks(),poly,town::kTrackHalf+.3)) continue;
+                    if (area<640. || nearTrack(plan,poly,town::kTrackHalf+.3)) continue;
                     Rng r(rng::hash(f.seed, a, b, 7));
                     const P2 along = f.contour || r.chance(0.5f) ? f.u : f.v;
                     fn(CropField{std::move(poly), along, P2(-along.y, along.x), f.site, crop, rng::hash(f.seed, a, b, 9), f.stone, centre});
@@ -301,7 +301,7 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
         const double len = glm::length(d);
         return len > 1e-6 ? P2(-d.y, d.x) / len : P2(0.0);
     };
-    for (const town::Track& t : plan.tracks()) {
+    for (const town::Track& t : plan.tracksIn(o-half-.5,mx+half+.5)) {
         if (glm::any(glm::lessThan(t.hi + half+.4, o)) || glm::any(glm::greaterThan(t.lo - half-.4, mx))) continue;
         const auto seed = rng::hash(plan.seed(), t.farmI, t.farmJ);
         const auto surfaceKind = seed%5;

@@ -28,7 +28,7 @@ inline std::vector<RoadStop> serviceSites(const Plan& plan) {
         const auto centre=o.p-front*(road.halfCorridor()+29.);
         if(plan.nearRail(centre,58.) || plan.onAirfield(centre,65.) || plan.onHarbour(centre,56.) ||
            plan.waterReserved(centre,52.) || plan.island().shore(centre)<65. ||
-           trackDistance(plan.tracks(),centre,60.)<53. || glm::distance(centre,farmAt(plan.seed(),centre).site)<90.) return {};
+           plan.trackDistance(centre,60.)<53. || glm::distance(centre,farmAt(plan.seed(),centre).site)<90.) return {};
         for(const auto& hood:plan.hoods()) if(glm::distance(centre,hood.centre)<hood.reach+60.) return {};
         for(int i=0;i<int(stops.size());++i) if(i!=alternative && stops[i].fallbackFor<0 &&
             glm::distance(stops[i].centre,centre)<(alternative<0?3200.:2100.)) return {};

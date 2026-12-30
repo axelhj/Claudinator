@@ -254,7 +254,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
                                                                              
     const auto* park = plan.metroPark(town::layoutAt(origin + grid::kCellSize * .5));
     std::vector<std::pair<glm::dvec2,glm::dvec2>> tracks;
-    for (const auto& track : plan.tracks()) {
+    for (const town::Track& track : plan.tracksIn(origin-10.,origin+grid::kCellSize+10.)) {
         if (glm::any(glm::greaterThan(track.lo,origin+grid::kCellSize+10.)) ||
             glm::any(glm::lessThan(track.hi,origin-10.))) continue;
         for (std::size_t k=1;k<track.pts.size();++k)

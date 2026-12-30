@@ -52,7 +52,7 @@ struct Corridor {
                 highways.emplace_back(p, q);
             }
         }
-        for (const auto& track : plan.tracks())
+        for (const Track& track : plan.tracksIn(lo-100.,hi+100.))
             if (track.hi.x>=lo.x-100. && track.lo.x<=hi.x+100. && track.hi.y>=lo.y-100. && track.lo.y<=hi.y+100. &&
                 !track.pts.empty() && inBox(track.pts.front(),lo-100.,hi+100.)) farms.push_back(track.pts.front());
         const auto first = layoutAt(lo), last = layoutAt(hi - 0.1);

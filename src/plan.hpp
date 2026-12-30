@@ -28,6 +28,7 @@
 
 #include <cstdint>
 #include <array>
+#include <functional>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -79,10 +80,13 @@ struct Outpost {
     double setback;
 };
 
+class Survey;
+class RoadRuns;
+struct PlanSites;
 class Plan {
 public:
     explicit Plan(std::uint64_t seed);
-    explicit Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan = {});
+    explicit Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan = {}, Survey* survey = nullptr);
     Plan(const RegionFrame& frame, Showcase showcase);
     Showcase showcase() const { return showcase_; }
     const CityPlan& cityPlan() const { return cityPlan_ ? *cityPlan_ : defaultCityPlan(); }
@@ -139,17 +143,9 @@ public:
         return false;
     }
                                                                                
-    bool onAirfield(glm::dvec2 p, double margin = 0.0) const {
-        for (const Airfield& a : airfields_)
-            if (a.covers(p, margin)) return true;
-        return false;
-    }
+    bool onAirfield(glm::dvec2 p, double margin = 0.0) const;
     const std::vector<Harbour>& harbours() const { return harbours_; }
-    bool onHarbour(glm::dvec2 p, double margin = 0.0) const {
-        for (const Harbour& h : harbours_)
-            if (h.covers(p, margin)) return true;
-        return false;
-    }
+    bool onHarbour(glm::dvec2 p, double margin = 0.0) const;
     const RoadNet& roads() const { return roads_; }
     const Railway& railway() const { return rail_; }
     const LocalRail& localRail() const { return localRail_; }
@@ -171,6 +167,9 @@ public:
     }
     const std::optional<Station>& station() const { return station_; }                     
     const std::vector<Track>& tracks() const { return tracks_; }
+    double trackDistance(glm::dvec2 point,double within=50.) const;
+    using TrackView=std::vector<std::reference_wrapper<const Track>>;
+    TrackView tracksIn(glm::dvec2 lo,glm::dvec2 hi) const;
                                                                                               
     bool farmstead(const Farm& f) const;
                                                           
@@ -221,6 +220,8 @@ private:
     std::unordered_map<std::uint64_t, int> villageIndex_;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> plotIndex_;
     std::unordered_set<std::uint64_t> farmsteads_;
+    std::shared_ptr<const RoadRuns> runs_;
+    std::shared_ptr<PlanSites> sites_;
 };
 
                                                                                           

@@ -69,7 +69,7 @@ inline void countryLots(const Plan& plan, LayoutTile& tile, const RoadView& link
         const auto p = plot.centre;
         if (layoutAt(p) != cell || land.shore(p) < 70.0 || plan.waterReserved(p, 40.0) ||
             plan.nearRail(p, 55.0) || plan.onAirfield(p, 50.0) || plan.onHarbour(p, 50.0) ||
-            slopeAt(land, p) > 0.12 || trackDistance(plan.tracks(), p) < 33.0) return false;
+            slopeAt(land, p) > 0.12 || plan.trackDistance(p) < 33.0) return false;
         for (int i = 0; i < 4; ++i) {
             const auto corner = plot.corner(i);
             if (layoutAt(corner) != cell || plan.waterReserved(corner, 15.0) || land.ground(corner) < 2.0) return false;

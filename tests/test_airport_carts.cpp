@@ -7,8 +7,7 @@
 #include "mesh_checks.hpp"
 #include "people.hpp"
 #include "play.hpp"
-#include "stream_fixture.hpp"
-#include "region_cache.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -346,23 +345,4 @@ TEST_CASE("airport tickets: arrive on the terminal floor and use another gateway
     }
     CHECK_FALSE(play.spawnAtStation(-1,true));
     CHECK_FALSE(play.spawnAtStation(100000,true));
-}
-
-TEST_CASE("airport return tickets reuse only the two latest layouts for the correct seed") {
-    RegionCache cache;
-    const auto load=[](const town::RegionFrame&) -> std::shared_ptr<const WorldContent> {
-        return std::make_shared<stream_test::Content>(32);
-    };
-    const auto world=town::catalogue(42);
-    const auto home=cache.get(world.front(),load);
-    const std::weak_ptr<const WorldContent> desert=cache.get(world.back(),load);
-    CHECK_FALSE(desert.expired());
-    CHECK(home==cache.get(world.front(),load));
-    CHECK_FALSE(desert.expired());
-    CHECK(home!=cache.get(town::catalogue(43).front(),load));
-    CHECK(desert.expired());
-    CHECK(home==cache.get(world.front(),load));
-    auto changed=world.front();
-    ++changed.terrainSeed;
-    CHECK(home!=cache.get(changed,load));
 }

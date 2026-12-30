@@ -28,6 +28,29 @@ public:
             cover(h.shore,h.halfWidth+std::max(h.yardDepth,60.),[&](Bin& b) { b.quays.push_back(&h); });
     }
 
+    bool onAirfield(glm::dvec2 p,double margin) const {
+        if (margin>limit_) {
+            for (const auto& a:fields_) if (a.covers(p,margin)) return true;
+            return false;
+        }
+        const auto key=bin(p);
+        const auto it=bins_.find(grid::pack(key.x,key.y));
+        if (it!=bins_.end())
+            for (const auto* a:it->second.strips) if (a->covers(p,margin)) return true;
+        return false;
+    }
+    bool onHarbour(glm::dvec2 p,double margin) const {
+        if (margin>limit_) {
+            for (const auto& h:ports_) if (h.covers(p,margin)) return true;
+            return false;
+        }
+        const auto key=bin(p);
+        const auto it=bins_.find(grid::pack(key.x,key.y));
+        if (it!=bins_.end())
+            for (const auto* h:it->second.quays) if (h->covers(p,margin)) return true;
+        return false;
+    }
+
     bool blocked(glm::dvec2 p,double strip,double quay) const {
         if (strip>limit_ || quay>limit_) {
             for (const auto& a:fields_) if (a.covers(p,strip)) return true;

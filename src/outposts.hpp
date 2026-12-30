@@ -33,7 +33,7 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
             plan.metro().district(c)!=District::Rural ||
             plan.onAirfield(c,1800.) || plan.onHarbour(c,640.) || plan.nearRail(c,80.) ||
             plan.waterReserved(c,45.) || land.shore(c)<85. || plan.land(c).cultivation>.48 ||
-            trackDistance(plan.tracks(),c)<38. || glm::distance(c, farmAt(plan.seed(),c).site)<80.) return false;
+            plan.trackDistance(c)<38. || glm::distance(c, farmAt(plan.seed(),c).site)<80.) return false;
         for (const auto& hood : plan.hoods()) if (glm::distance(c,hood.centre)<hood.reach+1800.) return false;
         for (const auto& stop : plan.stops()) if (glm::distance(c,stop.centre)<1200.) return false;
         // A whole station has to fit, with the entrances level enough for stairs.

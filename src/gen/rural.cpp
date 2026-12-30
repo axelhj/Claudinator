@@ -149,7 +149,7 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
                                 ref.road->halfCorridor() + kPiece * 0.5 + 1.0) return false;
                     const auto f = plan.farmAt(c);
                     return town::cropOf(f, f.fieldOf(c)) == town::Crop::Pasture &&
-                           town::trackDistance(plan.tracks(), c, 10.0) > kPiece * 0.5 + town::kTrackHalf + 0.5;
+                           plan.trackDistance(c, 10.0) > kPiece * 0.5 + town::kTrackHalf + 0.5;
                 };
                 for (int k = 1; k < pieces - 1; ++k) {                                      
                     if (!owned(k)) continue;

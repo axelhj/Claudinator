@@ -112,15 +112,6 @@ struct Builder {
                     if (cropLine(a, b, -bound, bound)) return false;
                 }
             }
-        for (int j = -1; j <= 1; ++j)
-            for (int i = -1; i <= 1; ++i) {
-                const glm::dvec2 q = p.centre + p.right() * (hx * i) + p.front * (hy * j);
-                const Region r = hoodAt(island, hoods, q);
-                if (r.hood != p.hood || r.green || island.reservesWater(q, 14.0)) return false;
-                if (!island.planetary() && p.hood == 0 && glm::length(q - grid::kTownCentre) < kPlazaClear) return false;
-                if (!clearOfRoads(q, 0.3)) return false;
-            }
-                                                                                           
         for (int k = 0; k < 4; ++k) {
             const auto it = plots.find(key(p.corner(k)));
             if (it == plots.end()) continue;
@@ -129,6 +120,14 @@ struct Builder {
                     ? (!hoods[p.hood].mediterranean && glm::dot(p.front,out[o].front) > .999999
                        ? -kPlotGap - 1e-6 : -.19) : .3)) return false;
         }
+        for (int j = -1; j <= 1; ++j)
+            for (int i = -1; i <= 1; ++i) {
+                const glm::dvec2 q = p.centre + p.right() * (hx * i) + p.front * (hy * j);
+                if (!clearOfRoads(q, 0.3)) return false;
+                const Region r = hoodAt(island, hoods, q);
+                if (r.hood != p.hood || r.green || island.reservesWater(q, 14.0)) return false;
+                if (!island.planetary() && p.hood == 0 && glm::length(q - grid::kTownCentre) < kPlazaClear) return false;
+            }
         return true;
     }
 

@@ -32,7 +32,7 @@ inline bool cottageClear(const town::Plan& plan, glm::dvec2 p, glm::dvec2 front)
     const auto mid = p+front*20.;
     if (plan.region(p).hood >= 0 || plan.metro().district(p) != town::District::Rural ||
         plan.farmland(p) || plan.waterReserved(p,24.) || plan.onAirfield(mid,38.) || plan.nearRail(mid,38.) ||
-        town::trackDistance(plan.tracks(),mid,38.) < 38.) return false;
+        plan.trackDistance(mid,38.) < 38.) return false;
     const auto roads = plan.roadsNear(mid-112.,mid+112.);
     for (const auto& ref : roads.roads)
         if (!town::footprintClearOfRoad(mid,front,{16.,36.},*ref.road)) return false;

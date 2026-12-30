@@ -55,7 +55,8 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         return glm::all(glm::greaterThanEqual(hi + pad, origin)) &&
                glm::all(glm::lessThanEqual(lo - pad, origin + grid::kCellSize));
     };
-    for (const auto& track : plan.tracks()) {
+    const double extent=block+town::kTrackHalf+.01;
+    for (const town::Track& track : plan.tracksIn(origin-extent,origin+grid::kCellSize+extent)) {
         if (!nearCell(track.lo, track.hi)) continue;
         for (std::size_t k = 1; k < track.pts.size(); ++k) {
             const auto a = track.pts[k - 1], b = track.pts[k];

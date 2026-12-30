@@ -16,7 +16,7 @@ inline bool pavedForDriving(const Plan& plan, glm::vec3 at) {
             }
     }
     constexpr double reach=kTrackHalf+.4;
-    for (const auto& track:plan.tracks()) {
+    for (const Track& track:plan.tracksIn(p-reach,p+reach)) {
         if (glm::any(glm::lessThan(p,track.lo-reach)) || glm::any(glm::greaterThan(p,track.hi+reach))) continue;
         if (dirtTrack(plan,track) || plan.metro().tile(layoutAt(p))) continue;
         for (std::size_t k=1;k<track.pts.size();++k)

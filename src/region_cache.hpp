@@ -1,6 +1,7 @@
 #pragma once
 
 #include "regions.hpp"
+#include "survey.hpp"
 
 #include <chrono>
 #include <future>
@@ -10,44 +11,94 @@
 class WorldContent;
 std::shared_ptr<const WorldContent> generateRegion(const town::RegionFrame&);
 
-// Owned by one game launcher and shared with its ocean prefetch. Keep
-// only the current and previous immutable layouts. Each trip constructs
-// fresh streaming workers, damage history, collision and gameplay state.
+std::shared_ptr<const WorldContent> surveyRegion(const town::RegionFrame&,town::Survey&);
+
+// The live world and one return trip share immutable geography. Rendering a
+// map can observe either layout without waiting behind a cold plan build.
 class RegionCache {
+    using Frame=town::RegionFrame;
+    using Content=std::shared_ptr<const WorldContent>;
     struct Entry {
-        town::RegionFrame frame{};
-        std::shared_ptr<const WorldContent> layout;
-        bool matches(const town::RegionFrame& f) const {
-            return layout && frame.id==f.id && frame.planetary==f.planetary && frame.worldSeed==f.worldSeed &&
-                   frame.terrainSeed==f.terrainSeed && frame.population==f.population &&
-                   frame.origin==f.origin && frame.bounds.halfCells==f.bounds.halfCells;
+        Frame frame{};
+        Content layout;
+        bool matches(const Frame& f) const {
+            return layout && same(frame,f);
         }
     };
+    static bool same(const Frame& a,const Frame& b) {
+        return a.id==b.id && a.planetary==b.planetary && a.worldSeed==b.worldSeed &&
+               a.terrainSeed==b.terrainSeed && a.population==b.population &&
+               a.origin==b.origin && a.bounds.halfCells==b.bounds.halfCells;
+    }
     Entry current_,previous_;
     std::mutex mutex_;
-    std::future<void> pending_;
+    Frame preparing_{};
+    std::shared_ptr<town::Survey> survey_;
+    std::shared_future<Content> pending_;
+
+    void collect() {
+        if (!pending_.valid() || pending_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
+        auto work=std::move(pending_);
+        auto result=work.get();
+        if (result && !current_.matches(preparing_) && !previous_.matches(preparing_))
+            previous_={preparing_,std::move(result)};
+        survey_.reset();
+    }
 public:
+    ~RegionCache() { if (survey_) survey_->cancel(); }
     using Loader=decltype(&generateRegion);
-    std::shared_ptr<const WorldContent> get(const town::RegionFrame& frame, Loader load=generateRegion) {
-        std::lock_guard lock(mutex_);
+    Content get(const Frame& frame, Loader load=generateRegion) {
+        std::unique_lock lock(mutex_);
+        collect();
+        if (previous_.matches(frame)) std::swap(current_,previous_);
+        if (current_.matches(frame)) return current_.layout;
+        // A ticket to an island already visible on the map joins that
+        // request. Never hold the cache lock while constructing a Plan.
+        std::shared_future<Content> work;
+        if (pending_.valid()) {
+            if (same(frame,preparing_)) work=pending_;
+            else survey_->cancel();
+        }
+        lock.unlock();
+        Content result;
+        if (work.valid()) result=work.get();
+        if (!result) result=load(frame);
+        lock.lock();
         if (previous_.matches(frame)) std::swap(current_,previous_);
         if (!current_.matches(frame)) {
             previous_=std::move(current_);
-            current_={frame,load(frame)};
+            current_={frame,std::move(result)};
         }
+        collect();
         return current_.layout;
     }
-    void prefetch(const town::RegionFrame& frame) {
+    Content find(const Frame& frame) {
+        std::lock_guard lock(mutex_);
+        collect();
+        if (current_.matches(frame)) return current_.layout;
+        return previous_.matches(frame) ? previous_.layout : Content{};
+    }
+    // One background task, even when the map is panned repeatedly.
+    // A real journey takes priority over a speculative map survey.
+    std::shared_ptr<town::Survey> prefetch(const Frame& frame, Loader load=nullptr, bool journey=false) {
+        std::lock_guard lock(mutex_);
+        collect();
+        if (current_.matches(frame) || previous_.matches(frame)) return {};
         if (pending_.valid()) {
-            if (pending_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
-            pending_.get();
+            if (same(frame,preparing_)) return survey_;
+            if (journey) survey_->cancel();
+            return {};
         }
-        std::unique_lock lock(mutex_,std::try_to_lock);
-        if (!lock || current_.matches(frame) || previous_.matches(frame)) return;
-        pending_=std::async(std::launch::async,[this,frame] {
-            std::lock_guard worker(mutex_);
-            if (current_.matches(frame) || previous_.matches(frame)) return;
-            previous_={frame,generateRegion(frame)};
-        });
+        preparing_=frame;
+        survey_=std::make_shared<town::Survey>();
+        pending_=std::async(std::launch::async,[frame,load,survey=survey_]() -> Content {
+            try {
+                survey->check();
+                auto result=load ? load(frame) : surveyRegion(frame,*survey);
+                survey->check();
+                return result;
+            } catch (const town::Survey::Aborted&) { return {}; }
+        }).share();
+        return survey_;
     }
 };
