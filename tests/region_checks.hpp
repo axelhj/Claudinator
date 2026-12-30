@@ -76,15 +76,49 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
     CHECK(big >= 3);
 
 
-    CHECK(onBackbone > 24);
-    std::size_t overseas = 0;
+    // The straits split the outer continents into several inhabited islands.
+    // Count each city once, even where two networks pass near its centre.
+    // The backbone should still serve at least two thirds of the regional cities.
+    CHECK(3 * onBackbone >= 2 * int(centres.size() - 2));
+    std::unordered_set<std::size_t> overseas;
     for (const auto& [id, cities] : citiesByNetwork)
-        if (id != main->first && cities.size() > 1) {
-            CHECK(overseas == 0);
-            overseas = cities.size();
-        }
-    CHECK(overseas >= 3);
-    CHECK(main->second.size() + overseas + 2 >= centres.size());
+        if (id != main->first && cities.size() > 1)
+            for (auto city : cities)
+                if (!main->second.contains(city)) overseas.insert(city);
+    CHECK(overseas.size() >= 3);
+    // A one-city island has no second city to link by road. Apart from
+    // those islands allow up to two remote airport towns without a peer.
+    // Every exception must have a nearby airfield and a road to it.
+    const auto islandId=[&](glm::dvec2 position) {
+        const auto& land=plan.island();
+        const auto d=position-land.mainCentre(),axis=-land.beachDir();
+        const glm::dvec2 p(glm::dot(d,axis),glm::dot(d,glm::dvec2(-axis.y,axis.x)));
+        return terrain::outer::landmass(land.seed(),land.planetary() ? terrain::outer::chartPoint(p,false) : p);
+    };
+    int isolated=0;
+    for (std::size_t n=0;n<centres.size();++n) {
+        if (main->second.contains(n) || overseas.contains(n)) continue;
+        const int group=islandId(centres[n].centre);
+        CAPTURE(n);
+        CAPTURE(group);
+        const auto neighbours=std::count_if(centres.begin(),centres.end(),[&](const auto& city) {
+            return islandId(city.centre)==group;
+        });
+        if (neighbours>1) ++isolated;
+        CHECK(n>=2);
+        CHECK(std::any_of(plan.airfields().begin(),plan.airfields().end(),[&](const auto& f) {
+            const auto p=f.accessEnd();
+            const auto& land=plan.island();
+            const auto distance=glm::dot(p-land.mainCentre(),land.beachDir());
+            if ((distance<420000. && distance>-900000.) || glm::distance(p,centres[n].centre)>10000.) return false;
+            const auto gate=f.gate();
+            const auto it=junctions.find(grid::pack(std::int32_t(std::llround(gate.x*100.)),
+                                                    std::int32_t(std::llround(gate.y*100.))));
+            return it!=junctions.end() && citiesByNetwork.contains(root(it->second)) &&
+                   citiesByNetwork.at(root(it->second)).contains(n);
+        }));
+    }
+    CHECK(isolated<=2);
     const auto mainlandRoot = main->first;
     int distant[2]{};
     for (const auto& city : centres) {

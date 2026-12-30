@@ -356,15 +356,25 @@ TEST_CASE("remote junctions, tiles and connected airport communities use the ent
     CHECK(farthest > 2600000.);
 }
 
-TEST_CASE("the original peninsula continues inland and the ocean separates the two continents") {
+TEST_CASE("the inland spine and archipelagos stay dry except at the branching continental straits") {
     const auto& land=plan42().island();
     const auto axis=-land.beachDir();
     const glm::dvec2 side(-axis.y,axis.x);
     const auto shore=[&](glm::dvec2 local) {
         return land.shore(land.mainCentre()+local.x*axis+local.y*side);
     };
-    for (double x=100000.; x<=2300000.; x+=5000.)
-        CHECK(shore({x,-32000.-37000.*glm::smoothstep(320000.,800000.,x)}) > 0.);
+    // Require land outside the swept shoreline, water in each channel,
+    // and leave only the irregular beach between those bounds unspecified.
+    int wet=0,dry=0;
+    const auto sample=[&](glm::dvec2 p) {
+        const auto d=terrain::outer::divides(land.seed(),p);
+        const double gap=std::min(std::abs(d.x)-53500.,d.x>0. ? std::abs(d.y)-37200. : 1.e9);
+        if (gap>27500.) { CHECK(shore(p)>0.); ++dry; }
+        if (gap< -27500.) { CHECK(shore(p)<0.); ++wet; }
+    };
+    for (double x=100000.; x<=2300000.; x+=5000.) sample({x,-32000.-37000.*glm::smoothstep(320000.,800000.,x)});
+    CHECK(wet>5);
+    CHECK(dry>300);
     CHECK(shore({-1740000.,135000.}) > 0.);
     for (double y=-2000000.; y<=2000000.; y+=12000.) CHECK(shore({-81000.,y}) < 0.);
     for (const auto p : {glm::dvec2(142000.,194000.),glm::dvec2(266000.,-192000.),glm::dvec2(440000.,58000.)})
@@ -373,7 +383,7 @@ TEST_CASE("the original peninsula continues inland and the ocean separates the t
         int separate=0;
         for (int k=0; k<=10; ++k) {
             const auto p=terrain::outer::chainCentre(land.seed(),i,k);
-            CHECK(shore(p)>0.);
+            sample(p);
             if (k && shore(.5*(p+terrain::outer::chainCentre(land.seed(),i,k-1)))<0.) ++separate;
         }
         CHECK(separate>=6);
