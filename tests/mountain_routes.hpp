@@ -2,6 +2,7 @@
 
 #include "mountain_grade.hpp"
 #include "gen/viaduct.hpp"
+#include "gen/pass_guard.hpp"
 #include "mesh_checks.hpp"
 #include "shared_plan.hpp"
 
@@ -120,7 +121,9 @@ TEST_CASE("mountain roads: engineered passes scale high ridges on graded cutting
         for (const auto& deck:net.viaducts) {
             if (deck.road!=i) continue;
             ++spans;
-            REQUIRE_FALSE(deck.piers.empty());
+            REQUIRE(deck.piers.size()>=2);
+            CHECK(deck.piers.front()-deck.s0<=3.01);
+            CHECK(deck.s1-deck.piers.back()<=3.01);
             REQUIRE(deck.s0<deck.a0);
             REQUIRE(deck.a0<deck.a1);
             REQUIRE(deck.a1<deck.s1);
@@ -162,5 +165,51 @@ TEST_CASE("mountain roads: engineered passes scale high ridges on graded cutting
         gen::addViaducts(mesh,plan,*cell,lod);
         REQUIRE_FALSE(mesh.empty());
         mesh_checks::checkValid(mesh,.3f);
+    }
+}
+
+TEST_CASE("mountain roads: the outside guard follows the steep bank and opens for a side road") {
+    terrain::Island land(32);
+    land.setGroundProfile([](std::uint64_t,glm::dvec2 p){return p.y>133. ? 90. : 120.;});
+    town::RoadNet net;
+    net.roads.resize(2);
+    auto& pass=net.roads[0];
+    pass.kind=town::RoadKind::Collector;
+    pass.width=8.;
+    for (int i=0;i<=20;++i) pass.pts.emplace_back(i*12.,128.);
+    town::surveyedPass(pass,{120.,120.},{std::vector<float>(61,120.f),{}});
+    auto& branch=net.roads[1];
+    branch.width=7.;
+    branch.pts={{120.,128.},{120.,212.}};
+    gen::roadparts::Near near;
+    near.net=&net;
+    near.roads={&pass,&branch};
+    for (bool visible:{true,false}) for (int lod:{0,1,2}) {
+        std::vector<Vertex> mesh;
+        gen::roadparts::Ctx ctx{land,{0,0},{0.,0.},lod,MeshBuilder(mesh)};
+        ctx.markings=visible;
+        gen::roadparts::passGuards(ctx,near);
+        mesh_checks::checkValid(mesh,.65f);
+        bool misplaced=false;
+        float top=0.f;
+        for (const auto& v:mesh) {
+            misplaced|=std::abs(v.pos.x-120.f)<3.9f || v.pos.z<131.9f || v.pos.z>132.4f;
+            top=std::max(top,v.pos.y);
+        }
+        CHECK_FALSE(misplaced);
+        CHECK(top>120.8f);
+        CHECK((top>121.1f)==(visible && !lod));
+    }
+    // Turn away from the exposed slope. Only the visible outer
+    // railing should carry an arrow, with clear road underneath.
+    near.roads={&pass};
+    for (std::size_t k=11;k<pass.pts.size();++k) pass.pts[k].y-=6.*double(k-10);
+    for (bool visible:{true,false}) {
+        std::vector<Vertex> mesh;
+        gen::roadparts::Ctx ctx{land,{0,0},{0.,0.},0,MeshBuilder(mesh)};
+        ctx.markings=visible;
+        gen::roadparts::passGuards(ctx,near);
+        mesh_checks::checkValid(mesh,.65f);
+        CHECK(std::any_of(mesh.begin(),mesh.end(),[](const auto& v){ return v.pos.y>122.f; })==visible);
     }
 }

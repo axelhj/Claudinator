@@ -98,12 +98,14 @@ inline std::vector<Viaduct> supports(const terrain::Island& land,const std::vect
             deck.s0=arc[start]; deck.s1=arc[end];
             deck.h0=grade.profile.baseHeight(deck.s0);
             deck.h1=grade.profile.baseHeight(deck.s1);
-            deck.ramp=std::min(17.,.19*(deck.s1-deck.s0));
+            // Seat the girders within three metres of the cliff rather
+            // than supporting the last twenty metres on tall fill.
+            deck.ramp=std::min(2.,.045*(deck.s1-deck.s0));
             deck.a0=deck.s0+deck.ramp;
             deck.a1=deck.s1-deck.ramp;
-            const auto length=deck.a1-deck.a0;
-            const int bays=std::max(2,int(std::ceil(length/kPierSpacing)));
-            for (int k=1;k<bays;++k) deck.piers.push_back(deck.a0+length*k/bays);
+            const auto length=deck.a1-deck.a0-2.;
+            const int bays=std::max(1,int(std::ceil(length/kPierSpacing)));
+            for (int k=0;k<=bays;++k) deck.piers.push_back(deck.a0+1.+length*k/bays);
             decks.push_back(std::move(deck));
         }
         start=0;

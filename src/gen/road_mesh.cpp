@@ -2,6 +2,7 @@
 #include "gen/dirt_surface.hpp"
 #include "mountain_grade.hpp"
 #include "gen/road_bend.hpp"
+#include "gen/pass_guard.hpp"
 #include "gen/sidewalk_fill.hpp"
 #include "gen/junction_layout.hpp"
 #include "mesh.hpp"
@@ -387,8 +388,8 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     layout.build(c,near,terminals);
     for (const auto& junction : terminals) addTerminalPavement(c, near, junction);
     if(c.clearance) clearance.apply(out,first);
-    // Straight banks, junction infill and curved end caps all share
-    // Ground. Match the adjoining sand and interpolate oasis moisture.
+    passGuards(c,near);
+    // Match the adjoining sand and interpolate oasis moisture on every bank.
     if (c.island.desert()) for (std::size_t i=first;i<out.size();++i) {
         auto& v=out[i];
         if (v.material==std::uint32_t(Material::Ground))

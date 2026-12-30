@@ -78,6 +78,8 @@ std::vector<Station> stations(const town::Road& r, const town::Viaduct& v) {
     return out;
 }
 
+#include "gen/ridge_pier.hpp"
+
 struct Builder {
     const town::Plan& plan;
     const town::Viaduct& v;
@@ -172,6 +174,15 @@ struct Builder {
         m.surface=kSoffit;
         const auto under=[&](const Station& q,double u,double d) { return local(q.c+q.n*u,top(q,u)-d); };
         quad(under(a,-hw,da),under(a,hw,da),under(b,hw,db),under(b,-hw,db),{0,-1,0});
+        if (town::engineeredPass(plan.roads().roads[v.road])) {
+            const auto seat=[&](const Station& q,glm::dvec2 end) {
+                m.surface=kWall;
+                quad(under(q,-hw,0.),under(q,hw,0.),under(q,hw,kDeckDepth),under(q,-hw,kDeckDepth),flat(end));
+                m.surface=kSoffit;
+            };
+            if (std::abs(a.s-v.s0)<1.e-6) seat(a,a.c-b.c);
+            if (std::abs(b.s-v.s1)<1.e-6) seat(b,b.c-a.c);
+        }
         if (lod==2 || (v.river && v.pylons.empty())) return;
         // A two-lane bridge is too narrow for the four motorway beams.
         // Carry two girders inside the cap instead of leaving an air gap.
@@ -187,6 +198,10 @@ struct Builder {
     void pier(const town::Road& r, double s) {
         const Station q = stationAt(r, s);
         if (!owns(q.c)) return;
+        if (town::engineeredPass(r)) {
+            ridgePier(*this,q);
+            return;
+        }
         const glm::dvec2 a = q.along(), n = q.n;
         const bool seats=city && lod<2;
         const double soffit=top(q,0.)-kDeckDepth;
@@ -219,14 +234,7 @@ struct Builder {
             const glm::dvec2 p = q.c + n * off;
             const auto foot=ground(p);
             if (foot>=capBottom) continue;
-            if (town::engineeredPass(r) && capBottom-foot>11.) {
-                // A taller shaft flares into a rock footing and a deep
-                // concrete head below the paired bearings.
-                const double size=std::min(1.34,.66+.012*(capBottom-foot));
-                box(p,a,n,size*1.36,size*1.5,foot-2.4,foot+1.32,true);
-                box(p,a,n,size*.86,size,foot+1.32,capBottom-1.42,false);
-                box(p,a,n,size,reach*.73,capBottom-1.42,capBottom,true);
-            } else if (seats && capBottom-foot>2.65) {
+            if (seats && capBottom-foot>2.65) {
                 m.surface=kSoffit;
                 box(p,a,n,.94,.96,foot-.22,foot+.88,false);
                 m.surface=kWall;
@@ -314,7 +322,10 @@ void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoo
         auto st = stations(r, v);
         if (st.empty()) continue;
         const double len = st.back().s, hw = r.width * 0.5;
-        const auto opening=roadOpening(v,st);
+        // The steep pass already has a rock seat at either end. Carry
+        // the deck the full distance instead of dropping a curtain of
+        // retaining wall all the way down into the gorge.
+        const auto opening=town::engineeredPass(r) ? glm::dvec2(v.s0,v.s1) : roadOpening(v,st);
         bool limited=false;
         RampSample last;
         Builder b{plan, v, cell, grid::cellOrigin(cell), lod, hw, MeshBuilder(out)};
