@@ -140,6 +140,7 @@ TEST_CASE("mountain roads: engineered passes scale high ridges on graded cutting
                 }
                 const auto a=r.pts[next-1],b=r.pts[next];
                 const auto p=glm::mix(a,b,(s-before)/glm::distance(a,b));
+                CHECK(town::spanInCell(r,deck,grid::cellAt(p.x,p.y)));
                 const double space=r.gradeAt(s)-land.ground(p);
                 CHECK(space>town::kDeckDepth+1.);
                 if (space>height) height=space,cell=grid::cellAt(p.x,p.y);

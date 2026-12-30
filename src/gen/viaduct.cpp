@@ -310,6 +310,7 @@ void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoo
     for (const town::Viaduct& v : plan.roads().viaducts) {
         const town::Road& r = plan.roads().roads[v.road];
         if (!plan.roads().near(v.road, grid::cellOrigin(cell) + grid::kCellSize * 0.5, grid::kCellSize)) continue;
+        if (!town::spanInCell(r,v,cell)) continue;
         auto st = stations(r, v);
         if (st.empty()) continue;
         const double len = st.back().s, hw = r.width * 0.5;

@@ -49,6 +49,8 @@ struct GradePin {
     bool preserveClearance;
 };
 
+using PassArcs=std::unordered_map<std::uint64_t,glm::dvec2>;
+
 struct LazyGrade {
     std::shared_ptr<const terrain::Island> terrain;
     std::vector<GradePin> junctions;
@@ -56,6 +58,7 @@ struct LazyGrade {
     std::once_flag ready;
     RoadProfile data;
     std::optional<glm::dvec2> joins;
+    std::unique_ptr<PassArcs> pass;
 };
 
 bool mountainRoad(const Road& road) { return road.grade && road.grade->joins; }
@@ -66,10 +69,32 @@ bool mountainRoad(const Road& road) { return road.grade && road.grade->joins; }
 void surveyedPass(Road& road,glm::dvec2 ends,RoadProfile profile) {
     road.grade=std::make_shared<LazyGrade>();
     road.grade->joins=ends;
+    // One winding route can span several valleys. Keep a conservative
+    // arc interval in each cell so only the local spans are considered.
+    road.grade->pass=std::make_unique<PassArcs>();
+    double arc=0.;
+    for (std::size_t k=1;k<road.pts.size();++k) {
+        const auto a=road.pts[k-1],b=road.pts[k];
+        const double next=arc+glm::distance(a,b);
+        const auto lo=glm::min(a,b)-.1,hi=glm::max(a,b)+.1;
+        const auto from=grid::cellAt(lo.x,lo.y),to=grid::cellAt(hi.x,hi.y);
+        for (int z=from.z;z<=to.z;++z) for (int x=from.x;x<=to.x;++x) {
+            auto [it,added]=road.grade->pass->try_emplace(grid::key({x,z}),arc,next);
+            if (!added) it->second.y=next;
+        }
+        arc=next;
+    }
     std::call_once(road.grade->ready,[&]{ road.grade->data=std::move(profile); });
 }
 
-bool engineeredPass(const Road& road) { return mountainRoad(road) && !road.grade->terrain; }
+bool engineeredPass(const Road& road) { return road.grade && road.grade->pass; }
+
+bool spanInCell(const Road& road,const Viaduct& span,grid::CellCoord cell) {
+    if (!engineeredPass(road)) return true;
+    const auto& index=*road.grade->pass;
+    const auto it=index.find(grid::key(cell));
+    return it!=index.end() && it->second.y>=span.s0 && it->second.x<=span.s1;
+}
 
 void gradeMountainRoads(RoadNet& net, const terrain::Island& land, const std::vector<glm::dvec2>& joins) {
     if (net.roads.empty()) return;
