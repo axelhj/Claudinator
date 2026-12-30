@@ -12,6 +12,7 @@
 #include "physics.hpp"
 #include "player.hpp"
 #include "weapons.hpp"
+#include "world.hpp"
 
 #include <doctest.h>
 #include <cmath>
@@ -142,6 +143,11 @@ TEST_CASE("armoury: real model previews fit the counter and wall rack") {
     std::vector<Draw> displays;
     const auto site=store::locate(sampleShop());
     const glm::dvec2 origin(4348930,-113996);
+    const std::vector<store::Site> counters{site};
+    const auto eye=site.world({1.f,1.65f,2.f},origin);
+    REQUIRE(shop::nearest(counters,origin,eye)==&counters.front());
+    CHECK_FALSE(shop::nearest(counters,origin,eye+glm::dvec3(0,20,0)));
+    CHECK_FALSE(shop::nearest(counters,origin,eye+glm::dvec3(100,0,0)));
     shop::display(displays,site,origin);
     REQUIRE(displays.size()==shop::count);
     for (const auto& model:displays) {
@@ -186,6 +192,16 @@ TEST_CASE("armoury: walk in from a generated court and buy only within reach" * 
     REQUIRE(visit);
     const auto q=visit->approach();
     const auto cell=grid::cellAt(q.x,q.z);
+    const auto origin=grid::cellOrigin(cell);
+    for (int lod:{0,1,2}) {
+        const auto mesh=damagedCell(plan,cell,lod,{});
+        const auto eye=visit->site.world({0.f,1.65f,2.f},origin);
+        const auto* mount=weapons::shop::nearest(mesh.mesh.counters,origin,eye);
+        if (lod==2) { CHECK_FALSE(mount); continue; }
+        REQUIRE(mount);
+        CHECK(glm::distance(mount->at,visit->site.at)<.01f);
+        CHECK(mount->floor==doctest::Approx(visit->site.floor));
+    }
     const auto plants=gen::plantCell(plan,cell,0);
     int courts=0,blades=0,covered=0;
     for (const auto& plot:gen::planCell(plan,cell)) {
