@@ -57,7 +57,11 @@ RampSide rampSide(const Builder& b,const Station& q,int k,bool abutment,FillClea
     RampSide s{b.local(p,deck),edge,edge,edge,base,true};
     if (q.s<=b.v.s0+1.e-6 || q.s>=b.v.s1-1.e-6 || drop<.46 || drop>14.) return s;
 
-    const double run=std::min(q.room[k],1.15+1.6*drop);
+    // Roll the toe inward on the last few courses of fill. The wing
+    // wall meets a compact shoulder rather than the full-width bank.
+    const double approach=std::min(std::abs(q.s-b.v.a0),std::abs(q.s-b.v.a1));
+    const double slope=b.city ? glm::mix(.99,1.6,glm::smoothstep(0.,24.,approach)) : 1.6;
+    const double run=std::min(q.room[k],1.15+slope*drop);
     if (run<std::max(1.5,drop)) return s;
     const auto toe=p+dir*run;
     const auto floor=b.plan.island().ground(toe);
@@ -134,9 +138,20 @@ void roadRamp(Builder& b,const Station& a,const Station& e,glm::dvec2 opening,
         for (const auto& wing:r) if (!wing.retained) {
             triangle(wing.lip,wing.shoulder,wing.toe,out);
             triangle(wing.lip,wing.toe,wing.base,out);
+            if (!b.city || b.lod) continue;
+            const auto span=wing.toe-wing.shoulder;
+            const auto steps=int(glm::length(span)/2.7f);
+            const auto width=glm::vec3(out.z,0,-out.x);
+            b.m.surface={Material::Concrete,{.46f,.47f,.46f}};
+            for (int j=1;j<steps;++j) {
+                const auto top=wing.shoulder+span*(float(j)/steps)+out*.024f;
+                const auto low=glm::vec3(top.x,wing.toe.y-.18f,top.z);
+                if (top.y>low.y+.2f) b.m.beam(low,top,width*.046f,out*.018f);
+            }
+            b.m.surface=kWall;
         }
         abutmentDetail(b.m,{r[0].lip,r[0].shoulder,r[0].toe},
-                       {r[1].lip,r[1].shoulder,r[1].toe},out,b.lod,false);
+                       {r[1].lip,r[1].shoulder,r[1].toe},out,b.lod,b.city);
     };
     if (start) close(left,-a.along());
     if (end) close(right,e.along());

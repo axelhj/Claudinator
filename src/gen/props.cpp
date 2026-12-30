@@ -208,9 +208,22 @@ void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCo
             const glm::vec2 local(glm::dot(d,glm::vec2(b.forward.y,-b.forward.x)),glm::dot(d,b.forward));
             if (glm::distance(local,glm::clamp(local,b.footprint.min,b.footprint.max)) < radius+.2f) return;
         }
-        for (const auto* road : roads)
-            for (std::size_t k = 1; k < road->pts.size(); ++k)
-                if (town::segmentDistance(p,road->pts[k-1],road->pts[k]) < (road==kerb ? road->width*.5 : road->halfCorridor())+radius) return;
+        // At this scale a curved lamp projects 1.92 m past its foot.
+        // Leave clearance to a skew deck for the whole lantern head.
+        if (m==Model::Lantern && plan.nearRail(p,town::kRailHalf+2.6)) return;
+        for (const auto* road : roads) {
+            const double clear=(road==kerb ? road->width*.5 : road->halfCorridor())+radius;
+            for (std::size_t k=1;k<road->pts.size();++k) {
+                const double distance=town::segmentDistance(p,road->pts[k-1],road->pts[k]);
+                if (distance<clear) return;
+                if (road==kerb || m!=Model::Lantern || distance>=clear+2.4) continue;
+                for (const auto& deck:plan.roads().viaducts) {
+                    if (&plan.roads().roads[deck.road]!=road) continue;
+                    const double s=town::arcLength(*road,p);
+                    if (s>deck.s0-3. && s<deck.s1+3.) return;
+                }
+            }
+        }
         for (const auto& t : plants) {
             const float size = isCar(t.model) ? 2.6f : t.model == Model::Bench ? 1.f : .53f;
             if (glm::distance(at,glm::vec2(t.pos.x,t.pos.z)) < radius+size) return;

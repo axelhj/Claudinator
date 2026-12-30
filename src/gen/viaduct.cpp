@@ -5,6 +5,7 @@
 #include "gen/road_parts.hpp"
 #include "mesh.hpp"
 #include "mountain_grade.hpp"
+#include "urban_flyovers.hpp"
 
 #include <algorithm>
 #include <array>
@@ -85,6 +86,7 @@ struct Builder {
     int lod;
     double halfWidth;
     MeshBuilder m;
+    bool city=false;
 
     glm::vec3 local(glm::dvec2 p, double y) const { return {float(p.x - origin.x), float(y), float(p.y - origin.y)}; }
     double liftAtLod() const {
@@ -186,12 +188,32 @@ struct Builder {
         const Station q = stationAt(r, s);
         if (!owns(q.c)) return;
         const glm::dvec2 a = q.along(), n = q.n;
-        const double capTop = top(q, 0.0) - kDeckDepth, capBottom = capTop - 1.1;
+        const bool seats=city && lod<2;
+        const double soffit=top(q,0.)-kDeckDepth;
+        const double capTop=seats ? soffit-.18 : soffit,capBottom=capTop-1.1;
         m.surface = kWall;
         // The same builder carries four-lane highways and narrow country
         // roads. Keep the cap and its columns under the actual bridge.
         const double reach = std::max(town::kColumnRadius, halfWidth - 1.);
         box(q.c, a, n, .8, reach, capBottom, capTop, true);
+        if (seats) {
+            // Carry each girder across an individual elastomer bearing.
+            // Keep the cap and the pads within the same clear span.
+            const auto bearing=[&](double g) {
+                const auto p=q.c+n*g;
+                m.surface={Material::Rubber,{.13f,.145f,.16f}};
+                box(p,a,n,.61,.45,capTop-.02,soffit+.02,false);
+                m.surface=kPole;
+                box(p,a,n,.68,.49,soffit-.065,soffit+.016,true);
+            };
+            if (halfWidth<4.6) {
+                bearing(-halfWidth*.51);
+                bearing(halfWidth*.51);
+            } else for (double g:kGirders) if (std::abs(g)+.3<=halfWidth) bearing(g);
+            m.surface=kSoffit;
+            box(q.c,a,n,.84,reach+.04,capTop-.29,capTop-.17,true);
+            m.surface=kWall;
+        }
         for (const double off : town::kPierColumns) {
             if (std::abs(off) + town::kColumnRadius > reach) continue;
             const glm::dvec2 p = q.c + n * off;
@@ -204,6 +226,13 @@ struct Builder {
                 box(p,a,n,size*1.36,size*1.5,foot-2.4,foot+1.32,true);
                 box(p,a,n,size*.86,size,foot+1.32,capBottom-1.42,false);
                 box(p,a,n,size,reach*.73,capBottom-1.42,capBottom,true);
+            } else if (seats && capBottom-foot>2.65) {
+                m.surface=kSoffit;
+                box(p,a,n,.94,.96,foot-.22,foot+.88,false);
+                m.surface=kWall;
+                box(p,a,n,.79,.81,foot+.86,foot+1.06,false);
+                column(p,town::kColumnRadius,foot+1.,capBottom-.22);
+                box(p,a,n,.77,1.16,capBottom-.29,capBottom+.015,true);
             } else column(p,town::kColumnRadius,foot,capBottom);
         }
     }
@@ -288,6 +317,7 @@ void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoo
         bool limited=false;
         RampSample last;
         Builder b{plan, v, cell, grid::cellOrigin(cell), lod, hw, MeshBuilder(out)};
+        b.city=v.crossing && !town::engineeredPass(r) && town::flyovers::business(plan.metro().district(st[st.size()/2].c));
         const auto median = [&](double s) {
             if ((v.localSpan() && (r.kind != town::RoadKind::Highway || !v.over(s))) ||
                 s < kMedianGap || s > len - kMedianGap) return false;

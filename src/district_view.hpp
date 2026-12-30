@@ -244,7 +244,7 @@ inline View overpass(View view,const town::Plan& plan,bool below) {
         const double level=town::roadHeight(plan.island(),p);
         for (const double sign:{-1.,1.}) for (const double other:{-1.,1.}) {
             const auto across=glm::dvec2(-low.y,low.x);
-            const auto offset=below ? sign*low*47.+across*(other*4.) :
+            const auto offset=below ? sign*low*36.+across*(other*4.) :
                                      glm::normalize(sign*low+other*.67*high)*139.;
             const auto axis=glm::normalize(offset);
             const double reach=glm::length(offset);
@@ -262,7 +262,7 @@ inline View overpass(View view,const town::Plan& plan,bool below) {
             best=score;
             const auto from=p+offset;
             if (below) view=camera(view,plan,from,town::roadHeight(plan.island(),from)+2.25,
-                                    p+high*(other*6.),level+4.4,61.f);
+                                    p+high*(other*5.),level+4.4,68.f);
             else view=camera(view,plan,from,level+47.,p-axis*13.,level+3.7,57.f);
         }
     }

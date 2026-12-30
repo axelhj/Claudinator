@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/road_mesh.hpp"
+#include "gen/props.hpp"
 #include "gen/viaduct.hpp"
 #include "mesh_checks.hpp"
 #include "street_setback.hpp"
@@ -46,6 +47,25 @@ void checkDeckMesh(const town::Plan& plan,const town::flyovers::Crossing& site) 
         mesh.clear();
         gen::addViaducts(mesh,plan,cell,lod);
         mesh_checks::checkValid(mesh,.84f);
+    }
+
+    // A lower kerb can pass alongside a diagonal pier. The curved arm
+    // must clear the upper deck, even when the lamp base would fit.
+    const auto& aboveRoad=plan.roads().roads[site.road];
+    const auto nearby=plan.roadsNear(origin-88.,origin+grid::kCellSize+88.);
+    std::vector<const town::Road*> roads;
+    for (const auto& ref:nearby.roads) roads.push_back(ref.road);
+    std::vector<gen::Plant> props;
+    gen::placeProps(props,plan,cell,{},roads);
+    for (const auto& lamp:props) {
+        if (lamp.model!=gen::Model::Lantern) continue;
+        const auto q=origin+glm::dvec2(lamp.pos.x,lamp.pos.z);
+        if (glm::distance(q,p)>80.) continue;
+        double d=1e6;
+        for (std::size_t k=1;k<aboveRoad.pts.size();++k)
+            d=std::min(d,town::segmentDistance(q,aboveRoad.pts[k-1],aboveRoad.pts[k]));
+        const bool ownKerb=std::abs(d-aboveRoad.width*.5-.68)<.01;
+        CHECK((ownKerb || d>aboveRoad.halfCorridor()+2.72));
     }
 
     // Use the ordinary streamed road view. No traffic turn connects
