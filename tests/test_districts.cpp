@@ -1,5 +1,6 @@
 #include "district_streets.hpp"
 #include "district_junctions.hpp"
+#include "district_links.hpp"
 #include "gen/cell.hpp"
 #include "historic_quarter.hpp"
 #include "road_components.hpp"
@@ -256,7 +257,7 @@ TEST_CASE("districts: occupied mainland grids join across former boundaries and 
     CHECK(joined<.71*total);
     CHECK(across>sampled*18);
     CHECK(plots>sampled*450);
-    CHECK(connected>.66*length);
+    CHECK(connected>.84*length);
     CHECK(hilly>=4);
     CHECK(uplands>=2);
     CHECK(relief>55.);
@@ -328,3 +329,25 @@ TEST_CASE("districts: the desert combines white courtyard streets and occupied m
 }
 
 #include "district_corners.hpp"
+
+TEST_CASE("districts: a duplicated collector run is removed without losing either exit") {
+    using namespace town;
+    RoadNet net;
+    net.roads.push_back({RoadKind::Collector,9.,2.,-1,false,{{0,0},{80,0},{160,0}}});
+    net.roads.push_back({RoadKind::Street,7.,1.5,2,true,{{160,-74},{160,0},{80,0},{80,113}}});
+    net.roads.push_back({RoadKind::Collector,8.,2.,-1,false,{{43,97},{43,-93}}});
+    CHECK(blocks::meetsNeighbourhood(net,2,0,2)==false);
+    net.roads[2].pts={{103,97},{103,-93}};
+    CHECK(blocks::meetsNeighbourhood(net,2,0,2));
+    blocks::uniqueStreetRuns(net);
+    REQUIRE(net.roads.size()==4);
+    CHECK(net.roads[0].pts.size()==3);
+    CHECK(net.roads[1].pts.size()==2);
+    CHECK(net.roads[2].pts.size()==2);
+    CHECK_FALSE(net.roads[1].deadEnd);
+    CHECK(net.roads[2].deadEnd);
+    CHECK(net.roads[2].pts.back()==glm::dvec2(80,113));
+    RoadComponents graph(net);
+    CHECK(graph.root(1)==graph.root(0));
+    CHECK(graph.root(2)==graph.root(0));
+}

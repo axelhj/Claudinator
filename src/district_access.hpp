@@ -1,6 +1,7 @@
 #pragma once
 
 #include "district_junctions.hpp"
+#include "district_links.hpp"
 #include "street_setback.hpp"
 
 #include <algorithm>
@@ -135,7 +136,7 @@ class Access {
         return true;
     }
 
-    bool connect(std::size_t root,const StreetSetback& setback,const MetroPark* park) {
+    bool connect(std::size_t root,const StreetSetback& setback,const MetroPark* park,bool local=false) {
         JunctionSet checked;
         std::vector<Link> links;
         int town=0;
@@ -146,19 +147,50 @@ class Access {
             for (const auto from:road.pts) {
                 if (!checked.emplace(from).second || mouths[JunctionKey(from)].count>=4) continue;
                 for (std::size_t j=0;j<count;++j) if (reached[components.root(j)]) consider(links,from,j,net.roads[j]);
-                for (auto j:regional) consider(links,from,count+j,plan.roads().roads[j]);
+                if (!local) for (auto j:regional) consider(links,from,count+j,plan.roads().roads[j]);
             }
         }
         std::stable_sort(links.begin(),links.end(),[](const auto& x,const auto& y) { return x.distance<y.distance; });
         for (const auto& link:links) {
+            if (local && link.distance>299.) break;
             if (!clear(link,setback,park)) continue;
-            if (link.street<count) insertNode(net.roads[link.street],link.segment,link.to);
+            if (link.street<count) {
+                insertNode(net.roads[link.street],link.segment,link.to);
+                components.connect(root,link.street);
+            }
             mouths[JunctionKey(link.from)].add(link.to-link.from);
             mouths[JunctionKey(link.to)].add(link.from-link.to);
             net.roads.push_back({RoadKind::Collector,7.,1.75,-1,false,{link.from,link.to},0,town});
             return true;
         }
         return false;
+    }
+
+    // Two districts with their own exits can still require a detour
+    // around a whole tile. Let the largest continuous street grid extend
+    // to the nearest smaller networks using unobstructed, short links.
+    void knit(const LayoutTile& tile,const StreetSetback& setback,const MetroPark* park) {
+        std::vector<double> length(count);
+        for (std::size_t i=0;i<count;++i) {
+            const auto& road=net.roads[i];
+            if (road.hood<=0 || !tile.hoods[road.hood].districtGroup) continue;
+            const auto root=components.root(i);
+            if (!reached[root]) continue;
+            for (std::size_t k=1;k<road.pts.size();++k) length[root]+=glm::distance(road.pts[k],road.pts[k-1]);
+        }
+        const auto best=std::size_t(std::max_element(length.begin(),length.end())-length.begin());
+        std::vector<std::size_t> outside;
+        for (std::size_t i=0;i<count;++i) if (length[i]>0. && i!=best) outside.push_back(i);
+        if (outside.empty()) return;
+        auto exits=std::move(reached);
+        reached.assign(count,false);
+        reached[best]=true;
+        bool joined;
+        do {
+            joined=false;
+            for (auto root:outside) if (components.root(root)!=best && connect(root,setback,park,true)) joined=true;
+        } while (joined);
+        reached=std::move(exits);
     }
 
 public:
@@ -169,13 +201,14 @@ public:
         auto& backbone=plan.roads();
         for (std::size_t id=0;id<backbone.roads.size();++id)
             if (backbone.near(id,centre,kLayoutSize*.5+28.)) regional.push_back(id);
-        std::vector<bool> active(count);
+        std::vector<bool> active(count),managed(count);
         for (std::size_t i=0;i<count;++i) {
             const auto root=components.root(i);
             const auto& road=net.roads[i];
             if (road.hood>0) {
                 const auto& h=tile.hoods[road.hood];
-                if (h.districtGroup || h.polygonSides) active[root]=true;
+                active[root]=true;
+                if (h.districtGroup || h.polygonSides) managed[root]=true;
             }
             if (road.hood<0 && road.kind!=RoadKind::Collector) reached[root]=true;
             if (reached[root]) continue;
@@ -207,7 +240,7 @@ public:
         }
         std::vector<std::size_t> need;
         for (std::size_t i=0;i<count;++i) if (active[i] && !reached[i]) need.push_back(i);
-        if (need.empty()) return;
+        if (need.empty() && std::count(managed.begin(),managed.end(),true)<2) return;
         for (const auto& road:net.roads) for (std::size_t k=1;k<road.pts.size();++k) {
             const auto a=road.pts[k-1],b=road.pts[k];
             if (glm::distance(a,b)<.01) continue;
@@ -222,6 +255,7 @@ public:
             for (auto root:need) if (!reached[root] && connect(root,setback,park))
                 reached[root]=opened=true;
         } while (opened);
+        knit(tile,setback,park);
         if (std::all_of(need.begin(),need.end(),[&](auto root){return reached[root];})) return;
 
         // A stream or a cliff can leave a small loop with no lawful
@@ -231,7 +265,7 @@ public:
         for (std::size_t i=0;i<net.roads.size();++i) {
             if (i<count) {
                 const auto root=components.root(i);
-                if (active[root] && !reached[root]) continue;
+                if (managed[root] && !reached[root]) continue;
             }
             if (net.roads[i].hood>0) built[net.roads[i].hood]=true;
             if (i!=next) net.roads[next]=std::move(net.roads[i]);
@@ -246,6 +280,7 @@ public:
 
 inline void connectBlocks(const Plan& plan,LayoutTile& tile) {
     if (std::none_of(tile.hoods.begin(),tile.hoods.end(),[](const auto& h){return h.districtGroup || h.polygonSides;})) return;
+    uniqueStreetRuns(tile.streets);
     Access access(plan,tile);
 }
 

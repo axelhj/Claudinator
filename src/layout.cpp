@@ -267,14 +267,18 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 road.town = town;
                 net.roads.push_back(std::move(road));
             }
-            if (first < net.roads.size()) connectStreet(net, plan, first, 0, first, town);
+            // Joined blocks choose their access after the actual intersections are known.
+            if (first<net.roads.size() && !hoods[i].districtGroup && !hoods[i].polygonSides)
+                connectStreet(net,plan,first,0,first,town);
             if (square && (!basin || (glm::distance(square->centre,basin->centre)>basin->reach()+glm::length(square->size)*.5 &&
                                      glm::distance(square->civic,basin->centre)>basin->reach()+glm::length(square->civicSize)*.5)))
                 net.squares.push_back(*square);
         }
         const std::size_t localEnd = net.roads.size();
+        const bool shared=std::any_of(hoods.begin(),hoods.end(),[](const auto& h){return h.districtGroup || h.polygonSides;});
         for (std::size_t i = first; i < seamEnd; ++i)
-            connectStreet(net, plan, i, seamEnd, localEnd, town, true);
+            if (!shared || !blocks::meetsNeighbourhood(net,i,seamEnd,localEnd))
+                connectStreet(net,plan,i,seamEnd,localEnd,town,true);
         if (!district && (use == District::Suburb || use == District::Upscale)) {
             if (!connectOutlyingStreets(net, plan, cell, first)) {
                 net.roads.resize(first);

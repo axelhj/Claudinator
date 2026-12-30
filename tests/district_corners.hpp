@@ -73,6 +73,7 @@ TEST_CASE("districts: polygon shop entrances, domestic floors and terraces occup
                 if (lot.hood!=int(j) || !lot.cornerShop) continue;
                 CAPTURE(i);
                 ++corners;
+                CHECK_FALSE(lot.park);
                 CHECK(lot.rowFloors>=2);
                 const auto curb=lot.centre+lot.front*(lot.size.y*.5+lot.verge);
                 double proximity=1e6;
@@ -127,6 +128,6 @@ TEST_CASE("districts: polygon shop entrances, domestic floors and terraces occup
     }
     CHECK(courts>=9);
     CHECK(corners>=courts*2);
-    CHECK(entrances>=corners*.73);
+    CHECK(entrances>=corners*.84);
     CHECK(wings>corners);
 }

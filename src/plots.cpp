@@ -372,15 +372,18 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
         const Neighbourhood& nb = hoods[h];
         if (nb.zone != grid::Zone::Downtown && !metro) continue;
         if (nb.oldTown && h%3) continue;
-        for (int k = 0; k < (h == 0 || nb.zone != grid::Zone::Downtown ? 1 : 2); ++k) {
+        // A pocket park can fit between rows in the old city. A full
+        // district park here would erase both sides of successive streets.
+        const bool pocket=nb.oldTown && nb.districtGroup;
+        for (int k=0;k<(h==0 || nb.zone!=grid::Zone::Downtown || pocket ? 1 : 2);++k) {
             Rng r(rng::hash(island.seed(), 0x9A4D, h, k));
             const double a = r.uniform(0.0f, 6.2831853f);
             const double d = h == 0 ? r.uniform(260.0f, 420.0f) : r.uniform(0.15f, 0.6f) * (nb.centreReach > 0.0 ? nb.centreReach : nb.reach);
             const glm::dvec2 c = nb.centre + d * glm::dvec2(std::cos(a), std::sin(a));
-            const double radius = r.uniform(float(kParkMin), float(kParkMax));
+            const double radius=r.uniform(float(kParkMin),float(kParkMax))*(pocket ? .56 : 1.);
             for (Plot& p : out)
                 if (p.site==PublicSite::None && p.hood == int(h) && (p.zone == grid::Zone::Downtown || metro) && !p.civic && !p.flex && !p.square &&
-                    glm::length(p.centre - c) < radius)
+                    !(nb.polygonSides && p.rowFloors) && glm::length(p.centre - c) < radius)
                     p.park = true;
         }
     }
