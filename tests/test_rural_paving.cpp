@@ -142,7 +142,11 @@ TEST_CASE("long farm approaches turn across the fields and avoid steep climbs") 
         bent+=std::any_of(track.pts.begin(),track.pts.end(),[&](auto p){
             return town::segmentDistance(p,a,b)>5.;
         });
-        if (longLane%10) continue;
+        // Include every lane beside a rail crossing. The last metre off
+        // the ballast used to exceed 40% on two otherwise gentle drives.
+        if (longLane%10 && std::none_of(track.pts.begin(),track.pts.end(),[&](auto p) {
+            return plan.localRail().near(p,25.);
+        })) continue;
         double height=plan.island().ground(a);
         for (std::size_t i=1;i<track.pts.size();++i) {
             const auto from=track.pts[i-1],to=track.pts[i];

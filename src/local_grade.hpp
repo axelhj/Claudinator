@@ -60,6 +60,7 @@ inline auto roadCrossings(const Plan& plan,const LocalRail& net) {
 inline void grade(const Plan& plan,LocalRail& net,terrain::Island& land) {
     const auto crossings=roadCrossings(plan,net);
     auto cut=railCut(plan.railway());
+    cut.approaches.resize(cut.pts.size());
     // Each closed section is followed by a disabled link. A false cut
     // between different routes would slice diagonally across the map.
     const auto gap=[&] {
@@ -67,11 +68,13 @@ inline void grade(const Plan& plan,LocalRail& net,terrain::Island& land) {
         cut.pts.push_back(cut.pts.back());
         cut.floor.push_back(std::numeric_limits<float>::quiet_NaN());
         cut.widths.push_back(0);
+        cut.approaches.push_back(0);
     };
     if (!cut.pts.empty()) {
         cut.pts.push_back(cut.pts.front());
         cut.floor.push_back(cut.floor.front());
         cut.widths.push_back(cut.widths.front());
+        cut.approaches.push_back(0);
     }
     for (int id=0;id<int(net.lines.size());++id) {
         auto& line=net.lines[id];
@@ -203,6 +206,7 @@ inline void grade(const Plan& plan,LocalRail& net,terrain::Island& land) {
             const bool level=line.crossing[j] || line.crossing[ix(j,-1)];
             cut.floor.push_back(float(g[j]+(level ? .09 : -.58)));
             cut.widths.push_back(6.7f);
+            cut.approaches.push_back(level ? 8.f : 0.f);
         }
     }
     gap();

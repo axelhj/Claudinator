@@ -31,7 +31,15 @@ double Cut::apply(glm::dvec2 p, double h) const {
         if (std::isnan(floor[i]) || std::isnan(floor[j])) continue;
         const double f = glm::mix(double(floor[i]), double(floor[j]), t);
         const double width = widths.empty() ? half : glm::mix(double(widths[i]), double(widths[j]), t);
-        h = std::min(h, f + std::max(0.0, dist - width) / batter);
+        double run=std::max(0.,dist-width),rise=0.;
+        if (!approaches.empty()) {
+            // A road crossing the line must ride out of the cutting.
+            // Taper the approach along the line as well as across it.
+            const double ramp=std::min(run,glm::mix(double(approaches[i]),double(approaches[j]),t));
+            rise=ramp/8.;
+            run-=ramp;
+        }
+        h=std::min(h,f+rise+run/batter);
     }
     return h;
 }

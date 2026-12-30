@@ -141,6 +141,29 @@ TEST_CASE("ticket machine locates the passenger on the correct local line and nu
     }
 }
 
+TEST_CASE("level crossings ease cars out of the rail cut and taper back to the ordinary bank") {
+    terrain::Cut cut;
+    cut.pts={{0.,-15.},{0.,0.},{0.,15.},{0.,30.},{0.,45.}};
+    cut.floor={3.f,3.f,3.f,3.f,std::numeric_limits<float>::quiet_NaN()};
+    cut.widths.assign(5,6.7f);
+    cut.approaches={0,8,8,0,0};
+    cut.buildIndex();
+    for (double side:{-1.,1.}) {
+        auto y=[&](double x,double z) { return cut.apply({x*side,z},3.82); };
+        double last=y(6.,7.);
+        CHECK(last==3.);
+        for (int i=1;i<=180;++i) {
+            const double h=y(6.+.05*i,7.);
+            CHECK(h>=last);
+            CHECK(h-last<=.006251);
+            last=h;
+        }
+        CHECK(last==doctest::Approx(3.82));
+        CHECK(y(7.5,30.)==doctest::Approx(3.+.8/1.5));
+        CHECK(y(12.,22.5)>y(12.,7.));
+    }
+}
+
 TEST_CASE("regional rail reaches villages, transfers to the express and grades crossings") {
     const auto& plan=plan42();
     const auto& rail=plan.localRail();
