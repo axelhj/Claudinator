@@ -1,6 +1,7 @@
 #include "gen/facade.hpp"
 #include "gen/house_finish.hpp"
 #include "gen/shopfront.hpp"
+#include "gen/historic_merchant.hpp"
 #include "gen/building_condition.hpp"
 #include "gen/mediterranean.hpp"
 
@@ -183,7 +184,8 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
             const Rect cell{{c + rep.step * float(i), y0}, {c + rep.step * float(i + 1), y1}};
             const WindowSpec& spec = windowAt(s, floor, i, rep.count, front);
             auto id = paneId(s, face, floor, i, spec.glass);
-            if (front && floor == 0 && s.groundOwn && s.ground.glass == Glass::Shop) {
+            if (front && floor == 0 && s.groundOwn && s.ground.glass == Glass::Shop &&
+                !stone::historic::shopFacade(s)) {
                 if (i == end) {
                     const auto store = nextShop(stores, rep.count, rep.count - i, s.frenchBalconies);
                     name = store.name;
@@ -193,6 +195,7 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
                 // Keep the circuit, glazing class and nonzero bit intact.
                 if (spec.glass == Glass::Shop) id = (id & ~0x3eu) | (name << 1);
             }
+            if (spec.glass==Glass::Shop) id=stone::historic::stockId(id,s,floor);
             if (spec.kind == WindowKind::Bay) addBay(m, f, cell, spec, wallS, spec.trimSurface, id, modLod);
             else addWindowModule(m, f, cell, spec, wallS, id, modLod);
             if (s.frenchBalconies && floor>0 && (front || face==2))

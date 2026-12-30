@@ -1,4 +1,5 @@
 #include "gen/interior.hpp"
+#include "gen/historic_stock.hpp"
 #include "gen/estate_rooms.hpp"
 #include "gen/facility_rooms.hpp"
 #include "gen/workplace.hpp"
@@ -11,7 +12,6 @@
 #include <cmath>
 namespace gen {
 namespace {
-
 constexpr Surface plaster{Material::TrimPaint, {.73f, .70f, .64f}};
 constexpr Surface wood{Material::TrimPaint, {.29f, .19f, .12f}};
 constexpr Surface frame{Material::TrimPaint, {.24f, .26f, .28f}};
@@ -66,10 +66,9 @@ static bool planLift(InteriorPlan& p, Footprint core) {
     return false;
 }
 
-// Historic traders occupy the arched ground floor of an ordinary house.
+// An arched ground-floor trader still uses the original domestic stairs.
 static bool shopHouse(const InteriorPlan& p) {
-    const auto& f=p.floors.front().facade;
-    return p.use==InteriorUse::Shop && f.ground.arch && f.ground.glass==Glass::Shop && f.doorSpec.arch;
+    return p.use==InteriorUse::Shop && stone::historic::shopFacade(p.floors.front().facade);
 }
 
 void planInteriorCore(InteriorPlan& p) {
@@ -263,7 +262,10 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
                 for (float u = 1.27f; u < width-.92f; u += pitch) {
                     if (!table(u,v,.86f,.45f,.79f)) continue;
                     if (use == RoomUse::Sales) {
-
+                        if (shopHouse(p)) {
+                            stone::historic::displayStock(stone::historic::trade(p.seed),box,u,v,r);
+                            continue;
+                        }
                         const Surface covers[] = {fabric, plaster, dark, {Material::TrimPaint,{.22f,.36f,.25f}}};
                         for (int j = -2; j <= 2; ++j) {
                             const float a = u + .3f*j;
@@ -389,9 +391,7 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
         furnish(RoomUse::Sales,{{b.min.x,z+.12f},b.max});
     } else if (p.stairs && index) {
         officeFloor(out, p, index, b, furnish);
-    } else {
-        furnish(RoomUse::Work, b);
-    }
+    } else furnish(RoomUse::Work, b);
     return out;
 }
 

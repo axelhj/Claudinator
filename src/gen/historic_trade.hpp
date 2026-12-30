@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/historic_facade.hpp"
+#include "gen/historic_merchant.hpp"
 
 namespace gen::stone::historic {
 
@@ -10,20 +11,6 @@ inline bool shopHouse(const OfficeParams& p) {
     return p.historic && p.facade.ground.arch && p.box.size().x>=9.6f && p.box.size().y>=8.25f &&
            p.partyWalls!=10 && buildingCondition(BuildingType::Loft,p.seed)!=Condition::Neglected &&
            rng::hash(p.seed,0x71ADE)%8==0;
-}
-
-enum class Emblem { Book, Compass, Gift, Quill };
-struct Trade {
-    std::string_view title;
-    glm::vec3 paint;
-    Emblem emblem;
-};
-inline Trade trade(std::uint64_t seed) {
-    constexpr Trade trades[]={{"LIVRES",{.061f,.161f,.141f},Emblem::Book},
-                             {"CARTES",{.075f,.125f,.206f},Emblem::Compass},
-                             {"CADEAUX",{.301f,.086f,.073f},Emblem::Gift},
-                             {"ATELIER",{.091f,.207f,.224f},Emblem::Quill}};
-    return trades[rng::hash(seed,0x7171)%4];
 }
 
 inline constexpr Surface cream{Material::TrimPaint,{1.037f,.949f,.736f}};

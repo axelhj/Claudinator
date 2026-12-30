@@ -2,6 +2,7 @@
 
 #include "gen/interior.hpp"
 #include "gen/historic_end.hpp"
+#include "gen/historic_stock.hpp"
 #include "gen/stone_house.hpp"
 #include "mesh_checks.hpp"
 #include "shared_plan.hpp"
@@ -244,4 +245,72 @@ TEST_CASE("historic: the planetary mainland retains ordinary houses and flats ov
     MESSAGE("Planetary historical streets: "<<homes<<" ordinary houses and "<<shops<<" shop-houses");
     CHECK(shops>0);
     CHECK(homes>shops*3);
+}
+
+TEST_CASE("historic: the sign, stock behind the glass and tabletop goods describe one business") {
+    using namespace gen;
+    namespace trade=stone::historic;
+    const auto decode=[](std::uint32_t id) {
+        // window_display.glsl reads this byte after removing the presence bit.
+        const auto room=(id>>1)&255u;
+        return room>=252u ? 32u+room-252u : room&31u;
+    };
+    FacadeSpec ordinary;
+    ordinary.ground=defaultWindow(WindowKind::Storefront);
+    ordinary.groundOwn=true;
+    for (unsigned room=0;room<256;++room) {
+        const auto id=0x2ad1c001u|(room<<1);
+        const auto safe=trade::stockId(id,ordinary,0);
+        CHECK(decode(safe)==(room&31u));
+        CHECK((safe&~0x100u)==(id&~0x100u));
+    }
+    std::array<int,4> found{};
+    int largest=0;
+    for (unsigned i=0;i<1200;++i) {
+        Placement site;
+        site.seed=rng::hash(i,0x5102);
+        site.type=BuildingType::Loft;
+        site.lot={{-6.1f,-7.f},{6.1f,7.f}};
+        site.centre={127.f,127.f};
+        site.stone=StoneHouse::Limestone;
+        const auto p=site.model().office;
+        if (!p.shops) continue;
+        const auto merchant=trade::trade(p.seed);
+        const unsigned n=unsigned(merchant.emblem);
+        REQUIRE(n<found.size());
+        if (found[n]++>=3) continue;
+        CAPTURE(i);
+        CAPTURE(merchant.title);
+        const auto walls=footprintWalls(p.box.min,p.box.max,0);
+        for (int lod:{0,1}) for (int face:{0,2}) {
+            std::vector<Vertex> vertices;
+            MeshBuilder m(vertices);
+            buildFacade(m,walls[face],p.facade,face,lod);
+            int glass=0,mismatches=0;
+            for (const auto& v:vertices) {
+                if (Material(v.material)!=Material::Glass || (v.windowId>>28)!=unsigned(Glass::Shop)) continue;
+                ++glass;
+                mismatches+=decode(v.windowId)!=32u+n || !(v.windowId&1u);
+            }
+            CHECK(glass>0);
+            CHECK(mismatches==0);
+        }
+        Rng random(p.seed);
+        int pieces=0;
+        const auto stock=[&](float u,float v,float w,float d,float low,float high,Surface s) {
+            ++pieces;
+            CHECK(std::abs(u)+w<=.86f);
+            CHECK(std::abs(v)+d<=.45f);
+            CHECK(low>=.79f);
+            CHECK(high-low>.012f);
+            CHECK(high<=1.5f);
+            CHECK(s.material!=Material::Glass);
+        };
+        trade::displayStock(merchant,stock,0.f,0.f,random);
+        largest=std::max(largest,pieces);
+        CHECK(pieces>=10);
+        CHECK(pieces<48);
+    }
+    for (const int count:found) CHECK(count>=3);
+    MESSAGE("Historic counters have at most "<<largest<<" loose goods and detail pieces");
 }

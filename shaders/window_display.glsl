@@ -3,8 +3,13 @@
 #include "shop_stock.glsl"
 const uint kCounter = 0u, kShelf = 1u, kDesk = 2u;
 
+uint shopStock(uint room) {
+    if ((room & 0x1f8u) == 0x1f8u) return 32u + ((room >> 1u) & 3u);
+    return (room >> 1u) & 31u;
+}
+
 uint shopStyle(uint room) {
-    uint kind = (room >> 1u) & 31u;
+    uint kind = shopStock(room);
     if (kind == 5u || kind == 15u || kind == 31u || kind == 11u || kind == 21u || kind == 27u) return kDesk;
     if (kind == 0u || kind == 3u || kind == 6u || kind == 9u || kind == 17u ||
         kind == 22u || kind == 25u || kind == 12u || kind == 28u) return kCounter;
@@ -39,7 +44,7 @@ vec3 serviceWall(uint kind, vec2 face, float extent, float aa, vec3 albedo) {
 
 vec3 roomFinish(uint cls, uint room, uint style, vec2 face, float extent, float aa,
                 bool furniture, bool rear, float fh, vec3 albedo) {
-    uint kind = (room >> 1u) & 31u;
+    uint kind = shopStock(room);
     bool shop = cls == kGlassShop;
     if (style == kShelf || (!furniture && shop && (kind == 12u || kind == 28u))) {
         float top = 2.19 + .43 * step(.5, windowRand(room, 35u));
@@ -49,7 +54,11 @@ vec3 roomFinish(uint cls, uint room, uint style, vec2 face, float extent, float 
             vec3 stock = vec3(.34,.26,.18);
             if (aa < .105) {
                 uint seed = room ^ (furniture ? 0x36u : 0u);
-                stock = mix(merchandise(kind,seed,max(face,vec2(0.)),aa*.73),stock,smoothstep(.03,.105,aa));
+                bool prints = !furniture && (kind == 33u || kind == 35u) && face.y > .48;
+                vec3 goods;
+                if (prints) goods = historicPrint(kind,seed,max(face-vec2(.35,.48),vec2(0.)),aa*.73);
+                else goods = merchandise(kind,seed,max(face,vec2(0.)),aa*.73);
+                stock = mix(goods,stock,smoothstep(.03,.105,aa));
             }
             albedo = mix(albedo, stock, amount);
         }
