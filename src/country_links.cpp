@@ -112,7 +112,30 @@ void CountryRoads::collect(const Plan& plan, RoadView& view, Point lo, Point hi,
         for (int x = first.x; x <= last.x; ++x) {
             const auto tile = get(plan, {x, z});
             std::call_once(tile->routed, [&] { route(plan, {x, z}, *tile); });
-            if (!raw) check(plan, {x, z}, *tile);
+            if (!raw) {
+                // Publication only removes or shortens routes. A village
+                // street can be added, but must fit its own layout tile.
+                // Avoid walking the whole connected network to validate a
+                // lane that could never appear in this narrow query.
+                const auto touches=[&](const RoadNet& net) {
+                    for (const auto& road:net.roads) {
+                        for (std::size_t k=1;k<road.pts.size();++k) {
+                            const auto a=road.pts[k-1],b=road.pts[k];
+                            if (glm::all(glm::greaterThanEqual(glm::max(a,b),lo)) &&
+                                glm::all(glm::lessThanEqual(glm::min(a,b),hi))) return true;
+                        }
+                    }
+                    return false;
+                };
+                if (!touches(tile->routes)) {
+                    const auto origin=Point(x,z)*kLayoutSize;
+                    if (glm::any(glm::greaterThan(origin,hi)) ||
+                        glm::any(glm::lessThan(origin+kLayoutSize,lo))) continue;
+                    settle(plan,{x,z},*tile);
+                    if (!tile->homes || !touches(tile->homes->streets)) continue;
+                }
+                check(plan, {x, z}, *tile);
+            }
             const auto& net = raw ? tile->routes : tile->published;
             const auto before = view.roads.size();
             for (std::size_t i = 0; i < net.roads.size(); ++i) {

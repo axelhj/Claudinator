@@ -53,12 +53,13 @@ struct Corridor {
             }
         }
         for (const auto& track : plan.tracks())
-            if (!track.pts.empty() && inBox(track.pts.front(), lo - 100.0, hi + 100.0)) farms.push_back(track.pts.front());
+            if (track.hi.x>=lo.x-100. && track.lo.x<=hi.x+100. && track.hi.y>=lo.y-100. && track.lo.y<=hi.y+100. &&
+                !track.pts.empty() && inBox(track.pts.front(),lo-100.,hi+100.)) farms.push_back(track.pts.front());
         const auto first = layoutAt(lo), last = layoutAt(hi - 0.1);
         for (int z = first.y; z <= last.y; ++z)
             for (int x = first.x; x <= last.x; ++x)
                 if (settlementDistrict(plan, {x, z}) == District::Farmstead)
-                    farms.push_back(plan.farmAt(layoutCentre({x, z})).site);
+                    farms.push_back(farmAt(plan.seed(),layoutCentre({x, z})).site);
     }
 
     bool blocked(Point p) const {

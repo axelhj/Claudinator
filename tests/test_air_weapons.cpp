@@ -372,6 +372,10 @@ TEST_CASE("remote military airfields and roadside barracks span the backcountry"
     for (std::size_t i=0;i<posts.size();i+=2) {
         const auto p=posts[i].centre;
         CHECK(glm::distance(p,posts[i+1].centre)==doctest::Approx(24.));
+        const auto centre=(p+posts[i+1].centre)*.5;
+        if (const auto tile=plan.layout(town::layoutAt(centre)))
+            for (const auto& plot:tile->plots)
+                REQUIRE(glm::distance(centre,plot.centre)+1e-6>=110.+glm::length(plot.size)*.5);
         if (glm::length(p)>100000.) ++remotePosts;
         for (std::size_t j=0;j<i;j+=2) CHECK(glm::distance(p,posts[j].centre)>9900.);
     }

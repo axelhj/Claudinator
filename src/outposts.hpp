@@ -15,13 +15,25 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
     const auto& land = plan.island();
     const auto seed = rng::hash(plan.seed(),0xB44A);
     if (net.roads.empty()) return sites;
+    const auto nearbyLots = [&](glm::dvec2 c) -> std::shared_ptr<const LayoutTile> {
+        const auto cell=layoutAt(c);
+        if (!plan.roadLayout(cell)) {
+            // A rural tile either publishes its own village, or countryLots
+            // puts all cabins within 30 m of a road (including spurs).
+            // Leave room for the largest lot's 27 m half-diagonal too.
+            if (auto homes=plan.countryVillage(cell)) return homes;
+            if (plan.countryRoads(c-180.,c+180.).roads.empty()) return {};
+        }
+        return plan.layout(cell);
+    };
     const auto available = [&](glm::dvec2 c, glm::dvec2 front, glm::dvec2 right, double setback) {
         const double spacing=glm::length(c)>100000. ? 32000. : 10000.;
         for (const auto& other : sites) if (glm::distance(c,other.centre)<spacing) return false;
-        if (glm::length(c)<11000. || plan.metro().district(c)!=District::Rural ||
+        if (glm::length(c)<11000. || layoutAt(c-52.)!=layoutAt(c+52.) ||
+            plan.metro().district(c)!=District::Rural ||
             plan.onAirfield(c,1800.) || plan.onHarbour(c,640.) || plan.nearRail(c,80.) ||
             plan.waterReserved(c,45.) || land.shore(c)<85. || plan.land(c).cultivation>.48 ||
-            trackDistance(plan.tracks(),c)<38. || glm::distance(c, plan.farmAt(c).site)<80.) return false;
+            trackDistance(plan.tracks(),c)<38. || glm::distance(c, farmAt(plan.seed(),c).site)<80.) return false;
         for (const auto& hood : plan.hoods()) if (glm::distance(c,hood.centre)<hood.reach+1800.) return false;
         for (const auto& stop : plan.stops()) if (glm::distance(c,stop.centre)<1200.) return false;
         // A whole station has to fit, with the entrances level enough for stairs.
@@ -37,8 +49,7 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
         const auto streets = plan.roadsNear(c-54.,c+54.);
         for (const auto& ref : streets.roads)
             if (!footprintClearOfRoad(c,front,{23.,7.},*ref.road)) return false;
-        if (layoutAt(c-52.)!=layoutAt(c+52.)) return false;
-        if (auto tile = plan.layout(layoutAt(c)))
+        if (auto tile=nearbyLots(c))
             for (const auto& plot : tile->plots)
                 if (glm::distance(c,plot.centre)<110.+glm::length(plot.size)*.5) return false;
         return true;

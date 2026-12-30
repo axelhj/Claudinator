@@ -171,6 +171,38 @@ TEST_CASE("long farm approaches turn across the fields and avoid steep climbs") 
     CHECK(town::kTrackHalf>=1.9);
 }
 
+TEST_CASE("country road windows preserve routes, spurs and village streets from the wider survey") {
+    const auto& plan=plan42();
+    const auto& land=plan.island();
+    int sampled=0;
+    for (double offset:{-215000.,17000.}) {
+        const auto centre=land.mainCentre()+land.beachDir()*offset;
+        const auto wide=plan.countryRoads(centre-9000.,centre+9000.);
+        for (const auto& road:wide.roads) {
+            const auto& line=road.road->pts;
+            for (const auto point:{line.front(),line[line.size()/2],line.back()}) {
+                if (glm::length(point-centre)>8700.) continue;
+                const auto lo=point-55.,hi=point+55.;
+                const auto nearby=plan.countryRoads(lo,hi);
+                std::vector<std::uint64_t> expected,found;
+                for (const auto& ref:wide.roads) {
+                    const auto& pts=ref.road->pts;
+                    for (std::size_t k=1;k<pts.size();++k) {
+                        auto a=pts[k-1],b=pts[k];
+                        if (!town::cropLine(a,b,lo,hi)) continue;
+                        expected.push_back(ref.seedId);
+                        break;
+                    }
+                }
+                for (const auto& ref:nearby.roads) found.push_back(ref.seedId);
+                CHECK(expected==found);
+                ++sampled;
+            }
+        }
+    }
+    CHECK(sampled>40);
+}
+
 TEST_CASE("rural paving retains winding narrow roads and half of very remote access spurs stay dirt") {
     const auto& plan=plan42();
     const auto& land=plan.island();
