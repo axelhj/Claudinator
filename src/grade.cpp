@@ -211,16 +211,7 @@ const RoadProfile& Road::profile() const {
 
 namespace {
 
-struct CutRun {
-    std::shared_ptr<const Road> source;
-    std::vector<glm::dvec2> decks;
-    std::size_t first, endIndex;
-    double startArc;
-    std::once_flag ready;
-    terrain::Cut cuts;
-
-    void build(const terrain::Island& land);
-};
+#include "road_earthworks.hpp"
 
 void CutRun::build(const terrain::Island& land) {
     const auto& road = *source;
@@ -269,6 +260,10 @@ void CutRun::build(const terrain::Island& land) {
                     return std::min({roadHeight(land, p), roadHeight(land, p + side * road.width * .5),
                                                         roadHeight(land, p - side * road.width * .5)});
                 };
+                if (surveyed && !bridge) {
+                    if (!shelf) shelf=std::make_unique<PassShelf>();
+                    shelf->add(start+axis*t,start+axis*next,grade(t),grade(next));
+                }
                 if (!connected) append(start + axis * t, grade(t));
                 append(next == length ? end : start + axis * next, grade(next));
             } else if (connected) {
@@ -287,21 +282,6 @@ void CutRun::build(const terrain::Island& land) {
     }
     cuts.buildIndex();
 }
-
-struct RoadEarthworks {
-    terrain::Island ground;
-    std::unordered_map<std::uint64_t, std::vector<std::shared_ptr<CutRun>>> byCell;
-
-    double apply(glm::dvec2 p, double height) const {
-        const auto it = byCell.find(grid::key(grid::cellAt(p.x, p.y)));
-        if (it == byCell.end()) return height;
-        for (const auto& run : it->second) {
-            std::call_once(run->ready, [&] { run->build(ground); });
-            height = run->cuts.apply(p, height);
-        }
-        return height;
-    }
-};
 
 }
 

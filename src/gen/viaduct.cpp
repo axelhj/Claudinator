@@ -3,6 +3,7 @@
 #include "gen/abutment_detail.hpp"
 
 #include "gen/road_parts.hpp"
+#include "gen/terrain_mesh.hpp"
 #include "mesh.hpp"
 #include "mountain_grade.hpp"
 #include "urban_flyovers.hpp"

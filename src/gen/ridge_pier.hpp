@@ -2,16 +2,22 @@
 
 // Included inside viaduct.cpp. A tall valley pier carries the two girders
 // on separate bearings. Taper the concrete box down to a load-spreading
-// plinth. On a slope its outer faces continue into the rock at each corner.
+// plinth. The plinth is level, seated below the downhill edge of the
+// footprint even where the actual terrain triangles straddle a cliff.
 template<class Builder>
 void ridgePier(Builder& b,const Station& q) {
     const auto along=q.along(),side=glm::normalize(q.n);
-    const double soffit=b.top(q,0.)-kDeckDepth,foot=b.ground(q.c),height=soffit-foot;
+    const double soffit=b.top(q,0.)-kDeckDepth,height=soffit-b.ground(q.c);
     if (height<.06) return;
+    TerrainProbe terrain(b.plan.island());
+    const auto seat=[&](glm::dvec2 p){return std::min(b.ground(p),terrain.height(p));};
     const double head=b.halfWidth-.24;
     if (height<5.) {
+        double base=seat(q.c);
+        for (double x:{-1.08,1.08}) for (double z:{-.72,.72})
+            base=std::min(base,seat(q.c+along*x+side*(head*z)));
         b.m.surface=kSoffit;
-        b.box(q.c,along,side,1.08,head*.72,foot-1.6,soffit-.21,true);
+        b.box(q.c,along,side,1.08,head*.72,base-1.6,soffit-.21,true);
         b.m.surface=kWall;
         b.box(q.c,along,side,1.16,head,soffit-.36,soffit+.05,true);
         return;
@@ -33,10 +39,8 @@ void ridgePier(Builder& b,const Station& q) {
         const auto corner=ring.corner(i,count);
         return q.c+along*corner.x+side*corner.y;
     };
-    const auto course=[&](Ring bottom,Ring top,bool bed=false) {
-        const auto base=[&](glm::dvec2 p) {
-            return b.local(p,bed ? std::min(bottom.y,b.ground(p)-1.6) : bottom.y);
-        };
+    const auto course=[&](Ring bottom,Ring top) {
+        const auto base=[&](glm::dvec2 p) { return b.local(p,bottom.y); };
         auto p=xy(bottom,0),u=xy(top,0);
         auto prev=base(p);
         for (int i=1;i<=count;++i) {
@@ -50,13 +54,16 @@ void ridgePier(Builder& b,const Station& q) {
     const double depth=std::clamp(.79+.007*height,.86,1.66);
     const double neck=std::min(head*.64,1.+.005*height);
     const double toe=std::min(2.5,height*.019);
+    const Ring pad{0.,depth+toe+.83,neck+toe+.83};
+    double foot=seat(q.c);
+    for (int i=0;i<count;++i) foot=std::min(foot,seat(xy(pad,i)));
     const double baseY=foot+std::min(1.74,.61+.012*height);
     const Ring base{baseY,depth+toe,neck+toe};
     const Ring capital{crownY-std::min(4.2,1.68+.021*height),depth,neck};
 
-    const Ring foundation{baseY-.39,base.depth+.83,base.width+.83};
+    const Ring foundation{baseY-.39,pad.depth,pad.width};
     b.m.surface=kSoffit;
-    course({foot-1.55,foundation.depth,foundation.width},foundation,true);
+    course({foot-1.55,pad.depth,pad.width},foundation);
     b.m.surface=kWall;
     course(foundation,base);
     const int sections=b.lod==0 ? std::clamp(int(height/19.),1,9) : 1;

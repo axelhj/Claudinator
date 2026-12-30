@@ -7,11 +7,11 @@ namespace town::mountain::ridge {
 
 struct Grade {
     RoadProfile profile;
-    std::vector<double> arc{0.};
+    std::vector<double> arc{0.},minimum;
     double cut=0.,fill=0.,highest=0.;
 };
 
-inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& line,Point ends) {
+inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& line,Point ends,double limit=.178) {
     Grade result;
     auto& arc=result.arc;
     arc.reserve(line.size());
@@ -29,23 +29,64 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
         ground.push_back(land.ground(glm::mix(line[seg-1],line[seg],t))+.16);
     }
 
-    // The upper envelope would only add fill. Its dual would excavate
-    // every obstacle. Both have bounded grade, as does a blend of them.
-    constexpr double limit=.106;
+    // Prefer a flowing ascent, but calculate the lowest legal vertical
+    // alignment separately. It accounts for the excavation limit of each
+    // rock tooth and the distance needed to reach either junction.
+    constexpr double preference=.135;
     auto upper=ground,lower=ground;
+    auto& rock=result.minimum;
+    rock.reserve(count+1);
+    for (double h:ground) rock.push_back(h-68.);
+    rock.front()=ends.x;
+    rock.back()=ends.y;
     const auto project=[&](int i,int j) {
-        const double dh=limit*std::abs(at(i)-at(j));
-        upper[i]=std::max(upper[i],upper[j]-dh);
-        lower[i]=std::min(lower[i],lower[j]+dh);
+        const double ds=std::abs(at(i)-at(j));
+        upper[i]=std::max(upper[i],upper[j]-ds*preference);
+        lower[i]=std::min(lower[i],lower[j]+ds*preference);
+        rock[i]=std::max(rock[i],rock[j]-ds*limit);
     };
     for (int i=1;i<=count;++i) project(i,i-1);
     for (int i=count-1;i>=0;--i) project(i,i+1);
-    const auto pin=[&](double h,int i) {
-        const double a=limit*at(i),b=limit*(length-at(i));
+    const auto pin=[&](double h,int i,double slope) {
+        const double a=slope*at(i),b=slope*(length-at(i));
         return std::clamp(h,std::max(ends.x-a,ends.y-b),std::min(ends.x+a,ends.y+b));
     };
     for (int i=0;i<=count;++i)
-        upper[i]=pin(glm::mix(lower[i],upper[i],.688),i);
+        upper[i]=std::max(rock[i],pin(glm::mix(lower[i],upper[i],.57),i,preference));
+
+    // On a broad climb the preferred profile can sail above the hillside
+    // for kilometres. Find a reachable outcrop to cut a short bench in
+    // before each 500 m limit. Favour broad shoulders needing little
+    // extra descent, then carry each new height constraint both ways.
+    int last=0;
+    for (int i=1;i<=count;++i) {
+        if (upper[i]-ground[i]<.8) last=i;
+        if (at(i)-at(last)<420.) continue;
+        int best=0;
+        double score=1.e12;
+        for (int j=last+1;j<i;++j) {
+            const double advance=at(j)-at(last);
+            if (advance<64. || rock[j]-ground[j]>.2) continue;
+            double lowerBy=0.,miss=0.;
+            for (int k=j-3;k<=std::min(j+3,count);++k) {
+                lowerBy=std::max(lowerBy,upper[k]-ground[k]);
+                miss=std::max(miss,rock[k]-ground[k]);
+            }
+            const double cost=lowerBy+15.*miss+.18*std::abs(advance-343.);
+            if (cost<score) score=cost,best=j;
+        }
+        // If the whole ravine is out of reach, the horizontal alignment
+        // must change. The span check below will flag that stretch.
+        if (!best) { last=i; continue; }
+        for (int j=best-3;j<=std::min(best+3,count);++j)
+            upper[j]=std::max(rock[j],std::min(upper[j],ground[j]-1.4));
+        last=best;
+    }
+    const auto settle=[&](int i,int j) {
+        upper[i]=std::min(upper[i],upper[j]+limit*std::abs(at(i)-at(j)));
+    };
+    for (int i=1;i<=count;++i) settle(i,i-1);
+    for (int i=count-1;i>=0;--i) settle(i,i+1);
 
     // Smooth short crests and sags. A final interpolation keeps the
     // fractional last interval exactly on the second road's centreline.
@@ -54,9 +95,9 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
     for (int i=0;i<=count;++i) {
         double sum=0.;
         for (int k=-6;k<=6;++k) sum+=upper[std::clamp(i+k,0,count)];
-        const double blended=pin(sum/13.,i);
+        const double blended=pin(std::max(sum/13.,rock[i]),i,limit);
         const double run=i ? at(i)-at(i-1) : kGradeStep;
-        const double h=i ? grade.back()+glm::clamp((blended-grade.back())/run,-.109,.109)*kGradeStep : ends.x;
+        const double h=i ? grade.back()+glm::clamp((blended-grade.back())/run,-limit,limit)*kGradeStep : ends.x;
         grade.push_back(float(h));
         result.highest=std::max(result.highest,blended);
         result.cut=std::max(result.cut,ground[i]-blended);

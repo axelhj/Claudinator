@@ -276,7 +276,7 @@ TEST_CASE("mountain roads: both ends meet the network and grades follow the cont
     const auto& land = plan.island();
     int nearby = 0, far = 0;
     double greatestRelief=0.,highest=0.;
-    double distance = 0., worstGrade = 0., steepest = 0., largestCut = 0.;
+    double distance=0.,worstGrade=0.,ridgeGrade=0.,steepest=0.,largestCut=0.;
     for (std::size_t id=0; id<net.roads.size(); ++id) {
         const auto& r = net.roads[id];
         if (!town::mountainRoad(r)) continue;
@@ -308,8 +308,9 @@ TEST_CASE("mountain roads: both ends meet the network and grades follow the cont
             }
             arc+=length;
         }
+        auto& worst=town::engineeredPass(r) ? ridgeGrade : worstGrade;
         for (double s=1.; s<arc; s+=1.)
-            worstGrade = std::max(worstGrade,std::abs(r.gradeAt(s)-r.gradeAt(s-1.)));
+            worst=std::max(worst,std::abs(r.gradeAt(s)-r.gradeAt(s-1.)));
         for (const auto p : {r.pts.front(),r.pts.back()}) {
             bool connected = false;
             for (std::size_t i=0; i<id; ++i) {
@@ -323,7 +324,7 @@ TEST_CASE("mountain roads: both ends meet the network and grades follow the cont
         }
         distance+=arc;
     }
-    MESSAGE((distance/1000.)," km, max grade ",worstGrade,", hillside ",steepest,", cut ",largestCut);
+    MESSAGE((distance/1000.)," km, max grade ",worstGrade,", ridge grade ",ridgeGrade,", hillside ",steepest,", cut ",largestCut);
     MESSAGE("Highest pass ",highest," m, greatest cross-valley rise ",greatestRelief," m");
     CHECK(greatestRelief>110.);
     CHECK(highest>330.);
@@ -333,6 +334,7 @@ TEST_CASE("mountain roads: both ends meet the network and grades follow the cont
     CHECK(steepest > .2);
     CHECK(steepest < .57);
     CHECK(worstGrade <= .111);
+    CHECK(ridgeGrade <= .203);
     CHECK(largestCut > 1.);
 }
 

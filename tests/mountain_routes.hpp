@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mountain_grade.hpp"
+#include "mountain_shelves.hpp"
 #include "ridge_profile.hpp"
 #include "gen/viaduct.hpp"
 #include "gen/pass_guard.hpp"
@@ -100,6 +101,7 @@ TEST_CASE("mountain roads: engineered passes scale high ridges on graded cutting
     int passes=0,spans=0,piers=0;
     double longest=0.,summit=0.,gain=0.,cut=0.,height=0.;
     std::optional<grid::CellCoord> cell;
+    glm::dvec2 footing{};
     for (std::size_t i=0;i<net.roads.size();++i) {
         const auto& r=net.roads[i];
         if (!town::engineeredPass(r)) continue;
@@ -147,7 +149,7 @@ TEST_CASE("mountain roads: engineered passes scale high ridges on graded cutting
                 CHECK(town::spanInCell(r,deck,grid::cellAt(p.x,p.y)));
                 const double space=r.gradeAt(s)-land.ground(p);
                 CHECK(space>town::kDeckDepth+1.);
-                if (space>height) height=space,cell=grid::cellAt(p.x,p.y);
+                if (space>height) height=space,cell=grid::cellAt(p.x,p.y),footing=p;
             }
             CHECK(deck.a1-previous<=town::kPierSpacing+.01);
         }
@@ -166,6 +168,23 @@ TEST_CASE("mountain roads: engineered passes scale high ridges on graded cutting
         gen::addViaducts(mesh,plan,*cell,lod);
         REQUIRE_FALSE(mesh.empty());
         mesh_checks::checkValid(mesh,.3f);
+        // Every lower plinth corner must enter the visible ground as
+        // well as the continuous heightfield, even on a steep face.
+        gen::TerrainProbe terrain(land);
+        double lowest=1.e7;
+        for (const auto& v:mesh) {
+            const auto p=grid::cellOrigin(*cell)+glm::dvec2(v.pos.x,v.pos.z);
+            if (glm::distance(p,footing)<8.) lowest=std::min(lowest,double(v.pos.y));
+        }
+        std::set<std::pair<int,int>> corners;
+        for (const auto& v:mesh) {
+            const auto p=grid::cellOrigin(*cell)+glm::dvec2(v.pos.x,v.pos.z);
+            if (glm::distance(p,footing)>=8. || std::abs(v.pos.y-lowest)>.01) continue;
+            CHECK(land.ground(p)>lowest);
+            CHECK(terrain.height(p)>lowest);
+            corners.emplace(int(v.pos.x*100.),int(v.pos.z*100.));
+        }
+        CHECK(corners.size()>=(lod==2 ? 4u : 8u));
     }
 }
 

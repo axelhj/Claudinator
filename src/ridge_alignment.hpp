@@ -75,6 +75,21 @@ inline void contour(const terrain::Island& land,std::vector<Traverse>& line) {
     }
 }
 
+inline std::vector<Point> roadway(const std::vector<Traverse>& path) {
+    const auto smooth=sample(path,4.65);
+    std::vector<Point> line;
+    line.reserve(smooth.size());
+    for (const auto& k:smooth) {
+        const auto n=line.size();
+        if (n>=2) {
+            const auto d=line[n-1]-line[n-2],e=k.p-line[n-1];
+            if (glm::dot(d,e)<.914*glm::length(d)*glm::length(e)) return {};
+        }
+        line.push_back(k.p);
+    }
+    return line;
+}
+
 inline std::vector<Point> alignment(const terrain::Island& land,const std::vector<Traverse>& path) {
     auto smooth=path;
     roundBends(smooth,3);
@@ -91,18 +106,7 @@ inline std::vector<Point> alignment(const terrain::Island& land,const std::vecto
         smooth=std::move(shifted);
     }
     roundBends(smooth,4);
-    smooth=sample(smooth,4.65);
-    std::vector<Point> line;
-    line.reserve(smooth.size());
-    for (const auto& k:smooth) {
-        const auto n=line.size();
-        if (n>=2) {
-            const auto d=line[n-1]-line[n-2],e=k.p-line[n-1];
-            if (glm::dot(d,e)<.914*glm::length(d)*glm::length(e)) return {};
-        }
-        line.push_back(k.p);
-    }
-    return line;
+    return roadway(smooth);
 }
 
 }

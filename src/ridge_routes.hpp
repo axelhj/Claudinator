@@ -1,8 +1,7 @@
 #pragma once
 
-#include "ridge_alignment.hpp"
 #include "ridge_clearance.hpp"
-#include "ridge_profile.hpp"
+#include "ridge_landings.hpp"
 
 namespace town::mountain::ridge {
 
@@ -17,12 +16,21 @@ inline bool build(const Plan& plan,RoadNet& net,std::vector<bool>& access,const 
     return search.solve(a,b,gain,site.rescue,[&](const std::vector<Traverse>& path) {
         auto line=alignment(land,path);
         if (line.empty() || !clearance.clear(plan,line)) return false;
-        auto grade=surveyGrade(land,line,ends);
-        // Keep the rock face inside the terrain cut reach. Larger
-        // embankments are only feasible where a deck spans the gap.
-        if (grade.cut>73. || grade.fill>163.) return false;
-        if (!site.rescue && grade.highest<std::max(a.height,b.height)+gain*.87) return false;
-        auto decks=supports(land,line,grade,net.roads.size());
+        Grade grade;
+        std::vector<Viaduct> decks;
+        for (int attempt=0;;++attempt) {
+            grade=surveyGrade(land,line,ends,attempt>=3 ? .202 : .178);
+            // Keep the rock face inside the terrain cut reach. Larger
+            // embankments are only feasible where a deck spans the gap.
+            if (grade.cut>73. || grade.fill>163.) return false;
+            if (!site.rescue && grade.highest<std::max(a.height,b.height)+gain*.87) return false;
+            decks=supports(land,line,grade,net.roads.size());
+            const auto gaps=longSpans(decks);
+            if (gaps.empty()) break;
+            if (attempt>=5) return false;
+            line=embed(land,line,grade,gaps);
+            if (line.empty() || !clearance.clear(plan,line)) return false;
+        }
         RoadNet::Box bounds;
         for (auto p:line) bounds.lo=glm::min(bounds.lo,p),bounds.hi=glm::max(bounds.hi,p);
         Road road{RoadKind::Collector,7.2,0.,-1,false,std::move(line),1,-1};
