@@ -33,6 +33,12 @@ public:
     explicit TravelSurvey(const Options& opt) {
         if (opt.play || opt.shot.empty()) return;
         if (opt.view=="stone-survey") names={"stone-quarter","stone-door","stone-corner","stone-roofs","stone-limestone","stone-shop"};
+        if (opt.view=="hedge-survey") names={"hedge-low","hedge-high","hedge-wide"};
+        if (opt.view=="wood-survey") names={"wood-floor","wood-detail","wood-crown","wood-flight","wood-range"};
+        if (opt.view=="regional-survey") names={"local-regional","local-switch","local-level"};
+        if (opt.view=="district-crossings") names={"district-overpass","district-underpass"};
+        if (opt.view=="city-survey") names={"district-grid","district-heritage","district-slope","district-lake","district-corner","district-court"};
+        if (opt.view=="join-survey") names={"join-bank","join-slope","join-skew","join-ramps","join-county","join-radial"};
         if (opt.view=="bridge-survey") names={"local-abutment","bridge-bank"};
         if (opt.view=="treeline-survey") names={"treeline-ridge","treeline-belt","treeline-horizon","summit-run","summit-road"};
         if (opt.view=="forest-transition") names={"forest-flight","forest-flight-middle","forest-flight-edge","forest-flight-far"};

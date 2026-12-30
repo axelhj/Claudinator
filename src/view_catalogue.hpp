@@ -7,6 +7,20 @@ namespace views {
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
+    {"wood-survey",{},{}}, {"wood-floor",{},{}}, {"wood-crown",{},{}}, {"wood-detail",{},{}},
+    {"wood-flight",{},{}}, {"wood-range",{},{}}, {"hedge-low",{},{}}, {"hedge-high",{},{}}, {"hedge-survey",{},{}}, {"hedge-wide",{},{}},
+    {"regional-survey",{},{}}, {"local-regional",{},{}}, {"local-switch",{},{}}, {"local-level",{},{}},
+    {"city-survey",{},{}}, {"district-grid",{},{}}, {"district-heritage",{},{}},
+    {"district-slope",{},{}}, {"district-lake",{},{}}, {"district-desert",{},{}}, {"district-jungle",{},{}},
+    {"district-crossings",{},{}}, {"district-overpass",{},{}}, {"district-underpass",{},{}},
+    {"district-corner",{},{}}, {"district-court",{},{}}, {"district-promenade",{},{}},
+    {"join-survey",{},{}},
+    {"join-bank",{-6910.3f,9.7f,14767.6f},{-6894.08f,1.f,14746.81f},62.f},
+    {"join-slope",{-24074.7f,25.f,33815.f},{-24087.48f,1.f,33791.3f},58.f},
+    {"join-skew",{-26151.9f,58.f,16517.2f},{-26163.9f,1.f,16504.23f},57.f},
+    {"join-ramps",{-21953.f,32.f,11452.f},{-21976.02f,.9f,11424.29f},58.f},
+    {"join-county",{529196.f,60.f,-195422.f},{529179.88f,1.f,-195433.58f},64.f},
+    {"join-radial",{1119763.f,80.f,-1895172.f},{1119759.15f,1.f,-1895193.83f},54.f},
     {"waterfront-survey",{},{}},
     {"boardwalk",{},{}},
     {"boardwalk-overview",{},{}},

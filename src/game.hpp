@@ -321,7 +321,7 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     draw.particles.resize(g.play.particles().size());
     if (playing) g.play.fences(draw.panels, draw.holes);
     r.setFences(draw.panels, draw.holes);
-    r.setMarkers(playing ? g.missions.markers(g.at(), bool(g.driver())) : std::vector<missions::Marker>{});
+    r.setMarkers(playing && g.givers.talking()<0 ? g.missions.markers(g.at(), bool(g.driver())) : std::vector<missions::Marker>{});
 }
 
 inline double toggleDayNightOrFlip(Play& play, bool playing, double clock) {

@@ -11,6 +11,28 @@ inline View localRailView(View v,const town::Plan& plan) {
         return glm::vec3(at.x,h-plan.island().ground(at),at.y);
     };
     const std::string_view name=v.name;
+    if (name=="local-regional" || name=="local-switch" || name=="local-level") {
+        for (const auto& line:rail.lines) if (line.regional()) {
+            const auto& route=line.route;
+            if (name=="local-level" && !line.signs.empty()) {
+                const auto& crossing=line.signs.front();
+                const auto a=crossing.along;
+                const auto side=glm::dvec2(-a.y,a.x);
+                const auto eye=crossing.centre-16.*a+9.*side;
+                return {v.name,point(eye,std::max(crossing.height+5.,plan.island().ground(eye)+3.)),
+                        point(crossing.centre,crossing.height+.45),63.f};
+            }
+            const auto& stop=rail.stations[line.firstStation];
+            const bool points=name=="local-switch";
+            const double arc=stop.s+(points ? 188. : 0.);
+            const auto p=route.at(arc),along=route.dir(arc),side=stop.platform.right;
+            const auto eye=p-(points ? 32. : 54.)*along+(points ? 12. : 21.)*side;
+            const double lift=points ? 11. : 33.;
+            const auto h=route.heightAt(arc);
+            return {v.name,point(eye,std::max(h+lift,plan.island().ground(eye)+4.)),
+                    point(p+along*(points ? 3. : 80.),h+.45),63.f};
+        }
+    }
     if (name=="local-abutment") {
         double best=-1.e6;
         for (const auto& stop:rail.stations) {

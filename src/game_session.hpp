@@ -4,6 +4,8 @@
 #include "game.hpp"
 #include "game_stream.hpp"
 #include "transport_view.hpp"
+#include "district_view.hpp"
+#include "woodland_view.hpp"
 #include "battle_view.hpp"
 #include "showroom_view.hpp"
 #include "gen/airfield.hpp"
@@ -79,6 +81,9 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 }
 inline views::View regionalView(const Game& game, const views::View& view, Game* stage=nullptr) {
     const std::string_view name = view.name;
+    if (name.starts_with("wood-")) return views::woodland(view,game.world.plan());
+    if (name.starts_with("hedge-")) return views::gardenHedge(view,game.world.plan());
+    if (name.starts_with("district-") && name!="district-survey") return views::districtView(view,game.world.plan());
     if (name.starts_with("market-") || name.starts_with("square-") || name.starts_with("apartment")) return views::townStreet(view,game.world.plan());
     if (const auto scene=views::transportView(view,game.world.plan())) return *scene;
     const auto absolute=[&](glm::dvec2 p,double altitude) {
@@ -255,12 +260,12 @@ inline views::View regionalView(const Game& game, const views::View& view, Game*
         }
     if (const auto parkView = views::metroParkView(at, plan)) return *parkView;
     const auto& metros = plan.metro().metros();
-    if ((views::isMegacity(name) || name == "regional-city-street") && !metros.empty()) {
+    if ((views::isMegacity(name) || name == "skyline" || name == "regional-city-street") && !metros.empty()) {
         const auto centre = (name == "regional-city-street" && metros.size() > 2 ? metros[2] : metros.front()).centre;
         const glm::vec3 offset(float(centre.x), 0.0f, float(centre.y));
         at.pos += offset;
         at.target += offset;
-        if (name == "megacity-wide") {
+        if (name == "megacity-wide" || name == "skyline") {
             const glm::dvec2 base(view.pos.x, view.pos.z);
             const double elevation = plan.island().ground(centre);
             double best = -1e18;
