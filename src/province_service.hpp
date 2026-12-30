@@ -48,9 +48,7 @@ struct Section {
         return true;
     }
 
-    bool turnaround(const Survey& survey,bool first) const {
-        auto end=first ? spine.front() : spine.back();
-        if (first) end.along=-end.along;
+    static bool turnaround(const Survey& survey,Axis end) {
         Loop loop;
         const auto start=end.point+side(end.along)*spacing;
         loop.append(start);
@@ -58,6 +56,50 @@ struct Section {
         loop.append(end.point-side(end.along)*spacing);
         for (std::size_t k=1;k<loop.pts.size();++k)
             if (!survey.dry(loop.pts[k-1],loop.pts[k],24.,100.)) return false;
+        return true;
+    }
+
+    bool terminate(const Survey& survey,bool first) {
+        const auto station=first ? spine.front() : spine.back();
+        const auto out=first ? -station.along : station.along;
+        for (double run:{0.,1350.,2500.}) {
+            const auto tip=station.point+out*run;
+            if (run>0.) {
+                const auto n=side(out)*spacing;
+                if (!survey.dry(station.point+n,tip+n,24.,110.) ||
+                    !survey.dry(station.point-n,tip-n,24.,110.)) continue;
+            }
+            if (!turnaround(survey,{tip,out})) continue;
+            if (run>0.) {
+                if (first) {
+                    spine.insert(spine.begin(),Axis{tip,station.along,true});
+                    for (auto& stop:stops) ++stop.first;
+                } else spine.push_back({tip,station.along,true});
+            }
+            return true;
+        }
+        return false;
+    }
+
+    // A cliff several kilometres away can force a train high above a
+    // level village. Check both platforms against the same longitudinal
+    // rise and maximum excavation that the regional grade solver uses.
+    bool accessible(const Survey& survey) const {
+        for (const auto& [index,stop]:stops) {
+            const double level=survey.height(stop.at)+.142*(spacing-16.);
+            for (double offset:{-spacing,spacing}) for (int sign:{-1,1}) {
+                double distance=0.;
+                auto last=spine[index].point+side(spine[index].along)*offset;
+                for (int k=int(index);k>=0 && k<int(spine.size());k+=sign) {
+                    const auto p=spine[k].point+side(spine[k].along)*offset;
+                    distance+=glm::distance(last,p);
+                    if (distance>44000.) break;
+                    const double rise=.045*std::max(0.,distance-100.);
+                    if (survey.height(p)-25.>level+rise) return false;
+                    last=p;
+                }
+            }
+        }
         return true;
     }
 
@@ -70,6 +112,43 @@ struct Section {
         spine.insert(spine.end(),more.spine.begin()+first,more.spine.end());
     }
 };
+
+// Add stops only where an inhabited place is close to the route and
+// both legs leave enough room for separate, straight platforms. A single
+// poor intermediate site must never interrupt a through connection.
+inline std::optional<Halt> intermediate(const Zone& zone,Point a,Point b,Point dir) {
+    std::optional<Halt> result;
+    double best=1.e30;
+    for (auto place:zone.stops) {
+        if (glm::dot(place.at-a,dir)<14000. || glm::dot(b-place.at,dir)<14000.) continue;
+        const double offset=segmentDistance(place.at,a,b);
+        const double added=glm::distance(place.at,a)+glm::distance(place.at,b)-glm::distance(a,b);
+        if (offset>21500. || added>10400.) continue;
+        const double cost=added+.07*glm::distance(place.at,(a+b)*.5)+(place.population>=3000 ? 12800. : 0.);
+        if (cost<best) best=cost,result=place;
+    }
+    return result;
+}
+
+inline Section stations(const Survey& survey,const std::optional<Axis>& start,
+                         const std::optional<Axis>& end,Point dir,std::span<const Halt> places) {
+    Section s;
+    auto previous=start;
+    for (const auto& stop:places) {
+        const Axis station{stop.at,dir};
+        if (previous && !s.arc(survey,*previous,station,s.stops.empty() ? 1800. : 600.,600.)) return {};
+        if (!previous) s.spine.push_back(station);
+        s.stops.emplace_back(s.spine.size()-1,stop);
+        previous=station;
+    }
+    if (end && !s.arc(survey,*previous,*end,600.,1800.)) return {};
+    s.enters=bool(start);
+    s.leaves=bool(end);
+    if (!start && !s.terminate(survey,true)) return {};
+    if (!end && !s.terminate(survey,false)) return {};
+    if (!s.accessible(survey)) return {};
+    return s;
+}
 
 inline Section surveyLine(const Plan& plan,const Zone& zone,Point dir) {
     std::optional<Axis> start,end;
@@ -87,22 +166,21 @@ inline Section surveyLine(const Plan& plan,const Zone& zone,Point dir) {
         // Through-running on a reasonably direct alignment, with a bias
         // towards useful small local stops in preference to city centres.
         return distance(start)+distance(end)+glm::distance(stop.at,middle)*.12+
-               (stop.population>=3000 ? 11000. : 0.);
+               (stop.population>=3000 ? 29500. : 0.);
     };
     auto candidates=zone.stops;
     std::stable_sort(candidates.begin(),candidates.end(),[&](auto a,auto b){return score(a)<score(b);});
     for (const auto& stop:candidates) {
-        Section s;
-        const Axis station{stop.at,dir};
-        if (start && !s.arc(survey,*start,station,1800.,600.)) continue;
-        if (!start) s.spine.push_back(station);
-        s.stops.emplace_back(s.spine.size()-1,stop);
-        if (end && !s.arc(survey,station,*end,600.,1800.)) continue;
-        s.enters=bool(start);
-        s.leaves=bool(end);
-        if (!start && !s.turnaround(survey,true)) continue;
-        if (!end && !s.turnaround(survey,false)) continue;
-        return s;
+        std::vector<Halt> chain;
+        if (start) if (auto h=intermediate(zone,start->point,stop.at,dir)) chain.push_back(*h);
+        chain.push_back(stop);
+        if (end) if (auto h=intermediate(zone,stop.at,end->point,dir)) chain.push_back(*h);
+        if (chain.size()>1) {
+            auto line=stations(survey,start,end,dir,chain);
+            if (!line.stops.empty()) return line;
+        }
+        auto direct=stations(survey,start,end,dir,std::span(&stop,1));
+        if (!direct.stops.empty()) return direct;
     }
     // Wilderness need not break a service between inhabited regions.
     if (start && end) {

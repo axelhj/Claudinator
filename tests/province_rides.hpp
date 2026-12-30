@@ -93,6 +93,8 @@ inline void inspect(const town::Plan& plan) {
             if (r.pts.empty() || r.pts.front()!=g.at) continue;
             REQUIRE(r.grade);
             CHECK((r.kind==town::RoadKind::Highway)==g.highway);
+            const auto inland=r.pts[1]-r.pts[0];
+            CHECK(r.layer==int(inland.x+inland.y>0.));
             if (count++) CHECK(std::abs(height-r.gradeAt(0.))<.001);
             height=r.gradeAt(0.);
         }
@@ -130,6 +132,7 @@ inline void inspect(const town::Plan& plan) {
             const auto& walk=st.walk;
             REQUIRE(walk.road>=0);
             CHECK(network.rootAt(walk.to)==network.root(walk.road));
+            CHECK(std::abs(st.platform.arrival.y-walk.height)<.18*glm::distance(walk.from,walk.to));
             CHECK(std::abs(line.offset(st.s))>7.5);
             CHECK(std::abs(line.offset(st.s-330.))<.01);
             CHECK(std::abs(line.offset(st.s+330.))<.01);
@@ -161,7 +164,7 @@ TEST_CASE("province: stable road grades and through trains across a rolling wind
     using namespace province_ride;
     const auto frame=town::planet(42)[0];
     const Key first(-10,2),second(-10,3);
-    std::vector<Point> road;
+    std::vector<Point> road,departing;
     Trains::Rider rider;
     double height=0.,speed=0.;
     const double time=38120.;
@@ -169,6 +172,7 @@ TEST_CASE("province: stable road grades and through trains across a rolling wind
         const town::Plan plan(pv::window(frame,first));
         inspect(plan);
         road=roadSample(plan,second);
+        departing=roadSample(plan,first);
         REQUIRE_FALSE(road.empty());
         const auto border=pv::centre(first).y+pv::span*.5+2400.;
         bool found=false;
@@ -198,6 +202,9 @@ TEST_CASE("province: stable road grades and through trains across a rolling wind
     const auto overlap=roadSample(plan,second);
     REQUIRE(road.size()==overlap.size());
     CHECK(std::equal(road.begin(),road.end(),overlap.begin()));
+    const auto outer=roadSample(plan,first);
+    REQUIRE(departing.size()==outer.size());
+    CHECK(std::equal(departing.begin(),departing.end(),outer.begin()));
     Trains trains(plan.railway(),&plan.localRail());
     const int resumed=trains.resume(rider,time);
     REQUIRE(resumed>=0);

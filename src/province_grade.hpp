@@ -1,8 +1,12 @@
 #pragma once
 
 #include "province_viaducts.hpp"
+#include "province.hpp"
+#include "grid.hpp"
 
 #include <algorithm>
+#include <array>
+#include <unordered_map>
 #include <cmath>
 
 namespace town::province {
@@ -15,6 +19,7 @@ struct Level {
     double s,h,slope=0.;
     bool anchor=false;
     double ground=0.;
+    bool constrained=false;
 };
 
 inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island& land,const auto& junctions) {
@@ -55,6 +60,10 @@ inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island&
         const auto first=anchors[j-1],last=anchors[j];
         const auto a=levels[first],b=levels[last];
         const auto grade=std::max(limit,std::abs(b.h-a.h)/(b.s-a.s));
+        // A short, steep connection between two pinned junctions has
+        // only one feasible grade. Easing its endpoints would create a
+        // steeper pitch between them than the actual height gap demands.
+        if (grade>limit) for (auto k=first;k<last;++k) levels[k].constrained=true;
         // Borrow the unused slope slot for the upper envelope.
         for (auto k=first;k<=last;++k) levels[k].slope=levels[k].ground;
         const auto relax=[&](auto k,auto prior) {
@@ -93,7 +102,7 @@ inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island&
         const auto& a=levels[k-1];
         const auto& b=levels[k];
         const auto d=b.s-a.s,t=(s-a.s)/d;
-        out.grade[i]=float(glm::mix(a.h,b.h,t*t*(3.-2.*t))+
+        out.grade[i]=a.constrained ? float(glm::mix(a.h,b.h,t)) : float(glm::mix(a.h,b.h,t*t*(3.-2.*t))+
                            d*t*(1.-t)*(a.slope*(1.-t)-b.slope*t));
     }
     for (auto i:anchors) {
@@ -102,6 +111,31 @@ inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island&
     }
     Girders(net,land,out,index,net.viaducts).survey(levels,anchors);
     return out;
+}
+
+// The opposite approach of a boundary gate is emitted first on the
+// west and north. Reserve its anti-flicker layer even at the edge of a
+// loaded window, where its mesh is not present yet. Otherwise the tiny
+// offset can change several junctions inland on the next handoff.
+inline void stableLayers(RoadNet& net) {
+    std::unordered_map<std::uint64_t,std::array<std::uint8_t,2>> layers;
+    const auto key=[](Point p) {
+        return grid::pack(int(std::llround(p.x*10.)),int(std::llround(p.y*10.)));
+    };
+    for (auto& road:net.roads) {
+        const bool fast=road.kind==RoadKind::Highway;
+        if ((!fast && road.kind!=RoadKind::Arterial) || road.pts.size()<2) continue;
+        if (road.town<0 && road.continental && !road.slip) {
+            unsigned used=0;
+            const auto p=road.pts.front(),delta=glm::abs(p-centre(cell(p)));
+            const auto inward=road.pts[1]-p;
+            if (std::max(delta.x,delta.y)==span*.5 && inward.x+inward.y>0.) used=1;
+            for (auto q:road.pts) used|=layers[key(q)][fast];
+            road.layer=0;
+            while (road.layer<kMaxLayer && (used&(1u<<road.layer))) ++road.layer;
+        }
+        for (auto q:road.pts) layers[key(q)][fast]|=std::uint8_t(1u<<road.layer);
+    }
 }
 
 void surveyLevels(RoadNet& net);

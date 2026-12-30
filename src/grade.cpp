@@ -81,6 +81,7 @@ static void indexSpans(const Road& road) {
 }
 
 void province::surveyLevels(RoadNet& net) {
+    stableLayers(net);
     for (std::size_t i=0;i<net.roads.size();++i) {
         const auto& road=net.roads[i];
         if (!road.continental || road.sidewalk>0. || !road.grade || road.pts.size()<2) continue;
