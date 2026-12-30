@@ -1,5 +1,5 @@
 #include "gen/showroom.hpp"
-#include "gen/car.hpp"
+#include "gen/showroom_detail.hpp"
 #include "gen/shapes.hpp"
 
 #include <cmath>
@@ -7,17 +7,10 @@
 namespace gen {
 namespace {
 
-using Shop=town::Showroom;
-constexpr Surface graphite{Material::TrimPaint,{.049f,.059f,.073f}};
+using dealer::Shop;
+using dealer::graphite;
+using dealer::light;
 constexpr Surface shell{Material::Concrete,{.86f,.855f,.81f}};
-constexpr Surface light{Material::Lamp,{1.14f,1.08f,.96f}};
-
-Surface accent(Shop kind) {
-    if (kind==Shop::Motorcycles) return {Material::TrimPaint,{1.f,.31f,.014f}};
-    if (kind==Shop::Performance) return {Material::TrimPaint,{.82f,.022f,.016f}};
-    if (kind==Shop::Classics) return {Material::TrimPaint,{.05f,.39f,.26f}};
-    return {Material::TrimPaint,{.036f,.45f,.79f}};
-}
 
 // Raised monoline letters above the open central entrance.
 void sign(MeshBuilder& m,Shop kind,float z) {
@@ -109,7 +102,7 @@ void showroomRamp(MeshBuilder& m,const Placement& p) {
 void drawShowroom(MeshBuilder& m,const Placement& p,int lod,const fire::Cell* damage) {
     const auto parts=showroomBoxes(p);
     const float z=p.footprint.max.y,b=p.footprint.min.y,w=kShowHalf;
-    const auto trim=accent(p.showroom);
+    const auto trim=dealer::accent(p.showroom);
     m.windowId=0;
     for (std::size_t i=0;i<parts.size()-2;++i) {
         const auto& box=parts[i];
@@ -130,9 +123,15 @@ void drawShowroom(MeshBuilder& m,const Placement& p,int lod,const fire::Cell* da
         m.windowId=0;
         m.surface=graphite;
         for (float end:{-1.f,1.f}) m.box(c+glm::vec3(end*kPaneHalf,0,0),{.042f,c.y,.066f});
+        if (lod<2) {
+            m.surface=light;
+            m.box({pane ? 1.858f : -1.858f,2.095f,c.z+.03f},{.021f,2.094f,.027f});
+        }
         if (!lod) {
-            m.surface=shell;
-            for (float h:{1.01f,1.09f}) m.box({c.x,h,c.z},{kPaneHalf,.012f,.011f},kFront|kBack);
+            // The etched visibility marks disappear with their pane.
+            m.surface=dealer::silver;
+            for (int i=-11;i<=11;++i)
+                m.box({c.x+.296f*i,1.053f,c.z},{.073f,.024f,.018f},kFront|kBack);
         }
     }
     m.surface=trim;
@@ -140,16 +139,12 @@ void drawShowroom(MeshBuilder& m,const Placement& p,int lod,const fire::Cell* da
     m.box({0,4.29f,z+.28f},{w+.07f,.093f,.54f});
     if (lod>=2) return;
     sign(m,p.showroom,z+.21f);
+    dealer::fascia(m,p,lod);
     m.surface=graphite;
     m.box({0,2.1f,b+.29f},{w-.24f,2.1f,.048f});
     m.surface=trim;
     m.box({0,2.2f,b+.349f},{w-.25f,.19f,.013f});
-    for (float side:{-1.f,1.f}) {
-        m.box({side*(w-.24f),2.2f,b+6.f},{.02f,.19f,5.72f});
-        m.surface=light;
-        m.box({side*1.81f,2.09f,z},{.024f,2.09f,.022f});
-        m.surface=trim;
-    }
+    for (float side:{-1.f,1.f}) m.box({side*(w-.24f),2.2f,b+6.f},{.02f,.19f,5.72f});
     // Suspended light strips and a two-tone reception counter.
     for (int i=-2;i<=2;++i) {
         m.surface=graphite;
@@ -161,45 +156,16 @@ void drawShowroom(MeshBuilder& m,const Placement& p,int lod,const fire::Cell* da
     m.box({0,1.05f,b+2.35f},{2.34f,.038f,.44f});
     m.surface=trim;
     m.box({0,.86f,b+2.73f},{2.24f,.07f,.02f});
-    if (lod) return;
-    for (float x:{-1.3f,1.3f}) {
-        m.surface=graphite;
-        m.box({x,1.21f,b+2.32f},{.042f,.13f,.043f});
-        m.box({x,1.37f,b+2.32f},{.31f,.18f,.024f});
-    }
-    for (float x:{-6.38f,-2.36f,2.36f,6.38f}) {
-        m.surface=graphite;
-        m.box({x,.007f,z-4.9f},{1.63f,.007f,2.93f});
-        m.surface=trim;
-        m.box({x,.016f,z-2.04f},{1.625f,.003f,.035f},kTop);
-    }
+    dealer::room(m,p,lod);
 }
 
 void displayVehicles(std::vector<Plant>& cars,const Placement& p) {
-    using M=Model;
-    constexpr glm::vec3 cream{.87f,.78f,.56f},green{.019f,.164f,.088f},navy{.025f,.075f,.22f};
-    const auto add=[&](float x,M model,glm::vec3 paint) {
-        const auto at=p.centre+p.forward*(p.footprint.max.y-4.9f)+p.walk.right()*x;
-        cars.push_back({model,{at.x,p.base+.015f,at.y},std::atan2(p.forward.x,p.forward.y),1.f,paint});
-    };
-    switch(p.showroom) {
-        case Shop::Motorcycles:
-            add(-6.38f,M::CruiserBike,navy); add(-2.36f,M::SuperBike,kScarlet);
-            add(2.36f,M::CafeBike,kCrimson); add(6.38f,M::CafeBike,cream);
-            break;
-        case Shop::Performance:
-            add(-6.38f,M::Coupe,navy); add(-2.36f,M::Saetta,kScarlet);
-            add(2.36f,M::CoupeShort,cream); add(6.38f,M::SaettaSport,{.98f,.48f,.012f});
-            break;
-        case Shop::Classics:
-            add(-6.38f,M::Roadster,cream); add(-2.36f,M::Roadster,green);
-            add(2.36f,M::Roadster,kCrimson); add(6.38f,M::Roadster,navy);
-            break;
-        case Shop::Combined:
-            add(-6.38f,M::Roadster,green); add(-2.36f,M::SuperBike,kScarlet);
-            add(2.36f,M::Saetta,{.98f,.48f,.012f}); add(6.38f,M::CoupeShort,navy);
-            break;
-        case Shop::None: break;
+    if (p.showroom==Shop::None) return;
+    const auto inventory=dealer::lineUp(p.showroom);
+    for (std::size_t n=0;n<inventory.size();++n) {
+        const auto at=p.centre+p.forward*(p.footprint.max.y-dealer::setback)+p.walk.right()*dealer::centres[n];
+        const auto& item=inventory[n];
+        cars.push_back({item.model,{at.x,p.base+.015f,at.y},std::atan2(p.forward.x,p.forward.y),1.f,item.paint});
     }
 }
 
