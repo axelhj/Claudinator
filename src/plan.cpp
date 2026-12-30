@@ -86,9 +86,9 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     airfields_.insert(airfields_.end(), outerFields.begin(), outerFields.end());
     addContinentalRoads(roads_, island_, airfields_, rail_);
     if (continental) {
-        metro_ = connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 650000, island_.mainCentre());
+        metro_ = connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, frame.jungle() ? 17500 : 650000, island_.mainCentre());
         const auto inlandEdge = island_.mainCentre() - island_.beachDir() * 312000.0;
-        metro_.append(connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 1250000, inlandEdge));
+        metro_.append(connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, frame.jungle() ? 13500 : 1250000, inlandEdge));
     }
     if (survey) survey->advance(Survey::Phase::Villages);
     const int firstOuterHood = int(hoods_.size());

@@ -217,7 +217,8 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         const auto& land = plan.island();
         const int town = district ? metro.metros()[district->metro].town : 0;
         const bool tallDistrict = use == District::InnerResidential || use == District::Midtown;
-        const auto zone = tallDistrict ? grid::Zone::Downtown : districtZone(use);
+        const auto zone = land.jungle() && use!=District::Industrial ? grid::Zone::Residential :
+            tallDistrict ? grid::Zone::Downtown : districtZone(use);
         const auto salt = rng::hash(plan.seed(), 0xD157, cell.x, cell.y);
         Rng r(salt);
         auto& hoods = out.hoods;
@@ -244,7 +245,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 if (hood.mediterranean) iberianQuarter(hood,metro.metros()[district->metro],cell,x,z,salt);
                 else if (district && zone == grid::Zone::Downtown)
                     hood.oldTown = historicBlocks(salt, layoutAt(metro.metros()[district->metro].centre) == cell, x, z);
-                if(district && hood.site==PublicSite::None && !hood.oldTown && !hood.mediterranean &&
+                if(district && !land.jungle() && hood.site==PublicSite::None && !hood.oldTown && !hood.mediterranean &&
                    ((zone==grid::Zone::Downtown && x==1 && z==2) ||
                     (zone!=grid::Zone::Industrial && land.shore(p)<1150. && (x+z)%3==0))) {
                     hood.avenue=true;

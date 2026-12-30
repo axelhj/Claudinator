@@ -54,6 +54,18 @@ inline void setFrontage(Placement& p, const town::Plan& plan, const town::PlotVi
     const auto& h=*ref.hood;
     const glm::vec2 half(plot.size*.5);
     p.mediterranean=h.mediterranean;
+    if (plan.island().jungle() && plan.showcase()==town::Showcase::None &&
+        (plot.rowFloors || p.type==BuildingType::HighRise || p.type==BuildingType::Loft ||
+         p.type==BuildingType::Office)) {
+        // Retain a continuous shopfront at the market and leave garden space
+        // behind it. The same compact form applies to ports and airport towns.
+        p.type=BuildingType::Loft;
+        p.mediterranean=true;
+        p.rowFloors=std::uint8_t(2+p.seed%2);
+        const float side=std::min(16.f,half.x);
+        p.lot={{-side,std::max(-half.y,half.y-21.f)}, {side,half.y}};
+        return;
+    }
     if (plot.rowFloors) {
         p.rowFloors=plot.rowFloors;
         p.type=BuildingType::Loft;
@@ -99,6 +111,7 @@ constexpr std::array<Mix, 5> kMixes{{
 }};
 constexpr Mix kSuburb{0.85f, {0.0f, 0.0f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f, 0.0f}};
 constexpr Mix kDense{0.9f, {0.02f, 0.0f, 0.98f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}};
+constexpr Mix kMarketTown{.92f, {.0f,.0f,.0f,.0f,.0f,.0f,.0f,.29f,.71f,.0f}};
 constexpr Mix kMetroCore{1.0f, {0.32f, 0.39f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.29f, 0.0f, 0.0f}};
 constexpr Mix kMetroMidtown{0.97f, {0.42f, 0.13f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f}};
 constexpr Mix kMetroHousing{0.93f, {0.0f, 0.56f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.44f, 0.0f, 0.0f}};

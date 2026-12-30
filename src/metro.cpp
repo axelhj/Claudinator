@@ -81,7 +81,6 @@ bool buildable(const terrain::Island& land, glm::dvec2 a, glm::dvec2 b, double m
             return false;
         if (std::any_of(fields.begin(), fields.end(), [&](const Airfield& field) { return field.covers(p, 45.0); }))
             return false;
-                                                                                 
         if (std::abs(land.height(p + shoulder) - landAt.height) > 2.8 ||
             std::abs(land.height(p - shoulder) - landAt.height) > 2.8)
             return false;
@@ -144,10 +143,15 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     if (towns.empty()) return out;
     const Town& city = towns.front();
     if (population == 0) population = city.population;
+    // Port and airport callers also pass a nominal city population. Tropical
+    // settlements have a compact market centre and no ring motorway system.
+    if (land.jungle()) population = std::min(population, 18000);
     const double footprint = population > city.population ? std::sqrt(2.0 / 3.0) : 1.0;
     const bool regionalCapital = centreHint && population >= 600000;
     const bool hub = regionalCapital && population>=900000;
-    const double radius = hub ? 19700. : regionalCapital || population >= 3000000 ? 16200. : std::clamp(1000.0 * std::sqrt(population / (2450.0 * kPi)), 2400.0, 6500.0) * footprint;
+    const double radius = land.jungle() ? 525. + population / 44. : hub ? 19700. :
+        regionalCapital || population >= 3000000 ? 16200. :
+        std::clamp(1000.0 * std::sqrt(population / (2450.0 * kPi)), 2400.0, 6500.0) * footprint;
     glm::dvec2 centre = centreHint.value_or(population >= 300000
         ? land.mainCentre() + land.beachDir() * (land.mainlandRadius() * 0.28)
         : city.centre);
@@ -170,8 +174,6 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         const auto start = layoutAt(centre);
         double best = 1e18;
         auto fit = city.centre;
-                                                                                      
-                                                                
         constexpr int reach = 20;
         for (int z = -reach; z <= reach; ++z)
             for (int x = -reach; x <= reach; ++x) {
@@ -186,7 +188,6 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     }
     out.metros_.push_back({0, population, centre, radius, {centre}, urbanAreas(land.seed(), centre, radius)});
 
-                                                                    
     for (std::size_t i = 0; i < out.metros_.size(); ++i) {
         const Metro& metro = out.metros_[i];
         const auto min = layoutAt(metro.centre - metro.radius * 1.08);
@@ -217,9 +218,6 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
                     }
                 }
                 const auto use = downtown ? District::Downtown : landUse(d, metro.radius, shore, steep, phase);
-                                                                              
-                                                                               
-                                                                                 
                 if (use == District::Suburb && distance > metro.radius * 0.6) {
                     const double open = noise::fbm(openSeed, p / 6800.0, 2);
                     if (open + .30 * steep > .45) continue;
@@ -234,13 +232,11 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     const auto primary = layoutAt(metro.centre);
     const auto tileKey = [](glm::ivec2 cell) { return grid::pack(cell.x, cell.y); };
 
-                                                                                   
-                                                                                    
     using Candidate = std::tuple<double, int, int>;
     std::priority_queue<Candidate, std::vector<Candidate>, std::greater<>> queue;
     queue.emplace(0.0, primary.x, primary.y);
     std::unordered_set<std::uint64_t> seen{tileKey(primary)}, connected;
-    const std::size_t budget = std::min(out.districts_.size(), std::size_t(hub ? 208 : radius>9000. ? 168 : 48));
+    const std::size_t budget = std::min(out.districts_.size(), std::size_t(land.jungle() ? 4 : hub ? 208 : radius>9000. ? 168 : 48));
     while (!queue.empty() && connected.size() < budget) {
         const auto [score, x, z] = queue.top();
         queue.pop();
@@ -256,7 +252,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     }
     std::erase_if(out.districts_, [&](const auto& entry) { return !connected.contains(entry.first); });
 
-    const int wanted = hub ? 4 : std::clamp(population / 2300000 + 2, 2, 6);
+    const int wanted = land.jungle() ? 1 : hub ? 4 : std::clamp(population / 2300000 + 2, 2, 6);
     const double spacing = std::max(1750.0, .145 * radius);
     Rng shape(rng::hash(land.seed(), 0xC37E));
     const double startAngle = shape.uniform(0.0f, float(2.0 * kPi));
@@ -286,7 +282,6 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         }
     }
 
-                                                                                               
     for (std::size_t i = 0; i < out.metros_.size(); ++i) {
         const Metro& metro = out.metros_[i];
         const auto min = layoutAt(metro.centre - metro.radius * 1.08);
@@ -307,8 +302,8 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
                 if (shore < 3800.0 && coast < dockScore) docks = &tile, dockScore = coast;
                 if (shore >= 3800.0 && flat < airportScore) airport = &tile, airportScore = flat;
             }
-        if (docks) docks->use = District::Docks;
-        if (airport) airport->use = District::Airport;
+        if (docks && !land.jungle()) docks->use = District::Docks;
+        if (airport && !land.jungle()) airport->use = District::Airport;
     }
 
     for (std::size_t i = 0; i < out.metros_.size(); ++i) {
@@ -330,11 +325,10 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         };
         for (const auto& path : centreLinks) append(path, MetroRoadKind::Arterial);
 
-                                                                              
         using Ring = std::array<std::optional<glm::dvec2>, kSectors>;
         std::array<Ring, kRings.size()> active{};
         const bool multiple = metro.radius > 9000.0;
-        for (std::size_t k = multiple ? 0 : 2; k < (multiple ? kRings.size() : 3); ++k) {
+        for (std::size_t k = multiple ? 0 : 2; !land.jungle() && k < (multiple ? kRings.size() : 3); ++k) {
             Ring anchors;
             for (int s = 0; s < kSectors; ++s) anchors[s] = ringAnchor(land, metro, kRings[k], s);
             for (int s = 0; s < kSectors; ++s) {
@@ -356,8 +350,6 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
             for (const auto& p : ring)
                 if (p) outer.push_back(*p);
 
-                                                                                          
-                                                                                                
         std::vector<glm::dvec2> junctions = outer, sites;
         if (roadSite(land, metro.centre)) sites.push_back(metro.centre);
         const auto lo = layoutAt(metro.centre - metro.radius), hi = layoutAt(metro.centre + metro.radius);

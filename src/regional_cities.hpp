@@ -140,18 +140,18 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
         spaceRegionalCentres(land,layout,candidates);
     }
     for (const auto anchor : candidates) {
-        if (layout.metros().size() >= 26) break;
+        if (layout.metros().size() >= (land.jungle() ? 10u : 26u)) break;
         bool apart = true;
         for (const auto& city : layout.metros())
             apart = apart && glm::distance(anchor, city.centre) > (mainland ? 24000.0 : 18000.0);
         if (!apart) continue;
         const auto cell = grid::cellAt(anchor.x, anchor.y);
         Rng random(rng::hash(land.seed(), 0xC171E5, cell.x, cell.z));
-        const bool hub = mainland && layout.metros().size()<10 &&
+        const bool hub = !land.jungle() && mainland && layout.metros().size()<10 &&
             std::none_of(layout.metros().begin(),layout.metros().end(),[&](const Metro& city) {
                 return glm::distance(city.centre,anchor)<72000.;
             });
-        const int people = (hub ? random.range(92,185) : mainland ? random.range(48,68) : random.range(8,42))*10000;
+        const int people = land.jungle() ? random.range(5, 14)*1000 : (hub ? random.range(92,185) : mainland ? random.range(48,68) : random.range(8,42))*10000;
         auto city = buildMetros(land, towns, bounds, fields, people, anchor);
         if (city.metros().empty()) continue;
         const auto centre = city.metros().front().centre;
@@ -220,7 +220,7 @@ inline void addMarketRoads(const Plan& plan, RoadNet& net, const Airfield& field
                         return glm::distance(h.centre,site)<3400.;
                     })) continue;
                 if (!connectVillageSite(plan,net,hoods,towns,anchor,site)) continue;
-                hoods.back().mediterranean=true;
+                hoods.back().mediterranean=!land.jungle();
                 ++built;
                 end=j;
                 j+=17;
@@ -247,6 +247,7 @@ inline void addAirportCities(const Plan& plan, MetroLayout& layout, RoadNet& net
             if (glm::distance(city.centre,gate)<12000.) addMarketRoads(plan,net,field,city,towns,hoods);
     }
     int added[2]{};
+    const int nearLimit=land.jungle() ? 1 : 2, farLimit=land.jungle() ? 2 : 7;
 
     std::vector<const Airfield*> candidates;
     for (const auto& f : fields) {
@@ -256,13 +257,13 @@ inline void addAirportCities(const Plan& plan, MetroLayout& layout, RoadNet& net
             land.shore(p)<24000. || !continentalRoadClear(plan,p,40.)) continue;
         candidates.push_back(&f);
     }
-    while (!candidates.empty() && (added[0]<2 || added[1]<7)) {
+    while (!candidates.empty() && (added[0]<nearLimit || added[1]<farLimit)) {
         auto choice=candidates.end();
         double best=0.;
         for (auto it=candidates.begin(); it!=candidates.end(); ++it) {
             const auto p=(*it)->accessEnd();
             const bool overseas=glm::dot(p-land.mainCentre(),land.beachDir())>0.;
-            if (added[overseas]>=(overseas ? 7 : 2)) continue;
+            if (added[overseas]>=(overseas ? farLimit : nearLimit)) continue;
             double distance=1.e10;
             for (const auto& m : layout.metros()) distance=std::min(distance,glm::distance(m.centre,p));
             if (distance>best) { choice=it; best=distance; }
@@ -274,7 +275,7 @@ inline void addAirportCities(const Plan& plan, MetroLayout& layout, RoadNet& net
         const double along=glm::dot(anchor-land.mainCentre(),-land.beachDir());
         const int side=along<0 ? 1 : 0;
         constexpr std::array<int,7> population{1450000,825000,1120000,645000,1740000,690000,955000};
-        const int people=side ? population[added[side]] : added[side] ? 710000 : 860000;
+        const int people=land.jungle() ? 12500 : side ? population[added[side]] : added[side] ? 710000 : 860000;
         for (double offset : {0.,.64,-.64,1.22,-1.22}) {
             const auto dir = field.side*std::cos(offset)+field.along*std::sin(offset);
             const auto site = layoutCentre(layoutAt(anchor+dir*7900.));
@@ -283,7 +284,7 @@ inline void addAirportCities(const Plan& plan, MetroLayout& layout, RoadNet& net
             auto road=routeOverLand(land,anchor,site,cost,kMetroArterialGrade);
             if (!continentalPathClear(plan,road)) continue;
             auto metro=buildMetros(land,towns,plan.bounds(),fields,people,site);
-            if (metro.metros().empty() || metro.metros().front().centre!=site || metro.districts().size()<50) continue;
+            if (metro.metros().empty() || metro.metros().front().centre!=site || metro.districts().size()<(land.jungle() ? 1u : 50u)) continue;
             const auto before=layout.metros().size();
             layout.append(std::move(metro));
             if (before==layout.metros().size()) continue;

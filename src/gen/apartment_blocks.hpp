@@ -17,7 +17,7 @@ inline bool eligible(const town::Plan& plan,const town::PlotRef& ref) {
     using D=town::District;
     const auto& p=*ref.plot;
     const auto& h=*ref.hood;
-    if (h.village || h.oldTown || p.civic || p.tight || p.rowFloors ||
+    if (plan.island().jungle() || h.village || h.oldTown || p.civic || p.tight || p.rowFloors ||
         plan.showcase()!=town::Showcase::None || p.size.x<11. || p.size.y<12. ||
         (p.zone!=grid::Zone::Residential && p.zone!=grid::Zone::Downtown)) return false;
     const auto* tile=plan.metro().tile(town::layoutAt(p.centre));

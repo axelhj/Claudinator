@@ -149,9 +149,9 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         const town::Neighbourhood& nb = *ref.hood;
         const bool city = plot.zone == grid::Zone::Downtown;
         const auto district = ref.index < -1 ? plan.metro().district(plot.centre) : town::District::Rural;
-        Mix mix = district == town::District::Downtown             ? kMetroCore
-                         : district == town::District::Midtown ||
-                           district == town::District::Commercial         ? kMetroMidtown
+        Mix mix = plan.frame().jungle() && plot.zone==grid::Zone::Residential ? kMarketTown
+                         : district == town::District::Downtown            ? kMetroCore
+                         : district == town::District::Midtown || district == town::District::Commercial ? kMetroMidtown
                          : district == town::District::InnerResidential   ? kMetroHousing
                          : district == town::District::Suburb            ? kMetroSuburb
                          : nb.suburb                                         ? kSuburb

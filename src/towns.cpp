@@ -111,6 +111,8 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         Rng people(rng::hash(island.seed(), 0x7059A, towns.size()));
         town.population = village ? people.range(200, 1900) : city ? people.range(5, regional ? 24 : 18) * 10000
                                                                     : people.range(3, 28) * 1000;
+        if (island.jungle() && !village)
+            town.population = city ? people.range(9, 18)*1000 : people.range(2, 7)*1000;
         town.twin = twin;
         town.linkedTo = linked;
         if (linked >= 0) {
@@ -161,7 +163,7 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
 
                                                                                       
                                                                            
-        const int extra = village ? 0 : city ? 3 + int(r.below(2)) : 1 + int(r.below(2));
+        const int extra = village ? 0 : city && !island.jungle() ? 3 + int(r.below(2)) : 1 + int(r.below(2));
         double turn = r.uniform(0.0f, 6.2831853f);
         const double out = city ? 700.0 : 620.0;
         if (twin) {                                                                    
