@@ -107,9 +107,9 @@ while keeping the seasonal light and ground cover. Sunshine also clears the
 clouds. Winter ground snow and the day/night cycle stay in place.
 
 Use `--view lake-cottage` for the porch and `--view lake-cottage-high` for the shoreline on seed 42. Press **F** near slow traffic to take a car or bike. Hold **Shift** to run to the door.
+After spinning tail first, a fresh **A** or **D** steers the nose left or right. Holding through the spin keeps the wheel input. Deliberate reverse is unchanged.
 Look for the Saetta V8 in coastal traffic and upscale driveways.
-Both Saetta trims turn more tightly near 90 km/h. At speed, a stability
-assist catches excess yaw on paved roads. Pull the handbrake to let the
+Both trims turn more tightly near 90 km/h. At speed, stability assist catches excess yaw on paved roads. Pull the handbrake to let the
 rear slide, then release and straighten the wheel to regain grip. To spin
 a donut, use full throttle and hard steering from rest or about 20 km/h.
 On a bike, open the throttle on a straight paved road for a clutch-assisted

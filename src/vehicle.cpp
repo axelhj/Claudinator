@@ -371,6 +371,7 @@ void Vehicle::teleport(glm::dvec3 at) {
     steeringAuthority_ = {};
     steeringGrip_ = {};
     roadKeys_.reset();
+    skidKeys_={};
     prev_ = cur_ = read();
 }
 

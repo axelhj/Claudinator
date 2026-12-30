@@ -8,6 +8,7 @@
 #include "gen/car.hpp"
 #include "physics.hpp"
 #include "keyboard_steering.hpp"
+#include "skid_keys.hpp"
 
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
@@ -161,6 +162,7 @@ private:
     int trips_ = 0, impactJ_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
     bool serviceBrake_ = false, paved_ = true;
+    SkidKeys skidKeys_;
     float driveGrip_ = 1.f;
     struct Riding {
         struct {

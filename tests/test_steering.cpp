@@ -1,5 +1,6 @@
 #include "vehicle_test.hpp"
 #include "steering_scenarios.hpp"
+#include "skid_recovery.hpp"
 #include <doctest.h>
 #include <cmath>
 using vehicle_test::floor;

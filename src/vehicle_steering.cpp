@@ -55,7 +55,13 @@ float Vehicle::carKeyAuthority(const DriveInput& in,float speed,float dt) {
     return steeringAuthority_.limit;
 }
 
-void Vehicle::steerCar(const DriveInput& in, float speed, float dt) {
+void Vehicle::steerCar(const DriveInput& controls, float speed, float dt) {
+    auto in=controls;
+    if (in.keys && roadCar(spec_.model)) {
+        const float side=glm::dot(velocity(),cur_.rot*glm::vec3(1,0,0));
+        const bool reversing=gear()<0 || (in.throttle<0.f && speed<.1f);
+        in.steer=skidKeys_.update(in.steer,speed,side,reversing);
+    } else skidKeys_={};
     float limit = 1.0f / (1.0f + std::abs(speed) * 0.025f);
     float want = std::clamp(in.steer, -1.0f, 1.0f);
     float response = std::min(dt * 9.2f, 1.0f);
