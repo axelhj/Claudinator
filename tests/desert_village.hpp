@@ -1,9 +1,11 @@
 #pragma once
 
 #include "gen/cell.hpp"
+#include "gen/desert_architecture.hpp"
 #include "gen/interior.hpp"
 #include "gen/ruins.hpp"
 #include "mesh_checks.hpp"
+#include <string>
 #include "shared_plan.hpp"
 
 TEST_CASE("desert houses retain the central door, whitewash and one to three accessible storeys") {
@@ -100,4 +102,91 @@ TEST_CASE("desert villages put walled compounds and low homes along rural street
     MESSAGE(villages," village centres, ",houses," desert houses, ",forts," with courtyard towers");
     CHECK(houses>10);
     CHECK(forts>0);
+}
+
+TEST_CASE("desert terraces have matching supports, seating and a clear route through the gate") {
+    using gen::desert::Terrace;
+    for (bool fort:{false,true}) {
+        int shaded=0,arched=0;
+        std::array<std::size_t,3> counts{},extra{};
+        for (int i=0;i<24;++i) {
+            CAPTURE(fort); CAPTURE(i);
+            gen::Placement lot;
+            lot.type=gen::BuildingType::Villa;
+            lot.desert=true;
+            lot.seed=rng::hash(71,i);
+            lot.footing=-.6f;
+            const auto half=fort ? glm::vec2{17,14} : glm::vec2{7.5f,11};
+            lot.lot={-half,half};
+            const auto b=lot.model();
+            const auto& home=b.villa;
+            REQUIRE(home.fortified()==fort);
+            arched+=home.facade.doorSpec.arch;
+            lot.footprint=gen::footprintOf(b);
+            const auto boxes=gen::buildingBoxes(lot);
+            const float top=facadeHeight(home.facade);
+            int seats=0,posts=0,canopies=0;
+            gen::desert::terraceParts(home,[&](Terrace kind,gen::LocalBox part) {
+                posts+=kind==Terrace::Post;
+                seats+=kind==Terrace::Seat;
+                canopies+=kind==Terrace::Canopy;
+                CHECK(part.min.y>=top);
+                CHECK(part.min.x>home.box.min.x+.31f);
+                CHECK(part.max.x<home.box.max.x-.31f);
+                CHECK(part.min.z>home.box.min.y+2.96f);
+                CHECK(part.max.z<home.box.max.y-.31f);
+                const auto centre=(part.min+part.max)*.5f, r=(part.max-part.min)*.5f;
+                CHECK(std::any_of(boxes.begin(),boxes.end(),[&](const auto& box) {
+                    return glm::distance(box.centre,centre)<.003f && glm::distance(box.half,r)<.003f;
+                }));
+            });
+            CHECK(posts==canopies*4);
+            CHECK(seats==canopies);
+            shaded+=canopies;
+            if (i>=9) continue;
+
+            for (int lod=0;lod<3;++lod) {
+                std::vector<Vertex> v;
+                MeshBuilder m(v);
+                gen::generateBuilding(m,b,lod);
+                mesh_checks::checkValid(v);
+                counts[lod]=std::max(counts[lod],v.size());
+                int blocked=0;
+                for (const auto& q:v)
+                    if (q.pos.z>home.box.max.y+.036f && std::abs(q.pos.x)<.666f &&
+                        q.pos.y>.09f && q.pos.y<2.1f) ++blocked;
+                CHECK(blocked==0);
+                if (lod==0 && fort)
+                    CHECK(std::any_of(v.begin(),v.end(),[&](const auto& q) {
+                        return q.material==unsigned(Material::Lamp) && q.pos.z>home.box.max.y+1.f;
+                    }));
+                if (canopies)
+                    CHECK(std::any_of(v.begin(),v.end(),[&](const auto& q) {
+                        return q.material==unsigned(Material::Cloth) && q.pos.y>top+2.3f;
+                    }));
+                const auto detailed=v.size();
+                v.clear();
+                gen::facadeAround(m,home.box,home.facade,0,lod);
+                REQUIRE(detailed>v.size());
+                extra[lod]=std::max(extra[lod],detailed-v.size());
+            }
+            if (canopies) {
+                fire::Structure damage;
+                damage.stage=fire::Stage::Collapsed;
+                gen::CellColliders burnt;
+                gen::ruinBoxes(burnt,lot,damage);
+                CHECK(std::none_of(burnt.boxes.begin(),burnt.boxes.end(),[&](const auto& box) {
+                    return box.centre.y-box.half.y>=top-.005f && box.centre.z<home.box.max.y;
+                }));
+            }
+        }
+        CHECK(arched>0);
+        CHECK(shaded>0);
+        CHECK(shaded<24);
+        CHECK(counts[0]>counts[1]);
+        CHECK(counts[1]>counts[2]);
+        MESSAGE(std::string(fort ? "Desert compound" : "Desert villa")<<" peak near / middle / far "
+                <<counts[0]<<" / "<<counts[1]<<" / "<<counts[2]<<"; incl. roof and yard "
+                <<extra[0]<<" / "<<extra[1]<<" / "<<extra[2]);
+    }
 }

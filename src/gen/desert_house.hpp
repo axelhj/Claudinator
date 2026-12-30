@@ -73,6 +73,7 @@ inline BuildingParams house(const Placement& placement) {
     f.b.cols=1;
     f.b.width*=.76f;
     f.door=true;
+    f.doorSpec.arch=arched || rng::hash(p.seed,0xC203)%5==0;
     f.doorSpec.width=1.42f;
     f.doorSpec.height=2.74f;
     f.doorSpec.depth=.22f;
@@ -112,9 +113,31 @@ inline void pieces(const VillaParams& p,Emit emit) {
     emit(Part::Gate,LocalBox{{-gateHalf,3.87f,front-1.65f},{gateHalf,4.78f,front-.83f}});
 }
 
+// These pieces belong to the roof, unlike the free-standing gate and
+// towers. A collapsed roof takes its shade, seat and their solids with it.
+enum class Terrace { Post, Canopy, Seat };
+
+template<class Emit>
+inline void terraceParts(const VillaParams& p,Emit emit) {
+    const auto plan=rng::hash(p.seed,0xD508);
+    const auto size=p.box.size();
+    if (size.x<7.5f || size.y<7.2f || plan%8>=(p.fortified() ? 6 : 4)) return;
+    const float h=facadeHeight(p.facade);
+    const float width=std::clamp(size.x*.37f,3.54f,5.73f);
+    const float depth=std::clamp(size.y*.371f,2.77f,4.14f);
+    const float left=(plan>>4)%2 ? p.box.min.x+1.153f : p.box.max.x-1.153f-width;
+    const float right=left+width,front=p.box.max.y-1.181f,back=front-depth;
+    const float y=h+2.464f+.112f*float((plan>>5)%4);
+    for (float x:{left,right}) for (float z:{back,front})
+        emit(Terrace::Post,LocalBox{{x-.08f,h,z-.08f},{x+.08f,y,z+.08f}});
+    emit(Terrace::Canopy,LocalBox{{left-.16f,y,back-.16f},{right+.16f,y+.223f,front+.16f}});
+    emit(Terrace::Seat,LocalBox{{left+.22f,h,back+.12f},{right-.22f,h+.475f,back+.75f}});
+}
+
 inline std::vector<LocalBox> boxes(const VillaParams& p) {
     std::vector<LocalBox> result;
     pieces(p,[&](Part,LocalBox box){result.push_back(box);});
+    terraceParts(p,[&](Terrace,LocalBox box){result.push_back(box);});
     return result;
 }
 
