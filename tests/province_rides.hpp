@@ -1,6 +1,8 @@
 #pragma once
 
 #include "plan.hpp"
+#include "air_travel.hpp"
+#include "ridge_view.hpp"
 #include "mountain_grade.hpp"
 #include "province_survey.hpp"
 #include "province_path.hpp"
@@ -73,6 +75,36 @@ inline void structures(const town::Plan& plan) {
     CHECK(supports>0);
 }
 
+// Station and line ordinals can both change on arrival. The machine is
+// identified by its actual platform in chart-local metres.
+inline auto destinations(const town::Plan& plan,Key next) {
+    std::vector<glm::dvec3> tickets;
+    const auto count=plan.railway().stations.size();
+    const auto& stops=plan.localRail().stations;
+    for (std::size_t k=0;k<stops.size();++k) {
+        const auto arrival=town::travel::arrival(plan,int(k+count),false);
+        REQUIRE(arrival);
+        const auto p=arrival->at;
+        const auto machine=town::travel::machine(plan,p);
+        CHECK(machine.station==int(k));
+        CHECK(machine.line==stops[k].line);
+        if (pv::cell({p.x,p.z})==next) tickets.push_back(p);
+    }
+    return tickets;
+}
+
+inline void remap(const town::Plan& plan,const std::vector<glm::dvec3>& tickets) {
+    REQUIRE_FALSE(tickets.empty());
+    for (const auto& p:tickets) {
+        const auto machine=town::travel::machine(plan,p);
+        REQUIRE(machine.local());
+        const auto index=int(plan.railway().stations.size())+machine.station;
+        const auto arrival=town::travel::arrival(plan,index,false);
+        REQUIRE(arrival);
+        CHECK(glm::distance(p,arrival->at)<.01);
+    }
+}
+
 inline void inspect(const town::Plan& plan) {
     structures(plan);
     const auto& net=plan.roads();
@@ -114,10 +146,15 @@ inline void inspect(const town::Plan& plan) {
     }
     CHECK_FALSE(plan.railway().empty());
     REQUIRE_FALSE(plan.localRail().lines.empty());
+    bool connects=false;
     for (const auto& line:plan.localRail().lines) {
         const auto& r=line.route;
         CHECK(line.regional());
-        CHECK(r.stations.size()>=4);
+        // At the outer edge only one village may remain on a through
+        // line. The train still needs both outward and return platforms.
+        REQUIRE(r.stations.size()>=2);
+        CHECK(r.stations.size()%2==0);
+        for (const auto& stop:r.stations) if (stop.town!=r.stations.front().town) connects=true;
         REQUIRE(r.height.size()==r.pts.size());
         double maxGrade=0.,minCos=1.;
         for (std::size_t k=0;k<r.pts.size();++k) {
@@ -139,6 +176,7 @@ inline void inspect(const town::Plan& plan) {
             for (double t:{.25,.5,.75,.95}) CHECK(plan.nearRail(glm::mix(walk.from,walk.to,t),.05));
         }
     }
+    CHECK(connects);
 }
 }
 
@@ -165,12 +203,14 @@ TEST_CASE("province: stable road grades and through trains across a rolling wind
     const auto frame=town::planet(42)[0];
     const Key first(-10,2),second(-10,3);
     std::vector<Point> road,departing;
+    std::vector<glm::dvec3> tickets;
     Trains::Rider rider;
     double height=0.,speed=0.;
     const double time=38120.;
     {
         const town::Plan plan(pv::window(frame,first));
         inspect(plan);
+        tickets=destinations(plan,second);
         road=roadSample(plan,second);
         departing=roadSample(plan,first);
         REQUIRE_FALSE(road.empty());
@@ -199,6 +239,7 @@ TEST_CASE("province: stable road grades and through trains across a rolling wind
     }
     const town::Plan plan(pv::window(frame,second));
     inspect(plan);
+    remap(plan,tickets);
     const auto overlap=roadSample(plan,second);
     REQUIRE(road.size()==overlap.size());
     CHECK(std::equal(road.begin(),road.end(),overlap.begin()));
@@ -214,5 +255,36 @@ TEST_CASE("province: stable road grades and through trains across a rolling wind
     CHECK(std::abs(trains.car(t,0).pos.y-height)<.01);
     trains.update(time+1.);
     CHECK(glm::distance(rider.centre,trains.rider(resumed).centre)>10.);
+    rider.limited=true;
+    const int limited=trains.resume(rider,time);
+    REQUIRE(limited>=0);
+    CHECK(trains.rider(limited).limited);
+    CHECK(glm::distance(rider.centre,trains.rider(limited).centre)<.01);
     CHECK(trains.resume({Point(0.),Point(0.,1.),true,false},time+1.)<0);
+}
+
+TEST_CASE("province: an express reservation keeps a scenic pass in place on arrival" * doctest::test_suite("full")) {
+    using namespace province_ride;
+    const auto frame=pv::startingWindow(town::planet(42)[0]);
+    std::vector<Point> survey;
+    Key next;
+    Point target;
+    {
+        const town::Plan plan(frame);
+        const auto view=views::ridgePassView({"ridge-summit",{},{}},plan);
+        next=pv::cell({view.pos.x,view.pos.z});
+        target={view.target.x,view.target.z};
+        REQUIRE(next!=frame.province);
+        survey=roadSample(plan,next);
+        REQUIRE_FALSE(survey.empty());
+    }
+    const town::Plan plan(pv::window(frame,next));
+    const auto after=roadSample(plan,next);
+    REQUIRE(after.size()==survey.size());
+    CHECK(std::equal(survey.begin(),survey.end(),after.begin()));
+    double distance=1.e10;
+    for (const auto& road:plan.roads().roads) if (town::engineeredPass(road))
+        for (std::size_t k=1;k<road.pts.size();++k)
+            distance=std::min(distance,town::segmentDistance(target,road.pts[k-1],road.pts[k]));
+    CHECK(distance<.5);
 }
