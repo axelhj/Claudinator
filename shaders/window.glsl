@@ -89,7 +89,13 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
         if (ceiling) albedo = vec3(0.85);
         else if (cls == kGlassHome)                  
             albedo = vec3(0.34, 0.21, 0.11) * mix(0.8, 1.15, windowRand(uint(h.x * 6.0 + 1024.0), room));
-        else if (cls == kGlassShop) albedo = vec3(0.6, 0.58, 0.55);
+        else if (cls == kGlassShop) {
+            vec2 tile = vec2(h.x-r.lo.x,h.z) / .62;
+            float grout = min(abs(fract(tile.x)-.5),abs(fract(tile.y)-.5))*.62;
+            float aa = max(.003,pixel*(1.+.15*t));
+            albedo = mix(vec3(.51,.429,.31),vec3(.72,.67,.53),.5+.5*cos(3.141593*tile.x)*cos(3.141593*tile.y));
+            albedo *= 1.-.52*displayEdge(grout-.008,aa)*(1.-smoothstep(.045,.15,aa));
+        }
         else albedo = vec3(0.16, 0.17, 0.2);           
     }
                                                                                      
@@ -124,7 +130,14 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
             vec3 l = vec3(0.5 * (r.lo.x + r.hi.x), r.hi.y - 0.2, 0.5 * r.depth) - h;
             lamps = 1.6 / (1.0 + dot(l, l) * 0.5);
         } else {
-            lamps = cls == kGlassShop ? .34 + .14 * smoothstep(0.,2.8,h.y-r.lo.y) : .4;
+            lamps = .4;
+            if (cls == kGlassShop) {
+                bool cool = ((room >> 1u) & 15u) == 4u;
+                lamp = mix(lamp, cool ? vec3(.86,1.,.98) : vec3(1.,.73,.46),.68);
+                vec2 spotUv = fract(vec2(h.x-r.lo.x,h.z)/2.4)-.5;
+                float pools = 1. / (1. + 6.*dot(spotUv,spotUv));
+                lamps = .31 + pools * (.25 + .48*smoothstep(.7,2.9,h.y-r.lo.y));
+            }
         }
         light += lit * lamp * lamps;
         if (ceiling && cls != kGlassHome) {                                         
