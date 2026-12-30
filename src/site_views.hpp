@@ -15,9 +15,9 @@ namespace views {
 // Survey cameras select a real site on the current procedural map.
 inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
     const std::string_view name=view.name;
-    // The jungle bridge regressions are specified in absolute metres.
+    // The bridge regressions are specified in absolute metres.
     // Keep the eye fixed while editing the river banks and road grades.
-    if (name.starts_with("valley-")) {
+    if (name.starts_with("valley-") || name.starts_with("strait-")) {
         for (auto v:{&view.pos,&view.target}) v->y-=float(plan.island().ground({v->x,v->z}));
         return view;
     }

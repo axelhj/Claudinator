@@ -44,6 +44,8 @@ public:
         if (opt.view=="district-crossings") names={"district-overpass","district-underpass"};
         if (opt.view=="city-survey") names={"district-grid","district-heritage","district-slope","district-lake","district-corner","district-court"};
         if (opt.view=="express-survey") names={"express-street","express-hall","express-below"};
+        if (opt.view=="strait-survey") names={"strait-channel","strait-deck","strait-south","strait-north"};
+        if (opt.view=="lane-survey") names={"district-crook","district-wynd","district-pinch","district-seven"};
         if (opt.view=="valley-survey") names={"valley-road","valley-feeder","valley-bridge","valley-overlook"};
         if (opt.view=="join-survey") names={"join-bank","join-slope","join-skew","join-ramps","join-county","join-radial"};
         if (opt.view=="bridge-survey") names={"local-abutment","bridge-bank"};
