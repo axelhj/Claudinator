@@ -2,6 +2,8 @@
 #include "gen/embankment.hpp"
 #include "gen/parking.hpp"
 #include "gen/park_trees.hpp"
+#include "gen/plant_site.hpp"
+#include "gen/lake_groves.hpp"
 #include "gen/boardwalk.hpp"
 #include "gen/public_space.hpp"
 #include "regional_style.hpp"
@@ -23,66 +25,13 @@
 #include <cmath>
 namespace gen {
 namespace {
-constexpr float kPi = 3.14159265f;
-struct Ctx {
-    const town::Plan& plan;
-    grid::CellCoord cell;
-    glm::dvec2 origin;
-    std::vector<Plant> out;
-    std::vector<const town::Road*> roads;                        
-    std::vector<Placement> buildings;                              
-    bool bushes = true;
-    std::vector<town::Plot> squares;
-    bool onSquare(glm::dvec2 p, double margin) const {
-        for (const auto& s : squares) {
-            const glm::dvec2 d = p - s.centre, h = s.size * 0.5 + margin;
-            if (std::abs(glm::dot(d, s.right())) < h.x && std::abs(glm::dot(d, s.front)) < h.y) return true;
-        }
-        return false;
-    }
-    bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
-    void bench(glm::dvec2 p, glm::dvec2 dir, double base) {
-        out.push_back({Model::Bench, {float(p.x - origin.x), float(base), float(p.y - origin.y)},
-                       float(std::atan2(dir.x, dir.y)), 1.0f, glm::vec3(1.0f)});
-    }
-    bool clearOfTrees(glm::dvec2 p, double room) const {
-        const glm::vec2 q(p - origin);
-        for (const Plant& t : out)
-            if (int(t.model) < kFirstBush && glm::length(glm::vec2(t.pos.x, t.pos.z) - q) < room) return false;
-        return true;
-    }
-    void put(Model m, glm::dvec2 p, Rng& r, float scale = 1.0f) {
-        const float g = float(plan.island().ground(p));
-        const float tone = r.uniform(0.9f, 1.1f);
-        out.push_back({m, {float(p.x - origin.x), g, float(p.y - origin.y)},
-                       r.uniform(0.0f, 2.0f * kPi), scale * r.uniform(0.7f, 1.15f),
-                       glm::vec3(tone * r.uniform(0.95f, 1.05f), tone, tone * r.uniform(0.9f, 1.05f))});
-    }
-    bool clear(glm::dvec2 p, double margin, float room = 0.8f, const town::Road* except = nullptr) const {
-        for (const town::Road* road : roads)
-            for (std::size_t k = 1; k < road->pts.size() && road != except; ++k)
-                if (town::segmentDistance(p, road->pts[k - 1], road->pts[k]) < road->halfCorridor() + margin)
-                    return false;
-        const glm::vec2 q(p - origin);
-        for (const Placement& b : buildings) {
-            if (b.walk.covers(q-b.centre,std::max(.82f,float(margin)*.85f)) || b.drive.covers(q-b.centre,std::max(.82f,float(margin)*.85f))) return false;
-            const glm::vec2 d = q - b.centre, right(b.forward.y, -b.forward.x);
-            const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
-            if (b.patio.present() && b.patio.distance(l)<room+1.15f) return false;
-            if (glm::all(glm::greaterThan(l, b.footprint.min - room)) &&
-                glm::all(glm::lessThan(l, b.footprint.max + room)))
-                return false;
-        }
-        return true;
-    }
-};
 Model gardenBush(Rng& r, float palmetto) {
     const float u = r.uniform();
     if (u < palmetto) return r.chance(0.5f) ? Model::PalmettoA : Model::PalmettoB;
     if (u < palmetto + 0.3f) return r.chance(0.5f) ? Model::AzaleaA : Model::AzaleaB;
     return Model(int(Model::BushA) + int(r.below(3)));
 }
-void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
+void streetTrees(PlantSite& c, const town::RoadView& view, int lod) {
     std::optional<roadparts::Near> near;
     const town::Plan& plan = c.plan;
     for (const auto& [road, ri] : view.roads) {
@@ -140,7 +89,7 @@ void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
         }
     }
 }
-void park(Ctx& c, const town::Plot& plot) {
+void park(PlantSite& c, const town::Plot& plot) {
     const glm::dvec2 h = plot.size * 0.5 - 3.5, right = plot.right();
     Rng t(rng::hash(plot.seed, 0x9A4D));
     for (double y = -h.y; y <= h.y; y += 10.0)
@@ -167,7 +116,7 @@ void park(Ctx& c, const town::Plot& plot) {
         }
     }
 }
-void squareTrees(Ctx& c, const town::Plot& plot) {
+void squareTrees(PlantSite& c, const town::Plot& plot) {
     const SquareLayout l = squareLayout(plot);
     Rng t(rng::hash(plot.seed, 0x5A7E));
     const Model m = townTree(t, c.plan, plot.centre);
@@ -179,7 +128,7 @@ void squareTrees(Ctx& c, const town::Plot& plot) {
             if (c.clear(p, 1.0, 1.5f)) c.put(m, p, t, m == Model::LiveOakA || m == Model::LiveOakB ? 0.65f : 0.8f);
         }
 }
-void gardens(Ctx& c) {
+void gardens(PlantSite& c) {
     const town::Plan& plan = c.plan;
     const auto plots = plan.plotsAt(c.cell);
     for (const auto& ref : plots.plots) {
@@ -263,7 +212,7 @@ void gardens(Ctx& c) {
             }
     }
 }
-void verges(Ctx& c,const town::RoadView& roads) {
+void verges(PlantSite& c,const town::RoadView& roads) {
     const town::Plan& plan = c.plan;
     for (const auto& ref : roads.roads) {
         const auto ri=ref.seedId;
@@ -327,7 +276,7 @@ void prunePlants(std::vector<Plant>& plants, const std::vector<Placement>& build
 }              
 Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     if (lod >= kPlantLods) return {};
-    Ctx c{plan, cell, grid::cellOrigin(cell), {}, {}, {}, true, {}};
+    PlantSite c{plan, cell, grid::cellOrigin(cell), {}, {}, {}, true, {}};
     const auto roads = plan.roadsNear(cell, 88.0);
     for (const auto& ref : roads.roads) c.roads.push_back(ref.road);
     addForest(c.out, plan, cell, lod);
@@ -338,6 +287,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
                 if (plan.plots()[i].square) c.squares.push_back(plan.plots()[i]);
     c.bushes = lod < 2;                               
     const bool arid=plan.island().desert();
+    lakeGroves(c);
     if (!arid) {
         parkTrees(c);
         avenueGroves(c);
