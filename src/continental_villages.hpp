@@ -22,7 +22,8 @@ inline bool continentalRoadClear(const Plan& plan,glm::dvec2 p,double margin,con
 inline bool continentalPathClear(const Plan& plan,const std::vector<glm::dvec2>& path,const SiteClearance* mask=nullptr) {
     for (std::size_t i = 1; i < path.size(); ++i) {
         const int steps = std::max(1, int(std::ceil(glm::distance(path[i - 1], path[i]) / 45.0)));
-        for (int j = 0; j <= steps; ++j)
+        // The previous segment has already checked the shared endpoint.
+        for (int j=i==1 ? 0 : 1;j<=steps;++j)
             if (!continentalRoadClear(plan, glm::mix(path[i - 1], path[i], double(j) / steps), 25.0,mask)) return false;
     }
     return path.size() >= 2;
@@ -42,6 +43,7 @@ inline std::size_t mainlandBackbone(const RoadNet& net, RoadComponents& componen
 }
 
 inline void joinContinentalRoads(const Plan& plan, RoadNet& net) {
+    const SiteClearance mask(plan.airfields(),plan.harbours(),60.);
     RoadComponents components(net);
     const auto main = mainlandBackbone(net, components);
     std::map<std::size_t, std::vector<glm::dvec2>> branches;
@@ -52,12 +54,12 @@ inline void joinContinentalRoads(const Plan& plan, RoadNet& net) {
         auto& points = branches[root];
         for (const auto p : road.pts) {
             if (!points.empty() && glm::distance(p, points.back()) < 950.0) continue;
-            if (continentalRoadClear(plan, p, 60.0)) points.push_back(p);
+            if (continentalRoadClear(plan,p,60.,&mask)) points.push_back(p);
         }
     }
 
     auto& connected = branches[main];
-    const auto penalty = [&](glm::dvec2 p) { return continentalRoadClear(plan, p, 30.0) ? 0.0 : 1000.0; };
+    const auto penalty = [&](glm::dvec2 p) { return continentalRoadClear(plan,p,30.,&mask) ? 0.0 : 1000.0; };
     for (int pass = 0; pass < 3; ++pass) {
         bool joined = false;
         for (auto& [root, branch] : branches) {
@@ -82,19 +84,20 @@ inline void joinContinentalRoads(const Plan& plan, RoadNet& net) {
                 const auto d = candidate.to - candidate.from;
                 const glm::dvec2 normal = glm::normalize(glm::dvec2(-d.y, d.x));
                 const int parts = std::max(1, int(std::ceil(candidate.length / 300.0)));
+                const double elevation=plan.island().ground(candidate.from);
                 for (const double bend : {0.0, 0.07, -0.07, 0.16, -0.16, 0.24, -0.24}) {
                     path = {candidate.from};
-                    double prev = plan.island().ground(candidate.from);
+                    double prev=elevation;
                     for (int j = 1; j <= parts; ++j) {
                         const double t = double(j) / parts;
                         const auto p = candidate.from + d * t + normal * (bend * candidate.length * 4.0 * t * (1.0 - t));
-                        if (!continentalRoadClear(plan, p, 60.0)) break;
+                        if (!continentalRoadClear(plan,p,60.,&mask)) break;
                         const double height = plan.island().ground(p);
                         if (std::abs(height - prev) > 0.10 * glm::distance(path.back(), p)) break;
                         path.push_back(p);
                         prev = height;
                     }
-                    if (path.size() == std::size_t(parts + 1) && continentalPathClear(plan, path)) {
+                    if (path.size() == std::size_t(parts + 1) && continentalPathClear(plan,path,&mask)) {
                         path.back() = candidate.to;
                         break;
                     }
@@ -103,7 +106,7 @@ inline void joinContinentalRoads(const Plan& plan, RoadNet& net) {
                 if (path.empty() && (candidate.length < 43000.0 || tried.size() <= 2))
                     path = routeOverLand(plan.island(), candidate.from, candidate.to, penalty,
                                          kRouteMaxSlope, {}, 8500.0);
-                if (!continentalPathClear(plan, path)) continue;
+                if (!continentalPathClear(plan,path,&mask)) continue;
                 net.roads.push_back({RoadKind::Arterial, kCountryWidth, 0.0, -1, false, std::move(path), 0, -1});
                 net.roads.back().continental = true;
                 connected.insert(connected.end(), branch.begin(), branch.end());
@@ -166,6 +169,8 @@ inline bool connectVillageSite(const Plan& plan, RoadNet& net, std::vector<Neigh
 
 
     const auto entry = site + glm::normalize(anchor - site) * std::min(neighbourhood.reach + 35., .8 * glm::distance(site, anchor));
+    // Routing and corner fitting never move the two endpoints.
+    if (!clear(anchor,25.) || !clear(entry,25.)) return false;
     const auto penalty = [&](glm::dvec2 p) { return clear(p, 25.0) ? 0.0 : 1000.0; };
     auto spur = routeOverLand(land, anchor, entry, penalty, 0.10, kCountryWind);
     if (!continentalPathClear(plan,spur,mask)) return false;
@@ -279,7 +284,8 @@ inline void addAirportVillages(const Plan& plan, RoadNet& net, std::vector<Neigh
 inline void addContinentalVillages(const Plan& plan, RoadNet& net,
                                   std::vector<Neighbourhood>& hoods, std::vector<Town>& towns) {
     const auto& land = plan.island();
-    const auto clear = [&](glm::dvec2 p, double margin) { return continentalRoadClear(plan, p, margin); };
+    const SiteClearance mask(plan.airfields(),plan.harbours(),380.);
+    const auto clear = [&](glm::dvec2 p,double margin) { return continentalRoadClear(plan,p,margin,&mask); };
     RoadComponents components(net);
     const auto main = mainlandBackbone(net, components);
     std::vector<glm::dvec2> anchors;
@@ -309,17 +315,18 @@ inline void addContinentalVillages(const Plan& plan, RoadNet& net,
                 const auto p = layoutCentre(cell);
                 const double distance = glm::distance(p, anchor);
                 if (distance < 480.0 || distance > 4500.0 || plan.metro().tile(cell) ||
-                    slopeAt(land,p) > .14 || land.massif().reserves(p,580.) || !clear(p, 380.0) ||
+                    land.massif().reserves(p,580.) || !clear(p, 380.0) ||
                     std::any_of(hoods.begin(),hoods.end(),[&](const auto& h) {
                         return glm::distance(p,h.centre) < h.reach + 900.;
                     })) continue;
-                sites.emplace_back(.00005 * distance + 10. * std::abs(slopeAt(land, p) - .09), p);
+                const double grade=slopeAt(land,p);
+                if (grade<=.14) sites.emplace_back(.00005*distance+10.*std::abs(grade-.09),p);
             }
         std::stable_sort(sites.begin(), sites.end(), [](const auto& a, const auto& b) {
             return a.first < b.first;
         });
         for (const auto& [cost, site] : sites) {
-            if (!connectVillageSite(plan, net, hoods, towns, anchor, site)) continue;
+            if (!connectVillageSite(plan,net,hoods,towns,anchor,site,VillageSite::Inland,&mask)) continue;
             villages.push_back(site);
             break;
         }

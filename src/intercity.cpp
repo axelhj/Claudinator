@@ -7,6 +7,7 @@
 #include "road_seams.hpp"
 #include "terrain_outer.hpp"
 #include "road_components.hpp"
+#include "site_clearance.hpp"
 
 #include <algorithm>
 #include <array>
@@ -37,6 +38,7 @@ std::vector<Point> corridor(const terrain::Island& land, Point a, Point b) {
         double cost = 1e20;
         int previous = -1;
         bool visited = false;
+        double height = 0.;
     };
     std::vector<Step> path(width * (2 * margin + 1));
     using Entry = std::pair<double, int>;
@@ -66,11 +68,17 @@ std::vector<Point> corridor(const terrain::Island& land, Point a, Point b) {
                 const double base = current.cost + glm::distance(p, q);
                 if (path[next].cost <= base) continue;
                 const double buffer = std::min(pitch * 0.55, 9500.0);
-                if ((next != goal && land.shore(q) < buffer) || land.shore((p + q) * 0.5) < buffer) continue;
-                const double height = land.ground(q);
+                // All approaches to this node share its shoreline and
+                // height. The midpoint still depends on the incoming edge.
+                if (path[next].previous<0 && next!=goal && land.shore(q)<buffer) {
+                    path[next].visited=true;
+                    continue;
+                }
+                if (land.shore((p+q)*.5)<buffer) continue;
+                const double height=path[next].previous<0 ? land.ground(q) : path[next].height;
                 const double cost = base + std::max(0.0, height - 90.0) * 24.0;
                 if (cost >= path[next].cost) continue;
-                path[next] = {cost, id};
+                path[next] = {cost,id,false,height};
                 open.emplace(cost + 1.12 * glm::distance(q, b), next);
             }
     }
@@ -80,7 +88,7 @@ std::vector<Point> corridor(const terrain::Island& land, Point a, Point b) {
 // Lay broad, slow sweeps over the surveyed alignment without moving its
 // contacts with cities. Keep the existing samples to bound the cost on
 // thousand-kilometre motorways. Retain the survey if a bend enters a reserve.
-void continentalSweeps(const Plan& plan,std::vector<Point>& line) {
+void continentalSweeps(const Plan& plan,const SiteClearance& mask,std::vector<Point>& line) {
     std::vector<double> arc{0.};
     for (std::size_t i=1;i<line.size();++i) arc.push_back(arc.back()+glm::distance(line[i-1],line[i]));
     if (arc.back()<7400.) return;
@@ -101,8 +109,7 @@ void continentalSweeps(const Plan& plan,std::vector<Point>& line) {
             }
             const auto mid=(line[k]+line[k-1])*.5;
             const double reach=glm::distance(line[k],mid)+24.;
-            if (land.shore(mid)<reach || plan.onAirfield(mid,reach) ||
-                plan.onHarbour(mid,reach) || plan.nearRail(mid,reach) ||
+            if (land.shore(mid)<reach || mask.blocked(mid,reach,reach) || plan.nearRail(mid,reach) ||
                 land.reservesWater(line[k],36.) || std::abs(land.ground(line[k])-land.ground(line[k-1]))>2.*reach*kMetroHighwayGrade) {
                 std::copy(base.begin()+first,base.begin()+last,line.begin()+first);
                 break;
@@ -111,7 +118,7 @@ void continentalSweeps(const Plan& plan,std::vector<Point>& line) {
     }
 }
 
-std::vector<Point> alignment(const Plan& plan, Point a, Point b) {
+std::vector<Point> alignment(const Plan& plan,const SiteClearance& mask,Point a,Point b) {
     const auto& land = plan.island();
     auto way = corridor(land, a, b);
     if (way.empty()) return {};
@@ -144,7 +151,7 @@ std::vector<Point> alignment(const Plan& plan, Point a, Point b) {
         double cost = 1e15;
         for (const double sign : {0.0, -0.5, 0.5, -1.0, 1.0}) {
             const auto p = way[i] + n * (reach * sign);
-            if (land.shore(p) < 150.0 || plan.onAirfield(p, 350.0)) continue;
+            if (land.shore(p) < 150.0 || mask.onAirfield(p,350.)) continue;
             const double score = land.ground(p) + 10.0 * std::abs(sign);
             if (score < cost) {
                 best = p;
@@ -164,13 +171,12 @@ std::vector<Point> alignment(const Plan& plan, Point a, Point b) {
             const auto p = glm::mix(from, to, t * t * (3.0 - 2.0 * t)) + (m * u - n * t) * (t * u);
             const auto mid = (line.back() + p) * 0.5;
             const double reach = glm::distance(p, mid) + 24.0;
-            if (land.shore(mid) < reach || plan.onAirfield(mid, reach) ||
-                plan.onHarbour(mid, reach) || plan.nearRail(mid, reach)) return {};
+            if (land.shore(mid) < reach || mask.blocked(mid,reach,reach) || plan.nearRail(mid, reach)) return {};
             line.push_back(p);
         }
     }
     line.back() = b;
-    continentalSweeps(plan,line);
+    continentalSweeps(plan,mask,line);
     if (plan.frame().planetary) seams::connect(line);
     return line;
 }
@@ -192,16 +198,24 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
     const auto& land = plan.island();
 
 
-    std::map<std::size_t, std::vector<Point>> terminals;
+    const SiteClearance mask(plan.airfields(),plan.harbours(),560.);
+    const auto island = [&](Point p) {
+        const auto d=p-land.mainCentre(),axis=-land.beachDir();
+        const Point local(glm::dot(d,axis),glm::dot(d,Point(-axis.y,axis.x)));
+        return terrain::outer::landmass(land.seed(),land.planetary() ? terrain::outer::chartPoint(local,false) : local);
+    };
+    // Classify each airport and city once, before pairing terminals.
+    struct Terminal { Point at; int group; };
+    std::map<std::size_t,std::vector<Terminal>> terminals;
     for (const auto& city : plan.metro().metros())
-        if (const auto root = components.rootAt(city.centre)) terminals[*root].push_back(city.centre);
+        if (const auto root = components.rootAt(city.centre)) terminals[*root].push_back({city.centre,island(city.centre)});
     for (const auto& field : plan.airfields()) {
         if (field.town >= 0) continue;
         const auto root = components.rootAt(field.accessEnd());
 
 
         if (root && (terminals.contains(*root) || glm::length(field.centre) > 800000.0))
-            terminals[*root].push_back(field.accessEnd());
+            terminals[*root].push_back({field.accessEnd(),island(field.accessEnd())});
     }
     for (auto& road : net.roads) {
         if (!road.continental || road.town >= 0 || road.kind != RoadKind::Arterial || road.dirt) continue;
@@ -217,20 +231,17 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
         double distance;
         std::size_t u, v;
         Point a, b;
+        int group;
     };
     std::vector<Link> links;
-    const auto island = [&](Point p) {
-        const auto d=p-land.mainCentre(),axis=-land.beachDir();
-        const Point local(glm::dot(d,axis),glm::dot(d,Point(-axis.y,axis.x)));
-        return terrain::outer::landmass(land.seed(),land.planetary() ? terrain::outer::chartPoint(local,false) : local);
-    };
     for (const auto& [u, first] : terminals)
         for (const auto& [v, second] : terminals) {
             if (u >= v) continue;
             for (auto a : first)
                 for (auto b : second) {
-                    const double distance = glm::distance(a, b);
-                    if (distance > 1000.0 && island(a) == island(b)) links.push_back({distance, u, v, a, b});
+                    if (a.group!=b.group) continue;
+                    const double distance=glm::distance(a.at,b.at);
+                    if (distance>1000.) links.push_back({distance,u,v,a.at,b.at,a.group});
                 }
         }
     std::stable_sort(links.begin(), links.end(), [](const auto& a, const auto& b) { return a.distance < b.distance; });
@@ -245,7 +256,7 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
     for (const auto& link : links) {
         const auto u = root(link.u), v = root(link.v);
         if (u == v || ++attempts[{link.u, link.v}] > 8) continue;
-        auto path = alignment(plan, link.a, link.b);
+        auto path = alignment(plan,mask,link.a,link.b);
         if (path.empty()) continue;
         publish(net, path);
         built.emplace_back(link.a, link.b);
@@ -257,7 +268,7 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
     for (const auto& link : links) {
         // Preserve the original four loops on the inner island and
         // budget a separate return route on each outlying island.
-        const auto group=island(link.a);
+        const auto group=link.group;
         if (extra[group]>=(group==0 ? 4 : 1) || tried[group]>=10) continue;
         if (link.distance<35000. || link.distance>1100000. || root(link.u)!=root(link.v)) continue;
         const auto axis=glm::normalize(link.b-link.a);
@@ -269,7 +280,7 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
         };
         if (std::any_of(built.begin(),built.end(),duplicate)) continue;
         ++tried[group];
-        auto path=alignment(plan,link.a,link.b);
+        auto path=alignment(plan,mask,link.a,link.b);
         if (path.empty()) continue;
         publish(net,path);
         built.emplace_back(link.a,link.b);
