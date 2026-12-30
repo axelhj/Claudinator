@@ -128,7 +128,7 @@ inline bool reserved(const Plan& plan,Point p) {
            plan.metro().tile(layoutAt(p)) || !plan.metro().roadsIn(layoutAt(p)).empty();
 }
 
-inline bool usable(const Plan& plan, const std::vector<Point>& line) {
+inline bool usable(const Plan& plan, const std::vector<Point>& line,std::size_t parent) {
     if (line.empty()) return false;
     const auto& land = plan.island();
     double previous = land.ground(line.front()), shelf = 0., distance = 0.;
@@ -190,6 +190,12 @@ inline bool usable(const Plan& plan, const std::vector<Point>& line) {
         for (std::size_t k=1;k<road.pts.size();++k) {
             const auto a=road.pts[k-1], b=road.pts[k];
             if (segmentDistance(mid,a,b)>span+100.) continue;
+            // The through road may already overlap a parallel arterial or
+            // host a motorway exit. Keep the whole apron off that join.
+            if (r!=parent) for (const auto p:{line.front(),line.back()}) {
+                if (road.kind==RoadKind::Arterial && (p==a || p==b)) continue;
+                if (segmentDistance(p,a,b)<road.halfCorridor()+5.) return false;
+            }
             for (std::size_t i=1;i<line.size();++i) {
                 if (const auto cross=segmentCross(a,b,line[i-1],line[i]))
                     if (!(i==1 && cross->y<1.e-6) && !(i+1==line.size() && cross->y>1.-1.e-6)) return false;
@@ -282,9 +288,11 @@ inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access) {
         int tries=0, count=0;
         for (const auto& site : list) {
             if (std::any_of(built.begin(),built.end(),[&](Point p){return glm::distance(p,site.middle())<1540.;})) continue;
-            if (++tries>720 || count>=55) break;
+            // Reserve a few more candidates for routes displaced by a
+            // crowded apron. Each district still has the same route cap.
+            if (++tries>850 || count>=55) break;
             auto points=traverse(plan,site);
-            if (!usable(plan,points)) continue;
+            if (!usable(plan,points,site.parent)) continue;
             RoadNet::Box bounds;
             for (auto p:points) bounds.lo=glm::min(bounds.lo,p),bounds.hi=glm::max(bounds.hi,p);
             bool crowded=false;

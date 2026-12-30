@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mountain_grade.hpp"
+#include "mountain_handoffs.hpp"
 #include "mountain_shelves.hpp"
 #include "ridge_profile.hpp"
 #include "gen/viaduct.hpp"

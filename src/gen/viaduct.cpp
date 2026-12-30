@@ -174,7 +174,8 @@ struct Builder {
         if (town::engineeredPass(plan.roads().roads[v.road])) {
             const auto seat=[&](const Station& q,glm::dvec2 end) {
                 m.surface=kWall;
-                quad(under(q,-hw,0.),under(q,hw,0.),under(q,hw,kDeckDepth),under(q,-hw,kDeckDepth),flat(end));
+                quad(under(q,-hw,0.),under(q,hw,0.),under(q,hw,kSlab),under(q,-hw,kSlab),flat(end));
+                ridgeAbutment(*this,q,end);
                 m.surface=kSoffit;
             };
             if (std::abs(a.s-v.s0)<1.e-6) seat(a,a.c-b.c);

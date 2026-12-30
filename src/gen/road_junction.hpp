@@ -26,8 +26,12 @@ inline double stripHeight(const Ctx& c, const town::Road* graded, const town::Vi
                           const std::vector<JunctionGrade>* joins, double s, glm::dvec2 p, double lift) {
     const double extra=c.spans.empty() ? c.lodLift() : stripLift(c,s);
     if (!graded && !deck) {
-        const double y=c.street(p,lift)+(extra-c.lodLift());
-        return joins ? junctionHeight(*joins,s,p,y,c,extra) : y;
+        // A tile with a side street may also supply StreetSurface. Its
+        // nearest strip can be this very pass. The opposite tile must
+        // start the surveyed blend from the same raw arterial height.
+        if (joins && std::any_of(joins->begin(),joins->end(),[&](const auto& j){return j.pass && j.weight(s)>0.;}))
+            return junctionHeight(*joins,s,p,roadHeight(c.island,p)+lift+extra,c,extra);
+        return c.street(p,lift)+(extra-c.lodLift());
     }
     const double g = graded ? graded->gradeAt(s) : roadHeight(c.island, p);
     const double base = (deck && !graded ? deck->top(s, g) : g) + lift;

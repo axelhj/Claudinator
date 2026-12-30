@@ -97,3 +97,28 @@ void ridgePier(Builder& b,const Station& q) {
         b.box(p,along,side,.72,.56,crownY+.16,soffit+.09,true);
     }
 }
+
+// The continuous shelf and the rendered terrain can disagree by several
+// metres where the first steep downhill cell straddles the cliff edge.
+// A short, solid abutment carries the deck through that transition. Sink
+// both the wing corners and the middle into the actual terrain triangles.
+template<class Builder>
+void ridgeAbutment(Builder& b,const Station& q,glm::dvec2 inland) {
+    const auto normal=glm::normalize(q.n);
+    const auto axis=q.along()*(glm::dot(q.along(),inland)>0. ? 1. : -1.);
+    const auto centre=q.c+axis*.35;
+    const double top=b.top(q,0.)-.38;
+    const double width=b.halfWidth-.06;
+    TerrainProbe terrain(b.plan.island());
+    double foot=top-.94;
+    for (double d:{-1.,0.,1.}) for (double side:{-1.,0.,1.}) {
+        const auto p=centre+axis*d+normal*(side*width);
+        foot=std::min({foot,b.ground(p),terrain.height(p)});
+    }
+    const double base=foot-.55;
+    b.m.surface=kWall;
+    b.box(centre,axis,normal,.91,width,base,top,true);
+    if (b.lod==2 || top-foot<1.38) return;
+    b.m.surface=kSoffit;
+    b.box(centre,axis,normal,1.,width+.075,top-.69,top-.49,true);
+}
