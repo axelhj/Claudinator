@@ -1,5 +1,6 @@
 #include "gen/interior.hpp"
 #include "gen/airfield.hpp"
+#include "facility_details.hpp"
 #include "gen/office_floor.hpp"
 #include "gen/office_roof.hpp"
 #include "gen/cell.hpp"
@@ -313,6 +314,10 @@ TEST_CASE("tower floor heights and deck openings match the exterior including se
     CHECK(landmarks > 0);
     CHECK(modest > 0);
     CHECK(shop > 0);
+}
+
+TEST_CASE("facilities keep entrance and helipad clear across changes in detail") {
+    checkFacilityDetails();
 }
 
 TEST_CASE("facilities retain their sites and have occupiable rooms and stairs" * doctest::test_suite("full")) {

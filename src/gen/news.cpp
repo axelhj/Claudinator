@@ -1,6 +1,7 @@
 #include "gen/news.hpp"
 
 #include "gen/front_walk.hpp"
+#include "gen/station_roof.hpp"
 #include "gen/hillside.hpp"
 
 namespace gen {
@@ -58,7 +59,8 @@ void newsMarquee(MeshBuilder& m,float hd) {
 void barracksTrim(MeshBuilder& m,const OfficeParams& p,float h,int lod) {
     const auto hw = p.box.max.x, hd = p.box.max.y;
     const Surface trim{Material::Aluminum,{.18f,.21f,.19f}};
-    m.surface = {Material::StandingSeam,{.35f,.39f,.34f}};
+    constexpr glm::vec3 colours[]{{.35f,.39f,.34f},{.258f,.293f,.262f},{.43f,.393f,.311f}};
+    m.surface = {Material::StandingSeam,colours[p.seed%3]};
     if (lod < 2) m.roofTrim = trim;
     m.gableRoof(p.box.min,p.box.max,h,1.65f,true,.27f,&p.facade.wall);
     m.roofTrim.reset();
@@ -78,11 +80,7 @@ void barracksTrim(MeshBuilder& m,const OfficeParams& p,float h,int lod) {
     }
     m.surface = {Material::Concrete,{.58f,.54f,.45f}};
     m.trimBand(p.box.min,p.box.max,3.14f,3.23f,.037f);
-    m.surface=trim;
-    m.box({0,3.44f,hd+.061f},{.48f,.284f,.058f});
-    m.surface = {Material::TrimPaint,{.81f,.79f,.54f}};
-    for (float sign : {-1.f,1.f}) for (float y : {3.4f,3.58f})
-        m.quad({.153f*sign,y-.06f,hd+.128f},{.153f,-.062f*sign,0},{0,.038f,0});
+    facility::barracks(m,p,h,lod);
 }
 
 } // namespace
@@ -97,7 +95,10 @@ void drawFacility(MeshBuilder& m, const OfficeParams& p, int lod) {
     m.surface = {Material::TrimPaint,{.71f,.083f,.057f}};
     m.box({0.f,3.15f,hd+.88f},{2.f,.11f,.88f});
     m.trimBand(p.box.min,p.box.max,h-.33f,h,.12f);
-    if (lod < 2) newsMarquee(m,hd);
+    if (lod<2) {
+        newsMarquee(m,hd);
+        facility::news(m,p,h,lod);
+    }
     m.surface = {Material::Concrete,{.58f,.58f,.56f}};
     m.quad({0,h,0},{0,0,hd},{hw,0,0});
     m.surface = Surface{Material::TrimPaint, {0.92f, 0.92f, 0.9f}};
@@ -105,35 +106,9 @@ void drawFacility(MeshBuilder& m, const OfficeParams& p, int lod) {
     for (const float z : {-1.0f, 1.0f}) m.box({0.0f, py, z * (hd - t * 0.5f + 0.05f)}, {hw + 0.05f, kParapet * 0.5f, t * 0.5f + 0.05f});
     for (const float x : {-1.0f, 1.0f}) m.box({x * (hw - t * 0.5f + 0.05f), py, 0.0f}, {t * 0.5f + 0.05f, kParapet * 0.5f, hd - t});
                                                            
-    const glm::vec3 pad(0.0f, h, -0.5f);
-    m.surface = Surface{Material::Asphalt, {0.2f, 0.2f, 0.21f}};
-    m.cylinder(pad, 6.0f, 0.04f, lod < 2 ? 32 : 12);
-    if (lod < 2) {
-        m.surface = Surface{Material::TrimPaint, {0.95f, 0.95f, 0.93f}};
-        for (int i = 0; i < 32; ++i) {                              
-            const float a = 6.2831853f * (float(i) + 0.5f) / 32.0f, r = 5.5f;
-            const glm::vec3 c = pad + glm::vec3(r * std::cos(a), 0.06f, r * std::sin(a));
-            const glm::vec3 t(-std::sin(a) * 0.56f, 0.0f, std::cos(a) * 0.56f), n(std::cos(a) * 0.2f, 0.0f, std::sin(a) * 0.2f);
-            m.beam(c - t - n, c + t - n, n * 2.0f, glm::vec3(0.0f, 0.02f, 0.0f));
-        }
-        for (const float x : {-1.0f, 1.0f}) m.box(pad + glm::vec3(x * 1.4f, 0.06f, 0.0f), {0.3f, 0.02f, 2.2f});
-        m.box(pad + glm::vec3(0.0f, 0.06f, 0.0f), {1.1f, 0.02f, 0.3f});
-    }
-                                                               
-    const glm::vec3 hut(hw - 2.0f, h, -hd + 2.0f);
-    m.surface = Surface{Material::Brick, {0.62f, 0.36f, 0.3f}};
-    m.box(hut + glm::vec3(0.0f, 1.35f, 0.0f), {1.3f, 1.35f, 1.3f});
-    m.surface = Surface{Material::TrimPaint, {0.92f, 0.92f, 0.9f}};
-    m.box(hut + glm::vec3(0.0f, 2.75f, 0.0f), {1.45f, 0.08f, 1.45f});
-    m.surface = Surface{Material::Aluminum, {0.2f, 0.2f, 0.22f}};
-    m.box(hut + glm::vec3(0.0f, 1.05f, 1.32f), {0.5f, 1.05f, 0.04f});
-    const glm::vec3 mast(-hw + 1.2f, h, -hd + 1.2f);
-    m.surface = Surface{Material::Aluminum, {0.75f, 0.75f, 0.77f}};
-    m.cylinder(mast, 0.12f, 14.0f, 6);
-    if (lod < 2)
-        for (const float y : {6.0f, 10.0f, 13.0f}) m.box(mast + glm::vec3(0.0f, y, 0.0f), {0.6f, 0.03f, 0.03f});
-    m.surface = Surface{Material::TrimPaint, {0.8f, 0.1f, 0.08f}};
-    m.box(mast + glm::vec3(0.0f, 14.1f, 0.0f), {0.15f, 0.15f, 0.15f});
+    facility::helipad(m,h,lod);
+    facility::stairHouse(m,{hw-2.f,h,-hd+2.f},lod);
+    facility::aerial(m,{-hw+1.2f,h,-hd+1.2f},lod);
 }
 
 std::vector<ColliderBox> stationBoxes(const Placement& s) {

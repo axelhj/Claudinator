@@ -2,6 +2,7 @@
 #include "gen/interior_core.hpp"
 #include "gen/interior_wreck.hpp"
 #include "gen/outbuilding_preview.hpp"
+#include "gen/facility_interior.hpp"
 #include "gen/lobby_tree.hpp"
 #include "gen/workplace.hpp"
 #include "gen/windows.hpp"
@@ -243,6 +244,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             const auto layout = interiorLayout(p, int(i));
             if (grand) out.reception = layout.reception;
             for (const auto& part : layout.parts) block(part.lo, part.hi, part.surface, part.solid);
+            if (p.facility!=Facility::None && detail>=0) facility::furnished(m,p,int(i),y0);
             for (std::size_t k = 0; k < layout.trees.size(); ++k)
                 lobbyTree(m, layout.trees[k], rng::hash(p.seed, k, 0xD12));
         }
