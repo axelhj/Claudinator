@@ -311,7 +311,7 @@ Sample Island::part(const Weighted& w, double shore, Shared& shared, double minW
 Sample Island::sampleBase(glm::dvec2 xz) const {
     if (groundProfile_) return {groundProfile_(seed_, xz), shore(xz), {0.0, 1.0, 0.0}};
     const bool remote = glm::dot(xz, xz) >= outer::kCore * outer::kCore;
-    const double coast = connectedWorld_ || remote ? outerShore(xz) : -1e9;
+    double coast = remote ? outerShore(xz) : -1e9;
     if (remote && (connectedWorld_ || coast > -12000.0))
         return outer::sample(seed_, xz, coast, seaFloor(coast, .042), coast > 0.0 ? reliefMask_.weight(xz) : 0.0);
     Shared shared{.xz = xz};
@@ -335,9 +335,10 @@ Sample Island::sampleBase(glm::dvec2 xz) const {
     };
     Sample core = fuse(fuse(h, m), get(farShore(xz), false, 0.0));
     core.height += glm::smoothstep(0.0, 1000.0, core.shore) * massif_.rise(seed_, xz);
-    if (coast <= -kShelf || core.shore >= 3200.0) return core;
-    const Sample inland = outer::sample(seed_, xz, coast, seaFloor(coast, .042),
-                                        coast > 0.0 ? reliefMask_.weight(xz) : 0.0);
+    if (core.shore >= 3200.0 || (!connectedWorld_ && !remote)) return core;
+    if (!remote) coast=outerShore(xz);
+    if (coast <= -kShelf) return core;
+    const Sample inland = outer::sample(seed_,xz,coast,seaFloor(coast,.042),coast>0. ? reliefMask_.weight(xz) : 0.);
     const double overlap = glm::smoothstep(-kShelf, 0.0, coast) * (1.0 - glm::smoothstep(0.0, 3200.0, core.shore));
     const Sample joined = fuse(core, inland);
     core.height = glm::mix(core.height, joined.height, overlap);

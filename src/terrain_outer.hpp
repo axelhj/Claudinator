@@ -206,6 +206,12 @@ inline double planetShore(std::uint64_t seed,glm::dvec2 at,glm::dvec2 anchor,glm
     // The eastern island continues uninterrupted behind the regional
     // capital. No neck, starter spit or causeway at the old survey limit.
     const double v=std::abs(p.y);
+    // On the inner bay the coastal noise has zero weight. The setback
+    // stays below 15 km, so this edge wins against the 55 km cap, the
+    // far rim (>=880 km) and the shoulder (>=824 km). This is also
+    // inside all straits and islands. Avoid surveying the outer coasts
+    // here for every few metres of road and every corner of a plot.
+    if (p.x>=0. && p.x<=600000. && v<=60000.) return p.x-(12500.+p.y*p.y/1840000.);
     // Bend each coastline independently, keeping airport approaches and
     // the continental straits in the same local coordinate system.
     const auto salt=rng::hash(seed,0xC04713,p.x<0.);
