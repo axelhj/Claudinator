@@ -192,8 +192,11 @@ struct Game {
         lift.draw(play);
         if (play.onFoot()) hud::weapon(play.inventory());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
-        if (const phys::Aircraft* a = play.plane())
-            hud::flight(glm::length(a->velocity()) * 3.6f, a->altitude(), a->power(), a->heli() ? -1.0f : a->gear(), a->flightHold());
+        if (const auto* a=play.plane()) {
+            const float bottom=hud::flight(glm::length(a->velocity())*3.6f,a->altitude(),a->power(),
+                                           a->heli() ? -1.f : a->gear(),a->flightHold());
+            if (play.armedAircraft()) hud::airWeapons(cam,a->forward(),play.cameraInCabin(),a->heli(),bottom);
+        }
         if (play.descent().active()) {
             const auto& d=play.descent();
             const auto& land=world.plan().island();
@@ -206,7 +209,6 @@ struct Game {
             const glm::vec3 wind(Play::kWind.x,0.f,Play::kWind.y);
             hud::parachute(hint,std::max(0.,play.focus().y-h),glm::length(velocity-wind)*3.6f);
         }
-        if (play.armedAircraft()) hud::airWeapons(cam, play.plane()->forward(), play.cameraInCabin(), play.plane()->heli());
         if (missions.outcome().id >= 0) hud::outcome(missions.outcome(), colour(missions.outcome().id));
         hud::award(missions.trophyAge());
     }

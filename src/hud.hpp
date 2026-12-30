@@ -104,7 +104,7 @@ inline void parachute(const char* hint,double height,float airspeedKmh) {
     list->AddText(p,IM_COL32(255,255,255,248),line);
 }
 
-inline void flight(float kmh, float height, float throttle, float gear, bool hold) {
+inline float flight(float kmh, float height, float throttle, float gear, bool hold) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     char text[160];
@@ -114,17 +114,19 @@ inline void flight(float kmh, float height, float throttle, float gear, bool hol
                   gear > 0.99f ? "gear down" : gear < 0.01f ? "gear up" : "gear moving");
     const bool autopilot=gear>=0.f && hold;
     const ImVec2 a(size.x - 190.0f, 24.0f);
-    dl->AddRectFilled(a, {size.x - 24.0f, a.y + (autopilot ? 5.f : 4.f) * ImGui::GetTextLineHeight() + 12.0f}, IM_COL32(15, 15, 20, 170));
+    const float bottom=a.y+(autopilot ? 5.f : 4.f)*ImGui::GetTextLineHeight()+12.f;
+    dl->AddRectFilled(a,{size.x-24.f,bottom},IM_COL32(15,15,20,170));
     dl->AddText({a.x + 8.0f, a.y + 6.0f}, IM_COL32(255, 255, 255, 235), text);
     if (autopilot) dl->AddText({a.x+8.f,a.y+6.f+4.f*ImGui::GetTextLineHeight()},IM_COL32(126,242,207,255),"H   AUTOPILOT");
+    return bottom;
 }
 
                                                                
-inline void airWeapons(const Camera& camera, glm::vec3 bore, bool cockpit, bool helicopter) {
+inline void airWeapons(const Camera& camera, glm::vec3 bore, bool cockpit, bool helicopter,float instrumentsBottom) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const auto size = ImGui::GetIO().DisplaySize;
     const auto line = ImGui::GetTextLineHeight();
-    const ImVec2 a(size.x - 190.f, 40.f + 4.f * line);
+    const ImVec2 a(size.x - 190.f, instrumentsBottom+4.f);
     const auto green = IM_COL32(173, 255, 157, 241);
     dl->AddRectFilled(a, {size.x - 24.f, a.y + 4 * line + 12.f}, IM_COL32(15, 20, 15, 176));
     dl->AddText({a.x + 8, a.y + 6}, green, "11 mm    LMB / Z\nMissile  RMB / X");

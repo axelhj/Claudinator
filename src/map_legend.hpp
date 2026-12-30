@@ -122,17 +122,23 @@ inline void showroomLabel(ImDrawList* dl, ImVec2 p, float radius, town::Showroom
     dl->AddText(at, kShowroom, text);
 }
 
-inline void mountain(ImDrawList* dl,ImVec2 p,const town::MapPass& pass,bool caption) {
+inline void mountain(ImDrawList* dl,ImVec2 p) {
     dl->AddCircleFilled(p,9.f,IM_COL32(37,25,52,248),12);
     dl->AddTriangleFilled({p.x-7.f,p.y+4.f},{p.x-2.f,p.y-5.f},{p.x+3.f,p.y+4.f},kPass);
     dl->AddTriangleFilled({p.x-1.f,p.y+4.f},{p.x+3.f,p.y-2.f},{p.x+7.f,p.y+4.f},IM_COL32(248,238,255,255));
-    if (!caption) return;
+}
+
+inline void passLabel(ImDrawList* dl,ImVec2 p,ImVec2 player,const town::MapPass& pass) {
     char title[96];
     std::snprintf(title,sizeof title,"Mountain pass   %.1f km   ~%.0f m",pass.metres*.001,pass.high);
     const auto size=ImGui::CalcTextSize(title);
-    const auto edge=ImGui::GetIO().DisplaySize.x;
-    const float x=std::clamp(p.x-size.x*.5f,6.f,std::max(6.f,edge-6.f-size.x));
-    const float y=p.y>size.y+23.f ? p.y-size.y-17.f : p.y+14.f;
+    const auto window=ImGui::GetIO().DisplaySize;
+    const float x=std::clamp(p.x-size.x*.5f,6.f,std::max(6.f,window.x-6.f-size.x));
+    const float top=p.y-size.y-19.f;
+    const bool crowded=player.x>x-18.f && player.x<x+size.x+18.f &&
+                       player.y>top-18.f && player.y<p.y+1.f;
+    const bool roomBelow=p.y+24.f+size.y+4.4f*ImGui::GetFontSize()<window.y;
+    const float y=top<6.f || (crowded && roomBelow) ? p.y+19.f : top;
     dl->AddRectFilled({x-5,y-3},{x+size.x+5,y+size.y+3},IM_COL32(37,25,52,240),5.f);
     dl->AddText({x,y},IM_COL32(250,237,255,255),title);
 }

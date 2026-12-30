@@ -126,6 +126,13 @@ public:
                         dl->AddLine(screen(road.a), screen(road.b), road.pass ? mapkey::kPass : mapkey::roadColour(road.major, road.dirt), mapkey::roadWidth(road.major));
         }
 
+        if (places.passes.selected && mpp<14.) {
+            const auto& pass=places.passes.all[*places.passes.selected];
+            const auto& path=plan_.roads().roads[pass.road].pts;
+            for (std::size_t j=1;j<path.size();++j)
+                if (intersects(path[j-1],path[j],centre-viewHalf,centre+viewHalf))
+                    dl->AddLine(screen(path[j-1]),screen(path[j]),mapkey::kPass,4.f);
+        }
         const float wide = mpp > 250.0 ? 1.7f : 2.5f;
         for (int pass = 0; pass < 2; ++pass)
             for (const town::MapLine& l : highways_) {
@@ -175,11 +182,8 @@ public:
         const auto visible = [&](ImVec2 p) {
             return p.x >= 0 && p.y >= 0 && p.x <= size.x && p.y <= size.y;
         };
-        if (mpp<=520.) for (std::size_t i=0;i<places.passes.all.size();++i) {
-            const auto& pass=places.passes.all[i];
-            if (const auto p=screen(pass.at);visible(p)) mapkey::mountain(dl,p,pass,
-                &pass==passHere || (places.passes.selected==i && mpp<14.));
-        }
+        if (mpp<=520.) for (const auto& pass:places.passes.all)
+            if (const auto p=screen(pass.at);visible(p)) mapkey::mountain(dl,p);
         for (auto at:fuel_.visible(plan_,centre,viewHalf))
             if (visible(screen(at))) mapkey::fuel(dl,screen(at));
         for (const auto& harbour : harbours) {
@@ -221,7 +225,10 @@ public:
             if (visible(p)) mapkey::triangle(dl, p, mapkey::airportColour(airfields[*it]), mapkey::kJetRadius);
         }
         mapkey::draw(dl, size, mpp, places, !harbours.empty(),!sites.empty());
+        const auto* label=passHere;
+        if (!label && places.passes.selected && mpp<14.) label=&places.passes.all[*places.passes.selected];
         if (hover) mapkey::showroomLabel(dl, screen(hover->gate()), shopRadius, hover->kind);
+        else if (label && visible(screen(label->at))) mapkey::passLabel(dl,screen(label->at),screen(player),*label);
         return {};
     }
 
