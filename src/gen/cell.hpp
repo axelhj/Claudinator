@@ -48,7 +48,7 @@ inline std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell)
                                                                                               
                                                                                     
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod, const fire::Cell* damage = nullptr,
-                                 std::vector<cull::Building>* blocks = nullptr);
+                                 std::vector<cull::Building>* blocks = nullptr, std::vector<glm::vec4>* lamps = nullptr);
 inline std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod) {
     return generateCell(town::Plan(seed), cell, lod);
 }

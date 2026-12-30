@@ -2,6 +2,9 @@
 #include "street_visibility.hpp"
 #include "rng.hpp"
 #include "shadow.hpp"
+#include "street_lights.hpp"
+#include "vertex_pack.hpp"
+#include "mesh.hpp"
 
 #include <doctest.h>
 
@@ -161,4 +164,65 @@ TEST_CASE("street visibility clips only complete opaque building spans, coalesci
     const std::vector<unsigned> aerial{0,150};
     CHECK(collect(0,150)==aerial);
     CHECK(behindWalls==0);
+}
+
+TEST_CASE("street lamps fade before replacement and never overwrite a fire patch") {
+    lighting::StreetLights lights;
+    const glm::vec3 eye(0,0,0);
+    for (int i=80;i>=1;--i) lights.add({0,0,float(i),1},eye);
+    fire::FacadeBlock block;
+    lights.pack(block);
+    CHECK(block.header.y==lighting::StreetLights::limit);
+    CHECK(block.header.z==441.f);
+    CHECK(block.patches.back().span.z==1.f);
+    CHECK(block.patches.back().frame.z==2.f);
+    CHECK(block.patches[fire::FacadeBlock::limit-5].centre.z==20.f);
+    block.header.x=fire::FacadeBlock::limit-1;
+    auto& lastFire=block.patches[fire::FacadeBlock::limit-2].span;
+    lastFire.z=105;
+    lights.pack(block);
+    CHECK(block.header.y==4.f);
+    CHECK(block.header.z==25.f);
+    CHECK(lastFire.z==105.f);
+    block.header.x=fire::FacadeBlock::limit;
+    block.patches.back().span.z=1e5f;
+    lights.pack(block);
+    CHECK(block.header.y==0);
+    CHECK(block.patches.back().span.z==1e5f);
+    block.pack({},{});
+    CHECK(block.header==glm::vec4(0));
+}
+
+TEST_CASE("street lamps keep local precision after an origin shift") {
+    struct LitCell {
+        glm::dvec3 origin;
+        std::vector<glm::vec4> lamps;
+    };
+    const glm::dvec3 origin(5200000.,0.,-4630000.);
+    const LitCell near{origin+glm::dvec3(3.125,0,-1.25),{{.25f,3.33f,2.f,1.f}}};
+    const LitCell far{origin+glm::dvec3(510,0,0),{{.5f,5.25f,0.f,1.58f}}};
+    const std::array cells{std::pair{0,far},std::pair{1,near}};
+    fire::FacadeBlock block;
+    lighting::streetLights(block,cells,origin,glm::vec3(1));
+    CHECK(block.header.y==1);
+    CHECK(block.patches.back().span==glm::vec4(3.375f,3.33f,.75f,1.f));
+    lighting::streetLights(block,cells,origin,glm::vec3(0,150,0));
+    CHECK(block.header.y==0);
+}
+
+TEST_CASE("shop windows light the pavement once per frontage and go dark when removed") {
+    std::vector<Vertex> v;
+    MeshBuilder m(v);
+    m.surface={Material::Glass};
+    m.windowId=0x20000001u;
+    for (float x:{0.f,1.8f,5.f}) m.quad({x,1.8f,5.f},{.86f,0,0},{0,1.45f,0});
+    const auto shops=pack::indexedCell(v);
+    REQUIRE(shops.lamps.size()==2);
+    CHECK(shops.lamps[0].y==doctest::Approx(1.8f));
+    CHECK(shops.lamps[0].z>5.f);
+    CHECK(shops.lamps[0].w<1.f);
+    for (auto& vertex:v) vertex.windowId=0x10000001u;
+    CHECK(pack::indexedCell(v).lamps.empty());
+    v.clear();
+    CHECK(pack::indexedCell(v).lamps.empty());
 }

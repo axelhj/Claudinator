@@ -20,7 +20,7 @@ struct FacadeBlock {
     std::array<Patch,limit> patches{};
 
     void pack(std::span<const FacadeLight> lights,glm::dvec3 origin) {
-        header.x=0;
+        header={};
         for (const auto& f:lights) {
             if (header.x==limit) break;
             auto& p=patches[std::size_t(header.x++)];

@@ -120,27 +120,9 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 #include "bark.glsl"
 #include "window_shading.glsl"
 #include "fire_window.glsl"
+#include "street_lights.glsl"
+#include "inland_ripples.glsl"
 #include "pbr_coverage.glsl"
-vec3 headlightGlow(vec3 normal, vec3 albedo) {
-    if (uDaylight.z < 0.01) return vec3(0.0);
-    float amount = 0.0;
-    for (int i = 0; i < uHeadlightCars; ++i) {
-        vec3 delta = vWorldPos - uHeadlightPosition[i].xyz;
-        if (dot(delta, delta) > 6400.0) continue;
-        vec3 forward = normalize(uHeadlightDirection[i].xyz + vec3(0.0, -0.035, 0.0));
-        vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), forward));
-        for (int side = -1; side <= 1; side += 2) {
-            vec3 ray = delta - right * (float(side) * uHeadlightPosition[i].w);
-            float d = max(length(ray), 0.2);
-            ray /= d;
-            float cone = smoothstep(0.94, 0.99, dot(ray, forward));
-            float incidence = clamp(dot(normal, -ray) * 2.0, 0.0, 1.0);
-            float falloff = (1.0 - smoothstep(50.0, 80.0, d)) / (1.0 + d * d / 380.0);
-            amount += cone * incidence * falloff * 7.5;
-        }
-    }
-    return albedo * amount * uDaylight.z * vec3(1.0, 0.91, 0.74);
-}
 #include "tree_shadow.glsl"
 void shadeMain() {
     if ((uGroundOnly && vMaterial != kGroundMaterial) || (uSkipGround && vMaterial == kGroundMaterial)) discard;
@@ -386,6 +368,7 @@ void shadeMain() {
     vec3 glow = emissive * (1.0 - envF) * (1.0 + uDaylight.z);
     if (uShowroom.w>0.) glow += displayLighting(vWorldPos,n,paint ? reflect(-v,geomN) : r,base,roughness,metallic,paint);
     facadeLighting(color,glow);
+    glow += lanterns(n,base,v,roughness);
     vec3 fogRay = vWorldPos - uCameraPos;
     if (road) color *= roadCloudShadow(cloud, fogRay.xz);
     float fog = fogAmount(uCameraPos, vWorldPos);

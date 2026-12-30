@@ -34,6 +34,7 @@ struct MeshDraw {
     bool samplesNearFade = false;
     bool mountain = false;
     std::vector<cull::Building> buildings{};
+    std::vector<glm::vec4> lamps{};
 };
 
 struct Renderer::Backend {

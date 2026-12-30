@@ -312,7 +312,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
     return entry.buildings;
 }
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod, const fire::Cell* damage,
-                                 std::vector<cull::Building>* blocks) {
+                                 std::vector<cull::Building>* blocks, std::vector<glm::vec4>* lamps) {
     std::vector<Vertex> v;
     const CityGround city(plan, cell);
     TerrainSurface surface(v, terrainQuads(lod), grid::kCellSize);
@@ -332,7 +332,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addRoads(v, plan, cell, lod);
     addViaducts(v, plan, cell, lod);
     addMonument(v, plan, cell, lod);
-    addSquares(v, plan, cell, lod);
+    addSquares(v, plan, cell, lod, false, lamps);
     addAirfields(v, plan, cell, lod, &surface);
     addHarbours(v, plan, cell, lod);
     addParkingLots(v, plan, cell, lod);

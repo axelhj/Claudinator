@@ -1,5 +1,6 @@
 #include "renderer_backend.hpp"
 #include "interior_draw.hpp"
+#include "street_lights.hpp"
 #include "app_window.hpp"
 #include "cull.hpp"
 #include "vulkan_context.hpp"
@@ -191,6 +192,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         b.bindings->reset();
         fire::FacadeBlock facades;
         facades.pack(b.facades,view.origin);
+        if (b.light.glow>.005f) lighting::streetLights(facades,b.cells,view.origin,view.eye);
         b.bindings->setDaylight(b.light.uniforms(),facades);
         if (b.stageQuery) vkCmdResetQueryPool(commands, b.stageQuery, 0, 1);
         b.recordCoverage(commands);

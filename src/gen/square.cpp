@@ -124,7 +124,8 @@ SquareLayout squareLayout(const town::Plot& plot) {
     return l;
 }
 
-void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool collision) {
+void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool collision,
+                std::vector<glm::vec4>* lamps) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     MeshBuilder m(out);
     const auto plots=plan.plotsAt(cell);
@@ -180,7 +181,11 @@ void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
         if (l.basin) plaza::fountain(m,top({0,l.basin}),lod,collision);
         if (lod == 2) continue;
         for(auto q:l.beds) plaza::treeWell(m,top(q),lod,collision,rng::hash(plot.seed,int(q.y)));
-        for(auto q:l.lamps) plaza::lamp(m,top(q),lod,collision);
+        for(auto q:l.lamps) {
+            const auto base=top(q);
+            plaza::lamp(m,base,lod,collision);
+            if (lamps && !collision) lamps->emplace_back(base+glm::vec3(0,3.33f,0),1.f);
+        }
         for(auto q:l.pitches) {
             const bool cafe=(q.x>0)==((plot.seed&1u)!=0);
             const auto dir=plot.right()*(q.x<0 ? 1. : -1.);

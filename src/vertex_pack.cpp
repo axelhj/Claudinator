@@ -120,6 +120,21 @@ Mesh indexedCell(const std::vector<Vertex>& triangles, std::vector<cull::Buildin
         if (next<buildings.size() && i==buildings[next].first)
             buildings[next].first=std::uint32_t(ordinary);
         const auto material = Material(triangles[i + 2].material);                          
+        // Actual shop panes are tagged by the facade. Store a few low
+        // area-light approximations rather than a light per triangle.
+        // Destroyed shop glass disappears here with the replacement cell.
+        if (material==Material::Glass && (triangles[i+2].windowId&0xf0000001u)==0x20000001u) {
+            const auto& a=triangles[i];
+            const auto& b=triangles[i+1];
+            const auto& c=triangles[i+2];
+            const auto boxMin=glm::min(glm::min(a.pos,b.pos),c.pos);
+            const auto boxMax=glm::max(glm::max(a.pos,b.pos),c.pos);
+            if (boxMax.y-boxMin.y>1.3f && std::abs(c.normal.y)<.2f) {
+                const auto lamp=(boxMin+boxMax)*.5f+.61f*c.normal;
+                if (mesh.lamps.empty() || glm::distance(glm::vec3(mesh.lamps.back()),lamp)>3.65f)
+                    mesh.lamps.emplace_back(lamp,.62f);
+            }
+        }
         if (material == Material::Ground) {
             ground.insert(ground.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
         } else if (material == Material::Asphalt || material == Material::DirtTrack ||

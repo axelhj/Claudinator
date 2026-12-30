@@ -182,6 +182,15 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
         const auto pos = grid::cellOrigin(item.cell);
         MeshDraw ready{{pos.x, 0, pos.y}, cull::bounds(item.mesh.vertices), std::move(item.gpu), item.lod};
         ready.buildings=std::move(item.mesh.buildings);
+        ready.lamps=std::move(item.mesh.lamps);
+        // Use the final instance list so removed or damaged lights cannot
+        // leave a pool of light behind. Match the bent arm of the lantern.
+        for (const auto& group:item.plants.groups) if (group.model==gen::Model::Lantern)
+            for (auto k=group.first;k<group.first+group.count;++k) {
+                const auto& pole=item.plants.data[k];
+                const glm::vec3 d(1.32f*std::sin(pole.yaw),5.25f,1.32f*std::cos(pole.yaw));
+                ready.lamps.emplace_back(pole.pos+d*pole.scale,1.58f*pole.scale);
+            }
         if (item.mesh.groundIndices && item.lod>=0 && item.lod<=2) {
             const auto id=item.mesh.vertices[item.mesh.indices.front()].windowId;
             // A cultivated corner may use the same attribute for a field
