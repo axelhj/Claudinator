@@ -1,6 +1,7 @@
 #include "gen/interior.hpp"
 #include "gen/interior_core.hpp"
 #include "gen/parcel_interior.hpp"
+#include "gen/parcel_windows.hpp"
 #include "gen/outbuilding_preview.hpp"
 #include "gen/facility_interior.hpp"
 #include "gen/lobby_tree.hpp"
@@ -20,10 +21,12 @@ Surface floorFinish(const InteriorPlan& plan) {
     if (finish < 4u) return {Material::Concrete, {.77f, .78f, .78f}};
     return {Material::FloorTile, {.94f, .93f, .9f}};
 }
-Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay, bool broken = false) {
+Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay,
+              town::Outline outline, bool broken = false) {
     const float a = edge + bays.step * float(bay);
-    auto spec = windowAt(f.facade, f.storey, bay, bays.count, face == 0);
-    if (broken && !spec.door && !f.facade.frenchBalconies) {
+    const bool store=!f.storey && parcel::service(outline,face);
+    auto spec = store ? parcel::servicePane(outline) : windowAt(f.facade, f.storey, bay, bays.count, face == 0);
+    if (broken && !store && !spec.door && !f.facade.frenchBalconies) {
         spec.sill = std::min(spec.sill, .34f);
         spec.height = std::max(spec.height, 2.92f - spec.sill);
     }
@@ -76,12 +79,12 @@ bool InteriorPlan::breakWindow(glm::dvec3 hit) {
         const float x = glm::dot(d,wall.frame.right);
         const int bay = int(std::floor((x-edge)/bays.step));
         if (bay < 0 || bay >= bays.count || (!level && !face && bay == bays.count/2)) continue;
-        const auto rect = paneRect(floor,edge,bays,face,bay);
+        const auto rect = paneRect(floor,edge,bays,face,bay,outline);
         if (rect.w() < .45f || rect.h() < .42f || x < rect.min.x || x > rect.max.x ||
             d.y < rect.min.y || d.y > rect.max.y) continue;
         for (const auto& pane : broken)
             if (pane.floor == level && pane.face == face && pane.opening.min.x == rect.min.x) return false;
-        broken.push_back({level,face,paneRect(floor,edge,bays,face,bay,true)});
+        broken.push_back({level,face,paneRect(floor,edge,bays,face,bay,outline,true)});
         return true;
     }
     return false;
@@ -276,7 +279,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             }
             if (vented) for (int bay=0;bay<bays.count;++bay) {
                 if (!i && !face && bay==bays.count/2) continue;
-                const auto pane=paneRect(f,edge,bays,face,bay);
+                const auto pane=paneRect(f,edge,bays,face,bay,p.outline);
                 const auto mid=(pane.min+pane.max)*.5f;
                 const auto at=side.frame.at(mid.x,mid.y);
                 if (std::any_of(p.breaches.begin(),p.breaches.end(),[&](const auto& cut) {
@@ -300,7 +303,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             float cursor = 0.0f;
             for (int bay = 0; bay < bays.count; ++bay) {
                 const bool door = i == 0 && face == 0 && bay == bays.count / 2;
-                const Rect opening = paneRect(f,edge,bays,face,bay);
+                const Rect opening = paneRect(f,edge,bays,face,bay,p.outline);
                 // The walkable door occupies one pane. Keep its sidelights and
                 // transom clear in the render mesh, leaving the collision opening above intact.
                 const bool solidDoor = door && f.facade.doorSpec.kind != WindowKind::Storefront;

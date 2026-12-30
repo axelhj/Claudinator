@@ -1,0 +1,125 @@
+#pragma once
+
+#include "gen/armoury.hpp"
+#include "gen/cell.hpp"
+#include "plan.hpp"
+
+#include <optional>
+#include <string_view>
+
+namespace views::districts {
+
+struct ParcelView {
+    glm::dvec2 from,to;
+    double height,aim;
+    float fov;
+};
+
+// A street-level shot needs sight of both sides of the point. Keep the
+// view inside the actual road opening, including on oblique cross streets.
+inline bool sightline(const town::LayoutTile& tile,const town::Plot& subject,
+                      glm::dvec2 from,glm::dvec2 to) {
+    for (const auto& p:tile.plots) {
+        if (&p==&subject || p.park || p.square || p.parking==town::ParkingUse::Surface) continue;
+        const double radius=.5*glm::length(p.size)+1.4;
+        if (town::segmentDistance(p.centre,from,to)>radius) continue;
+        const auto shape=p.boundary();
+        for (int k=0;k<=20;++k)
+            if (shape.contains(glm::mix(from,to,k*.05),-1.08)) return false;
+    }
+    return true;
+}
+
+inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view name) {
+    using town::Profile;
+    const bool flatiron=name=="district-flatiron",alley=name=="district-alley";
+    const bool pair=alley || name=="district-parcel";
+    const auto kind=pair ? Profile::Court : name=="district-triangle" ? Profile::Triangle :
+                    name=="district-skew" ? Profile::Skew : name=="district-pentagon" ? Profile::Bevel :
+                    Profile::Box;
+    if (!flatiron && kind==Profile::Box) return {};
+    std::optional<ParcelView> view;
+    double best=-1e9;
+    constexpr glm::dvec2 light(.45,.3);
+    int searched=0;
+    for (const auto& city:plan.metro().metros()) {
+        const auto tile=plan.layout(town::layoutAt(city.centre));
+        if (!tile) continue;
+        for (std::size_t i=0;i<tile->plots.size();++i) {
+            const auto& lot=tile->plots[i];
+            const auto shape=lot.outline.shape;
+            const bool wedge=shape==Profile::Triangle;
+            if (flatiron ? !wedge && !lot.outline.frontCut() : shape!=kind) continue;
+            const auto cell=grid::cellAt(lot.centre.x,lot.centre.y);
+            const auto sites=gen::planCell(plan,cell);
+            const auto it=std::find_if(sites.begin(),sites.end(),[&](const auto& b){return b.plot==-int(i)-2;});
+            if (it==sites.end()) continue;
+            const auto& b=*it;
+            const auto centre=grid::cellOrigin(cell)+glm::dvec2(b.centre);
+            const auto axis=lot.front,right=lot.right();
+            const auto size=glm::dvec2(b.footprint.size());
+            const double h=gen::facadeHeight(b.model().office.facade);
+            const double level=b.base;
+            const auto q=[&](glm::vec2 s) { return centre+right*double(s.x)+axis*double(s.y); };
+            const auto ring=b.outline.ring(b.footprint.min,b.footprint.max);
+            if (pair) {
+                if (b.outline.shape!=Profile::StreetWing || it+1==sites.end()) continue;
+                const auto& rear=*(it+1);
+                const double width=b.footprint.min.y+rear.footprint.min.y;
+                const double gap=.5*(b.footprint.min.y-rear.footprint.min.y);
+                const auto at=centre+axis*gap;
+                const double rise=std::abs(rear.base-b.base);
+                if (alley) {
+                    const double score=size.x+.75*h-2.8*rise-3.*std::abs(width-4.)-
+                                       (gen::armoury::fits(b) ? 18. : 0.);
+                    if (score<=best) continue;
+                    const auto side=glm::dot(right,light)>.0 ? -right : right;
+                    const auto from=at-side*(size.x*.46)+axis*(width*.098);
+                    const auto to=at+side*(size.x*.27)-axis*.72;
+                    view=ParcelView{from,to,plan.island().ground(from)+1.76,level+3.75,68.f};
+                    best=score;
+                } else {
+                    const double score=size.x+width*2.7-std::abs(h-17.)-rise;
+                    if (score<=best) continue;
+                    const auto from=at+right*12.7+axis*5.25;
+                    view=ParcelView{from,at,level+h+35.5,level+.53*h,52.f};
+                    best=score;
+                }
+                continue;
+            }
+            const auto side=(wedge ? b.outline.tilt>=16 : b.outline.tilt<16) ? right : -right;
+            const auto diagonal=glm::normalize(side+axis);
+            const double bevel=std::abs(double(b.outline.tilt)-15.5)/15.5;
+            if (flatiron) {
+                const auto feature=wedge ? q(ring[2]) :
+                                   q(.5f*(b.outline.tilt<16 ? ring[1]+ring[2] : ring[4]+ring[0]));
+                const auto direction=wedge ? -axis : diagonal;
+                const double score=(wedge ? 40. : 0.)+glm::dot(direction,light)*12.+
+                                   .32*size.x-std::abs(h-20.);
+                if (score<=best) continue;
+                const auto from=wedge ? feature-axis*24.8+side*3.24 : feature+side*10.4+axis*12.4;
+                if (!sightline(*tile,lot,from,feature)) continue;
+                const auto at=wedge ? feature+axis*2.5 : feature-side*1.12;
+                view=ParcelView{from,at,plan.island().ground(from)+1.93,level+h*.415,wedge ? 54.f : 59.f};
+                best=score;
+                continue;
+            }
+            const bool front=b.outline.frontCut();
+            const auto direction=wedge ? glm::normalize(side-1.32*axis) :
+                                 glm::normalize(side+axis*(front ? .84 : -.44));
+            const double sizeScore=std::min(size.x,25.)+.3*std::min(size.y,24.);
+            const double score=sizeScore+glm::dot(direction,light)*10.+7.*bevel+
+                               (front ? 9. : 0.)-.77*std::abs(h-20.);
+            if (score<=best) continue;
+            const auto span=std::max(size.x,size.y);
+            const auto from=centre+direction*(span*.835+3.45);
+            const auto at=wedge ? centre+axis*(.12*size.y) : centre;
+            view=ParcelView{from,at,level+h+.75*span,level+h*.58,57.f};
+            best=score;
+        }
+        if (++searched>=4 && view && (!flatiron || best>30.)) break;
+    }
+    return view;
+}
+
+} // namespace views::districts

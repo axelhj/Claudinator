@@ -4,6 +4,8 @@
 #include "gen/shopfront.hpp"
 #include "gen/roof_plant.hpp"
 #include "gen/parcel_house.hpp"
+#include "gen/parcel_alley.hpp"
+#include "gen/parcel_corner.hpp"
 #include "gen/news.hpp"
 #include "gen/mediterranean.hpp"
 #include "gen/stone_house.hpp"
@@ -163,8 +165,27 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     const FacadeSpec& f = p.facade;
     const float H = facadeHeight(f);
     const auto walls=parcel::walls(p.box,p.outline,0);
-    for (int i=0;i<walls.count;++i)
-        buildFacade(m,walls[i],f,(i+walls.count-p.front)%walls.count,lod);
+    for (int i=0;i<walls.count;++i) {
+        const auto& wall=walls[i];
+        const int face=(i+walls.count-p.front)%walls.count;
+        if (parcel::service(p.outline,face)) {
+            auto rear=f;
+            rear.ground=parcel::servicePane(p.outline);
+            rear.groundWall=p.seed%3 ? Surface{Material::Brick,{.81f,.647f,.591f}}
+                                      : Surface{Material::Concrete,{.583f,.548f,.477f}};
+            rear.wall.tint*=.866f;
+            buildFacade(m,wall,rear,face,lod);
+            parcel::alley::rear(m,wall,p,lod);
+        } else if (p.shops && parcel::returnShop(p.outline,face)) {
+            // Carry the glazing, stock and awnings around the corner
+            // while keeping the main street as the only shop doorway.
+            auto shop=f;
+            shop.door=false;
+            shop.seed=rng::hash(p.seed,0xF361,face);
+            buildFacade(m,wall,shop,0,lod);
+            if (lod<2) shopfront(m,wall,shop,shop.seed,lod);
+        } else buildFacade(m,wall,f,face,lod);
+    }
     const Surface parapetWall = p.style == OfficeStyle::Curtain
                                     ? Surface{Material::Aluminum, {0.7f, 0.72f, 0.74f}}
                                     : f.wall;
@@ -190,6 +211,7 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     else rooftop::deck(m,p,stairs,H,parapetWall,lod);
     if (p.apartments) apartments::dress(m,p,lod);
     else if (p.style == OfficeStyle::Loft) commercial::loftFront(m,p,lod);
+    if (p.outline.angular()) parcel::corner(m,walls,p,lod);
 
     if (access && lod<2) {
         rooftop::stairHouse(m,p,stairs,H,lod);

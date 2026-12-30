@@ -10,6 +10,7 @@
 #include "gen/blast_facade.hpp"
 #include "gen/cottage_sites.hpp"
 #include "gen/parcel_sites.hpp"
+#include "gen/parcel_alley.hpp"
 #include "gen/forecourt.hpp"
 #include "gen/foundation.hpp"
 #include "gen/armoury.hpp"
@@ -348,6 +349,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         placements.resize(limit);
     }
     const auto bottoms=armoury::install(v,placements,cell,plan.island(),surface,simplified ? 2 : lod);
+    if (!simplified && !lod) parcel::alley::across(m,placements,damage);
     for (const Placement& p : placements) {
         const std::size_t first = v.size();
         cull::Shell shell;

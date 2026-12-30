@@ -3,6 +3,7 @@
 #include "district_corner_plots.hpp"
 #include "gen/cell.hpp"
 #include "plan.hpp"
+#include "parcel_view.hpp"
 #include "urban_flyovers.hpp"
 #include "views.hpp"
 
@@ -273,6 +274,8 @@ inline View overpass(View view,const town::Plan& plan,bool below) {
 
 inline View districtView(View view,const town::Plan& plan) {
     const std::string_view name(view.name);
+    if (const auto p=districts::parcel(plan,name))
+        return districts::camera(view,plan,p->from,p->height,p->to,p->aim,p->fov);
     if (name=="district-court" || name=="district-corner") return districts::court(view,plan,name=="district-court");
     if (name=="district-lake" || name=="district-promenade") return districts::lakeside(view,plan,name=="district-promenade");
     if (name=="district-slope") return districts::hillside(view,plan);
