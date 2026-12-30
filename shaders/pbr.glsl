@@ -370,6 +370,7 @@ void shadeMain() {
     facadeLighting(color,glow);
     glow += lanterns(n,base,v,roughness);
     vec3 fogRay = vWorldPos - uCameraPos;
+    glow += cityBounce(diffuseColor,geomN,occlusion,fogRay);
     if (road) color *= roadCloudShadow(cloud, fogRay.xz);
     float fog = fogAmount(uCameraPos, vWorldPos);
     vec3 lit = fog > 0.0 ? mix(color, fogRadiance(normalize(fogRay), length(fogRay)), fog) : color;

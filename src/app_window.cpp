@@ -122,16 +122,25 @@ private:
 
 ShaderLoader appShaderLoader(const std::string& directory) {
     return [directory](const std::string& name) -> std::optional<std::string> {
-        auto file = std::ifstream(utf8Path(directory) / name);
-        if (!file) {
-            const char* base = SDL_GetBasePath();
-            if (!base) return std::nullopt;
-            const auto root = utf8Path(base);
+        std::ifstream file;
+        auto packaged=[&] {
+            const char* base=SDL_GetBasePath();
+            if (!base) return;
+            const auto root=utf8Path(base);
             file.open(root / "shaders" / name);
 #if defined(__APPLE__)
             if (!file) file.open(root / "../Resources/shaders" / name);
 #endif
-        }
+        };
+#if defined(__APPLE__) && defined(NDEBUG)
+        // Each Release app carries the shaders matching its vertex formats.
+        // Another checkout or a later edit must not change a saved build.
+        packaged();
+        if (!file.is_open()) file.open(utf8Path(directory) / name);
+#else
+        file.open(utf8Path(directory) / name);
+        if (!file) packaged();
+#endif
         if (!file) return std::nullopt;
         return std::string(std::istreambuf_iterator<char>(file), {});
     };
