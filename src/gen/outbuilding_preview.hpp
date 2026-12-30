@@ -1,6 +1,6 @@
 #pragma once
 
-#include "gen/interior.hpp"
+#include "gen/barn_storage.hpp"
 
 namespace gen {
 
@@ -40,7 +40,7 @@ inline void storageRoom(MeshBuilder& m,const InteriorPlan& p) {
         }
         panel(at,sill,w,lintel);
     }
-    const float x=box.min.x+.45f;
+    const float x=box.min.x+(barn ? .969f : .45f);
     // Storage shelves face the shed window, with cans and crates.
     const float span=std::min(1.6f,half.y-.27f);
     m.surface=metal;
@@ -58,12 +58,13 @@ inline void storageRoom(MeshBuilder& m,const InteriorPlan& p) {
         }
     }
     if (!barn) return;
-    for (float z=box.min.y+.38f;z<box.max.y-.15f;z+=3.f) {
-        m.surface=timber;
-        m.box({c.x,room.top-.25f,z},{half.x-.15f,.12f,.098f});
-        for (float pos:{box.min.x+.29f,box.max.x-.29f})
-            m.box({pos,room.top*.5f,z},{.1f,room.top*.5f-.16f,.098f});
+    const bool steel=room.facade.wall.material==Material::CorrugatedSteel;
+    farm::rafters(m,room,steel);
+    if (steel) {
+        if (half.y>2.96f) farm::seeder(m,{c.x,floor,c.y},p.seed);
+        return;
     }
+    if (half.y>4.06f) farm::roundBales(m,{c.x,floor,box.min.y+2.146f});
     for (int i=0;i<4;++i)
         for (int j=0;j<2+(i&1);++j) {
             const glm::vec3 at(c.x-2.f+1.24f*i,floor+.31f+.62f*j,c.y+1.5f);

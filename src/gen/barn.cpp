@@ -2,6 +2,7 @@
                                                                                               
                                                                   
 #include "gen/building.hpp"
+#include "gen/barn_fittings.hpp"
 
 #include <algorithm>
 #include <array>
@@ -135,6 +136,7 @@ BarnParams randomBarn(Rng& r, Footprint lot, int front, std::uint64_t seed) {
 }
 
 void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
+    const auto first=m.size();
     const Footprint& b = p.box;
     const glm::vec2 c = b.centre(), size = b.size();
     const bool frontAlongX = p.front == 0 || p.front == 2;
@@ -173,13 +175,8 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
             m.block(w.frame,{{0.f,.25f},{w.width,.92f}},.001f,.067f);
             m.surface=p.trim;
             m.block(w.frame,{{0.f,p.eave-.19f},{w.width,p.eave}},0,.16f);
-            if (face%2 && !lod) {
-                for (int j=1;j<=3;++j) {
-                    const float x=.25f*w.width*j;
-                    m.block(w.frame,{{x-.06f,.92f},{x+.06f,p.eave}},0,.112f);
-                }
-            }
         }
+        if (face%2 && !lod) farm::louvresAndPosts(m,p,w,steel,lod);
         if (lod == 0) {                  
             m.surface = p.trim;
             m.block(w.frame, {{0, 0}, {0.18f, p.eave}}, 0.0f, 0.03f, kFront | kRight);
@@ -204,11 +201,29 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
     const Frame& f = fw.frame;
     const float mid = fw.width * 0.5f;
     if (lod == 2) {
-        m.surface = {Material::Clapboard, p.wall.tint * 0.7f};
+        m.surface = {p.wall.material, p.wall.tint * 0.7f};
         m.face(f, {{mid - doorW * 0.5f, 0.05f}, {mid + doorW * 0.5f, doorH}}, 0.05f);
         return;
     }
+    roofDrainage(m,b,p.eave,kOverhang,p.front,false,true,p.seed,lod);
+    const auto& back=walls[(p.front+2)%4].frame;
+    const float ridge=roofRise(p,hw,0);
+    if (p.gambrel) {
+        // Follow both pitches with a bargeboard on either gable.
+        const float k=hw*kKnee;
+        m.surface=p.trim;
+        for (const auto& g:{f,back}) for (float sign:{-1.f,1.f}) {
+            const auto corner=g.at(mid+sign*(hw+kOverhang),p.eave+.017f);
+            const auto knee=g.at(mid+sign*k,p.eave+roofRise(p,hw,k)+.017f);
+            const auto peak=g.at(mid,p.eave+ridge+.017f);
+            m.beam(corner,knee,g.up*-.204f,g.out*.122f);
+            m.beam(knee,peak,g.up*-.204f,g.out*.122f);
+        }
+    }
+    const float sizeY=std::min(.891f,.332f*ridge);
+    farm::louvres(m,back,mid,p.eave+.412f*ridge,steel ? 1.94f : 1.129f,sizeY,p.trim,lod);
     if (steel) {
+        farm::louvres(m,f,mid,p.eave+.412f*ridge,1.94f,sizeY,p.trim,lod);
         for (float side:{-1.f,1.f}) {
             const float edge=mid+side*doorW*.25f;
             m.surface={Material::CorrugatedSteel,p.trim.tint*.73f};
@@ -223,11 +238,13 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
     }
     m.surface = {Material::Aluminum, {0.25f, 0.25f, 0.27f}};          
     m.block(f, {{mid - doorW - 0.2f, doorH + 0.05f}, {mid + doorW + 0.2f, doorH + 0.2f}}, 0.0f, 0.15f);
+    farm::doorGear(m,f,p,mid,doorW,doorH,steel,lod);
     if (roofRise(p, hw, 0.95f) > 2.6f) {
         const float y = p.eave + 0.3f;
         bracedPanel(m, f, {{mid - 0.75f, y}, {mid + 0.75f, y + 1.7f}}, p.wall, p.trim);
         m.surface = p.roof;
         m.block(f, {{mid - 0.95f, y + 1.8f}, {mid + 0.95f, y + 2.0f}}, 0.0f, 0.8f);
+        if (!lod) farm::pulley(m,f,mid,y+1.8f);
     }
     if (p.cupola) {                                                
         const float top = p.eave + roofRise(p, hw, 0.0f), s = 0.8f;
@@ -237,7 +254,11 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
         m.trimBand(c - s, c + s, top + 1.3f, top + 1.45f, 0.08f);
         m.surface = p.roof;
         m.hipRoof(c - s - 0.1f, c + s + 0.1f, top + 1.45f, 1.0f);
+        for (const auto& w:footprintWalls(c-s,c+s,top))
+            farm::louvres(m,w.frame,s,.701f,1.021f,.816f,p.trim,lod);
+        if (!lod) farm::vane(m,{c.x,top+2.446f,c.y},f);
     }
+    if (!lod) porchSpill(m.vertices(),first,f.at(mid,doorH+.379f,.526f));
 }
 
 }                  

@@ -3,6 +3,7 @@
 #include "gen/stop_clearance.hpp"
 #include "gen/workplace.hpp"
 #include "mesh_checks.hpp"
+#include "farm_details.hpp"
 #include "gen/roof_plan.hpp"
 #include "surface_audit.hpp"
 #include "interior_draw.hpp"
@@ -78,6 +79,10 @@ TEST_CASE("every glazed building type previews its furnished ground floor and pr
         }
         if (!tower) for (auto id:ids[0]) CHECK(ids[1].contains(id));
     }
+}
+
+TEST_CASE("farm windows stay open between barn uprights and frame the right equipment") {
+    checkFarmDetails();
 }
 
 TEST_CASE("closed outbuildings preview their contents without activating a walkable interior") {
