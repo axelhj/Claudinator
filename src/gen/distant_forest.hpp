@@ -1,6 +1,6 @@
 #pragma once
 
-#include "rng.hpp"
+#include "gen/forest_sample.hpp"
 #include "scene.hpp"
 
 #include <algorithm>
@@ -8,7 +8,7 @@
 
 namespace gen::treeline {
 
-// Each strip is a small group of crowns, with both ends planted on the
+// Each strip carries one crown, with both ends planted on the
 // actual rendered triangles. Only its silhouette and canopy height are
 // geometry. The forest underneath is shaded continuously out to the horizon.
 inline constexpr std::uint32_t kCrowns=0x464F5253u;
@@ -63,23 +63,52 @@ inline void strip(std::vector<Vertex>& out,glm::vec2 a,float ya,glm::vec2 b,floa
     out.insert(out.end(),{left,right,r,left,r,l});
 }
 
+// The first band uses one of four real forest samples. The next band
+// keeps a nested subset from the same world lattice. Only the probability
+// field is filtered at distance. There is no need to build the full set
+// of streams, traffic reservations and clearings for remote cells.
+constexpr int kCandidates=128;
+
+inline glm::ivec2 rootSquare(std::uint64_t seed,glm::ivec2 patch,bool wide) {
+    if (wide) {
+        const auto pick=rng::hash(seed,0xF04D,patch.x,patch.y);
+        patch=patch*4+glm::ivec2(int(pick&3),int((pick>>2)&3));
+    }
+    // The sample that needs the least forest cover is the most likely
+    // to survive a change from the filtered hillside to the exact site.
+    auto root=patch*2;
+    float threshold=1.f;
+    for (int k=0;k<4;++k) {
+        const auto square=patch*2+glm::ivec2(k%2,k/2);
+        const auto chance=ForestSample(seed,square).chance;
+        if (chance<threshold) root=square,threshold=chance;
+    }
+    return root;
+}
+
 template<class Sample,class Floor>
 void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
          const Clearings& clearings,const Sample& sample,const Floor& floor) {
-    constexpr int n=32;
-    const float pitch=size/n;
-    const bool wide=pitch>64.f;
+    constexpr int n=kCandidates;
+    const bool wide=size>2048.f;
+    const auto base=tile*(int(size)/ForestSample::pitch);
     for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
-        const auto at=tile*n+glm::ivec2(i,j);
-        Rng random(rng::hash(seed,0xF04E57,at.x,at.y,int(size)));
-        const auto f=glm::vec2(random.uniform(.02f,.98f),random.uniform(.02f,.98f));
-        const auto cover=sample(i,j,f);
-        if (cover.paving>.035f || !random.chance((wide ? .43f : .91f)*glm::smoothstep(.085f,.70f,cover.trees)))
-            continue;
-        const auto centre=(glm::vec2(i,j)+f)*pitch;
+        const auto patch=tile*n+glm::ivec2(i,j);
+        const auto square=rootSquare(seed,patch,wide);
+        ForestSample candidate(seed,square);
+        if (candidate.chance>.85f) continue;
+        const auto centre=glm::vec2((glm::dvec2(square-base)+candidate.offset)*double(ForestSample::pitch));
+        const auto lookup=centre*(32.f/size);
+        const auto cover=sample(i/4,j/4,lookup-glm::vec2(i/4,j/4));
+        if (cover.paving>.035f || cover.trees<.08f || candidate.chance>cover.trees) continue;
+        // A separate roll retains open forest and meadow margins. Use
+        // the same 16 m patch key for a parent and its surviving child.
+        const auto group=glm::ivec2(glm::floor(glm::dvec2(square)*.5));
+        Rng roll(rng::hash(seed,0xF04E,group.x,group.y));
+        if (roll.uniform()>std::min(.96f,cover.trees+.14f)) continue;
+        auto& random=candidate.random;
         const float angle=random.uniform(0.f,3.14159265f);
-        const auto extent=glm::vec2(std::cos(angle),std::sin(angle))*
-            (random.uniform(11.f,22.f)*(wide ? 1.53f : 1.f));
+        const auto extent=glm::vec2(std::cos(angle),std::sin(angle))*random.uniform(2.85f,5.75f);
         const auto a=centre-extent,b=centre+extent;
         const auto lo=centre-glm::abs(extent),hi=centre+glm::abs(extent);
         if (std::min(lo.x,lo.y)<.1f || std::max(hi.x,hi.y)>=size-.1f || !clearings.open(a,b)) continue;
@@ -90,7 +119,7 @@ void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
         const auto y=floor(centre);
         if (!y || mid-*y>1.3f || *y-mid>3.5f) continue;
         const float pine=glm::clamp(.15f+.72f*glm::smoothstep(65.f,177.f,mid)+random.uniform(-.24f,.24f),.03f,.96f);
-        const float height=random.uniform(11.f,18.5f)+pine*3.f;
+        const float height=random.uniform(8.7f,17.5f)+pine*3.f;
         const auto stand=glm::vec3(pine,random.uniform(),random.uniform());
         strip(out,a,*ya,b,*yb,height,stand);
     }

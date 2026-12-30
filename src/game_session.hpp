@@ -121,7 +121,7 @@ inline views::View regionalView(const Game& game, const views::View& view, Game*
         return views::settlementView(view,game.world.plan());
     if (name == "interchange" || name == "underpass") return views::interchange(view,game.world.plan());
     if (name == "intercity-road" || name == "intercity-air") return views::intercityRoad(view, game.world.plan(), name == "intercity-air");
-    if (name == "country-lane" || name == "forest-flight" || name == "county-village") return views::countryLane(view, game.world.plan());
+    if (name == "country-lane" || name.starts_with("forest-flight") || name == "county-village") return views::countryLane(view, game.world.plan());
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());
     if (views::siteCamera(name)) return views::siteView(view,game.world.plan());
     if (name.starts_with("lake-cottage")) return views::lakeCottageView(view, game.world.plan());
@@ -324,6 +324,7 @@ inline bool captureScene(const std::string& path, int w, int h, long frame, cons
         std::printf("people %d, ragdolls %d, shots %d, hostile %d\n", play->crowd()->count(), play->crowd()->ragdolls(), play->shotsFired(), play->crowd()->hostiles());
     const World::Stats& ws = world.stats();
     const Renderer::Stats& rs = renderer.stats();
+    std::printf("shadow culling skipped %u and %u triangles on last refresh\n",rs.shadowSkipped[0],rs.shadowSkipped[1]);
     std::printf("street culling skipped %u triangles (%u occluded), %u prop groups, %u runs\n",rs.streetTriangles,rs.occludedTriangles,rs.streetProps,rs.streetDraws);
     std::printf("cells L0 %d  L1 %d  L2 %d  %.0f MB; drawn %d meshes + %lld plants "
                 "%.2f Mtri, shadow %.2f Mtri\n",

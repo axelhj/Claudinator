@@ -43,6 +43,16 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
         float groups = smoothstep(1.,4.,span)*(1.-smoothstep(7.,24.,span));
         relief += reliefNoise((pos.xz+uRenderOrigin)/27.)*(.46*handoff*groups);
     }
+    // Keep a layer of overlapping crowns behind the isolated skyline
+    // silhouettes. Follow the projected footprint across a mountainside,
+    // blurring out the 8 m planting scale before the wider groves.
+    float woods = distant ? handoff*smoothstep(.12,.67,density) : 0.;
+    if (woods>0. && span<13.) {
+        vec2 spot=(pos.xz+uRenderOrigin)/8.;
+        vec3 layer=reliefNoise(spot+vec2(cluster,standTone));
+        float resolved=1.-smoothstep(3.,13.,span);
+        relief+=layer*(.75*resolved*woods);
+    }
     float path = inversesqrt(.055 + .945*down*down);
     // Coarse estimate of the generator's lowland and upland pine fractions.
     // Reuse the terrain's filtered 70 m stand noise and the two crown scales.
@@ -52,7 +62,7 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
     float deciduous = mix(.38,1.,smoothstep(.71,1.,uForestTone.a));
     float size = mix(deciduous, .85, pine) * age;
     float depth = density * size * (.84 + .32*cluster + .82*relief.z + .16*broad);
-    float ground = exp2(-1.55 * depth * path);
+    float ground = exp2(-(1.55+.90*woods) * depth * path);
     float cover = mask * (1.-ground) * handoff;
 
     // Ground receives shadows even through gaps. Fade these in as projected

@@ -288,7 +288,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 uniforms.uCellOpacity = distant ? 1.0f : transitionSide == 1 ? 1.0f - weight : weight;
                 b.bindings->bindScene(commands, uniforms);
                 begin();
-                b.drawCell(commands,item,visible,uniforms.uOffset,first,end,!alpha && !backup);
+                b.drawCell(commands,item,visible,uniforms.uOffset,localEye,first,end,!alpha && !backup);
             }
         };
         if (!backup && !glass) {

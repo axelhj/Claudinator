@@ -35,6 +35,7 @@ struct MeshDraw {
     bool mountain = false;
     std::vector<cull::Building> buildings{};
     std::vector<glm::vec4> lamps{};
+    std::uint32_t crowns=0;
 };
 
 struct Renderer::Backend {
@@ -182,7 +183,9 @@ struct Renderer::Backend {
     cull::StreetVisibility street;
     void prepareStreet(const glm::mat4& vp, glm::vec3 eye, glm::dvec3 origin);
     void drawCell(VkCommandBuffer commands,const MeshDraw& item,const cull::Frustum& frustum,
-                  glm::vec3 offset,std::uint32_t first,std::uint32_t end,bool opaque);
+                  glm::vec3 offset,glm::vec3 eye,std::uint32_t first,std::uint32_t end,bool opaque);
+    void drawShadowCell(VkCommandBuffer command,const MeshDraw& item,const cull::Frustum& light,
+                        glm::vec3 offset,std::uint32_t first,std::uint32_t end,int level,float texel);
     double now = 0.0;
     static constexpr double kFadeSeconds = .85;
     // -1 uses the ordinary cell fade, -2 omits the duplicate coarse ground.

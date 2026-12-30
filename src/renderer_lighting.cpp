@@ -284,6 +284,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
     for (int i = 0; i < shadow::kCascades; ++i) {
         if (!(refresh & (1u << i))) continue;
         shadowSamples[i] = view;
+        stats.shadowSkipped[i]=0;
         vehicleCasters.stamp(i,view,cascades[i]);
         const auto& target = *shadows[i];
         target.record(commands, {}, [&](VkCommandBuffer cmd) {
@@ -339,9 +340,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                     if (first>=end) continue;
                     if (uniforms.uTerrainMorph>=0.f) shadowSamples[i].trackTerrain(*item.fadeStart+kFadeSeconds);
                     bindings->bindScene(cmd, uniforms);
-                    item.mesh->draw(cmd, first, end-first);
-                    ++stats.meshes[1 + i];
-                    stats.triangles[1 + i] += (end-first) / 3;
+                    drawShadowCell(cmd,item,frustum,uniforms.uOffset,first,end,i,cascades[i].texelWorld);
                 }
             };
             drawMeshes(cells, false);

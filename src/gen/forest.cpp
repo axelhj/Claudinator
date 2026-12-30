@@ -1,6 +1,7 @@
 #include "gen/trails.hpp"
 #include "gen/park_trees.hpp"
 #include "gen/forest.hpp"
+#include "gen/forest_sample.hpp"
 #include "gen/desert_plants.hpp"
 #include "gen/meadow.hpp"
 #include "gen/scrub.hpp"
@@ -285,10 +286,12 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
             const glm::ivec2 g = base + glm::ivec2(i, j);
-            Rng r(rng::hash(plan.seed(), 0xF0, g.x, g.y));
-            const float u = r.uniform();
-            if (u > 0.85f) continue;                                                
-            const glm::dvec2 p = (glm::dvec2(g) + glm::dvec2(r.uniform(0.1f, 0.9f), r.uniform(0.1f, 0.9f))) * kForestPitch;
+            static_assert(kForestPitch==ForestSample::pitch);
+            ForestSample candidate(plan.seed(),g);
+            const float u=candidate.chance;
+            if (u>.85f) continue;
+            const glm::dvec2 p=(glm::dvec2(g)+candidate.offset)*kForestPitch;
+            auto& r=candidate.random;
             const auto site = forestAt(plan, p);
             const float density = site.density;
             const auto bush = [&](glm::dvec2 q, Model tree, float scale, float tone) {

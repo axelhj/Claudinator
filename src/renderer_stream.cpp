@@ -1,10 +1,17 @@
 #include "renderer_backend.hpp"
+#include "distant_draw.hpp"
 
 #include "app_window.hpp"
 #include "tree_batch.hpp"
 #include "gen/tree.hpp"
 #include "gen/car.hpp"
 #include "vulkan_context.hpp"
+
+void Renderer::streetCullForCapture(bool enabled) {
+    if (enabled) backend_->debugOff&=~kNoStreetCull;
+    else backend_->debugOff|=kNoStreetCull;
+    backend_->shadowSamples={};
+}
 
 void Renderer::Backend::prepareStreet(const glm::mat4& vp,glm::vec3 eye,glm::dvec3 origin) {
     stats.streetTriangles=stats.streetDraws=stats.occludedTriangles=stats.streetProps=0;
@@ -35,7 +42,17 @@ void Renderer::Backend::prepareStreet(const glm::mat4& vp,glm::vec3 eye,glm::dve
 }
 
 void Renderer::Backend::drawCell(VkCommandBuffer commands,const MeshDraw& item,const cull::Frustum& frustum,
-                                 glm::vec3 offset,std::uint32_t first,std::uint32_t end,bool opaque) {
+                                 glm::vec3 offset,glm::vec3 eye,std::uint32_t first,std::uint32_t end,bool opaque) {
+    if (item.crowns && first<item.mesh->translucentOffset() &&
+        ((debugOff&(kNoDistantForest|kNoForestView)) || !gen::treeline::inRange(item.bounds,eye-offset))) {
+        const auto count=gen::treeline::withoutCrowns(first,end,item.mesh->translucentOffset(),item.crowns,
+            [&](auto at,auto size){item.mesh->draw(commands,at,size);});
+        if (opaque) {
+            stats.meshes[0]+=count!=0;
+            stats.triangles[0]+=count/3;
+        }
+        return;
+    }
     if (!opaque || !street.active() || item.buildings.empty()) {
         item.mesh->draw(commands,first,end-first);
         if (opaque) {
@@ -51,6 +68,17 @@ void Renderer::Backend::drawCell(VkCommandBuffer commands,const MeshDraw& item,c
     stats.meshes[0]+=count!=0;
     stats.triangles[0]+=count/3;
     stats.streetTriangles+=(end-first-count)/3;
+}
+
+void Renderer::Backend::drawShadowCell(VkCommandBuffer command,const MeshDraw& item,const cull::Frustum& light,
+                                       glm::vec3 offset,std::uint32_t first,std::uint32_t end,int level,float texel) {
+    const auto draw=[&](auto start,auto size){item.mesh->draw(command,start,size);};
+    const auto count=item.crowns
+        ? gen::treeline::withoutCrowns(first,end,item.mesh->translucentOffset(),item.crowns,draw)
+        : street.drawShadow(light,offset,texel,item.buildings,first,end,draw);
+    stats.meshes[1+level]+=count!=0;
+    stats.triangles[1+level]+=count/3;
+    stats.shadowSkipped[level]+=(end-first-count)/3;
 }
 
 void Renderer::setTreeViewer(glm::dvec3 at) { backend_->treeViewer = at; }
@@ -117,6 +145,7 @@ void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh, boo
             // silhouette must not expose the coarser tile underneath.
             current.mesh=vk::PackedMesh::create(appGraphicsContext(),mesh);
             current.bounds=cull::bounds(mesh.vertices);
+            current.crowns=gen::treeline::crownCount(mesh);
             b.farBytes+=mesh.bytes();
         }
         if (current.retiring) {
@@ -128,6 +157,7 @@ void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh, boo
     }
     const auto pos = tile.origin();
     auto visual = upload(mesh, {pos.x, 0.0, pos.y}, tile.level);
+    visual.crowns=gen::treeline::crownCount(mesh);
     visual.fadeStart = b.now;
     b.far.emplace(tile.key(), std::move(visual));
     b.farBytes += mesh.bytes();

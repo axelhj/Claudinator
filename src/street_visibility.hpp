@@ -136,12 +136,40 @@ public:
         return true;
     }
 
-    // Merge consecutive visible buildings into one indexed draw. Unrelated
-    // geometry before, between and after their ranges is never dropped.
+    // Only the camera pass can use the screen-space depth mask. A tower
+    // hidden behind a wall or behind the viewer may shade the entire street.
     template<class Draw>
     std::uint32_t draw(const Frustum& frustum, glm::vec3 offset, std::span<const Building> buildings,
                        std::uint32_t first, std::uint32_t end, Draw emit,
                        std::uint32_t* behindWalls=nullptr) const {
+        return ranges(buildings,first,end,emit,[&](const Building& b,std::uint32_t count) {
+            const auto bounds=b.bounds.offset(offset);
+            if (!visible(frustum,bounds)) return true;
+            if (!hidden(bounds)) return false;
+            if (behindWalls) *behindWalls+=count/3;
+            return true;
+        });
+    }
+
+    template<class Draw>
+    std::uint32_t drawShadow(const Frustum& light, glm::vec3 offset, float texel,
+                             std::span<const Building> buildings, std::uint32_t first,
+                             std::uint32_t end, Draw emit) const {
+        // The scissor rounds out to pixel boundaries. Allow two texels
+        // plus float rounding to keep every potential shadow caster.
+        const glm::vec3 margin(2.f*texel+.03f);
+        return ranges(buildings,first,end,emit,[&](const Building& b,std::uint32_t) {
+            const auto bounds=b.bounds.offset(offset);
+            return !visible(light,{bounds.min-margin,bounds.max+margin});
+        });
+    }
+
+private:
+    // Merge consecutive visible buildings into one indexed draw. Unrelated
+    // geometry before, between and after their ranges is never dropped.
+    template<class Draw,class Reject>
+    std::uint32_t ranges(std::span<const Building> buildings,std::uint32_t first,std::uint32_t end,
+                         Draw emit,Reject reject) const {
         std::uint32_t submitted=0;
         const auto flush=[&](std::uint32_t stop) {
             if (first<stop) {
@@ -151,14 +179,11 @@ public:
         };
         if (ready_) for(const auto& building:buildings) {
             if (building.end<=first || building.first>=end) continue;
-            const auto bounds=building.bounds.offset(offset);
             const auto start=std::max(first,building.first);
-            if (visible(frustum,bounds)) {
-                if (!hidden(bounds)) continue;
-                if (behindWalls) *behindWalls+=(std::min(building.end,end)-start)/3;
-            }
+            const auto stop=std::min(building.end,end);
+            if (!reject(building,stop-start)) continue;
             flush(start);
-            first=std::min(building.end,end);
+            first=stop;
         }
         flush(end);
         return submitted;

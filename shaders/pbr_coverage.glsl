@@ -49,6 +49,11 @@ void applyCoverage() {
     if (vMaterial == kCropMaterial && vWindowId != kAirfieldGrass)
         fragmentAlpha *= 1. - smoothstep(600., 1750., distance(uCameraPos, vWorldPos));
     if (uFarMask.z != 0) {
+        // The last full-detail trees disappear by 4.2 km, but their
+        // terrain cells can remain well beyond 5 km. The crowns grow
+        // through that same handoff in crownScale. Masking them by the
+        // resident terrain would leave an empty belt around the player.
+        if (vMaterial==kLeavesMaterial && vWindowId==kForestCrowns) return;
         uint cover = nearCellCoverage(sampleAt);
         if ((cover & 256u) != 0u) {
             if (surface) {

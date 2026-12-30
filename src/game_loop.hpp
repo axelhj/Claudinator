@@ -14,7 +14,7 @@
 #include "renderer.hpp"
 #include "sounds.hpp"
 #include "speaker.hpp"
-#include "street_benchmark.hpp"
+#include "street_capture.hpp"
 #include "views.hpp"
 #include "world.hpp"
 #include <SDL3/SDL.h>
@@ -358,8 +358,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if ((!demo && opt.shot.empty()) || kmh || showCoordinates)
             drawFps(stats, kmh, opt.shot.empty(), showCoordinates ? std::optional(camera.precisePosition()) : std::nullopt);
         ImGui::Render();
-        int w = 0, h = 0;
-        SDL_GetWindowSizeInPixels(window, &w, &h);
+        int w = 0, h = 0; SDL_GetWindowSizeInPixels(window, &w, &h);
         renderer.setDaylight(light);
         renderer.draw(camera, w, h, opt.lodTint, now, waterTime);
         previousWorkMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - workStarted).count();
@@ -382,6 +381,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                 std::printf("eye to car %.2f m\n", glm::distance(camera.precisePosition(), glm::dvec3(play.focus())));
             if (!street && settled < kShotSettleFrames) std::printf("streaming not idle, shooting anyway\n");
             shotOk = captureScene(survey.filename(opt.shot), w, h, frame, world, renderer, playing ? &play : nullptr)
+                     && checkStreetCull(opt,survey.filename(opt.shot),window,renderer,camera,w,h,now,waterTime)
                      && mapScript.verify(*game, opt) && (!opt.captureFades || fadeCapture.save(opt.shot));
             if (shotOk && survey.next()) {
                 view=survey.current();

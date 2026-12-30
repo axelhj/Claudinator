@@ -293,10 +293,20 @@ inline View countryLane(View v, const town::Plan& plan) {
             const auto& plot = tile->plots[tile->plots.size() / 2];
             const auto gate = plot.centre + plot.front * (0.5 * plot.size.y + plot.verge + 3.0);
             const auto eye = gate - plot.right() * 53.0;
-            if (std::string_view(v.name)=="forest-flight") {
+            const auto flight=std::string_view(v.name);
+            if (flight.starts_with("forest-flight")) {
+                // Keep the gate the same size while the camera retreats
+                // through the last full trees into the shaded canopy.
                 const auto offset=glm::normalize(eye-gate);
-                const auto camera=gate+offset*3050.0;
-                v.pos={float(camera.x),820.f,float(camera.y)};
+                const auto distance=flight.ends_with("middle") ? 3650. : flight.ends_with("edge") ? 4360. :
+                                    flight.ends_with("far") ? 5730. : 3050.;
+                const auto camera=gate+offset*distance;
+                const auto start=gate+offset*3050.;
+                const auto factor=distance/3050.;
+                const auto target=land.ground(gate);
+                const auto h=target+(land.ground(start)+820.-target)*factor;
+                v.fov=float(glm::degrees(2.*std::atan(std::tan(glm::radians(11.))/factor)));
+                v.pos={float(camera.x),float(h-land.ground(camera)),float(camera.y)};
                 v.target={float(gate.x),0.f,float(gate.y)};
                 return v;
             }

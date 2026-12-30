@@ -37,7 +37,7 @@ glm::vec4 Renderer::Backend::forestTone() const {
 }
 
 void Renderer::stageHills(unsigned material) {
-    backend_->debugOff = (backend_->debugOff & ~0xF00u) | ((material & 15u) << 8);
+    backend_->debugOff = (backend_->debugOff & ~kMountainStyle) | ((material & 15u) << 8);
 }
 
 void Renderer::stageTrees(int lod, VkQueryPool query, bool pipeline, bool roots) {

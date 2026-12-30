@@ -49,6 +49,7 @@ public:
     void evictFar(std::uint64_t key);
     void stream(std::size_t budget, double seconds, glm::dvec2 camera, float aboveGround = 0.f);
     bool fadingCells() const;
+    void streetCullForCapture(bool enabled);
 
     static constexpr double kCloseRange = 15.0;
     void initCharacters(const std::vector<anim::Rig>& variants, const std::vector<std::vector<anim::SkinVertex>>& close,
@@ -83,8 +84,10 @@ public:
     void updateTreeDetail(float cpuMs, float seconds);
 
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8, kNoCloudShadows = 16, kNoForestShade = 32,
-                               kNoForestView = 64, kNoTreeClose = 128, kNoStreetCull = 256, kNoCoastReflection = 512,
-                               kNoDistantForest = 1u << 12 }; // Bits 8..11 also select the mountain study.
+                               kNoForestView = 64, kNoTreeClose = 128,
+                               kNoDistantForest = 1u << 12, kNoStreetCull = 1u << 13, kNoCoastReflection = 1u << 14 };
+    static constexpr unsigned kMountainStyle = 0xf00u;
+    static_assert(((kNoForestView|kNoTreeClose|kNoDistantForest|kNoStreetCull|kNoCoastReflection)&kMountainStyle)==0);
 
     void setFacades(const std::vector<fire::FacadeLight>& patches);
     void setDaylight(const dayclock::Light& light);
@@ -107,6 +110,7 @@ public:
         int treeDraws = 0, rootDraws = 0;
         std::uint32_t streetTriangles = 0, streetDraws = 0;
         std::uint32_t occludedTriangles = 0, streetProps = 0;
+        std::array<std::uint32_t,shadow::kCascades> shadowSkipped{};
         float treeMeshRadius = 0.f;
         double treeSetupMs = 0, treeBakeMs = 0;
         int total = 0;                                                          

@@ -226,3 +226,30 @@ TEST_CASE("shop windows light the pavement once per frontage and go dark when re
     v.clear();
     CHECK(pack::indexedCell(v).lamps.empty());
 }
+
+TEST_CASE("street visibility clips shadow casters to the light and preserves off-camera blocks") {
+    auto v=street();
+    v.add({{0,-12},{0,1},{5,4},0,18},{0,0,0});
+    const auto light=cull::frustum(glm::ortho(-25.f,25.f,-5.f,70.f,-95.f,95.f));
+    // First one is hidden from the camera, second behind the eye. Both
+    // can affect this shadow map. Third is within the rounded scissor.
+    const std::vector<cull::Building> buildings{
+        {30,60,1,box({0,2,-30},1),{}}, {60,81,2,box({0,2,50},1),{}},
+        {81,96,3,box({26.12f,2,-5},1),{}}, {96,120,4,box({200,2,-37},1),{}}};
+    CHECK(v.hidden(buildings[0].bounds));
+    const auto collect=[&](glm::vec3 offset,unsigned first,unsigned end) {
+        std::vector<unsigned> runs;
+        const auto count=v.drawShadow(light,offset,.1f,buildings,first,end,
+            [&](auto at,auto length){runs.push_back(at);runs.push_back(length);});
+        runs.push_back(count);
+        return runs;
+    };
+    const std::vector<unsigned> streetLevel{0,96,120,30,126},inside{18,78,78};
+    CHECK(collect({},0,150)==streetLevel);
+    CHECK(collect({},18,105)==inside);
+    const std::vector<unsigned> moved{0,30,96,54,84};
+    CHECK(collect({-200,0,0},0,150)==moved);
+    v=street({0,42,0});
+    const std::vector<unsigned> full{0,150,150};
+    CHECK(collect({},0,150)==full);
+}

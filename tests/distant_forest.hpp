@@ -1,8 +1,10 @@
 #pragma once
 
 #include "camera.hpp"
+#include "distant_draw.hpp"
 #include "gen/distant_forest.hpp"
 #include "gen/far_terrain.hpp"
+#include "gen/forest.hpp"
 #include "mesh_checks.hpp"
 #include "shared_plan.hpp"
 #include "vertex_pack.hpp"
@@ -10,7 +12,7 @@
 namespace treeline_tests {
 using namespace gen::treeline;
 
-TEST_CASE("distant forest: grouped crowns keep stable positions and avoid roads, water and steep slopes") {
+TEST_CASE("distant forest: individual crowns keep stable positions and avoid roads, water and steep slopes") {
     const auto floor=[](glm::vec2 p)->std::optional<float>{
         if (p.y<256.f) return {};
         return 32.f+.027f*p.x+.071f*p.y;
@@ -25,8 +27,8 @@ TEST_CASE("distant forest: grouped crowns keep stable positions and avoid roads,
         return out;
     };
     const auto full=make(.88f,0.f,floor);
-    REQUIRE(full.size()>6*500);
-    CHECK(full.size()<=6*1024);
+    REQUIRE(full.size()>6*9000);
+    CHECK(full.size()<=6*kCandidates*kCandidates);
     CHECK(full.size()%6==0);
     mesh_checks::checkValid(full);
     const auto repeat=make(.88f,0.f,floor);
@@ -42,11 +44,61 @@ TEST_CASE("distant forest: grouped crowns keep stable positions and avoid roads,
             v.color.x<=0.f || v.color.x>=1.f) ++misplaced;
     }
     CHECK(misplaced==0);
+    // Every trunk must land on the same origin as its full-detail
+    // counterpart. Check at world scale before rounding down to floats.
+    int shifted=0;
+    for (std::size_t i=0;i<full.size();i+=6) {
+        const auto a=full[i].pos, b=full[i+1].pos;
+        const auto centre=glm::dvec2(a.x+b.x,a.z+b.z)*.5;
+        const auto local=glm::ivec2(centre/double(gen::ForestSample::pitch));
+        const auto cell=glm::ivec2(-2300,257)*256+local;
+        gen::ForestSample site(42,cell);
+        const auto expected=(glm::dvec2(local)+site.offset)*double(gen::ForestSample::pitch);
+        if (site.chance>.85f || glm::distance(centre,expected)>.001 ||
+            glm::distance(glm::vec2(a.x,a.z),glm::vec2(b.x,b.z))>11.51f) ++shifted;
+    }
+    CHECK(shifted==0);
     CHECK(make(.04f,0.f,floor).empty());
     CHECK(make(.88f,.8f,floor).empty());
     CHECK(make(.88f,0.f,[](glm::vec2){return std::optional<float>(-5.f);}).empty());
     CHECK(make(.88f,0.f,[](glm::vec2){return std::optional<float>(880.f);}).empty());
     CHECK(make(.88f,0.f,[](glm::vec2 p){return std::optional<float>(p.x);}).size()<full.size()/4);
+}
+
+TEST_CASE("distant forest: distant roots remain a subset across tile changes") {
+    int mismatch=0;
+    for (int z=-90;z<=90;++z) for (int x=-90;x<=90;++x) {
+        const auto patch=glm::ivec2(x,z);
+        const auto square=rootSquare(42,patch,true);
+        const auto local=square-patch*8;
+        if (local.x<0 || local.x>=8 || local.y<0 || local.y>=8 ||
+            square!=rootSquare(42,patch*4+local/2,false)) ++mismatch;
+    }
+    CHECK(mismatch==0);
+}
+
+TEST_CASE("distant forest: removing out-of-range trees keeps roads, other leaves and translucent surfaces") {
+    std::vector<Vertex> mesh(9);
+    for (int i=0;i<9;++i) {
+        mesh[i].normal={0,1,0};
+        mesh[i].material=std::uint32_t(i<3 ? Material::Ground : i<6 ? Material::Leaves : Material::CarGlass);
+    }
+    strip(mesh,{0,0},34,{4,0},34,16,glm::vec3(.5f));
+    const auto packed=pack::indexedCell(mesh);
+    REQUIRE(packed.translucentOffset==12);
+    REQUIRE(crownCount(packed)==6);
+    CHECK(inRange({glm::vec3(0),glm::vec3(500)},{19500,0,0}));
+    CHECK_FALSE(inRange({glm::vec3(0),glm::vec3(500)},{19550,0,0}));
+    for (unsigned first=0;first<15;first+=3) for (unsigned end=first;end<=15;end+=3) {
+        std::vector<unsigned> seen;
+        auto count=withoutCrowns(first,end,12,6,[&](unsigned at,unsigned n){
+            for (unsigned i=0;i<n;++i) seen.push_back(at+i);
+        });
+        CHECK(count==seen.size());
+        std::vector<unsigned> expected;
+        for (auto i=first;i<end;++i) if (i<6 || i>=12) expected.push_back(i);
+        CHECK(seen==expected);
+    }
 }
 
 TEST_CASE("distant forest: the camera shares the streamed horizon through cruise") {
@@ -77,11 +129,46 @@ TEST_CASE("distant forest: wooded slopes hand over to the horizon surface" * doc
         });
         CAPTURE(level);
         CHECK(trees>100);
+        if (level==0) {
+            // Compare the rendered distant roots directly to the trunks
+            // that grow when all 64 detailed cells are visited.
+            const auto corner=glm::dvec2(cell)*world::kFarTile[level];
+            const auto base=grid::cellAt(corner.x,corner.y);
+            constexpr int side=2048/gen::ForestSample::pitch;
+            // A companion sapling can share a square with the adult trunk.
+            std::vector<std::vector<glm::vec2>> actual(side*side);
+            const auto index=[](glm::vec2 at) {
+                const auto ix=glm::clamp(glm::ivec2(at/float(gen::ForestSample::pitch)),
+                                         glm::ivec2(0),glm::ivec2(side-1));
+                return ix.x+ix.y*side;
+            };
+            for (int j=0;j<8;++j) for (int i=0;i<8;++i) {
+                const grid::CellCoord c{base.x+i,base.z+j};
+                const auto delta=glm::vec2(grid::cellOrigin(c)-corner);
+                std::vector<gen::Plant> plants;
+                gen::addForest(plants,plan,c,2);
+                for (const auto& t:plants) if (gen::hasImpostor(t.model)) {
+                    const auto root=delta+glm::vec2(t.pos.x,t.pos.z);
+                    actual[index(root)].push_back(root);
+                }
+            }
+            int anchored=0;
+            for (std::size_t k=0;k+5<mesh.size();k+=3) {
+                if (mesh[k].windowId!=kCrowns) continue;
+                const auto v=(mesh[k].pos+mesh[k+1].pos)*.5f;
+                const auto at=glm::vec2(v.x,v.z);
+                const auto& roots=actual[index(at)];
+                anchored+=std::any_of(roots.begin(),roots.end(),[&](auto root){return glm::distance(at,root)<.001f;});
+                k+=3;
+            }
+            MESSAGE(anchored<<" of "<<count/6<<" silhouettes match a live trunk within 1 mm");
+            CHECK(anchored>.8*(count/6));
+        }
         if (level==2) CHECK(count==0);
         else {
             CHECK(count>=6*24);
-            CHECK(count<=6*1024);
-            MESSAGE("LOD "<<level<<", "<<count/6<<" treetop groups, "<<trees<<" forest ground vertices");
+            CHECK(count<=6*kCandidates*kCandidates);
+            MESSAGE("LOD "<<level<<", "<<count/6<<" individual treetops, "<<trees<<" forest ground vertices");
         }
     }
 }
