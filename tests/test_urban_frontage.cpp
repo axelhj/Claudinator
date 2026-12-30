@@ -236,7 +236,7 @@ TEST_CASE("urban boulevards have addresses on both sides without closing the ver
     const auto& plan=planOf(town::planet(42).front());
     const auto& cities=plan.metro().metros();
     REQUIRE(cities.size()>=3);
-    int left=0,right=0,inner=0;
+    int left=0,right=0,inner=0,corners=0;
     std::set<std::uint64_t> seeds;
     for (int i=0;i<3;++i) {
         const auto tile=plan.layout(town::layoutAt(cities[i].centre));
@@ -246,6 +246,26 @@ TEST_CASE("urban boulevards have addresses on both sides without closing the ver
             if (!plot.rowFloors || plot.verge<3.f) continue;
             REQUIRE(plot.hood>0);
             CHECK(town::hasUrbanFrontage(tile->hoods.at(plot.hood)));
+            // A corner apron has a long approach along the angle
+            // bisector. Its gate meets two local pavements instead.
+            if (plot.cornerShop) {
+                ++corners;
+                CHECK(tile->hoods.at(plot.hood).polygonSides>=3);
+                CHECK(plot.rowFloors>=2);
+                CHECK(plot.rowFloors<=6);
+                const auto gate=plot.centre+plot.front*(plot.size.y*.5+plot.verge);
+                int kerbs=0;
+                for (const auto& road:tile->streets.roads) {
+                    if (road.hood!=plot.hood || road.sidewalk<1.) continue;
+                    for (std::size_t k=1;k<road.pts.size();++k) {
+                        const auto at=town::closestOnSegment(gate,road.pts[k-1],road.pts[k]);
+                        if (std::abs(glm::distance(gate,at)-road.halfCorridor())<.05)
+                            kerbs|=glm::dot(at-gate,plot.right())<0. ? 1 : 2;
+                    }
+                }
+                CHECK(kerbs==3);
+                continue;
+            }
             CHECK(seeds.insert(plot.seed).second);
             CHECK(plot.rowFloors>=4);
             CHECK(plot.rowFloors<=9);
@@ -277,7 +297,8 @@ TEST_CASE("urban boulevards have addresses on both sides without closing the ver
             }
         }
     }
-    MESSAGE("New addresses on main streets " << left << " and " << right << ", central " << inner);
+    MESSAGE("New addresses on main streets " << left << " and " << right << ", central " << inner << ", corner gates " << corners);
+    CHECK(corners>0);
     CHECK(std::min(left,right)>140);
     CHECK(inner>60);
 }
