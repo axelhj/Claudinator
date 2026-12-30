@@ -146,6 +146,72 @@ TEST_CASE("Formula launch, eight forward gears, sustained maximum speed and brak
     }
 }
 
+TEST_CASE("Formula launch is consistent across the triangle seams on a paved apron") {
+    for (float yaw:{0.f,.1f,.5f,1.2f,1.570796f,2.22f,-.5f,-1.2f}) for (bool hold:{false,true}) {
+        CAPTURE(yaw);
+        CAPTURE(hold);
+        phys::World world;
+        gen::CellColliders floor;
+        floor.cell={0,0};
+        for (int i=0;i<8;++i) for (int j=0;j<8;++j) {
+            const float x=float(i*16-60),z=float(j*16-60);
+            floor.triangles.insert(floor.triangles.end(),{
+                {x,0,z},{x,0,z+16},{x+16,0,z},{x+16,0,z},{x,0,z+16},{x+16,0,z+16}});
+        }
+        world.addStatic(floor);
+        phys::Vehicle car(world,gen::carSpec(field[0]),{0,.025,0},yaw);
+        for (int i=0;i<60;++i) step(world,car,{.handbrake=hold,.keys=true,.brake=hold});
+        float launch=0.f;
+        int contacts=4;
+        for (int i=0;i<180 && !launch;++i) {
+            const float previous=car.forwardSpeed()*3.6f;
+            step(world,car,{.throttle=1.f,.keys=true});
+            contacts=std::min(contacts,car.wheelsOnGround());
+            const float speed=car.forwardSpeed()*3.6f;
+            if (speed>=100.f) launch=(i+(100.f-previous)/(speed-previous))*phys::World::kStep;
+        }
+        CHECK(contacts==4);
+        CHECK(std::abs(launch-2.7f)<.05f);
+    }
+}
+
+TEST_CASE("Formula holds a straight line at full power over a long tessellated runway") {
+    // An angled strip crosses thousands of triangle edges. On wide, flat
+    // slicks a contact that hops between the tyre shoulders can steer the car.
+    for (float yaw:{.1f,.5f,1.2f,2.22f,-.5f,-1.2f}) {
+        CAPTURE(yaw);
+        phys::World world;
+        gen::CellColliders floor;
+        floor.cell={0,0};
+        const glm::vec2 along{std::sin(yaw),std::cos(yaw)},side{along.y,-along.x};
+        const auto at=[&](float x,float z) {
+            const auto v=side*x+along*z;
+            const float y=z>1400.f && z<1600.f ? .04f : 0.f;
+            return glm::vec3(v.x,y,v.y);
+        };
+        for (int i=-4;i<5;++i) for (int j=-2;j<240;++j) {
+            const float x=float(i*16-4),z=float(j*16-4);
+            const auto a=at(x,z),b=at(x,z+16),c=at(x+16,z),d=at(x+16,z+16);
+            floor.triangles.insert(floor.triangles.end(),{a,b,c,c,b,d});
+        }
+        world.addStatic(floor);
+        phys::Vehicle car(world,gen::carSpec(field[0]),{0,.025,0},yaw);
+        for (int i=0;i<60;++i) step(world,car,{});
+        float offset=0.f;
+        int contacts=4;
+        for (int i=0;i<2200;++i) {
+            step(world,car,{.throttle=1.f,.keys=true});
+            const auto pos=car.precisePosition();
+            offset=std::max(offset,std::abs(glm::dot(glm::vec2(pos.x,pos.z),side)));
+            contacts=std::min(contacts,car.wheelsOnGround());
+        }
+        CHECK(contacts==4);
+        CHECK(car.steering()==0.f);
+        CHECK(offset<2.5f);
+        CHECK(car.forwardSpeed()*3.6f>359.f);
+    }
+}
+
 TEST_CASE("Formula wings keep all four tyres loaded in long turns and rapid changes of direction") {
     for (float kph:{90.f,210.f,350.f}) for (bool keys:{true,false}) {
         phys::World world;

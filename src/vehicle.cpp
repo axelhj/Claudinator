@@ -140,6 +140,9 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     constraint_ = new JPH::VehicleConstraint(*b, vehicle);
     configureTireFriction();
     if (bike) constraint_->SetVehicleCollisionTester(new BikeContact(*b));
+    // A round patch keeps a wide slick's load near its centre as the
+    // support moves between coplanar runway triangles.
+    else if (formula) constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastSphere(layers::kWheel,.12f));
     else constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(layers::kWheel));
     world.system().AddConstraint(constraint_);
     world.system().AddStepListener(constraint_);

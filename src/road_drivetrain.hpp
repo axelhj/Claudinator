@@ -55,7 +55,8 @@ inline float formulaThrottle(JPH::WheeledVehicleController& c,const gen::CarSpec
     const float omega=rpm*(glm::two_pi<float>()/60.f);
     const float rolling=std::max(0.f,speed)*ratio/radius;
     const float load=spec.mass*9.81f+roadDownforce(spec,speed);
-    const float torque=1.2f*load*radius/ratio;
+    const float pull=std::lerp(1.055f,1.20f,glm::smoothstep(18.f,27.f,speed));
+    const float torque=pull*load*radius/ratio;
     const float available=spec.torqueNm*engine.mNormalizedTorque.GetValue(rpm/spec.maxRpm);
     const float inertia=(4.f*kFormulaWheelInertia+engine.mInertia*ratio*ratio)/(spec.mass*radius*radius);
     const float limit=torque*(1.f+inertia)/available;
