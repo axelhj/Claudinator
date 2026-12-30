@@ -56,7 +56,10 @@ inline void strip(std::vector<Vertex>& out,glm::vec2 a,float ya,glm::vec2 b,floa
                   float lift,glm::vec3 stand) {
     const auto normal=glm::normalize(glm::vec3(a.y-b.y,0.f,b.x-a.x));
     const auto vertex=[&](glm::vec2 p,float y,float u,float rise) {
-        return Vertex{{p.x,y+rise-.48f,p.y},normal,{u,rise},stand,std::uint32_t(Material::Leaves),kCrowns};
+        // Both ends need the height to reverse winding in the backface-culled
+        // opaque pass. Its sign distinguishes the lower and upper vertices.
+        return Vertex{{p.x,y+rise-.48f,p.y},normal,{u,rise>0.f ? lift : -lift},stand,
+                      std::uint32_t(Material::Leaves),kCrowns};
     };
     const auto left=vertex(a,ya,0,0),right=vertex(b,yb,1,0);
     const auto l=vertex(a,ya,0,lift),r=vertex(b,yb,1,lift);

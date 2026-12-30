@@ -39,7 +39,7 @@ TEST_CASE("distant forest: individual crowns keep stable positions and avoid roa
         const auto& v=full[i];
         const auto p=glm::vec2(v.pos.x,v.pos.z);
         const auto y=floor(p);
-        if (!y || (p.x>=900.f && p.x<=935.f) || std::abs(v.pos.y-v.uv.y+.48f-*y)>.001f ||
+        if (!y || (p.x>=900.f && p.x<=935.f) || std::abs(v.pos.y-std::max(0.f,v.uv.y)+.48f-*y)>.001f ||
             v.windowId!=kCrowns || v.pos!=repeat[i].pos || v.color!=repeat[i].color ||
             v.color.x<=0.f || v.color.x>=1.f) ++misplaced;
     }
@@ -63,6 +63,31 @@ TEST_CASE("distant forest: individual crowns keep stable positions and avoid roa
     CHECK(make(.88f,0.f,[](glm::vec2){return std::optional<float>(-5.f);}).empty());
     CHECK(make(.88f,0.f,[](glm::vec2){return std::optional<float>(880.f);}).empty());
     CHECK(make(.88f,0.f,[](glm::vec2 p){return std::optional<float>(p.x);}).size()<full.size()/4);
+}
+
+TEST_CASE("distant forest: backface culling keeps both triangles from either side of a fixed tree") {
+    std::vector<Vertex> mesh;
+    strip(mesh,{37,80},18,{42,88},19,16,glm::vec3(.5f));
+    REQUIRE(mesh.size()==6);
+    // Exercise the packed normal used by pbr.vert with a sloped base.
+    for (auto& v:mesh) v=pack::unpack(pack::vertex(v));
+    for (const float side:{-1.f,1.f}) {
+        const auto eye=mesh[0].pos+side*5000.f*mesh[0].normal;
+        auto vertex=[&](const Vertex& v) {
+            const bool front=glm::dot(glm::vec2(v.normal.x,v.normal.z),glm::vec2(eye.x-v.pos.x,eye.z-v.pos.z))>=0.f;
+            const bool top=front==(v.uv.y>0.f);
+            auto p=v.pos;
+            p.y-=std::max(0.f,v.uv.y);
+            CHECK(std::abs(p.y-(17.52f+v.uv.x))<.001f);
+            CHECK(std::abs(v.uv.y)==16.f);
+            if (top) p.y+=std::abs(v.uv.y);
+            return p;
+        };
+        for (int i:{0,3}) {
+            const auto a=vertex(mesh[i]),b=vertex(mesh[i+1]),c=vertex(mesh[i+2]);
+            CHECK(glm::dot(glm::cross(b-a,c-a),eye-a)>0.f);
+        }
+    }
 }
 
 TEST_CASE("distant forest: distant roots remain a subset across tile changes") {

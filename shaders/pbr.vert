@@ -59,13 +59,18 @@ void main() {
             return;
         }
     }
+    vUv = aUv;
     if (aMaterial==16u && aWindowId==kForestCrowns) {
         if ((uDebugOff & (kNoDistantForest|64u))!=0u) {
             gl_Position=vec4(2.,0.,0.,1.);
             return;
         }
-        pos.y-=aUv.y;
-        pos.y+=aUv.y*crownScale(pos+uOffset,color.x);
+        // One fixed plane, two triangles. Reverse the winding by swapping
+        // top and bottom on the back side. The two roots never move in XZ.
+        pos.y -= max(0.,aUv.y);
+        bool front = dot(normal.xz,(uEye-uOffset-pos).xz)>=0.;
+        vUv.y = front==(aUv.y>0.) ? 1. : 0.;
+        pos.y += vUv.y*abs(aUv.y)*crownScale(pos+uOffset,color.x);
     }
     if (aMaterial == 0u) {
         if ((aWindowId >> 28u) == 6u) {
@@ -290,8 +295,6 @@ void main() {
     #endif
     vWorldPos = (uModel * vec4(pos, 1.0)).xyz + uOffset;
     vNormal = normalize(mat3(uModel) * normal);
-    vUv = aUv;
-    if (aMaterial==16u && aWindowId==kForestCrowns) vUv.y=step(.1,aUv.y);
     // See tintGroundCover. Terrain UVs carry fine slope plus the sampled
     // conifer density. Separate them here to preserve both across triangles.
     float pine = aMaterial == 0u ? floor(aUv.x * .5) : 0.;
