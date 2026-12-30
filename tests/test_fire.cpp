@@ -98,7 +98,7 @@ TEST_CASE("fire: two hour collapse and a three minute charred house are distinct
             gen::ruinBoxes(shell,p,state());
             CHECK(shell.boxes.size()>8);
         } else {
-            f.scene.light(p,{},hit,true);
+            for (int i=0;i<6;++i) f.scene.light(p,{},hit,true);
             CHECK(state().stage==fire::Stage::Collapsed);
             f.update(3.3);
             auto view=state();
@@ -244,7 +244,7 @@ TEST_CASE("fire: a home loses its roof collider on detonation and stays destroye
             };
             move({front.x,front.z});
             CHECK(height()>2.f);
-            play.fires().light(b,cell,centre,true);
+            for (int i=0;i<6;++i) play.fires().light(b,cell,centre,true);
             advance();
             CHECK(height()<1.2f);
             play.stageFire(3.3,centre); advance();

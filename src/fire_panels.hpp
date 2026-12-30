@@ -8,7 +8,6 @@ namespace fire {
 void panelDebris(const Building&,fx::Particles&,std::span<const Breach>);
 
 inline constexpr double kExteriorBurn=15., kVentAge=60.;
-inline constexpr float kRoofFailure=.18f, kWallFailure=.55f;
 inline bool panelFloor(const Structure& s) { return s.steel && !s.industrial && s.floors>1; }
 
 // Select bays along the actual setback perimeter, including concrete walls.

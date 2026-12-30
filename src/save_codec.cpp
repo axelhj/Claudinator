@@ -65,14 +65,20 @@ struct Archive {
         else if constexpr (std::is_base_of_v<fire::BurnArea,T>) {
             (*this)(v.stage,v.hit,v.bottom,v.top,v.radius);
             if constexpr (std::is_same_v<T,fire::Structure>) {
-                // Older saves used this byte solely for the house flag.
-                // Keep their record shape until the first structural blast.
-                auto flags=std::uint8_t(unsigned(v.house) | (v.blastDamage>0.f ? 2u : 0u));
+                // Older records carry either no damage or a blast fraction
+                // (bit 1). Bit 2 introduces capacity and absorbed joules.
+                auto& d=v.damage;
+                auto flags=std::uint8_t(unsigned(v.house) | (d.capacityJ==1 ? 2u : d.capacityJ>0 ? 4u : 0u));
                 (*this)(v.seed,v.floors,flags,v.broken,v.extra,v.steel,v.industrial,v.breaches);
-                if (flags&2u) field(v.blastDamage);
+                if (flags&2u) {
+                    field(d.impactJ);
+                    if constexpr (reading) d.capacityJ=1.f;
+                }
+                if (flags&4u) (*this)(d.capacityJ,d.impactJ,d.heatJ);
                 if constexpr (reading) {
                     v.house=bool(flags&1u);
-                    if (flags>3 || v.blastDamage<0.f || v.blastDamage>1.f) ok=false;
+                    if (flags>5 || ((flags&4u) && d.capacityJ<=1.f) || d.impactJ<0.f ||
+                        d.impactJ>d.capacityJ || d.heatJ<0.f || d.heatJ>d.roofJ()) ok=false;
                 }
             }
         } else if constexpr (std::is_same_v<T,fire::Breach>) {

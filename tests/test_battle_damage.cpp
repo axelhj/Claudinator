@@ -49,7 +49,10 @@ TEST_CASE("battle damage: direct bombs breach frames and collapse houses, misses
         auto revision=fires.revision();
         fires.impact(p,c,centre,14.f,true);
         fires.impact(p,c,centre,7.5f,false);
-        CHECK(fires.revision()==revision);
+        if (type==gen::BuildingType::Victorian) {
+            CHECK(fires.revision()==revision+1);
+            CHECK(fires.state(c,p.seed)->damage.impactJ==2*fire::kAircraftBombJ);
+        } else CHECK(fires.revision()==revision);
     }
     const auto office=target(gen::BuildingType::Office);
     const auto edge=office.footprint.max.x;
@@ -330,4 +333,48 @@ TEST_CASE("dropped bomb removes parked meshes beyond the collider ring and respe
     REQUIRE(props.groups.size()==1);
     CHECK(props.groups.front().count==1);
     CHECK(props.data.front().pos.x==56.f);
+}
+
+TEST_CASE("residential structural joules separate sustained heat from direct missiles and dropped bombs") {
+    using namespace fire;
+    CHECK(StructuralDamage::capacity(45.f,1,true)==7*kMissileJ);
+    CHECK(StructuralDamage::capacity(535.f,3,true)==18*kMissileJ);
+    CHECK(kAircraftBombJ==kMissileJ*3);
+    for (float half:{5.f,9.f,14.f,28.f}) {
+        auto p=target(gen::BuildingType::Villa);
+        p.lot={{-half,-half},{half,half}};
+        p.footprint=gen::footprintOf(p.model());
+        const auto box=gen::buildingBoxes(p).front();
+        const glm::dvec2 at(box.centre.x,box.centre.z);
+        const auto hit=glm::dvec3(at.x,box.centre.y,at.y);
+        const auto initial=ignite(p,{},hit,0.).view;
+        const int count=int(std::ceil(initial.damage.capacityJ/kMissileJ));
+        MESSAGE("villa half lot ",half," m, ",initial.damage.capacityJ," J, ",count," missiles");
+        REQUIRE(count>=7);
+        REQUIRE(count<=18);
+        for (bool burn:{false,true}) for (bool bomb:{false,true}) {
+            Scene scene;
+            fx::Particles particles;
+            std::vector<fx::Source> out;
+            const auto update=[&](double dt) { out.clear(); scene.update(dt,hit,particles,out); };
+            if (burn) { scene.light(p,{},hit); update(7300.); }
+            const auto state=[&] { return scene.state({},p.seed); };
+            if (burn) {
+                REQUIRE(state());
+                CHECK(state()->damage.impactJ==0.f);
+                CHECK(state()->stage<=Stage::Collapsed);
+            }
+            const int needed=bomb ? (count+2)/3 : count;
+            for (int i=1;i<=needed;++i) {
+                if (bomb) scene.impact(p,{},at,20.f,true,10.f,hit.y);
+                else scene.impact(p,{},at,5.5f,true,5.5f,hit.y,Payload::Missile);
+                update(4.);
+                REQUIRE(state());
+                const auto& d=state()->damage;
+                CHECK(d.impactJ==std::min(d.capacityJ,i*(bomb ? kAircraftBombJ : kMissileJ)));
+                CHECK((state()->stage==Stage::Rubble)==(i==needed));
+                CHECK((state()->stage>=Stage::Shell)==d.wallsGone());
+            }
+        }
+    }
 }

@@ -302,7 +302,7 @@ TEST_CASE("only a fresh collapse throws up house dust, with denser clouds for mo
     fire::Scene scene;
     Particles particles;
     std::vector<Source> sources;
-    scene.light(p,{},at,true);
+    for (int i=0;i<6;++i) scene.light(p,{},at,true);
     const auto dust=[&] {
         return std::count_if(particles.all().begin(),particles.all().end(),
                              [](const auto& q){return q.kind==Kind::Dust;});

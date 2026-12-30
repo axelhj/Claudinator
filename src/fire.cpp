@@ -91,6 +91,8 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
     const bool frame=s.industrial || p.type==T::Office || p.type==T::HighRise ||
                      p.type==T::Civic || p.type==T::Loft || p.dealership();
     s.steel=frame && !s.house && (s.floors>1 || size.x*size.y>=115.f);
+    if (!s.steel) s.damage.capacityJ=StructuralDamage::capacity(size.x*size.y,s.floors,
+        s.house && p.type!=T::Barn && p.type!=T::Shed);
     if (p.dealership()) {
         s.bottom=0.f;
         s.top=b.nextFloor=gen::kShowHeight;
@@ -113,18 +115,19 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
 bool Building::advance(double now) {
     const auto age=now-start;
     const auto previous=view.stage;
-    if (bottleDelay && age>=bottleDelay) { collapse=start+bottleDelay; view.blastDamage=1.f; }
+    if (bottleDelay && age>=bottleDelay) { collapse=start+bottleDelay; view.damage.hit(view.damage.capacityJ); }
     if (collapse>=0.) {
         const double elapsed=now-collapse;
         view.stage=std::max(view.stage,Stage::Collapsed);
-        if (view.blastDamage>=1.f && elapsed>=3.2) view.stage=Stage::Rubble;
-        else if (view.blastDamage>=kWallFailure && elapsed>=1.2) view.stage=Stage::Shell;
-        if (view.stage==Stage::Rubble || view.blastDamage<kWallFailure ||
-            (view.stage==Stage::Shell && view.blastDamage<1.f)) collapse=-1.;
+        if (view.damage.levelled() && elapsed>=3.2) view.stage=Stage::Rubble;
+        else if (view.damage.wallsGone() && elapsed>=1.2) view.stage=Stage::Shell;
+        if (view.stage==Stage::Rubble || !view.damage.wallsGone() ||
+            (view.stage==Stage::Shell && !view.damage.levelled())) collapse=-1.;
         return previous!=view.stage;
     }
-    if (age>=7200. && falls) view.stage=Stage::Collapsed;
-    else if (age>=7200. || (!catches && age>=180.)) view.stage=Stage::Scorched;
+    if (view.house) view.damage.burn(catches ? age : std::min(age,180.));
+    if (falls && (view.damage.roofGone() || age>=kRoofBurnSeconds)) view.stage=Stage::Collapsed;
+    else if (age>=kRoofBurnSeconds || (!catches && age>=180.)) view.stage=Stage::Scorched;
     else if (age>=kVentAge) view.stage=Stage::Vented;
     else if (age>=35.) view.stage=Stage::Spread;
     else if (age>=15.) view.stage=Stage::Room;
@@ -184,7 +187,7 @@ void Scene::publish(const Building& b) {
         return old.seed==view.seed;
     });
     const auto previous=it==cell.buildings.end() ? 0u : it->breaches.size();
-    const float prior=it==cell.buildings.end() ? 0.f : it->blastDamage;
+    const auto prior=it==cell.buildings.end() ? StructuralDamage{} : it->damage;
     if (it==cell.buildings.end()) it=cell.buildings.insert(it,view);
     else if (view.ruined()) *it=view;
     else if (!b.slot) static_cast<BurnArea&>(*it)=view;
@@ -193,7 +196,7 @@ void Scene::publish(const Building& b) {
         it->breaches.insert(it->breaches.end(),view.breaches.begin(),view.breaches.end());
     }
     else it->extra[b.slot-1]=view;
-    it->blastDamage=std::max(prior,view.blastDamage);
+    it->damage.retain(prior); it->damage.retain(view.damage);
     for (auto i=previous;i<it->breaches.size();++i) drop(b.cell,*it,i,now_);
     if (view.stage<Stage::Vented || view.ruined() || panelFloor(view) || !view.breaches.empty()) return;
     for (const auto& pane:b.vents) if (view.affected(pane.centre)) {
@@ -300,6 +303,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
     land();
     for (auto& b:buildings_) {
         if (b.slot && state(b.cell,b.view.seed)->ruined()) { b.view.stage=Stage::Rubble; continue; }
+        if (!b.view.steel) b.view.damage.retain(state(b.cell,b.view.seed)->damage);
         const auto distance=glm::distance(focus,b.world(b.view.hit));
         const bool visible=distance<420.;
         if (std::exchange(b.burst,false) && distance<900. && dt<1.) {
@@ -331,8 +335,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
                 }
         }
     }
-    // Reserve close particles for the occupied storey before window jets
-    // and outdoor sources can fill the budget.
+    // Reserve close particles for the occupied storey before window jets.
     for (const auto& b:buildings_) {
         if (out.size()>=14) break;
         if (!b.view.burning() || b.view.radius<=0.f) continue;

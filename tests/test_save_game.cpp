@@ -32,9 +32,16 @@ TEST_CASE("world save: binary cells round trip typed data and reject partial rec
     c.damage.trees.push_back({{15,8,2},.8f,6.f,3.f,10.f});
     c.glass.push_back({0xffffffff00000002ull,{{2,1,{{-1,6},{2,8}}}}});
     c.panels.push_back({77,{1,2,3},{},{},{100001.5,65.,-7589.25},{0,0,0,1},false});
+    c.damage.buildings.emplace_back().damage={1.f,.375f,0.f};
+    c.damage.buildings.emplace_back().damage={36e6f,12e6f,3.5e6f};
     auto data=saves::encode(c);
     saves::Cell copy;
     REQUIRE(saves::decode(data,copy));
+    auto current=copy.damage.buildings.at(1).damage;
+    CHECK(current.heatJ==3.5e6f);
+    CHECK(current.impactJ==12e6f);
+    current.retain(copy.damage.buildings.front().damage);
+    CHECK(current.impactJ==13.5e6f);
     CHECK(copy.damage.coord==c.damage.coord);
     CHECK(copy.damage.excavations==c.damage.excavations);
     CHECK(copy.damage.burntFences==c.damage.burntFences);
@@ -250,7 +257,7 @@ TEST_CASE("world save: resume the roof impact and independent high-rise fires wi
         f.light(tower,c,wall(3,4),true,4.f);
         f.light(tower,c,wall(3,-4),true,4.f);
         f.light(tower,c,wall(3,-4),true,4.f);
-        f.light(house,c,houseHit,true);
+        for (int i=0;i<6;++i) f.light(house,c,houseHit,true);
         f.update(.7,hit,fx,out);
         savedOpenings=f.state(c,42)->breaches.size();
         CHECK(savedOpenings>3);
@@ -349,16 +356,16 @@ TEST_CASE("world save: a villa needs additional blasts after its roof fails") {
         battle::Campaign campaign(plan,{});
         WorldSave save(folder.path,plan,play,campaign);
         auto& f=play.fires();
-        f.light(small,{}, {},true);
+        f.light(small,{}, {},true,2.45f,fire::Payload::Missile);
         f.light(large,{}, {},true);
         f.update(12.,{},fx,out);
         REQUIRE(f.state({},small.seed));
-        CHECK(f.state({},small.seed)->stage==fire::Stage::Rubble);
+        CHECK_FALSE(f.state({},small.seed)->ruined());
         REQUIRE(f.state({},large.seed));
         CHECK(f.state({},large.seed)->stage==fire::Stage::Collapsed);
-        first=f.state({},large.seed)->blastDamage;
+        first=f.state({},large.seed)->damage.impactJ;
         CHECK(first>0.f);
-        CHECK(first<.55f);
+        CHECK(first==fire::kAircraftBombJ);
         save.tick(1.,90.);
         REQUIRE(save.flush());
     }
@@ -370,17 +377,19 @@ TEST_CASE("world save: a villa needs additional blasts after its roof fails") {
         auto& f=play.fires();
         const auto* s=f.state({},large.seed);
         REQUIRE(s);
-        CHECK(s->blastDamage==first);
+        CHECK(s->damage.impactJ==first);
         f.light(large,{}, {},true,7.f,fire::Payload::Napalm);
         f.update(8000.,{},fx,out);
         CHECK(s->stage==fire::Stage::Collapsed);
-        CHECK(s->blastDamage==first);
+        CHECK(s->damage.impactJ==first);
         f.light(large,{}, {},true);
         f.update(4.,{},fx,out);
-        CHECK(s->stage==fire::Stage::Shell);
-        CHECK(s->blastDamage==doctest::Approx(first*2.f));
-        for (int i=0;i<4 && s->stage!=fire::Stage::Rubble;++i) {
-            f.light(large,{}, {},true);
+        CHECK(s->stage==fire::Stage::Collapsed);
+        CHECK(f.state({},small.seed)->damage.impactJ==fire::kMissileJ);
+        CHECK(s->damage.impactJ==doctest::Approx(first*2.f));
+        for (int i=6;i<18;++i) {
+            CHECK(s->stage!=fire::Stage::Rubble);
+            f.light(large,{}, {},true,2.45f,fire::Payload::Missile);
             f.update(4.,{},fx,out);
         }
         CHECK(s->stage==fire::Stage::Rubble);

@@ -45,7 +45,7 @@ void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool
                    float reach,Payload payload,bool exterior) {
     if (p.fuel) return;
     const auto* s=state(c,p.seed);
-    if (s && (s->stage==Stage::Rubble || s->blastDamage>=1.f ||
+    if (s && (s->stage==Stage::Rubble || s->damage.levelled() ||
               (s->ruined() && (!explosive || payload==Payload::Napalm)))) return;
     if (s && (!explosive || (payload==Payload::Napalm && !s->steel))) {
         const auto origin=grid::cellOrigin(c);
@@ -62,13 +62,13 @@ void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool
     auto& v=b.view;
     if (payload==Payload::Napalm && !v.steel) explosive=false;
     if (explosive && !v.steel) {
-        // Gameplay blast units scale with the destructive reach. The load
-        // borne by the frame grows with its span and the upper storeys.
-        const auto size=p.footprint.size();
-        const float resistance=std::sqrt(std::max(16.f,size.x*size.y))*(1.f+.25f*(v.floors-1));
-        const float damage=std::max(0.f,reach)*3.2f/resistance;
-        v.blastDamage=std::min(1.f,(s ? s->blastDamage : 0.f)+damage);
-        if (v.blastDamage<kRoofFailure && (!s || !s->ruined())) explosive=false;
+        if (s) {
+            v.damage.retain(s->damage);
+            for (const auto& a:buildings_) if (a.cell==c && a.view.seed==p.seed)
+                v.damage.retain(a.view.damage);
+        }
+        v.damage.hit(payload==Payload::Missile ? kMissileJ : kAircraftBombJ);
+        if (!v.damage.roofGone() && (!s || !s->ruined())) explosive=false;
     }
     if (explosive && !v.steel) {
         b.collapse=now_;
@@ -187,7 +187,8 @@ void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,fl
     }
     const bool ruin=destructive && best<=core;
     if (!touched || (!ruin && old && !altitude)) return;
-    const auto kind=altitude && core>=blast::FighterBomb::core ? Payload::Missile : payload;
+    const auto kind=payload==Payload::Standard && altitude && core>=blast::FighterBomb::core ?
+                    Payload::Bomb : payload;
     const float reach=payload!=Payload::Standard ? 2.45f : core>0.f ? 14.f : 10.f;
     strike(p,cell,{origin.x+contact.x,height,origin.y+contact.y},ruin,reach,kind,true);
 }

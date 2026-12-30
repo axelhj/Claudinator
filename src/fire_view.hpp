@@ -193,7 +193,9 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
             }
             if (stage && name!="fire-before" && !stage->play.fires().state(cell,p.seed)) {
                 auto& fires=stage->play.fires();
-                fires.light(p,cell,at,name=="fire-rubble" || name=="fire-shell");
+                if (name=="fire-rubble" || name=="fire-shell") {
+                    for (int i=0;i<6;++i) fires.light(p,cell,at,true,14.f,fire::Payload::Bomb);
+                } else fires.light(p,cell,at);
                 if (name=="fire-rooms") {
                     stage->play.stageFire(12.,at);
                     const auto& above=context->floors[1];

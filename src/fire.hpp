@@ -74,7 +74,7 @@ struct Ember {
     }
 };
 
-enum class Payload { Standard, Missile, Napalm };
+enum class Payload { Standard, Missile, Napalm, Bomb };
 
 class Scene {
     friend class ::WorldSave;

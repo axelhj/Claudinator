@@ -2,6 +2,7 @@
 
 #include "grid.hpp"
 #include "dugout.hpp"
+#include "structural_damage.hpp"
 
 #include <glm/glm.hpp>
 
@@ -60,7 +61,7 @@ struct Structure : BurnArea {
     std::vector<BurnArea> extra;
     bool steel=false, industrial=false;
     std::vector<Breach> breaches;
-    float blastDamage=0.f; // fraction of the damage needed to level an unframed building
+    StructuralDamage damage{};
     std::size_t settled() const {
         return std::count_if(breaches.begin(),breaches.end(),[](const auto& cut){return !cut.airborne;});
     }
