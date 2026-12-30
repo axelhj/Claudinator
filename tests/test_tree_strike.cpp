@@ -33,13 +33,18 @@ TEST_CASE("flamethrower lights the outer foliage of each tree model and leaves h
         CHECK(forest.embers().empty());
         forest.flame(from,target+tangent);
         REQUIRE(forest.embers().size()==1);
-        // Existing exterior fires can already have filled the ordinary budget.
+        // Even after the former 26-source limit, the fresh jet should
+        // light the struck branch separately from the fire at the roots.
         std::vector<fx::Source> sources(26);
         fx::Particles particles;
         forest.update(.3,from,particles,sources);
-        REQUIRE(sources.size()==27);
-        CHECK(sources.back().fire>1.f);
-        CHECK(glm::distance(sources.back().at,target)<.1);
+        REQUIRE(sources.size()==29);
+        CHECK(std::count_if(sources.begin()+26,sources.end(),[&](const auto& source){
+            return source.fire>1.f && glm::distance(source.at,target)<.1;
+        })==1);
+        CHECK(std::count_if(sources.begin()+26,sources.end(),[&](const auto& source){
+            return source.fire>0.f && glm::distance(source.at,root)<1.;
+        })==2);
         particles.update(sources,{},.06f);
         CHECK(std::any_of(particles.all().begin(),particles.all().end(),[&](const auto& p){
             return p.kind==fx::Kind::Fire && glm::distance(p.pos,target)<.8;
