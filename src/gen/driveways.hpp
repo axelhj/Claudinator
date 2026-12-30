@@ -2,6 +2,7 @@
 #include "gen/cell.hpp"
 #include "gen/plants.hpp"
 #include "gen/rural.hpp"
+#include "gen/parcel_ground.hpp"
 #include "gen/car.hpp"
 #include <algorithm>
 
@@ -26,20 +27,31 @@ class Driveways {
     struct Mouth {
         glm::vec2 at, front;
         float halfWidth;
-        float length, innerWidth;
+        float length, innerWidth, reach;
     };
     std::vector<Mouth> lanes;
     std::vector<FarmLane> farm;
 
-    void add(glm::vec2 at, glm::vec2 front, float width, float length = 0, float innerWidth = 0) {
+    void add(glm::vec2 at, glm::vec2 front, float width, float length = 0,
+             float innerWidth = 0, float reach = 10.f) {
         const auto d=glm::abs(at-float(grid::kCellSize)*.5f);
         if (std::max(d.x,d.y)<float(grid::kCellSize)*.5f+width+54.f)
-            lanes.push_back({at,front,width,length,innerWidth});
+            lanes.push_back({at,front,width,length,innerWidth,reach});
     }
 public:
     Driveways(const town::Plan& plan, grid::CellCoord cell, const std::vector<Placement>& nearby)
         : farm(farmLanesNear(plan,cell,nearby)) {
         for (const auto& b : nearby) {
+            // A pair of shops has two public entrances to the service lane.
+            // Protect these on both sides of the cell boundary, including the
+            // kerb where a lamp, post box or parked car could choke the turn.
+            if (b.outline.shape==town::Profile::StreetWing) {
+                const auto centre=b.centre+b.forward*(b.lot.max.y-.95f);
+                const auto side=glm::vec2(b.forward.y,-b.forward.x)*
+                    (b.lot.max.x+parcel::kSidePassage-parcel::kGateInset);
+                for (float sign:{-1.f,1.f})
+                    add(centre+side*sign,b.forward,.92f,0,0,b.walk.verge+5.f);
+            }
             // Preserve a sightline from the verandah down the path to the lake.
             if (b.cottage) add(b.centre+b.forward*b.walk.gate.y,b.forward,4.f,b.walk.gate.y+5.f,5.6f);
             if (b.facility != Facility::None && b.walk.width>0)
@@ -70,7 +82,7 @@ public:
             // The resident car belongs inside the gate. Keep other objects
             // out all the way back to its bay, including in adjacent cells.
             const bool inside = !vehicle && lane.length > 0 && depth < 0;
-            if (depth < (inside ? -lane.length-room : -.7f) || depth>10.f) continue;
+            if (depth < (inside ? -lane.length-room : -.7f) || depth>lane.reach) continue;
             const glm::vec2 right(lane.front.y,-lane.front.x);
             const float width = inside ? lane.innerWidth : lane.halfWidth;
             if (std::abs(glm::dot(delta,right))<width+room) return true;

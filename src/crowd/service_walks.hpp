@@ -27,7 +27,7 @@ inline std::optional<Gates> gates(const traffic::Lanes& walks,const town::Plot& 
     const auto c=grid::cellAt(at.x,at.y);
     const int hand=p.seed&1u ? -1 : 1;
     const auto side=p.right()*double(hand);
-    const auto first=at+side*(p.size.x*.5-1.42),last=at-(first-at);
+    const auto first=at+side*(p.size.x*.5-gen::parcel::kGateInset),last=at-(first-at);
     const auto along=[](const traffic::Lane& l,glm::dvec2 gate) {
         double best=.44,station=-1.;
         for (std::size_t k=1;k<l.pts.size();++k) {

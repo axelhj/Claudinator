@@ -4,6 +4,7 @@
 
 namespace gen::parcel {
 inline constexpr float kSidePassage=2.38f;
+inline constexpr float kGateInset=1.42f;
 
 inline float alleyWidth(town::Outline outline) {
     return outline.tilt<16 ? 3.2f+.07f*outline.tilt : 5.2f+.033f*(outline.tilt-16);

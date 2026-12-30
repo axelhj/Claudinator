@@ -3,6 +3,7 @@
 #include "crowd/service_walks.hpp"
 #include "crowd/walker.hpp"
 #include "gen/parcel_sites.hpp"
+#include "gen/driveways.hpp"
 
 #include <doctest.h>
 
@@ -193,4 +194,33 @@ TEST_CASE("passages: both entrances connect to one kerb in an occupied urban dis
     MESSAGE("Walkable service paths ",passages,", including ",staircases," basement entrances");
     CHECK(passages>=16);
     CHECK(staircases>=5);
+}
+
+TEST_CASE("passages: street furniture leaves the kerb entrances clear across a cell seam" * doctest::test_suite("full")) {
+    using namespace gen;
+    const auto& plan=planOf(town::planet(42).front());
+    const grid::CellCoord cell{-319,282};
+    auto home=service_checks::example(17);
+    auto& p=home.a;
+    p.centre={102.f,-9.f};
+    p.forward={0.f,1.f};
+    p.walk.verge=1.23f;
+    const Driveways access(plan,cell,{p});
+    const float gate=float(home.lot.size.x*.5)-parcel::kGateInset;
+    std::vector<Plant> items;
+    for (float side:{-1.f,1.f}) {
+        const auto entrance=p.centre+glm::vec2(side*gate,p.lot.max.y);
+        for (float z:{-1.f,.08f,1.25f,2.52f,3.8f}) {
+            const auto q=entrance+glm::vec2(-.073f,z);
+            CHECK(access.blocked(q,.18f));
+            CHECK(access.blocked(q,1.95f,true));
+            items.push_back({Model::Mailbox,{q.x,26.f,q.y},0.f,1.12f,glm::vec3(1)});
+        }
+        const auto outside=entrance+glm::vec2(-side*3.1f,2.f);
+        CHECK_FALSE(access.blocked(outside,.65f));
+        items.push_back({Model::Lantern,{outside.x,26.f,outside.y},0.f,1.f,glm::vec3(1)});
+    }
+    access.clear(items);
+    REQUIRE(items.size()==2);
+    for (const auto& t:items) CHECK(t.model==Model::Lantern);
 }
