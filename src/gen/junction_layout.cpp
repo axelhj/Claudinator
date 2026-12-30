@@ -117,7 +117,9 @@ void JunctionLayout::discover(const Near& near,glm::dvec2 origin,std::span<const
             auto it=std::find_if(target.mouths.begin(),target.mouths.end(),[&](const auto& m){
                 return m.through==through && glm::distance(m.node,p)<.04f;
             });
-            if (it==target.mouths.end()) target.mouths.push_back({through,p,overlap,blend,hit->shared});
+            const bool pass=hit->shared && ((town::mountainRoad(ra) && rb.kind==RoadKind::Arterial) ||
+                                             (town::mountainRoad(rb) && ra.kind==RoadKind::Arterial));
+            if (it==target.mouths.end()) target.mouths.push_back({through,p,overlap,blend,hit->shared,pass});
             else it->overlap=std::max(it->overlap,overlap);
         }
     }

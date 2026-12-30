@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gen/junction_layout.hpp"
 #include "gen/road_parts.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "ridge_landings.hpp"
@@ -150,4 +151,43 @@ TEST_CASE("mountain roads: a long aerial crossing turns into the flank instead o
     CHECK(ridge::longSpans(split).size()==1);
     land.setGroundProfile([](std::uint64_t,glm::dvec2){return 55.;});
     CHECK(ridge::embed(land,original,before,gaps).empty());
+}
+
+TEST_CASE("mountain roads: a graded mouth and an unsurveyed through road share crossfall across a cell seam") {
+    using namespace gen::roadparts;
+    using P=glm::dvec2;
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t,P p){return 114.+.04*p.x+.02*p.y;});
+    const P node(255.5,130.),x(1.,0.),u=glm::normalize(P(.6,.8));
+    town::RoadNet net;
+    net.roads.push_back({RoadKind::Collector,6.8,0.,-1,false,{node,node+u*50.,node+u*160.},1,-1});
+    town::gradeMountainRoads(net,land,{{town::roadHeight(land,node),town::roadHeight(land,node+u*160.)}});
+    net.roads.push_back({RoadKind::Arterial,8.,0.,-1,false,{node-x*150.,node,node+x*150.},0,-1});
+    const auto& spur=net.roads[0];
+    const auto& road=net.roads[1];
+    const Near near{{&road,&spur},&net,{}};
+    std::vector<Vertex> buffer;
+    double reference=0.;
+    const P wheel=node+P(1.9,1.3);
+    for (int lod:{0,1,2}) for (int i:{0,1}) {
+        const auto origin=grid::cellOrigin({i,0});
+        Ctx c{land,{i,0},origin,lod,MeshBuilder(buffer)};
+        const auto joins=junctionGrades(c,near,road);
+        REQUIRE(joins.size()==1);
+        const auto y=stripHeight(c,nullptr,nullptr,&joins,151.9,wheel,liftOf(road.kind));
+        c.lod=0;
+        const auto ramp=junctionGrades(c,near,spur);
+        REQUIRE(ramp.size()==1);
+        const auto z=stripHeight(c,&spur,nullptr,&ramp,glm::dot(wheel-node,u),wheel,liftOf(spur.kind));
+        CHECK(y==doctest::Approx(z));
+        if (reference) CHECK(y==doctest::Approx(reference));
+        reference=y;
+        CHECK(y>land.ground(wheel));
+        JunctionLayout layout;
+        layout.ranges={{&spur,0,0,0,0},{&road,0,0,0,0}};
+        layout.discover(near,origin,{});
+        const auto& mouths=layout.ranges[0].mouths.empty() ? layout.ranges[1].mouths : layout.ranges[0].mouths;
+        REQUIRE(mouths.size()==1);
+        CHECK(mouths.front().surveyed);
+    }
 }

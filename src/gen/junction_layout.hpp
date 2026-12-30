@@ -20,6 +20,7 @@ struct Mouth {
     glm::vec2 node;                     // relative to this mesh cell
     float overlap, blend;
     bool shared;                        // a topological join, including ramp feet
+    bool surveyed=false;                // both arms use one surveyed plane before clipping
 };
 
 struct PavementRange {

@@ -89,6 +89,9 @@ inline void fit(Vertex& v,std::span<const Contact* const> active,float lift) {
     float weights=0.f,correction=0.f,peak=0.f;
     for (const auto* link:active) {
         const auto& m=link->mouth;
+        // Both pass arms already share a continuous crossfall. Projecting
+        // only one side a second time kinks the cut edge through the lane.
+        if (m.surveyed) continue;
         const float radial=glm::distance(p,m.node);
         const float reach=m.overlap+m.blend;
         if (radial>=reach) continue;
