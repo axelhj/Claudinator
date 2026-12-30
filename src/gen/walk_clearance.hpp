@@ -11,8 +11,17 @@ struct WalkClearance {
         std::array<glm::vec2,4> points;
         glm::vec2 lo,hi;
         float low,high;
+        std::array<float,4> levels{};
+        bool cap=false;
     };
     std::vector<StripFace> strips;
+    struct RoundEnd {
+        std::size_t first, end;
+        glm::vec2 centre;
+        float radius;
+    };
+    std::vector<RoundEnd> caps;
+    bool cap=false;
     static constexpr int side=20;
     std::array<std::vector<std::size_t>,side*side> bins{};
     static int bin(float x) { return std::clamp(int((x+32.f)/16.f),0,side-1); }
@@ -34,6 +43,8 @@ struct WalkClearance {
     }
     void addConvex(glm::vec3 a,glm::vec3 b,glm::vec3 c,glm::vec3 d) {
         StripFace f{{flat(a),flat(b),flat(c),flat(d)},flat(a),flat(a),a.y,a.y};
+        f.levels={a.y,b.y,c.y,d.y};
+        f.cap=cap;
         for(auto p:{b,c,d}) {
             f.lo=glm::min(f.lo,flat(p)); f.hi=glm::max(f.hi,flat(p));
             f.low=std::min(f.low,p.y); f.high=std::max(f.high,p.y);
@@ -64,9 +75,12 @@ struct WalkClearance {
                 const float y=side(b);
                 if((x<0)!=(y<0)) {
                     Vertex split=a;
-                    const float t=x/(x-y);
-                    split.pos=glm::mix(a.pos,b.pos,t);
-                    split.uv=glm::mix(a.uv,b.uv,t);
+                    // A shared edge is traversed in opposite directions.
+                    // Symmetric weights and a single rounding to float
+                    // give both triangles exactly the same new vertex.
+                    const auto t=double(x)/(double(x)-double(y));
+                    split.pos=glm::mix(glm::dvec3(a.pos),glm::dvec3(b.pos),t);
+                    split.uv=glm::mix(glm::dvec2(a.uv),glm::dvec2(b.uv),t);
                     in.push_back(split); out.push_back(split);
                 }
                 (y<0?out:in).push_back(b);

@@ -300,6 +300,12 @@ void main() {
     float pine = aMaterial == 0u ? floor(aUv.x * .5) : 0.;
     vUv.x -= pine * 2.;
     vPineCover = pine / 32.;
+    // On asphalt this interpolator holds crossing wear instead of pine cover.
+    if (aMaterial==1u && (aWindowId&0xffffff00u)==0x4A430000u) {
+        vPineCover=float(aWindowId&255u)*(1./255.);
+        color=mix(color,vec3(.98,.96,.93),vPineCover);
+        vWindowId=0u;
+    }
     vColor = uTintCarPaintOnly && aMaterial != 19u ? color : color * uTint;
     vMaterial = aMaterial;
     gl_Position = uViewProj * vec4(vWorldPos, 1.0);

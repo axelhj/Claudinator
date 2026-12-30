@@ -1,3 +1,4 @@
+#include "gen/hedge.hpp"
 #include "gen/embankment.hpp"
 #include "gen/yard.hpp"
 
@@ -44,6 +45,7 @@ FenceSpec spec(S style, bool front, Rng& r) {
     s.missing = r.chance(0.15f) ? 0.12f : 0.01f;                          
     s.lean = r.chance(0.2f) ? 0.15f : 0.02f;
     s.seed = r.next();
+    if (style==S::Hedge) hedges::sizeForGarden(s,front);
     return s;
 }
 

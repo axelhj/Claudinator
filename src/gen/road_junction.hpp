@@ -183,8 +183,10 @@ inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
     const auto footA = c.local(qa, c.island.ground(qa) - sink), footB = c.local(qb, c.island.ground(qb) - sink);
     roadparts::bank(c, a, b, ya, yb, qa, qb, graded);
 
+    const auto start=c.m.size();
     if (closeA) c.m.tri(c.local(a, ya), footA, c.local(a, lowA), {0, paved(a)}, {0, paved(qa)}, {0, paved(a)});
     if (closeB) c.m.tri(c.local(b, yb), c.local(b, lowB), footB, {0, paved(b)}, {0, paved(b)}, {0, paved(qb)});
+    if (c.crests) for (auto k=start;k<c.m.size();k+=3) c.crests->push_back(k);
 }
 
 struct TerminalArm {
@@ -280,7 +282,15 @@ inline std::vector<TerminalJunction> terminalJunctions(const Ctx& c, const Near&
             if (!c.owns(node) || std::any_of(junctions.begin(), junctions.end(), [&](const auto& j) { return j.node == node; }))
                 continue;
             TerminalJunction junction{node, {}, {}};
-            if (findTerminalMouths(c, near, junction)) junctions.push_back(std::move(junction));
+            if (!findTerminalMouths(c, near, junction)) continue;
+            // A fan requires an exact, complete star. Rounded junction
+            // keys can collect extra arms a fraction of a millimetre away.
+            if (!c.lod && std::any_of(near.roads.begin(),near.roads.end(),[&](const auto* other) {
+                return std::any_of(other->pts.begin(),other->pts.end(),[&](auto p) {
+                    return p!=node && glm::length(p-node)<.025;
+                });
+            })) continue;
+            junctions.push_back(std::move(junction));
         }
     }
     return junctions;

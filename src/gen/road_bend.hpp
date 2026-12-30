@@ -107,8 +107,13 @@ inline void disc(Ctx& c, glm::dvec2 p, double r, double lift, const town::Road& 
     };
     const glm::vec3 centre = c.local(p, height(p));
     // A loose cap also needs clearance from the sidewalk's end bank.
-    if(c.clearance && !road.grade) for(int k=0;k<seg;k+=2)
-        c.clearance->add(centre,at(rings,k),at(rings,k+1),at(rings,k+2));
+    const auto first=c.m.size();
+    if(c.clearance && !road.grade) {
+        c.clearance->cap=true;
+        for(int k=0;k<seg;k+=2)
+            c.clearance->add(centre,at(rings,k),at(rings,k+1),at(rings,k+2));
+        c.clearance->cap=false;
+    }
     for (int k = 0; k < seg; ++k) {
         c.m.tri(centre, at(1, k + 1), at(1, k), uv(0, 0), uv(1, k + 1), uv(1, k));
         for (int ring = 1; ring < rings; ++ring) {
@@ -117,6 +122,8 @@ inline void disc(Ctx& c, glm::dvec2 p, double r, double lift, const town::Road& 
             c.m.tri(a, e, d, uv(ring, k), uv(ring + 1, k + 1), uv(ring + 1, k));
         }
     }
+    if(c.clearance && !c.lod && !bank)
+        c.clearance->caps.push_back({first,c.m.size(),{centre.x,centre.z},float(r)});
     if (!bank) {
         // Most junction rims are buried in the adjoining road or walk.
         // On a steep fill, close any exposed arc down to the actual ground.
@@ -143,7 +150,12 @@ inline void disc(Ctx& c, glm::dvec2 p, double r, double lift, const town::Road& 
         const auto [qb, tb] = foot(k + 1);
         const glm::dvec2 rim = p + r * glm::dvec2(std::cos(2.0 * kPi * k / seg), std::sin(2.0 * kPi * k / seg));
         const glm::vec2 t(0.0f, c.city ? c.city->paved(rim) : 0.0f);
+        const auto start=c.m.size();
         c.quad(at(rings, k), at(rings, k + 1), qb, qa, t, t, tb, ta, glm::vec3(0.0f, 1.0f, 0.0f));
+        if (c.crests) for (auto i=start;i<c.m.size();++i) {
+            const auto v=c.m.vertices()[i].pos;
+            if (v!=qa && v!=qb) c.crests->push_back(i);
+        }
     }
 }
 

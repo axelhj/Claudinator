@@ -1,5 +1,3 @@
-                                                                                              
-                                                                                       
 #pragma once
 
 #include "gen/city_ground.hpp"
@@ -20,9 +18,6 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr float kSkirtDepth = 1.2f;
 constexpr double kLineWidth = 0.14, kMarkLift = 0.03;
 
-                                                                                             
-                                                                                               
-               
 const Surface kAsphalt{Material::Asphalt};
 constexpr float kJunctionUv = 1000.0f;
 const Surface kWalk{Material::Paving};                                                         
@@ -159,6 +154,7 @@ struct Ctx {
     double lodLift() const { return roadLodLift(lod); }
     const StreetSurface* surface = nullptr;
     WalkClearance* clearance=nullptr;
+    std::vector<std::size_t>* crests=nullptr;
     const town::Railway* rail=nullptr;
     double street(glm::dvec2 p, double lift = 0.) const {
         const double base = roadHeight(island, p);
@@ -189,6 +185,10 @@ inline void bank(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb, glm::
         c.quad(vb, footB, footA, va, uv(b), uv(qb), uv(qa), uv(a), up);
     else
         c.quad(va, vb, footB, footA, uv(a), uv(b), uv(qb), uv(qa), up);
+    if (c.crests) for (auto k=start;k<c.m.size();++k) {
+        const auto p=c.m.vertices()[k].pos;
+        if (p==va || p==vb) c.crests->push_back(k);
+    }
     if (!graded) return;
     // A curved bank narrows towards the inside foot. Its skinny triangles
     // can individually trigger the rock material. Shade by the cross-slope

@@ -3,7 +3,7 @@
 #include "mountain_grade.hpp"
 #include "gen/road_bend.hpp"
 #include "gen/sidewalk_fill.hpp"
-#include "gen/walk_clearance.hpp"
+#include "gen/junction_layout.hpp"
 #include "mesh.hpp"
 #include "rng.hpp"
 #include <algorithm>
@@ -169,7 +169,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
             if(c.clearance && s.bands.front()==Band::Road) {
                 const double a=std::max(k*kRoadPiece,s.trimStart),b=std::min((k+1)*kRoadPiece,s.len-s.trimEnd);
                 const auto d=glm::abs(s.at((a+b)*.5,0.)-c.origin-grid::kCellSize*.5);
-                if(b>a && std::max(d.x,d.y)<grid::kCellSize*.5+22.) {
+                if(b>a && std::max(d.x,d.y)<grid::kCellSize*.5+(c.lod ? 22. : kJoinSamples)) {
                     const auto h=section(a),j=section(b);
                     const double l=s.offsets.front(),r=s.offsets.back();
                     c.clearance->add(c.local(s.at(a,l),h.front()),c.local(s.at(b,l),j.front()),
@@ -260,7 +260,7 @@ void bulbWalk(Ctx& c, const town::Road& r) {
 void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vector<TerminalJunction>& terminals) {
     const double hw = r.width * 0.5;
     const double lift = liftOf(r.kind) + town::kLayerLift * r.layer;
-    const double reach = r.halfCorridor() + 12.0;
+    const double reach = c.lod ? r.halfCorridor() + 12.0 : kJoinSamples;
     const glm::dvec2 mn = c.origin - reach, mx = c.origin + grid::kCellSize + reach;
     std::vector<Line> lines;
     if (r.kind == RoadKind::Highway) {                                                      
@@ -372,13 +372,19 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     // across a neighbouring lane. Highways keep their banks at every LOD.
     if (lod < 2 || city.nearHighway()) c.clearance = &clearance;
     near.collectBulbs();
+    JunctionLayout layout;
+    layout.cornerFirst=first;
+    if (!lod) c.crests=&layout.crests;
     if (lod < 2) addCorners(c, near);
     const auto terminals = terminalJunctions(c, near);
     for (const town::Road* r : near.roads) {
         c.lod = r->highwayRoute() || town::mountainRoad(*r) ? 0 : lod;
+        const auto start=out.size(),strip=clearance.strips.size();
         addPolyline(c, near, *r, terminals);
+        if (!lod) layout.ranges.push_back({r,start,out.size(),strip,clearance.strips.size()});
     }
     c.lod = lod;
+    layout.build(c,near,terminals);
     for (const auto& junction : terminals) addTerminalPavement(c, near, junction);
     if(c.clearance) clearance.apply(out,first);
     // Straight banks, junction infill and curved end caps all share

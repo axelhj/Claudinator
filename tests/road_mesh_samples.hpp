@@ -11,6 +11,45 @@ namespace road_mesh_test {
 
 using namespace gen;
 
+// Compare the projected *union*. A far mesh can lay two full-width
+// ribbons across one another. The close layout cuts one of them back.
+// Counting triangle area twice at the crossing misses actual coverage gaps.
+struct AsphaltCoverage {
+    static constexpr int side=2176; // 4 by 4 central cells and 32 m perimeter, at 0.5 m
+    std::vector<unsigned char> samples=std::vector<unsigned char>(side*side);
+    unsigned count=0;
+
+    void add(glm::dvec2 origin,const std::vector<Vertex>& v) {
+        const auto point=[&](glm::vec3 p){
+            return 2.*(origin+glm::dvec2(p.x,p.z))+double(side/2)-glm::dvec2(.393,.581);
+        };
+        const auto cross=[](glm::dvec2 a,glm::dvec2 b){return a.x*b.y-a.y*b.x;};
+        for (std::size_t k=0;k<v.size();k+=3) {
+            if (v[k].material!=unsigned(Material::Asphalt) || v[k].normal.y<.5f) continue;
+            const auto a=point(v[k].pos),b=point(v[k+1].pos),c=point(v[k+2].pos);
+            const auto lo=glm::max(glm::ivec2(0),glm::ivec2(glm::ceil(glm::min(a,glm::min(b,c)))));
+            const auto hi=glm::min(glm::ivec2(side-1),glm::ivec2(glm::floor(glm::max(a,glm::max(b,c)))));
+            const auto u=b-a,w=c-a;
+            const double area=cross(u,w);
+            if (std::abs(area)<1.e-9) continue;
+            for (int j=lo.y;j<=hi.y;++j) for (int i=lo.x;i<=hi.x;++i) {
+                auto& cell=samples[std::size_t(j)*side+i];
+                if (cell) continue;
+                const auto p=glm::dvec2(i,j)-a;
+                const double x=cross(p,w)/area,y=cross(u,p)/area;
+                if (x>=0. && y>=0. && x+y<=1.) {cell=1; ++count;}
+            }
+        }
+    }
+
+    double area() const { return count*.25; }
+    double difference(const AsphaltCoverage& other) const {
+        unsigned delta=0;
+        for (std::size_t i=0;i<samples.size();++i) if (samples[i]!=other.samples[i]) ++delta;
+        return delta*.25;
+    }
+};
+
 struct RoadMeshes {
     struct Cell {
         std::vector<Vertex> v;

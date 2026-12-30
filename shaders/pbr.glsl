@@ -262,7 +262,17 @@ void shadeMain() {
     }
     if (vMaterial == kPavingMaterial) paving(vUv, geomN, vWorldPos, base, roughness, occlusion, n);
     else if (vMaterial == kAsphaltMaterial) {
+        vec3 roadBase=base;
+        vec3 surface=vec3(roughness,occlusion,metallic);
         asphalt(vUv, base, roughness, occlusion, metallic);
+        if (vPineCover>0.) {
+            float wear = smoothstep(.02,.94,vPineCover);
+            float tone = .90+.13*roadNoise((vWorldPos.xz+uRenderOrigin)*.135,41u);
+            base = mix(base,roadBase*tone,wear);
+            roughness=mix(roughness,surface.x-.045,wear);
+            occlusion=mix(occlusion,surface.y,wear);
+            metallic=mix(metallic,surface.z,wear);
+        }
         if (uFarTileLevel >= 0 && vWindowId != 0u && vWindowId != kAirfieldPavement) farRoadPaint(vUv, vWindowId, base);
     } else if (vMaterial == kKerbMaterial) base *= 1.0 - 0.6 * kerbJoints(vUv.x, max(fwidth(vUv.x), 1e-4));
     else if (vMaterial == kDirtTrackMaterial) dirtShadow = dirtFinish(geomN, base, roughness, occlusion, metallic, n);
