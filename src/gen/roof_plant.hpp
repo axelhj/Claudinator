@@ -93,8 +93,22 @@ inline void stairHouse(MeshBuilder& m,const OfficeParams& p,Footprint stairs,flo
 
 inline void fan(MeshBuilder& m,glm::vec3 at,float radius,int lod) {
     m.surface=grille;
-    m.cylinder(at,radius,.045f,lod ? 8 : 14);
-    if (lod) return;
+    if (lod) {
+        // At street-block distance only the dark top of the grille is
+        // visible. Keep its octagonal outline and omit the 45 mm rim and
+        // the underside buried in the metal lid.
+        const auto top=at+glm::vec3(0,.045f,0);
+        const auto rim=[&](int i) {
+            const float a=(i%8)*.7853981634f;
+            return glm::vec2(std::cos(a),-std::sin(a))*radius;
+        };
+        for (int i=0;i<8;++i) {
+            const auto a=rim(i),b=rim(i+1);
+            m.tri(top,top+glm::vec3(a.x,0,a.y),top+glm::vec3(b.x,0,b.y),{0,0},a,b);
+        }
+        return;
+    }
+    m.cylinder(at,radius,.045f,14);
     m.surface=steel;
     m.cylinder(at+glm::vec3(0,.039f,0),radius*.247f,.067f,8);
     m.surface=zinc;

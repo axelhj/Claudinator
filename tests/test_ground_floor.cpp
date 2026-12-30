@@ -1,3 +1,4 @@
+#include "gen/roof_plant.hpp"
 #include "gen/interior.hpp"
 #include "gen/forecourt.hpp"
 #include "gen/stop_clearance.hpp"
@@ -366,4 +367,18 @@ TEST_CASE("office roof fixtures have matching colliders and leave one uninterrup
     CHECK(maxRoof[1]>maxRoof[2]);
     MESSAGE(roofs<<" office and loft roofs, peak vertices near / middle / far "
             <<maxRoof[0]<<" / "<<maxRoof[1]<<" / "<<maxRoof[2]);
+}
+
+TEST_CASE("office roof grille keeps its silhouette without hidden faces at middle detail") {
+    std::vector<Vertex> v;
+    MeshBuilder m(v);
+    const glm::vec3 centre(17.6f,15.747f,11.572f);
+    gen::rooftop::fan(m,centre,.682f,1);
+    mesh_checks::checkValid(v);
+    CHECK(v.size()==24);
+    for (const auto& p:v) {
+        CHECK(p.normal.y>.999f);
+        CHECK(p.pos.y==doctest::Approx(centre.y+.045f));
+        CHECK(glm::length(glm::vec2(p.pos.x-centre.x,p.pos.z-centre.z))<=.683f);
+    }
 }
