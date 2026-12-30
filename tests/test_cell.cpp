@@ -1,5 +1,6 @@
 #include "gen/airfield.hpp"
 #include "airfield_geometry.hpp"
+#include "forecourt_details.hpp"
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/field_mesh.hpp"
@@ -30,6 +31,10 @@ constexpr grid::CellCoord kCells[] = {{0, 0},  {-1, -1}, {1, -2}, {2, 1},   {-3,
                                       {5, 2},  {-6, -4}, {9, 3},  {-10, 7}, {13, 0}};
 
 }              
+
+TEST_CASE("station displays use distinct glass panels and keep the counter path clear") {
+    checkForecourtDetails();
+}
 
 TEST_CASE("cell plans: deterministic, inside the cell, apart, clear of the plaza") {
     const float size = float(grid::kCellSize);

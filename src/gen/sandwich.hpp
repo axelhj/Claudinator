@@ -57,27 +57,7 @@ void sandwichStand(int lod,float door,ShopSign sign,Emit emit) {
     for (float side : {-1.f,1.f})
         part(green,{side*1.14f,1.2f,door},{.07f,1.2f,.15f});
     part(light,{0,3.04f,2.67f},{1.45f,.045f,.13f});
-    // The airport draws both signs in its own local frame with the
-    // other planar wayfinding. Keep the forecourt's raised lettering.
-    if (sign==ShopSign::Odd) {
-        constexpr unsigned letters[][7]{
-            {15,16,16,14,1,1,30},{14,17,17,31,17,17,17},{17,25,25,21,19,19,17},{30,17,17,17,17,17,30},
-            {17,17,17,21,21,21,10},{31,4,4,4,4,4,31},{15,16,16,16,16,16,15},{17,17,17,31,17,17,17},
-            {31,16,16,30,16,16,31},{15,16,16,14,1,1,30}};
-        for (int i=0;i<10;++i) for (int y=0;y<7;++y) for (int x=0;x<5;++x)
-            if (letters[i][y]&(16u>>x)) {
-                const auto u=.309f*(i-4.5f)+.048f*(x-2),v=.06f*(3-y);
-                part(light,{u,2.52f+v,-.078f},{.024f,.03f,.018f});
-            }
-        constexpr unsigned upperO[]={14,17,17,17,17,17,14}, lowerD[]={1,1,15,17,17,17,15};
-        for (int i=0;i<3;++i) for (int y=0;y<7;++y) for (int x=0;x<5;++x) {
-            if (!((i ? lowerD : upperO)[y] & (16u>>x))) continue;
-            const auto u=.46f*(i-1)+.073f*(x-2),v=.067f*(3-y);
-            part(light,{u,2.77f+v,board+.187f},{.0365f,.0335f,.018f});
-        }
-        for (float side:{-1.f,1.f})
-            part(gold,{side*1.155f,2.77f,board+.187f},{.325f,.024f,.018f});
-    }
+    // Each site places the lettering in the board's local frame.
 
     // Paper trays, split rolls, lettuce, cheese and tomato in the serving window.
     constexpr Surface crust{Material::TrimPaint,{.83f,.385f,.088f}},bread{Material::TrimPaint,{1.f,.72f,.33f}};

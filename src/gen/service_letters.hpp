@@ -46,6 +46,8 @@ constexpr std::array<unsigned,7> glyph(char c) {
         case '7': return {31,1,2,2,4,4,4};
         case '8': return {14,17,17,14,17,17,14};
         case '9': return {14,17,17,15,1,1,14};
+        case 'd': return {1,1,15,17,17,17,15};
+        case '.': return {0,0,0,0,0,4,4};
         case '-': return {0,0,0,31,0,0,0};
         default: return {};
     }

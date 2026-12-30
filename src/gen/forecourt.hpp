@@ -3,23 +3,20 @@
 #include "gen/road_stop.hpp"
 #include "gen/sandwich.hpp"
 #include "gen/office_roof.hpp"
+#include "gen/kiosk_detail.hpp"
 
 namespace gen {
-
-
 
 template<class Emit>
 void forecourt(const Placement& p, int lod, Emit emit) {
     constexpr Surface white{Material::TrimPaint,{.96f,.96f,.88f}}, dark{Material::Aluminum,{.075f,.096f,.12f}};
     constexpr Surface sun{Material::TrimPaint,{1.45f,.68f,.016f}}, steel{Material::Aluminum,{.55f,.61f,.65f}};
     constexpr Surface glass{Material::Glass,{.19f,.43f,.52f}};
-    const Surface stripe{Material::TrimPaint,p.seed%2 ? glm::vec3(.035f,.255f,.7f) : glm::vec3(.89f,.045f,.017f)};
+    const auto stripe=fuelling::brand(p);
     if(p.services) stopBuildings(p,lod,emit);
     const auto part = [&](Surface finish,glm::vec3 c,glm::vec3 h,bool solid=false) {
         emit(finish,c+pumpOrigin(p),h,solid);
     };
-
-
 
     const auto kiosk = [&](float x0, float x1, float z0, float z1, float low, float high, Surface s) {
         part(s, {(x0 + x1) * .5f, (low + high) * .5f, (z0 + z1) * .5f},
@@ -38,17 +35,16 @@ void forecourt(const Placement& p, int lod, Emit emit) {
     }
     kiosk(-1.7f,-.5f,-15.27f,-15.07f,0,3.83f,white);
     kiosk(-3.9f,-1.7f,-15.27f,-15.07f,2.4f,3.83f,white);
-    part(steel,{-4.6f,.02f,-18.45f},{4.15f,.02f,3.28f});
+    part({Material::FloorTile,{.786f,.764f,.704f}},{-4.6f,.02f,-18.45f},{4.15f,.02f,3.28f});
+    kiosk(-7.88f,-5.19f,-21.615f,-20.97f,.04f,2.184f,dark);
     if (lod<2) {
         const Surface display{lod ? Material::Glass : Material::CarGlass,glass.tint};
         part(display,{-6.34f,1.67f,-15.04f},{2.09f,1.17f,.044f});
-        part(glass,{1.9f,1.67f,-15.04f},{3.29f,1.17f,.044f});
+        // Adjoining display panes meet under the mullion at x=3.07.
+        part(glass,{.84f,1.67f,-15.04f},{2.23f,1.17f,.044f});
         for (int shelf=0;shelf<4;++shelf) {
             const float height=.43f+.41f*shelf;
             part(dark,{-8.36f,height,-18.4f},{.33f,.036f,2.43f});
-            if (!lod) for (int j=0;j<20;++j)
-                part((j+shelf)%3==0 ? sun : (j%2 ? stripe : white),
-                     {-8.19f,height+.16f,-20.56f+.225f*j},{.093f,.124f,.09f});
         }
     }
     kiosk(-.3f, 8.9f, -21.83f, -19.3f, 0, 3.83f, white);
@@ -89,7 +85,6 @@ void forecourt(const Placement& p, int lod, Emit emit) {
             part(dark,{x,1.61f,pump+.355f},{.37f,.16f,.018f});
             part(sun,{x,2.11f,pump},{.52f,.064f,.37f});
             if (lod==0) for (float dir : {-1.f,1.f}) {
-                part(dark,{x+dir*.52f,1.21f,pump},{.042f,.63f,.056f});
                 part(sun,{x+dir*.56f,.58f,pump+k*.67f},{.073f,.41f,.073f});
                 part(white,{x+dir*1.88f,4.66f,pump},{.19f,.036f,.87f});
             }
@@ -98,10 +93,7 @@ void forecourt(const Placement& p, int lod, Emit emit) {
     sandwichStand(lod,5.95f,ShopSign::Odd,[&](Surface s,glm::vec3 c,glm::vec3 half,bool solid) {
         emit(s,sandwichCounter(p)+c,half,solid);
     });
-    if (lod<2) for (float h : {4.63f,5.35f,6.07f}) {
-        part(dark,{-9.1f,h,-1.34f},{.28f,.33f,1.18f});
-        for (float side : {-1.f,1.f}) part(sun,{-9.1f+side*.29f,h,-1.34f},{.02f,.064f,.77f});
-    }
+    if (lod<2) part(dark,{-9.1f,5.362f,-1.34f},{.23f,1.09f,1.184f});
 }
 
 inline void drawForecourt(MeshBuilder& m, const Placement& p, int lod) {
@@ -112,5 +104,6 @@ inline void drawForecourt(MeshBuilder& m, const Placement& p, int lod) {
         m.box(centre, half);
         m.windowId=0;
     });
+    fuelling::finish(m,p,lod);
 }
 }
