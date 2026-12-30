@@ -160,6 +160,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     b.updateEffects(camera, seconds);
     b.size = {width, height};
     b.stats.meshes.fill(0); b.stats.triangles.fill(0);
+    b.stats.plantLoad={};
     b.stats.plants.fill(0); b.stats.treeDraws = b.stats.rootDraws = 0;
     b.stats.total = int(b.cells.size() + b.far.size());
     const auto eye = camera.precisePosition();

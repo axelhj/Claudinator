@@ -13,6 +13,7 @@
 #include "military_draw.hpp"
 #include "missions/director.hpp"
 #include "shadow.hpp"
+#include "plant_load.hpp"
 #include "tree_detail.hpp"
 #include "vehicle_draw.hpp"
 #include "vertex_pack.hpp"
@@ -109,6 +110,7 @@ public:
         std::array<long long, kPasses> triangles{};                              
         std::array<long long, kPasses> plants{};                       
         int treeDraws = 0, rootDraws = 0;
+        PlantLoad plantLoad;
         std::uint32_t streetTriangles = 0, streetDraws = 0;
         std::uint32_t occludedTriangles = 0, streetProps = 0;
         std::array<std::uint32_t,shadow::kCascades> shadowSkipped{};

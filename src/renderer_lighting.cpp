@@ -385,6 +385,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                     }
                     const auto& mesh=*plantModel(group.model,lod).mesh;
                     mesh.draw(cmd,0,mesh.count(),group.count,group.first);
+                    stats.plantLoad.add(PlantLoad::Shadows,PlantLoad::layer(group.model,lod),mesh.count(),group.count);
                     stats.plants[1+i]+=group.count;
                 };
                 tree_batch::shadows(cell.groups,localEye-uniforms.uOffset,cell.lod,visible,emit);

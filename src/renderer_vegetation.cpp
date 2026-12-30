@@ -53,6 +53,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
     // Limit the overlap where both complete crowns are drawn and blended.
     const float band = 16.0f * vegetationScale;
     const bool alpha = phase >= 0;
+    const auto pass=alpha ? PlantLoad::Alpha : PlantLoad::Solid;
     stats.treeMeshRadius=trees.meshRadius(vegetationScale,treeAltitude);
     const float near=stats.treeMeshRadius+band;
     const auto crownFlight=tree_batch::flightBlend(treeAltitude);
@@ -131,6 +132,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     begin();
                     use(alphaRoots);
                     ++stats.rootDraws;
+                    stats.plantLoad.add(pass,PlantLoad::Shade,6,size);
                     quad->draw(commands,0,6,size,first);
                 };
                 roots(0,bare,3.65f,.26f);
@@ -165,6 +167,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 else use(alpha ? alphaPlant : plantPipeline);
                 ++stats.treeDraws;
                 const auto& mesh = *plantModel(draw.model,draw.lod).mesh;
+                stats.plantLoad.add(pass,PlantLoad::layer(draw.model,draw.lod),draw.indices,count);
                 mesh.draw(commands,draw.first,draw.indices,count,start);
             };
             // Shrubs and grass share per-cell bindings. Keep the individual culling
@@ -187,6 +190,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 begin();
                 use(alpha ? alphaPlant : plantPipeline);
                 const auto& mesh=*plantModel(draw.model,draw.lod).mesh;
+                stats.plantLoad.add(pass,PlantLoad::layer(draw.model,draw.lod),draw.indices,count);
                 mesh.draw(commands,draw.first,draw.indices,count,start);
             };
             for (const auto& group : plant.groups) {
@@ -318,6 +322,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                         bindings->bindScene(commands, uniforms);
                         begin();
                         use(alpha ? alphaPlant : plantPipeline);
+                        stats.plantLoad.add(pass,PlantLoad::layer(group.model,lod),count,group.count);
                         mesh.draw(commands, first, count, group.count, group.first);
                     }
                     if (!alpha) {
