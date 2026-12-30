@@ -343,6 +343,11 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     }
     if (lod<2) margin::reeds(c.out,plan.island(),cell,lod);
     clearBoardwalks(c.out,plan,cell);
+    if (const auto pad=plan.countryPad(town::layoutAt(c.origin))) {
+        std::erase_if(c.out,[&](const Plant& t){
+            return pad->covers(c.origin+glm::dvec2(t.pos.x,t.pos.z),2.5);
+        });
+    }
     return packPlants(std::move(c.out));
 }
 }                  

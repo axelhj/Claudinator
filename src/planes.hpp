@@ -66,6 +66,7 @@ private:
         float yaw = 0.0f;
         gen::Craft craft = gen::Craft::Cessna;
         glm::ivec2 cell{0};
+        bool rural=false;
     };
     struct Plane {
         std::unique_ptr<phys::Aircraft> craft;
@@ -75,6 +76,7 @@ private:
     phys::World& world_;
     const town::Plan& plan_;
     void beachSlots(glm::dvec3 focus, double radius) const;
+    void countrySlots(glm::dvec3 focus,double radius) const;
     mutable std::vector<Slot> slots_;
     mutable glm::ivec2 beachCentre_{0};
     mutable int beachRadius_ = -1;

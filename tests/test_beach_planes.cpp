@@ -1,5 +1,6 @@
 #include "beach_planes.hpp"
 #include "gen/aircraft.hpp"
+#include "gen/airfield.hpp"
 #include "mesh_checks.hpp"
 #include "planes.hpp"
 #include "shared_plan.hpp"
@@ -99,4 +100,46 @@ TEST_CASE("beach planes stream, board from the sand and fly without a runway") {
     CHECK(std::none_of(parked.begin(),parked.end(),[&](const auto& draw) {
         return glm::distance(draw.origin,home)<1.;
     }));
+}
+
+TEST_CASE("remote rescue pad has a collision deck and a usable helicopter" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    const auto& land=plan.island();
+    std::optional<town::CountryPad> pad;
+    const auto centre=town::layoutAt(land.mainCentre()-land.beachDir()*1164000.);
+    for (int z=-14;z<=14 && !pad;++z) for (int x=-14;x<=14 && !pad;++x)
+        pad=plan.countryPad(centre+glm::ivec2(x,z));
+    REQUIRE(pad);
+    CAPTURE(pad->centre.x);
+    CAPTURE(pad->centre.y);
+    const auto village=plan.countryVillage(town::layoutAt(pad->entry));
+    REQUIRE(village);
+    REQUIRE_FALSE(village->hoods.empty());
+    CHECK(village->hoods.front().centre==pad->entry);
+    CHECK_FALSE(plan.countryRoads(pad->entry-.1,pad->entry+.1).roads.empty());
+    for (const auto& lot:village->plots) CHECK_FALSE(pad->covers(lot.centre));
+    const auto p=pad->centre;
+    const auto cell=grid::cellAt(p.x,p.y);
+    std::vector<Vertex> mesh;
+    gen::addAirfields(mesh,plan,cell,0);
+    mesh_checks::checkValid(mesh,.3f);
+    gen::CellColliders floor;
+    floor.cell=cell;
+    gen::airfieldBoxes(floor.boxes,plan,cell);
+    REQUIRE(floor.boxes.size()>=6);
+    CHECK(floor.boxes.front().centre.y+floor.boxes.front().half.y==doctest::Approx(pad->top).epsilon(.0001));
+    phys::World world;
+    world.addStatic(floor);
+    Planes planes(world,plan);
+    const glm::dvec3 focus(p.x,pad->top,p.y);
+    std::vector<AircraftDraw> parked;
+    planes.spectator(1.f,focus,parked);
+    CHECK(std::count_if(parked.begin(),parked.end(),[&](const auto& draw) {
+        return draw.craft==gen::Craft::Heli && glm::distance(draw.origin,focus)<.1;
+    })==1);
+    planes.update(focus,[](auto){return false;});
+    CHECK_FALSE(planes.enter(focus));
+    planes.update(focus,[](auto){return true;});
+    REQUIRE(planes.enter(focus));
+    CHECK(planes.flown()->craft()==gen::Craft::Heli);
 }

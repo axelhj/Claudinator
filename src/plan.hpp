@@ -113,6 +113,7 @@ public:
     std::shared_ptr<const LayoutTile> countryVillage(glm::ivec2 cell) const {
         return country_.village(*this, cell);
     }
+    std::optional<CountryPad> countryPad(glm::ivec2 cell) const { return country_.pad(*this,cell); }
     RoadView countryRoads(glm::dvec2 lo, glm::dvec2 hi) const {
         RoadView view;
         country_.append(*this, view, lo, hi);

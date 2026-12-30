@@ -1,6 +1,7 @@
 #include "country_roads.hpp"
 
 #include "country_homes.hpp"
+#include "country_pad_sites.hpp"
 #include "district_junctions.hpp"
 #include "mountain_grade.hpp"
 #include "noise.hpp"
@@ -168,7 +169,7 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
         if (road.hood >= 0 || road.kind == RoadKind::Highway || road.slip || !plan.roadHasAccess(i)) continue;
         for (const auto p : road.pts) {
             const double d = glm::distance(p, wish);
-            if (d >= best || clear.blocked(p) || plan.waterReserved(p, 65.0) || land.shore(p) < 40.0) continue;
+            if (d >= best || layoutAt(p)!=cell || clear.blocked(p) || plan.waterReserved(p, 65.0) || land.shore(p) < 40.0) continue;
             if (!atGrade(net,i,p)) continue;
             best = d;
             access = p;
@@ -177,7 +178,7 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
     }
     const bool existing = index < net.roads.size();
     Point at = access;
-    if (!existing || best > 390.0) {
+    if (!existing || best > 630.0) {
         double lowest = 1e9;
         for (int i = 0; i < 6; ++i) {
             const auto p = i == 0 ? wish : centre + Point{rng.uniform(-872, 872), rng.uniform(-872, 872)};
@@ -202,8 +203,8 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
     const double activity = noise::fbm(rng::hash(plan.seed(), 0xC012), at / 16400.0, 3);
     // Give remote ridges and lake districts alternative junctions when
     // water or a steep crossing rules out the most direct route.
-    const double density = settled || lakeside ? 0.98 : mountains ? 0.89 + activity : 0.93 + activity;
-    if (!settled && !lakeside && activity < -0.43) return {};
+    const double density=settled || lakeside ? .98 : (mountains?.89:.93)+activity+(land.jungle()?.12:0.);
+    if (!settled && !lakeside && activity < (land.jungle()?-.61:-.43)) return {};
     return {at, std::clamp(density, 0.25, 0.99), existing, mountains, settled || lakeside, access, index};
 }
 
@@ -262,7 +263,9 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
         // extra route must still reach a surveyed junction at both ends.
         const double roll=rng.uniform();
         const bool extra=roll>activity*weight*chance;
-        if (extra && roll>activity*weight*(chance+(diagonal ? .14 : .21))) continue;
+        const double more=(remote?.12:0.)+(plan.island().jungle()?.16:0.);
+        const double link=diagonal?0.:(a.existing || b.existing)?.96:remote?.60:.48;
+        if (extra && roll>std::max(link,activity*weight*(chance+(diagonal?.14:.21)+more))) continue;
         const auto other = Point(cell + delta) * kLayoutSize;
         const Corridor corridor(plan, glm::min(lo, other), glm::max(lo, other) + kLayoutSize);
         const bool pass = a.mountain || b.mountain;
@@ -279,7 +282,7 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
     }
     if (routes.empty() && !a.existing) return;
     Rng rng(rng::hash(plan.seed(), 0xC014, cell.x, cell.y));
-    if (!rng.chance(a.settled ? 0.40f : 0.26f)) return;
+    if (!rng.chance((a.settled?.40f:.26f)+(plan.island().jungle()?.23f:0.f))) return;
     const bool accessSpur = routes.empty();
     const auto& main = accessSpur ? plan.roads().roads[a.road].pts : routes.front().pts;
     const auto start = accessSpur ? a.access : main[main.size() / 3];
@@ -307,8 +310,8 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
     routes.back().dirt=dirt;
 }
 
-void CountryRoads::settle(const Plan& plan, glm::ivec2 cell, Survey& tile) const {
-    std::call_once(tile.settled, [&] {
+void CountryRoads::links(const Plan& plan, glm::ivec2 cell, Survey& tile) const {
+    std::call_once(tile.linked, [&] {
         const auto& j = tile.junction;
         if (j.density <= 0.0 || plan.showcase() != Showcase::None) return;
         tile.access = j.existing && j.at == j.access;
@@ -325,24 +328,40 @@ void CountryRoads::settle(const Plan& plan, glm::ivec2 cell, Survey& tile) const
                 else tile.neighbours.push_back(layoutAt(other));
             }
         }
+    });
+}
+
+void CountryRoads::settle(const Plan& plan, glm::ivec2 cell, Survey& tile) const {
+    std::call_once(tile.settled, [&] {
+        links(plan,cell,tile);
+        const auto& j=tile.junction;
         if (tile.neighbours.empty() && !tile.access) return;
         Rng rng(rng::hash(plan.seed(), 0xC017, cell.x, cell.y));
         const bool terminal = tile.neighbours.size() == 1 && !tile.access;
-        if (!rng.chance(terminal ? 0.58f : j.settled ? 0.43f : j.mountain ? 0.16f : 0.25f) ||
+        const bool jungle=plan.island().jungle();
+        const float demand=terminal?.58f:j.settled?.43f:j.mountain?.16f:.25f;
+        if (!rng.chance(demand+(jungle?.16f:0.f)) ||
             settlementDistrict(plan, cell) != District::Rural || plan.metro().reserveAt(cell) != ReserveUse::None) return;
-        const auto scale = rng.uniform();
+        const auto scale=rng.uniform()*(jungle?.84f:1.f);
         const double radius = scale < 0.44f ? 215.0 : scale < 0.8f ? 355.0 : 680.0;
         RoadView raw;
         collect(plan, raw, j.at - radius - 85.0, j.at + radius + 85.0, true);
         auto homes = std::make_shared<LayoutTile>();
         homes->cell = cell;
-        if (radius > 300.0 || terminal) {
-            const auto lo = Point(cell) * kLayoutSize;
-            const Corridor corridor(plan, lo, lo + kLayoutSize);
-            villageStreet(plan, *homes, raw, j.at, radius, rng, [&](const auto& path) { return corridor.clear(path); });
+        const bool remote=!j.existing && CountryPad::candidate(plan.seed(),cell);
+        std::optional<CountryPad> site;
+        if (radius>300. || terminal || remote) {
+            const auto lo=Point(cell)*kLayoutSize;
+            const Corridor corridor(plan,lo,lo+kLayoutSize);
+            const auto clear=[&](const auto& path) { return corridor.clear(path); };
+            if (radius>300. || terminal) villageStreet(plan,*homes,raw,j.at,radius,rng,clear);
+            if (remote) site=ruralPad(plan,cell,j.at,raw,clear);
         }
-        countryLots(plan, *homes, raw, j.at, radius);
-        if (homes->plots.size() >= 6) tile.homes = std::move(homes);
+        countryLots(plan,*homes,raw,j.at,radius,site ? &*site : nullptr);
+        if (homes->plots.size()>=6) {
+            tile.homes=std::move(homes);
+            tile.landing=site;
+        }
     });
 }
 

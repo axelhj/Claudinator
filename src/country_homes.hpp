@@ -55,7 +55,8 @@ void villageStreet(const Plan& plan, LayoutTile& tile, RoadView& links, glm::dve
 
 
 
-inline void countryLots(const Plan& plan, LayoutTile& tile, const RoadView& links, glm::dvec2 centre, double radius) {
+inline void countryLots(const Plan& plan, LayoutTile& tile, const RoadView& links, glm::dvec2 centre,
+                        double radius,const CountryPad* pad=nullptr) {
     const auto cell = tile.cell;
     if (plan.metro().tile(cell) || plan.metro().reserveAt(cell) != ReserveUse::None) return;
     const bool village = radius > 0.0;
@@ -67,6 +68,7 @@ inline void countryLots(const Plan& plan, LayoutTile& tile, const RoadView& link
         if (net.near(i, layoutCentre(cell), kLayoutSize * 0.5 + 65.0)) permanent.push_back(&net.roads[i]);
     const auto fits = [&](const Plot& plot) {
         const auto p = plot.centre;
+        if (pad && pad->covers(p,glm::length(plot.size)*.5+2.)) return false;
         if (layoutAt(p) != cell || land.shore(p) < 70.0 || plan.waterReserved(p, 40.0) ||
             plan.nearRail(p, 55.0) || plan.onAirfield(p, 50.0) || plan.onHarbour(p, 50.0) ||
             slopeAt(land, p) > 0.12 || plan.trackDistance(p) < 33.0) return false;

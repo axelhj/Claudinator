@@ -70,6 +70,25 @@ void Planes::beachSlots(glm::dvec3 focus, double radius) const {
     beachRadius_=reach;
 }
 
+void Planes::countrySlots(glm::dvec3 focus,double radius) const {
+    const auto p=glm::dvec2(focus.x,focus.z);
+    const auto first=town::layoutAt(p-radius),last=town::layoutAt(p+radius);
+    std::erase_if(slots_,[&](const Slot& s) {
+        return s.rural && (s.cell.x<first.x || s.cell.y<first.y || s.cell.x>last.x || s.cell.y>last.y);
+    });
+    if (focus.y>radius+3000.) return;
+    for (int z=first.y;z<=last.y;++z) for (int x=first.x;x<=last.x;++x) {
+        const glm::ivec2 cell{x,z};
+        if (!town::CountryPad::candidate(plan_.seed(),cell) ||
+            std::any_of(slots_.begin(),slots_.end(),[&](const auto& s){return s.rural && s.cell==cell;})) continue;
+        if (const auto pad=plan_.countryPad(cell)) {
+            const auto dir=pad->along();
+            slots_.push_back({{pad->centre.x,pad->top,pad->centre.y},
+                              float(std::atan2(dir.x,dir.y)),gen::Craft::Heli,cell,true});
+        }
+    }
+}
+
 void Planes::crossOcean(const Planes& old,glm::dvec3 shift) {
     const auto& craft=*old.flown();
     const auto pos=craft.precisePosition()+shift;
@@ -84,6 +103,7 @@ void Planes::crossOcean(const Planes& old,glm::dvec3 shift) {
 
 void Planes::update(glm::dvec3 focus, const std::function<bool(glm::dvec2)>& ready) {
     beachSlots(focus,kNear);
+    countrySlots(focus,kNear);
     for (std::size_t i = 0; i < planes_.size();) {
         Plane& p = planes_[i];
         if (int(i) != flown_ && glm::length(p.craft->precisePosition() - focus) > kFar) {
@@ -239,6 +259,7 @@ void Planes::spectator(float alpha,glm::dvec3 eye,std::vector<AircraftDraw>& out
     // Keep occupied, moved or burnt aircraft in their actual poses. A free
     // camera can also reach a stand before its physics cell has streamed in.
     beachSlots(eye,kFar);
+    countrySlots(eye,kFar);
     draws(alpha,out,false);
     for (std::size_t i=0;i<slots_.size();++i) {
         const auto& slot=slots_[i];

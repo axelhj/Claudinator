@@ -2,6 +2,7 @@
 #include "map_lod.hpp"
 #include "map_places.hpp"
 #include "shared_plan.hpp"
+#include "rural_connections.hpp"
 #include "gen/cell.hpp"
 #include "gen/metro_skyline.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -251,7 +252,9 @@ TEST_CASE("country roads: gravel visible in regional tiles and cell meshes has u
     const auto& plan = plan42();
     const auto& land = plan.island();
     const auto centre = land.mainCentre() - land.beachDir() * 215000.0;
-    const auto view = plan.countryRoads(centre - 5500.0, centre + 5500.0);
+    // The old isolated gravel cluster at the centre has no road exit.
+    // Search the surrounding districts for a connected through lane.
+    const auto view = plan.countryRoads(centre - 9800.0, centre + 9800.0);
     const auto found = std::find_if(view.roads.begin(), view.roads.end(), [](const auto& ref) {
         return ref.road->dirt && !ref.road->deadEnd;
     });
