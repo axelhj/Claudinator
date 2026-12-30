@@ -119,3 +119,31 @@ TEST_CASE("passages: real hulls, a basement cut and the street wall let a pedest
         world.remove(bodies);
     }
 }
+
+TEST_CASE("passages: a missed terrain seam is distinct from a step off the edge") {
+    using namespace gen;
+    phys::World world;
+    CellColliders site;
+    site.cell={-319,282};
+    const auto origin=grid::cellOrigin(site.cell);
+    std::vector<Vertex> ground;
+    MeshBuilder m(ground);
+    m.quad({135,27,84},{0,0,2},{.9996f,0,0});
+    m.quad({137,27,84},{0,0,2},{.9996f,0,0});
+    for (const auto& v:ground) site.triangles.push_back(v.pos);
+    const auto bodies=world.addStatic(site);
+    crowd::Clearance space(world,.25f,1.7f,27.f,true);
+    const auto seam=origin+glm::dvec2(136,84.5);
+    REQUIRE(world.groundBelow(seam.x,seam.y,27.38f,26.35f)==26.35f);
+    CHECK_FALSE(space.obstructed(seam-glm::dvec2(.02,0),seam));
+    float y=0.f;
+    bool grounded=false;
+    space.settle(seam,y,grounded);
+    CHECK(grounded);
+    CHECK(y==doctest::Approx(27.f));
+    const auto drop=origin+glm::dvec2(138.001,84.5);
+    CHECK(space.obstructed(drop-glm::dvec2(.02,0),drop));
+    const auto pit=origin+glm::dvec2(139,84.5);
+    CHECK(space.obstructed(pit-glm::dvec2(.02,0),pit));
+    world.remove(bodies);
+}

@@ -54,7 +54,17 @@ private:
     float floor(glm::dvec2 at) {
         if (at != sampled_) {
             sampled_ = at;
-            ground_ = world_.groundBelow(at.x, at.y, feet_ + .38f, feet_ - .65f);
+            const float bottom=feet_-.65f;
+            const auto ray=[&](glm::dvec2 p){ return world_.groundBelow(p.x,p.y,feet_+.38f,bottom); };
+            ground_=ray(at);
+            // A vertical ray can land exactly on a quantized terrain edge.
+            // Recover only on a miss between two matching supports less
+            // than a centimetre apart. A real drop still blocks the step.
+            if (grounded_ && ground_==bottom) {
+                constexpr glm::dvec2 d(.003,.0015);
+                const float a=ray(at+d),b=ray(at-d);
+                if (a>bottom && b>bottom && std::abs(a-b)<.01f) ground_=(a+b)*.5f;
+            }
         }
         return ground_;
     }
