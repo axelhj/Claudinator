@@ -81,7 +81,6 @@ Model gardenBush(Rng& r, float palmetto) {
     if (u < palmetto + 0.3f) return r.chance(0.5f) ? Model::AzaleaA : Model::AzaleaB;
     return Model(int(Model::BushA) + int(r.below(3)));
 }
-
 void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
     std::optional<roadparts::Near> near;
     const town::Plan& plan = c.plan;
@@ -140,7 +139,6 @@ void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
         }
     }
 }
-
 void park(Ctx& c, const town::Plot& plot) {
     const glm::dvec2 h = plot.size * 0.5 - 3.5, right = plot.right();
     Rng t(rng::hash(plot.seed, 0x9A4D));
@@ -168,18 +166,18 @@ void park(Ctx& c, const town::Plot& plot) {
         }
     }
 }
-
 void squareTrees(Ctx& c, const town::Plot& plot) {
     const SquareLayout l = squareLayout(plot);
     Rng t(rng::hash(plot.seed, 0x5A7E));
     const Model m = townTree(t, c.plan, plot.centre);
+    Rng beds(rng::hash(plot.seed,0xF107));
+    for (auto q:l.beds) c.put(m,onPlot(plot,q),beds,m==Model::LiveOakA || m==Model::LiveOakB ? .55f : .69f);
     for (const double y : l.treeY)
         for (const double s : {-1.0, 1.0}) {
             const glm::dvec2 p = onPlot(plot, {s * l.rowX, y});
             if (c.clear(p, 1.0, 1.5f)) c.put(m, p, t, m == Model::LiveOakA || m == Model::LiveOakB ? 0.65f : 0.8f);
         }
 }
-
 void gardens(Ctx& c) {
     const town::Plan& plan = c.plan;
     const auto plots = plan.plotsAt(c.cell);
@@ -189,7 +187,7 @@ void gardens(Ctx& c) {
             plantPublicSpace(c,plot);
             continue;
         }
-        if (isPark(plot)) park(c, plot);
+        if (!plot.square && isPark(plot)) park(c, plot);
         if (plot.square) {
             squareTrees(c, plot);
             continue;
@@ -264,7 +262,6 @@ void gardens(Ctx& c) {
             }
     }
 }
-
 void verges(Ctx& c,const town::RoadView& roads) {
     const town::Plan& plan = c.plan;
     for (const auto& ref : roads.roads) {
@@ -302,7 +299,6 @@ void verges(Ctx& c,const town::RoadView& roads) {
         }
     }
 }
-
 float roomAt(glm::vec2 q, const std::vector<Placement>& buildings) {
     float room = 1e9f;
     for (const Placement& b : buildings) {
@@ -314,7 +310,6 @@ float roomAt(glm::vec2 q, const std::vector<Placement>& buildings) {
     }
     return room;
 }
-
 void prunePlants(std::vector<Plant>& plants, const std::vector<Placement>& buildings) {
     std::erase_if(plants, [&](Plant& t) {
         // Cottages sit outside the plot index. Keep even spreading scrub
@@ -328,9 +323,7 @@ void prunePlants(std::vector<Plant>& plants, const std::vector<Placement>& build
         return t.scale < kMinTreeScale;
     });
 }
-
 }              
-
 Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     if (lod >= kPlantLods) return {};
     Ctx c{plan, cell, grid::cellOrigin(cell), {}, {}, {}, true, {}};
@@ -395,5 +388,4 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     clearBoardwalks(c.out,plan,cell);
     return packPlants(std::move(c.out));
 }
-
 }                  

@@ -28,6 +28,8 @@ struct SquareLayout {
         double facing;                             
     };
     std::vector<Bench> benches;
+    std::vector<glm::dvec2> beds,lamps,pitches;
+    double basin=0;
                                                                                             
                                           
     std::vector<glm::dvec2> loops[2];
@@ -41,6 +43,6 @@ inline glm::dvec2 onPlot(const town::Plot& plot, glm::dvec2 q) { return plot.cen
 void bench(MeshBuilder& m, glm::vec3 b, glm::vec2 dir, int lod);
                                                                                             
                                                                                        
-void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod);
+void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool collision=false);
 
 }                  

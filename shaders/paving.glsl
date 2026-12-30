@@ -28,6 +28,60 @@ float kerbJoints(float along, float px) {
     return pavingLine(d, 0.004, px) * (1.0 - smoothstep(0.01, 0.04, px));
 }
 
+// Limestone setts in a staggered bond, edged in slate and fired clay.
+// Coordinates are continuous across the draped triangles of this square.
+// Suppress high-frequency detail a level at a time as the view rises.
+void squarePaving(vec2 uv,vec2 dx,vec2 dy,mat3 tbn,float px,
+                  out vec3 base,out float roughness,out float occlusion,out vec3 n) {
+    uint style=vWindowId&3u;
+    vec2 pitch=style==2u ? vec2(.63,.39) : vec2(.88,.52);
+    vec2 lattice=uv/pitch;
+    lattice.x+=.5*mod(floor(lattice.y),2.);
+    vec2 cell=floor(lattice);
+    uint key=windowHash(uint(int(cell.x)+512)*0x4ab1da1du ^ uint(int(cell.y)+512)*0x2bd6286fu);
+    vec2 offset=vec2(windowRand(key,0u),windowRand(key,1u));
+    vec4 stone=pavingSample(uv+offset*17.,dx,dy,kPavingMaterial,tbn,n,occlusion);
+    float detail=1.-smoothstep(.07,.38,px);
+    vec3 ivory=style==1u ? vec3(1.13,1.02,.87) : vec3(1.13,1.05,.94);
+    vec3 slate=style==0u ? vec3(.32,.33,.31) : vec3(.26,.34,.36);
+    vec3 brick=style==2u ? vec3(.4,.49,.42) : vec3(.77,.43,.27);
+    vec2 a=abs(uv);
+    float r=length(a);
+    // Outline both promenades with paired bands. Draw one inset rosette
+    // where the axes meet, with a circular row of cut keystones.
+    float bands=min(abs(a.x-4.9),abs(a.y-4.9));
+    float trim=pavingLine(abs(bands-.28),.042,px);
+    float broad=pavingLine(bands,.157,px);
+    float frame=mix(broad,1.,trim);
+    vec3 colour=mix(ivory,mix(slate,brick,trim),frame);
+    if (r<4.2) {
+        float circle=pavingLine(abs(r-3.77),.18,px);
+        float thread=pavingLine(abs(abs(r-3.77)-.29),.032,px);
+        // Long north/south facets alternate with shorter diagonal points.
+        vec2 d=vec2(a.x+a.y,abs(a.x-a.y))*.707107;
+        float cardinal=max(a.x,a.y)+min(a.x,a.y)*3.05;
+        float diagonal=d.x+d.y*3.05;
+        float ray=min(cardinal,diagonal*1.17);
+        float compass=pavingLine(ray,3.37,px*2.);
+        float edge=pavingLine(abs(ray-3.37),.14,px*2.);
+        float hub=pavingLine(r,.54,px);
+        vec3 facet=mix(slate,brick,.35+.65*smoothstep(-px,px,diagonal*1.17-cardinal));
+        colour=mix(colour,facet,compass);
+        colour=mix(colour,brick,max(circle,hub));
+        colour=mix(colour,slate,max(max(edge,thread),pavingLine(abs(r-.6),.053,px)));
+    }
+    vec2 seam=(.5-abs(fract(lattice)-.5))*pitch;
+    float joint=min(seam.x,seam.y);
+    float mortar=pavingLine(joint,.006,px)*detail;
+    float bevel=pavingLine(joint,.017,px)*detail;
+    float wear=terrainNoise(uv*.74,px*.74);
+    vec3 mineral=mix(vec3(.91,.88,.84),vec3(1.08,1.07,1.04),wear);
+    float tone=1.+(.2*offset.x-.105)*detail;
+    base=stone.rgb*colour*tone*mineral*(1.-.53*mortar-.12*bevel);
+    occlusion*=1.-.35*mortar;
+    roughness=clamp(.65+.16*wear+.08*(offset.y-.5)*detail+.12*mortar,.47,.95);
+}
+
 void paving(vec2 uv, vec3 geomN, vec3 worldPos, inout vec3 base, inout float roughness,
             inout float occlusion, inout vec3 n) {
     vec2 dx = dFdx(uv) / kMaterialTile, dy = dFdy(uv) / kMaterialTile;
@@ -35,6 +89,10 @@ void paving(vec2 uv, vec3 geomN, vec3 worldPos, inout vec3 base, inout float rou
     vec2 fw = fwidth(uv);
     float px = max(max(fw.x, fw.y), 1e-4);                       
     float fade = 1.0 - smoothstep(0.02, 0.1, px);                     
+    if ((vWindowId>>16u)==0x5351u) {
+        squarePaving(uv,dx,dy,tbn,px,base,roughness,occlusion,n);
+        return;
+    }
     float x = abs(uv.x);
     if (x < kKerbTop) {                                                                
         base = pavingSample(uv.yx, dx.yx, dy.yx, kKerbMaterial, mat3(tbn[1],tbn[0],tbn[2]), n, occlusion).rgb;

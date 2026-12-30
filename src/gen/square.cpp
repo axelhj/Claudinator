@@ -1,5 +1,5 @@
 #include "gen/square.hpp"
-#include "gen/public_space.hpp"
+#include "gen/square_furniture.hpp"
 
 #include "gen/road_mesh.hpp"
 #include "mesh.hpp"
@@ -10,7 +10,7 @@
 namespace gen {
 namespace {
 
-const Surface kPaving{Material::Ground};                                                  
+const Surface kPaving{Material::Paving};
 const Surface kEdge{Material::Concrete, {0.8f, 0.78f, 0.74f}};
 const Surface kSeat{Material::TrimPaint, {0.45f, 0.3f, 0.18f}};
 const Surface kIron{Material::Aluminum, {0.12f, 0.13f, 0.12f}};
@@ -85,15 +85,46 @@ SquareLayout squareLayout(const town::Plot& plot) {
         if (y < l.open + 1.0) break;
         for (const double s : {-1.0, 1.0}) l.benches.push_back({{s * l.rowX, y}, -s});
     }
-    for (int k = 0; k < 2; ++k) {
-        const double s = k == 0 ? -1.0 : 1.0, side = std::min(h.x - 7.0, 16.0);
-        l.loops[k] = {{0.0, h.y}, {s * 1.0, l.open + 2.5}, {s * side, l.open + 4.0},
-                      {s * side, h.y - 5.0}, {s * 2.0, h.y - 2.0}, {0.0, h.y}};
+    // Interior tree wells leave the perimeter walk, the equipment tables
+    // and a central avenue open. Give wide plazas a second, shaded edge.
+    const double side=std::min(h.x-7.,16.);
+    if (side>=10.8 && h.y>=13.) {
+        const double x=std::min(9.7,side-3.5);
+        for(double s:{-1.,1.}) {
+            const double last=h.y-9.;
+            for(double z:{-6.,6.,-16.,16.,-26.,26.}) if (std::abs(z)<=last) {
+                l.beds.push_back({s*x,z});
+                l.benches.push_back({{s*(x-2.12),z},-s});
+            }
+            l.lamps.push_back({s*(x-2.25),-2.45});
+            l.lamps.push_back({s*(x-2.25),2.45});
+            if (last>13.) {
+                l.lamps.push_back({s*(x-2.25),-12.});
+                l.lamps.push_back({s*(x-2.25),12.});
+            }
+            if (h.x>27. && h.y>18.) {
+                const double pitch=7.4;
+                for (int k=-1;k<=1;++k) l.pitches.push_back({s*(side+5.25),k*pitch});
+            }
+        }
+        if (h.y>=21.) l.basin=-std::min(h.y-9.,14.);
+    }
+    for (int k=0;k<2;++k) {
+        const double s=k ? 1. : -1.;
+        auto& loop=l.loops[k];
+        loop={{0.,h.y},{s*.15,0.}};
+        if (l.basin) {
+            loop.push_back({s*3.9,l.basin+3.4});
+            loop.push_back({s*4.2,l.basin});
+            loop.push_back({s*3.9,l.basin-3.4});
+        }
+        loop.push_back({s*(l.basin ? 3.9 : 1.),l.open+2.5});
+        loop.insert(loop.end(),{{s*side,l.open+4.},{s*side,h.y-5.},{s*2.,h.y-2.},{0.,h.y}});
     }
     return l;
 }
 
-void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool collision) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     MeshBuilder m(out);
     const auto plots=plan.plotsAt(cell);
@@ -118,14 +149,16 @@ void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
             return glm::vec3(float(p.x - origin.x), float(std::min(plan.island().ground(p) - .3,roadHeight(plan.island(),p)-1.2)), float(p.y - origin.y));
         };
         m.surface = kPaving;
+        m.windowId=0x53510000u | std::uint32_t(rng::hash(plot.seed,0xA407)&3u);
         for (int b = 0; b < ny; ++b)
             for (int a = 0; a < nx; ++a) {
                 const glm::vec3 p00 = top(q(a, b)), p10 = top(q(a + 1, b)), p11 = top(q(a + 1, b + 1)), p01 = top(q(a, b + 1));
-                const glm::vec2 one(0.0f, 1.0f);
-                if (glm::cross(p10 - p00, p11 - p00).y > 0.0f) m.quad(p00, p10, p11, p01, one, one, one, one);
-                else m.quad(p00, p01, p11, p10, one, one, one, one);
+                const glm::vec2 a0=q(a,b),a1=q(a+1,b),b1=q(a+1,b+1),b0=q(a,b+1);
+                if (glm::cross(p10-p00,p11-p00).y>0.f) m.quad(p00,p10,p11,p01,a0,a1,b1,b0);
+                else m.quad(p00,p01,p11,p10,a0,b0,b1,a1);
             }
                                                                                         
+        m.windowId=0;
         m.surface = kEdge;
         const auto wall = [&](glm::dvec2 a, glm::dvec2 b, int n) {
             for (int k = 0; k < n; ++k) {
@@ -143,8 +176,16 @@ void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
         wall(q(0, ny), q(nx, ny), nx);
         wall(q(0, 0), q(0, ny), ny);
         wall(q(nx, 0), q(nx, ny), ny);
-        if (lod == 2) continue;
         const SquareLayout l = squareLayout(plot);
+        if (l.basin) plaza::fountain(m,top({0,l.basin}),lod,collision);
+        if (lod == 2) continue;
+        for(auto q:l.beds) plaza::treeWell(m,top(q),lod,collision,rng::hash(plot.seed,int(q.y)));
+        for(auto q:l.lamps) plaza::lamp(m,top(q),lod,collision);
+        for(auto q:l.pitches) {
+            const bool cafe=(q.x>0)==((plot.seed&1u)!=0);
+            const auto dir=plot.right()*(q.x<0 ? 1. : -1.);
+            plaza::pitch(m,top(q),glm::vec2(dir),cafe,int(q.y/7.),lod,collision);
+        }
         for (const SquareLayout::Bench& b : l.benches) {
             const glm::vec3 at = top(b.at);
             const glm::dvec2 d = plot.right() * b.facing;
