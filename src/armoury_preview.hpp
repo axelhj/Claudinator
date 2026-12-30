@@ -13,7 +13,7 @@ namespace weapons::shop {
 // additional render target or offscreen camera in the street renderer.
 struct Triangle {
     std::array<glm::vec2,3> points;
-    float depth;
+    std::array<float,3> depth;
     glm::vec3 colour;
 };
 
@@ -31,7 +31,7 @@ public:
         }
         triangles_.clear();
         // Keep the side profile legible through the turn.
-        const float yaw=1.38f+.39f*std::sin(t*.72f);
+        const float yaw=1.38f+.64f*std::sin(t*.72f);
         const auto pitch=glm::rotate(glm::mat4(1),.213f,glm::vec3(1,0,0));
         const auto pose=glm::mat3(glm::rotate(pitch,yaw,glm::vec3(0,1,0)));
         glm::vec2 lo(1.e5f),hi(-1.e5f);
@@ -43,7 +43,7 @@ public:
                 lo=glm::min(lo,point);
                 hi=glm::max(hi,point);
                 tri.points[j]=point;
-                tri.depth+=p.z;
+                tri.depth[j]=p.z;
             }
             const auto v=tri.points[1]-tri.points[0],w=tri.points[2]-tri.points[0];
             if (v.x*w.y-v.y*w.x>=0.f) continue;
@@ -62,7 +62,6 @@ public:
         const float radius=std::max({.01f,(hi.x-lo.x)*.5f,hi.y-lo.y});
         for (auto& tri:triangles_)
             for (auto& p:tri.points) p=(p-.5f*(lo+hi))*(.87f/radius);
-        std::sort(triangles_.begin(),triangles_.end(),[](const auto& a,const auto& b){return a.depth<b.depth;});
         return triangles_;
     }
 };

@@ -1,4 +1,4 @@
-#include "armoury_preview.hpp"
+#include "armoury_raster.hpp"
 #include "armoury_stock.hpp"
 #include "armoury_visit.hpp"
 #include "gen/armoury.hpp"
@@ -116,9 +116,28 @@ TEST_CASE("armoury: walk down from the alley, buy at the counter and climb the f
     }
 }
 
+TEST_CASE("armoury: crossing preview faces keep correct depth through a turn") {
+    using namespace weapons::shop;
+    const std::array<glm::vec2,3> shape{{{-.7f,-.35f},{0,.4f},{.7f,-.35f}}};
+    std::array<Triangle,2> faces{{{shape,{-1.f,0.f,1.f},{1,0,0}},{shape,{0,0,0},{0,1,0}}}};
+    Raster raster;
+    for (int pass=0;pass<2;++pass) {
+        bool red=false,green=false,wrong=false;
+        raster.draw(faces,320,[&](float a,float b,float,float,glm::u8vec4 ink) {
+            if (b<.48f) { green=true; wrong|=ink.r>0; }
+            if (a>.52f) { red=true; wrong|=ink.g>0; }
+        });
+        CHECK(red);
+        CHECK(green);
+        CHECK_FALSE(wrong);
+        std::swap(faces[0],faces[1]);
+    }
+}
+
 TEST_CASE("armoury: real model previews fit the counter and wall rack") {
     using namespace weapons;
     shop::Preview preview;
+    shop::Raster raster;
     std::array<int,kCount> rack{};
     std::vector<Draw> displays;
     const auto site=store::locate(sampleShop());
@@ -135,16 +154,24 @@ TEST_CASE("armoury: real model previews fit the counter and wall rack") {
             REQUIRE(mesh.size()>=10);
             float maxEdge=0.f;
             bool valid=true;
-            float depth=-1.e6f;
             for (const auto& t:mesh) {
-                if (!std::isfinite(glm::length(t.colour)) || !(t.depth>=depth)) valid=false;
-                depth=t.depth;
+                if (!std::isfinite(glm::length(t.colour))) valid=false;
+                for (auto z:t.depth) if (!std::isfinite(z)) valid=false;
                 for (auto v:t.points) {
                     const float edge=std::max(std::abs(v.x),2.f*std::abs(v.y));
                     if (!std::isfinite(edge)) valid=false;
                     maxEdge=std::max(maxEdge,edge);
                 }
             }
+            int rows=0;
+            float area=0.f;
+            raster.draw(mesh,464,[&](float x0,float x1,float y0,float y1,glm::u8vec4 ink) {
+                ++rows;
+                if (!ink.a || x0<0.f || x0>=x1 || x1>1.f || y0<0.f || y0>=y1 || y1>.5f) valid=false;
+                area+=(x1-x0)*(y1-y0);
+            });
+            CHECK(area>.008f);
+            CHECK(rows<13500);
             CHECK(valid);
             CHECK(maxEdge>.83f);
             CHECK(maxEdge<.88f);

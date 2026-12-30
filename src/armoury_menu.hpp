@@ -1,6 +1,6 @@
 #pragma once
 
-#include "armoury_preview.hpp"
+#include "armoury_raster.hpp"
 #include "armoury_stock.hpp"
 #include "play.hpp"
 
@@ -12,6 +12,7 @@ class ArmouryMenu {
     int row_=0;
     double purchasedUntil_=0;
     weapons::shop::Preview preview_;
+    weapons::shop::Raster raster_;
 
     void buy(Play& play) {
         if (play.buyWeapon(weapons::shop::stock[row_])) purchasedUntil_=ImGui::GetTime()+1.9;
@@ -21,17 +22,12 @@ class ArmouryMenu {
     void drawModel(weapons::Id id,float width) {
         const auto corner=ImGui::GetCursorScreenPos();
         auto* list=ImGui::GetWindowDrawList();
-        const auto screen=[&](glm::vec2 p) {
-            return ImVec2(corner.x+(.50f+.5f*p.x)*width,corner.y+(.25f+.5f*p.y)*width);
-        };
-        list->AddRectFilled(corner,screen({1,.5f}),IM_COL32(29,43,43,255),5.f);
-        const auto flags=list->Flags;
-        list->Flags&=~ImDrawListFlags_AntiAliasedFill;
-        for (const auto& t:preview_.project(id,float(ImGui::GetTime()))) {
-            const auto ink=ImGui::ColorConvertFloat4ToU32({t.colour.x,t.colour.y,t.colour.z,1.f});
-            list->AddTriangleFilled(screen(t.points[0]),screen(t.points[2]),screen(t.points[1]),ink);
-        }
-        list->Flags=flags;
+        const auto screen=[&](float x,float y) { return ImVec2(corner.x+x*width,corner.y+y*width); };
+        list->AddRectFilled(corner,screen(1,.5f),IM_COL32(29,43,43,255),5.f);
+        const auto& mesh=preview_.project(id,float(ImGui::GetTime()));
+        raster_.draw(mesh,int(width),[&](float a,float b,float y,float end,glm::u8vec4 colour) {
+            list->AddRectFilled(screen(a,y),screen(b,end),IM_COL32(colour.r,colour.g,colour.b,colour.a));
+        });
         ImGui::Dummy({width,width*.5f});
     }
 
