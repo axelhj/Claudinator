@@ -5,10 +5,11 @@
 #include "views.hpp"
 #include "play.hpp"
 
-inline std::optional<TicketDestination> scriptedTicket(const town::Plan& plan,const Play& play,TicketMenu& tickets,bool& travelled) {
+inline std::optional<TicketDestination> scriptedTicket(const Options& opt,const town::Plan& plan,const Play& play,TicketMenu& tickets,bool& travelled) {
     if (play.atAirTicket()) {
         travelled=true;
         tickets.show(plan,true);
+        if (opt.act=="travel-home") return tickets.key(SDLK_1+plan.frame().id);
         return tickets.key(plan.frame().desert() ? SDLK_1 : SDLK_8);
     }
     if (!play.atTicketMachine()) return {};
@@ -17,9 +18,9 @@ inline std::optional<TicketDestination> scriptedTicket(const town::Plan& plan,co
 }
 
 inline bool failedAirTrip(const Options& opt,const town::Plan& plan,const Play& play,bool travelled,unsigned origin) {
-    if (opt.act!="travel" || opt.view!="air-tickets") return false;
-    const auto target=origin==town::kDesertRegion ? 0u : town::kDesertRegion;
-    const bool success=travelled && plan.frame().id==target && play.atAirTicket();
+    if ((opt.act!="travel" && opt.act!="travel-home") || opt.view!="air-tickets") return false;
+    const auto target=opt.act=="travel-home" ? origin : origin==town::kDesertRegion ? 0u : town::kDesertRegion;
+    const bool success=travelled && TicketDestination{target,0,true,true}.local(plan.frame()) && play.atAirTicket();
     std::printf("Airport transfer %u -> %u, at destination kiosk %s\n",origin+1,plan.frame().id+1,success ? "yes" : "no");
     return !success;
 }

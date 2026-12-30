@@ -1,4 +1,5 @@
 #include "province_atlas.hpp"
+#include "ticket_destination.hpp"
 #include "plan.hpp"
 #include "road_components.hpp"
 #include "gen/stop_clearance.hpp"
@@ -16,6 +17,23 @@
 
 namespace {
 using namespace town::province;
+
+TEST_CASE("numbered airport tickets return to the same hub after crossing provinces") {
+    for (auto index:{0u,town::kDesertRegion,town::kJungleRegion}) {
+        const auto chart=town::planet(42)[index];
+        const auto start=startingWindow(chart);
+        const auto away=window(chart,start.province+Key(2,-3));
+        const TicketDestination home{index,0,true,true};
+        const TicketDestination terminal{index,0,true};
+        const TicketDestination train{index,0};
+        CHECK(home.local(chart));
+        CHECK(home.local(start));
+        CHECK_FALSE(home.local(away));
+        CHECK(terminal.local(away));
+        CHECK(train.local(away));
+        CHECK_FALSE(home.local(town::planet(42)[(index+1)%town::kRegionCount]));
+    }
+}
 
 TEST_CASE("regional planning shares surveyed road and rail gates in either build order") {
     static_assert(span==1024.*grid::kCellSize);

@@ -1,14 +1,9 @@
 #pragma once
 
 #include "air_travel.hpp"
+#include "ticket_destination.hpp"
 #include <SDL3/SDL_keycode.h>
 #include <imgui.h>
-
-struct TicketDestination {
-    unsigned region;
-    int station;
-    bool airport=false;
-};
 
 class TicketMenu {
 public:
@@ -28,10 +23,11 @@ public:
                 if (i==town::kDesertRegion) label+="   Desert";
                 if (i==town::kJungleRegion) label+="   Jungle";
                 if (i==region) label+="   (this region)";
-                main_.push_back({{i,0,true},std::move(label)});
+                main_.push_back({{i,0,true,true},std::move(label)});
             }
             const auto hubs=town::travel::gateways(plan);
-            for (int i=1;i<int(hubs.size());++i) {
+            const int first=TicketDestination{region,0,true,true}.local(plan.frame()) ? 1 : 0;
+            for (int i=first;i<int(hubs.size());++i) {
                 std::string label="Airport "+std::to_string(region+1)+"."+std::to_string(i+1);
                 label+=hubs[i]->widebodyAirport() ? "   Widebody" : "   Regional";
                 main_.push_back({{region,i,true},std::move(label)});

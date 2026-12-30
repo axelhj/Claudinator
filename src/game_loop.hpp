@@ -39,7 +39,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     const float drawDistanceScale = opt.shortDrawDistance ? 0.5f : 1.0f;
     RegionCache regions;
     const auto startGame=gameLauncher(opt,drawDistanceScale,showImmediately,regions);
-    const bool ticketAct=opt.act=="tickets" || opt.act=="travel";
+    const bool ticketAct=opt.act=="tickets" || opt.act=="travel" || opt.act=="travel-home";
     views::TravelSurvey survey(opt);
     if (survey.active()) view=survey.current();
     auto pending=startGame(region,*view,ticketAct,ticketAct && opt.view=="air-tickets");
@@ -178,7 +178,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                 default: break;
             }
         }
-        if (ticketAct && !travelled && opt.act=="travel") destination=scriptedTicket(world.plan(),play,tickets,travelled);
+        if (ticketAct && !travelled && opt.act!="tickets") destination=scriptedTicket(opt,world.plan(),play,tickets,travelled);
         OceanTravel ocean;
         const auto trip=game->map.takeTrip();
         const auto localPoint=game->map.takeTeleport();
@@ -186,7 +186,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             travel.select(*trip,false);
             demo.reset(); menu.touring=rightHeld=aimOn=false; captured=playing;
         } else if (destination) {
-            if (destination->region==world.plan().frame().id) {
+            if (destination->local(world.plan().frame())) {
                 travel.cancel(); replay.reset(world); sceneVisible=showImmediately;
                 game->missions.quit();
                 if (!game->arrive(destination->station,camera,destination->airport)) tickets.unavailable();
