@@ -13,7 +13,7 @@ namespace town {
 
 
 
-template<class Work>
+template<std::size_t jobsPerWorker=128,class Work>
 void planBatch(std::size_t count, Work work) {
     std::atomic_size_t next = 0;
     const auto run = [&] {
@@ -23,7 +23,7 @@ void planBatch(std::size_t count, Work work) {
             for (auto i = begin; i < std::min(count, begin + 16); ++i) work(i);
         }
     };
-    const auto workers = std::min<std::size_t>({4, std::thread::hardware_concurrency(), 1 + count/128});
+    const auto workers = std::min<std::size_t>({4, std::thread::hardware_concurrency(), 1 + count/jobsPerWorker});
     std::vector<std::future<void>> tasks;
     for (std::size_t i = 1; i < workers; ++i) tasks.push_back(std::async(std::launch::async, run));
     run();

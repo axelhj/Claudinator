@@ -332,8 +332,9 @@ inline View settlementView(View v, const town::Plan& plan) {
                     const auto point=grid::cellOrigin(cell)+glm::dvec2(p.centre)+s*double(counter.x)+f*double(counter.z);
                     return frame(point+f*3.1+s*.47,point,1.66f,1.56f);
                 }
-                const auto at=grid::cellOrigin(cell)+glm::dvec2(p.centre)+f*double(p.footprint.max.y-7);
-                return frame(at+f*22.+s*11.,at,4.f,2.4f);
+                const auto pump=gen::pumpOrigin(p);
+                const auto at=grid::cellOrigin(cell)+glm::dvec2(p.centre)+s*double(pump.x)+f*double(pump.z);
+                return frame(at+f*15.+s*8.,at-f*4.,3.2f,2.2f);
             }
         }
     }

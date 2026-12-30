@@ -1,3 +1,4 @@
+#include "planning_batch.hpp"
 #include "plan.hpp"
 #include "city_gardens.hpp"
 
@@ -128,15 +129,17 @@ void Plan::planMetroParks() {
 
     // Keep a generous apron between the mown rectangle and both the
     // axial walks and the innermost excursion of the loop trail.
-    for (auto& park : parks_) {
-        if (park.radius.x < 390. || park.radius.y < 240. || !park.promenade.empty()) continue;
+    std::vector<std::optional<glm::dvec2>> pitches(parks_.size());
+    planBatch<64>(parks_.size(),[&](std::size_t index) {
+        const auto& park=parks_[index];
+        if (park.radius.x < 390. || park.radius.y < 240. || !park.promenade.empty()) return;
         const glm::dvec2 side(-park.along.y, park.along.x);
         double best = 1.65;
         for (const double i : {-1., 1.}) for (const double j : {-1., 1.}) {
             const auto c = park.centre + park.along * (.22 * i * park.radius.x) + side * (.22 * j * park.radius.y);
             if (waterReserved(c, 36.) || nearRail(c, 40.) || island_.ground(c) < 6.) continue;
             double lo = 1e9, hi = -1e9;
-            for (int x = -3; x <= 3; ++x) for (int z = -2; z <= 2; ++z) {
+            for (int x = -3; x <= 3 && hi-lo < best; ++x) for (int z = -2; z <= 2; ++z) {
                 const double h = island_.ground(c + 9. * x * park.along + 8. * z * side);
                 lo = std::min(lo, h);
                 hi = std::max(hi, h);
@@ -148,9 +151,10 @@ void Plan::planMetroParks() {
                 for (std::size_t k = 1; k < ref.road->pts.size(); ++k)
                     if (segmentDistance(c, ref.road->pts[k-1], ref.road->pts[k]) < ref.road->halfCorridor() + 34.)
                         clear = false;
-            if (clear) { park.pitch = c; best = hi - lo; }
+            if (clear) { pitches[index] = c; best = hi - lo; }
         }
-    }
+    });
+    for (std::size_t i=0;i<parks_.size();++i) parks_[i].pitch=pitches[i];
 }
 
 namespace {
@@ -313,7 +317,7 @@ Plan::Plan(const RegionFrame& frame, Showcase showcase)
                 plotIndex_[grid::key(cell)].push_back(std::uint32_t(plots_.size()));
                 plots_.push_back({.centre = centre, .front = front,
                                   .size = {farms ? 23.0 : 37.0, depth}, .zone = zone,
-                                  .seed = rng::hash(seed(), 0xB17D, row, column, side)});
+                                  .seed = rng::hash(seed(), 0xB17D, row, column, side), .verge=2.f});
             }
     }
 }

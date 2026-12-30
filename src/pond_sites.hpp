@@ -1,6 +1,7 @@
 #pragma once
 
 #include "plan.hpp"
+#include "planning_batch.hpp"
 #include "mountain_grade.hpp"
 #include "rng.hpp"
 
@@ -237,9 +238,13 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Cleara
 
     // Park ponds fit between the two axial paths and inside the loop
     // (minimum normalised loop radius .515), clear of the sports pitch.
-    for (const auto& park:plan.parks()) {
+    // Site checks have independent seeds. Publish the winners in park
+    // order before the first roadside placement queries their spacing.
+    std::vector<std::optional<terrain::Pond>> sites(plan.parks().size());
+    planBatch<64>(sites.size(),[&](std::size_t index) {
+        const auto& park=plan.parks()[index];
         const double radius=std::min(park.radius.x,park.radius.y);
-        if (radius<310. || !park.promenade.empty()) continue;
+        if (radius<310. || !park.promenade.empty()) return;
         const auto tile=layoutAt(park.centre);
         Rng rng(rng::hash(plan.seed(),0xCA11, tile.x,tile.y));
         const auto side=glm::dvec2(-park.along.y,park.along.x);
@@ -258,10 +263,13 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Cleara
                     if (segmentDistance(p,pts[k-1],pts[k])<r+ref.road->halfCorridor()+9.) clear=false;
             }
             if (!clear) continue;
-            ponds.push_back(lake);
-            spacing.plant(p);
+            sites[index]=lake;
             break;
         }
+    });
+    for (const auto& site:sites) if (site) {
+        ponds.push_back(*site);
+        spacing.plant(site->centre);
     }
 
     // Sample by arc length, independent of how finely the polyline was
