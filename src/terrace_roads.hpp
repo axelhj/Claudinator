@@ -50,27 +50,28 @@ void terraceRoads(Context& c, const Style& st, Branch branch) {
             first = last+c.r.range(3,5);
             if (glm::length(chord)<95.) continue;
             const auto normal = side * glm::normalize(glm::dvec2(-chord.y,chord.x));
+            const double startHeight=c.island.height(a);
             for (double depth : {hood.reach*c.r.uniform(.37f,.62f), 91., 62.}) {
                 Road loop{RoadKind::Street,st.width*.84,st.sidewalk*.83,c.hood,false,{a}};
                 const int steps = int((2.*depth + glm::length(chord))/15.);
-                double height = c.island.height(a);
+                double height = startHeight;
                 for (int k = 1; k <= steps; ++k) {
                     const double t = double(k)/steps, ease = t*t*(3.-2.*t);
                     const double bow = 1.-std::pow(2.*t-1.,4.);
                     const auto p = k == steps ? b : a + ease*chord +
                         normal*depth*bow*(1.+.11*std::sin(7.*t+phase));
                     const double h = c.island.height(p);
-                    if (!c.ok(p) || std::abs(h-height) > .114*glm::distance(p,loop.pts.back()) ||
-                        c.island.reservesWater(p,15.)) break;
+                    if (std::abs(h-height) > .114*glm::distance(p,loop.pts.back())) break;
                     bool conflict = false;
                     for (const auto& road : c.streets) {
-                        for (std::size_t n=1; n<road.pts.size(); ++n) {
+                        if (conflict) break;
+                        for (std::size_t n=1; n<road.pts.size() && !conflict; ++n) {
                             const auto x=segmentCross(loop.pts.back(),p,road.pts[n-1],road.pts[n]);
                             if (x && x->x>1e-5 && x->x<1.-1e-5) conflict=true;
                             if (k>1 && k<steps-1 && segmentDistance(p,road.pts[n-1],road.pts[n])<18.) conflict=true;
                         }
                     }
-                    if (conflict) break;
+                    if (conflict || c.island.reservesWater(p,15.) || !c.ok(p)) break;
                     loop.pts.push_back(p);
                     height = h;
                 }

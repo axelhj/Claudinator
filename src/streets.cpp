@@ -7,16 +7,12 @@
 namespace town {
 namespace {
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kStep = 16.0;                               
-constexpr double kJoin = 22.0;                                                           
-constexpr double kRingInside = 40.0;                                                         
+constexpr double kStep=16.,kJoin=22.,kRingInside=40.;
 struct Style {
-    double width, sidewalk;
-    double spacing0, spacing1;                                           
-    double length0, length1;                                
-    double drift;                                                      
-    float both;                                                                      
-    float sub;                                                             
+    double width,sidewalk;
+    double spacing0,spacing1,length0,length1;
+    double drift;
+    float both,sub;
 };
 Style styleOf(grid::Zone z, bool village, bool dense) {
     if (village) return {6.5, 1.5, 55.0, 100.0, 70.0, 220.0, 0.1, 0.45f, 0.4f};                 
@@ -46,8 +42,8 @@ struct Ctx {
     bool ok(glm::dvec2 p) const {
         for (const Box& b : keepOut)
             if (b.contains(p, 4.0)) return false;
-        const Region g = regionAt(island, hoods, p);
-        if (g.hood != hood || g.green) return false;
+        const Region g=hoodAt(island,hoods,p);
+        if (g.hood!=hood || g.green || slopeAt(island,p)>kMaxBuildSlope) return false;
         if (hood != 0 || island.planetary()) return true;
         const double r = glm::length(p - grid::kTownCentre);
         const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
@@ -202,11 +198,16 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array
                                 h.v()*(25.*std::sin(us[i]*.010-h.angle));
             if (inside(pos[at(i, j)]) && c.ok(pos[at(i, j)])) comp[at(i, j)] = -1;
         }
+    // Flood fill, square detection and road extraction all probe the
+    // same edges. Their endpoints and midpoint clearance never change.
+    std::vector<std::array<std::optional<bool>,2>> edges(pos.size());
     const auto link = [&](int i, int j, bool alongU) {
         const int i2 = alongU ? i + 1 : i, j2 = alongU ? j : j + 1;
         if (i2 >= nu || j2 >= nv || comp[at(i, j)] == -2 || comp[at(i2, j2)] == -2) return false;
+        auto& edge=edges[at(i,j)][alongU];
+        if (edge.has_value()) return *edge;
         const glm::dvec2 mid = (pos[at(i, j)] + pos[at(i2, j2)]) * 0.5;
-        return inside(mid) && c.ok(mid);
+        return edge.emplace(inside(mid) && c.ok(mid));
     };
     int best = -1;
     std::size_t bestSize = 0;

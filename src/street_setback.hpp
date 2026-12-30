@@ -95,11 +95,22 @@ inline void connectFrontages(RoadNet& district,const Plan& plan,glm::dvec2 lo,gl
 }
 
 struct StreetSetback {
-    std::vector<const Road*> highways;
+    struct Route { const Road* road; RoadNet::Box bounds; };
+    std::vector<Route> highways;
     StreetSetback(const RoadNet& net, glm::dvec2 centre, double reach) {
         for (std::size_t i=0; i<net.roads.size(); ++i)
-            if ((net.roads[i].kind==RoadKind::Highway || net.roads[i].slip) && net.near(i,centre,reach))
-                highways.push_back(&net.roads[i]);
+            if ((net.roads[i].kind==RoadKind::Highway || net.roads[i].slip) && net.near(i,centre,reach)) {
+                const auto& road=net.roads[i];
+                RoadNet::Box box;
+                for (const auto p:road.pts) {
+                    box.lo=glm::min(box.lo,p);
+                    box.hi=glm::max(box.hi,p);
+                }
+                // Conservative world bounds for either orientation of the
+                // road footprint, including a possible dead-end turnaround.
+                const double margin=2.*road.halfCorridor()+4.;
+                highways.push_back({&road,{box.lo-margin,box.hi+margin}});
+            }
     }
     void trim(Road& street, const MetroPark* park = nullptr) const {
         if (highways.empty() && !park) return;
@@ -113,8 +124,13 @@ struct StreetSetback {
             const double setback=street.halfCorridor()+9.;
             const glm::dvec2 half(setback, length*.5+setback);
             bool clear = !park || segmentDistance(park->centre, pts[i-1], pts[i]) > std::min(park->radius.y * .64, 112.);
-            for (const auto* highway : highways)
-                if (!footprintClearOfRoad(mid,segment/length,half,*highway)) { clear=false; break; }
+            const double reach=half.x+half.y;
+            for (const auto& [highway,bounds]:highways) {
+                if (!clear) break;
+                if (glm::any(glm::lessThan(mid+reach,bounds.lo)) ||
+                    glm::any(glm::greaterThan(mid-reach,bounds.hi))) continue;
+                if (!footprintClearOfRoad(mid,segment/length,half,*highway)) clear=false;
+            }
             if (!clear) { start=i; run=0; continue; }
             run+=length;
             if (run>longest) { first=start; end=i; longest=run; }

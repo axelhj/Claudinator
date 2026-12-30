@@ -114,11 +114,12 @@ std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
                        !plan.onHarbour(p, 35.0) && !plan.nearRail(p, 55.0);
             };
             bool build = true;
-            double prior = plan.island().ground(seam - across * reach);
+            double prior = 0.;
             for (int k = -8; k <= 8 && build; ++k) {
                 const auto p = seam + across * (reach * k / 8.0);
+                if (!clear(p)) { build=false; break; }
                 const double h = plan.island().ground(p);
-                build = clear(p) && std::abs(h - prior) / (reach / 8.0) <= kMetroArterialGrade;
+                build = k==-8 || std::abs(h - prior) / (reach / 8.0) <= kMetroArterialGrade;
                 prior = h;
             }
             if (!build || crossesInterchange(plan.roads(),seam-across*reach,seam+across*reach)) continue;
@@ -229,8 +230,9 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 const double jx = r.uniform(0.39f, 0.61f), jz = r.uniform(0.39f, 0.61f);
                 const glm::dvec2 p = lo + pitch * glm::dvec2(x + jx, z + jz);
                 if ((park && park->coverage(p) > 0.35f) || (district && metro.builtCoverage(p) < .15f)) continue;
-                if (land.shore(p) < 180.0 || slopeAt(land, p) > (zone == grid::Zone::Residential ? kMaxBuildSlope : .14) || plan.onAirfield(p, 200) || plan.onHarbour(p, 180) ||
-                    plan.nearRail(p, 180) || hoodAt(land, plan.hoods(), p).hood >= 0) continue;
+                if (land.shore(p)<180. || plan.onAirfield(p,200) || plan.onHarbour(p,180) || plan.nearRail(p,180)) continue;
+                const double slope=slopeAt(land,p);
+                if (slope>(zone==grid::Zone::Residential ? kMaxBuildSlope : .14) || hoodAt(land,plan.hoods(),p).hood>=0) continue;
                 Neighbourhood hood;
                 hood.centre = p;
                 hood.town = town;
@@ -255,7 +257,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 hood.suburb = zone == grid::Zone::Residential && !hood.dense && !hood.village;
                 if (hood.suburb) {
                     hood.reach *= 1.06 + .2*double(rng::hash(salt,x,z)%101)/100.;
-                    if (district && use==District::Suburb && slopeAt(land,p)<.08) hood.density=1.05f;
+                    if (district && use==District::Suburb && slope<.08) hood.density=1.05f;
                 }
                 if (zone == grid::Zone::Downtown) hood.centreReach = pitch * 0.41;
                 hoods.push_back(hood);
@@ -309,6 +311,13 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
         const auto* park = plan.metroPark(out.cell);
         const glm::dvec2 lo = glm::dvec2(out.cell) * kLayoutSize, hi = lo + kLayoutSize;
         const int village = plan.villageAt(out.cell);
+        // Most tiles lie outside every regional neighbourhood. Their
+        // plots cannot overlap a regional plot, even at the outer edge.
+        const bool overlap=std::any_of(plan.hoods().begin(),plan.hoods().end(),[&](const auto& hood) {
+            const double radius=std::max(kRingMaxRadius+kPastRing,1.5*hood.reach);
+            return glm::all(glm::greaterThanEqual(hood.centre,lo-radius)) &&
+                   glm::all(glm::lessThanEqual(hood.centre,hi+radius));
+        });
         auto plots = buildPlots(land, out.hoods, out.streets, true);
         const auto spans = bridgeReservations(plan, lo, hi);
         auto links = plan.countryRoads(lo - 18.0, hi + 18.0);
@@ -323,7 +332,7 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
             if (park && park->coverage(p.centre) > 0.30f) return true;
             for (int i = 0; i < 4; ++i) {
                 const glm::dvec2 q = p.corner(i);
-                const int owner = hoodAt(land, plan.hoods(), q).hood;
+                const int owner = overlap ? hoodAt(land, plan.hoods(), q).hood : -1;
                 if (std::any_of(spans.begin(), spans.end(), [&](const auto& span) {
                         return segmentDistance(q, span.a, span.b) <= span.width;
                     })) return true;

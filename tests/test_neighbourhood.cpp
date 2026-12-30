@@ -373,3 +373,23 @@ TEST_CASE("a town collector stops on the near bank before a highway can snap to 
     CHECK(collector.pts.back().x > 72.);
     CHECK(collector.pts.back().x + collector.halfCorridor() <= 112.);
 }
+
+TEST_CASE("street grid surveys each shared edge midpoint only once") {
+    static thread_local std::vector<glm::dvec2> probes;
+    probes.clear();
+    terrain::Island land(42);
+    land.setPlanet();
+    land.setGroundProfile([](std::uint64_t,glm::dvec2 p){ probes.push_back(p); return 10.; });
+    std::vector<Neighbourhood> hoods(1);
+    hoods[0].centre={-144495.,11430.};
+    hoods[0].avenue=true;
+    std::optional<SquareSite> square;
+    const auto roads=buildStreets(land,hoods,0,square,26);
+    int edges=0;
+    for (const auto& road:roads) for (std::size_t k=1;k<road.pts.size();++k) {
+        const auto middle=(road.pts[k]+road.pts[k-1])*.5;
+        CHECK(std::count(probes.begin(),probes.end(),middle)==1);
+        ++edges;
+    }
+    CHECK(edges>20);
+}
