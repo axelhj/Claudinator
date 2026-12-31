@@ -1,6 +1,7 @@
 #include "renderer_backend.hpp"
 
 #include "app_window.hpp"
+#include "fx/volume.hpp"
 #include "vulkan_context.hpp"
 #include "vulkan_draw.hpp"
 #include "vulkan_scene_target.hpp"
@@ -47,13 +48,18 @@ void Renderer::Backend::initEffects(const ShaderLoader& load) {
     const auto particleShaders = vk::compileProgram(*particleVertex, *particleFragment, log);
     if (!particleShaders) throw std::runtime_error(log);
     constexpr VkVertexInputBindingDescription particleBinding{0, sizeof(EffectVertex), VK_VERTEX_INPUT_RATE_INSTANCE};
+    constexpr std::array<VkVertexInputAttributeDescription, 4> particleAttributes{{
+        attributes[0], attributes[1],
+        {2, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(EffectVertex, bounds)},
+        {3, 0, VK_FORMAT_R32_SFLOAT, offsetof(EffectVertex, height)},
+    }};
     particlePipeline = vk::GraphicsPipeline::create(device, {
         renderPass, bindings->layout(), particleShaders.vertex, particleShaders.fragment,
-        std::span(&particleBinding, 1), attributes, true, nullptr, vk::Blend::premultiplied
+        std::span(&particleBinding, 1), particleAttributes, true, nullptr, vk::Blend::premultiplied
     });
 }
 
-void Renderer::Backend::updateEffects(const Camera& camera, double seconds) {
+void Renderer::Backend::updateEffects(const Camera& camera, double seconds, const glm::mat4& projection) {
     std::vector<EffectVertex> vertices;
     const auto eye = camera.precisePosition();
     for (const auto& marker : markers) {
@@ -90,19 +96,28 @@ void Renderer::Backend::updateEffects(const Camera& camera, double seconds) {
     }
     markerVertices = static_cast<std::uint32_t>(vertices.size());
 
-    std::vector<std::pair<double, std::size_t>> sorted;
-    sorted.reserve(particles.size());
-    for (std::size_t i = 0; i < particles.size(); ++i)
-        sorted.emplace_back(-glm::length(particles[i].pos - eye), i);
-    std::sort(sorted.begin(), sorted.end());
-    for (const auto& entry : sorted) {
-        const auto i = entry.second;
-        const auto& particle = particles[i];
-        vertices.push_back({{glm::vec3(particle.pos - eye), particle.size},
-                            {float(particle.kind), particle.fade(), particle.shade,
-                             particle.phase}});
+    const fx::VolumeView view(projection,Camera::kNear,camera.far());
+    vertices.reserve(vertices.size()+particles.size());
+    for (const auto& p:particles) {
+        if (p.size<=0.f) continue;
+        const auto centre=p.pos-eye;
+        EffectVertex instance{{glm::vec3(centre),p.size},{float(p.kind),p.fade(),p.shade,p.phase}};
+        instance.height=fx::volumeHeight(p);
+        if (instance.height>0.f) {
+            const auto rect=view.bounds(centre,{.5*p.size,instance.height,.5*p.size});
+            if (!rect) continue;
+            instance.bounds=*rect;
+        }
+        vertices.push_back(instance);
     }
-    particleCount = static_cast<std::uint32_t>(sorted.size());
+    particleCount=std::uint32_t(vertices.size())-markerVertices;
+    const auto range=[](const EffectVertex& v) {
+        const glm::vec3 p(v.position);
+        return glm::dot(p,p);
+    };
+    std::stable_sort(vertices.begin()+markerVertices,vertices.end(),[&](const auto& a,const auto& b) {
+        return range(a)>range(b);
+    });
     if (vertices.empty()) return;
     const auto bytes = std::as_bytes(std::span(vertices));
     if (!effects || effects->view().size() < bytes.size())
@@ -115,6 +130,7 @@ void Renderer::Backend::drawEffects(VkCommandBuffer commands, const glm::mat4& v
     if (drawParticles ? !particleCount : !markerVertices) return;
     vk::DrawUniforms uniforms{};
     uniforms.uViewProj = viewProj;
+    if (drawParticles) uniforms.uInvViewProj = glm::inverse(viewProj);
     uniforms.uCameraPos = eye;
     uniforms.uRight = right;
     uniforms.uUp = up;

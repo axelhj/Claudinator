@@ -157,7 +157,6 @@ void Renderer::reloadShaders() {
 void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, double seconds, double cloudSeconds) {
     auto& b = *backend_;
     if (width <= 0 || height <= 0) return;
-    b.updateEffects(camera, seconds);
     b.size = {width, height};
     b.stats.meshes.fill(0); b.stats.triangles.fill(0);
     b.stats.plantLoad={};
@@ -173,6 +172,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     auto projection = camera.proj(float(width) / float(height));
     projection[1][1] *= -1.0f;
     const auto effectsViewProj = projection * camera.viewRotation();
+    b.updateEffects(camera, seconds, effectsViewProj);
     const auto viewProj = glm::translate(effectsViewProj, -localEye);
     const auto visible = cull::frustum(viewProj, true);
     b.prepareStreet(viewProj,localEye,origin);

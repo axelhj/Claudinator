@@ -47,19 +47,23 @@ float cloudDensity(vec3 p, float seconds, bool lumpy, float footprint, out float
         vec2 q = p.xz - kCloudWind * seconds;
         vec2 buoyancy = vec2(.37, -.22) * (p.y - kCloudBase);
         float mipBroad = log2(max(1., texels / 3690.));
-        float mipFine = log2(max(1., texels / 1420.));
+        float mipFine = log2(max(1., texels / 1420.)) + .65;
         broad = textureLod(uCloudMap, (q + buoyancy) / 3690., mipBroad).a - .5;
         vec2 curl = vec2(-.61, -.9) * (p.y - kCloudBase) + broad * vec2(191., -94.);
         vec2 cell = mat2(.8, .6, -.6, .8) * (q + curl);
         fine = textureLod(uCloudMap, cell / 1420., mipFine).a - .5;
     }
+    // Preserve the broad billows, but taper the short curls before they
+    // cut detached wisps out of the thin outer shell.
+    fine *= mix(.24, .86, smoothstep(.02, .38, c.r));
     float base = .026 + .062 * (1. - c.r) + .118 * broad + .072 * fine;
     float hr = (h - base) / max(c.b - base, .05);
     float dome = pow(c.r, .46) - hr - .07;
     float rim = smoothstep(.08, .68, hr);
     float erosion = mix(.36, .86, rim) * broad + mix(.22, .45, rim) * fine;
     float layerEdge = smoothstep(0., .035, h) * (1. - smoothstep(.965, 1., h));
-    float edge = smoothstep(-.02, .19, dome - erosion);
+    float edge = smoothstep(-.05, .22, dome - erosion);
+    edge *= smoothstep(0., .055, c.r);
     return layerEdge * edge * smoothstep(0., .056, h - base);
 }
 
@@ -127,7 +131,7 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     bool fine = false;
     int empty = 0;
     const int budget = kCloudSteps + 24;
-    float offset = mix(0.22, 0.78, jitter);
+    float offset = mix(0.32, 0.68, jitter);
     for (int i = 0; i < budget && t < t1 && transmittance > 0.05; ++i) {
         float remaining = t1 - t;
         float fineStep = min(big, mix(kCloudFine, 57.0, smoothstep(500.0, 5000.0, t)));

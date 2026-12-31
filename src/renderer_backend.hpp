@@ -265,14 +265,18 @@ struct Renderer::Backend {
     std::vector<phys::BushBend> bends;
     std::vector<BoatWake> wake;
     std::vector<glm::dvec3> hiddenCars;
-    struct EffectVertex { glm::vec4 position, color; };
+    struct EffectVertex {
+        glm::vec4 position, color;
+        glm::vec4 bounds{};
+        float height=0.f;
+    };
     std::unique_ptr<vk::UploadBuffer> effects;
     std::unique_ptr<vk::GraphicsPipeline> additiveEffects, particlePipeline, precipitationPipeline;
     void drawPrecipitation(VkCommandBuffer commands, const glm::mat4& viewProj, glm::vec3 right,
                            glm::vec3 up, glm::dvec3 eye, double seconds);
     std::uint32_t markerVertices = 0, particleCount = 0;
     void initEffects(const ShaderLoader& load);
-    void updateEffects(const Camera& camera, double seconds);
+    void updateEffects(const Camera& camera, double seconds, const glm::mat4& projection);
     void drawEffects(VkCommandBuffer commands, const glm::mat4& viewProj,
                      glm::vec3 right, glm::vec3 up, glm::vec3 eye, float far, bool drawParticles);
     std::unique_ptr<vk::GraphicsPipeline> plantPipeline, skyPipeline;

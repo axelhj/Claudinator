@@ -20,73 +20,7 @@ float viewDistance(float depth) {
     return n * f / (depth * (f - n) + n);
 }
 
-vec4 plume() {
-    vec2 pixel=fwidth(vUv);
-    float footprint=max(pixel.x,pixel.y);
-    float r2 = dot(vUv,vUv);
-    if (r2>=1.) discard;
-    float here = viewDistance(gl_FragCoord.z);
-    bool surge=vInfo.x==12. && vInfo.z>1.5;
-    float soft = surge ? smoothstep(.058,.54,here/vRadius) : smoothstep(.93,2.1,here/max(vRadius,1.6));
-    if (soft<=0.) discard;
-    float age=vInfo.y;
-    vec2 flow=1.86*vUv + vec2(vInfo.w,-age*3.6);
-    if (surge) flow+=vec2(.65*vUv.x+.14*sin(vInfo.w+age*14.),-age*3.8);
-    float curl=.5, detail=.5;
-    if (footprint<.56) curl=mix(periodicNoise(flow,ivec2(64),37),.5,smoothstep(.22,.56,footprint));
-    if (footprint<.21) {
-        float fine=periodicNoise(2.84*flow+vec2(curl,age*2.7),ivec2(64),41);
-        detail=mix(fine,.5,smoothstep(.073,.21,footprint));
-    }
-    float fold=0.;
-    if (surge && footprint<.055) {
-        vec2 drift=vec2(8.7*flow.x,9.*vUv.y-age*14.);
-        vec2 eddy=mat2(.8,.6,-.6,.8)*drift+2.7*vec2(detail,curl);
-        fold=(periodicNoise(eddy,ivec2(64),197)-.5)*(1.-smoothstep(.016,.055,footprint));
-    }
-    float field=.71-r2+.91*(curl-.5)+.47*(detail-.5)+.21*fold;
-    if (field<=0.) discard;
-    float chord=sqrt(field);
-    float scene=viewDistance(texelFetch(uSceneDepth,ivec2(gl_FragCoord.xy),0).r);
-    float depthRadius=vRadius;
-    if (surge) {
-        float height=min(vRadius*.62,mix(clamp(.46*vRadius,4.5,17.4),2.1,smoothstep(.42,1.,age)));
-        float vertical=normalize(vWorldPos).y;
-        depthRadius=mix(vRadius,height,vertical*vertical);
-    }
-    float path=clamp((scene-here)/depthRadius+chord,0.,2.*chord);
-    float body=smoothstep(.01,.38,field)*(1.-smoothstep(.53,1.,r2));
-    float column=surge ? 3.1*(vInfo.z-1.51) : vInfo.z;
-    float density=path*body*column*soft*(.82+.36*detail);
-    // Dilution in the upper column and a faint silver edge on the sunlit
-    // side keep overlapping smoke black at the core with softer edges.
-    vec3 n=normalize(uRight*vUv.x+uUp*vUv.y-normalize(vWorldPos)*chord);
-    float edge=max(0.,dot(n,kSunDir))*(1.-.84*body)*(1.-.72*uWeather.z);
-    vec3 soot=vec3(.016+.035*age+.027*curl+.123*edge)*vec3(1.,.98,.96);
-    if (vInfo.x>=12.) {
-        float sun=max(dot(n,kSunDir),0.)*(1.-.75*uWeather.z);
-        soot=vec3(.39,.335,.268)*(.49+.43*curl+.16*detail+.48*sun+.21*edge);
-        if (vInfo.x==13.) {
-            soot=mix(soot,vec3(.39,.381,.36)*(.59+.63*sun),.58);
-            density*=1.24*(1.-smoothstep(.085,1.,age))*smoothstep(0.,.046,age);
-        } else if (vInfo.x==14.) {
-            soot*=vec3(.86,.64,.41);
-            density*=.57*(1.-smoothstep(.12,1.,age))*smoothstep(0.,.052,age);
-        } else if (surge) {
-            soot*=1.+.28*(detail-.5)+.36*fold+.12*vUv.y;
-            density*=(1.24+.32*fold)*(1.-smoothstep(.42,1.,age))*smoothstep(0.,.013,age);
-        } else {
-            density*=.94*(1.-smoothstep(.16,1.,age))*smoothstep(0.,.033,age);
-        }
-    }
-    float distanceToEye=length(vWorldPos);
-    float storm=max(uWeather.y,uWeather.w);
-    float veil=storm*(1.-smoothstep(1200.,3300.,uCameraPos.y+vWorldPos.y*.5));
-    float haze=1.-exp(-distanceToEye*(.000025+.00016*veil));
-    vec3 lit=mix(soot,vec3(.29,.335,.384),haze*(.63+.2*veil));
-    float alpha=(1.-exp(-density))*(1.-haze*(.56+.32*veil));
-    return vec4(nightLight(lit)*alpha,alpha);
-}
+#include "particle_volume.glsl"
 
 void slabFaces(vec3 p,vec3 ray,vec3 axis,float extent,inout vec2 interval,inout vec3 normal) {
     float x=dot(p,axis), d=dot(ray,axis);
@@ -129,7 +63,7 @@ void main() {
         fragColor=fallingSlab();
         return;
     }
-    if (vInfo.x==5. || vInfo.x>=12.) {
+    if (vVolume.w>0.) {
         fragColor=plume();
         return;
     }
@@ -191,25 +125,6 @@ void main() {
         fragColor=vec4(glass*a,a);
         return;
     }
-    if (vInfo.x == 2.) {
-        float a = .72 * (1.0 - vInfo.y);
-        vec3 red = nightLight(vec3(.48, .016, .025) * vInfo.z);
-        fragColor = vec4(red * a, a);
-        return;
-    }
-    float r2 = dot(vUv, vUv);
-    if (r2 > 1.0) discard;
-    float lumps = periodicNoise(vUv * 2.5 + vInfo.w * 3.7, ivec2(64), 11);
-    float puff = smoothstep(1.0, 0.25, r2 + 0.35 * (lumps - 0.5));
-                                                                 
-    float scene = viewDistance(texelFetch(uSceneDepth, ivec2(gl_FragCoord.xy), 0).r);
-    float here = viewDistance(gl_FragCoord.z);
-    float soft = clamp((scene - here) / 0.5, 0.0, 1.0) * clamp((here - 0.5) / 2.5, 0.0, 1.0);                     
-    float fade = vInfo.y;
-    vec3 toEye = normalize(uEye - vWorldPos);
-    vec3 n = normalize(uRight * vUv.x + uUp * vUv.y + toEye * sqrt(max(1.0 - r2, 0.0)));
-    vec3 albedo = vec3(0.025 + 0.4 * vInfo.z * vInfo.z);                       
-    vec3 light = kSunColor * kSunIlluminance / PI * (0.35 + 0.65 * max(dot(n, kSunDir), 0.0)) + skyRadiance(vec3(0, 1, 0));
-    float a = puff * soft * smoothstep(0.0, 0.08, fade) * (1.0 - fade) * 0.85;
-    fragColor = vec4(nightLight(albedo * light) * a, a);
+    float a = .72 * (1. - vInfo.y);
+    fragColor = vec4(nightLight(vec3(.48, .016, .025) * vInfo.z) * a, a);
 }

@@ -7,6 +7,9 @@
 layout(location = 0) in vec4 aPositionSize;
 layout(location = 1) in vec4 aKindFadeShadePhase;
 
+layout(location = 2) in vec4 aBounds;
+layout(location = 3) in float aHeight;
+layout(location = 13) flat out vec4 vVolume;
 layout(location = 2) out vec2 vUv;
 layout(location = 0) out vec3 vWorldPos;
 layout(location = 9) flat out vec4 vInfo;
@@ -20,19 +23,26 @@ void main() {
     vInfo = aKindFadeShadePhase;
     vRadius = .5 * a.w;
     vUv = corners[vertexIndex % 6];
+    vVolume=vec4(a.xyz,aHeight);
+    vSlabU=vSlabV=vec3(0);
+    if (aHeight>0.) {
+        vec2 ndc=mix(aBounds.xy,aBounds.zw,.5*vUv+.5);
+        // Depth is clipped to the actual volume interval in the fragment.
+        gl_Position=vec4(ndc,1.,1.);
+        vWorldPos=(uInvViewProj*vec4(ndc,0.,1.)).xyz;
+        return;
+    }
                                                                        
     float t = vInfo.w + vInfo.y * 0.8;
     vec2 c = mat2(cos(t), sin(t), -sin(t), cos(t)) * vUv;
     // Buoyant tongues stretch up from the sill. Keep their noise moving
     // inside the plume instead of spinning the entire billboard.
     if (vInfo.x==1.) c=vec2(vUv.x*.95,vUv.y*1.72);
-    if (vInfo.x==5. || vInfo.x>=12.) c=vUv; // Keep billow lighting aligned with the sun.
     vWorldPos = a.xyz + (uRight * c.x + uUp * c.y) * (0.5 * a.w);
     if (vInfo.x==8.) {
         vec2 streak=mat2(cos(t),sin(t),-sin(t),cos(t))*vec2(.13*vUv.x,1.35*vUv.y);
         vWorldPos=a.xyz+vRadius*(uRight*streak.x+uUp*streak.y);
     }
-    vSlabU=vSlabV=vec3(0);
     if (vInfo.x==11.) {
         // Keep the entire tumbling block inside its camera-facing bound.
         // Its width follows the wall tangent until it peels away.
@@ -46,23 +56,6 @@ void main() {
         vSlabU=cos(spin)*span+sin(spin)*rise;
         vSlabV=cos(spin)*rise-sin(spin)*span;
         vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y);
-    } else if (vInfo.x>=12.) {
-        if (vInfo.z>1.5) {
-            // A broad surge is a flattened billow. Keep it level through
-            // aircraft rolls, with its round footprint visible from above.
-            vec2 up=vec2(uRight.y,uUp.y);
-            float tilt=dot(up,up);
-            up=tilt>.0001 ? up*inversesqrt(tilt) : vec2(0,1);
-            vec2 across=vec2(up.y,-up.x);
-            float ceiling=mix(clamp(.46*vRadius,4.5,17.4),2.1,smoothstep(.42,1.,vInfo.y));
-            float ratio=min(.62,ceiling/vRadius);
-            float height=sqrt(max(0.,1.-tilt*(1.-ratio*ratio)));
-            vec2 xy=across*vUv.x+up*vUv.y*height;
-            vWorldPos=a.xyz+vRadius*(uRight*xy.x+uUp*xy.y);
-        } else {
-            float flatten=vInfo.x==13. ? .94 : .68;
-            vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y*mix(flatten,1.,abs(uUp.y-1.)));
-        }
     } else if (vInfo.x==3. || (vInfo.x>=7. && vInfo.x!=8.)) {
         float seed=fract(vInfo.z*31.7), age=vInfo.y;
         float turn=age*(1.-.44*age);

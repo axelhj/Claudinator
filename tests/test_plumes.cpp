@@ -1,3 +1,5 @@
+#include "camera.hpp"
+#include "fx/volume.hpp"
 #include "gen/cell.hpp"
 #include "play.hpp"
 #include "shared_plan.hpp"
@@ -138,4 +140,51 @@ TEST_CASE("plumes: spectator time advances the fire clock before colliders arriv
     play.debugFlight(camera,.1f);
     CHECK(play.fires().seconds()==doctest::Approx(.1));
     CHECK(play.smokeSources().front().opacity<opacity);
+}
+
+TEST_CASE("plumes: clipped screen bounds cover every visible point, even when flying through dust") {
+    Camera camera;
+    camera.yaw=.31f;
+    camera.pitch=-.37f;
+    auto projection=camera.proj(16.f/9.f);
+    projection[1][1]*=-1.f;
+    const auto clip=projection*camera.viewRotation();
+    const fx::VolumeView view(clip,Camera::kNear,camera.far());
+    const auto forward=glm::dvec3(camera.forward()),right=glm::dvec3(camera.right());
+    CHECK_FALSE(view.bounds(-forward*10.,glm::dvec3(2.)));
+    CHECK_FALSE(view.bounds(forward*10.+right*25.,glm::dvec3(2.)));
+    CHECK_FALSE(view.bounds(forward*1e7,glm::dvec3(1.)));
+    const auto distant=view.bounds(forward*1e4,glm::dvec3(10.));
+    REQUIRE(distant);
+    CHECK(distant->z-distant->x<.003f);
+    CHECK(distant->w-distant->y<.004f);
+    for (double range:{.15,3.,15.,150.}) for (double side:{0.,.9,-1.}) {
+        const auto centre=range*(forward+side*right);
+        const glm::dvec3 radii(6.,1.4,6.);
+        const auto rect=view.bounds(centre,radii);
+        REQUIRE(rect);
+        for (int j=-8;j<=8;++j) for (int i=0;i<32;++i) {
+            const double a=i*.196349540849,b=j*.196349540849;
+            const auto p=centre+radii*glm::dvec3(std::cos(a)*std::cos(b),std::sin(b),std::sin(a)*std::cos(b));
+            const auto q=clip*glm::vec4(p,1.);
+            if (q.w<Camera::kNear || std::abs(q.x)>q.w || std::abs(q.y)>q.w) continue;
+            CHECK(q.x/q.w>=rect->x-.00001f);
+            CHECK(q.y/q.w>=rect->y-.00001f);
+            CHECK(q.x/q.w<=rect->z+.00001f);
+            CHECK(q.y/q.w<=rect->w+.00001f);
+        }
+    }
+}
+
+TEST_CASE("plumes: settling ground surges flatten while rising smoke stays round") {
+    fx::Particle p;
+    p.size=40.f;
+    CHECK(fx::volumeHeight(p)==20.f);
+    p.kind=fx::Kind::Dust;
+    p.shade=2.f;
+    CHECK(fx::volumeHeight(p)==doctest::Approx(9.2));
+    p.age=p.life;
+    CHECK(fx::volumeHeight(p)==doctest::Approx(2.1));
+    p.kind=fx::Kind::Slab;
+    CHECK(fx::volumeHeight(p)==0.f);
 }
