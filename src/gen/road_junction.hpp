@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/embankment.hpp"
+#include "../esplanade.hpp"
 #include "gen/junction_grade.hpp"
 
 #include <algorithm>
@@ -49,6 +50,10 @@ inline double stripHeight(const Ctx& c, const town::Road* graded, const town::Vi
 inline std::vector<double> pavementOffsets(const Ctx& c, const town::Road& r, glm::dvec2 p, glm::dvec2 q) {
     const double half = r.width * 0.5;
     if (r.kind == RoadKind::Highway) return {-half, -1.5, 1.5, half};
+    if (town::esplanade::divided(r)) {
+        using namespace town::esplanade;
+        return {-half,-lane,-verge,-6.7,-4.58,-hedge,-walk,0.,walk,hedge,4.58,6.7,verge,lane,half};
+    }
     if (r.grade || !c.surface || !c.surface->nearby(
             town::closestOnSegment(c.origin + grid::kCellSize * .5, p, q), glm::distance(p, q) + 24.))
         return {-half, 0., half};
@@ -56,6 +61,16 @@ inline std::vector<double> pavementOffsets(const Ctx& c, const town::Road& r, gl
     std::vector<double> offsets;
     for (int j = -bands; j <= bands; ++j) offsets.push_back(half * j / bands);
     return offsets;
+}
+
+template<class Strip>
+inline void walkEnd(Ctx& c,const Strip& s,double t,const std::vector<double>& h,glm::dvec2 facing) {
+    c.m.surface=kKerb;
+    const auto a=s.at(t,s.offsets[0]),b=s.at(t,s.offsets[1]);
+    const double lowA=std::min(h[0]-kSkirtDepth,c.island.ground(a)-.22);
+    const double lowB=std::min(h[1]-kSkirtDepth,c.island.ground(b)-.22);
+    c.quad(c.local(a,lowA),c.local(b,lowB),c.local(b,h[1]+kKerbHeight),c.local(a,h[0]+kKerbHeight),
+           {0,0},{1,0},{1,1},{0,1},{float(facing.x),0.f,float(facing.y)});
 }
 
 template<class Blocked, class Emit>

@@ -1,6 +1,7 @@
 #include "junction.hpp"
 #include "gen/street_identity.hpp"
 #include "gen/parking.hpp"
+#include "gen/esplanade.hpp"
 #include "gen/parking_pose.hpp"
 #include "gen/driveway_surface.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -106,6 +107,10 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         const auto& road = *ref.road;
         if (road.kind != town::RoadKind::Street && road.kind != town::RoadKind::Collector) continue;
         if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth || road.pts.size() < 2) continue;
+        if (town::esplanade::divided(road)) {
+            avenue::park(out,plan,cell,road,surface);
+            continue;
+        }
         const auto ri=streetIdentity(ref,plan.frame().streaming);
         if (!sharedBuilt) shared = junctions(view.roads), sharedBuilt = true;
 

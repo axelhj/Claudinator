@@ -1,4 +1,5 @@
 #include "junction.hpp"
+#include "esplanade.hpp"
 #include "district_junctions.hpp"
 #include "traffic/lanes.hpp"
 #include "traffic/lane_sampling.hpp"
@@ -98,6 +99,7 @@ glm::dvec2 Lane::dir(double s) const {
 double laneOffset(const town::Road& road) {
     if (road.kind == town::RoadKind::Highway) return town::kHighwayLanes[1];                   
     if (road.slip) return 0.;
+    if (town::esplanade::divided(road)) return town::esplanade::lane;
     const double quarter = road.width * 0.25;
     if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth) return quarter;                        
     return std::max(std::min(quarter, road.width * 0.5 - 3.2), 1.1);                           
@@ -222,11 +224,15 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
     stretches(roads, out.nodes, edges);
     for (const Stretch& e : edges) {
         const double clear = roads[e.road].width * 0.5 + 2.0;
-        for (const int n : {e.n0, e.n1})
-            out.nodes[std::size_t(n)].radius = std::max(out.nodes[std::size_t(n)].radius, clear);
+        for (const int id : {e.n0,e.n1}) {
+            auto& n=out.nodes[id];
+            if (n.degree==1) continue;
+            // Keep space for the offset lanes to meet a narrower road
+            // at a bend where the avenue ends.
+            const double radius=n.degree==2 && !town::esplanade::divided(roads[e.road]) ? 1. : clear;
+            n.radius=std::max(n.radius,radius);
+        }
     }
-    for (Node& n : out.nodes)
-        if (n.degree <= 2) n.radius = n.degree == 2 ? 1.0 : 0.0;                         
 
                                                            
     std::vector<std::vector<glm::dvec2>> approaches(out.nodes.size());

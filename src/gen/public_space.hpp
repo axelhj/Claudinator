@@ -14,7 +14,8 @@ namespace gen {
 std::optional<float> plazaFloor(const terrain::Island& land,const town::Plot& p);
 void marketStall(MeshBuilder& m,float x,float y,float z,int index,int lod);
 void outdoorCafe(MeshBuilder& m,float x,float y,float z,int lod);
-void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot& p,glm::dvec2 origin,int lod);
+void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot& p,glm::dvec2 origin,int lod,
+                    bool collision=false,const fire::Cell* damage=nullptr);
 
 template<class Context>
 void plantPublicSpace(Context& c,const town::Plot& p) {

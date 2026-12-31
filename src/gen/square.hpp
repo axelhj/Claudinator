@@ -15,6 +15,7 @@
 
 #include <vector>
 
+namespace fire { struct Cell; }
 namespace gen {
 
 inline constexpr double kTreePitch = 7.0;                                 
@@ -44,6 +45,6 @@ void bench(MeshBuilder& m, glm::vec3 b, glm::vec2 dir, int lod);
                                                                                             
                                                                                        
 void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool collision=false,
-                std::vector<glm::vec4>* lamps=nullptr);
+                std::vector<glm::vec4>* lamps=nullptr,const fire::Cell* damage=nullptr);
 
 }                  

@@ -123,13 +123,13 @@ SquareLayout squareLayout(const town::Plot& plot) {
 }
 
 void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool collision,
-                std::vector<glm::vec4>* lamps) {
+                std::vector<glm::vec4>* lamps,const fire::Cell* damage) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     MeshBuilder m(out);
     const auto plots=plan.plotsAt(cell);
     for (const auto& ref : plots.plots)
         if (ref.plot->site!=town::PublicSite::None)
-            addPublicSpace(m,plan.island(),*ref.plot,origin,lod);
+            addPublicSpace(m,plan.island(),*ref.plot,origin,lod,collision,damage);
     for (const std::uint32_t i : plan.plotsIn(cell)) {
         const town::Plot& plot = plan.plots()[i];
         if (!plot.square) continue;

@@ -1,4 +1,5 @@
 #include "crowd/sidewalks.hpp"
+#include "esplanade.hpp"
 #include "crowd/service_walks.hpp"
 #include "crowd/mews.hpp"
 
@@ -266,6 +267,8 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
     for (std::size_t e = 0; e < edges.size(); ++e)
         for (const int n : {edges[e].n0, edges[e].n1}) at[std::size_t(n)].push_back(e);
     const auto trimAt = [&](int n, std::size_t self) {
+        if (town::esplanade::divided(roads[edges[self].road]))
+            return town::esplanade::setback-1.6;
         if (out.nodes[std::size_t(n)].degree < 3) return 0.0;
         double t = 0.0;
         for (const std::size_t e : at[std::size_t(n)])
@@ -293,7 +296,11 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
         const town::Road& r = roads[s.road];
         if (r.sidewalk <= 0.0) continue;
         const std::vector<glm::dvec2> centre(r.pts.begin() + std::ptrdiff_t(s.i0), r.pts.begin() + std::ptrdiff_t(s.i1) + 1);
-        for (const int side : {1, -1}) {
+        bool planted=false;
+        if (town::esplanade::divided(r)) for (auto i=s.i0;i<s.i1;++i)
+            planted|=town::esplanade::Block(r.pts[i],r.pts[i+1]).active();
+        for (const int side : {1, -1, 0}) {
+            if (!side && !planted) continue;
             const std::vector<glm::dvec2> line = traffic::trimLine(
                 traffic::offsetLine(centre, side * (r.width * 0.5 + r.sidewalk * 0.5)), trimAt(s.n0, e), trimAt(s.n1, e));
             for (const bool forward : {true, false}) {
@@ -302,7 +309,7 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
                 if (!forward) std::reverse(l.pts.begin(), l.pts.end());
                 traffic::measure(l);
                 l.speed = kWalkSpeed;
-                l.halfWidth = r.sidewalk * 0.5;
+                l.halfWidth = side ? r.sidewalk * 0.5 : town::esplanade::walk;
                 l.road = graph.baseIndex(s.road);
                 l.roadSide = float(forward ? -side : side);
                 const int from = forward ? s.n0 : s.n1, to = forward ? s.n1 : s.n0;
@@ -329,6 +336,8 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
                 const glm::dvec2 p0 = out.lanes[std::size_t(a)].pts.back(), p1 = out.lanes[std::size_t(b)].pts.front();
                 const bool overOwn = wa.edge == wb.edge;                                
                 if (!overOwn) {
+                    // Enter and leave the median at the painted crossing.
+                    if (!wa.side || !wb.side) continue;
                     const double narrow = std::min(roads[edges[wa.edge].road].width, roads[edges[wb.edge].road].width) * 0.5;
                     if (distanceToSegment(centre, p0, p1) < 0.9 * narrow) continue;                       
                     if (glm::length(p1 - p0) > 30.0) continue;

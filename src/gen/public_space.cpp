@@ -1,4 +1,6 @@
 #include "gen/public_space.hpp"
+#include "gen/paseo_hedges.hpp"
+#include "damage.hpp"
 #include "gen/port_court.hpp"
 #include "gen/market_detail.hpp"
 #include "gen/boutiques.hpp"
@@ -270,7 +272,8 @@ std::optional<float> plazaFloor(const terrain::Island& land,const town::Plot& p)
     return float(hi+.23);
 }
 
-void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot& p,glm::dvec2 origin,int lod) {
+void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot& p,glm::dvec2 origin,int lod,
+                    bool collision,const fire::Cell* damage) {
     const auto first=m.size();
     const auto court=plazaFloor(land,p);
     const glm::vec2 half(p.size*.5);
@@ -339,12 +342,12 @@ void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot&
                 fountain(m,height(0,z),lod);
                 for(auto i=mark;i<m.size();++i) m.vertices()[i].pos.z+=z;
             }
-            if(lod<2) for(float s:{-1.f,1.f}) for(float x=-half.x+9;x<half.x-4;x+=18) {
-                if(std::abs(x)<6.f) continue;
-                const float z=s*4.64f,y=height(x,z);
+            if(lod<2) paseo::boxes(land,p,[&](float x,float y,float z){
                 m.surface=stone; m.box({x,y+.16f,z},{2.25f,.31f,.42f});
-                m.surface={Material::Hedge,{.32f,.46f,.19f}}; m.box({x,y+.72f,z},{2.11f,.36f,.36f});
-            }
+                if (collision || (damage && damage->burntFence(paseo::panel(p,origin,x,y,z).midpoint()))) return;
+                m.surface={Material::Hedge,paseo::tint};
+                m.box({x,y+.72f,z},paseo::half);
+            });
         }
         if (p.site==Site::Paseo && lod<2)
             for (float s : {-1.f,1.f}) {

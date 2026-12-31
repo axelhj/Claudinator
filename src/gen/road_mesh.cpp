@@ -1,4 +1,5 @@
 #include "gen/road_mesh.hpp"
+#include "gen/esplanade.hpp"
 #include "gen/dirt_surface.hpp"
 #include "mountain_grade.hpp"
 #include "gen/road_bend.hpp"
@@ -38,6 +39,7 @@ struct Strip {
     glm::dvec2 bank0{1e9}, bank1{1e9};
     const dirt::Profile* soil=nullptr;
     Taper taper{};
+    std::optional<avenue::Block> avenue{};
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
         const double offset = taper.offset(t, s, len, offsets.back());
@@ -86,6 +88,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
     if(c.clearance && s.bands.front()==Band::Road)
         c.clearance->add(top(0,0,t0,h0),top(0,0,t1,h1),top(n-2,n-1,t1,h1),top(n-2,n-1,t0,h0));
     emitMarkings(c, s, t0, t1, h0, h1, lines);
+    if (s.avenue) avenue::section(c,*s.avenue,t0,t1,s.offsets,h0,h1);
     if (c.lod == 2) return;
     const double arc=s.s+.5*(t0+t1);
     const bool raised=s.deck && deckBetween(c,arc,arc);
@@ -124,14 +127,6 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
     }
 }
 
-void walkEnd(Ctx& c,const Strip& s,double t,const std::vector<double>& h,glm::dvec2 facing) {
-    c.m.surface=kKerb;
-    const auto a=s.at(t,s.offsets[0]),b=s.at(t,s.offsets[1]);
-    const double lowA=std::min(h[0]-kSkirtDepth,c.island.ground(a)-.22);
-    const double lowB=std::min(h[1]-kSkirtDepth,c.island.ground(b)-.22);
-    c.quad(c.local(a,lowA),c.local(b,lowB),c.local(b,h[1]+kKerbHeight),c.local(a,h[0]+kKerbHeight),
-           {0,0},{1,0},{1,1},{0,1},{float(facing.x),0.f,float(facing.y)});
-}
 void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     if (s.len <= 0.0) return;
     const int pieces = int(std::ceil((s.len-(s.caps ? s.trimEnd : 0.)) / kRoadPiece - 1e-9));
@@ -196,7 +191,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
             })) t1 = std::min(t0 + 2.0, t1);
             if (c.surface && c.surface->nearby(s.at((t0 + t1) * .5, 0.), 26. + (t1 - t0) * .5))
                 t1 = std::min(t1, t0 + (s.graded ? kRoadPiece : 2.));
-            if (s.soil) t1=std::min(t1,t0+(c.lod ? 8. : 2.));
+            if (s.soil || s.avenue) t1=std::min(t1,t0+(c.lod ? 8. : 2.));
             t1 = s.taper.next(t0, t1, s.len);
             if (s.deck) t1=spanCut(c,s.s,t0,t1);
             std::vector<double> h1 = section(t1);
@@ -268,7 +263,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
             for (const Line& l : {Line{1.5, &kYellow, 1.0, 1.0}, Line{5.0, &kWhite, 3.0, 12.0}, Line{8.5, &kWhite, 1.0, 1.0}})
                 lines.push_back({s * l.offset, l.surface, l.dash, l.period});
     } else if (r.kind == RoadKind::Ring) lines = {{-0.2, &kYellow, 1.0, 1.0}, {0.2, &kYellow, 1.0, 1.0}};
-    else if (r.width >= 11.0) lines = {{0.0, &kYellow, 3.0, 9.0}};
+    else if (r.width >= 11.0 && !town::esplanade::divided(r)) lines = {{0.0, &kYellow, 3.0, 9.0}};
     if (r.hood < 0 && r.kind != RoadKind::Highway && r.width >= 6.) {
         lines.push_back({-hw + 0.4, &kWhite, 1.0, 1.0, &near, &r});
         lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0, &near, &r});
@@ -316,6 +311,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
         if (len <= 1e-9) continue;
         const bool highway = r.kind == RoadKind::Highway;                                
         Strip road{p, (q - p) / len, len, pavementOffsets(c, r, p, q), {}, lift};
+        if (town::esplanade::divided(r)) road.avenue.emplace(p,q);
         if (!i) road.taper.start = widening(near, r, i);
         if (i + 2 == r.pts.size()) road.taper.end = widening(near, r, i + 1);
         road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;
@@ -357,6 +353,8 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     const CityGround city(plan, cell);
     const auto first=out.size();
     WalkClearance clearance;
+    std::vector<Vertex> planted;
+    c.promenades=&planted;
     c.rail=&plan.railway(); c.city=&city; c.markings=markings;
     Near near;
     near.net = &plan.roads();
@@ -395,5 +393,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
         if (v.material==std::uint32_t(Material::Ground))
             v.color=c.island.desertTint(c.origin+glm::dvec2(v.pos.x,v.pos.z));
     }
+    // Preserve irrigated beds and the walkway above the road surface.
+    out.insert(out.end(),planted.begin(),planted.end());
 }
 }                  

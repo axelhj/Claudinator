@@ -151,6 +151,7 @@ struct Ctx {
     double lodLift() const { return roadLodLift(lod); }
     const StreetSurface* surface = nullptr;
     WalkClearance* clearance=nullptr;
+    std::vector<Vertex>* promenades=nullptr;
     std::vector<std::size_t>* crests=nullptr;
     const town::Railway* rail=nullptr;
     std::vector<const town::Viaduct*> spans{};

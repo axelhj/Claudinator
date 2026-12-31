@@ -1,3 +1,4 @@
+#include "street_grid.hpp"
 #include "terrace_roads.hpp"
 #include "coast_connections.hpp"
 #include "road_bends.hpp"
@@ -168,17 +169,6 @@ void branchOff(Ctx& c, std::size_t i, int gen, const Style& st) {
         }
     }
 }
-struct GridStyle {
-    float block0, block1, pitch0, pitch1;
-    double width, sidewalk, extent;
-};
-std::vector<double> gridLines(Rng& r, const GridStyle& g) {
-    const double h = r.uniform(g.block0, g.block1) * 0.5;
-    std::vector<double> o{-h, h};
-    while (o.front() > -g.extent) o.insert(o.begin(), o.front() - r.uniform(g.pitch0, g.pitch1));
-    while (o.back() < g.extent) o.push_back(o.back() + r.uniform(g.pitch0, g.pitch1));
-    return o;
-}
 template <typename Inside>
 std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array<glm::dvec2, 4>* middle = nullptr,
                            bool* hasMiddle = nullptr) {
@@ -242,9 +232,11 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array
         *hasMiddle = live(i, j, true) && live(i, j + 1, true) && live(i, j, false) && live(i + 1, j, false);
         *middle = {pos[at(i, j)], pos[at(i + 1, j)], pos[at(i + 1, j + 1)], pos[at(i, j + 1)]};
     }
+    const int divided=avenueRow(c.island,h,vs);
     for (const bool alongU : {true, false})
         for (int a = 0; a < (alongU ? nv : nu); ++a) {
-            Road road{alongU ? RoadKind::Collector : RoadKind::Street, g.width, g.sidewalk, c.hood, false, {}};
+            const double width=alongU && a==divided ? esplanade::width : g.width;
+            Road road{alongU ? RoadKind::Collector : RoadKind::Street, width, g.sidewalk, c.hood, false, {}};
             for (int b = 0; b < (alongU ? nu : nv); ++b) {
                 const int i = alongU ? b : a, j = alongU ? a : b;
                 const bool live = comp[at(i, j)] == best && link(i, j, alongU);

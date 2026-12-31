@@ -13,6 +13,7 @@
 #include "gen/props.hpp"
 #include "gen/parking_lots.hpp"
 #include "gen/vegetation.hpp"
+#include "gen/esplanade.hpp"
 #include "gen/pond_margin.hpp"
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
@@ -291,6 +292,7 @@ Instances assemblePlants(const town::Plan& plan,grid::CellCoord cell,int lod,boo
         gardens(c);
     }
     streetTrees(c, roads, lod);
+    avenue::plant(c,roads);
     std::optional<CityGround> pavements;
     if (!arid && std::any_of(c.roads.begin(),c.roads.end(),[](auto* r){return r->sidewalk>=1.;})) {
         pavements.emplace(plan,cell);

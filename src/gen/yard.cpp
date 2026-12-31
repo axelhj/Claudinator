@@ -1,4 +1,6 @@
 #include "gen/hedge.hpp"
+#include "gen/esplanade.hpp"
+#include "gen/paseo_hedges.hpp"
 #include "gen/embankment.hpp"
 #include "gen/yard.hpp"
 
@@ -149,14 +151,25 @@ static void rowGardens(MeshBuilder& m,const town::Plan& plan,grid::CellCoord cel
 }
 
 void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,
-                   std::vector<FencePanel>* panels, const fire::Cell* damage) {
+                   std::vector<FencePanel>* panels, const fire::Cell* damage, const town::RoadView* nearby) {
     const auto plots = plan.plotsAt(cell);
-    if(plots.plots.empty()) return;
-    const Banks banks(plan,cell,plan.roadsNear(cell,88.));
+    // A divided avenue can extend into a cell without any lots. Reuse
+    // the existing survey there to avoid querying every vacant cell twice.
+    if (plots.plots.empty() && (lod>=2 || nearby)) {
+        if (lod<2) avenue::hedges(m,plan,*nearby,cell,lod,panels,damage);
+        return;
+    }
+    const auto roads=plan.roadsNear(cell,88.);
+    if (lod<2) avenue::hedges(m,plan,roads,cell,lod,panels,damage);
+    if (plots.plots.empty()) return;
+    const Banks banks(plan,cell,roads);
     const auto buildings = planCell(plan,cell);
     for (const auto& ref : plots.plots) {
         const auto& plot = *ref.plot;
-        if (plot.site!=town::PublicSite::None) continue;
+        if (plot.site!=town::PublicSite::None) {
+            if (panels) paseo::panels(plan.island(),plot,grid::cellOrigin(cell),*panels);
+            continue;
+        }
         bool buried=false;
         for(double a:{-1.,0.,1.}) for(double b:{-1.,0.,1.})
             buried |= banks.covers(plot.centre+plot.right()*(a*.5*plot.size.x)+plot.front*(b*.5*plot.size.y),.6);

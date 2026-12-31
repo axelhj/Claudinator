@@ -71,14 +71,14 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     craterPaving(v,plan,cell,surface,damage);
     addViaducts(v, plan, cell, lod);
     addMonument(v, plan, cell, lod);
-    addSquares(v, plan, cell, lod, false, lamps);
+    addSquares(v, plan, cell, lod, false, lamps, damage);
     addAirfields(v, plan, cell, lod, &surface);
     addHarbours(v, plan, cell, lod);
     addParkingLots(v, plan, cell, lod);
     addRailway(v, plan, cell, lod);
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod, nullptr, damage);
-    if (plan.showcase() == town::Showcase::None) addCellFences(m, plan, cell, lod, nullptr, damage);
+    if (plan.showcase() == town::Showcase::None) addCellFences(m, plan, cell, lod, nullptr, damage, &city.roads());
     addSigns(m, plan, cell, lod);
     addCellBuildings(v, plan, cell, lod, false, false, &surface, damage, blocks,counters);
     return v;
