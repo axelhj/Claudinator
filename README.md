@@ -32,4 +32,7 @@ third-person game: walking, driving, traffic, pedestrians and shooting, with mis
 
 Built with Claude Code & Codex.
 
-The interactive build uses Vulkan. See [the Vulkan renderer guide](VULKAN_PORT.md) for render modes and performance checks.
+## Gameplay
+
+The gameplay features police forces, military forces at conflict, fighter and civilian aircrafts and various classes of vehicles with varied performance ranges, adaptive handling management and steering facilitation aswell as extensive destruction dynamics.
+
