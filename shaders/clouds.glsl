@@ -45,7 +45,7 @@ float cloudDensity(vec3 p, float seconds, bool lumpy, float footprint, out float
     float broad = 0., fine = 0.;
     if (lumpy) {
         vec2 q = p.xz - kCloudWind * seconds;
-        vec2 buoyancy = vec2(.37, -.22) * (p.y - kCloudBase);
+        vec2 buoyancy = vec2(.67, -.49) * (p.y - kCloudBase);
         float mipBroad = log2(max(1., texels / 3690.));
         float mipFine = log2(max(1., texels / 1420.)) + .65;
         broad = textureLod(uCloudMap, (q + buoyancy) / 3690., mipBroad).a - .5;
@@ -56,15 +56,16 @@ float cloudDensity(vec3 p, float seconds, bool lumpy, float footprint, out float
     // Preserve the broad billows, but taper the short curls before they
     // cut detached wisps out of the thin outer shell.
     fine *= mix(.24, .86, smoothstep(.02, .38, c.r));
-    float base = .029 + c.b * .21 * (1. - sqrt(c.r)) + .096 * broad + .044 * fine;
+    float base = .031 + c.b * .20 * (1. - sqrt(c.r)) + .097 * broad + .042 * fine;
     float hr = (h - base) / max(c.b - base, .05);
     float dome = pow(c.r, .46) - hr - .05;
     float rim = smoothstep(.08, .68, hr);
-    float erosion = mix(.54, 1.21, rim) * broad + mix(.24, .52, rim) * fine;
+    float erosion = mix(.56, 1.17, rim) * broad + mix(.26, .49, rim) * fine;
     float layerEdge = smoothstep(0., .035, h) * (1. - smoothstep(.965, 1., h));
     float edge = smoothstep(-.05, .22, dome - erosion);
     edge *= smoothstep(0., .16, c.r);
-    return layerEdge * edge * smoothstep(0., .068, h - base);
+    float density=layerEdge*edge*smoothstep(0.,.068,h-base);
+    return density<.001 ? 0. : density;
 }
 
 float cloudDensity(vec3 p, float seconds, float footprint) {                                           
@@ -176,7 +177,9 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
         float powder = 1.0 - exp(-2.0 * sigma * 60.0);
         float h = (p.y - kCloudBase) / (kCloudTop - kCloudBase);
         vec3 ambient = sky * mix(0.08, 0.3, sqrt(h)) * (1.0 - 0.7 * dark);                               
-        vec3 source = sun * beer * mix(1.0, powder, 0.5) * phase * (1.0 - 0.6 * dark) + ambient;
+        // The narrow sunlit rim is strongest when looking toward the sun.
+        float rim = max(0.,density-nearDensity) * smoothstep(.23,.98,cosTheta);
+        vec3 source = sun * beer * (mix(1.,powder,.48)+.45*rim) * phase * (1.-.6*dark) + ambient;
         float stepT = exp(-sigma * dt);
         light += transmittance * source * (1.0 - stepT);                             
         transmittance *= stepT;

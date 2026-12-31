@@ -160,6 +160,7 @@ void main() { oColor = texelFetch(uBase, ivec2(gl_FragCoord.xy), 0); }
 #include "vulkan_bends.hpp"
 #include "vulkan_sea.hpp"
 #include "vulkan_masonry.hpp"
+#include "vulkan_clouds.hpp"
 
 void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load) {
     const ShaderLoader shaders = [&](const std::string& name) -> std::optional<std::string> {
@@ -312,4 +313,5 @@ void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load
     checkVehicleBends(context,load);
     checkSeaSurface(context, load);
     checkMasonryBake(context, load);
+    checkCloudBake(context, load);
 }
