@@ -10,8 +10,16 @@
 #include <doctest.h>
 #include <chrono>
 #include <thread>
+#include <utility>
 
 using gen::BuildingType;
+
+static gen::InteriorPlan requireInterior(const gen::Placement& plot) {
+    INFO("type " << int(plot.type) << " seed " << plot.seed);
+    auto plan = gen::interiorPlan(plot, {0, 0});
+    REQUIRE(plan);
+    return std::move(*plan);
+}
 
 TEST_CASE("workplaces have usable entrances and connected production floors") {
     const auto& plan = plan42();
@@ -87,7 +95,7 @@ TEST_CASE("tower lobbies leave the lift clear and stair spines bridge the slab o
         tower.seed = seed;
         const float span = seed % 2 ? 7.55f : 20.f;
         tower.lot = {{-span, -span}, {span, span}};
-        const auto p = *interiorPlan(tower, {0, 0});
+        const auto p = requireInterior(tower);
         const auto ground = interiorLayout(p, 0);
         REQUIRE(ground.rooms.size() == 1);
         CHECK(ground.rooms.front().use == RoomUse::Lobby);
@@ -126,7 +134,7 @@ TEST_CASE("shared and open office floors have a walkable route from the lift and
         tower.type = BuildingType::HighRise;
         tower.seed = seed;
         tower.lot = {{-19, -20}, {19, 20}};
-        const auto p = *interiorPlan(tower, {0, 0});
+        const auto p = requireInterior(tower);
         if (!p.switchback || p.atrium || !p.shaft) continue;
         const bool suites = sharedOffice(p, 1);
         if ((suites ? shared : direct) >= 4) continue;
@@ -178,7 +186,7 @@ TEST_CASE("compact towers keep usable workstations above reception") {
         tower.type = BuildingType::HighRise;
         tower.seed = seed;
         tower.lot = {{-7.55f, -7.55f}, {7.55f, 7.55f}};
-        const auto p = *interiorPlan(tower, {0, 0});
+        const auto p = requireInterior(tower);
         for (int index : {1, int(p.floors.size()) - 1}) {
             const auto layout = interiorLayout(p, index);
             const auto core = officeCore(p, index);
@@ -202,7 +210,7 @@ TEST_CASE("return stairs lead through flat roof exits and back down") {
             plot.type = type;
             plot.seed = seed;
             plot.lot = {{-20, -21}, {20, 21}};
-            auto p = *interiorPlan(plot, {0, 0});
+            auto p = requireInterior(plot);
             if (!p.roofParapet || !p.switchback) continue;
             const auto& floor = p.floors.back();
             const auto shell = interiorShell(p, int(p.floors.size()) - 1);
@@ -277,7 +285,7 @@ TEST_CASE("tower floor heights and deck openings match the exterior including se
         plot.seed = seed;
         const float span = seed % 2 ? 19.f : 8.5f;
         plot.lot = {{-span, -span}, {span, span}};
-        const auto p = *interiorPlan(plot, {0, 0});
+        const auto p = requireInterior(plot);
         const auto tower = randomBuilding(plot.type, seed, plot.lot, 0).highRise;
         const auto sections = highRiseSections(tower);
         CHECK((p.roofParapet > 0) == (tower.crown != Crown::Pyramid));
@@ -305,7 +313,7 @@ TEST_CASE("tower floor heights and deck openings match the exterior including se
         }
         for (auto type : {BuildingType::Office, BuildingType::Loft}) {
             plot.type = type;
-            const auto office = *interiorPlan(plot, {0, 0});
+            const auto office = requireInterior(plot);
             CHECK(office.roofParapet > 0);
             REQUIRE(office.stairs);
             CHECK_FALSE(interiorStairs(office, int(office.floors.size()) - 1).empty());
