@@ -1,10 +1,12 @@
 #include "play.hpp"
 #include "anim/mount.hpp"
 
-void Play::walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const {
+void Play::walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints,
+                   bool indoors) const {
     if (!people_) return;
     if (crowd_) crowd_->draws(variants, feet, joints);
     patrols_.people(variants,feet,joints);
+    if (indoors) residents_.draws(variants,feet,joints);
     std::vector<traffic::Traffic::Seat> seats;
     traffic_.seats(world_.alpha(), seats,true);
     for (const auto& seat : seats) {

@@ -294,7 +294,7 @@ inline bool collectCharacters(Game& game, bool playing, bool watch, std::vector<
         positions.push_back(feet);
         variants.push_back(game.play.outfit());
     }
-    game.play.walkers(variants, positions, joints);
+    game.play.walkers(variants, positions, joints, playing);
     game.battle.drawPeople(game.people,variants,positions,joints);
     if (playing) game.givers.draws(variants, positions, joints);
     return shown;

@@ -11,8 +11,24 @@ void Play::inheritInventory(const Play& from) {
 void Play::offence(glm::dvec3 where,police::Dollars loss,police::Dollars disturbance,bool automatic) {
     if (!player_ || spawnPending_ || health_<=0.f) return;
     const auto world=plan_.frame().toWorld({where.x,where.z});
-    const auto witness=crowd_ && !automatic ? crowd_->witness(where,police::kSpot) : 0;
+    std::uint64_t witness=0;
+    if (!automatic) {
+        if (interior_) witness=residents_.witness(where,police::kSpot);
+        if (!witness && crowd_) witness=crowd_->witness(where,police::kSpot);
+        if (!witness && !interior_) witness=residents_.witness(where,police::kSpot);
+    }
     duty_.record.offence(world,loss,std::max(loss,disturbance),witness,automatic);
+}
+
+bool Play::strikeResident(JPH::BodyID body,bool player) {
+    const auto injury=residents_.hit(body);
+    if (injury) residentInjury(*injury,player);
+    return injury.has_value();
+}
+
+void Play::residentInjury(const Residents::Injury& injury,bool player) {
+    duty_.record.incapacitated(injury.id);
+    if (player) offence(injury.at,0,5000,injury.officer);
 }
 
 bool Play::patrolParked(const town::Precinct& site,int pad) const {

@@ -195,7 +195,9 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
         if (!flame) particles_.impact(glm::dvec3(point),dir,hitMaterial(id,glm::dvec3(point)));
         forces_.hit(battle::Key(world_.userData(id)),spec,flame);
     } else if ((kind == phys::tag::kPerson || kind == phys::tag::kLimb) && crowd_) {
-        if (flame) crowd_->ignite(id, from,true);
+        if (strikeResident(id,true)) {
+            if (!spec.melee() && !flame) particles_.impact(glm::dvec3(point),dir,fx::Kind::Blood);
+        } else if (flame) crowd_->ignite(id, from,true);
         else {
             const bool bullet = !spec.melee();
             if (crowd_->hit(id, point, dir * (kShotImpulse * spec.oomph), bullet,true) && bullet)
@@ -241,6 +243,7 @@ void Play::blastWave(glm::dvec3 centre,Explosion kind,bool player) {
         fences_.blast(at,radius);
     }
     patrols_.blast(centre,radius,player);
+    for (const auto& injury:residents_.blast(centre,radius)) residentInjury(injury,player);
     if (crowd_) crowd_->blast(at, radius,player);
     std::vector<phys::Vehicle*> vs;
     cars_.vehicles(vs);

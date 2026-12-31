@@ -151,6 +151,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     glm::dvec3 position = boat ? boat->precisePosition() : plane ? plane->precisePosition()
                         : car ? car->precisePosition() : player_ ? player_->position() : glm::dvec3(0.0);
     const glm::dvec2 at = player_ && !spawnPending_ ? glm::dvec2(position.x, position.z) : spawnAt_;
+    residents_.update(dt,position);
     const float water = waterTime_.value_or(float(time_));
     boats_.stream(at, water);
     streamColliders(at);

@@ -9,14 +9,15 @@
 
 void Play::closeInterior() {
     auto& room = interior_ ? interior_ : outsideRoom_;
-    if (!room) return;
+    if (!room) return residents_.clear();
     world_.remove(room->bodies);
     for (auto id : room->replaced) world_.bodies().AddBody(id, JPH::EActivation::DontActivate);
     lobbyBlend_ = 0.f;
     if (room->floor == 0 && room->plan.broken.empty() && room->plan.breaches.empty()) {
         lobby_ = std::move(room->plan);
         lobbyBlend_ = 1.f;
-    }
+        residents_.show(*lobby_,0,false);
+    } else residents_.clear();
     room.reset();
 }
 
@@ -110,6 +111,7 @@ bool Play::openInterior(glm::vec2 input) {
     find->bodies = world_.addStatic(geometry.collision);
     for (auto id : find->replaced) world_.bodies().RemoveBody(id);
     interior_ = std::move(find);
+    residents_.show(interior_->plan,interior_->floor,true);
     return true;
 }
 
@@ -163,6 +165,7 @@ void Play::rebuildInterior(int floor) {
     world_.remove(in.bodies);
     in.bodies = std::move(bodies);
     in.floor = floor;
+    residents_.show(in.plan,floor,true);
 }
 
 void Play::updateInterior(const phys::PlayerInput& input) {
@@ -254,6 +257,7 @@ void Play::updateOutsideRoom(glm::dvec3 feet) {
     });
     outsideRoom_=ActiveInterior{std::move(*p),selected->buildingBodies[index],world_.addStatic(shell.collision),coord};
     for (auto id:outsideRoom_->replaced) world_.bodies().RemoveBody(id);
+    residents_.show(outsideRoom_->plan,0,true);
     lobbyBlend_=0.f;
 }
 
@@ -264,7 +268,20 @@ bool Play::atTicketMachine() const {
 
 // Broken rooms take priority over an intact lobby across the street.
 // An ordinary lobby preview never changes colliders or unlocks a lift.
-const gen::InteriorPlan* Play::lobby(glm::dvec3 eye, float dt, float& visibility) {
+const gen::InteriorPlan* Play::lobby(glm::dvec3 eye,float dt,float& visibility) {
+    const auto* plan=selectLobby(eye,dt,visibility);
+    if (plan) {
+        int floor=0;
+        if (outsideRoom_) {
+            const auto looking=plan->floorAt(plan->local(eye).y);
+            for (const auto& pane:plan->broken) if (pane.floor==looking) floor=looking;
+        }
+        residents_.show(*plan,floor,outsideRoom_.has_value());
+    } else if (!interior_) residents_.clear();
+    return plan;
+}
+
+const gen::InteriorPlan* Play::selectLobby(glm::dvec3 eye, float dt, float& visibility) {
     visibility = 0.f;
     if (interior_ || flying() || riding() || boating()) {
         lobbyBlend_ = 0.f;

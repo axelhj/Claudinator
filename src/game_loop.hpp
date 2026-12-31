@@ -272,8 +272,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         game->battle.update(play,camera.precisePosition(),active ? dt : 0.f,playing);
         replay::Frame draws;
         const bool recording=replay.prepare(*game,playing && sceneVisible,draws);
-        drawCharacters(*game,renderer,camera,opt,*view,viewCamera.yaw,playing,float(sceneTime),draws);
         feedRenderer(renderer,*game,playing,camera,float(waterTime),dt,draws);
+        drawCharacters(*game,renderer,camera,opt,*view,viewCamera.yaw,playing,float(sceneTime),draws);
         const bool loadingInitialFrame = !sceneVisible;
         if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt);
         renderer.setTreeViewer(playing && (play.onFoot() || play.driving()) ? glm::dvec3(play.focus()) : camera.precisePosition());

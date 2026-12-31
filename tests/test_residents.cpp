@@ -1,0 +1,189 @@
+#include "play.hpp"
+#include "stream_fixture.hpp"
+
+#include <doctest.h>
+#include <algorithm>
+#include <set>
+
+namespace {
+const People& models() {
+    static const People pool(42);
+    return pool;
+}
+
+struct ResidentFrame {
+    std::vector<int> variants;
+    std::vector<glm::dvec3> feet;
+    std::vector<glm::mat4> joints;
+
+    explicit ResidentFrame(const Residents& residents) {
+        residents.draws(variants,feet,joints);
+        REQUIRE(int(variants.size())==residents.count());
+        REQUIRE(feet.size()==variants.size());
+        REQUIRE(joints.size()==feet.size()*models().joints());
+    }
+};
+
+gen::InteriorPlan block() {
+    gen::Placement building;
+    building.type=gen::BuildingType::Loft;
+    building.apartments=7;
+    building.street=gen::StreetLevel::LeftShop;
+    building.lot={{-13.f,-10.f},{13.f,10.f}};
+    building.base=81.6f;
+    building.seed=761;
+    building.forward=glm::normalize(glm::vec2(.45f,-.79f));
+    return *gen::interiorPlan(building,{154.,-785.});
+}
+}
+
+TEST_CASE("preview residents are animated and keep their positions when the door opens") {
+    const auto plan=block();
+    phys::World world;
+    Residents scene(world,&models());
+    const auto occupied=gen::occupants(plan,0);
+    const auto bodies=[&] { return world.system().GetNumBodies(); };
+    const auto original=bodies();
+    scene.show(plan,0,false);
+    CHECK_FALSE(scene.active());
+    CHECK(scene.level()==0);
+    REQUIRE(scene.count()>=3);
+    const ResidentFrame preview(scene);
+    for (int i=0;i<60;++i) scene.update(1.f/60.f,{});
+    const ResidentFrame moved(scene);
+    int still=0,walking=0;
+    for (std::size_t i=0;i<occupied.size();++i) {
+        const auto d=glm::distance(preview.feet[i],moved.feet[i]);
+        if (occupied[i].seated()) {
+            ++still;
+            CHECK(d<.0001);
+            const int head=int(i)*models().joints()+anim::bone::Head;
+            CHECK(preview.joints[head]!=moved.joints[head]);
+        } else {
+            ++walking;
+            CHECK(d>.016);
+        }
+    }
+    CHECK(still);
+    CHECK(walking);
+    CHECK(bodies()==original);
+    scene.show(plan,0,true);
+    CHECK(scene.active());
+    const ResidentFrame entered(scene);
+    CHECK(moved.feet==entered.feet);
+    CHECK(moved.variants==entered.variants);
+    CHECK(moved.joints==entered.joints);
+    CHECK(bodies()==original+entered.feet.size());
+    const auto a=scene.witness(entered.feet.front(),3.);
+    REQUIRE(a!=0);
+    CHECK(scene.witness(entered.feet.front()+glm::dvec3(500,0,500),100.)==0);
+    // Glazing changes on the same level preserve the loaded residents.
+    auto broken=plan;
+    broken.broken.push_back({0,1,{}});
+    scene.show(broken,0,true);
+    CHECK(ResidentFrame(scene).feet==moved.feet);
+    for (int level:{2,4,0,1,2}) {
+        scene.show(plan,level,true);
+        const ResidentFrame frame(scene);
+        CHECK(scene.level()==level);
+        CHECK(bodies()==original+frame.feet.size());
+        for (auto feet:frame.feet) {
+            CHECK(plan.floorAt(plan.local(feet).y)==level);
+            if (level) CHECK(scene.witness(feet,3.)!=a);
+        }
+    }
+    scene.clear();
+    CHECK(bodies()==original);
+    CHECK(scene.count()==0);
+    CHECK(scene.witness(plan.origin,100.)==0);
+}
+
+TEST_CASE("resident colliders receive hits and witnesses remain incapacitated on re-entry") {
+    const auto plan=block();
+    phys::World world;
+    Residents scene(world,&models());
+    scene.show(plan,1,true);
+    const ResidentFrame entered(scene);
+    REQUIRE(entered.feet.size()>=2);
+    const auto target=entered.feet.front();
+    const auto before=scene.witness(target,2.);
+    JPH::BodyID body;
+    glm::vec3 hit;
+    REQUIRE(world.castRay(glm::vec3(target)+glm::vec3(0,1,-1),{0,0,1},2.f,body,hit));
+    CHECK((world.userData(body)&phys::tag::kResident)!=0);
+    CHECK((world.userData(body)&phys::tag::kKind)==phys::tag::kPerson);
+    const auto injury=scene.hit(body);
+    REQUIRE(injury);
+    CHECK(injury->id==before);
+    CHECK(injury->at==target);
+    CHECK_FALSE(injury->officer);
+    CHECK_FALSE(scene.hit(body));
+    for (int i=0;i<75;++i) scene.update(1.f/60.f,{});
+    CHECK(ResidentFrame(scene).feet.front()==target);
+    CHECK(scene.witness(target,2.)!=before);
+    scene.show(plan,0,true);
+    scene.show(plan,1,true);
+    CHECK(scene.witness(target,2.)!=before);
+    const auto victims=scene.blast(plan.origin,50.f);
+    CHECK(victims.size()+1==entered.feet.size());
+    CHECK(scene.witness(target,50.)==0);
+    CHECK(world.system().GetNumBodies()==0);
+}
+
+TEST_CASE("walking neighbours yield when obstructed instead of pushing the player") {
+    const auto plan=block();
+    phys::World world;
+    Residents scene(world,&models());
+    scene.show(plan,0,true);
+    const auto people=gen::occupants(plan,0);
+    auto i=std::find_if(people.begin(),people.end(),[](auto& p){return !p.seated();});
+    REQUIRE(i!=people.end());
+    const auto index=i-people.begin();
+    const auto p=i->route.front()+i->facing*.74f;
+    const auto eye=plan.world({p.x,plan.door.y,p.y});
+    const auto start=ResidentFrame(scene).feet[index];
+    for (int k=0;k<200;++k) scene.update(1.f/60.f,eye);
+    CHECK(glm::distance(start,ResidentFrame(scene).feet[index])<.01);
+    for (int k=0;k<60;++k) scene.update(1.f/60.f,{});
+    CHECK(glm::distance(start,ResidentFrame(scene).feet[index])>.1);
+}
+
+TEST_CASE("entry through a staffed police lobby reports an injured officer immediately" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    const auto& sites=plan.precincts();
+    const auto site=std::find_if(sites.begin(),sites.end(),[](auto& s){return s.headquarters;});
+    REQUIRE(site!=sites.end());
+    const auto front=site->front;
+    const auto entrance=site->door()+glm::dvec3(front.x,0,front.y)*1.31;
+    Play play(plan,&models());
+    Camera camera;
+    play.spawn({entrance.x,entrance.z},std::atan2(-front.x,front.y));
+    stream_test::until([&]{
+        play.update({},{},1.f/60.f,camera);
+        return play.settled();
+    });
+    float visibility=0.f;
+    const auto preview=play.lobby(entrance+glm::dvec3(0,1.56,0),.05f,visibility);
+    REQUIRE(preview);
+    CHECK(preview->seed==site->seed);
+    CHECK(visibility>0);
+    CHECK_FALSE(play.residents().active());
+    const auto outside=ResidentFrame(play.residents());
+    REQUIRE(play.toggleInterior());
+    REQUIRE(play.interior());
+    REQUIRE(play.residents().active());
+    CHECK(ResidentFrame(play.residents()).feet==outside.feet);
+    for (int i=0;i<45;++i) play.update({.move=glm::vec2(-front)},{},1.f/60.f,camera);
+    REQUIRE(play.insideBuilding());
+    const ResidentFrame entered(play.residents());
+    REQUIRE_FALSE(entered.feet.empty());
+    const auto desk=entered.feet.front();
+    const auto variant=entered.variants.front();
+    CHECK((variant==People::kOfficer || variant==People::kOfficer+1));
+    camera.place(glm::dvec3(play.drawnFeet())+glm::dvec3(0,1.4,0));
+    camera.lookAt(desk+glm::dvec3(0,1.19,0));
+    play.setAiming(true);
+    REQUIRE(play.shoot(camera));
+    CHECK(play.policeRecord().wanted().level>0);
+    CHECK(play.policeRecord().history().total==0);
+}

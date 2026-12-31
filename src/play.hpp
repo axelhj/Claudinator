@@ -29,6 +29,7 @@
 #include "air_buildings.hpp"
 #include "play_state.hpp"
 #include "police/patrols.hpp"
+#include "residents.hpp"
 #include <glm/glm.hpp>
 #include <cstdint>
 #include <future>
@@ -176,7 +177,9 @@ public:
     phys::PlantBends bends() const { return bushes_.visible(focus_); }
     std::vector<glm::vec3> takeKnocks() { return fences_.takeKnocks(); }                            
     const phys::Vehicle* car() const { return cars_.driven(); }                                    
-    void walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const;
+    void walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints,
+                 bool indoors=true) const;
+    const Residents& residents() const { return residents_; }
     static constexpr float kDriversShown = 80.0f;
     const crowd::Crowd* crowd() const { return crowd_ ? &*crowd_ : nullptr; }
     const std::vector<glm::dvec3>& hiddenCars() const { return cars_.hidden(); }
@@ -239,6 +242,9 @@ private:
     void rebuildInterior(int floor);
     bool openInterior(glm::vec2 input);
     void updateInterior(const phys::PlayerInput& input);
+    const gen::InteriorPlan* selectLobby(glm::dvec3 eye,float dt,float& visibility);
+    void residentInjury(const Residents::Injury& injury,bool player);
+    bool strikeResident(JPH::BodyID body,bool player);
     std::optional<ActiveInterior> interior_, outsideRoom_;
     using ShotPanes = std::unordered_map<std::uint64_t,std::vector<gen::BrokenPane>>;
     std::unordered_map<std::uint64_t,ShotPanes> shotPanes_;
@@ -317,6 +323,7 @@ private:
     std::future<GraphWindow> graphPending_;
     std::optional<glm::ivec2> graphAt_;
     police::Patrols patrols_{*this};
+    Residents residents_{world_,people_};
     std::optional<crowd::Crowd> crowd_;                             
     phys::DriveInput drive_;
     FollowCamera follow_;
