@@ -77,6 +77,8 @@ inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --province X Z  choose a planning window for a headless capture\n"
     "  --headless --garage-stage DIRECTORY --view burnout  capture a standing burnout at night\n"
+    "  --headless --view downtown-race --shot PATH  stage the same shots in the largest city\n"
+    "  --headless --view street-race --shot PATH  capture the race start on a generated city street\n"
     "  --headless --garage-stage DIRECTORY --view riders  capture riding positions and tyre slides\n"
     "  --headless --garage-stage DIRECTORY --view fire-snag  compare wreck and stump weathering\n"
     "  --headless --building-stage DIRECTORY --view towers  compare tower styles and roof details\n"

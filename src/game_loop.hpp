@@ -13,6 +13,7 @@
 #include "sounds.hpp"
 #include "speaker.hpp"
 #include "street_capture.hpp"
+#include "race_stage.hpp"
 #include "views.hpp"
 #include "world.hpp"
 #include <SDL3/SDL.h>
@@ -20,7 +21,6 @@
 #include <imgui_impl_sdl3.h>
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include "game_start.hpp"
 #include "world_travel.hpp"
@@ -39,8 +39,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     RegionCache regions;
     const auto startGame=gameLauncher(opt,drawDistanceScale,showImmediately,regions);
     const bool ticketAct=opt.act=="tickets" || opt.act=="travel" || opt.act=="travel-home" || (opt.review && opt.act=="train");
-    views::TravelSurvey survey(opt);
-    if (survey.active()) view=survey.current();
+    views::TravelSurvey survey(opt); if (survey.active()) view=survey.current();
     auto pending=startGame(region,*view,ticketAct,ticketAct && opt.view=="air-tickets");
     Renderer renderer;
     if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale, opt.treeLook)) return false;
@@ -382,6 +381,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             shotOk = captureScene(survey.filename(opt.shot), w, h, frame, world, renderer, playing ? &play : nullptr)
                      && checkStreetCull(opt,survey.filename(opt.shot),window,renderer,camera,w,h,now,waterTime)
                      && mapReady && mapScript.verify(*game, opt) && (!opt.captureFades || fadeCapture.save(opt.shot));
+            if (shotOk && views::raceView(opt.view)) shotOk=vehicle_lab::streetRace(window,renderer,*game,opt,now);
             if (shotOk && survey.next()) {
                 view=survey.current();
                 views::placeView(camera,regionalView(*game,*view),world.island());

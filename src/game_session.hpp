@@ -10,7 +10,7 @@
 #include "esplanade_view.hpp"
 #include "battle_view.hpp"
 #include "showroom_view.hpp"
-#include "gen/airfield.hpp"
+#include "photo_views.hpp"
 #include "terrain_outer.hpp"
 #include "rural_surface.hpp"
 #include "crosstown.hpp"
@@ -33,9 +33,7 @@ inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
     const std::vector<std::uint8_t> region = town::debugMap(plan, 1024, 2.0 * kTownMapHalf);
     const std::vector<std::uint8_t> world = town::debugMap(plan, 1024);
     const std::filesystem::path path(opt.map);
-    const auto named = [&](const char* tag) {
-        return (path.parent_path() / (path.stem().string() + tag + path.extension().string())).string();
-    };
+    const auto named = [&](const char* tag) { return (path.parent_path() / (path.stem().string() + tag + path.extension().string())).string(); };
     return writeRgbPng(opt.map, 1024, 1024, rgb.data()) && writeRgbPng(named("-region"), 1024, 1024, region.data()) &&
            writeRgbPng(named("-world"), 1024, 1024, world.data());
 }
@@ -82,6 +80,7 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 }
 inline views::View regionalView(const Game& game, const views::View& view, Game* stage=nullptr) {
     const std::string_view name = view.name;
+    if (name=="beach-plane" || views::raceView(name) || name.starts_with("apron-")) return views::photoView(view,game.world.plan());
     if (name.starts_with("esplanade")) return views::esplanadeView(view,game.world.plan());
     if (name.starts_with("quarry")) return views::quarryView(view,game.world.plan());
     if (const auto scene=views::housingView(view,game.world.plan())) return *scene;

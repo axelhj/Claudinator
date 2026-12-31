@@ -9,8 +9,8 @@ namespace vehicle_lab {
 
 // Run a handbrake turn on the riders street. Physics, contact traces and
 // the volume renderer are the ones used during interactive driving.
-template<class View>
-bool skidStudy(StudyCapture& lab,glm::vec3 centre,View view,bool burnout=false) {
+template<class Shot>
+bool skidSeries(glm::vec3 centre,bool burnout,const Shot& photograph) {
     phys::World world;
     gen::CellColliders block;
     block.cell={0,0};
@@ -40,10 +40,7 @@ bool skidStudy(StudyCapture& lab,glm::vec3 centre,View view,bool burnout=false) 
             d.sway=car.renderSway();
             d.steer=car.steering();
             d.speedKph=glm::length(car.velocity())*3.6f;
-            const auto p=glm::vec3(d.origin)-centre;
-            lab.renderer.setVehicles({d},{},{},{},{},{},d.origin+glm::dvec3(offset));
-            lab.renderer.setParticles(effects.all(),lab.now);
-            return lab.capture(view(p+offset,p+focus,fov),name,lab.now);
+            return photograph(d,effects.all(),name,offset,focus,fov);
         };
         if (burnout) {
             const auto start=car.position();
@@ -84,12 +81,18 @@ bool skidStudy(StudyCapture& lab,glm::vec3 centre,View view,bool burnout=false) 
             if (!shot("bike-lock",{-3.6f,1.08f,2.4f},{0,.8f,-.5f},34) ||
                 !shot("bike-trace",{3.5f,3.8f,-7.f},{0,.4f,-1.f},38)) return false;
         } else {
-            if (!shot("boulevard",{-6.2f,1.08f,6.1f},{0,1.08f,-2.36f},38) ||
+            if (!shot("swing",{-3.6f,.87f,7.2f},{.4f,.55f,-2.f},35) ||
+                !shot("street-side",{-5.26f,1.66f,1.2f},{.18f,.69f,-1.7f},38) ||
+                !shot("tread",{3.05f,.74f,-5.7f},{0,.66f,-1.f},39) ||
+                !shot("boulevard",{-6.2f,1.08f,6.1f},{0,1.08f,-2.36f},38) ||
                 !shot("slide",{-5.6f,1.15f,5.7f},{0,.73f,-1.7f},33) ||
                 !shot("rear-lock",{4.6f,1.05f,-4.f},{0,.67f,-1.85f},37)) return false;
             for (int i=0;i<19;++i) step({.steer=.91f,.handbrake=true},true);
             if (!shot("drift",{-4.8f,1.06f,6.f},{.45f,.7f,-1.7f},33) ||
                 !shot("drift-air",{4.5f,9.f,-8.f},{1.f,0,-3.f},45)) return false;
+            if (!shot("corner",{-5.54f,1.32f,2.1f},{.81f,.81f,-1.87f},39) ||
+                !shot("rubber",{3.7f,1.5f,-5.1f},{.91f,.65f,-1.5f},41) ||
+                !shot("escape",{-5.8f,2.43f,4.23f},{.67f,.55f,-2.14f},43)) return false;
             for (int i=0;i<80;++i) step({.brake=true},true);
             const auto overhead=[&](const char* name) {
                 return shot(name,{5.f,12.f,-11.f},{3.f,0,-5.f},57);
@@ -100,8 +103,20 @@ bool skidStudy(StudyCapture& lab,glm::vec3 centre,View view,bool burnout=false) 
             if (!overhead("skidmarks")) return false;
         }
     }
-    lab.renderer.setParticles({},lab.now);
     return true;
+}
+
+template<class View>
+bool skidStudy(StudyCapture& lab,glm::vec3 centre,View view,bool burnout=false) {
+    const bool success=skidSeries(centre,burnout,[&](const VehicleDraw& d,const auto& particles,
+                                                   const char* name,glm::vec3 offset,glm::vec3 focus,float fov) {
+        const auto p=glm::vec3(d.origin)-centre;
+        lab.renderer.setVehicles({d},{},{},{},{},{},d.origin+glm::dvec3(offset));
+        lab.renderer.setParticles(particles,lab.now);
+        return lab.capture(view(p+offset,p+focus,fov),name,lab.now);
+    });
+    lab.renderer.setParticles({},lab.now);
+    return success;
 }
 
 } // namespace vehicle_lab

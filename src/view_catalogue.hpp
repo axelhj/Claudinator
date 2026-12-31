@@ -7,6 +7,8 @@ namespace views {
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
+    {"apron-survey",{},{}}, {"apron-fighter",{},{},36.f}, {"apron-wing",{},{},39.f}, {"apron-wide",{},{},40.f},
+    {"apron-jet",{},{},35.f}, {"apron-nose",{},{},33.f}, {"apron-side",{},{},31.f},
     {"formula-survey",{},{}}, {"formula-red",{},{}}, {"formula-green",{},{}}, {"formula-blue",{},{}}, {"formula-seat",{},{}},
     {"greenway-survey",{},{}}, {"greenway-gap",{},{},63.f}, {"greenway-junction",{},{},64.f}, {"greenway-ride",{},{},72.f}, {"greenway-canopy",{},{},64.f},
     {"abandoned-survey",{},{}}, {"abandoned-hangar",{},{},62.f}, {"abandoned-strip",{},{},63.f}, {"abandoned-bay",{},{},74.f}, {"abandoned-wing",{},{},68.f},
@@ -138,9 +140,7 @@ constexpr View kViews[] = {
     {"high-traverse",{}, {},55.f},
     {"hill-pass",{}, {},53.f},
     {"upland-pass",{}, {},48.f},
-    {"airport-gate",{}, {},63.f},
-    {"base-gate",{}, {},63.f},
-    {"runway-approach",{}, {},42.f},
+    {"airport-gate",{}, {},63.f}, {"base-gate",{}, {},63.f}, {"runway-approach",{}, {},42.f},
     {"distant-town",{}, {},55.f},
     {"distant-airport",{}, {},55.f},
     {"hillside",{}, {},54.f},
@@ -261,7 +261,7 @@ constexpr View kViews[] = {
     kWarehouseSeam,
     {"parcels", {-1750.f,435.f,-1400.f},{},65.f},
     {"farms", {-950.0f, 120.0f, 0.0f}, {-650.0f, 0.0f, 320.0f}},
-    {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},
+    {"beach-plane",{},{},39.f}, {"street-race",{},{},52.f}, {"downtown-race",{},{},52.f}, {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},
     {"cliffs", {-3900.0f, 60.0f, -500.0f}, {-3900.0f, 120.0f, 700.0f}},
     {"hillside-west", {-1830.0f, 20.0f, 520.0f}, {-1960.0f, 4.0f, 640.0f}},
     {"field", {-1862.0f, 5.9f, -1507.0f}, {-1811.0f, 3.0f, -1462.0f}},
@@ -343,7 +343,7 @@ constexpr View kViews[] = {
     {"motorway-grade", {-3391.f, 24.f, 4530.f}, {-3431.f, 4.f, 4484.f}, 60.f},
     {"lake-country", {}, {}, 58.0f},
     {"beach-village", {}, {}, 55.0f},
-    {"archipelago", {}, {}, 57.f},
+    {"archipelago", {}, {}, 57.f}, {"island-survey",{},{}}, {"iberian-survey",{},{}},
     {"island-quay", {}, {}, 53.f},
     {"island-marina", {}, {}, 56.f},
     {"island-cliffs", {}, {}, 61.f},

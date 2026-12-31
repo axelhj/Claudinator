@@ -161,7 +161,7 @@ add_library(townlib STATIC
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp src/traffic/density.cpp
     src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/crowd/hostility.cpp src/play.cpp
     src/police/patrols.cpp src/police/ground.cpp src/police/officer.cpp src/police/flight.cpp src/police/draw.cpp src/police/impact.cpp
-    src/play_police.cpp src/play_claims.cpp src/play_vehicle_damage.cpp src/play_flare.cpp src/play_board.cpp src/play_respawn.cpp src/play_drivers.cpp src/residents.cpp src/play_population.cpp src/aircraft.cpp src/rotor.cpp src/rotor_trees.cpp src/planes.cpp src/trains.cpp
+    src/play_police.cpp src/play_claims.cpp src/play_vehicle_damage.cpp src/play_flare.cpp src/play_board.cpp src/driver_pose.cpp src/play_respawn.cpp src/play_drivers.cpp src/residents.cpp src/play_population.cpp src/aircraft.cpp src/rotor.cpp src/rotor_trees.cpp src/planes.cpp src/trains.cpp
     src/play_hits.cpp src/play_health.cpp src/play_descent.cpp src/parachute_draw.cpp src/play_camera.cpp src/play_interior.cpp src/play_showroom.cpp src/play_weapons.cpp src/play_air_weapons.cpp src/play_fire.cpp src/play_ruins.cpp src/fire.cpp src/fire_indoor.cpp src/fire_blast.cpp src/weapons.cpp src/gen/weapon.cpp
     src/crash.cpp src/fences.cpp src/bushes.cpp src/fx/particles.cpp
     src/military_people.cpp src/anim/animator.cpp src/people.cpp

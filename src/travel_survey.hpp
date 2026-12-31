@@ -34,6 +34,9 @@ public:
         if (opt.play || opt.shot.empty()) return;
         if (opt.view=="stone-survey") names={"stone-quarter","stone-door","stone-corner","stone-roofs","stone-limestone","stone-shop"};
         if (opt.view=="hedge-survey") names={"hedge-low","hedge-high","hedge-wide"};
+        if (opt.view=="iberian-survey") names={"iberian","iberian-court","iberian-hall","stone-quay","port-cranes"};
+        if (opt.view=="island-survey") names={"archipelago","island-quay","island-marina","island-chain","island-pier","island-homestead","island-boathouse","island-cliffs"};
+        if (opt.view=="apron-survey") names={"apron-fighter","apron-wing","apron-jet","apron-nose","apron-side","apron-wide"};
         if (opt.view=="formula-survey") names={"formula-red","formula-green","formula-blue","formula-seat"};
         if (opt.view=="bearing-survey") names={"bearing-joint","bearing-road"};
         if (opt.view=="greenway-survey") names={"greenway-gap","greenway-canopy","greenway-ride","greenway-junction"};
