@@ -1,6 +1,7 @@
 #pragma once
 
 #include "plan.hpp"
+#include "gen/cell.hpp"
 #include "air_travel.hpp"
 #include "ridge_view.hpp"
 #include "mountain_grade.hpp"
@@ -12,11 +13,36 @@
 #include <doctest.h>
 #include <chrono>
 #include <cstdlib>
+#include <tuple>
 
 namespace province_ride {
 using Point=glm::dvec2;
 using Key=glm::ivec2;
 namespace pv=town::province;
+
+// A landing can be planned with one, two or four surrounding tiles.
+// Compare the buildings at the shared stations in world coordinates,
+// independent of the order the local plots were added to each plan.
+using Placement=std::tuple<std::uint64_t,double,double,float,gen::BuildingType,
+                           gen::Facility,std::uint8_t,std::uint8_t,gen::Carport>;
+
+inline auto blocksAtStations(const town::Plan& plan,Key key) {
+    std::vector<Placement> sample;
+    for (const auto& site:plan.precincts()) {
+        if (pv::cell(site.centre)!=key) continue;
+        const auto origin=grid::cellOrigin(site.cell());
+        bool owns=false;
+        for (const auto& b:gen::planCell(plan,site.cell())) {
+            const auto p=origin+Point(b.centre);
+            if (site.seed==b.seed && gen::policeFacility(b.facility)) owns=true;
+            sample.emplace_back(b.seed,p.x,p.y,b.base,b.type,b.facility,b.apartments,b.rowFloors,b.carport);
+        }
+        CAPTURE(site.seed);
+        CHECK(owns);
+    }
+    std::sort(sample.begin(),sample.end());
+    return sample;
+}
 
 inline auto roadSample(const town::Plan& plan,Key key) {
     std::vector<Point> sample;
@@ -293,6 +319,7 @@ TEST_CASE("province: landings at a tile centre, side and corner agree on roads a
     const auto frame=pv::startingWindow(town::planet(42)[0]);
     const auto centre=pv::centre(frame.province);
     std::vector<Point> reference;
+    std::vector<Placement> blocks;
     const bool every=std::getenv("TOWN_WINDOW_RIDES")!=nullptr;
     for (Key delta:{Key(0,0),Key(1,0),Key(1,1),Key(-1,0),Key(0,1),Key(0,-1),
                    Key(-1,1),Key(-1,-1),Key(1,-1)}) {
@@ -308,6 +335,10 @@ TEST_CASE("province: landings at a tile centre, side and corner agree on roads a
         MESSAGE("Landing tiles "<<tiles<<", roads "<<plan.roads().roads.size()
                 <<", plots "<<plan.plots().size()<<", local rail services "<<rail.lines.size()
                 <<", planning time "<<ms<<" ms");
+        auto city=blocksAtStations(plan,frame.province);
+        REQUIRE_FALSE(city.empty());
+        if (blocks.empty()) blocks=std::move(city);
+        else CHECK(bool(city==blocks));
         auto sample=roadSample(plan,frame.province);
         REQUIRE_FALSE(sample.empty());
         if (reference.empty()) reference=std::move(sample);
