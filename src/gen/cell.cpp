@@ -14,6 +14,7 @@
 #include "gen/hillside.hpp"
 #include "gen/front_walk.hpp"
 #include "gen/armoury.hpp"
+#include "gen/carport.hpp"
 #include "gen/distant_building.hpp"
 #include "gen/lake_surface.hpp"
 #include "gen/river_stones.hpp"
@@ -97,7 +98,17 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         placements.resize(limit);
     }
     if (!simplified && lod<2) mews::draw(m,placements,surface,damage,plan.island().desert(),lod);
-    const auto bottoms=armoury::install(v,placements,cell,plan.island(),surface,simplified ? 2 : lod,counters);
+    auto bottoms=armoury::install(v,placements,cell,plan.island(),surface,simplified ? 2 : lod,counters);
+    if (!simplified && lod<2 && surface) {
+        for (const auto& p:placements) if (p.carport==Carport::Underground) {
+            // The first excavation invalidates the draped terrain indices.
+            if (bottoms.empty()) {
+                bottoms.reserve(placements.size());
+                for (const auto& b:placements) bottoms.push_back(foundationBottom(b,surface));
+            }
+            carport::Lane(p).cut(v);
+        }
+    }
     if (!simplified && lod<2) parcel::alley::across(m,placements,damage,plan.island().desert(),lod);
     for (const Placement& p : placements) {
         const std::size_t first = v.size();
@@ -134,6 +145,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         if (!ruin && lod<2 && p.gatehouse() && !simplified) drawGatehouse(m,gatehouseBase(plan,cell,p),lod);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;
         placeBuilding(v,first,p);
+        if (!simplified && p.carport!=Carport::None) carport::Lane(p).draw(m,lod);
         if (blocks) recordBuilding(*blocks,v,first,p,shell);
     }
 }

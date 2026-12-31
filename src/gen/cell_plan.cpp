@@ -12,6 +12,7 @@
 #include "gen/parcel_sites.hpp"
 #include "gen/patio.hpp"
 #include "gen/police_station.hpp"
+#include "gen/port_access.hpp"
 #include "gen/port_houses.hpp"
 #include "gen/rural.hpp"
 #include "gen/showroom.hpp"
@@ -48,11 +49,11 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             (p.type != BuildingType::Office && p.type != BuildingType::HighRise && p.type != BuildingType::Loft &&
              !(p.type == BuildingType::Villa && (p.desert || p.lot.size().x >= 84.f)))) return false;
         if (!roads) roads.emplace(plan.roadsNear(cell, 112.0));
-        const auto mid = glm::dvec2(p.footprint.centre());
+        const auto mid = glm::dvec2(p.grounds().centre());
         const glm::dvec2 front(p.forward), right(front.y, -front.x);
         const auto centre = origin + glm::dvec2(p.centre) + right * mid.x + front * mid.y;
         return std::any_of(roads->roads.begin(), roads->roads.end(), [&](const town::RoadRef& ref) {
-            return !town::footprintClearOfRoad(centre, glm::dvec2(p.forward), glm::dvec2(p.footprint.size()) * .5, *ref.road);
+            return !town::footprintClearOfRoad(centre, glm::dvec2(p.forward), glm::dvec2(p.grounds().size()) * .5, *ref.road);
         });
     };
     const auto* dealer=plan.showroomIn(cell);
@@ -208,8 +209,10 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         if (!p.fuel && !(p.type==BuildingType::HighRise && model.highRise.floors>=16) &&
             apartments::build(out,plan,ref,origin,[&](Placement& b){
             return !overlapsRoad(b) && fitPad(plan.island(),origin,b,half.y); })) continue;
+        if (plan.showcase()==town::Showcase::None && !nb.oldTown) carport::reserve(p,plot);
         if (overlapsRoad(p) || (!p.fuel && !fitPad(plan.island(), origin, p, half.y))) continue;
         planWalk(p, plot, origin);
+        carport::fit(p,plan.island(),origin);
         if (p.type == BuildingType::Villa) planDrive(p, model.villa, plot, origin);
         if (p.type == BuildingType::Victorian || p.type == BuildingType::Villa || p.type == BuildingType::Barn)
             planSideDrive(p, glm::dot(glm::vec2(plot.centre-origin)-p.centre,p.walk.right()), half.x);

@@ -2,6 +2,7 @@
 
 #include "gen/building.hpp"
 #include "showrooms.hpp"
+#include "precinct.hpp"
 
 #include <glm/glm.hpp>
 
@@ -91,6 +92,11 @@ struct Placement {
     bool cottage = false, desert = false, riverside = false;
     Facility facility = Facility::None;
     Carport carport=Carport::None;
+    Footprint grounds() const {
+        auto area=footprint;
+        if (carport!=Carport::None) area.max.x+=town::Precinct::laneWidth;
+        return area;
+    }
     StoneHouse stone = StoneHouse::None;
     std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.
     bool cornerShop = false; // Cut-back entrance facing the two adjacent pavements.

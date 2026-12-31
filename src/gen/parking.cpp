@@ -8,6 +8,7 @@
 #include "gen/works.hpp"
 
 #include "gen/car.hpp"
+#include "gen/carport.hpp"
 #include "gen/airport_carts.hpp"
 #include "gen/formula_stand.hpp"
 #include "gen/showroom.hpp"
@@ -188,7 +189,14 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
                 return walkHeight(b.drive,plan.island(),q,along,ground.height(q),driveSlab(b),0);
             });
         };
-        if (b.dealership()) displayVehicles(out,b);
+        if (b.carport!=Carport::None) {
+            if (policeFacility(b.facility) || !r.chance(.41f)) continue;
+            const carport::Lane lane(b);
+            const auto local=lane.at(0,lane.parkingFloor(),lane.parkingCentre());
+            const auto pos=origin+glm::dvec2(local.x,local.z);
+            const auto model=r.chance(.45f) ? Model::Hatchback : Model::Sedan;
+            out.push_back(car(model,pos,glm::dvec2(lane.front),local.y,origin,pickPaint(r,model)));
+        } else if (b.dealership()) displayVehicles(out,b);
         else if (b.type == BuildingType::Victorian || b.type == BuildingType::Villa || b.type == BuildingType::Barn) {
             const auto& d = b.drive;
             if (d.width <= 0 || !r.chance(b.type == BuildingType::Victorian ? .6f : .7f)) continue;

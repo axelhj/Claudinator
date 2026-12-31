@@ -2,6 +2,7 @@
 
 #include "gen/cell.hpp"
 #include "gen/front_walk.hpp"
+#include "gen/port_access.hpp"
 #include "rng.hpp"
 
 namespace gen::apartments {
@@ -88,7 +89,8 @@ bool build(std::vector<Placement>& out,const town::Plan& plan,const town::PlotRe
     if (!eligible(plan,ref)) return false;
     const auto& plot=*ref.plot;
     const auto key=rng::hash(plot.seed,0xF1A7,int(plot.centre.x),int(plot.centre.y));
-    const auto scheme=layout(glm::vec2(plot.size),key,plot.zone==grid::Zone::Downtown);
+    const float strip=plot.size.x>=11.f+town::Precinct::laneWidth ? town::Precinct::laneWidth : 0.f;
+    const auto scheme=layout(glm::vec2(plot.size)-glm::vec2(strip,0),key,plot.zone==grid::Zone::Downtown);
     const auto start=out.size();
     for (int i=0;i<scheme.count;++i) {
         const auto& w=scheme.wings[i];
@@ -101,7 +103,8 @@ bool build(std::vector<Placement>& out,const town::Plan& plan,const town::PlotRe
         b.lot={{-.5f*w.width,w.front-w.depth},{.5f*w.width,w.front}};
         b.forward=glm::vec2(plot.front);
         auto part=plot;
-        part.centre+=plot.right()*double(w.x);
+        part.centre+=plot.right()*double(w.x-.5f*strip);
+        if (strip>0 && i+1==scheme.count) b.carport=Carport::Street;
         part.size.x=w.width;
         b.centre=glm::vec2(part.centre-origin);
         b.footprint=footprintOf(b.model());
@@ -110,6 +113,7 @@ bool build(std::vector<Placement>& out,const town::Plan& plan,const town::PlotRe
             return false;
         }
         planWalk(b,part,origin);
+        carport::fit(b,plan.island(),origin);
         out.push_back(b);
     }
     return out.size()>start;

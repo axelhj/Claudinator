@@ -38,7 +38,7 @@ public:
         sites_.reserve(buildings.size());
         for (const auto& b:buildings) {
             const auto paving=parcel::pavingRing(b);
-            auto extent=glm::max(glm::abs(b.footprint.min),glm::abs(b.footprint.max));
+            auto extent=glm::max(glm::abs(b.grounds().min),glm::abs(b.grounds().max));
             if (b.patio.present())
                 extent=glm::max(extent,glm::max(glm::abs(b.patio.bounds.min),glm::abs(b.patio.bounds.max)));
             if (paving.count)
@@ -67,7 +67,7 @@ public:
             const auto d=q-b.centre;
             const glm::vec2 local(glm::dot(d,glm::vec2(b.forward.y,-b.forward.x)),glm::dot(d,b.forward));
             if (site.paving.count && site.paving.contains(local,-.25f)) return 0.f;
-            gap=std::min(gap,parcel::distance(b.footprint,b.outline,local));
+            gap=std::min(gap,parcel::distance(b.grounds(),b.outline,local));
             if (b.patio.present()) gap=std::min(gap,b.patio.distance(local));
         }
         return gap;

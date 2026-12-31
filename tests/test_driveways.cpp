@@ -1,5 +1,7 @@
 #include "cars.hpp"
 #include "gen/front_walk.hpp"
+#include "gen/carport.hpp"
+#include "mesh_checks.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
@@ -156,4 +158,90 @@ TEST_CASE("garage retaining walls close only the outside of a clipped ramp") {
         }
         CHECK(length==doctest::Approx(12.));
     }
+}
+
+TEST_CASE("a sedan can drive up the covered ramp from the precinct basement") {
+    const auto& plan=plan42();
+    const auto site=std::find_if(plan.precincts().begin(),plan.precincts().end(),[](const auto& s) {
+        return s.underground;
+    });
+    REQUIRE(site!=plan.precincts().end());
+    const auto origin=grid::cellOrigin(site->cell());
+    const auto cell=gen::cellColliders(plan,site->cell());
+    const auto building=std::find_if(cell.buildings.begin(),cell.buildings.end(),[&](const auto& b){
+        return b.seed==site->seed;
+    });
+    REQUIRE(building!=cell.buildings.end());
+    const gen::carport::Lane lane(*building);
+    REQUIRE(lane.underground);
+    std::vector<Vertex> vertices;
+    MeshBuilder m(vertices);
+    lane.draw(m,0);
+    mesh_checks::checkValid(vertices,.51f);
+    phys::World world;
+    world.addStatic(cell);
+    world.step();
+    lane.grade([&](float a,float b,float low,float high) {
+        REQUIRE(std::abs((high-low)/(b-a))<.23f);
+        for (auto across:{-1.17f,0.f,1.17f}) for (auto t:{.125f,.5f,.875f}) {
+            const auto v=lane.at(across,glm::mix(low,high,t),glm::mix(a,b,t));
+            const auto p=origin+glm::dvec2(v.x,v.z);
+            const auto support=world.groundBelow(p.x,p.y,v.y+2.38f,v.y-.12f);
+            CAPTURE(a); CAPTURE(across); CAPTURE(t); CAPTURE(v.y); CAPTURE(support);
+            CHECK(std::abs(support-v.y)<.01f);
+        }
+    });
+    const auto local=lane.at(0,lane.parkingFloor(),lane.parkingCentre());
+    const auto start=glm::dvec3(origin.x,0,origin.y)+glm::dvec3(local);
+    phys::Vehicle car(world,gen::carSpec(gen::Model::Sedan),
+                      start+glm::dvec3(0,.15,0),float(std::atan2(site->front.x,site->front.y)));
+    double distance=0;
+    for (int tick=0;tick<1200 && distance<lane.parkingCentre()+1.;++tick) {
+        car.drive({.throttle=car.forwardSpeed()<4.f ? .63f : 0.f},phys::World::kStep);
+        world.step();
+        car.afterStep();
+        const auto d=car.precisePosition()-start;
+        distance=glm::dot(site->front,glm::dvec2(d.x,d.z));
+    }
+    CHECK(distance>lane.parkingCentre());
+    CHECK(car.precisePosition().y>site->base-.33);
+    CHECK(car.body(1.f)[1].y>.85f);
+}
+
+TEST_CASE("commercial and apartment carports fit the parcel with independent pedestrian access") {
+    const auto& plan=plan42();
+    int flats=0,offices=0,ramps=0;
+    for (const auto& city:plan.metro().metros()) {
+        const auto at=grid::cellAt(city.centre.x,city.centre.y);
+        for (int dx=-1;dx<=1;++dx) for (int dz=-1;dz<=1;++dz) {
+            const auto cell=grid::CellCoord{at.x+dx,at.z+dz};
+            const auto plots=plan.plotsAt(cell);
+            for (const auto& b:gen::planCell(plan,cell)) {
+                if (b.carport==gen::Carport::None || gen::policeFacility(b.facility)) continue;
+                CAPTURE(b.seed);
+                const auto ref=std::find_if(plots.plots.begin(),plots.plots.end(),[&](const auto& s){
+                    return b.plot==s.index;
+                });
+                REQUIRE(ref!=plots.plots.end());
+                const auto& plot=*ref->plot;
+                CHECK(b.drive.width>2.f);
+                CHECK(b.drive.start.x-b.drive.width>b.walk.start.x+b.walk.width);
+                CHECK(b.drive.gate.x-b.drive.mouth>b.walk.gate.x+b.walk.mouth);
+                const auto lane=gen::carport::Lane(b);
+                for (float end:{0.f,lane.length}) for (float side:{-gen::carport::half,gen::carport::half}) {
+                    const auto v=lane.at(side,0,end);
+                    const auto d=grid::cellOrigin(cell)+glm::dvec2(v.x,v.z)-plot.centre;
+                    CHECK(std::abs(glm::dot(d,plot.right()))<plot.size.x*.5);
+                    CHECK(std::abs(glm::dot(d,plot.front))<plot.size.y*.5);
+                }
+                ramps+=lane.underground;
+                if (b.apartments) ++flats; else ++offices;
+            }
+        }
+        if (flats>=8 && offices>=16 && ramps) break;
+    }
+    MESSAGE("carport sites "<<flats<<" residential, "<<offices<<" commercial, "<<ramps<<" below grade");
+    CHECK(flats>0);
+    CHECK(offices>0);
+    CHECK(ramps>0);
 }

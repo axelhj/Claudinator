@@ -1,5 +1,6 @@
 #include "gen/craters.hpp"
 #include "gen/armoury.hpp"
+#include "gen/carport.hpp"
 #include "tree_fire.hpp"
 #include "gen/showroom.hpp"
 #include "gen/works.hpp"
@@ -217,6 +218,11 @@ std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord c
     addRailway(v, plan, cell, 0, true);
     addGarageRamps(v,plan,cell,surface,buildings);
     for (const auto& p:buildings) if (armoury::fits(p)) armoury::cut(v,p);
+    for (const auto& p:buildings)
+        if (p.carport==Carport::Underground) carport::Lane(p).cut(v);
+    MeshBuilder surfaceBuilder(v);
+    for (const auto& p:buildings)
+        if (p.carport!=Carport::None) carport::Lane(p).surface(surfaceBuilder);
     triangles.reserve(v.size());
     for (const Vertex& x : v) triangles.push_back(x.pos);
     for(const auto& b:buildings) if(b.services || b.dealership()) {
@@ -269,6 +275,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     // above must not remove the stair under the player.
     for (const auto& p:buildings) if (armoury::fits(p))
         armoury::collide(c.boxes,armoury::survey(p,cell,plan.island()));
+    for (const auto& p:buildings) if (p.carport!=Carport::None) carport::Lane(p).collide(c.boxes);
     airfieldBoxes(c.boxes, plan, cell);
     harbourColliders(c, plan);
     parkingColliders(c, plan);

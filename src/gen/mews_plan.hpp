@@ -24,7 +24,7 @@ inline bool eligible(const Placement& p,const town::LayoutTile& tile) {
 
 inline bool clear(const Path& route,std::span<const Placement> sites) {
     for (const auto& p:sites) {
-        if (touches(route,p,p.footprint,kClearance)) return false;
+        if (touches(route,p,p.grounds(),kClearance)) return false;
         if (p.patio.present() && touches(route,p,p.patio.bounds,kClearance)) return false;
         for (const auto* walk:{&p.walk,&p.drive}) {
             if (!walk->width) continue;

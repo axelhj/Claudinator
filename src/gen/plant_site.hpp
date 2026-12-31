@@ -56,8 +56,8 @@ struct PlantSite {
             const glm::vec2 d = q - b.centre, right(b.forward.y, -b.forward.x);
             const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
             if (b.patio.present() && b.patio.distance(l)<room+1.15f) return false;
-            if (glm::all(glm::greaterThan(l, b.footprint.min - room)) &&
-                glm::all(glm::lessThan(l, b.footprint.max + room)))
+            if (glm::all(glm::greaterThan(l, b.grounds().min - room)) &&
+                glm::all(glm::lessThan(l, b.grounds().max + room)))
                 return false;
         }
         return true;

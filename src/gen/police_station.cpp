@@ -3,6 +3,7 @@
 #include "gen/station_roof.hpp"
 #include "gen/front_walk.hpp"
 #include "gen/hillside.hpp"
+#include "gen/port_access.hpp"
 #include "gen/office_roof.hpp"
 
 namespace gen::station {
@@ -120,15 +121,8 @@ Placement reserve(const town::Plan& plan,const Site& site,const town::PlotRef& p
     p.footprint=p.lot={-site.half,site.half};
     fitEntrance(plan.island(),origin,p,float(plot.plot->size.y*.5));
     planWalk(p,*plot.plot,origin);
-    p.garage=true;
     p.carport=site.underground ? Carport::Underground : Carport::Street;
-    auto& d=p.drive;
-    d.front=p.forward;
-    d.verge=p.walk.verge;
-    d.start={site.half.x+Site::laneWidth*.5f,site.half.y-.035f};
-    d.gate={d.start.x,p.walk.gate.y};
-    d.width=d.mouth=Site::laneWidth*.5f-.18f;
-    d.truck=true;
+    carport::connect(p);
     return p;
 }
 
