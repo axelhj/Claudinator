@@ -66,6 +66,7 @@ struct Corridor {
 
     bool blocked(Point p) const {
         if (!inBox(p, lo, hi) || plan.waterReserved(p, 18.0) || plan.nearRail(p, 24.0)) return true;
+        if (plan.island().quarryReserved(p,14.)) return true;
         for (const auto* field : strips) if (field->covers(p, 40.0)) return true;
         for (const auto* port : ports) if (port->covers(p, 30.0)) return true;
         for (const auto* hood : hoods) if (glm::distance(p, hood->centre) < hood->reach * 1.28 + 80.0) return true;
@@ -204,7 +205,7 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
 }
 
 std::shared_ptr<CountryRoads::Survey> CountryRoads::get(const Plan& plan, glm::ivec2 cell) const {
-    const auto id = grid::pack(cell.x, cell.y);
+    const auto id = ruralTileKey(plan,cell);
     auto& cache = caches_[rng::hash(plan.seed(), cell.x, cell.y) % caches_.size()];
     std::shared_ptr<Survey> tile;
     {

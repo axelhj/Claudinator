@@ -313,6 +313,8 @@ constexpr View kViews[] = {
     {"forest-flight-middle", {}, {}},
     {"forest-flight-edge", {}, {}},
     {"forest-flight-far", {}, {}},
+    {"quarry",{},{},52.f}, {"quarry-yard",{},{},57.f}, {"quarry-floor",{},{},64.f},
+    {"quarry-road",{},{},63.f}, {"quarry-air",{},{},19.f}, {"quarry-ramp",{},{},65.f},
     {"treeline-survey", {}, {}},
     {"treeline-shelf",{}, {},65.f}, {"treeline-slope",{}, {},54.f}, {"treeline-air",{}, {},42.f},
     {"treeline-ridge", {}, {}, 8.f},

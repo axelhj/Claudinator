@@ -28,6 +28,7 @@ float skirtDepth(int lod) { return kSkirt[std::size_t(std::clamp(lod, 0, 2))]; }
 
 static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int lod, int pondLod) {
     const auto origin = grid::cellOrigin(cell);
+    if (island.quarryNear(cell)) return lod<=1 ? 64 : 32;
     const auto& water = island.watershed();
     const double size = grid::kCellSize;
     const auto nearby = water.reachesNear(origin + size * 0.5);
@@ -114,7 +115,7 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
     addTerrainPatch(out, island, grid::cellOrigin(cell), grid::kCellSize, quads, skirtDepth(lod),
                     lod > 0 ? 4.0 : 0.0, city, true, surface, std::max(1, quads / grid::kCellTiles),
                     lod>=0 && lod<=2 && quads==(64>>lod) && (!city || !city->nearHighway()) &&
-                    island.ground(grid::cellOrigin(cell)+grid::kCellSize*.5)>=160.);
+                    !island.quarryNear(cell) && island.ground(grid::cellOrigin(cell)+grid::kCellSize*.5)>=160.);
 }
 
 GroundGrid::GroundGrid(const terrain::Island& island, glm::dvec2 origin, double step, int n, int edgeStride, int margin)

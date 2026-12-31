@@ -1,0 +1,202 @@
+#include "quarry.hpp"
+
+#include "plan.hpp"
+#include "province.hpp"
+#include "rng.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <optional>
+#include <tuple>
+
+namespace terrain {
+namespace {
+
+using Point=glm::dvec2;
+using town::Plan;
+
+struct Gate {
+    std::uint64_t sector, rank;
+    std::size_t road;
+    Point point, along;
+    double arc;
+};
+
+// Anchor the survey to subdivisions of the world grid. Road numbering
+// and the order in which adjacent provinces stream in cannot affect it.
+std::vector<Gate> candidates(const Plan& plan) {
+    constexpr double pitch=town::province::span/4.;
+    const auto& net=plan.roads();
+    const auto& f=plan.frame();
+    const auto lo=town::province::lower(f),hi=town::province::upper(f);
+    std::vector<Gate> gates;
+    for (std::size_t i=0;i<net.roads.size();++i) {
+        const auto& r=net.roads[i];
+        if (r.hood>=0 || r.slip || r.sidewalk>0. || r.highwayRoute() ||
+            (r.kind!=town::RoadKind::Arterial && r.kind!=town::RoadKind::Collector) ||
+            r.width<6. || !plan.roadHasAccess(i)) continue;
+        double arc=0.;
+        for (std::size_t k=1;k<r.pts.size();++k) {
+            const auto a=r.pts[k-1],b=r.pts[k];
+            const double length=glm::length(b-a);
+            arc+=length;
+            if (length<8.) continue;
+            const auto p=(a+b)*.5;
+            if (f.streaming && (glm::any(glm::lessThan(p,lo)) || glm::any(glm::greaterThanEqual(p,hi)))) continue;
+            const auto rank=rng::hash(plan.seed(),0x9417,int(std::floor(4.*p.x)),int(std::floor(4.*p.y)));
+            if (double(rank%1024)>length*(f.streaming ? 1.7 : 6.)) continue;
+            const auto tile=glm::ivec2(glm::floor(p/pitch));
+            const auto within=glm::abs(p-(Point(tile)+.5)*pitch);
+            if (std::max(within.x,within.y)>pitch*.5-1950.) continue;
+            if (glm::distance(p,r.pts.front())<80. || glm::distance(p,r.pts.back())<80.) continue;
+            gates.push_back({grid::pack(tile.x,tile.y),rank,i,p,(b-a)/length,arc-length*.5});
+        }
+    }
+    std::sort(gates.begin(),gates.end(),[](const auto& a,const auto& b) {
+        return std::tie(a.sector,a.rank)<std::tie(b.sector,b.rank);
+    });
+    return gates;
+}
+
+bool rural(const Plan& plan,const Quarry& q) {
+    const auto c=q.centre;
+    const auto& land=plan.island();
+    const double r=q.reach()+50.;
+    if (land.massif().reserves(c,r) || land.shore(c)<r+50. || plan.onAirfield(c,r+100.) ||
+        plan.onHarbour(c,r+80.) || plan.waterReserved(c,r) || plan.nearRail(c,r+48.)) return false;
+    if (const auto& lake=plan.lake();lake && glm::all(glm::greaterThan(c+r,lake->lo)) &&
+        glm::all(glm::lessThan(c-r,lake->hi))) return false;
+    const auto lo=town::layoutAt(c-r),hi=town::layoutAt(c+r);
+    for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x) {
+        const glm::ivec2 tile(x,z);
+        if (plan.metro().tile(tile) || plan.metroPark(tile) || plan.riverSite(tile) ||
+            !plan.metro().roadsIn(tile).empty() || plan.metro().reserveAt(tile)!=town::ReserveUse::None ||
+            town::settlementDistrict(plan,tile)!=town::District::Rural) return false;
+    }
+    for (const auto& h:plan.hoods()) if (glm::distance(h.centre,c)<h.reach+r+80.) return false;
+    for (const auto& p:plan.precincts()) if (glm::distance(p.centre,c)<r+85.) return false;
+    for (const auto& p:plan.stops()) if (glm::distance(p.centre,c)<r+85.) return false;
+    for (const auto& p:plan.showrooms()) if (glm::distance(p.plot,c)<r+100.) return false;
+    for (const auto& p:plan.outposts()) if (glm::distance(p.centre,c)<r+125.) return false;
+    return plan.tracksIn(c-r-80.,c+r+80.).empty();
+}
+
+bool clearOfRail(const Plan& plan,const Quarry& q,std::span<const town::Railway> express) {
+    const double r=q.reach()+64.;
+    const auto lo=grid::cellAt(q.centre.x-r,q.centre.y-r),hi=grid::cellAt(q.centre.x+r,q.centre.y+r);
+    for (int z=lo.z;z<=hi.z;++z) for (int x=lo.x;x<=hi.x;++x) {
+        const grid::CellCoord cell{x,z};
+        const auto clear=[&](const town::Railway& line) {
+            for (auto k:line.segmentsIn(cell))
+                if (town::segmentDistance(q.centre,line.pts[k],line.pts[line.next(k)])<r) return false;
+            return true;
+        };
+        if (!clear(plan.railway()) || !std::all_of(express.begin(),express.end(),clear)) return false;
+        for (const auto& line:plan.localRail().lines) if (!clear(line.route)) return false;
+        if (!plan.plotsIn(cell).empty()) return false;
+    }
+    for (const auto& s:plan.localRail().stations) {
+        if (glm::distance(Point(s.platform.machine.x,s.platform.machine.z),q.centre)<r+60. ||
+            (s.walk.road>=0 && town::segmentDistance(q.centre,s.walk.from,s.walk.to)<r)) return false;
+    }
+    return true;
+}
+
+bool clearance(const Plan& plan,const Quarry& q,const town::Road& access) {
+    const double guard=q.reach()+35.;
+    const auto& net=plan.roads();
+    for (std::size_t i=0;i<net.roads.size();++i) {
+        const auto& r=net.roads[i];
+        if (!net.near(i,q.centre,guard+r.halfCorridor())) continue;
+        for (std::size_t k=1;k<r.pts.size();++k) {
+            const auto a=r.pts[k-1],b=r.pts[k];
+            const double gap=town::segmentDistance(q.centre,a,b)-r.halfCorridor();
+            if (gap>=guard) continue;
+            if (&r!=&access || gap<q.radius+25.) return false;
+            auto p=q.local(a),end=q.local(b);
+            if (town::cropLine(p,end,{-48.,-q.radius-77.},{118.,-q.radius+1.})) return false;
+        }
+    }
+    return true;
+}
+
+bool rockBed(const Plan& plan,const Quarry& q) {
+    const auto& land=plan.island();
+    // The full excavation must remain above water and below its old
+    // surface. Limit the amount of fill that could be needed on the yard.
+    for (int j=-3;j<=2;++j) for (int i=-2;i<=2;++i) {
+        const auto p=q.world(Point(i,j)*(.5*q.radius));
+        if (q.clearOf(p,.38*q.radius)) continue;
+        const double h=land.groundBeforeRoadCuts(p);
+        if (h<q.floor()+7. || std::abs(h-q.top)>(j< -1 ? 7. : .115*q.radius) ||
+            plan.waterReserved(p,62.) || plan.land(p).cultivation>.48) return false;
+    }
+    return true;
+}
+
+// Even a straight, level road can have a sharp cut bank immediately
+// outside the paved shoulder. Check the actual blended approach before
+// accepting the site, including the first wheel tracks on either side.
+bool entrance(const Island& land,const Quarry& q) {
+    const auto at=[&](double along,double side=0.) {
+        const auto p=q.gate()+q.inward*(q.shoulder+along)+q.right()*side;
+        return q.surface(p,land.ground(p)).height;
+    };
+    double y=at(0.);
+    for (int i=1;i<=16;++i) {
+        const double next=at(i);
+        if (std::abs(next-y)>.15) return false;
+        if (i%4==0 && std::abs(at(i,-2.)-at(i,2.))>.39) return false;
+        y=next;
+    }
+    return true;
+}
+
+std::optional<Quarry> choose(const Plan& plan,const Gate& gate,std::span<const town::Railway> express) {
+    const auto& land=plan.island();
+    const auto& net=plan.roads();
+    const auto& road=net.roads[gate.road];
+    const double y=land.groundBeforeRoadCuts(gate.point);
+    if (y<39. || y>1040.) return {};
+    for (const auto& deck:net.viaducts)
+        if (deck.road==gate.road && gate.arc>deck.s0-90. && gate.arc<deck.s1+90.) return {};
+    for (double d:{-32.,32.})
+        if (std::abs(land.groundBeforeRoadCuts(gate.point+gate.along*d)-y)>1.75) return {};
+    Rng roll(gate.rank);
+    const auto axis=Point(-gate.along.y,gate.along.x)*(roll.chance(.5f) ? 1. : -1.);
+    for (const auto side:{axis,-axis}) {
+        const double radius=roll.uniform(122.f,168.f);
+        const double depth=std::min(y-9.,radius*roll.uniform(.17f,.228f));
+        Quarry q{roll.next(),{},side,radius,depth,y,road.halfCorridor(),roll.range(3,5)};
+        q.centre=gate.point+q.inward*q.setback()+q.right()*q.turn;
+        if (std::abs(land.groundBeforeRoadCuts(q.centre)-y)>11. ||
+            std::abs(land.groundBeforeRoadCuts(gate.point+side*22.)-y)>1.5) continue;
+        if (!rural(plan,q) || !rockBed(plan,q) || !clearOfRail(plan,q,express)) continue;
+        const double grade=road.grade ? road.gradeAt(gate.arc) : town::roadHeight(land,gate.point);
+        if (std::abs(grade-y)>.62) continue;
+        q.top=grade-.18;
+        if (clearance(plan,q,road) && entrance(land,q)) return q;
+    }
+    return {};
+}
+
+}
+
+std::shared_ptr<const Quarries> surveyQuarries(const town::Plan& plan,std::span<const town::Railway> express) {
+    const auto proposals=candidates(plan);
+    std::vector<Quarry> sites;
+    for (std::size_t first=0;first<proposals.size();) {
+        auto end=first+1;
+        while (end<proposals.size() && proposals[end].sector==proposals[first].sector) ++end;
+        for (auto i=first;i<std::min(end,first+(plan.frame().streaming ? 32 : 128));++i) {
+            if (auto q=choose(plan,proposals[i],express)) {
+                sites.push_back(*q);
+                break;
+            }
+        }
+        first=end;
+    }
+    return sites.empty() ? nullptr : std::make_shared<const Quarries>(std::move(sites));
+}
+
+}

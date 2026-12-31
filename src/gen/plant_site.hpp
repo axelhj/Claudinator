@@ -46,6 +46,7 @@ struct PlantSite {
                        glm::vec3(tone * r.uniform(0.95f, 1.05f), tone, tone * r.uniform(0.9f, 1.05f))});
     }
     bool clear(glm::dvec2 p, double margin, float room = 0.8f, const town::Road* except = nullptr) const {
+        if (plan.island().quarryReserved(p,margin)) return false;
         for (const town::Road* road : roads)
             for (std::size_t k = 1; k < road->pts.size() && road != except; ++k)
                 if (town::segmentDistance(p, road->pts[k - 1], road->pts[k]) < road->halfCorridor() + margin)

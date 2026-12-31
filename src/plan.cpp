@@ -1,5 +1,6 @@
 #include "plan.hpp"
 #include "province_survey.hpp"
+#include "quarry.hpp"
 #include "farm_water.hpp"
 #include "station_clearance.hpp"
 #include "survey.hpp"
@@ -141,6 +142,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     if (frame.planetary && !frame.desert()) island_.setSmallLakes(std::make_shared<terrain::SmallLakes>(*this,sites_->expressRoutes));
     planRiverSites();
     planPrecincts();
+    island_.setQuarries(terrain::surveyQuarries(*this,sites_->expressRoutes));
     if (survey) survey->advance(Survey::Phase::Ready);
 }
 

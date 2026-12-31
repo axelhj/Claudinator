@@ -3,6 +3,7 @@
 #include "gen/showroom.hpp"
 #include "gen/patio.hpp"
 #include "gen/cell.hpp"
+#include "gen/quarry_mesh.hpp"
 #include "gen/street_shell.hpp"
 #include "gen/ruins.hpp"
 #include "gen/blast_facade.hpp"
@@ -55,6 +56,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addCellTerrain(v, plan, cell, lod, &city, surface, damage);
     tintGroundCover(v, plan, cell);
     if (plan.showcase() == town::Showcase::None) markFieldBackdrop(v, plan, cell);
+    if (const auto* site=plan.island().quarryNear(cell)) addQuarry(v,*site,grid::cellOrigin(cell),surface,lod);
     addLakeSurface(v, plan, grid::cellOrigin(cell), grid::kCellSize);
     addRiverSurface(v, plan.island().watershed(), grid::cellOrigin(cell), grid::kCellSize, lod <= 1);
     if (lod <= 1) addRiverStones(v, plan, cell);

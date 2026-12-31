@@ -47,7 +47,7 @@ struct MapScript {
     int remaining = 0;
 
     static int placeSelection(const Options& opt) {
-        if (opt.view=="hill-pass" || opt.view=="summit-road") return 1;
+        if (opt.view=="hill-pass" || opt.view=="summit-road" || opt.view=="quarry") return 1;
         return opt.view == "airport-gate" ? 1 : opt.view == "runway-approach" ? 2 : 0;
     }
 
@@ -190,7 +190,8 @@ struct MapScript {
         const int presses=placeSelection(opt);
         const bool highest=opt.view=="summit-road";
         const bool mountain=opt.view=="hill-pass" || highest;
-        const auto key=mountain ? ImGuiKey_P : ImGuiKey_J;
+        const bool quarry=opt.view=="quarry";
+        const auto key=quarry ? ImGuiKey_Q : mountain ? ImGuiKey_P : ImGuiKey_J;
         if (opt.act != "map-travel" && !(presses && opt.act == "map")) {
             if (opt.act=="map" && !game.map.open() && acted>1.f) {
                 opened = Clock::now();
@@ -206,7 +207,12 @@ struct MapScript {
                 if (presses) {
                     const auto& plan = game.world.plan();
                     auto places=town::MapPlaces(plan);
-                    if (mountain) {
+                    if (quarry) {
+                        const auto* site=places.quarries.cycle(game.at());
+                        if (!site) return;
+                        target=town::MapQuarries::entry(*site);
+                        expected=town::MapQuarries::focus(*site);
+                    } else if (mountain) {
                         auto* pass=places.passes.cycle(game.at(),highest);
                         if (!pass) return;
                         target=pass->at;
@@ -252,8 +258,9 @@ struct MapScript {
                     return;
                 }
                 if (!game.map.captureReady()) return;
-                const float dy=presses && !mountain ? 4.f : 0.f;
-                io.AddMousePosEvent(io.DisplaySize.x * .5f + (presses ? 6.f : 0.f), io.DisplaySize.y * .5f+dy);
+                const auto offset=quarry ? (target-expected)/game.map.scale() :
+                    glm::dvec2(presses ? 6. : 0.,presses && !mountain ? 4. : 0.);
+                io.AddMousePosEvent(io.DisplaySize.x*.5f+float(offset.x),io.DisplaySize.y*.5f+float(offset.y));
                 io.AddMouseButtonEvent(ImGuiMouseButton_Right, true);
                 step = Step::Arrive;
                 return;

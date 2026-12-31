@@ -1,4 +1,5 @@
 #include "gen/far_terrain.hpp"
+#include "gen/quarry_mesh.hpp"
 
 #include "gen/airfield.hpp"
 #include "gen/cell.hpp"
@@ -186,6 +187,14 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
     return tint;
 }
 
+static const terrain::Quarry* quarryIn(const terrain::Island& land,const FarTile& t) {
+    if (!land.quarries() || t.level>1) return nullptr;
+    const auto lo=t.origin(),hi=lo+kFarTile[std::size_t(t.level)];
+    for (const auto& q:land.quarries()->all())
+        if (glm::distance(q.centre,glm::clamp(q.centre,lo,hi))<=q.reach()) return &q;
+    return nullptr;
+}
+
 int farTerrainQuads(const terrain::Island& land, const FarTile& t) {
     if (t.level > 2) return kFarQuads;
     const auto lo = t.origin();
@@ -197,6 +206,7 @@ int farTerrainQuads(const terrain::Island& land, const FarTile& t) {
             const double range = glm::distance(mountain.summit, glm::clamp(mountain.summit, lo, hi));
             if (range < terrain::Massif::kReach) return kFarQuads * (t.level == 1 && range < 4200. ? 8 : 4);
         }
+        if (quarryIn(land,t)) return kFarQuads*4;
         for (const auto& r : land.watershed().reaches()) {
             const double margin = r.from.halfWidth + 100.;
             if (glm::distance(r.from.position, glm::clamp(r.from.position, lo, hi)) <= margin) return kFarQuads * 4;
@@ -276,6 +286,8 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
             -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.94f, .987f, v.normal.y);
     }
     const auto firstFeature=out.size();
+    const auto* site=quarryIn(plan.island(),t);
+    if (site && t.level==0) gen::addQuarry(out,*site,t.origin(),surface,3);
     gen::addLakeSurface(out, plan, t.origin(), size);
     if (!t.level) gen::addFarPools(out,plan.island(),t.origin(),size,surface);
     gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size);
@@ -321,6 +333,10 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
     if (std::any_of(looks.begin(),looks.end(),[](const Look& s){return s.forest>.12f;})) {
         gen::treeline::Clearings clearings{float(size)};
         clearings.reserve(out,firstFeature);
+        if (site) {
+            const glm::vec2 mid(site->centre-t.origin());
+            clearings.mark(mid-float(site->radius),mid+float(site->radius));
+        }
         gen::treeline::add(out,plan.seed(),{t.x,t.z},float(size),clearings,
             [&](int x,int z,glm::vec2 f) {
                 const auto l=sample(x,z,f);

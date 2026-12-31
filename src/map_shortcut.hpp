@@ -14,13 +14,17 @@ class MapShortcut {
 public:
     void apply(const town::Plan& plan,town::PendingMapIndex& index,glm::dvec2 player,glm::dvec2& centre,
                double& mpp,float height) {
-        for (auto key:{ImGuiKey_P,ImGuiKey_S,ImGuiKey_H,ImGuiKey_R,ImGuiKey_O,ImGuiKey_J,ImGuiKey_A,ImGuiKey_C})
+        for (auto key:{ImGuiKey_Q,ImGuiKey_P,ImGuiKey_S,ImGuiKey_H,ImGuiKey_R,ImGuiKey_O,ImGuiKey_J,ImGuiKey_A,ImGuiKey_C})
             if (ImGui::IsKeyPressed(key,false)) keys_.push_back({key,ImGui::GetIO().KeyShift});
         auto& places=index.poll().places;
         if (!index.ready()) return;
         const auto frame=[&](glm::dvec2 p,double metres){centre=p;mpp=metres/height;};
         const auto& harbours=plan.harbours();
         for (auto [key,shift]:keys_) {
+            if (key==ImGuiKey_Q) {
+                if (const auto* q=places.quarries.cycle(player))
+                    frame(town::MapQuarries::focus(*q),q->reach()*2.75);
+            }
             if (key==ImGuiKey_P) {
                 if (const auto* pass=places.passes.cycle(player,shift))
                     frame(pass->at,std::max(620.,2.55*pass->radius));

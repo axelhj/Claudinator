@@ -1,5 +1,6 @@
 #include "gen/trails.hpp"
 #include "gen/grass.hpp"
+#include "quarry.hpp"
 #include "gen/grass_corridors.hpp"
 #include "gen/parcel_ground.hpp"
 #include "gen/mews.hpp"
@@ -146,6 +147,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         at(i,j) = {float(noise::fbm(seed + 0x6B, p / 88., 2) + .75 * terrain::outer::province(seed, p)),
                    meadowAt(island,p).opening};
     }
+    const auto* quarry=island.quarryNear(cell);
     const woodland::Understory floor(out,island.jungle());
     const glm::ivec2 base = glm::ivec2(cell.x, cell.z) * n;
     for (int j = 0; j < n; ++j)
@@ -158,6 +160,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const glm::dvec2 q = local + glm::dvec2(r.uniform(-0.4f, 0.4f), r.uniform(-0.4f, 0.4f)) * kGrassPitch;
             if ((m & 32) && onLane(q,tuft)) continue;
             const glm::dvec2 p = origin + q;
+            if (quarry && !quarry->clearOf(p,tuft)) continue;
             const auto bin = std::size_t((j / (n/bins))*bins + i / (n/bins));
             if (std::any_of(crops[bin].begin(),crops[bin].end(),[&](const auto* field) {
                 return town::insideParcel(field->poly,p);

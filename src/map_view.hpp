@@ -75,6 +75,7 @@ public:
             for (const auto i:places.largeAirports)
                 if (hit(airfields[i].gate(),mapkey::kJetRadius)) return airfields[i].gate();
             auto destination = town::mapDestination(at, plan_.bounds());
+            if (const auto* q=places.quarries.under(at,mpp)) destination=town::MapQuarries::entry(*q);
             if (passHere) destination=passHere->at;
             if (hover && hit(hover->gate(),shopRadius)) destination=hover->gate();
             const auto click=world(io.MousePos)+glm::dvec2(0.,mapkey::frontLift(mpp)*mpp);
@@ -101,6 +102,9 @@ public:
         tiles_.draw(plan_,dl,screen,centre,viewHalf,mpp,underlay);
         if (std::max(viewHalf.x, viewHalf.y) <= kMapStreetHalf) {
             updateRoads(centre, viewHalf);
+            if (mpp<7.) places.quarries.haulRoads(centre,glm::length(viewHalf),[&](auto a,auto b) {
+                dl->AddLine(screen(a),screen(b),mapkey::kGravel,std::clamp(float(7./mpp),1.6f,5.f));
+            });
             const glm::dvec2 lo = centre - viewHalf, hi = centre + viewHalf;
             for (int pass = 0; pass < 2; ++pass)
                 for (const LocalRoad& road : localRoads_.segments)
@@ -175,6 +179,9 @@ public:
             if (visible(p) && !town::largeAirport(airfields[i])) mapkey::triangle(dl, p, mapkey::kAirport);
         }
         if (mpp<=140.) {
+            places.quarries.visible(centre,glm::length(viewHalf),[&](auto at) {
+                if (const auto p=screen(at);visible(p)) mapkey::quarry(dl,p);
+            });
             for (auto at:places.railStops) if (const auto p=screen(at);visible(p)) mapkey::station(dl,p);
             for (auto at:places.oases) if (const auto p=screen(at);visible(p)) mapkey::oasis(dl,p);
         }
@@ -275,6 +282,8 @@ public:
                     if (road.major == bool(pass))
                         line(road.a, road.b, mapkey::roadWidth(road.major), road.pass ? mapkey::kPass : mapkey::roadColour(road.major, road.dirt));
         auto& index=index_.poll();
+        if (range<=kStreetRange)
+            index.places.quarries.haulRoads(player,range,[&](auto a,auto b){line(a,b,1.8f,mapkey::kGravel);});
         index.visit(player-range,player+range,[&](const auto& l){
             line(l.a,l.b,std::clamp(float(l.width*r/range),2.1f,4.f),
                  l.deck ? mapkey::kBridge : l.urban ? mapkey::kUrbanHighway : mapkey::kHighway);
@@ -290,6 +299,9 @@ public:
         };
         for (const auto& harbour : plan_.harbours()) mark(harbour.gate(), mapkey::kHarbour);
         const double edge = range * (1.0 - 8.0 / r);
+        index.places.quarries.visible(player,edge,[&](auto at) {
+            if (glm::distance(player,at)*r/range>14.) mapkey::quarry(dl,screen(at),4.f);
+        });
         for (auto at:index.places.railStops) if (glm::distance(at,player)<edge) mapkey::station(dl,screen(at),4.f);
         for (auto at:index.places.oases) if (glm::distance(at,player)<edge) mapkey::oasis(dl,screen(at),4.f);
         for (const auto& shop:plan_.showrooms())

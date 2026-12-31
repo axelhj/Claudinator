@@ -139,7 +139,7 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                     for (const P2 p : poly) pl = glm::min(pl, p), ph = glm::max(ph, p);
                     if (ph.x <= o.x || pl.x >= mx.x || ph.y <= o.y || pl.y >= mx.y) continue;
                                                                                         
-                    if (!plan.farmland(centre)) continue;
+                    if (!plan.farmland(centre) || plan.island().quarryReserved(centre,.5*glm::length(ph-pl)+3.)) continue;
                     // A small pond can fit between the parcel's radial
                     // suitability probes. Keep planted rows off the bank.
                     const auto& ponds=plan.island().ponds();

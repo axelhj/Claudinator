@@ -1,6 +1,7 @@
 #pragma once
 
 #include "terrain.hpp"
+#include "quarry.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +14,7 @@ namespace town {
 // the actual terrain heights with a Sobel slope and northwest lighting
 // instead of darkening every pixel that spans an elevation interval.
 struct ReliefPoint {
-    float height,shore,hills,rock;
+    float height,shore,hills,rock,excavation;
 };
 
 // Trace one antialiased line per 50 metres. A contour fades out when
@@ -43,11 +44,18 @@ inline std::vector<std::uint8_t> mapRelief(const terrain::Island& land,int size,
     const double pitch=2.*half/size;
     std::vector<std::uint8_t> out(std::size_t(size)*size*4,255);
     const double local=1.-glm::smoothstep(16.,128.,pitch);
+    const auto* quarries=pitch<96. ? land.quarries() : nullptr;
     std::vector<ReliefPoint> terrain(std::size_t(size)*size);
     for (int y=0;y<size;++y) for (int x=0;x<size;++x) {
         const auto p=origin+(glm::dvec2(x,y)+.5-.5*size)*pitch;
         const auto s=land.sample(p);
-        terrain[y*size+x]={float(s.height),float(s.shore),float(s.weight[1]),float(s.weight[2])};
+        auto& point=terrain[y*size+x];
+        point={float(s.height),float(s.shore),float(s.weight[1]),float(s.weight[2]),0.f};
+        if (const auto* q=quarries ? quarries->near(p) : nullptr) {
+            const auto cut=q->surface(p,s.height);
+            point.height=float(cut.height);
+            point.excavation=cut.exposed;
+        }
     }
     const auto h=[&](int x,int y) {
         const auto i=std::clamp(y,0,size-1)*size+std::clamp(x,0,size-1);
@@ -78,6 +86,8 @@ inline std::vector<std::uint8_t> mapRelief(const terrain::Island& land,int size,
                     const double crag=std::max(glm::smoothstep(.45,1.3,grade),.5*p.rock);
                     c=glm::mix(c,glm::dvec3(145,137,123),local*crag*(1.-glm::smoothstep(1500.,2400.,high)));
                 }
+                if (p.excavation>0.f)
+                    c=glm::mix(c,glm::dvec3(187,159,127),local*p.excavation);
                 c*=1.-local*reliefContour(p.height,grade/(8.*gain));
             }
             const double ridge=std::clamp((p.height-high)/(35.+.025*pitch),-1.,1.);

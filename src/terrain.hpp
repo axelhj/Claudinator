@@ -36,6 +36,9 @@
 
 namespace terrain {
 
+struct Quarry;
+class Quarries;
+
 enum class Landscape : std::uint8_t { Plain, Hills, Mountains };
 inline constexpr int kLandscapes = 3;
 
@@ -103,6 +106,10 @@ public:
                                                                                                         
     double ground(glm::dvec2 xz) const;
     double groundBeforeRoadCuts(glm::dvec2 xz) const;
+    void setQuarries(std::shared_ptr<const Quarries> sites) { quarries_ = std::move(sites); }
+    const Quarries* quarries() const { return quarries_.get(); }
+    const Quarry* quarryNear(grid::CellCoord cell) const;
+    bool quarryReserved(glm::dvec2 p, double margin = 0.) const;
     using GroundProfile = double (*)(std::uint64_t, glm::dvec2);
     void setGroundProfile(GroundProfile profile) { groundProfile_ = profile; }
     void extendMainland() { connectedWorld_ = true; }
@@ -231,6 +238,7 @@ private:
     Watershed watershed_;
     std::optional<town::Lake> lake_;
     std::shared_ptr<const Ponds> ponds_;
+    std::shared_ptr<const Quarries> quarries_;
     ReliefMask reliefMask_;
     friend class SmallLakes;
     double sampleGround(glm::dvec2 xz, bool roadCuts) const;

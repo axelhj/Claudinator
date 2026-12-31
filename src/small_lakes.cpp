@@ -1,4 +1,5 @@
 #include "small_lakes.hpp"
+#include "quarry.hpp"
 
 #include "plan.hpp"
 #include "rng.hpp"
@@ -144,9 +145,18 @@ const Pond* SmallLakes::query(const Island& land,glm::ivec2 tile,Point p,double 
 }
 
 double Island::ground(Point at) const {
-    const double height=sampleGround(at,true);
-    if (!ponds_ || !ponds_->field() || height<.1) return height;
-    return ponds_->field()->shape(*this,at,height);
+    double height=sampleGround(at,true);
+    if (ponds_ && ponds_->field() && height>=.1) height=ponds_->field()->shape(*this,at,height);
+    return quarries_ ? quarries_->ground(at,height) : height;
+}
+
+const Quarry* Island::quarryNear(grid::CellCoord cell) const {
+    return quarries_ ? quarries_->nearCell(cell) : nullptr;
+}
+
+bool Island::quarryReserved(Point p,double margin) const {
+    const auto* site=quarries_ ? quarries_->near(p) : nullptr;
+    return site && !site->clearOf(p,margin);
 }
 
 double SmallLakes::shape(const Island& land,Point at,double ground) const {

@@ -18,6 +18,7 @@
 
 #include "gen/building.hpp"
 #include "gen/cell.hpp"
+#include "gen/quarry_mesh.hpp"
 #include "gen/parking.hpp"
 #include "gen/parking_lots.hpp"
 #include "gen/road_mesh.hpp"
@@ -209,6 +210,7 @@ std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord c
     std::vector<Vertex> v;
     TerrainSurface surface(v,terrainQuads(0),grid::kCellSize);
     addCellTerrain(v,plan,cell,0,nullptr,surface,damage);
+    if (const auto* site=plan.island().quarryNear(cell)) addQuarry(v,*site,grid::cellOrigin(cell),surface,0,true);
     addTracks(v,plan,cell,0,surface);
     addBoardwalks(v,plan,cell,0,surface,true);
     addRoads(v, plan, cell, 0, false);

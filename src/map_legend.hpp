@@ -152,6 +152,16 @@ inline void station(ImDrawList* dl,ImVec2 p,float r=5.f) {
         dl->AddLine({p.x+dx,p.y-.7f*r},{p.x+dx,p.y+.7f*r},IM_COL32(13,38,53,255),1.6f);
 }
 
+inline void quarry(ImDrawList* dl,ImVec2 p,float r=6.f) {
+    dl->AddCircleFilled(p,r+1.6f,IM_COL32(42,33,27,246),16);
+    const auto bar=[&](float y,float size) {
+        dl->AddRectFilled({p.x-size*r,p.y+r*(y-.145f)},{p.x+size*r,p.y+r*(y+.145f)},kGravel);
+    };
+    bar(-.45f,.83f);
+    bar(0.f,.61f);
+    bar(.45f,.34f);
+}
+
 inline void oasis(ImDrawList* dl,ImVec2 p,float r=4.8f) {
     dl->AddCircleFilled(p,r+1.6f,IM_COL32(23,66,34,245),16);
     dl->AddCircleFilled(p,r,IM_COL32(127,214,119,255),16);
@@ -298,6 +308,11 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
             const auto p=symbol();
             if (paint) mapkey::station(dl,p,px*.33f);
             text("Local rail R");
+        }
+        if (!places.quarries.empty()) {
+            const auto p=symbol();
+            if (paint) quarry(dl,p,px*.38f);
+            text("Quarry Q");
         }
         if (!places.oases.empty()) {
             const auto p=symbol();

@@ -87,7 +87,7 @@ glm::vec3 regionalTint(const town::Plan& plan, glm::dvec2 p) {
 }
 
 static ForestCover forestAt(const town::Plan& plan,glm::dvec2 p,TreeSite* site=nullptr) {
-    if (plan.island().desert()) return {};
+    if (plan.island().desert() || plan.island().quarryReserved(p)) return {};
     const auto district = plan.metro().district(p);
     const auto* garden = plan.metroPark(town::layoutAt(p));
     if (garden && garden->onPitch(p, 7.)) return {};
@@ -266,6 +266,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             tracks.emplace_back(track.pts[k-1],track.pts[k]);
     }
     const auto clear = [&](glm::dvec2 p, double room = 3.0) {
+        if (plan.island().quarryReserved(p,room)) return false;
         if (onTrail(park, p, 2.75) || (park && park->onPitch(p, room + 3.))) return false;
         for (const auto& [road, id] : roadView.roads)
             for (std::size_t k = 1; k < road->pts.size(); ++k)

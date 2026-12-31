@@ -2,6 +2,7 @@
 
 #include "plan.hpp"
 #include "map_passes.hpp"
+#include "map_quarries.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -28,8 +29,10 @@ struct MapPlaces {
     std::size_t nextAirport = 0, nextBase = 0, nextCity = 0, nextOverseas = 0, nextHarbour = 0;
 
     MapPasses passes;
+    MapQuarries quarries;
     MapPlaces()=default;
     explicit MapPlaces(const Plan& plan) : passes(plan) {
+        quarries.load(plan.island().quarries());
         showrooms=plan.showrooms().size();
         for (const auto& stop:plan.localRail().stations) {
             const auto& p=stop.platform;

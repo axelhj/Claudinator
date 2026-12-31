@@ -374,7 +374,7 @@ std::shared_ptr<const LayoutTile> LayoutCache::get(const Plan& plan, glm::ivec2 
     const auto& metro = plan.metro();
     if (!metro.tile(cell) && metro.roadsIn(cell).empty() && settlementDistrict(plan, cell) == District::Rural &&
         (!plots || plan.showcase() != Showcase::None)) return {};
-    const std::uint64_t key = grid::pack(cell.x, cell.y);
+    const std::uint64_t key = ruralTileKey(plan,cell);
     Shard& shard = shards_[rng::hash(plan.seed(), cell.x, cell.y) % shards_.size()];
     std::unique_lock lock(shard.mutex);
     if (const auto found = shard.entries.find(key); found != shard.entries.end()) {

@@ -8,7 +8,13 @@
 
 namespace town {
 
-
+// Surveys of fixed sites can request roads and plots before the final
+// quarry reservation is known. Country links depend on their neighbours,
+// so keep those preliminary cache entries separate from the live ones.
+inline std::uint64_t ruralTileKey(const Plan& plan,glm::ivec2 cell) {
+    constexpr auto surveyed=std::uint64_t(1)<<62;
+    return grid::pack(cell.x,cell.y)^(plan.island().quarries() ? surveyed : 0);
+}
 
 template<class Clear>
 void villageStreet(const Plan& plan, LayoutTile& tile, RoadView& links, glm::dvec2 centre,
@@ -68,6 +74,7 @@ inline void countryLots(const Plan& plan, LayoutTile& tile, const RoadView& link
         if (net.near(i, layoutCentre(cell), kLayoutSize * 0.5 + 65.0)) permanent.push_back(&net.roads[i]);
     const auto fits = [&](const Plot& plot) {
         const auto p = plot.centre;
+        if (land.quarryReserved(p,glm::length(plot.size)*.5+5.)) return false;
         if (pad && pad->covers(p,glm::length(plot.size)*.5+2.)) return false;
         if (layoutAt(p) != cell || land.shore(p) < 70.0 || plan.waterReserved(p, 40.0) ||
             plan.nearRail(p, 55.0) || plan.onAirfield(p, 50.0) || plan.onHarbour(p, 50.0) ||
