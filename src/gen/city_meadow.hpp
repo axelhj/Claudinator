@@ -14,7 +14,7 @@ struct TerrainSurface;
 namespace greenway {
 
 using Point=glm::dvec2;
-inline constexpr double half=1.96;
+inline constexpr double half=1.96,joint=2.91;
 
 struct Walk {
     Point from,to;

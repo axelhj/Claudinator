@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 
 namespace gen::greenway {
@@ -32,8 +33,7 @@ bool urban(const town::Plan& plan,Point p) {
 // squares per world cell so two surveys share every edge exactly. Enlarging
 // each exclusion by half a square diagonal keeps even its corners clear.
 class Sites {
-    static constexpr int step=4,pad=96,n=(256+pad*2)/step;
-    static_assert(grid::kCellSize==256.);
+    static constexpr int step=4,pad=64,n=(int(grid::kCellSize)+pad*2)/step;
     const town::Plan& plan;
     Point low;
     std::array<unsigned char,n*n> blocked{};
@@ -95,6 +95,11 @@ public:
         const auto q=low+(Point(b)+.5)*double(step);
         const auto& land=plan.island();
         tag=1;
+        const auto mid=low+double(pad)+grid::kCellSize*.5;
+        if (glm::any(glm::greaterThan(glm::abs(q-mid),Point(grid::kCellSize*.5)))) {
+            const auto c=grid::cellAt(q.x,q.y);
+            if (!urban(plan,grid::cellOrigin(c)+grid::kCellSize*.5)) return false;
+        }
         if (!urban(plan,q) || plan.parkCoverage(q)>.01f || plan.waterReserved(q,11.) ||
             plan.onAirfield(q,16.) || plan.onHarbour(q,16.) || plan.nearRail(q,23.) ||
             land.quarryReserved(q,25.) || land.ground(q)<2. || town::slopeAt(land,q)>.16) return false;
@@ -117,6 +122,15 @@ public:
     }
 };
 
+bool covers(const Walk& w,Point p,double margin) {
+    const auto radius=joint+margin;
+    if (glm::any(glm::greaterThan(p,glm::max(w.from,w.to)+radius)) ||
+        glm::any(glm::lessThan(p,glm::min(w.from,w.to)-radius))) return false;
+    const auto a=p-w.from,b=p-w.to;
+    return glm::dot(a,a)<=radius*radius || glm::dot(b,b)<=radius*radius ||
+           town::segmentDistance(p,w.from,w.to)<=half+margin;
+}
+
 constexpr int side=5;
 constexpr double pitch=grid::kCellSize/side;
 
@@ -129,10 +143,12 @@ void links(Park& park,Sites& sites,grid::CellCoord cell,std::uint64_t seed) {
     // The overlap on every side includes any segment whose hedge,
     // crown clearance or paving projects over this cell boundary.
     for (int j=-1;j<=side;++j) for (int i=-1;i<=side;++i) {
+        if (i==side || j==side || (i<0 && j<0)) continue;
         const int x=cell.x*side+i,z=cell.z*side+j;
         const auto a=junction(seed,x,z);
         if (!sites.open(a)) continue;
         for (int direction:{0,1}) {
+            if ((!direction && j<0) || (direction && i<0)) continue;
             const auto id=rng::hash(seed,0xF362,x,z,direction);
             if (id%6==0) continue;
             const auto b=junction(seed,x+(direction==0),z+direction);
@@ -155,7 +171,8 @@ void crowns(Park& park,Sites& sites,const town::Plan& plan,grid::CellCoord cell,
         const auto local=(Point(i,j)+.5)*stride+Point{rng.uniform(-4.f,4.f),rng.uniform(-4.f,4.f)};
         const auto p=park.origin+local;
         if (!sites.open(p) || park.paved(p,4.2)) continue;
-        const auto model=land.jungle() ? Model::Ficus :
+        const auto model=land.desert() ? Model(int(Model::PalmA)+rng.below(3)) :
+            land.jungle() ? Model::Ficus :
             rng.chance(.36f) ? Model::GrandHardwood : Model(int(Model::BroadleafA)+int((grove+rng.below(3))%5));
         const auto scale=matureScale(model,model==Model::GrandHardwood ? rng.uniform(23.f,32.f) : rng.uniform(12.f,20.f));
         const auto point=[&](Point q) { return glm::vec3(q.x,land.ground(park.origin+q),q.y); };
@@ -165,7 +182,7 @@ void crowns(Park& park,Sites& sites,const town::Plan& plan,grid::CellCoord cell,
         for (int k=0;k<3;++k) {
             const auto q=local+Point{rng.uniform(-3.45f,3.45f),rng.uniform(-3.45f,3.45f)};
             if (!sites.open(park.origin+q) || park.paved(park.origin+q,2.4)) continue;
-            const auto bush=rng.chance(.41f) ? Model::AzaleaA : Model::BushC;
+            const auto bush=land.desert() ? Model::PalmettoA : rng.chance(.41f) ? Model::AzaleaA : Model::BushC;
             plants.push_back({bush,point(q),rng.uniform(-3.14f,3.14f),rng.uniform(.82f,1.4f),glm::vec3(tone)});
         }
     }
@@ -185,21 +202,37 @@ Park survey(const town::Plan& plan,grid::CellCoord cell,std::vector<Plant>* plan
 }
 
 bool Park::paved(Point point,double margin) const {
-    const double limit=half+margin;
-    for (const auto& w:paths) {
-        if (glm::any(glm::greaterThan(point,glm::max(w.from,w.to)+limit)) ||
-            glm::any(glm::lessThan(point,glm::min(w.from,w.to)-limit))) continue;
-        if (town::segmentDistance(point,w.from,w.to)<=limit) return true;
-    }
+    for (const auto& w:paths) if (covers(w,point,margin)) return true;
     return false;
 }
 
 void Park::clear(std::vector<Plant>& plants) const {
     if (paths.empty()) return;
+    // Avoid testing every grass blade against an entire network.
+    // The local graph has at most 5 x 6 links in either direction.
+    static_assert(side*(side+1)*2<=64);
+    constexpr int bins=16;
+    std::array<std::uint64_t,bins*bins> masks{};
+    const auto bin=[&](Point p) {
+        return glm::clamp(glm::ivec2(p*(bins/grid::kCellSize)),glm::ivec2{0},glm::ivec2{bins-1});
+    };
+    for (std::size_t k=0;k<paths.size();++k) {
+        const auto& w=paths[k];
+        const auto lo=bin(glm::min(w.from,w.to)-origin-5.5),hi=bin(glm::max(w.from,w.to)-origin+5.5);
+        for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x)
+            masks[z*bins+x]|=std::uint64_t(1)<<k;
+    }
     std::erase_if(plants,[&](const auto& t) {
         const bool tree=hasImpostor(t.model);
         if (!tree && !shrub(t.model) && !isGrass(t.model)) return false;
-        return paved(origin+Point(t.pos.x,t.pos.z),tree ? 2.45 : shrub(t.model) ? 1.27 : .28);
+        const Point p(t.pos.x,t.pos.z);
+        const auto b=bin(p);
+        const auto margin=tree ? 2.45 : shrub(t.model) ? 1.27 : .28;
+        for (auto mask=masks[b.y*bins+b.x];mask;mask&=mask-1) {
+            const auto& w=paths[std::countr_zero(mask)];
+            if (covers(w,origin+p,margin)) return true;
+        }
+        return false;
     });
 }
 

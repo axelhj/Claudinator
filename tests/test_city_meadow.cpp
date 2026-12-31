@@ -4,6 +4,7 @@
 #include "gen/vegetation.hpp"
 #include "mesh_checks.hpp"
 #include "physics.hpp"
+#include "vehicle.hpp"
 #include "province_survey.hpp"
 #include "road_surface.hpp"
 
@@ -20,16 +21,31 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
     const auto cell=grid::cellAt(p.x,p.y);
     int trees=0,joints=0,hedges=0;
     std::set<std::uint64_t> ids;
-    double elapsed=0.,longest=0.;
+    std::vector<gen::greenway::Walk> crossing;
+    double elapsed=0.,repeat=0.,longest=0.;
     std::optional<gen::greenway::Walk> main;
     const auto survey=std::getenv("TOWN_MEADOW_SURVEY")!=nullptr;
     for (int j=-2;j<=2;++j) for (int i=-2;i<=2;++i) {
         const grid::CellCoord c{cell.x+i,cell.z+j};
         const auto origin=grid::cellOrigin(c);
         std::vector<gen::Plant> plants;
+        if (survey) {
+            (void)plan.roadsNear(c,114.);
+            for (int dz=-1;dz<=1;++dz) for (int dx=-1;dx<=1;++dx)
+                (void)plan.plotsAt({c.x+dx,c.z+dz});
+        }
         const auto start=std::chrono::steady_clock::now();
         const auto park=gen::greenway::survey(plan,c,&plants);
         elapsed+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+        const auto again=std::chrono::steady_clock::now();
+        auto twin=gen::greenway::survey(plan,c);
+        repeat+=std::chrono::duration<double>(std::chrono::steady_clock::now()-again).count();
+        REQUIRE(twin.paths.size()==park.paths.size());
+        std::vector<gen::Plant> far;
+        gen::greenway::survey(plan,c,&far,2);
+        REQUIRE(far.size()==std::size_t(std::count_if(plants.begin(),plants.end(),
+                  [](const auto& t) { return gen::hasImpostor(t.model); })));
+        for (std::size_t k=0;k<twin.paths.size();++k) CHECK(twin.paths[k].id==park.paths[k].id);
         std::vector<Vertex> v;
         MeshBuilder m(v);
         std::vector<gen::FencePanel> fences;
@@ -46,6 +62,7 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
             const auto length=glm::distance(w.from,w.to);
             if (length>longest) { longest=length; main=w; }
             if (!ids.insert(w.id).second) ++joints;
+            else if (a!=b) crossing.push_back(w);
             const auto roads=plan.roadsNear(c,114.);
             for (double t:{0.,.25,.5,.75,1.}) {
                 const auto q=glm::mix(w.from,w.to,t);
@@ -64,7 +81,12 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
                                 i,j,park.paths.size(),plants.size(),fences.size());
     }
     MESSAGE("Across 25 Midtown cells, ",ids.size()," paths, ",trees," trees, ",hedges,
-            " hedge panels, ",joints," seam observations, survey ",elapsed*40.," ms per cell");
+            " hedge panels, ",joints," seam observations, survey ",elapsed*40.," ms per cell, repeat ",repeat*40.," ms");
+    for (const auto& w:crossing) for (auto v:{w.from,w.to}) {
+        const auto other=gen::greenway::survey(plan,grid::cellAt(v.x,v.y));
+        const auto same=[&](const auto& link) { return link.id==w.id && link.from==w.from && link.to==w.to; };
+        CHECK(std::any_of(other.paths.begin(),other.paths.end(),same));
+    }
     CHECK(trees>90);
     CHECK(hedges>0);
     CHECK(joints>0);
@@ -77,6 +99,19 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
     for (int x=std::min(c.x,d.x);x<=std::max(c.x,d.x);++x)
         for (int z=std::min(c.z,d.z);z<=std::max(c.z,d.z);++z)
             world.addStatic(gen::cellColliders(plan,{x,z}));
+    for (int lod=0;lod<3;++lod) {
+        const auto park=gen::greenway::survey(plan,c);
+        std::vector<Vertex> ground,path;
+        gen::TerrainSurface terrain(ground,gen::terrainQuads(lod),grid::kCellSize);
+        gen::addTerrain(ground,plan.island(),c,lod,nullptr,&terrain);
+        park.mesh(path,terrain,lod);
+        mesh_checks::checkValid(path,.955f);
+        const auto origin=grid::cellOrigin(c);
+        for (const auto& vert:path) {
+            const auto v=origin+glm::dvec2(vert.pos.x,vert.pos.z);
+            CHECK(park.paved(v,.20));
+        }
+    }
     std::shared_ptr<town::DrivePaving> surface;
     for (double across:{-1.,0.,1.}) {
         for (int k=0;k<110;++k) {
@@ -85,5 +120,27 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
             CHECK(town::pavedForDriving(plan,{q.x,h,q.y},&surface));
             CHECK(std::abs(world.groundBelow(q.x,q.y,h+1.5,h-2.)-h)<.18);
         }
+    }
+    world.step();
+    for (auto model:{gen::Model::Hatchback,gen::Model::CafeBike}) {
+        CAPTURE(int(model));
+        const auto h=plan.island().ground(w.from);
+        phys::Vehicle vehicle(world,gen::carSpec(model),{w.from.x,h+.22,w.from.y},
+                               float(std::atan2(direction.x,direction.y)));
+        double progress=0.,drift=0.;
+        for (int tick=0;tick<2000 && progress<longest-.5;++tick) {
+            vehicle.drive({.throttle=vehicle.forwardSpeed()<7.f ? .41f : 0.f,
+                           .brake=vehicle.forwardSpeed()>9.f},phys::World::kStep);
+            world.step();
+            vehicle.afterStep();
+            const auto at=vehicle.precisePosition();
+            const auto delta=glm::dvec2(at.x,at.z)-w.from;
+            progress=glm::dot(delta,direction);
+            drift=std::max(drift,std::abs(glm::dot(delta,side)));
+        }
+        CAPTURE(progress); CAPTURE(longest); CAPTURE(drift);
+        CHECK(progress>=longest-.5);
+        CHECK(drift<gen::greenway::half);
+        CHECK(vehicle.body(1.f)[1].y>.85f);
     }
 }

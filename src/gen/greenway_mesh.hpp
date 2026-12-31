@@ -45,7 +45,7 @@ void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) 
         std::vector<Point> ring;
         for (int k=0;k<12;++k) {
             const auto angle=k*.5235987755982989;
-            ring.push_back(p+Point(std::cos(angle),std::sin(angle))*2.91);
+            ring.push_back(p+Point(std::cos(angle),std::sin(angle))*joint);
         }
         drape::polygon(out,terrain,ring,level+.016,[&](Point v,double h,glm::vec3 n) {
             return Vertex{{float(v.x),float(h),float(v.y)},n,glm::vec2(v-p),
