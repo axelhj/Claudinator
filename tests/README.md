@@ -83,5 +83,9 @@ first-person camera and getting back out of the vehicle.
   season. The `distant forest:*` tests compare generated silhouettes to
   actual trunk positions across 64 local cells. Use `--view forest-transition`
   to keep the framing fixed as the camera moves from 3.05 to 5.73 km away.
+- Use `--view treeline-shelf`, `--view treeline-slope` and `--view treeline-air`
+  with seed 42 to compare the same upland grass boundary on foot, on a
+  nearby hillside and from the air. The camera follows the terrain grade
+  so changes to tree density or material do not change the framing.
 - Use `--view pool-survey` for near and aerial lake checks, and
   `--view bridge-survey` for regional rail and road earthworks.

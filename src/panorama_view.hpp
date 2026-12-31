@@ -17,6 +17,38 @@ inline View panorama(View v,const town::Plan& plan) {
         return glm::vec3(float(p.x),float(h-land.ground(p)),float(p.y));
     };
     const std::string_view name=v.name;
+    if (name=="treeline-shelf" || name=="treeline-slope" || name=="treeline-air") {
+        // Survey the same shelf for all three shots, independently of
+        // density, canopy and the selected level of detail.
+        Point site=plan.startCentre(), up(1.,0.);
+        double best=-1.e8;
+        const auto search=[&](Point centre,double pitch) {
+            for (int j=-32;j<=32;++j) for (int i=-32;i<=32;++i) {
+                const auto p=centre+Point(i,j)*pitch;
+                const double h=land.ground(p);
+                if (h<200. || h>1130.) continue;
+                const auto dx=Point(6.,0.),dz=Point(0.,6.);
+                const Point slope(land.ground(p+dx)-land.ground(p-dx),land.ground(p+dz)-land.ground(p-dz));
+                const double rise=glm::length(slope);
+                if (rise<.6 || rise>5.4) continue;
+                const auto along=slope/rise;
+                const double grade=(land.ground(p+along*45.)-land.ground(p-along*45.))/90.;
+                const double score=-std::abs(h-890.)/130.-std::abs(rise-2.44)-5.*std::abs(grade-.21);
+                if (score>best) best=score,site=p,up=along;
+            }
+        };
+        search(site,3600.);
+        if (best<-1. && land.massif().placed) search(land.massif().summit,115.);
+        search(site,18.);
+        const auto side=Point(-up.y,up.x);
+        const bool air=name=="treeline-air", close=name=="treeline-shelf";
+        const double range=air ? 4300. : close ? 12. : 195.;
+        const auto eye=site+(.75*side-.66*up)*range;
+        const double h=land.ground(site), rise=air ? 2300. : close ? 3.75 : 72.;
+        v.pos=point(eye,std::max(h+rise,land.ground(eye)+.66*rise));
+        v.target=point(site,h+(close ? .7 : 6.));
+        return v;
+    }
     if (name=="summit-run" || name=="summit-road") {
         town::MapPasses passes(plan);
         const auto* pass=passes.cycle(plan.startCentre(),true);
