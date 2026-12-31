@@ -146,7 +146,7 @@ inline void cockpit(Out& out,glm::vec3 eye,bool detailed) {
     m.box({0,6.48f,28.64f},{1.59f,.28f,.27f});
     if (detailed) flight_deck::airliner(out,eye);
     else {
-        m.box({0,6.02f,27.56f},{2.f,.08f,1.5f});
+        m.box({0,6.02f,27.56f},{1.90f,.08f,1.5f});
         constexpr glm::vec3 centre(0,5.68f,26.12f);
         const auto edge=[&](int i) {
             const float a=i*std::numbers::pi_v<float>/16.f;
@@ -181,14 +181,23 @@ inline void cockpit(Out& out,glm::vec3 eye,bool detailed) {
     }
 }
 
+// Both jets taper to a point below the cabin axis. Interpolate the
+// firewall on that cone so the windshield cannot put a step in the belly.
+inline std::vector<Ring> nose(std::vector<Ring> rings,float firewall,Ring tip) {
+    const auto base=rings.back();
+    const float t=(firewall-base.z)/(tip.z-base.z);
+    rings.push_back({firewall,glm::mix(base.cy,tip.cy,t),glm::mix(base.rx,tip.rx,t),glm::mix(base.ry,tip.ry,t)});
+    rings.push_back(tip);
+    return rings;
+}
+
 inline Out body(glm::vec3 eye,bool detailed) {
     Out out;
     const Canopy canopy{26.4f,30.5f,window,detailed,{1.44f,6.73f,eye.z+.93f}};
     Out shellMesh;
-    tube(shellMesh,{{-32.4f,6.69f,.14f,.22f},{-30.5f,6.62f,.72f,.78f},{-26.f,6.1f,2.1f,2.07f},
+    tube(shellMesh,nose({{-32.4f,6.69f,.14f,.22f},{-30.5f,6.62f,.72f,.78f},{-26.f,6.1f,2.1f,2.07f},
               {-20.5f,5.63f,3.17f,3.03f},{23.f,5.63f,3.17f,3.03f},{26.4f,5.68f,3.f,2.91f},
-              {28.f,5.60f,2.68f,2.55f},{30.5f,5.33f,1.91f,1.04f},
-              {31.7f,5.14f,1.14f,.84f},{32.6f,5.02f,.15f,.15f}},pearl,32,&canopy);
+              {28.f,5.60f,2.68f,2.55f}},canopy.to,{32.6f,4.94f,.10f,.10f}),pearl,32,&canopy);
     for (std::size_t i=0;i<shellMesh.size();i+=3) {
         const auto* t=shellMesh.data()+i;
         if (t->material==std::uint32_t(Material::CarGlass)) {

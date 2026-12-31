@@ -62,24 +62,38 @@ inline float post(glm::vec3 p) { return std::abs(p.x)-1.245f+.24f*(p.y-7.f); }
 inline void pane(Out& out,Patch piece,Pane face,const Frame& frame,bool detailed,const Surface& paint,const Surface& glass) {
     if (piece.empty()) return;
     const bool front=face==Pane::Front, aft=face==Pane::Aft;
-    for (float inset:{0.f,.036f}) {
+    const auto margins=[&](glm::vec3 point) {
+        const auto p=frame.pattern(point);
+        const float sill=aft ? 6.78f : front ? 6.60f+.085f*std::abs(p.x) : 6.71f;
+        const float left=aft ? p.z-26.85f-.19f*(p.y-7.f) : front ? std::abs(p.x)-.056f : post(p)-.068f;
+        const float right=aft ? 27.93f-p.z : front ? -post(p)-.068f : p.z-28.07f;
+        return glm::vec4(p.y-sill,(aft ? 7.43f : 7.50f)-p.y,left,right);
+    };
+    constexpr float seal=.036f;
+    for (float inset:{0.f,seal}) {
         const auto& edge=inset==0.f ? paint : flight_deck::rubber;
-        const auto trim=[&](auto field) {
-            finish(out,split(piece,[&](glm::vec3 p){return field(frame.pattern(p))-inset;}),edge,detailed);
-        };
-        trim([&](glm::vec3 p){return p.y-(aft ? 6.78f : front ? 6.60f+.085f*std::abs(p.x) : 6.71f);});
-        trim([&](glm::vec3 p){return (aft ? 7.43f : 7.50f)-p.y;});
-        if (aft) {
-            trim([](glm::vec3 p){return p.z-26.85f-.19f*(p.y-7.f);});
-            trim([](glm::vec3 p){return 27.93f-p.z;});
-        } else if (front) {
-            trim([](glm::vec3 p){return std::abs(p.x)-.056f;});
-            trim([](glm::vec3 p){return -post(p)-.068f;});
-        } else {
-            trim([](glm::vec3 p){return post(p)-.068f;});
-            trim([](glm::vec3 p){return p.z-28.07f;});
-        }
+        for (int i=0;i<4;++i)
+            finish(out,split(piece,[&](glm::vec3 p){return margins(p)[i]-inset;}),edge,detailed);
     }
+    if (piece.size()<3) return;
+    // Set just the glass back. Close the exposed edges with rubber, never
+    // the internal seams where adjacent clipped triangles share a pane.
+    const auto recessed=[&](const Vertex& v) { return v.pos-v.normal*(.024f*frame.scale.y); };
+    for (std::size_t i=0;i<piece.size();++i) {
+        const auto& a=piece[i];
+        const auto& b=piece[(i+1)%piece.size()];
+        const auto error=glm::max(glm::abs(margins(a.pos)-seal),glm::abs(margins(b.pos)-seal));
+        if (!glm::any(glm::lessThan(error,glm::vec4(.00001f)))) continue;
+        auto innerA=a, innerB=b;
+        innerA.pos=recessed(a);
+        innerB.pos=recessed(b);
+        const auto normal=glm::cross(b.pos-a.pos,innerA.pos-a.pos);
+        if (glm::length(normal)<1.e-6f) continue;
+        auto outerA=a, outerB=b;
+        outerA.normal=outerB.normal=innerA.normal=innerB.normal=glm::normalize(normal);
+        finish(out,{outerA,outerB,innerB,innerA},flight_deck::rubber,detailed);
+    }
+    for (auto& vertex:piece) vertex.pos=recessed(vertex);
     finish(out,piece,glass,detailed);
 }
 

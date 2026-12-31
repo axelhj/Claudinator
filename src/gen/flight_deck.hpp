@@ -241,7 +241,7 @@ inline void airliner(Out& out,glm::vec3 eye) {
     cabin(out,eye,floor-.01f,rear,post,brow,false);
     MeshBuilder m(out);
     m.surface=cushion;
-    m.box({0,floor-.08f,26.53f},{2.f,.08f,2.53f});
+    m.box({0,floor-.08f,26.53f},{1.90f,.08f,2.53f});
     door(m,floor,back,.45f,1.86f);
     overhead(m);
     for (float side : {-1.f,1.f}) {

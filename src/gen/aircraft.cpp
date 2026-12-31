@@ -122,10 +122,9 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
         case Craft::Jet: {
             const Canopy canopy{4.36f, 6.40f, kCanopyGlass, detailed, brow};
             Out shell;
-            tube(shell, {{-7.4f, 2.0f, 0.12f, 0.15f}, {-4.8f, 1.85f, 0.6f, 0.65f}, {-2.5f, 1.75f, 0.85f, 0.92f},
-                       {4.36f, 1.75f, 0.85f, 0.88f}, {4.48f, 1.75f, 0.84f, 0.9f}, {5.14f, 1.75f, 0.81f, 0.9f},
-                       {6.4f, 1.67f, 0.63f, 0.46f}, {7.1f, 1.6f, 0.45f, 0.49f},
-                       {7.6f, 1.55f, 0.08f, 0.08f}}, kWhite, 24, &canopy);
+            tube(shell, widebody::nose({{-7.4f, 2.0f, 0.12f, 0.15f}, {-4.8f, 1.85f, 0.6f, 0.65f}, {-2.5f, 1.75f, 0.85f, 0.92f},
+                       {4.36f, 1.75f, 0.85f, 0.88f}, {4.48f, 1.75f, 0.84f, 0.9f}, {5.14f, 1.75f, 0.84f, 0.9f}},
+                       canopy.to,{7.6f, 1.42f, .034f, .034f}), kWhite, 24, &canopy);
             for (std::size_t i=0;i<shell.size();i+=3) {
                 const auto* t=shell.data()+i;
                 if (t->material==std::uint32_t(Material::CarGlass))
@@ -254,7 +253,7 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
     const bool fighter = c == Craft::Fighter, jet = c == Craft::Jet;
     const float floor = fighter ? 1.57f : jet ? 1.40f : helicopter(c) ? 0.82f : 0.95f;
     const float back = eye.z - (fighter ? .78f : jet ? .48f : .65f);
-    const float front = eye.z + (fighter || jet ? 1.28f : 1.12f);
+    const float front = eye.z + (fighter ? 1.28f : jet ? .96f : 1.12f);
     const float width = jet ? .48f : twinSeat ? panelWidth : spec.hullHalf.x * (fighter ? .45f : .60f);
     if (detailed) flight_deck::small(out,c,eye,floor,brow);
     cockpit.surface = {Material::Cloth, {0.24f, 0.25f, 0.26f}};

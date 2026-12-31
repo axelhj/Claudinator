@@ -86,6 +86,45 @@ TEST_CASE("widebody leaves space behind the pilot and a continuous headliner ove
     }
 }
 
+TEST_CASE("jet noses taper straight to a low tip without a chin below the windshield") {
+    for (auto craft:{gen::Craft::Jet,gen::Craft::Widebody}) {
+        const bool wide=craft==gen::Craft::Widebody;
+        CAPTURE(wide);
+        const auto body=gen::craftBody(craft,false);
+        const float base=wide ? 28.f : 5.14f, length=wide ? 4.60f : 2.46f;
+        const auto edges=[&](float t) {
+            const float z=base+length*t;
+            // The centre post follows the painted surface, clear of the inset glass.
+            const float top=12.f-opaqueDistance(body,{0,12,z},{0,-1,0});
+            const float bottom=opaqueDistance(body,{0,0,z},{0,1,0});
+            const float half=5.f-opaqueDistance(body,{5,.5f*(top+bottom),z},{-1,0,0});
+            return glm::vec3(top,bottom,half);
+        };
+        // The dashboard and cabin floor must stay inside the narrower shell.
+        for (bool detailed:{false,true}) {
+            const auto shell=gen::craftBody(craft,detailed);
+            const float y=wide ? 6.095f : 2.035f;
+            const float z=wide ? 29.055f : 6.01f;
+            for (float side:{-1.f,1.f}) {
+                const glm::vec3 from{side*5,y,z}, ray{-side,0,0};
+                const auto p=from+ray*opaqueDistance(shell,from,ray);
+                const auto section=edges((z-base)/length);
+                const float cy=.5f*(section.x+section.y);
+                CHECK(glm::length(glm::vec2(p.x/section.z,(p.y-cy)/(section.x-cy)))<1.001f);
+            }
+        }
+        const auto a=edges(.05f), b=edges(.95f);
+        CHECK(b.y>a.y);
+        CHECK(a.x-b.x>b.y-a.y);
+        CHECK(b.z<a.z*.15f);
+        for (float t:{.2f,.4f,.55f,.7f,.85f}) {
+            CAPTURE(t);
+            const auto view=edges(t);
+            CHECK(glm::length(view-glm::mix(a,b,(t-.05f)/.9f))<.002f);
+        }
+    }
+}
+
 TEST_CASE("widebody cockpit has three short, separated panes per side in both camera models") {
     for (bool detailed:{false,true}) {
         CAPTURE(detailed);
