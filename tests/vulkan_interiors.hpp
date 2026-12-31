@@ -40,6 +40,11 @@ void main() {
     vUv = (vNdc * .5 + .5) * uFade;
     vWorldPos = vec3(vUv * vec2(4, 3), 0);
     vec3 n = vec3(0, 0, 1), base = vec3(0), f0 = vec3(.04), emissive = vec3(0);
+    if (uLayer == -3) {
+        vec3 facade = facadeBounce(uDebugOff,vec3(.2),uTint,1.,vec3(uFade,0,0));
+        oColor = vec4(facade,1.);
+        return;
+    }
     if (uLayer == -2) {
         vec3 p = uOffset+uTint;
         oColor = vec4(roomLight(vec3(.4),vec3(0,1,0),p,uFade),
@@ -114,6 +119,15 @@ void main() {
     if (!(panel.a>gap.a+.10f && floorLight(6).a<.01f && floorLight(7).a==0.f &&
           floorLight(3,0,1).a>panel.a+.05f))
         throw std::runtime_error("Indoor light missing from people or spilling onto the street");
+    const auto bounce = [&](unsigned material, float y, float metres=12, float night=1) {
+        auto image=render({0,y,1-std::abs(y)},material,metres,night,{},-3);
+        return glm::vec3(glm::unpackHalf4x16(image.front()));
+    };
+    const auto wall=bounce(3,0), ground=bounce(25,1);
+    if (!(wall.r>.012f && wall.r>wall.b && ground.b>ground.r &&
+          bounce(3,0,12,0)==glm::vec3(0) && bounce(3,0,330)==glm::vec3(0) &&
+          bounce(10,0)==glm::vec3(0) && bounce(0,1)==glm::vec3(0)))
+        throw std::runtime_error("Nighttime facade fill leaked to windows, landscape, distance or daytime");
     const auto reflect = [&](glm::vec3 ray) {
         auto pane = render(ray, 0, 1, 0, {}, -1);
         return glm::unpackHalf4x16(pane[pane.size()/2]).r;
