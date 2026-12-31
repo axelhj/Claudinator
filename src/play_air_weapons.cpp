@@ -109,16 +109,17 @@ bool Play::fireAircraft(weapons::AirWeapon weapon) {
     if (!armedAircraft()) return false;
     const bool drop=weapon==AirWeapon::Bomb;
     const bool bomber=plane()->craft()==gen::Craft::Bomber;
-    if (bomber && !drop) return false;
+    if (bomber && weapon==AirWeapon::Missile) return false;
     if ((drop && plane()->heli()) || (weapon==AirWeapon::Incendiary && !plane()->heli())) return false;
     const bool ordnance=weapon!=AirWeapon::Cannon;
     auto& timer = ordnance ? missileCooldown_ : cannonCooldown_;
     if (timer > 1.e-6f) return false;
-    if (ordnance) timer=std::min(0.f,timer)+(bomber ? .2f : drop ? .65f : .34f);
+    if (ordnance) timer=std::min(0.f,timer)+(bomber ? 1.f/3.f : drop ? .65f : .34f);
     else timer=.07f;
     const auto* aircraft = plane();
     const float side = leftRail_ ? -1.f : 1.f;
-    const auto muzzle = aircraft->heli() ? glm::vec3(0, .66f, 3.38f) : glm::vec3(.39f, 1.67f, 6.27f);
+    const auto muzzle = bomber ? glm::vec3(0, 2.25f, 8.04f) :
+                        aircraft->heli() ? glm::vec3(0, .66f, 3.38f) : glm::vec3(.39f, 1.67f, 6.27f);
     const auto rail = aircraft->heli() ? glm::vec3(side * 1.58f, 1.05f, 1.42f)
                                        : glm::vec3(side * 2.85f, 1.28f, .55f);
     const auto at = aircraft->worldPoint(drop ? glm::vec3(0,.35f,0) : ordnance ? rail : muzzle);

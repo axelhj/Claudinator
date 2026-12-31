@@ -39,7 +39,7 @@ continental chart: lazy scenic markers land on the same road in a new window
 map teleport: loading settles only the passenger while simulation clocks stand still
 aircraft stands: sparse regional arrivals keep the whole apron at distant coordinates
 abandoned: isolated runway with a weathered timber hangar and a clear taxi path
-bomber: board the stored plane and hold release for five bombs a second
+bomber: board the stored plane and hold release for three bombs a second
 audio: bomb hatch seats then latches once and falls quiet
 tower designs: seven office silhouettes have fitted bays, working cores and matching physics
 tower crowns keep a stair opening, a clear exit and a distinct silhouette at each detail level

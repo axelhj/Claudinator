@@ -139,7 +139,7 @@ TEST_CASE("bomber: touch down on a short strip and brake clear of the hangar" * 
     CHECK(glm::length(a.velocity())<.5f);
 }
 
-TEST_CASE("bomber: board the stored plane and hold release for five bombs a second" * doctest::test_suite("full")) {
+TEST_CASE("bomber: board the stored plane and hold release for three bombs a second" * doctest::test_suite("full")) {
     const auto& plan=plan42();
     const auto fields=town::abandoned::sites(plan);
     REQUIRE_FALSE(fields.empty());
@@ -169,22 +169,22 @@ TEST_CASE("bomber: board the stored plane and hold release for five bombs a seco
     REQUIRE(play.plane()->altitude()>30.f);
     for (int i=0;i<120;++i) {
         CHECK_FALSE(play.fireAircraft(weapons::AirWeapon::Missile));
-        CHECK_FALSE(play.fireAircraft(weapons::AirWeapon::Cannon));
-        CHECK(play.firePayload()==(i%12==0));
+        CHECK_FALSE(play.fireAircraft(weapons::AirWeapon::Incendiary));
+        CHECK(play.firePayload()==(i%20==0));
         CHECK(play.bombReleased(play.shotsFired()));
         play.update({},{},1.f/60.f,camera);
     }
-    CHECK(play.shotsFired()==10);
-    CHECK(play.activeAirRounds()==10);
-    // At 37 Hz a drop is due every 7.4 frames. Rounding each interval
-    // up to eight frames would lose one release within three seconds.
+    CHECK(play.shotsFired()==6);
+    CHECK(play.activeAirRounds()==6);
+    // At 37 Hz a drop comes every 12 1/3 frames. Preserve the fraction
+    // so the deadlines stay aligned throughout the raid.
     for (int i=0;i<111;++i) {
-        const int expected=11+(5*i)/37;
+        const int expected=7+(3*i)/37;
         play.firePayload();
         CHECK(play.shotsFired()==expected);
         play.update({},{},1.f/37.f,camera);
     }
-    CHECK(play.shotsFired()==25);
+    CHECK(play.shotsFired()==15);
     REQUIRE(play.plane());
     CHECK_FALSE(play.plane()->crashed());
 
@@ -209,5 +209,19 @@ TEST_CASE("bomber: board the stored plane and hold release for five bombs a seco
             }));
         }
     }
-    CHECK(falling.size()==20);
+    CHECK(falling.size()==12);
+    REQUIRE(play.plane());
+    CHECK_FALSE(play.fireAircraft(weapons::AirWeapon::Missile));
+    REQUIRE(play.fireAircraft(weapons::AirWeapon::Cannon));
+    const auto gun=play.shotsFired();
+    CHECK_FALSE(play.fireAircraft(weapons::AirWeapon::Cannon));
+    REQUIRE(play.firePayload());
+    CHECK_FALSE(play.bombReleased(gun));
+    CHECK(play.bombReleased(gun+1));
+    std::vector<weapons::Draw> draws;
+    play.weaponDraws(camera,draws,true);
+    const auto muzzle=play.plane()->worldPoint({0,2.25f,8.04f});
+    CHECK(std::any_of(draws.begin(),draws.end(),[&](const auto& d) {
+        return d.visual==weapons::Visual::Tracer && glm::distance(d.at,muzzle)<.001;
+    }));
 }
