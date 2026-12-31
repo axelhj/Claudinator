@@ -161,16 +161,22 @@ inline void airWeapons(const Camera& camera, glm::vec3 bore, bool cockpit, gen::
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const auto size = ImGui::GetIO().DisplaySize;
     const auto line = ImGui::GetTextLineHeight();
-    const ImVec2 a(size.x - 190.f, instrumentsBottom+4.f);
     const auto green = IM_COL32(173, 255, 157, 241);
     const bool bomber=craft==gen::Craft::Bomber;
     const auto rows=bomber ? 3 : 4;
-    dl->AddRectFilled(a, {size.x - 24.f, a.y + rows * line + 12.f}, IM_COL32(15, 20, 15, 176));
-    dl->AddText({a.x + 8, a.y + 6}, green, "Machine gun  LMB / Z");
-    if (!bomber) dl->AddText({a.x + 8, a.y + 6 + line}, green, "Missile      RMB / X");
-    dl->AddText({a.x + 8, a.y + 6 + (rows-2)*line}, IM_COL32(255,198,105,255),
-                bomber ? "Bombs         Hold C" : gen::helicopter(craft) ? "Incendiary         C" : "Bombs              C");
-    dl->AddText({a.x + 8, a.y + 6 + (rows-1)*line}, green, "Flight replay  R");
+    const float rightEdge=size.x-24.f;
+    const float width=ImGui::CalcTextSize("Machine gun").x+ImGui::CalcTextSize("RMB / X").x+32.f;
+    const ImVec2 a(rightEdge-width,instrumentsBottom+4.f);
+    dl->AddRectFilled(a, {rightEdge, a.y + rows * line + 12.f}, IM_COL32(15, 20, 15, 176));
+    const auto row=[&](int i,ImU32 color,const char* action,const char* key) {
+        const float y=a.y+6+i*line;
+        dl->AddText({a.x+8,y},color,action);
+        dl->AddText({rightEdge-8-ImGui::CalcTextSize(key).x,y},color,key);
+    };
+    row(0,green,"Machine gun","LMB / Z");
+    if (!bomber) row(1,green,"Missile","RMB / X");
+    row(rows-2,IM_COL32(255,198,105,255),gen::helicopter(craft) ? "Incendiary" : "Bombs",bomber ? "Hold C" : "C");
+    row(rows-1,green,"Flight replay","R");
     if (!cockpit) return;
     // Keep the cross on the bore line even when looking around the canopy.
     const auto forward = camera.forward(), right = camera.right();
