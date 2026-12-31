@@ -7,6 +7,7 @@
 #include "replay_clearance.hpp"
 #include "replay_subject.hpp"
 #include "speaker.hpp"
+#include "sounds.hpp"
 
 #include <imgui.h>
 
@@ -129,7 +130,7 @@ public:
         return true;
     }
 
-    void record(Game& game,Frame&& f,const Camera& camera,dayclock::Light light,double water) {
+    void record(Game& game,Frame&& f,const Camera& camera,dayclock::Light light,double water,const Sounds& sounds) {
         const auto& p=game.play;
         f.time=p.time();
         f.light=light;
@@ -158,6 +159,8 @@ public:
         else if (p.driving()) f.subject.at=p.car()->precisePosition(alpha);
         else if (p.boating()) f.subject.at=p.boat()->precisePosition(alpha);
         else if (f.playerShown && !p.swimming()) f.subject.at=f.feet.front();
+        f.motion=sounds.motion();
+        if (sounds.stepWeight()>=0.f) tape_.sound({f.time,f.subject.at,Kind::Step,sounds.stepWeight()});
         f.military=game.battle.hardware();
         f.tables=p.weaponTables();
         f.hidden=p.hiddenCars();
@@ -297,9 +300,9 @@ public:
         r.setTreeViewer(eye);
         streamWorld(world,r,camera_,warming_);
         if (warming_ && (world.startupReady() || (waiting_+=dt)>4.)) warming_=false;
-        speaker.replay(tape_.sounds(),t,{eye,camera_.right()},warming_ || director_.paused());
-        speaker.pump(dt);
         presentFrame(r,s);
+        speaker.replay(tape_.sounds(),t,{eye,camera_.right()},warming_ || director_.paused(),draw_.motion);
+        speaker.pump(dt);
         hud();
         ImGui::Render();
         int w,h;

@@ -30,6 +30,8 @@ T* as(audio::Mixer& m, int id) {
 }              
 
 void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bool night, float rain, bool active, audio::Mixer& m) {
+    motion_={};
+    stepWeight_=-1.f;
     if (&game != game_) {
         m.stopAll();
         *this = Sounds();
@@ -134,11 +136,13 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
     m.move(squeal_, v->position());
     const float rpm=v->spec().model==gen::Model::GolfCart ?
         std::abs(v->forwardSpeed())*(v->spec().maxRpm*3.6f/32.f) : v->rpm();
-    as<audio::Engine>(m, engine_)->set(rpm, v->load(), engineLayout(v->spec()), v->gear());
+    motion_={replay::Motion::Source::Car,motor,.9f,250.f,rpm,v->load(),0.f,0.f,engineLayout(v->spec()),v->gear()};
+    as<audio::Engine>(m, engine_)->set(rpm,motion_.load,motion_.layout,motion_.gear);
                                                             
     const glm::vec2 vel(v->velocity().x, v->velocity().z), fwd = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
     const float across = glm::length(vel - fwd * glm::dot(vel, fwd));
-    as<audio::Squeal>(m, squeal_)->set(v->wheelsOnGround() >= 2 ? std::clamp((across - 2.5f) / 6.0f, 0.0f, 1.0f) : 0.0f);
+    motion_.slip=v->wheelsOnGround() >= 2 ? std::clamp((across - 2.5f) / 6.0f, 0.0f, 1.0f) : 0.0f;
+    as<audio::Squeal>(m, squeal_)->set(motion_.slip);
 }
 
 void Sounds::nearbyJet(const Game& game, audio::Mixer& m) {
@@ -199,6 +203,9 @@ void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
         if (pilotEngine_) m.stop(pilotEngine_), pilotEngine_ = 0;
         at = aircraft->worldPoint(aircraft->spec().hullCentre);
         const bool fighter=aircraft->craft()==gen::Craft::Fighter;
+        motion_.source=fighter ? replay::Motion::Source::Fighter : replay::Motion::Source::Jet;
+        motion_.at=at;
+        motion_.load=aircraft->throttle();
         if (!pilotJet_.running(m,fighter)) pilotJet_.start(m,seed(),at,fighter);
         pilotJet_.follow(m,at,aircraft->throttle(),glm::length(aircraft->velocity()) * 3.6f,play.cameraInCabin());
         return;
@@ -224,6 +231,7 @@ void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
         pilotEngine_ = 0;
         return;
     }
+    motion_={replay::Motion::Source::Motor,at,gain,range,rpm,load};
     if (!m.playing(pilotEngine_)) pilotEngine_ = m.play(std::make_unique<audio::Engine>(seed()), at, gain, range);
     m.move(pilotEngine_, at);
     m.setGain(pilotEngine_, gain);
@@ -278,6 +286,7 @@ void Sounds::trains(const Play& play, glm::vec3 near, audio::Mixer& m) {
     if (!m.playing(train_)) train_ = m.play(std::make_unique<audio::Rumble>(seed()), at, 0.5f, kHear);
     m.move(train_, at);
     as<audio::Rumble>(m, train_)->set(speed);
+    if (play.riding()) motion_={replay::Motion::Source::Rail,at,.5f,kHear,0.f,0.f,speed};
 }
 
 void Sounds::crashes(const std::vector<traffic::Obstacle>& cars, float dt, audio::Mixer& m) {
@@ -308,5 +317,6 @@ void Sounds::steps(const Play& play, audio::Mixer& m) {
     footfalls_ = n;
     if (!fell) return;
     const float weight = a->state() == anim::Loco::Land ? 1.5f : a->runWeight();
+    stepWeight_=weight;
     m.play(std::make_unique<audio::Step>(seed(), weight), play.focus(), 0.8f, 40.0f);
 }

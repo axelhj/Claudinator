@@ -13,6 +13,7 @@
 #include "audio/jet_mix.hpp"
 #include "camera.hpp"
 #include "rng.hpp"
+#include "replay_motion.hpp"
 #include "traffic/obstacle.hpp"
 
 #include <array>
@@ -26,7 +27,12 @@ class Sounds {
 public:
     void update(Game& game, bool playing, const Camera& camera, float dt, bool night, float rain, bool active, audio::Mixer& m);
 
+    const replay::Motion& motion() const { return motion_; }
+    float stepWeight() const { return stepWeight_; }
+
 private:
+    replay::Motion motion_;
+    float stepWeight_=-1.f;
     void car(const Play& play, audio::Mixer& m);
     void pilotEngine(const Play& play, audio::Mixer& m);
     void nearbyJet(const Game& game, audio::Mixer& m);

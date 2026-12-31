@@ -33,6 +33,7 @@ struct Impact {
 struct Frame {
     double time = 0., water = 0., smokeTime = 0.;
     Subject subject;
+    Motion motion;
     Room room;
     phys::PlantBends bends;
     std::vector<BoatWake> wake;
@@ -101,6 +102,7 @@ struct Sample {
         for (auto& train:out.trains) train.cockpit=false;
         const double elapsed=time-a.time;
         const float amount=float(mix);
+        out.motion.interpolate(b.motion,amount,b.time-a.time);
         const auto move=[&](auto& p,const auto& q,double speed) {
             if (glm::distance(p,q)>speed*(b.time-a.time)+.25) return false;
             p=glm::mix(p,q,mix);

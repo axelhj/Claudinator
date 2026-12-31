@@ -38,9 +38,10 @@ void Speaker::clearQueued(std::unique_lock<std::mutex>& lock) {
     clearing_=false;
 }
 
-void Speaker::replay(std::span<const replay::Sound> events,double time,audio::Listener listener,bool paused) {
+void Speaker::replay(std::span<const replay::Sound> events,double time,audio::Listener listener,bool paused,
+                     const replay::Motion& motion) {
     std::unique_lock lock(mutex_);
-    if (playback_.update(events,time,listener,paused)) clearQueued(lock);
+    if (playback_.update(events,time,listener,paused,motion)) clearQueued(lock);
 }
 
 void Speaker::live() {

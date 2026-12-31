@@ -307,10 +307,10 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         auto light = town::regionalLight(world.plan(), camera.precisePosition(), dayClock);
         const bool cabin = playing && play.cameraInCabin();
         climate.update(light, weather::forecast(opt.treeLook.season, opt.weatherMode, game->seed, dayClock, world.plan().island().desert(),world.plan().island().jungle()), dt, camera.pos.y, playing && (play.insideBuilding() || play.sheltered(camera.pos.y) || town::travel::sheltered(world.plan(),camera.precisePosition())), cabin, opt.weatherMode);
-        if (recording) replay.record(*game,std::move(draws),camera,light,waterTime);
-        if (!replay.checkCapture(opt,play,acted,rode)) return false;
         speaker.pause(menu.open || panelOpen());
         speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, dayclock::isNight(dayClock), light.weather.y * weather::audibility(light), active, m); });
+        if (recording) replay.record(*game,std::move(draws),camera,light,waterTime,sounds);
+        if (!replay.checkCapture(opt,play,acted,rode)) return false;
         speaker.pump(dt);
         menu.totalDamage=play.policeRecord().history().total;
         menu.spawnDamage=play.policeRecord().history().spawn;

@@ -114,3 +114,48 @@ TEST_CASE("replay bounds simultaneous reports and drops expired salvos on a seek
     route.update(events,20.,{});
     CHECK(route.voices()==0);
 }
+
+TEST_CASE("replay reconstructs continuous transport sound and releases each source on exit") {
+    replay::Audio route;
+    audio::Mixer live;
+    using Source=replay::Motion::Source;
+    double now=0.;
+    replay::Motion source;
+    source.at={1.,0.,0.};
+    source.rpm=1700.f;
+    source.load=.73f;
+    source.slip=.56f;
+    source.speed=22.f;
+    for (auto mode:{Source::Car,Source::Motor,Source::Jet,Source::Fighter,Source::Rail,Source::None}) {
+        source.source=mode;
+        route.update({},now+=.12,{},false,source);
+        const auto count=mode==Source::None ? 0u : mode==Source::Fighter ? 3u :
+                         mode==Source::Car || mode==Source::Jet ? 2u : 1u;
+        CHECK(route.voices()==count);
+        const auto pcm=listen(route,live);
+        CHECK((power(pcm,1)>0.)==(mode!=Source::None));
+        route.update({},now,{},true,source);
+        CHECK(power(listen(route,live),1)==0.);
+        route.update({},now,{},false,source);
+        CHECK(route.voices()==count);
+    }
+    const std::array steps{Sound{now+.05,{.5,0,0},Kind::Step,.81f}};
+    route.update(steps,now+.03,{});
+    CHECK(route.voices()==0);
+    route.update(steps,now+.06,{});
+    CHECK(route.voices()==1);
+    CHECK(power(listen(route,live),1)>0.);
+}
+
+TEST_CASE("replay keeps engine movement smooth without blending across vehicle switches") {
+    using Source=replay::Motion::Source;
+    replay::Motion m{Source::Car,{5.,0.,0.},.9f,180.f,1200.f,.2f};
+    const replay::Motion later{Source::Car,{7.,0.,0.},.9f,180.f,2200.f,.8f};
+    m.interpolate(later,.45f,.1);
+    CHECK(m.at.x==doctest::Approx(5.9));
+    CHECK(m.rpm==doctest::Approx(1650.));
+    CHECK(m.load==doctest::Approx(.47));
+    m.interpolate({Source::Rail,{2.,0.,0.}},.5f,.2);
+    CHECK(m.at.x==doctest::Approx(5.9));
+    CHECK(m.source==Source::Car);
+}

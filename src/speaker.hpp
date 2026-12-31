@@ -19,7 +19,8 @@ public:
     Speaker(const Speaker&) = delete;
     Speaker& operator=(const Speaker&) = delete;
 
-    void replay(std::span<const replay::Sound> events, double time, audio::Listener listener, bool paused = false);
+    void replay(std::span<const replay::Sound> events, double time, audio::Listener listener, bool paused = false,
+                const replay::Motion& motion = {});
     void live();
     bool ok() const { return stream_ != nullptr; }
                                                

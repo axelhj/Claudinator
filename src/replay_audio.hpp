@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio/distant_blast.hpp"
+#include "replay_motion.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -10,7 +11,7 @@
 
 namespace replay {
 
-enum class Kind { Shot, Blast, Bomb, Flame, Knock };
+enum class Kind { Shot, Blast, Bomb, Flame, Knock, Step };
 
 struct Sound {
     double time;
@@ -22,6 +23,7 @@ struct Sound {
 class Audio {
     struct Track {
         audio::Mixer mixer;
+        EngineTrack motion;
         audio::BlastArrivals arrivals;
         std::vector<blast::Event> blasts;
         std::size_t next = 0;
@@ -63,6 +65,8 @@ class Audio {
                     mixer.play(std::make_unique<audio::Gunshot>(key,event.pitch),event.at,1.f,600.f);
                 else if (event.kind==Kind::Flame && distance<85.)
                     mixer.play(std::make_unique<audio::FlameJet>(key),event.at,.8f,85.f);
+                else if (event.kind==Kind::Step && distance<40.)
+                    mixer.play(std::make_unique<audio::Step>(key,event.pitch),event.at,.8f,40.f);
                 else if (event.kind==Kind::Knock && distance<12.)
                     mixer.play(std::make_unique<audio::Knock>(key),event.at,.5f,12.f);
             }
@@ -78,7 +82,8 @@ public:
 
     // The sound log is chronological and stable throughout playback.
     // Return true when queued samples belong to the previous transport state.
-    bool update(std::span<const Sound> events,double time,audio::Listener listener,bool paused=false) {
+    bool update(std::span<const Sound> events,double time,audio::Listener listener,bool paused=false,
+                const Motion& motion={}) {
         const bool seek=!track_ || time<track_->time || time-track_->time>.5 ||
             (paused && time!=track_->time) || track_->next>events.size();
         if (seek) track_.emplace();
@@ -86,6 +91,7 @@ public:
         const bool changed=seek || paused!=track.paused;
         track.paused=paused;
         track.mixer.setListener(listener);
+        track.motion.update(track.mixer,motion);
         if (seek) track.start(events,time);
         else if (!paused) track.advance(events,time);
         return changed;
