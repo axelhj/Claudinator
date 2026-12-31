@@ -1,6 +1,7 @@
 #include "gen/interior.hpp"
 #include "gen/airfield.hpp"
 #include "facility_details.hpp"
+#include "tower_crowns.hpp"
 #include "gen/office_floor.hpp"
 #include "gen/office_roof.hpp"
 #include "gen/cell.hpp"
