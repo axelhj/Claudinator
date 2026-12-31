@@ -48,9 +48,9 @@ void Play::stepDescent(glm::vec2 arrows) {
     if (damage>.1f && health_>0.f && !wet) knockPlayer(player_->velocity());
 }
 
-void Play::drawDescent(std::vector<weapons::Draw>& out) const {
+void Play::drawDescent(std::vector<weapons::Draw>& out,bool external) const {
     if (!people_ || !player_) return;
     std::vector<glm::mat4> joints;
     const auto anchors=anim::airWaterSkin(people_->rig(0),descentPose(descent_,player_->velocity()),player_->yaw(),joints);
-    drawParachute(out,descent_,anchors,player_->drawnPosition(world_.alpha()),firstPerson());
+    drawParachute(out,descent_,anchors,player_->drawnPosition(world_.alpha()),!external && firstPerson());
 }

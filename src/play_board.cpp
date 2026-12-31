@@ -251,8 +251,8 @@ void gripWheel(std::vector<glm::mat4>& nodes, const glm::mat4& wheel, float radi
 }
 }
 
-bool Play::boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
-    if (carCam_.view == CarCamera::View::FirstPerson) return false;
+bool Play::boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints, bool external) const {
+    if (!external && carCam_.view == CarCamera::View::FirstPerson) return false;
     const auto& boat = *boats_.driven();
     const float alpha = world_.alpha();
     glm::mat4 body = boat.body(alpha);
@@ -324,11 +324,11 @@ void Play::atWheel(gen::Model model, float steer, int variant, const SeatFrame& 
     inCar(frame, person, skin, feet, out);
 }
 
-bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
-    if (!player_ || !animator_ || planes_.flying() || riding_ >= 0 || firstPerson()) return false;
+bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints, bool external) const {
+    if (!player_ || !animator_ || planes_.flying() || riding_ >= 0 || (!external && firstPerson())) return false;
     joints.clear();
     if (driving() && gen::isBike(cars_.drivenModel())) return false;
-    if (boating()) return boatHelm(feet, joints);
+    if (boating()) return boatHelm(feet, joints, external);
     if (const auto* assault = carAssault(); assault && assault->driver) {
         std::vector<glm::mat4> pose;
         boardingSkin(*assault->driver, pose);
@@ -336,10 +336,10 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
         return true;
     }
     if (board_) {
-        if (driving() && carCam_.view == CarCamera::View::FirstPerson) return false;
+        if (!external && driving() && carCam_.view == CarCamera::View::FirstPerson) return false;
         const auto& car = *cars_.driven();
         const SeatFrame frame(car,world_.alpha());
-        if (boarding() && gen::isBike(car.spec().model) && follow_.distance<.36f) return false;
+        if (!external && boarding() && gen::isBike(car.spec().model) && follow_.distance<.36f) return false;
         if (driving() || board_->stage() == boarding::Stage::OpenOut) {
             atWheel(cars_.drivenModel(), car.steering(), outfit(), frame, feet, joints);
         } else {
@@ -366,7 +366,7 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     }
     feet = player_->drawnPosition(world_.alpha());
     const auto offset = followOrigin_ + glm::dvec3(follow_.eye()) - feet;
-    if (follow_.placed && offset.y < 2. && glm::length(glm::dvec2(offset.x, offset.z)) < .36) return false;
+    if (!external && follow_.placed && offset.y < 2. && glm::length(glm::dvec2(offset.x, offset.z)) < .36) return false;
     if (swimming()) {
         const auto v=player_->velocity();
         const float stroke=glm::smoothstep(.1f,2.4f,glm::length(glm::vec2(v.x,v.z)));

@@ -87,7 +87,7 @@ public:
     void setAiming(bool aiming) { aiming_ = aiming && onFoot(); }
     bool aiming() const { return aiming_; }
     bool toggleCar(float reach = Cars::kReach);
-    bool boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
+    bool boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints, bool external=false) const;
     bool hijackBoat() { return boats_.hijack(waterTime_.value_or(float(time_))); }
     const phys::Boat* boat() const { return boats_.driven(); }
     bool boarding() const { return board_ && !board_->seated(); }
@@ -98,6 +98,7 @@ public:
     void setWaterTime(float seconds) { waterTime_ = seconds; }
     void boats(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const;
     const auto& wake() const { return boats_.wake(); }
+    int riddenTrain() const { return riding_; }
     bool riding() const { return riding_ >= 0; }                                             
     bool board(float reach);                                                                         
     const Trains& trains() const;
@@ -139,7 +140,7 @@ public:
     void cycleWeapon(int direction) { if (onFoot() && inventory_.cycle(direction)) equipped_ = true; }
     const weapons::Inventory& inventory() const { return inventory_; }
     void inheritInventory(const Play& from) { inventory_=from.inventory_; time_=from.time_; steps_=from.steps_; }
-    void weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing) const;
+    void weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing, bool external=false) const;
     weapons::Id lastWeapon() const { return lastWeapon_; }
     bool shootNearest();
     void knockPlayer(glm::vec3 vel);
@@ -171,7 +172,7 @@ public:
     static constexpr float kDriversShown = 80.0f;
     const crowd::Crowd* crowd() const { return crowd_ ? &*crowd_ : nullptr; }
     const std::vector<glm::dvec3>& hiddenCars() const { return cars_.hidden(); }
-    bool body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
+    bool body(glm::dvec3& feet, std::vector<glm::mat4>& joints, bool external=false) const;
     int outfit() const;
     const anim::Animator* animator() const { return animator_ ? &*animator_ : nullptr; }
     bool spawned() const { return player_ != nullptr; }
@@ -243,7 +244,7 @@ private:
     phys::Descent descent_;
     void stepDescent(glm::vec2 arrows);
     void eject(const phys::Aircraft& plane,glm::dvec3 door);
-    void drawDescent(std::vector<weapons::Draw>& out) const;
+    void drawDescent(std::vector<weapons::Draw>& out, bool external) const;
     void updateCamera(glm::vec2 look,float dt,Camera& camera);
     void hitByCar(const std::vector<traffic::Obstacle>& moving);
     void pushBushes(const std::vector<traffic::Obstacle>& moving, const phys::Vehicle* car, float dt);

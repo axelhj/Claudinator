@@ -289,7 +289,7 @@ void Play::updateWeapons(float dt) {
     std::erase_if(rockets_, [](const Rocket& r) { return r.remaining <= 0.0f; });
 }
 
-void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing) const {
+void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing, bool external) const {
     const auto eye = camera.precisePosition();
     if (playing && crowd_) crowd_->weaponsDraws(out);
     for (const auto& p : supplies_.pickups) {
@@ -309,20 +309,21 @@ void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bo
         out.push_back({weapons::Id::Rocket, glm::dvec3(r.at), glm::scale(pose, glm::vec3(.23f))});
     }
     drawAirWeapons(out);
-    if (descent_.active()) drawDescent(out);
-    if (!firstPerson() && inventory_.carriesBag() && !driving() && !descent_.active() && !swimming()) {
+    if (descent_.active()) drawDescent(out,external);
+    const bool eyes=!external && firstPerson();
+    if (!eyes && inventory_.carriesBag() && !driving() && !descent_.active() && !swimming()) {
         std::vector<glm::mat4> joints;
         glm::dvec3 feet;
-        if (body(feet, joints) && joints.size() > anim::bone::Chest) {
+        if (body(feet, joints, external) && joints.size() > anim::bone::Chest) {
             const auto pose = glm::translate(joints[anim::bone::Chest], glm::vec3(0, 1.27f, .156f));
             out.push_back({weapons::Id::Count, feet, pose, 0.f, weapons::Visual::MilitaryBag});
         }
     }
     if (!onFoot() || (!aiming_ && !equipped_)) return;
     const bool hands = inventory_.selected() == weapons::Id::Hands;
-    if (hands && (!firstPerson() || inventory_.punch() <= 0.0f)) return;
+    if (hands && (!eyes || inventory_.punch() <= 0.0f)) return;
     const bool knife = inventory_.selected() == weapons::Id::Knife;
-    if (firstPerson()) {
+    if (eyes) {
         const glm::vec3 f = camera.forward();
         const glm::vec3 up = glm::cross(camera.right(), f);
         glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), f, up));
@@ -346,7 +347,7 @@ void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bo
     } else {
         std::vector<glm::mat4> joints;
         glm::dvec3 feet;
-        if (body(feet, joints)) {
+        if (body(feet, joints, external)) {
             glm::mat4 pose = joints.back();
             out.push_back({inventory_.selected(), feet, pose, barrelAngle_});
         }

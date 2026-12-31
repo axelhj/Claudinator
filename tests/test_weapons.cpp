@@ -264,8 +264,19 @@ TEST_CASE("military table pickups reach both held weapon views with live spin" *
             });
             CHECK(bagCount == (view == CarCamera::View::FirstPerson ? 0 : 1));
             if (id == Id::Rotary) CHECK(held.barrel > 0.0f);
-            if (view == CarCamera::View::FirstPerson) CHECK(glm::distance(held.at, camera.precisePosition()) < 1.0);
-            else CHECK(glm::distance(held.at, glm::dvec3(play.drawnFeet())) < .05);
+            if (view == CarCamera::View::FirstPerson) {
+                CHECK(glm::distance(held.at, camera.precisePosition()) < 1.0);
+                std::vector<glm::mat4> joints;
+                glm::dvec3 feet;
+                CHECK_FALSE(play.body(feet,joints));
+                REQUIRE(play.body(feet,joints,true));
+                std::vector<weapons::Draw> external;
+                play.weaponDraws(camera,external,true,true);
+                REQUIRE_FALSE(external.empty());
+                CHECK(external.back().at==feet);
+                CHECK(external.back().pose==joints.back());
+                CHECK(play.firstPerson());
+            } else CHECK(glm::distance(held.at, glm::dvec3(play.drawnFeet())) < .05);
         }
     }
     play.trigger(false);
