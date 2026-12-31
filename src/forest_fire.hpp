@@ -40,6 +40,13 @@ void burnTree(Ember& e,double now,bool summer,Spread&& spread,Snag&& snag) {
         e.next|=1u;
         spread(Transfer::Crown);
     }
+    if (e.tree.trunk.shrub()) {
+        if (age>=kBushBurn && (e.next&3u)<2) {
+            e.next=3u;
+            snag();
+        }
+        return;
+    }
     if (age>=kSpotAge && (e.next&3u)<2 && !(e.next&4u)) {
         e.next|=4u;
         if (summer && e.tree.trunk.crown>0.f) spread(Transfer::Spot);

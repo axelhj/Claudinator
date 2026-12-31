@@ -56,7 +56,7 @@ struct Tree {
     glm::dvec3 at() const;
 };
 
-inline constexpr double kSnagAge=75., kEmberLife=190.;
+inline constexpr double kSnagAge=75., kEmberLife=190., kBushBurn=12.;
 
 struct Ember {
     Tree tree;
@@ -65,9 +65,10 @@ struct Ember {
     glm::vec3 contact{};
     double lastJet=-10.;
 
+    double lifetime() const { return tree.trunk.shrub() ? kBushBurn : kEmberLife; }
     bool jetSource(double now,glm::dvec3 focus,std::vector<fx::Source>& out) const {
         const double age=now-lastJet;
-        if (age>=7. || now-start>=kSnagAge) return false;
+        if (age>=7. || now-start>=std::min(kSnagAge,lifetime())) return false;
         const auto at=tree.at()+glm::dvec3(contact);
         if (glm::distance(at,focus)>45.) return false;
         const float strength=1.f-glm::smoothstep(4.f,7.f,float(age));

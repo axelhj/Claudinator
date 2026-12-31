@@ -300,7 +300,7 @@ constexpr View kViews[] = {
     {"farm", {-1470.0f, 45.0f, -450.0f}, {-1380.0f, 0.0f, -310.0f}},
     {"canopy-under",{},{}}, {"canopy-sun",{},{}},
     {"express-survey",{},{}}, {"express-street",{},{}}, {"express-hall",{},{}}, {"express-below",{},{}},
-    {"fire-grove",{},{}},
+    {"fire-bush",{},{},64.f}, {"fire-bush-after",{},{},64.f}, {"fire-grove",{},{}},
     {"fire-snag",{},{}},
     {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},
     {"sports-pitch",{}, {},65.f},

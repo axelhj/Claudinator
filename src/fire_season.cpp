@@ -87,7 +87,7 @@ History::Roots History::Work::stand(unsigned region,grid::CellCoord c,bool gener
     if (const auto it=result.generated.find(key);it!=result.generated.end()) return it->second;
     if (!generate || !plan || region!=frame.id || !plan->bounds().contains(c) ||
         room<4096 || Clock::now()+100ms>=end) return {};
-    auto stand=std::make_shared<std::vector<Trunk>>(gen::treeTrunks(gen::plantCell(*plan,c,1)));
+    auto stand=std::make_shared<std::vector<Trunk>>(gen::fireRoots(gen::plantCell(*plan,c,1)));
     const auto cost=128+stand->capacity()*sizeof(Trunk);
     if (cost>room) return {};
     room-=cost;
@@ -133,12 +133,13 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
                 });
             }
         },[&] {
-            page.state.damage.trees.push_back(e.tree.trunk);
+            if (e.tree.trunk.shrub()) page.state.damage.uprooted.push_back(e.tree.trunk.base);
+            else page.state.damage.trees.push_back(e.tree.trunk);
             step.changed=true;
         });
         embers[i].next=e.next;
     }
-    std::erase_if(embers,[&](const auto& e){return to-e.start>=kEmberLife;});
+    std::erase_if(embers,[&](const auto& e){return to-e.start>=e.lifetime();});
     return true;
 }
 

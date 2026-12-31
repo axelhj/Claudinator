@@ -1,4 +1,5 @@
 #include "renderer_parked.hpp"
+#include "renderer_bends.hpp"
 #include "plant_shadows.hpp"
 #include "renderer_backend.hpp"
 #include "app_window.hpp"
@@ -368,9 +369,9 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             uniforms.uInstanced = 1;
             bind(*plantShadowPipeline);
             for (const auto& [key, cell] : plants) {
-                (void)key;
                 uniforms.uOffset = glm::vec3(cell.origin - origin);
                 if (!cull::visible(frustum, cell.bounds.offset(uniforms.uOffset))) continue;
+                const int tracks=vegetation::tracks(uniforms,bends,cell.origin,origin);
                 const VkBuffer instances = cell.instances->handle();
                 constexpr VkDeviceSize offset = 0;
                 vkCmdBindVertexBuffers(cmd, 1, 1, &instances, &offset);
@@ -379,7 +380,9 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                     return model.mesh->count() && cull::visible(frustum,model.instanceBounds(group).offset(uniforms.uOffset));
                 };
                 const auto emit=[&](const gen::InstanceGroup& group,int lod,bool bindSlots) {
-                    if (bindSlots) {
+                    const int active=gen::flexible(group.model) ? tracks : 0;
+                    if (bindSlots || active!=uniforms.uTrackCount) {
+                        uniforms.uTrackCount=active;
                         parkedSlots(uniforms,group,cell.origin,origin,hiddenCars);
                         bindings->bindScene(cmd,uniforms);
                     }

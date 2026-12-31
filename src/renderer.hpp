@@ -69,7 +69,7 @@ public:
     static constexpr std::size_t kFenceHoles = 48;                              
 
     void setHiddenCars(const std::vector<glm::dvec3>& slots);
-    void setBends(const std::vector<phys::BushBend>& bends);
+    void setBends(const phys::PlantBends& bends);
 
     void setCharacters(const std::vector<int>& variants, const std::vector<glm::dvec3>& origins,
                        const std::vector<glm::mat4>& joints, glm::dvec3 eye);

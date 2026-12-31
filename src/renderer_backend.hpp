@@ -262,7 +262,7 @@ struct Renderer::Backend {
             uniforms.uFenceHoles[2 * i + 1].value = {glm::vec3(hole.b - origin), hole.height};
         }
     }
-    std::vector<phys::BushBend> bends;
+    phys::PlantBends bends;
     std::vector<BoatWake> wake;
     std::vector<glm::dvec3> hiddenCars;
     struct EffectVertex {

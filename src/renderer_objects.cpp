@@ -285,6 +285,6 @@ void Renderer::setHiddenCars(const std::vector<glm::dvec3>& slots) {
     backend_->hiddenCars = slots;
     backend_->shadowSamples = {};
 }
-void Renderer::setBends(const std::vector<phys::BushBend>& bends) { backend_->bends = bends; }
+void Renderer::setBends(const phys::PlantBends& bends) { backend_->bends = bends; }
 void Renderer::setMarkers(std::vector<missions::Marker> markers) { backend_->markers = std::move(markers); }
 void Renderer::setParticles(const std::vector<fx::Particle>& particles) { backend_->particles = particles; }

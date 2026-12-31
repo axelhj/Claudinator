@@ -304,3 +304,23 @@ TEST_CASE("fire history: sparse faraway fires share one budget and release their
     REQUIRE(f.scene.changes({15000+count-1,23000-count+1}));
     CHECK(f.scene.changes({15000+count-1,23000-count+1})->trees.size()==1);
 }
+
+TEST_CASE("fire history: shrubs burn away in unloaded cells and stay gone after a save round trip") {
+    Fixture f;
+    const fire::Trunk bush{{16,32,12},.55f,0.f,.286f,.9f};
+    f.scene.light({remote,bush});
+    f.pass(0.);
+    REQUIRE(f.scene.embers().empty());
+    saves::Region active;
+    REQUIRE(saves::decode(saves::encode(f.checkpoint().region),active));
+    REQUIRE(active.embers.size()==1);
+    CHECK(active.embers.front().tree.trunk.shrub());
+    f.pass(60.);
+    REQUIRE(f.scene.changes(remote));
+    saves::Cell after,restored;
+    after.damage=*f.scene.changes(remote);
+    REQUIRE(saves::decode(saves::encode(after),restored));
+    CHECK(restored.damage.missing(bush.base));
+    CHECK(restored.damage.trees.empty());
+    CHECK(f.checkpoint().region.embers.empty());
+}

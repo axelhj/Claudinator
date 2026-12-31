@@ -195,11 +195,7 @@ public:
     const std::vector<blast::Event>& detonations() const { return detonations_; }
     auto blasts() const { return detonations_ | std::views::transform([](const auto& e){return e.at;}); }
     int blownUp() const { return blownUp_; }
-    std::vector<phys::BushBend> bends() const {
-        std::vector<phys::BushBend> out;
-        bushes_.bends(focus_, 8, out);
-        return out;
-    }
+    phys::PlantBends bends() const { return bushes_.visible(focus_); }
     std::vector<glm::vec3> takeKnocks() { return fences_.takeKnocks(); }                            
     const phys::Vehicle* car() const { return cars_.driven(); }                                    
     void walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const;

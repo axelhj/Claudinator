@@ -80,6 +80,10 @@ inline bool isCutout(const Vertex& v) {
            v.material == std::uint32_t(Material::Impostor);
 }
                                                                        
+inline bool flexible(Model m) {
+    return (m>=Model::BushA && m<=Model::CropHead) || m==Model::BarrelCactus ||
+           (groundDetail(m) && m!=Model::Brushwood && m!=Model::PineLitter);
+}
 bool castsShadow(Model m);
 inline constexpr float kGrassFar = 49.0f;
 inline bool isGrass(Model m) { return (m >= Model::GrassA && m <= Model::CropHead) || groundDetail(m); }              

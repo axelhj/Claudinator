@@ -10,6 +10,7 @@
 #include <cmath>
 
 void Play::loadCombustibles(Cell& c,gen::CellColliders& data) {
+    gen::addShrubs(data.trees,data.bushes);
     fires_.load(c.cell,std::move(data.trees));
     if (const auto* damage=fires_.changes(c.cell))
         std::erase_if(data.cars,[&](const auto& p){return damage->bombed(p.pos) || damage->cut(p.pos,3.f);});
@@ -41,6 +42,7 @@ void Play::refreshPosts(Cell& cell) {
     gen::CellColliders remaining;
     remaining.cell=cell.cell;
     const auto* damage=fires_.changes(cell.cell);
+    if (damage) bushes_.prune(cell.cell,*damage);
     cell.missingTrees=damage ? damage->uprooted.size() : 0;
     cell.bareTrees=damage ? damage->trees.size() : 0;
     const bool filter=cell.missingTrees || cell.bareTrees || (damage && !damage->excavations.empty());
@@ -73,7 +75,7 @@ void affectedCells(const town::Plan& plan,glm::dvec2 at,float radius,Visit visit
 }
 
 auto trunks(const town::Plan& plan,grid::CellCoord c) {
-    return gen::treeTrunks(gen::plantCell(plan,c,1));
+    return gen::fireRoots(gen::plantCell(plan,c,1));
 }
 }
 
@@ -227,7 +229,9 @@ std::vector<smoke::Source> Play::smokeSources() const {
     }
     for (const auto& e:fires_.embers()) {
         const double age=now-e.start;
-        if (age<fire::kSnagAge) {
+        if (e.tree.trunk.shrub()) {
+            smoke.push_back({e.tree.at(),.22f,float(age),float(1.-glm::smoothstep(8.,fire::kBushBurn,age))});
+        } else if (age<fire::kSnagAge) {
             const auto height=.68*e.tree.trunk.tip()*std::clamp(age*.09,0.,1.);
             smoke.push_back({e.tree.at()+glm::dvec3(0.,height,0.),.6f,float(age),1.f,float(height)});
         } else if (fires_.summer && age<fire::kEmberLife) {

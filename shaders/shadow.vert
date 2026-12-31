@@ -68,10 +68,11 @@ void main() {
             vWindowId |= uint(int(round((yaw-iPosYaw.w)/treeStep)) & 15)<<8u;
         }
         float c = cos(yaw), s = sin(yaw);
-        float scale = iTintScale.w;
+        float scale = iTintScale.w,rise=0.;
         if (aMaterial == 16u && (aWindowId & 15u) == 11u) {
             pos.y *= scale * (1. - smoothstep(32.,49.,length((uEye-iPosYaw.xyz-uOffset).xz)));
-            pos.y += grassRise(iTintScale.rb,mat2(c,-s,s,c)*pos.xz);
+            rise=grassRise(iTintScale.rb,mat2(c,-s,s,c)*pos.xz);
+            pos.y+=rise;
             scale = 1.;
         }
         if (uParkedCar) {
@@ -89,7 +90,7 @@ void main() {
             pos.yz = pitch * pos.yz;
             scale = 1.0;
         }
-        pos = bend(vec3(mat2(c, -s, s, c) * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
+        pos = bend(vec3(mat2(c, -s, s, c) * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz,rise);
     }
     #endif
     pos = (uModel * vec4(pos, 1.0)).xyz + uOffset;

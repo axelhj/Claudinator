@@ -352,13 +352,18 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         const auto age=now_-e.start;
         auto advanced=e;
         burnTree(advanced,now_,summer,[&](Transfer pass) { spread(e,pass,ground); },[&] {
-            edit(e.tree.cell).trees.push_back(e.tree.trunk);
+            auto& cell=edit(e.tree.cell);
+            if (e.tree.trunk.shrub()) cell.uprooted.push_back(e.tree.trunk.base);
+            else cell.trees.push_back(e.tree.trunk);
             ++revision_;
         });
         embers_[i].next=advanced.next;
         auto at=e.tree.at();
         if (glm::distance(at,focus)>420.) continue;
-        if (age<kSnagAge) {
+        if (e.tree.trunk.shrub()) {
+            const auto power=float(1.-glm::smoothstep(8.,kBushBurn,age));
+            if (power>0.f) out.push_back({at+glm::dvec3(0.,.32*e.tree.trunk.tip(),0.),{},.31f*power,.73f*power});
+        } else if (age<kSnagAge) {
             const double climb=std::clamp(age*.09,0.,1.);
             const double h=e.tree.trunk.tip()*.68*climb;
             out.push_back({at+glm::dvec3(0.,.26,0.),{},.46f,.95f});
@@ -383,7 +388,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
             }
         }
     }
-    std::erase_if(embers_,[&](auto& e){ return now_-e.start>=kEmberLife; });
+    std::erase_if(embers_,[&](auto& e){ return now_-e.start>=e.lifetime(); });
     if (count && embers_.empty()) std::erase_if(groves_,[](auto& g){ return !g.second.loaded; });
 }
 }

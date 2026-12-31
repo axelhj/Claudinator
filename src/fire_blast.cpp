@@ -274,7 +274,7 @@ void Scene::scorch(grid::CellCoord cell,const Scorch& mark,bool destructive) {
             continue;
         }
         if (const auto* prior=changes(cell); prior && prior->missing(t.base)) continue;
-        if (dropped && dist>blast::FighterBomb::core) {
+        if (dropped && !t.shrub() && dist>blast::FighterBomb::core) {
             if (const auto* old=changes(cell); old && std::any_of(old->trees.begin(),old->trees.end(),
                 [&](const Trunk& snag){return snag.base==t.base;})) continue;
             edit(cell).trees.push_back(t);

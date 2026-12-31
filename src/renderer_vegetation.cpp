@@ -1,6 +1,7 @@
 #include "renderer_backend.hpp"
 #include "app_window.hpp"
 #include "renderer_parked.hpp"
+#include "renderer_bends.hpp"
 #include "gen/grass.hpp"
 #include "tree_batch.hpp"
 #include "vulkan_draw.hpp"
@@ -80,6 +81,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             const float incoming = cell.fadeStart ? float(std::clamp((now - *cell.fadeStart) / kFadeSeconds, 0.0, 1.0)) : 1.0f;
             const float visibility = outgoing ? 1.0f - incoming : incoming;
             uniforms.uOffset = offsetToEye;
+            const int tracks=vegetation::tracks(uniforms,bends,plant.origin,origin);
             const VkBuffer instances = plant.instances->handle();
             constexpr VkDeviceSize offset = 0;
             vkCmdBindVertexBuffers(commands, 1, 1, &instances, &offset);
@@ -146,6 +148,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 const bool autumn=treeLook.season==gen::TreeSeason::Autumn &&
                     (draw.model<=gen::Model::BroadleafC || draw.model==gen::Model::GrandHardwood);
                 if (!bound || !bound->sameUniforms(draw) || bool(uniforms.uAutumnCrown)!=autumn) {
+                    uniforms.uTrackCount=0;
                     uniforms.uAutumnCrown=autumn;
                     uniforms.uMidTree = draw.lod == 1;
                     uniforms.uFadeMode = draw.mode;
@@ -174,7 +177,9 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             glm::vec2 lastVisibility(-1.f);
             const auto emitFoliage=[&](tree_batch::Draw draw,std::uint32_t start,std::uint32_t count) {
                 const auto range=gen::plantVisibility(draw.model);
-                if (foliageMode!=draw.mode || range!=lastVisibility) {
+                const int active=gen::flexible(draw.model) ? tracks : 0;
+                if (foliageMode!=draw.mode || range!=lastVisibility || uniforms.uTrackCount!=active) {
+                    uniforms.uTrackCount=active;
                     lastVisibility=range;
                     uniforms.uPlantVisibility=range;
                     uniforms.uAutumnCrown=false;
@@ -229,6 +234,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 parkedSlots(uniforms,group,plant.origin,origin,hiddenCars);
 
                 glm::vec2 bendMargin(0.0f);
+                if (tracks && gen::flexible(group.model)) bendMargin={1.6f,1.6f};
                 if (shrub) {
                     for (int i = 0; i < uniforms.uBendCount; ++i) {
                         const auto bend = uniforms.uBendAt[i].value;
@@ -305,6 +311,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                         }
                         foliage.append({group.model,lod,mode,edge,first,count},group.first,group.count,emitFoliage);
                     } else {
+                        uniforms.uTrackCount=gen::flexible(group.model) ? tracks : 0;
                         foliageMode=-1; // Another material changes the bound instance fade.
                         uniforms.uAutumnCrown = false;
                         uniforms.uMidTree = false;

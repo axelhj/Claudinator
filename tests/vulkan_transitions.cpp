@@ -157,6 +157,7 @@ void main() { oColor = texelFetch(uBase, ivec2(gl_FragCoord.xy), 0); }
 #include "vulkan_interiors.hpp"
 #include "vulkan_weather.hpp"
 #include "vulkan_contacts.hpp"
+#include "vulkan_bends.hpp"
 #include "vulkan_sea.hpp"
 #include "vulkan_masonry.hpp"
 
@@ -308,6 +309,7 @@ void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load
     checkWindowInteriors(context, load);
     checkWeatherSurfaces(context, load);
     checkContactShade(context, load);
+    checkVehicleBends(context,load);
     checkSeaSurface(context, load);
     checkMasonryBake(context, load);
 }

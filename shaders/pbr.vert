@@ -234,6 +234,7 @@ void main() {
             normal.yz = pitch * normal.yz;
             scale = 1.0;
         }
+        float rise=0.;
         if (grassCard) {
             vec2 band = aPos.z == 0. && uPlantVisibility.y > 0. ? uPlantVisibility : vec2(32.,49.);
             if ((aWindowId & 16u) != 0u) band = vec2(10.,17.);
@@ -245,7 +246,8 @@ void main() {
             }
             float fade = 1. - smoothstep(band.x,band.y,dist);
             pos.y *= scale * (1. - smoothstep(.08,.86,uWeather.x)) * fade;
-            pos.y += grassRise(iTintScale.rb,turn*pos.xz);
+            rise=grassRise(iTintScale.rb,turn*pos.xz);
+            pos.y+=rise;
             scale = 1.;
         }
         if (!grassCard && uPlantVisibility.y > 0) scale *= 1 - smoothstep(uPlantVisibility.x, uPlantVisibility.y, length(uEye - iPosYaw.xyz - uOffset));
@@ -256,7 +258,7 @@ void main() {
         }
         if (aMaterial == 16u && !crop && ((aWindowId & 15u) == 4u || (aWindowId & 128u) != 0u))
             scale *= 1.0 - smoothstep(10.0, 18.0, length((uEye - iPosYaw.xyz - uOffset).xz));
-        pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
+        pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz,rise);
         normal = vec3(turn * normal.xz, normal.y).xzy;
         if (aMaterial==18u && (aWindowId&1u)!=0u) normal=vec3(axis.x,0.,axis.y);
                                                                                               

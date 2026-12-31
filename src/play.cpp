@@ -86,10 +86,10 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
             it->second.bodies = world_.addStatic(c, &it->second.buildingBodies);
             it->second.buildings = std::move(c.buildings);
             it->second.loaded = true;
+            bushes_.add(c.cell,c.bushes);
             loadCombustibles(it->second,c);
             cars_.addCell(c);
             fences_.add(c.cell, c.panels, c.hedges, fires_.changes(c.cell));
-            bushes_.add(c.cell, c.bushes);
         }
         done_.clear();
     }

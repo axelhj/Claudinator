@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game.hpp"
+#include "gen/vegetation.hpp"
 #include "views.hpp"
 
 namespace views {
@@ -66,6 +67,29 @@ inline View groveView(View view,const town::Plan& plan,Game* stage) {
 
 inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
     const std::string_view name=v.name;
+    if (name=="fire-bush" || name=="fire-bush-after") {
+        const auto centre=plan.startCentre();
+        const auto home=grid::cellAt(centre.x,centre.y);
+        for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+            const grid::CellCoord cell{home.x+i,home.z+j};
+            auto roots=gen::fireRoots(gen::collisionPlants(plan,cell));
+            for (const auto& root:roots) {
+                if (!root.shrub() || root.tip()<1.1f) continue;
+                const auto at=fire::Tree{cell,root}.at();
+                const glm::dvec2 eye(at.x+3.1,at.z+3.6);
+                if (std::abs(plan.island().ground(eye)-at.y)>.3) continue;
+                if (stage) {
+                    auto& fires=stage->play.fires();
+                    fires.load(cell,std::move(roots));
+                    fires.heat(at,.35);
+                    stage->play.stageFire(name=="fire-bush" ? 3. : 245.,at);
+                    stage->world.applyDamage(fires.takeUpdates());
+                }
+                return {v.name,{eye.x,1.66,eye.y},{at.x,.67,at.z},v.fov};
+            }
+        }
+        return v;
+    }
     if (name=="fire-crater") {
         const glm::dvec2 at(-32000.,40512.);
         const auto h=plan.island().ground(at);

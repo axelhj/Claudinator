@@ -66,7 +66,8 @@ inline std::size_t sceneDrawBytes(const DrawUniforms& draw) {
     if (draw.uFenceHoleCount) return offsetof(DrawUniforms, uSwellPhase);
     if (draw.uOpeningCount) return offsetof(DrawUniforms, uFenceHoles);
     if (draw.uHiddenSlotCount) return offsetof(DrawUniforms, uOpenings);
-    return offsetof(DrawUniforms, uHiddenSlots);
+    if (draw.uTrackCount) return offsetof(DrawUniforms, uHiddenSlots);
+    return offsetof(DrawUniforms, uTrackAt);
 }
 
 static_assert(sizeof(glm::vec3) == 12);

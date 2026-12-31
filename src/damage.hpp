@@ -77,6 +77,8 @@ struct Trunk {
     glm::vec3 base;
     float radius, height;
     float crown=0, top=0; // Dense foliage radius and tip above root.
+    // A bush has a crown down to ground level and no woody snag.
+    bool shrub() const { return height==0.f && top>0.f; }
     float tip() const { return top>0.f ? top : height*2.65f; }
 };
 

@@ -338,11 +338,6 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         uniforms.uModel = glm::mat4(1.0f);
         uniforms.uTint = glm::vec3(1);
         uniforms.uTintCarPaintOnly = uniforms.uCabinGlass = false;
-        uniforms.uBendCount = int(std::min(b.bends.size(), uniforms.uBendAt.size()));
-        for (int i = 0; i < uniforms.uBendCount; ++i) {
-            uniforms.uBendAt[i].value = {glm::vec3(b.bends[i].base - origin), b.bends[i].height};
-            uniforms.uBendBy[i].value = b.bends[i].by;
-        }
         if (!alpha) {
             b.skinPipeline->bind(commands, appSceneTarget().extent());
             b.drawCharacters(commands, visible, origin, uniforms, false);

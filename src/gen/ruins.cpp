@@ -209,6 +209,7 @@ void burntTrees(std::vector<Vertex>& mesh,Instances& plants,const fire::Cell& ce
         for (auto i=begin;i<end;++i) {
             const auto& instance=plants.data[i];
             if (cell.cut(instance.pos,1.45f)) continue;
+            if (shrub(g.model) && cell.missing(instance.pos)) continue;
             if (hasImpostor(g.model) && (cell.missing(instance.pos) ||
                 std::any_of(cell.trees.begin(),cell.trees.end(),[&](auto& t){return t.base==instance.pos;}))) continue;
             if ((isCar(g.model) || shrub(g.model) || isGrass(g.model)) && cell.bombed(instance.pos)) continue;

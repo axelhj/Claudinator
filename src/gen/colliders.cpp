@@ -132,6 +132,7 @@ bool plantPost(Model m, float& radius, float& height) {
     else if (m == Model::GrandHardwood || m == Model::GrandPine) radius = .72f, height = 7.f;
     else if (m >= Model::PalmA && m <= Model::PalmC) radius = 0.2f, height = 4.0f;
     else if (m >= Model::BushA && m <= Model::AzaleaB) radius = 0.55f, height = 0.9f;
+    else if (m == Model::PalmettoA || m == Model::PalmettoB) radius=.62f, height=1.16f;
     else if (m == Model::Cactus) radius=.20f, height=3.54f;
     else if (m == Model::Hydrant || m == Model::Mailbox) radius = .16f, height = 1.15f;
     else if (m == Model::Cabinet || m == Model::Bin) radius = .38f, height = 1.25f;
@@ -151,6 +152,28 @@ std::vector<fire::Trunk> treeTrunks(const Instances& plants) {
         for (auto i=g.first;i<g.first+g.count;++i) {
             const auto& t=plants.data[i];
             roots.push_back({t.pos,r*t.scale,h*t.scale,crown*t.scale,top*t.scale});
+        }
+    }
+    return roots;
+}
+
+static fire::Trunk bushFuel(const ColliderPost& bush) {
+    return {bush.base,bush.radius,0.f,fire::kDenseCrownFraction*bush.radius,bush.height};
+}
+
+void addShrubs(std::vector<fire::Trunk>& roots,const std::vector<ColliderPost>& shrubs) {
+    roots.reserve(roots.size()+shrubs.size());
+    for (const auto& bush:shrubs) roots.push_back(bushFuel(bush));
+}
+
+std::vector<fire::Trunk> fireRoots(const Instances& plants) {
+    auto roots=treeTrunks(plants);
+    for (const auto& g:plants.groups) {
+        float r=0,h=0;
+        if (!softPlant(g.model) || !plantPost(g.model,r,h)) continue;
+        for (auto i=g.first;i<g.first+g.count;++i) {
+            const auto& t=plants.data[i];
+            roots.push_back(bushFuel({t.pos,r*t.scale,h*t.scale}));
         }
     }
     return roots;

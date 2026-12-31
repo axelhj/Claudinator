@@ -177,6 +177,9 @@ TEST_CASE("scene draws upload all active arrays and omit unused ocean uniforms")
     vk::DrawUniforms u;
     MESSAGE("default scene draw ",vk::sceneDrawBytes(u)," bytes of ",sizeof(u));
     CHECK(vk::sceneDrawBytes(u) < sizeof(u)/2);
+    CHECK(vk::sceneDrawBytes(u)<=offsetof(vk::DrawUniforms,uTrackAt));
+    u.uTrackCount=1;
+    CHECK(vk::sceneDrawBytes(u)>=offsetof(vk::DrawUniforms,uTrackBox)+sizeof(u.uTrackBox));
     u.uHiddenSlotCount=1;
     CHECK(vk::sceneDrawBytes(u) >= offsetof(vk::DrawUniforms,uHiddenSlots)+sizeof(u.uHiddenSlots));
     u.uOpeningCount=1;

@@ -338,7 +338,7 @@ void Renderer::switchLandscape(const town::Plan& plan) {
     b.characters.clear();
     b.headlights.clear();
     b.wake.clear();
-    b.bends.clear();
+    b.bends={};
     b.hiddenCars.clear();
     b.treeViewer.reset();
     b.particles.clear();

@@ -39,6 +39,7 @@ void Aircraft::rotorTrees(const fire::Scene& trees) {
         const auto local=glm::vec3(start-glm::dvec3(o.x,0,o.y));
         const auto* damage=trees.changes(cell);
         for (const auto& t:*grove) {
+            if (t.shrub()) continue;
             const auto root=t.base-local;
             const float broad=gen::kRotorRadius+travel;
             const float reach=broad+std::max(t.radius,t.crown);

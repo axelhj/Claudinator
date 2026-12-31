@@ -1,4 +1,7 @@
 #include "bushes.hpp"
+#include "fire.hpp"
+#include "gen/ruins.hpp"
+#include "renderer_bends.hpp"
 #include "gen/cell.hpp"
 #include "gen/driveways.hpp"
 #include "gen/embankment.hpp"
@@ -204,4 +207,77 @@ TEST_CASE("bushes: country verges leave the highway and its banks clear" * docte
     MESSAGE(sites, " road cells, ", verges, " bushes within five metres of the edge");
     CHECK(sites == 4);
     CHECK(verges > 0);
+}
+
+TEST_CASE("bushes: low plants share vehicle footprints, including reversing across a cell seam") {
+    using M=gen::Model;
+    for (auto m:{M::BushA,M::AzaleaA,M::PalmettoB,M::GrassB,M::CropHead,M::Reeds,
+                 M::WoodGrass,M::Bracken,M::Wildflower,M::Heliconia,M::ElephantEar,M::Bamboo,M::BarrelCactus})
+        CHECK(gen::flexible(m));
+    for (auto m:{M::Ficus,M::PineA,M::Bench,M::PineLitter,M::Cactus,M::Suv})
+        CHECK_FALSE(gen::flexible(m));
+
+    Bushes bushes;
+    const traffic::Obstacle reverse{{257,10},{1,0},{-12,0},2.4f,.95f,3};
+    const traffic::Obstacle walker{{254,10},{1,0},{2,0},.3f,.3f,3};
+    const traffic::Obstacle far{{441,10},{1,0},{10,0},2,.7f,3};
+    const auto slow=bushes.update({reverse,walker,far},.02f);
+    CHECK(slow==std::vector<float>{0,0,0});
+    const auto effects=bushes.visible({256,3,10});
+    REQUIRE(effects.vehicles.size()==1);
+    vk::DrawUniforms draw;
+    for (double x:{0.,256.}) {
+        CHECK(vegetation::tracks(draw,effects,{x,0,0},{256,0,0})==1);
+        CHECK(draw.uTrackBox[0].value==glm::vec4(-1,0,2.4f,.95f));
+        CHECK(glm::vec3(draw.uTrackAt[0].value)==glm::vec3(1,3,10));
+        CHECK(draw.uTrackAt[0].value.w==doctest::Approx(5.76));
+    }
+    CHECK(vegetation::tracks(draw,effects,{512,0,0},{256,0,0})==0);
+    bushes.update({},.02f);
+    CHECK(bushes.visible({256,3,10}).vehicles.empty());
+}
+
+TEST_CASE("bushes: flame and heat consume shrubs without a rigid stump or a hidden collision") {
+    const grid::CellCoord cell{0,0};
+    for (int i=int(gen::Model::BushA);i<=int(gen::Model::PalmettoB);++i) {
+        CAPTURE(i);
+        gen::Instances plants;
+        plants.groups={{gen::Model(i),0,2}};
+        plants.data={{{10,0,10},0,{1,1,1},1.f},{{36,0,10},0,{1,1,1},1.f}};
+        const auto roots=gen::fireRoots(plants);
+        REQUIRE(roots.size()==2);
+        REQUIRE(roots[0].shrub());
+        CHECK(gen::treeTrunks(plants).empty());
+        fire::Scene fire;
+        fire.load(cell,roots);
+        fire.flame({5.,.85,10.},{12.,.85,10.},.1);
+        REQUIRE(fire.embers().size()==1);
+        fire.heat({10.,.32,10.},.3);
+        REQUIRE(fire.embers().size()==1);
+        fx::Particles particles;
+        std::vector<fx::Source> sources;
+        fire.update(.5,{9.,1.,10.},particles,sources);
+        CHECK_FALSE(sources.empty());
+        CHECK_FALSE(fire.changes(cell));
+        fire.update(fire::kBushBurn,{9.,1.,10.},particles,sources);
+        REQUIRE(fire.embers().empty());
+        auto* damage=fire.changes(cell);
+        REQUIRE(damage);
+        CHECK(damage->trees.empty());
+        CHECK(damage->missing(roots[0].base));
+        std::vector<Vertex> mesh;
+        gen::burntTrees(mesh,plants,*damage,0);
+        CHECK(mesh.empty());
+        REQUIRE(plants.data.size()==1);
+        CHECK(plants.data.front().pos==roots[1].base);
+        auto bushes=oneBush();
+        bushes.prune(cell,*damage);
+        CHECK(bushes.count()==0);
+        fire.unload(cell);
+        fire.load(cell,roots);
+        fire.heat({10.,.32,10.},.3);
+        CHECK(fire.embers().empty());
+        fire.heat({36.,.32,10.},.3);
+        CHECK(fire.embers().size()==1);
+    }
 }

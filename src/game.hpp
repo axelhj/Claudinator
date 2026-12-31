@@ -327,7 +327,7 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     } else r.setInterior(playing ? g.play.interior() : nullptr, g.play.interiorFloor());
     r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
     r.setHiddenCars(g.play.hiddenCars());
-    r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});
+    r.setBends(playing ? g.play.bends() : phys::PlantBends{});
     draw.particles=g.play.particles();
     draw.smoke=g.play.smokeSources();
     draw.smokeTime=g.play.fires().seconds();
