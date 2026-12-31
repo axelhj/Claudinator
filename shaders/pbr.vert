@@ -60,6 +60,9 @@ void main() {
         }
     }
     vUv = aUv;
+    // Aggregate rides the belts at 1.5 m/s, then falls from the chutes.
+    if ((aMaterial==11u || aMaterial==12u) && (aWindowId>>16u)==0x514du)
+        vUv.y -= mod(uCloudTime,256.) * (aWindowId==0x514d0001u ? 1.5 : 4.5);
     if (aMaterial==16u && aWindowId==kForestCrowns) {
         if ((uDebugOff & (kNoDistantForest|64u))!=0u) {
             gl_Position=vec4(2.,0.,0.,1.);
@@ -72,7 +75,7 @@ void main() {
         vUv.y = front==(aUv.y>0.) ? 1. : 0.;
         pos.y += vUv.y*abs(aUv.y)*crownScale(pos+uOffset,color.x);
     }
-    if (aMaterial == 0u) {
+    if (aMaterial == 0u && aWindowId != 0x514d0000u) {
         if ((aWindowId >> 28u) == 6u) {
             if (uTerrainMorph >= 0.) {
                 vTerrainDelta = (float((aWindowId>>16u)&4095u)-2048.) / 32.;

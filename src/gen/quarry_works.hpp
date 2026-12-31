@@ -11,6 +11,7 @@ namespace gen::quarry {
 
 using V=glm::vec3;
 inline constexpr V up(0,1,0);
+inline constexpr std::uint32_t kFeed=0x514d0001u,kDrop=0x514d0002u;
 inline constexpr Surface steel{Material::Aluminum,{.38f,.43f,.47f}};
 inline constexpr Surface gunmetal{Material::TrimPaint,{.088f,.101f,.116f}};
 inline constexpr Surface ochre{Material::TrimPaint,{.96f,.53f,.045f}};
@@ -65,6 +66,7 @@ struct Works {
     void pile(V at,float radius,float height,bool sand,std::uint64_t seed);
     void loader(V at);
     void conveyor(V a,V b,int supports);
+    void flow(V a,V b,bool sand,float pileHeight);
     void hopper(V centre,float lower,float upper,float height);
     void screen(Surface colour);
     void silo(V foot);
@@ -138,10 +140,25 @@ inline void Works::loader(V at) {
         for (float z:{-.76f,.9f}) box(ochre,at+V(.94f*side,2.49f,z),{.064f,.84f,.064f});
         box(ivory,at+V(.85f*side,3.24f,.916f),{.15f,.08f,.04f});
         box(gunmetal,at+V(1.74f*side,.44f,3.67f),{.075f,.4f,.64f});
+        box(oxide,at+V(side,1.35f,-2.61f),{.18f,.095f,.07f});
+        box(steel,at+V(1.35f*side,.68f,.08f),{.22f,.054f,.52f});
+        if (!close()) continue;
+        for (float z:{-1.6f,1.48f}) {
+            const auto hub=at+V(1.28f*side,.88f,z);
+            for (int i=0;i<16;++i) {
+                const auto a=i*std::numbers::pi_v<float>/8.f;
+                const V radial(0,std::cos(a),std::sin(a));
+                const auto p=hub+.91f*radial;
+                bar(belt,p-V(.35f,0,0),p+V(.35f,0,0),.058f,.047f);
+            }
+            box(steel,hub+V(.43f*side,0,0),{.074f,.17f,.17f});
+        }
     }
     box(gunmetal,at+V(0,.66f,3.12f),{1.8f,.59f,.145f});
     box(steel,at+V(0,.12f,3.69f),{1.8f,.075f,.72f});
     if (detail()) {
+        for (int i=0;i<5;++i)
+            box(steel,at+V(0,1.58f+.102f*i,-2.55f),{.92f,.017f,.03f});
         drum(gunmetal,at+V(.85f,2.1f,-1.25f),.143f,1.11f);
         drum(oxide,at+V(0,3.5f,0),.13f,.19f);
         for (int i=-4;i<=4;++i) box(gunmetal,at+V(.38f*i,.09f,4.41f),{.086f,.068f,.19f});
@@ -180,6 +197,39 @@ inline void Works::conveyor(V a,V b,int supports) {
     }
     box(oxide,b,{1.14f,.88f,1.12f});
     box(steel,b-up*1.05f,{.63f,.79f,.65f});
+}
+
+// Loose material rides along the trough, then drops through the
+// outlet. The flowing surfaces have no collision or distant proxy.
+inline void Works::flow(V a,V b,bool sand,float pileHeight) {
+    if (!detail()) return;
+    m.surface=sand ? Surface{Material::Sand,{1.44f,1.23f,.84f}}
+                   : Surface{Material::Rock,{.56f,.58f,.64f}};
+    m.windowId=kFeed;
+    const auto side=glm::normalize(glm::cross(up,b-a));
+    const auto across=[&](V at,float x){return at+side*x+up*(.83f-.42f*std::abs(x));};
+    const auto length=glm::length(b-a);
+    for (float x:{-.51f,0.f}) {
+        const float y=x+.51f;
+        m.quad(across(a,x),across(b,x),across(b,y),across(a,y),
+               {x,0},{x,length},{y,length},{y,0});
+    }
+    if (pileHeight>0.f) {
+        m.windowId=kDrop;
+        const float drop=b.y-pileHeight+.32f;
+        const auto top=b-up*1.6f;
+        const auto radial=[](int i) {
+            const auto angle=std::numbers::pi_v<float>*float(i%10)/5.f;
+            return V(std::cos(angle),0,-std::sin(angle));
+        };
+        for (int i=0;i<10;++i) {
+            const V p=radial(i),q=radial(i+1);
+            const float s=i*.2f;
+            m.quad(top+.15f*p-up*drop,top+.15f*q-up*drop,top+.29f*q,top+.29f*p,
+                   {s,drop},{s+.2f,drop},{s+.2f,0},{s,0});
+        }
+    }
+    m.windowId=0;
 }
 
 inline void Works::hopper(V centre,float lower,float upper,float height) {
@@ -264,10 +314,14 @@ inline void Works::plant(std::uint64_t seed) {
     pile({-28.f,0,-9.6f},7.4f,5.1f,false,seed);
     hopper({-27.f,2.87f,3.8f},1.85f,4.32f,3.59f);
     for (float x:{-29.f,-25.f}) for (float z:{2.f,5.6f}) box(steel,{x,1.9f,z},{.23f,2.38f,.23f});
-    conveyor({-26,3.56f,3.8f},{-6.38f,11.17f,2.f},2);
+    const auto run=[&](V a,V b,int legs,bool sand,float height) {
+        conveyor(a,b,legs);
+        flow(a,b,sand,height);
+    };
+    run({-26,3.56f,3.8f},{-6.38f,11.17f,2.f},2,false,0.f);
     screen((seed&1) ? oxide : Surface{Material::TrimPaint,{.13f,.38f,.41f}});
-    conveyor({1.3f,4.55f,3.1f},{29.4f,11.92f,8.3f},1);
-    conveyor({1.1f,4.65f,.91f},{23.41f,9.3f,-11.2f},1);
+    run({1.3f,4.55f,3.1f},{29.4f,11.92f,8.3f},1,true,8.55f);
+    run({1.1f,4.65f,.91f},{23.41f,9.3f,-11.2f},1,false,5.7f);
     pile({29.4f,0,8.3f},12.4f,8.55f,true,seed+1);
     pile({23.41f,0,-11.2f},8.9f,5.7f,false,seed+2);
     silo({49,0,10});

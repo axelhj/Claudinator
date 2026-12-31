@@ -81,6 +81,7 @@ vec3 weave(vec3 n, vec3 p, vec2 uv) {
 }
 #include "paving.glsl"
 #include "asphalt.glsl"
+#include "quarry.glsl"
 #include "surface_weather.glsl"
 void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, vec3 tint,
                    inout vec3 base, inout float roughness, inout float metallic, inout vec3 f0,
@@ -207,7 +208,11 @@ void shadeMain() {
     vec3 base, n;
     float roughness, occlusion, metallic = 0.0, dirtShadow = 1.0;
     if (vMaterial == kGroundMaterial) {
-        TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv, vColor, uFarMask.z);
+        bool quarry = vWindowId == 0x514d0000u;
+        TerrainSurface t = TerrainSurface(vec3(0.), 1., 1., geomN);
+        if (!quarry || vUv.x < 1.)
+            t = terrainSurface(vWorldPos, geomN, quarry ? vec2(0.) : vUv, vColor, uFarMask.z);
+        if (quarry) quarryFinish(t, geomN, vUv);
         base = t.albedo;
         roughness = clamp(t.roughness, 0.04, 1.0);
         occlusion = t.occlusion;

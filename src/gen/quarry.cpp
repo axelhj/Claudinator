@@ -2,6 +2,7 @@
 
 #include "gen/dirt_surface.hpp"
 #include "gen/quarry_works.hpp"
+#include "gen/road_parts.hpp"
 #include "gen/terrain_drape.hpp"
 #include "mesh.hpp"
 #include "noise.hpp"
@@ -15,42 +16,40 @@ namespace {
 using Point=glm::dvec2;
 using Site=terrain::Quarry;
 
-void stone(std::vector<Vertex>& out,const Site& q,Point origin,std::size_t end) {
+glm::vec2 blendAt(const Site& q,Point world,double height) {
+    const auto sample=q.surface(world,height);
+    if (sample.exposed<=0.f) return {};
+    const auto local=q.local(world);
+    const auto floor=1.-glm::smoothstep(.2,2.4,height-q.floor());
+    const auto apron=1.-glm::smoothstep(-7.,6.,local.y+q.radius);
+    return {sample.exposed,std::max({sample.track,float(floor),float(apron)})};
+}
+
+void stone(std::vector<Vertex>& out,const Site& q,Point origin,const TerrainSurface& ground) {
     const auto centre=glm::vec2(q.centre-origin);
-    const auto reach=float(q.reach()+22.);
-    const auto flat=[](glm::vec3 p){return glm::vec2(p.x,p.z);};
-    for (std::size_t i=0;i<end;i+=3) {
+    const auto reach=float(q.reach()+2.*ground.step);
+    // Shared corners have identical coverage, including across chunk
+    // seams. Cache the regular grid and sample extra stitch points once.
+    std::vector<glm::vec2> masks(std::size_t(ground.n+1)*(ground.n+1),glm::vec2(-1.f));
+    const auto mask=[&](glm::vec3 p) {
+        const Point local(p.x,p.z),index=local/ground.step;
+        if (glm::any(glm::notEqual(index,glm::floor(index))))
+            return blendAt(q,origin+local,p.y);
+        auto& m=masks[std::size_t(index.y)*(ground.n+1)+std::size_t(index.x)];
+        if (m.x<0.f) m=blendAt(q,origin+local,p.y);
+        return m;
+    };
+    for (std::size_t i=0;i<ground.quadOffsets.back();i+=3) {
         auto* v=out.data()+i;
         if (v->material!=std::uint32_t(Material::Ground)) continue;
-        const auto mid=(v[0].pos+v[1].pos+v[2].pos)/3.f;
-        const auto delta=flat(mid)-centre;
+        const auto delta=glm::vec2(v->pos.x,v->pos.z)-centre;
         if (glm::dot(delta,delta)>reach*reach) continue;
-        const auto p=origin+Point(flat(mid));
-        const auto sample=q.surface(p,mid.y);
-        if (sample.exposed<.22f) continue;
-        const auto band=std::sin((mid.y-float(q.floor()))*1.35f);
-        const auto face=glm::cross(v[1].pos-v[0].pos,v[2].pos-v[0].pos);
-        const auto norm=glm::dot(face,face)>1.e-10f ? glm::normalize(face) : v->normal;
-        const float steep=glm::smoothstep(.06f,.34f,1.f-norm.y);
-        const bool dirt=steep<.2f && (mid.y<=q.floor()+1. || sample.track>.08f ||
-                        q.local(p).y< -q.radius+5.);
-        for (int j=0;j<3;++j) {
-            auto& x=v[j];
-            const auto local=flat(x.pos)-centre;
-            const auto grain=float(noise::gradient(q.seed,Point(local)/22.));
-            const auto rock=glm::mix(glm::vec3(.69f,.60f,.51f),glm::vec3(.48f,.46f,.44f),
-                                     .5f+.33f*band+.16f*grain);
-            x.color=(dirt ? glm::vec3(1.09f,1.08f,1.22f) : rock)*(1.f+.25f*grain);
-            x.uv=local;
-            x.material=std::uint32_t(dirt ? Material::DirtTrack : Material::Rock);
-            x.windowId=0;
-            if (steep>.4f) {
-                if (std::abs(norm.x)>std::abs(norm.z)) x.uv.x=x.pos.y;
-                else x.uv.y=x.pos.y;
-                x.normal=glm::normalize(glm::mix(x.normal,norm,.65f*steep));
-                x.color*=1.f-.19f*sample.face;
-            }
-        }
+        const auto a=mask(v[0].pos),b=mask(v[1].pos),c=mask(v[2].pos);
+        if (a.x+b.x+c.x<=0.f) continue;
+        v[0].uv=a;
+        v[1].uv=b;
+        v[2].uv=c;
+        for (int j=0;j<3;++j) v[j].windowId=kQuarryGround;
     }
 }
 
@@ -59,7 +58,7 @@ void stone(std::vector<Vertex>& out,const Site& q,Point origin,std::size_t end) 
 void haul(std::vector<Vertex>& out,const Site& q,Point origin,const TerrainSurface& ground,int lod,bool collision) {
     std::vector<Point> path;
     const auto gate=q.gate()-origin;
-    for (double d:{q.shoulder-.15,q.shoulder+7.,q.shoulder+19.})
+    for (double d:{q.shoulder-.09,q.shoulder+7.,q.shoulder+19.})
         path.push_back(gate+q.inward*d);
     if (!collision) {
         const int steps=lod==0 ? 14 : 9;
@@ -88,7 +87,8 @@ void haul(std::vector<Vertex>& out,const Site& q,Point origin,const TerrainSurfa
             const double along=start+length*t;
             if (along<14.) {
                 // Pick up the lip of the public road at the quarry gate.
-                const double ramp=glm::mix(q.top+.17,q.top+.026,glm::smoothstep(0.,14.,along));
+                const double lip=q.top+.22+(lod<3 ? roadparts::roadLodLift(lod) : 0.);
+                const double ramp=glm::mix(lip,q.top+.026,glm::smoothstep(0.,14.,along));
                 y=glm::max(y,ramp);
             }
             const auto tint=glm::vec3(.96f,.99f,1.15f)*(.93f+.13f*float(noise::gradient(q.seed,(p-gate)/21.)));
@@ -101,7 +101,7 @@ void haul(std::vector<Vertex>& out,const Site& q,Point origin,const TerrainSurfa
 
 void addQuarry(std::vector<Vertex>& out,const Site& q,Point origin,const TerrainSurface& ground,int lod,bool collision) {
     if (ground.quadOffsets.empty()) return;
-    if (!collision) stone(out,q,origin,ground.quadOffsets.back());
+    if (!collision) stone(out,q,origin,ground);
     if (lod<=3) haul(out,q,origin,ground,lod,collision);
     const double size=ground.n*ground.step;
     const auto inside=[&](Point p) {

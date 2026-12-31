@@ -108,6 +108,11 @@ TEST_CASE("quarry: jaw crusher, sorting belts, grain piles and loader keep their
         CHECK(count(Material::CorrugatedSteel)>0);
         CHECK(count(Material::Aluminum)>0);
         CHECK(count(Material::Rubber)>0);
+        const auto marked=[&](std::uint32_t id){
+            return std::count_if(mesh.begin(),mesh.end(),[&](const auto& v){return v.windowId==id;});
+        };
+        CHECK(marked(gen::quarry::kFeed)==(lod<2 ? 36 : 0));
+        CHECK(marked(gen::quarry::kDrop)==(lod<2 ? 120 : 0));
         if (previous) CHECK(mesh.size()<previous);
         previous=mesh.size();
     }
@@ -259,6 +264,18 @@ TEST_CASE("quarry: real terrain, distant cover and collision retain the industri
         CHECK(gen::planCell(plan,cell).empty());
         for (int lod=0;lod<3;++lod) {
             const auto mesh=gen::generateCell(plan,cell,lod);
+            bool graded=false,feathered=false;
+            for (const auto& v:mesh) if (v.windowId==gen::kQuarryGround) {
+                REQUIRE(v.material==std::uint32_t(Material::Ground));
+                REQUIRE(v.uv.x>=0.f);
+                REQUIRE(v.uv.x<=1.f);
+                REQUIRE(v.uv.y>=0.f);
+                REQUIRE(v.uv.y<=1.f);
+                if (v.uv.y>.99f) graded=true;
+                if (v.uv.x>.01f && v.uv.x<.99f) feathered=true;
+            }
+            CHECK(graded);
+            if (cell==yard) CHECK(feathered);
             CHECK(std::any_of(mesh.begin(),mesh.end(),[](const auto& v){
                 return v.material==std::uint32_t(Material::Rock);
             }));
