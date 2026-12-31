@@ -134,8 +134,25 @@ TEST_CASE("road cover: pavement spans both sides of cell seams after distant int
 
 TEST_CASE("road cover: clip grass banks at the travelled strip and the rounded street end") {
     const auto& plan = plan42();
-    for (const auto world : {glm::dvec2(248.25,1111.25), glm::dvec2(-27006.75,-6046.75),
-                             glm::dvec2(-15425.75,4097.75)}) {
+    // Find the collector ending on the cell seam. The adjacent block
+    // widths can change, but this probe must still lie beyond its end.
+    const glm::dvec2 anchor(-15425.75,4096.);
+    const auto near=plan.roadsNear(grid::cellAt(anchor.x,anchor.y),50.);
+    double distance=30.;
+    glm::dvec2 cap{};
+    for (const auto ref:near.roads) {
+        const auto& r=*ref.road;
+        if (r.kind!=town::RoadKind::Collector || r.pts.size()<2) continue;
+        for (bool reverse:{false,true}) {
+            const auto end=reverse ? r.pts.back() : r.pts.front();
+            const auto prev=reverse ? r.pts[r.pts.size()-2] : r.pts[1];
+            if (std::abs(end.y-anchor.y)>.01 || end.y<=prev.y || glm::distance(anchor,end)>=distance) continue;
+            cap=end+glm::normalize(end-prev)*1.75;
+            distance=glm::distance(anchor,end);
+        }
+    }
+    REQUIRE(distance<30.);
+    for (const auto world : {glm::dvec2(248.25,1111.25), glm::dvec2(-27006.75,-6046.75),cap}) {
         const auto cell = grid::cellAt(world.x,world.y);
         const auto p = world-grid::cellOrigin(cell);
         for (int lod : {0,1}) {

@@ -1,5 +1,6 @@
 #include "gen/colliders.hpp"
 #include "motorway.hpp"
+#include "esplanade.hpp"
 #include "interchange_coverage.hpp"
 #include "village_access.hpp"
 #include "village_connections.hpp"
@@ -14,11 +15,8 @@
 #include "traffic/driver.hpp"
 #include "traffic/lanes.hpp"
 #include "vehicle.hpp"
-
 #include <doctest.h>
-
 #include <cmath>
-
 TEST_CASE("motorway: both seed 42 hillside bends support four lanes and continuous paint") {
     const glm::dvec2 hill(-3415., 4520.);
     road_mesh_test::RoadMeshes mesh;
@@ -284,7 +282,16 @@ TEST_CASE("motorway: village strip near the December driving capture") {
                     for(std::size_t k=1;k<r.pts.size();++k) {
                         auto a=r.pts[k-1],b=r.pts[k];
                         if(glm::dot(b-a,q-a)<=0. || glm::dot(a-b,q-b)<=0.) continue;
-                        depth=std::max(depth,r.width*.5-town::segmentDistance(q,a,b));
+                        const double offset=town::segmentDistance(q,a,b);
+                        if (town::esplanade::divided(r)) {
+                            const town::esplanade::Block block(a,b,town::esplanade::curbside(r));
+                            const double t=glm::dot(q-block.from,block.forward);
+                            if (block.active() && t>=0. && t<=block.length) {
+                                depth=std::max(depth,town::esplanade::roadway*.5-std::abs(offset-block.travel()));
+                                continue;
+                            }
+                        }
+                        depth=std::max(depth,r.width*.5-offset);
                     }
                 }
                 if(depth>.2 && ++lanes<12) MESSAGE("paving ",q.x," ",q.y," depth ",depth);

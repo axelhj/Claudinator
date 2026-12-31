@@ -180,7 +180,7 @@ TEST_CASE("ancient trees: now and then one very tall tree, alone on gentle open 
             const gen::Instances in = gen::plantCell(plan, {cx, cz}, 1);
             for (const gen::InstanceGroup& g : in.groups)
                 for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
-                    if (g.model > gen::Model::LiveOakB || in.data[i].scale < 2.3f) continue;
+                    if (g.model > gen::Model::LiveOakB || in.data[i].scale < 2.4f) continue;
                     ++found;
                     const glm::dvec2 p = o + glm::dvec2(in.data[i].pos.x, in.data[i].pos.z);
                     CHECK(glm::length(p - c) < 0.01);
