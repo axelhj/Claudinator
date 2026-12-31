@@ -204,9 +204,11 @@ public:
         camera=pose;
         const auto now=Clock::now();
         const auto seconds=[](auto d){return std::chrono::duration<double>(d).count();};
-        std::printf("Destination %u prepared in %.2f s (plan %.3f, game %.3f, meshes and transfer %.3f)\n",
+        const auto size=town::province::last(frame)-town::province::first(frame)+1;
+        const int tiles=frame.streaming ? size.x*size.y : 1;
+        std::printf("Destination %u prepared in %.2f s (plan %.3f, game %.3f, meshes and transfer %.3f, %d tile%s)\n",
                     frame.id+1,seconds(now-r.started),seconds(r.layout-r.started),seconds(r.actors-r.layout),
-                    seconds(now-r.actors));
+                    seconds(now-r.actors),tiles,tiles==1 ? "" : "s");
         return next;
     }
 };

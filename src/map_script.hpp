@@ -76,14 +76,39 @@ struct MapScript {
         ++seatFrames;
     }
 
+    static glm::dvec2 benchmarkPoint(const town::RegionFrame& frame,bool city) {
+        using namespace town::province;
+        const Key key(15,0);
+        const auto corner=centre(key)+Point(.5*span-2000.);
+        if (!city) return corner;
+        const auto land=terrainBase(frame);
+        Point focus=corner;
+        int best=0;
+        for (int j=-2;j<=2;++j) for (int i=-2;i<=2;++i) {
+            const auto tile=key+Key(i,j);
+            if (glm::all(glm::lessThanEqual(glm::abs(tile-frame.province),Key(1)))) continue;
+            const auto area=survey(land,tile,false);
+            for (const auto& place:area.settlements)
+                if (place.population>best) best=place.population,focus=place.centre;
+        }
+        return focus;
+    }
+
     void atlas(Game& game,const Options& opt,float acted) {
+        const bool aimed=opt.act=="atlas-local-city" || opt.act=="atlas-local-corner";
         auto& io=ImGui::GetIO();
         const auto& frame=game.world.plan().frame();
         switch (step) {
             case Step::Start:
                 if (acted<1.f) return;
                 opened=Clock::now();
-                destination=(opt.act=="atlas-local" || opt.act=="atlas-rescue") ? frame.id : frame.desert() ? 0u : town::kDesertRegion;
+                destination=(opt.act.starts_with("atlas-local") || opt.act=="atlas-rescue") ? frame.id : frame.desert() ? 0u : town::kDesertRegion;
+                if (aimed) {
+                    expected=benchmarkPoint(frame,opt.act=="atlas-local-city");
+                    game.map.toggle(expected,1100000.);
+                    step=Step::Select;
+                    return;
+                }
                 game.map.toggle(game.at(),1.95*frame.bounds.mapHalf());
                 if (opt.act=="atlas-coast") io.AddKeyEvent(ImGuiKey_G,true);
                 else io.AddMouseWheelEvent(0,-12);
@@ -101,7 +126,8 @@ struct MapScript {
                     target=glm::round(target+glm::dvec2(map.radius*.95));
                     expected=game.map.atlasPoint(target).local;
                 }
-                if (opt.act=="atlas-local") {
+                if (aimed) target=glm::dvec2(io.DisplaySize.x,io.DisplaySize.y)*.5;
+                else if (opt.act=="atlas-local") {
                     const auto terrain=town::province::terrainBase(frame);
                     const auto centre=target;
                     for (int j=0;j<800;++j) {
@@ -147,7 +173,7 @@ struct MapScript {
                     return;
                 }
                 if (opt.act=="atlas-travel" && frame.id!=destination) return;
-                if (opt.act=="atlas-local" && frame.province!=town::province::cell(expected)) return;
+                if (opt.act.starts_with("atlas-local") && frame.province!=town::province::cell(expected)) return;
                 step=Step::Done;
                 return;
             case Step::Done: return;
@@ -157,7 +183,7 @@ struct MapScript {
     void update(Game& game, const Options& opt, float acted) {
         if (opt.act.starts_with("atlas")) {
             atlas(game,opt,acted);
-            if (opt.mission>=0 && step==Step::Done && (opt.act=="atlas-local" || opt.act=="atlas-travel"))
+            if (opt.mission>=0 && step==Step::Done && (opt.act.starts_with("atlas-local") || opt.act=="atlas-travel"))
                 checkDriver(game.play);
             return;
         }
@@ -244,7 +270,7 @@ struct MapScript {
     bool ready(const Game& game, const Options& opt) {
         if (opt.act=="patrol-map") return game.map.captureReady() && !game.play.policeBlips().empty();
         if (opt.act=="atlas-rescue") return step==Step::Done;
-        if (opt.act.starts_with("atlas")) return step==Step::Done && (opt.act=="atlas-travel" || opt.act=="atlas-local" || game.map.captureReady());
+        if (opt.act.starts_with("atlas")) return step==Step::Done && (opt.act=="atlas-travel" || opt.act.starts_with("atlas-local") || game.map.captureReady());
         if (opt.act == "map-travel") return step == Step::Done;
         if (opt.act != "map") return true;
         if (!game.map.open()) return false;
@@ -288,7 +314,7 @@ struct MapScript {
             return reported && step==Step::Done && f.id==destination &&
                 f.province==town::province::startingWindow(f).province && game.play.atAirTicket() && game.play.health()==1.f;
         }
-        if (opt.act=="atlas-travel" || opt.act=="atlas-local") {
+        if (opt.act=="atlas-travel" || opt.act.starts_with("atlas-local")) {
             if (opt.mission>=0) {
                 if (!game.play.driving() || !drivenArrival || seatFrames<2) return false;
                 std::printf("Driver over %d frames, maximum seat error %.6f m, motion since arrival %.2f m\n",
