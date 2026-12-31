@@ -1,7 +1,6 @@
 #include "gen/aircraft.hpp"
 
-#include "gen/flight_deck.hpp"
-#include "gen/shapes.hpp"
+#include "gen/bomber.hpp"
 #include "gen/widebody.hpp"
 #include "mesh.hpp"
 
@@ -26,6 +25,7 @@ const Surface kMetal{Material::Aluminum, {0.6f, 0.6f, 0.62f}};
 CraftSpec craftSpec(Craft c) {
     CraftSpec s;
     switch (c) {
+        case Craft::Bomber: return bomber::spec();
         case Craft::Widebody:
             s.mass = 265000.f, s.vMax = 265.f, s.vTakeoff = 76.f, s.accel = 3.25f;
             s.rollRate = .68f, s.pitchRate = .4f, s.yawRate = .3f;
@@ -93,6 +93,7 @@ CraftSpec craftSpec(Craft c) {
 std::vector<Vertex> craftBody(Craft c, bool detailed) {
     Out out;
     const auto spec = craftSpec(c);
+    if (c == Craft::Bomber) return bomber::body(spec,detailed);
     if (c == Craft::Widebody) return widebody::body(spec.eye,detailed);
     const auto eye = spec.eye;
     const float panelZ = eye.z + 0.62f;
@@ -333,6 +334,7 @@ std::vector<Vertex> craftProp(Craft c) {
                  Surface{Material::Aluminum, {0.12f, 0.12f, 0.13f}});
         return out;
     }
+    if (c==Craft::Bomber) return bomber::prop(craftSpec(c).prop);
     if (!propPlane(c)) return out;
     const glm::vec3 hub = craftSpec(c).prop;
     tube(out, {{hub.z - 0.15f, hub.y, 0.2f, 0.2f}, {hub.z + 0.1f, hub.y, 0.16f, 0.16f}, {hub.z + 0.3f, hub.y, 0.04f, 0.04f}}, kRed, 10);
@@ -347,6 +349,7 @@ std::vector<Vertex> craftProp(Craft c) {
 std::vector<Vertex> craftGear(Craft c) {
     Out out;
     const CraftSpec s = craftSpec(c);
+    if (c == Craft::Bomber) return bomber::gear(s);
     if (c == Craft::Widebody) return widebody::gear(s);
     if (helicopter(c)) {
         for (const float side : {1.0f, -1.0f}) {

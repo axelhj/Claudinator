@@ -12,6 +12,7 @@ inline Dollars aircraftPrice(gen::Craft model) {
     switch (model) {
         case C::Ultralight: return 90'000;
         case C::Cessna: return 450'000;
+        case C::Bomber: return 1'250'000;
         case C::Heli: case C::PoliceHeli: return 4'500'000;
         case C::Jet: return 12'000'000;
         case C::AttackHeli: return 32'000'000;

@@ -1,4 +1,5 @@
 #include "planes.hpp"
+#include "abandoned.hpp"
 
 #include "beach_planes.hpp"
 #include "gen/airfield.hpp"
@@ -17,6 +18,8 @@ float wrap(float a) { return std::remainder(a, 2.0f * kPi); }
 }              
 
 Planes::Planes(phys::World& world, const town::Plan& plan) : world_(world), plan_(plan) {
+    for (const auto& field:town::abandoned::sites(plan))
+        slots_.push_back({field.stand(),field.yaw(),gen::Craft::Bomber});
     for (const town::Airfield& a : plan.airfields()) {
         const float yaw = std::atan2(float(-a.side.x), float(-a.side.y));
         const auto park = [&](gen::Craft craft, glm::dvec2 at) {
@@ -148,11 +151,11 @@ bool Planes::enter(glm::dvec3 feet) {
         const phys::Aircraft& a = *planes_[i].craft;
         if (a.crashed()) continue;
         auto door=a.spec().door;
-        if (a.craft()==gen::Craft::Widebody) {
+        if (a.craft()==gen::Craft::Widebody || a.craft()==gen::Craft::Bomber) {
             const auto body=a.body(1.f);
             const auto local=glm::transpose(glm::mat3(body))*glm::vec3(feet-a.precisePosition());
             door.x=std::copysign(door.x,local.x);
-            for (float z : gen::kWidebodyDoors)
+            if (a.craft()==gen::Craft::Widebody) for (float z : gen::kWidebodyDoors)
                 if (std::abs(local.z-z)<std::abs(local.z-door.z)) door.z=z;
         }
         if (glm::length(a.door(door)-feet)>kReach) continue;
@@ -355,9 +358,18 @@ void Planes::camera(float alpha, glm::vec2 look, float dt, Camera& camera) {
     }
     const float y = camYaw_ + lookYaw_, p = std::clamp(camPitch_ + lookPitch_ - 0.12f, -1.4f, 1.4f);
     const glm::vec3 dir(std::sin(y) * std::cos(p), std::sin(p), -std::cos(y) * std::cos(p));
-    const float size = a->craft() == gen::Craft::Widebody ? 5.3f :
+    float size = a->craft() == gen::Craft::Widebody ? 5.3f :
+                       a->craft() == gen::Craft::Bomber ? 1.93f :
                        a->craft() == gen::Craft::Ultralight ? .73f :
                        gen::propPlane(a->craft()) || a->heli() ? 1.f : 1.6f;
+    if (a->craft()==gen::Craft::Bomber && a->altitude()<12.f) {
+        // Stay inside the shed until the tail has passed the doors.
+        const auto pos=a->precisePosition(alpha);
+        for (const auto& field:town::abandoned::sites(plan_)) {
+            const double range=glm::distance(field.hangar(),glm::dvec2(pos.x,pos.z));
+            if (range<66.) size=std::lerp(.75f,size,float(glm::smoothstep(15.,66.,range)));
+        }
+    }
     const glm::vec3 pivot = a->heli() ? glm::vec3(0.0f, 1.2f, 0.0f) : glm::mat3(b) * a->rollCentre();
     camera.place(a->precisePosition(alpha) + glm::dvec3(pivot - dir * (15.0f * size) + glm::vec3(0.0f, 2.3f * size, 0.0f)));
     camera.yaw = y;

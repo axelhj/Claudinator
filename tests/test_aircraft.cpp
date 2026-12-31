@@ -1,4 +1,5 @@
 #include "aircraft.hpp"
+#include "bomber.hpp"
 #include "gen/aircraft.hpp"
 #include "gen/airfield.hpp"
 #include "mesh_checks.hpp"

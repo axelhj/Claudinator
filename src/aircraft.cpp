@@ -24,6 +24,7 @@ constexpr float kGearTime = 2.0f;
 constexpr float kNoseShare = 0.12f;                                    
 
 float maxG(gen::Craft c) {
+    if (c==gen::Craft::Bomber) return 3.f;
     return c == gen::Craft::Fighter ? 9.f : c == gen::Craft::Widebody ? 2.5f : c == gen::Craft::Jet ? 3.5f : 4.5f;
 }
 
@@ -37,6 +38,13 @@ Aircraft::Aircraft(World& world, gen::Craft craft, const terrain::Island& island
     };
     box(spec_.hullCentre,spec_.hullHalf);
     box(spec_.wingCentre,spec_.wingHalf);
+    if (craft==gen::Craft::Bomber) {
+        box({0,2.95f,-6.9f},{4.f,.12f,.85f});
+        for (float side:{-1.f,1.f}) {
+            box({side*gen::kBomberEngine,2.2f,1.f},{.71f,.72f,2.26f});
+            box({side*3.83f,3.8f,-7.f},{.085f,1.34f,.65f});
+        }
+    }
     if (craft==gen::Craft::Widebody) {
         box({0,11.1f,-26.8f},{.3f,6.8f,3.8f});
         box({0,7.2f,-26.f},{10.4f,.24f,2.4f});

@@ -246,7 +246,7 @@ struct Game {
         if (const auto* a=play.plane()) {
             const float bottom=hud::flight(glm::length(a->velocity())*3.6f,a->altitude(),a->power(),
                                            a->heli() ? -1.f : a->gear(),a->flightHold());
-            if (play.armedAircraft()) hud::airWeapons(cam,a->forward(),play.cameraInCabin(),a->heli(),bottom);
+            if (play.armedAircraft()) hud::airWeapons(cam,a->forward(),play.cameraInCabin(),a->craft(),bottom);
         }
         if (play.descent().active()) {
             const auto& d=play.descent();

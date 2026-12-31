@@ -108,11 +108,14 @@ bool Play::fireAircraft(weapons::AirWeapon weapon) {
     using weapons::AirWeapon;
     if (!armedAircraft()) return false;
     const bool drop=weapon==AirWeapon::Bomb;
+    const bool bomber=plane()->craft()==gen::Craft::Bomber;
+    if (bomber && !drop) return false;
     if ((drop && plane()->heli()) || (weapon==AirWeapon::Incendiary && !plane()->heli())) return false;
     const bool ordnance=weapon!=AirWeapon::Cannon;
     auto& timer = ordnance ? missileCooldown_ : cannonCooldown_;
     if (timer > 1.e-6f) return false;
-    timer = drop ? .65f : ordnance ? .34f : .07f;
+    if (ordnance) timer=std::min(0.f,timer)+(bomber ? .2f : drop ? .65f : .34f);
+    else timer=.07f;
     const auto* aircraft = plane();
     const float side = leftRail_ ? -1.f : 1.f;
     const auto muzzle = aircraft->heli() ? glm::vec3(0, .66f, 3.38f) : glm::vec3(.39f, 1.67f, 6.27f);
@@ -131,7 +134,10 @@ bool Play::fireAircraft(weapons::AirWeapon weapon) {
 
 void Play::updateAirWeapons(float dt) {
     airHits_.clear();
-    missileCooldown_ = std::max(0.f, missileCooldown_ - dt);
+    // Keep the fraction of a frame past a release deadline for the
+    // next trigger poll. Discard it on idle frames so a pause in fire
+    // never builds up a backlog.
+    missileCooldown_=missileCooldown_>1.e-6f ? std::max(-.1f,missileCooldown_-dt) : 0.f;
     cannonCooldown_ = std::max(0.f, cannonCooldown_ - dt);
     if (airShots_.empty()) return;
     const auto& island = plan_.island();

@@ -168,6 +168,11 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         const float radius=b.vehicleCasters.aircraft(plane);
         for (std::size_t i = 0; i < meshes.size(); ++i)
             add(meshes[i], plane.origin, plane.joints[i], glm::vec3(plane.burnt ? 0.2f : 1.0f), false, i == 0 && plane.cockpit);
+        if (plane.craft==gen::Craft::Bomber) {
+            auto second=plane.joints[1];
+            second[3]-=plane.joints[0][0]*(2.f*gen::kBomberEngine);
+            add(meshes[1],plane.origin,second,glm::vec3(plane.burnt ? .2f : 1.f));
+        }
         for (auto j=first;j<b.actors.size();++j) {
             b.actors[j].radius=radius;
             b.actors[j].aircraft=true;

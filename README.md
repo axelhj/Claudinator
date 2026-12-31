@@ -142,6 +142,8 @@ unlimited ammunition and share a cooldown between missile and payload
 releases. Allow 0.34 s after a missile and 0.65 s after a bomb. The hatch clunks shut when you release a bomb. The cockpit sight follows the nose. Allow for the cannon rounds
 dropping and slowing over distance.
 
+A tiny orange dot marks an isolated abandoned airstrip. Walk into the painted timber hangar and press **F** near the twin-prop bomber to board. It has no cannon or missiles. Hold **C** to drop five bombs per second.
+
 In first person, move the mouse up to 180° either way to look behind
 you in a car or aircraft. The view recentres after a pause.
 In the chase view of any plane or helicopter, move the mouse to look

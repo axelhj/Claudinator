@@ -5,6 +5,7 @@
 #pragma once
 
 #include "camera.hpp"
+#include "gen/aircraft.hpp"
 #include "weapons.hpp"
 #include "police/record.hpp"
 #include "report_marker.hpp"
@@ -156,18 +157,20 @@ inline float flight(float kmh, float height, float throttle, float gear, bool ho
 }
 
                                                                
-inline void airWeapons(const Camera& camera, glm::vec3 bore, bool cockpit, bool helicopter,float instrumentsBottom) {
+inline void airWeapons(const Camera& camera, glm::vec3 bore, bool cockpit, gen::Craft craft,float instrumentsBottom) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const auto size = ImGui::GetIO().DisplaySize;
     const auto line = ImGui::GetTextLineHeight();
     const ImVec2 a(size.x - 190.f, instrumentsBottom+4.f);
     const auto green = IM_COL32(173, 255, 157, 241);
-    dl->AddRectFilled(a, {size.x - 24.f, a.y + 4 * line + 12.f}, IM_COL32(15, 20, 15, 176));
-    dl->AddText({a.x + 8, a.y + 6}, green, "11 mm    LMB / Z\nMissile  RMB / X");
-    dl->AddText({a.x + 8, a.y + 6 + 2*line}, IM_COL32(255,198,105,255),
-                helicopter ? "Fire missile   C" : "Gravity bomb   C");
-    dl->AddText({a.x + 8, a.y + 6 + 3*line}, green, "Flight replay  R");
-    if (!cockpit) return;
+    const bool bomber=craft==gen::Craft::Bomber;
+    const auto rows=bomber ? 2 : 4;
+    dl->AddRectFilled(a, {size.x - 24.f, a.y + rows * line + 12.f}, IM_COL32(15, 20, 15, 176));
+    if (!bomber) dl->AddText({a.x + 8, a.y + 6}, green, "11 mm    LMB / Z\nMissile  RMB / X");
+    dl->AddText({a.x + 8, a.y + 6 + (rows-2)*line}, IM_COL32(255,198,105,255),
+                bomber ? "Bombs 5/s  Hold C" : gen::helicopter(craft) ? "Fire missile   C" : "Gravity bomb   C");
+    dl->AddText({a.x + 8, a.y + 6 + (rows-1)*line}, green, "Flight replay  R");
+    if (!cockpit || bomber) return;
     // Keep the cross on the bore line even when looking around the canopy.
     const auto forward = camera.forward(), right = camera.right();
     const float depth = glm::dot(bore, forward);

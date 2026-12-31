@@ -7,9 +7,21 @@
 #include "police/study.hpp"
 #include "street_benchmark.hpp"
 
+inline const town::abandoned::Field* hangarDemo(const town::Plan& plan) {
+    const auto fields=town::abandoned::sites(plan);
+    if (fields.empty()) return nullptr;
+    return &*std::min_element(fields.begin(),fields.end(),[&](const auto& a,const auto& b) {
+        return glm::distance(a.centre,plan.startCentre())<glm::distance(b.centre,plan.startCentre());
+    });
+}
+
 inline void startScene(Game& game,Camera& camera,const Options& opt,const std::optional<StreetBenchmark>& street,
                        bool ticketAct) {
     const bool playing=opt.play;
+    if (playing && !opt.shot.empty() && opt.view=="abandoned-hangar" && opt.act.starts_with("fly")) {
+        if (const auto* f=hangarDemo(game.world.plan()))
+            return game.play.spawn(f->at(f->bay+f->halfDepth+4.,1.85),f->yaw());
+    }
     if (playing && opt.act=="damages" && !opt.shot.empty()) {
         if (const auto* site=police::nearestHQ(game.world.plan())) {
             const auto pad=site->pad(0);
@@ -72,6 +84,9 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
     }
     phys::PlayerInput in = game.lift.open() ? phys::PlayerInput{} : readPlayerInput(camera.yaw,play.descent().active());
     scriptedWalk(opt, camera, in, acted);
+    if (!opt.shot.empty() && opt.view=="abandoned-hangar" && opt.act.starts_with("fly") && !play.flying()) {
+        if (const auto* f=hangarDemo(game.world.plan())) in.move=-glm::vec2(f->along);
+    }
     if (game.visit && play.settled() && game.visit->walk(play.travelPosition(),in)) game.shop.show(play);
     if (opt.act=="swim") {
         const auto n=game.world.plan().island().beachDir();
