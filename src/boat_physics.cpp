@@ -143,6 +143,9 @@ void Boat::step(const DriveInput& input, float seconds, const terrain::Island* l
     const float speed = glm::dot(v, along), sideslip = glm::dot(v, across);
 
     float thrust = motorThrottle_ * 4.2f;
+    const bool runabout=kind_==gen::BoatKind::Motor;
+    const float upright=runabout ? glm::smoothstep(.42f,.90f,(current_.rot*glm::vec3(0,1,0)).y) : 1.f;
+    thrust*=upright;
     if (kind_ == gen::BoatKind::Fishing) thrust *= .52f;
     if (kind_ == gen::BoatKind::Transport) thrust *= .34f;
     if (kind_ == gen::BoatKind::Rowboat)
@@ -161,9 +164,9 @@ void Boat::step(const DriveInput& input, float seconds, const terrain::Island* l
     const float steer = std::clamp(input.steer, -1.0f, 1.0f);
     const float flow = speed + thrust * 0.35f;
     const float turn = -steer * std::clamp(flow * 0.11f, -0.65f, 0.65f);
-    const float rudderWet = kind_ == gen::BoatKind::Motor ? 1.0f - std::exp(-4.0f * wet) : wet;
+    const float rudderWet = runabout ? 1.0f - std::exp(-4.0f * wet) : wet;
     bi.AddTorque(body_, JPH::Vec3(0.0f, (turn - w.y) * rudderWet * mass(kind_) * (kind_ == gen::BoatKind::Transport ? 8.f : 3.f), 0.0f));
-    if (kind_ == gen::BoatKind::Motor && speed > 0.0f) {
+    if (runabout && speed > 0.0f) {
         const glm::dvec2 centre(current_.pos.x, current_.pos.z), heading(along.x, along.z);
         const auto liftAt = [&](float force, float at) {
             const auto point = centre + heading * double(size.length * at);
@@ -171,9 +174,13 @@ void Boat::step(const DriveInput& input, float seconds, const terrain::Island* l
         };
                                                                                
                                                                             
-        const float planing = glm::smoothstep(4.0f, 11.0f, speed) * (1.0f - std::exp(-10.0f * wet));
-        liftAt(weight * 1.35f * planing, .035f);
-        liftAt(weight * wet * .22f * std::max(thrust, 0.0f) / 4.2f, .35f);
+        // The wetted patch retreats towards the transom as the bow lifts
+        // clear. Include pitch rate so successive crests cannot keep adding
+        // a nose-up impulse to a hull already leaving the water.
+        const float trim=glm::smoothstep(.055f,.235f,f.y+.10f*glm::cross(w,f).y);
+        const float planing=glm::smoothstep(4.f,11.f,speed)*(1.f-std::exp(-10.f*wet))*upright;
+        liftAt(weight*1.35f*planing,glm::mix(.035f,-.085f,trim));
+        liftAt(weight*wet*.22f*std::max(thrust,0.f)/4.2f*(1.f-trim),.35f);
     }
 }
 

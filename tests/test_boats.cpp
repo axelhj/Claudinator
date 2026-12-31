@@ -43,6 +43,41 @@ TEST_CASE("a motorboat floats, reaches cruising speed and turns under thrust") {
     CHECK(boat.motorThrottle() == -0.32f);
 }
 
+TEST_CASE("motorboat trim: full throttle across wave headings keeps the deck above water") {
+    const auto& harbours=plan42().harbours();
+    const auto berth=std::find_if(harbours.begin(),harbours.end(),[](const auto& h){return !h.terminal();});
+    REQUIRE(berth!=harbours.end());
+    const auto slip=sea::slip(*berth,gen::BoatKind::Motor);
+    const auto heading=std::atan2(berth->sea.x,berth->sea.y);
+    phys::World world;
+    for (bool moving : {false,true}) {
+        int flips=0;
+        float lowest=1.f,first=1.f;
+        for (int i=0;i<16;++i) {
+            const float yaw=float(heading+i*.392699081698724);
+            float seconds=moving ? i*.8f : 0.f;
+            phys::Boat boat(world,gen::BoatKind::Motor,{slip.x,sea::height(slip,seconds),slip.y},yaw);
+            // Run straight for 30 s, then take crests across the beam
+            // during a sequence of turns at cruising speed.
+            for (int j=0;j<2400;++j) {
+                const float steer=j<1800 ? 0.f : .78f*std::sin((j-1800)*.02f);
+                boat.step({.throttle=1.f,.steer=steer},seconds);
+                world.step();
+                boat.afterStep();
+                if (moving) seconds+=phys::World::kStep;
+                const auto up=boat.body(1.f)[1].y;
+                if (i==0) first=std::min(first,up);
+                lowest=std::min(lowest,up);
+                if (up<0.f) { ++flips; break; }
+                if (j==1799) CHECK(glm::length(boat.velocity())>9.f);
+            }
+        }
+        MESSAGE("Moving sea "<<moving<<", overturned "<<flips<<" / 16 headings, worst up "<<lowest<<", marina up "<<first);
+        CHECK(flips==0);
+        CHECK(lowest>.9f);
+    }
+}
+
 TEST_CASE("a moored sailboat follows waves with precise positions far from origin") {
     phys::World world;
     const glm::dvec2 berth(470000.123, -200000.234);
