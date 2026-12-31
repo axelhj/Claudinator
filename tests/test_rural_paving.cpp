@@ -339,3 +339,5 @@ TEST_CASE("farm access ramps reach higher carriageways with the same pavement fo
 }
 
 }
+
+#include "city_grip.hpp"

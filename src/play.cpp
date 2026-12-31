@@ -246,7 +246,12 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         }
         const int steps = world_.due(dt);
         auto carInput = boarding() ? phys::DriveInput{.handbrake = true, .brake = true} : drive_;
-        if (car) carInput.asphalt = town::pavedForDriving(plan_, car->precisePosition());
+        if (car) {
+            const auto p=car->precisePosition();
+            const auto it=cells_.find(key(grid::cellAt(p.x,p.z)));
+            auto cache=it==cells_.end() ? nullptr : &it->second.paving;
+            carInput.asphalt=insideBuilding() || town::pavedForDriving(plan_,p,cache);
+        }
         traffic_.drive(dt);
         planes_.fly(dt);
         for (int i = 0; i < steps; ++i) {
