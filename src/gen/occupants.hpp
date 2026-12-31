@@ -12,6 +12,7 @@ struct Occupant {
     float seat;
     glm::vec2 facing;
     std::vector<glm::vec2> route;
+    bool clerk=false;
     bool seated() const { return seat>0; }
     bool operator==(const Occupant&) const = default;
 };

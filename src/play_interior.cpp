@@ -2,6 +2,7 @@
 #include "lobby_preview.hpp"
 #include "air_travel.hpp"
 #include "gen/showroom.hpp"
+#include "gen/shop_attendant.hpp"
 #include "gen/parcel_geometry.hpp"
 #include "gen/blast_openings.hpp"
 
@@ -277,13 +278,14 @@ const gen::InteriorPlan* Play::lobby(glm::dvec3 eye,float dt,float& visibility) 
             for (const auto& pane:plan->broken) if (pane.floor==looking) floor=looking;
         }
         residents_.show(*plan,floor,outsideRoom_.has_value());
-    } else if (!interior_) residents_.clear();
+    }
     return plan;
 }
 
 const gen::InteriorPlan* Play::selectLobby(glm::dvec3 eye, float dt, float& visibility) {
     visibility = 0.f;
     if (interior_ || flying() || riding() || boating()) {
+        if (!interior_) residents_.clear();
         lobbyBlend_ = 0.f;
         return nullptr;
     }
@@ -294,6 +296,14 @@ const gen::InteriorPlan* Play::selectLobby(glm::dvec3 eye, float dt, float& visi
     const auto here = grid::cellAt(eye.x, eye.z);
     const float reach = lobby::range(speed());
     float best = reach, target = 0.f;
+    std::optional<gen::Counter> clerk;
+    const auto counter=[&](gen::Counter site) {
+        const float distance=site.distance(eye);
+        const float score=distance<.01f ? -3.f : distance;
+        if (distance>13.f || score>=best) return;
+        best=score;
+        clerk=site;
+    };
     const gen::Placement* selected = nullptr;
     glm::dvec2 origin{};
     bool keep = false;
@@ -302,9 +312,15 @@ const gen::InteriorPlan* Play::selectLobby(glm::dvec3 eye, float dt, float& visi
         if (it == cells_.end() || !it->second.loaded) continue;
         const auto o = grid::cellOrigin({x,z});
         const auto& cell=it->second;
+        for (auto i:cell.towers) counter(gen::towerCounter(plan_.airfields()[i]));
         for (std::size_t k=0;k<cell.buildings.size();++k) {
             const auto& b=cell.buildings[k];
-            if (cell.buildingBodies[k].empty() || b.fuel || b.dealership()) continue;
+            if (cell.buildingBodies[k].empty()) continue;
+            if (b.fuel || b.dealership()) {
+                counter(gen::shopCounter(b,o));
+                continue;
+            }
+            if (eye.y<b.base+.2 && gen::armoury::fits(b)) counter(gen::shopCounter(b,o));
             const auto centre = o + glm::dvec2(b.centre);
             const glm::vec2 d(glm::dvec2(eye.x, eye.z) - centre);
             const glm::vec2 q(glm::dot(d, glm::vec2(b.forward.y, -b.forward.x)), glm::dot(d, b.forward));
@@ -319,20 +335,36 @@ const gen::InteriorPlan* Play::selectLobby(glm::dvec3 eye, float dt, float& visi
             const auto* damage=fires_.state({x,z},b.seed);
             if (damage && damage->affected({damage->hit.x,1.5f,damage->hit.z})) continue;
             best = score;
+            clerk.reset();
             selected = &b;
             origin = o;
             keep = same;
             target = amount;
         }
     }
+    if (clerk) {
+        lobbyBlend_=0;
+        residents_.show(*clerk);
+        return nullptr;
+    }
     if (!keep && lobbyBlend_ > 0.f) {
         lobbyBlend_ = lobby::advance(lobbyBlend_, 0.f, dt);
     } else {
-        if (!selected) return nullptr;
+        if (!selected) {
+            residents_.clear();
+            return nullptr;
+        }
         if (!keep) lobby_ = gen::groundPlan(*selected, origin);
-        if (!lobby_) return nullptr;
+        if (!lobby_) {
+            residents_.clear();
+            return nullptr;
+        }
         lobbyBlend_ = lobby::advance(lobbyBlend_, target, dt);
     }
     visibility = glm::smoothstep(0.f, 1.f, lobbyBlend_);
-    return visibility > 0.f ? &*lobby_ : nullptr;
+    if (visibility<=0.f) {
+        residents_.clear();
+        return nullptr;
+    }
+    return &*lobby_;
 }

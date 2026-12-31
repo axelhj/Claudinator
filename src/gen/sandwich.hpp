@@ -11,8 +11,10 @@ namespace gen {
 inline glm::vec3 pumpOrigin(const Placement& p) {
     return p.services ? glm::vec3(-32,0,20) : glm::vec3(0,0,p.footprint.max.y);
 }
+// Keep a working aisle between each counter and the shelves behind it.
+inline constexpr float kioskDesk=-20.64f, towerDesk=1.58f;
 inline glm::vec3 sandwichCounter(const Placement& p) {
-    return pumpOrigin(p)+glm::vec3(-2.8f,0,-20.92f);
+    return pumpOrigin(p)+glm::vec3(-2.8f,0,kioskDesk);
 }
 
 inline bool inShop(const Placement& p,glm::dvec2 origin,glm::dvec3 feet,bool counterOnly=true) {
@@ -36,9 +38,12 @@ void sandwichStand(int lod,float door,ShopSign sign,Emit emit) {
     const auto part=[&](Surface s,glm::vec3 at,glm::vec3 half,bool solid=false) {
         emit(s,at,half,solid);
     };
-    part(green,{0,.48f,0},{1.37f,.48f,.405f},true);
+    // The shallow kiosk keeps its existing customer aisle. Trim the
+    // worktop only at the back to leave room for the member of staff.
+    const float inset=sign==ShopSign::Odd ? .092f : 0.f;
+    part(green,{0,.48f,inset},{1.37f,.48f,.405f-inset},true);
     if (lod>=2) return;
-    part(cream,{0,.96f,0},{1.42f,.042f,.44f});
+    part(cream,{0,.96f,inset},{1.42f,.042f,.44f-inset});
     part(gold,{0,.855f,.409f},{1.35f,.036f,.009f});
     part(dark,{0,.078f,.41f},{1.36f,.076f,.012f});
     part(green,{0,2.52f,-.265f},{1.67f,.33f,.175f});
@@ -81,7 +86,7 @@ inline glm::dvec2 towerCentre(const town::Airfield& a) {
 inline bool inTowerShop(const town::Airfield& a,glm::dvec3 feet,bool counterOnly=true) {
     if (std::abs(feet.y-a.height)>(counterOnly?.65:3.1)) return false;
     const auto q=a.local({feet.x,feet.z})-towerCentre(a);
-    if (counterOnly) return std::abs(q.x)<1.65 && q.y>-.1 && q.y<1.85;
+    if (counterOnly) return std::abs(q.x)<1.65 && q.y>towerDesk-2.1 && q.y<towerDesk-.15;
     return std::abs(q.x)<3. && std::abs(q.y)<3.;
 }
 
@@ -99,8 +104,8 @@ void towerShop(const town::Airfield& a,int lod,Emit emit) {
     }
     emit(plaster,centre+glm::vec3(0,2.82f,-2.89f),{1.1f,.42f,.11f},true);
     const float sign=a.along.x*a.side.y-a.along.y*a.side.x<0 ? 1.f : -1.f;
-    sandwichStand(lod,5.08f,ShopSign::Sandwiches,[&](Surface s,glm::vec3 q,glm::vec3 half,bool solid) {
-        emit(s,centre+glm::vec3(q.x*sign,q.y,2.f-q.z),half,solid);
+    sandwichStand(lod,3.08f+towerDesk,ShopSign::Sandwiches,[&](Surface s,glm::vec3 q,glm::vec3 half,bool solid) {
+        emit(s,centre+glm::vec3(q.x*sign,q.y,towerDesk-q.z),half,solid);
     });
 }
 

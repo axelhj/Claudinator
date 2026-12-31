@@ -9,7 +9,7 @@ inline void snackBar(MeshBuilder& m,const Frame& f,bool mirror) {
     using namespace terminal;
     m.surface=light;
     lettering::text(m,f,0,2.77f,3.271f,"SANDWICHES",.436f,mirror);
-    lettering::text(m,f,0,2.52f,-2.066f,"SANDWICHES",.436f,mirror);
+    lettering::text(m,f,0,2.52f,-towerDesk-.066f,"SANDWICHES",.436f,mirror);
     m.surface={Material::FloorTile,{.91f,.882f,.761f}};
     m.quad(f.at(0,.049f,0),f.right*2.801f,-f.out*2.815f);
     m.surface={Material::FloorBoards,{.99f,.692f,.382f}};
@@ -21,13 +21,13 @@ inline void snackBar(MeshBuilder& m,const Frame& f,bool mirror) {
     m.surface={Material::FloorTile,{.87f,.891f,.739f}};
     m.face(f,{{-1.534f,.852f},{1.534f,1.996f}},-2.754f);
     m.surface=steel;
-    m.block(f,{{-1.574f,1.698f},{1.574f,1.744f}},-2.768f,-2.451f);
+    m.block(f,{{-1.574f,2.218f},{1.574f,2.264f}},-2.768f,-2.451f);
     for (int i=0;i<8;++i) {
         const float x=-1.273f+.301f*i;
         m.surface=i%3==0 ? orange : i%2==0 ? blue : yellow;
-        m.block(f,{{x-.09f,1.743f},{x+.09f,1.936f}},-2.712f,-2.53f,kNoBack);
+        m.block(f,{{x-.09f,2.263f},{x+.09f,2.456f}},-2.712f,-2.53f,kNoBack);
         m.surface=concrete;
-        m.face(f,{{x-.09f,1.773f},{x+.09f,1.836f}},-2.519f);
+        m.face(f,{{x-.09f,2.293f},{x+.09f,2.356f}},-2.519f);
     }
     for (float end:{-1.f,1.f}) {
         const Frame side{f.at(end*2.768f,0,0),end*f.out,f.up,-end*f.right};

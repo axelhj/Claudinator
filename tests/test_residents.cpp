@@ -1,4 +1,6 @@
 #include "play.hpp"
+#include "armoury_visit.hpp"
+#include "gen/shop_attendant.hpp"
 #include "stream_fixture.hpp"
 
 #include <doctest.h>
@@ -186,4 +188,115 @@ TEST_CASE("entry through a staffed police lobby reports an injured officer immed
     REQUIRE(play.shoot(camera));
     CHECK(play.policeRecord().wanted().level>0);
     CHECK(play.policeRecord().history().total==0);
+}
+
+TEST_CASE("a counter clerk moves between workstations and pauses for customers") {
+    gen::Placement kiosk;
+    kiosk.fuel=true;
+    kiosk.seed=927;
+    kiosk.forward={.6f,.8f};
+    kiosk.footprint={{-10,-11},{10,11}};
+    kiosk.centre={65,74};
+    kiosk.base=125.f;
+    const auto desk=gen::shopCounter(kiosk,{});
+    phys::World world;
+    Residents scene(world,&models());
+    scene.show(desk);
+    REQUIRE(scene.count()==1);
+    const auto axis=glm::dvec3(.8,0,-.6);
+    const auto customer=desk.centre+glm::dvec3(.6,0,.8)*2.;
+    double left=1.,right=-1.;
+    for (int i=0;i<720;++i) {
+        scene.show(desk);
+        scene.update(1.f/60.f,{});
+        const ResidentFrame at(scene);
+        const auto d=at.feet[0]-desk.centre;
+        const double x=glm::dot(d,axis);
+        left=std::min(left,x);
+        right=std::max(right,x);
+        CHECK(std::abs(x)<desk.halfWalk+.001);
+        CHECK(glm::length(d-x*axis)<.001);
+        CHECK(desk.distance(at.feet[0])==0.f);
+    }
+    CHECK(left<-.71);
+    CHECK(right>.71);
+    for (int i=0;i<75;++i) scene.update(1.f/60.f,customer);
+    const auto serving=ResidentFrame(scene).feet;
+    for (int i=0;i<420;++i) scene.update(1.f/60.f,customer);
+    CHECK(ResidentFrame(scene).feet==serving);
+    REQUIRE(scene.blast(desk.centre,2.f).size()==1u);
+    for (int i=0;i<100;++i) scene.update(1.f/60.f,customer);
+    const auto asleep=ResidentFrame(scene);
+    scene.clear();
+    scene.show(desk);
+    CHECK(ResidentFrame(scene).feet==asleep.feet);
+    CHECK(scene.witness(customer,12.)==0);
+}
+
+TEST_CASE("staff load in showrooms, sandwich shops and basement armouries" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    const auto check=[&](gen::Counter desk,glm::dvec2 spawn) {
+        CAPTURE(desk.seed); CAPTURE(desk.centre.x); CAPTURE(desk.centre.z);
+        const auto front=glm::dvec3(desk.facing.x,0,desk.facing.y);
+        const auto eye=desk.centre+front*2.6+glm::dvec3(0,1.58,0);
+        Play play(plan,&models());
+        Camera camera;
+        play.spawn(spawn,std::atan2(-front.x,front.z));
+        stream_test::until([&]{
+            play.update({},{},1.f/60.f,camera);
+            return play.settled();
+        });
+        float visibility=1.f;
+        REQUIRE_FALSE(play.lobby(eye,.05f,visibility));
+        CHECK(visibility==0);
+        REQUIRE(play.residents().active());
+        const auto staff=ResidentFrame(play.residents());
+        REQUIRE(staff.feet.size()==1);
+        CHECK(glm::distance(staff.feet[0],desk.centre)==doctest::Approx(desk.halfWalk));
+        const auto at=staff.feet[0]+glm::dvec3(0,1.45,0);
+        JPH::BodyID body;
+        glm::vec3 hit;
+        REQUIRE(play.world().castRay(glm::vec3(at+2.*front),-glm::vec3(front),3.f,body,hit));
+        CHECK((play.world().userData(body)&phys::tag::kResident)!=0);
+        CHECK_FALSE(play.lobby(eye+glm::dvec3(0,72,0),.05f,visibility));
+        CHECK(play.residents().count()==0);
+    };
+    const auto& show=plan.showrooms().front();
+    bool dealership=false;
+    for (const auto& b:gen::planCell(plan,show.cell())) if (b.dealership()) {
+        check(gen::shopCounter(b,grid::cellOrigin(show.cell())),show.gate());
+        dealership=true;
+        break;
+    }
+    CHECK(dealership);
+    const auto field=std::find_if(plan.airfields().begin(),plan.airfields().end(),[](const auto& a) {
+        return !a.military && glm::length(a.centre)<100000.;
+    });
+    REQUIRE(field!=plan.airfields().end());
+    const auto tower=gen::towerCentre(*field);
+    check(gen::towerCounter(*field),field->at(tower.x,tower.y-5.));
+    const auto shop=weapons::shop::sample(plan);
+    REQUIRE(shop);
+    const auto step=shop->approach();
+    const auto cell=grid::cellAt(step.x,step.z);
+    const auto origin=grid::cellOrigin(cell);
+    bool armoury=false;
+    for (const auto& b:gen::planCell(plan,cell)) {
+        if (!gen::armoury::fits(b) || gen::armoury::locate(b).at!=shop->site.at) continue;
+        check(gen::shopCounter(b,origin),{step.x,step.z});
+        armoury=true;
+        break;
+    }
+    CHECK(armoury);
+    for (const auto& plot:plan.plots()) {
+        if (plot.zone!=grid::Zone::Industrial && plot.zone!=grid::Zone::Office) continue;
+        const auto site=grid::cellAt(plot.centre.x,plot.centre.y);
+        for (const auto& b:gen::planCell(plan,site)) {
+            if (!b.fuel || b.services) continue;
+            const auto kiosk=gen::shopCounter(b,grid::cellOrigin(site));
+            check(kiosk,glm::dvec2(kiosk.centre.x,kiosk.centre.z)+21.*glm::dvec2(b.forward));
+            return;
+        }
+    }
+    FAIL("No fuel kiosk");
 }

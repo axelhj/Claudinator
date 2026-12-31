@@ -1,6 +1,7 @@
 #include "residents.hpp"
 
 #include "anim/indoor_pose.hpp"
+#include "gen/shop_attendant.hpp"
 #include "rng.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -65,22 +66,36 @@ void Residents::show(const gen::InteriorPlan& plan,int level,bool active) {
     if (level<0 || level>=int(plan.floors.size())) return clear();
     const float elevation=level ? plan.floors[level].base : plan.door.y;
     const auto floor=plan.world({0,elevation,0});
-    if (seed_==plan.seed && level_==level && floor_==floor && breaches_==plan.breaches.size()) {
+    if (prepare(plan.seed,level,floor,plan.front,active,plan.breaches.size()))
+        populate(gen::occupants(plan,level));
+}
+
+void Residents::show(const gen::Counter& counter) {
+    if (!people_ || !prepare(counter.seed,0,counter.centre,counter.facing,true,0)) return;
+    const auto span=counter.halfWalk;
+    populate({{counter.seed,false,0,{0,1},{{-span,0},{span,0}},true}});
+}
+
+bool Residents::prepare(std::uint64_t seed,int level,glm::dvec3 floor,glm::vec2 front,bool active,std::size_t breaches) {
+    if (seed_==seed && level_==level && floor_==floor && breaches_==breaches) {
         // Preserve the same gait and position across the entrance threshold.
-        if (active_==active) return;
+        if (active_==active) return false;
         active_=active;
         for (auto& p:people) active ? add(p) : remove(p);
-        return;
+        return false;
     }
     clear();
     active_=active;
     level_=level;
-    seed_=plan.seed;
-    breaches_=plan.breaches.size();
+    seed_=seed;
+    breaches_=breaches;
     floor_=floor;
-    front_=plan.front;
+    front_=front;
+    return true;
+}
+
+void Residents::populate(std::vector<gen::Occupant> actors) {
     std::erase_if(asleep,[&](const auto& pair){ return pair.second.until<=time_; });
-    auto actors=gen::occupants(plan,level);
     people.reserve(actors.size());
     for (auto& a:actors) {
         Rng random(a.id);
@@ -119,13 +134,17 @@ void Residents::move(Person& p,float dt,glm::dvec3 player) {
     p.yielding=near;
     const auto delta=route[p.next]-p.at;
     const float distance=glm::length(delta);
-    const float desired=distance>.001f ? heading(delta) : p.yaw;
+    const bool serving=p.plan.clerk && glm::dot(to,front_)>0 && glm::dot(to,to)<14.f &&
+                       std::abs(player.y-p.feet.y)<1.17;
+    float desired=distance>.001f ? heading(delta) : p.yaw;
+    if (serving) desired=std::atan2(to.x,-to.y);
+    else if (p.plan.clerk && p.pause>0) desired=heading({0,1});
     const float oldYaw=p.yaw;
     p.yaw=turn(p.yaw,desired,dt);
     const auto facing=std::cos(p.yaw-desired);
     const auto motion=position(route[p.next])-p.feet;
     const bool waiting=near && to.x*motion.x+to.y*motion.z>0;
-    const float speed=waiting || p.pause>0 ? 0.f : p.gait*glm::smoothstep(.15f,.93f,facing);
+    const float speed=serving || waiting || p.pause>0 ? 0.f : p.gait*glm::smoothstep(.15f,.93f,facing);
     p.speed+=std::clamp(speed-p.speed,-6.f*dt,3.f*dt);
     const float step=std::min(p.speed*dt,distance);
     if (distance>.0001f) p.at+=delta*(step/distance);
@@ -153,6 +172,8 @@ void Residents::update(float dt,glm::dvec3 player) {
     for (auto& p:people) {
         p.time+=dt;
         if (p.sleeping) {
+            if (p.plan.clerk && p.slump<1.f)
+                p.yaw=turn(p.yaw,heading({std::copysign(1.f,p.at.x),0}),dt*2.f);
             p.slump=std::min(1.f,p.slump+dt*1.564f);
             if (!p.plan.seated()) p.animator.update({.act=anim::Act::Down},dt);
         } else if (!p.plan.seated()) move(p,dt,player);
@@ -195,7 +216,10 @@ std::uint64_t Residents::witness(glm::dvec3 at,double range) const {
 Residents::Injury Residents::sleep(Person& p) {
     remove(p);
     p.sleeping=true;
-    asleep[p.witness()]={p.at,p.yaw,time_+1200.};
+    // The fall runs backwards. Face away from the middle of the
+    // counter so the resting pose fits along the narrow staff aisle.
+    const auto yaw=p.plan.clerk ? heading({std::copysign(1.f,p.at.x),0}) : p.yaw;
+    asleep[p.witness()]={p.at,yaw,time_+1200.};
     return {p.witness(),p.feet,p.plan.officer};
 }
 

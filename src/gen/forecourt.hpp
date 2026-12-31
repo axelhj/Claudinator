@@ -116,7 +116,7 @@ void forecourt(const Placement& p, int lod, Emit emit) {
             }
         }
     }
-    sandwichStand(lod,5.95f,ShopSign::Odd,[&](Surface s,glm::vec3 c,glm::vec3 half,bool solid) {
+    sandwichStand(lod,-14.97f-kioskDesk,ShopSign::Odd,[&](Surface s,glm::vec3 c,glm::vec3 half,bool solid) {
         emit(s,sandwichCounter(p)+c,half,solid);
     });
     if (lod<2) part(dark,{-9.1f,5.362f,-1.34f},{.23f,1.09f,1.184f});

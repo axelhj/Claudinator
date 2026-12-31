@@ -8,6 +8,8 @@
 #include <optional>
 #include <unordered_map>
 
+namespace gen { struct Counter; }
+
 namespace phys::tag {
 inline constexpr std::uint64_t kResident=1ull<<53;
 }
@@ -22,6 +24,7 @@ public:
     Residents& operator=(const Residents&)=delete;
 
     void show(const gen::InteriorPlan& plan,int level,bool active);
+    void show(const gen::Counter& counter);
     void clear();
     void update(float dt,glm::dvec3 player);
     void draws(std::vector<int>& variants,std::vector<glm::dvec3>& feet,std::vector<glm::mat4>& joints) const;
@@ -55,6 +58,8 @@ private:
     struct Sleep { glm::vec2 at; float yaw; double until; };
     glm::dvec3 position(glm::vec2 local) const;
     float heading(glm::vec2 dir) const;
+    bool prepare(std::uint64_t seed,int level,glm::dvec3 floor,glm::vec2 front,bool active,std::size_t breaches);
+    void populate(std::vector<gen::Occupant> actors);
     void remove(Person& person);
     void add(Person& person);
     void move(Person& person,float dt,glm::dvec3 player);

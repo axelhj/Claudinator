@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/pump_detail.hpp"
+#include "gen/sandwich.hpp"
 
 namespace gen::fuelling {
 
@@ -61,15 +62,15 @@ inline void snacks(MeshBuilder& m,const Frame& f,Surface stripe) {
 }
 
 inline void counter(MeshBuilder& m,const Frame& f,int lod) {
-    const Frame till{f.at(-2.8f,0,-20.92f)};
+    const Frame till{f.at(-2.8f,0,kioskDesk)};
     m.surface=lit;
     lettering::text(m,till,0,2.52f,-.062f,"SANDWICHES",.409f,false);
     if (lod) return;
-    const Frame sign{till.at(0,0,6.281f),till.right*1.391f,till.up,till.out};
+    const Frame sign{till.at(0,0,-14.639f-kioskDesk),till.right*1.391f,till.up,till.out};
     lettering::text(m,sign,0,2.771f,0,"Odd",.481f,false);
     m.surface=amber;
     for (float end:{-1.f,1.f}) {
-        m.face(till,{{end*1.121f-.327f,2.742f},{end*1.121f+.327f,2.803f}},6.277f);
+        m.face(till,{{end*1.121f-.327f,2.742f},{end*1.121f+.327f,2.803f}},-14.643f-kioskDesk);
         m.surface=cream;
         m.block(till,{{end*1.083f-.044f,.198f},{end*1.083f+.044f,.716f}},.401f,.446f,kNoBack);
         m.surface=amber;
