@@ -47,11 +47,11 @@ void History::remember(Key key,Roots roots) {
 }
 
 void History::prune() {
-    // Elsewhere we cannot regenerate trees from the current plan. Keep
-    // the saved roots on an active chart across a save or a second load.
+    // Only the streaming atlas can regenerate a grove in a different
+    // region. Reference worlds still rely on the saved stands there.
     std::array<bool,town::kRegionCount> retain{};
     for (const auto& [key,page]:pages_)
-        if ((!plan_ || key.first!=frame_.id) && !page->embers.empty()) retain[key.first]=true;
+        if (!frame_.streaming && (!plan_ || key.first!=frame_.id) && !page->embers.empty()) retain[key.first]=true;
     std::erase_if(roots_,[&](const auto& item) {
         const auto [region,id]=item.first;
         if (retain[region] && bytes_<=kMemory) return false;

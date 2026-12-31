@@ -183,7 +183,7 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
             auto lo=grid::cellAt(root.x-reach,root.z-reach),hi=grid::cellAt(root.x+reach,root.z+reach);
             for (int j=lo.z;j<=hi.z;++j) for (int x=lo.x;x<=hi.x;++x) {
                 const grid::CellCoord c{x,j};
-                const auto trees=stand(id,c,detailed || ahead || c==here ? source : nullptr);
+                const auto trees=stand(id,c,detailed || frame.streaming || ahead || c==here ? source : nullptr);
                 if (!trees) continue;
                 const auto q=glm::dvec2(root.x,root.z)-grid::cellOrigin(c);
                 neighbours[{id,grid::key(c)}].each(*trees,q,reach,double(result.steps.size()),[&](const Trunk& t) {
