@@ -11,33 +11,50 @@ namespace phys {
 // as the road grade converts forward speed into a violent fork impulse.
 // Keep the cylinder's compression and support point, but sample the road
 // beneath the axle for the direction of support on small static edges.
-class BikeContact final : public JPH::VehicleCollisionTester {
+class WheelContact final : public JPH::VehicleCollisionTester {
     JPH::VehicleCollisionTesterCastCylinder tyre_{layers::kWheel};
     JPH::VehicleCollisionTesterRay road_{layers::kWheel};
-    const JPH::Body& bike_;
+    const JPH::Body& body_;
+    bool bike_;
 public:
-    explicit BikeContact(const JPH::Body& bike) : VehicleCollisionTester(layers::kWheel),bike_(bike) {}
+    WheelContact(const JPH::Body& body,bool bike) : VehicleCollisionTester(layers::kWheel),body_(body),bike_(bike) {}
 
     bool Collide(JPH::PhysicsSystem& system,const JPH::VehicleConstraint& vehicle,JPH::uint wheel,
             JPH::RVec3Arg origin,JPH::Vec3Arg direction,const JPH::BodyID& id,JPH::Body*& ground,
             JPH::SubShapeID& shape,JPH::RVec3& position,JPH::Vec3& normal,float& length) const override {
         if (!tyre_.Collide(system,vehicle,wheel,origin,direction,id,ground,shape,position,normal,length))
             return false;
-        if (normal.GetY()>.999f || !ground->IsStatic() || bike_.GetLinearVelocity().LengthSq()<81.f)
+        const bool vertical=std::abs(normal.GetY())<=.01f;
+        if ((!bike_ && !vertical) || normal.GetY()>.999f || !ground->IsStatic() ||
+            body_.GetLinearVelocity().LengthSq()<81.f) return true;
+        // A broadside slide into a kerb still needs the actual kerb
+        // contact to trip the suspension.
+        if (vertical && std::abs(body_.GetRotation().RotateAxisZ().Dot(body_.GetLinearVelocity()))<9.f)
             return true;
         JPH::Body* base;
         JPH::SubShapeID part;
         JPH::RVec3 point;
         JPH::Vec3 up;
+        float reach;
         const auto sample=[&](JPH::RVec3Arg from,JPH::Vec3& surface) {
-            float reach;
             return road_.Collide(system,vehicle,wheel,from,direction,id,base,part,point,surface,reach)
-                && base->IsStatic() && surface.GetY()>.94f && std::abs(reach-length)<.175f;
+                && base->IsStatic() && surface.GetY()>.94f && (vertical || std::abs(reach-length)<.175f);
         };
         if (!sample(origin,up)) return true;
+        // A seam or parapet can touch the tyre's sidewall first. Its
+        // horizontal normal cannot support a suspension spring. Keep
+        // chassis impacts, but support the wheel on the tread below.
+        if (vertical) {
+            ground=base;
+            shape=part;
+            position=point;
+            length=reach;
+            normal=up;
+            return true;
+        }
         if (normal.Dot(up)<.999f) normal=up;
         if (up.GetY()>.999f) return true;
-        const auto velocity=bike_.GetLinearVelocity();
+        const auto velocity=body_.GetLinearVelocity();
         const auto offset=JPH::Vec3(velocity.GetX(),0,velocity.GetZ()).NormalizedOr(JPH::Vec3::sZero())*1.25f;
         JPH::Vec3 before,after;
         if (sample(origin-offset,before) && sample(origin+offset,after) && before.Dot(after)>.9998f &&

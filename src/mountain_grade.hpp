@@ -3,7 +3,8 @@
 #include "roads.hpp"
 
 namespace town {
-inline constexpr double kPassWidth=8.;
+// Two 3.5 m lanes with a hard shoulder before the guard beam.
+inline constexpr double kPassWidth=8.6;
 inline constexpr double kMountainApron=8.;
 inline constexpr double kPassBatter=.62;
 bool mountainRoad(const Road& road);

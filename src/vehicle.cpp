@@ -134,8 +134,8 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     JPH::Body* b = world.system().GetBodyLockInterfaceNoLock().TryGetBody(body_);
     constraint_ = new JPH::VehicleConstraint(*b, vehicle);
     configureTireFriction();
-    if (bike) constraint_->SetVehicleCollisionTester(new BikeContact(*b));
-    else if (formula) constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastSphere(layers::kWheel,.12f));
+    if (formula) constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastSphere(layers::kWheel,.12f));
+    else if (bike || roadCar(spec.model)) constraint_->SetVehicleCollisionTester(new WheelContact(*b,bike));
     else constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(layers::kWheel));
     world.system().AddConstraint(constraint_);
     world.system().AddStepListener(constraint_);

@@ -13,15 +13,16 @@ struct Sample {
     std::size_t road;
     double start,sign,grade,altitude,bend,crest;
 };
-inline auto approaches(const town::Plan& plan) {
+inline auto approaches(const town::Plan& plan,bool bridges) {
     std::vector<Sample> climbs;
     const auto& roads=plan.roads().roads;
     for (std::size_t i=0;i<roads.size();++i) {
         if (!town::mountainRoad(roads[i])) continue;
         const Route path(roads[i]);
-        for (double s=140.;s+140.<path.arc.back();s+=100.) {
+        const auto inspect=[&](double s) {
+            if (s<100. || s+100.>=path.arc.back()) return;
             const double grade=(path.height(s+70.)-path.height(s-70.))/140.;
-            if (std::abs(grade)<.045) continue;
+            if (std::abs(grade)<(bridges ? .08 : .045)) return;
             const double direction=std::copysign(1.,grade);
             double bend=0.,crest=0.;
             for (double d=-85.;d<90.;d+=5.) {
@@ -31,9 +32,16 @@ inline auto approaches(const town::Plan& plan) {
             }
             // Exclude hairpins. Even a level bend of radius 62.5 m
             // already calls for about 1 g at 90 km/h.
-            if (bend>.016) continue;
+            if (bend>.016) return;
             climbs.push_back({i,s-80.*direction,direction,std::abs(grade),path.height(s),bend,crest});
-        }
+        };
+        if (bridges) {
+            for (const auto& deck:plan.roads().viaducts) if (deck.road==i) {
+                inspect(deck.s0);
+                inspect(.5*(deck.s0+deck.s1));
+                inspect(deck.s1);
+            }
+        } else for (double s=140.;s+140.<path.arc.back();s+=100.) inspect(s);
     }
     std::sort(climbs.begin(),climbs.end(),[](auto a,auto b){return a.grade*a.altitude>b.grade*b.altitude;});
     return climbs;
@@ -97,9 +105,10 @@ inline Result drive(const town::Plan& plan,phys::World& world,const Sample& c,ge
     }
     return stats;
 }
-inline void survey(const town::Plan& plan,int limit,bool extensive=false) {
-    auto climbs=approaches(plan);
+inline void survey(const town::Plan& plan,int limit,bool extensive=false,bool bridges=false) {
+    auto climbs=approaches(plan,bridges);
     REQUIRE(!climbs.empty());
+    if (bridges) MESSAGE(climbs.size()," steep bridge stations");
     // Exercise both the highest steep grades and abrupt changes of slope.
     if (!extensive && int(climbs.size())>limit)
         std::partial_sort(climbs.begin()+limit/2,climbs.begin()+limit,climbs.end(),
@@ -141,4 +150,18 @@ TEST_CASE("mountain grip: high alpine routes at 90 km/h" * doctest::test_suite("
     const auto* count=std::getenv("TOWN_UPHILL");
     const int limit=count ? std::atoi(count) : 24;
     uphill::survey(town::Plan(town::province::window(town::planet(42)[0],{-15,15})),limit,true);
+}
+
+TEST_CASE("mountain grip: steep bridge entries, decks and exits in summer at 90 km/h" * doctest::test_suite("full")) {
+    const auto* count=std::getenv("TOWN_BRIDGE_CLIMBS");
+    const int limit=count ? std::max(1,std::atoi(count)) : 8;
+    uphill::survey(plan42(),limit,count!=nullptr,true);
+    if (!count) return;
+    for (unsigned i=0;i<4;++i) {
+        const auto chart=town::planet(42)[i%2];
+        auto f=town::province::startingWindow(chart);
+        if (i>=2) f=town::province::window(chart,f.province+town::province::Key{2,-1});
+        CAPTURE(i);
+        uphill::survey(town::Plan(f),limit,true,true);
+    }
 }
