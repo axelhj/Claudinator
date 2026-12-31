@@ -52,12 +52,15 @@ bool Play::insideBuilding() const {
 }
 
 bool Play::openInterior(glm::vec2 input) {
-    if (!onFoot() || interior_) return false;
-    const auto feet = player_->position();
+    const bool bike=driving() && gen::isBike(cars_.drivenModel());
+    if (interior_ || (!bike && !onFoot())) return false;
+    const auto feet=bike ? car()->precisePosition() : player_->position();
     const bool walking = glm::dot(input, input) > .01f;
     const auto xz = glm::dvec2(feet.x, feet.z);
     const auto playerCell = grid::cellAt(xz.x, xz.y);
-    float best = walking ? 1.65f : 2.45f;
+    // Replace the solid facade before the front wheel reaches it. The
+    // detailed jambs and frame still decide whether the vehicle fits.
+    float best=bike ? 3.1f : walking ? 1.65f : 2.45f;
     std::optional<ActiveInterior> find;
     for (int z = -1; z <= 1; ++z)
         for (int x = -1; x <= 1; ++x) {
@@ -70,6 +73,7 @@ bool Play::openInterior(glm::vec2 input) {
                 if (c.buildingBodies[k].empty()) continue;
                 const auto& b = c.buildings[k];
                 const bool roof = feet.y > b.base + 2.0;
+                if (bike && roof) continue;
                 if (!roof && walking && glm::dot(input, b.forward) > -.2f) continue;
                 if (feet.y < b.base - 2.) continue;
                 const glm::vec2 right(b.forward.y, -b.forward.x), delta(xz - o - glm::dvec2(b.centre));
@@ -99,7 +103,8 @@ bool Play::openInterior(glm::vec2 input) {
                 const auto previous=best;
                 p->entrances([&](auto door,auto aperture) {
                     const auto d=at-door;
-                    if (d.z<-.2f || std::abs(d.y)>.9f || std::abs(d.x)>aperture.x+(walking ? .22f : .65f)) return;
+                    const float margin=bike ? .85f : walking ? .22f : .65f;
+                    if (d.z<-.2f || std::abs(d.y)>.9f || std::abs(d.x)>aperture.x+margin) return;
                     best=std::min(best,glm::length(glm::vec2(d.x,d.z)));
                 });
                 if (best>=previous) continue;
@@ -175,7 +180,8 @@ void Play::updateInterior(const phys::PlayerInput& input) {
         return;
     }
     const auto feet=cars_.driving() ? cars_.driven()->precisePosition() : player_->position();
-    if (outsideRoom_ && onFoot()) {
+    const bool bike=driving() && gen::isBike(cars_.drivenModel());
+    if (outsideRoom_ && (onFoot() || bike)) {
         const auto& p=outsideRoom_->plan;
         const auto at=p.local(feet);
         const int level=p.floorAt(at.y);
@@ -194,13 +200,17 @@ void Play::updateInterior(const phys::PlayerInput& input) {
             if (floor != interior_->floor) rebuildInterior(floor);
         } else {
             bool near=false;
-            plan.entrances([&](auto door,auto){ near|=glm::distance(at,door)<=2.8f; });
+            plan.entrances([&](auto door,auto){ near|=glm::distance(at,door)<=(bike ? 3.8f : 2.8f); });
             if (near) return;
             const auto& b = plan.floors[std::size_t(plan.floorAt(at.y))].bounds;
             const glm::vec2 xz(at.x,at.z);
             if (gen::parcel::distance(b,plan.outline,xz)>.85f || at.y < -.5f)
                 closeInterior();
         }
+    } else if (bike) {
+        const auto v=car()->velocity();
+        const glm::vec2 travel(v.x,v.z);
+        if (glm::dot(travel,travel)>.01f) openInterior(glm::normalize(travel));
     } else if (glm::dot(input.move, input.move) > .01f) {
         openInterior(input.move);
     }
