@@ -52,7 +52,8 @@ void Patrols::smoke(std::span<const fx::Source> fires) {
         const auto site=flat(fire.at);
         if (std::any_of(sites.begin(),sites.end(),[&](auto q){return glm::distance(q,site)<250.;})) continue;
         sites.push_back(site);
-        p_.duty_.smoke.notice(p_.plan_.seed(),site,clock_,development(p_.plan_,site)>550.);
+        p_.duty_.smoke.notice(p_.plan_.seed(),p_.plan_.frame().toWorld(site),clock_,
+                              development(p_.plan_,site)>550.);
         if (sites.size()>=12) break;
     }
 }
@@ -137,8 +138,8 @@ void Patrols::update(glm::dvec3 player,std::span<const traffic::Obstacle> traffi
     dispatch.begin(record);
     const bool searching=dispatch.searching(record,world);
     if (now()>=investigate_ && now()>=nextLand_) {
-        if (const auto fire=duty.smoke.next(flat(player),now())) {
-            smokeSite_=fire->site;
+        if (const auto fire=duty.smoke.next(world,now())) {
+            smokeSite_=p_.plan_.frame().toLocal(fire->site);
             investigate_=now()+110.;
         }
     }

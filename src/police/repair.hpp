@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gen/aircraft.hpp"
-#include "police/record.hpp"
+#include "police/checkpoint.hpp"
 
 #include <unordered_map>
 
@@ -40,25 +40,22 @@ public:
 };
 
 
-struct Pad {
-    std::uint64_t site;
-    int index;
-    bool operator==(const Pad&) const=default;
-};
-
 class Hangar {
-    struct Helicopter {
-        Pad pad;
-        Dollars repair=0;
-        double due=0.;
-        bool away=false;
-    };
     std::vector<Helicopter> craft_;
     Helicopter& find(Pad pad) {
         for (auto& h:craft_) if (h.pad==pad) return h;
         return craft_.emplace_back(Helicopter{pad});
     }
 public:
+    void restore(std::vector<Helicopter> saved) { craft_=std::move(saved); }
+    std::vector<Helicopter> maintenance(double now) const {
+        std::vector<Helicopter> saved;
+        for (auto h:craft_) if (h.pad.site && (h.repair || h.due>now)) {
+            h.away=false;
+            saved.push_back(h);
+        }
+        return saved;
+    }
     bool available(Pad pad,double now) const {
         for (const auto& h:craft_) if (h.pad==pad) return !h.away && now>=h.due;
         return true;

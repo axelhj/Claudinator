@@ -1,6 +1,6 @@
 #pragma once
 
-#include "police/record.hpp"
+#include "police/checkpoint.hpp"
 #include "rng.hpp"
 
 #include <optional>
@@ -49,20 +49,18 @@ public:
         return true;
     }
     bool tracking() const { return tracking_; }
+    double closed() const { return closed_; }
+    void restore(double closed) { *this={}; closed_=closed; }
     void end() { if (!tracking_) began_=-1.; }
-};
-
-struct Call {
-    glm::dvec2 site{};
-    double due{};
 };
 
 // Group the many smoke particles of one fire by neighbourhood. A call
 // survives the last puff and the patrol can still reach a burnt-out site.
 class SmokeWatch {
-    struct Incident { Call call; double last; bool dispatched; };
     std::vector<Incident> calls_;
 public:
+    const auto& pending() const { return calls_; }
+    void restore(std::vector<Incident> calls) { calls_=std::move(calls); }
     void notice(std::uint64_t seed,glm::dvec2 world,double now,bool sparse) {
         for (auto& i:calls_) {
             if (glm::distance(i.call.site,world)>=250.) continue;

@@ -185,3 +185,36 @@ TEST_CASE("police: hitting a parked station helicopter is billed and reported im
     CHECK(record.history().total==total);
     CHECK(record.history().spawn==0);
 }
+
+TEST_CASE("police: unassisted street response after a witnessed signal" * doctest::test_suite("benchmark")) {
+    Street scene;
+    auto& p=scene.play;
+    auto& camera=scene.camera;
+    p.allowFlareIgnition(false);
+    p.selectWeapon(1);
+    p.setAiming(true);
+    camera.pitch=1.48f;
+    REQUIRE(p.shoot(camera));
+    p.setAiming(false);
+    const auto& record=p.policeRecord();
+    REQUIRE_FALSE(record.history().pending.empty());
+    const auto start=record.history().clock;
+    const auto elapsed=[&] { return record.history().clock-start; };
+    double ambient=-1,report=-1,sight=-1,injury=-1;
+    int peak=0;
+    for (int i=0;i<30*300 && !p.deaths();++i) {
+        p.update({},{},1.f/30.f,camera);
+        peak=std::max(peak,p.patrolCount());
+        if (p.patrolCount() && ambient<0.) ambient=elapsed();
+        if (record.wanted().level && report<0.) report=elapsed();
+        if (p.pursued() && sight<0.) sight=elapsed();
+        if (p.health()<1 && injury<0.) injury=elapsed();
+    }
+    MESSAGE("Seconds to local patrol ",ambient,", report ",report,", sighting ",sight,
+            ", first damage ",injury,", subdued ",p.deaths() ? elapsed() : -1.,", max patrols ",peak);
+    CHECK(ambient>0.);
+    CHECK(report>=180.);
+    CHECK(report<180.1);
+    CHECK(sight>=report);
+    CHECK(peak<=3);
+}

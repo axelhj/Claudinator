@@ -15,6 +15,24 @@ struct Duty {
     SmokeWatch smoke;
     std::vector<glm::dvec2> blips;
 
+    Checkpoint snapshot() const {
+        Checkpoint save;
+        static_cast<History&>(save)=record.history();
+        save.costs=claims.pending();
+        save.maintenance=hangar.maintenance(save.clock);
+        save.smoke=smoke.pending();
+        save.closed=dispatch.closed();
+        return save;
+    }
+
+    void restore(Checkpoint save) {
+        claims.restore(std::move(save.costs));
+        hangar.restore(std::move(save.maintenance));
+        smoke.restore(std::move(save.smoke));
+        dispatch.restore(save.closed);
+        record.restore(std::move(save));
+    }
+
     void standDown() {
         dispatch={};
         claims.clear();

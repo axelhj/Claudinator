@@ -1,4 +1,4 @@
-#include "police/repair.hpp"
+#include "police/duty.hpp"
 #include "police/dispatch.hpp"
 #include "police/valuation.hpp"
 #include "save_data.hpp"
@@ -262,4 +262,50 @@ TEST_CASE("police: dispatch and automatic replacement apply to individual roofto
     CHECK_FALSE(hangar.available(first,10.+kExpiry-.1));
     CHECK(hangar.available(first,10.+kExpiry));
     CHECK(hangar.available(second,10.+kExpiry));
+}
+
+TEST_CASE("police: saving between impacts keeps the assessment, smoke call and damaged roof pad") {
+    Duty before;
+    before.record.advance(100.);
+    before.record.offence({42,18},30'000,30'000,0,true);
+    before.claims.restore({{{1,2},99,{42,10,18},{{8,10},1.},30'000,true,1}});
+    before.smoke.notice(44,{42,18},100.,false);
+    const auto price=aircraftPrice(gen::Craft::PoliceHeli);
+    CHECK(before.hangar.damage({123,1},price/2,100.)==price/2);
+    before.hangar.deploy({123,1},true);
+    before.hangar.deploy({123,0},true);
+    before.dispatch.restore(90.);
+    Checkpoint saved;
+    REQUIRE(saves::decode(saves::encode(before.snapshot()),saved));
+    Duty after;
+    after.restore(std::move(saved));
+    CHECK(after.dispatch.closed()==90.);
+    CHECK(after.hangar.available({123,0},100.));
+    CHECK(after.hangar.available({123,1},100.));
+    CHECK(after.hangar.damage({123,1},price,101.)==price/2);
+    CHECK_FALSE(after.hangar.available({123,1},102.));
+    CHECK_FALSE(after.smoke.next({42,18},242.));
+    CHECK(after.smoke.next({42,18},341.).has_value());
+    REQUIRE(after.claims.pending().size()==1);
+    auto c=after.claims.pending()[0];
+    CHECK(c.region==1);
+    CHECK(c.automatic);
+    fire::Structure rubble;
+    rubble.stage=fire::Stage::Rubble;
+    CHECK(c.increase(&rubble)==70'000);
+    CHECK(c.increase(&rubble)==0);
+    after.standDown();
+    CHECK(after.claims.pending().empty());
+    CHECK(after.record.history().total==30'000);
+    auto old=saves::encode(before.record.history());
+    REQUIRE(saves::decode(old,saved));
+    CHECK(saved.costs.empty());
+    CHECK(saved.closed==-1.);
+    CHECK(saves::encode(saved)==old);
+    auto invalid=before.snapshot();
+    invalid.maintenance.front().pad.index=2;
+    CHECK_FALSE(saves::decode(saves::encode(invalid),saved));
+    auto partial=saves::encode(before.snapshot());
+    partial.pop_back();
+    CHECK_FALSE(saves::decode(partial,saved));
 }

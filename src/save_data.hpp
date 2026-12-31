@@ -2,7 +2,7 @@
 
 #include "campaign_state.hpp"
 #include "fire.hpp"
-#include "police/record.hpp"
+#include "police/checkpoint.hpp"
 #include <filesystem>
 #include <optional>
 #include <span>
@@ -67,7 +67,7 @@ struct Snapshot {
     Region region;
     std::vector<Cell> cells;
     bool hasCampaign=true;
-    police::History record{};
+    police::Checkpoint record{};
 };
 
 struct Location {
@@ -81,6 +81,8 @@ using Bytes=std::vector<std::uint8_t>;
 Bytes encode(const Cell& cell);
 Bytes encode(const Region& state);
 Bytes encode(const police::History& state);
+Bytes encode(const police::Checkpoint& state);
+bool decode(std::span<const std::uint8_t> data,police::Checkpoint& state);
 bool decode(std::span<const std::uint8_t> data,police::History& state);
 bool decode(std::span<const std::uint8_t> data,Cell& cell);
 bool decode(std::span<const std::uint8_t> data,Region& state);

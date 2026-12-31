@@ -5,25 +5,17 @@
 
 namespace police {
 
-struct Claim {
-    grid::CellCoord cell;
-    std::uint64_t seed;
-    glm::dvec3 centre;
-    Property property;
-    Dollars assessed;
-    bool automatic;
+inline Dollars Claim::increase(const fire::Structure* building) {
+    const auto cost=property.cost(building);
+    if (cost<=assessed) return 0;
+    return cost-std::exchange(assessed,cost);
+}
 
-    Dollars increase(const fire::Structure* building) {
-        const auto cost=property.cost(building);
-        if (cost<=assessed) return 0;
-        return cost-std::exchange(assessed,cost);
-    }
-    bool open(const fire::Structure* s) const {
-        if (!s || s->stage==fire::Stage::Rubble) return false;
-        if (!s->ruined()) return s->burning();
-        return s->damage.levelled() || (s->damage.wallsGone() && s->stage==fire::Stage::Collapsed);
-    }
-};
+inline bool Claim::open(const fire::Structure* s) const {
+    if (!s || s->stage==fire::Stage::Rubble) return false;
+    if (!s->ruined()) return s->burning();
+    return s->damage.levelled() || (s->damage.wallsGone() && s->stage==fire::Stage::Collapsed);
+}
 
 inline double development(const town::Plan& plan,glm::dvec2 p) {
     const auto district=plan.metro().district(p);
@@ -60,6 +52,7 @@ class Claims {
     std::vector<Claim> pending_;
 public:
     void clear() { pending_.clear(); }
+    void restore(std::vector<Claim> costs) { pending_=std::move(costs); }
     const auto& pending() const { return pending_; }
 
     // Only keep the initial assessment for structures that are still changing.
@@ -67,7 +60,7 @@ public:
     template<class Change>
     bool impact(const town::Plan& plan,fire::Scene& fires,grid::CellCoord cell,
                 const gen::Placement& p,bool player,Change change) {
-        const auto find=[&](const auto& a) { return a.cell==cell && a.seed==p.seed; };
+        const auto find=[&](const auto& a) { return a.region==plan.frame().id && a.cell==cell && a.seed==p.seed; };
         const auto revision=fires.revision();
         const auto centre=grid::cellOrigin(cell)+glm::dvec2(p.centre);
         const auto property=[&] { return Property::at(p,plan.metro().district(centre)); };
@@ -78,13 +71,14 @@ public:
         if (!player) std::erase_if(pending_,find);
         else if (std::none_of(pending_.begin(),pending_.end(),find)) {
             pending_.push_back({cell,p.seed,{centre.x,p.base,centre.y},property(),before,
-                                gen::policeFacility(p.facility)});
+                                gen::policeFacility(p.facility),plan.frame().id});
         }
         return hit;
     }
     template<class Pay>
-    void settle(const fire::Scene& fires,Pay pay) {
+    void settle(unsigned region,const fire::Scene& fires,Pay pay) {
         std::erase_if(pending_,[&](Claim& c) {
+            if (c.region!=region) return false;
             const auto* damage=fires.state(c.cell,c.seed);
             if (const auto delta=c.increase(damage)) pay(c,delta);
             return !c.open(damage);

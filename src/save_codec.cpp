@@ -59,6 +59,17 @@ struct Archive {
         } else if constexpr (std::is_same_v<T,grid::CellCoord>) (*this)(v.x,v.z);
         else if constexpr (std::is_same_v<T,police::Report>) (*this)(v.centre,v.filed,v.score);
         else if constexpr (std::is_same_v<T,police::History>) (*this)(v.total,v.spawn,v.clock,v.pending,v.active);
+        else if constexpr (std::is_same_v<T,police::Checkpoint>) {
+            (*this)(v.total,v.spawn,v.clock,v.pending,v.active);
+            if constexpr (reading) {
+                if (!in.empty()) (*this)(v.costs,v.maintenance,v.smoke,v.closed);
+            } else if (!v.costs.empty() || !v.maintenance.empty() || !v.smoke.empty() || v.closed>=0.)
+                (*this)(v.costs,v.maintenance,v.smoke,v.closed);
+        }
+        else if constexpr (std::is_same_v<T,police::Claim>)
+            (*this)(v.cell,v.seed,v.centre,v.property.size,v.property.premium,v.assessed,v.automatic,v.region);
+        else if constexpr (std::is_same_v<T,police::Helicopter>) (*this)(v.pad.site,v.pad.index,v.repair,v.due);
+        else if constexpr (std::is_same_v<T,police::Incident>) (*this)(v.call.site,v.call.due,v.last,v.dispatched);
         else if constexpr (std::is_same_v<T,Cell>) (*this)(v.damage,v.glass,v.panels);
         else if constexpr (std::is_same_v<T,Windows>) (*this)(v.seed,v.panes);
         else if constexpr (std::is_same_v<T,gen::BrokenPane>) (*this)(v.floor,v.face,v.opening.min,v.opening.max);
@@ -147,10 +158,8 @@ template<class T> bool unpack(std::span<const std::uint8_t> data,T& value) {
 }
 }
 
-Bytes encode(const police::History& v) { return pack(v); }
-bool decode(std::span<const std::uint8_t> data,police::History& v) {
-    police::History loaded;
-    if (!unpack(data,loaded) || loaded.clock<0. || loaded.spawn>loaded.total) return false;
+static bool valid(const police::History& loaded) {
+    if (loaded.clock<0. || loaded.spawn>loaded.total) return false;
     const auto ordered=[](const auto& events,double after,double until) {
         for (const auto& e:events) {
             if (!e.score || e.filed<after || e.filed>until || e.filed<0.) return false;
@@ -158,8 +167,34 @@ bool decode(std::span<const std::uint8_t> data,police::History& v) {
         }
         return true;
     };
-    if (!ordered(loaded.active,loaded.clock-police::kExpiry,loaded.clock) ||
-        !ordered(loaded.pending,loaded.clock,loaded.clock+police::kReportingDelay)) return false;
+    return ordered(loaded.active,loaded.clock-police::kExpiry,loaded.clock) &&
+           ordered(loaded.pending,loaded.clock,loaded.clock+police::kReportingDelay);
+}
+
+Bytes encode(const police::History& v) { return pack(v); }
+bool decode(std::span<const std::uint8_t> data,police::History& v) {
+    police::History loaded;
+    if (!unpack(data,loaded) || !valid(loaded)) return false;
+    v=std::move(loaded);
+    return true;
+}
+
+Bytes encode(const police::Checkpoint& v) { return pack(v); }
+bool decode(std::span<const std::uint8_t> data,police::Checkpoint& v) {
+    police::Checkpoint loaded;
+    if (!unpack(data,loaded) || !valid(loaded) || loaded.smoke.size()>96 ||
+        loaded.closed>loaded.clock || loaded.closed< -1.) return false;
+    for (const auto& c:loaded.costs) {
+        const auto size=c.property.size;
+        if (size.x<=0 || size.y<=0 || size.x>10000 || size.y>10000 ||
+            c.property.premium<=0. || c.property.premium>10.) return false;
+    }
+    for (const auto& h:loaded.maintenance)
+        if (!h.pad.site || h.pad.index<0 || h.pad.index>1 || h.due<0. ||
+            h.due>loaded.clock+police::kExpiry) return false;
+    for (const auto& fire:loaded.smoke)
+        if (fire.last<0. || fire.last>loaded.clock || fire.call.due<0. ||
+            fire.call.due>loaded.clock+240.) return false;
     v=std::move(loaded);
     return true;
 }

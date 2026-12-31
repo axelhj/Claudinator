@@ -5,7 +5,7 @@ void Play::inheritInventory(const Play& from) {
     inventory_=from.inventory_;
     time_=from.time_;
     steps_=from.steps_;
-    duty_.record.restore(from.duty_.record.history());
+    duty_.restore(from.duty_.snapshot());
 }
 
 void Play::offence(glm::dvec3 where,police::Dollars loss,police::Dollars disturbance,bool automatic) {
