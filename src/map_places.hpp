@@ -2,15 +2,27 @@
 
 #include "plan.hpp"
 #include "map_passes.hpp"
+#include "abandoned.hpp"
 #include "map_quarries.hpp"
 
 #include <algorithm>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace town {
 
-
+// These disused strips are confirmed by the detailed terrain plan.
+// Never promote them to public airports or to travel shortcuts.
+struct MapAbandonedFields {
+    std::vector<glm::dvec2> dots;
+    void include(std::span<const abandoned::Field> fields,glm::dvec2 offset={}) {
+        for (const auto& field:fields) {
+            const auto at=field.centre+offset;
+            if (std::find(dots.begin(),dots.end(),at)==dots.end()) dots.push_back(at);
+        }
+    }
+};
 
 struct MapPlaces {
     struct City {
@@ -30,9 +42,11 @@ struct MapPlaces {
 
     MapPasses passes;
     MapQuarries quarries;
+    MapAbandonedFields abandonedFields;
     MapPlaces()=default;
     explicit MapPlaces(const Plan& plan) : passes(plan) {
         quarries.load(plan.island().quarries());
+        abandonedFields.include(abandoned::sites(plan));
         showrooms=plan.showrooms().size();
         for (const auto& stop:plan.localRail().stations) {
             const auto& p=stop.platform;

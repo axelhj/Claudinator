@@ -29,6 +29,7 @@ class MapAtlas {
     std::shared_ptr<Sheet::Cache> markers_;
     std::shared_ptr<const town::province::Continent> continent_;
     std::optional<Sheet> air_;
+    town::MapAbandonedFields abandoned_;
 
     void settlements(const Frame& f,const town::atlas::Camera& view,Point size,ImDrawList* dl) {
         if (locating_.valid()) {
@@ -167,6 +168,10 @@ public:
     void cancelSurvey() { if (locating_.valid()) stop_.request_stop(); }
     bool ready() const { return ready_; }
 
+    void includeStrips(const Frame& here,const town::Plan& plan) {
+        abandoned_.include(town::abandoned::sites(plan),plan.frame().origin-here.origin);
+    }
+
     void prefetch(const Frame& frame,std::shared_ptr<const town::province::Continent> continent={}) {
         continent_=std::move(continent);
         if (texture_ || pending_.valid()) return;
@@ -231,6 +236,11 @@ public:
         else if (hubs) {
             if (fit) for (const auto& f:frames) icon(f.origin-frame.origin);
             else for (int y=-2;y<=2;++y) for (int x=-3;x<=3;++x) icon(middle+Point(x,y)*town::kChartSpan);
+        }
+        if (camera.mpp<=2900.) for (const auto at:abandoned_.dots) {
+            const auto p=screen(town::atlas::nearest(at,camera.centre,fit));
+            if (glm::all(glm::greaterThanEqual(p,Point(0))) && glm::all(glm::lessThan(p,size)))
+                mapkey::abandonedField(dl,xy(p));
         }
         for (const auto at:police.units) {
             const auto p=screen(town::atlas::nearest(at,camera.centre,fit));

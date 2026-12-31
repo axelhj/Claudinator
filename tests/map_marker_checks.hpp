@@ -55,3 +55,25 @@ TEST_CASE("map marker surveys cancel on a different scale or a disjoint pan") {
     CHECK(stopped.symbols.empty());
     CHECK_FALSE(stopped.covers(view,size));
 }
+
+TEST_CASE("map keeps each abandoned strip in its own chart and out of the ticket list") {
+    using namespace town;
+    MapPlaces places;
+    std::array<abandoned::Field,2> sites{};
+    sites[0].centre={124.5,-202.};
+    sites[1].centre={9513.,72500.};
+    places.abandonedFields.include(sites);
+    places.abandonedFields.include(sites);
+    REQUIRE(places.abandonedFields.dots.size()==2);
+    CHECK(places.abandonedFields.dots[0]==sites[0].centre);
+    CHECK(places.abandonedFields.dots[1]==sites[1].centre);
+    CHECK_FALSE(places.cycleAirfield(false));
+    CHECK_FALSE(places.cycleAirfield(true));
+    CHECK_FALSE(places.cycleAirfield(false,true));
+    const auto regions=planet(42);
+    const auto offset=regions[2].origin-regions[0].origin;
+    places.abandonedFields.include(sites,offset);
+    REQUIRE(places.abandonedFields.dots.size()==4);
+    const auto wrapped=atlas::nearest(places.abandonedFields.dots[2],glm::dvec2(0),false);
+    CHECK(wrapped==sites[0].centre-glm::dvec2(kChartSpan,0.));
+}

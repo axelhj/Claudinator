@@ -70,12 +70,13 @@ class MapView {
         }
         away_=std::make_unique<MapSurface>(source->plan());
         source_=std::move(source);
+        chart_.includeStrips(frame_,source_->plan());
         return away_.get();
     }
 
 public:
     explicit MapView(const town::Plan& plan,RegionCache* regions=nullptr)
-        : frame_(plan.frame()),regions_(regions),home_(plan) {}
+        : frame_(plan.frame()),regions_(regions),home_(plan) { chart_.includeStrips(frame_,plan); }
     bool open() const { return open_; }
     void inheritPin(const MapView& previous) { pin_=previous.pin_; }
     double scale() const { return camera_.mpp; }

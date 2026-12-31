@@ -208,6 +208,8 @@ public:
             const auto p = screen(airfields[*it].gate());
             if (visible(p)) mapkey::triangle(dl, p, mapkey::airportColour(airfields[*it]), mapkey::kJetRadius);
         }
+        for (auto at:places.abandonedFields.dots)
+            if (const auto p=screen(at);visible(p)) mapkey::abandonedField(dl,p);
         for (auto at:police.units)
             if (const auto p=screen(at-police.origin);visible(p)) mapkey::police(dl,p);
         if (pin && visible(screen(*pin))) hud::drawPin(dl, screen(*pin), 1.0f, mapkey::kPin);
@@ -283,6 +285,8 @@ public:
                  l.deck ? mapkey::kBridge : l.urban ? mapkey::kUrbanHighway : mapkey::kHighway);
         });
 
+        for (auto at:index.places.abandonedFields.dots)
+            if (glm::distance(at,player)<=range*(1.-4./r)) mapkey::abandonedField(dl,screen(at),1.85f);
         hud::arrow(dl, c, {0.0f, -1.0f}, 12.0f, IM_COL32(15, 20, 26, 255));
         hud::arrow(dl, c, {0.0f, -1.0f}, 9.0f, IM_COL32(255, 255, 255, 255));
         for (auto at:fuel_.visible(plan_,player,glm::dvec2(range)))

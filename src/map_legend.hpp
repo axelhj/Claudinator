@@ -104,6 +104,10 @@ inline void gunshop(ImDrawList* dl,ImVec2 p,float radius=5.f,float scale=.2f) {
     dl->AddCircleFilled(p,(radius+1.6f)*scale,IM_COL32(6,27,17,255),18);
     dl->AddCircleFilled(p,radius*scale,IM_COL32(56,240,74,255),18);
 }
+inline void abandonedField(ImDrawList* dl,ImVec2 p,float radius=2.15f) {
+    dl->AddCircleFilled(p,radius+.95f,IM_COL32(45,24,10,244),16);
+    dl->AddCircleFilled(p,radius,IM_COL32(255,132,15,255),16);
+}
 inline void fuel(ImDrawList* dl,ImVec2 p) {
     dl->AddCircleFilled(p,2.f,IM_COL32(0,0,0,255),10);
 }
@@ -233,6 +237,11 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
             const auto p = symbol();
             if (paint) triangle(dl, {p.x, p.y + 2}, kWidebodyAirport, px * .54f);
             text("Widebody J");
+        }
+        if (!places.abandonedFields.dots.empty()) {
+            const auto p=symbol();
+            if (paint) abandonedField(dl,p,px*.21f);
+            text("Abandoned strip");
         }
         if (harbours) {
             const auto p = symbol();
