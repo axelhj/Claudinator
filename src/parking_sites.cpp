@@ -30,6 +30,61 @@ std::pair<double, double> parkingHeights(const terrain::Island& land, const Plot
 
 namespace {
 
+// The streamed market is surveyed before the through trains. Reserve
+// their full spans after grading, before shops or car parks claim lots.
+// An elevated deck still needs its piers, and the 9 m road clearance
+// cannot accommodate the upper floors. Keep deeply buried spans open.
+bool overlapsMarketRail(const Plan& plan,const Plot& p) {
+    if (!plan.frame().streaming || p.square) return false;
+    constexpr double setback=10.; // Same as district frontages.
+    const auto half=p.size*.5;
+    const auto right=p.right();
+    const auto local=[&](glm::dvec2 q) {
+        return glm::dvec2(glm::dot(q-p.centre,right),glm::dot(q-p.centre,p.front));
+    };
+    const auto crosses=[&](glm::dvec2 a,glm::dvec2 b,double width) {
+        auto u=local(a),v=local(b);
+        const auto limit=half+width+setback;
+        return cropLine(u,v,-limit,limit);
+    };
+    const auto& net=plan.localRail();
+    const auto blocked=[&](grid::CellCoord cell) {
+        const auto& rail=plan.railway();
+        for (auto i:rail.segmentsIn(cell)) {
+            const auto j=rail.next(i);
+            if (rail.tunnel[i] && rail.tunnel[j]) continue;
+            if (crosses(rail.pts[i],rail.pts[j],kRailHalf)) return true;
+        }
+        for (int id:net.in(cell)) {
+            const auto& line=net.lines[id];
+            const auto& r=line.route;
+            for (auto i:r.segmentsIn(cell)) {
+                const auto j=r.next(i);
+                if (crosses(r.pts[i],r.pts[j],4.)) return true;
+                if (!line.regional() || (line.mainOffset[i]==0.f && line.mainOffset[j]==0.f)) continue;
+                if (crosses(r.pts[i]+r.normalAt(i)*double(line.mainOffset[i]),
+                            r.pts[j]+r.normalAt(j)*double(line.mainOffset[j]),4.)) return true;
+            }
+            const auto [first,end]=line.walks.equal_range(grid::key(cell));
+            for (auto it=first;it!=end;++it) {
+                const auto& w=net.stations[it->second].walk;
+                if (w.road>=0 && crosses(w.from,w.to,6.)) return true;
+            }
+        }
+        return false;
+    };
+    // Small lots fit the railway index apron even on cell boundaries.
+    // Large factory yards may need the neighbouring cell's segments.
+    if (glm::length(half+kRailHalf+setback)<=kRailIndexReach)
+        return blocked(grid::cellAt(p.centre.x,p.centre.y));
+    const auto reach=glm::abs(right)*half.x+glm::abs(p.front)*half.y;
+    const auto a=p.centre-reach,b=p.centre+reach;
+    const auto lo=grid::cellAt(a.x,a.y),hi=grid::cellAt(b.x,b.y);
+    for (int z=lo.z;z<=hi.z;++z) for (int x=lo.x;x<=hi.x;++x)
+        if (blocked({x,z})) return true;
+    return false;
+}
+
 bool usable(const terrain::Island& land, const Plot& p) {
     if (p.site!=PublicSite::None || p.park || p.square || p.civic || p.news || p.flex || p.tight || p.size.x < 16.8 || p.size.y < 18.3) return false;
     const auto [low, high] = parkingHeights(land, p);
@@ -116,7 +171,7 @@ void removeRoadConflicts(std::vector<Plot>& plots, const Plan& plan,const Survey
         const auto roads = plan.roadsNear(batch.cell, batch.margin);
         for (const auto i : batch.indices) {
             const auto& p = plots[i];
-            blocked[i] = std::any_of(roads.roads.begin(), roads.roads.end(), [&](const RoadRef& ref) {
+            blocked[i] = overlapsMarketRail(plan,p) || std::any_of(roads.roads.begin(), roads.roads.end(), [&](const RoadRef& ref) {
                 return !footprintClearOfRoad(p.centre, p.front, p.size*.5 + kPlotGap, *ref.road);
             });
         }
