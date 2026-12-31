@@ -55,7 +55,9 @@ static int chooseStarter(const Plan& plan,province::Key home) {
 }
 
 Plan::Plan(std::uint64_t seed) : Plan(RegionFrame{.worldSeed = seed, .terrainSeed = seed}) {}
-Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, Survey* survey)
+Plan::Plan(const RegionFrame& frame,std::shared_ptr<const CityPlan> cityPlan,Survey* survey)
+    : Plan(frame,std::move(cityPlan),survey,Scope::Complete) {}
+Plan::Plan(const RegionFrame& frame,std::shared_ptr<const CityPlan> cityPlan,Survey* survey,Scope scope)
     : cityPlan_(std::move(cityPlan)), frame_(frame),
       island_([&] {
           if (survey) survey->advance(Survey::Phase::Coast);
@@ -111,6 +113,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     mountain::add(*this, roads_, roadAccess_,sites_->expressRoutes);
     runs_=std::make_shared<RoadRuns>(roads_);
     island_.setRoadCuts(roadCuts(roads_, island_));
+    if (scope==Scope::Passes) return;
     if (survey) survey->advance(Survey::Phase::Parks);
     reserveDistrictLakes(*this,island_,sites_->expressRoutes);
     planMetroParks();

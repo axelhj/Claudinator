@@ -110,6 +110,11 @@ struct MapScript {
                 if (acted<1.f) return;
                 opened=Clock::now();
                 destination=(opt.act.starts_with("atlas-local") || opt.act=="atlas-rescue") ? frame.id : frame.desert() ? 0u : town::kDesertRegion;
+                if (opt.act=="atlas-continent" || opt.act=="atlas-pass") {
+                    game.map.toggle({},town::kChartSpan*.96);
+                    step=Step::Select;
+                    return;
+                }
                 if (aimed) {
                     expected=benchmarkPoint(frame,opt.act=="atlas-local-city");
                     game.map.toggle(expected,1100000.);
@@ -124,7 +129,18 @@ struct MapScript {
             case Step::Select: {
                 if (!game.map.worldOpen() || !game.map.captureReady()) return;
                 std::printf("World chart ready from region %u in %.1f ms\n",frame.id+1,elapsedMs());
-                if (opt.act=="atlas") { step=Step::Done; return; }
+                if (opt.act=="atlas" || opt.act=="atlas-continent") { step=Step::Done; return; }
+                if (opt.act=="atlas-pass") {
+                    auto marker=game.map.passCursor();
+                    if (!marker) return;
+                    target=*marker;
+                    auto hit=game.map.atlasPoint(target);
+                    expected=hit.local;
+                    destination=hit.region;
+                    io.AddMousePosEvent(float(target.x+2.),float(target.y+2.));
+                    step=Step::Click;
+                    return;
+                }
                 io.AddKeyEvent(ImGuiKey_G,false);
                 const town::atlas::Projection map(town::planet(game.seed),{io.DisplaySize.x,io.DisplaySize.y});
                 target=map.centre[destination];
@@ -178,6 +194,15 @@ struct MapScript {
                     reported=true;
                     game.play.hurtPlayer(1.f);
                     return;
+                }
+                if (opt.act=="atlas-pass") {
+                    if (frame.id!=destination || frame.province!=town::province::cell(expected)) return;
+                    const auto p=game.play.travelPosition();
+                    const auto error=glm::distance(glm::dvec2(p.x,p.z),expected);
+                    if (error>1.) return;
+                    const auto passes=town::MapPasses(game.world.plan());
+                    if (!passes.under(expected,.1)) return;
+                    std::printf("Scenic pass arrival on chart %u, error %.3f m\n",frame.id+1,error);
                 }
                 if (opt.act=="atlas-travel" && frame.id!=destination) return;
                 if (opt.act.starts_with("atlas-local") && frame.province!=town::province::cell(expected)) return;
@@ -284,7 +309,7 @@ struct MapScript {
     bool ready(const Game& game, const Options& opt) {
         if (opt.act=="patrol-map") return game.map.captureReady() && !game.play.policeBlips().empty();
         if (opt.act=="atlas-rescue") return step==Step::Done;
-        if (opt.act.starts_with("atlas")) return step==Step::Done && (opt.act=="atlas-travel" || opt.act.starts_with("atlas-local") || game.map.captureReady());
+        if (opt.act.starts_with("atlas")) return step==Step::Done && (opt.act=="atlas-travel" || opt.act=="atlas-pass" || opt.act.starts_with("atlas-local") || game.map.captureReady());
         if (opt.act == "map-travel") return step == Step::Done;
         if (opt.act != "map") return true;
         if (!game.map.open()) return false;
@@ -328,7 +353,7 @@ struct MapScript {
             return reported && step==Step::Done && f.id==destination &&
                 f.province==town::province::startingWindow(f).province && game.play.atAirTicket() && game.play.health()==1.f;
         }
-        if (opt.act=="atlas-travel" || opt.act.starts_with("atlas-local")) {
+        if (opt.act=="atlas-travel" || opt.act=="atlas-pass" || opt.act.starts_with("atlas-local")) {
             if (opt.mission>=0) {
                 if (!game.play.driving() || !drivenArrival || seatFrames<2) return false;
                 std::printf("Driver over %d frames, maximum seat error %.6f m, motion since arrival %.2f m\n",

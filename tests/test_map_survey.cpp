@@ -1,3 +1,4 @@
+#include "atlas_network_checks.hpp"
 #include "map_patrol.hpp"
 #include "map_index.hpp"
 #include "map_footprints.hpp"

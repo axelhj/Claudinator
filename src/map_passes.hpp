@@ -18,6 +18,11 @@ struct MapPass {
 class MapPasses {
 public:
     MapPasses()=default;
+    // Keep the abbreviated plan private. No consumer can mistake an
+    // atlas pass survey for a complete travel destination.
+    static std::vector<MapPass> survey(const RegionFrame& frame,Survey* work) {
+        return MapPasses(Plan(frame,{},work,Plan::Scope::Passes)).all;
+    }
     explicit MapPasses(const Plan& plan) {
         const auto& roads=plan.roads().roads;
         for (std::size_t i=0;i<roads.size();++i) {

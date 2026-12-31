@@ -35,6 +35,8 @@
 #include <unordered_set>
 #include <vector>
 
+namespace gen::greenway { struct Bed; }
+
 namespace town {
 
                                                                      
@@ -204,6 +206,10 @@ public:
     Farm farmAt(glm::dvec2 p) const { return town::farmAt(island_, p); }
 
 private:
+    friend struct gen::greenway::Bed;
+    friend class MapPasses;
+    enum class Scope { Passes, Complete };
+    Plan(const RegionFrame&,std::shared_ptr<const CityPlan>,Survey*,Scope);
     friend std::span<const abandoned::Field> abandoned::sites(const Plan&);
     void buildProvinces(Survey* survey);
     void buildReference(const RegionFrame& frame,Survey* survey);

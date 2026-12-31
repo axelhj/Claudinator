@@ -29,7 +29,7 @@ Choose **1** for home, **8** for the desert or **9** for the jungle. Airports 2â
 The first page always returns to those same airports. Use **Left/Right** for additional local terminals. Desert and jungle regions have roughly one tenth as many civilian airfields per kmÂ² of land.
 Local ticket machines open on your stop, marked in gold. Blue marks the rest of your line. Regional trains share local tracks through turnouts and can cover over 4,000 km.
 **Tab** switches between local and high-speed stops. Press **F** beside a stopped train to ride.
-On a regional map, press **P** to visit the nearest mountain passes in turn, or **Shift+P** to start with the highest. The violet route shows the road. Right-click its double peak to travel to the pass.
+On a regional map, press **P** to visit the nearest mountain passes in turn, or **Shift+P** to start with the highest. The violet route shows the road. Zoom out to see approximate main roads in orange and dashed rail lines across a continent. Leave the map still to load scenic routes. Right-click a violet double peak to travel to the pass.
 
 **A** cycles all civilian airports, including blue airstrips. **R** cycles local stations. **Q** finds quarries. Right-click a quarry to arrive at its gate. On the desert map **O** cycles oases.
 **Shift+A** cycles Miljet bases. **H** cycles harbours, **S** cycles showrooms,

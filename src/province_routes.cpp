@@ -5,19 +5,10 @@
 #include "planning_batch.hpp"
 #include "rng.hpp"
 
-#include <numeric>
+#include "province_links.hpp"
 
 namespace town::province {
 namespace {
-
-struct Terminal {
-    Point at;
-    bool edge=false,fast=false;
-    int population=0;
-    Point inward{};
-    bool branch=false;
-};
-struct Edge { int a,b; double distance; };
 
 void append(RoadNet& net,std::vector<Point> pts,double width,bool highway,int town=-1) {
     if (pts.size()<2) return;
@@ -174,30 +165,13 @@ public:
 };
 
 void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vector<Terminal>& stops) {
-    const int size=int(stops.size());
-    std::vector<int> parent(size);
-    std::iota(parent.begin(),parent.end(),0);
-    const auto root=[&](int i) {
-        while (i!=parent[i]) i=parent[i];
-        return i;
-    };
-    std::vector<Edge> edges;
-    for (int i=0;i<size;++i) for (int j=i+1;j<size;++j) {
-        const auto d=glm::distance(stops[i].at,stops[j].at);
-        if (d<.01) parent[root(i)]=root(j);
-        else edges.push_back({i,j,d});
-    }
-    std::stable_sort(edges.begin(),edges.end(),[](auto a,auto b){return a.distance<b.distance;});
-    Branches branches(survey,net,size);
-    for (bool trunk:{true,false}) for (auto [i,j,d]:edges) {
-        if (root(i)==root(j)) continue;
-        const bool fast=stops[i].fast && stops[j].fast;
-        if (fast!=trunk) continue;
+    Branches branches(survey,net,int(stops.size()));
+    linkRoutes(stops,[&](int i,int j,bool fast) {
         const auto a=branches.exit(i,stops[i],stops[j].at);
         const auto b=branches.exit(j,stops[j],a.at);
-        if (glm::distance(a.at,b.at)<1.) continue;
+        if (glm::distance(a.at,b.at)<1.) return false;
         auto via=survey.route(a.at,b.at,fast ? 35. : 18.);
-        if (via.empty()) continue;
+        if (via.empty()) return false;
         const auto extend=[&](const Terminal& stop,Point next,bool first) {
             if (!stop.edge) return;
             const auto run=stop.branch ? (fast ? 1470. : 410.) : (fast ? 7000. : 2420.);
@@ -226,10 +200,10 @@ void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vec
             append(net,std::move(line),width,fast);
             branches.mark(i,a,false);
             branches.mark(j,b,true);
-            parent[root(i)]=root(j);
-            break;
+            return true;
         }
-    }
+        return false;
+    });
 }
 
 }

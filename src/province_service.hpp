@@ -1,6 +1,7 @@
 #pragma once
 
 #include "province_tracks.hpp"
+#include "province_links.hpp"
 #include "planning_batch.hpp"
 
 namespace town::province::rail {
@@ -155,11 +156,7 @@ inline Section surveyLine(const Plan& plan,const Zone& zone,Point dir) {
     const Survey survey(plan.island(),zone.area,plan.airfields());
     const auto middle=centre(zone.area.key);
     const auto score=[&](Halt stop) {
-        const auto distance=[&](const auto& edge) {
-            return glm::distance(stop.at,edge ? edge->point : middle);
-        };
-        return distance(start)+distance(end)+glm::distance(stop.at,middle)*.12+
-               (stop.population>=3000 ? 29500. : 0.);
+        return railStopRank(stop.at,stop.population,start ? start->point : middle,end ? end->point : middle,middle);
     };
     auto candidates=zone.stops;
     std::stable_sort(candidates.begin(),candidates.end(),[&](auto a,auto b){return score(a)<score(b);});

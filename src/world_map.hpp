@@ -70,13 +70,13 @@ class MapView {
         }
         away_=std::make_unique<MapSurface>(source->plan());
         source_=std::move(source);
-        chart_.includeStrips(frame_,source_->plan());
+        chart_.include(frame_,source_->plan());
         return away_.get();
     }
 
 public:
     explicit MapView(const town::Plan& plan,RegionCache* regions=nullptr)
-        : frame_(plan.frame()),regions_(regions),home_(plan) { chart_.includeStrips(frame_,plan); }
+        : frame_(plan.frame()),regions_(regions),home_(plan) { chart_.include(frame_,plan); }
     bool open() const { return open_; }
     void inheritPin(const MapView& previous) { pin_=previous.pin_; }
     double scale() const { return camera_.mpp; }
@@ -85,6 +85,15 @@ public:
         return town::locate(frame_,camera_.at(screen-Point(size.x,size.y)*.5));
     }
     bool worldOpen() const { return open_ && !drawing_; }
+    std::optional<Point> passCursor() const {
+        const auto size=ImGui::GetIO().DisplaySize;
+        for (auto pass:chart_.passes()) {
+            const auto local=town::locate(frame_,pass.at);
+            if (!town::province::localDestination(frame_,local))
+                return camera_.screen(pass.at)+Point(size.x,size.y)*.5;
+        }
+        return {};
+    }
     auto takeTeleport() { return std::exchange(teleport_,std::nullopt); }
     auto takeTrip() { return std::exchange(trip_,std::nullopt); }
     bool captureReady() const {
@@ -132,7 +141,7 @@ public:
         if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
             const auto drag=ImGui::GetMouseDragDelta(ImGuiMouseButton_Left,4.f);
             if (pinClick_ && over && drag.x==0.f && drag.y==0.f)
-                pin_.toggle(frame_,camera_,size,pos-size*.5);
+                pin_.toggle(frame_,camera_,size,chart_.snap(camera_,pos-size*.5));
             pinClick_=false;
         }
         const auto local=camera_.detail(frame_,size);

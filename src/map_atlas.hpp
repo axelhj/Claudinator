@@ -1,6 +1,7 @@
 #pragma once
 
 #include "map_survey_view.hpp"
+#include "map_network.hpp"
 #include "map_symbol_limits.hpp"
 #include "map_places.hpp"
 #include "map_legend.hpp"
@@ -19,6 +20,7 @@ class MapAtlas {
     using Frame=town::RegionFrame;
     using Image=std::vector<std::uint8_t>;
     MapSurveyView terrain_;
+    MapNetwork network_;
     std::future<Image> pending_;
     std::unique_ptr<MapTileImage> texture_;
     bool ready_=false;
@@ -36,7 +38,7 @@ class MapAtlas {
             if (locating_.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
                 auto result=locating_.get();
                 if (!stop_.stop_requested()) air_=std::move(result);
-            } else if (!requested_.relevant(view,size)) cancelSurvey();
+            } else if (!requested_.relevant(view,size)) stop_.request_stop();
         }
         if (!air_ || !air_->covers(view,size)) {
             ready_=false;
@@ -91,6 +93,7 @@ class MapAtlas {
         };
         // At continental scale a large city and its airport can fall on
         // the same pixel. Share the space with a single order of priority.
+        network_.mark(f,view,size,dl,layout);
         towns(true);
         fields(3);
         towns(false);
@@ -133,20 +136,31 @@ class MapAtlas {
         if (!surveyed) return;
         const auto symbols=[&](bool draw) {
             float x=53.f+width;
-            const auto key=[&](ImU32 colour,const char* text,bool airport=true) {
+            enum Icon { Airport, Dot, Mountain, Road, Rail };
+            const auto key=[&](ImU32 colour,const char* text,Icon icon=Airport) {
                 if (draw) {
                     const float r=px*.32f,cy=baseline+.55f*px;
-                    if (airport) dl->AddTriangleFilled({x,cy-r},{x-r,cy+.6f*r},{x+r,cy+.6f*r},colour);
-                    else dl->AddCircleFilled({x,cy},r*.77f,colour);
+                    if (icon==Airport) dl->AddTriangleFilled({x,cy-r},{x-r,cy+.6f*r},{x+r,cy+.6f*r},colour);
+                    else if (icon==Mountain) mapkey::mountain(dl,{x,cy});
+                    else if (icon==Road) dl->AddLine({x-r,cy},{x+r,cy},colour,2.f);
+                    else if (icon==Rail) {
+                        dl->AddLine({x-r,cy},{x+r,cy},IM_COL32(69,91,105,255),3.f);
+                        for (float dx:{-r,.24f*r}) dl->AddLine({x+dx,cy},{x+dx+.76f*r,cy},colour,1.4f);
+                    } else dl->AddCircleFilled({x,cy},r*.77f,colour);
                     dl->AddText(ImGui::GetFont(),px,{x+.68f*px,baseline},ink,text);
                 }
                 x+=ImGui::GetFont()->CalcTextSizeA(px,1.e6f,0.f,text).x+1.9f*px;
             };
+            if (mpp>1550. && mpp*std::min(size.x,size.y)<town::kChartSpan*1.17 && !full) {
+                key(mapkey::kPass,"Pass",Mountain);
+                key(mapkey::kHighway,"Road",Road);
+                key(IM_COL32(217,243,250,255),"Rail",Rail);
+            }
             key(mapkey::kWidebodyAirport,"Widebody");
             key(mapkey::kLargeAirport,"Jet airport");
             if (mpp<=2900.) key(mapkey::kAirport,"Airstrip");
-            if (mpp<=9200.) key(mapkey::kCity,"City",false);
-            if (mpp<=1600.) key(mapkey::kVillage,"Town",false);
+            if (mpp<=9200.) key(mapkey::kCity,"City",Dot);
+            if (mpp<=1600.) key(mapkey::kVillage,"Town",Dot);
             return x-.6f*px;
         };
         if (const float end=symbols(false);end<left-18.f) {
@@ -165,10 +179,19 @@ class MapAtlas {
 
 public:
     ~MapAtlas() { cancelSurvey(); }
-    void cancelSurvey() { if (locating_.valid()) stop_.request_stop(); }
+    void cancelSurvey() {
+        if (locating_.valid()) stop_.request_stop();
+        network_.cancel();
+    }
+    Point snap(const town::atlas::Camera& view,Point cursor) const {
+        if (auto* pass=network_.under(view,view.at(cursor))) return view.screen(pass->at);
+        return cursor;
+    }
     bool ready() const { return ready_; }
+    auto passes() const { return network_.marks(); }
 
-    void includeStrips(const Frame& here,const town::Plan& plan) {
+    void include(const Frame& here,const town::Plan& plan) {
+        network_.include(plan);
         abandoned_.include(town::abandoned::sites(plan),plan.frame().origin-here.origin);
     }
 
@@ -232,7 +255,10 @@ public:
             tri(6.7,IM_COL32(18,30,43,228));
             tri(4.7,IM_COL32(255,227,33,255));
         };
-        if (frame.streaming) settlements(frame,camera,size,dl);
+        if (frame.streaming) {
+            if (!network_.draw(frame,camera,size,dl,continent_,ready_ && !findingStreets)) ready_=false;
+            settlements(frame,camera,size,dl);
+        }
         else if (hubs) {
             if (fit) for (const auto& f:frames) icon(f.origin-frame.origin);
             else for (int y=-2;y<=2;++y) for (int x=-3;x<=3;++x) icon(middle+Point(x,y)*town::kChartSpan);
@@ -256,8 +282,10 @@ public:
         if (glm::all(glm::greaterThanEqual(playerAt,Point(0))) && glm::all(glm::lessThan(playerAt,size)))
             hud::arrow(dl,xy(playerAt),facing,11.f,IM_COL32_WHITE);
         legend(dl,size,camera.mpp,findingStreets,frame.streaming,fit);
+        const auto* pass=overMap ? network_.under(camera,camera.at(cursor)) : nullptr;
+        if (pass) mapkey::passLabel(dl,xy(screen(pass->at)),xy(playerAt),*pass);
         if (clicked) {
-            auto hit=camera.pick(frame,size,cursor);
+            auto hit=camera.pick(frame,size,snap(camera,cursor));
             if (hit) hit->local=town::mapDestination(hit->local,frames[hit->region].bounds);
             return hit;
         }
