@@ -8,7 +8,7 @@
 
 namespace fire {
 
-inline constexpr double kSpotAge=23.,kSpotReach=18.;
+inline constexpr double kSpotReach=18.;
 enum class Transfer { Crown, Spot, Grass };
 
 inline std::uint64_t rootKey(const Tree& tree) {
@@ -27,8 +27,20 @@ inline bool inEnvelope(glm::dvec2 source,float crown,const Trunk& t,Transfer pas
     return x*x+z*z<=r*r+.00001;
 }
 
-inline double transferAge(Transfer pass) {
-    return pass==Transfer::Spot ? kSpotAge : pass==Transfer::Crown ? 7. : 180.;
+// Direct heat can flash into adjacent foliage. Subsequent trees need
+// time to heat through, especially where broad crowns bridge larger gaps.
+inline unsigned transferAge(const Ember& e,Transfer pass) {
+    if (pass==Transfer::Grass) return 180;
+    if (pass==Transfer::Spot) return e.inheritedSeconds ? 56 : 23;
+    if (!e.inheritedSeconds || e.tree.trunk.shrub()) return 7;
+    return 27+unsigned(std::clamp(e.tree.trunk.crown*4.f,0.f,28.f));
+}
+
+inline std::optional<Ember> propagate(const Ember& e,const Tree& target,Transfer pass) {
+    const auto delay=transferAge(e,pass);
+    const auto burn=target.trunk.shrub() ? kBushBurn : kSnagAge;
+    if (delay+burn>e.remaining()) return {};
+    return Ember{target,e.start+delay,0,e.inheritedSeconds+delay};
 }
 
 // The low two bits are the original saved milestones. Dry-season spotting
@@ -36,7 +48,7 @@ inline double transferAge(Transfer pass) {
 template<class Spread,class Snag>
 void burnTree(Ember& e,double now,bool summer,Spread&& spread,Snag&& snag) {
     const auto age=now-e.start;
-    if (age>=7. && (e.next&3u)<1) {
+    if ((e.next&3u)<1 && age>=transferAge(e,Transfer::Crown)) {
         e.next|=1u;
         spread(Transfer::Crown);
     }
@@ -47,7 +59,7 @@ void burnTree(Ember& e,double now,bool summer,Spread&& spread,Snag&& snag) {
         }
         return;
     }
-    if (age>=kSpotAge && (e.next&3u)<2 && !(e.next&4u)) {
+    if ((e.next&3u)<2 && !(e.next&4u) && age>=transferAge(e,Transfer::Spot)) {
         e.next|=4u;
         if (summer && e.tree.trunk.crown>0.f) spread(Transfer::Spot);
     }
@@ -55,7 +67,7 @@ void burnTree(Ember& e,double now,bool summer,Spread&& spread,Snag&& snag) {
         e.next=(e.next&4u)|2u;
         snag();
     }
-    if (age>=180. && (e.next&3u)<3) {
+    if (age>=transferAge(e,Transfer::Grass) && (e.next&3u)<3) {
         e.next|=3u;
         if (summer) spread(Transfer::Grass);
     }

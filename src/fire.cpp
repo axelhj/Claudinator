@@ -229,7 +229,9 @@ void Scene::unload(grid::CellCoord c) {
         else groves_.erase(it);
     }
 }
-void Scene::light(const Tree& t) {
+void Scene::light(const Tree& t) { kindle({t,now_}); }
+void Scene::kindle(const Ember& ignition) {
+    const auto& t=ignition.tree;
     if (const auto* cell=changes(t.cell)) {
         if (cell->missing(t.trunk.base)) return;
         for (const auto& other:cell->trees) if (t.trunk.base==other.base) return;
@@ -239,7 +241,7 @@ void Scene::light(const Tree& t) {
         for (const auto& e:embers_) litTrees_.insert(rootKey(e.tree));
     }
     if (!litTrees_.insert(rootKey(t)).second) return;
-    embers_.push_back({t,now_});
+    embers_.push_back(ignition);
     if (indexed_) touched_.insert(grid::key(t.cell));
 }
 void Scene::heat(glm::dvec3 at,double r) { flame(at,at,r); }
@@ -276,9 +278,9 @@ void Scene::spread(const Ember& e,Transfer pass,const terrain::Island* ground) {
             const Tree target{c,trunk};
             if (litTrees_.contains(rootKey(target))) return true;
             if (!transfers(e.tree,target,pass,ground)) return false;
-            const auto before=embers_.size();
-            light(target);
-            if (embers_.size()>before) embers_.back().start=e.start+transferAge(pass);
+            const auto next=propagate(e,target,pass);
+            if (!next) return false;
+            kindle(*next);
             return true;
         });
     });
@@ -372,7 +374,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
                 const double a=e.tree.trunk.base.x+age*.7,r=.65*e.tree.trunk.crown;
                 out.push_back({at+glm::dvec3(r*std::sin(a),h*.82,r*std::cos(a)),{},.68f,.96f});
             }
-        } else if (summer && age<kEmberLife) {
+        } else if (summer && age<e.lifetime()) {
             const double d=std::min(3.,(age-kSnagAge)/35.);
             if (count>128 && glm::distance(at,focus)>40.) continue;
             for (int j=0;j<3;++j) {

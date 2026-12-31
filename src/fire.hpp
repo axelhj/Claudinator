@@ -57,15 +57,17 @@ struct Tree {
 };
 
 inline constexpr double kSnagAge=75., kEmberLife=190., kBushBurn=12.;
+inline constexpr double kWildfireLife=5.*3600.;
 
 struct Ember {
     Tree tree;
-    double start;
-    unsigned next=0;
+    double start=0.;
+    unsigned next=0, inheritedSeconds=0;
     glm::vec3 contact{};
     double lastJet=-10.;
 
-    double lifetime() const { return tree.trunk.shrub() ? kBushBurn : kEmberLife; }
+    double remaining() const { return kWildfireLife-inheritedSeconds; }
+    double lifetime() const { return std::min(remaining(),tree.trunk.shrub() ? kBushBurn : kEmberLife); }
     bool jetSource(double now,glm::dvec3 focus,std::vector<fx::Source>& out) const {
         const double age=now-lastJet;
         if (age>=7. || now-start>=std::min(kSnagAge,lifetime())) return false;
@@ -146,6 +148,7 @@ private:
     void publish(const Building& fire);
     void strike(const gen::Placement&,grid::CellCoord,glm::dvec3,bool explosive,float reach,Payload,bool exterior);
     void erode(const Building& fire,double dt,fx::Particles* particles);
+    void kindle(const Ember& ignition);
     void spread(const Ember& e,Transfer pass,const terrain::Island* ground);
 };
 

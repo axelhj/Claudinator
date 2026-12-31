@@ -132,7 +132,16 @@ struct Archive {
             }
         } else if constexpr (std::is_same_v<T,fire::Pane>) (*this)(v.centre,v.normal,v.distance);
         else if constexpr (std::is_same_v<T,fire::Building::Level>) (*this)(v.bounds.min,v.bounds.max,v.base,v.top);
-        else if constexpr (std::is_same_v<T,fire::Ember>) (*this)(v.tree.cell,v.tree.trunk,v.start,v.next);
+        else if constexpr (std::is_same_v<T,fire::Ember>) {
+            // Old saves only used the three milestone bits. They resume as independent fires.
+            auto state=v.next|(v.inheritedSeconds<<3);
+            (*this)(v.tree.cell,v.tree.trunk,v.start,state);
+            if constexpr (reading) {
+                v.next=state&7u;
+                v.inheritedSeconds=state>>3;
+                if (v.inheritedSeconds>=fire::kWildfireLife) ok=false;
+            }
+        }
         else if constexpr (std::is_same_v<T,battle::CampaignState>) (*this)(v.nextSeed,v.fronts);
         else if constexpr (std::is_same_v<T,battle::FrontState>)
             (*this)(v.site,v.turn,v.fraction,v.clock,v.delay,v.remaining,v.retired,v.losses,v.dugouts,v.surveyed);

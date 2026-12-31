@@ -324,3 +324,5 @@ TEST_CASE("fire history: shrubs burn away in unloaded cells and stay gone after 
     CHECK(restored.damage.trees.empty());
     CHECK(f.checkpoint().region.embers.empty());
 }
+
+#include "wildfire_checks.hpp"

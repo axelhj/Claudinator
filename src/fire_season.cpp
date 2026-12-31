@@ -125,10 +125,11 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
                     const auto key=rootKey(target);
                     if (occupied.contains(key)) return true;
                     if (!transfers(e.tree,target,mode,land)) return false;
+                    const auto next=propagate(e,target,mode);
+                    if (!next) return false;
                     occupied.insert(key);
-                    Ember next{target,e.start+transferAge(mode)};
-                    if (c==here) embers.push_back(next);
-                    else step.spots.push_back(next);
+                    if (c==here) embers.push_back(*next);
+                    else if (to-next->start<next->remaining()) step.spots.push_back(*next);
                     return true;
                 });
             }

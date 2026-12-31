@@ -78,11 +78,8 @@ void History::distribute(const std::vector<Step>& steps,Scene& scene) {
         const Key key{id,grid::key(c)};
         if (id==frame_.id && close(c,scene)) {
             const auto prior=scene.embers_.size();
-            scene.light(e.tree);
-            if (prior!=scene.embers_.size()) {
-                scene.embers_.back().start=e.start;
-                ++stats_.spots;
-            }
+            scene.kindle(e);
+            if (prior!=scene.embers_.size()) ++stats_.spots;
             continue;
         }
         if (bytes_>=kMemory) continue;

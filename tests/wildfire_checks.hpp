@@ -1,0 +1,112 @@
+#pragma once
+
+TEST_CASE("fire history: spread stays bounded at the eight metre forest pitch") {
+    for (float crown:{.9f,2.4f,3.8f,5.f}) {
+        Fixture f;
+        Rng random(4399);
+        for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+            std::vector<fire::Trunk> roots;
+            for (int x=4;x<256;x+=8) for (int z=4;z<256;z+=8) {
+                auto p=tree(x+random.uniform(-2.f,2.f),z+random.uniform(-2.f,2.f));
+                p.crown=crown;
+                if (!i && !j && x==124 && z==124) {
+                    p.base={124,32,124};
+                    f.scene.light({{},p});
+                }
+                roots.push_back(p);
+            }
+            f.scene.load({i,j},std::move(roots));
+        }
+        double down=0,up=0,reach=0;
+        for (int t=1;t<=180;++t) {
+            f.pass(1.);
+            for (const auto& e:f.scene.embers()) {
+                const auto p=e.tree.at()-glm::dvec3(124.,32.,124.);
+                const auto along=.93*p.x+.36*p.z;
+                down=std::max(down,along);
+                up=std::max(up,-along);
+                reach=std::max(reach,glm::length(p));
+            }
+        }
+        CAPTURE(crown);
+        CHECK(reach>25.);
+        CHECK(reach<65.);
+        CHECK(down>up);
+        CHECK(f.scene.embers().size()<125);
+    }
+}
+
+TEST_CASE("fire history: the same deadline follows burning crowns across cell seams") {
+    Fixture f;
+    f.scene.summer=false;
+    for (int i=0;i<16;++i) {
+        std::vector<fire::Trunk> roots;
+        for (int x=4;x<256;x+=8) for (int z=16;z<=19;++z) {
+            auto p=tree(float(x),float(z));
+            p.crown=3.5f;
+            roots.push_back(p);
+        }
+        f.scene.load({i,0},roots);
+        if (!i) f.scene.light({{},roots.front()});
+    }
+    const double limit=fire::kWildfireLife;
+    double furthest=0;
+    while (f.scene.seconds()<limit-1.) {
+        f.pass(std::min(10.,limit-1.-f.scene.seconds()));
+        for (const auto& e:f.scene.embers()) {
+            furthest=std::max(furthest,e.tree.at().x);
+            REQUIRE(e.start-e.inheritedSeconds==0.);
+        }
+    }
+    MESSAGE("Last crown in continuous forest ",furthest," m from start");
+    CHECK(furthest>3000.);
+    CHECK(furthest<3850.);
+    REQUIRE_FALSE(f.scene.embers().empty());
+    f.scene.light({{},tree(8,128)});
+    f.pass(1.);
+    REQUIRE(f.scene.embers().size()==1);
+    CHECK(f.scene.embers().front().inheritedSeconds==0);
+    CHECK(f.scene.embers().front().start==limit-1.);
+    f.pass(fire::kEmberLife);
+    CHECK(f.scene.embers().empty());
+}
+
+TEST_CASE("fire history: a saved remote front cannot renew itself by jumping a cell boundary") {
+    Fixture f;
+    saves::Patch patch;
+    patch.id=7;
+    auto& r=patch.region;
+    r.fireTime=fire::kWildfireLife-180.;
+    std::vector<fire::Trunk> stand;
+    for (int z=12;z<220;z+=16) {
+        r.embers.push_back({{remote,tree(252,z)},r.fireTime,0,unsigned(r.fireTime)});
+        for (int x=4;x<=60;x+=8) stand.push_back(tree(x,z));
+    }
+    r.stands.push_back({across,stand});
+    REQUIRE(saves::decode(saves::encode(r),r));
+    REQUIRE(r.embers.front().inheritedSeconds==unsigned(r.fireTime));
+    f.history.resume({patch});
+    f.pass(60.);
+    CHECK(f.history.report().spots>6);
+    auto snapshot=f.checkpoint();
+    REQUIRE(snapshot.away.size()==1);
+    const auto& saved=snapshot.away.front().region;
+    REQUIRE(saved.embers.size()>r.embers.size());
+    for (const auto& e:saved.embers) {
+        CHECK(e.start-e.inheritedSeconds==0.);
+        CHECK(e.start+e.lifetime()<=fire::kWildfireLife);
+    }
+    Fixture resumed;
+    resumed.history.resume(std::move(snapshot.away));
+    resumed.pass(60.);
+    CHECK(resumed.history.report().cells>0);
+    resumed.pass(60.);
+    CHECK(resumed.history.report().cells==0);
+    auto final=resumed.checkpoint();
+    REQUIRE(final.away.size()==1);
+    CHECK(final.away.front().region.embers.empty());
+    CHECK(final.away.front().region.stands.empty());
+    CHECK(final.away.front().region.fireTime==fire::kWildfireLife);
+    REQUIRE(final.away.front().cells.size()==2);
+    for (const auto& cell:final.away.front().cells) CHECK_FALSE(cell.damage.trees.empty());
+}
