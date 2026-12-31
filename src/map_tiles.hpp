@@ -155,7 +155,6 @@ public:
             const auto oldest = std::min_element(cache_.begin(), cache_.end(), [](const auto& a, const auto& b) {
                 return a.second.used < b.second.used;
             });
-            if (oldest->second.used == frame_) break;
             cache_.erase(oldest);
         }
     }
@@ -214,6 +213,7 @@ private:
     town::MapPreview shown_,pending_;
     bool overviewVisible_=false;
     std::array<Job, 4> jobs_;
+    static_assert(kCacheLimit >= town::kMapTileBudget + std::tuple_size_v<decltype(jobs_)>);
     std::map<town::MapTileKey, Tile> cache_;
     std::uint64_t frame_ = 0;
     bool ready_ = false;

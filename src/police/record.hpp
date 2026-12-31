@@ -82,8 +82,9 @@ public:
         if (!history_.active.empty()) wanted_.centre=history_.active.back().centre;
         refresh();
     }
+    void lifetimeLoss(Dollars damage) { credit(history_.total,damage); }
     void offence(glm::dvec2 centre,Dollars damage,Dollars score,std::uint64_t witness,bool automatic) {
-        credit(history_.total,damage);
+        lifetimeLoss(damage);
         credit(history_.spawn,damage);
         if (!score) return;
         const double now=history_.clock;

@@ -209,7 +209,7 @@ inline void damage(float d) {
 
                                                                                                  
                                                                 
-inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std::vector<missions::Blip>& blips,
+inline void draw(const Camera& cam, glm::dvec2 player, const std::vector<missions::Blip>& blips,
                  const missions::Run* run, float percent, const std::function<void(ImDrawList*, ImVec2, float)>& under = {},
                  float range = 0.0f) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
@@ -279,11 +279,10 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
     for (const missions::Blip& b : blips) {
         if (!b.objective) continue;
         const float aspect = size.x / std::max(size.y, 1.0f);
-        const glm::vec3 rel(float(b.at.x) - cam.pos.x, playerY + 1.5f - cam.pos.y, float(b.at.y) - cam.pos.z);
-        const glm::vec4 clip = cam.proj(aspect) * cam.view() * glm::vec4(cam.pos + rel, 1.0f);
-        glm::vec2 ndc = glm::vec2(clip) / std::max(std::abs(clip.w), 1e-4f);
+        const glm::vec3 rel(glm::dvec3(b.at.x, b.elevation + 1.5, b.at.y) - cam.precisePosition());
+        const glm::vec4 clip = cam.proj(aspect) * cam.viewRotation() * glm::vec4(rel, 1.0f);
+        const glm::vec2 ndc = glm::vec2(clip) / std::max(std::abs(clip.w), 1e-4f);
         if (clip.w > 0.0f && std::abs(ndc.x) < 0.95f && std::abs(ndc.y) < 0.95f) continue;            
-        if (clip.w <= 0.0f) ndc = -ndc;
         glm::vec2 d(ndc.x * size.x, -ndc.y * size.y);
         if (glm::length(d) < 1e-3f) d = {0.0f, 1.0f};
         d = glm::normalize(d);

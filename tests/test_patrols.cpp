@@ -1,4 +1,6 @@
 #include "play.hpp"
+#include "gen/cell.hpp"
+#include "police/valuation.hpp"
 #include "stream_fixture.hpp"
 #include "vehicle_test.hpp"
 #include "police/garage.hpp"
@@ -308,4 +310,27 @@ TEST_CASE("police: a dismounted officer runs back to the same cruiser when the p
     CHECK(moved>=2.);
     CHECK(siren().id==stopped.id);
     CHECK(p.policeRecord().history().spawn==0);
+}
+
+TEST_CASE("police: a fatal bomb includes the property loss in the lifetime total" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    const auto plots=gen::planCell(plan,{});
+    REQUIRE_FALSE(plots.empty());
+    const auto& plot=plots.front();
+    const auto box=gen::buildingBoxes(plot).front();
+    Play play(plan,nullptr);
+    Camera camera;
+    play.spawn({box.centre.x,box.centre.z},0.f);
+    stream_test::until([&] { play.update({},{},1.f/60.f,camera); return play.settled(); });
+    play.bombBurst(play.travelPosition(),{0,-1,0});
+    REQUIRE(play.health()==0.f);
+    const auto* damage=play.fires().state({},plot.seed);
+    const auto district=plan.metro().district(glm::dvec2(plot.centre));
+    const auto loss=police::Property::at(plot,district).cost(damage);
+    REQUIRE(loss>0);
+    const auto& record=play.policeRecord();
+    CHECK(record.history().total>=loss);
+    CHECK(record.history().spawn==0);
+    CHECK(record.history().pending.empty());
+    CHECK(record.wanted().level==0);
 }

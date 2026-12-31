@@ -30,6 +30,7 @@ struct Blip {
     glm::vec3 colour{1.0f};
     bool objective = false;                                                              
     bool airbase = false;
+    double elevation = 0.0;
 };
 
                           

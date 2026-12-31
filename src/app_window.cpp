@@ -248,8 +248,9 @@ void finishWindowFrame() {
     g.submittedTiles.clear();
 }
 
-static bool present(SDL_Window* window,bool deferCompletion,bool holdScene) {
-    bool pending=false;
+struct Presentation { bool pending, recorded; };
+static Presentation present(SDL_Window* window,bool deferCompletion,bool holdScene) {
+    bool pending=false, recorded=false;
     auto& g = *graphics;
     g.capture.clear();
     g.presentationMs = {};
@@ -265,7 +266,6 @@ static bool present(SDL_Window* window,bool deferCompletion,bool holdScene) {
         const auto capacity = g.scene->capacity();
         const bool reuse=holdScene && g.hasScene;
         if (!reuse) g.scene->setExtent({g.resolution.dimension(capacity.width), g.resolution.dimension(capacity.height)});
-        bool recorded = false;
         const auto offscreen = [&](VkCommandBuffer commands) {
             for (auto& tile : g.tiles)
                 if (tile->staging) tile->image->recordUpload(commands, *tile->staging);
@@ -310,11 +310,15 @@ static bool present(SDL_Window* window,bool deferCompletion,bool holdScene) {
     g.drawOverlay = {};
     g.prepareOverlay = {};
     g.timeOutput = {};
-    return pending;
+    return {pending,recorded};
 }
 
 bool presentWindow(SDL_Window* window,bool deferCompletion) {
-    return present(window,deferCompletion,false);
+    return present(window,deferCompletion,false).pending;
+}
+
+bool presentStudyFrame(SDL_Window* window) {
+    return present(window,false,false).recorded;
 }
 
 void presentHeldScene(SDL_Window* window) { present(window,false,true); }

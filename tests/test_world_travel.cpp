@@ -1,3 +1,4 @@
+#include "camera.hpp"
 #include "region_cache.hpp"
 #include "stream_fixture.hpp"
 #include "survey.hpp"
@@ -169,4 +170,17 @@ TEST_CASE("streamed fields see exactly the tracks in a local box in farm order")
             CHECK(plan.trackDistance(p,side)==town::trackDistance(tracks,p,side));
         }
     }
+}
+
+TEST_CASE("free map travel carries clearance from the departing chart") {
+    terrain::Island mountain(42),valley(43);
+    mountain.setGroundProfile([](std::uint64_t,glm::dvec2){return 2400.;});
+    valley.setGroundProfile([](std::uint64_t,glm::dvec2){return 240.;});
+    Camera camera;
+    camera.place({0,2430,0});
+    camera.mapJump({123,456},mountain,valley);
+    CHECK(camera.precisePosition()==glm::dvec3(123,270,456));
+    camera.place({123,239,456});
+    camera.mapJump({0,0},valley,mountain);
+    CHECK(camera.precisePosition().y==2402.);
 }

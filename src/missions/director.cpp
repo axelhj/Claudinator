@@ -81,13 +81,15 @@ std::vector<Marker> Director::markers(glm::dvec2 player, bool seated) const {
 std::vector<Blip> Director::blips(glm::dvec2, bool seated) const {
     std::vector<Blip> out;
     if (run_) {
-        if (const auto t = run_->target()) out.push_back({*t, seriesColour(run_->mission().series), true});
+        if (const auto t = run_->target()) out.push_back({*t, seriesColour(run_->mission().series), true, false, ground(*t,false).y});
         return out;
     }
     for (const Mission& m : missions_)
         if (m.series != Series::Taxi && offered(m)) out.push_back({m.start, seriesColour(m.series), false});
-    if (const int f = nextFare(); seated && f >= 0)
-        out.push_back({missions_[std::size_t(f)].start, seriesColour(Series::Taxi), true});
+    if (const int f = nextFare(); seated && f >= 0) {
+        const auto start = missions_[std::size_t(f)].start;
+        out.push_back({start, seriesColour(Series::Taxi), true, false, offerHeight(start)});
+    }
     return out;
 }
 

@@ -10,7 +10,8 @@ bool Play::strikeFacade(grid::CellCoord cell,const gen::Placement& p,glm::dvec3 
 
 void Play::settleClaims() {
     duty_.claims.settle(plan_.frame().id,fires_,[this](const police::Claim& c,police::Dollars loss) {
-        offence(c.centre,loss,0,c.automatic);
+        if (!player_ || spawnPending_ || health_<=0.f) duty_.record.lifetimeLoss(loss);
+        else offence(c.centre,loss,0,c.automatic);
     });
 }
 

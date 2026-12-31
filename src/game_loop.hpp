@@ -112,14 +112,14 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     if (playing && game->shop.key(play,event.key.key,event.key.repeat)) break;
                     if (tickets.open()) { if (!event.key.repeat) destination = tickets.key(event.key.key); break; }
                     if (playing && game->lift.key(play, event.key.key)) break;
-                    if (event.key.key == SDLK_ESCAPE) {
+                    if (event.key.key == SDLK_ESCAPE && !event.key.repeat) {
                         if (opt.menu()) {
                             menu.escape(event.key.repeat);
                             captured = false;
                         } else if (captured) captured = false;
                         else running = false;
                     }
-                    if (event.key.key == SDLK_F5) renderer.reloadShaders();
+                    if (event.key.key == SDLK_F5 && !event.key.repeat) renderer.reloadShaders();
                     if(event.key.key==SDLK_F9 && !event.key.repeat && fly==Fly::Off && !game->map.open() && !menu.guide.open) {
                         toggleDemo(); captured=rightHeld=aimOn=false; break;
                     }
@@ -141,7 +141,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
                     if (event.key.key == SDLK_I && !event.key.repeat)
                         dayClock = toggleDayNightOrFlip(play, playing, dayClock);
-                    if (event.key.key == SDLK_Q && playing) play.toggleGear();
+                    if (event.key.key == SDLK_Q && playing && !event.key.repeat) play.toggleGear();
                     if (event.key.key==SDLK_H && !event.key.repeat && playing && play.flying())
                         notice.show(holdMessage(play));
                     if (event.key.key==SDLK_C && playing && !event.key.repeat && !ImGui::GetIO().WantCaptureKeyboard)
@@ -363,9 +363,9 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         previousWorkMs=submission.work();
         const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);
         const bool streetDone = street && street->done();
-        const bool mapReady = mapScript.ready(*game, opt) || shotTimeout;
+        const bool mapReady = mapScript.ready(*game, opt) && (opt.act!="map" || settled>=kShotSettleFrames);
         const bool waiting=travel.waiting() && !game->map.open() && !panelOpen() && !menu.open;
-        const bool takeShot = !opt.shot.empty() && !waiting && mapReady && (street ? streetDone : demo ? frame>=100 :
+        const bool takeShot = !opt.shot.empty() && !waiting && (mapReady || shotTimeout) && (street ? streetDone : demo ? frame>=100 :
             opt.profileView ? settled>=210 : (!opt.review && captureAction(opt,play,settled>=kShotSettleFrames)) || shotTimeout);
         if (opt.profileView && shotTimeout && !takeShot) { std::fprintf(stderr,"view did not settle\n"); return false; }
         if (takeShot && (opt.review || opt.act=="fly-replay" || failedAirTrip(opt,world.plan(),play,travelled,region.id))) return false;
@@ -381,7 +381,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             if (!street && settled < kShotSettleFrames) std::printf("streaming not idle, shooting anyway\n");
             shotOk = captureScene(survey.filename(opt.shot), w, h, frame, world, renderer, playing ? &play : nullptr)
                      && checkStreetCull(opt,survey.filename(opt.shot),window,renderer,camera,w,h,now,waterTime)
-                     && mapScript.verify(*game, opt) && (!opt.captureFades || fadeCapture.save(opt.shot));
+                     && mapReady && mapScript.verify(*game, opt) && (!opt.captureFades || fadeCapture.save(opt.shot));
             if (shotOk && survey.next()) {
                 view=survey.current();
                 views::placeView(camera,regionalView(*game,*view),world.island());

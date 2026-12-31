@@ -77,18 +77,9 @@ struct Game {
           characters(std::move(roster)), people(characters.get()),
           play(world.plan(), &people), missions(world.plan(), {}), map(world.plan()) {}
 
-    void teleport(glm::dvec2 at, Camera& camera, bool free) {
+    void teleport(glm::dvec2 at, Camera& camera, bool free, const terrain::Island* departure = nullptr) {
         if (save) save->visit(at);
-        if (free) {
-            const auto eye = camera.precisePosition();
-            const auto& land = world.island();
-            const auto surface = [&](glm::dvec2 p) {
-                return std::max({0.0, land.ground(p), land.inlandWaterLevel(p).value_or(0.0)});
-            };
-            const double clearance = std::max(2.0, eye.y - surface({eye.x, eye.z}));
-            camera.place({at.x, surface(at) + clearance, at.y});
-            return;
-        }
+        if (free) return camera.mapJump(at, departure ? *departure : world.island(), world.island());
         givers.stopTalk();
         play.teleport(at, camera);
     }
@@ -146,8 +137,11 @@ struct Game {
         glm::dvec3 eye{}, target{};
         const bool bike = play.vehicleView()==CarCamera::View::FirstPerson && play.driving() &&
                           gen::isBike(play.car()->spec().model);
-        camera.fovY = givers.shot(eye, target) ? glm::radians(32.f) : bike ? CarCamera::kBikeFov : glm::radians(60.f);
-        if (givers.talking() >= 0) camera.pos = glm::vec3(eye), camera.lookAt(glm::vec3(target));
+        if (givers.shot(eye, target)) {
+            camera.fovY = glm::radians(32.f);
+            camera.place(eye);
+            camera.lookAt(target);
+        } else camera.fovY = bike ? CarCamera::kBikeFov : glm::radians(60.f);
     }
                                                                    
     void interact() {
@@ -232,8 +226,8 @@ struct Game {
         const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) {
             map.mini(dl,c,r,here,cam.yaw,miniRange_,battle.miniUnits(here),play.policeBlips());
         };
-        if (free) return hud::draw(cam, here, cam.pos.y, blips, missions.run(), missions.percent(), mini, miniRange_);
-        hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent(), mini, miniRange_);
+        hud::draw(cam, here, blips, missions.run(), missions.percent(), mini, miniRange_);
+        if (free) return;
         hud::wanted(play.policeRecord(),play.pursued());
         hud::health(play.health(), play.deathFade());
         if (play.inSandwichShop(true)) hud::sandwich(play.health(),ImGui::GetTime()<sandwichUntil_);

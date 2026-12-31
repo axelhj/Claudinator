@@ -134,6 +134,11 @@ bool Play::stepLadder() {
         const auto p=d->local(player_->position());
         if (p.y> -1.65f || p.y< -2.35f || std::abs(p.x)>.8f || std::abs(p.z)>.8f ||
             player_->velocity().y>=0) return false;
+        if (forces_.ladderBusy(d->key)) {
+            // Return to the nearest side of the hatch, clear of the guard.
+            player_->teleport(d->world({std::copysign(1.33f,p.x),-1.52f,-.46f}));
+            return true;
+        }
         climb_=Climb{*d,p,false};
     }
     auto& c=*climb_;

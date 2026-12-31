@@ -61,9 +61,19 @@ class WorldTravel {
         return world.startupReady() || world.stats().bytes>=(96u<<20);
     }
 
+    // Unpublished games own only CPU resources. Their worker joins can
+    // outlast an entire frame. Finish cleanup before loading another save.
+    std::future<void> retiring_;
+    void retire(std::unique_ptr<Game> game) {
+        retiring_=std::async(std::launch::async,
+            [game=std::move(game),batches=std::move(batches_)]() mutable {
+                batches.clear();
+                game.reset();
+            });
+    }
     void collectCancelled() {
         if (incoming_.valid() && (!request_ || request_->revision!=working_) &&
-            incoming_.wait_for(std::chrono::seconds(0))==std::future_status::ready) (void)incoming_.get();
+            incoming_.wait_for(std::chrono::seconds(0))==std::future_status::ready) retire(incoming_.get());
     }
 
 public:
@@ -72,7 +82,7 @@ public:
     void cancel() {
         if (survey_) survey_->cancel();
         survey_.reset();
-        landing_.reset();
+        if (landing_) retire(std::move(landing_));
         batches_.clear();
         request_.reset();
     }
@@ -156,6 +166,10 @@ public:
         }
         const auto frame=*r.destination;
         if (!landing_ && !incoming_.valid()) {
+            if (retiring_.valid()) {
+                if (retiring_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return {};
+                retiring_.get();
+            }
             if (!regions.find(frame)) {
                 survey_=regions.prefetch(frame,nullptr,true);
                 return {};
@@ -190,7 +204,11 @@ public:
         next->play.inheritInventory(game.play);
         next->play.inheritCameraModes(game.play);
         if (r.ocean) {
-            if (!ocean.trip || ocean.trip->region!=frame.id) return {};
+            if (!ocean.trip || ocean.trip->region!=frame.id) {
+                retire(std::move(next));
+                cancel();
+                return {};
+            }
             if (playing) next->play.crossOcean(game.play,ocean.shift);
             ocean.arrive(pose);
         } else if (const auto point=r.point()) {
@@ -198,11 +216,12 @@ public:
                 const auto p=game.play.travelPosition();
                 next->play.crossOcean(game.play,{point->x-p.x,0.,point->y-p.z});
             }
-            next->teleport(*point,pose,!playing);
+            next->teleport(*point,pose,!playing,&game.world.island());
         }
         else if (const auto& ticket=*r.ticket();
                  !next->arrive(ticket.airport ? ticket.station : next->mainStation(),pose,ticket.airport)) {
             tickets.unavailable();
+            retire(std::move(next));
             cancel();
             return {};
         }

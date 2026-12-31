@@ -2,6 +2,7 @@
 #include "gen/cell.hpp"
 #include "play.hpp"
 #include "shared_plan.hpp"
+#include "stream_fixture.hpp"
 
 #include <doctest.h>
 #include <chrono>
@@ -117,4 +118,55 @@ TEST_CASE("a dig respects angled foundations and publishes persistent rubble and
     CHECK(snapshots[0]->excavations.size()==1);
     CHECK(scene.changes(cell)->excavations.empty());
     CHECK(scene.state(cell,p.seed)->stage==fire::Stage::Rubble);
+}
+
+TEST_CASE("walking into an occupied hatch returns the player to the lip until the guard clears it" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    battle::Field field(plan);
+    REQUIRE(field.site());
+    const auto& site=*field.site();
+    battle::Host order(site.opening.seed,site.opening.warmup);
+    Play play(plan,nullptr);
+    field.stage(play,0.);
+    for (const auto& w:order.works()) {
+        if (!w.complete || !w.ditch || !w.shelter) continue;
+        const auto p=site.project(w.at,order.bases());
+        field.update(play,{p.x,plan.island().ground(p),p.y},0.f);
+        if (!field.dugout(w.id)) continue;
+        const auto d=*field.dugout(w.id);
+        const auto start=d.world({1.45f,0,-.35f});
+        Camera camera;
+        play.spawn({start.x,start.z},0.f);
+        stream_test::until([&] { play.update({},{},1.f/60.f,camera); return play.settled(); });
+        REQUIRE(play.atLadder());
+        auto& contact=play.forces();
+        battle::Person guard{};
+        guard.at=d.world({0,-4.45f,-1.35f});
+        guard.key=battle::key(9,1,1,1);
+        guard.ladder=d.key;
+        guard.posture=battle::Posture::Climbing;
+        contact.begin();
+        contact.add(guard);
+        contact.finish(play,0.f);
+        REQUIRE_FALSE(play.atLadder());
+        const auto approach=[&] {
+            auto pos=d.local(play.travelPosition());
+            for (int i=0;i<100 && !play.climbing(d.key);++i) {
+                play.update({.move=glm::vec2(-d.right()),.walk=true},{},1.f/60.f,camera);
+                const auto next=d.local(play.travelPosition());
+                if (pos.x<.8f && next.x>1.f) return true;
+                pos=next;
+            }
+            return false;
+        };
+        REQUIRE(approach());
+        CHECK_FALSE(play.climbing(d.key));
+        CHECK(d.local(play.travelPosition()).y> -1.65f);
+        contact.begin();
+        contact.finish(play,0.f);
+        CHECK_FALSE(approach());
+        CHECK(play.climbing(d.key));
+        return;
+    }
+    FAIL("No completed shelter");
 }

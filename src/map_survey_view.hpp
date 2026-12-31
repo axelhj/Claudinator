@@ -20,6 +20,7 @@ class MapSurveyView {
         std::uint64_t used=0;
     };
     std::array<Task,4> jobs_;
+    static_assert(town::atlas::SurveyGrid::budget >= std::tuple_size_v<decltype(jobs_)>);
     std::map<Cell,Page> pages_;
     std::uint64_t frame_=0;
 
@@ -69,7 +70,6 @@ public:
         while (pages_.size()>2*town::atlas::SurveyGrid::budget) {
             const auto oldest=std::min_element(pages_.begin(),pages_.end(),
                 [](const auto& a,const auto& b){return a.second.used<b.second.used;});
-            if (oldest->second.used==frame_) break;
             pages_.erase(oldest);
         }
         return underlay || grid.ready;

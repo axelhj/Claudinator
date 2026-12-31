@@ -99,6 +99,15 @@ struct Camera {
         place(next);
     }
 
+    void mapJump(glm::dvec2 at, const terrain::Island& from, const terrain::Island& to) {
+        const auto surface = [](const terrain::Island& land, glm::dvec2 p) {
+            return std::max({0.0, land.ground(p), land.inlandWaterLevel(p).value_or(0.0)});
+        };
+        const auto eye = precisePosition();
+        const double clearance = std::max(2.0, eye.y - surface(from, {eye.x, eye.z}));
+        place({at.x, surface(to, at) + clearance, at.y});
+    }
+
     void keepAboveGround(const terrain::Island& land) {
         const auto eye = precisePosition();
         const glm::dvec2 p(eye.x, eye.z);

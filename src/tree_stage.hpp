@@ -116,7 +116,7 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
             r.stageTrees(-1,measure ? counter.pool : VK_NULL_HANDLE,counter.pipeline,roots);
             r.draw(cam,w,h,false,t+=.16,0.);
             if (capture) requestFrameCapture();
-            presentWindow(window);
+            if (!presentStudyFrame(window)) return false;
             r.collectGpuTimes();
             return true;
         };
@@ -140,10 +140,11 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
                 if (rgb.empty() || !writeRgbPng((fs::path(path)/name).string(),w,h,rgb.data())) return false;
                 if (!last.empty()) {
                     int changed=0, compared=0;
-                    for (int y=h/10;y<h/2;++y) for (int x=0;x<w-w/16;++x) {
+                    const int shift=(h+8)/16; // 3 m across a 48 m vertical field
+                    for (int y=h/10;y<h/2;++y) for (int x=0;x<w-shift;++x) {
                         const int k=(y*w+x)*3;
                         int delta=0;
-                        for (int c=0;c<3;++c) delta+=std::abs(rgb[k+c]-last[k+c+3*(w/16)]);
+                        for (int c=0;c<3;++c) delta+=std::abs(rgb[k+c]-last[k+c+3*shift]);
                         changed+=delta>90;
                         ++compared;
                     }
@@ -254,7 +255,7 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
             r.stageTrees(lod,measure ? counter.pool : VK_NULL_HANDLE,counter.pipeline);
             r.draw(cam,w,h,false,t+=.16,0.);
             if (capture) requestFrameCapture();
-            presentWindow(window);
+            if (!presentStudyFrame(window)) return false;
             r.collectGpuTimes();
             if (measure) fragments=counter.read();
             if (capture) {
@@ -295,7 +296,7 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
             ImGui::Render();
             r.draw(cam,w,h,false,t+=.16,0.);
             if (i==2) requestFrameCapture();
-            presentWindow(window);
+            if (!presentStudyFrame(window)) return false;
             r.collectGpuTimes();
         }
         auto rgb = readFramePixels(w,h);
@@ -325,7 +326,7 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
             beginUiFrame();
             ImGui::Render();
             r.draw(camera(12.f,-1,352.f,step*4.f),w,h,false,t+=.16,0.);
-            presentWindow(window);
+            if (!presentStudyFrame(window)) return false;
             r.collectGpuTimes();
             if (step>=0) {
                 auto& times=r.stats().gpuMs;

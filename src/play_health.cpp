@@ -8,7 +8,7 @@
 #include <cmath>
 
 bool Play::inArmoury(bool counterOnly) const {
-    if (!onFoot() || boarding() || climb_ || interior_) return false;
+    if (!onFoot() || climb_ || interior_) return false;
     const auto feet=player_->position();
     const auto here=grid::cellAt(feet.x,feet.z);
     const auto it=cells_.find(grid::key(here));
@@ -30,7 +30,7 @@ bool Play::buyWeapon(weapons::Id id) {
 }
 
 bool Play::inSandwichShop(bool counterOnly) const {
-    if (!onFoot() || boarding() || climb_ || interior_) return false;
+    if (!onFoot() || climb_ || interior_) return false;
     const auto feet=player_->position();
     for (const auto& [key,cell] : cells_) {
         if (!cell.loaded) continue;
@@ -55,6 +55,8 @@ void Play::hurtPlayer(float damage) {
     if (!player_ || spawnPending_ || health_ <= 0.0f || damage <= 0.0f) return;
     health_ = std::max(0.0f, health_ - damage);
     if (health_ > 0.0f) return;
+    // A fatal blast may have damaged structures earlier in this same tick.
+    settleClaims();
     duty_.standDown();
     ++deaths_;
     deathAge_ = 0.0f;

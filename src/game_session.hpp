@@ -32,9 +32,9 @@ inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
     missions::mapMissions(missions::generateMissions(plan), rgb, 1024, kTownMapHalf);
     const std::vector<std::uint8_t> region = town::debugMap(plan, 1024, 2.0 * kTownMapHalf);
     const std::vector<std::uint8_t> world = town::debugMap(plan, 1024);
-    const std::size_t dot = opt.map.rfind('.');
+    const std::filesystem::path path(opt.map);
     const auto named = [&](const char* tag) {
-        return opt.map.substr(0, dot) + tag + (dot == std::string::npos ? "" : opt.map.substr(dot));
+        return (path.parent_path() / (path.stem().string() + tag + path.extension().string())).string();
     };
     return writeRgbPng(opt.map, 1024, 1024, rgb.data()) && writeRgbPng(named("-region"), 1024, 1024, region.data()) &&
            writeRgbPng(named("-world"), 1024, 1024, world.data());

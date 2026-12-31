@@ -217,3 +217,13 @@ TEST_CASE("foliage slows the spinning disc and costs lift until the blades clear
     }
 }
 }
+
+TEST_CASE("a rising flame brushes the tip of a low crown but misses a higher pass") {
+    fire::Scene forest;
+    forest.load({0,0},{{{13,0,10},.15f,.5f,.5f,2.f}});
+    forest.flame({0,1.65,10},{16,4.296,10});
+    CHECK(forest.embers().empty());
+    forest.flame({0,.65,10},{16,3.296,10});
+    REQUIRE(forest.embers().size()==1);
+    CHECK(forest.embers().front().contact.y==2.f);
+}

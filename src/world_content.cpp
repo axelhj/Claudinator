@@ -4,6 +4,7 @@
 #include "region_cache.hpp"
 
 #include "gen/airfield.hpp"
+#include "gen/metro_skyline.hpp"
 #include "gen/dugout.hpp"
 #include "gen/dugout_cut.hpp"
 #include "gen/ruins.hpp"
@@ -110,7 +111,11 @@ void World::updateSkyline(const fire::Cell& cell) {
     destroyed->coord = cell.coord;
     for (const auto& b : cell.buildings) if (b.ruined() || !b.breaches.empty()) destroyed->buildings.push_back(b);
     const auto origin = grid::cellOrigin(cell.coord);
-    for (int level = 0; level < 2; ++level) {
+    const auto block = town::layoutAt(origin);
+    // At level 1 these blocks contain district masses with no individual
+    // building identities. Match the skip in farTerrain.
+    const bool proxy = plan().metro().tile(block) && gen::hasLayoutBuildings(plan(),block);
+    for (int level = 0; level < (proxy ? 1 : 2); ++level) {
         const auto coord = glm::ivec2(glm::floor(origin / world::kFarTile[level]));
         const auto tile = world::FarTile{level, coord.x, coord.y};
         const auto current = ruinsFor(tile);

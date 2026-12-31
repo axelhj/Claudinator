@@ -12,7 +12,7 @@
 #include <cmath>
 
 const crowd::CarInteraction* Play::carAssault() const {
-    if (!driving() || !crowd_ || boarding() || glm::length(cars_.driven()->velocity()) > 1.0f) return nullptr;
+    if (!driving() || !crowd_ || glm::length(cars_.driven()->velocity()) > 1.0f) return nullptr;
     const auto& assault = crowd_->carInteraction();
     return assault && assault->target.id == cars_.drivenId() ? &*assault : nullptr;
 }

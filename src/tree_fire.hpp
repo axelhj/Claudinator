@@ -23,14 +23,7 @@ struct TreeFlame {
     std::optional<glm::vec3> contact(glm::dvec3 origin,const Trunk& tree) const {
         const double flat=ray.x*ray.x+ray.z*ray.z;
         const double closest=-(origin.x*ray.x+origin.z*ray.z)/std::max(1.e-10,flat);
-        const auto cylinder=[&](double low,double high,double radius)->std::optional<glm::vec3> {
-            double from=0.,to=1.;
-            if (std::abs(ray.y)>1.e-9) {
-                const double a=(low-origin.y)/ray.y,b=(high-origin.y)/ray.y;
-                from=std::clamp(std::min(a,b),0.,1.);
-                to=std::clamp(std::max(a,b),0.,1.);
-            }
-            const auto t=std::clamp(closest,from,to);
+        const auto sample=[&](double low,double high,double radius,double t)->std::optional<glm::vec3> {
             const auto q=origin+ray*t;
             const auto y=std::clamp(q.y,low,high);
             const auto r=width(t*length);
@@ -47,6 +40,38 @@ struct TreeFlame {
             const auto along=glm::dot(point-origin,ray)/length;
             if (along<-.03 || along>length+.03) return {};
             return glm::vec3(point);
+        };
+        const auto cylinder=[&](double low,double high,double radius)->std::optional<glm::vec3> {
+            // Prefer a direct hit. If the centreline clears a cap, clip
+            // against both the constant and the widening jet envelopes.
+            double from=0.,to=1.;
+            if (std::abs(ray.y)>1.e-9) {
+                const double a=(low-origin.y)/ray.y,b=(high-origin.y)/ray.y;
+                from=std::clamp(std::min(a,b),0.,1.);
+                to=std::clamp(std::max(a,b),0.,1.);
+            }
+            if (auto hit=sample(low,high,radius,std::clamp(closest,from,to))) return hit;
+            if (!jet()) return {};
+            const auto envelope=[&](double start,double growth)->std::optional<glm::vec3> {
+                double lo=0.,hi=1.;
+                const auto clip=[&](double slope,double limit) {
+                    if (slope>0.) hi=std::min(hi,limit/slope);
+                    else if (slope<0.) lo=std::max(lo,limit/slope);
+                    else if (limit<0.) return false;
+                    return lo<=hi;
+                };
+                if (!clip(ray.y-growth,high+start-origin.y) ||
+                    !clip(-ray.y-growth,origin.y-low+start)) return {};
+                // Minimise horizontal distance squared minus the squared
+                // expanded radius over the remaining part of the jet.
+                const double a=flat-growth*growth;
+                const double b=(radius+start)*growth-origin.x*ray.x-origin.z*ray.z;
+                const double t=a>0. ? std::clamp(b/a,lo,hi) : a*(lo+hi)<2.*b ? hi : lo;
+                return sample(low,high,radius,t);
+            };
+            if (auto hit=envelope(reach,0.)) return hit;
+            const double start=.5*fx::flameDiameter(-.6f);
+            return envelope(start,width(length)-start);
         };
         if (auto bark=cylinder(0.,tree.height,tree.radius)) return bark;
         const auto crown=tree.crown>0.f ? tree.crown/(jet() ? kDenseCrownFraction : 1.f) : 4.f*tree.radius;

@@ -383,3 +383,13 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     CHECK(d.nextFare() == fare + 1);
     std::filesystem::remove(file);
 }
+
+TEST_CASE("the HUD tracks the road elevation of the active checkpoint") {
+    Director director(plan42(),{});
+    REQUIRE(director.start(2,17u));
+    const auto markers=director.markers({});
+    const auto blips=director.blips({});
+    REQUIRE(markers.size()==1);
+    REQUIRE(blips.size()==1);
+    CHECK(blips.front().elevation==markers.front().pos.y);
+}
