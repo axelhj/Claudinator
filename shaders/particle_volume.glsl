@@ -32,21 +32,25 @@ vec4 plume() {
 
     // March only the visible chord. Sample two skew planes of the baked
     // cloud field in local space so the rolling detail survives camera turns.
-    int steps=pixel>.18 ? 2 : pixel>.045 ? 4 : 8;
-    float dt=(last-first)/float(steps);
+    // A clipped chord can be much shorter than the diameter. Hold sample
+    // spacing steady and fade in the last partial interval as it appears.
+    float intervals=pixel>.18 ? 2. : pixel>.045 ? 4. : clamp((last-first)*5.,3.,8.);
+    int steps=int(ceil(intervals));
+    float dt=(last-first)/intervals;
     float mip=clamp(log2(max(pixel*145.,1.)),0.,7.);
     vec3 drift=vec3(vInfo.w*.19,-age*(surge ? 1.6 : .81),vInfo.w*.37);
     vec3 sun=normalize(kSunDir/radii);
     float light=0.,transmission=1.;
     for (int i=0;i<steps && transmission>.03;++i) {
-        vec3 p=closest+local*(first+(float(i)+.5)*dt);
+        float span=min(1.,intervals-float(i));
+        vec3 p=closest+local*(first+(float(i)+.5*span)*dt);
         vec3 q=p+drift;
         float curl=textureLod(uBillows,.35*(q.xy+vec2(.55,-.67)*q.z),mip).a-.5;
         float detail=0.;
         if (steps>2) detail=textureLod(uBillows,.83*(q.zy+vec2(-.82,.33)*q.x)+.14*curl,mip+1.).a-.5;
         float shell=1.-dot(p,p);
         float density=smoothstep(.04,.55,shell-.26+.92*curl+.52*detail)*smoothstep(0.,.23,shell);
-        float a=1.-exp(-density*opacity*dt);
+        float a=1.-exp(-density*opacity*dt*span);
         float lit=clamp(.42+.64*dot(p,sun)+.53*curl+.23*detail,0.,1.);
         light+=transmission*a*lit;
         transmission*=1.-a;
