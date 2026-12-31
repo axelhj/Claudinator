@@ -98,6 +98,44 @@ inline void maintenanceExit(MeshBuilder& m,int lod,Rng& rng) {
     m.block(f,{{x+1.79f,1.12f},{x+2.f,1.175f}},.216f,.329f);
 }
 
+inline void rearTrusses(MeshBuilder& m,int lod,Rng& rng) {
+    if (lod>=2) return;
+    const Frame f{{-depth+.29f,0,0},{0,0,-1},{0,1,0},{1,0,0}};
+    constexpr float left=-hatch-hatchHalf,right=-hatch+hatchHalf;
+    // Keep the walk-through opening below the tie beam clear. Unpainted
+    // battens and replacement planks are visible behind the tailplane.
+    const float post[]{-17.8f,-12.f,-6.f,0.f,6.f,left-.11f,right+.11f,17.8f};
+    for (int k=1;k<8;++k) {
+        const float l=post[k-1],r=post[k],sill=k==6 ? hatchTop : 0.f;
+        if (!lod) {
+            const auto boards=repeatAlong(r-l,.358f);
+            for (int i=0;i<boards.count;++i) {
+                const auto x=l+i*boards.step;
+                m.surface={Material::TrimPaint,glm::mix(wood.tint,red.tint,rng.uniform(.08f,.63f))*
+                                      rng.uniform(.72f,1.22f)};
+                m.face(f,{{x,sill},{x+boards.step-.018f,eave-.02f}},.023f);
+            }
+        }
+        m.surface=wood;
+        if (k!=6) for (float y:{.16f,3.98f,7.93f})
+            m.block(f,{{l,y-.115f},{r,y+.115f}},.026f,.113f,kAllFaces);
+        m.surface=dark;
+        if (k!=6) {
+            const float a=k%2==0 ? l : r,b=k%2==0 ? r : l;
+            m.beam(f.at(a,4.05f,.114f),f.at(b,7.83f,.114f),f.up*.24f,f.out*.067f);
+        }
+        m.block(f,{{r-.105f,0},{r+.105f,eave}},.036f,.19f,kAllFaces);
+    }
+    m.surface=cream;
+    m.block(f,{{-3.98f,5.33f},{3.98f,6.83f}},.199f,.266f,kAllFaces);
+    m.surface=red;
+    lettering::text(m,f,0,6.08f,.29f,"NO SMOKING",.88f,false);
+    m.surface={Material::TrimPaint,{.182f,.317f,.255f}};
+    m.block(f,{{left+.13f,2.96f},{right-.13f,3.76f}},.047f,.154f,kAllFaces);
+    m.surface=cream;
+    lettering::text(m,f,-hatch,3.36f,.187f,"EXIT",.512f,false);
+}
+
 inline void slidingLeaves(MeshBuilder& m,int lod,Rng& rng) {
     const auto f=endFace(1.f);
     m.surface=dark;
@@ -200,6 +238,7 @@ inline void hangar(MeshBuilder& m,int lod,std::uint64_t seed) {
     slidingLeaves(m,lod,rng);
     gables(m,lod);
     cover(m,lod,rng);
+    rearTrusses(m,lod,rng);
 }
 
 } // namespace gen::derelict

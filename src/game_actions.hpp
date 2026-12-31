@@ -18,7 +18,8 @@ inline const town::abandoned::Field* hangarDemo(const town::Plan& plan) {
 inline void startScene(Game& game,Camera& camera,const Options& opt,const std::optional<StreetBenchmark>& street,
                        bool ticketAct) {
     const bool playing=opt.play;
-    if (playing && !opt.shot.empty() && opt.view=="abandoned-hangar" && opt.act.starts_with("fly")) {
+    if (playing && !opt.shot.empty() &&
+        (opt.view=="abandoned-bay" || (opt.view=="abandoned-hangar" && opt.act.starts_with("fly")))) {
         if (const auto* f=hangarDemo(game.world.plan()))
             return game.play.spawn(f->at(f->bay+f->halfDepth+4.,1.85),f->yaw());
     }

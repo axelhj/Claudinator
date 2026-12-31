@@ -69,12 +69,31 @@ struct Strip {
             if (rng.chance(.88f)) slab(u-3.57,u+2.2,-.18,.18,faded,.028);
             if (rng.chance(.57f)) slab(u+2.46,u+3.46,-.13,.14,faded,.028);
         }
+        constexpr Surface yellow{Material::TrimPaint,{.613f,.431f,.109f}};
+        for (int i=1;i<7;++i) {
+            const double u=rear+i*5.5;
+            slab(u-.034,u+.034,-width,width,dark,.005);
+        }
         for (double s:{-1.,1.}) {
+            for (int i=0;i<10;++i) {
+                if (rng.chance(.18f)) continue;
+                const auto u=rear+3.+i*3.2;
+                slab(u,u+rng.uniform(1.46f,3.17f),s*13.8-.088,s*13.8+.088,yellow,.017);
+            }
             for (double v:{-8.1,-5.75,-3.4,3.4,5.75,8.1}) {
                 const double u=s*226.;
                 const auto tint=faded.tint*rng.uniform(.71f,.94f);
-                slab(u-rng.uniform(3.55f,7.f),u+rng.uniform(2.72f,6.f),v-.66,v+.66,
-                     {Material::TrimPaint,tint},.029);
+                const auto begin=u-rng.uniform(3.55f,7.f),end=u+rng.uniform(2.72f,6.f);
+                // Tyres have worn patches of paint off the old thresholds.
+                const int parts=lod ? 1 : 7;
+                for (int k=0;k<parts;++k) {
+                    const auto lo=glm::mix(begin,end,double(k)/parts);
+                    const auto hi=glm::mix(begin,end,double(k+1)/parts);
+                    if (k!=0 && rng.chance(.09f)) continue;
+                    const double l=v-.66+rng.uniform(0.f,.123f),r=v+.66-rng.uniform(0.f,.12f);
+                    slab(lo,hi,l,r,
+                        {Material::TrimPaint,tint*rng.uniform(.73f,1.05f)},.029);
+                }
             }
             if (lod) continue;
             for (int i=-17;i<=17;++i) {
