@@ -139,8 +139,10 @@ TEST_CASE("high-speed bike reaches grip promptly and accelerates gently at stead
         const float gain=bike.forwardSpeed()*3.6f-speed;
         MESSAGE("gain in the next 2 s ",gain," km/h");
         CHECK(gain>.1f);
-        CHECK(gain<5.f);
-        if (sport && test.kmh<300) CHECK(gain>2.f);
+        if (sport && test.kmh<300) {
+            CHECK(gain>(test.kmh<150 ? 11.f : 6.f));
+            CHECK(gain<(test.kmh<150 ? 16.f : 10.f));
+        } else CHECK(gain<5.f);
         if (test.kmh==300) CHECK(std::abs(bike.forwardSpeed()*3.6f-test.kmh)<2.f);
         for (int tick=0;tick<30;++tick)
             steering_test::step(world,bike,{.steer=side,.keys=true});

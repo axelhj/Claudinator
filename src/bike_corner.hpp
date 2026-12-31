@@ -43,7 +43,7 @@ inline BikeCorner poweredCorner(const DriveInput& in,const gen::CarSpec& spec,fl
 inline float bikeCornerInput(const DriveInput& in,float input,float range,float bank,bool braking,float release=1.f) {
     const float surface=in.asphalt ? kBikeAsphalt : kBikeLoose;
     const float powered=std::min(range,(1.f-kBikeDriveReserve)*surface);
-    const float rolling=std::min(.94f*surface,range/(1.f-kBikeDriveReserve));
+    const float rolling=std::min((in.asphalt ? .95f : .94f)*surface,range/(1.f-kBikeDriveReserve));
     const float free=braking ? 0.f : 1.f-std::clamp(in.throttle,0.f,1.f);
     const float use=glm::smoothstep(.5f,1.f,std::abs(input)/powered);
     const float base=std::min(std::abs(input),powered);

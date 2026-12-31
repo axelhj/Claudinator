@@ -275,8 +275,10 @@ TEST_CASE("a superbike can use straight line power through half lock and still p
         CHECK(half.y>straight.y-.8f);
         CHECK(threeQuarter.x<half.x-.10f);
         CHECK(threeQuarter.x>full.x+.10f);
-        CHECK(full.y>.5f);
-        CHECK(full.y<6.f);
+        MESSAGE(kmh," km/h: straight gain ",straight.y,", full lock ",full.y);
+        CHECK(full.y>.12f*straight.y);
+        CHECK(full.y<.33f*straight.y);
+        CHECK(full.y<threeQuarter.y);
     }
 }
 
@@ -332,7 +334,7 @@ TEST_CASE("throttle and service brakes ease a held bend and give the line back o
         const float coast=run(0.f,90),start=bike.forwardSpeed(),braking=run(-1.f,36);
         const float loss=start-bike.forwardSpeed();
         const float released=run(0.f,90);
-        CAPTURE(open); CAPTURE(partial); CAPTURE(closed); CAPTURE(braking); CAPTURE(loss);
+        CAPTURE(open); CAPTURE(partial); CAPTURE(closed); CAPTURE(braking); CAPTURE(loss); CAPTURE(released);
         CHECK(std::abs(again-open)<.045f);
         CHECK(std::abs(coast-closed)<.045f);
         CHECK(std::abs(braking-open)<.045f);
@@ -346,5 +348,35 @@ TEST_CASE("throttle and service brakes ease a held bend and give the line back o
             CHECK(std::abs(closed-open)<.04f);
             CHECK(loss>4.f);
         }
+    }
+}
+
+TEST_CASE("a sustained keyboard turn keeps drive and tightens promptly on throttle release") {
+    for (auto model:{gen::Model::SuperBike,gen::Model::CafeBike,gen::Model::CruiserBike})
+    for (float side:{-1.f,1.f}) {
+        CAPTURE(model); CAPTURE(side);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model,gen::kScarlet),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,60.f/3.6f);
+        const auto step=[&](float gas) {
+            const auto v=bike.velocity();
+            steering_test::step(world,bike,{.throttle=gas,.steer=side,.keys=true});
+            REQUIRE_FALSE(bike.bikeDown());
+            REQUIRE(bike.bikeSlide()==0.f);
+            return -side*glm::dot(bike.velocity()-v,glm::vec3(bike.body(1.f)[0]))/(9.81f*phys::World::kStep);
+        };
+        for (int i=0;i<36;++i) step(1.f);
+        const auto speed=bike.forwardSpeed();
+        float powered=0,coasting=0;
+        for (int i=0;i<20;++i) powered+=step(1.f)/20.f;
+        const auto gain=bike.forwardSpeed()-speed;
+        for (int i=0;i<12;++i) step(0.f);
+        for (int i=0;i<6;++i) coasting+=step(0.f)/6.f;
+        CAPTURE(gain); CAPTURE(powered); CAPTURE(coasting);
+        CHECK(gain>.22f);
+        CHECK(powered>.9f);
+        CHECK(coasting>1.17f*powered);
+        CHECK(coasting<1.32f);
     }
 }

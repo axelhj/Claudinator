@@ -147,11 +147,13 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
     const float range=bikeSteerGain(in,spec_.model,speed);
     input*=range;
     if (in.keys && speed>4.f && !in.handbrake && !rider_.slide && !rider_.liftTime && !flat_[0] && !flat_[2])
-        input=bikeCornerInput(in,input,range,balance,serviceBrake_,glm::smoothstep(20.f/3.6f,45.f/3.6f,v));
+        input=bikeCornerInput(in,input,range,balance,serviceBrake_,glm::smoothstep(20.f/3.6f,35.f/3.6f,v));
 
     const float inertia = (spec_.mass / 288.f) * (spec_.wheelbase / 1.44f);
     const float bankRate = spec_.model==gen::Model::SuperBike ? 19.f : std::lerp(12.f,14.7f,glm::smoothstep(20.f,35.f,v));
-    const float response = keys.reversing ? 24.f : std::lerp(17.f,bankRate,balance);
+    const float tightening=glm::smoothstep(range,range+.15f,std::abs(input))*
+                           glm::smoothstep(.85f,1.f,std::abs(rider_.pressure));
+    const float response=keys.reversing ? 24.f : std::lerp(17.f,bankRate+(spec_.model==gen::Model::SuperBike ? 2.f : 6.f)*tightening,balance);
     const float rate = (in.keys ? response : 17.f) / std::sqrt(inertia);
     const float delta = rider_.pressure - input;
     const float impulse = rider_.rate + rate * delta;
