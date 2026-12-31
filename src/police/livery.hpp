@@ -123,14 +123,18 @@ inline void equip(gen::CarParts& parts,gen::Model model) {
     if (!bike) m.box(c,{.165f,.049f,.103f});
 }
 
+inline glm::vec3 flashPosition(gen::Model model,int phase) {
+    const float side=phase ? 1.f : -1.f;
+    return barCentre(model)+glm::vec3(side*(gen::isBike(model) ? .121f : .398f),0,0);
+}
+
 inline std::vector<Vertex> flash(gen::Model model,int phase) {
     std::vector<Vertex> out;
     MeshBuilder m(out);
     const bool bike=gen::isBike(model);
     const auto tint=phase ? red : blue;
-    const float side=phase ? 1.f : -1.f;
     m.surface={Material::Lamp,tint};
-    m.box(barCentre(model)+glm::vec3(side*(bike ? .121f : .398f),0,0),
+    m.box(flashPosition(model,phase),
           {bike ? .117f : .242f,.049f,.105f});
     return out;
 }

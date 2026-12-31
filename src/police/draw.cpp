@@ -47,7 +47,7 @@ void Patrols::vehicles(std::vector<VehicleDraw>& out) const {
         d.speedKph=glm::length(car.velocity())*3.6f;
         d.rider=gen::isBike(d.model) && !d.burnt && u.officers.empty() &&
             glm::distance(d.origin,player_)>Play::kDriversShown;
-        if ((u.spotted || u.leaveAt>now()) && !d.burnt) d.flash=int(now()*7.+u.slot)%2;
+        if ((u.spotted || u.leaveAt>now()) && !d.burnt) d.flash=int(now()*4.6+u.slot)%2;
     }
 }
 
@@ -114,7 +114,7 @@ Signals Patrols::signals() const {
     Signals nearest{};
     std::array<double,2> range{400.,750.};
     for (const auto& u:units_) {
-        if (!u.active() || (!u.air() && (!u.car || (!u.spotted && u.leaveAt<=now())))) continue;
+        if (u.disabled || !u.active() || (!u.air() && (!u.car || (!u.spotted && u.leaveAt<=now())))) continue;
         const unsigned i=u.air() ? 1 : 0;
         const double distance=glm::distance(player_,u.at);
         if (distance>=range[i]) continue;

@@ -62,22 +62,31 @@ private:
 // Four spare vec4s after the facade and street records can light
 // nearby surfaces. Replayed frames use the same recorded particles.
 inline void signals(fire::FacadeBlock& block,std::span<const fx::Particle> particles,
-                    glm::dvec3 origin,glm::vec3 eye) {
+                    glm::dvec3 origin,glm::vec3 eye,std::span<const glm::dvec4> beacons={}) {
     const auto row=int(block.header.x);
     if (4*(fire::FacadeBlock::limit-row)-int(block.header.y)<4) return;
     auto& p=block.patches[row];
+    const auto append=[&](glm::vec4 light) {
+        switch (int(block.header.w++)) {
+        case 0:p.centre=light; break;
+        case 1:p.bounds=light; break;
+        case 2:p.frame=light; break;
+        default:p.span=light; break;
+        }
+        return block.header.w>=4.f;
+    };
     for (auto it=particles.rbegin();it!=particles.rend();++it) {
         if (it->kind!=fx::Kind::Signal) continue;
         const auto at=glm::vec3(it->pos-origin);
         const float strength=it->shade*(1.f-glm::smoothstep(165.f,220.f,glm::distance(at,eye)));
         if (strength<=0.f) continue;
-        const glm::vec4 light(at,strength);
-        switch (int(block.header.w++)) {
-        case 0:p.centre=light; break;
-        case 1:p.bounds=light; break;
-        case 2:p.frame=light; break;
-        default:p.span=light; return;
-        }
+        if (append({at,strength})) return;
+    }
+    // A negative fourth component selects the active side of a light bar.
+    // Flares keep priority when all four locations are in use.
+    for (const auto& bar:beacons) {
+        const auto at=glm::vec3(glm::dvec3(bar)-origin);
+        if (append({at,float(bar.w)})) return;
     }
 }
 

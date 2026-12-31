@@ -34,6 +34,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
     b.actors.clear();
     b.vehicleCasters.current.clear();
     b.headlights.clear();
+    b.beacons.clear();
     const auto add = [&](const auto& mesh, glm::dvec3 origin, const glm::mat4& matrix,
                          glm::vec3 tint = glm::vec3(1.0f), bool carPaintOnly = false, bool cabinGlass = false) {
         if (mesh && mesh->count()) b.actors.push_back({mesh.get(), origin, cleanJoint(matrix), tint, carPaintOnly, cabinGlass});
@@ -104,8 +105,14 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         const glm::vec3 paint = car.burnt ? glm::vec3(1.0f) : car.paint;
         const auto first = b.actors.size();
         add(meshes.body, car.origin, body, paint, true, car.cockpit);
-        if (car.patrol && car.flash>=0 && !car.burnt)
+        if (car.patrol && car.flash>=0 && !car.burnt) {
             add(meshes.flash[car.flash%2],car.origin,body,glm::vec3(3.2f));
+            if (distance<70.) {
+                const auto centre=police::livery::flashPosition(car.model,car.flash);
+                const auto at=car.origin+glm::dvec3(body*glm::vec4(centre,1.f));
+                b.beacons.emplace_back(at,car.flash ? -2. : -1.);
+            }
+        }
         if (bike) {
             const auto bars=body*front.bars;
             add(meshes.steering,car.origin,bars,paint,true);

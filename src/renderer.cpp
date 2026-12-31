@@ -196,7 +196,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         fire::FacadeBlock facades;
         facades.pack(b.facades,view.origin);
         if (b.light.glow>.005f) lighting::streetLights(facades,b.cells,view.origin,view.eye);
-        lighting::signals(facades,b.particles,view.origin,view.eye);
+        lighting::signals(facades,b.particles,view.origin,view.eye,b.beacons);
         b.bindings->setDaylight(b.light.uniforms(),facades);
         if (b.stageQuery) vkCmdResetQueryPool(commands, b.stageQuery, 0, 1);
         b.recordCoverage(commands);

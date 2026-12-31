@@ -8,16 +8,23 @@ vec3 cityBounce(vec3 diffuse, vec3 n, float occlusion, vec3 ray) {
 }
 
 vec3 signals(vec3 normal,vec3 base) {
-    float glow=0.;
+    vec3 glow=vec3(0.);
     for (int i=0;i<int(uFacadeCount.w);++i) {
         vec4 signal=uFacades[4*int(uFacadeCount.x)+i];
         vec3 delta=signal.xyz-vWorldPos;
         float d2=max(dot(delta,delta),.001);
         float diffuse=max(0.,dot(normal,delta)*inversesqrt(d2));
-        float cutoff=1.-smoothstep(900.,4096.,d2);
-        glow+=signal.w*cutoff*(.08+diffuse)*105./(9.+d2);
+        if (signal.w<0.) {
+            if (d2>=144.) continue;
+            vec3 tint=signal.w< -1.5 ? vec3(1.,.036,.02) : vec3(.022,.20,1.);
+            float pulse=(1.-smoothstep(25.,144.,d2))*(.26+uDaylight.z);
+            glow+=tint*(.065+diffuse)*pulse*11./(2.4+d2);
+        } else {
+            float cutoff=1.-smoothstep(900.,4096.,d2);
+            glow+=vec3(1.,.049,.012)*(signal.w*cutoff*(.08+diffuse)*105./(9.+d2));
+        }
     }
-    return base*vec3(1.,.049,.012)*glow;
+    return base*glow;
 }
 
 vec3 lanterns(vec3 n, vec3 base, vec3 view, float roughness) {

@@ -234,6 +234,7 @@ struct Renderer::Backend {
         double distance;
     };
     std::vector<Headlights> headlights;
+    std::vector<glm::dvec4> beacons;
     std::vector<ActorDraw> actors, fences;
     shadow::VehicleCasters vehicleCasters;
     std::vector<CharacterDraw> characters;
