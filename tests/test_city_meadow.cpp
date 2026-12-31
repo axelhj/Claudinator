@@ -12,7 +12,48 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <future>
 #include <set>
+
+namespace {
+void sweep(const town::Plan& plan,grid::CellCoord at,const std::vector<gen::greenway::Walk>& paths) {
+    phys::World world;
+    for (int j=-2;j<=2;++j) for (int i=-2;i<=2;++i)
+        world.addStatic(gen::cellColliders(plan,{at.x+i,at.z+j}));
+    const auto loaded=[&](glm::dvec2 p) {
+        const auto c=grid::cellAt(p.x,p.y);
+        return std::abs(c.x-at.x)<=2 && std::abs(c.z-at.z)<=2;
+    };
+    int links=0,casts=0,blocked=0;
+    gen::TerrainProbe floor(plan.island());
+    for (const auto& w:paths) {
+        if (!loaded(w.from) || !loaded(w.to)) continue;
+        ++links;
+        const auto dir=glm::normalize(w.to-w.from);
+        const glm::dvec2 side(-dir.y,dir.x);
+        const auto distance=glm::distance(w.from,w.to);
+        const int steps=int(std::ceil(distance/2.5));
+        for (double offset:{-1.11,0.,1.11}) for (int k=0;k<steps;++k) {
+            const auto p=glm::mix(w.from,w.to,double(k)/steps)+offset*side;
+            const auto h=floor.height(p);
+            const auto run=float(distance/steps);
+            const auto free=world.sphereCast({p.x,h+.99,p.y},{dir.x,0.f,dir.y},run,.43f);
+            const auto y=world.groundBelow(p.x,p.y,h+1.65,h-1.6);
+            ++casts;
+            if (free<run-.01f || std::abs(y-h)>.08) {
+                if (blocked++<8) {
+                    CAPTURE(p.x); CAPTURE(p.y); CAPTURE(h); CAPTURE(y);
+                    CAPTURE(offset); CAPTURE(k); CAPTURE(run); CAPTURE(free);
+                    CHECK(free>=run-.01f);
+                    CHECK(std::abs(y-h)<.08);
+                }
+            }
+        }
+    }
+    MESSAGE("Jolt checked ",casts," sections of ",links," gravel paths, ",blocked," obstructions");
+    CHECK(blocked==0);
+}
+} // namespace
 
 TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" * doctest::test_suite("full")) {
     const auto p=glm::dvec2(-3826286.8,3833369.);
@@ -21,7 +62,7 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
     const auto cell=grid::cellAt(p.x,p.y);
     int trees=0,joints=0,hedges=0;
     std::set<std::uint64_t> ids;
-    std::vector<gen::greenway::Walk> crossing;
+    std::vector<gen::greenway::Walk> crossing,probe;
     double elapsed=0.,repeat=0.,longest=0.;
     std::optional<gen::greenway::Walk> main;
     const auto survey=std::getenv("TOWN_MEADOW_SURVEY")!=nullptr;
@@ -43,8 +84,16 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
         REQUIRE(twin.paths.size()==park.paths.size());
         std::vector<gen::Plant> far;
         gen::greenway::survey(plan,c,&far,2);
-        REQUIRE(far.size()==std::size_t(std::count_if(plants.begin(),plants.end(),
-                  [](const auto& t) { return gen::hasImpostor(t.model); })));
+        std::size_t cursor=0;
+        for (const auto& t:plants) if (gen::hasImpostor(t.model)) {
+            REQUIRE(cursor<far.size());
+            const auto& other=far[cursor++];
+            CHECK(other.model==t.model);
+            CHECK(other.pos==t.pos);
+            CHECK(other.scale==t.scale);
+            CHECK(other.yaw==t.yaw);
+        }
+        CHECK(cursor==far.size());
         for (std::size_t k=0;k<twin.paths.size();++k) CHECK(twin.paths[k].id==park.paths[k].id);
         std::vector<Vertex> v;
         MeshBuilder m(v);
@@ -62,7 +111,10 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
             const auto length=glm::distance(w.from,w.to);
             if (length>longest) { longest=length; main=w; }
             if (!ids.insert(w.id).second) ++joints;
-            else if (a!=b) crossing.push_back(w);
+            else {
+                if (a!=b) crossing.push_back(w);
+                if (survey) probe.push_back(w);
+            }
             const auto roads=plan.roadsNear(c,114.);
             for (double t:{0.,.25,.5,.75,1.}) {
                 const auto q=glm::mix(w.from,w.to,t);
@@ -87,12 +139,31 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
         const auto same=[&](const auto& link) { return link.id==w.id && link.from==w.from && link.to==w.to; };
         CHECK(std::any_of(other.paths.begin(),other.paths.end(),same));
     }
+    if (survey) sweep(plan,cell,probe);
     CHECK(trees>90);
     CHECK(hedges>0);
     CHECK(joints>0);
     REQUIRE(main);
     const auto w=*main;
     const auto c=grid::cellAt(w.from.x,w.from.y),d=grid::cellAt(w.to.x,w.to.y);
+    // Geometry workers and collider jobs may request the same corner,
+    // with an unrelated cell wrapping through its cache slot in between.
+    const auto resample=[&](grid::CellCoord at) {
+        std::vector<gen::Plant> plants;
+        const auto park=gen::greenway::survey(plan,at,&plants);
+        std::vector<std::uint64_t> marks;
+        for (const auto& path:park.paths) marks.push_back(path.id);
+        for (const auto& tree:plants)
+            marks.push_back(grid::pack(int(tree.pos.x*32),int(tree.pos.z*32)));
+        return marks;
+    };
+    const grid::CellCoord alias{c.x+16,c.z};
+    const auto stable=resample(c),remote=resample(alias);
+    REQUIRE(!stable.empty());
+    auto worker=std::async(std::launch::async,[&] { return resample(c); });
+    CHECK(resample(alias)==remote);
+    CHECK(worker.get()==stable);
+    CHECK(resample(c)==stable);
     const auto direction=glm::normalize(w.to-w.from);
     const glm::dvec2 side(-direction.y,direction.x);
     phys::World world;

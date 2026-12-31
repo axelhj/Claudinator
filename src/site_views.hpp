@@ -25,8 +25,9 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
         const auto point=[&](glm::dvec2 at,double h) {
             return glm::vec3(at.x,h,at.y);
         };
-        view.pos=point(p,61.);
-        view.target=point(p+glm::dvec2(34.,-196.),1.8);
+        const auto h=std::max(42.,150.1-plan.island().ground(p));
+        view.pos=point(p,h);
+        view.target=point(p+glm::dvec2(2.49,-.692)*h,1.8);
         if (name=="greenway-gap") return view;
         const auto centre=grid::cellAt(p.x,p.y);
         gen::greenway::Walk best{};

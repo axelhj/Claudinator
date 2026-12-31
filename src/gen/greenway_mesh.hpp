@@ -9,7 +9,9 @@ namespace gen::greenway {
 void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) const {
     // All lengths and texture coordinates are based on the original
     // endpoints. Cross-cell paths agree even when the owner is offscreen.
-    constexpr glm::vec3 dust(.776f,.698f,.545f),stone(.387f,.365f,.328f);
+    // dirtFinish uses the cool tint to select crushed stone. A zero lane
+    // code retains its aggregate without painting motor traffic ruts.
+    constexpr glm::vec3 gravel(1.27f,1.36f,1.51f),stone(.387f,.365f,.328f);
     const double level=lod==0 ? .032 : lod==1 ? .071 : .119;
     for (const auto& w:paths) {
         const auto axis=glm::normalize(w.to-w.from);
@@ -28,7 +30,7 @@ void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) 
                                   tint,std::uint32_t(material),0};
                 });
         };
-        band(-half,half,-.52,Material::DirtTrack,dust);
+        band(-half,half,-.52,Material::DirtTrack,gravel);
         if (lod<2) for (double s:{-1.,1.}) {
             const double start=half*s;
             band(std::min(start,start+s*.192),std::max(start,start+s*.192),3.7,Material::Kerb,stone);

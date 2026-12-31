@@ -2,6 +2,7 @@
 #include "gen/greenway_mesh.hpp"
 #include "gen/vegetation.hpp"
 #include "plan.hpp"
+#include "plan_sites.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -159,7 +160,7 @@ void links(Park& park,Sites& sites,grid::CellCoord cell,std::uint64_t seed) {
 }
 
 void crowns(Park& park,Sites& sites,const town::Plan& plan,grid::CellCoord cell,
-            std::vector<Plant>& plants,int lod) {
+            std::vector<Plant>& plants) {
     const auto& land=plan.island();
     constexpr int density=16;
     constexpr double stride=grid::kCellSize/density;
@@ -178,7 +179,7 @@ void crowns(Park& park,Sites& sites,const town::Plan& plan,grid::CellCoord cell,
         const auto point=[&](Point q) { return glm::vec3(q.x,land.ground(park.origin+q),q.y); };
         const float tone=rng.uniform(.867f,1.094f);
         plants.push_back({model,point(local),rng.uniform(-3.14f,3.14f),scale,{tone*.964f,tone,tone*.942f}});
-        if (lod>=2 || !rng.chance(.51f)) continue;
+        if (!rng.chance(.51f)) continue;
         for (int k=0;k<3;++k) {
             const auto q=local+Point{rng.uniform(-3.45f,3.45f),rng.uniform(-3.45f,3.45f)};
             if (!sites.open(park.origin+q) || park.paved(park.origin+q,2.4)) continue;
@@ -189,16 +190,41 @@ void crowns(Park& park,Sites& sites,const town::Plan& plan,grid::CellCoord cell,
 }
 } // namespace
 
+struct Bed {
+    Park park;
+    std::vector<Plant> plants;
+
+    Bed(const town::Plan& plan,grid::CellCoord cell) : park{grid::cellOrigin(cell),{}} {
+        Sites sites(plan,cell);
+        if (sites.full()) return;
+        links(park,sites,cell,plan.seed());
+        crowns(park,sites,plan,cell,plants);
+    }
+
+    static std::shared_ptr<const Bed> fetch(const town::Plan& plan,grid::CellCoord cell) {
+        // Only publish complete immutable surveys. The lock never spans
+        // district layout access, which may itself need a worker or lock.
+        if (!plan.sites_) return std::make_shared<Bed>(plan,cell);
+        auto& store=*plan.sites_;
+        auto& slot=store.greenways[(cell.x&15)+16*(cell.z&15)];
+        {
+            std::lock_guard lock(store.greenwayLock);
+            if (slot && slot->park.origin==grid::cellOrigin(cell)) return slot;
+        }
+        auto bed=std::make_shared<Bed>(plan,cell);
+        std::lock_guard lock(store.greenwayLock);
+        slot=bed;
+        return bed;
+    }
+};
+
 Park survey(const town::Plan& plan,grid::CellCoord cell,std::vector<Plant>* plants,int lod) {
-    Park park{grid::cellOrigin(cell),{}};
-    if (plan.showcase()!=town::Showcase::None) return park;
-    const auto mid=park.origin+grid::kCellSize*.5;
-    if (!urban(plan,mid)) return park;
-    Sites sites(plan,cell);
-    if (sites.full()) return park;
-    links(park,sites,cell,plan.seed());
-    if (plants) crowns(park,sites,plan,cell,*plants,lod);
-    return park;
+    const auto origin=grid::cellOrigin(cell);
+    if (plan.showcase()!=town::Showcase::None || !urban(plan,origin+grid::kCellSize*.5)) return {origin,{}};
+    auto data=Bed::fetch(plan,cell);
+    if (plants) for (const auto& t:data->plants)
+        if (lod<2 || hasImpostor(t.model)) plants->push_back(t);
+    return data->park;
 }
 
 bool Park::paved(Point point,double margin) const {

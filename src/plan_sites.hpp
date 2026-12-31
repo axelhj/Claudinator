@@ -6,7 +6,12 @@
 #include "tracks.hpp"
 
 #include <algorithm>
+#include <array>
+#include <memory>
+#include <mutex>
 #include <span>
+
+namespace gen::greenway { struct Bed; }
 
 namespace town {
 
@@ -14,6 +19,10 @@ struct PlanSites final : SiteClearance {
     using SiteClearance::SiteClearance;
     std::vector<Railway> expressRoutes;
     std::vector<abandoned::Field> abandonedFields;
+    // District foliage, driving friction and static meshes all ask for the
+    // same local path survey. Capacity is fixed regardless of distance flown.
+    std::mutex greenwayLock;
+    std::array<std::shared_ptr<const gen::greenway::Bed>,256> greenways;
     void placeAbandoned(const Plan& plan,terrain::Island& land,glm::ivec2 home);
     using Point=glm::dvec2;
     using Ids=std::vector<std::uint32_t>;
