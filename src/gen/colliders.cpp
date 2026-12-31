@@ -110,6 +110,11 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
                                   {section.box.max.x, top, section.box.max.y}));
         }
         const auto design=towers::style(params.highRise);
+        towers::rear(design,sections.front(),params.highRise.front,[&](const towers::Wing& wing) {
+            auto box=wing.bounds();
+            box.min.y=p.footing-p.base;
+            out.push_back(placeBox(p,box.min,box.max));
+        });
         for (std::size_t i=1;i<sections.size();++i)
             towers::wings(design,sections[i],sections[i-1].box,[&](const towers::Wing& wing) {
                 const auto box=wing.bounds();

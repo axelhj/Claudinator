@@ -124,7 +124,9 @@ TEST_CASE("cell vertex budget per LOD (52-byte vertices)" * doctest::test_suite(
             CAPTURE(c.x);
             CAPTURE(c.z);
             CAPTURE(lod);
-            CHECK(generateCell(plan, c, lod).size() * sizeof(Vertex) <= kMaxBytes[lod]);
+            const auto bytes=generateCell(plan,c,lod).size()*sizeof(Vertex);
+            if (!c.x && !c.z) MESSAGE("Central cell at LOD ",lod," uses ",bytes," bytes");
+            CHECK(bytes<=kMaxBytes[lod]);
         }
 }
 

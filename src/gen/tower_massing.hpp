@@ -45,6 +45,20 @@ inline int tiers(const HighRiseParams& p,Style s,Footprint box,float minimum) {
     return count;
 }
 
+// Keep the full street frontage and the carport side clear. On deeper
+// parcels carve a rear court into the ground floor, with connected
+// service wings inside the original parcel envelope.
+inline Footprint basePlate(const HighRiseParams& p) {
+    auto box=p.box;
+    if (style(p)==Style::Classic) return box;
+    const auto along=p.front%2 ? 0 : 1;
+    const auto cut=std::min(5.2f,(box.size()[along]-20.f)*.3f);
+    if (cut<=0.f) return box;
+    if (p.front<2) box.min[along]+=cut;
+    else box.max[along]-=cut;
+    return box;
+}
+
 // Side galleries and vertical service bays occupy part of the terrace.
 // Each interval is measured in the local frame of the inset wall.
 struct Wing {
@@ -56,6 +70,31 @@ struct Wing {
         return {glm::min(a,b),glm::max(a,b)};
     }
 };
+
+template<class Visit>
+void rear(Style s,const HighRiseSection& floor,int front,Visit visit) {
+    if (s==Style::Classic) return;
+    const auto& b=floor.box;
+    const int face=(front+2)%4;
+    const auto wall=footprintWalls(b.min,b.max,0)[face];
+    // Invert the proportional setback. The interior retains the floor
+    // dimensions and can reconstruct the same bays without a lot lookup.
+    const float cut=std::min(5.2f,(b.size()[front%2 ? 0 : 1]-20.f)*(3.f/7.f));
+    if (cut<.959f) return;
+    const auto add=[&](float lo,float hi,float depth=1.f) {
+        visit(Wing{face,wall.frame,lo*wall.width,hi*wall.width,(cut-.14f)*depth,facadeHeight(floor.facade)});
+    };
+    switch(s) {
+        case Style::Deco:    add(.13f,.87f); break;
+        case Style::Sail:    add(.015f,.37f); break;
+        case Style::Arcade:  add(.015f,.285f); add(.715f,.985f); break;
+        case Style::Truss:   add(.05f,.24f); add(.48f,.95f,.71f); break;
+        case Style::Pagoda:  add(.08f,.23f,.66f); add(.34f,.66f); add(.77f,.92f,.66f); break;
+        case Style::Lantern: add(.27f,.73f); break;
+        case Style::Twins:   add(.015f,.43f); add(.57f,.985f); break;
+        default: break;
+    }
+}
 
 // Interior physics replaces the exterior bodies. Keep the projections
 // solid there too, leaving gaps where a storey has collapsed.

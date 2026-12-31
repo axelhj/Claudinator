@@ -2,6 +2,7 @@
 
 #include "city_mix.hpp"
 #include "gen/cell.hpp"
+#include "gen/tower_style.hpp"
 #include "gen/brownfield.hpp"
 #include "province_survey.hpp"
 #include "shared_plan.hpp"
@@ -49,6 +50,7 @@ TEST_CASE("districts: report actual starter city composition") {
     constexpr int n=town::kCellsPerLayoutSide;
     std::array<Mix,int(town::District::Count)> mix{};
     Mix total;
+    std::array<int,8> styles{},tall{};
     for (const auto& [key,d]:layout.districts()) if (d.metro==nearest) {
         auto& sample=mix[int(d.use)];
         ++sample.tiles;
@@ -69,12 +71,21 @@ TEST_CASE("districts: report actual starter city composition") {
                 if (p.plot>=-1) continue;
                 sample.add(p);
                 total.add(p);
+                if (p.type==gen::BuildingType::HighRise) {
+                    const auto model=p.model().highRise;
+                    const auto index=std::size_t(gen::towers::style(model));
+                    ++styles[index];
+                    tall[index]+=model.floors>=16;
+                }
             }
         }
         if (total.tiles%10==0) std::cerr << "surveyed " << total.tiles << " districts\n";
     }
     for (int i=0;i<int(mix.size());++i) if (mix[i].tiles) mix[i].print(i);
     total.print(-1);
+    constexpr const char* names[]{"Classic","Deco","Sail","Arcade","Truss","Pagoda","Lantern","Twins"};
+    for (std::size_t i=0;i<styles.size();++i)
+        std::cerr << names[i] << " offices " << styles[i] << " including " << tall[i] << " tall\n";
 }
 
 TEST_CASE("districts: entire cities can specialise or omit individual business and industrial quarters") {

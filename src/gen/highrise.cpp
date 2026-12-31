@@ -186,12 +186,12 @@ std::vector<HighRiseSection> highRiseSections(const HighRiseParams& p) {
     const auto design=towers::style(p);
     const bool classic=design==towers::Style::Classic;
     const float minimum=p.floors>=16 ? 20.f : kMinTower;
-    Footprint tb = p.box;
+    Footprint tb = towers::basePlate(p);
     if (p.podium) {
         below = p.podiumFacade.floors;
-        sections.push_back({p.box, p.podiumFacade, y});
+        sections.push_back({tb, p.podiumFacade, y});
         y = facadeHeight(p.podiumFacade);
-        tb = classic ? p.box.inset(p.towerInset) : towers::terrace(p.box,design,0,minimum);
+        tb = classic ? p.box.inset(p.towerInset) : towers::terrace(tb,design,0,minimum);
     }
                                                                                           
     int tiers = 1;
@@ -262,9 +262,9 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
             if (!i && !lod) towers::portico(m,walls[p.front],section.facade,design);
             for (int face=0;face<4;++face)
                 towers::embellish(m,walls[face],design,section.facade,lod,face);
-            if (i) towers::wings(design,section,sections[i-1].box,[&](const auto& wing) {
-                towers::gallery(m,wing,section.facade,design,lod);
-            });
+            const auto draw=[&](const auto& wing) { towers::gallery(m,wing,section.facade,design,lod); };
+            if (i) towers::wings(design,section,sections[i-1].box,draw);
+            else towers::rear(design,section,p.front,draw);
             if (i+1==sections.size()) towers::roof(m,p,sections,top,lod,design);
             else flatRoof(m,section.box,top,.8f,section.facade.wall,lod,&sections[i+1].box);
             continue;

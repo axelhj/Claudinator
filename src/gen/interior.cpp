@@ -149,11 +149,11 @@ static InteriorGeometry assemble(const InteriorPlan& p, int detail, bool render)
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
         const auto& f = p.floors[i];
         const bool wrecked=wreckedLevel(p,int(i));
-        if (p.use==InteriorUse::Tower && i && f.storey==0) {
+        if (p.use==InteriorUse::Tower && f.storey==0) {
             const auto style=towers::style(p.seed,p.floors.front().bounds);
-            towers::wings(style,{f.bounds,f.facade,f.base},p.floors[i-1].bounds,[&](const towers::Wing& wing) {
-                towers::solidWing(wing,p,i,block);
-            });
+            const auto solid=[&](const towers::Wing& wing) { towers::solidWing(wing,p,i,block); };
+            if (i) towers::wings(style,{f.bounds,f.facade,f.base},p.floors[i-1].bounds,solid);
+            else towers::rear(style,{f.bounds,f.facade,f.base},0,solid);
         }
         const bool vented=std::any_of(p.breaches.begin(),p.breaches.end(),[&](const auto& cut) {
             return cut.glassOnly && cut.bottom==f.base;

@@ -3,6 +3,7 @@
 #include "physics.hpp"
 #include "player.hpp"
 #include <doctest.h>
+#include "tower_styles.hpp"
 namespace {
 gen::InteriorPlan sample(gen::BuildingType type, std::uint64_t seed) {
     gen::Placement building;
