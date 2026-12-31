@@ -122,7 +122,14 @@ void World::updateSkyline(const fire::Cell& cell) {
     }
 }
 
-CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::Snapshot damage) {
+static gen::Instances plantLayout(const town::Plan& plan,grid::CellCoord cell,int lod) {
+    if (plan.showcase()==town::Showcase::None || plan.showcase()==town::Showcase::Farms ||
+        plan.showcase()==town::Showcase::Dirt) return gen::plantCell(plan,cell,lod);
+    return {};
+}
+
+static CellMesh buildCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::Snapshot damage,
+                          const gen::Instances* original) {
     // Building spans already include cuts and rubble. Tree damage only
     // appends or recolours vertices, but dugouts recut the finished mesh.
     const bool recut=damage && !damage->excavations.empty();
@@ -130,9 +137,7 @@ CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::S
     std::vector<glm::vec4> lamps;
     std::vector<gen::armoury::Site> counters;
     auto vertices=gen::generateCell(plan,cell,lod,damage.get(),recut ? nullptr : &blocks,&lamps,&counters);
-    gen::Instances plants;
-    if (plan.showcase()==town::Showcase::None || plan.showcase()==town::Showcase::Farms ||
-        plan.showcase()==town::Showcase::Dirt) plants=gen::plantCell(plan,cell,lod);
+    auto plants=original ? *original : plantLayout(plan,cell,lod);
     if (damage && damage->burntPatches) {
         auto expanded=*damage;
         fire::expandScars(expanded,gen::fireRoots(plants));
@@ -157,6 +162,15 @@ CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::S
     mesh.terrainError=terrain::projectedErrorOfCell(plan.island(),cell);
     mesh.damage=std::move(damage);
     return mesh;
+}
+
+CellMesh World::rebuild(grid::CellCoord cell,int lod,fire::Snapshot damage,CellPlanting* planting) const {
+    if (planting) std::call_once(planting->ready,[&] { planting->original=plantLayout(plan(),cell,lod); });
+    return buildCell(plan(),cell,lod,std::move(damage),planting ? &planting->original : nullptr);
+}
+
+CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::Snapshot damage) {
+    return buildCell(plan,cell,lod,std::move(damage),nullptr);
 }
 
 namespace {

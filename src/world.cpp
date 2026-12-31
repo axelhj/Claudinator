@@ -121,6 +121,7 @@ void World::request(State& s, int lod) {
     const grid::CellCoord c = s.cell;
     const auto state = damage(c);
     const bool replay = s.replaySwap || (s.resident == kNone && damage_.overridden(key(c)));
+    if (s.planting && (s.planting->lod!=lod || !state)) s.planting.reset();
     if (s.dirty || state || replay) {
         if (const auto* cached = damage_.cached(key(c), lod, state)) {
             ready_.push_back(*cached);
@@ -128,8 +129,10 @@ void World::request(State& s, int lod) {
             return;
         }
     }
-    workers_.submit(key(c), cellCentre(c), [this, c, lod, state, replay] {
-        CellMesh m = state ? damagedCell(source_->plan(),c,lod,state) : source_->makeCell(c, lod);
+    // Bound retention to the small inner rings and only cells with damage.
+    if (state && lod<2 && !s.planting) s.planting=std::make_shared<CellPlanting>(lod);
+    workers_.submit(key(c), cellCentre(c), [this, c, lod, state, replay, planting=s.planting] {
+        CellMesh m = state ? rebuild(c,lod,state,planting.get()) : source_->makeCell(c, lod);
         m.replaySwap = replay;
         std::lock_guard lock(doneMutex_);
         done_.push_back(std::move(m));

@@ -132,6 +132,14 @@ public:
     const terrain::Island& island() const { return plan().island(); }
 
 private:
+    // A replacement job can start while a cancelled worker is still
+    // planting the same cell. Share only the undamaged layout at this LOD.
+    struct CellPlanting {
+        explicit CellPlanting(int detail):lod(detail) {}
+        const int lod;
+        std::once_flag ready;
+        gen::Instances original;
+    };
     struct State {
         grid::CellCoord cell;
         int resident = world::kNone, target = world::kNone, requested = world::kNone;
@@ -139,6 +147,7 @@ private:
         float terrainError = 0.0f;
         bool dirty = false, replaySwap = false;
         fire::Snapshot version{};
+        std::shared_ptr<CellPlanting> planting;
     };
     world::DamageHistory<fire::Snapshot, CellMesh> damage_{24u << 20};
     void invalidateCell(std::uint64_t id, bool replay = false);
@@ -147,6 +156,7 @@ private:
     std::shared_ptr<const world::Ruins> ruinsFor(const world::FarTile& tile) const;
     void updateSkyline(const fire::Cell& cell);
     void request(State& s, int lod);
+    CellMesh rebuild(grid::CellCoord cell,int lod,fire::Snapshot damage,CellPlanting* planting) const;
     void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double aboveGround, bool stage,
                    std::size_t budget, const CellCoverage& covered, double drawDistanceScale);
     bool farCovers(grid::CellCoord c) const;

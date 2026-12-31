@@ -3,6 +3,7 @@
 #include "facade_fire.hpp"
 
 #include <doctest.h>
+#include <cstring>
 
 namespace {
 
@@ -82,6 +83,35 @@ TEST_CASE("damage replay coalesces a long seek and bounds the version cache") {
     tape.clear();
     CHECK(tape.get(0) == ruins);
     CHECK_FALSE(tape.cached(0, 2, ruins));
+}
+
+TEST_CASE("damage rebuilds start with intact plants across strikes and detail changes") {
+    const auto& plan=plan42();
+    World world(std::make_shared<stream_test::Content>(1),2,false);
+    const auto verify=[&](int lod,double x,bool scorch) {
+        auto damage=std::make_shared<fire::Cell>();
+        if (scorch) damage->marks.push_back({{128,0,128},{},200,true,true});
+        world.applyDamage({damage});
+        const auto fresh=damagedCell(plan,{},lod,damage);
+        stream_test::until([&]{
+            const auto update=world.update({x,128.},32u<<20);
+            for (const auto& m:update.uploads) if (m.cell==grid::CellCoord{}) {
+                REQUIRE(m.damage==damage);
+                REQUIRE(m.lod==lod);
+                CHECK(m.plants.scorches==unsigned(scorch));
+                const auto& expected=fresh.plants.data;
+                REQUIRE_FALSE(expected.empty());
+                REQUIRE(m.plants.data.size()==expected.size());
+                CHECK(std::memcmp(m.plants.data.data(),expected.data(),fresh.plants.bytes())==0);
+                return true;
+            }
+            return false;
+        });
+    };
+    verify(1,810.,true);
+    verify(1,810.,false);
+    verify(0,128.,false);
+    verify(0,128.,true);
 }
 
 TEST_CASE("damage replay restores live cells immediately and rejects obsolete queued uploads") {
