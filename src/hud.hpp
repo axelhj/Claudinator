@@ -113,16 +113,18 @@ inline void wanted(const police::Wanted& w,bool tracking) {
     const float bottom=instrumentsTop()-6.f;
     const float y=bottom-ImGui::GetTextLineHeight()-6.f;
     char status[24],distance[32];
-    std::snprintf(status,sizeof status,"POLICE  %d%s",w.level,tracking ? " *" : "");
+    std::snprintf(status,sizeof status,"%d%s",w.level,tracking ? " *" : "");
     if (w.radius>=10'000.) std::snprintf(distance,sizeof distance,"%.1f km",w.radius/1000.);
     else std::snprintf(distance,sizeof distance,"%.0f m",std::ceil(w.radius));
-    const auto width=ImGui::CalcTextSize(distance).x;
-    const float left=right-std::max(188.f,width+ImGui::CalcTextSize(status).x+40.f);
+    const float px=ImGui::GetFontSize()*.75f;
+    const auto width=ImGui::GetFont()->CalcTextSizeA(px,1.e6f,0.f,distance).x;
+    const float left=right-width-ImGui::CalcTextSize(status).x-32.f;
     const auto accent=tracking ? IM_COL32(255,172,111,255) : w.level ? IM_COL32(116,197,255,255) :
                              IM_COL32(188,201,211,235);
     list->AddRectFilled({left,y-6.f},{right,bottom},IM_COL32(14,24,34,w.level ? 218 : 148),4.f);
     list->AddText({left+10.f,y},accent,status);
-    list->AddText({right-width-10.f,y},IM_COL32(240,245,250,242),distance);
+    const float baseline=y+(ImGui::GetTextLineHeight()-px)*.65f;
+    list->AddText(ImGui::GetFont(),px,{right-width-10.f,baseline},IM_COL32(240,245,250,242),distance);
 }
 
 inline float flight(float kmh, float height, float throttle, float gear, bool hold) {

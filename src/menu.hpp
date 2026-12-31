@@ -66,8 +66,10 @@ struct Menu {
                 if (ImGui::Button("Resume",wide)) action=MenuAction::Resume;
                 ImGui::Spacing();
                 ImGui::TextUnformatted("Property damage");
+                ImGui::SetWindowFontScale(.8f);
                 loss("This life",spawnDamage);
                 loss("All time",totalDamage);
+                ImGui::SetWindowFontScale(1.f);
                 ImGui::Separator();
                 ImGui::TextUnformatted("Traffic density");
                 ImGui::SameLine(ImGui::GetWindowWidth()-76.f);
