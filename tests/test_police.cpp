@@ -274,7 +274,7 @@ TEST_CASE("police: saving between impacts keeps the assessment, smoke call and d
     Checkpoint saved;
     REQUIRE(saves::decode(saves::encode(before.snapshot()),saved));
     Duty after;
-    after.restore(std::move(saved));
+    after.restore(std::move(saved),{});
     CHECK(after.dispatch.closed()==90.);
     CHECK(after.hangar.available({123,0},100.));
     CHECK(after.hangar.available({123,1},100.));
@@ -321,7 +321,7 @@ TEST_CASE("police: losing the quarry and reloading cannot reset the search deadl
     Checkpoint save;
     REQUIRE(saves::decode(saves::encode(duty.snapshot()),save));
     CHECK(save.began==32.);
-    duty.restore(std::move(save));
+    duty.restore(std::move(save),{});
     r.advance(349.);
     d.begin(r);
     CHECK_FALSE(d.tracking());
@@ -339,4 +339,34 @@ TEST_CASE("police: losing the quarry and reloading cannot reset the search deadl
     auto bad=duty.snapshot();
     bad.began+=10.;
     CHECK_FALSE(saves::decode(saves::encode(bad),save));
+}
+
+TEST_CASE("police: travel across outer chart seams keeps active and delayed reports and smoke nearby") {
+    const auto planet=town::planet(42);
+    for (glm::dvec2 direction: {glm::dvec2(-1,0),glm::dvec2(0,-1),glm::dvec2(-1,-1)}) {
+        const auto start=direction*(town::kChartSpan*.5-20.);
+        const auto landing=town::locate(planet.front(),start+direction*40.);
+        const auto& chart=planet[landing.region];
+        const auto there=chart.toWorld(landing.local);
+        Duty duty;
+        duty.record.offence(start,100,100,0,true);
+        duty.record.offence(start,200,200,7,false);
+        duty.smoke.notice(42,start,0.,false);
+        REQUIRE_FALSE(duty.dispatch.searching(duty.record,there));
+        const auto save=duty.snapshot();
+        duty.restore(save,chart);
+        CHECK(duty.dispatch.searching(duty.record,there));
+        CHECK_FALSE(duty.dispatch.searching(duty.record,there+direction*200.));
+        duty.record.advance(181.);
+        CHECK(duty.record.history().pending.empty());
+        CHECK(duty.dispatch.searching(duty.record,there));
+        auto report=duty.smoke.next(there,241.);
+        REQUIRE(report);
+        CHECK(chart.toLocal(report->site)==landing.local-direction*40.);
+        duty.restore(duty.snapshot(),planet.front());
+        CHECK(duty.dispatch.searching(duty.record,start));
+        CHECK(duty.record.wanted().centre==start);
+        duty.restore(save,{});
+        CHECK_FALSE(duty.dispatch.searching(duty.record,there));
+    }
 }

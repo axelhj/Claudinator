@@ -46,7 +46,7 @@ WorldSave::WorldSave(const std::filesystem::path& directory,const town::Plan& pl
     daylight_=s.clock.daylight;
     play_.steps_=s.clock.steps;
     play_.time_=s.clock.seconds;
-    play_.duty_.restore(std::move(s.record));
+    play_.duty_.restore(std::move(s.record),plan.frame());
 }
 
 WorldSave::~WorldSave() { flush(); }
@@ -73,7 +73,7 @@ void WorldSave::transferDamage(Play& from,Play& to) {
         if (fire.queued_.insert(id).second) fire.dirty_.push_back(id);
     to.steps_=from.steps_;
     to.time_=from.time_;
-    to.duty_.restore(from.duty_.snapshot());
+    to.duty_.restore(from.duty_.snapshot(),to.plan_.frame());
 }
 
 void WorldSave::handoff(WorldSave& departing) {

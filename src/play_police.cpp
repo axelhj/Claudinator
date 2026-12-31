@@ -8,7 +8,7 @@ void Play::inheritInventory(const Play& from) {
     last_.berth=~std::size_t{};
     time_=from.time_;
     steps_=from.steps_;
-    duty_.restore(from.duty_.snapshot());
+    duty_.restore(from.duty_.snapshot(),plan_.frame());
 }
 
 void Play::offence(glm::dvec3 where,police::Dollars loss,police::Dollars disturbance,bool automatic) {
