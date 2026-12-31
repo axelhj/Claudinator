@@ -26,7 +26,12 @@ void main() {
                                                                
     float region = fbm(uv, 3, 10, 2);
     float big = smoothstep(0.36, 0.67, fbm(uv, 5, 40, 2));
-    float n = mix(fbm(uv, 22, 20, 4), fbm(uv, 9, 30, 4), big);
+    // Warp the coverage once at bake time. The same periodic field shapes
+    // the cloud silhouette, its distant approximation and its shadow.
+    vec2 flow = vec2(fbm(uv, 17, 100, 2), fbm(uv, 17, 110, 2));
+    vec2 bank = uv + .019 * (flow - .5);
+    float n = mix(fbm(bank, 22, 20, 4), fbm(bank, 9, 30, 4), big);
+    n += .072 * (fbm(uv, 52, 120, 2) - .5);
     float open = smoothstep(0.30, 0.66, region);
     float threshold = mix(0.68, 0.45, open);
     float coverage = clamp((n - threshold) / mix(0.20, 0.26, big), 0.0, 1.0);

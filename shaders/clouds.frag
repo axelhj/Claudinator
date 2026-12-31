@@ -15,19 +15,6 @@ layout(location = 1) out float oLimit;
 
 const float kSkyLimit = 1e6;                    
 
-uint pixelHash(uvec2 p) {
-    uint n = (p.x * 0x9e3779b9u) ^ (p.y * 0x85ebca6bu);
-    n = (n ^ (n >> 16u)) * 0x7feb352du;
-    n = (n ^ (n >> 15u)) * 0x846ca68bu;
-    return n ^ (n >> 16u);
-}
-
-float stepOffset(uvec2 p) {
-                                                                              
-                                                                              
-    return float(pixelHash(p + uvec2(71u, 137u)) >> 8u) * (1.0 / 16777216.0);
-}
-
 void main() {
     if (uSunshine >= 1.0) {
         oColor = vec4(0.0, 0.0, 0.0, 1.0);
@@ -46,7 +33,8 @@ void main() {
         vec4 p = uInvViewProj * vec4(sampleNdc, d, 1.0);
         maxT = length(p.xyz - uCameraPos * p.w) / p.w;
     }
-    float jitter = stepOffset(uvec2(gl_FragCoord.xy));
+    // Distribute march phases across each blur footprint to hide the step planes.
+    float jitter = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
     vec3 origin = vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y) + uCameraPos;
     oColor = marchClouds(origin, dir, uCloudTime, jitter, maxT);
     oColor = mix(oColor, vec4(0.0, 0.0, 0.0, 1.0), mix(0.84 * uDaylight.w, 1.0, uSunshine));

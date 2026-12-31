@@ -56,15 +56,15 @@ float cloudDensity(vec3 p, float seconds, bool lumpy, float footprint, out float
     // Preserve the broad billows, but taper the short curls before they
     // cut detached wisps out of the thin outer shell.
     fine *= mix(.24, .86, smoothstep(.02, .38, c.r));
-    float base = .026 + .062 * (1. - c.r) + .118 * broad + .072 * fine;
+    float base = .029 + c.b * .21 * (1. - sqrt(c.r)) + .096 * broad + .044 * fine;
     float hr = (h - base) / max(c.b - base, .05);
-    float dome = pow(c.r, .46) - hr - .07;
+    float dome = pow(c.r, .46) - hr - .05;
     float rim = smoothstep(.08, .68, hr);
-    float erosion = mix(.36, .86, rim) * broad + mix(.22, .45, rim) * fine;
+    float erosion = mix(.54, 1.21, rim) * broad + mix(.24, .52, rim) * fine;
     float layerEdge = smoothstep(0., .035, h) * (1. - smoothstep(.965, 1., h));
     float edge = smoothstep(-.05, .22, dome - erosion);
-    edge *= smoothstep(0., .055, c.r);
-    return layerEdge * edge * smoothstep(0., .056, h - base);
+    edge *= smoothstep(0., .16, c.r);
+    return layerEdge * edge * smoothstep(0., .068, h - base);
 }
 
 float cloudDensity(vec3 p, float seconds, float footprint) {                                           
@@ -131,7 +131,7 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     bool fine = false;
     int empty = 0;
     const int budget = kCloudSteps + 24;
-    float offset = mix(0.32, 0.68, jitter);
+    float offset = mix(.025, .975, jitter);
     for (int i = 0; i < budget && t < t1 && transmittance > 0.05; ++i) {
         float remaining = t1 - t;
         float fineStep = min(big, mix(kCloudFine, 57.0, smoothstep(500.0, 5000.0, t)));
