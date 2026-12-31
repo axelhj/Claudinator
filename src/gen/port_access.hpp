@@ -14,11 +14,16 @@ constexpr float minimumLength=22.8f;
 // Leave a strip of the parcel for vehicle access, shifting the facade
 // only when its existing setback would put a column over the boundary.
 inline void reserve(Placement& p,const town::Plot& plot) {
-    if ((p.type!=BuildingType::Office && p.type!=BuildingType::Loft) || p.stone!=StoneHouse::None ||
+    const bool tower=p.type==BuildingType::HighRise;
+    if ((!tower && p.type!=BuildingType::Office && p.type!=BuildingType::Loft) || p.stone!=StoneHouse::None ||
         p.fuel || p.rowFloors || plot.tight || p.cornerShop || p.outline.angular() ||
         plot.size.x<16.45 || plot.size.y<13.2) return;
     const auto span=float(plot.size.x*.5);
     const auto maxWidth=span*2.f-2.f*half-1.1f;
+    // Towers derive height, setbacks and the lift core from their
+    // narrower axis. Keep it unchanged when adding a covered lane.
+    if (tower && p.footprint.size().x>maxWidth && maxWidth-.18f<p.footprint.size().y) return;
+    if (p.footprint.size().y<bay+.76f) return;
     if (p.footprint.size().x>maxWidth) {
         const float delta=(p.footprint.size().x-maxWidth)*.5f+.09f;
         p.lot.min.x+=delta;
@@ -26,7 +31,7 @@ inline void reserve(Placement& p,const town::Plot& plot) {
         p.footprint=footprintOf(p.model());
     }
     const float shift=std::min(0.f,span-p.footprint.max.x-2.f*half-.42f);
-    if (shift+p.footprint.min.x<.42f-span || p.footprint.size().y<bay+.76f) return;
+    if (shift+p.footprint.min.x<.42f-span) return;
     p.centre+=shift*glm::vec2(p.forward.y,-p.forward.x);
     p.carport=Carport::Street;
 }

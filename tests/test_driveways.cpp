@@ -211,7 +211,7 @@ TEST_CASE("a sedan can drive up the covered ramp from the precinct basement") {
 
 TEST_CASE("commercial and apartment carports fit the parcel with independent pedestrian access") {
     const auto& plan=plan42();
-    int flats=0,offices=0,ramps=0;
+    int flats=0,offices=0,towers=0,ramps=0;
     for (const auto& city:plan.metro().metros()) {
         const auto at=grid::cellAt(city.centre.x,city.centre.y);
         for (int dx=-1;dx<=1;++dx) for (int dz=-1;dz<=1;++dz) {
@@ -236,12 +236,15 @@ TEST_CASE("commercial and apartment carports fit the parcel with independent ped
                     CHECK(std::abs(glm::dot(d,plot.front))<plot.size.y*.5);
                 }
                 ramps+=lane.underground;
-                if (b.apartments) ++flats; else ++offices;
+                if (b.apartments) ++flats;
+                else if (b.type==gen::BuildingType::HighRise) ++towers;
+                else ++offices;
             }
         }
-        if (flats>=8 && offices>=16 && ramps) break;
+        if (flats>=8 && offices>=16 && towers && ramps) break;
     }
-    MESSAGE("carport sites "<<flats<<" residential, "<<offices<<" commercial, "<<ramps<<" below grade");
+    MESSAGE("carport sites "<<flats<<" residential, "<<offices<<" commercial, "<<towers<<" towers, "<<ramps<<" below grade");
+    CHECK(towers>0);
     CHECK(flats>0);
     CHECK(offices>0);
     CHECK(ramps>0);
@@ -271,5 +274,34 @@ TEST_CASE("grass clears covered stalls and excavated carport lanes") {
         }
         CHECK(intrusions==0);
         CHECK(grass.size()<field.size());
+    }
+}
+
+TEST_CASE("commercial tower lanes preserve the podium height and setbacks") {
+    using namespace gen;
+    for (int seed=0;seed<64;++seed) {
+        CAPTURE(seed);
+        for (const bool deep:{true,false}) {
+            town::Plot plot{};
+            plot.size=deep ? glm::dvec2(21.,38.) : glm::dvec2(38.,22.);
+            Placement p;
+            p.type=BuildingType::HighRise;
+            p.seed=seed;
+            p.forward={0,1};
+            const auto half=glm::vec2(plot.size)*.48f;
+            p.lot={-half,half};
+            auto before=p.model().highRise;
+            p.footprint=before.box;
+            carport::reserve(p,plot);
+            CHECK((p.carport!=Carport::None)==!deep);
+            const auto after=p.model().highRise;
+            CHECK(before.floors==after.floors);
+            CHECK(before.towerInset==after.towerInset);
+            CHECK(before.podium==after.podium);
+            CHECK(before.tiers==after.tiers);
+            CHECK(before.box.size().y==after.box.size().y);
+            CHECK(p.footprint.min.x+p.centre.x>-.5*plot.size.x);
+            CHECK(p.grounds().max.x+p.centre.x<.5*plot.size.x);
+        }
     }
 }
