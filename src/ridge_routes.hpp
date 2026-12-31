@@ -90,6 +90,11 @@ inline void add(const Plan& plan,RoadNet& net,std::vector<bool>& access) {
     const auto ramps=anchors(plan);
     reconnect(plan,net,access,ramps,[&](const Site& site) {
         auto pass=propose(plan,site,120.,0.);
+        // At an isolated village, a coarse survey can land every exit
+        // inside the same obstacle. Shift the sample spacing before
+        // giving up this pair of road ends. Both routes go through the
+        // full grade, landing and clearance checks.
+        if (!pass) pass=propose(plan,site,105.,0.);
         if (pass) pass->publish(net,access);
         return pass.has_value();
     });
