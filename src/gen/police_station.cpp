@@ -165,8 +165,11 @@ void draw(MeshBuilder& m,const OfficeParams& p,int lod) {
     const float w=p.box.max.x,d=p.box.max.y;
     facadeAround(m,p.box,p.facade,0,lod);
     const auto access=stair(p.box);
-    flatRoof(m,p.box,h,p.parapet,pale,lod,large && lod<2 ? &access : nullptr);
-    const auto roof=h+(lod>=2 ? p.parapet : 0.f);
+    // A parked patrol keeps its world altitude as cells change detail.
+    // Keep the deck below the parapet even on the skyline model.
+    const int roofDetail=large ? std::min(lod,1) : lod;
+    flatRoof(m,p.box,h,p.parapet,pale,roofDetail,large && lod<2 ? &access : nullptr);
+    const auto roof=h+(roofDetail>=2 ? p.parapet : 0.f);
     if (large) {
         if (lod<2) drawEntry(m,access,h,true,lod);
         tower(m,antenna(p.box,roof),p.seed,lod);

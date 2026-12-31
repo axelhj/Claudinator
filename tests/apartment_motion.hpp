@@ -14,7 +14,7 @@
 namespace apartments_test {
 
 struct Statistics {
-    int wings=0,steps=0,stores=0,levels=0,flats=0,rooms=0;
+    int wings=0,steps=0,stores=0,levels=0,flats=0,rooms=0,roofs=0;
     std::array<int,7> distribution{};
 };
 
@@ -36,13 +36,17 @@ struct Traverse {
 
     void furnish(int level) {
         world.remove(shell);
-        shell=world.addStatic(interiorShell(plan,level).collision);
+        shell=world.addStatic(interiorCollision(plan,level));
         people.show(plan,level,true);
         world.step();
     }
     glm::vec3 local() const { return plan.local(actor.position()); }
     void step(glm::vec2 dir) {
         const auto m=glm::vec2(plan.front.y,-plan.front.x)*dir.x+plan.front*dir.y;
+        // Change the visible floor on the first step crossing its slab,
+        // including the downward flight before reaching the landing.
+        const auto level=plan.floorAt(local().y);
+        if (level!=people.level()) furnish(level);
         people.update(phys::World::kStep,actor.position());
         actor.step({.move=m,.walk=true},phys::World::kStep);
     }
@@ -93,11 +97,11 @@ struct Traverse {
 
     bool flight(bool climb) {
         const auto& s=*plan.stairs;
-        const auto lift=plan.liftAt(0);
+        const auto landing=s.min.y-.96f;
         const auto x0=s.min.x+s.size().x*(climb ? .25f : .75f);
         const auto x1=s.min.x+s.size().x*(climb ? .75f : .25f);
         const float z=s.max.y-.626f;
-        return stand({x0,lift.z}) && stand({x0,z}) && stand({x1,z}) && stand({x1,lift.z});
+        return stand({x0,landing}) && stand({x0,z}) && stand({x1,z}) && stand({x1,landing});
     }
 };
 
@@ -151,17 +155,28 @@ inline void exercise(phys::World& world,const Placement& b,grid::CellCoord cell,
         CAPTURE(i);
         if (i) {
             REQUIRE(trip.flight(true));
-            trip.furnish(i);
+            CHECK(trip.people.level()==i);
         }
         roomsOnFloor(*p,i,n);
         REQUIRE(trip.stand({lift.x,lift.z}));
         CHECK(glm::distance(trip.local(),p->liftAt(i))<.215f);
         CHECK(p->floorAt(trip.local().y)==i);
     }
+    if (p->roofParapet>0) {
+        ++n.roofs;
+        REQUIRE(trip.flight(true));
+        CHECK(std::abs(trip.local().y-p->floors.back().top)<.11f);
+        const auto middle=p->floors.back().bounds.centre().x;
+        REQUIRE(trip.stand({middle,lift.z}));
+        REQUIRE(trip.stand({middle,p->floors.back().bounds.max.y-1.23f}));
+        REQUIRE(trip.stand({middle,lift.z}));
+        REQUIRE(trip.flight(false));
+        CHECK(std::abs(trip.local().y-p->floors.back().base)<.11f);
+    }
     for (int i=top-1;i>=0;--i) {
         CAPTURE(i);
         REQUIRE(trip.flight(false));
-        trip.furnish(i);
+        CHECK(trip.people.level()==i);
         CHECK(p->floorAt(trip.local().y)==i);
     }
     CHECK(trip.stand({p->door.x,lift.z}));
@@ -194,7 +209,7 @@ inline void terrace(phys::World& world,const Placement& b,grid::CellCoord cell,S
             REQUIRE(trip.stand({corridor,from}));
             REQUIRE(trip.stand({x,from}));
             REQUIRE(trip.stand({x,to}));
-            trip.furnish(level);
+            CHECK(trip.people.level()==level);
             CHECK(p->floorAt(trip.local().y)==level);
             REQUIRE(trip.stand({corridor,to}));
         };
@@ -264,7 +279,7 @@ inline Statistics inspect(const town::Plan& plan,int target,bool rows) {
     }
     MESSAGE("seed "<<f.worldSeed<<" region "<<f.id<<" province "<<f.province.x<<","<<f.province.y
             <<" checked "<<n.wings<<" entrances ("<<n.steps<<" stepped), "<<n.stores<<" shop doors, "
-            <<n.levels<<" levels, "<<n.flats<<" apartments, "<<n.rooms<<" rooms");
+            <<n.levels<<" levels, "<<n.flats<<" apartments, "<<n.rooms<<" rooms, "<<n.roofs<<" roofs");
     return n;
 }
 

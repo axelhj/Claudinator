@@ -1,4 +1,5 @@
 #include "gen/cell.hpp"
+#include "apartment_motion.hpp"
 #include "gen/police_station.hpp"
 #include "precinct_flight.hpp"
 #include "patrol_pads.hpp"
@@ -160,9 +161,12 @@ TEST_CASE("police stations reserve their lot, a public entrance and unobstructed
                 return a.pos.y<b.pos.y;
             });
             REQUIRE(tallest->pos.y>152.f);
-            if (lod>=2) continue;
             for (int i:{0,1}) {
                 const auto pad=p->local(site.pad(i));
+                CHECK(std::any_of(vertices.begin(),vertices.end(),[&](const auto& v) {
+                    const auto d=v.pos-pad;
+                    return std::abs(d.y)<.004f && std::abs(std::hypot(d.x,d.z)-5.21f)<.004f;
+                }));
                 CHECK(std::none_of(vertices.begin(),vertices.end(),[&](const auto& v) {
                     const auto d=v.pos-pad;
                     return d.y>.12f && std::hypot(d.x,d.z)<5.05f;
@@ -217,4 +221,73 @@ TEST_CASE("station chopper colliders leave each pad independently and return aft
         const auto pad=hq->pad(i);
         CHECK(world.groundBelow(pad.x,pad.z,pad.y+3,pad.y)<pad.y+.01);
     }
+}
+
+TEST_CASE("public precinct doors lead through the staffed building to both rooftop pads" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    int visited=0;
+    const auto* stress=std::getenv("TOWN_PRECINCT_STRESS");
+    const int limit=stress ? std::clamp(std::atoi(stress),2,64) : 2;
+    for (const auto& site:plan.precincts()) {
+        if (!site.headquarters) continue;
+        CAPTURE(site.seed); CAPTURE(visited);
+        const auto c=site.cell();
+        const auto scene=gen::cellColliders(plan,c);
+        phys::World world;
+        std::vector<std::vector<JPH::BodyID>> bodies;
+        world.addStatic(scene,&bodies);
+        town::PatrolPads pads;
+        pads.bind(plan,scene.buildings);
+        pads.update(world,[](const auto&,int){return true;});
+        const auto it=std::find_if(scene.buildings.begin(),scene.buildings.end(),[&](const auto& b) {
+            return b.seed==site.seed;
+        });
+        REQUIRE(it!=scene.buildings.end());
+        const auto p=gen::interiorPlan(*it,grid::cellOrigin(c));
+        REQUIRE(p);
+        REQUIRE(p->shaft);
+        REQUIRE(p->stairs);
+        REQUIRE(p->roofParapet>0);
+        const auto frontage=site.door()+glm::dvec3(site.front.x,0,site.front.y)*2.21;
+        const auto other=grid::cellAt(frontage.x,frontage.z);
+        if (other!=c) world.addStatic(gen::cellColliders(plan,other));
+        for (auto id:bodies[it-scene.buildings.begin()]) world.bodies().RemoveBody(id);
+        apartments_test::Traverse trip(world,*p);
+        trip.furnish(0);
+        REQUIRE(trip.enter(p->door,*it));
+        const auto x=p->stairs->max.x+1.12f;
+        const auto z=p->stairs->min.y-.96f;
+        const auto lift=p->liftAt(0);
+        REQUIRE(trip.stand({0,lift.z}));
+        REQUIRE(trip.stand({x,lift.z}));
+        REQUIRE(trip.stand({x,z}));
+        for (int i=0;i<int(p->floors.size());++i) {
+            CAPTURE(i);
+            REQUIRE(trip.flight(true));
+            CHECK(std::abs(trip.local().y-p->floors[i].top)<.11f);
+        }
+        REQUIRE(trip.stand({x,z}));
+        // Pass in front of the mast, behind the tail rotors even on
+        // the smallest deck, then walk between the two helicopters.
+        const float passage=p->floors.back().bounds.min.y+4.59f;
+        REQUIRE(trip.stand({x,passage}));
+        REQUIRE(trip.stand({0,passage}));
+        REQUIRE(trip.stand({0,p->floors.back().bounds.max.y-5.8f}));
+        REQUIRE(trip.stand({0,passage}));
+        REQUIRE(trip.stand({x,passage}));
+        REQUIRE(trip.stand({x,z}));
+        for (int i=int(p->floors.size())-1;i>=0;--i) {
+            CAPTURE(i);
+            REQUIRE(trip.flight(false));
+            CHECK(trip.people.level()==i);
+        }
+        REQUIRE(trip.stand({x,z}));
+        REQUIRE(trip.stand({x,lift.z}));
+        REQUIRE(trip.stand({0,lift.z}));
+        REQUIRE(trip.stand({0,p->door.z+.85f}));
+        pads.clear(world);
+        if (++visited>=limit) break;
+    }
+    CHECK(visited>=2);
+    MESSAGE("Walked to the rooftop and back at "<<visited<<" headquarters");
 }

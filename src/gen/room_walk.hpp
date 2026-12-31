@@ -63,6 +63,14 @@ public:
             block(*plan.shaft,.53f);
             const auto at=plan.liftAt(level);
             blockAt({at.x,at.z},.98f);
+            if (plan.facility==Facility::Headquarters && plan.stairs) {
+                // Staff stay within their work areas. Keep both approaches
+                // to the lift open even when a walker pauses near a visitor.
+                if (!level) block({{at.x,at.z},{at.x,plan.door.z}},.68f);
+                const auto x=plan.stairs->max.x+1.12f;
+                block({{x,at.z},{at.x,at.z}},.68f);
+                block({{x,plan.stairs->min.y-.96f},{x,at.z}},.68f);
+            }
         }
         if (plan.atrium && level && level<plan.atriumStoreys) block(*plan.atrium,.47f);
         if (!level) plan.entrances([&](auto door,auto){ blockAt({door.x,door.z},1.74f); });

@@ -181,6 +181,22 @@ TEST_CASE("police desks stay staffed but occupants leave wrecked floors") {
             CHECK(people.front().officer);
             CHECK(people.front().seated());
             if (!level) CHECK(people.front().facing.y==1.f);
+            if (hq) {
+                const auto lift=plan->liftAt(level);
+                const auto x=plan->stairs->max.x+1.12f;
+                const auto z=plan->stairs->min.y-.96f;
+                const auto distance=[&](glm::vec2 p,glm::vec2 a,glm::vec2 b) {
+                    return glm::length(p-glm::clamp(p,a,b));
+                };
+                for (const auto& person:people) for (std::size_t i=1;i<person.route.size();++i) {
+                    for (int j=0;j<=32;++j) {
+                        const auto v=glm::mix(person.route[i-1],person.route[i],j/32.f);
+                        if (!level) CHECK(distance(v,{lift.x,lift.z},{lift.x,plan->door.z})>.604f);
+                        CHECK(distance(v,{x,lift.z},{lift.x,lift.z})>.604f);
+                        CHECK(distance(v,{x,z},{x,lift.z})>.604f);
+                    }
+                }
+            }
         }
         const auto& floor=plan->floors[1];
         plan->breaches.push_back({{},floor.base,floor.top,2.f});
