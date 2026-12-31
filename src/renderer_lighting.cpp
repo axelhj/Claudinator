@@ -23,10 +23,10 @@ Renderer::Backend::~Backend() {
     skinShadowPipeline.reset();
     contacts.reset();
     alphaComposite.reset();
+    barkOpaque.reset(); barkAlpha.reset();
     leafOpaque.reset(); leafAlpha.reset();
     atlasOpaque.reset(); atlasAlpha.reset();
-    alphaRoots.reset();
-    alphaPlant.reset();
+    alphaRoots.reset(); alphaPlant.reset();
     alphaMesh.reset();
     if (alphaPipelineLayout) vkDestroyPipelineLayout(shadowDevice, alphaPipelineLayout, nullptr);
     if (alphaPool) vkDestroyDescriptorPool(shadowDevice, alphaPool, nullptr);

@@ -376,3 +376,20 @@ TEST_CASE("season key advances the annual cycle without resetting tree age") {
         CHECK(look.old());
     }
 }
+
+TEST_CASE("all tree layers use only the two specialized bark and foliage materials") {
+    using namespace gen;
+    for (auto age:{TreeAge::Young,TreeAge::Mature,TreeAge::Old}) {
+        for (auto season:{TreeSeason::Summer,TreeSeason::Spring,TreeSeason::Autumn,TreeSeason::Winter}) {
+            for (int i=0;i<kFirstBush;++i) {
+                CAPTURE(i);
+                std::vector<Vertex> close,inside;
+                auto base=treeMesh(Model(i),{age,season},{&close,&inside});
+                for (const auto* mesh:{&base,&close,&inside})
+                    CHECK(std::all_of(mesh->begin(),mesh->end(),[](const auto& v) {
+                        return Material(v.material)==Material::Bark || Material(v.material)==Material::Leaves;
+                    }));
+            }
+        }
+    }
+}

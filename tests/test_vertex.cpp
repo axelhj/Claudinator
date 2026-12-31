@@ -299,3 +299,22 @@ TEST_CASE("opaque plant cells visit nearby bounds first and alpha retains stream
     CHECK((visit(false)==std::vector<int>{2,3,1}));
     CHECK((visit(true)==std::vector<int>{1,2,3}));
 }
+
+TEST_CASE("whole tree cells keep the individual path at view edges and detail boundaries") {
+    cull::Frustum frustum{};
+    frustum.planes[0]={1,0,0,-580};
+    const auto accepts=[&](float x,float height,int phase,float viewer=0.f,float scale=1.f) {
+        const cull::Aabb cell{{x,0,-128},{x+256,50,128}};
+        return tree_batch::wholeSide(frustum,cell,{0,height,0},{viewer,height,0},phase,551.f,scale);
+    };
+    CHECK(accepts(600,0,-1));
+    CHECK_FALSE(accepts(570,0,-1));      // crosses the side plane
+    CHECK_FALSE(accepts(600,0,-1,90));   // player inside the near fade
+    CHECK_FALSE(accepts(600,380,-1));    // the overhead view can contribute
+    CHECK_FALSE(accepts(600,0,0));
+    CHECK_FALSE(accepts(3200,0,0));
+    CHECK(accepts(3300,0,0));
+    CHECK_FALSE(accepts(3300,0,1));
+    CHECK_FALSE(accepts(4000,0,-1));
+    CHECK_FALSE(accepts(2000,0,-1,0,.5f));
+}

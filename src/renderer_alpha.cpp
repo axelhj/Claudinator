@@ -125,6 +125,10 @@ void Renderer::Backend::initAlpha(const ShaderLoader& load, const ShaderSource& 
     atlasAlpha=vegetation(*atlas,"atlas_alpha.frag",true);
     leafOpaque=vegetation(*leaves,"leaf.frag",false);
     leafAlpha=vegetation(*leaves,"leaf_alpha.frag",true);
+    const auto bark=expandIncludes("bark.vert",alphaLoad,log);
+    if (!bark) throw std::runtime_error(log);
+    barkOpaque=vegetation(*bark,"bark.frag",false);
+    barkAlpha=vegetation(*bark,"bark_alpha.frag",true);
     const auto roots = expandIncludes("tree_footprint.frag", load, log);
     if (!roots) throw std::runtime_error(log);
     const auto footprint = vk::compileProgram(instanced, *roots, log);

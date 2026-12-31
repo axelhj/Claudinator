@@ -18,10 +18,14 @@ void barkLook(uint kind, vec2 uv, vec3 position, vec3 normal,
     float close = float((kind>>8u)&255u)/255.;
     kind &= 255u;
     float h = barkHeight(uv, kind), e = .0015;
-    vec2 slope = vec2(barkHeight(uv + vec2(e, 0), kind) - barkHeight(uv - vec2(e, 0), kind),
-                      barkHeight(uv + vec2(0, e), kind) - barkHeight(uv - vec2(0, e), kind)) / (2*e);
     float detail = 1 - smoothstep(.015, .08, max(length(dFdx(uv)), length(dFdy(uv))));
-    if (close>0. && kind!=2u) {
+    // Keep the coarse pigment but avoid four height evaluations once
+    // the footprint has completely filtered out the bark relief.
+    vec2 slope=vec2(0.);
+    if (detail>0.)
+        slope = vec2(barkHeight(uv + vec2(e, 0), kind) - barkHeight(uv - vec2(e, 0), kind),
+                     barkHeight(uv + vec2(0, e), kind) - barkHeight(uv - vec2(0, e), kind)) / (2*e);
+    if (detail>0. && close>0. && kind!=2u) {
         vec2 p=uv*vec2(kind==1u ? 14. : 23.,kind==1u ? 6. : 3.);
         p.x+=1.2*terrainNoise(p*.47)+.32*terrainNoise(p*1.14);
         vec3 ridge=reliefNoise(p);

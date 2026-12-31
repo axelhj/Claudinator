@@ -131,7 +131,7 @@ struct Renderer::Backend {
     static constexpr int kCabinGlassPhase = 3;
     std::array<std::unique_ptr<vk::BakeTarget>, kCabinGlassPhase + 1> alphaTargets;
     std::array<bool, kCabinGlassPhase + 1> alphaNeedsClear{};
-    std::unique_ptr<vk::GraphicsPipeline> atlasOpaque, atlasAlpha, leafOpaque, leafAlpha;
+    std::unique_ptr<vk::GraphicsPipeline> atlasOpaque, atlasAlpha, leafOpaque, leafAlpha, barkOpaque, barkAlpha;
     std::unique_ptr<vk::GraphicsPipeline> alphaMesh, alphaPlant, alphaRoots, alphaComposite, contacts;
     VkDescriptorSetLayout alphaLayout = VK_NULL_HANDLE;
     VkDescriptorPool alphaPool = VK_NULL_HANDLE;

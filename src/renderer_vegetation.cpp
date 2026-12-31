@@ -18,23 +18,6 @@ cull::Aabb Renderer::Backend::PlantModel::instanceBounds(const gen::InstanceGrou
             group.hi + glm::vec3(radius + bend.x, high, radius + bend.x)};
 }
 
-glm::vec4 Renderer::Backend::forestTone() const {
-    glm::vec4 forest(1.f);
-    switch (treeLook.season) {
-        case gen::TreeSeason::Spring: forest={1.31f,1.15f,.89f,.92f}; break;
-        case gen::TreeSeason::Autumn: forest={1.82f,.81f,.59f,1.f}; break;
-        case gen::TreeSeason::Winter: forest={.88f,.76f,.95f,.71f}; break;
-        case gen::TreeSeason::Summer: break;
-    }
-    if (debugOff & kNoForestView) {
-        if (treeLook.young()) forest.w*=.65f;
-    } else {
-        if (treeLook.season==gen::TreeSeason::Autumn) forest={1.78f,.62f,.35f,1.f};
-        if (treeLook.season==gen::TreeSeason::Winter) forest={.74f,.62f,.72f,.71f};
-    }
-    return forest;
-}
-
 void Renderer::stageHills(unsigned material) {
     backend_->debugOff = (backend_->debugOff & ~kMountainStyle) | ((material & 15u) << 8);
 }
@@ -150,6 +133,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 tree_batch::foliageParts(draw,mesh.opaqueCount(),mesh.translucentOffset(),[&](auto part,bool leaves) {
                     if (leaves) use(alpha ? leafAlpha : leafOpaque);
                     else if (tree && draw.lod>0) use(alpha ? atlasAlpha : atlasOpaque);
+                    else if (tree) use(alpha ? barkAlpha : barkOpaque);
                     else use(alpha ? alphaPlant : plantPipeline);
                     if (tree) ++stats.treeDraws;
                     stats.plantLoad.add(pass,PlantLoad::layer(draw.model,draw.lod),part.indices,count);
@@ -182,6 +166,20 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 }
                 submit(draw,start,count);
             };
+            if (stageLod<0 && visibility>0.f && !street.active() && treeLook.season!=gen::TreeSeason::Autumn &&
+                !plant.groups.empty() && gen::hasImpostor(plant.groups.back().model) &&
+                tree_batch::wholeSide(frustum,bounds,eye,viewer,phase,far+band,vegetationScale)) {
+                uniforms.uTransitionSide=-1;
+                uniforms.uCellOpacity=1.f;
+                uniforms.uTreeStream=cell.fadeStart ? glm::vec2(incoming,outgoing ? -1.f : 1.f) : glm::vec2(0);
+                uniforms.uPlantVisibility=glm::vec2(0);
+                uniforms.uParkedCar=false;
+                uniforms.uHiddenSlotCount=0;
+                const auto n=plant.atlasEnds.back();
+                emit({plant.groups.front().model,2,0,0,0,6},0,n);
+                if (!alpha) { stats.plants[0]+=n; stats.triangles[0]+=2*n; }
+                return;
+            }
             // Shrubs and grass share per-cell bindings. Keep the individual culling
             // and transition tests, then join only consecutive equal draws.
             tree_batch::Batch foliage;

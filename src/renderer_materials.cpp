@@ -186,3 +186,20 @@ void Renderer::setLandscape(const town::Plan& plan) {
     b.parks = std::move(image);
     b.parkBounds = std::move(buffer);
 }
+
+glm::vec4 Renderer::Backend::forestTone() const {
+    glm::vec4 forest(1.f);
+    switch (treeLook.season) {
+        case gen::TreeSeason::Spring: forest={1.31f,1.15f,.89f,.92f}; break;
+        case gen::TreeSeason::Autumn: forest={1.82f,.81f,.59f,1.f}; break;
+        case gen::TreeSeason::Winter: forest={.88f,.76f,.95f,.71f}; break;
+        case gen::TreeSeason::Summer: break;
+    }
+    if (debugOff & kNoForestView) {
+        if (treeLook.young()) forest.w*=.65f;
+    } else {
+        if (treeLook.season==gen::TreeSeason::Autumn) forest={1.78f,.62f,.35f,1.f};
+        if (treeLook.season==gen::TreeSeason::Winter) forest={.74f,.62f,.72f,.71f};
+    }
+    return forest;
+}

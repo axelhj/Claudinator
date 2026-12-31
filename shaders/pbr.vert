@@ -60,6 +60,8 @@ void main() {
     vWindowId = aWindowId;
 #ifdef PBR_TREE_ATLAS
     const uint aMaterial = 18u;
+#elif defined(PBR_BARK)
+    const uint aMaterial = 17u;
 #elif defined(PBR_LEAVES)
     const uint aMaterial = 16u;
 #else
@@ -153,7 +155,7 @@ void main() {
                 return;
             }
         }
-        #if !defined(PBR_LEAVES) && !defined(PBR_TREE_ATLAS)
+        #if !defined(PBR_LEAVES) && !defined(PBR_TREE_ATLAS) && !defined(PBR_BARK)
         if (uFadeMode == 6 || uFadeMode == 7) {
             bool scorch = uFadeMode == 7;
             vWorldPos = iPosYaw.xyz + uOffset;
@@ -229,7 +231,13 @@ void main() {
                 vMiddlePhase = incoming < 1.0 ? 1 : 0;
                 vFade *= incoming;
             }
-            if (uTransitionSide < 0 && aMaterial != 18u) {
+            bool singleFade=uTransitionSide<0;
+#ifdef PBR_LEAVES
+            // A stable shrub also has just one fade. During a cell transition
+            // the opacity product still needs the ordinary fragment test.
+            singleFade=singleFade || (uCellOpacity==1. && uFarOpacity==1. && uFarTileLevel<0);
+#endif
+            if (singleFade && aMaterial != 18u) {
                 float opacity = uFadeMode == 2 ? 1.0 - vFade : vFade;
                 if ((uAlphaPass && (opacity >= .999 || (uFadeMode == 5 && vMiddlePhase != uAlphaPhase))) ||
                     (!uAlphaPass && opacity < .999)) {
@@ -275,7 +283,7 @@ void main() {
             pos.xz*=iTintScale.z;
             normal.y*=iTintScale.z;
         }
-        #if !defined(PBR_LEAVES) && !defined(PBR_TREE_ATLAS)
+        #if !defined(PBR_LEAVES) && !defined(PBR_TREE_ATLAS) && !defined(PBR_BARK)
         if (uParkedCar) {
             float packedTilt = scale*16777216.;
             vec2 angle = (vec2(mod(packedTilt,4096.),floor(packedTilt/4096.))-2048.)/2048.;

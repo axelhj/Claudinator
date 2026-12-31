@@ -145,6 +145,7 @@ TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
     struct Files { const char* vertex; const char* fragment; };
     constexpr Files programs[] = {
         {"pbr.vert", "pbr.frag"}, {"pbr.vert", "tree_footprint.frag"},
+        {"bark.vert", "bark.frag"}, {"bark.vert", "bark_alpha.frag"},
         {"leaf.vert", "leaf.frag"}, {"leaf.vert", "leaf_alpha.frag"},
         {"atlas.vert", "atlas.frag"}, {"atlas.vert", "atlas_alpha.frag"},
         {"fullscreen.vert", "alpha_composite.frag"},

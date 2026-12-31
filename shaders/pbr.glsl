@@ -19,6 +19,8 @@ layout(location = 3) in vec3 vColor;
 layout(location = 9) in float vPineCover;
 #ifdef PBR_TREE_ATLAS
 const uint vMaterial = kImpostorMaterial;
+#elif defined(PBR_BARK)
+const uint vMaterial = 17u;
 #elif defined(PBR_LEAVES)
 const uint vMaterial = kLeavesMaterial;
 #else
