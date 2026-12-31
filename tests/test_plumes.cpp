@@ -3,6 +3,7 @@
 #include "gen/cell.hpp"
 #include "play.hpp"
 #include "shared_plan.hpp"
+#include "rocket_cars.hpp"
 
 #include <doctest.h>
 #include <chrono>

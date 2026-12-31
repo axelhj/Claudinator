@@ -40,28 +40,27 @@ bool Play::shoot(const Camera& camera, bool held) {
     if (flying()) return fireAircraft(weapons::AirWeapon::Cannon);
     if (!onFoot() || (!aiming_ && !(equipped_ && weapons::spec(inventory_.selected()).melee()))) return false;
     const glm::vec3 dir = camera.forward();
-    const glm::vec3 from = player_->feet() + glm::vec3(0, 1.4f, 0) + dir * 0.35f;
+    const auto weapon=inventory_.selected();
+    const auto& spec=weapons::spec(weapon);
+    const auto eye=camera.precisePosition();
+    const auto barrel=player_->position()+glm::dvec3(0,1.4,0);
+    const auto forward=glm::dvec3(dir);
+    const bool bullet=!spec.melee() && weapon!=weapons::Id::Flame && weapon!=weapons::Id::Rocket && weapon!=weapons::Id::Flare;
+    // Keep the muzzle behind close panes and the impact in world precision.
+    if (bullet && firstPerson()) return fire(eye,dir,held);
     JPH::BodyID body;
-    glm::vec3 target;
-    const weapons::Id weapon = inventory_.selected();
-    const auto& spec = weapons::spec(weapon);
-    if (weapon==weapons::Id::Flare) {
-        const auto eye=camera.precisePosition();
-        const auto end=eye+glm::dvec3(dir)*double(spec.range);
-        glm::dvec3 hit;
-        if (!world_.sweepRound(eye,end,{},body,hit)) hit=end;
-        const auto ray=hit-(player_->position()+glm::dvec3(0,1.4,0));
-        return fire(from,glm::dot(ray,glm::dvec3(dir))>.2 ? glm::vec3(glm::normalize(ray)) : dir,held);
-    }
-    if (!world_.castRay(camera.pos, dir, spec.range, body, target))
-        target = camera.pos + dir * spec.range;
-    if (!spec.melee() && weapon != weapons::Id::Flame && weapon != weapons::Id::Rocket)
-        if (const auto wheel = planes_.wheelOnRay(camera.pos, dir, glm::distance(camera.pos, target)))
-            target = camera.pos + dir * (wheel->distance + 0.04f);
-    return fire(from, glm::dot(target - from, dir) > 0.2f ? glm::normalize(target - from) : dir, held);
+    glm::dvec3 target;
+    const auto end=eye+forward*double(spec.range);
+    if (!world_.sweepRound(eye,end,{},body,target)) target=end;
+    if (bullet)
+        if (const auto wheel=planes_.wheelOnRay(glm::vec3(eye),dir,float(glm::distance(eye,target))))
+            target=eye+forward*(double(wheel->distance)+.04);
+    const auto from=barrel+forward*.35;
+    const auto ray=target-(weapon==weapons::Id::Flare ? barrel : from);
+    return fire(from,glm::dot(ray,forward)>.2 ? glm::vec3(glm::normalize(ray)) : dir,held);
 }
 
-bool Play::fire(glm::vec3 from, glm::vec3 dir, bool held) {
+bool Play::fire(glm::dvec3 from, glm::vec3 dir, bool held) {
     if (!inventory_.fire(held)) return false;
     lastWeapon_ = inventory_.selected();
     ++shots_;
@@ -86,11 +85,12 @@ bool Play::fire(glm::vec3 from, glm::vec3 dir, bool held) {
     return true;
 }
 
-void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool central) {
+void Play::strike(glm::dvec3 origin, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool central) {
     JPH::BodyID id;
-    glm::vec3 point;
-    const bool any = world_.castRay(from, dir, spec.range, id, point);
-    const float range = any ? glm::distance(from, point) : spec.range;
+    const glm::vec3 from(origin);
+    glm::dvec3 point;
+    const bool any=world_.sweepRound(origin,origin+glm::dvec3(dir)*double(spec.range),{},id,point);
+    const float range=any ? float(glm::distance(origin,point)) : spec.range;
     if (flame && central) playerFlame(from,from+dir*range);
     if (flame && central && range > 0.6f) particles_.flameJet(glm::dvec3(from + dir * 0.6f), dir, range - 0.6f);
     if (!flame && !spec.melee()) {
@@ -141,7 +141,8 @@ fx::Kind Play::hitMaterial(JPH::BodyID id, glm::dvec3 point) const {
     }
 }
 
-void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool canBreach) {
+void Play::resolveStrike(JPH::BodyID id, glm::dvec3 exact, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool canBreach) {
+    const glm::vec3 point(exact);
     if (patrols_.hit(id,flame ? 1. : double(spec.joules)/phys::Vehicle::kIgniteJ,dir*2.f,true)) {
         particles_.impact(point,dir,fx::Kind::Spark);
         return;
@@ -159,7 +160,7 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
                 return;
             }
         }
-        if (breakGlass(point,dir,id)) return;
+        if (breakGlass(exact,dir,id)) return;
         // A cannon projectile can open a single bay. Confirm ownership by
         // collider so a passing round cannot ignite nearby buildings.
         if (canBreach || spec.joules>=7000) {
@@ -174,19 +175,19 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
                     };
                     if (std::find(bodies.begin(),bodies.end(),id)==bodies.end() &&
                         !room(interior_) && !room(outsideRoom_)) continue;
-                    if (strikeFacade(c.cell,p,point)) return;
+                    if (strikeFacade(c.cell,p,exact)) return;
                 }
             }
         }
     }
     if (interior_ && !flame && !spec.melee() &&
         std::find(interior_->bodies.begin(),interior_->bodies.end(),id) != interior_->bodies.end() &&
-        interior_->plan.breakWindow(glm::dvec3(point))) {
+        interior_->plan.breakWindow(exact)) {
         const auto& p = interior_->plan;
         shotPanes_[grid::key(interior_->cell)][p.seed].push_back(p.broken.back());
         fires_.changed(interior_->cell);
         offence(point,250);
-        particles_.shatter(glm::dvec3(point),dir);
+        particles_.shatter(exact,dir);
         rebuildInterior(interior_->floor);
         return;
     }
@@ -221,11 +222,6 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
     } else if (!flame && !spec.melee()) {
         particles_.impact(glm::dvec3(point),dir,hitMaterial(id,glm::dvec3(point)));
     }
-}
-
-void Play::rocketBurst(glm::vec3 at) {
-    igniteNear(at,5.5f,true);
-    blastWave(at);
 }
 
 void Play::blastWave(glm::dvec3 centre,Explosion kind,bool player) {
@@ -278,17 +274,19 @@ void Play::updateWeapons(float dt) {
     for (auto& r : rockets_) {
         const float step = std::min(r.remaining, dt * 48.0f);
         JPH::BodyID body;
-        glm::vec3 at;
-        if (step > 0.0f && world_.castRay(r.at, r.dir, step, body, at)) {
+        const auto next=r.at+glm::dvec3(r.dir)*double(step);
+        glm::dvec3 contact;
+        if (step>0.f && world_.sweepRound(r.at,next,{},body,contact)) {
+            const auto at=glm::vec3(contact);
             // Keep the splash origin just outside the impacted wall so
             // that an intact hangar can shield planes on the far side.
             strikeAircraft(at-r.dir*.06f,kBlastReach,body);
             forces_.blast(at,kBlastReach,1.f);
-            rocketBurst(at);
+            rocketBurst(at,body);
             r.remaining = 0.0f;
         } else {
-            particles_.stream(glm::dvec3(r.at), r.dir, step);
-            r.at += step * r.dir;
+            particles_.stream(r.at,r.dir,step);
+            r.at=next;
             r.remaining -= step;
         }
     }
@@ -313,7 +311,7 @@ void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bo
     for (const Rocket& r : rockets_) {
         const glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), r.dir, std::abs(r.dir.y) < .99f ?
                                                        glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0)));
-        out.push_back({weapons::Id::Rocket, glm::dvec3(r.at), glm::scale(pose, glm::vec3(.23f))});
+        out.push_back({weapons::Id::Rocket, r.at, glm::scale(pose, glm::vec3(.23f))});
     }
     drawAirWeapons(out);
     if (descent_.active()) drawDescent(out,external);

@@ -2,6 +2,9 @@
 #include "police/livery.hpp"
 #include "play.hpp"
 #include "anim/mount.hpp"
+#include "gen/cinders.hpp"
+
+#include <algorithm>
 
 namespace police {
 namespace {
@@ -27,6 +30,17 @@ void Patrols::aircraft(std::vector<AircraftDraw>& out) const {
 }
 
 
+glm::vec3 Patrol::paint() const {
+    return kind==Unit::Van ? livery::navy : livery::white;
+}
+
+void Patrols::fires(std::vector<fx::Source>& out) const {
+    for (const auto& u:units_) if (u.car && u.disabled) {
+        const float amount=gen::cinders::smoke(u.burnAge(now()));
+        if (amount>0.f) out.push_back({u.car->precisePosition()+glm::dvec3(0,.71,0),u.car->velocity(),amount,0.f});
+    }
+}
+
 void Patrols::vehicles(std::vector<VehicleDraw>& out) const {
     const auto alpha=p_.world_.alpha();
     for (const auto& u:units_) if (u.car) {
@@ -34,8 +48,9 @@ void Patrols::vehicles(std::vector<VehicleDraw>& out) const {
         d.patrol=true;
         const auto& car=*u.car;
         d.model=u.model();
-        d.paint=u.kind==Unit::Van ? livery::navy : livery::white;
+        d.paint=u.paint();
         d.burnt=u.disabled;
+        if (u.disabled) d.burnAge=u.burnAge(now());
         d.origin=car.precisePosition(alpha);
         d.joints[0]=car.body(alpha,d.origin);
         d.joints[0][3]={0,0,0,1};

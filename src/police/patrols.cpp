@@ -189,6 +189,12 @@ void Patrols::update(glm::dvec3 player,std::span<const traffic::Obstacle> traffi
         const bool done=u.air() ? u.disabled || (u.returning && (glm::distance(u.at,u.home)<1. || distance>1500.)) :
                          distance>375. || (!u.active() && (distance>140. || now()>u.expires+30.)) ||
                          (u.expires<=now() && distance>65.);
+        // Retirement frees a response slot, but the disabled vehicle is
+        // still a physical wreck until the player leaves this area.
+        if (done && u.disabled && u.car && distance<Cars::kFarAway) {
+            u.driver.reset();
+            p_.cars_.adoptWreck(std::move(u.car),u.paint(),u.burnAge(now()));
+        }
         if (done) retire(u);
         return done;
     });

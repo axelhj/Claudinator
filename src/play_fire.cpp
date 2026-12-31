@@ -297,6 +297,7 @@ void Play::updateFires(float dt,bool spectator) {
     fences_.updateFire(dt,fires_);
     collect(fences_,.55f);
     collect(cars_,1.f);
+    collect(patrols_,1.f);
     collect(traffic_,1.2f);
     collect(planes_,2.45f);
     collect(forces_,1.f);

@@ -10,6 +10,7 @@
 #include "vehicle_draw.hpp"
 #include "weapons.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <span>
 
@@ -44,7 +45,7 @@ struct Patrol {
     bool spotted=false,returning=false,atStation=false,disabled=false,inspecting=false;
     glm::dvec3 at{},home{},velocity{};
     glm::dvec2 goal{},heading{0,1};
-    double expires=0.,nextThink=0.,leaveAt=0.,stopped=0.;
+    double expires=0.,nextThink=0.,leaveAt=0.,stopped=0.,disabledAt=0.;
     std::shared_ptr<const traffic::Lanes> lanes;
     std::unique_ptr<phys::Vehicle> car;
     std::unique_ptr<traffic::Driver> driver;
@@ -61,6 +62,8 @@ struct Patrol {
     glm::dvec3 exit(int seat) const;
     bool boarding(glm::dvec3 player,double now) const;
     gen::Model model() const;
+    glm::vec3 paint() const;
+    float burnAge(double now) const { return float(std::max(0.,now-disabledAt)); }
     int uniform() const;
 };
 
@@ -79,6 +82,7 @@ public:
     void weapons(std::vector<weapons::Draw>& out) const;
     Signals signals() const;
     void smoke(std::span<const fx::Source> fires);
+    void fires(std::vector<fx::Source>& out) const;
     bool hit(JPH::BodyID id,double severity,glm::vec3 impulse,bool player);
     void blast(glm::dvec3 at,double radius,bool player);
     void clear();

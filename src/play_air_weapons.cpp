@@ -188,7 +188,7 @@ void Play::updateAirWeapons(float dt) {
             } else if (round.powered()) {
                 strikeAircraft(point - dir * .06f, kBlastReach, body);
                 forces_.blast(hit,kBlastReach,1.f);
-                rocketBurst(point);
+                rocketBurst(point,body);
             } else {
                 if (!body.IsInvalid()) {
                     auto cannon = weapons::spec(weapons::Id::Machine);

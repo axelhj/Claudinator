@@ -20,6 +20,7 @@ void Patrols::damage(Patrol& u,double fraction,bool player) {
         return;
     }
     u.disabled=true;
+    u.disabledAt=now();
     u.spotted=false;
     u.expires=now()+18.;
     p_.particles_.burst(u.at);
