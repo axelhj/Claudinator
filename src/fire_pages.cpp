@@ -47,8 +47,14 @@ void History::remember(Key key,Roots roots) {
 }
 
 void History::prune() {
+    // Elsewhere we cannot regenerate trees from the current plan. Keep
+    // the saved roots on an active chart across a save or a second load.
+    std::array<bool,town::kRegionCount> retain{};
+    for (const auto& [key,page]:pages_)
+        if ((!plan_ || key.first!=frame_.id) && !page->embers.empty()) retain[key.first]=true;
     std::erase_if(roots_,[&](const auto& item) {
         const auto [region,id]=item.first;
+        if (retain[region] && bytes_<=kMemory) return false;
         const auto x=int(std::uint32_t(id>>32)),z=int(std::uint32_t(id));
         if (bytes_<=kMemory) for (int j=z-1;j<=z+1;++j) for (int i=x-1;i<=x+1;++i) {
             const auto it=pages_.find({region,grid::key({i,j})});

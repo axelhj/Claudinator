@@ -66,8 +66,12 @@ void History::merge(Batch batch,Scene* scene) {
     }
     distribute(batch.steps,scene);
     for (auto& [key,roots]:batch.generated) remember(key,std::move(roots));
-    prune();
-    if (scene) scene->indexed_=!pages_.empty();
+    // Catch-up can cross many cells before play resumes. A saved stand
+    // several minutes ahead may be the only tree data for a remote chart.
+    if (scene) {
+        prune();
+        scene->indexed_=!pages_.empty();
+    }
 }
 
 void History::distribute(const std::vector<Step>& steps,Scene* scene) {
@@ -116,16 +120,29 @@ bool History::recover(const town::RegionFrame& frame,unsigned id,saves::Region& 
         work.remember({id,grid::key(s.cell)},std::make_shared<std::vector<Trunk>>(std::move(s.roots)));
     std::array<double,town::kRegionCount> now{};
     now[id]=r.fireTime;
-    while (now[id]<target) {
-        Index burning;
-        for (auto& [key,p]:work.pages_) if (!p->settled()) burning.emplace(key,p);
-        if (burning.empty()) break;
+    Index burning;
+    for (const auto& [key,p]:work.pages_) if (!p->settled()) burning.emplace(key,p);
+    while (now[id]<target && !burning.empty()) {
         now[id]=std::min(target,now[id]+kPeriod);
         const auto centre=grid::cellOrigin(burning.begin()->second->state.damage.coord);
         Work pass{std::move(burning),work.roots_,plan,frame,now,centre,{},r.summer,
                   kMemory-std::min(work.bytes_,kMemory),{},{}};
-        work.merge(pass.run(true),nullptr);
+        auto batch=pass.run(true);
+        // Only burning cells and the neighbours they ignited can be
+        // active next minute. Do not rescan every saved damage record.
+        burning.clear();
+        for (const auto& step:batch.steps) {
+            if (!step.after->settled()) burning.try_emplace(step.key);
+            for (const auto& spot:step.spots) burning.try_emplace(Key{id,grid::key(spot.tree.cell)});
+        }
+        work.merge(std::move(batch),nullptr);
+        for (auto& [key,ref]:burning) {
+            const auto page=work.pages_.find(key);
+            if (page!=work.pages_.end() && !page->second->settled()) ref=page->second;
+        }
+        std::erase_if(burning,[](const auto& entry){return !entry.second;});
     }
+    work.prune();
     cells.clear();
     r.embers.clear();
     r.fires.clear();

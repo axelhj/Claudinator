@@ -145,3 +145,61 @@ TEST_CASE("fire history: offline minutes match a running summer front across a s
     CHECK_FALSE(saved.burningNow());
     CHECK(saved.stands.empty());
 }
+
+namespace offline_front {
+inline void recover(int untouched,bool split=false) {
+    saves::Region r;
+    r.fireTime=1.;
+    r.fireSavedAt=500.;
+    r.summer=false;
+    for (int i=0;i<16;++i) {
+        auto& stand=r.stands.emplace_back();
+        stand.cell={i,0};
+        for (int x=4;x<256;x+=8) for (int z=16;z<=19;++z) {
+            auto trunk=tree(float(x),float(z));
+            trunk.crown=3.5f;
+            stand.roots.push_back(trunk);
+        }
+    }
+    r.embers.push_back({{{0,0},r.stands[0].roots[0]},r.fireTime});
+    std::vector<saves::Cell> cells(untouched);
+    for (int i=0;i<untouched;++i) {
+        cells[i].damage.coord={i%400,i/400+100};
+        cells[i].damage.burntFences.push_back({17,11});
+    }
+    const auto start=std::chrono::steady_clock::now();
+    const double end=r.fireSavedAt+fire::kWildfireLife;
+    if (split) {
+        REQUIRE(fire::History::recover(charts[0],3,r,cells,r.fireSavedAt+1800.));
+        REQUIRE(r.burningNow());
+        REQUIRE(saves::decode(saves::encode(r),r));
+    }
+    REQUIRE(fire::History::recover(charts[0],3,r,cells,end));
+    const auto spent=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+    double reach=0.;
+    std::size_t snags=0;
+    int fences=0;
+    for (const auto& cell:cells) {
+        if (cell.damage.burntFence({17,11})) ++fences;
+        for (const auto& t:cell.damage.trees) {
+            reach=std::max(reach,grid::cellOrigin(cell.damage.coord).x+t.base.x);
+            ++snags;
+        }
+    }
+    MESSAGE("Offline reach ",reach," m, ",snags," trees, ",fences," unaffected cells, ",spent," s");
+    CHECK(fences==untouched);
+    CHECK(reach>3000.);
+    CHECK(reach<3850.);
+    CHECK_FALSE(r.burningNow());
+    CHECK(r.stands.empty());
+}
+}
+
+TEST_CASE("fire history: five hours across multiple saved stands on an unloaded continent") {
+    offline_front::recover(0);
+    offline_front::recover(0,true);
+}
+
+TEST_CASE("fire history: offline advance with a large damage index" * doctest::test_suite("benchmark")) {
+    offline_front::recover(50000);
+}
