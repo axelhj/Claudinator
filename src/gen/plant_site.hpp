@@ -2,6 +2,7 @@
 
 #include "gen/cell.hpp"
 #include "gen/plants.hpp"
+#include "gen/plant_roads.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
 
@@ -20,6 +21,7 @@ struct PlantSite {
     std::vector<Placement> buildings;
     bool bushes = true;
     std::vector<town::Plot> squares;
+    mutable PlantRoads lanes{origin};
     bool onSquare(glm::dvec2 p, double margin) const {
         for (const auto& s : squares) {
             const glm::dvec2 d = p - s.centre, h = s.size * 0.5 + margin;
@@ -48,9 +50,7 @@ struct PlantSite {
     bool clear(glm::dvec2 p, double margin, float room = 0.8f, const town::Road* except = nullptr) const {
         if (plan.island().quarryReserved(p,margin)) return false;
         for (const town::Road* road : roads)
-            for (std::size_t k = 1; k < road->pts.size() && road != except; ++k)
-                if (town::segmentDistance(p, road->pts[k - 1], road->pts[k]) < road->halfCorridor() + margin)
-                    return false;
+            if (road!=except && lanes.blocked(*road,p,margin)) return false;
         const glm::vec2 q(p - origin);
         for (const Placement& b : buildings) {
             if (b.walk.covers(q-b.centre,std::max(.82f,float(margin)*.85f)) || b.drive.covers(q-b.centre,std::max(.82f,float(margin)*.85f))) return false;

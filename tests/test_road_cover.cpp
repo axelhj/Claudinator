@@ -3,6 +3,7 @@
 #include "gen/front_walk.hpp"
 #include "gen/grass.hpp"
 #include "gen/vegetation.hpp"
+#include "gen/plant_roads.hpp"
 #include "gen/metro_skyline.hpp"
 #include "gen/road_mesh.hpp"
 #include "gen/road_parts.hpp"
@@ -293,5 +294,28 @@ TEST_CASE("road cover: high valley spans cannot stretch sign posts or their coll
         for (const auto& box:colliders.boxes)
             if (box.half.x==gen::kSignPostHalfWidth && box.half.z==gen::kSignPostHalfWidth)
                 CHECK(2.f*box.half.y<5.2f);
+    }
+}
+
+TEST_CASE("planting along an intercity road matches the unclipped segment test") {
+    const glm::dvec2 origin(-1820672.,2556672.);
+    gen::PlantRoads lanes(origin);
+    town::Road trunk,loop,away;
+    for (int i=-450;i<=450;++i) {
+        const double run=i*128.;
+        trunk.pts.push_back(origin+glm::dvec2(run,12.+.3*run));
+        loop.pts.push_back(origin+glm::dvec2(190.+.3*run,run));
+        away.pts.push_back(origin+glm::dvec2(run,-600.));
+    }
+    loop.pts.push_back(origin+glm::dvec2(14.,21.));
+    for (const auto* road:{&trunk,&loop,&away}) {
+        for (int z=-3;z<=11;++z) for (int x=-3;x<=11;++x) {
+            const auto p=origin+glm::dvec2(x,z)*31.;
+            double nearest=1.e10;
+            for (std::size_t k=1;k<road->pts.size();++k)
+                nearest=std::min(nearest,town::segmentDistance(p,road->pts[k-1],road->pts[k]));
+            for (double r:{1.,7.,35.,120.,620.})
+                CHECK(lanes.blocked(*road,p,r)==(nearest<road->halfCorridor()+r));
+        }
     }
 }

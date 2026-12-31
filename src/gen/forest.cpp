@@ -1,6 +1,7 @@
 #include "gen/trails.hpp"
 #include "gen/park_trees.hpp"
 #include "gen/forest.hpp"
+#include "gen/plant_roads.hpp"
 #include "gen/forest_sample.hpp"
 #include "gen/upland.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -265,13 +266,11 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
         for (std::size_t k=1;k<track.pts.size();++k)
             tracks.emplace_back(track.pts[k-1],track.pts[k]);
     }
+    PlantRoads lanes(origin);
     const auto clear = [&](glm::dvec2 p, double room = 3.0) {
         if (plan.island().quarryReserved(p,room)) return false;
         if (onTrail(park, p, 2.75) || (park && park->onPitch(p, room + 3.))) return false;
-        for (const auto& [road, id] : roadView.roads)
-            for (std::size_t k = 1; k < road->pts.size(); ++k)
-                if (town::segmentDistance(p, road->pts[k - 1], road->pts[k]) < road->halfCorridor() + room)
-                    return false;
+        for (const auto& ref:roadView.roads) if (lanes.blocked(*ref.road,p,room)) return false;
         for (const auto& [a,b] : tracks)
             if (town::segmentDistance(p,a,b)<town::kTrackHalf+2.5) return false;
         for (const town::Plot* q : plots) {
