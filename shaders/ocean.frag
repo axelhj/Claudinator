@@ -6,6 +6,7 @@
                                                                                            
                                                                               
 #include "common.glsl"
+#include "ground_grid.glsl"
 #include "rain_rings.glsl"
 #include "clouds.glsl"
 #include "sea_swell.glsl"
@@ -136,7 +137,7 @@ void main() {
     float lost, compression;
     vec2 dx = dFdx(vWorldPos.xz), dy = dFdy(vWorldPos.xz);
     vec2 s = waveSlope(vWorldPos.xz, dx, dy, footprint, lost, compression) + swellSlope(vWorldPos.xz, toCam.xz);
-    if (uWeather.y > 0.) s += .13 * rainSlope(world, footprint, uTime);
+    if (uWeather.y > 0.) s += .13 * rainSlope(ivec2(uRenderOrigin),vWorldPos.xz,footprint,uTime);
     vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
     float roughness = clamp(.13 + .34 * lost + .08 * uWeather.y, .13, .48);
 

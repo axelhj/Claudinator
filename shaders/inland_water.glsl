@@ -7,7 +7,7 @@
         vec2 flow = vNormal.xz * (2.1*river);
         FreshWave wave = inlandWaves(p,grid,flow,uCloudTime,fp);
         vec2 slope = wave.slope*(pool ? .61 : 1.);
-        if (uWeather.y>0.) slope += .19*rainSlope(p,fp,uCloudTime);
+        if (uWeather.y>0.) slope += .19*rainSlope(grid,p,fp,uCloudTime);
         vec3 n = normalize(vec3(slope.x,1.,slope.y));
         float sun = cloud*sunShadow(vWorldPos,vec3(0,1,0));
         float ndv = clamp(dot(n,v),0.,1.);

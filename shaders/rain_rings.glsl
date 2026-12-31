@@ -1,7 +1,8 @@
-vec2 rainSlope(vec2 world, float footprint, float time) {
+vec2 rainSlope(ivec2 anchor, vec2 local, float footprint, float time) {
     if (uWeather.y <= .001 || footprint >= .09) return vec2(0.);
-    vec2 grid = world * 1.65;
-    uvec2 cell = uvec2(ivec2(floor(grid)));
+    GroundGrid lattice = groundGrid(anchor,local,ivec2(33,0),20);
+    vec2 grid = lattice.uv;
+    uvec2 cell = uvec2(lattice.origin + ivec2(floor(grid)));
     uint h = cell.x * 0x8da6b343u ^ cell.y * 0xd8163841u;
     h = (h ^ (h >> 16)) * 0x7feb352du;
     h ^= h >> 15;

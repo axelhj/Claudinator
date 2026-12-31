@@ -90,10 +90,15 @@ void asphalt(vec2 uv, inout vec3 base, inout float roughness, inout float occlus
     if (junction) return;
                                                                                          
     float lc = kLane * (floor(a / kLane) + 0.5);
-    float wheels = 1.0 - smoothstep(0.1, 0.35, abs(abs(a - lc) - 0.85));
-    float oil = (1.0 - smoothstep(0.1, 0.45, abs(a - lc))) * (0.6 + 0.4 * roadNoise(vec2(a * 3.0, y / 4.0), 17u));
-    base *= (1.0 + 0.08 * wheels) * (1.0 - 0.14 * oil);
-    roughness -= 0.12 * wheels;
+    // Fine rubber streaks follow the lane. Widen them into the
+    // polished track in the distance as the texture falls below a pixel.
+    float skid = mix(.5, roadNoise(vec2(a*8., y*.24),17u), 1.-smoothstep(.03,.095,fw.x));
+    float travel = abs(a-lc) + .075*(skid-.5);
+    float wheels = 1. - smoothstep(.06, .46, abs(travel-.85));
+    float oil = (1. - smoothstep(.11, .52, travel)) * (.68 + .41*skid);
+    float streak = (.58+.54*skid) * wheels;
+    base *= (1. + .11*streak) * (1.-.16*oil);
+    roughness = max(.22,roughness - .14*streak - .06*oil);
 
                                                         
     float mc = floor(y / 37.0);
@@ -171,18 +176,17 @@ float dirtFinish(vec3 geomN, inout vec3 base, inout float roughness, inout float
                  inout float metallic, inout vec3 n) {
     float height=.032*metallic;
     metallic=0.;
-    vec2 world=vWorldPos.xz+uRenderOrigin;
     float footprint=max(length(dFdx(vUv)),length(dFdy(vUv)));
     float fade=1.-smoothstep(.035,.28,footprint);
     mat3 frame=cotangentFrame(geomN,vWorldPos,vUv);
     float shadow=soilShadow(frame,height,footprint);
-    float bed=roadNoise(world*.21,0xD183u);
-    float fleck=roadNoise(world*.91,0xD187u);
+    float bed=groundNoise(vWorldPos.xz,ivec2(21,0),100,vec2(0),.21*footprint);
+    float fleck=groundNoise(vWorldPos.xz,ivec2(91,0),100,vec2(0),.91*footprint);
     bool gravel=vColor.b>vColor.r*1.1;
     bool damp=vColor.r<.75 && vColor.b<vColor.r*.95;
     base*=.69+.38*bed+.24*fleck;
     if (gravel) {
-        float grit=roadNoise(world*13.,0xA117u);
+        float grit=groundNoise(vWorldPos.xz,ivec2(13,0),1,vec2(0),13.*footprint);
         base=mix(base,vec3(.39,.36,.33),(.18+.45*smoothstep(.59,.82,grit)*fade)*(.7+.6*bed));
         roughness=.96;
     } else if (damp) {

@@ -24,6 +24,10 @@ void main() {
     vUv = vec2(uFade, 4.);
     vNormal = uTint;
     vWorldPos = vec3(p.x, 0., p.y) * .01;
+    if (uRenderOrigin.x!=0.) {
+        vWorldPos.xz += vec2(uFade,8.75);
+        vUv.x = .94;
+    }
     vColor = vec3(.14);
     vPineCover = 0.;
     vTransitionId = 0u;
@@ -36,8 +40,8 @@ void main() {
 #include "pbr.glsl"
 #undef main
 void main() {
-    if (uRenderOrigin.x!=0.) {
-        vec2 p=vec2(vUv.x,8.75);
+    if (uRenderOrigin.x!=0. && vMaterial==kGroundMaterial) {
+        vec2 p=vec2(uFade,8.75);
         vec3 rock=vec3(p.x,419.5,p.y);
         const mat3 turn=mat3(.8,-.6,0., .48,.64,-.6, .36,.48,.8);
         oColor=vec4(groundNoise(p,ivec2(8,6),13,vec2(9.),.01),
@@ -88,6 +92,19 @@ void main() {
         const auto a=sample(255.9375f,0), b=sample(255.9375f,256.f), c=sample(256.f,256.f);
         if (!(glm::length(a-b)<.003f && glm::length(b-c)>.01f))
             throw std::runtime_error("Terrain detail moved at a cell edge or lost its centimetre-scale variation");
+        for (auto snow : {0.f,1.f}) {
+            float variation=0.f;
+            const auto road = [&](float offset,float shift) {
+                return patch(Material::Asphalt,snow,1.f-snow,offset-shift,false,false,origin+glm::vec2(shift,0));
+            };
+            const auto centre=road(256.f,0);
+            for (float dx : {-.1875f,-.0625f,.0625f,.1875f}) {
+                auto p=road(256.f+dx,0), q=road(256.f+dx,256.f);
+                if (glm::length(p-q)>.003f) throw std::runtime_error("Road weather shifts when the camera rebases");
+                variation=std::max(variation,glm::length(p-centre));
+            }
+            if (variation<.001f) throw std::runtime_error("Rain or slush snapped to a coarse world-coordinate grid");
+        }
     }
     auto dry = patch(Material::Asphalt, 0, 0);
     auto wet = patch(Material::Asphalt, 0, 1);

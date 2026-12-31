@@ -249,7 +249,7 @@ void shadeMain() {
             float dist = length(uCameraPos - vWorldPos);
             cover *= smoothstep(15.0, 40.0, dist);
             cover = max(cover, 0.85 * smoothstep(40.0, 100.0, dist));
-            float growth = terrainNoise((vWorldPos.xz + uRenderOrigin) / 11.0);
+            float growth = groundNoise(vWorldPos.xz,ivec2(1,0),11,vec2(0),0.);
             float tone = mix(0.73, 1.02, growth) * mix(0.85, 1.0, max(dot(geomN, kSunDir), 0.0));
             base = mix(base, vColor * tone, cover);
             occlusion = mix(occlusion, 0.85, cover);
@@ -263,7 +263,7 @@ void shadeMain() {
         asphalt(vUv, base, roughness, occlusion, metallic);
         if (vPineCover>0.) {
             float wear = smoothstep(.02,.94,vPineCover);
-            float tone = .90+.13*roadNoise((vWorldPos.xz+uRenderOrigin)*.135,41u);
+            float tone = .90+.13*groundNoise(vWorldPos.xz,ivec2(27,0),200,vec2(0),0.);
             base = mix(base,roadBase*tone,wear);
             roughness=mix(roughness,surface.x-.045,wear);
             occlusion=mix(occlusion,surface.y,wear);
@@ -347,7 +347,11 @@ void shadeMain() {
         envSpec = panelReflection(envSpec,r.y,roughness*.35);
     if (road && uWeather.y > .001) {
         float film = uWeather.y * (1. - smoothstep(.12, .39, roughness));
-        envSpec = mix(envSpec, vec3(.38,.43,.48), film * smoothstep(-.07,.2,r.y));
+        // Preserve the cloud detail reflected in a puddle, then shape
+        // the overcast sky from a bright horizon to a dark zenith.
+        float openSky = smoothstep(-.06,.12,r.y);
+        vec3 storm = mix(vec3(.71,.78,.85),vec3(.21,.29,.39),sqrt(max(0.,r.y)));
+        envSpec = mix(envSpec, storm, .78*film*openSky);
     }
     color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envF);
     if (lobbyProxy || (vMaterial==kCarGlassMaterial && (vWindowId>>24u)==0x57u) ||

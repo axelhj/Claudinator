@@ -109,13 +109,18 @@ Surface material(int id, vec2 p) {
         s.ao = mix(0.57, 1.0, 0.72 * crown + 0.28 * patches);
         s.albedo *= mix(vec3(0.61, 0.76, 0.64), vec3(1.09, 1.14, 0.92), crown);
     } else if (id == ASPHALT) {
-        float binder = fbm(p, 16, 20), grit = noise(p, 512, 30);
-        float stone = smoothstep(0.62, 0.88, noise(p, 192, 31));
-        vec3 tar = vec3(0.065, 0.059, 0.052) * mix(0.8, 1.18, binder);
-        vec3 aggregate = vec3(0.20, 0.183, 0.159) * mix(0.7, 1.2, grit);
-        s.albedo = mix(tar, aggregate, 0.75 * stone);
-        s.roughness = 0.96 - 0.12 * stone;
-        s.height = 0.002 * stone + 0.0007 * grit;
+        // A 2 m patch. Vary stone tone independently of height so the
+        // road doesn't turn into a field of white dots in oblique light.
+        float binder = fbm(p, 16, 20), grit = noise(p, 423, 30);
+        float chip = noise(p, 217, 31);
+        float stone = smoothstep(.47, .78, chip);
+        float pores = 1. - smoothstep(.15,.42, chip + .21*(grit-.5));
+        vec3 tar = vec3(.069,.065,.061) * (.79 + .40*binder);
+        vec3 aggregate = mix(vec3(.052,.049,.048),vec3(.143,.135,.12),grit);
+        s.albedo = mix(tar, aggregate, .70*stone);
+        s.roughness = .91 - .13*stone + .05*pores;
+        s.height = .0011*stone + .00055*grit - .00062*pores;
+        s.ao = 1. - .32*pores;
     } else if (id == DIRT_TRACK) {
         float dust = fbm(p, 7, 400), grains = noise(p, 389, 407);
         float crumbs = noise(p, 159, 409);
