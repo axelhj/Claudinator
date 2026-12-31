@@ -3,12 +3,15 @@
 #include "plant_shader.hpp"
 #include "vulkan_shader.hpp"
 #include "vulkan_draw.hpp"
+#include "daylight.hpp"
+#include "facade_light.hpp"
 
 #include <doctest.h>
 #include <SPIRV/spirv.hpp11>
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -122,23 +125,40 @@ TEST_CASE("CPU draw members match the Vulkan shader's std140 offsets") {
     REQUIRE(words.size() >= 5);
     REQUIRE(words.front() == spv::MagicNumber);
 
-    std::size_t checked = 0;
+    // The smoke shader also reads the street lights in the Daylight block.
+    constexpr auto skyBytes=sizeof(decltype(dayclock::Light{}.uniforms()));
+    constexpr std::size_t lighting[] = {0,16,32,36,40,44,48,64,80,
+        skyBytes+offsetof(fire::FacadeBlock,header),skyBytes+offsetof(fire::FacadeBlock,patches)};
+    std::uint32_t drawId=0, lightId=0;
+    std::size_t checked = 0, lightsChecked=0;
     for (std::size_t i = 5; i < words.size();) {
         const auto count = words[i] >> spv::WordCountShift;
         REQUIRE(count > 0);
         REQUIRE(count <= words.size() - i);
         const auto opcode = static_cast<spv::Op>(words[i] & spv::OpCodeMask);
+        if (opcode==spv::Op::OpName && count>=3) {
+            const auto* name=reinterpret_cast<const char*>(&words[i+2]);
+            if (std::strcmp(name,"Draw")==0) drawId=words[i+1];
+            if (std::strcmp(name,"Daylight")==0) lightId=words[i+1];
+        }
         if (opcode == spv::Op::OpMemberDecorate && count == 5
             && words[i + 3] == static_cast<unsigned>(spv::Decoration::Offset)) {
             const auto member = words[i + 2];
             CAPTURE(member);
-            REQUIRE(member < std::size(offsets));
-            CHECK(words[i + 4] == offsets[member]);
-            ++checked;
+            if (words[i+1]==drawId) {
+                REQUIRE(member < std::size(offsets));
+                CHECK(words[i + 4] == offsets[member]);
+                ++checked;
+            } else if (words[i+1]==lightId) {
+                REQUIRE(member < std::size(lighting));
+                CHECK(words[i+4]==lighting[member]);
+                ++lightsChecked;
+            }
         }
         i += count;
     }
     CHECK(checked == std::size(offsets));
+    CHECK(lightsChecked == std::size(lighting));
 }
 
 TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
