@@ -1,7 +1,7 @@
 # town: a procedural coastal island town
 
-Nine connected regions form a wrapping world 62,914.56 km across. Each seed picks an ordinary mainland city for your first missions.
-A moving three-by-three window plans 262.144 km provinces, with matching road and rail connections along shared edges. Terrain and buildings stream in 256 m cells.
+Nine continents form a wrapping world 62,914.56 km across. Each seed picks an ordinary mainland city for your first missions.
+A background survey groups 25 provinces into each 1,310.72 km region. Travel plans the destination province and up to three neighbours in detail. Terrain and buildings stream in 256 m cells.
 
 | File | What it is |
 |---|---|
@@ -11,8 +11,8 @@ A moving three-by-three window plans 262.144 km provinces, with matching road an
 
 ## Map and travel
 
-Press **M** to open the map and **G** to see all nine regions. Press **G** again to return to the last view. At world scale a selection of airports helps you find the settled areas. Zoom in for individual airfields.
-Scroll over a distant coast to zoom in. Right-click on the world map to travel to that location, even beside a yellow triangle. Zoom in to select an airport gate. **Esc** cancels a journey while its destination loads.
+Press **M** to open the map and **G** to see all nine continents. Press **G** again to return to the last view. At world scale a selection of airports helps you find the settled areas. Zoom in for individual airfields.
+Scroll over a distant coast to zoom in. Right-click on the world map to travel to that location, even beside a yellow triangle. Zoom in to select an airport gate. Game time pauses while the destination loads. **Esc** cancels the journey.
 On the home island, **B** cycles through five fronts. Right-click red crossed swords to travel to the battle.
 The map plots each military unit within 150 km of you or the free camera.
 Orange and blue show the two sides. Dots mark personnel, squares mark ground
@@ -31,7 +31,7 @@ Local ticket machines open on your stop, marked in gold. Blue marks the rest of 
 **Tab** switches between local and high-speed stops. Press **F** beside a stopped train to ride.
 On a regional map, press **P** to visit the nearest mountain passes in turn, or **Shift+P** to start with the highest. The violet route shows the road. Right-click its double peak to travel to the pass.
 
-**A** cycles all civilian airports, including blue airstrips. **R** cycles local stations. On the desert map **O** cycles oases.
+**A** cycles all civilian airports, including blue airstrips. **R** cycles local stations. **Q** finds quarries. Right-click a quarry to arrive at its gate. On the desert map **O** cycles oases.
 **Shift+A** cycles Miljet bases. **H** cycles harbours, **S** cycles showrooms,
 **C** cycles cities and **Shift+C** cycles overseas cities. Zoom in
 to see country roads, then local streets and farm tracks. Gravel roads appear in ochre.
@@ -52,20 +52,18 @@ For sites tied to coordinates in the earlier layout, use `--reference-world`. On
 On seed 42, use `--view airport-gate --play --act map` for the first jet airport or `--view runway-approach --play --act map` for the second. Use `map-travel` to test landing at the gate.
 
 Press **F** to interact, board or exit a vehicle, use a lift or accept a job. Stop by a coloured beacon in any vehicle you control to accept. Leaving it ends the job. A taxi picks up fares automatically.
+Press **F2** to respawn the last vehicle you controlled this session at your current position. You start seated with a fresh vehicle, facing your current direction. The choice carries across journeys. Trains are passenger transport.
 **Shift+F** takes over a nearby boat from the helm. **E** draws or holsters
 your weapon. In the developer and replay cameras, **E** still moves the camera up.
 
 ## Shops and health
 
-Look for **Odd** behind the fuel pumps or **Sandwiches** on the runway
-side of the airport tower. Walk inside and press **F** at
-the counter. Each $5 sandwich restores up to half your health. Cash is unlimited.
+Look for **Odd** behind the fuel pumps or **Sandwiches** on the runway side of the airport tower. Walk inside and press **F** at the counter. Each $5 sandwich restores up to half your health. Cash is unlimited.
 
 Look for green circles on either map to find basement shops in dense neighbourhoods. Find the iron railing in the back alley, walk down the steps and press **F** at the counter. Use the arrows to preview weapons, **F** or **Enter** to buy or refill, **1–9** to buy directly, or **Esc** to close.
 
-Showrooms have an open entrance between two breakable glass displays.
-You can ride through a display or shoot it out. Inside an office lobby,
-press **F** beside your motorcycle to get back on.
+Showrooms have an open entrance between two breakable glass displays. You can ride through a display or shoot it out. Inside an office lobby, press **F** beside your motorcycle to get back on.
+Apartment blocks have furnished homes, shared halls, stairs and lifts. Shops on the ground floor usually open onto the street. Look for residents in the rooms and carports below the buildings.
 
 Approach a window at street level to see the nearest furnished ground floor.
 The range eases from 32 m on foot to 18 m at speed. Windows shot out from
@@ -76,20 +74,24 @@ stations already found by the local map scan.
 
 ## Saved worlds
 
-Select the same seed to resume its clock, conflicts and destruction. A background worker advances
-distant fires once a minute during play. The game saves after 30 seconds, then once a minute,
-on region changes and on normal exit. Each seed has its own SQLite file under
+Select the same seed to resume its clock, conflicts and destruction. A background worker advances distant fires once a minute during play.
+Wildfires last up to five real hours including time away. During startup, **Advancing time** catches up fires while the player and daylight clocks stay put. Burned stumps and wrecks glow as they cool, then retain pale ash for two to four game days. Exploded cars darken gradually over eight minutes.
+The game saves after 30 seconds, then once a minute, on region changes and on normal exit. Each seed has its own SQLite file under
 `worlds/seed-<number>-regional.sqlite3` in the SDL preferences folder for Claudinator/town. The earlier layout keeps its separate `seed-<number>.sqlite3` file.
 Regions share the simulation step and time of day. A changed layout fingerprint clears that region's history on the next save. Player position and passing traffic start fresh.
 The same database stores completed missions, trophies and import status in one `missions_progress` row per seed. Earlier two-table saves are merged automatically. Each seed imports its entries once from `missions.txt` in the SDL application base directory, leaving that file intact.
 
+## Police and damage
+
+The upper-right digits show severity and search radius. An asterisk marks an active search. Pause to see the damage since your last spawn and your lifetime total.
+Witnesses can report damage, injuries and disturbances after three minutes. Damage to police property triggers an immediate report. Patrols also investigate smoke.
+Blue flashing map blips identify units that spotted you. Get more than a kilometre away to break contact. Higher levels can bring helicopters and a SCRAM van. Reports fade over 20 minutes of play. Respawning after defeat ends the search.
+
 ## Fences
 
-Walking into a fence stops you. Vehicles, soldiers and gunfire can knock
-down light panels and their frames. Wooden fences and hedges can catch fire,
-spread it to adjacent sections and burn away. Shots leave splinters in
-wood, sparks on metal, pale chips on masonry and black scraps on tyres.
-Breaking windows still scatter reflective shards.
+Walking into a fence stops you. Hedges resist briefly as people and vehicles push through. Vehicles, soldiers and gunfire can knock down light panels and their frames. Wooden fences and hedges can catch fire, spread it to adjacent sections and burn away.
+Wide avenues can have a central tree-lined promenade with benches and hedges. Some have one or two rows of parallel, diagonal or perpendicular parking, with trees between groups of bays. Sidewalks and paved forecourts have road grip. The planting strips stay soft.
+Shots leave splinters in wood, sparks on metal, pale chips on masonry and black scraps on tyres. Breaking windows scatter reflective shards. Vehicles push grass and low plants aside as they pass.
 
 ## Seasons and traffic
 
@@ -99,7 +101,7 @@ Press **O** to cycle summer, autumn, winter and spring. **P** cycles automatic
 weather, rain, snow, sunshine, sun with scattered clouds and dry overcast. The 15-minute cycle includes 30 seconds of dusk, 90 seconds of night and 30 seconds of dawn. **I** skips to night or morning. In an overturned
 car, **I** first rights the car and leaves the clock alone.
 
-Automatic winter weather and forced snow put invisible ice on paved roads about every 2 km.
+Automatic winter weather and forced snow put invisible ice on paved roads about every 2 km. Driving near a glacier in summer does not add ice.
 Winter keeps snow cover between showers. Waterways remain navigable.
 For repeatable views use `--tree-season winter` and choose
 `--weather auto`, `clear`, `rain`, `snow`, `sunshine`, `scattered` or `overcast`. Clear stops precipitation
@@ -117,7 +119,7 @@ launch. Steer into a developing skid to help the rear tyre regain grip.
 Listen for a brief ignition cut and a drop in pitch on each upshift.
 The cruiser has the longest pause between gears.
 
-On foot, press **1** for knife or bare hands, **2** for pistols,
+On foot, press **1** to cycle between flares, a knife and bare hands. Fire a flare into the sky to signal. A hot flare can start a fire outside winter and snow. Press **2** for pistols,
 **3** for automatic weapons and shotguns, or **4** for the rocket launcher,
 flamethrower and minigun. Press the same key again to cycle through
 equipment you own. **5–8** select cameras. Gunfire, flames and rockets
@@ -137,7 +139,7 @@ farther out can catch fire up to 20 m away. Trees are uprooted within
 to 15 m and ignited out to 25 m. Use `--view fire-bomb` and
 `--view fire-bomb-after` for the same strike at two times. Both aircraft have
 unlimited ammunition and share a cooldown between missile and payload
-releases. The cockpit sight follows the nose. Allow for the cannon rounds
+releases. Allow 0.34 s after a missile and 0.65 s after a bomb. The hatch clunks shut when you release a bomb. The cockpit sight follows the nose. Allow for the cannon rounds
 dropping and slowing over distance.
 
 In first person, move the mouse up to 180° either way to look behind
@@ -146,19 +148,14 @@ In the chase view of any plane or helicopter, move the mouse to look
 around. The view holds that angle relative to the aircraft for 15 seconds
 after the last mouse movement, then eases back behind it.
 
-Press **R** in the fighter or attack helicopter to replay up to the last
-15 seconds. The flight and battle pause while the replay runs. The camera
-follows a smoothed terrain profile, aiming for 60 m of clearance in the
-fighter and 10 m in the attack helicopter. It rises over roofs and sharp ridges. It picks a starting offset for the
-most recent strike and slows to quarter speed near bomb and missile impacts.
+Press **R** during play to review up to the last 15 seconds. Gameplay pauses. The camera changes its distance and speed as you walk, swim, ride, drive or fly.
+In the fighter and attack helicopter, the camera rises over roofs and ridges. It picks a starting offset for the most recent strike and slows to quarter speed near bomb and missile impacts.
 
-- **Arrow keys** or **WASD** move horizontally at 250 m/s. Release them to
-  keep following from the new offset, even when the aircraft turns.
-- **E** raises the camera and **Q** lowers it at 35 m/s. The selected
-  height setting persists.
+- **Arrow keys** or **WASD** move horizontally. Release them to keep following from the new offset.
+- **E** raises the camera and **Q** lowers it. The selected height setting persists.
 - Move the mouse to take over aiming. Use the wheel to zoom.
 - **Space** pauses or resumes. **[** and **]** seek one second at a time.
-- **R** or **Esc** returns to the live flight. Playback also ends automatically.
+- **R** or **Esc** returns to live play. Playback also ends automatically.
 
 For a repeatable strike and resume check use
 `--view pilot --play --act fly-replay --shot replay.png` or replace
@@ -301,9 +298,8 @@ At a crest, **Up** tips the nose down and **Down** tips it up. Once airborne, le
 At walking speed the bars turn a long way with little lean. Banking builds
 from about 17 km/h and reaches its full range by 30 km/h. Tap **A** or **D**
 for up to 150 ms to make a small correction. After 0.4 seconds, switch sides for rapid countersteering.
-Hold **W** to reserve 20% of grip for drive. The engine can use all remaining grip
-up to half the available turn, easing to 5–15% of surplus power at full lean and high speed.
-Roll off to tighten a committed turn from about 1 g to 1.25 g on pavement.
+Hold **W** to reserve grip for drive. At full lean the bike calls for 20% of the power left after drag, subject to tyre grip.
+Roll off to tighten a committed turn.
 Apply **W** or **S** to open the line again as the tyres accelerate or brake.
 
 Full throttle on pavement brings the supersport and red café bikes to
