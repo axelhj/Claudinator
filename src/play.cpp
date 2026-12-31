@@ -249,12 +249,14 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         }
         if (const auto crash = planes_.takeCrash()) {                                              
             focus = glm::vec3(*crash);
+            if (const auto* lost=planes_.flown()) damageAircraft(*lost,1.);
             hurtPlayer(1.0f);
             igniteNear(*crash,6.f,true);
             particles_.burst(*crash);
             reportBlast(*crash,false);
         }
         kicks_.apply(world_, dt);
+        crashCosts();
         cars_.hurt(kicks_.crashes(), dt);
         updateFires(dt);
         explosions();

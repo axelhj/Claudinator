@@ -1,3 +1,4 @@
+#include "police/repair.hpp"
 #include "police/dispatch.hpp"
 #include "police/valuation.hpp"
 #include "save_data.hpp"
@@ -234,4 +235,31 @@ TEST_CASE("police: craters count newly ignited, stripped and uprooted trees once
     CHECK(changed[2].trunk.base==trees[3].base);
     CHECK_FALSE(forest.scorch(cell,mark,true,&changed));
     CHECK(changed.size()==3);
+}
+
+TEST_CASE("police: vehicle repair is capped per body even if a puncture precedes a fire") {
+    Repairs repairs;
+    const auto price=vehiclePrice(gen::Model::Sedan);
+    CHECK(repairs.add(1,180,price)==180);
+    CHECK(repairs.add(1,price,price)==price-180);
+    CHECK(repairs.add(1,100,price)==0);
+    CHECK(repairs.add(2,price,price)==price);
+    CHECK(aircraftPrice(gen::Craft::Widebody)>=kSwatLimit);
+    CHECK(aircraftPrice(gen::Craft::Fighter)>kSmallLimit);
+}
+
+TEST_CASE("police: dispatch and automatic replacement apply to individual rooftop aircraft") {
+    Hangar hangar;
+    constexpr Pad first{76,0},second{76,1};
+    CHECK(hangar.available(first,0.));
+    hangar.deploy(first,true);
+    CHECK_FALSE(hangar.available(first,5.));
+    CHECK(hangar.available(second,5.));
+    const auto price=aircraftPrice(gen::Craft::PoliceHeli);
+    CHECK(hangar.damage(first,750,7.)==750);
+    CHECK(hangar.damage(first,price,10.)==price-750);
+    CHECK(hangar.damage(first,price,11.)==0);
+    CHECK_FALSE(hangar.available(first,10.+kExpiry-.1));
+    CHECK(hangar.available(first,10.+kExpiry));
+    CHECK(hangar.available(second,10.+kExpiry));
 }

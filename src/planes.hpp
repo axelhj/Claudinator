@@ -50,8 +50,8 @@ public:
     };
     std::optional<WheelHit> wheelOnRay(glm::vec3 from, glm::vec3 dir, float distance) const;
                                                                                     
-    void hit(JPH::BodyID body, int joules);
-    void blast(glm::vec3 at, float radius, JPH::BodyID direct);
+    const phys::Aircraft* hit(JPH::BodyID body, int joules);
+    std::vector<const phys::Aircraft*> blast(glm::vec3 at, float radius, JPH::BodyID direct);
     std::optional<glm::dvec3> takeParkedCrash();
     std::optional<glm::dvec3> takeCrash();
     void fires(std::vector<fx::Source>& out) const;                    

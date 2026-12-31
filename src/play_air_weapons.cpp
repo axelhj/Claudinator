@@ -186,7 +186,7 @@ void Play::updateAirWeapons(float dt) {
                     bombBurst(hit,dir,body);
                 } else { forces_.blast(hit,kBlastReach,.75f); incendiaryBurst(hit); }
             } else if (round.powered()) {
-                planes_.blast(point - dir * .06f, kBlastReach, body);
+                strikeAircraft(point - dir * .06f, kBlastReach, body);
                 forces_.blast(hit,kBlastReach,1.f);
                 rocketBurst(point);
             } else {

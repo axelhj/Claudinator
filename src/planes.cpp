@@ -187,19 +187,23 @@ std::optional<Planes::WheelHit> Planes::wheelOnRay(glm::vec3 from, glm::vec3 dir
     return hit;
 }
 
-void Planes::hit(JPH::BodyID body, int joules) {
+const phys::Aircraft* Planes::hit(JPH::BodyID body, int joules) {
     for (auto& plane : planes_) if (plane.craft->id()==body) {
+        if (plane.craft->crashed()) return nullptr;
         plane.craft->hit(joules);
-        return;
+        return plane.craft.get();
     }
+    return nullptr;
 }
 
-void Planes::blast(glm::vec3 at, float radius, JPH::BodyID direct) {
+std::vector<const phys::Aircraft*> Planes::blast(glm::vec3 at, float radius, JPH::BodyID direct) {
+    std::vector<const phys::Aircraft*> damaged;
     for (auto& plane : planes_) {
         auto& a=*plane.craft;
         if (a.crashed()) continue;
         if (a.id()==direct) {
             a.hit(phys::Aircraft::kBlastJ);
+            damaged.push_back(&a);
             plane.reported = &a != flown();
             continue;
         }
@@ -215,9 +219,12 @@ void Planes::blast(glm::vec3 at, float radius, JPH::BodyID direct) {
             return !world_.castRay(at,delta/distance,distance+.1f,body,point) || body==a.id();
         };
         const auto& spec=a.spec();
-        if (exposed(spec.hullCentre,spec.hullHalf) || exposed(spec.wingCentre,spec.wingHalf))
+        if (exposed(spec.hullCentre,spec.hullHalf) || exposed(spec.wingCentre,spec.wingHalf)) {
             a.hit(phys::Aircraft::kBlastJ);
+            damaged.push_back(&a);
+        }
     }
+    return damaged;
 }
 
 std::optional<glm::dvec3> Planes::takeParkedCrash() {

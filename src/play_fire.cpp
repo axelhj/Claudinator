@@ -184,7 +184,7 @@ void Play::bombBurst(glm::dvec3 at,glm::vec3 direction,JPH::BodyID direct) {
     if (!plan_.bounds().contains(grid::cellAt(at.x,at.z))) return;
     const auto height=plan_.island().ground(xz);
     const auto origin=glm::vec3(at)-direction*.06f;
-    planes_.blast(origin,blast::FighterBomb::radius,direct);
+    strikeAircraft(origin,blast::FighterBomb::radius,direct);
     forces_.demolish(at,blast::FighterBomb::radius);
     strikeArea(xz,height,blast::FighterBomb::radius,true,nullptr,at.y);
     blastWave(at+glm::dvec3(0,.35,0),Explosion::FighterBomb);

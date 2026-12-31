@@ -18,7 +18,7 @@ void Play::offence(glm::dvec3 where,police::Dollars loss,police::Dollars disturb
 bool Play::patrolParked(const town::Precinct& site,int pad) const {
     if (!site.headquarters || pad<0 || pad>1) return false;
     const auto* damage=fires_.state(site.cell(),site.seed);
-    return !damage || !damage->ruined();
+    return (!damage || !damage->ruined()) && duty_.hangar.available({site.seed,pad},duty_.record.history().clock);
 }
 
 void Play::patrolAircraft(glm::dvec3 eye,std::vector<AircraftDraw>& out) const {

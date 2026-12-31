@@ -204,6 +204,14 @@ private:
     bool useLadder();
     bool stepLadder();
     void offence(glm::dvec3 where,police::Dollars loss,police::Dollars disturbance=0,bool automatic=false);
+    void repair(JPH::BodyID body,glm::dvec3 where,police::Dollars estimate,police::Dollars value,bool automatic);
+    void damageCar(const phys::Vehicle& v,double fraction);
+    void damageAircraft(const phys::Aircraft& a,double fraction);
+    phys::Vehicle* carTarget(JPH::BodyID id);
+    void crashCosts();
+    void strikePad(const town::Precinct& site,int pad,double fraction);
+    bool strikeParked(JPH::BodyID body,double fraction);
+    void strikeAircraft(glm::vec3 at,float radius,JPH::BodyID direct);
     void playerFlame(glm::dvec3 start,glm::dvec3 end,double radius=.8);
     void assessCrater(glm::dvec2 at,double height,const std::vector<fire::Tree>& trees,bool newMark);
     void settleClaims();
@@ -237,7 +245,7 @@ private:
     bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);
     void addWeaponTableCollider(const weapons::Table& table);
     fx::Kind hitMaterial(JPH::BodyID id, glm::dvec3 point) const;
-    void bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapons::Spec& spec);
+    void bulletHit(JPH::BodyID id,glm::vec3 point,glm::vec3 dir,const weapons::Spec& spec,bool player=false);
     void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool central);
     void resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool canBreach=false);
     void updateFlares(float dt);

@@ -102,11 +102,14 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
             if (const int w = v->wheelOnRay(from, dir, tyre ? tyre->distance : range); w >= 0) {
                 const auto centre=glm::vec3(v->visualBody(1.f)*v->wheels()[std::size_t(w)][3]);
                 particles_.impact(glm::dvec3(centre-dir*v->spec().wheelR),dir,fx::Kind::Rubber);
+                if (!v->flat(w)) repair(v->id(),v->precisePosition(),180,police::vehiclePrice(v->spec().model),false);
                 v->puncture(w);
                 return;
             }
         if (tyre) {
-            tyre->aircraft->puncture(tyre->wheel);
+            auto& plane=*tyre->aircraft;
+            if (!plane.flat(tyre->wheel)) repair(plane.id(),plane.precisePosition(),1800,police::aircraftPrice(plane.craft()),false);
+            plane.puncture(tyre->wheel);
             particles_.impact(glm::dvec3(from + dir * tyre->distance),dir,fx::Kind::Rubber);
             return;
         }
@@ -139,6 +142,10 @@ fx::Kind Play::hitMaterial(JPH::BodyID id, glm::dvec3 point) const {
 }
 
 void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool canBreach) {
+    if (!spec.melee() && strikeParked(id,flame ? .04 : double(spec.joules)/phys::Aircraft::kBlastJ)) {
+        particles_.impact(point,dir,fx::Kind::Spark);
+        return;
+    }
     if (flame) igniteNear(point,.82f,false,true);
     else {
         if (!spec.melee()) {
@@ -191,35 +198,24 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
                 particles_.impact(glm::dvec3(point),dir,fx::Kind::Blood);
         }
     } else if (kind==phys::tag::kAircraft && !spec.melee()) {
-        planes_.hit(id,flame ? 1000 : spec.joules);
+        const int joules=flame ? 1000 : spec.joules;
+        if (const auto* aircraft=planes_.hit(id,joules)) damageAircraft(*aircraft,double(joules)/phys::Aircraft::kBlastJ);
         if (!flame) particles_.impact(glm::dvec3(point),dir,fx::Kind::Spark);
     } else if (kind == phys::tag::kCar) {
         if (flame) {
+            if (const auto* v=carTarget(id)) {
+                damageCar(*v,1.);
+                id=v->id();
+            }
             cars_.ignite(id);
             traffic_.ignite(id);
         } else if (!spec.melee()) {
-            bulletHit(id,point,dir,spec);
+            bulletHit(id,point,dir,spec,true);
             particles_.impact(glm::dvec3(point),dir,fx::Kind::Spark);
         }
     } else if (!flame && !spec.melee()) {
         particles_.impact(glm::dvec3(point),dir,hitMaterial(id,glm::dvec3(point)));
     }
-}
-
-void Play::bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapons::Spec& spec) {
-    if (!spec.joules) return;
-    auto* vehicle = cars_.target(id);
-    if (!vehicle) {
-        std::vector<phys::Vehicle*> traffic;
-        traffic_.vehicles(traffic);
-        for (auto* v : traffic) if (v->id() == id) vehicle = v;
-        if (!vehicle) return;
-    }
-    vehicle->bulletHit(spec.joules);
-    world_.bodies().AddImpulse(vehicle->id(), phys::toJolt(dir * (kShotImpulse * 20.f * spec.oomph)),
-                               JPH::RVec3(point.x,point.y,point.z));
-    if (auto wreck = traffic_.takeBurning(id))
-        cars_.adopt(std::move(wreck->vehicle), wreck->model, wreck->paint, false);
 }
 
 void Play::rocketBurst(glm::vec3 at) {
@@ -250,6 +246,7 @@ void Play::blastWave(glm::dvec3 centre,Explosion kind,bool player) {
         if (reach >= radius) continue;
         world_.bodies().AddImpulse(v->id(), phys::toJolt((bomb ? 14500.f : 5200.f) * (1.f - reach / radius) *
                                                         glm::normalize(delta + glm::vec3(.001f, 2.0f, 0.0f))));
+        if (player) damageCar(*v,1.);
         cars_.ignite(v->id());
         traffic_.ignite(v->id());
     }
@@ -279,7 +276,7 @@ void Play::updateWeapons(float dt) {
         if (step > 0.0f && world_.castRay(r.at, r.dir, step, body, at)) {
             // Keep the splash origin just outside the impacted wall so
             // that an intact hangar can shield planes on the far side.
-            planes_.blast(at-r.dir*.06f,kBlastReach,body);
+            strikeAircraft(at-r.dir*.06f,kBlastReach,body);
             forces_.blast(at,kBlastReach,1.f);
             rocketBurst(at);
             r.remaining = 0.0f;
