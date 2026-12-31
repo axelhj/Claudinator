@@ -89,14 +89,26 @@ void Officer::move(glm::dvec3 target,float speed,bool engage,float dt) {
     world.bodies().SetPosition(body,phys::toJoltPos(feet+centre),JPH::EActivation::DontActivate);
 }
 
+glm::dvec3 Patrol::exit(int seat) const {
+    const glm::dvec3 side(heading.y,0,-heading.x),along(heading.x,0,heading.y);
+    const auto width=kind==Unit::Motorcycle ? .77 : 1.65;
+    return at+side*(seat%2 ? -width : width)+along*(seat<2 ? -.38 : -1.6);
+}
+
+bool Patrol::boarding(glm::dvec3 player,double now) const {
+    if (!car || disabled || inspecting || officers.empty() || car->riderFalls()) return false;
+    if (std::any_of(officers.begin(),officers.end(),[](auto& o){return bool(o->doll);})) return false;
+    if (!spotted) return now>=leaveAt;
+    const auto gap=glm::distance(player,observer());
+    return gap>55. && glm::distance(at,observer())<gap*.65;
+}
+
 void Patrols::walkOut(Patrol& unit,glm::dvec3 feet) {
     const auto f=unit.heading;
-    const glm::dvec3 side(f.y,0,-f.x),along(f.x,0,f.y);
     const int count=unit.kind==Unit::Van ? 4 : 1;
     const int look=unit.uniform();
     for (int i=0;i<count;++i) {
-        auto at=feet;
-        if (unit.car) at+=side*((i%2 ? -1. : 1.)*(unit.kind==Unit::Motorcycle ? .77 : 1.65))+along*(i<2 ? -.38 : -1.6);
+        auto at=unit.car ? unit.exit(i) : feet;
         at.y=p_.world_.groundBelow(at.x,at.z,float(feet.y)+1.2f,float(feet.y)-1.4f);
         if (std::abs(at.y-feet.y)>1.15) continue;
         crowd::Clearance clear(p_.world_,.24f,1.7f,float(at.y),true);
@@ -108,6 +120,8 @@ void Patrols::walkOut(Patrol& unit,glm::dvec3 feet) {
 
 void Patrols::follow(Patrol& unit,std::span<const traffic::Obstacle> traffic,float dt) {
     int index=0;
+    const bool boarding=unit.boarding(player_,now());
+    bool seated=boarding;
     for (auto& member:unit.officers) {
         Officer& o=*member;
         if (o.doll) continue;
@@ -116,10 +130,17 @@ void Patrols::follow(Patrol& unit,std::span<const traffic::Obstacle> traffic,flo
             if (car.playerDriven) p_.offence(o.feet,0,5000,true);
             break;
         }
-        if (o.doll) continue;
-        const bool engage=unit.spotted && p_.health_>0.f;
-        const auto target=engage ? player_ : glm::dvec3(unit.goal.x,o.feet.y,unit.goal.y);
+        if (o.doll) { seated=false; continue; }
+        const bool engage=unit.spotted && !boarding && p_.health_>0.f;
+        auto target=engage ? player_ : glm::dvec3(unit.goal.x,o.feet.y,unit.goal.y);
+        if (boarding) target=unit.exit(index);
+        else if (unit.inspecting) {
+            // Search around the smoke without walking into the burning centre.
+            const auto angle=now()*.13+double(unit.id%31)+index*1.57;
+            target+=glm::dvec3(std::sin(angle),0,std::cos(angle))*8.;
+        }
         const auto gap=glm::distance(o.feet,target);
+        if (gap>.82) seated=false;
         const glm::vec3 delta=glm::vec3(target-o.feet)+glm::vec3(0,-.25f,0);
         const auto reach=glm::length(delta);
         const auto ray=delta/std::max(reach,.01f);
@@ -133,7 +154,8 @@ void Patrols::follow(Patrol& unit,std::span<const traffic::Obstacle> traffic,flo
             (!p_.car() || hit!=p_.car()->id());
         const auto offset=glm::dvec3((index%2 ? 1. : -1.)*1.65,0,(index/2 ? 1. : -1.)*1.65);
         ++index;
-        const auto speed=engage ? (gap>12.+index || (blocked && gap>2.) ? 4.35f : 0.f) : gap>1.5 ? 1.45f : 0.f;
+        const auto speed=boarding ? (gap>.63 ? 3.65f : 0.f) :
+                         engage ? (gap>12.+index || (blocked && gap>2.) ? 4.35f : 0.f) : gap>1.5 ? 1.45f : 0.f;
         auto goal=engage && speed>0 && unit.officers.size()>1 ? target+offset : target;
         if (speed>0.f) {
             const glm::dvec2 here(o.feet.x,o.feet.z);
@@ -164,6 +186,13 @@ void Patrols::follow(Patrol& unit,std::span<const traffic::Obstacle> traffic,flo
         const auto dir=weapons::spreadRay(ray,spread,random);
         if (p_.hostileShots_.size()<32) p_.hostileShots_.push_back({o.weapon,muzzle,dir});
         p_.hitByShot(muzzle,dir,55.f,swat ? .084f : .135f,o.weapon);
+    }
+    if (seated) {
+        unit.door=std::min(1.f,unit.door+dt*2.7f);
+        if (unit.door>=.9f) {
+            unit.officers.clear();
+            unit.stopped=0.;
+        }
     }
     if (!unit.motor() && unit.active()) unit.at=unit.observer();
 }

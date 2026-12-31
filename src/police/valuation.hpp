@@ -35,7 +35,8 @@ inline Dollars Property::cost(const fire::Structure* building) const {
     const double storeys=std::max(1,s.floors);
     const double maxVolume=3.*floor*storeys;
     double volume=0.;
-    if (s.ruined()) {
+    if (s.steel && s.ruined()) volume=maxVolume;
+    else if (s.ruined()) {
         const float floors=std::clamp(float(storeys),1.f,12.f);
         const auto peak=gen::heapPeak(size,floors,s.stage);
         const auto reference=gen::heapPeak({8,10},1.f,fire::Stage::Rubble);

@@ -79,14 +79,16 @@ void Patrols::recruit(bool search,bool smoke,std::span<const traffic::Obstacle> 
     const auto region=sector(p_.plan_.frame().worldSeed,p_.plan_.frame().toWorld(flat(player_)));
     const auto nextId=[&]{ return rng::hash(region,++serial_,int(now()/60)); };
     int ground=0,air=0;
-    bool van=false;
+    bool van=false,vehicle=false;
     for (const auto& u:units_) if (u.active() && !u.returning) {
         if (u.air()) ++air;
         else ++ground;
         van|=u.kind==Unit::Van;
+        vehicle|=u.motor() && !u.disabled;
     }
     const auto incident=p_.plan_.frame().toLocal(d.record.wanted().centre);
-    if (ground<groundLimit(level) && now()>=nextLand_ && (search || smoke || now()>=beat_)) {
+    const bool needCar=smoke && !search && !vehicle && ground<groundLimit(2);
+    if ((needCar || ground<groundLimit(level)) && now()>=nextLand_ && (search || smoke || now()>=beat_)) {
         const auto id=nextId();
         Patrol u;
         u.id=id;
@@ -136,7 +138,7 @@ void Patrols::update(glm::dvec3 player,std::span<const traffic::Obstacle> traffi
     const bool pursuing=dispatch.tracking();
     dispatch.begin(record);
     const bool searching=dispatch.searching(record,world);
-    if (now()>=investigate_ && now()>=nextLand_) {
+    if (!searching && !pursuing && now()>=investigate_ && now()>=nextLand_) {
         if (const auto fire=duty.smoke.next(world,now())) {
             smokeSite_=p_.plan_.frame().toLocal(fire->site);
             investigate_=now()+110.;
@@ -147,11 +149,13 @@ void Patrols::update(glm::dvec3 player,std::span<const traffic::Obstacle> traffi
     if (searching || pursuing || smoke || now()>=beat_)
         recruit(searching || pursuing,smoke,traffic);
     const auto incident=p_.plan_.frame().toLocal(record.wanted().centre);
+    bool unassigned=smoke && !searching && !pursuing;
     for (auto& u:units_) {
         const auto distance=glm::distance(u.observer(),player);
         const bool previous=u.spotted;
         u.spotted=u.active() && !u.returning && dispatch.observe(record,world,distance,previous,
                   searching && !previous && sight(u,distance));
+        u.inspecting=unassigned && u.motor() && u.active() && !u.disabled && !u.returning && !u.spotted;
         if (u.spotted) {
             duty.blips.push_back(flat(u.observer()));
             u.goal=flat(player);
@@ -165,7 +169,8 @@ void Patrols::update(glm::dvec3 player,std::span<const traffic::Obstacle> traffi
             if (glm::distance(incident,flat(player))<=330.) u.goal=incident;
             u.leaveAt=now()+25.;
             u.nextThink=now()+5.;
-        } else if (smoke && !searching && u.motor() && u.active() && !u.returning) {
+        } else if (u.inspecting) {
+            unassigned=false;
             u.goal=smokeSite_;
             u.leaveAt=investigate_;
         }

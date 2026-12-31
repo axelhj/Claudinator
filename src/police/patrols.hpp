@@ -41,7 +41,7 @@ struct Patrol {
     std::uint64_t id=0;
     Unit kind=Unit::Foot;
     int slot=0;
-    bool spotted=false,returning=false,atStation=false,disabled=false;
+    bool spotted=false,returning=false,atStation=false,disabled=false,inspecting=false;
     glm::dvec3 at{},home{},velocity{};
     glm::dvec2 goal{},heading{0,1};
     double expires=0.,nextThink=0.,leaveAt=0.,stopped=0.;
@@ -58,6 +58,8 @@ struct Patrol {
     bool motor() const { return !air() && kind!=Unit::Foot; }
     bool active() const;
     glm::dvec3 observer() const;
+    glm::dvec3 exit(int seat) const;
+    bool boarding(glm::dvec3 player,double now) const;
     gen::Model model() const;
     int uniform() const;
 };

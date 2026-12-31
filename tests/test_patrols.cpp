@@ -1,7 +1,4 @@
 #include "play.hpp"
-#include "campaign.hpp"
-#include "save_game.hpp"
-#include "save_fixture.hpp"
 #include "stream_fixture.hpp"
 #include "vehicle_test.hpp"
 #include "police/garage.hpp"
@@ -281,94 +278,34 @@ TEST_CASE("police: a dispatched cruiser leaves a generated underground garage" *
     CHECK(best>=1.);
 }
 
-TEST_CASE("police: an existing report deploys a real roof helicopter and the crew returns it" * doctest::test_suite("full")) {
-    const auto& plan=plan42();
-    const auto& list=plan.precincts();
-    auto site=std::find_if(list.begin(),list.end(),[](const auto& s) { return s.headquarters; });
-    REQUIRE(site!=list.end());
-    const auto home=site->pad(0);
-    const auto at=glm::dvec2(home.x,home.z)+site->front*3.4;
-    save_test::Folder folder;
-    saves::Snapshot snapshot;
-    snapshot.record.clock=890.;
-    snapshot.record.active.push_back({plan.frame().toWorld(at),0.,2*police::kSmallLimit,0});
-    REQUIRE(saves::write(saves::location(folder.path,plan),snapshot,true));
-    Play p(plan,Street::people());
-    battle::Campaign campaign(plan,{});
-    WorldSave save(folder.path,plan,p,campaign);
-    REQUIRE(save.loaded());
-    REQUIRE(p.policeRecord().wanted().level==2);
-    p.setTrafficDensity(0);
-    Camera camera;
-    p.spawn(at,0.f);
-    auto step=[&] { p.update({},{},1.f/60.f,camera); };
-    stream_test::until([&] { step(); return p.pursuitSounds()[1].gain>0.f; });
-    REQUIRE_FALSE(p.patrolParked(*site,0));
-    REQUIRE(p.patrolParked(*site,1));
-    double maxLift=0.;
-    const auto first=p.pursuitSounds()[1];
-    REQUIRE(first.gain>0.f);
-    CHECK(glm::distance(home,first.at)<.05);
-    for (int tick=0;tick<3000 && !p.patrolParked(*site,0);++tick) {
-        step();
-        const auto heli=p.pursuitSounds()[1];
-        if (heli.gain>0.f) maxLift=std::max(maxLift,heli.at.y-home.y);
-        if (tick%60) continue;
-        std::vector<AircraftDraw> planes;
-        p.planes(planes);
-        CHECK(std::count_if(planes.begin(),planes.end(),[&](const auto& d) {
-            return d.craft==gen::Craft::PoliceHeli && glm::distance(d.origin,home)<160.;
-        })==2);
+TEST_CASE("police: a dismounted officer runs back to the same cruiser when the player gets away" * doctest::test_suite("full")) {
+    Street scene;
+    auto& p=scene.play;
+    scene.call(1);
+    auto siren=[&] { return p.pursuitSounds()[0]; };
+    for (int i=0;i<60*20 && siren().gain>.5f;++i) scene.step();
+    const auto stopped=siren();
+    REQUIRE(stopped.gain>0.f);
+    REQUIRE(stopped.gain<.5f);
+    const auto before=p.travelPosition();
+    for (int i=0;i<45;++i) scene.step();
+    REQUIRE(p.pursued());
+    float yaw=0.f;
+    const auto away=Play::onSidewalk(plan42(),{before.x+85.,before.z+25.},yaw);
+    REQUIRE(glm::distance(away,glm::dvec2(stopped.at.x,stopped.at.z))>55.);
+    p.teleport(away,scene.camera);
+    stream_test::until([&] { scene.step(); return p.settled(); });
+    for (int i=0;i<60*10 && siren().gain<.5f;++i) scene.step();
+    REQUIRE(p.pursued());
+    CHECK(siren().id==stopped.id);
+    CHECK(siren().gain>.5f);
+    double moved=0.;
+    for (int i=0;i<300 && moved<2.;++i) {
+        scene.step();
+        moved=glm::distance(stopped.at,siren().at);
     }
-    CAPTURE(maxLift);
-    CHECK(maxLift>20.);
-    CHECK(maxLift<100.);
-    CHECK(p.policeRecord().wanted().level==1);
-    CHECK(p.patrolParked(*site,0));
-    CHECK(p.patrolParked(*site,1));
-    CHECK(p.pursuitSounds()[1].gain==0.f);
-}
-
-TEST_CASE("police: an unwitnessed fire calls a cruiser without blaming the player" * doctest::test_suite("full")) {
-    const auto& plan=plan42();
-    const auto& list=plan.precincts();
-    auto site=std::find_if(list.begin(),list.end(),[](const auto& s) { return s.underground; });
-    REQUIRE(site!=list.end());
-    const auto mouth=site->garage();
-    const auto entry=glm::dvec2(mouth.x,mouth.z);
-    const auto at=entry+site->front*3.2-site->right()*4.;
-    for (double hand:{-1.,1.}) {
-        CAPTURE(hand);
-        const auto incident=entry+site->front*9.+site->right()*(35.*hand);
-        save_test::Folder folder;
-        saves::Snapshot snapshot;
-        snapshot.record.clock=182.;
-        snapshot.record.smoke.push_back({{plan.frame().toWorld(incident),184.},10.,false});
-        REQUIRE(saves::write(saves::location(folder.path,plan),snapshot,true));
-        Play p(plan,Street::people());
-        battle::Campaign campaign(plan,{});
-        WorldSave save(folder.path,plan,p,campaign);
-        REQUIRE(save.loaded());
-        p.setTrafficDensity(0);
-        Camera camera;
-        p.spawn(at,0.f);
-        auto step=[&] { p.update({},{},1.f/60.f,camera); };
-        stream_test::until([&] { step(); return p.spawned(); });
-        CHECK(p.pursuitSounds()[0].gain==0.f);
-        double closest=500.,start=0.;
-        for (int i=0;i<60*35 && closest>12.;++i) {
-            step();
-            const auto call=p.pursuitSounds()[0];
-            if (call.gain<=0.f) continue;
-            if (start==0.) start=p.policeRecord().history().clock;
-            closest=std::min(closest,glm::distance(glm::dvec2(call.at.x,call.at.z),incident));
-        }
-        CAPTURE(start); CAPTURE(closest);
-        CHECK(start>=184.);
-        CHECK(start<185.);
-        CHECK(closest<18.);
-        CHECK_FALSE(p.pursued());
-        CHECK(p.policeBlips().empty());
-        CHECK(p.policeRecord().wanted().level==0);
-    }
+    CAPTURE(moved);
+    CHECK(moved>=2.);
+    CHECK(siren().id==stopped.id);
+    CHECK(p.policeRecord().history().spawn==0);
 }

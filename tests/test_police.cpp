@@ -103,6 +103,8 @@ TEST_CASE("police: a home and a steel floor each cost one hundred thousand for 2
     CHECK(home.cost(&s)==100'000);
     for (int i=0;i<fire::kSlabFailureHits;++i) s.breaches.push_back({{},6,9,1,true});
     CHECK(home.cost(&s)==200'000);
+    s.stage=fire::Stage::Rubble;
+    CHECK(home.cost(&s)==600'000);
 }
 
 TEST_CASE("police: road access, nearby development and tree size affect the bill") {

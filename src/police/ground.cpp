@@ -186,6 +186,7 @@ void Patrols::drive(Patrol& u,std::span<const traffic::Obstacle> traffic,float d
     s.bike=gen::isBike(u.model());
     const auto halt=phys::DriveInput{.handbrake=true,.brake=true};
     if (u.disabled || !u.officers.empty()) {
+        if (u.door>0 && now()>u.nextThink && !u.boarding(player_,now())) u.door=std::max(0.f,u.door-2.f*dt);
         car.drive(halt,dt);
         return;
     }
@@ -201,18 +202,28 @@ void Patrols::drive(Patrol& u,std::span<const traffic::Obstacle> traffic,float d
         }
         u.atStation=false;
     }
-    const bool dismount=u.spotted && distance<17. && p_.airVelocity().y<4.f &&
-                         (!p_.driving() || std::abs(p_.car()->forwardSpeed())<4.f);
-    u.stopped=(std::abs(s.speed)<.6f && u.spotted) ? u.stopped+dt : 0.;
-    if (dismount || (u.stopped>3. && distance<65.) || (s.bike && car.riderFalls())) {
+    const bool dismount=(u.inspecting && distance<16.) ||
+        (u.spotted && distance<17. && p_.airVelocity().y<4.f &&
+         (!p_.driving() || std::abs(p_.car()->forwardSpeed())<4.f));
+    if (u.inspecting && distance<75.) {
+        // A driver reversing and retrying a blocked turn isn't stationary.
+        // Walk the last stretch if the car makes less progress than a walker.
+        const double closing=s.speed*glm::dot(u.heading,target-at)/std::max(1.,distance);
+        u.stopped=std::max(0.,u.stopped+dt*std::clamp(1.-closing/1.45,-4.,1.5));
+    } else u.stopped=(std::abs(s.speed)<.6f && u.spotted) ? u.stopped+dt : 0.;
+    const bool blocked=u.inspecting ? u.stopped>5. : u.stopped>3. && distance<65.;
+    if (dismount || blocked || (s.bike && car.riderFalls())) {
         car.drive(halt,dt);
         if (std::abs(s.speed)<1.25f) {
             u.door=std::min(1.f,u.door+dt*2.7f);
-            if (u.door>=.9f) walkOut(u,u.at);
+            if (u.door>=.9f) {
+                walkOut(u,u.at);
+                u.nextThink=now()+1.2;
+            }
         }
         return;
     }
-    u.door=0;
+    u.door=std::max(0.f,u.door-2.f*dt);
     for (const auto& other:traffic) {
         const auto delta=other.pos-s.pos;
         const float gap=glm::dot(delta,s.forward);
@@ -224,7 +235,12 @@ void Patrols::drive(Patrol& u,std::span<const traffic::Obstacle> traffic,float d
     }
     if (u.spotted || (u.leaveAt>now() && distance>12.)) u.driver->chase(target);
     else u.driver->chase({});
-    car.drive(u.driver->update(s,dt),dt);
+    auto input=u.driver->update(s,dt);
+    if (u.inspecting && s.speed>0.f && s.speed*s.speed>9.*std::max(5.,distance-10.)) {
+        input.throttle=0;
+        input.brake=true;
+    }
+    car.drive(input,dt);
 }
 
 void Patrols::afterStep() {
