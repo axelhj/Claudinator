@@ -213,8 +213,7 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
                 damageCar(*v,1.);
                 id=v->id();
             }
-            cars_.ignite(id);
-            traffic_.ignite(id);
+            cars_.ignite(id,traffic_);
         } else if (!spec.melee()) {
             bulletHit(id,point,dir,spec,true);
             particles_.impact(glm::dvec3(point),dir,fx::Kind::Spark);
@@ -255,8 +254,7 @@ void Play::blastWave(glm::dvec3 centre,Explosion kind,bool player) {
         world_.bodies().AddImpulse(v->id(), phys::toJolt((bomb ? 14500.f : 5200.f) * (1.f - reach / radius) *
                                                         glm::normalize(delta + glm::vec3(.001f, 2.0f, 0.0f))));
         if (player) damageCar(*v,1.);
-        cars_.ignite(v->id());
-        traffic_.ignite(v->id());
+        cars_.ignite(v->id(),traffic_);
     }
     if (!player_) return;
     const float reach = glm::distance(focus_, at);

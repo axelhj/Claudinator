@@ -78,9 +78,8 @@ public:
     };
                                                                                              
     std::optional<Taken> takeCar(glm::vec3 feet, float reach);
-    std::optional<Taken> takeBurning(JPH::BodyID id);
+    std::optional<Taken> takeForFire(JPH::BodyID id);
     void afterStep();
-    void ignite(JPH::BodyID id);
     void fires(std::vector<fx::Source>& out) const;
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;
@@ -112,7 +111,6 @@ private:
         int id;
         bool chaser = false;
         std::shared_ptr<const Lanes> graph;
-        float burning = 0.0f;
         int hostileDriver = -1;
     };
     const Car* chaseCandidate(glm::vec3 from) const;

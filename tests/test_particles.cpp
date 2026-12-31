@@ -38,6 +38,17 @@ TEST_CASE("particles: smoke rises, drifts and grows; fire is short; both end onc
     CHECK(p.all().empty());
 }
 
+TEST_CASE("particles: a vehicle still flashes when the particle pool is full") {
+    Particles p(5);
+    for (int i=0;i<32;++i) p.burst({0.,0.,0.});
+    REQUIRE(p.all().size()==Particles::kMax);
+    p.burst({100.,0.,0.});
+    CHECK(p.all().size()==Particles::kMax);
+    CHECK(std::count_if(p.all().begin(),p.all().end(),[](const auto& q){
+        return q.pos.x>99. && q.kind==Kind::Fire;
+    })>=45);
+}
+
 TEST_CASE("particles: an explosion is a flash, a fireball flung out and black smoke") {
     Particles p(5);
     p.burst({0.0, 1.0, 0.0});

@@ -28,6 +28,8 @@
 #include <utility>
 #include <vector>
 
+namespace traffic { class Traffic; }
+
 class Cars {
 public:
     static constexpr float kReach = 1.6f;                                        
@@ -69,7 +71,7 @@ public:
 
                                                                                        
     void wakeInBlast(glm::dvec3 centre,float radius);
-    void ignite(JPH::BodyID id);
+    void ignite(JPH::BodyID id,traffic::Traffic& traffic);
     phys::Vehicle* target(JPH::BodyID id);
     void hurt(const std::vector<phys::Crash>& crashes, float dt);
     std::uint64_t drivenId() const { return driving() ? driven_[std::size_t(driving_)].slot : kNone; }

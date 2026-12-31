@@ -29,7 +29,7 @@ void Traffic::thin(glm::vec3 player,const SpawnView& view) {
     int excess=count()-goal;
     int allowance=3;
     std::erase_if(cars_,[&](const Car& c) {
-        if (excess<=0 || !allowance || c.chaser || c.hostileDriver>=0 || c.burning>0.f || c.wrecked>0.f)
+        if (excess<=0 || !allowance || c.chaser || c.hostileDriver>=0 || c.wrecked>0.f)
             return false;
         const auto p=c.vehicle->position();
         if (glm::distance(p,player)<kSpawnNear || !view.hidden(p,6.f)) return false;

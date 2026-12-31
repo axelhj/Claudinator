@@ -56,8 +56,7 @@ void Play::bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapo
     if (player) damageCar(*vehicle,double(spec.joules)/phys::Vehicle::kIgniteJ);
     world_.bodies().AddImpulse(vehicle->id(), phys::toJolt(dir * (kShotImpulse * 20.f * spec.oomph)),
                                JPH::RVec3(point.x,point.y,point.z));
-    if (auto wreck = traffic_.takeBurning(id))
-        cars_.adopt(std::move(wreck->vehicle), wreck->model, wreck->paint, false);
+    if (vehicle->impactJoules()>=phys::Vehicle::kIgniteJ) cars_.ignite(vehicle->id(),traffic_);
 }
 
 void Play::strikePad(const town::Precinct& site,int pad,double fraction) {

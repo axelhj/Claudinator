@@ -1,4 +1,5 @@
 #include "cars.hpp"
+#include "traffic/traffic.hpp"
 #include "gen/parking_pose.hpp"
 #include "rng.hpp"
 
@@ -205,7 +206,10 @@ void Cars::wakeInBlast(glm::dvec3 centre,float radius) {
     }
 }
 
-void Cars::ignite(JPH::BodyID id) {
+void Cars::ignite(JPH::BodyID id,traffic::Traffic& traffic) {
+    // Keep the original body. A burning traffic car must survive despawning
+    // and run the same burn timer, blast and wreck transition as a parked car.
+    if (auto t=traffic.takeForFire(id)) adopt(std::move(t->vehicle),t->model,t->paint,false);
     const auto* v = target(id);
     for (Driven& d : driven_)
         if (d.vehicle.get() == v) d.smoke = std::max(d.smoke, kFireAfter);

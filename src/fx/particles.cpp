@@ -89,6 +89,7 @@ void Particles::burst(glm::dvec3 at,bool bomb) {
         for (int i=0;i<38;++i) add(Kind::Smoke,14.f,3.f,3.8f,2.f,8.f,.08f);
         return;
     }
+    roomFor(4+50+40);
     for (int i = 0; i < 4; ++i) add(Kind::Fire, 1.5f, 0.0f, 6.0f, 3.0f, 0.2f, 0.45f);               
     for (int i = 0; i < 50; ++i) add(Kind::Fire, 7.0f, 3.0f, 2.0f, 1.0f, 1.0f, 0.45f);                 
     for (int i = 0; i < 40; ++i) add(Kind::Smoke, 6.0f, 2.5f, 2.0f, 1.4f, 7.0f, 0.12f);               

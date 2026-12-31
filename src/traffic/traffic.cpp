@@ -115,7 +115,7 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
 
     for (std::size_t i = 0; i < cars_.size(); ++i) {
         Car& c = cars_[i];
-        if(!c.chaser && c.hostileDriver<0 && c.burning<=0.f) c.driver.considerPass(all,int(i),dt);
+        if(!c.chaser && c.hostileDriver<0) c.driver.considerPass(all,int(i),dt);
         Sense s = sense(c, all, int(i));
                                                                            
         const int node = c.driver.nextJunction();
@@ -136,14 +136,8 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
             }
         }
         if (c.chaser || c.hostileDriver >= 0) s.gap = 1e9f;                           
-        if (c.burning > 0.0f) {
-            c.burning += dt;
-            c.input = {.handbrake = true, .brake = true};
-            c.wrecked += dt;
-        } else {
-            c.input = c.driver.update(s, dt);
-            c.wrecked = c.driver.state() == DriverState::Crashed ? c.wrecked + dt : 0.0f;
-        }
+        c.input = c.driver.update(s, dt);
+        c.wrecked = c.driver.state() == DriverState::Crashed ? c.wrecked + dt : 0.0f;
     }
     if (!deferSpawn) spawn(player, loaded, all, false);
 }
@@ -271,7 +265,7 @@ std::optional<Traffic::Taken> Traffic::takeCar(glm::vec3 feet, float reach) {
     int pick = -1;
     for (std::size_t i = 0; i < cars_.size(); ++i) {
         const Car& c = cars_[i];
-        if (c.chaser || c.hostileDriver >= 0 || c.burning > 0.0f || std::abs(c.vehicle->forwardSpeed()) > kJackSpeed) continue;
+        if (c.chaser || c.hostileDriver >= 0 || std::abs(c.vehicle->forwardSpeed()) > kJackSpeed) continue;
         const glm::mat4 b = c.vehicle->body(1.0f);
         const glm::vec3 local = glm::transpose(glm::mat3(b)) * (feet - glm::vec3(b[3]));
         const glm::vec3 h = gen::carHalfExtents(c.model);
@@ -304,7 +298,7 @@ const Traffic::Car* Traffic::chaseCandidate(glm::vec3 from) const {
     float best = 31.0f;
     const Car* pick = nullptr;
     for (const Car& c : cars_) {
-        if (c.chaser || gen::isBike(c.model) || c.burning > 0.0f || glm::length(c.vehicle->velocity()) > 4.0f) continue;
+        if (c.chaser || gen::isBike(c.model) || glm::length(c.vehicle->velocity()) > 4.0f) continue;
         const glm::vec3 at = door(c);
         const float gap = glm::distance(at, from);
         if (std::abs(from.y - at.y) < 1.5f && gap < best) best = gap, pick = &c;
@@ -329,9 +323,9 @@ bool Traffic::boardHostile(glm::vec3 at, int variant) {
     return true;
 }
 
-std::optional<Traffic::Taken> Traffic::takeBurning(JPH::BodyID id) {
+std::optional<Traffic::Taken> Traffic::takeForFire(JPH::BodyID id) {
     for (auto it = cars_.begin(); it != cars_.end(); ++it) {
-        if (it->vehicle->id() != id || it->vehicle->impactJoules() < phys::Vehicle::kIgniteJ) continue;
+        if (it->vehicle->id() != id) continue;
         Taken result{std::move(it->vehicle), it->model, it->paint, {}, it->id};
         std::erase_if(held_, [&](const auto& entry) { return entry.second == it->id; });
         cars_.erase(it);
@@ -340,17 +334,9 @@ std::optional<Traffic::Taken> Traffic::takeBurning(JPH::BodyID id) {
     return {};
 }
 
-void Traffic::ignite(JPH::BodyID id) {
-    for (Car& c : cars_)
-        if (c.vehicle->id() == id && c.burning == 0.0f) c.burning = .01f;
-}
-
 void Traffic::fires(std::vector<fx::Source>& out) const {
     for (const Car& c : cars_)
-        if (c.burning > 0.0f)
-            out.push_back({glm::dvec3(c.vehicle->position() + glm::vec3(0, .8f, 0)),
-                           c.vehicle->velocity(), c.burning < 8.0f ? 1.0f : .45f, c.burning < 8.0f ? .8f : 0.0f});
-        else if (c.vehicle->impactJoules() >= phys::Vehicle::kSmokeJ)
+        if (c.vehicle->impactJoules() >= phys::Vehicle::kSmokeJ)
             out.push_back({c.vehicle->precisePosition(1.) + glm::dvec3(0, .8, 0), c.vehicle->velocity(), .35f, 0.f});
 }
 
@@ -359,8 +345,7 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
         VehicleDraw d;
         d.model = c.model;
         d.paint = c.paint;
-        d.burnt = c.burning >= 8.0f;
-        d.rider = gen::isBike(c.model) && !d.burnt && !c.vehicle->riderFalls();
+        d.rider = gen::isBike(c.model) && !c.vehicle->riderFalls();
         d.origin = c.vehicle->precisePosition(alpha);
         glm::mat4 body = c.vehicle->body(alpha, d.origin);
         body[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
@@ -382,7 +367,7 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
 }
 
 void Traffic::seats(float alpha, std::vector<Seat>& out,bool riders) const {
-    for (const Car& c : cars_) if (!gen::isBike(c.model) || (riders && c.burning<8.f && !c.vehicle->riderFalls()))
+    for (const Car& c : cars_) if (!gen::isBike(c.model) || (riders && !c.vehicle->riderFalls()))
         out.push_back({c.model, SeatFrame(*c.vehicle,alpha), c.id, c.vehicle->steering(), c.hostileDriver});
 }
 

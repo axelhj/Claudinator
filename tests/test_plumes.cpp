@@ -7,6 +7,7 @@
 #include <doctest.h>
 #include <chrono>
 #include <future>
+#include <thread>
 
 TEST_CASE("plumes: remote blasts keep one event apiece and independently fade after detonation" * doctest::test_suite("full")) {
     Play play(plan42(),nullptr);
@@ -187,4 +188,70 @@ TEST_CASE("plumes: settling ground surges flatten while rising smoke stays round
     CHECK(fx::volumeHeight(p)==doctest::Approx(2.1));
     p.kind=fx::Kind::Slab;
     CHECK(fx::volumeHeight(p)==0.f);
+}
+
+TEST_CASE("plumes: a flamethrower hit on passing traffic burns before one audible blast" * doctest::test_suite("full")) {
+    Play play(plan42(),nullptr);
+    Camera camera;
+    constexpr float dt=1.f/60.f;
+    const auto tick=[&]{play.update({}, {},dt,camera);};
+    play.spawn({0.,30.},0.f);
+    const auto& traffic=play.traffic();
+    for (int i=0;i<5000 && (!play.settled() || traffic.count()<4);++i) {
+        tick();
+        play.populate(camera,1.77f,dt,true);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    REQUIRE(play.settled());
+    REQUIRE(traffic.count()>=4);
+    int index=0;
+    while (index<traffic.count() && gen::isBike(traffic.vehicle(index).spec().model)) ++index;
+    REQUIRE(index<traffic.count());
+    const auto id=traffic.vehicle(index).id();
+    const auto from=play.travelPosition();
+    const auto target=from+glm::dvec3(0,.1,-9.);
+    auto& bodies=play.world().bodies();
+    bodies.SetPositionAndRotation(id,phys::toJoltPos(target),JPH::Quat::sIdentity(),JPH::EActivation::Activate);
+    bodies.SetLinearAndAngularVelocity(id,JPH::Vec3::sZero(),JPH::Vec3::sZero());
+    camera.place(from+glm::dvec3(0,1.4,0));
+    camera.lookAt(target+glm::dvec3(0,.75,0));
+    play.equipFlamethrower();
+    play.setAiming(true);
+    const auto count=traffic.count();
+    REQUIRE(play.shoot(camera));
+    REQUIRE(play.lastWeapon()==weapons::Id::Flame);
+    REQUIRE(traffic.count()==count-1);
+    const auto loss=play.policeRecord().history().spawn;
+    REQUIRE(loss>0);
+    const auto black=[&] {
+        std::vector<VehicleDraw> cars;
+        play.vehicles(cars);
+        return std::any_of(cars.begin(),cars.end(),[&](const auto& c){
+            return c.burnt && glm::distance(c.origin,target)<6.;
+        });
+    };
+    for (int i=0;i<120;++i) {
+        if (i && i%10==0) {
+            camera.place(from+glm::dvec3(0,1.4,0));
+            camera.lookAt(target+glm::dvec3(0,.75,0));
+            REQUIRE(play.shoot(camera,true));
+        }
+        tick();
+    }
+    CHECK_FALSE(black());
+    CHECK(play.blasts().empty());
+    CHECK_FALSE(play.smokeSources().empty());
+    CHECK(play.policeRecord().history().spawn==loss);
+    for (int i=120;i<416;++i) tick();
+    CHECK(play.blasts().empty());
+    CHECK_FALSE(black());
+    for (int i=0;i<10;++i) tick();
+    REQUIRE(play.blasts().size()==1);
+    CHECK(glm::distance(play.blasts().front(),target)<6.);
+    CHECK(black());
+    CHECK(std::any_of(play.particles().begin(),play.particles().end(),[](const auto& p){
+        return p.kind==fx::Kind::Fire && p.size>1.f;
+    }));
+    for (int i=0;i<120;++i) tick();
+    CHECK(play.blasts().size()==1);
 }
