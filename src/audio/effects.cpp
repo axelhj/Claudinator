@@ -32,11 +32,10 @@ TwinShift twinShift(Engine::Layout layout) {
 
 }              
 
-// Shutter travel, then the panel seats against the frame and the catch snaps shut.
+// One muted knock per release, with a short latch resonance.
 float BombHatch::sample(float t) {
-    const float r=noise(), rasp=r-metal_(r,1100.f);
-    float v=.23f*rasp*decay(t,.034f);
-    if (t<.082f) v+=.16f*metal_.y*std::sin(float(kTwoPi)*6.1f*t);
+    const float r=noise();
+    float v=0.f;
     const auto hit=[&](float at,float pitch,float weight) {
         const float u=t-at;
         if (u<0) return;

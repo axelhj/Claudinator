@@ -1,7 +1,15 @@
 #pragma once
 
 #include <doctest.h>
+#include <algorithm>
 #include <vector>
+
+TEST_CASE("audio: bomb hatch has no sliding noise before the knock") {
+    audio::BombHatch hatch(57);
+    std::vector<float> out(audio::kRate*80/1000);
+    hatch.render(out.data(),int(out.size()));
+    CHECK(std::all_of(out.begin(),out.end(),[](float sample){return sample==0.f;}));
+}
 
 TEST_CASE("audio: bomb hatch seats then latches once and falls quiet") {
     const auto render=[] {
