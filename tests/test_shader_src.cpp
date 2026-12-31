@@ -111,7 +111,7 @@ TEST_CASE("CPU draw members match the Vulkan shader's std140 offsets") {
 #undef DRAW_VALUE
     };
     std::string log;
-    const auto source = expandIncludes("tile_bounds.vert", loadProjectShader, log);
+    const auto source = expandIncludes("particle.vert", loadProjectShader, log);
     INFO(log);
     REQUIRE(source);
     const auto words = vk::compileShader(vk::ShaderStage::vertex, *source, log);
@@ -141,10 +141,9 @@ TEST_CASE("CPU draw members match the Vulkan shader's std140 offsets") {
 TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
     struct Files { const char* vertex; const char* fragment; };
     constexpr Files programs[] = {
-        {"pbr.vert", "pbr.frag"}, {"pbr.vert", "tree_footprint.frag"}, {"tile_bounds.vert", "tile_bounds.frag"},
-        {"pbr.vert", "tile_bounds.frag"}, {"fullscreen.vert", "alpha_composite.frag"},
+        {"pbr.vert", "pbr.frag"}, {"pbr.vert", "tree_footprint.frag"},
+        {"fullscreen.vert", "alpha_composite.frag"},
         {"fullscreen.vert", "contact_shade.frag"},
-        {"pbr.vert", "pbr_solid.frag"}, {"pbr.vert", "pbr_depth.frag"},
         {"fullscreen.vert", "sky.frag"}, {"fullscreen.vert", "clouds.frag"},
         {"fullscreen.vert", "cloud_blur.frag"}, {"fullscreen.vert", "cloud_up.frag"},
         {"fullscreen.vert", "tonemap.frag"}, {"shadow.vert", "shadow.frag"},

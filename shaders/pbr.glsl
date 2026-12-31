@@ -129,7 +129,6 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 #include "tree_shadow.glsl"
 void shadeMain() {
     if ((uGroundOnly && vMaterial != kGroundMaterial) || (uSkipGround && vMaterial == kGroundMaterial)) discard;
-#ifndef EARLY_DEPTH
     if (vMaterial == kCarGlassMaterial) {
         float facing = abs(dot(normalize(vNormal),normalize(uCameraPos-vWorldPos)));
         if (vWindowId==0x58000000u) fragmentAlpha *= .17 + .53*pow(1.-min(facing,1.),3.);
@@ -160,7 +159,6 @@ void shadeMain() {
         oColor = vec4(indoorLook(vMaterial, vColor, normalize(vNormal), vWorldPos, vUv), 1.0);
         return;
     }
-#endif
 #ifdef PBR_TREE_ATLAS
     // Atlas trees use the per-root stream selection in pbr.vert. They are
     // never terrain tiles, building openings or cell-opacity transitions.
@@ -199,10 +197,6 @@ void shadeMain() {
     if (leafShade <= 0.0 || (leaf && foliageAlpha < 0.5)) discard;
     if (leaf && (uDebugOff&128u)==0u && insideCrownCard(vWindowId,uCameraPos-vWorldPos,leafShade)) discard;
     if (leaf && (vWindowId & 32u) != 0u) leafShade = max(leafShade, 1.15);
-#ifdef DEPTH_ONLY
-    oColor = vec4(0.0);
-    return;
-#endif
     float cloud = surfaceCloudShadow(vWorldPos);
     vec3 geomN = normalize(vNormal);
     if (!gl_FrontFacing && vMaterial != kLeavesMaterial) geomN = -geomN;

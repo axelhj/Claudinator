@@ -106,7 +106,7 @@ sky, materials and impostors.
   support code lives in `src/vulkan_*.hpp`. See [the renderer handoff](VULKAN_PORT.md)
   for pass-level migration details. `scene.hpp` defines source vertices and basic geometry.
 - **Shaders:** `pbr.vert` and `pbr.glsl` (shared PBR implementation used by
-  `pbr.frag`, `pbr_solid.frag` for early depth tests, and `pbr_depth.frag` for the cut-out pre-pass) + `common.glsl` (sun, sky, fog; tune + F5), `clouds` (+ `clouds.frag`: the cloud march, `cloud_up.frag`: its composite), `noise`, `terrain`,
+  `pbr.frag` and the Vulkan variants in `renderer.cpp` and `renderer_alpha.cpp`) + `common.glsl` (sun, sky, fog; tune + F5), `clouds` (+ `clouds.frag`: the cloud march, `cloud_up.frag`: its composite), `noise`, `terrain`,
   `daylight` (the night dim), `window`, `foliage`, `fence`, `impostor`, `lod_fade`, `paving`, `asphalt`, `sign` (plates, signs) (.glsl), `ocean.*`, `marker.*`, `particle.*`, `shadow.*`, `sky.frag`,
   `bake_*.frag` (`bake_leaves.frag` creates foliage patterns), `tonemap.frag`,
   and `draw.glsl` (shared Vulkan draw parameters).

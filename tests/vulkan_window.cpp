@@ -73,9 +73,9 @@ std::optional<std::string> loadProjectShader(const std::string& file) {
 }
 
 std::vector<std::uint32_t> compile(vk::ShaderStage stage, const std::string& name,
-                                   const char* text = nullptr) {
+                                   const char* text) {
     const ShaderLoader load = [&](const std::string& file) -> std::optional<std::string> {
-        if (text && file == name) return std::string(text);
+        if (file == name) return std::string(text);
         return loadProjectShader(file);
     };
 
@@ -137,7 +137,16 @@ layout(location = 0) out vec4 color;
 void main() { color = vec4(uTint, 1.0); }
 )");
 
-        const auto bounds = compile(vk::ShaderStage::vertex, "tile_bounds.vert");
+        const auto bounds = compile(vk::ShaderStage::vertex, "bounds.vert", R"(#version 460 core
+#include "draw.glsl"
+const int corners[36] = int[36](0,1,3, 0,3,2, 4,6,7, 4,7,5, 0,4,5, 0,5,1,
+                                2,3,7, 2,7,6, 0,2,6, 0,6,4, 1,5,7, 1,7,3);
+void main() {
+    int c = corners[vertexIndex];
+    vec3 box = mix(uMin, uMax, bvec3((c & 1) != 0, (c & 2) != 0, (c & 4) != 0));
+    gl_Position = uViewProj * vec4(box, 1.0);
+}
+)");
         const auto draws = vk::DrawBindings::create(*context, 2);
         const auto pipeline = vk::GraphicsPipeline::create(context->device(), {
             scene->renderPass(), draws->layout(), vertex, fragment,

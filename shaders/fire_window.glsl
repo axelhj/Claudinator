@@ -35,10 +35,7 @@ void facadeLighting(inout vec3 surface,inout vec3 glow) {
                 glow=vec3(0);
                 return;
             }
-#ifndef EARLY_DEPTH
             discard;
-#endif
-            continue;
         }
         float paneAge=band.z-min(48.,max(0.,length(d)-2.5)*2.8);
         if (paneAge<=age || (!glass && (vWindowId>>31)==0u)) continue;
