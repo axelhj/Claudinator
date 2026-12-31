@@ -223,7 +223,7 @@ set(TOWN_TEST_FILES tests/test_replay.cpp tests/test_replay_damage.cpp tests/tes
     tests/test_plants.cpp tests/test_tree_lod.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_interiors.cpp tests/test_workplace.cpp tests/test_weapons.cpp tests/test_air_weapons.cpp tests/test_fire.cpp tests/test_cars.cpp tests/test_boarding.cpp tests/test_anim.cpp tests/test_vehicle.cpp tests/test_aircraft.cpp tests/test_helipad.cpp tests/test_armoury.cpp tests/test_formula.cpp tests/test_beach_planes.cpp tests/test_rotor.cpp tests/test_traffic.cpp tests/test_crowd.cpp tests/test_crowd_response.cpp tests/test_human.cpp tests/test_ragdoll.cpp tests/test_crash.cpp tests/test_fences.cpp tests/test_hedges.cpp tests/test_rainforest.cpp tests/test_understory.cpp tests/test_missions.cpp tests/test_mission_play.cpp tests/test_audio.cpp tests/test_sport_engine.cpp
     tests/test_traffic_sampling.cpp tests/test_traffic_density.cpp tests/test_handgun_accuracy.cpp tests/test_steering.cpp tests/test_urban_area.cpp tests/test_urban_frontage.cpp tests/test_districts.cpp tests/test_vehicle_resistance.cpp tests/test_window_continuity.cpp)
 add_executable(town_tests tests/test_main.cpp ${TOWN_TEST_FILES})
-target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
+target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest ${SQLite3_INCLUDE_DIRS})
 target_link_libraries(town_tests PRIVATE townlib town_shader_source town_vulkan_shaders glslang::glslang)
 target_compile_definitions(town_tests PRIVATE TOWN_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
 # target_link_options(town_tests PRIVATE -static)

@@ -62,6 +62,7 @@ struct Database {
     sqlite3* db=nullptr;
     ~Database() { if (db) sqlite3_close(db); }
     void exec(const char* sql) { check(sqlite3_exec(db,sql,nullptr,nullptr,nullptr)); }
+    void migrateMissions();
     void open(const Location& location) {
         if (location.file.has_parent_path()) std::filesystem::create_directories(location.file.parent_path());
         auto path=location.file.u8string();
@@ -69,15 +70,15 @@ struct Database {
                               SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE,nullptr));
         sqlite3_busy_timeout(db,3000);
         exec("CREATE TABLE IF NOT EXISTS clock(seed INTEGER PRIMARY KEY,steps INTEGER,sun REAL,seconds REAL);"
-             "CREATE TABLE IF NOT EXISTS missions_completed(seed INTEGER NOT NULL,mission_id INTEGER NOT NULL,"
-             "PRIMARY KEY(seed,mission_id)) WITHOUT ROWID;"
-             "CREATE TABLE IF NOT EXISTS mission_progress(seed INTEGER PRIMARY KEY,trophy INTEGER NOT NULL,"
-             "imported INTEGER NOT NULL);"
+             "CREATE TABLE IF NOT EXISTS missions_progress(seed INTEGER PRIMARY KEY,"
+             "trophy INTEGER NOT NULL,imported INTEGER NOT NULL,"
+             "completed_lo INTEGER NOT NULL,completed_hi INTEGER NOT NULL);"
              "CREATE TABLE IF NOT EXISTS regions(id INTEGER PRIMARY KEY,layout INTEGER,data BLOB,checkval INTEGER);"
              "CREATE TABLE IF NOT EXISTS campaigns(region INTEGER,window INTEGER,layout INTEGER,data BLOB,checkval INTEGER,"
              "PRIMARY KEY(region,window)) WITHOUT ROWID;"
              "CREATE TABLE IF NOT EXISTS cells(region INTEGER,x INTEGER,z INTEGER,data BLOB,checkval INTEGER,"
              "PRIMARY KEY(region,x,z)) WITHOUT ROWID;");
+        migrateMissions();
     }
 };
 
@@ -112,6 +113,54 @@ struct Query {
         return checksum(data)==integer(col+1) && decode(data,value);
     }
 };
+// Two SQLite integers cover all 75 missions. OR keeps an older travelling
+// window from clearing any completions earned since its snapshot.
+static_assert(missions::kMissions<=128);
+void mergeMissions(Database& db,const MissionRecords& records) {
+    Query status(db,"INSERT INTO missions_progress(seed,trophy,imported,completed_lo,completed_hi) "
+                    "VALUES(?,?,?,?,?) ON CONFLICT(seed) DO UPDATE SET "
+                    "trophy=max(trophy,excluded.trophy),imported=max(imported,excluded.imported),"
+                    "completed_lo=completed_lo|excluded.completed_lo,"
+                    "completed_hi=completed_hi|excluded.completed_hi");
+    for (const auto& [seed,record]:records) {
+        std::uint64_t mask[2]{};
+        for (int id:record.ids)
+            if (id>=0 && id<missions::kMissions) mask[id/64]|=std::uint64_t{1}<<(id%64);
+        status.integer(1,bits(seed));
+        status.integer(2,record.trophy);
+        status.integer(3,record.imported);
+        status.integer(4,bits(mask[0]));
+        status.integer(5,bits(mask[1]));
+        status.finish();
+    }
+}
+
+void Database::migrateMissions() {
+    if (!Query(*this,"SELECT 1 FROM sqlite_master WHERE type='table' "
+                     "AND name IN ('mission_progress','missions_completed')").next()) return;
+    // Recheck under the write lock in case another loading window got here first.
+    exec("BEGIN IMMEDIATE");
+    MissionRecords old;
+    if (Query(*this,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='mission_progress'").next()) {
+        Query status(*this,"SELECT seed,trophy,imported FROM mission_progress");
+        while (status.next()) {
+            auto& record=old[std::uint64_t(status.integer(0))];
+            record.trophy=status.integer(1)!=0;
+            record.imported=status.integer(2)!=0;
+        }
+    }
+    if (Query(*this,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='missions_completed'").next()) {
+        Query done(*this,"SELECT seed,mission_id FROM missions_completed");
+        while (done.next()) {
+            const auto id=done.integer(1);
+            if (id>=0 && id<missions::kMissions)
+                old[std::uint64_t(done.integer(0))].ids.insert(int(id));
+        }
+    }
+    mergeMissions(*this,old);
+    exec("DROP TABLE IF EXISTS missions_completed; DROP TABLE IF EXISTS mission_progress; COMMIT;");
+}
+
 }
 
 Location location(const std::filesystem::path& directory,const town::Plan& plan) {
@@ -127,47 +176,26 @@ bool readMissions(const std::filesystem::path& file, MissionRecords& records) tr
     if (!std::filesystem::exists(file)) return true;
     Database db;
     db.open(Location{file});
-    db.exec("BEGIN");
-    Query status(db,"SELECT seed,trophy,imported FROM mission_progress");
+    Query status(db,"SELECT seed,trophy,imported,completed_lo,completed_hi FROM missions_progress");
     while (status.next()) {
         auto& record=records[std::uint64_t(status.integer(0))];
         record.trophy=status.integer(1)!=0;
         record.imported=status.integer(2)!=0;
+        const std::uint64_t mask[]{std::uint64_t(status.integer(3)),std::uint64_t(status.integer(4))};
+        for (int id=0;id<missions::kMissions;++id)
+            if ((mask[id/64]>>(id%64))&1) record.ids.insert(id);
     }
-    Query done(db,"SELECT seed,mission_id FROM missions_completed");
-    while (done.next()) {
-        auto id=done.integer(1);
-        if (id>=0 && id<missions::kMissions)
-            records[std::uint64_t(done.integer(0))].ids.insert(int(id));
-    }
-    db.exec("COMMIT");
     return true;
 } catch (const std::exception& e) {
     std::fprintf(stderr,"Mission progress read failed: %s\n",e.what());
     return false;
 }
 
-// Completion is permanent. A second window can finish loading while the
-// outgoing one still holds an older snapshot, so only ever merge these rows.
 bool writeMissions(const std::filesystem::path& file, const MissionRecords& records) try {
     Database db;
     db.open(Location{file});
     db.exec("BEGIN IMMEDIATE");
-    Query done(db,"INSERT OR IGNORE INTO missions_completed(seed,mission_id) VALUES(?,?)");
-    Query status(db,"INSERT INTO mission_progress(seed,trophy,imported) VALUES(?,?,?) "
-                    "ON CONFLICT(seed) DO UPDATE SET trophy=max(trophy,excluded.trophy),"
-                    "imported=max(imported,excluded.imported)");
-    for (const auto& [seed,record]:records) {
-        done.integer(1,bits(seed));
-        for (int id:record.ids) {
-            done.integer(2,id);
-            done.finish();
-        }
-        status.integer(1,bits(seed));
-        status.integer(2,record.trophy);
-        status.integer(3,record.imported);
-        status.finish();
-    }
+    mergeMissions(db,records);
     db.exec("COMMIT");
     return true;
 } catch (const std::exception& e) {

@@ -9,6 +9,7 @@
 #include <chrono>
 
 #include <doctest.h>
+#include <sqlite3.h>
 
 #include <algorithm>
 #include <filesystem>
@@ -149,6 +150,7 @@ TEST_CASE("missions: passing all 75 awards the trophy once, kept in the progress
     }
     const Director again(plan, file);                                                                  
     CHECK(again.progress().trophy(plan.island().seed()));
+    CHECK(again.percent() == 100.0f);
     CHECK(again.trophyAge() < 0.0f);
     std::filesystem::remove(file);
 }
@@ -201,4 +203,44 @@ TEST_CASE("missions: import once per world without replacing its damaged cells o
     CHECK(Progress({},42,legacy).count(42) == 0);
     for (const auto& file : {first,second,legacy}) std::filesystem::remove(file);
     std::filesystem::remove(dir);
+}
+
+TEST_CASE("missions: consolidate both old tables and merge completions from overlapping windows") {
+    const auto file = std::filesystem::temp_directory_path() /
+        ("town-migrate-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".sqlite3");
+    const auto path = file.u8string();
+    sqlite3* db = nullptr;
+    REQUIRE(sqlite3_open(reinterpret_cast<const char*>(path.c_str()), &db) == SQLITE_OK);
+    REQUIRE(sqlite3_exec(db,
+        "CREATE TABLE mission_progress(seed INTEGER PRIMARY KEY,trophy INTEGER NOT NULL,imported INTEGER NOT NULL);"
+        "INSERT INTO mission_progress VALUES(42,1,1),(50,0,1);"
+        "CREATE TABLE missions_completed(seed INTEGER NOT NULL,mission_id INTEGER NOT NULL,"
+        "PRIMARY KEY(seed,mission_id)) WITHOUT ROWID;"
+        "INSERT INTO missions_completed VALUES(42,0),(42,63),(42,64),(42,74),(7,32);",
+        nullptr,nullptr,nullptr) == SQLITE_OK);
+    Progress player(file);
+    CHECK(player.count(42) == 4);
+    for (int id : {0,63,64,74}) CHECK(player.passed(42,id));
+    CHECK(player.trophy(42));
+    CHECK(player.passed(7,32));
+    CHECK(player.count(50) == 0);
+    Progress next(file);
+    player.pass(42,65);
+    next.pass(42,62);
+    saves::MissionRecords records;
+    REQUIRE(saves::readMissions(file,records));
+    REQUIRE(records.size() == 3);
+    CHECK((records.at(42).ids == std::set<int>{0,62,63,64,65,74}));
+    CHECK(records.at(42).trophy);
+    CHECK(records.at(50).imported);
+    CHECK_FALSE(records.at(7).imported);
+    sqlite3_stmt* check = nullptr;
+    REQUIRE(sqlite3_prepare_v2(db,
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name LIKE 'mission%'",
+        -1,&check,nullptr) == SQLITE_OK);
+    REQUIRE(sqlite3_step(check) == SQLITE_ROW);
+    CHECK(sqlite3_column_int(check,0) == 1);
+    sqlite3_finalize(check);
+    sqlite3_close(db);
+    std::filesystem::remove(file);
 }
