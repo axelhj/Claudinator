@@ -110,3 +110,38 @@ TEST_CASE("fire history: a saved remote front cannot renew itself by jumping a c
     REQUIRE(final.away.front().cells.size()==2);
     for (const auto& cell:final.away.front().cells) CHECK_FALSE(cell.damage.trees.empty());
 }
+
+TEST_CASE("fire history: offline minutes match a running summer front across a seam") {
+    Fixture live;
+    saves::Region saved;
+    std::vector<fire::Trunk> next;
+    for (int z=12;z<220;z+=16) {
+        const auto first=tree(252,z);
+        live.scene.light({remote,first});
+        for (int x=4;x<=80;x+=8) next.push_back(tree(x,z));
+    }
+    live.scene.load(across,next);
+    live.scene.unload(across);
+    live.pass(0.);
+    saved=live.checkpoint().region;
+    auto cells=std::vector<saves::Cell>{};
+    CHECK_FALSE(fire::History::recover(charts[0],0,saved,cells,12345.));
+    saved.fireSavedAt=500.;
+    CHECK_FALSE(fire::History::recover(charts[0],0,saved,cells,499.));
+    for (int i=0;i<6;++i) live.pass(60.);
+    REQUIRE(fire::History::recover(charts[0],0,saved,cells,860.));
+    CHECK(saved.fireTime==360.);
+    CHECK(saved.fireSavedAt==860.);
+    CHECK(saved.embers.size()==live.checkpoint().region.embers.size());
+    CHECK_FALSE(fire::History::recover(charts[0],0,saved,cells,860.));
+    REQUIRE(cells.size()==2);
+    for (const auto& c:cells) {
+        const auto* d=live.scene.changes(c.damage.coord);
+        REQUIRE(d);
+        CHECK(c.damage.trees.size()==d->trees.size());
+        for (std::size_t i=0;i<d->trees.size();++i) CHECK(c.damage.trees[i].base==d->trees[i].base);
+    }
+    REQUIRE(fire::History::recover(charts[0],0,saved,cells,86400.));
+    CHECK_FALSE(saved.burningNow());
+    CHECK(saved.stands.empty());
+}

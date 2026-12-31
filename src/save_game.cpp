@@ -5,8 +5,22 @@
 #include <chrono>
 #include <cstdio>
 
+namespace {
+double wallSeconds() {
+    return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+// Later region loads in this run already share the live damage clock.
+// Surveying a destination or sitting in a menu is not time spent offline.
+double sessionStart() {
+    static const double started=wallSeconds();
+    return started;
+}
+}
+
 WorldSave::WorldSave(const std::filesystem::path& directory,const town::Plan& plan,Play& play,battle::Campaign& campaign)
     : play_(play),campaign_(campaign),location_(saves::location(directory,plan)),history_(plan.frame(),&plan) {
+    sessionStart();
     saves::Snapshot s;
     const auto result=saves::read(location_,s);
     if (result==saves::Result::Empty) return;
@@ -55,6 +69,7 @@ void WorldSave::handoff(WorldSave& departing) {
     transferDamage(departing.play_,play_);
     history_=std::move(departing.history_);
     history_.relocate(play_.plan_);
+    recovered_=departing.recovered_;
     started_=departing.started_;
     neighbours_=std::move(departing.neighbours_);
     daylight_=departing.daylight_;
@@ -75,6 +90,7 @@ bool WorldSave::restore(const town::Plan& plan,saves::Snapshot& s) {
     if (s.hasCampaign && !campaign_.restore(plan,std::move(r.battles))) return false;
     auto& scene=play_.fires_;
     auto& fences=play_.fences_;
+    recovered_=fire::History::recover(plan.frame(),location_.region,r,s.cells,sessionStart(),&plan);
     scene.now_=r.fireTime;
     history_.restore(std::move(r.stands));
     for (auto& cell:s.cells) {
@@ -116,10 +132,21 @@ saves::Snapshot WorldSave::capture() {
         r.burning.push_back({b.cell,std::uint32_t(b.index),b.local,b.at,b.age,b.duration});
 
     history_.capture(s,scene);
+    const auto now=wallSeconds();
+    const auto stamp=[&](saves::Region& region) {
+        if (region.burningNow()) {
+            region.fireSavedAt=now;
+            region.summer=scene.summer;
+        }
+    };
+    stamp(s.region);
+    for (auto& patch:s.away) stamp(patch.region);
 
     // Include both sleeping panels streamed out since the previous save
     // and panels whose pose may still be changing near the player.
     auto& dirty=scene.saveDirty_;
+    if (std::exchange(recovered_,false))
+        for (const auto& cell:scene.changes_) dirty.insert(cell.first);
     dirty.insert(fences.unloadedDamage_.begin(),fences.unloadedDamage_.end());
     fences.unloadedDamage_.clear();
     for (const auto& [id,panels]:fences.cells_)
@@ -172,7 +199,12 @@ void WorldSave::tick(double dt,double sun) {
     pending_=true;
     if (!started_) {
         started_=true;
-        neighbours_=std::async(std::launch::async,[l=location_] { return saves::otherFires(l); });
+        neighbours_=std::async(std::launch::async,[l=location_,frame=play_.plan_.frame()] {
+            auto patches=saves::otherFires(l);
+            for (auto& p:patches)
+                p.caughtUp=fire::History::recover(frame,p.id,p.region,p.cells,sessionStart());
+            return patches;
+        });
     }
     if (neighbours_.valid() && neighbours_.wait_for(std::chrono::seconds(0))==std::future_status::ready)
         history_.resume(neighbours_.get());
@@ -190,6 +222,7 @@ void WorldSave::tick(double dt,double sun) {
 
 bool WorldSave::flush() {
     if (!enabled_) return false;
+    if (neighbours_.valid()) history_.resume(neighbours_.get());
     history_.finish(play_.fires_,&play_.fences_);
     finish();
     if (!pending_ && (!daylight_ || play_.fires_.saveDirty_.empty())) return true;

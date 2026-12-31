@@ -21,12 +21,12 @@ double History::distance(const town::RegionFrame& current,glm::dvec2 focus,
     return glm::length(delta);
 }
 
-History::Batch History::Work::run() {
+History::Batch History::Work::run(bool catchUp) {
 #if defined(__APPLE__)
-    pthread_set_qos_class_self_np(QOS_CLASS_UTILITY,0);
+    if (!catchUp) pthread_set_qos_class_self_np(QOS_CLASS_UTILITY,0);
 #endif
     const auto start=Clock::now();
-    end=start+1750ms;
+    end=catchUp ? Clock::time_point::max() : start+1750ms;
     auto it=pages.lower_bound(cursor);
     auto& stats=result.stats;
     for (auto count=pages.size();count;--count) {

@@ -29,7 +29,7 @@ private:
     battle::Campaign& campaign_;
     saves::Location location_;
     fire::History history_;
-    bool started_=false;
+    bool started_=false,recovered_=false;
     std::future<std::vector<saves::Patch>> neighbours_;
     std::optional<double> daylight_;
     bool loaded_=false, enabled_=true, pending_=false;

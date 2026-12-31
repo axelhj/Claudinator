@@ -23,6 +23,8 @@ public:
     };
     explicit History(const town::RegionFrame& frame,const town::Plan* plan=nullptr);
     void resume(std::vector<saves::Patch> patches);
+    static bool recover(const town::RegionFrame& frame,unsigned id,saves::Region& region,
+                        std::vector<saves::Cell>& cells,double until,const town::Plan* plan=nullptr);
     void relocate(const town::Plan& plan);
     void restore(std::vector<saves::Stand> stands);
     void tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences=nullptr);
@@ -47,6 +49,8 @@ private:
         std::size_t bytes() const;
     };
     using Ref=std::shared_ptr<const Page>;
+    using Group=std::map<std::uint64_t,std::shared_ptr<Page>>;
+    static Group index(saves::Region& region,std::vector<saves::Cell>& cells);
     using Index=std::map<Key,Ref>;
     using Stands=std::map<Key,Roots>;
     struct Remote {
@@ -81,7 +85,7 @@ private:
         Clock::time_point end{};
         Batch result;
         std::map<Key,Neighbours> neighbours{};
-        Batch run();
+        Batch run(bool catchUp=false);
         bool advance(const Key& key,const Ref& page,bool detailed);
         bool trees(Step& step,double now,bool detailed);
         Roots stand(unsigned region,grid::CellCoord c,bool generate);
@@ -105,8 +109,8 @@ private:
     bool close(grid::CellCoord c,const Scene& scene) const;
     void wake(Key key,Scene& scene,phys::Fences* fences);
     void sync(Scene& scene,phys::Fences* fences);
-    void merge(Batch batch,Scene& scene);
-    void distribute(const std::vector<Step>& steps,Scene& scene);
+    void merge(Batch batch,Scene* scene);
+    void distribute(const std::vector<Step>& steps,Scene* scene);
 };
 
 }

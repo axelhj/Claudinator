@@ -52,6 +52,10 @@ struct Region {
     std::vector<BurningPanel> burning;
     battle::CampaignState battles;
     std::vector<Stand> stands;
+    double fireSavedAt=0.;
+    bool summer=true;
+
+    bool burningNow() const { return !embers.empty() || !fires.empty() || !burning.empty(); }
 };
 
 struct Patch {
@@ -59,6 +63,7 @@ struct Patch {
     std::uint64_t fingerprint{};
     Region region;
     std::vector<Cell> cells;
+    bool caughtUp=false;
 };
 
 struct Snapshot {

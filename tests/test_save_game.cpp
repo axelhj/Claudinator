@@ -391,3 +391,5 @@ TEST_CASE("world save: a villa needs additional blasts after its roof fails") {
         CHECK(f.active().empty());
     }
 }
+
+#include "offline_fire.hpp"

@@ -64,6 +64,24 @@ void History::restore(std::vector<saves::Stand> stands) {
         remember({frame_.id,grid::key(s.cell)},std::make_shared<std::vector<Trunk>>(std::move(s.roots)));
 }
 
+History::Group History::index(saves::Region& r,std::vector<saves::Cell>& cells) {
+    Group group;
+    auto find=[&](grid::CellCoord c) -> Page& {
+        auto& ptr=group[grid::key(c)];
+        if (!ptr) {
+            ptr=std::make_shared<Page>();
+            ptr->state.damage.coord=c;
+            ptr->time=r.fireTime;
+        }
+        return *ptr;
+    };
+    for (auto& cell:cells) find(cell.damage.coord).state=std::move(cell);
+    for (auto& b:r.fires) find(b.cell).houses.push_back(std::move(b));
+    for (auto& e:r.embers) find(e.tree.cell).embers.push_back(e);
+    for (auto& f:r.burning) find(f.cell).panels.push_back(f);
+    return group;
+}
+
 void History::resume(std::vector<saves::Patch> patches) {
     for (auto& patch:patches) {
         const auto id=patch.id;
@@ -73,25 +91,13 @@ void History::resume(std::vector<saves::Patch> patches) {
         state.clock=r.fireTime;
         state.battles=std::move(r.battles);
         state.layout=patch.fingerprint;
-        std::map<std::uint64_t,std::shared_ptr<Page>> group;
-        auto find=[&](grid::CellCoord c) -> Page& {
-            auto& ptr=group[grid::key(c)];
-            if (!ptr) {
-                ptr=std::make_shared<Page>();
-                ptr->state.damage.coord=c;
-                ptr->time=state.clock;
-            }
-            return *ptr;
-        };
-        for (auto& cell:patch.cells) find(cell.damage.coord).state=std::move(cell);
-        for (auto& b:r.fires) find(b.cell).houses.push_back(std::move(b));
-        for (auto& e:r.embers) find(e.tree.cell).embers.push_back(e);
-        for (auto& f:r.burning) find(f.cell).panels.push_back(f);
+        auto group=index(r,patch.cells);
         std::size_t need=0;
         for (const auto& [key,p]:group) need+=p->bytes();
         // Keep a region intact on disk if there isn't room to resume all
         // its fires. Never rewrite just a prefix of that region's record.
         if (need+bytes_>kMemory) continue;
+        state.dirty=patch.caughtUp;
         for (auto& [key,p]:group) set({id,key},std::move(p));
         for (auto& stand:r.stands)
             remember({id,grid::key(stand.cell)},std::make_shared<std::vector<Trunk>>(std::move(stand.roots)));

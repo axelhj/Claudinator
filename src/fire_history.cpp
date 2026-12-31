@@ -22,7 +22,7 @@ void History::tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences)
         sync(scene,fences);
         sync_=.25;
     }
-    if (ready) merge(running_.get(),scene);
+    if (ready) merge(running_.get(),&scene);
     if (elapsed_<kPeriod || running_.valid()) return;
     elapsed_=std::fmod(elapsed_,kPeriod);
     if (pages_.empty()) return;
@@ -36,10 +36,10 @@ void History::tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences)
 void History::finish(Scene& scene,phys::Fences* fences) {
     if (!running_.valid()) return;
     sync(scene,fences);
-    merge(running_.get(),scene);
+    merge(running_.get(),&scene);
 }
 
-void History::merge(Batch batch,Scene& scene) {
+void History::merge(Batch batch,Scene* scene) {
     const auto cycles=stats_.cycles;
     stats_=batch.stats;
     stats_.cycles=cycles+1;
@@ -53,12 +53,12 @@ void History::merge(Batch batch,Scene& scene) {
             continue;
         }
         auto& next=*step.after;
-        if (key.first==frame_.id) {
+        if (scene && key.first==frame_.id) {
             if (step.changed) {
                 const auto& d=next.state.damage;
-                scene.edit(d.coord)=d;
-                scene.touched_.erase(key.second);
-                ++scene.revision_;
+                scene->edit(d.coord)=d;
+                scene->touched_.erase(key.second);
+                ++scene->revision_;
             }
             if (next.settled()) { set(key,{}); continue; }
         } else remote_[key.first].dirty=true;
@@ -67,19 +67,19 @@ void History::merge(Batch batch,Scene& scene) {
     distribute(batch.steps,scene);
     for (auto& [key,roots]:batch.generated) remember(key,std::move(roots));
     prune();
-    scene.indexed_=!pages_.empty();
+    if (scene) scene->indexed_=!pages_.empty();
 }
 
-void History::distribute(const std::vector<Step>& steps,Scene& scene) {
+void History::distribute(const std::vector<Step>& steps,Scene* scene) {
     std::map<Key,std::shared_ptr<Page>> arrivals;
     for (const auto& step:steps) for (const auto& e:step.spots) {
         const auto c=e.tree.cell;
         const auto id=step.key.first;
         const Key key{id,grid::key(c)};
-        if (id==frame_.id && close(c,scene)) {
-            const auto prior=scene.embers_.size();
-            scene.kindle(e);
-            if (prior!=scene.embers_.size()) ++stats_.spots;
+        if (scene && id==frame_.id && close(c,*scene)) {
+            const auto prior=scene->embers_.size();
+            scene->kindle(e);
+            if (prior!=scene->embers_.size()) ++stats_.spots;
             continue;
         }
         if (bytes_>=kMemory) continue;
@@ -90,7 +90,7 @@ void History::distribute(const std::vector<Step>& steps,Scene& scene) {
                 p=std::make_shared<Page>();
                 p->time=step.after->time;
                 p->state.damage.coord=c;
-                if (id==frame_.id) if (auto* d=scene.changes(c)) p->state.damage=*d;
+                if (scene && id==frame_.id) if (auto* d=scene->changes(c)) p->state.damage=*d;
             }
         }
         const auto& d=p->state.damage;
@@ -101,6 +101,49 @@ void History::distribute(const std::vector<Step>& steps,Scene& scene) {
         ++stats_.spots;
     }
     for (auto& [key,p]:arrivals) if (!p->settled()) set(key,std::move(p));
+}
+
+// Replay the same minute steps on the loading worker. A missing timestamp
+// predates offline progression. Running a clock backwards cannot relight a fire.
+bool History::recover(const town::RegionFrame& frame,unsigned id,saves::Region& r,
+                      std::vector<saves::Cell>& cells,double until,const town::Plan* plan) {
+    if (!r.burningNow() || r.fireSavedAt<=0. || until<=r.fireSavedAt || id>=town::kRegionCount) return false;
+    const auto target=r.fireTime+std::min(kWildfireLife,until-r.fireSavedAt);
+    History work(frame,plan);
+    auto group=index(r,cells);
+    for (auto& [key,p]:group) work.set({id,key},std::move(p));
+    for (auto& s:r.stands)
+        work.remember({id,grid::key(s.cell)},std::make_shared<std::vector<Trunk>>(std::move(s.roots)));
+    std::array<double,town::kRegionCount> now{};
+    now[id]=r.fireTime;
+    while (now[id]<target) {
+        Index burning;
+        for (auto& [key,p]:work.pages_) if (!p->settled()) burning.emplace(key,p);
+        if (burning.empty()) break;
+        now[id]=std::min(target,now[id]+kPeriod);
+        const auto centre=grid::cellOrigin(burning.begin()->second->state.damage.coord);
+        Work pass{std::move(burning),work.roots_,plan,frame,now,centre,{},r.summer,
+                  kMemory-std::min(work.bytes_,kMemory),{},{}};
+        work.merge(pass.run(true),nullptr);
+    }
+    cells.clear();
+    r.embers.clear();
+    r.fires.clear();
+    r.burning.clear();
+    r.stands.clear();
+    r.fireTime=target;
+    r.fireSavedAt=until;
+    for (const auto& [key,p]:work.pages_) {
+        cells.push_back(p->state);
+        r.embers.insert(r.embers.end(),p->embers.begin(),p->embers.end());
+        r.fires.insert(r.fires.end(),p->houses.begin(),p->houses.end());
+        r.burning.insert(r.burning.end(),p->panels.begin(),p->panels.end());
+    }
+    for (const auto& [key,roots]:work.roots_) {
+        const grid::CellCoord c{int(std::uint32_t(key.second>>32)),int(std::uint32_t(key.second))};
+        if (!roots->empty()) r.stands.push_back({c,*roots});
+    }
+    return true;
 }
 
 void History::capture(saves::Snapshot& snapshot,const Scene& scene) {

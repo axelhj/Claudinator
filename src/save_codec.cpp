@@ -115,8 +115,14 @@ struct Archive {
         else if constexpr (std::is_same_v<T,Stand>) (*this)(v.cell,v.roots);
         else if constexpr (std::is_same_v<T,Region>) {
             (*this)(v.fireTime,v.fires,v.embers,v.burning,v.battles);
-            if constexpr (reading) { if (!in.empty()) field(v.stands); }
-            else if (!v.stands.empty()) field(v.stands);
+            if constexpr (reading) {
+                if (!in.empty()) field(v.stands);
+                if (!in.empty()) (*this)(v.fireSavedAt,v.summer);
+                if (v.fireSavedAt<0. || v.fireTime<0.) ok=false;
+            } else {
+                if (!v.stands.empty() || v.fireSavedAt>0.) field(v.stands);
+                if (v.fireSavedAt>0.) (*this)(v.fireSavedAt,v.summer);
+            }
         }
         else if constexpr (std::is_same_v<T,fire::Building>) {
             // The archive limits fire slots to one million. Use the high
