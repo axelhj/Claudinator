@@ -175,3 +175,57 @@ TEST_CASE("both ends of a valley deck stop before the girder seat enters the val
             CHECK(grade.baseHeight(s)-land.ground({s,0.})>3.1);
     }
 }
+
+TEST_CASE("a deep highway cutting blends back into the hillside across cell borders") {
+    using namespace town;
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t,glm::dvec2 p) {
+        return 40.+std::clamp((512.-std::abs(p.x-4096.))*.3,0.,144.);
+    });
+    RoadNet net;
+    auto& road=net.roads.emplace_back();
+    road.kind=RoadKind::Highway;
+    road.width=kHighwayWidth;
+    road.continental=true;
+    road.town=-1;
+    for (int i=0;i<=64;++i) road.pts.emplace_back(128.*i,0.);
+    gradeRoads(net,land);
+    province::surveyLevels(net);
+    const auto cuts=roadCuts(net,land);
+    const auto ground=[&](double x,double z) {
+        return cuts.apply({x,z},land.groundBeforeRoadCuts({x,z}));
+    };
+    // Keep the existing bench underneath the carriageways. On a
+    // crest, overlapping eight-metre samples can lower it further.
+    terrain::Cut bench;
+    bench.half=road.halfCorridor()+16.;
+    bench.batter=1.65;
+    for (double x=4032.;x<=4160.;x+=8.) {
+        bench.pts.emplace_back(x,0.);
+        bench.floor.push_back(float(road.gradeAt(x)-.24));
+    }
+    bench.pts.emplace_back(4160.,0.);
+    bench.floor.push_back(std::numeric_limits<float>::quiet_NaN());
+    bench.buildIndex();
+    for (double x:{4095.98,4096.,4096.02}) {
+        const auto level=road.gradeAt(x);
+        const auto hill=land.groundBeforeRoadCuts({x,0.});
+        REQUIRE(hill-level>55.);
+        for (double direction:{-1.,1.}) {
+            const auto priorBench=bench.apply({x,direction*12.},hill);
+            CHECK(std::abs(ground(x,direction*12.)-priorBench)<.001);
+            CHECK(ground(x,direction*210.)==hill);
+            auto prior=ground(x,0.);
+            double worst=0.;
+            for (double z=.25;z<=210.;z+=.25) {
+                const auto h=ground(x,direction*z);
+                worst=std::max(worst,std::abs(h-prior));
+                prior=h;
+            }
+            CHECK(worst<.45);
+        }
+    }
+    for (double edge:{-160.,-64.,0.,64.,160.})
+        CHECK(std::abs(ground(4095.98,edge)-ground(4096.02,edge))<.05);
+    CHECK(ground(128.,128.)==40.);
+}

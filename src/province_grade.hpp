@@ -25,7 +25,7 @@ struct Level {
 
 inline RoadProfile profile(const RoadNet& net,std::size_t index,const terrain::Island& land,
                            const auto& junctions,std::vector<Viaduct>& decks,
-                           std::span<const Viaduct> reserved={}) {
+                           std::span<const Viaduct> reserved={},std::vector<glm::dvec2>* cuts=nullptr) {
     const auto& road=net.roads[index];
     constexpr double stride=32.;
     const double limit=gradeLimit(road.kind==RoadKind::Highway);
@@ -95,6 +95,14 @@ inline RoadProfile profile(const RoadNet& net,std::size_t index,const terrain::I
         // Leave the pinned road junctions at their surveyed elevations.
         p.radius=.5*std::min(p.s-a.s,b.s-p.s);
         p.curvature=(right-left)*.25/p.radius;
+    }
+    // The survey already sampled the uncut centreline every 32 m.
+    // Index only the stretches needing longer banks than ordinary roads.
+    if (cuts && road.kind==RoadKind::Highway && road.town<0) for (const auto& p:levels) {
+        if (p.ground-p.h<3.5) continue;
+        const double lo=p.s-96.,hi=p.s+96.;
+        if (cuts->empty() || lo>cuts->back().y) cuts->emplace_back(lo,hi);
+        else cuts->back().y=hi;
     }
     const auto count=std::size_t(std::ceil(arc/kGradeStep))+1;
     out.grade.resize(count);

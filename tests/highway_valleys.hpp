@@ -18,7 +18,7 @@ struct Survey {
     double longest=0.,highest=0.,clearance=1.e6,deepest=0.,fill=0.,grade=0.,total=0.,elevated=0.;
     const town::Viaduct* best=nullptr;
     const town::Viaduct* steep=nullptr;
-    double peak=0.,ramp=0.;
+    double peak=0.,ramp=0.,edgeJump=0.;
 
     void route(const town::Road& r,const std::vector<const town::Viaduct*>& decks) {
         const Route path(r);
@@ -32,6 +32,16 @@ struct Survey {
             const auto v=path.at(s);
             const auto gap=path.height(s)-land.groundBeforeRoadCuts(v);
             deepest=std::max(deepest,-gap);
+            if (gap< -12.) {
+                // A fixed-width cut must not leave a cliff at its outer
+                // edge. Sample the old boundary from both sides.
+                const auto axis=glm::normalize(path.at(s+1.)-path.at(s-1.));
+                for (double sign:{-1.,1.}) {
+                    const auto n=P(-axis.y,axis.x)*sign;
+                    const auto p=v+n*terrain::Cut::kReach;
+                    edgeJump=std::max(edgeJump,std::abs(land.ground(p+n*.05)-land.ground(p-n*.05)));
+                }
+            }
             if (std::none_of(decks.begin(),decks.end(),[&](const auto* d){return d->over(s);})) {
                 fill=std::max(fill,gap);
             }
@@ -89,6 +99,7 @@ struct Survey {
                 <<" km elevated "<<elevated*.001<<" longest "<<longest<<" highest "<<highest
                 <<" over 30m "<<tall<<" min shoulder gap "<<clearance
                 <<" max cut "<<deepest<<" fill "<<fill<<" grade "<<grade<<" steepest ramp "<<ramp);
+        CHECK(edgeJump<.3);
         CHECK(ramp<.1201);
         CHECK(clearance>town::kDeckDepth);
     }

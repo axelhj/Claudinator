@@ -37,6 +37,7 @@ struct LazyGrade {
     std::shared_ptr<const terrain::Island> terrain;
     std::vector<GradePin> junctions;
     std::vector<Viaduct> spans;
+    std::vector<glm::dvec2> deepCuts;
     std::once_flag ready;
     RoadProfile data;
     std::optional<glm::dvec2> joins;
@@ -82,7 +83,7 @@ void province::surveyLevels(RoadNet& net) {
         const auto& road=net.roads[i];
         auto& grade=*road.grade;
         std::call_once(grade.ready,[&] {
-            grade.data=profile(net,i,*grade.terrain,grade.junctions,decks[k],grade.spans);
+            grade.data=profile(net,i,*grade.terrain,grade.junctions,decks[k],grade.spans,&grade.deepCuts);
             if (!grade.spans.empty() && !grade.data.grade.empty())
                 grade.data=buildProfile(road,*grade.terrain,grade.junctions,&grade.data);
             if (!decks[k].empty()) indexSpans(road);
@@ -226,7 +227,10 @@ void CutRun::build(const terrain::Island& land) {
         cuts.pts.push_back(road.pts[endIndex - 1]);
         cuts.widths.push_back(width);
     }
-    cuts.buildIndex();
+    if (bank) {
+        bank->build(cuts);
+        cuts={};
+    } else cuts.buildIndex();
 }
 
 }
@@ -235,7 +239,6 @@ terrain::Cut roadCuts(const RoadNet& net, const terrain::Island& land) {
 
 
     auto data = std::make_shared<RoadEarthworks>(RoadEarthworks{land, {}});
-    constexpr double reach = terrain::Cut::kReach;
     for (std::size_t i = 0; i < net.roads.size(); ++i) {
         const auto& road = net.roads[i];
         if (!road.grade && (road.hood >= 0 || !road.continental || road.dirt ||
@@ -253,17 +256,23 @@ terrain::Cut roadCuts(const RoadNet& net, const terrain::Island& land) {
             run->source = source;
             run->decks = decks;
             do {
-                const auto a = road.pts[k-1], b = road.pts[k];
+                arc+=glm::distance(road.pts[k-1],road.pts[k]);
+                ++k;
+            } while (k<road.pts.size() && arc-run->startArc < 768.);
+            run->endIndex=k;
+            if (road.grade && std::any_of(road.grade->deepCuts.begin(),road.grade->deepCuts.end(),
+                    [&](auto span){return run->startArc<=span.y && arc>=span.x;}))
+                run->bank=std::make_unique<HighwayBank>();
+            const double reach=run->bank ? HighwayBank::reach : terrain::Cut::kReach;
+            for (auto j=run->first;j<run->endIndex;++j) {
+                const auto a=road.pts[j-1],b=road.pts[j];
                 const auto lo = glm::min(a,b) - reach, hi = glm::max(a,b) + reach;
                 const auto first = grid::cellAt(lo.x,lo.y), last = grid::cellAt(hi.x,hi.y);
                 for (int z=first.z; z<=last.z; ++z) for (int x=first.x; x<=last.x; ++x) {
                     auto& runs = data->byCell[grid::key({x,z})];
                     if (runs.empty() || runs.back()!=run) runs.push_back(run);
                 }
-                arc += glm::distance(a,b);
-                ++k;
-            } while (k<road.pts.size() && arc-run->startArc < 768.);
-            run->endIndex = k;
+            }
         }
     }
     terrain::Cut cuts;

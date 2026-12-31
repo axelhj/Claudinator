@@ -10,9 +10,10 @@ inline View ridgePassView(View v,const town::Plan& plan) {
     const auto& net=plan.roads();
     const auto& land=plan.island();
     const std::string_view name=v.name;
-    const bool highway=name=="ridge-highway" || name=="ridge-pier";
+    const bool shoulder=name=="ridge-shoulder";
+    const bool highway=name=="ridge-highway" || name=="ridge-pier" || shoulder;
     const bool bearing=name=="bearing-joint" || name=="ridge-pier",driver=name=="bearing-road";
-    const bool pier=highway || name=="ridge-viaduct" || bearing || driver,rock=name=="ridge-cut";
+    const bool pier=(highway && !shoulder) || name=="ridge-viaduct" || bearing || driver,rock=name=="ridge-cut";
     const auto point=[&](Point p,double h) {
         const auto q=Point(glm::vec2(p));
         return glm::vec3(q.x,h-land.ground(q),q.y);
@@ -41,6 +42,20 @@ inline View ridgePassView(View v,const town::Plan& plan) {
         std::vector<double> arc{0.};
         arc.reserve(path.size());
         for (std::size_t k=1;k<path.size();++k) arc.push_back(arc.back()+glm::distance(path[k],path[k-1]));
+        if (shoulder) {
+            for (double s=96.;s+96.<arc.back();s+=96.) {
+                const auto k=std::size_t(std::upper_bound(arc.begin(),arc.end(),s)-arc.begin());
+                const auto d=glm::normalize(path[k]-path[k-1]),side=Point(-d.y,d.x);
+                const auto p=path[k-1]+d*(s-arc[k-1]);
+                const auto h=r.gradeAt(s),cut=land.groundBeforeRoadCuts(p)-h;
+                if (cut<12. || cut<=best) continue;
+                for (double sign:{-1.,1.}) for (double direction:{-1.,1.}) {
+                    const auto eye=p+side*(sign*112.)+d*(direction*245.);
+                    aim(cut,eye,h+115.+cut,p,h+6.,58.f);
+                }
+            }
+            continue;
+        }
         if (pier) {
             for (const auto& deck:net.viaducts) {
                 if (deck.road!=id || deck.piers.empty()) continue;

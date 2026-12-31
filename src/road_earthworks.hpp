@@ -53,6 +53,68 @@ public:
     }
 };
 
+// A 100 m deep motorway cutting can still be 80 m below the hillside
+// at the usual 64 m limit. Keep the pavement bench and extend its banks
+// into the original hillside, matching its slope at the outer edge.
+class HighwayBank {
+    using Point=glm::dvec2;
+    struct Segment {
+        Point a,axis;
+        double inverse,height,rise;
+    };
+    struct Group {
+        Point lo,hi;
+        double lowest;
+        std::size_t first,last;
+    };
+    std::vector<Segment> segments_;
+    std::vector<Group> groups_;
+    double width_=0.,slope_=0.;
+public:
+    static constexpr double reach=192.;
+
+    void build(const terrain::Cut& cut) {
+        if (cut.pts.empty()) return;
+        width_=cut.widths.front();
+        slope_=1./cut.batter;
+        segments_.reserve(cut.pts.size());
+        for (std::size_t i=1;i<cut.pts.size();++i) {
+            const auto a=cut.pts[i-1],b=cut.pts[i],d=b-a;
+            const double h=cut.floor[i-1],end=cut.floor[i];
+            if (!std::isfinite(h) || !std::isfinite(end) || a==b) continue;
+            const auto id=segments_.size();
+            segments_.push_back({a,d,1./glm::dot(d,d),h,end-h});
+            if (id%8==0) groups_.push_back({a,a,h,id,id});
+            auto& g=groups_.back();
+            g.lo=glm::min(g.lo,glm::min(a,b));
+            g.hi=glm::max(g.hi,glm::max(a,b));
+            g.lowest=std::min({g.lowest,h,end});
+            g.last=id+1;
+        }
+    }
+
+    double apply(Point p,double natural,double ceiling) const {
+        for (const auto& g:groups_) {
+            const auto box=glm::max(g.lo-p,p-g.hi);
+            const auto least=std::max(box.x,box.y);
+            if (least>=reach || g.lowest+std::max(0.,least-width_)*slope_>=std::min(natural,ceiling)) continue;
+            for (auto k=g.first;k<g.last;++k) {
+                const auto& s=segments_[k];
+                const auto v=p-s.a;
+                const auto t=std::clamp(glm::dot(v,s.axis)*s.inverse,0.,1.);
+                const auto d=v-s.axis*t;
+                const auto distance=glm::length(d);
+                if (distance>=reach) continue;
+                const auto h=s.height+s.rise*t+std::max(0.,distance-width_)*slope_;
+                if (h>=natural || h>=ceiling) continue;
+                const auto blend=glm::smoothstep(40.,reach,distance);
+                ceiling=std::min(ceiling,glm::mix(h,natural,blend));
+            }
+        }
+        return ceiling;
+    }
+};
+
 struct CutRun {
     std::shared_ptr<const Road> source;
     std::vector<glm::dvec2> decks;
@@ -61,6 +123,7 @@ struct CutRun {
     std::once_flag ready;
     terrain::Cut cuts;
     std::unique_ptr<PassShelf> shelf;
+    std::unique_ptr<HighwayBank> bank;
 
     void build(const terrain::Island& land);
 };
@@ -78,7 +141,7 @@ struct RoadEarthworks {
         for (const auto& run : it->second) {
             std::call_once(run->ready, [&] { run->build(ground); });
             if (run->shelf) raised=std::max(raised,run->shelf->apply(p,height));
-            ceiling=run->cuts.apply(p,ceiling);
+            ceiling=run->bank ? run->bank->apply(p,height,ceiling) : run->cuts.apply(p,ceiling);
         }
         return std::min(raised,ceiling);
     }
