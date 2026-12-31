@@ -17,7 +17,9 @@ public:
     ~WorldSave();
     std::optional<double> daylight() const { return daylight_; }
     bool loaded() const { return loaded_; }
-    void tick(double dt,double sun);
+    void tick(double dt,double sun,bool travelling=false);
+    enum class Crossing { Ready, Waiting, Error };
+    Crossing prepareCrossing();
     bool flush();
     void handoff(WorldSave& departing);
     static void transferDamage(Play& from,Play& to);
@@ -26,6 +28,7 @@ private:
     bool restore(const town::Plan& plan,saves::Snapshot& snapshot);
     saves::Snapshot capture();
     bool finish();
+    void autosave();
     Play& play_;
     battle::Campaign& campaign_;
     saves::Location location_;

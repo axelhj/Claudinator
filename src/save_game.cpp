@@ -196,7 +196,7 @@ bool WorldSave::finish() {
     return success;
 }
 
-void WorldSave::tick(double dt,double sun) {
+void WorldSave::tick(double dt,double sun,bool travelling) {
     if (!enabled_) return;
     daylight_=sun;
     pending_=true;
@@ -212,15 +212,35 @@ void WorldSave::tick(double dt,double sun) {
     if (neighbours_.valid() && neighbours_.wait_for(std::chrono::seconds(0))==std::future_status::ready)
         history_.resume(neighbours_.get());
     const auto eye=play_.debugEye_.value_or(play_.focus());
-    history_.tick(dt,{eye.x,eye.z},play_.fires_,&play_.fences_);
+    history_.tick(dt,{eye.x,eye.z},play_.fires_,&play_.fences_,travelling);
     elapsed_+=std::max(0.,dt);
     if (elapsed_<30.) return;
     if (writer_.valid() && writer_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
     finish();
     elapsed_=std::fmod(elapsed_+30.,60.)-30.;
+    autosave();
+}
+
+void WorldSave::autosave() {
     writer_=std::async(std::launch::async,[l=location_,s=capture(),replace=!loaded_] {
         return saves::write(l,s,replace);
     });
+}
+
+// Finish the previous chart's writes before the arrival worker snapshots
+// its destination. Polling keeps the loading screen and cancellation live.
+WorldSave::Crossing WorldSave::prepareCrossing() {
+    if (!enabled_) return Crossing::Ready;
+    const auto busy=[](auto& task) {
+        return task.valid() && task.wait_for(std::chrono::seconds(0))!=std::future_status::ready;
+    };
+    if (busy(neighbours_) || busy(writer_) || history_.busy()) return Crossing::Waiting;
+    if (neighbours_.valid()) history_.resume(neighbours_.get());
+    const bool changed=history_.finish(play_.fires_,&play_.fences_);
+    if (!finish()) return Crossing::Error;
+    if (!changed) return Crossing::Ready;
+    autosave();
+    return Crossing::Waiting;
 }
 
 bool WorldSave::flush() {

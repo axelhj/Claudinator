@@ -11,19 +11,22 @@ void History::relocate(const town::Plan& plan) {
     frame_=plan.frame();
 }
 
-void History::tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences) {
+bool History::busy() const {
+    return running_.valid() && running_.wait_for(std::chrono::seconds(0))!=std::future_status::ready;
+}
+
+void History::tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences,bool defer) {
     focus_=focus;
     elapsed_+=std::max(0.,dt);
     sync_-=dt;
     for (auto& r:remote_) r.clock+=std::max(0.,dt);
-    const bool ready=running_.valid() &&
-        running_.wait_for(std::chrono::seconds(0))==std::future_status::ready;
-    if (sync_<=0. || ready || elapsed_>=kPeriod) {
+    const bool ready=running_.valid() && !busy();
+    if (sync_<=0. || ready || (!defer && elapsed_>=kPeriod)) {
         sync(scene,fences);
         sync_=.25;
     }
     if (ready) merge(running_.get(),&scene);
-    if (elapsed_<kPeriod || running_.valid()) return;
+    if (defer || elapsed_<kPeriod || running_.valid()) return;
     elapsed_=std::fmod(elapsed_,kPeriod);
     if (pages_.empty()) return;
     std::array<double,town::kRegionCount> now;

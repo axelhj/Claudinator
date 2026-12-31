@@ -302,7 +302,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (!menu.open) drawPlayOverlay(*game,camera,tickets,playing,(!demo || game->map.open()) &&
                                          fly==Fly::Off && (opt.shot.empty() || game->map.open()));
         if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);
-        if (game->save && active) game->save->tick(dt,dayClock);
+        if (game->save && active) game->save->tick(dt,dayClock,travel.waiting());
         auto light = town::regionalLight(world.plan(), camera.precisePosition(), dayClock);
         const bool cabin = playing && play.cameraInCabin();
         climate.update(light, weather::forecast(opt.treeLook.season, opt.weatherMode, game->seed, dayClock, world.plan().island().desert(),world.plan().island().jungle()), dt, camera.pos.y, playing && (play.insideBuilding() || play.sheltered(camera.pos.y) || town::travel::sheltered(world.plan(),camera.precisePosition())), cabin, opt.weatherMode);

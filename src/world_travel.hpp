@@ -159,6 +159,15 @@ public:
                 survey_=regions.prefetch(frame,nullptr,true);
                 return {};
             }
+            if (game.save && frame.id!=plan.frame().id) {
+                const auto status=game.save->prepareCrossing();
+                if (status==WorldSave::Crossing::Waiting) return {};
+                if (status==WorldSave::Crossing::Error) {
+                    if (r.ticket()) tickets.unavailable();
+                    cancel();
+                    return {};
+                }
+            }
             r.layout=Clock::now();
             working_=r.revision;
             const auto* ticket=r.ticket();

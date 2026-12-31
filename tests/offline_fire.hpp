@@ -147,3 +147,39 @@ TEST_CASE("world save: same-chart teleport loads only the campaign and inherits 
 TEST_CASE("world save: time a same-chart jump after a large wildfire" * doctest::test_suite("benchmark")) {
     save_window::exercise(8192,256);
 }
+
+TEST_CASE("world save: a crossing sees newly settled damage before the next autosave") {
+    Folder folder;
+    auto charts=town::planet(42);
+    const town::Plan a(town::province::around(charts[0],town::province::centre({38,38})));
+    const town::Plan b(town::province::around(charts[1],town::province::centre({-38,38})));
+    const grid::CellCoord at{-38760,38812};
+    const auto location=saves::location(folder.path,b);
+    saves::Snapshot saved;
+    saved.region.fireTime=300.;
+    saved.region.burning.push_back({at,4,{11,15},{},3,12});
+    REQUIRE(saves::write(location,saved,true));
+    Play before(a,nullptr),after(b,nullptr);
+    battle::Campaign first(a,{}),second(b,{});
+    WorldSave prior(folder.path,a,before,first);
+    prior.tick(0.,512.);
+    REQUIRE(prior.flush());
+    // Start the minute pass just after an autosave. The fire has not
+    // appeared in any of the player's loaded cells.
+    prior.tick(30.,542.);
+    prior.tick(30.,572.);
+    auto status=prior.prepareCrossing();
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+    while (status==WorldSave::Crossing::Waiting && std::chrono::steady_clock::now()<deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        prior.tick(0.,572.,true);
+        status=prior.prepareCrossing();
+    }
+    REQUIRE(status==WorldSave::Crossing::Ready);
+    WorldSave arrival(folder.path,b,after,second);
+    REQUIRE(prior.flush());
+    const auto* damage=after.fires().changes(at);
+    REQUIRE(damage);
+    CHECK(damage->burntFence({11,15}));
+    CHECK(after.fires().seconds()==360.);
+}
