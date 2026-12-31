@@ -63,7 +63,7 @@ inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access,
     // 8.6 km of width and 2.45 km of clearance fit entirely on one side.
     std::vector<decltype(candidates)::iterator> areas;
     for (auto it=candidates.begin();it!=candidates.end();++it) areas.push_back(it);
-    std::vector<std::optional<Pass>> passes(areas.size());
+    std::vector<std::optional<Pass>> passes(areas.size()),extra(areas.size());
     planBatch<1,1>(areas.size(),[&](std::size_t i) {
         auto& [key,choices]=*areas[i];
         const Railway* reserve=nullptr;
@@ -79,8 +79,27 @@ inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access,
             tried.push_back(candidate.peak);
             if (choose(passes[i],propose(plan,site,196.,candidate.gain,reserve))) break;
         }
+        // Keep the established climb. Look for an independent second
+        // valley, with most of the new route supported by its hillside.
+        if (!passes[i]) return;
+        const auto first=passes[i]->bounds;
+        tried.clear();
+        for (const auto& candidate:choices) {
+            if (tried.size()>=3) break;
+            const auto& site=candidate.site;
+            const auto mid=(site.a.p+site.b.p)*.5;
+            if (glm::distance(mid,glm::clamp(mid,first.lo,first.hi))<20000.) continue;
+            if (std::any_of(tried.begin(),tried.end(),[&](Point p){return glm::distance(p,candidate.peak)<3800.;})) continue;
+            if (!usable(plan,site.a,reserve) || !usable(plan,site.b,reserve)) continue;
+            tried.push_back(candidate.peak);
+            auto pass=propose(plan,site,196.,candidate.gain,reserve);
+            if (!pass || pass->burden>1.05) continue;
+            extra[i]=std::move(pass);
+            break;
+        }
     });
     for (auto& pass:passes) if (pass) pass->publish(net,access);
+    for (auto& pass:extra) if (pass) pass->publish(net,access);
 }
 
 }
