@@ -104,7 +104,7 @@ void Play::battleImpact(glm::dvec2 at,bool bomb,bool direct,bool effects,const P
     if (effects) {
         const glm::dvec3 centre(at.x,height+.45,at.y);
         forces_.heat(centre,bomb ? 7.f : 3.5f);
-        blastWave(centre,bomb ? Explosion::Heavy : Explosion::Normal);
+        blastWave(centre,bomb ? Explosion::Heavy : Explosion::Normal,false);
     }
 }
 
@@ -254,7 +254,7 @@ void Play::advanceFireScene(double dt,glm::dvec3 focus,std::vector<fx::Source>& 
     fires_.update(dt,focus,particles_,sources,&plan_.island());
     for (auto at:fires_.takeBottleBlasts()) {
         igniteNear(at,4.f);
-        blastWave(at);
+        blastWave(at,Explosion::Normal,false);
     }
 }
 

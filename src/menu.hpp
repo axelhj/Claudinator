@@ -12,10 +12,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 
 enum class MenuAction { None, NewGame, Resume, Demo, Quit };
 
 struct Menu {
+    std::uint64_t totalDamage=0, spawnDamage=0;
     int trafficPercent=100;
     bool touring=false;
     bool open = false;
@@ -31,6 +33,15 @@ struct Menu {
     }
 
                                                                                      
+    static void loss(const char* label,std::uint64_t value) {
+        auto money=std::to_string(value);
+        for (int i=int(money.size())-3;i>0;i-=3) money.insert(i,1,',');
+        money.insert(0,1,'$');
+        ImGui::TextDisabled("%s",label);
+        ImGui::SameLine(ImGui::GetWindowWidth()-ImGui::CalcTextSize(money.c_str()).x-10.f);
+        ImGui::TextUnformatted(money.c_str());
+    }
+
     MenuAction draw(std::uint64_t ticks) {
         if (!open) return MenuAction::None;
         const ImGuiIO& io = ImGui::GetIO();
@@ -54,6 +65,10 @@ struct Menu {
             if (inGame) {
                 if (ImGui::Button("Resume",wide)) action=MenuAction::Resume;
                 ImGui::Spacing();
+                ImGui::TextUnformatted("Property damage");
+                loss("This life",spawnDamage);
+                loss("All time",totalDamage);
+                ImGui::Separator();
                 ImGui::TextUnformatted("Traffic density");
                 ImGui::SameLine(ImGui::GetWindowWidth()-76.f);
                 if (ImGui::SmallButton("Reset")) trafficPercent=100;
@@ -75,7 +90,7 @@ struct Menu {
             ImGui::TextDisabled("M     Map      O     Season");
             ImGui::TextDisabled("I     Day/night    P   Weather");
             ImGui::TextDisabled("F     Interact     E   Draw / holster");
-            ImGui::TextDisabled("1-4 cycles weapons");
+            ImGui::TextDisabled("1-4   Weapons    1   Flares    R   Replay");
             ImGui::TextDisabled("F     Eject (fighter) / jump (sport jet)");
             ImGui::TextDisabled("LMB / Z   Cannon     RMB / X   Missile");
         }

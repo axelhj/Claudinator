@@ -313,6 +313,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         speaker.pause(menu.open || panelOpen());
         speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, dayclock::isNight(dayClock), light.weather.y * weather::audibility(light), active, m); });
         speaker.pump(dt);
+        menu.totalDamage=play.policeRecord().history().total;
+        menu.spawnDamage=play.policeRecord().history().spawn;
         menu.trophy = game->missions.progress().trophy(game->seed);
         const auto action=boot.action();
         switch (action) {

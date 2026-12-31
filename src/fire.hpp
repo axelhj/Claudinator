@@ -102,7 +102,7 @@ public:
     void excavate(grid::CellCoord cell,const battle::Dugout& d,bool open);
     void demolish(grid::CellCoord cell,const gen::Placement& p);
     void impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,float radius,bool destructive,float core=0.f,std::optional<double> altitude={},Payload payload=Payload::Standard);
-    void scorch(grid::CellCoord cell,const Scorch& mark,bool destructive);
+    bool scorch(grid::CellCoord cell,const Scorch& mark,bool destructive,std::vector<Tree>* affected=nullptr);
     bool hasGrove(grid::CellCoord c) const { return groves_.contains(grid::key(c)); }
     const std::vector<Trunk>* grove(grid::CellCoord c) const {
         const auto it=groves_.find(grid::key(c));

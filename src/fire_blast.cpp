@@ -1,4 +1,5 @@
 #include "fire.hpp"
+#include "forest_fire.hpp"
 #include "fire_panels.hpp"
 #include "demolition_mass.hpp"
 #include "detonation.hpp"
@@ -254,7 +255,8 @@ void Scene::erode(const Building& b,double dt,fx::Particles* particles) {
     if (particles && dt<1.) panelDebris(b,*particles,cuts);
 }
 
-void Scene::scorch(grid::CellCoord cell,const Scorch& mark,bool destructive) {
+bool Scene::scorch(grid::CellCoord cell,const Scorch& mark,bool destructive,std::vector<Tree>* affected) {
+    bool newMark=false;
     const bool dropped=mark.dropped;
     const auto centre=glm::vec2(mark.centre.x,mark.centre.z);
     const auto toCell=glm::distance(centre,glm::clamp(centre,glm::vec2(0),glm::vec2(grid::kCellSize)));
@@ -265,10 +267,10 @@ void Scene::scorch(grid::CellCoord cell,const Scorch& mark,bool destructive) {
                 (dropped ? m.dropped && m.centre==mark.centre :
                            glm::distance(m.centre,mark.centre)<.18f*m.radius);
         });
-        if (!covered) { edit(cell).marks.push_back(mark); ++revision_; }
+        if (!covered) { edit(cell).marks.push_back(mark); ++revision_; newMark=true; }
     }
     const auto grove=groves_.find(grid::key(cell));
-    if (grove==groves_.end()) return;
+    if (grove==groves_.end()) return newMark;
     for (const auto& t:grove->second.roots) {
         const auto delta=t.base-mark.centre;
         const glm::vec2 xz(delta.x,delta.z);
@@ -276,10 +278,17 @@ void Scene::scorch(grid::CellCoord cell,const Scorch& mark,bool destructive) {
         const float dist=std::sqrt(glm::dot(xz,xz)+h*h);
         if (dist>(dropped ? blast::FighterBomb::ignite : mark.radius+t.crown*.5f)) continue;
         if (!destructive || dist>(dropped ? blast::FighterBomb::strip : mark.radius*.47f+t.radius)) {
+            const auto prior=embers_.size();
             light({cell,t});
+            if (affected && embers_.size()!=prior) affected->push_back({cell,t});
             continue;
         }
         if (const auto* prior=changes(cell); prior && prior->missing(t.base)) continue;
+        if (affected && !litTrees_.contains(rootKey({cell,t}))) {
+            const auto* old=changes(cell);
+            if (!old || std::none_of(old->trees.begin(),old->trees.end(),[&](const auto& snag) { return snag.base==t.base; }))
+                affected->push_back({cell,t});
+        }
         if (dropped && !t.shrub() && dist>blast::FighterBomb::core) {
             if (const auto* old=changes(cell); old && std::any_of(old->trees.begin(),old->trees.end(),
                 [&](const Trunk& snag){return snag.base==t.base;})) continue;
@@ -294,6 +303,7 @@ void Scene::scorch(grid::CellCoord cell,const Scorch& mark,bool destructive) {
         std::erase_if(embers_,[&](auto& e){return e.tree.cell==cell && e.tree.trunk.base==t.base;});
         ++revision_;
     }
+    return newMark;
 }
 
 }

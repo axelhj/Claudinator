@@ -1,4 +1,4 @@
-#include "police/record.hpp"
+#include "police/dispatch.hpp"
 #include "police/valuation.hpp"
 #include "save_data.hpp"
 
@@ -134,4 +134,104 @@ TEST_CASE("police: saved timers retain their original deadlines without leaking 
     CHECK_FALSE(saves::decode(bytes,h));
     h.pending.front().filed=0.;
     CHECK_FALSE(saves::decode(saves::encode(h),h));
+}
+
+TEST_CASE("police: sight beyond 100 metres and unwitnessed incidents cannot start a chase") {
+    Dispatch d;
+    Record r;
+    r.offence({},1200,1200,0,false);
+    d.begin(r);
+    CHECK_FALSE(d.observe(r,{},10.,false,true));
+    r.advance(kReportingDelay);
+    d.begin(r);
+    CHECK_FALSE(d.observe(r,{200.,0.},80.,false,true));
+    CHECK_FALSE(d.observe(r,{},100.01,false,true));
+    CHECK_FALSE(d.observe(r,{},50.,false,false));
+    CHECK(d.observe(r,{},100.,false,true));
+    d.end();
+    CHECK(d.tracking());
+    d.begin(r);
+    CHECK(d.observe(r,{600.,0.},1000.,true,false));
+    CHECK_FALSE(d.observe(r,{600.,0.},75.,false,true));
+    d.end();
+    d.begin(r);
+    CHECK_FALSE(d.observe(r,{600.,0.},1000.1,true,true));
+    d.end();
+    CHECK_FALSE(d.tracking());
+}
+
+TEST_CASE("police: incoming units cannot restart the pursuit timer for the same crime") {
+    Record r;
+    Dispatch d;
+    r.offence({},kSwatLimit,kSwatLimit,0,true);
+    d.begin(r);
+    REQUIRE(d.observe(r,{},10.,false,true));
+    d.end();
+    r.advance(590.);
+    d.begin(r);
+    CHECK(d.observe(r,{},150.,true,true));
+    CHECK(d.observe(r,{},90.,false,true));
+    d.end();
+    r.advance(10.);
+    d.begin(r);
+    CHECK_FALSE(d.observe(r,{},10.,true,true));
+    CHECK_FALSE(d.observe(r,{},10.,false,true));
+    d.end();
+    CHECK_FALSE(d.tracking());
+    r.advance(1.);
+    r.offence({},100,100,0,true);
+    d.begin(r);
+    CHECK(d.observe(r,{},80.,false,true));
+    r.subdued();
+    d.begin(r);
+    CHECK_FALSE(d.observe(r,{},1.,true,true));
+    CHECK(groundLimit(1)==1);
+    CHECK(groundLimit(2)==3);
+    CHECK(airLimit(1)==0);
+    CHECK(airLimit(2)==1);
+    CHECK(airLimit(3)==2);
+    CHECK(assign(42,3,0,false)==Unit::Van);
+    CHECK(sector(42,{.01,.01})==sector(42,{9999.,9999.}));
+    CHECK(sector(42,{-.01,.01})!=sector(42,{.01,.01}));
+}
+
+TEST_CASE("police: smoke is investigated once per fire after several minutes, sometimes in the wild") {
+    SmokeWatch w;
+    w.notice(42,{100,100},0.,false);
+    w.notice(42,{102,102},30.,false);
+    CHECK_FALSE(w.next({},149.));
+    CHECK_FALSE(w.next({900,900},240.));
+    auto call=w.next({},240.);
+    REQUIRE(call);
+    CHECK(call->site==glm::dvec2(100,100));
+    CHECK_FALSE(w.next({},300.));
+    w.notice(42,{120,120},301.,false);
+    CHECK_FALSE(w.next({},542.));
+    int sparse=0;
+    for (unsigned i=0;i<100;++i) {
+        SmokeWatch rural;
+        rural.notice(i,{400,500},0.,true);
+        rural.notice(i,{400,501},150.,true);
+        if (rural.next({400,500},240.)) ++sparse;
+    }
+    CHECK(sparse>0);
+    CHECK(sparse<50);
+}
+
+TEST_CASE("police: craters count newly ignited, stripped and uprooted trees once") {
+    fire::Scene forest;
+    const grid::CellCoord cell{7,6};
+    std::vector<fire::Trunk> trees;
+    for (const float x:{0,3,14,22,30}) trees.push_back({{45+x,0,45},.5f,5.f,4.f,12.f});
+    forest.load(cell,trees);
+    forest.light({cell,trees.front()});
+    const fire::Scorch mark{{45,0,45},{},20,true,true};
+    std::vector<fire::Tree> changed;
+    CHECK(forest.scorch(cell,mark,true,&changed));
+    REQUIRE(changed.size()==3);
+    CHECK(changed[0].trunk.base==trees[1].base);
+    CHECK(changed[1].trunk.base==trees[2].base);
+    CHECK(changed[2].trunk.base==trees[3].base);
+    CHECK_FALSE(forest.scorch(cell,mark,true,&changed));
+    CHECK(changed.size()==3);
 }

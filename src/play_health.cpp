@@ -55,6 +55,7 @@ void Play::hurtPlayer(float damage) {
     if (!player_ || spawnPending_ || health_ <= 0.0f || damage <= 0.0f) return;
     health_ = std::max(0.0f, health_ - damage);
     if (health_ > 0.0f) return;
+    duty_.standDown();
     ++deaths_;
     deathAge_ = 0.0f;
     knockPlayer({0.0f, 1.0f, 0.0f});

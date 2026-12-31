@@ -6,6 +6,7 @@
 
 #include "camera.hpp"
 #include "weapons.hpp"
+#include "police/record.hpp"
 #include "missions/director.hpp"
 
 #include <imgui.h>
@@ -104,6 +105,26 @@ inline void parachute(const char* hint,double height,float airspeedKmh) {
     list->AddText(p,IM_COL32(255,255,255,248),line);
 }
 
+inline float instrumentsTop() { return 49.f+ImGui::GetTextLineHeight(); }
+
+inline void wanted(const police::Wanted& w,bool tracking) {
+    auto* list=ImGui::GetForegroundDrawList();
+    const float right=ImGui::GetIO().DisplaySize.x-24.f;
+    const float bottom=instrumentsTop()-6.f;
+    const float y=bottom-ImGui::GetTextLineHeight()-6.f;
+    char status[24],distance[32];
+    std::snprintf(status,sizeof status,"POLICE  %d%s",w.level,tracking ? " *" : "");
+    if (w.radius>=10'000.) std::snprintf(distance,sizeof distance,"%.1f km",w.radius/1000.);
+    else std::snprintf(distance,sizeof distance,"%.0f m",std::ceil(w.radius));
+    const auto width=ImGui::CalcTextSize(distance).x;
+    const float left=right-std::max(188.f,width+ImGui::CalcTextSize(status).x+40.f);
+    const auto accent=tracking ? IM_COL32(255,172,111,255) : w.level ? IM_COL32(116,197,255,255) :
+                             IM_COL32(188,201,211,235);
+    list->AddRectFilled({left,y-6.f},{right,bottom},IM_COL32(14,24,34,w.level ? 218 : 148),4.f);
+    list->AddText({left+10.f,y},accent,status);
+    list->AddText({right-width-10.f,y},IM_COL32(240,245,250,242),distance);
+}
+
 inline float flight(float kmh, float height, float throttle, float gear, bool hold) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
@@ -113,7 +134,7 @@ inline float flight(float kmh, float height, float throttle, float gear, bool ho
                   gear < 0.0f ? (hold ? "H   HOLD ON" : "H   HOLD OFF") :
                   gear > 0.99f ? "gear down" : gear < 0.01f ? "gear up" : "gear moving");
     const bool autopilot=gear>=0.f && hold;
-    const ImVec2 a(size.x - 190.0f, 24.0f);
+    const ImVec2 a(size.x - 190.0f, instrumentsTop());
     const float bottom=a.y+(autopilot ? 5.f : 4.f)*ImGui::GetTextLineHeight()+12.f;
     dl->AddRectFilled(a,{size.x-24.f,bottom},IM_COL32(15,15,20,170));
     dl->AddText({a.x + 8.0f, a.y + 6.0f}, IM_COL32(255, 255, 255, 235), text);
@@ -155,7 +176,7 @@ inline void airWeapons(const Camera& camera, glm::vec3 bore, bool cockpit, bool 
 inline void damage(float d) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
-    const ImVec2 a(size.x - 220.0f, 24.0f), b(size.x - 24.0f, 40.0f);
+    const ImVec2 a(size.x - 220.0f, instrumentsTop()), b(size.x - 24.0f, a.y+16.f);
     dl->AddRectFilled(a, b, IM_COL32(15, 15, 20, 180));
     const float left = 1.0f - std::clamp(d, 0.0f, 1.0f);
     dl->AddRectFilled(a, {a.x + (b.x - a.x) * left, b.y}, colourOf(glm::mix(glm::vec3(0.9f, 0.15f, 0.1f), glm::vec3(0.2f, 0.8f, 0.3f), left)));
@@ -279,17 +300,18 @@ inline void weapon(const weapons::Inventory& inventory) {
     const auto& spec = weapons::spec(id);
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const float x = ImGui::GetIO().DisplaySize.x - 212.0f;
+    const float y=instrumentsTop();
     const float opacity = std::min(inventory.panel() * 4.0f, 1.0f);
-    dl->AddRectFilled({x, 32}, {x + 188, 94}, colourOf({.06f, .08f, .1f}, .85f * opacity), 6.0f);
+    dl->AddRectFilled({x, y}, {x + 188, y+62}, colourOf({.06f, .08f, .1f}, .85f * opacity), 6.0f);
     const int missing = inventory.unavailable();
     const char* title = weapons::category(missing ? missing : spec.group);
     const char* hint = missing == 4 ? "Gun shops or bases" : "Find a gun shop";
-    dl->AddText({x + 12, 39}, colourOf({.73f, .77f, .81f}, opacity), title);
-    dl->AddText({x + 12, 65}, colourOf(glm::vec3(1), opacity), missing ? hint : spec.name);
+    dl->AddText({x + 12, y+7}, colourOf({.73f, .77f, .81f}, opacity), title);
+    dl->AddText({x + 12, y+33}, colourOf(glm::vec3(1), opacity), missing ? hint : spec.name);
     if (!missing && !spec.melee()) {
         char ammo[16];
         std::snprintf(ammo, sizeof ammo, "%d", inventory.ammo(id));
-        dl->AddText({x + 176 - ImGui::CalcTextSize(ammo).x, 39}, colourOf(glm::vec3(1), opacity), ammo);
+        dl->AddText({x + 176 - ImGui::CalcTextSize(ammo).x, y+7}, colourOf(glm::vec3(1), opacity), ammo);
     }
 }
 

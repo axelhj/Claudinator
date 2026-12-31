@@ -20,6 +20,10 @@ Play::Play(const town::Plan& plan, const People* people)
     }
     for (const auto& table : supplies_.tables) addWeaponTableCollider(table);
     if (people) animator_.emplace(people->rig(0)), crowd_.emplace(*people, world_, plan.seed());
+    if (crowd_) crowd_->onInjury([this](std::uint64_t id,glm::dvec3 where,bool player) {
+        duty_.record.incapacitated(id);
+        if (player) offence(where,0,5000);
+    });
     if (crowd_) crowd_->setBusy([&plan](glm::dvec2 p) { return crowd::footfall(plan, p); });
 }
 
@@ -136,6 +140,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     const phys::Vehicle* car = cars_.driven();
     const phys::Aircraft* plane = planes_.flown();
     const phys::Boat* boat = boats_.driven();
+    if (player_ && !spawnPending_) duty_.record.advance(dt);
     time_ += dt; updateHealth(dt); updateWeapons(dt); updateInterior(in);
     trains_.update(time_);
     if (riding_ >= 0 && player_) player_->teleport(trains_.door(riding_));                           
@@ -348,6 +353,7 @@ void Play::trains(glm::dvec3 near, std::vector<TrainDraw>& out) const {
 
 void Play::spectatorPlanes(glm::dvec3 eye,std::vector<AircraftDraw>& out) const {
     planes_.spectator(world_.alpha(),eye,out);
+    patrolAircraft(eye,out);
 }
 
 void Play::fences(std::vector<phys::FenceDraw>& out, std::vector<phys::FenceHole>& holes) const {

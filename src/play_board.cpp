@@ -98,6 +98,7 @@ bool Play::toggleCar(float reach) {
     if (!cars_.enter(player_->feet(), reach)) {
         auto taken = traffic_.takeCar(player_->feet(), reach);
         if (!taken) return false;
+        if (taken->occupied) offence(player_->position(),0,2500);
         jacked_ = !taken->occupied ? -1 : gen::isBike(taken->model) ? People::rider(taken->id) : driverLook(taken->id);
         if (people_ && jacked_>=0 && !gen::isBike(taken->model)) {
             jackedAnim_.emplace(people_->rig(jacked_));

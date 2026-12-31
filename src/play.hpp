@@ -28,6 +28,7 @@
 #include "air_round.hpp"
 #include "air_buildings.hpp"
 #include "play_state.hpp"
+#include "police/duty.hpp"
 #include <glm/glm.hpp>
 #include <cstdint>
 #include <future>
@@ -110,7 +111,11 @@ public:
     const phys::Aircraft* plane() const { return planes_.flown(); }                           
     const phys::Aircraft* runningJet(glm::dvec3 near, double reach) const { return planes_.runningJet(near, reach); }
     void spectatorPlanes(glm::dvec3 eye,std::vector<AircraftDraw>& out) const;
-    void planes(std::vector<AircraftDraw>& out) const { planes_.draws(world_.alpha(), out, carCam_.view == CarCamera::View::FirstPerson); }
+    void planes(std::vector<AircraftDraw>& out) const;
+    bool patrolParked(const town::Precinct& site,int pad) const;
+    const auto& policeBlips() const { return duty_.blips; }
+    const auto& policeRecord() const { return duty_.record; }
+    bool pursued() const { return duty_.dispatch.tracking(); }
     bool flipCar() { return cars_.flip(); }                                               
     void cameraKey(CarCamera::View v);
     void setCarView(CarCamera::View v) { carCam_.select(v); }
@@ -139,7 +144,7 @@ public:
     void selectWeapon(int group) { if (onFoot() && inventory_.select(group)) equipped_ = true; }
     void cycleWeapon(int direction) { if (onFoot() && inventory_.cycle(direction)) equipped_ = true; }
     const weapons::Inventory& inventory() const { return inventory_; }
-    void inheritInventory(const Play& from) { inventory_=from.inventory_; time_=from.time_; steps_=from.steps_; }
+    void inheritInventory(const Play& from);
     void weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing, bool external=false) const;
     weapons::Id lastWeapon() const { return lastWeapon_; }
     bool shootNearest();
@@ -198,6 +203,9 @@ private:
     void rebuildGround(Cell& c);
     bool useLadder();
     bool stepLadder();
+    void offence(glm::dvec3 where,police::Dollars loss,police::Dollars disturbance=0,bool automatic=false);
+    void patrolAircraft(glm::dvec3 eye,std::vector<AircraftDraw>& out) const;
+    police::Duty duty_;
     fire::Scene fires_;
     std::optional<glm::dvec3> debugEye_;
     double nextHeat_=0;
@@ -236,7 +244,7 @@ private:
     void rocketBurst(glm::vec3 at);
     void incendiaryBurst(glm::dvec3 at);
     enum class Explosion { Normal, Heavy, FighterBomb };
-    void blastWave(glm::dvec3 centre,Explosion kind=Explosion::Normal);
+    void blastWave(glm::dvec3 centre,Explosion kind=Explosion::Normal,bool player=true);
     void strikeArea(glm::dvec2 at,double height,float radius,bool destructive,const PreparedBlast* prepared,std::optional<double> contact={});
     void updateHealth(float dt);
     void updateFireDamage(const std::vector<fx::Source>& fires, float dt);

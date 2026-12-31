@@ -1,0 +1,31 @@
+#include "play.hpp"
+#include "precinct_flight.hpp"
+
+void Play::inheritInventory(const Play& from) {
+    inventory_=from.inventory_;
+    time_=from.time_;
+    steps_=from.steps_;
+    duty_.record.restore(from.duty_.record.history());
+}
+
+void Play::offence(glm::dvec3 where,police::Dollars loss,police::Dollars disturbance,bool automatic) {
+    if (!player_ || spawnPending_ || health_<=0.f) return;
+    const auto world=plan_.frame().toWorld({where.x,where.z});
+    const auto witness=crowd_ && !automatic ? crowd_->witness(where,police::kSpot) : 0;
+    duty_.record.offence(world,loss,std::max(loss,disturbance),witness,automatic);
+}
+
+bool Play::patrolParked(const town::Precinct& site,int pad) const {
+    if (!site.headquarters || pad<0 || pad>1) return false;
+    const auto* damage=fires_.state(site.cell(),site.seed);
+    return !damage || !damage->ruined();
+}
+
+void Play::patrolAircraft(glm::dvec3 eye,std::vector<AircraftDraw>& out) const {
+    town::parkedPatrols(plan_,eye,out,[this](const auto& site,int pad) { return patrolParked(site,pad); });
+}
+
+void Play::planes(std::vector<AircraftDraw>& out) const {
+    planes_.draws(world_.alpha(),out,carCam_.view==CarCamera::View::FirstPerson);
+    patrolAircraft(focus_,out);
+}

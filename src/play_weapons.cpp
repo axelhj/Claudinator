@@ -67,6 +67,7 @@ bool Play::fire(glm::vec3 from, glm::vec3 dir, bool held) {
     ++shots_;
     if (crowd_) crowd_->provoke(from);
     const auto& spec = weapons::spec(lastWeapon_);
+    if (!spec.melee()) offence(from,0,25);
     if (lastWeapon_==weapons::Id::Flare) {
         flares_.push_back({player_->position()+glm::dvec3(0,1.4,0),
                            glm::dvec3(dir)*weapons::Flare::kLaunch+glm::dvec3(player_->velocity())});
@@ -181,10 +182,10 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
         if (!flame) particles_.impact(glm::dvec3(point),dir,hitMaterial(id,glm::dvec3(point)));
         forces_.hit(battle::Key(world_.userData(id)),spec,flame);
     } else if ((kind == phys::tag::kPerson || kind == phys::tag::kLimb) && crowd_) {
-        if (flame) crowd_->ignite(id, from);
+        if (flame) crowd_->ignite(id, from,true);
         else {
             const bool bullet = !spec.melee();
-            if (crowd_->hit(id, point, dir * (kShotImpulse * spec.oomph), bullet) && bullet)
+            if (crowd_->hit(id, point, dir * (kShotImpulse * spec.oomph), bullet,true) && bullet)
                 particles_.impact(glm::dvec3(point),dir,fx::Kind::Blood);
         }
     } else if (kind==phys::tag::kAircraft && !spec.melee()) {
@@ -224,7 +225,7 @@ void Play::rocketBurst(glm::vec3 at) {
     blastWave(at);
 }
 
-void Play::blastWave(glm::dvec3 centre,Explosion kind) {
+void Play::blastWave(glm::dvec3 centre,Explosion kind,bool player) {
     const bool bomb=kind==Explosion::FighterBomb;
     const float radius=bomb ? blast::FighterBomb::radius : kBlastReach;
     reportBlast(centre,kind!=Explosion::Normal);
@@ -237,7 +238,7 @@ void Play::blastWave(glm::dvec3 centre,Explosion kind) {
         cars_.wakeInBlast(centre,radius);
         fences_.blast(at,radius);
     }
-    if (crowd_) crowd_->blast(at, radius);
+    if (crowd_) crowd_->blast(at, radius,player);
     std::vector<phys::Vehicle*> vs;
     cars_.vehicles(vs);
     traffic_.vehicles(vs);

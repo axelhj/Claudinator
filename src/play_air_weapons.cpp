@@ -121,6 +121,7 @@ bool Play::fireAircraft(weapons::AirWeapon weapon) {
     const auto at = aircraft->worldPoint(drop ? glm::vec3(0,.35f,0) : ordnance ? rail : muzzle);
     const auto round = weapons::AirRound::launch(at, aircraft->forward(), aircraft->velocity(), weapon);
     airShots_.push_back({round, aircraft->id()});
+    offence(at,0,ordnance ? 250 : 25);
     if (round.powered()) leftRail_ = !leftRail_;
     lastWeapon_ = ordnance ? weapons::Id::Rocket : weapons::Id::Machine;
     ++shots_;
