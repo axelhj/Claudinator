@@ -21,7 +21,7 @@ inline void startScene(Game& game,Camera& camera,const Options& opt,const std::o
     if (playing && !opt.shot.empty() &&
         (opt.view=="abandoned-bay" || (opt.view=="abandoned-hangar" && opt.act.starts_with("fly")))) {
         if (const auto* f=hangarDemo(game.world.plan()))
-            return game.play.spawn(f->at(f->bay+f->halfDepth+4.,1.85),f->yaw());
+            return game.play.spawn(f->at(f->bay+f->halfDepth+4.,1.85),opt.view=="abandoned-bay" ? -f->yaw() : f->yaw());
     }
     if (playing && opt.act=="damages" && !opt.shot.empty()) {
         if (const auto* site=police::nearestHQ(game.world.plan())) {

@@ -36,9 +36,9 @@ public:
         if (opt.view=="hedge-survey") names={"hedge-low","hedge-high","hedge-wide"};
         if (opt.view=="formula-survey") names={"formula-red","formula-green","formula-blue","formula-seat"};
         if (opt.view=="bearing-survey") names={"bearing-joint","bearing-road"};
-        if (opt.view=="greenway-survey") names={"greenway-gap","greenway-canopy","greenway-ride"};
+        if (opt.view=="greenway-survey") names={"greenway-gap","greenway-canopy","greenway-ride","greenway-junction"};
         if (opt.view=="abandoned-survey") names={"abandoned-hangar","abandoned-bay","abandoned-wing","abandoned-strip"};
-        if (opt.view=="planted-survey") names={"planted-lobby","planted-office","planted-shop"};
+        if (opt.view=="planted-survey") names={"planted-lobby","planted-office","planted-shop","planted-slope"};
         if (opt.view=="ridge-survey") names={"ridge-summit","ridge-viaduct","ridge-cut"};
         if (opt.view=="wood-shadows") names={"wood-near","wood-fade","wood-disc","wood-outer","wood-beyond"};
         if (opt.view=="wood-survey") names={"wood-floor","wood-detail","wood-crown","wood-flight","wood-range"};

@@ -31,12 +31,14 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
         if (name=="greenway-gap") return view;
         const auto centre=grid::cellAt(p.x,p.y);
         gen::greenway::Walk best{};
+        const bool gate=name=="greenway-junction";
+        const int radius=gate ? 2 : 1;
         double score=-1.e6;
-        for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+        for (int j=-radius;j<=radius;++j) for (int i=-radius;i<=radius;++i) {
             const grid::CellCoord cell{centre.x+i,centre.z+j};
             const auto park=gen::greenway::survey(plan,cell);
             for (const auto& w:park.paths) {
-                if (w.id%4==0) continue;
+                if (w.sidewalk!=gate || (!gate && w.id%4==0)) continue;
                 const auto q=(w.to+w.from)*.5;
                 const double sq=glm::distance(w.from,w.to)-.09*glm::distance(p,q)+2.*park.paths.size();
                 if (sq>score) best=w,score=sq;
@@ -45,7 +47,10 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
         if (score< -1.e5) return view;
         const auto axis=glm::normalize(best.to-best.from),side=glm::dvec2(-axis.y,axis.x);
         const auto mid=(best.to+best.from)*.5;
-        if (name=="greenway-ride") {
+        if (gate) {
+            view.pos=point(best.to-axis*13.+side*1.2,9.3);
+            view.target=point(best.to-axis*.7,.35);
+        } else if (name=="greenway-ride") {
             view.pos=point(mid-axis*19.,1.77);
             view.target=point(mid+axis*24.,1.55);
         } else {

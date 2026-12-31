@@ -47,30 +47,46 @@ inline std::optional<View> housingView(View v,const town::Plan& plan) {
     const bool parking=name=="basement-parking";
     const bool retail=name=="apartment-shop" || name=="apartment-retail";
     const bool flats=retail || name=="apartment-hall" || name=="apartment-unit" || name=="apartment-lift";
-    const bool planted=name.starts_with("planted-");
+    const bool planted=name.starts_with("planted-"),slope=name=="planted-slope";
+    double bestSlope=-1.;
     if (!row && !parking && !flats && !planted) return {};
     std::vector<std::pair<double,std::uint64_t>> sites;
     for (const auto& [key,tile]:plan.metro().districts()) {
         if (row && tile.use!=town::District::InnerResidential && tile.use!=town::District::Suburb) continue;
-        if (!row && tile.use!=town::District::InnerResidential && tile.use!=town::District::Downtown) continue;
-        sites.emplace_back(glm::distance(town::layoutCentre(tile.cell),plan.startCentre()),key);
+        if (!row && tile.use!=town::District::InnerResidential && tile.use!=town::District::Downtown &&
+            !(slope && (tile.use==town::District::Midtown || tile.use==town::District::Commercial))) continue;
+        const auto p=town::layoutCentre(tile.cell);
+        sites.emplace_back(glm::distance(p,plan.startCentre())-(slope ? 83000.*town::slopeAt(plan.island(),p) : 0.),key);
     }
     std::sort(sites.begin(),sites.end());
     constexpr int n=town::kCellsPerLayoutSide;
     if (sites.size()>32) sites.resize(32);
     for (const auto& item:sites) {
+        if (slope && bestSlope>7.) break;
         const auto tile=plan.metro().districts().at(item.second).cell;
         for (int z=0;z<n;++z) for (int x=0;x<n;++x) {
             const grid::CellCoord cell{tile.x*n+x,tile.y*n+z};
             for (const auto& b:gen::planCell(plan,cell)) {
-                if (b.entry.count>0) continue;
+                if (!slope && b.entry.count>0) continue;
                 if (planted) {
                     const auto court=gen::garden::plan(b);
-                    if (court.count<2 || bool(b.apartments)!=(name!="planted-office")) continue;
-                    if ((b.street!=gen::StreetLevel::Housing)!=(name=="planted-shop")) continue;
+                    if (court.count<2 || (!slope && bool(b.apartments)!=(name!="planted-office"))) continue;
+                    if (!slope && (b.street!=gen::StreetLevel::Housing)!=(name=="planted-shop")) continue;
                     const auto f=glm::dvec2(b.forward);
                     const auto base=grid::cellOrigin(cell)+glm::dvec2(b.centre)+f*double(b.footprint.max.y);
                     const double gap=court.z-b.footprint.max.y;
+                    if (slope) {
+                        const auto right=glm::dvec2(f.y,-f.x);
+                        const auto& land=plan.island();
+                        const double across=land.ground(base+right*8.)-land.ground(base-right*8.);
+                        const double score=5.1*std::abs(across)+1.4*b.entry.count+2.*bool(b.apartments);
+                        if (score>bestSlope) {
+                            bestSlope=score;
+                            const double side=across>0. ? -1. : 1.;
+                            v=from({base.x,b.base,base.y},f,{side*8.6,2.23,gap+7.82},{0.,.92,gap*.34});
+                        }
+                        continue;
+                    }
                     return from({base.x,b.base,base.y},f,{-7.2,2.38,gap+8.8},{.6,1.71,gap*.3});
                 }
                 if (row && (b.type!=gen::BuildingType::RowHouse || b.row.floors<2 || !(b.partyWalls&2))) continue;
