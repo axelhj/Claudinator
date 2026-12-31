@@ -93,19 +93,4 @@ void Patrols::fly(Patrol& u,float dt) {
                                              pose,JPH::EActivation::DontActivate);
 }
 
-void Patrols::aircraft(std::vector<AircraftDraw>& out) const {
-    for (const auto& u:units_) {
-        if (!u.air() || u.disabled) continue;
-        auto& d=out.emplace_back();
-        d.origin=u.at;
-        d.craft=gen::Craft::PoliceHeli;
-        const auto axis=glm::vec3(0,1,0);
-        const float pitch=float(.0025*glm::length(flat(u.velocity)));
-        const auto body=glm::rotate(glm::rotate(glm::mat4(1),yaw(u.heading),axis),pitch,glm::vec3(1,0,0));
-        d.joints.fill(body);
-        const auto hub=gen::craftSpec(d.craft).prop;
-        d.joints[1]=glm::translate(glm::rotate(glm::translate(body,hub),u.rotor,axis),-hub);
-    }
-}
-
 }

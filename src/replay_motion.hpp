@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio/jet_mix.hpp"
+#include "audio/patrol.hpp"
 
 #include <glm/glm.hpp>
 #include <memory>
@@ -17,8 +18,10 @@ struct Motion {
     float rpm=0.f, load=0.f, speed=0.f, slip=0.f;
     audio::Engine::Layout layout=audio::Engine::Layout::Four;
     int gear=0;
+    police::Signals signals{};
 
     void interpolate(const Motion& next,float t,double seconds) {
+        police::blend(signals,next.signals,t);
         if (source==Source::None || source!=next.source || glm::distance(at,next.at)>650.*seconds+.25) return;
         at=glm::mix(at,next.at,double(t));
         rpm=glm::mix(rpm,next.rpm,t);
@@ -34,8 +37,10 @@ class EngineTrack {
     Source source_=Source::None;
     int voice_=0, tyres_=0;
     audio::JetMix jet_;
+    audio::PatrolMix patrol_;
 public:
     void update(audio::Mixer& mixer,const Motion& p) {
+        patrol_.update(mixer,p.signals);
         if (source_!=p.source) {
             mixer.stop(voice_);
             mixer.stop(tyres_);

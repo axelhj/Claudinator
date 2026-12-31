@@ -32,6 +32,7 @@ public:
 
 private:
     replay::Motion motion_;
+    audio::PatrolMix patrol_;
     float stepWeight_=-1.f;
     void car(const Play& play, audio::Mixer& m);
     void pilotEngine(const Play& play, audio::Mixer& m);

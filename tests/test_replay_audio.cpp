@@ -159,3 +159,45 @@ TEST_CASE("replay keeps engine movement smooth without blending across vehicle s
     CHECK(m.at.x==doctest::Approx(5.9));
     CHECK(m.source==Source::Car);
 }
+
+TEST_CASE("review: police signals pan independently of the player's vehicle and stop between incidents") {
+    replay::Motion a,b;
+    a.signals[0]={36,{-16,0,0},.8f,false};
+    b.signals[0]={36,{-12,0,0},.4f,false};
+    a.interpolate(b,.25f,.2);
+    CHECK(a.signals[0].at.x==doctest::Approx(-15.));
+    CHECK(a.signals[0].gain==doctest::Approx(.7f));
+    b.signals[0].id=93;
+    a.interpolate(b,.5f,.2);
+    CHECK(a.signals[0].at.x==doctest::Approx(-15.));
+    audio::Mixer m;
+    replay::EngineTrack track;
+    std::array<float,4096> block{};
+    auto channels=[&] {
+        m.render(block.data(),int(block.size()/2));
+        double left=0,right=0;
+        for (std::size_t i=0;i<block.size();i+=2) {
+            left+=std::abs(block[i]);
+            right+=std::abs(block[i+1]);
+        }
+        return glm::dvec2(left,right);
+    };
+    track.update(m,a);
+    REQUIRE(m.voices()==1);
+    auto power=channels();
+    CHECK(power.x>10.);
+    CHECK(power.y<1.e-3);
+    a.signals[1]={55,{55,0,0},.8f,false};
+    track.update(m,a);
+    CHECK(m.voices()==2);
+    CHECK(channels().y>10.);
+    a.signals[0]={};
+    track.update(m,a);
+    CHECK(m.voices()==1);
+    power=channels();
+    CHECK(power.x<1.e-3);
+    CHECK(power.y>10.);
+    track.update(m,{});
+    CHECK(m.voices()==0);
+    CHECK(channels()==glm::dvec2(0.));
+}

@@ -4,6 +4,28 @@
 #include "anim/mount.hpp"
 
 namespace police {
+namespace {
+glm::mat4 flightBody(const Patrol& u) {
+    const auto flat=glm::dvec2(u.velocity.x,u.velocity.z);
+    const auto angle=float(std::atan2(u.heading.x,u.heading.y));
+    return glm::rotate(glm::rotate(glm::mat4(1),angle,glm::vec3(0,1,0)),float(.0025*glm::length(flat)),glm::vec3(1,0,0));
+}
+}
+
+void Patrols::aircraft(std::vector<AircraftDraw>& out) const {
+    for (const auto& u:units_) {
+        if (!u.air() || u.disabled) continue;
+        auto& d=out.emplace_back();
+        d.origin=u.at;
+        d.craft=gen::Craft::PoliceHeli;
+        const auto axis=glm::vec3(0,1,0);
+        const auto body=flightBody(u);
+        d.joints.fill(body);
+        const auto hub=gen::craftSpec(d.craft).prop;
+        d.joints[1]=glm::translate(glm::rotate(glm::translate(body,hub),u.rotor,axis),-hub);
+    }
+}
+
 
 void Patrols::vehicles(std::vector<VehicleDraw>& out) const {
     const auto alpha=p_.world_.alpha();
@@ -33,6 +55,20 @@ void Patrols::people(std::vector<int>& looks,std::vector<glm::dvec3>& feet,std::
     std::vector<glm::mat4> one,nodes;
     const auto alpha=p_.world_.alpha();
     for (const auto& u:units_) {
+        if (u.air() && !u.disabled && glm::distance(u.at,player_)<=150.) {
+            const auto eye=gen::craftSpec(gen::Craft::PoliceHeli).eye;
+            const auto body=flightBody(u);
+            const auto pilot=People::kPilot;
+            const auto& pose=p_.sitting(pilot).nodes;
+            const auto face=glm::rotate(body,3.14159265f,glm::vec3(0,1,0));
+            const glm::vec4 head(eye.x,eye.y-.08f,eye.z-.09f,1);
+            const glm::vec3 offset(body*head-face*pose[anim::bone::Head][3]);
+            looks.push_back(pilot);
+            feet.push_back(u.at+glm::dvec3(offset));
+            anim::skinMatrices(p_.people_->rig(pilot),pose,face,one);
+            joints.insert(joints.end(),one.begin(),one.end());
+            joints.push_back(glm::mat4(0.f));
+        }
         if (u.car && u.active() && u.officers.empty() && glm::distance(u.at,player_)<=Play::kDriversShown) {
             const SeatFrame frame(*u.car,alpha);
             const int id=u.uniform();
@@ -72,6 +108,21 @@ void Patrols::weapons(std::vector<weapons::Draw>& out) const {
         o.animator.skin(o.yaw,joints);
         out.push_back({o.weapon,o.feet,joints.back()});
     }
+}
+
+Signals Patrols::signals() const {
+    Signals nearest{};
+    std::array<double,2> range{400.,750.};
+    for (const auto& u:units_) {
+        if (!u.active() || (!u.air() && (!u.car || (!u.spotted && u.leaveAt<=now())))) continue;
+        const unsigned i=u.air() ? 1 : 0;
+        const double distance=glm::distance(player_,u.at);
+        if (distance>=range[i]) continue;
+        range[i]=distance;
+        const float gain=u.air() ? .75f : u.officers.empty() ? .78f : .27f;
+        nearest[i]={u.id,u.at,gain,u.kind==Unit::Motorcycle};
+    }
+    return nearest;
 }
 
 void Patrols::obstacles(std::vector<traffic::Obstacle>& out) const {

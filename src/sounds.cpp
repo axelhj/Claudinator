@@ -89,6 +89,8 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
     crashes(cars, dt, m);
     steps(play, m);
     trains(play, camera.pos, m);
+    motion_.signals=play.pursuitSounds();
+    patrol_.update(m,motion_.signals);
     ambience(game, camera.pos, night, rain, m);
 }
 
@@ -111,6 +113,7 @@ void Sounds::ambience(const Game& game, glm::vec3 at, bool night, float rain, au
 }
 
 void Sounds::quiet(audio::Mixer& m) {
+    patrol_.update(m,{});
     pilotJet_.stop(m);
     outsideJet_.stop(m);
     for (int* id : {&engine_, &squeal_, &pilotEngine_, &warning_, &heliInlet_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;

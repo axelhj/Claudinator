@@ -2,6 +2,7 @@
 
 #include "anim/animator.hpp"
 #include "police/duty.hpp"
+#include "police/signals.hpp"
 #include "ragdoll.hpp"
 #include "traffic/driver.hpp"
 #include "traffic/obstacle.hpp"
@@ -72,6 +73,7 @@ public:
     void aircraft(std::vector<AircraftDraw>& out) const;
     void people(std::vector<int>& looks,std::vector<glm::dvec3>& feet,std::vector<glm::mat4>& joints) const;
     void weapons(std::vector<weapons::Draw>& out) const;
+    Signals signals() const;
     void smoke(std::span<const fx::Source> fires);
     bool hit(JPH::BodyID id,double severity,glm::vec3 impulse,bool player);
     void blast(glm::dvec3 at,double radius,bool player);

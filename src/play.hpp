@@ -117,6 +117,7 @@ public:
     const auto& policeRecord() const { return duty_.record; }
     bool pursued() const { return duty_.dispatch.tracking(); }
     int patrolCount() const { return patrols_.size(); }
+    police::Signals pursuitSounds() const { return patrols_.signals(); }
     void stagePatrol(int level) { patrols_.scenario(level); }
     bool flipCar() { return cars_.flip(); }                                               
     void cameraKey(CarCamera::View v);
