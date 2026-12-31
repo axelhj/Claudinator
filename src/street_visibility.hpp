@@ -19,7 +19,7 @@ class StreetVisibility {
     glm::vec3 eye_{};
     std::array<float,width*height> depth_{};
     int nearby_=0, below_=0;
-    bool ready_=false;
+    bool enabled_=false, ready_=false;
 
     static float cross(glm::vec2 a,glm::vec2 b) { return a.x*b.y-a.y*b.x; }
 
@@ -67,7 +67,8 @@ class StreetVisibility {
     }
 
 public:
-    void begin(const glm::mat4& projection,glm::vec3 eye) {
+    void begin(const glm::mat4& projection,glm::vec3 eye,bool enabled=true) {
+        enabled_=enabled;
         clip_=projection;
         eye_=eye;
         nearby_=below_=0;
@@ -84,7 +85,7 @@ public:
         if (eye_.y<offset.y+s.top && eye_.y>offset.y+s.bottom-9.f) ++below_;
     }
     bool startMask() {
-        ready_=below_>=3 && 2*below_>=nearby_;
+        ready_=enabled_ && below_>=3 && 2*below_>=nearby_;
         if (ready_) depth_.fill(std::numeric_limits<float>::max());
         return ready_;
     }
@@ -196,7 +197,7 @@ private:
         };
         // Camera and light frusta remain valid above the roofs. Only
         // hidden() needs the street-level depth mask.
-        for(const auto& building:buildings) {
+        if (enabled_) for(const auto& building:buildings) {
             if (building.end<=first || building.first>=end) continue;
             const auto start=std::max(first,building.first);
             const auto stop=std::min(building.end,end);

@@ -15,7 +15,7 @@ void Renderer::streetCullForCapture(bool enabled) {
 
 void Renderer::Backend::prepareStreet(const glm::mat4& vp,glm::vec3 eye,glm::dvec3 origin) {
     stats.streetTriangles=stats.streetDraws=stats.occludedTriangles=stats.streetProps=0;
-    street.begin(vp,eye);
+    street.begin(vp,eye,!(debugOff&Renderer::kNoStreetCull));
     if (debugOff&Renderer::kNoStreetCull) return;
     const auto nearCells=[&](auto visit) {
         for (const auto& entry:cells) {
@@ -74,8 +74,7 @@ void Renderer::Backend::drawShadowCell(VkCommandBuffer command,const MeshDraw& i
     const auto draw=[&](auto start,auto size){item.mesh->draw(command,start,size);};
     const auto count=item.crowns
         ? gen::treeline::withoutCrowns(first,end,item.mesh->translucentOffset(),item.crowns,draw)
-        : street.drawShadow(light,offset,texel,
-            debugOff&kNoStreetCull ? std::span<const cull::Building>{} : item.buildings,first,end,draw);
+        : street.drawShadow(light,offset,texel,item.buildings,first,end,draw);
     stats.meshes[1+level]+=count!=0;
     stats.triangles[1+level]+=count/3;
     stats.shadowSkipped[level]+=(end-first-count)/3;

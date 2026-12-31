@@ -200,6 +200,11 @@ TEST_CASE("street visibility clips only complete opaque building spans, coalesci
     const std::vector<unsigned> aerial{0,96,120,30};
     CHECK(collect(0,150)==aerial);
     CHECK(behindWalls==0);
+    // The full-draw reference must bypass the frustum as well as the mask.
+    v.begin(kViewProj,{0,42,0},false);
+    const std::vector<unsigned> full{0,150};
+    CHECK(collect(0,150)==full);
+    CHECK(behindWalls==0);
 }
 
 TEST_CASE("street lamps fade before replacement and never overwrite a fire patch") {
@@ -286,6 +291,9 @@ TEST_CASE("street visibility clips shadow casters to the light and preserves off
     v=street({0,42,0});
     // The light volume is independent of the street mask.
     CHECK(collect({},0,150)==streetLevel);
+    v.begin(kViewProj,{0,42,0},false);
+    const std::vector<unsigned> full{0,150,150};
+    CHECK(collect({},0,150)==full);
 }
 
 TEST_CASE("shadow casters survive camera motion, full terrain morph and grazing light") {
