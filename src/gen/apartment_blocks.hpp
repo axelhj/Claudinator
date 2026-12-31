@@ -38,9 +38,11 @@ inline bool eligible(const town::Plan& plan,const town::PlotRef& ref) {
     if (h.avenue && zone!=D::InnerResidential) return false;
     if (p.size.x>80. || p.size.y>65.) return false;
     const auto ward=rng::hash(plan.seed(),0x7416,int(h.centre.x),int(h.centre.y));
-    if (zone==D::Suburb && (!h.dense || ward%5>1)) return false;
+    // A few whole outer wards mix walk-up flats with adjoining homes.
+    // Avoid scattering individual apartment towers over every street.
+    if (zone==D::Suburb && (h.dense ? ward%5>1 : ward%7!=0)) return false;
     if (zone!=D::InnerResidential && ward%5==4) return false;
-    const auto chance=zone==D::InnerResidential ? 73u : p.zone==grid::Zone::Downtown ? 31u : 58u;
+    const auto chance=zone==D::InnerResidential ? 92u : p.zone==grid::Zone::Downtown ? 31u : 66u;
     return rng::hash(p.seed,0xBF4)%100<chance;
 }
 

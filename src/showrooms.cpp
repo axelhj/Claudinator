@@ -103,9 +103,16 @@ void Plan::planShowrooms() {
     for (const auto& city:metro_.metros()) districts.push_back(layoutAt(city.centre));
     if (districts.size()*5<target) {
         std::vector<glm::ivec2> options;
+        // A city can omit its office quarter. In that case use the
+        // commercial frontages on apartment streets. Ordinary residential
+        // plots still fail the retail test above.
         for (const auto& [key,tile]:metro_.districts())
-            if (districtZone(tile.use)==grid::Zone::Office) options.push_back(tile.cell);
-        const auto rank=[&](glm::ivec2 c){ return std::pair(rng::hash(seed(),0x5107,c.x,c.y),grid::pack(c.x,c.y)); };
+            if (districtZone(tile.use)==grid::Zone::Office || tile.use==District::InnerResidential)
+                options.push_back(tile.cell);
+        const auto rank=[&](glm::ivec2 c) {
+            return std::tuple(metro_.tile(c)->use==District::InnerResidential,
+                              rng::hash(seed(),0x5107,c.x,c.y),grid::pack(c.x,c.y));
+        };
         std::sort(options.begin(),options.end(),[&](auto a,auto b){return rank(a)<rank(b);});
         for (const auto c:options) {
             if (districts.size()*5>=target) break;

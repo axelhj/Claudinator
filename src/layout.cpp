@@ -67,7 +67,6 @@ void connectStreet(RoadNet& net, const Plan& plan, const StreetSetback& setback,
         points.insert(points.begin() + std::ptrdiff_t(segment), b);
     net.roads.push_back({RoadKind::Collector, 9.0, 2.0, -1, false, {a, b}, 0, town});
 }
-
 }              
 
 std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
@@ -238,7 +237,8 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                     hood.avenue=true;
                     hood.site=PublicSite::Paseo;
                 }
-                hood.density = use == District::Upscale ? 0.55f : use == District::Industrial ? 1.0f : 0.9f;
+                hood.density = use == District::Upscale ? .55f : use == District::Industrial ?
+                    (rng::hash(salt,x,z,0xF47)%5==0 ? .43f : 1.f) : .90f;
                 if (hood.oldTown || hood.avenue) hood.density=1.15f;
                 hood.dense = use == District::InnerResidential;
                 hood.village = !district && zone == grid::Zone::Residential && use != District::Upscale;

@@ -4,6 +4,7 @@
 #include "gen/cell.hpp"
 #include "plan.hpp"
 #include "player.hpp"
+#include "province.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -40,8 +41,19 @@ inline std::optional<Visit> sample(const town::Plan& plan) {
     for (const auto& city:plan.metro().metros()) centres.push_back(city.centre);
     if (plan.frame().streaming) {
         const auto focus=plan.startCentre();
-        std::stable_sort(centres.begin(),centres.end(),[&](auto a,auto b){
-            return glm::distance(a,focus)<glm::distance(b,focus);
+        // A smaller centre can lack a suitably wide pair of courtyard
+        // houses. Check its adjoining streets before leaving the province.
+        const auto local=[&](glm::dvec2 p){return town::province::cell(p)==plan.frame().province;};
+        for (const auto& [key,tile]:plan.metro().districts()) {
+            using D=town::District;
+            if (tile.use!=D::Midtown && tile.use!=D::InnerResidential) continue;
+            const auto p=town::layoutCentre(tile.cell);
+            if (local(p)) centres.push_back(p);
+        }
+        std::sort(centres.begin(),centres.end(),[&](auto a,auto b) {
+            if (local(a)!=local(b)) return local(a);
+            const auto da=glm::distance(a,focus),db=glm::distance(b,focus);
+            return da!=db ? da<db : a.x!=b.x ? a.x<b.x : a.y<b.y;
         });
     }
     for (const auto& centre:centres) {

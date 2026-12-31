@@ -2,6 +2,7 @@
 #include "district_junctions.hpp"
 #include "district_links.hpp"
 #include "district_backlane.hpp"
+#include "district_composition.hpp"
 #include "gen/cell.hpp"
 #include "historic_quarter.hpp"
 #include "road_components.hpp"

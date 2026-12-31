@@ -1,6 +1,7 @@
 #pragma once
 
 #include "plan.hpp"
+#include "city_mix.hpp"
 #include "province.hpp"
 #include "rng.hpp"
 
@@ -57,15 +58,6 @@ struct ProvinceDistricts {
         }
     }
 
-    static District use(double distance,double sector,std::uint64_t id,double grade) {
-        if (distance<.28) return id%4 ? District::Midtown : District::Commercial;
-        if (distance<.44) return id%5 ? District::InnerResidential : District::Midtown;
-        const bool works=std::cos(sector)>.48 && grade<.078;
-        if (works && distance<.9) return distance<.69 ? District::Commercial : District::Industrial;
-        if (distance<.61 && id%3) return District::InnerResidential;
-        return id%5 && grade<.095 ? District::Suburb : District::Upscale;
-    }
-
     void add(const province::Settlement& s,const std::vector<province::Settlement>& neighbours) {
         const auto& land=plan.island();
         if (s.population<12500 || s.town<0) return;
@@ -77,6 +69,7 @@ struct ProvinceDistricts {
         auto& m=layout.metros_.emplace_back(s.town,s.population,s.centre,reach,
             std::vector<Point>{s.centre},urbanAreas(plan.seed(),s.centre,reach));
         const double phase=s.bypass.industrialBearing;
+        const CityMix character(s.id,s.population);
         const auto central=land.jungle() || s.population>=60000 ? District::Downtown : District::InnerResidential;
         layout.districts_.emplace(grid::pack(root.x,root.y),DistrictTile{root,index,central});
         std::vector<Key> queue{root};
@@ -105,10 +98,10 @@ struct ProvinceDistricts {
                     layout.reserves_.try_emplace(key,reserve);
                     continue;
                 }
-                auto district=use(out/reach,sector,salt,grade);
+                auto district=character.use(out/reach,sector,salt,grade);
                 if (land.jungle() || s.population<60000) district=District::Suburb;
-                if (m.population>=320000 && out>reach*.36 && out<reach*.69 &&
-                    m.centres.size()<(m.population>=760000 ? 4u : 2u) && grade<.08 &&
+                if (district!=District::Industrial && out>reach*.36 && out<reach*.69 &&
+                    int(m.centres.size())<character.centres && grade<.08 &&
                     std::none_of(m.centres.begin(),m.centres.end(),[&](Point q){return glm::distance(q,p)<4200.;})) {
                     m.centres.push_back(p);
                     district=District::Downtown;

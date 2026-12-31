@@ -1,4 +1,5 @@
 #include "metro.hpp"
+#include "city_mix.hpp"
 
 #include "airfields.hpp"
 #include "metro_land.hpp"
@@ -43,19 +44,6 @@ double slope(const terrain::Island& land, glm::dvec2 p) {
     return glm::length(glm::dvec2(x, z)) / (2.0 * d);
 }
 
-District landUse(glm::dvec2 offset, double radius, double shore, double steep, double phase) {
-    const double d = glm::length(offset), r = d / radius;
-    const double a = std::atan2(offset.y, offset.x) - phase;
-    if (d < std::min(radius*.15, 1450.)) return District::Downtown;
-    if (r < 0.52 && std::abs(std::sin(3.0 * a)) < 0.21) return District::Midtown;
-    if (d < std::min(radius*.57, 4900.)) return District::InnerResidential;
-    if (shore < 1500.0 || (r < 0.72 && std::cos(2.0 * a) > 0.94 && steep < 0.06))
-        return District::Industrial;
-    if ((r < 0.7 && steep > 0.055 && std::sin(a) < -0.35) || (shore < 4300.0 && std::cos(a) < -0.5))
-        return District::Upscale;
-    if (r < 0.76 && std::abs(std::sin(3.0 * a)) < 0.32) return District::Commercial;
-    return District::Suburb;
-}
 
 bool roadSite(const terrain::Island& land, glm::dvec2 p) {
     return land.shore(p) > 85.0 && slope(land, p) < 0.13;
@@ -193,6 +181,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         Rng r(rng::hash(land.seed(), 0x4E7A01, hub ? grid::pack(core.x,core.y) : metro.town));
         const double phase = r.uniform(0.0f, float(2.0 * kPi));
         const auto openSeed = rng::hash(land.seed(), 0x6E1B31, metro.town);
+        const CityMix character(rng::hash(land.seed(),int(centre.x),int(centre.y)),population);
         for (int z = min.y; z <= max.y; ++z)
             for (int x = min.x; x <= max.x; ++x) {
                 const glm::ivec2 cell(x, z);
@@ -214,7 +203,8 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
                         continue;
                     }
                 }
-                const auto use = downtown ? District::Downtown : landUse(d, metro.radius, shore, steep, phase);
+                const auto use = downtown ? District::Downtown :
+                    character.use(distance/metro.radius,std::atan2(d.y,d.x)-phase,rng::hash(openSeed,x,z),steep);
                 if (use == District::Suburb && distance > metro.radius * 0.6) {
                     const double open = noise::fbm(openSeed, p / 6800.0, 2);
                     if (open + .30 * steep > .45) continue;
@@ -249,7 +239,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     }
     std::erase_if(out.districts_, [&](const auto& entry) { return !connected.contains(entry.first); });
 
-    const int wanted = land.jungle() ? 1 : hub ? 4 : std::clamp(population / 2300000 + 2, 2, 6);
+    const int wanted = land.jungle() ? 1 : std::clamp(population / 2300000 + 2, 2, 3);
     const double spacing = std::max(1750.0, .145 * radius);
     Rng shape(rng::hash(land.seed(), 0xC37E));
     const double startAngle = shape.uniform(0.0f, float(2.0 * kPi));
@@ -273,7 +263,8 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
             hub.use = District::Downtown;
             for (const glm::ivec2 d : {glm::ivec2{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                 const auto hit = out.districts_.find(tileKey(hub.cell + d));
-                if (hit != out.districts_.end() && hit->second.use == District::Suburb) hit->second.use = District::Midtown;
+                if (hit != out.districts_.end() && hit->second.use == District::Suburb)
+                    hit->second.use = District::InnerResidential;
             }
             break;
         }

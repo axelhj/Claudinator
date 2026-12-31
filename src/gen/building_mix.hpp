@@ -121,8 +121,8 @@ constexpr Mix kSuburb{0.85f, {0.0f, 0.0f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0
 constexpr Mix kDense{0.9f, {0.02f, 0.0f, 0.98f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}};
 constexpr Mix kMarketTown{.92f, {.0f,.0f,.0f,.0f,.0f,.0f,.0f,.29f,.71f,.0f}};
 constexpr Mix kMetroCore{1.0f, {0.32f, 0.39f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.29f, 0.0f, 0.0f}};
-constexpr Mix kMetroMidtown{0.97f, {0.42f, 0.13f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f}};
-constexpr Mix kMetroHousing{0.93f, {0.0f, 0.56f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.44f, 0.0f, 0.0f}};
+constexpr Mix kMetroMidtown{0.97f, {0.34f, 0.10f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.56f, 0.0f, 0.0f}};
+constexpr Mix kMetroHousing{0.93f, {0.0f, 0.20f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.80f, 0.0f, 0.0f}};
 constexpr Mix kMetroSuburb{0.94f, {0.0f, 0.0f, 0.51f, 0.0f, 0.0f, 0.0f, 0.0f, 0.12f, 0.37f, 0.0f}};
 constexpr float kTightPull = 3.4f;
 constexpr Mix kCentre{0.95f, {0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.6f, 0.0f, 0.0f}};

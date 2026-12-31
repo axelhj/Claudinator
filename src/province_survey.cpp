@@ -1,4 +1,5 @@
 #include "province_survey.hpp"
+#include "city_mix.hpp"
 #include "continental_headlands.hpp"
 #include "continent.hpp"
 
@@ -143,7 +144,7 @@ static Bypass cityBypass(std::uint64_t id,int population,bool tropical) {
     Bypass plan;
     if (population<12500) return plan;
     plan.radius=tropical ? std::clamp(std::sqrt(double(population))*5.2,820.,2020.) :
-        std::clamp(std::sqrt(double(population))*(population>=600000 ? 14. : 11.6),1200.,16300.);
+        std::clamp(std::sqrt(double(population))*CityMix(id,population).scale,1200.,12800.);
     const double phase=Rng(rng::hash(id,0xC19)).uniform(0.f,6.283185f);
     plan.industrialBearing=phase;
     if (plan.radius<3800.) return plan;

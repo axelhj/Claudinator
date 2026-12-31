@@ -5,6 +5,7 @@
 #include "gen/historic_paving.hpp"
 #include "gen/parcel_paving.hpp"
 #include "gen/backlane_paving.hpp"
+#include "gen/brownfield.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/rural.hpp"
 #include "gen/works.hpp"
@@ -275,6 +276,10 @@ inline stone::StairAprons addFrontWalks(std::vector<Vertex>& out, const town::Pl
             return nearWalk(ref.plot->centre-origin);
         })) continue;
         const auto sites=planCell(plan,other);
+        if (plots.tile && plots.tile->use==town::District::Industrial)
+            for (const auto& ref:plots.plots)
+                if (nearWalk(ref.plot->centre-origin) && brownfield::vacant(ref,sites))
+                    brownfield::draw(out,surface,origin,*ref.plot,lod);
         for (std::size_t i=0;i<sites.size();++i) {
             const auto& p=sites[i];
             const auto c = shift + glm::dvec2(p.centre);
