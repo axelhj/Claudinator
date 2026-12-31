@@ -105,6 +105,29 @@ Footprint towerStair(const HighRiseParams& tower, const std::vector<HighRiseSect
     return plan.stairs.value_or(stairFootprint(sections.back().box, false, tower.seed));
 }
 
+int InteriorPlan::floorAt(float y) const {
+    for (std::size_t i = floors.size(); i-- > 0;)
+        if (y + .045f >= floors[i].base) return int(i);
+    return 0;
+}
+
+glm::vec3 InteriorPlan::liftAt(int floor) const {
+    const auto& inner = shaft.value();
+    const float y = floor == 0 ? door.y : floors[std::size_t(floor)].base;
+    return {inner.centre().x, y + .05f, inner.max.y + .96f};
+}
+
+glm::vec3 InteriorPlan::local(glm::dvec3 at) const {
+    const glm::vec3 p(at - origin);
+    const glm::vec2 xz(p.x, p.z), right(front.y, -front.x);
+    return {glm::dot(xz, right), p.y, glm::dot(xz, front)};
+}
+
+glm::dvec3 InteriorPlan::world(glm::vec3 at) const {
+    const glm::vec2 xz = glm::vec2(front.y, -front.x) * at.x + front * at.z;
+    return origin + glm::dvec3(xz.x, at.y, xz.y);
+}
+
 std::optional<InteriorPlan> groundPlan(const Placement& p,glm::dvec2 cellOrigin) {
     if (p.type!=BuildingType::Barn && p.type!=BuildingType::Shed) return interiorPlan(p,cellOrigin);
     const auto model=p.model();

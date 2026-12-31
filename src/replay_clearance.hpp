@@ -80,7 +80,7 @@ public:
             if (room.plan!=room_ || room.floor!=floor_) {
                 room_=room.plan;
                 floor_=room.floor;
-                shell_=gen::interiorShell(*room_,floor_).collision;
+                shell_=gen::interiorCollision(*room_,floor_);
             }
             sweep(shell_.cell,shell_.boxes);
         } else if (glm::length(ray)<175.) {

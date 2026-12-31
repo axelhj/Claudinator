@@ -108,8 +108,7 @@ bool Play::openInterior(glm::vec2 input) {
         }
     if (!find) return false;
     if (outsideRoom_) closeInterior();
-    auto geometry = gen::interiorShell(find->plan,find->floor);
-    find->bodies = world_.addStatic(geometry.collision);
+    find->bodies = world_.addStatic(gen::interiorCollision(find->plan,find->floor));
     for (auto id : find->replaced) world_.bodies().RemoveBody(id);
     interior_ = std::move(find);
     residents_.show(interior_->plan,interior_->floor,true);
@@ -161,8 +160,7 @@ bool Play::takeLift(int floor) {
 
 void Play::rebuildInterior(int floor) {
     auto& in = *interior_;
-    auto geometry = gen::interiorShell(in.plan,floor);
-    auto bodies = world_.addStatic(geometry.collision);
+    auto bodies = world_.addStatic(gen::interiorCollision(in.plan,floor));
     world_.remove(in.bodies);
     in.bodies = std::move(bodies);
     in.floor = floor;
@@ -247,16 +245,16 @@ void Play::updateOutsideRoom(glm::dvec3 feet) {
     if (!p) return;
     p->broken=shotPanes_.at(grid::key(coord)).at(p->seed);
     fires_.shatter(*p,coord);
-    auto shell=gen::interiorShell(*p,0);
-    const auto o=grid::cellOrigin(shell.collision.cell);
+    auto shell=gen::interiorCollision(*p);
+    const auto o=grid::cellOrigin(shell.cell);
     p->entrances([&](auto at,auto aperture) {
         const auto local=at+glm::vec3(0,aperture.y*.5f,-.1f);
         const auto door=p->world(local);
         if (std::none_of(p->breaches.begin(),p->breaches.end(),[&](const auto& b){return !b.glassOnly && b.covers(local);}))
-            shell.collision.boxes.push_back({{float(door.x-o.x),float(door.y),float(door.z-o.y)},
+            shell.boxes.push_back({{float(door.x-o.x),float(door.y),float(door.z-o.y)},
                                             {aperture.x,aperture.y*.5f,.1f},p->front});
     });
-    outsideRoom_=ActiveInterior{std::move(*p),selected->buildingBodies[index],world_.addStatic(shell.collision),coord};
+    outsideRoom_=ActiveInterior{std::move(*p),selected->buildingBodies[index],world_.addStatic(shell),coord};
     for (auto id:outsideRoom_->replaced) world_.bodies().RemoveBody(id);
     residents_.show(outsideRoom_->plan,0,true);
     lobbyBlend_=0.f;

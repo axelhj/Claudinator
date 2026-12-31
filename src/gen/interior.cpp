@@ -40,29 +40,6 @@ Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay
     return rect;
 }
 }              
-int InteriorPlan::floorAt(float y) const {
-    for (std::size_t i = floors.size(); i-- > 0;)
-        if (y + .045f >= floors[i].base) return int(i);
-    return 0;
-}
-
-glm::vec3 InteriorPlan::liftAt(int floor) const {
-    const auto& inner = shaft.value();
-    const float y = floor == 0 ? door.y : floors[std::size_t(floor)].base;
-    return {inner.centre().x, y + .05f, inner.max.y + .96f};
-}
-
-glm::vec3 InteriorPlan::local(glm::dvec3 at) const {
-    const glm::vec3 p(at - origin);
-    const glm::vec2 xz(p.x, p.z), right(front.y, -front.x);
-    return {glm::dot(xz, right), p.y, glm::dot(xz, front)};
-}
-
-glm::dvec3 InteriorPlan::world(glm::vec3 at) const {
-    const glm::vec2 xz = glm::vec2(front.y, -front.x) * at.x + front * at.z;
-    return origin + glm::dvec3(xz.x, at.y, xz.y);
-}
-
 bool InteriorPlan::breakWindow(glm::dvec3 hit) {
     if (broken.size() + std::size_t(hall.has_value()) >= kMaxBrokenPanes) return false;
     const auto at = local(hit);
@@ -93,23 +70,26 @@ bool InteriorPlan::breakWindow(glm::dvec3 hit) {
     return false;
 }
 
-InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
+// Render geometry and collision must cut through the same walls, stair
+// landings, damaged floors and glazing. Physics callers skip surface detail.
+static InteriorGeometry assemble(const InteriorPlan& p, int detail, bool render) {
     InteriorGeometry out;
     out.collision.cell = grid::cellAt(p.origin.x, p.origin.z);
     const glm::dvec2 begin = grid::cellOrigin(out.collision.cell);
     MeshBuilder m(out.mesh);
     m.windowId = kIndoorSurface;
     if (p.use==InteriorUse::Barn || p.use==InteriorUse::Shed) {
-        storageRoom(m,p);
+        if (render) storageRoom(m,p);
         return out;
     }
     const auto block = [&](glm::vec3 lo, glm::vec3 hi, Surface surface, bool solid = true, bool draw = true) {
+        if (!solid && (!draw || !render)) return;
         if (glm::any(glm::lessThanEqual(hi - lo, glm::vec3(.01f)))) return;
         const glm::vec3 centre = (lo + hi) * .5f, half = (hi - lo) * .5f;
         m.surface = surface;
         // The foundation cap is at y=0. Keep the floor finish a few
         // millimetres above it without moving collision or door thresholds.
-        if (draw) {
+        if (render && draw) {
             const glm::vec3 finish(0,hi.y==0.f ? blast::capLift*.5f : 0.f,0);
             m.box(centre+finish, half+finish);
         }
@@ -130,7 +110,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             parcel::slab(m,p,pieces,low,high,out.collision,begin);
         } else for (const auto& a:pieces)
             block({a.min.x, low, a.min.y}, {a.max.x, high, a.max.y}, slab);
-        finishSlab(p,floorIndex,out.mesh,start,finish);
+        if (render) finishSlab(p,floorIndex,out.mesh,start,finish);
     };
     const parcel::Lining lining{m,p,out.collision,begin};
     constexpr Surface guard{Material::TrimPaint, {.24f, .29f, .33f}};
@@ -148,7 +128,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             service.stairs = s;
             service.enclosed = service.switchback = true;
             service.roofParapet = .7f;
-            if (p.hall->officeFace>=0 || p.breaches.empty()) buildVerticalCore(m,service,0,0,h-.16f,true,block);
+            if (p.hall->officeFace>=0 || p.breaches.empty()) buildVerticalCore(m,service,0,0,h-.16f,true,block,render);
             const auto a = bounds.min, b = bounds.max;
             const auto deck = [&](float x0, float x1, float z0, float z1) {
                 block({x0, h - .16f, z0}, {x1, h - .02f, z1}, slab);
@@ -222,7 +202,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             });
         }
         if (wrecked) wreckFloor(p,int(i),y0,y1,block);
-        else buildVerticalCore(m,p,int(i),y0,y1,furnished,block);
+        else buildVerticalCore(m,p,int(i),y0,y1,furnished,block,render);
         if (!wrecked && p.atrium && i > 0 && int(i) < p.atriumStoreys) {
             const auto& a = *p.atrium;
             for (const float x : {a.min.x, a.max.x}) {
@@ -245,11 +225,11 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         if (furnished) {
             const auto layout = interiorLayout(p, int(i));
             if (grand) out.reception = layout.reception;
-            if (p.residentialBlock) apartments::numbers(m,p,layout,int(i));
-            if (policeFacility(p.facility)) station::interiorSigns(m,p,int(i));
+            if (render && p.residentialBlock) apartments::numbers(m,p,layout,int(i));
+            if (render && policeFacility(p.facility)) station::interiorSigns(m,p,int(i));
             for (const auto& part : layout.parts) block(part.lo, part.hi, part.surface, part.solid);
-            if (p.facility!=Facility::None && !policeFacility(p.facility) && detail>=0) facility::furnished(m,p,int(i),y0);
-            for (std::size_t k = 0; k < layout.trees.size(); ++k)
+            if (render && p.facility!=Facility::None && !policeFacility(p.facility) && detail>=0) facility::furnished(m,p,int(i),y0);
+            if (render) for (std::size_t k = 0; k < layout.trees.size(); ++k)
                 lobbyTree(m, layout.trees[k], rng::hash(p.seed, k, 0xD12));
         }
         // Seen through another breach, the opposite wall is the same
@@ -303,6 +283,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 solid = hole.max.x;
             }
             part(solid,side.width,y0,y1,true);
+            if (!render) continue;
             if (p.partyWalls & (1u << face)) {
                 part(0.f, side.width, y0, y1, false);
                 continue;
@@ -376,7 +357,8 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             block({a - .055f, y0 + .02f, z1 - 1.65f * p.aperture.x},
                   {a + .015f, y0 + p.aperture.y - .035f, z1 - .07f}, door);
         }
-        if (grand) continue;
+        if (grand || !render) continue;
+        const auto holes = holesAt(int(i) + 1);
         const int nx = std::clamp(int(std::ceil((x1 - x0) / 7.0f)), 1, 8);
         const int nz = std::clamp(int(std::ceil((z1 - z0) / 7.0f)), 1, 8);
         for (int ix = 0; ix < nx; ++ix)
@@ -384,7 +366,6 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 const float x = glm::mix(x0, x1, (float(ix) + .5f) / float(nx));
                 const float z = glm::mix(z0, z1, (float(iz) + .5f) / float(nz));
                 if (p.outline.angular() && !parcel::inside(f.bounds,p.outline,{x,z},.91f)) continue;
-                const auto holes = holesAt(int(i) + 1);
                 if (std::any_of(holes.begin(), holes.end(), [&](const Footprint& h) {
                     return x > h.min.x - .32f && x < h.max.x + .32f && z > h.min.y - .62f && z < h.max.y + .62f;
                 })) continue;
@@ -394,4 +375,12 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     return out;
 }
 
-}                  
+InteriorGeometry interiorShell(const InteriorPlan& p,int detail) {
+    return assemble(p,detail,true);
+}
+
+CellColliders interiorCollision(const InteriorPlan& p,int detail) {
+    return assemble(p,detail,false).collision;
+}
+
+}

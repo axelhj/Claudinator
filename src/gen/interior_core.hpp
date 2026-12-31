@@ -8,7 +8,7 @@
 namespace gen {
 
 template<class Block>
-void buildVerticalCore(MeshBuilder& m, const InteriorPlan& p, int floor, float y0, float y1, bool detail, Block block) {
+void buildVerticalCore(MeshBuilder& m, const InteriorPlan& p, int floor, float y0, float y1, bool detail, Block block, bool render) {
     constexpr Surface metal{Material::Aluminum, {.68f, .71f, .74f}};
     constexpr Surface oak{Material::TrimPaint,{.27f,.145f,.073f}};
     constexpr Surface plaster{Material::TrimPaint,{.71f,.67f,.59f}};
@@ -18,7 +18,7 @@ void buildVerticalCore(MeshBuilder& m, const InteriorPlan& p, int floor, float y
         const auto& s=*p.shaft;
         const float x=s.centre().x, z=s.max.y;
         block({s.min.x,y0,s.min.y},{s.max.x,y1,z},plaster);
-        if (detail) {
+        if (render && detail) {
 
 
             for (float side : {-1.f,1.f}) {
@@ -73,6 +73,7 @@ void buildVerticalCore(MeshBuilder& m, const InteriorPlan& p, int floor, float y
         }
     }
     const auto rail=[&](float x,float start,float end,float low,float high) {
+        if (!render) return;
         const float rise=high-low, length=std::hypot(rise,end-start);
         const glm::vec3 run(0,rise/length,(end-start)/length);
         const Frame f{{x,low+1.f,start},run,{0,run.z,-run.y},{-1,0,0}};

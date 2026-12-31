@@ -2,6 +2,8 @@
 #include "armoury_visit.hpp"
 #include "gen/shop_attendant.hpp"
 #include "stream_fixture.hpp"
+#include "housing_costs.hpp"
+#include "housing_view.hpp"
 
 #include <doctest.h>
 #include <algorithm>
@@ -299,4 +301,80 @@ TEST_CASE("staff load in showrooms, sandwich shops and basement armouries" * doc
         }
     }
     FAIL("No fuel kiosk");
+}
+
+TEST_CASE("interior floor changes and resident animation costs" * doctest::test_suite("benchmark")) {
+    housing_test::measure(models());
+}
+
+TEST_CASE("entering an apartment from the pavement loads neighbours on each lift stop and at each separate shop entrance"
+          * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    const auto view=views::housingView({"apartment-shop",{},{}},plan);
+    REQUIRE(view);
+    const auto pos=glm::dvec2(view->pos.x,view->pos.z);
+    const auto front=glm::normalize(pos-glm::dvec2(view->target.x,view->target.z));
+    Play play(plan,&models());
+    Camera camera;
+    const auto arrive=[&](glm::dvec2 xz) {
+        play.spawn(xz,std::atan2(-front.x,front.y));
+        stream_test::until([&]{
+            play.update({},{},1.f/60.f,camera);
+            return play.settled();
+        });
+        float visibility=0.f;
+        const auto room=play.lobby(glm::dvec3(play.drawnFeet())+glm::dvec3(0,1.56,0),.05f,visibility);
+        REQUIRE(room);
+        CHECK(visibility>0);
+        CHECK_FALSE(play.residents().active());
+        REQUIRE(play.residents().count()>0);
+        return *room;
+    };
+    const auto room=arrive(pos);
+    REQUIRE(room.residentialBlock);
+    REQUIRE(room.shaft);
+    REQUIRE(room.shopDoors.size()==2);
+    const auto walk=[&](float x,float z) {
+        const auto right=glm::vec2(room.front.y,-room.front.x);
+        for (int i=0;i<665;++i) {
+            const auto v=room.local(play.drawnFeet());
+            const auto d=glm::vec2(x-v.x,z-v.z);
+            if (glm::length(d)<.18f) return true;
+            const auto move=(d.x*right+d.y*room.front)/std::max(.57f,glm::length(d));
+            play.update({.move=move},{},1.f/60.f,camera);
+        }
+        return false;
+    };
+    for (const auto& shop:room.shopDoors) {
+        const auto p=room.world(shop.at);
+        CAPTURE(shop.at.x);
+        CHECK(arrive(glm::dvec2(p.x,p.z)+1.35*front).seed==room.seed);
+        REQUIRE(walk(shop.at.x,shop.at.z-1.6f));
+        CHECK(play.insideBuilding());
+        CHECK(play.residents().active());
+        CHECK_FALSE(play.atLift());
+        REQUIRE(walk(shop.at.x,shop.at.z+3.35f));
+        CHECK_FALSE(play.interior());
+        CHECK_FALSE(play.residents().active());
+    }
+    const auto p=room.world(room.door);
+    CHECK(arrive(glm::dvec2(p.x,p.z)+1.35*front).seed==room.seed);
+    const auto at=room.liftAt(0);
+    REQUIRE(walk(room.door.x,at.z));
+    REQUIRE(walk(at.x,at.z));
+    REQUIRE(play.atLift());
+    CHECK_FALSE(play.takeLift(-1));
+    CHECK_FALSE(play.takeLift(int(room.floors.size())));
+    for (int level=int(room.floors.size())-1;level>=0;--level) {
+        CAPTURE(level);
+        REQUIRE(play.takeLift(level));
+        CHECK(play.residents().level()==level);
+        CHECK(play.residents().active());
+        CHECK(play.residents().count()==int(gen::occupants(room,level).size()));
+        for (int i=0;i<24;++i) play.update({},{},1.f/60.f,camera);
+        CHECK(glm::distance(room.local(play.drawnFeet()),room.liftAt(level))<.2f);
+    }
+    REQUIRE(walk(room.door.x,at.z));
+    REQUIRE(walk(room.door.x,room.door.z+3.35f));
+    CHECK_FALSE(play.interior());
 }

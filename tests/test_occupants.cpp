@@ -212,3 +212,80 @@ TEST_CASE("indoor chair poses follow the seat and plant both feet on the floor")
         }
     }
 }
+
+TEST_CASE("physics-only interiors match the rendered collision shell through damage and floor changes") {
+    using namespace gen;
+    int checked=0;
+    const auto compare=[&](const InteriorPlan& plan,int level) {
+        CAPTURE(plan.seed); CAPTURE(level); CAPTURE(plan.broken.size()); CAPTURE(plan.breaches.size());
+        const auto reference=interiorShell(plan,level).collision;
+        const auto actual=interiorCollision(plan,level);
+        CHECK(actual.cell==reference.cell);
+        CHECK(actual.triangles==reference.triangles);
+        const auto same=[](const ColliderBox& a,const ColliderBox& b) {
+            return a.centre==b.centre && a.half==b.half && a.forward==b.forward;
+        };
+        CHECK(std::equal(actual.boxes.begin(),actual.boxes.end(),
+                         reference.boxes.begin(),reference.boxes.end(),same));
+        ++checked;
+    };
+    using Type=BuildingType;
+    const auto inspect=[&](Placement p) {
+        p.centre={120,177};
+        p.forward={.6f,.8f};
+        p.footing=40.f;
+        p.base=41.f;
+        const auto origin=glm::dvec2(-3584512,2356992);
+        auto plan=groundPlan(p,origin);
+        if (!plan) return;
+        compare(*plan,0);
+        compare(*plan,-1);
+        if (plan->use==InteriorUse::Barn || plan->use==InteriorUse::Shed) return;
+        const int level=int(plan->floors.size())-1;
+        if (level>0) compare(*plan,level);
+        const auto& f=plan->floors.front();
+        plan->broken.push_back({0,2,{{.9f,.36f},{2.1f,2.32f}}});
+        compare(*plan,0);
+        plan->breaches.push_back({{f.bounds.min.x,f.base+1.31f,f.bounds.centre().y},f.base,f.top,3.8f});
+        compare(*plan,level);
+        plan->breaches.push_back({{f.bounds.centre().x,f.base+1.2f,f.bounds.max.y},f.base,f.top,4.f,false,true});
+        compare(*plan,-1);
+    };
+    for (auto type:{Type::Office,Type::Loft,Type::Villa,Type::Victorian,Type::RowHouse,
+                   Type::Civic,Type::Warehouse,Type::HighRise,Type::Flex,Type::Barn,Type::Shed}) {
+        for (int seed=0;seed<3;++seed) {
+            Placement p;
+            p.seed=seed+int(type)*100;
+            p.type=type;
+            if (type==Type::RowHouse) {
+                p.lot={{-3.77f,-5.95f},{3.77f,5.95f}};
+                p.rowHouse=RowHouse::Rented;
+                p.row={1,3,7};
+                p.partyWalls=10;
+            } else p.lot={{-15,-14},{15,14}};
+            inspect(p);
+        }
+    }
+    for (const auto facility:{Facility::Headquarters,Facility::PoliceOffice}) {
+        Placement p;
+        p.facility=facility;
+        p.seed=135;
+        const auto half=facility==Facility::Headquarters ? glm::vec2{16,14} : glm::vec2{6,7};
+        p.footprint=p.lot={-half,half};
+        inspect(p);
+    }
+    Placement p;
+    p.type=Type::Loft;
+    p.seed=14;
+    p.lot={{-9,-8},{9,8}};
+    p.outline={town::Profile::StreetWing,22};
+    inspect(p);
+    p.outline={};
+    p.apartments=8;
+    for (auto use:{StreetLevel::Housing,StreetLevel::Shops,StreetLevel::LeftShop,StreetLevel::RightShop}) {
+        p.street=use;
+        inspect(p);
+    }
+    CHECK(checked>175);
+    MESSAGE(checked<<" rendered and physics floors matched");
+}
