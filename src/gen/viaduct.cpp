@@ -39,6 +39,7 @@ using Profile = std::vector<glm::dvec2>;
 const Profile kJersey{{-0.3, -0.05}, {0.3, -0.05}, {0.3, 0.08}, {0.2, 0.33}, {0.1, 0.81}, {-0.1, 0.81}, {-0.2, 0.33}, {-0.3, 0.08}};
                                                                                    
 const Profile kParapet{{-0.42, -0.05}, {0.0, -0.05}, {0.0, 1.0}, {-0.25, 1.0}, {-0.3, 0.3}, {-0.42, 0.08}};
+const Profile kPassParapet{{-.26,-.05},{0,-.05},{0,1.},{-.26,1.}};
 const Profile kParapetLow{{-0.3, -0.05}, {0.0, -0.05}, {0.0, 1.0}, {-0.3, 1.0}};
 
                                                                                         
@@ -304,7 +305,11 @@ static void buildViaducts(std::vector<Vertex>& out,const town::Plan& plan,grid::
         const LocalChainage local(st,cell);
         if (local.first>local.last) continue;
         const bool valley=valleyDeck(r,v);
-        const double len = st.back().s, hw = r.width * 0.5;
+        // On narrow passes keep the inner foot of the parapet flush
+        // with the approach kerb. A protruding end catches the front
+        // wheel on an otherwise clear line through the bend.
+        const bool pass=town::mountainRoad(r);
+        const double len=st.back().s,hw=r.width*.5+(pass ? .26-.054 : 0.);
         // The steep pass already has a rock seat at either end. Carry
         // the deck the full distance instead of dropping a curtain of
         // retaining wall all the way down into the gorge.
@@ -341,7 +346,7 @@ static void buildViaducts(std::vector<Vertex>& out,const town::Plan& plan,grid::
             }
             b.m.surface = kBarrier;
             for (const double side : {-1.0, 1.0}) {
-                Profile p = lod == 2 ? kParapetLow : kParapet;
+                Profile p=pass ? kPassParapet : lod==2 ? kParapetLow : kParapet;
                 if (side < 0.0)
                     for (glm::dvec2& q : p) q.x = -q.x;
                 b.sweep(p, side * hw, a, e);

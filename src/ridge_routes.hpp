@@ -51,7 +51,7 @@ inline std::optional<Pass> propose(const Plan& plan,const Site& site,double pitc
         }
         RoadNet::Box bounds;
         for (auto p:line) bounds.lo=glm::min(bounds.lo,p),bounds.hi=glm::max(bounds.hi,p);
-        Road road{RoadKind::Collector,7.2,0.,-1,false,std::move(line),1,-1};
+        Road road{RoadKind::Collector,8.,0.,-1,false,std::move(line),1,-1};
         road.continental=true;
         surveyedPass(road,ends,std::move(grade.profile));
         result=Pass{std::move(road),bounds,std::move(decks)};
