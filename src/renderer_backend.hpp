@@ -5,7 +5,7 @@
 #include "showrooms.hpp"
 #include "gen/military.hpp"
 #include "shader_src.hpp"
-#include "cull.hpp"
+#include "shadow_clip.hpp"
 #include "street_visibility.hpp"
 #include "vulkan_buffer.hpp"
 #include "vulkan_bake.hpp"
@@ -185,7 +185,7 @@ struct Renderer::Backend {
     void prepareStreet(const glm::mat4& vp, glm::vec3 eye, glm::dvec3 origin);
     void drawCell(VkCommandBuffer commands,const MeshDraw& item,const cull::Frustum& frustum,
                   glm::vec3 offset,glm::vec3 eye,std::uint32_t first,std::uint32_t end,bool opaque);
-    void drawShadowCell(VkCommandBuffer command,const MeshDraw& item,const cull::Frustum& light,
+    void drawShadowCell(VkCommandBuffer command,const MeshDraw& item,const cull::ShadowVolume& light,
                         glm::vec3 offset,std::uint32_t first,std::uint32_t end,int level,float texel);
     double now = 0.0;
     static constexpr double kFadeSeconds = .85;

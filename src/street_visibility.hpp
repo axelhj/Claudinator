@@ -170,8 +170,8 @@ public:
         });
     }
 
-    template<class Draw>
-    std::uint32_t drawShadow(const Frustum& light, glm::vec3 offset, float texel,
+    template<class Draw,class Light>
+    std::uint32_t drawShadow(const Light& light, glm::vec3 offset, float texel,
                              std::span<const Building> buildings, std::uint32_t first,
                              std::uint32_t end, Draw emit) const {
         const glm::vec3 margin(2.f*texel+.03f);

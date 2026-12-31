@@ -129,7 +129,6 @@ void Renderer::Backend::writeTexture(std::uint32_t binding, VkSampler sampler, V
     write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     write.pImageInfo = &image;
     vkUpdateDescriptorSets(shadowDevice, 1, &write, 0, nullptr);
-
 }
 
 void Renderer::Backend::timestamp(VkCommandBuffer commands, Renderer::GpuSection section, bool end) const {
@@ -146,8 +145,7 @@ void Renderer::Backend::collectGpuTimes() {
         VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
     if (status != VK_NOT_READY) vk::require(status, "vkGetQueryPoolResults");
     for (std::size_t section = 0; section < stats.gpuMs.size(); ++section) {
-        const auto begin = result[section * 2];
-        const auto end = result[section * 2 + 1];
+        const auto begin = result[section * 2], end = result[section * 2 + 1];
         stats.gpuMs[section] = begin[1] && end[1]
             ? float((end[0] - begin[0]) & timestampMask) * timestampMs : 0.0f;
     }
@@ -313,7 +311,8 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             };
             const glm::vec2 scale = 2.0f / (hi - lo), offset = -(hi + lo) / (hi - lo);
             const glm::mat4 crop{scale.x, 0, 0, 0, 0, scale.y, 0, 0, 0, 0, 1, 0, offset.x, offset.y, 0, 1};
-            const auto frustum = cull::frustum(crop * cascades[i].viewProj, true);
+            const cull::ShadowVolume frustum(cull::frustum(crop * cascades[i].viewProj,true),corners,source,
+                                               farDepth,cascades[i].texelWorld,!(debugOff&Renderer::kNoStreetCull));
             vk::DrawUniforms uniforms{};
             writeFenceHoles(uniforms,origin);
             uniforms.uLightViewProj = cascades[i].viewProj;
@@ -326,13 +325,12 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             uniforms.uFacing = source;
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(),
                                     0, 1, &shadowSet, 0, nullptr);
-            bind(*shadowPipeline);
             const auto drawMeshes = [&](const auto& meshes, bool distant, bool oldGround=false) {
                 for (const auto& [key, item] : meshes) {
                     uniforms.uTerrainMorph = distant ? -1.f : terrainMorph(key,item,oldGround);
                     if (oldGround && uniforms.uTerrainMorph<0.f) continue;
                     uniforms.uOffset = glm::vec3(item.origin - origin);
-                    if (!item.mesh->count() || !cull::visible(frustum, item.bounds.offset(uniforms.uOffset))) continue;
+                    if (!item.mesh->count() || !cull::visible(frustum,item.bounds.offset(uniforms.uOffset),uniforms.uTerrainMorph>0.f)) continue;
                     if (distant) {
                         uniforms.uFarTileLevel = item.lod;
                         uniforms.uFarMask.z = item.lod + 1;
@@ -345,6 +343,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                     drawShadowCell(cmd,item,frustum,uniforms.uOffset,first,end,i,cascades[i].texelWorld);
                 }
             };
+            bind(*shadowPipeline);
             drawMeshes(cells, false);
             drawMeshes(leaving, false, true);
             drawMeshes(far, true);
@@ -355,7 +354,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                 for (const auto& actor : list) {
                     uniforms.uOffset = glm::vec3(actor.origin - origin);
                     if (!actor.aircraft && glm::distance(uniforms.uOffset,localEye)>shadow::kSplits[i+1]+30.f) continue;
-                    if (!actor.visibleIn(frustum, uniforms.uOffset)) continue;
+                    if (!actor.visibleIn(frustum.box, uniforms.uOffset)) continue;
                     uniforms.uModel = actor.transform;
                     bindings->bindScene(cmd, uniforms);
                     actor.mesh->draw(cmd, 0, actor.mesh->count());
@@ -365,19 +364,20 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             drawActors(fences);
             uniforms.uModel = glm::mat4(1);
             bind(*skinShadowPipeline);
-            drawCharacters(cmd, frustum, origin, uniforms, true);
+            drawCharacters(cmd, frustum.box, origin, uniforms, true);
             uniforms.uInstanced = 1;
             bind(*plantShadowPipeline);
             for (const auto& [key, cell] : plants) {
                 uniforms.uOffset = glm::vec3(cell.origin - origin);
-                if (!cull::visible(frustum, cell.bounds.offset(uniforms.uOffset))) continue;
+                if (!cull::visible(frustum.box,cell.bounds.offset(uniforms.uOffset))) continue;
                 const int tracks=vegetation::tracks(uniforms,bends,cell.origin,origin);
                 const VkBuffer instances = cell.instances->handle();
                 constexpr VkDeviceSize offset = 0;
                 vkCmdBindVertexBuffers(cmd, 1, 1, &instances, &offset);
                 const auto visible=[&](const gen::InstanceGroup& group,int lod) {
                     const auto& model=plantModel(group.model,lod);
-                    return model.mesh->count() && cull::visible(frustum,model.instanceBounds(group).offset(uniforms.uOffset));
+                    const bool dynamic=gen::flexible(group.model) || gen::isCar(group.model);
+                    return model.mesh->count() && cull::visible(frustum,model.instanceBounds(group).offset(uniforms.uOffset),dynamic);
                 };
                 const auto emit=[&](const gen::InstanceGroup& group,int lod,bool bindSlots) {
                     const int active=gen::flexible(group.model) ? tracks : 0;

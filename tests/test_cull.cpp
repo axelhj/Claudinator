@@ -2,6 +2,7 @@
 #include "street_visibility.hpp"
 #include "rng.hpp"
 #include "shadow.hpp"
+#include "shadow_clip.hpp"
 #include "street_lights.hpp"
 #include "vertex_pack.hpp"
 #include "mesh.hpp"
@@ -284,4 +285,43 @@ TEST_CASE("street visibility clips shadow casters to the light and preserves off
     v=street({0,42,0});
     const std::vector<unsigned> full{0,150,150};
     CHECK(collect({},0,150)==full);
+}
+
+TEST_CASE("shadow casters survive camera motion, full terrain morph and grazing light") {
+    const glm::vec3 eye(105,34,168);
+    constexpr float fov=1.1f,aspect=1.75f;
+    const auto normal=glm::normalize(glm::vec3(.3f,.6f,-.5f));
+    cull::Frustum open;
+    open.planes.fill({0,0,0,1});
+    for (glm::vec3 forward: {glm::vec3(0,0,-1),glm::normalize(glm::vec3(.7f,-.6f,.2f))})
+        for (auto light:{shadow::kSunDir,glm::vec3(0,1,0),glm::normalize(glm::vec3(-1,.03f,.06f)),forward,-forward})
+            for (int level:{0,1}) {
+                const float near=shadow::kSplits[level]*(level ? .85f : 1.f);
+                const float far=shadow::kSplits[level+1];
+                const auto corners=shadow::sliceCorners(eye,forward,fov,aspect,near,far);
+                const auto cascade=shadow::fitCascade(eye,forward,fov,aspect,near,far,light);
+                const auto texel=cascade.texelWorld;
+                const cull::ShadowVolume shape(open,corners,light,far,texel);
+                REQUIRE(shape.count>=3);
+                REQUIRE(shape.count<=shape.sides.size());
+                for (auto v:corners) for (float distance:{0.f,160.f,600.f})
+                    for (float delta:{-64.f,0.f,64.f}) for (float sign:{-1.f,1.f}) {
+                        const auto shifted=v+normal*sign*(.015f*far+4.f*texel)+glm::vec3(0,delta,0);
+                        CHECK(cull::visible(shape,box(shifted+distance*light,.002f)));
+                    }
+            }
+}
+
+TEST_CASE("a shadow slice rejects casters that cannot reach the view") {
+    const glm::vec3 eye(0,0,0),forward(0,0,-1),light(0,1,0);
+    const auto corners=shadow::sliceCorners(eye,forward,1.f,1.5f,1.f,320.f);
+    const auto cascade=shadow::fitCascade(eye,forward,1.f,1.5f,1.f,320.f,light);
+    const cull::ShadowVolume shape(cull::frustum(cascade.viewProj),corners,light,320.f,cascade.texelWorld);
+    const auto side=box({215,12,-30},10.f);
+    REQUIRE(cull::visible(shape.box,side));
+    CHECK_FALSE(cull::visible(shape,side));
+    CHECK(cull::visible(shape,side,true));
+    CHECK(cull::visible(shape,box({0,100,-30},10.f)));
+    CHECK(cull::visible(shape,box({215,12,-295},10.f)));
+    CHECK(cull::visible(shape,box({210,120,-80},170.f)));
 }

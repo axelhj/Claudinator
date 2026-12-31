@@ -69,7 +69,7 @@ void Renderer::Backend::drawCell(VkCommandBuffer commands,const MeshDraw& item,c
     stats.streetTriangles+=(end-first-count)/3;
 }
 
-void Renderer::Backend::drawShadowCell(VkCommandBuffer command,const MeshDraw& item,const cull::Frustum& light,
+void Renderer::Backend::drawShadowCell(VkCommandBuffer command,const MeshDraw& item,const cull::ShadowVolume& light,
                                        glm::vec3 offset,std::uint32_t first,std::uint32_t end,int level,float texel) {
     const auto draw=[&](auto start,auto size){item.mesh->draw(command,start,size);};
     const auto count=item.crowns
