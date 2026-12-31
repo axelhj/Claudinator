@@ -30,6 +30,7 @@ inline void checkRoadJoins() {
         c.markings = false;
         c.clearance = &clip;
         c.crests = &layout.crests;
+        if (lod<2) addCorners(c,near);
         for (const auto& road : net.roads) {
             const auto first = mesh.size(), strip = clip.strips.size();
             addPolyline(c, near, road, {});
@@ -52,6 +53,26 @@ inline void checkRoadJoins() {
         return false;
     };
 
+    SUBCASE("a single road keeps pavement outside a right-angle bend, including the distant mesh") {
+        for (double hand : {-1., 1.}) for (double turn : {85., 90., 95.}) {
+            const auto a=glm::radians(turn);
+            const Point heading(std::cos(a),hand*std::sin(a));
+            const double stretch=std::min(std::sqrt(2.),1./std::cos(.5*a));
+            const Point corner=Point(std::sin(.5*a),-hand*std::cos(.5*a))*stretch;
+            for (double sidewalk : {0.,2.}) for (int lod : {0,1,2}) {
+                CAPTURE(hand);
+                CAPTURE(turn);
+                CAPTURE(lod);
+                CAPTURE(sidewalk);
+                const auto mesh=generate({{arterial,8.,sidewalk,sidewalk>0. ? 0 : -1,false,
+                                           {{64.,128.},node,node+heading*64.}}},lod);
+                for (double radius:{2.2,3.2,3.9}) CHECK(covers(mesh,corner*radius));
+                CHECK_FALSE(covers(mesh,corner*5.));
+                if (sidewalk>0. && lod<2) CHECK(covers(mesh,corner*5.,Material::Paving));
+            }
+        }
+    }
+
     SUBCASE("the outer edges of two perpendicular approaches meet at full width") {
         for (double hand : {-1., 1.}) for (double turn : {85., 90., 95.}) {
             const auto a = glm::radians(turn);
@@ -67,6 +88,18 @@ inline void checkRoadJoins() {
                 if (lod < 2) for (double dx : {-.02, 0., .02})
                     CHECK(covers(mesh, corner*1.08+Point(dx, 0.), Material::Ground));
             }
+        }
+    }
+
+    SUBCASE("two streets with sidewalks meet across the outer arc at all distances") {
+        for (double hand : {-1.,1.}) for (int hood : {-1,0}) for (int lod : {0,1,2}) {
+            CAPTURE(hand);
+            CAPTURE(hood);
+            CAPTURE(lod);
+            const auto mesh=generate({{arterial,8.,2.,hood,false,{{64.,128.},node}},
+                                      {arterial,12.,2.,hood,false,{node,node+Point(0.,hand*64.)}}},lod);
+            const Point diagonal=glm::normalize(Point(1.,-hand));
+            for (double radius:{.75,2.1,3.8,4.7}) CHECK(covers(mesh,diagonal*radius));
         }
     }
 

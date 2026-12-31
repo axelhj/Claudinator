@@ -79,7 +79,7 @@ inline void bendPavement(Ctx& c, const town::Road& r, std::size_t i, double arc,
     }
     if (glm::distance(from, to) < 1e-7) return;
     glm::dvec2 tip{};
-    if (glm::dot(a, b) >= -.25 * glm::length(a) * glm::length(b)) {
+    if (r.sidewalk <= 0. && glm::dot(a, b) >= -.25 * glm::length(a) * glm::length(b)) {
         const auto n = glm::dvec2(-a.y, a.x) / glm::length(a);
         tip = sign * (from + to) / glm::dot(from + to, n);
     }
@@ -193,7 +193,7 @@ inline EndConnection connection(const Near& near, const town::Road& r, std::size
             if (town::segmentDistance(node, other->pts[j - 1], other->pts[j]) >= .01) continue;
             if (near.raisedAt(other, node)) break;
             const bool terminal = node == other->pts.front() || node == other->pts.back();
-            join.paired &= !join.mate && terminal && !other->dirt && (r.sidewalk <= 0. || other->sidewalk <= 0.);
+            join.paired &= !join.mate && terminal && !other->dirt;
             join.mate = other;
             break;
         }
@@ -254,14 +254,17 @@ inline EndCap roadEnd(Ctx& c, const Near& near, const town::Road& r, std::size_t
     if (highwayCovers(near, r, node)) return EndCap::None;
     const auto [mate, paired, owner, a, b, half, otherHalf] = connection(near, r, i);
     if (!mate) return EndCap::Loose;
-    if (!paired) return r.grade ? EndCap::None : EndCap::Junction;
+    // Nearby sidewalks supply their own rounded corner. The distant mesh
+    // omits the walks, so its road still needs the asphalt inside that arc.
+    const bool walks = r.sidewalk > 0. && mate->sidewalk > 0.;
+    if (!paired || (walks && c.lod < 2)) return r.grade ? EndCap::None : EndCap::Junction;
     if (!owner) return EndCap::None;
     const double sign = a.x * b.y > a.y * b.x ? -1. : 1.;
     const auto start = sign * glm::dvec2(-a.y, a.x);
     const auto end = sign * glm::dvec2(b.y, -b.x);
     glm::dvec2 tip{};
     const double cosine = glm::dot(start, end);
-    if (cosine >= -.25 && cosine < 1. - 1e-8) {
+    if (!walks && cosine >= -.25 && cosine < 1. - 1e-8) {
         // Intersection of the two outer edge lines at their actual widths.
         const double u = half - cosine * otherHalf, v = otherHalf - cosine * half;
         if (u > 0. && v > 0.)

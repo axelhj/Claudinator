@@ -300,7 +300,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
             if (!i || i + 1 == r.pts.size()) {
                 const auto cap = deck ? EndCap::None : roadEnd(c, near, r, i);
                 if (cap != EndCap::None) disc(c, p, hw, lift - .01, r, at, joins, cap == EndCap::Loose);
-            } else if (!deck && r.sidewalk > 0. && !r.grade) {
+            } else if (!deck && r.sidewalk > 0. && !r.grade && c.lod < 2) {
                 if (!highwayCovers(near, r, p)) disc(c, p, hw, lift - .01, r, at, joins);
             } else bendPavement(c, r, i, at, lift, joins, lines, deck);
         }
