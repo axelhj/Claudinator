@@ -57,19 +57,22 @@ class Girders {
             for (std::size_t k=1;k<arcs_.size();++k)
                 arcs_[k]=arcs_[k-1]+glm::distance(road_.pts[k-1],road_.pts[k]);
         }
-        double start=-1.,peak=0.;
+        double start=-1.,last=-1.,peak=0.;
         for (double s=from;s<to;s+=8.) {
             const auto gap=clearance(s);
             if (gap>3.1) {
                 if (start<0.) start=s;
                 peak=std::max(peak,gap);
+                last=s;
             } else if (start>=0.) {
-                add(start,s-8.,peak);
+                add(start,last,peak);
                 start=-1.;
                 peak=0.;
             }
         }
-        if (start>=0.) add(start,to,peak);
+        // The coarse survey stops when the ground closes over the
+        // road. Its final sample can already be inside the hillside.
+        if (start>=0.) add(start,clearance(to)>3.1 ? to : last,peak);
     }
 
 public:

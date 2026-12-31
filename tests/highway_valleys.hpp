@@ -41,6 +41,12 @@ struct Survey {
             elevated+=deck->s1-deck->s0;
             longest=std::max(longest,deck->s1-deck->s0);
             REQUIRE(deck->piers.size()>=2);
+            // The final eight-metre sample can land inside the far
+            // cliff. Both full-width bearing seats need open ground.
+            for (double s:{deck->s0,deck->s1}) for (double offset:{-12.,0.,12.}) {
+                const auto p=path.at(s,offset);
+                CHECK(path.height(s)-land.groundBeforeRoadCuts(p)>town::kDeckDepth);
+            }
             auto prev=deck->s0;
             for (double s:deck->piers) {
                 ++piers;
@@ -78,6 +84,7 @@ struct Survey {
                 <<" km elevated "<<elevated*.001<<" longest "<<longest<<" highest "<<highest
                 <<" over 30m "<<tall<<" min shoulder gap "<<clearance
                 <<" max cut "<<deepest<<" fill "<<fill<<" grade "<<grade);
+        CHECK(clearance>town::kDeckDepth);
         REQUIRE(best);
     }
 };

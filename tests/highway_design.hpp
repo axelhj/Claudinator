@@ -152,3 +152,26 @@ TEST_CASE("a city flyover preserves the graded valley crossings farther along th
         CHECK(town::spanInCell(trunk,deck,grid::cellAt(s,0.)));
     }
 }
+
+TEST_CASE("both ends of a valley deck stop before the girder seat enters the valley wall") {
+    using namespace town;
+    for (unsigned width:{128u,144u,176u,212u,246u,272u}) {
+        terrain::Island land(width);
+        land.setGroundProfile([](std::uint64_t halfWidth,glm::dvec2 p) {
+            return 200.+std::min(0.,std::abs(p.x-1024.)-double(halfWidth))*.76;
+        });
+        RoadNet net;
+        auto& road=net.roads.emplace_back();
+        road.kind=RoadKind::Highway;
+        road.width=kHighwayWidth;
+        road.pts={{0.,0.},{2048.,0.}};
+        struct Pin { std::size_t vertex; };
+        const auto grade=province::profile(net,0,land,std::array{Pin{0},Pin{1}},net.viaducts);
+        CAPTURE(width);
+        REQUIRE(net.viaducts.size()==1);
+        const auto& deck=net.viaducts.front();
+        CHECK(std::abs(deck.s0+deck.s1-2048.)<.01);
+        for (double s:{deck.s0,deck.s1})
+            CHECK(grade.baseHeight(s)-land.ground({s,0.})>3.1);
+    }
+}
