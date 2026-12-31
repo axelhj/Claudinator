@@ -379,6 +379,13 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
             const double peaks = 485. * crest + cliffs * (90. + 160. * std::max(0., ribs - .35) - 48.*gullies);
             const double cape=headland(seed,at,coast)*relief;
             s.height += cape + inland * (std::max(0.,rangesRise-foothills) + 95.0 * hills + peaks * (1. - .48 * dry) * std::exp(1.55 * region));
+            // The broad elevation bands can both bottom out at once.
+            // Keep shallow rises between them outside the planned plains.
+            if (regional && high<.35 && hills<.45 && foothills<225.) {
+                const double amount=(1.-glm::smoothstep(.05,.35,high))*(1.-glm::smoothstep(.10,.45,hills))*
+                                    (1.-glm::smoothstep(65.,225.,foothills));
+                s.height+=inland*amount*(11.+9.*noise::gradient(salt+6,at/1360.)+3.*noise::gradient(salt+7,at/550.));
+            }
             const double rock=std::max(glm::smoothstep(12.,165.,cape),
                                        std::max(crest,glm::smoothstep(390.,1350.,rangesRise))*inland);
             s.weight = {s.weight[0] * (1.0 - rock), s.weight[1] * (1.0 - rock),

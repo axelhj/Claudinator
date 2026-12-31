@@ -15,6 +15,7 @@ inline Key regionOf(Key tile) {
     return {grid::floorDiv(tile.x+regionSide/2,regionSide),grid::floorDiv(tile.y+regionSide/2,regionSide)};
 }
 
+class Plains;
 class Continent {
 public:
     struct Entry {
@@ -38,6 +39,7 @@ public:
         std::lock_guard guard(mutex_);
         return data_[index(key)];
     }
+    const Plains& plains() const { return *plains_; }
     int surveyed() const { return count_.load(std::memory_order_relaxed); }
 
 private:
@@ -46,6 +48,7 @@ private:
     }
     static int index(Key key) { return key.x+radius+(key.y+radius)*side; }
     RegionFrame frame_;
+    const std::shared_ptr<const Plains> plains_;
     mutable std::mutex mutex_;
     std::array<Ref,side*side> data_{};
     std::atomic_int count_{0};

@@ -2,6 +2,7 @@
 #include "city_mix.hpp"
 #include "continental_headlands.hpp"
 #include "continent.hpp"
+#include "continental_plains.hpp"
 
 #if defined(__APPLE__)
 #include <pthread/qos.h>
@@ -293,7 +294,8 @@ std::vector<Sketch> windowSurvey(const terrain::Island& land,const RegionFrame& 
     return result;
 }
 
-Continent::Continent(RegionFrame frame): frame_(frame),worker_([this](std::stop_token stop) {
+Continent::Continent(RegionFrame frame): frame_(frame),
+    plains_(std::make_shared<const Plains>(terrainBase(frame))),worker_([this](std::stop_token stop) {
 #if defined(__APPLE__)
     pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND,0);
 #endif
