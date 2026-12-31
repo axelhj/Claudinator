@@ -8,6 +8,7 @@
 #include "gen/field_mesh.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/grass_style.hpp"
+#include "gen/upland.hpp"
 #include "gen/woodland_growth.hpp"
 #include "terrain_outer.hpp"
 #include "gen/river_surface.hpp"
@@ -168,7 +169,9 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             float slope = 0.0f;
             glm::vec2 grade;
             const float y = heightAt(q, slope,grade);
-            if (slope > 0.32f || y < 3.4f || y >= terrain::kAlpineGrassLimit) continue;
+            if (y < 3.4f || y >= terrain::kAlpineGrassLimit) continue;
+            const float habitat=upland::tufts(y,slope,grade);
+            if (habitat<1.f && !r.chance(habitat)) continue;
                                                  
             const double patch = noise::fbm(seed + 0x6A, p / 23.0, 2);
             const glm::ivec2 k(q / block);
@@ -232,6 +235,11 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 grass.scale *= 1.f + .18f * meadow;
             }
             if (layer==Layer::Glade) woodland::Understory::glade(grass,r,float(patch),clumps);
+            if (!lawn && !pitch && y>260.f) {
+                const float turf=glm::smoothstep(260.f,580.f,y)*glm::smoothstep(.10f,.28f,glm::length(grade));
+                grass.tint*=glm::mix(glm::vec3(1.f),glm::vec3(1.32f,1.17f,.84f),turf);
+                grass.scale*=1.f-.19f*turf;
+            }
             grass.pitch=grade.x;
             grass.roll=grade.y;
             out.push_back(grass);

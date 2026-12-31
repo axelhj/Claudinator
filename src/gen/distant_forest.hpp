@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/forest_sample.hpp"
+#include "gen/upland.hpp"
 #include "scene.hpp"
 
 #include <algorithm>
@@ -95,20 +96,23 @@ void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
         if (roll.uniform()>std::min(.96f,cover.trees+.14f)) continue;
         auto& random=candidate.random;
         const float angle=random.uniform(0.f,3.14159265f);
-        const auto extent=glm::vec2(std::cos(angle),std::sin(angle))*(jungle ? random.uniform(4.5f,7.4f) : random.uniform(2.85f,5.75f));
+        const auto y=floor(centre);
+        if (!y || *y>=terrain::kAlpineGrassLimit) continue;
+        const float stature=jungle ? 1.f : upland::stature(*y);
+        const auto extent=glm::vec2(std::cos(angle),std::sin(angle))*stature*
+            (jungle ? random.uniform(4.5f,7.4f) : random.uniform(2.85f,5.75f));
         const auto a=centre-extent,b=centre+extent;
         const auto lo=centre-glm::abs(extent),hi=centre+glm::abs(extent);
         if (std::min(lo.x,lo.y)<.1f || std::max(hi.x,hi.y)>=size-.1f || !clearings.open(a,b)) continue;
         const auto ya=floor(a),yb=floor(b);
-        if (!ya || !yb || std::min(*ya,*yb)<3.8f || std::max(*ya,*yb)>(jungle ? 1150.f : 810.f) ||
+        if (!ya || !yb || std::min(*ya,*yb)<3.8f || std::max(*ya,*yb)>=terrain::kAlpineGrassLimit ||
             std::abs(*ya-*yb)>glm::length(extent)*.95f) continue;
         const float mid=(*ya+*yb)*.5f;
-        const auto y=floor(centre);
-        if (!y || mid-*y>1.3f || *y-mid>3.5f) continue;
+        if (mid-*y>1.3f || *y-mid>3.5f) continue;
         const float pine=jungle ? 0.f : glm::clamp(.15f+.72f*glm::smoothstep(65.f,177.f,mid)+random.uniform(-.24f,.24f),.03f,.96f);
         const float height=jungle ? random.uniform(15.f,28.f) : random.uniform(8.7f,17.5f)+pine*3.f;
         const auto stand=glm::vec3(pine,random.uniform(),random.uniform());
-        strip(out,a,*ya,b,*yb,height,stand);
+        strip(out,a,*ya,b,*yb,height*stature,stand);
     }
 }
 

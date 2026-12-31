@@ -5,6 +5,10 @@
 #include "gen/distant_forest.hpp"
 #include "gen/far_terrain.hpp"
 #include "gen/forest.hpp"
+#include "gen/grass.hpp"
+#include "gen/tree_habitat.hpp"
+#include "gen/terrain_mesh.hpp"
+#include "panorama_view.hpp"
 #include "mesh_checks.hpp"
 #include "shared_plan.hpp"
 #include "vertex_pack.hpp"
@@ -61,8 +65,96 @@ TEST_CASE("distant forest: individual crowns keep stable positions and avoid roa
     CHECK(make(.04f,0.f,floor).empty());
     CHECK(make(.88f,.8f,floor).empty());
     CHECK(make(.88f,0.f,[](glm::vec2){return std::optional<float>(-5.f);}).empty());
-    CHECK(make(.88f,0.f,[](glm::vec2){return std::optional<float>(880.f);}).empty());
+    auto terrace=make(.37f,0.f,[](glm::vec2){return std::optional<float>(880.f);});
+    REQUIRE(terrace.size()>6*1000);
+    CHECK(terrace.size()<full.size());
+    CHECK(std::all_of(terrace.begin(),terrace.end(),[](const auto& v){
+        return std::abs(v.uv.y)<20.5f*gen::upland::stature(880.f);
+    }));
+    CHECK(make(.88f,0.f,[](glm::vec2){return std::optional<float>(terrain::kAlpineGrassLimit);}).empty());
     CHECK(make(.88f,0.f,[](glm::vec2 p){return std::optional<float>(p.x);}).size()<full.size()/4);
+}
+
+TEST_CASE("distant forest: open pine stands and blade density thin before the alpine line") {
+    using namespace gen::upland;
+    const auto full=stands(860.,.2,.3,.2,0.);
+    CHECK(full>.36);
+    CHECK(full<.65);
+    CHECK(stands(400.,.2,.3,.2,0.)==0.);
+    CHECK(stands(860.,.2,-.25,.2,0.)==0.);
+    CHECK(stands(860.,.2,.3,.2,1.)<full*.2);
+    CHECK(stands(860.,.62,.3,.2,0.)<full*.5);
+    CHECK(stands(860.,.8,.3,.2,0.)==0.);
+    CHECK(stands(860.,.2,.3,-.4,0.)<full);
+    CHECK(stands(1070.,.2,.3,.2,0.)<full*.5);
+    CHECK(stands(terrain::kAlpineGrassLimit,.2,.3,.2,0.)==0.);
+    CHECK(stature(900)<stature(685));
+    CHECK(stature(600)==1.f);
+    const auto blades=[](float h,float slope) {return tufts(h,slope,{slope,0});};
+    CHECK(blades(80,.32f)==1.f);
+    CHECK(blades(80,.33f)==0.f);
+    CHECK(blades(850,.20f)==1.f);
+    CHECK(blades(850,.32f)>blades(850,.36f));
+    CHECK(blades(850,.36f)>blades(850,.44f));
+    CHECK(blades(850,.44f)>0.f);
+    CHECK(blades(850,.5f)==0.f);
+    CHECK(blades(1100,.22f)<.5f);
+    CHECK(blades(terrain::kAlpineGrassLimit,.22f)==0.f);
+}
+
+TEST_CASE("distant forest: the grassy shelf has live pine roots, tufts and distant crowns" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    const auto target=views::panorama({"treeline-shelf",{},{}},plan).target;
+    const auto at=glm::dvec2(target.x,target.z);
+    const auto base=grid::cellAt(at.x,at.y);
+    CAPTURE(at.x);
+    CAPTURE(at.y);
+    REQUIRE(plan.island().ground(at)>810.);
+    int pines=0,trees=0,steep=0;
+    gen::TerrainProbe surface(plan.island());
+    double above=0.,below=0.;
+    int best=0;
+    auto site=base;
+    for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+        const grid::CellCoord cell{base.x+i,base.z+j};
+        std::vector<gen::Plant> close,outer;
+        gen::addForest(close,plan,cell,0);
+        gen::addForest(outer,plan,cell,2);
+        int count=0;
+        for (const auto& t:outer) if (gen::hasImpostor(t.model) && t.pos.y>810.f) {
+            ++count;
+            ++trees;
+            pines+=gen::isPineModel(t.model);
+            const auto root=grid::cellOrigin(cell)+glm::dvec2(t.pos.x,t.pos.z);
+            const double error=t.pos.y-surface.height(root);
+            above=std::max(above,error);
+            below=std::max(below,-error);
+            CHECK(t.pos.y<terrain::kAlpineGrassLimit);
+            CHECK(std::any_of(close.begin(),close.end(),[&](const auto& p) {
+                return t.pos==p.pos && t.model==p.model && t.scale==p.scale;
+            }));
+        }
+        if (count>best) best=count,site=cell;
+    }
+    std::vector<gen::Plant> grass;
+    gen::addGrass(grass,plan,site,{},{});
+    for (const auto& t:grass) if (gen::plantedGrass(t.model) && t.pos.y>810.f) {
+        const float grade=std::max(std::abs(float(t.pitch)),std::abs(float(t.roll)));
+        if (grade>.32f) ++steep;
+        if (grade>=.5f || t.pos.y>=terrain::kAlpineGrassLimit) FAIL("Upland blade beyond grade or altitude limit");
+    }
+    const auto tile=glm::ivec2(glm::floor(at/world::kFarTile[0]));
+    const auto far=world::farTerrain(plan,{0,tile.x,tile.y});
+    const auto crowns=std::count_if(far.begin(),far.end(),[](const auto& v){
+        return v.windowId==kCrowns && v.uv.y<0 && v.pos.y>810.f;
+    });
+    MESSAGE(pines<<" pines among "<<trees<<" trees, "<<steep<<" steep grass tufts, "<<crowns/3<<" distant crowns");
+    CHECK(above<.002);
+    CHECK(below<.002);
+    CHECK(trees>=20);
+    CHECK(pines>.6*trees);
+    CHECK(steep>20);
+    CHECK(crowns>0);
 }
 
 TEST_CASE("distant forest: backface culling keeps both triangles from either side of a fixed tree") {
