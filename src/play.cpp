@@ -314,3 +314,41 @@ bool Play::settled() const {
         if (!c.loaded) return false;
     return true;
 }
+
+void Play::cameraKey(CarCamera::View v) {
+    if (unmounted()) footFirstPerson_ = v == CarCamera::View::FirstPerson;
+    else if (cars_.driving() || flying() || boating() || riding()) carCam_.press(v, driving());
+}
+
+bool Play::cameraInCabin() const {
+    return vehicleView() == CarCamera::View::FirstPerson &&
+           (flying() || riding() || (driving() && !gen::isBike(cars_.drivenModel()) &&
+            !gen::openSeat(cars_.drivenModel()) && cars_.drivenModel()!=gen::Model::Roadster));
+}
+
+void Play::inheritCameraModes(const Play& from) {
+    footFirstPerson_ = from.footFirstPerson_;
+    carCam_.select(from.vehicleView());
+}
+
+glm::vec3 Play::airVelocity() const {
+    if (const auto* a=plane()) return a->velocity();
+    return descent_.active() && player_ ? player_->velocity() : glm::vec3(0.f);
+}
+
+void Play::boats(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const {
+    boats_.draws(eye, world_.alpha(), seconds, out, carCam_.view == CarCamera::View::FirstPerson);
+}
+
+const Trains& Play::trains() const { return trains_; }
+void Play::trains(glm::dvec3 near, std::vector<TrainDraw>& out) const {
+    trains_.draws(near, 3000.0, out, carCam_.view == CarCamera::View::FirstPerson ? riding_ : -1);
+}
+
+void Play::spectatorPlanes(glm::dvec3 eye,std::vector<AircraftDraw>& out) const {
+    planes_.spectator(world_.alpha(),eye,out);
+}
+
+void Play::fences(std::vector<phys::FenceDraw>& out, std::vector<phys::FenceHole>& holes) const {
+    fences_.draws(focus_, out, holes);
+}

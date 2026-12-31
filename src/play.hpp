@@ -1,6 +1,5 @@
 #pragma once
 #include "fire.hpp"
-#include "battle_contact.hpp"
 #include "detonation.hpp"
 #include "smoke.hpp"
 #include "anim/animator.hpp"
@@ -27,8 +26,7 @@
 #include "weapons.hpp"
 #include "air_round.hpp"
 #include "air_buildings.hpp"
-#include "gen/interior.hpp"
-#include "window_jump.hpp"
+#include "play_state.hpp"
 #include <glm/glm.hpp>
 #include <cstdint>
 #include <future>
@@ -66,17 +64,7 @@ public:
     bool inTrench(const battle::Dugout& d) const;
     const battle::Dugout* trench() const;
     fire::Scene& fires() { return fires_; }
-    struct PreparedBlast {
-        struct Site {
-            grid::CellCoord cell;
-            std::vector<gen::Placement> buildings;
-            std::vector<fire::Trunk> trees;
-        };
-        glm::dvec2 at{};
-        double height=0.;
-        glm::vec2 slope{};
-        std::vector<Site> sites;
-    };
+    using PreparedBlast = play_state::PreparedBlast;
     static PreparedBlast prepareBlast(const town::Plan& plan,glm::dvec2 at);
     void battleImpact(glm::dvec2 at,bool bomb,bool direct,bool effects=true,const PreparedBlast* prepared=nullptr);
     void bombBurst(glm::dvec3 at,glm::vec3 direction,JPH::BodyID direct={});
@@ -107,42 +95,26 @@ public:
     bool flying() const { return planes_.flying(); }
     bool boating() const { return boats_.driven() != nullptr; }
     void setWaterTime(float seconds) { waterTime_ = seconds; }
-    void boats(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const {
-        boats_.draws(eye, world_.alpha(), seconds, out, carCam_.view == CarCamera::View::FirstPerson);
-    }
+    void boats(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const;
     const auto& wake() const { return boats_.wake(); }
     bool riding() const { return riding_ >= 0; }                                             
     bool board(float reach);                                                                         
-    const Trains& trains() const { return trains_; }
-    void trains(glm::dvec3 near, std::vector<TrainDraw>& out) const {
-        trains_.draws(near, 3000.0, out, carCam_.view == CarCamera::View::FirstPerson ? riding_ : -1);
-    }
+    const Trains& trains() const;
+    void trains(glm::dvec3 near, std::vector<TrainDraw>& out) const;
     double time() const { return time_; }                                 
     void setFlight(const phys::FlightInput& in) { planes_.setInput(in); }
     bool toggleFlightHold() { return planes_.toggleFlightHold(); }
     void toggleGear() { planes_.toggleGear(); }                  
     const phys::Aircraft* plane() const { return planes_.flown(); }                           
     const phys::Aircraft* runningJet(glm::dvec3 near, double reach) const { return planes_.runningJet(near, reach); }
-    void spectatorPlanes(glm::dvec3 eye,std::vector<AircraftDraw>& out) const {
-        planes_.spectator(world_.alpha(),eye,out);
-    }
+    void spectatorPlanes(glm::dvec3 eye,std::vector<AircraftDraw>& out) const;
     void planes(std::vector<AircraftDraw>& out) const { planes_.draws(world_.alpha(), out, carCam_.view == CarCamera::View::FirstPerson); }
     bool flipCar() { return cars_.flip(); }                                               
-    void cameraKey(CarCamera::View v) {
-        if (unmounted()) footFirstPerson_ = v == CarCamera::View::FirstPerson;
-        else if (cars_.driving() || flying() || boating() || riding()) carCam_.press(v, driving());
-    }
+    void cameraKey(CarCamera::View v);
     void setCarView(CarCamera::View v) { carCam_.select(v); }
     CarCamera::View vehicleView() const { return carCam_.view; }
-    bool cameraInCabin() const {
-        return vehicleView() == CarCamera::View::FirstPerson &&
-               (flying() || riding() || (driving() && !gen::isBike(cars_.drivenModel()) &&
-                !gen::openSeat(cars_.drivenModel()) && cars_.drivenModel()!=gen::Model::Roadster));
-    }
-    void inheritCameraModes(const Play& from) {
-        footFirstPerson_ = from.footFirstPerson_;
-        carCam_.select(from.vehicleView());
-    }
+    bool cameraInCabin() const;
+    void inheritCameraModes(const Play& from);
     bool firstPerson() const { return unmounted() && (footFirstPerson_ || insideBuilding() || trench()); }
     static constexpr float kEyeHeight = 1.62f;                    
     bool inTaxi() const { return cars_.drivenModel() == gen::Model::Taxi; }
@@ -151,10 +123,7 @@ public:
     bool onFoot() const { return unmounted() && !player_->swimming() && !descent_.active(); }
     bool swimming() const { return unmounted() && player_->swimming(); }
     const phys::Descent& descent() const { return descent_; }
-    glm::vec3 airVelocity() const {
-        if (const auto* a=plane()) return a->velocity();
-        return descent_.active() && player_ ? player_->velocity() : glm::vec3(0.f);
-    }
+    glm::vec3 airVelocity() const;
     bool unmounted() const { return player_ && !spawnPending_ && !cars_.driving() && !flying() && !boating() && !riding() && !down(); }
     bool shoot(const Camera& camera, bool held = false);
     bool armedAircraft() const;
@@ -185,9 +154,7 @@ public:
     const traffic::Traffic& traffic() const { return traffic_; }
     int pedestrianCount() const { return crowd_ ? crowd_->count() : 0; }
     void setChase(bool on) { traffic_.setChase(on); }                                  
-    void fences(std::vector<phys::FenceDraw>& out, std::vector<phys::FenceHole>& holes) const {
-        fences_.draws(focus_, out, holes);
-    }
+    void fences(std::vector<phys::FenceDraw>& out, std::vector<phys::FenceHole>& holes) const;
     const std::vector<fx::Particle>& particles() const { return particles_.all(); }
     auto takeGlassBreaks() { return particles_.takeGlassBreaks(); }
     static constexpr float kBlastReach = 9.0f;                                               
@@ -221,20 +188,8 @@ public:
     friend class WorldSave;
 private:
     using Cell = PlayCell;
-    struct ActiveInterior {
-        gen::InteriorPlan plan;
-        std::vector<JPH::BodyID> replaced;
-        std::vector<JPH::BodyID> bodies;
-        grid::CellCoord cell;
-        int floor = 0;
-        std::optional<WindowJump> jump{};
-    };
-    struct Climb {
-        battle::Dugout pit;
-        glm::vec3 start;
-        bool up=false;
-        float elapsed=0;
-    };
+    using ActiveInterior = play_state::ActiveInterior;
+    using Climb = play_state::Climb;
     std::optional<Climb> climb_;
     void excavate(const battle::Dugout& d,bool open,bool newSite);
     void rebuildGround(Cell& c);
@@ -297,10 +252,7 @@ private:
     void updateBoarding(float dt, bool sprint);
     static void inCar(const SeatFrame& frame, const boarding::Person& p, const std::vector<glm::mat4>& pose,
                       glm::dvec3& feet, std::vector<glm::mat4>& out);
-    struct SittingPose {
-        std::vector<glm::mat4> nodes;
-        float crown = 0.0f;
-    };
+    using SittingPose = play_state::SittingPose;
     const SittingPose& sitting(int variant) const;
     void atWheel(gen::Model model, float steer, int variant, const SeatFrame& frame,
                  glm::dvec3& feet, std::vector<glm::mat4>& out) const;
@@ -333,10 +285,7 @@ private:
     int blownUp_ = 0;
     glm::vec3 focus_{0.0f};                                 
     traffic::Traffic traffic_;
-    struct GraphWindow {
-        glm::ivec2 cell;
-        traffic::Lanes lanes, walks;
-    };
+    using GraphWindow = play_state::GraphWindow;
     std::future<GraphWindow> graphPending_;
     std::optional<glm::ivec2> graphAt_;
     std::optional<crowd::Crowd> crowd_;                             
