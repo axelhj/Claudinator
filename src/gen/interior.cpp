@@ -80,7 +80,8 @@ bool InteriorPlan::breakWindow(glm::dvec3 hit) {
         const auto bays = repeatAlong(wall.width-2.f*edge,floor.facade.bay);
         const float x = glm::dot(d,wall.frame.right);
         const int bay = int(std::floor((x-edge)/bays.step));
-        if (bay < 0 || bay >= bays.count || (!level && !face && bay == bays.count/2)) continue;
+        if (bay<0 || bay>=bays.count) continue;
+        if (!level && !face && (bay==bays.count/2 || shopDoor(floor.facade.street,bay,bays.count))) continue;
         const auto rect = paneRect(floor,edge,bays,face,bay,outline);
         if (rect.w() < .45f || rect.h() < .42f || x < rect.min.x || x > rect.max.x ||
             d.y < rect.min.y || d.y > rect.max.y) continue;

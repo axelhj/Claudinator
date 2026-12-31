@@ -218,8 +218,13 @@ inline void shopDoors() {
         vk::DrawUniforms uniforms{};
         interiorOpenings(uniforms,*p,p->origin,{},0,1.f);
         CHECK(uniforms.uOpeningCount==1+stores);
+        auto intact=*p;
         int hit=0;
         p->entrances([&](auto at,auto aperture) {
+            CAPTURE(hit);
+            // The same bay cannot also be a breakable window. A duplicate
+            // opening makes a door-height gap look like damaged frontage.
+            CHECK_FALSE(intact.breakWindow(p->world(at+glm::vec3(0,1.34f,-.1f))));
             const auto hole=uniforms.uOpenings[2*hit++].value;
             CHECK(glm::distance(p->world(at),p->origin+glm::dvec3(hole))<.001);
             CHECK(hole.w==aperture.x);
@@ -227,6 +232,20 @@ inline void shopDoors() {
             const auto facing=glm::vec3(-p->front.x,0,-p->front.y);
             CHECK(world.sphereCast(start,facing,2.1f,.3f)>2.f);
         });
+        CHECK(intact.broken.empty());
+        const auto& f=p->floors.front();
+        const auto wall=footprintWalls(f.bounds.min,f.bounds.max,f.base)[0];
+        const float edge=std::min(f.facade.corner,wall.width*.25f);
+        const auto bays=repeatAlong(wall.width-2.f*edge,f.facade.bay);
+        int windows=0;
+        for (int bay=0;bay<bays.count;++bay) {
+            if (!shopBay(use,bay,bays.count) || shopDoor(use,bay,bays.count)) continue;
+            const auto glass=p->world(wall.frame.at(edge+bays.centre(bay),1.37f,-.1f));
+            CHECK(intact.breakWindow(glass));
+            CHECK_FALSE(intact.breakWindow(glass));
+            ++windows;
+        }
+        CHECK(windows>=stores);
     }
 }
 
