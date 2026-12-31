@@ -3,7 +3,8 @@ const uint kNoDistantForest = 4096u;
 float crownScale(vec3 foot, float pine) {
     vec3 ray = uEye - foot;
     float range = length(ray);
-    float fade = smoothstep(3250.*uDrawDistanceScale,4200.*uDrawDistanceScale,range);
+    float fullHeight = pine<.01 ? 3740. : 4200.;
+    float fade = smoothstep(3250.*uDrawDistanceScale,fullHeight*uDrawDistanceScale,range);
     fade *= 1. - smoothstep(11000.,19000.,range);
     // Seen directly from above, the filtered forest surface fills the
     // pixel. A vertical strip there would only add a thin dark line.

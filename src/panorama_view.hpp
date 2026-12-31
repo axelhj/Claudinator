@@ -98,8 +98,12 @@ inline View panorama(View v,const town::Plan& plan) {
     }
     const bool wide=name=="treeline-horizon";
     const bool band=name=="treeline-belt";
-    const auto distance=wide ? 31500. : band ? 11600. : 5850.;
-    const auto height=wide ? 7190. : band ? 1680. : 495.;
+    // The overlap view keeps its subject between the two draw-distance
+    // presets. Full distance shows the planted stand and short distance
+    // shows the strips at the same camera pose.
+    const bool overlap=name=="treeline-overlap";
+    const auto distance=wide ? 31500. : band ? 11600. : overlap ? 2730. : 5850.;
+    const auto height=wide ? 7190. : band ? 1680. : overlap ? 930. : 495.;
     const auto eye=target+Point(-.8,.6)*distance;
     v.pos=point(eye,std::max(land.ground(target)+height,land.ground(eye)+250.));
     v.target=point(target,land.ground(target)+11.);

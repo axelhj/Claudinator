@@ -15,8 +15,8 @@ float crownLight(uint id,vec2 uv,vec3 axis,vec3 view) {
     return clamp(.91-.24*lower-.115*core+.31*flank*q.x+.19*back,.38,1.08);
 }
 
-vec3 atlasLight(vec3 albedo,vec3 geomN,vec3 v,float distanceToCamera,float cloud) {
-    vec3 colour = vColor * albedo;
+vec3 atlasLight(vec3 albedo,vec3 geomN,vec3 v,float distanceToCamera,float cloud,vec3 tint,uint id) {
+    vec3 colour = tint * albedo;
     if (uWeather.x > .001) colour = frostedCrown(colour, albedo);
     float sun = mix(1.,kSunIlluminance / 7.,.69);
     float shade = 1.;
@@ -25,6 +25,6 @@ vec3 atlasLight(vec3 albedo,vec3 geomN,vec3 v,float distanceToCamera,float cloud
         shade -= .29*sun*(1.-lit)*(1.-smoothstep(100.,160.,distanceToCamera));
     }
     colour *= (1.-.16*uWeather.y)*sun*shade*mix(1.,cloud,.50);
-    colour *= crownLight(vWindowId,vUv,geomN,v);
+    colour *= crownLight(id,vUv,geomN,v);
     return colour;
 }

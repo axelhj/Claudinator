@@ -48,18 +48,26 @@ public:
 };
 
 inline void strip(std::vector<Vertex>& out,glm::vec2 a,float ya,glm::vec2 b,float yb,
-                  float lift,glm::vec3 stand) {
+                  float lift,glm::vec3 stand,float radius=0.f) {
     const auto normal=glm::normalize(glm::vec3(a.y-b.y,0.f,b.x-a.x));
     const auto vertex=[&](glm::vec2 p,float y,float u,float rise) {
         return Vertex{{p.x,y+rise-.48f,p.y},normal,{u,rise>0.f ? lift : -lift},stand,
                       std::uint32_t(Material::Leaves),kCrowns};
     };
-    const auto left=vertex(a,ya,0,0),right=vertex(b,yb,1,0);
-    const auto l=vertex(a,ya,0,lift),r=vertex(b,yb,1,lift);
+    const auto u=radius>0.f ? radius : 1.f;
+    const auto left=vertex(a,ya,-radius,0),right=vertex(b,yb,u,0);
+    const auto l=vertex(a,ya,-radius,lift),r=vertex(b,yb,u,lift);
     out.insert(out.end(),{left,right,r,left,r,l});
 }
 
 constexpr int kCandidates=128;
+
+// One strip represents the tallest crown among four planting squares.
+// The lower branch covers palms and figs. The upper branch approximates
+// the measured distribution of hardwoods rising above that canopy.
+inline float jungleHeight(float u) {
+    return std::max(15.f+17.f*u,54.6f-76.5f*(1.f-u));
+}
 
 inline glm::ivec2 rootSquare(std::uint64_t seed,glm::ivec2 patch,bool wide) {
     if (wide) {
@@ -99,20 +107,24 @@ void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
         const auto y=floor(centre);
         if (!y || *y>=terrain::kAlpineGrassLimit) continue;
         const float stature=jungle ? 1.f : upland::stature(*y);
-        const auto extent=glm::vec2(std::cos(angle),std::sin(angle))*stature*
-            (jungle ? random.uniform(4.5f,7.4f) : random.uniform(2.85f,5.75f));
+        float radius=jungle ? random.uniform(4.5f,7.4f) : random.uniform(2.85f,5.75f);
+        const float canopy=jungle ? jungleHeight(random.uniform()) : 0.f;
+        if (jungle) radius+=.26f*std::max(0.f,canopy-23.f);
+        const auto extent=glm::vec2(std::cos(angle),std::sin(angle))*stature*radius;
         const auto a=centre-extent,b=centre+extent;
-        const auto lo=centre-glm::abs(extent),hi=centre+glm::abs(extent);
-        if (std::min(lo.x,lo.y)<.1f || std::max(hi.x,hi.y)>=size-.1f || !clearings.open(a,b)) continue;
+        const auto reach=jungle ? glm::vec2(radius) : glm::abs(extent);
+        const auto lo=centre-reach,hi=centre+reach;
+        if (std::min(lo.x,lo.y)<.1f || std::max(hi.x,hi.y)>=size-.1f || !clearings.open(lo,hi)) continue;
         const auto ya=floor(a),yb=floor(b);
         if (!ya || !yb || std::min(*ya,*yb)<3.8f || std::max(*ya,*yb)>=terrain::kAlpineGrassLimit ||
             std::abs(*ya-*yb)>glm::length(extent)*.95f) continue;
         const float mid=(*ya+*yb)*.5f;
         if (mid-*y>1.3f || *y-mid>3.5f) continue;
         const float pine=jungle ? 0.f : glm::clamp(.15f+.72f*glm::smoothstep(65.f,177.f,mid)+random.uniform(-.24f,.24f),.03f,.96f);
-        const float height=jungle ? random.uniform(15.f,28.f) : random.uniform(8.7f,17.5f)+pine*3.f;
+        const float height=jungle ? canopy : random.uniform(8.7f,17.5f)+pine*3.f;
         const auto stand=glm::vec3(pine,random.uniform(),random.uniform());
-        strip(out,a,*ya,b,*yb,height*stature,stand);
+        if (jungle) strip(out,a,*y,b,*y,height,stand,radius);
+        else strip(out,a,*ya,b,*yb,height*stature,stand);
     }
 }
 

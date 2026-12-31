@@ -54,7 +54,6 @@ mat3 cotangentFrame(vec3 n, vec3 p, vec2 uv) {
     return mat3(t * invMax, b * invMax, n);
 }
 #include "distant_forest.glsl"
-#include "forest_crowns.glsl"
 #include "terrain.glsl"
 #include "weathering.glsl"
 #include "alpha.glsl"
@@ -128,6 +127,7 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 #include "inland_ripples.glsl"
 #include "pbr_coverage.glsl"
 #include "tree_shadow.glsl"
+#include "forest_crowns.glsl"
 void shadeMain() {
     if ((uGroundOnly && vMaterial != kGroundMaterial) || (uSkipGround && vMaterial == kGroundMaterial)) discard;
     if (vMaterial == kCarGlassMaterial) {
@@ -198,7 +198,7 @@ void shadeMain() {
     vec3 v = normalize(uCameraPos - vWorldPos);
     if (impostor) {
         float distanceToCamera = length(uCameraPos - vWorldPos);
-        vec3 colour = atlasLight(impostorAlbedo.rgb,geomN,v,distanceToCamera,cloud);
+        vec3 colour = atlasLight(impostorAlbedo.rgb,geomN,v,distanceToCamera,cloud,vColor,vWindowId);
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(fog > 0.0 ? mix(colour, fogRadiance(-v, distanceToCamera), fog) : colour), 1.0);
         return;

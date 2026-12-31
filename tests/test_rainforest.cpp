@@ -35,11 +35,27 @@ TEST_CASE("rainforest: the elevated canopy continues across distant mountain for
     const auto canopy=[](int,int,glm::vec2){return treeline::Cover{.92f,0.f};};
     treeline::Clearings gaps(2048.f);
     treeline::add(far,42,{-1018,317},2048.f,gaps,canopy,floor);
-    CHECK(far.empty());
+    // The alpine belt now has shorter, scattered trees above 900 m.
+    REQUIRE_FALSE(far.empty());
+    CHECK(std::all_of(far.begin(),far.end(),[](const auto& v){
+        return std::abs(v.uv.y)<=20.5f*upland::stature(918.f);
+    }));
+    far.clear();
     treeline::add(far,42,{-1018,317},2048.f,gaps,canopy,floor,true);
     REQUIRE(far.size()>6*10000);
     CHECK(far.size()<=6*treeline::kCandidates*treeline::kCandidates);
     int conifers=0,shortCrowns=0;
+    int high=0;
+    for (std::size_t i=0;i<far.size();i+=6) {
+        const auto h=std::abs(far[i].uv.y);
+        if (h>42.f) {
+            ++high;
+            REQUIRE(glm::length(far[i].pos-far[i+1].pos)>18.8f);
+        }
+        REQUIRE(h<=54.601f);
+    }
+    CHECK(high>int(far.size()/6)*.10);
+    CHECK(high<int(far.size()/6)*.21);
     for (const auto& v:far) {
         conifers+=v.color.x>.01f;
         shortCrowns+=std::abs(v.uv.y)<14.99f;
@@ -69,11 +85,21 @@ TEST_CASE("rainforest: lowland glades, overlapping hardwoods, palms and an upper
     const auto base=grid::cellAt(p.x,p.y);
     int trees=0,figs=0,palms=0,pines=0,emergent=0,moved=0,shrubs=0;
     float tallest=0.f;
+    std::vector<float> peaks;
     for (int j=-2;j<3;++j) for (int i=-2;i<3;++i) {
         const grid::CellCoord cell{base.x+i*3,base.z+j*3};
         std::vector<Plant> a,b;
         addForest(a,plan,cell,0);
         addForest(b,plan,cell,2);
+        // Each nearby distant strip stands in for one 16 m square.
+        std::array<float,256> tops{};
+        for (const auto& t:b) if (hasImpostor(t.model)) {
+            const int x=int(std::floor(t.pos.x/16.f)),z=int(std::floor(t.pos.z/16.f));
+            if (x<0 || x>=16 || z<0 || z>=16) continue;
+            auto& top=tops[z*16+x];
+            top=std::max(top,t.scale/matureScale(t.model,1.f));
+        }
+        for (auto h:tops) if (h>0.f) peaks.push_back(h);
         auto it=b.begin();
         for (const auto& t:a) {
             if (!hasImpostor(t.model)) {shrubs+=shrub(t.model); continue;}
@@ -100,6 +126,16 @@ TEST_CASE("rainforest: lowland glades, overlapping hardwoods, palms and an upper
     CHECK(palms>trees*.08);
     CHECK(emergent>trees*.05);
     CHECK(shrubs>trees*.25);
+    REQUIRE(peaks.size()>500);
+    std::sort(peaks.begin(),peaks.end());
+    for (int percentile:{10,25,50,60,70,75,80,85,90,95,99}) {
+        const auto actual=peaks[peaks.size()*percentile/100];
+        const float predicted=treeline::jungleHeight(percentile*.01f);
+        CAPTURE(percentile);
+        CAPTURE(actual);
+        CAPTURE(predicted);
+        CHECK(std::abs(predicted-actual)<2.f);
+    }
     CHECK(moved==0);
 }
 }

@@ -73,12 +73,23 @@ void main() {
             gl_Position=vec4(2.,0.,0.,1.);
             return;
         }
-        // One fixed plane, two triangles. Reverse the winding by swapping
-        // top and bottom on the back side. The two roots never move in XZ.
         pos.y -= max(0.,aUv.y);
-        bool front = dot(normal.xz,(uEye-uOffset-pos).xz)>=0.;
-        vUv.y = front==(aUv.y>0.) ? 1. : 0.;
-        pos.y += vUv.y*abs(aUv.y)*crownScale(pos+uOffset,color.x);
+        if (color.x<.01) {
+            // Tropical strips carry their signed half width. Pivot about
+            // the planted root so a broad crown never disappears edge-on.
+            pos.xz -= vec2(normal.z,-normal.x)*aUv.x;
+            vec2 view=(uEye-uOffset-pos).xz;
+            normal=vec3(view.x,0.,view.y)*inversesqrt(max(.001,dot(view,view)));
+            vUv=step(vec2(0.),aUv);
+            float rise=crownScale(pos+uOffset,0.);
+            pos.xz += vec2(normal.z,-normal.x)*aUv.x;
+            pos.y += max(0.,aUv.y)*rise;
+            if (abs(aUv.y)>28.) color.y=.72+.28*color.y;
+        } else {
+            bool front = dot(normal.xz,(uEye-uOffset-pos).xz)>=0.;
+            vUv.y = front==(aUv.y>0.) ? 1. : 0.;
+            pos.y += vUv.y*abs(aUv.y)*crownScale(pos+uOffset,color.x);
+        }
     }
     if (aMaterial == 0u && (aWindowId & ~4u) != 0x514d0000u) {
         if ((aWindowId >> 28u) == 6u) {

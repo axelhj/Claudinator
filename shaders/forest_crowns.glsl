@@ -1,4 +1,19 @@
 vec3 crownColour(vec2 uv,vec3 stand,vec3 pos) {
+    if (stand.x<.01) {
+        // Palm, rubber tree, or emergent hardwood. Reuse one of the
+        // already baked side views without a second texture or draw.
+        uint model=stand.y<.14 ? 5u : stand.y<.71 ? 13u : 11u;
+        uint side=min(15u,uint(stand.z*16.));
+        vec4 texel=texture(uImpostorAlbedo,vec3(uv,float(17u*model+side)));
+        if (texel.a<.29) discard;
+        vec3 ray=pos-uCameraPos;
+        float range=length(ray);
+        vec3 dir=ray/max(1.,range);
+        vec3 tint=mix(vec3(.49,.79,.84),vec3(.86,1.2,.74),.17+.66*stand.z);
+        vec3 colour=atlasLight(texel.rgb/texel.a,normalize(vNormal),-dir,range,
+                               surfaceCloudShadow(pos),tint,model*2u);
+        return nightLight(mix(colour,fogRadiance(dir,range),fogAmount(uCameraPos,pos)));
+    }
     float pine = smoothstep(.18,.84,stand.x);
     float v = uv.y;
     float x = 2.*uv.x-1.;
