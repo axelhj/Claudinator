@@ -5,6 +5,7 @@
 #include "grid.hpp"
 #include "metro.hpp"
 #include "plots.hpp"
+#include "precinct.hpp"
 #include "roads.hpp"
 
 #include <array>
@@ -25,7 +26,8 @@ District settlementDistrict(const Plan& plan, glm::ivec2 cell);
 inline constexpr int kCellsPerLayoutSide = int(kLayoutSize / grid::kCellSize);
 
 struct LayoutPlacements {
-    std::once_flag plotsReady;
+    std::once_flag plotsReady,officeReady;
+    std::optional<Precinct> office;
     struct Entry {
         std::once_flag ready;
         std::vector<gen::Placement> buildings;

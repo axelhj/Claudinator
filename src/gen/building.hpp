@@ -32,7 +32,9 @@ struct Footprint {
                                                                                        
                                                                                               
 enum class StoneHouse : std::uint8_t { None, Limestone, Brownstone };
-enum class Facility : std::uint8_t { None, Barracks, Newsroom };
+enum class Facility : std::uint8_t { None, Barracks, Newsroom, PoliceOffice, Headquarters };
+constexpr bool policeFacility(Facility f) { return f==Facility::PoliceOffice || f==Facility::Headquarters; }
+enum class Carport : std::uint8_t { None, Street, Underground };
 enum class OfficeStyle : std::uint8_t { Curtain, Ribbon, Punched, Loft };
 struct OfficeParams {
     Facility facility = Facility::None;

@@ -3,6 +3,7 @@
 #include "gen/historic_stock.hpp"
 #include "gen/estate_rooms.hpp"
 #include "gen/facility_rooms.hpp"
+#include "gen/precinct_rooms.hpp"
 #include "gen/workplace.hpp"
 #include "gen/office_lobby.hpp"
 #include "gen/house_access.hpp"
@@ -41,8 +42,6 @@ static void planAtrium(InteriorPlan& p) {
 }
 
 static bool planLift(InteriorPlan& p, Footprint core) {
-
-
     const auto mid=core.centre();
     const float nearDoor=core.max.y-5.3f;
     const float aisle=p.stairs->centre().x<mid.x ? 1.f : -1.f;
@@ -127,6 +126,7 @@ std::vector<InteriorPart> interiorStairs(const InteriorPlan& p, int from) {
 }
 
 InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
+    if (policeFacility(p.facility)) return station::rooms(p,index);
     if (p.facility != Facility::None) return facilityRooms(p,index);
     InteriorLayout out;
     const auto& f = p.floors[std::size_t(index)];

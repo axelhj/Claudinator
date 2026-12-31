@@ -90,6 +90,7 @@ struct Placement {
     std::uint8_t rowFloors=0, apartments=0;
     bool cottage = false, desert = false, riverside = false;
     Facility facility = Facility::None;
+    Carport carport=Carport::None;
     StoneHouse stone = StoneHouse::None;
     std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.
     bool cornerShop = false; // Cut-back entrance facing the two adjacent pavements.

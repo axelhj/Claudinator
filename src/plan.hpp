@@ -15,6 +15,7 @@
 #include "neighbourhood.hpp"
 #include "news.hpp"
 #include "plots.hpp"
+#include "precinct.hpp"
 #include "railway.hpp"
 #include "local_rail.hpp"
 #include "regions.hpp"
@@ -165,6 +166,7 @@ public:
         const auto it=showroomIndex_.find(grid::key(cell));
         return it==showroomIndex_.end() ? nullptr : &showrooms_[it->second];
     }
+    const auto& precincts() const { return precincts_; }
     const auto& studios() const { return studios_; }
     const Station* studioAt(grid::CellCoord cell) const {
         for (const auto& s : studios_)
@@ -231,6 +233,8 @@ private:
     std::vector<ShowroomSite> showrooms_;
     std::unordered_map<std::uint64_t,std::size_t> showroomIndex_;
     void planShowrooms();
+    void planPrecincts();
+    std::vector<Precinct> precincts_;
     void planRiverSites();
     std::vector<RiverSite> riverSites_;
     std::unordered_map<std::uint64_t,std::size_t> riverByTile_;

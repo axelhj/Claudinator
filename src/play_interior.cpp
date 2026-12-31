@@ -138,7 +138,7 @@ bool Play::toggleInterior() {
 }
 
 bool Play::atLift() const {
-    if (!interior_ || !onFoot() || !insideBuilding() || interior_->plan.use != gen::InteriorUse::Tower) return false;
+    if (!interior_ || !onFoot() || !insideBuilding()) return false;
     const auto& p = interior_->plan;
     const glm::vec3 at = p.local(player_->position());
     return p.shaft && at.z > p.shaft->max.y && glm::distance(at, p.liftAt(p.floorAt(at.y))) < 1.45f;

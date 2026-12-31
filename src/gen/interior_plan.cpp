@@ -1,6 +1,7 @@
 #include "gen/parcel_geometry.hpp"
 #include "gen/interior.hpp"
 #include "gen/office_roof.hpp"
+#include "gen/police_station.hpp"
 #include "gen/windows.hpp"
 
 namespace gen {
@@ -166,7 +167,8 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
         default:
             return std::nullopt;
     }
-    planInteriorCore(out);
+    if (policeFacility(p.facility)) station::core(out);
+    else planInteriorCore(out);
     if (!out.stairs) out.roofParapet = 0;
     return out;
 }

@@ -126,6 +126,7 @@ inline void small(Out& out,Craft craft,glm::vec3 eye,float floor,glm::vec3 panel
             post={3.04f,.36f,2.36f,2.74f,2.93f,.12f};
             brow={4.f,.36f,2.36f,2.74f,2.93f,.12f};
             break;
+        case Craft::PoliceHeli:
         case Craft::Heli:
         case Craft::AttackHeli:
             rear={-.53f,.62f,1.51f,1.89f,1.97f,.46f};

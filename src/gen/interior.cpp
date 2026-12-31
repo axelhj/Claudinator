@@ -4,6 +4,7 @@
 #include "gen/parcel_windows.hpp"
 #include "gen/outbuilding_preview.hpp"
 #include "gen/facility_interior.hpp"
+#include "gen/police_station.hpp"
 #include "gen/lobby_tree.hpp"
 #include "gen/workplace.hpp"
 #include "gen/windows.hpp"
@@ -199,6 +200,8 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             if (p.use == InteriorUse::Tower) {
                 const auto plant = towerPlant(f.bounds, *p.stairs, h, p.crown);
                 block(plant.min, plant.max, guard, true, false);
+            } else if (p.facility==Facility::Headquarters) {
+                for (auto part:station::roofFixtures(f.bounds,h,p.seed)) block(part.min,part.max,guard,true,false);
             } else if (!p.hall) {
                 const auto core=parcel::core(f.bounds,p.outline);
                 if (!p.outline.angular() || core.size().x>=8.5f)
@@ -241,7 +244,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             const auto layout = interiorLayout(p, int(i));
             if (grand) out.reception = layout.reception;
             for (const auto& part : layout.parts) block(part.lo, part.hi, part.surface, part.solid);
-            if (p.facility!=Facility::None && detail>=0) facility::furnished(m,p,int(i),y0);
+            if (p.facility!=Facility::None && !policeFacility(p.facility) && detail>=0) facility::furnished(m,p,int(i),y0);
             for (std::size_t k = 0; k < layout.trees.size(); ++k)
                 lobbyTree(m, layout.trees[k], rng::hash(p.seed, k, 0xD12));
         }

@@ -67,6 +67,7 @@ CraftSpec craftSpec(Craft c) {
             s.door = {2.0f, 0.0f, 3.5f}, s.eye = {0.0f, 2.75f, 3.4f};
             s.probes = {{0, 1.9f, 7.6f}, {0, 1.4f, -7.4f}, {4.75f, 1.8f, -3.3f}, {-4.75f, 1.8f, -3.3f}, {0, 1.0f, 1.5f}, {2.8f, 1.85f, -6.8f}, {-2.8f, 1.85f, -6.8f}};
             return s;
+        case Craft::PoliceHeli:
         case Craft::AttackHeli:
         case Craft::Heli:                                                            
             s.mass = 2200.0f, s.vMax = 67.0f, s.vTakeoff = 20.0f, s.accel = 0.0f;
@@ -166,11 +167,13 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
             panel(out, {{0.0f, 1.85f}, {2.8f, 1.85f}, {-5.0f, -7.3f}, {-6.2f, -7.4f}, 0.1f, 0.06f}, kGrey);
             break;
         }
+        case Craft::PoliceHeli:
         case Craft::AttackHeli:
         case Craft::Heli: {
             const bool armedHeli = c == Craft::AttackHeli;
-            const Surface fuselage = armedHeli ? Surface{Material::TrimPaint, {.16f,.19f,.11f}} : kWhite;
-            const Surface trim = armedHeli ? kDark : Surface{Material::TrimPaint, {.12f,.3f,.62f}};
+            const bool police = c == Craft::PoliceHeli;
+            const Surface fuselage = police ? kNavy : armedHeli ? Surface{Material::TrimPaint, {.16f,.19f,.11f}} : kWhite;
+            const Surface trim = police ? kWhite : armedHeli ? kDark : Surface{Material::TrimPaint, {.12f,.3f,.62f}};
             const Canopy canopy{-0.57f, 2.5f, kCanopyGlass, detailed, brow};
             tube(out, {{-2.3f, 1.55f, 0.3f, 0.35f}, {-1.6f, 1.45f, 0.7f, 0.75f}, {-0.57f, 1.4f, 0.82f, 0.85f},
                        {0.45f, 1.36f, 0.82f, 0.85f}, {1.0f, 1.3f, 0.8f, 0.83f}, {2.5f, 1.05f, 0.4f, 0.42f},
@@ -185,6 +188,22 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
             for (const float a : {0.0f, 1.5708f}) {                                            
                 const glm::vec3 c(-0.14f, 2.3f, -6.9f), d(0.0f, 0.65f * std::cos(a), 0.65f * std::sin(a));
                 rod(out, c - d, c + d, 0.035f, kDark);
+            }
+            if (police) {
+                MeshBuilder detail(out);
+                // The observer's searchlight and blue strobes sit outside the cockpit glazing.
+                detail.surface=kDark;
+                detail.box({0,.61f,1.8f},{.16f,.16f,.14f});
+                detail.surface={Material::Lamp,{1.f,.96f,.86f}};
+                detail.box({0,.61f,1.95f},{.115f,.115f,.025f});
+                for (float side : {-1.f,1.f}) {
+                    detail.surface={Material::Lamp,{.06f,.34f,1.4f}};
+                    detail.box({side*.48f,2.24f,-.41f},{.085f,.073f,.23f});
+                    detail.surface=kWhite;
+                    detail.box({side*.814f,1.39f,-.72f},{.017f,.18f,.18f});
+                    detail.surface={Material::TrimPaint,{1.f,.68f,.12f}};
+                    detail.box({side*.837f,1.39f,-.72f},{.011f,.127f,.111f});
+                }
             }
             if (armedHeli) {
                 panel(out, {{.56f,1.36f}, {1.98f,1.31f}, {.58f,-.78f}, {.4f,-.5f}, .085f,.046f}, fuselage);

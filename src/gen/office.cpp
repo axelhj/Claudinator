@@ -7,6 +7,7 @@
 #include "gen/parcel_alley.hpp"
 #include "gen/parcel_corner.hpp"
 #include "gen/news.hpp"
+#include "gen/police_station.hpp"
 #include "gen/mediterranean.hpp"
 #include "gen/stone_house.hpp"
 
@@ -160,6 +161,7 @@ void styleOffice(Rng& r, OfficeParams& p) {
 }
 
 void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
+    if (policeFacility(p.facility)) return station::draw(m,p,lod);
     if (p.facility != Facility::None) return drawFacility(m,p,lod);
     if (p.stone != StoneHouse::None) return stone::draw(m,p,lod);
     const FacadeSpec& f = p.facade;

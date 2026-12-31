@@ -11,6 +11,8 @@
 #include "gen/airfield.hpp"
 #include "gen/harbour.hpp"
 #include "gen/news.hpp"
+#include "gen/police_station.hpp"
+#include "gen/office_roof.hpp"
 #include "gen/railway.hpp"
 
 #include "gen/building.hpp"
@@ -78,6 +80,21 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
         return boxes;
     }
     const BuildingParams params = p.model();
+    if (p.facility==Facility::Headquarters) {
+        const auto& b=p.footprint;
+        const auto h=facadeHeight(params.office.facade);
+        const auto slab=placeBox(p,{b.min.x,p.footing-p.base,b.min.y},{b.max.x,h,b.max.y});
+        std::vector<ColliderBox> out{slab};
+        for (auto part:station::roofFixtures(b,h,p.seed)) out.push_back(placeBox(p,part.min,part.max));
+        const auto plan=interiorPlan(p,{});
+        for (const auto& part:roofEntry(*plan->stairs,h,true))
+            out.push_back(placeBox(p,part.bounds.min,part.bounds.max));
+        for (float x:{b.min.x,b.max.x-.3f})
+            out.push_back(placeBox(p,{x,h,b.min.y},{x+.3f,h+1.f,b.max.y}));
+        for (float z:{b.min.y,b.max.y-.3f})
+            out.push_back(placeBox(p,{b.min.x,h,z},{b.max.x,h+1.f,z+.3f}));
+        return out;
+    }
     if (p.type == BuildingType::HighRise) {
         std::vector<ColliderBox> out;
         const auto sections = highRiseSections(params.highRise);
@@ -94,7 +111,8 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
     if (p.type == BuildingType::Civic) f = params.civic.box;
     if (p.type == BuildingType::Villa) f = params.villa.box;
     float top = 3.0f;
-    if (p.desert) top = facadeHeight(params.villa.facade);
+    if (p.facility==Facility::PoliceOffice) top=facadeHeight(params.office.facade)+params.office.parapet;
+    else if (p.desert) top = facadeHeight(params.villa.facade);
     else {
         std::vector<Vertex> v;
         MeshBuilder m(v);

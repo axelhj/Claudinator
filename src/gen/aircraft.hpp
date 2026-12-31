@@ -15,12 +15,12 @@
 
 namespace gen {
 
-enum class Craft : std::uint8_t { Cessna, Jet, Fighter, Heli, AttackHeli, Ultralight, Widebody, Count };
+enum class Craft : std::uint8_t { Cessna, Jet, Fighter, Heli, AttackHeli, Ultralight, Widebody, PoliceHeli, Count };
 constexpr bool jet(Craft c) { return c == Craft::Jet || c == Craft::Widebody || c == Craft::Fighter; }
 inline constexpr float kRotorRadius=5.f;
 inline constexpr float kWidebodyDoors[] = {20.f, 9.f, -10.f, -18.f};
 constexpr bool propPlane(Craft c) { return c == Craft::Cessna || c == Craft::Ultralight; }
-constexpr bool helicopter(Craft c) { return c == Craft::Heli || c == Craft::AttackHeli; }
+constexpr bool helicopter(Craft c) { return c == Craft::Heli || c == Craft::AttackHeli || c == Craft::PoliceHeli; }
 constexpr bool armed(Craft c) { return c == Craft::Fighter || c == Craft::AttackHeli; }
 
 struct CraftSpec {
