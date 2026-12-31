@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/forest.hpp"
+#include "planning_batch.hpp"
 #include "pond_sites.hpp"
 #include "province_rivers.hpp"
 
@@ -80,24 +81,37 @@ inline void survey(const Plan& plan,terrain::Island& land,std::span<const Railwa
     province::rivers::install(plan,mask,land,job);
     land.setPonds(placePonds(plan,mask,job));
     const auto existing=land.watershed().reaches();
-    std::vector<terrain::RiverReach> combined(existing.begin(),existing.end());
     constexpr double pitch=12800.;
     const auto half=glm::min(plan.bounds().half(),Point(500000.));
     const auto extent=glm::ivec2(glm::ceil(half/pitch));
     const auto [low,high]=province::range(plan.frame(),pitch,extent);
-    for (int z=low.y;z<high.y;++z) for (int x=low.x;x<high.x;++x) {
-        if (job) job->check();
-        const auto seed=rng::hash(plan.seed(),0x417A65,x,z);
-        Rng rng(seed);
-        const auto spring=(Point(x,z)+Point{rng.uniform(.19f,.81f),rng.uniform(.19f,.81f)})*pitch;
-        if (!plan.frame().streaming && (glm::length(spring)>497800. || glm::any(glm::greaterThan(glm::abs(spring)+2200.,half)))) continue;
-        trace(plan,mask,spring,seed,combined);
-    }
-    if (combined.size()>existing.size()) {
-        terrain::Watershed updated(std::move(combined));
-        updated.retainBasins(land.watershed());
-        land.setWatershed(std::move(updated));
-    }
+    // Each spring sees only the river network and ponds installed
+    // above. Publish completed rows in the original south-to-north
+    // order so later water queries keep the same tie breaking.
+    std::vector<std::vector<terrain::RiverReach>> rows(std::max(0,high.y-low.y));
+    planBatch<8,1>(rows.size(),[&](std::size_t row) {
+        const int z=low.y+int(row);
+        for (int x=low.x;x<high.x;++x) {
+            if (job && job->cancelled()) return;
+            const auto seed=rng::hash(plan.seed(),0x417A65,x,z);
+            Rng rng(seed);
+            const auto spring=(Point(x,z)+Point{rng.uniform(.19f,.81f),rng.uniform(.19f,.81f)})*pitch;
+            if (!plan.frame().streaming && (glm::length(spring)>497800. ||
+                glm::any(glm::greaterThan(glm::abs(spring)+2200.,half)))) continue;
+            trace(plan,mask,spring,seed,rows[row]);
+        }
+    });
+    if (job) job->check();
+    std::size_t total=existing.size();
+    for (const auto& row:rows) total+=row.size();
+    if (total==existing.size()) return;
+    std::vector<terrain::RiverReach> combined;
+    combined.reserve(total);
+    combined.insert(combined.end(),existing.begin(),existing.end());
+    for (const auto& row:rows) combined.insert(combined.end(),row.begin(),row.end());
+    terrain::Watershed updated(std::move(combined));
+    updated.retainBasins(land.watershed());
+    land.setWatershed(std::move(updated));
 }
 
 }

@@ -130,7 +130,7 @@ void Plan::planMetroParks() {
     // Keep a generous apron between the mown rectangle and both the
     // axial walks and the innermost excursion of the loop trail.
     std::vector<std::optional<glm::dvec2>> pitches(parks_.size());
-    planBatch<64>(parks_.size(),[&](std::size_t index) {
+    planBatch<4,1>(parks_.size(),[&](std::size_t index) {
         const auto& park=parks_[index];
         if (park.radius.x < 390. || park.radius.y < 240. || !park.promenade.empty()) return;
         const glm::dvec2 side(-park.along.y, park.along.x);
