@@ -37,6 +37,10 @@ vec3 perez(float cosTheta, float gamma, float cosGamma) {
                                                                                                
                                                                                              
                           
+vec3 overcastRadiance(float altitude) {
+    return mix(vec3(.90,.95,1.04),vec3(.30,.39,.53),sqrt(clamp(altitude,0.,1.)));
+}
+
 vec3 skyRadiance(vec3 dir) {
     const float T = kTurbidity;
     float directional=smoothstep(0.,.16,abs(uSunDisk.y));
@@ -71,8 +75,7 @@ vec3 skyRadiance(vec3 dir) {
     float amber = (1. - smoothstep(.095, .49, altitude)) * max(0., cosGamma);
     vec3 horizon = mix(vec3(.76, .98, 1.19), vec3(1.23, .95, .74), amber);
     vec3 clearSky = mix(rgb * vec3(.90, 1., 1.07), horizon * Y, .46 * haze);
-    vec3 slate = mix(vec3(.90, .95, 1.04), vec3(.30, .39, .53), sqrt(cosTheta));
-    return mix(clearSky, slate, uWeather.z);
+    return mix(clearSky,overcastRadiance(cosTheta),uWeather.z);
 }
 
                                                                             

@@ -6,6 +6,7 @@
                                                                                            
                                                                               
 #include "common.glsl"
+#include "specular_filter.glsl"
 #include "ground_grid.glsl"
 #include "rain_rings.glsl"
 #include "clouds.glsl"
@@ -27,8 +28,8 @@ layout(location = 0, index = 1) out vec4 oOpacity;
 #endif
 
 vec3 waterScatter(float warm, float sediment) {
-    vec3 cold = mix(vec3(.003, .013, .018), vec3(.022, .027, .016), sediment);
-    return mix(cold, vec3(.009, .052, .057), warm);
+    vec3 cold = mix(vec3(.003,.019,.032),vec3(.024,.033,.021),sediment);
+    return mix(cold,vec3(.009,.058,.068),warm);
 }
 
 #include "sea_noise.glsl"
@@ -88,16 +89,18 @@ vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost, out fl
     return slope * gust;
 }
 
-float wakeFoam(vec2 xz, float footprint) {
+#include "wake_foam.glsl"
+
+float wakeFoam(vec2 xz, float footprint, float turbulence, float grain) {
     if (any(lessThan(xz, uWakeBounds.xy)) || any(greaterThan(xz, uWakeBounds.zw))) return 0.0;
     float wake = 0.0;
     for (int i = 0; i < uWakeCount; ++i) {
         vec2 d = xz - uWake[i].xy, forward = uWake[i].zw;
         float age = uWakeData[i].x;
-        float longitudinal = abs(dot(d, forward));
+        float longitudinal = dot(d, forward);
         float lateral = abs(dot(d, vec2(forward.y, -forward.x)));
         if (uWakeData[i].y < 0.0) {
-            float back = -dot(d, forward);
+            float back = -longitudinal;
             if (back < -.86 || back > 2.45 || lateral > .64) continue;
             float extent = smoothstep(-.86, -.33, back) * (1.0 - smoothstep(.72, 2.45, back));
             vec2 p = xz + vec2(.07, -.11) * uTime;
@@ -109,10 +112,8 @@ float wakeFoam(vec2 xz, float footprint) {
             wake = max(wake, -.56 * uWakeData[i].y * extent * edge * (.1 + .9 * bubbles));
             continue;
         }
-        float spread = 0.70 + 0.42 * age * uWakeData[i].y;
-        float arm = 1.0 - smoothstep(0.13, 0.45 + footprint, abs(lateral - spread));
-        float end = 1.0 - smoothstep(0.7, 2.8, longitudinal);
-        wake = max(wake, 0.76 * uWakeData[i].y * arm * end * (1.0 - smoothstep(0.4, 5.0, age)));
+        if (abs(longitudinal)>=2.8 || lateral>=5.) continue;
+        wake=max(wake,sternFoam(longitudinal,lateral,age,uWakeData[i].y,footprint,turbulence,grain));
     }
     return wake * (1.0 - smoothstep(0.75, 4.0, footprint));
 }
@@ -165,15 +166,19 @@ void main() {
     r.y = 0.5 * (r.y + sqrt(r.y * r.y + 0.004));                                   
     float F = (0.02 + 0.98 * pow(1.0 - cosView, 5.0)) * mix(0.3, 1.0, skyVisibility);
     vec3 reflection = textureLod(uEnvMap, r, (roughness + 0.21 * grazing) * 6.0).rgb;
+    // The environment map is baked before the weather changes. Draw
+    // the same storm gradient as the sky through the old cloud gaps.
+    if (uWeather.z>.001)
+        reflection=mix(reflection,overcastRadiance(r.y),.74*uWeather.z);
 
                                                                                    
                                                                                               
     vec3 h = normalize(kSunDir + v);
-    float a = max(roughness * roughness, 0.025);
+    float a = specularAlpha(roughness,specularFootprint(dFdx(n),dFdy(n)));
     float a2 = a * a;
     float NdotH = max(dot(n, h), 0.0), NdotL = max(dot(n, kSunDir), 0.0);
     float NdotV = max(dot(n, v), 0.0);
-    float D = a2 / (PI * pow(NdotH * NdotH * (a2 - 1.0) + 1.0, 2.0));
+    float D = distributionGGX(NdotH,a);
     float cloud = (uDebugOff & 16u) != 0u ? 1.0 : cloudShadow(vec3(world.x, 0.0, world.y), uCloudTime);
     float masking = NdotL * sqrt(a2 + (1.0 - a2) * NdotV * NdotV)
                   + NdotV * sqrt(a2 + (1.0 - a2) * NdotL * NdotL);
@@ -182,8 +187,12 @@ void main() {
     vec3 glint = kSunColor * kSunIlluminance * cloud * NdotL * D * sunF * visible / max(2.0 * masking, 1e-3);
 
                                                   
-    vec3 light = kSunColor * kSunIlluminance * cloud * kSunDir.y + PI * skyRadiance(vec3(0.0, 1.0, 0.0));
-    vec3 body = waterScatter(warm, silt) * light / PI;
+    vec3 skyLight=PI*skyRadiance(vec3(0.,1.,0.));
+    vec3 light=kSunColor*kSunIlluminance*cloud*kSunDir.y+skyLight;
+    // Light returns from a sandy shelf through a layer of water twice
+    // its depth. Reuse transmission so it disappears at grazing angles.
+    float shelf = T.g*T.b*(1.-silt)*(1.-grazing);
+    vec3 body = (waterScatter(warm,silt)+vec3(.013,.079,.063)*shelf)*light/PI;
 
                                                                                                 
                                                                     
@@ -209,12 +218,11 @@ void main() {
     float bubbles = smoothstep(.36, .65, lace + .27 * (specks - .5));
     float spray = 1. - smoothstep(.11,.47,footprint);
     bubbles *= mix(1.,.52+.48*smoothstep(.22,.74,fine),spray);
-    float foam = max(.62 * rim * smoothstep(.22, .61, lace),
-                     bubbles * max(.84 * surf, .56 * breakers));
+    float foam = max(.66 * rim * smoothstep(.22, .61, lace),
+                     bubbles * max(.88 * surf, .69 * breakers));
     foam *= 1. - smoothstep(.7, 3.2, footprint);
-    if (uWakeCount > 0) foam = max(foam, wakeFoam(vWorldPos.xz, footprint) * smoothstep(0.2, 0.62, grain));
-    vec3 foamColor = vec3(0.85) * (kSunColor * kSunIlluminance * cloud * max(dot(n, kSunDir), 0.0) +
-                                   PI * skyRadiance(vec3(0.0, 1.0, 0.0))) / PI;
+    if (uWakeCount > 0) foam = max(foam, wakeFoam(vWorldPos.xz,footprint,froth,specks) * smoothstep(0.2, 0.62, grain));
+    vec3 foamColor=vec3(.85)*(kSunColor*kSunIlluminance*cloud*NdotL+skyLight)/PI;
 
     vec3 water = F * reflection + glint + (1.0 - F) * body * (1.0 - T);
     vec3 through = (1.0 - F) * T;                                                  
