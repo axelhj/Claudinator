@@ -145,11 +145,12 @@ Surface material(int id, vec2 p) {
         vec2 edge = min(local, size - local);
         float seam = 1.0 - smoothstep(0.0015, 0.007, min(edge.x, edge.y));
         float knot = noise(p, ivec2(6, 21), 413);
-        float grain = noise(p + vec2(0.0, 0.026 * knot), ivec2(8, 166), 416);
+        float grain = noise(p + vec2(0.,.026*knot),ivec2(8,166),416);
+        float fibre = noise(p + vec2(0.,.012*knot),ivec2(14,307),419);
         float tone = hash(board, ivec2(2, 14), 418);
-        vec3 timber = mix(vec3(0.18, 0.093, 0.041), vec3(0.49, 0.29, 0.137), tone);
-        s.albedo = timber * (0.73 + 0.42 * grain) * (1.0 - 0.52 * seam);
-        s.roughness = 0.43 + 0.16 * grain + 0.12 * seam;
+        vec3 timber = mix(vec3(.215,.12,.068), vec3(.43,.26,.136), tone);
+        s.albedo = timber * (.66+.34*grain+.21*fibre) * (1.-.44*seam);
+        s.roughness = .33+.15*grain+.12*seam;
         s.height = 0.0007 * grain - 0.0035 * seam;
         s.ao = 1.0 - 0.25 * seam;
     } else if (id == FLOOR_TILE) {

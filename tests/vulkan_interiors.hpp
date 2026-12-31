@@ -35,10 +35,17 @@ void stripMullions(uint id, vec2 uv, vec2 size, vec3 t, vec3 b, vec3 normal, vec
                    inout vec3 base, inout float roughness, inout float metallic, inout vec3 f0,
                    inout float occlusion, inout vec3 n, inout vec3 emissive) {}
 #include "window_shading.glsl"
+#include "room_light.glsl"
 void main() {
     vUv = (vNdc * .5 + .5) * uFade;
     vWorldPos = vec3(vUv * vec2(4, 3), 0);
     vec3 n = vec3(0, 0, 1), base = vec3(0), f0 = vec3(.04), emissive = vec3(0);
+    if (uLayer == -2) {
+        vec3 p = uOffset+uTint;
+        oColor = vec4(roomLight(vec3(.4),vec3(0,1,0),p,uFade),
+                      occupantLight(p,vec3(.4),vec3(0,1,0),1.).r);
+        return;
+    }
     if (uLayer < 0) {
         vColor = vec3(0., 6., 0.);
         vPineCover = -3.8;
@@ -78,6 +85,14 @@ void main() {
                 uniforms.uDebugOff = flags;
                 uniforms.uFade = uvScale;
                 uniforms.uLayer = layer;
+                if (layer==-2) {
+                    // A room with two panels at x = +/-3 m.
+                    uniforms.uOffset={0,10,0};
+                    uniforms.uCameraPos={3,11.8f,0};
+                    uniforms.uLobbyWindow={0,1,0,1};
+                    uniforms.uLobbyBounds={0,0,6.05f,3.05f};
+                    uniforms.uLobbyCeiling={0,0,0,3};
+                }
                 bindings->bind(cmd, uniforms);
                 vkCmdDraw(cmd, 3, 1, 0, 0);
             });
@@ -87,6 +102,18 @@ void main() {
         std::memcpy(pixels.data(), readback->view().data(), sizeof(pixels));
         return pixels;
     };
+    const auto floorLight = [&](float x,float gloss=0.f,float night=0.f) {
+        auto image=render({x,0,0},0,gloss,night,{},-2);
+        return glm::unpackHalf4x16(image.front());
+    };
+    const auto panel=floorLight(3), gap=floorLight(0);
+    if (!(panel.r>gap.r+.10f && panel.r>panel.b && floorLight(3,.2f).r>panel.r+.09f &&
+          glm::distance(floorLight(-.01f),floorLight(.01f))<.001f &&
+          floorLight(5).b>floorLight(5,0,1).b+.04f))
+        throw std::runtime_error("Ceiling panel spacing, floor reflection or exterior fill incorrect");
+    if (!(panel.a>gap.a+.10f && floorLight(6).a<.01f && floorLight(7).a==0.f &&
+          floorLight(3,0,1).a>panel.a+.05f))
+        throw std::runtime_error("Indoor light missing from people or spilling onto the street");
     const auto reflect = [&](glm::vec3 ray) {
         auto pane = render(ray, 0, 1, 0, {}, -1);
         return glm::unpackHalf4x16(pane[pane.size()/2]).r;

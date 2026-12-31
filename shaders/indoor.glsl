@@ -109,8 +109,11 @@ vec3 lobbyStone(vec2 at, vec3 ray, vec3 base) {
 }
 
                                                                                        
+#include "room_light.glsl"
+
 vec3 indoorLook(uint material, vec3 tint, vec3 normal, vec3 position, vec2 uv) {
     if (material == 28u) return tint * 2.5;
+    if (material == 5u && tint.r>1.65 && tint.g>1.5) return tint*1.95;
 
 
     if (material == 9u || material == 25u) {
@@ -148,7 +151,8 @@ vec3 indoorLook(uint material, vec3 tint, vec3 normal, vec3 position, vec2 uv) {
         float grain = dot(finish.rgb, vec3(.33));
         float weight = material == 22u ? .36 : .14;
         vec3 reflected = vec3(.06,.046,.03) * max(0.,-normal.y);
-        return tint * (diffuse * mix(1.,.6 + grain,weight) + reflected);
+        vec3 surface=tint*(diffuse*mix(1.,.6+grain,weight)+reflected);
+        return roomLight(surface,normal,position,0.);
     }
 
     vec3 tile = vec3(uv / kMaterialTile, float(material));
@@ -158,5 +162,7 @@ vec3 indoorLook(uint material, vec3 tint, vec3 normal, vec3 position, vec2 uv) {
     float diffuse = 0.52 * detail.b + 0.35 * max(dot(n, lamp), 0.0);
     vec3 view = normalize(uCameraPos - position);
     float highlight = pow(max(dot(n, normalize(lamp + view)), 0.0), mix(55.0, 8.0, colour.a));
-    return tint * colour.rgb * diffuse + vec3(0.045 * (1.0 - colour.a) * highlight);
+    vec3 surface=tint*colour.rgb*diffuse + vec3(.045*(1.-colour.a)*highlight);
+    float gloss=material==kFloorBoards ? .22 : material==kFloorTile ? .35 : 0.;
+    return roomLight(surface,n,position,gloss*(1.-colour.a));
 }
