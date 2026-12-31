@@ -31,12 +31,14 @@ class WorldTravel {
     std::optional<Request> request_;
     std::future<std::unique_ptr<Game>> incoming_;
     std::uint64_t revision_=0,working_=0;
+    double skipped_=0.;
+    std::optional<double> pausedAt_;
     std::shared_ptr<town::Survey> survey_;
     std::unique_ptr<Game> landing_;
     std::vector<World::Changes> batches_;
 
-    // Keep the previous scene playable until the destination cell has real
-    // geometry. Nothing enters the live renderer or physics scene early.
+    // A crossing stays live. During a manual trip, the last frame remains
+    // on screen until destination geometry is ready to upload.
     bool prepareArrival(const Request& r,float scale) {
         if (r.ocean && !landing_->world.plan().frame().streaming) return true;
         auto& world=landing_->world;
@@ -91,6 +93,27 @@ public:
             cancel();
             request_=Request{destination,ocean,++revision_,Clock::now()};
         }
+    }
+    bool consume(const SDL_Event& event,bool arriving) {
+        if ((!manual() && !arriving) || event.type==SDL_EVENT_QUIT ||
+            event.type==SDL_EVENT_WINDOW_FOCUS_LOST) return false;
+        if (event.type==SDL_EVENT_KEY_DOWN && event.key.key==SDLK_ESCAPE) cancel();
+        return true;
+    }
+    double sceneTime(double now,bool arriving) {
+        if (manual() || arriving) {
+            if (!pausedAt_) pausedAt_=now;
+            return *pausedAt_-skipped_;
+        }
+        if (pausedAt_) skipped_+=now-*pausedAt_;
+        pausedAt_.reset();
+        return now-skipped_;
+    }
+    void present(SDL_Window* window) const {
+        draw();
+        ImGui::Render();
+        presentHeldScene(window);
+        SDL_Delay(8);
     }
     void draw() const {
         if (!manual() || Clock::now()-request_->started<std::chrono::milliseconds(400)) return;
@@ -172,7 +195,7 @@ public:
         next->missions.inheritProgress(game.missions);
         game.missions.quit();
         camera=pose;
-        std::printf("Destination %u prepared while live in %.2f s\n",frame.id+1,
+        std::printf("Destination %u prepared in %.2f s\n",frame.id+1,
                     std::chrono::duration<double>(Clock::now()-r.started).count());
         return next;
     }

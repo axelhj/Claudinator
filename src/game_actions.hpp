@@ -3,6 +3,7 @@
 #include "game_session.hpp"
 #include "map_script.hpp"
 #include "input.hpp"
+#include "overlay.hpp"
 #include "police/study.hpp"
 #include "street_benchmark.hpp"
 
@@ -183,4 +184,13 @@ inline float advanceCapture(Game& game,const Options& opt,bool playing,bool read
                       (!opt.act.starts_with("fly") || play.flying())
                   ? settled + 1 : 0;
     return acted;
+}
+
+inline void drawPlayOverlay(Game& game,Camera& camera,TicketMenu& tickets,bool playing,bool spectator) {
+    auto& play=game.play;
+    if (playing && play.aiming()) drawCrosshair();
+    if (playing || spectator) game.overlay(camera,!playing);
+    if (!playing || game.map.open()) return;
+    if (play.atLadder()) ImGui::GetForegroundDrawList()->AddText({24,122},IM_COL32_WHITE,"F   Climb ladder");
+    if (!game.shop.open()) tickets.draw(play.atTicketMachine(),play.atAirTicket());
 }

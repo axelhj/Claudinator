@@ -133,7 +133,8 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
 }
 
 void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Camera& camera) {
-    if (mapArrival_) {
+    const bool placing=dt==0.f;
+    if (mapArrival_ || (placing && spawnPending_)) {
         streamColliders(spawnAt_);
         updateGraphs(spawnAt_);
         if (!arrivalReady(spawnAt_)) return;
@@ -144,14 +145,16 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     const phys::Vehicle* car = cars_.driven();
     const phys::Aircraft* plane = planes_.flown();
     const phys::Boat* boat = boats_.driven();
-    if (player_ && !spawnPending_) duty_.record.advance(dt);
-    time_ += dt; updateHealth(dt); updateWeapons(dt); updateInterior(in);
-    trains_.update(time_);
+    if (!placing) {
+        if (player_ && !spawnPending_) duty_.record.advance(dt);
+        time_ += dt; updateHealth(dt); updateWeapons(dt); updateInterior(in);
+        trains_.update(time_);
+    }
     if (riding_ >= 0 && player_) player_->teleport(trains_.door(riding_));                           
     glm::dvec3 position = boat ? boat->precisePosition() : plane ? plane->precisePosition()
                         : car ? car->precisePosition() : player_ ? player_->position() : glm::dvec3(0.0);
     const glm::dvec2 at = player_ && !spawnPending_ ? glm::dvec2(position.x, position.z) : spawnAt_;
-    residents_.update(dt,position);
+    if (!placing) residents_.update(dt,position);
     const float water = waterTime_.value_or(float(time_));
     boats_.stream(at, water);
     streamColliders(at);
@@ -159,7 +162,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     if (spawnPending_ && (debugLanding_ ? loaded(spawnAt_) : arrivalReady(spawnAt_))) {
         const double x = spawnAt_.x, z = spawnAt_.y;
         const float ground = float(plan_.island().ground(spawnAt_));
-        if (!mapArrival_) world_.step();
+        if (!mapArrival_ && !placing) world_.step();
         const float top = spawnFloor_ ? *spawnFloor_ + 0.6f : ground + (mapArrival_ ? 1600.0f : 200.0f);
         const float bottom = spawnFloor_ ? *spawnFloor_ - 0.1f : ground - 5.0f;
         float floor = world_.groundBelow(x, z, top, bottom);
@@ -201,6 +204,16 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         populationBoost_ = 2.0f;
     }
     if (!player_) return;
+    if (placing) {
+        // Only settle the character against the new collision mesh. Neither
+        // the physics world nor its clocks should run under a loading screen.
+        if (!car && !plane && !boat) {
+            const auto surface=phys::swimSurface(plan_.island(),at,water);
+            player_->step({},phys::World::kStep,surface);
+        }
+        updateCamera({},0.f,camera);
+        return;
+    }
 
     glm::vec3 focus(position);
     planes_.update(position, [&](glm::dvec2 p) { return loaded(p); });

@@ -42,6 +42,7 @@ struct Graphics {
     std::vector<unsigned char> capture;
     float health = 1.0f;
     float fade = 0.0f;
+    bool hasScene = false;
     bool captureRequested = false;
     bool rebuild = false;
     bool uncapped = false;
@@ -92,7 +93,10 @@ void resize(SDL_Window* window) {
     };
     const VkExtent2D sceneExtent{scaled(drawable.width), scaled(drawable.height)};
     if (!g.scene || g.scene->capacity().width != sceneExtent.width || g.scene->capacity().height != sceneExtent.height)
+    {
         g.scene = vk::SceneTarget::create(*g.context, sceneExtent, true);
+        g.hasScene=false;
+    }
     g.tonemap = vk::TonemapPass::create(*g.context, *g.scene, *g.swapchain, appShaderLoader(TOWN_SHADER_DIR));
     g.requestedExtent = {unsigned(w), unsigned(h)};
     g.rebuild = false;
@@ -216,7 +220,7 @@ void beginUiFrame() { graphics->ui->newFrame(); }
 
 void finishWindowFrame() { graphics->swapchain->finishFrame(); }
 
-bool presentWindow(SDL_Window* window,bool deferCompletion) {
+static bool present(SDL_Window* window,bool deferCompletion,bool holdScene) {
     bool pending=false;
     auto& g = *graphics;
     g.capture.clear();
@@ -231,8 +235,11 @@ bool presentWindow(SDL_Window* window,bool deferCompletion) {
         };
         resize(window);
         const auto capacity = g.scene->capacity();
-        g.scene->setExtent({g.resolution.dimension(capacity.width), g.resolution.dimension(capacity.height)});
+        const bool reuse=holdScene && g.hasScene;
+        if (!reuse) g.scene->setExtent({g.resolution.dimension(capacity.width), g.resolution.dimension(capacity.height)});
         const auto offscreen = [&](VkCommandBuffer commands) {
+            if (reuse) return;
+            g.hasScene=bool(g.drawScene);
             const auto recording = Clock::now();
             if (g.prepareScene) g.prepareScene(commands);
             g.scene->record(commands, {{0.22f, 0.42f, 0.68f, 1.0f}}, [&](VkCommandBuffer cmd) {
@@ -245,7 +252,7 @@ bool presentWindow(SDL_Window* window,bool deferCompletion) {
         const auto onscreen = [&](VkCommandBuffer commands) {
             const auto recording = Clock::now();
             if (g.timeOutput) g.timeOutput(commands, false);
-            if (g.drawScene) g.tonemap->record(commands, g.swapchain->extent(), g.scene->extent(), g.health, g.fade);
+            if (reuse || g.drawScene) g.tonemap->record(commands, g.swapchain->extent(), g.scene->extent(), g.health, g.fade);
             g.ui->draw(commands);
             if (g.timeOutput) g.timeOutput(commands, true);
             g.presentationMs[0] += elapsed(recording);
@@ -265,6 +272,12 @@ bool presentWindow(SDL_Window* window,bool deferCompletion) {
     g.timeOutput = {};
     return pending;
 }
+
+bool presentWindow(SDL_Window* window,bool deferCompletion) {
+    return present(window,deferCompletion,false);
+}
+
+void presentHeldScene(SDL_Window* window) { present(window,false,true); }
 
 std::array<float, 2> presentationTiming() { return graphics->presentationMs; }
 

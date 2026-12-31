@@ -19,6 +19,7 @@ void startUi(SDL_Window* window);
 void beginUiFrame();
 void requestFrameCapture();
 bool presentWindow(SDL_Window* window,bool deferCompletion=false);
+void presentHeldScene(SDL_Window* window);
 void finishWindowFrame();
 void tuneSceneResolution(float seconds, float workMs);
 std::array<float, 2> presentationTiming();

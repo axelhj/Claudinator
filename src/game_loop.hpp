@@ -8,7 +8,6 @@
 #include "input.hpp"
 #include "boot_menu.hpp"
 #include "options.hpp"
-#include "overlay.hpp"
 #include "play.hpp"
 #include "frame_submission.hpp"
 #include "sounds.hpp"
@@ -99,6 +98,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event);
+            if (travel.consume(event,mapLoading)) continue;
             if (replay.event(event,sceneVisible && playing && !menu.open &&
                              !panelOpen() && !game->map.open() && !game->lift.open())) {
                 rightHeld=false;
@@ -113,7 +113,6 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     if (tickets.open()) { if (!event.key.repeat) destination = tickets.key(event.key.key); break; }
                     if (playing && game->lift.key(play, event.key.key)) break;
                     if (event.key.key == SDLK_ESCAPE) {
-                        if (travel.manual() && !menu.open) { travel.cancel(); break; }
                         if (opt.menu()) {
                             menu.open = !(menu.open && menu.inGame);
                             captured = false;
@@ -184,10 +183,10 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             demo.reset(); menu.touring=rightHeld=aimOn=false; captured=playing;
         } else if (destination) {
             if (destination->local(world.plan().frame())) {
-                travel.cancel(); replay.reset(world); sceneVisible=showImmediately;
+                travel.cancel(); replay.reset(world);
                 game->missions.quit();
-                if (!game->arrive(destination->station,camera,destination->airport)) tickets.unavailable();
-                mapLoading=false;
+                if (game->arrive(destination->station,camera,destination->airport)) sceneVisible=false,mapLoading=true;
+                else tickets.unavailable();
             } else travel.select(*destination);
         }
         if (!trip && !destination && !localPoint && sceneVisible && !menu.open && !panelOpen() && !game->map.open() &&
@@ -202,8 +201,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                 submission.finish();
                 travel.switchLandscape(renderer,next->world.plan());
                 game=std::move(next);
-                sceneVisible=showImmediately || bool(ocean.trip);
-                mapLoading=playing && !ocean.trip;
+                sceneVisible=bool(ocean.trip); mapLoading=!sceneVisible;
                 if (!ocean.trip) { speaker.with([](audio::Mixer& m) { m.stopAll(); }); sounds=Sounds{}; }
                 acted=0.f; settled=0; shotFrom=frame+1;
                 continue;
@@ -212,14 +210,18 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (const auto point=localPoint) {
             travel.cancel(); replay.reset(world); game->teleport(*point,camera,!playing);
             if (demo) { demo->restart(*point); demo->advance(camera,0.); }
-            rightHeld=aimOn=false; captured=playing; sceneVisible=false; mapLoading=playing; mouseDelta={};
+            rightHeld=aimOn=false; captured=playing; sceneVisible=false; mapLoading=true; mouseDelta={};
         }
         const bool looking = captured || rightHeld || replay.active();
         if (looking != SDL_GetWindowRelativeMouseMode(window))
             SDL_SetWindowRelativeMouseMode(window, looking);
         beginUiFrame();
-        const float dt = ImGui::GetIO().DeltaTime;
-        const double now = double(SDL_GetTicks()) / 1000.0;
+        const float dt = mapLoading ? 0.f : ImGui::GetIO().DeltaTime;
+        const double now = travel.sceneTime(double(SDL_GetTicks()) / 1000.0,mapLoading);
+        if (travel.manual()) {
+            submission.finish(); speaker.pause(true); travel.present(window);
+            continue;
+        }
         if (replay.active()) {
             submission.finish();
             replay.render(window,renderer,world,speaker,camera,dt,now,opt.lodTint);
@@ -228,7 +230,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         }
         const double sceneTime=replay.sceneTime(now), waterTime=opt.shot.empty() || street ? sceneTime : 0.0;
         play.setWaterTime(float(waterTime));
-        if (sceneVisible) stats.add(dt * 1000.0f);
+        if (sceneVisible && dt>0.f) stats.add(dt * 1000.0f);
         if (opt.profileView && settled==30) gameplay=FrameTimeReport{};
         if ((opt.profileView && settled>=30) || (opt.frames > 0 && frame >= opt.frames / 2 && sceneVisible))
             gameplay.add(dt * 1000, renderer.stats(), world.stats(), previousWorkMs, submission.timing());
@@ -297,11 +299,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const bool ready = world.idle() && !renderer.busy() && (!waitForFade || !renderer.fadingCells());
         acted=advanceCapture(*game,opt,playing,shotPhase && ready,mapScript,acted,dt,rode,settled);
         if ((opt.act=="pause" || opt.act=="damages") && acted>1.5f && !opt.shot.empty()) menu.open=menu.inGame=true;
-        if (playing && play.aiming() && !menu.open) drawCrosshair();
-        if (playing && !menu.open) game->overlay(camera);
-        else if ((!demo || game->map.open()) && fly == Fly::Off && !menu.open && (opt.shot.empty() || game->map.open())) game->overlay(camera, true);
-        if (playing && !menu.open && !game->map.open() && play.atLadder()) ImGui::GetForegroundDrawList()->AddText({24,122},IM_COL32_WHITE,"F   Climb ladder");
-        if (playing && !menu.open && !game->map.open() && !game->shop.open()) tickets.draw(play.atTicketMachine(),play.atAirTicket());
+        if (!menu.open) drawPlayOverlay(*game,camera,tickets,playing,(!demo || game->map.open()) &&
+                                         fly==Fly::Off && (opt.shot.empty() || game->map.open()));
         if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);
         if (game->save && active) game->save->tick(dt,dayClock);
         auto light = town::regionalLight(world.plan(), camera.precisePosition(), dayClock);
@@ -353,7 +352,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             case MenuAction::None: break;
         }
         const std::optional<float> kmh = playing && !menu.open ? std::optional(play.speed() * 3.6f) : std::nullopt;
-        if (!menu.open && !game->map.open() && !panelOpen()) { notice.draw(); travel.draw(); }
+        if (!menu.open && !game->map.open() && !panelOpen()) notice.draw();
         if ((!demo && opt.shot.empty()) || kmh || showCoordinates)
             drawFps(stats, kmh, opt.shot.empty(), showCoordinates ? std::optional(camera.precisePosition()) : std::nullopt);
         ImGui::Render();

@@ -260,3 +260,38 @@ TEST_CASE("camera keys preserve independent walking and vehicle choices across b
     CHECK(next.firstPerson());
     CHECK(next.vehicleView() == View::FirstPerson);
 }
+
+TEST_CASE("map teleport: loading settles only the passenger while simulation clocks stand still") {
+    const auto& plan=plan42();
+    Play play(plan,nullptr);
+    Camera camera;
+    REQUIRE(plan.station());
+    play.spawn(plan.station()->pad(),0.f);
+    REQUIRE(settleAfterTravel(play,camera));
+    const auto destination=plan.airfields().back().gate();
+    const auto start=play.time();
+    const auto heat=play.policeRecord().history().clock;
+    const auto fire=play.fires().seconds();
+    SUBCASE("foot") { play.teleport(destination,camera); }
+    SUBCASE("flight") {
+        REQUIRE(play.toggleCar());
+        REQUIRE(play.flying());
+        play.teleport(destination,camera);
+    }
+    SUBCASE("ticket") {
+        REQUIRE(play.spawnAtStation(0,true));
+    }
+    for (int i=0;i<6000 && !play.controllable();++i) {
+        play.update({},{},0.f,camera);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    REQUIRE(play.controllable());
+    CHECK(play.time()==start);
+    CHECK(play.fires().seconds()==fire);
+    CHECK(play.policeRecord().history().clock==heat);
+    if (play.flying()) CHECK(play.plane()->altitude()>35.f);
+    play.update({},{},1.f/60.f,camera);
+    CHECK(play.time()>start);
+    CHECK(play.fires().seconds()>fire);
+    CHECK(play.policeRecord().history().clock>heat);
+}
