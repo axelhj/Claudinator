@@ -27,6 +27,12 @@ float speedOf(town::RoadKind k) {
 
 }              
 
+bool Lanes::acrossMedian(glm::dvec2 from,glm::dvec2 to) const {
+    return std::any_of(medians.begin(),medians.end(),[&](const auto& strip) {
+        return strip.overlaps(from,to,1.05);
+    });
+}
+
 std::optional<double> Lanes::height(int lane, glm::dvec2 p) const {
     if (!plan) return std::nullopt;
     if (const float h=lanes[std::size_t(lane)].deckHeight; h>0.f) return h;
@@ -220,6 +226,12 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
     const auto& roads = graph.roads();
     Lanes out;
     out.plan = &plan;
+    for (const auto& r:roads) if (town::esplanade::divided(r)) {
+        for (std::size_t i=1;i<r.pts.size();++i) {
+            const town::esplanade::Block b(r.pts[i-1],r.pts[i]);
+            if (b.active()) out.medians.push_back(b.strip());
+        }
+    }
     std::vector<Stretch> edges;
     stretches(roads, out.nodes, edges);
     for (const Stretch& e : edges) {

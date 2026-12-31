@@ -198,7 +198,17 @@ phys::DriveInput Driver::update(const Sense& in, float dt) {
                                                             in.forward.x * to.x + in.forward.y * to.y)));
                                                                                                 
                 const float close = std::max(float(glm::length(to)) - 4.0f, 0.0f) * 1.2f;
-                return steerAt(*quarry_, std::max(float(glm::length(to)), 3.0f), in, std::min(kChaseSpeed * (1.0f - 0.7f * off / 3.1416f), close));
+                float speed=std::min(kChaseSpeed*(1.f-.7f*off/3.1416f),close);
+                // Brake in the carriageway before attempting a low speed
+                // approach through a hedge or between parked vehicles.
+                if (lanes_->acrossMedian(pos,*quarry_)) {
+                    if (std::abs(in.speed)>4.5f) {
+                        out.brake=true;
+                        return out;
+                    }
+                    speed=std::min(speed,3.5f);
+                }
+                return steerAt(*quarry_,std::max(float(glm::length(to)),3.f),in,speed);
             }
             enter(DriverState::Cruise);
         }

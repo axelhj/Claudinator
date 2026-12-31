@@ -73,6 +73,25 @@ struct Row {
     }
 };
 
+struct Strip {
+    Point centre,forward;
+    double halfLength;
+
+    // Test a swept centre line against a median, expanding by the
+    // vehicle beam or the width of an intersecting street. The only
+    // possible separating axes are the median axes and the line normal.
+    bool overlaps(Point from,Point to,double margin) const {
+        const double half=halfLength+margin,side=verge+margin;
+        const auto d=.5*(from+to)-centre,delta=.5*(to-from);
+        const Point right(-forward.y,forward.x);
+        const double x=glm::dot(d,forward),dx=glm::dot(delta,forward);
+        if (std::abs(x)>half+std::abs(dx)) return false;
+        const double y=glm::dot(d,right),dy=glm::dot(delta,right);
+        if (std::abs(y)>side+std::abs(dy)) return false;
+        return std::abs(x*dy-y*dx)<=side*std::abs(dx)+half*std::abs(dy);
+    }
+};
+
 struct Block {
     Point from,forward,right;
     double length;
@@ -88,6 +107,7 @@ struct Block {
     }
     bool active() const { return length>=18.; }
     Point at(double t,double d) const { return from+forward*t+right*d; }
+    Strip strip() const { return {at(.5*length,0.),forward,.5*length}; }
     Row row(int side) const {
         const auto choice=seed%10;
         if (choice<4 || (choice<7 && side==((seed>>9)&1 ? -1 : 1)))

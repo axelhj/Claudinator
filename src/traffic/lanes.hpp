@@ -7,6 +7,7 @@
 #pragma once
 
 #include "grid.hpp"
+#include "esplanade.hpp"
 #include "plan.hpp"
 
 #include <glm/glm.hpp>
@@ -48,6 +49,8 @@ struct Lanes {
     std::vector<Node> nodes;
     std::vector<int> promenades;
     std::vector<int> waterfront;
+    std::vector<town::esplanade::Strip> medians;
+    bool acrossMedian(glm::dvec2 from,glm::dvec2 to) const;
     std::unordered_map<std::uint64_t, std::vector<int>> byCell;                            
     std::unordered_map<std::uint64_t, int> cars;                                             
     const town::Plan* plan = nullptr;                                                        

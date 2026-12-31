@@ -1,4 +1,5 @@
 #include "layout.hpp"
+#include "esplanade_clearance.hpp"
 #include "district_access.hpp"
 #include "district_junctions.hpp"
 #include "district_shapes.hpp"
@@ -292,6 +293,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         connectFrontages(net,plan,lo,hi);
         blocks::connectBlocks(plan,out);
         if (plan.frame().streaming) province::retainFrontages(plan,out);
+        esplanade::clearApproaches(net,plan.roads());
     }
     return out;
 }
@@ -357,7 +359,6 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
         out.plots = std::move(plots);
     });
 }
-
 }              
 
 grid::Zone districtZone(District district) {

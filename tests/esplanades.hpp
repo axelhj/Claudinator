@@ -1,6 +1,7 @@
 #pragma once
 
 #include "esplanade_view.hpp"
+#include "esplanade_clearance.hpp"
 #include "crowd/sidewalks.hpp"
 #include "cars.hpp"
 #include "gen/colliders.hpp"
@@ -308,6 +309,8 @@ void examine(const town::Plan& plan,const Block& b,std::set<Style>& driven) {
     }
 }
 
+void checkRoutes(const town::Plan& plan,const Block& b);
+
 TEST_CASE("esplanades: starting provinces contain walkable gardens and every orientation of parking" * doctest::test_suite("full")) {
     const town::Plan plan(town::province::startingArea(town::planet(42).front()));
     std::set<Style> driven;
@@ -320,6 +323,7 @@ TEST_CASE("esplanades: starting provinces contain walkable gardens and every ori
         MESSAGE(name," at ",b.from.x,", ",b.from.y," length ",b.length," facing ",b.forward.x,",",b.forward.y);
         CHECK(b.active());
         examine(plan,b,driven);
+        checkRoutes(plan,b);
         if (name=="esplanade") {
             const auto centre=b.at(b.length*.5,0.);
             const auto map=town::mapImage(plan,128,64.,centre);
@@ -335,5 +339,23 @@ TEST_CASE("esplanades: starting provinces contain walkable gardens and every ori
         }
     }
     CHECK(driven.size()==4);
+    int medians=0;
+    for (int i=-1;i<=1;++i) for (int j=-1;j<=1;++j) {
+        const auto tile=plan.roadLayout(town::layoutAt(plan.startCentre())+glm::ivec2(i,j));
+        if (!tile) continue;
+        for (const auto& r:tile->roads) if (divided(r)) {
+            for (std::size_t k=1;k<r.pts.size();++k) {
+                const Block b(r.pts[k-1],r.pts[k]);
+                if (!b.active()) continue;
+                REQUIRE(openStrip(b,r,*tile));
+                REQUIRE(openStrip(b,r,plan.roads()));
+                ++medians;
+            }
+        }
+    }
+    MESSAGE("checked ",medians," planted medians");
+    CHECK(medians>12);
 }
 }
+
+#include "avenue_routes.hpp"
