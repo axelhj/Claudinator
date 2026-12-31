@@ -104,7 +104,9 @@ class Survey {
                     const int to=next*bands+band(fill);
                     auto& target=paths[to];
                     if (cost+run>=target.cost) return;
-                    const double earth=fill/(fill<0. ? 19. : 34.);
+                    // Price a tall pier at least as heavily as a cut.
+                    // Otherwise long, nearly level bridges win the search.
+                    const double earth=fill/(fill<0. ? 17. : 15.);
                     const double grade=(level-from.level)/run;
                     const auto price=float(cost+run*(1.+earth*earth+22.*grade*grade)+179.*turn*turn);
                     if (price>=target.cost) return;

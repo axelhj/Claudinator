@@ -8,7 +8,7 @@ namespace town::mountain::ridge {
 struct Grade {
     RoadProfile profile;
     std::vector<double> arc{0.},minimum;
-    double cut=0.,fill=0.,highest=0.;
+    double cut=0.,fill=0.,highest=0.,tallMetres=0.,deepMetres=0.;
 };
 
 inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& line,Point ends,double limit=.178) {
@@ -32,7 +32,7 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
     // Prefer a flowing ascent, but calculate the lowest legal vertical
     // alignment separately. It accounts for the excavation limit of each
     // rock tooth and the distance needed to reach either junction.
-    constexpr double preference=.135;
+    const double preference=std::min(.164,limit);
     auto upper=ground,lower=ground;
     auto& rock=result.minimum;
     rock.reserve(count+1);
@@ -51,8 +51,14 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
         const double a=slope*at(i),b=slope*(length-at(i));
         return std::clamp(h,std::max(ends.x-a,ends.y-b),std::min(ends.x+a,ends.y+b));
     };
-    for (int i=0;i<=count;++i)
-        upper[i]=std::max(rock[i],pin(glm::mix(lower[i],upper[i],.57),i,preference));
+    for (int i=0;i<=count;++i) {
+        // Sit near the lower envelope through shallow hollows. Through
+        // a deeper notch, pay for a bridge before exhausting the rock
+        // allowance on the next shoulder.
+        const double room=upper[i]-lower[i];
+        const double offset=.245*room+.19*std::max(0.,room-28.);
+        upper[i]=std::max(rock[i],pin(lower[i]+offset,i,preference));
+    }
 
     int last=0;
     for (int i=1;i<=count;++i) {
@@ -86,7 +92,7 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
 
     // A hard clearance clamp after filtering would turn a rock tooth
     // back into a launch ramp. The 68 m excavation budget leaves room
-    // for the filter (at 20.2% grade a sharp crest loses at most 2.62 m).
+    // for the filter (at 20.2% grade a sharp crest loses at most 4.24 m).
     // Reflect the approach through each mouth to preserve both junction
     // heights without a kink, including a fractional last grade step.
     for (int i=0;i<=count;++i) upper[i]=pin(upper[i],i,limit);
@@ -103,14 +109,20 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
     grade.reserve(count+1);
     for (int i=0;i<=count;++i) {
         double sum=0.;
-        for (int k=-6;k<=6;++k) sum+=extend(at(i)+k*kGradeStep);
-        const double blended=sum/13.;
+        if (i>=10 && i+10<count) {
+            for (int k=i-10;k<=i+10;++k) sum+=upper[k];
+        } else {
+            for (int k=-10;k<=10;++k) sum+=extend(at(i)+k*kGradeStep);
+        }
+        const double blended=sum/21.;
         const double run=i ? at(i)-at(i-1) : kGradeStep;
         const double h=i ? grade.back()+glm::clamp((blended-grade.back())/run,-limit,limit)*kGradeStep : ends.x;
         grade.push_back(float(h));
         result.highest=std::max(result.highest,blended);
         result.cut=std::max(result.cut,ground[i]-blended);
         result.fill=std::max(result.fill,blended-ground[i]);
+        if (blended-ground[i]>25.) result.tallMetres+=run;
+        if (ground[i]-blended>25.) result.deepMetres+=run;
     }
     return result;
 }
@@ -128,7 +140,8 @@ inline std::vector<Viaduct> supports(const terrain::Island& land,const std::vect
     };
     for (std::size_t i=1;i<line.size();++i) {
         const auto d=glm::normalize(line[i]-line[i-1]);
-        const Point side(-d.y*4.55,d.x*4.55);
+        constexpr auto edge=kPassWidth*.5+.55;
+        const Point side(-d.y*edge,d.x*edge);
         const auto bearing=(arc[i-1]+arc[i])*.5;
         const double gap=arc[i-1]>55. && arc.back()-arc[i]>55. ?
             headroom((line[i-1]+line[i])*.5,side,grade.profile.baseHeight(bearing)) : 0.;
@@ -140,7 +153,9 @@ inline std::vector<Viaduct> supports(const terrain::Island& land,const std::vect
         }
         if (!start) continue;
         const auto end=i-1;
-        if (end>start+1 && peak>7.5 && arc[end]-arc[start]>(peak>12. ? 12. : 38.)) {
+        // Short depressions may take a bank, but even a narrow gully
+        // needs a deck if the road would otherwise float above the rock.
+        if (end>start+1 && peak>7.5 && arc[end]-arc[start]>(peak>9.2 ? 8. : 38.)) {
             Viaduct deck;
             deck.crossing=true;
             deck.s0=arc[start]; deck.s1=arc[end];

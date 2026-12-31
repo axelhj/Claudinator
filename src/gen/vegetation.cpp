@@ -22,6 +22,7 @@
 #include "gen/grass.hpp"
 #include "gen/square.hpp"
 #include "gen/street_identity.hpp"
+#include "terrain_massif.hpp"
 #include "rng.hpp"
 #include <algorithm>
 #include <array>
@@ -227,9 +228,14 @@ void verges(PlantSite& c,const town::RoadView& roads) {
         const auto centre=c.origin+grid::kCellSize*.5;
         if (road.hood >= 0 || !plan.roads().near(ri,centre,grid::kCellSize)) continue;
         const auto roadSeed=streetIdentity(ref,plan.frame().streaming);
+        std::vector<glm::dvec2> decks;
+        for (const auto& deck:plan.roads().viaducts)
+            if (deck.road==ri) decks.emplace_back(deck.s0-2.,deck.s1+2.);
+        double arc=0.;
         for (std::size_t k = 1; k < road.pts.size(); ++k) {
             const glm::dvec2 a = road.pts[k - 1], b = road.pts[k];
-            const double len = glm::length(b - a);
+            const double len = glm::length(b - a),base=arc;
+            arc+=len;
             if (len<=1.e-6 || town::segmentDistance(centre,a,b)>grid::kCellSize+3.) continue;
             const glm::dvec2 dir = (b - a) / len, side(-dir.y, dir.x);
             const double along=glm::dot(centre-a,dir);
@@ -237,6 +243,12 @@ void verges(PlantSite& c,const town::RoadView& roads) {
             for (int step=start; step*5.0<std::min(len,along+grid::kCellSize); ++step) {
                 const glm::dvec2 mid = a + dir * (step * 5.0 + 2.5);
                 if (glm::length(mid - (c.origin + grid::kCellSize * 0.5)) > grid::kCellSize) continue;
+                // End the verge at the abutment. The valley floor keeps
+                // its natural vegetation beneath the bridge.
+                const double station=base+step*5.+2.5;
+                if (std::any_of(decks.begin(),decks.end(),[&](auto span){
+                    return station>=span.x && station<=span.y;
+                })) continue;
                 for (const double s : {-1.0, 1.0}) {
                     Rng r(rng::hash(plan.seed(), 0x7E46E, roadSeed, int(k), step, int(s)));
                     Rng clump(rng::hash(plan.seed(), 0xC1, roadSeed, int(k), step / 6, int(s)));
@@ -249,6 +261,8 @@ void verges(PlantSite& c,const town::RoadView& roads) {
                     if (!c.owns(p) || !c.clear(p, room) || plan.onAirfield(p,4.)) continue;
                     const double h = plan.island().ground(p);
                     if (h < kMinPadGround || plan.trackDistance(p, 4.) < town::kTrackHalf + room) continue;
+                    if (h>=terrain::kAlpineGrassLimit) continue;
+                    if (h>955. && r.chance(glm::smoothstep(955.f,terrain::kAlpineGrassLimit,float(h)))) continue;
                     const bool palm = h < 70. && r.chance(.15f);
                     c.put(palm ? Model::PalmettoA : Model(int(Model::BushA) + int(r.below(3))), p, r, size);
                 }

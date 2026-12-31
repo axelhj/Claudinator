@@ -9,6 +9,7 @@ struct Pass {
     Road road;
     RoadNet::Box bounds;
     std::vector<Viaduct> decks;
+    double burden;
 
     void publish(RoadNet& net,std::vector<bool>& access) {
         net.lo=glm::min(net.lo,bounds.lo);
@@ -33,31 +34,56 @@ inline std::optional<Pass> propose(const Plan& plan,const Site& site,double pitc
     search.sample([&](Point p){return reserved(plan,p,reserve) ? -1. : land.ground(p);});
     const Point ends(a.height,b.height);
     std::optional<Pass> result;
+    int alternatives=0,candidates=0;
     search.solve(a,b,gain,site.rescue,[&](const std::vector<Traverse>& path) {
+        // The next col usually shares both approaches with the last.
+        // On a streamed landing, change the pair of foothills before
+        // repeating a long climb through the same impassable rock.
+        if (!result && plan.frame().streaming && ++candidates>4) return true;
+        if (result && ++alternatives>3) return true;
         auto line=alignment(land,path);
-        if (line.empty() || !clearance.clear(plan,line,reserve)) return false;
+        if (line.empty()) return false;
         Grade grade;
         std::vector<Viaduct> decks;
         for (int attempt=0;;++attempt) {
             grade=surveyGrade(land,line,ends,attempt>=3 ? .202 : .178);
             if (grade.cut>73. || grade.fill>163.) return false;
             if (!site.rescue && grade.highest<std::max(a.height,b.height)+gain*.87) return false;
+            if (!clearance.clear(plan,line,grade,reserve)) return false;
             decks=supports(land,line,grade);
             const auto gaps=longSpans(decks);
             if (gaps.empty()) break;
             if (attempt>=5) return false;
             line=embed(land,line,grade,gaps);
-            if (line.empty() || !clearance.clear(plan,line,reserve)) return false;
+            if (line.empty()) return false;
         }
+        // Where a first summit requires long elevated sections, compare
+        // a few nearby saddles. Keep the feasible route to an isolated
+        // town if its valley offers no second way through.
+        double length=0.;
+        for (const auto& deck:decks) length+=deck.s1-deck.s0;
+        // Weight each feature by its share of total travel. This lets
+        // short crossings over deep ravines keep their piers.
+        const double burden=std::max({length/.14,grade.tallMetres/.038,grade.deepMetres/.075})/grade.arc.back();
+        const double cost=burden+.002*grade.fill;
+        if (result && result->burden<=cost) return false;
         RoadNet::Box bounds;
         for (auto p:line) bounds.lo=glm::min(bounds.lo,p),bounds.hi=glm::max(bounds.hi,p);
-        Road road{RoadKind::Collector,8.,0.,-1,false,std::move(line),1,-1};
+        Road road{RoadKind::Collector,kPassWidth,0.,-1,false,std::move(line),1,-1};
         road.continental=true;
         surveyedPass(road,ends,std::move(grade.profile));
-        result=Pass{std::move(road),bounds,std::move(decks)};
-        return true;
+        result=Pass{std::move(road),bounds,std::move(decks),cost};
+        return burden<=1.;
     });
     return result;
+}
+
+// If the first approach needs too much elevated road, try another
+// approach to the same massif. Keep the best line when a summit
+// has just one feasible ascent.
+inline bool choose(std::optional<Pass>& best,std::optional<Pass> pass) {
+    if (pass && (!best || pass->burden<best->burden)) best=std::move(pass);
+    return best && best->burden<1.6;
 }
 
 inline void add(const Plan& plan,RoadNet& net,std::vector<bool>& access) {
@@ -71,14 +97,17 @@ inline void add(const Plan& plan,RoadNet& net,std::vector<bool>& access) {
     for (const auto& candidates:zones) {
         int count=0,tries=0;
         for (const auto& summit:candidates) {
+            std::optional<Pass> best;
             for (const auto& site:approaches(plan,ramps,summit)) {
                 if (++tries>21) break;
-                const double pitch=summit.massif ? 119. : 147.;
-                if (auto pass=propose(plan,site,pitch,summit.massif?565.:325.)) {
-                    pass->publish(net,access);
-                    ++count;
-                    break;
-                }
+                // Resolve the narrower folds around the massif.
+                const double pitch=summit.massif ? 85. : 147.;
+                const double gain=summit.massif ? 565. : 325.;
+                if (choose(best,propose(plan,site,pitch,gain))) break;
+            }
+            if (best) {
+                best->publish(net,access);
+                ++count;
             }
             if (count>=3 || tries>=21) break;
         }

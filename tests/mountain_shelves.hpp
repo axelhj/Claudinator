@@ -3,12 +3,17 @@
 #include "gen/junction_layout.hpp"
 #include "gen/road_parts.hpp"
 #include "gen/terrain_mesh.hpp"
+#include "gen/vegetation.hpp"
+#include "terrain_massif.hpp"
+#include "mountain_handoffs.hpp"
+#include "province_survey.hpp"
 #include "ridge_landings.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 TEST_CASE("mountain roads: both shoulders meet the terrain between viaducts at least every 500 m") {
     const auto& plan=plan42();
@@ -189,5 +194,141 @@ TEST_CASE("mountain roads: a graded mouth and an unsurveyed through road share c
         const auto& mouths=layout.ranges[0].mouths.empty() ? layout.ranges[1].mouths : layout.ranges[0].mouths;
         REQUIRE(mouths.size()==1);
         CHECK(mouths.front().surveyed);
+    }
+}
+
+namespace pass_test {
+
+// A tyre spans joints in the road mesh. Sweep a short contact patch
+// across both lanes at the sharpest bridge approaches in the survey.
+inline void wheelTracks(const town::Plan& plan) {
+    const auto& net=plan.roads();
+    struct Bend { std::size_t road; double station,turn; };
+    std::vector<Bend> bends;
+    for (std::size_t id=0;id<net.roads.size();++id) {
+        if (!town::engineeredPass(net.roads[id])) continue;
+        const Route path(net.roads[id]);
+        for (const auto& deck:net.viaducts) if (deck.road==id) {
+            for (double s:{deck.s0,deck.s1}) {
+                const auto a=path.at(s-6.),b=path.at(s),c=path.at(s+6.);
+                bends.push_back({id,s,glm::length(glm::normalize(c-b)-glm::normalize(b-a))});
+            }
+        }
+    }
+    REQUIRE(bends.size()>=4);
+    std::partial_sort(bends.begin(),bends.begin()+4,bends.end(),[](auto a,auto b){return a.turn>b.turn;});
+    for (int i=0;i<4;++i) {
+        const auto [id,station,turn]=bends[i];
+        CAPTURE(id); CAPTURE(station); CAPTURE(turn);
+        const Route path(net.roads[id]);
+        phys::World world;
+        cells(path.at(station),24.,[&](grid::CellCoord cell){world.addStatic(gen::cellColliders(plan,cell));});
+        world.step();
+        for (double lane:{-2.85,-1.7,0.,1.7,2.85}) {
+            CAPTURE(lane);
+            double previous=0.;
+            for (double ds=-10.;ds<=10.;ds+=.125) {
+                const auto p=path.at(station+ds,lane);
+                const auto h=path.height(station+ds);
+                constexpr float radius=.11f;
+                const double hit=world.sphereCast({p.x,h+1.5,p.y},{0,-1,0},3.f,radius);
+                const double surface=h+1.5-hit-radius;
+                REQUIRE(std::abs(surface-h)<.15);
+                if (ds> -10.) REQUIRE(std::abs(surface-previous)<.06);
+                previous=surface;
+            }
+        }
+    }
+}
+
+// Weight each height above the finished terrain by the length of road
+// at that height. Measure excavations against the untouched hillside.
+inline void relief(const town::Plan& plan,bool inspectSnow=false) {
+    const auto& net=plan.roads();
+    const auto& land=plan.island();
+    double length=0.,bridged=0.,tall=0.,high=0.,cut=0.,peak=0.;
+    std::size_t count=0;
+    glm::dvec2 crest{};
+    double highestSoil=0.;
+    for (std::size_t id=0;id<net.roads.size();++id) {
+        const auto& road=net.roads[id];
+        if (!town::engineeredPass(road)) continue;
+        ++count;
+        const Route path(road);
+        std::vector<glm::dvec2> intervals;
+        for (const auto& deck:net.viaducts)
+            if (deck.road==id) intervals.emplace_back(deck.s0,deck.s1);
+        std::sort(intervals.begin(),intervals.end(),[](auto a,auto b){return a.x<b.x;});
+        double onDeck=0.,elevated=0.,radius=1.e7,fill=0.,slope=0.;
+        for (auto span:intervals) {
+            CHECK(span.y-span.x<460.01);
+            onDeck+=span.y-span.x;
+        }
+        std::size_t span=0;
+        for (std::size_t i=1;i<path.arc.size();++i) {
+            const double a=path.arc[i-1],b=path.arc[i],s=(a+b)*.5;
+            const auto p=(road.pts[i-1]+road.pts[i])*.5;
+            const auto y=road.gradeAt(s);
+            slope=std::max(slope,std::abs(road.gradeAt(b)-road.gradeAt(a))/(b-a));
+            if (i>=2) {
+                const auto x=road.pts[i-1]-road.pts[i-2],z=road.pts[i]-road.pts[i-1];
+                const auto cross=std::abs(x.x*z.y-x.y*z.x);
+                if (cross>1.e-9) radius=std::min(radius,glm::length(x+z)*glm::length(x)*glm::length(z)/(2.*cross));
+            }
+            while (span<intervals.size() && intervals[span].y<s) ++span;
+            if (span<intervals.size() && intervals[span].x<s) {
+                const double soil=land.ground(p),rise=y-soil;
+                if (rise>12. && soil>highestSoil) {
+                    highestSoil=soil;
+                    crest=p;
+                }
+                peak=std::max(peak,rise);
+                if (rise>25.) elevated+=b-a;
+                if (rise>40.) high+=b-a;
+            } else fill=std::max(fill,y-land.ground(p));
+            if (land.groundBeforeRoadCuts(p)-y>25.) cut+=b-a;
+        }
+        CAPTURE(id);
+        CHECK(fill<10.);
+        CHECK(radius>24.);
+        CHECK(slope<.2022);
+        CHECK(onDeck<.25*path.arc.back());
+        CHECK(elevated<.06*path.arc.back());
+        length+=path.arc.back();
+        bridged+=onDeck;
+        tall+=elevated;
+    }
+    REQUIRE(count>=2);
+    wheelTracks(plan);
+    if (inspectSnow) {
+        REQUIRE(highestSoil>terrain::kAlpineGrassLimit+50.);
+        const auto plants=gen::plantCell(plan,grid::cellAt(crest.x,crest.y),1);
+        unsigned shrubs=0;
+        for (const auto& group:plants.groups) if (gen::shrub(group.model))
+            for (auto k=group.first;k<group.first+group.count;++k)
+                shrubs+=plants.data[k].pos.y>terrain::kAlpineGrassLimit+50.;
+        CHECK(shrubs==0);
+    }
+    MESSAGE(count," Alpine passes, ",length*.001," km, decks ",100.*bridged/length,
+            "%, above 25 m ",100.*tall/length,"%, above 40 m ",100.*high/length,
+            "%, excavations beyond 25 m ",100.*cut/length,"%, highest deck ",peak," m");
+    CHECK(bridged<.14*length);
+    CHECK(tall<.04*length);
+    CHECK(high<.02*length);
+    CHECK(cut<.07*length);
+}
+}
+
+TEST_CASE("mountain roads: alpine contours save tall piers for ravines" * doctest::test_suite("full")) {
+    pass_test::relief(plan42());
+    const auto* count=std::getenv("TOWN_ALPINE_SURVEY");
+    const int n=count ? std::clamp(std::atoi(count),1,12) : 1;
+    for (int i=0;i<n;++i) {
+        const auto seed=i<4 ? 42u : i<8 ? 7u : 29032u;
+        const auto chart=town::planet(seed)[unsigned(i)%2];
+        auto f=town::province::startingWindow(chart);
+        if (i%4>=2) f=town::province::window(chart,f.province+town::province::Key{2,-1});
+        CAPTURE(seed); CAPTURE(i);
+        pass_test::relief(town::Plan(f),i==0);
     }
 }

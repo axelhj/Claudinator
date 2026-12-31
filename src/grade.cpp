@@ -166,9 +166,9 @@ void CutRun::build(const terrain::Island& land) {
     const auto& road = *source;
     double arc = startArc;
     const bool surveyed=engineeredPass(road);
-    cuts.batter = surveyed ? .62 : mountainRoad(road) ? 1. : 1.65;
+    cuts.batter = surveyed ? kPassBatter : mountainRoad(road) ? 1. : 1.65;
 
-    const float width = float(road.halfCorridor() + (mountainRoad(road) ? 8. : 16.));
+    const float width = float(road.halfCorridor() + (mountainRoad(road) ? kMountainApron : 16.));
     const auto append = [&](glm::dvec2 point, double height) {
         cuts.pts.push_back(point);
         cuts.floor.push_back(float(height - 0.24));

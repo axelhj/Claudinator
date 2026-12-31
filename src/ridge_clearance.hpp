@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ridge_sites.hpp"
+#include "ridge_profile.hpp"
 
 #include <unordered_map>
 
@@ -61,7 +62,8 @@ public:
         }
     }
 
-    bool clear(const Plan& plan,const std::vector<Point>& path,const Railway* reserve=nullptr) const {
+    bool clear(const Plan& plan,const std::vector<Point>& path,const Grade& grade,
+               const Railway* reserve=nullptr) const {
         std::unordered_map<std::uint64_t,std::vector<std::size_t>> visited;
         for (std::size_t k=0;k<path.size();++k) {
             const auto p=path[k];
@@ -77,8 +79,21 @@ public:
             for (int z=-1;z<=1;++z) for (int x=-1;x<=1;++x) {
                 auto it=visited.find(key(here+glm::ivec2(x,z)));
                 if (it==visited.end()) continue;
-                for (auto prev:it->second)
-                    if (prev+18<k && glm::distance(p,path[prev])<31.) return false;
+                for (auto prev:it->second) {
+                    if (prev+18>=k) continue;
+                    const auto d=p-path[prev];
+                    const double separation=glm::dot(d,d);
+                    if (separation<31.*31.) return false;
+                    // The lower arm of a switchback must not excavate
+                    // the upper road. Allow for the width of the cutting,
+                    // the far shoulder and the terrain samples beside it.
+                    constexpr auto reach=terrain::Cut::kReach+12.;
+                    if (separation>reach*reach) continue;
+                    const auto delta=std::abs(grade.profile.baseHeight(grade.arc[k])-
+                                              grade.profile.baseHeight(grade.arc[prev]));
+                    const double room=kPassWidth+kMountainApron+7.+kPassBatter*delta;
+                    if (separation<room*room) return false;
+                }
             }
             visited[key(here)].push_back(k);
             if (reserved(plan,p,reserve)) return false;

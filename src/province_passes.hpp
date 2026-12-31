@@ -77,8 +77,7 @@ inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access,
             const auto& site=candidate.site;
             if (!usable(plan,site.a,reserve) || !usable(plan,site.b,reserve)) continue;
             tried.push_back(candidate.peak);
-            passes[i]=propose(plan,site,196.,candidate.gain,reserve);
-            if (passes[i]) break;
+            if (choose(passes[i],propose(plan,site,196.,candidate.gain,reserve))) break;
         }
     });
     for (auto& pass:passes) if (pass) pass->publish(net,access);
