@@ -105,6 +105,7 @@ void Play::debugFlight(const Camera& camera, float dt) {
         crowd_->takeMeleeDamage();
         crowd_->takeShots();
     }
+    planes_.suspend();
     traffic_.drive(dt);
     const int steps = world_.due(dt);
     for (int i = 0; i < steps; ++i) {

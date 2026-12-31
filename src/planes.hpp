@@ -28,6 +28,7 @@ public:
 
                                                                                         
     void update(glm::dvec3 focus, const std::function<bool(glm::dvec2)>& ready);
+    void suspend();
                                                                                     
     std::optional<glm::vec3> lift(glm::vec3 feet) const;
     bool enter(glm::dvec3 feet);                                                 

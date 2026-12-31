@@ -121,6 +121,26 @@ void Planes::update(glm::dvec3 focus, const std::function<bool(glm::dvec2)>& rea
         p.home = slots_[s].pos;
         planes_.push_back(std::move(p));
     }
+    // A widebody may straddle cell edges. Keep stationary airframes on
+    // their stands until all gear contacts have their collision surfaces.
+    // Always simulate the pilot and a moving or abandoned aircraft.
+    for (auto& p:planes_) {
+        auto& a=*p.craft;
+        const auto supported=[&](glm::vec3 offset) {
+            const auto leg=a.worldPoint(offset);
+            return ready({leg.x,leg.z});
+        };
+        const auto& spec=a.spec();
+        const bool parked=&a!=flown() && !a.crashed() &&
+            (a.onGround() || glm::distance(a.precisePosition(),p.home)<.06) &&
+            glm::length(a.velocity())<.65f;
+        a.suspend(parked && (!supported({}) || !supported(spec.nose) || !supported(spec.mainL) ||
+                            !supported({-spec.mainL.x,spec.mainL.y,spec.mainL.z})));
+    }
+}
+
+void Planes::suspend() {
+    for (auto& p:planes_) p.craft->suspend(true);
 }
 
 bool Planes::enter(glm::dvec3 feet) {
@@ -136,6 +156,7 @@ bool Planes::enter(glm::dvec3 feet) {
                 if (std::abs(local.z-z)<std::abs(local.z-door.z)) door.z=z;
         }
         if (glm::length(a.door(door)-feet)>kReach) continue;
+        planes_[i].craft->suspend(false);
         boardingDoor_=door;
         flown_ = int(i);
         camSnap_ = true;

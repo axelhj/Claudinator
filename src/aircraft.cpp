@@ -78,7 +78,32 @@ Aircraft::Pose Aircraft::read() const {
     return {{p.GetX(), p.GetY(), p.GetZ()}, glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ())};
 }
 
-glm::vec3 Aircraft::velocity() const { return toGlm(world_.bodies().GetLinearVelocity(body_)); }
+glm::vec3 Aircraft::velocity() const {
+    return toGlm(suspended_ ? suspended_->linear : world_.bodies().GetLinearVelocity(body_));
+}
+
+Aircraft::Motion Aircraft::motion() const {
+    if (suspended_) return *suspended_;
+    const auto& bi=world_.bodies();
+    return {bi.GetLinearVelocity(body_),bi.GetAngularVelocity(body_)};
+}
+
+// The world keeps stepping for nearby traffic. Retain the same collision
+// shape and ID, but suspend motion while gear support is unavailable.
+void Aircraft::suspend(bool pause) {
+    if (pause==suspended_.has_value()) return;
+    auto& bi=world_.bodies();
+    if (pause) {
+        suspended_=motion();
+        bi.SetLinearAndAngularVelocity(body_,JPH::Vec3::sZero(),JPH::Vec3::sZero());
+        bi.SetMotionType(body_,JPH::EMotionType::Kinematic,JPH::EActivation::DontActivate);
+        prev_=cur_;
+    } else {
+        bi.SetMotionType(body_,JPH::EMotionType::Dynamic,JPH::EActivation::Activate);
+        bi.SetLinearAndAngularVelocity(body_,suspended_->linear,suspended_->angular);
+        suspended_.reset();
+    }
+}
 
 glm::mat4 Aircraft::body(float alpha) const {
     const glm::vec3 p(precisePosition(alpha));
@@ -103,7 +128,8 @@ void Aircraft::resume(const Aircraft& old) {
     const auto at=cur_.pos;
     dst.SetPositionAndRotation(body_,JPH::RVec3(at.x,old.cur_.pos.y,at.z),
                                src.GetRotation(old.body_),JPH::EActivation::Activate);
-    dst.SetLinearAndAngularVelocity(body_,src.GetLinearVelocity(old.body_),src.GetAngularVelocity(old.body_));
+    const auto v=old.motion();
+    dst.SetLinearAndAngularVelocity(body_,v.linear,v.angular);
     prev_=cur_=read();
     in_=old.in_; lastVel_=old.lastVel_; throttle_=old.throttle_; prop_=old.prop_;
     gearDown_=old.gearDown_; gear_=old.gear_; hold_=old.hold_; altitude_=old.altitude_;
@@ -112,6 +138,7 @@ void Aircraft::resume(const Aircraft& old) {
 }
 
 void Aircraft::teleport(glm::dvec3 at) {
+    suspend(false);
     const auto f = forward();
     const float yaw = std::atan2(f.x, f.z);
     const float speed = heli() ? 0.0f : std::max(spec_.vTakeoff * 1.8f, glm::length(velocity()));
@@ -142,6 +169,7 @@ bool Aircraft::toggleFlightHold() {
 }
 
 void Aircraft::fly(const FlightInput& in, float dt) {
+    if (suspended_) return;
     in_ = crashed_ ? FlightInput{} : in;
     if (heli()) {
         if (!in_.piloted || onGround() || std::abs(in_.throttle) + std::abs(in_.rudder) +
@@ -163,6 +191,7 @@ void Aircraft::fly(const FlightInput& in, float dt) {
 }
 
 void Aircraft::afterStep(const fire::Scene* trees) {
+    if (suspended_) return;
     prev_ = cur_;
     cur_ = read();
     const glm::vec3 v = velocity();

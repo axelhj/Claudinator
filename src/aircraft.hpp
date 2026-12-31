@@ -26,6 +26,7 @@
 #include <glm/glm.hpp>
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <glm/gtc/quaternion.hpp>
 
 namespace fire { class Scene; }
@@ -57,6 +58,7 @@ public:
 
     void fly(const FlightInput& in, float dt);                                   
     void afterStep(const fire::Scene* trees=nullptr);
+    void suspend(bool pause);
     void teleport(glm::dvec3 at);
     void resume(const Aircraft& old);
     void toggleGear();
@@ -113,6 +115,9 @@ private:
     gen::CraftSpec spec_;
     JPH::BodyID body_;
     Pose prev_, cur_;
+    struct Motion { JPH::Vec3 linear, angular; };
+    Motion motion() const;
+    std::optional<Motion> suspended_;
     glm::vec3 lastVel_{0.0f};
     FlightInput in_;
     float throttle_ = 0.0f, gear_ = 1.0f, prop_ = 0.0f, altitude_ = 0.0f;
