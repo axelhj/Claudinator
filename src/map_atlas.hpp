@@ -92,11 +92,12 @@ class MapAtlas {
         }
     }
 
-    static void legend(ImDrawList* dl,Point size,double mpp,bool findingStreets,bool surveyed) {
+    static void legend(ImDrawList* dl,Point size,double mpp,bool findingStreets,bool surveyed,bool full) {
         const auto px=glm::clamp(float(size.y*.021),13.f,19.f);
         const auto baseline=float(size.y)-px-22.f;
         const char* message=findingStreets ? "Drawing streets" :
-            "Wheel zoom   Drag pan   Left pin   Right travel   G local   M close";
+            full ? "Wheel zoom   Drag pan   Left pin   Right travel   G return   M close" :
+                   "Wheel zoom   Drag pan   Left pin   Right travel   G world   M close";
         const float width=ImGui::GetFont()->CalcTextSizeA(px,1.e6f,0.f,message).x;
         constexpr auto back=IM_COL32(9,24,36,207);
         constexpr auto ink=IM_COL32(232,243,246,255);
@@ -230,7 +231,7 @@ public:
         const auto playerAt=screen(town::atlas::nearest(player,camera.centre,fit));
         if (glm::all(glm::greaterThanEqual(playerAt,Point(0))) && glm::all(glm::lessThan(playerAt,size)))
             hud::arrow(dl,xy(playerAt),facing,11.f,IM_COL32_WHITE);
-        legend(dl,size,camera.mpp,findingStreets,frame.streaming);
+        legend(dl,size,camera.mpp,findingStreets,frame.streaming,fit);
         if (clicked) {
             auto hit=camera.pick(frame,size,cursor);
             if (hit) hit->local=town::mapDestination(hit->local,frames[hit->region].bounds);

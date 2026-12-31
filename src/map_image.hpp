@@ -16,7 +16,9 @@ namespace town {
 
 inline constexpr double kMapHalf = 8192.0;
 inline constexpr double kWorldMapHalf = grid::kWorldHalf;
-std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half = kMapHalf, glm::dvec2 origin = glm::dvec2(0));
+enum class MapDetail { Complete, Preview };
+std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half = kMapHalf,
+                                   glm::dvec2 origin = glm::dvec2(0), MapDetail detail = MapDetail::Complete);
 struct VillageMarker {
     glm::dvec2 at;
     float radius;

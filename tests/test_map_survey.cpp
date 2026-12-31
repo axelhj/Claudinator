@@ -329,3 +329,42 @@ TEST_CASE("map pin follows a landmark between the world sheet, local tiles and t
     pin.toggle(frame,view,size,view.screen(*mark)-Point(4.,1.));
     CHECK_FALSE(pin.at(frame,view.centre));
 }
+
+TEST_CASE("map previews stay on a shared grid while panning and follow a change of scale") {
+    using namespace town;
+    using Point=glm::dvec2;
+    const auto here=Point(8451259.125,-7384214.35);
+    const auto earth=MapPreview::chart(kChartSpan*.5);
+    CHECK(earth.covers(here,Point(10000.)));
+    CHECK_FALSE(earth.useful(here,Point(10000.)));
+    CHECK_FALSE(MapPreview{}.covers(here,Point(10000.)));
+    for (double mpp:{.4,1.,2.,60.,200.}) {
+        const auto extent=Point(720.,450.)*mpp;
+        const auto view=MapPreview::area(here,extent);
+        CHECK(view.useful(here,extent));
+        CHECK(view.covers(here+extent*.33,extent));
+        CHECK_FALSE(view.covers(here+extent*4.,extent));
+        CHECK_FALSE(view.useful(here,extent*.1));
+        const auto next=MapPreview::area(here+extent,extent);
+        const auto shift=(next.centre-view.centre)*(view.size/(2.*view.half));
+        CHECK(shift==glm::round(shift));
+        CHECK(view.size==kMapTilePixels);
+        CHECK(next.half==view.half);
+    }
+}
+
+TEST_CASE("map preview keeps district colours and resolves streets without enlarging coarse strokes") {
+    const auto& plan=plan42();
+    const auto at=plan.roads().roads.front().pts.at(5);
+    const auto render=[&](double pitch,town::MapDetail detail) {
+        return town::mapImage(plan,96,pitch*48.,at,detail);
+    };
+    CHECK(render(4.,town::MapDetail::Complete)==render(4.,town::MapDetail::Preview));
+    const auto full=render(16.,town::MapDetail::Complete);
+    const auto preview=render(16.,town::MapDetail::Preview);
+    unsigned changed=0;
+    for (std::size_t i=0;i<full.size();i+=4)
+        changed+=full[i]!=preview[i] || full[i+1]!=preview[i+1] || full[i+2]!=preview[i+2];
+    CHECK(changed>0u);
+    CHECK(changed<full.size()/8);
+}

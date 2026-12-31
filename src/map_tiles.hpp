@@ -21,16 +21,16 @@ std::unique_ptr<MapTileImage> uploadMapTile(std::span<const std::uint8_t> rgba, 
 
 class MapTiles {
     static constexpr int kBorder = 2, kSize = town::kMapTilePixels + 2 * kBorder;
-    static constexpr int kOverviewSize = 768;
     static constexpr std::size_t kCacheLimit = 160;
 
     struct Image {
         std::future<std::vector<std::uint8_t>> pending;
         std::unique_ptr<MapTileImage> texture;
 
-        void upload(int size) {
-            if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-                texture = uploadMapTile(pending.get(), size);
+        bool upload(int size) {
+            if (!pending.valid() || pending.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return false;
+            texture=uploadMapTile(pending.get(),size);
+            return bool(texture);
         }
     };
     struct Job {
@@ -54,7 +54,7 @@ public:
         return done(overview_) && done(mini_) &&
                std::all_of(jobs_.begin(),jobs_.end(),[&](const auto& job){return done(job.image);});
     }
-    bool overviewReady() const { return bool(overview_.texture); }
+    bool overviewReady() const { return overviewVisible_; }
     // A retired surface can keep CPU work in flight without retaining any
     // of its Vulkan descriptors. Jobs write only to their own pixel data.
     void releaseImages() {
@@ -64,18 +64,22 @@ public:
         miniImage_.reset();
     }
 
-    void requestOverview(const town::Plan& plan) {
-        if (!overview_.texture && !overview_.pending.valid())
-            overview_.pending = std::async(std::launch::async, [&plan] {
-                return town::mapImage(plan, kOverviewSize, plan.bounds().mapHalf());
-            });
-        overview_.upload(kOverviewSize);
+    void requestOverview(const town::Plan& plan,glm::dvec2 centre,glm::dvec2 extent,bool chart) {
+        if (overview_.pending.valid()) return;
+        const auto whole=town::MapPreview::chart(plan.bounds().mapHalf());
+        if (chart ? shown_==whole : shown_.useful(centre,extent)) return;
+        pending_=chart ? whole : town::MapPreview::area(centre,extent);
+        overview_.pending=std::async(std::launch::async,[&plan,area=pending_,chart]{
+            const auto detail=chart ? town::MapDetail::Complete : town::MapDetail::Preview;
+            return town::mapImage(plan,area.size,area.half,area.centre,detail);
+        });
     }
 
     template<class Screen>
     void draw(const town::Plan& plan, ImDrawList* dl, Screen screen, glm::dvec2 centre,
               glm::dvec2 viewHalf, double metresPerPixel, bool underlay) {
-        requestOverview(plan);
+        if (overview_.upload(pending_.size)) shown_=pending_;
+        overviewVisible_=shown_.covers(centre,glm::dvec2(0));
         const double half = plan.bounds().mapHalf();
         const auto lo = glm::max(centre - viewHalf, glm::dvec2(-half));
         const auto hi = glm::min(centre + viewHalf, glm::dvec2(half));
@@ -87,7 +91,10 @@ public:
             dl->AddImage(image->id(), screen(a), screen(b), {float(u.x), float(u.y)}, {float(v.x), float(v.y)});
         };
         const auto drawOverview = [&](glm::dvec2 a, glm::dvec2 b) {
-            if (!underlay) drawImage(overview_.texture.get(), a, b, glm::dvec2(-half), half * 2.0);
+            if (underlay || !shown_.size) return;
+            const auto corner=shown_.centre-shown_.half;
+            drawImage(overview_.texture.get(),glm::max(a,corner),glm::min(b,shown_.centre+shown_.half),
+                      corner,2.*shown_.half);
         };
 
         villages_.clear();
@@ -100,7 +107,7 @@ public:
         ready_ = true;
         if (level == town::kMapTileLevels) {
             drawOverview(lo, hi);
-            ready_ = overviewReady();
+            ready_=shown_==town::MapPreview::chart(half);
         } else {
             const auto range = town::mapTileRange(lo, hi, level);
             const double span = town::mapTileSpan(level);
@@ -142,6 +149,8 @@ public:
                     if (start(plan,job,key)) break;
             }
         }
+        if (!ready_ && (!underlay || level==town::kMapTileLevels))
+            requestOverview(plan,centre,viewHalf,level==town::kMapTileLevels);
         while (cache_.size() > kCacheLimit) {
             const auto oldest = std::min_element(cache_.begin(), cache_.end(), [](const auto& a, const auto& b) {
                 return a.second.used < b.second.used;
@@ -175,9 +184,9 @@ public:
             half = miniHalf_;
             return miniImage_.get();
         }
-        origin = glm::dvec2(0);
-        half = plan.bounds().mapHalf();
-        return covers(origin, half) ? overview_.texture.get() : nullptr;
+        origin=shown_.centre;
+        half=shown_.half;
+        return shown_.covers(player,glm::dvec2(range)) ? overview_.texture.get() : nullptr;
     }
 
 private:
@@ -202,6 +211,8 @@ private:
 
     std::vector<town::VillageMarker> villages_;
     Image overview_, mini_;
+    town::MapPreview shown_,pending_;
+    bool overviewVisible_=false;
     std::array<Job, 4> jobs_;
     std::map<town::MapTileKey, Tile> cache_;
     std::uint64_t frame_ = 0;

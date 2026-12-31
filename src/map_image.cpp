@@ -15,7 +15,7 @@ namespace town {
 glm::dvec2 mapPixel(glm::dvec2 p, int size, double half) { return (p + half) * (size / (2.0 * half)); }
 glm::dvec2 mapWorld(glm::dvec2 px, int size, double half) { return px * (2.0 * half / size) - half; }
 
-std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm::dvec2 origin) {
+std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm::dvec2 origin, MapDetail detail) {
     const auto mapPixel = [&](glm::dvec2 p, int n) { return town::mapPixel(p - origin, n, half); };
     const auto mapWorld = [&](glm::dvec2 px, int n) { return origin + town::mapWorld(px, n, half); };
     auto out=mapRelief(plan.island(),size,half,origin);
@@ -97,6 +97,9 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
                 else if (std::abs(q.x) <= a.apronHalf() && q.y > a.apronFrom() && q.y <= a.apronTo()) blend(x, y, glm::dvec3(0.8, 0.79, 0.75), 0.9);
             }
     }
+    // Major routes are drawn over the preview as crisp vectors. Avoid
+    // the coarse raster's minimum stroke width bleeding across the map.
+    if (detail==MapDetail::Preview && texel>4.) return out;
     const auto stroke = [&](glm::dvec2 a, glm::dvec2 b, double radius, const auto& colourAt) {
         const glm::dvec2 extent(half + (radius + 1.0) * texel);
         if (glm::any(glm::greaterThan(glm::min(a, b), origin + extent)) ||
