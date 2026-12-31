@@ -44,6 +44,15 @@ public:
             blockAt({hall.opening.x,hall.opening.z},1.42f);
             return;
         }
+        // Narrow houses have one route between stair landings. Let
+        // residents roam within their rooms and leave this route free.
+        if (plan.use==InteriorUse::House && !plan.residentialBlock) {
+            for (const auto& room:layout.rooms) {
+                if (room.use!=RoomUse::Hall) continue;
+                const auto x=room.bounds.centre().x;
+                block({{x,room.bounds.min.y},{x,room.bounds.max.y}},.602f);
+            }
+        }
         if (plan.stairs) {
             block(*plan.stairs,.54f);
             const auto s=*plan.stairs;

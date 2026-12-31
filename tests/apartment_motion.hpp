@@ -2,10 +2,12 @@
 
 #include "apartment_checks.hpp"
 #include "gen/apartment_blocks.hpp"
+#include "gen/house_access.hpp"
 #include "province_survey.hpp"
 #include "shared_plan.hpp"
 #include "residents.hpp"
 
+#include <array>
 #include <cstdlib>
 #include <iostream>
 
@@ -13,10 +15,11 @@ namespace apartments_test {
 
 struct Statistics {
     int wings=0,steps=0,stores=0,levels=0,flats=0,rooms=0;
+    std::array<int,7> distribution{};
 };
 
 // Use the same capsule, gravity, stairs, terrain mesh, and shell swap as
-// Play. All bodies are static so the character can sweep independently.
+// Play. Include active residents, doors, and stairs in the collision scene.
 struct Traverse {
     phys::World& world;
     const InteriorPlan& plan;
@@ -26,8 +29,17 @@ struct Traverse {
         return &pool;
     }
     Residents people{world,occupants()};
+    std::vector<JPH::BodyID> shell;
 
     Traverse(phys::World& w,const InteriorPlan& p):world(w),plan(p),actor(w,p.origin) {}
+    ~Traverse() { world.remove(shell); }
+
+    void furnish(int level) {
+        world.remove(shell);
+        shell=world.addStatic(interiorShell(plan,level).collision);
+        people.show(plan,level,true);
+        world.step();
+    }
     glm::vec3 local() const { return plan.local(actor.position()); }
     void step(glm::vec2 dir) {
         const auto m=glm::vec2(plan.front.y,-plan.front.x)*dir.x+plan.front*dir.y;
@@ -53,7 +65,8 @@ struct Traverse {
         return false;
     }
 
-    bool enter(glm::vec3 door,float path) {
+    bool enter(glm::vec3 door,const Placement& b) {
+        const auto path=std::min(b.walk.gate.y-.25f,door.z+std::max(2.15f,b.entry.count*.3f+.87f));
         const auto start=plan.world({door.x,door.y,path});
         // Like Play::spawn, sample either side of an exact triangle seam.
         const float top=float(start.y+1.),bottom=float(start.y-4.);
@@ -97,6 +110,9 @@ inline void roomsOnFloor(const InteriorPlan& plan,int level,Statistics& n) {
     const int hall=path.at({lift.x,lift.z});
     REQUIRE(hall>0);
     for (const auto& unit:layout.units) {
+        REQUIRE(unit.rooms>=1);
+        REQUIRE(unit.rooms<=7);
+        ++n.distribution[unit.rooms-1];
         ++n.flats;
         CHECK(path.at(unit.entry)==hall);
     }
@@ -118,23 +134,13 @@ inline void exercise(phys::World& world,const Placement& b,grid::CellCoord cell,
     REQUIRE(p->stairs);
     CAPTURE(p->origin.x); CAPTURE(p->origin.z); CAPTURE(p->seed); CAPTURE(b.entry.count);
     Traverse trip(world,*p);
-    std::vector<JPH::BodyID> shell;
-    const auto furnish=[&](int level) {
-        world.remove(shell);
-        shell=world.addStatic(interiorShell(*p,level).collision);
-        trip.people.show(*p,level,true);
-        world.step();
-    };
-    furnish(0);
-    const auto approach=[&](glm::vec3 door) {
-        return std::min(b.walk.gate.y-.25f,door.z+std::max(2.15f,b.entry.count*.3f+.87f));
-    };
+    trip.furnish(0);
     for (auto store:p->shopDoors) {
         CAPTURE(store.at.x);
-        CHECK(trip.enter(store.at,approach(store.at)));
+        CHECK(trip.enter(store.at,b));
         ++n.stores;
     }
-    REQUIRE(trip.enter(p->door,approach(p->door)));
+    REQUIRE(trip.enter(p->door,b));
     ++n.wings;
     if (b.entry.count) ++n.steps;
     const auto lift=p->liftAt(0);
@@ -145,7 +151,7 @@ inline void exercise(phys::World& world,const Placement& b,grid::CellCoord cell,
         CAPTURE(i);
         if (i) {
             REQUIRE(trip.flight(true));
-            furnish(i);
+            trip.furnish(i);
         }
         roomsOnFloor(*p,i,n);
         REQUIRE(trip.stand({lift.x,lift.z}));
@@ -155,17 +161,55 @@ inline void exercise(phys::World& world,const Placement& b,grid::CellCoord cell,
     for (int i=top-1;i>=0;--i) {
         CAPTURE(i);
         REQUIRE(trip.flight(false));
-        furnish(i);
+        trip.furnish(i);
         CHECK(p->floorAt(trip.local().y)==i);
     }
     CHECK(trip.stand({p->door.x,lift.z}));
     CHECK(trip.stand({p->door.x,p->door.z+.85f}));
-    world.remove(shell);
 }
 
-inline void visitCell(const town::Plan& plan,grid::CellCoord c,Statistics& n,int target) {
+inline void terrace(phys::World& world,const Placement& b,grid::CellCoord cell,Statistics& n) {
+    const auto p=interiorPlan(b,grid::cellOrigin(cell));
+    REQUIRE(p);
+    CAPTURE(p->origin.x); CAPTURE(p->origin.z); CAPTURE(p->seed); CAPTURE(b.entry.count);
+    Traverse trip(world,*p);
+    trip.furnish(0);
+    REQUIRE(trip.enter(p->door,b));
+    ++n.wings;
+    if (b.entry.count) ++n.steps;
+    const auto top=int(p->floors.size())-1;
+    n.levels+=top+1;
+    if (top) {
+        REQUIRE(p->stairs);
+        REQUIRE_FALSE(p->switchback);
+        const auto room=p->floors.front().bounds.inset(.31f);
+        const auto corridor=HouseAccess(*p,room,0).x;
+        const auto& stair=*p->stairs;
+        const auto x=stair.centre().x;
+        const auto rise=[&](bool up,int level) {
+            CAPTURE(level); CAPTURE(up);
+            const auto back=stair.min.y-.655f,front=stair.max.y+.655f;
+            const auto from=up==p->reverse ? front : back;
+            const auto to=up==p->reverse ? back : front;
+            REQUIRE(trip.stand({corridor,from}));
+            REQUIRE(trip.stand({x,from}));
+            REQUIRE(trip.stand({x,to}));
+            trip.furnish(level);
+            CHECK(p->floorAt(trip.local().y)==level);
+            REQUIRE(trip.stand({corridor,to}));
+        };
+        REQUIRE(trip.stand({corridor,p->door.z-1.11f}));
+        for (int i=1;i<=top;++i) rise(true,i);
+        for (int i=top-1;i>=0;--i) rise(false,i);
+        CHECK(trip.stand({corridor,p->door.z-1.11f}));
+    }
+    CHECK(trip.stand({p->door.x,p->door.z+.85f}));
+}
+
+inline void visitCell(const town::Plan& plan,grid::CellCoord c,Statistics& n,int target,bool rows) {
+    const auto matches=[&](const Placement& b) { return rows ? b.type==BuildingType::RowHouse : b.apartments>0; };
     const auto placements=planCell(plan,c);
-    if (std::none_of(placements.begin(),placements.end(),[](auto& p){return p.apartments>0;})) return;
+    if (std::none_of(placements.begin(),placements.end(),matches)) return;
     auto scene=cellColliders(plan,c);
     phys::World world;
     std::vector<std::vector<JPH::BodyID>> bodies;
@@ -173,7 +217,7 @@ inline void visitCell(const town::Plan& plan,grid::CellCoord c,Statistics& n,int
     std::set<std::uint64_t> loaded{grid::key(c)};
     for (std::size_t i=0;i<scene.buildings.size() && n.wings<target;++i) {
         const auto& b=scene.buildings[i];
-        if (!b.apartments) continue;
+        if (!matches(b)) continue;
         const auto p=interiorPlan(b,grid::cellOrigin(c));
         REQUIRE(p);
         p->entrances([&](auto door,auto) {
@@ -186,19 +230,21 @@ inline void visitCell(const town::Plan& plan,grid::CellCoord c,Statistics& n,int
         for (auto body:bodies[i]) world.bodies().RemoveBody(body);
         if (std::getenv("TOWN_TEST_METRICS"))
             std::cerr<<"building "<<n.wings+1<<" of "<<target<<" seed "<<b.seed<<" cell "<<c.x<<","<<c.z<<std::endl;
-        exercise(world,b,c,n);
+        if (rows) terrace(world,b,c,n);
+        else exercise(world,b,c,n);
         for (auto body:bodies[i]) world.bodies().AddBody(body,JPH::EActivation::DontActivate);
     }
 }
 
-inline Statistics inspect(const town::Plan& plan,int target) {
+inline Statistics inspect(const town::Plan& plan,int target,bool rows) {
     Statistics n;
     std::vector<std::pair<double,std::uint64_t>> sites;
+    const auto other=rows ? town::District::Suburb : town::District::Downtown;
     for (const auto& [key,tile]:plan.metro().districts()) {
-        if (tile.use!=town::District::InnerResidential && tile.use!=town::District::Downtown) continue;
+        if (tile.use!=town::District::InnerResidential && tile.use!=other) continue;
         const auto centre=plan.metro().metros().at(tile.metro).centre;
         const auto city=plan.frame().streaming ? grid::pack(int(centre.x),int(centre.y)) : std::size_t(tile.metro);
-        if (!apartments::selected(plan.seed(),city)) continue;
+        if (!rows && !apartments::selected(plan.seed(),city)) continue;
         sites.emplace_back(glm::distance(town::layoutCentre(tile.cell),plan.startCentre()),key);
     }
     std::sort(sites.begin(),sites.end());
@@ -207,27 +253,31 @@ inline Statistics inspect(const town::Plan& plan,int target) {
     for (const auto& item:sites) {
         const auto tile=plan.metro().districts().at(item.second).cell;
         for (int z=0;z<span && n.wings<target;++z) for (int x=0;x<span && n.wings<target;++x)
-            visitCell(plan,{tile.x*span+x,tile.y*span+z},n,target);
+            visitCell(plan,{tile.x*span+x,tile.y*span+z},n,target,rows);
         if (n.wings>=target) break;
     }
     const auto& f=plan.frame();
-    if (std::getenv("TOWN_TEST_METRICS")) std::cerr<<"checked "<<n.levels<<" levels"<<std::endl;
+    if (std::getenv("TOWN_TEST_METRICS")) {
+        std::cerr<<"checked "<<n.levels<<" levels, suites by room count";
+        for (auto number:n.distribution) std::cerr<<" "<<number;
+        std::cerr<<std::endl;
+    }
     MESSAGE("seed "<<f.worldSeed<<" region "<<f.id<<" province "<<f.province.x<<","<<f.province.y
             <<" checked "<<n.wings<<" entrances ("<<n.steps<<" stepped), "<<n.stores<<" shop doors, "
             <<n.levels<<" levels, "<<n.flats<<" apartments, "<<n.rooms<<" rooms");
     return n;
 }
 
-inline void navigation() {
+inline void navigation(bool rows=false) {
     const auto* stress=std::getenv("TOWN_HOUSING_STRESS");
-    const int count=stress ? std::clamp(std::atoi(stress),4,100) : 2;
-    const auto quick=inspect(plan42(),count);
+    const int count=stress ? std::clamp(std::atoi(stress),4,100) : rows ? 8 : 2;
+    const auto quick=inspect(plan42(),count,rows);
     CHECK(quick.wings==count);
     if (!stress) return;
     for (const auto seed:{42,7,29032}) for (unsigned region:{0u,1u}) {
         CAPTURE(seed); CAPTURE(region);
         const town::Plan plan(town::province::startingWindow(town::planet(seed)[region]));
-        CHECK(inspect(plan,count).wings==count);
+        CHECK(inspect(plan,count,rows).wings==count);
     }
 }
 }

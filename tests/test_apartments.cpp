@@ -282,3 +282,7 @@ TEST_CASE("street-level shops have individual walkable and rendered door opening
 TEST_CASE("placed apartment entrances lead to every floor via stairs and lift landings" * doctest::test_suite("full")) {
     apartments_test::navigation();
 }
+
+TEST_CASE("occupied row house landings stay accessible on every floor" * doctest::test_suite("full")) {
+    apartments_test::navigation(true);
+}
