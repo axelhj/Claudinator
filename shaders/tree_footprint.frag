@@ -41,18 +41,23 @@ float rootShadow(vec3 root,vec2 size,vec3 projected) {
     if (blend==0.) return projected.z*contact;
     vec2 centre=projected.xy/radius;
     vec2 edge=q-centre;
-    // Strengthening the centre alone saturates at black. Spread the shade
-    // over the crown and into its gaps as the last cascade fades instead.
+    // At altitude the disc of the crown and the ground are both
+    // visible. Taper the penumbra towards the trunk and retain sky fill
+    // instead of stamping a dark circle beside every tree.
     float farWeight=smoothstep(320.,680.,length(root-uCameraPos));
-    float cover=1.-smoothstep(.32+.20*farWeight,1.66+.48*farWeight,length(edge));
+    float aerial=smoothstep(85.,270.,uCameraPos.y-root.y);
+    float along=clamp(-dot(edge,centre)/max(.001,dot(centre,centre)),0.,.42);
+    vec2 spread=edge+centre*along;
+    float cover=1.-smoothstep(.32+.20*farWeight,1.66+.48*farWeight,
+                              mix(length(edge),length(spread)*1.13,aerial));
     float receive=1.-smoothstep(.28,.92,height);
     float soft = (1. - .43*uWeather.z) * (1. - .33*uWeather.x);
-    float canopy=.82*soft*blend*cover*receive;
+    float canopy=mix(.82,.43,aerial)*soft*blend*cover*receive;
     if ((uDebugOff&32769u)==0u) {
         float limit=uShadowFar[kCascades-1];
         vec3 ray=p.xyz/p.w-uCameraPos;
         float shade=woodlandShade(limit,dot(ray,uCameraForward),length(ray),length(q),height);
-        canopy+=soft*(1.-canopy)*shade;
+        canopy+=soft*(1.-canopy)*shade*(1.-.52*aerial);
     }
     return projected.z*(contact+(1.-contact)*canopy);
 }
