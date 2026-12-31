@@ -40,6 +40,17 @@ inline void exercise(const town::Plan& plan,grid::CellCoord cell,const gen::Plac
         loaded.push_back(other);
     }
     counts.split+=loaded.size()>1;
+    // The full street cross-section is owned by its centreline cell.
+    // A gate near a cell edge may otherwise be suspended above the road
+    // cut, without the pavement that carries the approaching wheels.
+    const auto at=lane.at(0,0,-approach);
+    const auto centre=origin+glm::dvec2(at.x,at.z);
+    const auto lo=grid::cellAt(centre.x-16.,centre.y-16.),hi=grid::cellAt(centre.x+16.,centre.y+16.);
+    for (int z=lo.z;z<=hi.z;++z) for (int x=lo.x;x<=hi.x;++x) {
+        const grid::CellCoord other{x,z};
+        if (std::find(loaded.begin(),loaded.end(),other)==loaded.end())
+            world.addStatic(gen::cellColliders(plan,other));
+    }
     world.step();
     lane.grade([&](float a,float b,float low,float high) {
         REQUIRE(std::abs((high-low)/(b-a))<.23f);
