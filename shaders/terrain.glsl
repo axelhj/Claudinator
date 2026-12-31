@@ -310,8 +310,9 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     }
                                                                        
                                                                            
-    if (h>70. && (geomN.y<.98 || rock>.05) && paved<=0.)
-        mountainSurface(t,pos.xz,h,geomN,max(noiseSpan,heightSpan),n3,meadowPatch,rock,wobble,length(uCameraPos-pos));
+    if (h>70.)
+        mountainSurface(t,pos.xz,h,geomN,max(noiseSpan,heightSpan),n3,meadowPatch,rock,wobble,
+                        length(toEye),paved,luma(gA.rgb)/mean);
     if (!farTile && forest > .18 && paved <= 0. && uWeather.x < .995) {
         float stand = smoothstep(.18,.67,forest) * (1.-smoothstep(115.,395.,length(toEye)));
         stand *= (1.-sand)*(1.-rock)*(1.-park)*(1.-smoothstep(.16,.31,slope));

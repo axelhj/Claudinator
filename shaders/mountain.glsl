@@ -122,10 +122,16 @@ void ridgeErosion(inout TerrainSurface t,vec3 p,vec3 n,float span,float weight) 
 // Large exposed beds break up into fluted faces. Two vertical projections
 // avoid stretching on cliffs. Retire each octave once it is subpixel.
 void mountainSurface(inout TerrainSurface t,vec2 local,float h,vec3 normal,
-                     float span,float stand,float patchTone,float rock,float warp,float distanceToEye) {
-    vec2 world=local+uRenderOrigin;
-    float upland=smoothstep(70.,310.,h);
+                     float span,float stand,float patchTone,float rock,float warp,float distanceToEye,
+                     float paving,float grain) {
     float slope=1.-normal.y;
+    // Keep the large patterns traced by the slope. A hard 0.98 cutoff
+    // exposed the interpolated normals as a bright outline at every LOD.
+    float incline=smoothstep(.005,.037+.019*warp,slope);
+    float edge=max(incline,smoothstep(.05,.37,rock))*(1.-smoothstep(0.,.32,abs(paving)));
+    if (edge<=0.) return;
+    vec2 world=local+uRenderOrigin;
+    float upland=smoothstep(70.,310.,h)*edge;
     float face=upland*smoothstep(.04,.31,slope);
     float rubble=upland*smoothstep(.02,.18,slope)*(1.-smoothstep(.26,.55,slope));
     uint style = (uDebugOff >> 8u) & 15u;
@@ -176,10 +182,13 @@ void mountainSurface(inout TerrainSurface t,vec2 local,float h,vec3 normal,
     vec3 moss=mix(vec3(.043,.081,.017),vec3(.175,.213,.049),clamp(.53+warp,0.,1.));
     if (style==0u) {
         float shelf=smoothstep(260.,580.,h)*(1.-smoothstep(960.,1280.,h));
-        float soil=1.-smoothstep(.155,.245,slope+.08*(stand-.5)+.05*warp);
+        float blades=(clamp(grain,.62,1.42)-1.)*(1.-smoothstep(.055,.38,span));
+        float soil=1.-smoothstep(.105,.295,slope+.08*(stand-.5)+.05*warp-.032*blades);
         float turf=smoothstep(.22,.55,.55*patchTone+.45*stand);
-        ledge=mix(ledge,soil*(.62+.58*turf),shelf);
+        ledge=mix(ledge,soil*edge*(.62+.58*turf),shelf);
         moss=mix(moss,mix(vec3(.075,.119,.021),vec3(.257,.294,.065),turf),shelf);
+        // Keep individual blades visible through the yellow-green turf.
+        moss*=1.+.72*blades;
     }
     t.albedo=mix(t.albedo,moss,ledge*.77);
     float scree=max(rubble,.55*upland*rock)*smoothstep(.24,.63,.73*stand+.27*(warp+.5));

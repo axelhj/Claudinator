@@ -50,6 +50,15 @@ void main() {
                     stoneNoise(rock,turn,.068,true).w);
         return;
     }
+    if (vMaterial==kGroundMaterial) {
+        float y=1.-uFade;
+        vec3 n=vec3(sqrt(1.-y*y),y,0.);
+        TerrainSurface surface=TerrainSurface(vec3(.05,.10,.03),.7,1.,n);
+        mountainSurface(surface,vec2(0.),690.,n,uMoving ? .012 : 3.,.70,.72,0.,0.,
+                        uMoving ? 10. : 5400.,uWeather.y,.62+.8*uWeather.x);
+        oColor=vec4(surface.albedo,surface.occlusion);
+        return;
+    }
     vec3 n = vNormal, base = vColor;
     float roughness = .7, metal = 0.;
     surfaceWeather(vNormal, base, roughness, metal, n);
@@ -105,6 +114,21 @@ void main() {
             }
             if (variation<.001f) throw std::runtime_error("Rain or slush snapped to a coarse world-coordinate grid");
         }
+    }
+    for (bool close : {false,true}) {
+        const auto turf=[&](float slope,float grain=.475f,float paved=0.f) {
+            return patch(Material::Ground,grain,paved,slope,false,close);
+        };
+        auto flat=turf(0), seam=turf(.02f), hill=turf(.039f);
+        if (!(flat.r+.045f<seam.r && seam.r+.045f<hill.r && hill.g>.24f &&
+              glm::length(turf(.0199f)-turf(.0201f))<.005f))
+            throw std::runtime_error("Mountain turf has a sharp slope boundary or lost the broad hillside pattern");
+        if (!(glm::length(flat-turf(.039f,.475f,.32f))<.001f &&
+              std::abs(turf(.039f,.475f,.16f).r-.5f*(flat.r+hill.r))<.002f))
+            throw std::runtime_error("Mountain turf should gradually blend into paving");
+        auto detail=turf(.039f,1.f).r-turf(.039f,0.f).r;
+        if (!(close ? detail>.05f : detail<.001f))
+            throw std::runtime_error("Mountain turf should retain grass grain only when resolved");
     }
     auto dry = patch(Material::Asphalt, 0, 0);
     auto wet = patch(Material::Asphalt, 0, 1);
