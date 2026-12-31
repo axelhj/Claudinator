@@ -3,6 +3,7 @@
 
 #include "plan.hpp"
 #include "planning_batch.hpp"
+#include "survey.hpp"
 #include "mountain_grade.hpp"
 #include "rng.hpp"
 
@@ -238,7 +239,7 @@ inline void lakeDistricts(const Plan& plan,const Clearances& mask,Distribution& 
 
 namespace town {
 
-inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Clearances& mask) {
+inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Clearances& mask,const Survey* survey) {
     using namespace pond_sites;
     Distribution spacing(plan);
     const auto urbanLakes=plan.island().ponds().all();
@@ -247,6 +248,7 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Cleara
 
     std::vector<std::optional<terrain::Pond>> sites(plan.parks().size());
     planBatch<64>(sites.size(),[&](std::size_t index) {
+        if (survey && survey->cancelled()) return;
         const auto& park=plan.parks()[index];
         const double radius=std::min(park.radius.x,park.radius.y);
         if (radius<310. || !park.promenade.empty()) return;
@@ -279,6 +281,7 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Cleara
 
     const auto& roads=plan.roads().roads;
     for (const bool fill:{false,true}) for (std::size_t i=0;i<roads.size();++i) {
+        if (survey) survey->check();
         const auto& road=roads[i];
         if (road.slip || road.dirt || road.pts.size()<2 || !plan.roadHasAccess(i)) continue;
         const bool urban=road.hood>=0;

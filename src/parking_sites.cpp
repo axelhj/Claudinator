@@ -1,5 +1,6 @@
 #include "parking_sites.hpp"
 #include "planning_batch.hpp"
+#include "survey.hpp"
 
 #include "railway.hpp"
 #include "plan.hpp"
@@ -88,7 +89,7 @@ static bool clearOfRoads(const Plot& p, const RoadNet& net, glm::dvec2 half, boo
 bool parkingClearOfRoads(const Plot& p, const RoadNet& net) {
     return clearOfRoads(p, net, parkingHalf(p), false);
 }
-void removeRoadConflicts(std::vector<Plot>& plots, const Plan& plan) {
+void removeRoadConflicts(std::vector<Plot>& plots, const Plan& plan,const Survey* survey) {
     struct Batch {
         grid::CellCoord cell{};
         double margin = 0;
@@ -110,6 +111,7 @@ void removeRoadConflicts(std::vector<Plot>& plots, const Plan& plan) {
     // bytes, then compact the original lots in their seeded order.
     std::vector<std::uint8_t> blocked(plots.size());
     planBatch<24,4>(batches.size(),[&](std::size_t index) {
+        if (survey && survey->cancelled()) return;
         const auto& batch=batches[index];
         const auto roads = plan.roadsNear(batch.cell, batch.margin);
         for (const auto i : batch.indices) {
@@ -119,6 +121,7 @@ void removeRoadConflicts(std::vector<Plot>& plots, const Plan& plan) {
             });
         }
     });
+    if (survey) survey->check();
     std::size_t count = 0;
     for (std::size_t i = 0; i < plots.size(); ++i)
         if (!blocked[i]) plots[count++] = plots[i];

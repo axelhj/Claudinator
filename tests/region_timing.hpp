@@ -74,3 +74,34 @@ TEST_CASE("regional planning: sample cold corners" * doctest::test_suite("benchm
     std::printf("Cold corners %d, median %.3f, p95 %.3f, max %.3f, %td over 2s, %d without express stops\n",
                 count,samples[count/2],samples[std::size_t(std::ceil(count*.95))-1],samples.back(),slow,missing);
 }
+
+TEST_CASE("regional planning: interrupt a full map survey" * doctest::test_suite("benchmark")) {
+    using namespace town::province;
+    using namespace std::chrono;
+    using Phase=town::Survey::Phase;
+    const auto frame=startingWindow(town::planet(197)[5]);
+    for (auto target:{Phase::Tracks,Phase::Parks,Phase::Water,Phase::Services}) {
+        town::Survey survey;
+        const auto started=steady_clock::now();
+        auto job=std::async(std::launch::async,[&] {
+            try {
+                const town::Plan plan(frame,nullptr,&survey);
+                return false;
+            } catch (const town::Survey::Aborted&) { return true; }
+        });
+        while (survey.phase()<target && job.wait_for(1ms)!=std::future_status::ready) {}
+        const int delay=target==Phase::Parks ? 180 : target==Phase::Water ? 120 : 40;
+        if (job.wait_for(milliseconds(delay))==std::future_status::ready) {
+            MESSAGE("Survey complete before cancellation");
+            continue;
+        }
+        const auto before=steady_clock::now();
+        const auto phase=survey.phase();
+        survey.cancel();
+        CHECK(job.get());
+        const auto elapsed=duration<double,std::milli>(steady_clock::now()-before).count();
+        std::printf("Cancelled phase %d after %.1f ms in %.1f ms\n",int(phase),
+                    duration<double,std::milli>(before-started).count(),elapsed);
+        std::fflush(stdout);
+    }
+}

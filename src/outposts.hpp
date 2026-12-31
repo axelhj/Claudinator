@@ -4,11 +4,12 @@
 #include "province.hpp"
 #include "planning_batch.hpp"
 #include "parking_sites.hpp"
+#include "survey.hpp"
 #include "rng.hpp"
 
 namespace town {
 
-inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
+inline std::vector<Outpost> remoteBarracks(const Plan& plan,const Survey* survey) {
     if (plan.showcase()!=Showcase::None) return {};
     const auto& net = plan.roads();
     const auto& land = plan.island();
@@ -109,6 +110,7 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
             const auto offset=rank(id)%(road.pts.size()-1);
             const auto tries=land.regional() ? std::min<std::size_t>(road.pts.size()-1,32) : road.pts.size()-1;
             for (std::size_t j=0; j<tries; ++j) {
+                if (survey && survey->cancelled()) return;
                 const auto i = (offset+j)%(road.pts.size()-1);
                 const auto a = road.pts[i], b = road.pts[i+1];
                 if (glm::distance(a,b)<49.) continue;

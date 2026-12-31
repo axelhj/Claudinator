@@ -75,10 +75,10 @@ inline void trace(const Plan& plan,const pond_sites::Clearances& mask,Point spri
         result.push_back({rng::hash(seed,0xBB01,i),path[i-1],path[i],terrain::Watercourse::Stream});
 }
 
-inline void survey(const Plan& plan,terrain::Island& land,std::span<const Railway> otherExpress={}) {
+inline void survey(const Plan& plan,terrain::Island& land,std::span<const Railway> otherExpress,const town::Survey* job) {
     pond_sites::Clearances mask(plan,otherExpress);
-    province::rivers::install(plan,mask,land);
-    land.setPonds(placePonds(plan,mask));
+    province::rivers::install(plan,mask,land,job);
+    land.setPonds(placePonds(plan,mask,job));
     const auto existing=land.watershed().reaches();
     std::vector<terrain::RiverReach> combined(existing.begin(),existing.end());
     constexpr double pitch=12800.;
@@ -86,6 +86,7 @@ inline void survey(const Plan& plan,terrain::Island& land,std::span<const Railwa
     const auto extent=glm::ivec2(glm::ceil(half/pitch));
     const auto [low,high]=province::range(plan.frame(),pitch,extent);
     for (int z=low.y;z<high.y;++z) for (int x=low.x;x<high.x;++x) {
+        if (job) job->check();
         const auto seed=rng::hash(plan.seed(),0x417A65,x,z);
         Rng rng(seed);
         const auto spring=(Point(x,z)+Point{rng.uniform(.19f,.81f),rng.uniform(.19f,.81f)})*pitch;

@@ -116,7 +116,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     reserveDistrictLakes(*this,island_,sites_->expressRoutes);
     planMetroParks();
     if (survey) survey->check();
-    removeRoadConflicts(plots_, *this);
+    removeRoadConflicts(plots_, *this,survey);
     studios_ = reserveStudios(island_, plots_);
     if (frame.planetary) starter_=chooseStarter(*this);
     if (!studios_.empty()) {
@@ -130,10 +130,12 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
         plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
     if (survey) survey->advance(Survey::Phase::Water);
     stops_=serviceSites(*this);
-    if (frame.desert()) desert::survey(*this,island_); else streams::survey(*this,island_,sites_->expressRoutes);
+    if (survey) survey->check();
+    if (frame.desert()) desert::survey(*this,island_);
+    else streams::survey(*this,island_,sites_->expressRoutes,survey);
     if (!frame.streaming && frame.home()) archipelago::scatter(*this,island_);
     if (survey) survey->advance(Survey::Phase::Services);
-    outposts_=remoteBarracks(*this);
+    outposts_=remoteBarracks(*this,survey);
     if (survey) survey->check();
     planShowrooms();
     if (survey) survey->advance(Survey::Phase::Stations);

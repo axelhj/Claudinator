@@ -8,7 +8,8 @@
 namespace town {
 
 class Plan;
-void removeRoadConflicts(std::vector<Plot>& plots, const Plan& plan);
+class Survey;
+void removeRoadConflicts(std::vector<Plot>& plots, const Plan& plan,const Survey* survey);
 struct Railway;
 struct RoadNet;
 struct Road;

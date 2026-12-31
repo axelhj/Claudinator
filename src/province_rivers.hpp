@@ -96,14 +96,16 @@ inline Basin survey(const Plan& plan,const pond_sites::Clearances& clearance,Key
     return basin;
 }
 
-inline void install(const Plan& plan,const pond_sites::Clearances& clearance,terrain::Island& land) {
+inline void install(const Plan& plan,const pond_sites::Clearances& clearance,terrain::Island& land,const town::Survey* job) {
     if (!plan.frame().streaming) return;
     const auto [low,high]=province::range(plan.frame(),pitch,{});
     const auto size=high-low;
     std::vector<Basin> basins(std::size_t(size.x*size.y));
     planBatch<48>(basins.size(),[&](std::size_t index) {
+        if (job && job->cancelled()) return;
         basins[index]=survey(plan,clearance,low+Key(int(index)%size.x,int(index)/size.x));
     });
+    if (job) job->check();
     const auto old=land.ponds().all();
     std::vector<terrain::Pond> lakes(old.begin(),old.end());
     std::vector<terrain::RiverReach> channels;
