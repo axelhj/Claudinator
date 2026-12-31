@@ -245,6 +245,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             const auto layout = interiorLayout(p, int(i));
             if (grand) out.reception = layout.reception;
             if (p.residentialBlock) apartments::numbers(m,p,layout,int(i));
+            if (policeFacility(p.facility)) station::interiorSigns(m,p,int(i));
             for (const auto& part : layout.parts) block(part.lo, part.hi, part.surface, part.solid);
             if (p.facility!=Facility::None && !policeFacility(p.facility) && detail>=0) facility::furnished(m,p,int(i),y0);
             for (std::size_t k = 0; k < layout.trees.size(); ++k)

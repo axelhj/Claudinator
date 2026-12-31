@@ -151,16 +151,31 @@ TEST_CASE("apartment residents occupy individual flats and every shop") {
 TEST_CASE("police desks stay staffed but occupants leave wrecked floors") {
     using namespace gen;
     Count stats;
-    for (bool hq:{true,false}) {
+    for (bool hq:{true,false}) for (int size=0;size<=5;++size) {
         Placement p;
         p.facility=hq ? Facility::Headquarters : Facility::PoliceOffice;
-        p.seed=hq ? 703 : 29;
-        const auto half=hq ? glm::vec2(12,9.5f) : glm::vec2(5.32f,6.1f);
+        p.seed=(hq ? 703 : 29)+size;
+        const auto half=hq ? glm::mix(glm::vec2(11.85f,9.1f),glm::vec2(16.f,14.f),size*.2f)
+                           : glm::mix(glm::vec2(4.7f,4.6f),glm::vec2(7.5f,8.f),size*.2f);
         p.footprint=p.lot={-half,half};
         auto plan=interiorPlan(p,{0,0});
         REQUIRE(plan);
         for (int level=0;level<int(plan->floors.size());++level) {
+            CAPTURE(p.seed); CAPTURE(level);
             check(*plan,level,stats,true);
+            const auto layout=interiorLayout(*plan,level);
+            const auto clear=[&](Footprint spot) {
+                return std::none_of(layout.parts.begin(),layout.parts.end(),[&](const auto& part) {
+                    if (!part.solid) return false;
+                    return part.lo.x<spot.max.x && part.hi.x>spot.min.x &&
+                           part.lo.z<spot.max.y && part.hi.z>spot.min.y;
+                });
+            };
+            CHECK(clear(*plan->stairs));
+            if (plan->shaft) {
+                CHECK(clear(*plan->shaft));
+                CHECK(clear({{-1.14f,plan->shaft->max.y},{1.14f,half.y}}));
+            }
             const auto people=occupants(*plan,level);
             REQUIRE_FALSE(people.empty());
             CHECK(people.front().officer);

@@ -205,6 +205,36 @@ void draw(MeshBuilder& m,const OfficeParams& p,int lod) {
     }
 }
 
+void interiorSigns(MeshBuilder& m,const InteriorPlan& plan,int level) {
+    const Reception counter(plan);
+    const bool large=plan.facility==Facility::Headquarters;
+    const auto& floor=plan.floors[level];
+    if (!level) {
+        const Frame desk{{counter.x*counter.side,plan.door.y,counter.z}};
+        const float h=std::min(counter.span*.179f,.299f);
+        badge(m,desk,-2.61f*h,.56f,.44f,h*1.04f);
+        m.surface=white;
+        lettering::text(m,desk,h*.791f,.56f,.439f,"POLICE",h,false);
+        const Frame back{{desk.origin.x,desk.origin.y,counter.z-2.07f}};
+        if (large) {
+            badge(m,back,0,2.646f,.117f,.462f);
+            m.surface=facility::lamp;
+            lettering::text(m,back,0,1.816f,.135f,"PUBLIC ENQUIRIES",.275f,false);
+        } else {
+            m.surface=facility::lamp;
+            lettering::text(m,back,0,1.89f,.139f,"DISTRICT OFFICE",.175f,false);
+        }
+    }
+    if (large && plan.shaft) {
+        const Frame f{{0,level ? floor.base : plan.door.y,plan.shaft->max.y}};
+        constexpr std::string_view names[]{"RECEPTION","DISPATCH","BRIEFING","RECORDS","AIR UNIT"};
+        m.surface=facility::navy;
+        m.block(f,{{-1.18f,2.582f},{1.18f,2.962f}},.074f,.209f);
+        m.surface=white;
+        lettering::text(m,f,0,2.775f,.223f,names[level],.198f,false);
+    }
+}
+
 void core(InteriorPlan& p) {
     if (p.facility==Facility::PoliceOffice) return planInteriorCore(p);
     const auto box=p.floors.front().bounds;
