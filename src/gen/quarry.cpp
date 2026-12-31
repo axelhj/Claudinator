@@ -49,7 +49,10 @@ void stone(std::vector<Vertex>& out,const Site& q,Point origin,const TerrainSurf
         v[0].uv=a;
         v[1].uv=b;
         v[2].uv=c;
-        for (int j=0;j<3;++j) v[j].windowId=kQuarryGround;
+        // Whole faces of exposed aggregate can skip the underlying
+        // turf shader. The mixed edge always evaluates both materials.
+        const auto id=std::min({a.x,b.x,c.x})==1.f ? kQuarryCore : kQuarryGround;
+        for (int j=0;j<3;++j) v[j].windowId=id;
     }
 }
 

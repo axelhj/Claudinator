@@ -80,7 +80,7 @@ void main() {
         vUv.y = front==(aUv.y>0.) ? 1. : 0.;
         pos.y += vUv.y*abs(aUv.y)*crownScale(pos+uOffset,color.x);
     }
-    if (aMaterial == 0u && aWindowId != 0x514d0000u) {
+    if (aMaterial == 0u && (aWindowId & ~4u) != 0x514d0000u) {
         if ((aWindowId >> 28u) == 6u) {
             if (uTerrainMorph >= 0.) {
                 vTerrainDelta = (float((aWindowId>>16u)&4095u)-2048.) / 32.;

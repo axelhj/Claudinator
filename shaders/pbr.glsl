@@ -208,9 +208,10 @@ void shadeMain() {
     vec3 base, n;
     float roughness, occlusion, metallic = 0.0, dirtShadow = 1.0;
     if (vMaterial == kGroundMaterial) {
-        bool quarry = vWindowId == 0x514d0000u;
+        bool quarry = (vWindowId & ~4u) == 0x514d0000u;
         TerrainSurface t = TerrainSurface(vec3(0.), 1., 1., geomN);
-        if (!quarry || vUv.x < 1.)
+        // Keep texture derivatives coherent at a quarry's feathered rim.
+        if (vWindowId != 0x514d0004u)
             t = terrainSurface(vWorldPos, geomN, quarry ? vec2(0.) : vUv, vColor, uFarMask.z);
         if (quarry) quarryFinish(t, geomN, vUv);
         base = t.albedo;

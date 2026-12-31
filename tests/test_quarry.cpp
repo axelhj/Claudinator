@@ -264,8 +264,12 @@ TEST_CASE("quarry: real terrain, distant cover and collision retain the industri
         CHECK(gen::planCell(plan,cell).empty());
         for (int lod=0;lod<3;++lod) {
             const auto mesh=gen::generateCell(plan,cell,lod);
-            bool graded=false,feathered=false;
-            for (const auto& v:mesh) if (v.windowId==gen::kQuarryGround) {
+            bool graded=false,feathered=false,core=false;
+            for (const auto& v:mesh) if (v.windowId==gen::kQuarryGround || v.windowId==gen::kQuarryCore) {
+                if (v.windowId==gen::kQuarryCore) {
+                    REQUIRE(v.uv.x==1.f);
+                    core=true;
+                }
                 REQUIRE(v.material==std::uint32_t(Material::Ground));
                 REQUIRE(v.uv.x>=0.f);
                 REQUIRE(v.uv.x<=1.f);
@@ -275,6 +279,7 @@ TEST_CASE("quarry: real terrain, distant cover and collision retain the industri
                 if (v.uv.x>.01f && v.uv.x<.99f) feathered=true;
             }
             CHECK(graded);
+            CHECK(core);
             if (cell==yard) CHECK(feathered);
             CHECK(std::any_of(mesh.begin(),mesh.end(),[](const auto& v){
                 return v.material==std::uint32_t(Material::Rock);
