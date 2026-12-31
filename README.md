@@ -1,7 +1,7 @@
 # town: a procedural coastal island town
 
-An open-world game with nine connected regions. Each seed picks an ordinary mainland city
-for your first missions. Explore on foot or by road, rail, sea and air. Terrain and buildings stream in 256 m cells.
+Nine connected regions form a wrapping world 62,914.56 km across. Each seed picks an ordinary mainland city for your first missions.
+A moving three-by-three window plans 262.144 km provinces, with matching road and rail connections along shared edges. Terrain and buildings stream in 256 m cells.
 
 | File | What it is |
 |---|---|
@@ -11,14 +11,14 @@ for your first missions. Explore on foot or by road, rail, sea and air. Terrain 
 
 ## Map and travel
 
-Press **M** to open the map and **G** to see all nine regions. Press **G** again to return to the last view.
+Press **M** to open the map and **G** to see all nine regions. Press **G** again to return to the last view. At world scale a selection of airports helps you find the settled areas. Zoom in for individual airfields.
 Scroll over a distant coast to zoom in. Right-click on the world map to travel to that location, even beside a yellow triangle. Zoom in to select an airport gate. **Esc** cancels a journey while its destination loads.
 On the home island, **B** cycles through five fronts. Right-click red crossed swords to travel to the battle.
 The map plots each military unit within 150 km of you or the free camera.
 Orange and blue show the two sides. Dots mark personnel, squares mark ground
 equipment and triangles mark aircraft and drones. Zoom in to separate overlapping
 markers. Panning leaves the 150 km radius centered on you.
-**J** cycles jet airports starting near home. Yellow marks large airports and
+**J** cycles jet airports in the current planning window. Yellow marks large airports and
 red marks widebody airports with 4,400 m runways, a perpendicular 3,200 m strip,
 linked taxiways, grass infields and a second apron. Right-click either triangle to
 arrive at the gate. Yellow bays at red airport gates hold a go-kart and golf cart.
@@ -26,8 +26,8 @@ Look behind civilian hangars for a Formula racer in a chequered bay. Press **F**
 It reaches 100 km/h in about 2.7 s and tops out at 360 km/h.
 Walk into the terminal at either large airport and press **F** at the blue ticket machine.
 Choose **1** for home, **8** for the desert or **9** for the jungle. Airports 2–7 serve the other regions.
-Extra terminals in this region follow the same order as **J**. Use **Left/Right** to change pages.
-Local ticket machines open on your stop, marked in gold. Blue marks the rest of your line. Regional trains share local tracks through turnouts and can cover nearly 4,000 km.
+The first page always returns to those same airports. Use **Left/Right** for additional local terminals. Desert and jungle regions have roughly one tenth as many civilian airfields per km² of land.
+Local ticket machines open on your stop, marked in gold. Blue marks the rest of your line. Regional trains share local tracks through turnouts and can cover over 4,000 km.
 **Tab** switches between local and high-speed stops. Press **F** beside a stopped train to ride.
 On a regional map, press **P** to visit the nearest mountain passes in turn, or **Shift+P** to start with the highest. The violet route shows the road. Right-click its double peak to travel to the pass.
 
@@ -38,8 +38,8 @@ to see country roads, then local streets and farm tracks. Gravel roads appear in
 Drag to pan, scroll to zoom and left-click to place a pin. Right-click to travel
 and close the map. In debug flight the camera keeps its height above the surface.
 Cars and boats travel with you and stop. Aircraft arrive in level flight.
-On foot or by car, a click on open water seeks dry land. A bridge remains a valid
-destination. Travelling from a train leaves you on foot.
+On foot you can arrive swimming. A car seeks dry land or a bridge. Leaving a train by map puts you on foot.
+If you die with no towns in the surrounding provinces you recover at the regional airport.
 
 In flight, under a parachute and in the free camera, the minimap follows horizontal speed.
 Hover or climb vertically for a 200 m radius with street detail. The expanded map has its own zoom.
@@ -47,7 +47,7 @@ Hover or climb vertically for a 200 m radius with street detail. The expanded ma
 Airport, harbour and showroom markers appear when the map opens.
 Mint triangles mark showrooms. Hover over one for the showroom type. Terrain
 tiles, local roads and smaller village markers fill in as you pan and zoom.
-On seed 42, `--view farm-entrance` shows the shared drive and tyre tracks by the farm at X −472, Z 8579. Grass and shrubs leave the paths clear.
+For sites tied to coordinates in the earlier layout, use `--reference-world`. On seed 42, `--view farm-entrance` shows the shared drive and tyre tracks by the farm at X −472, Z 8579. Grass and shrubs leave the paths clear.
 
 On seed 42, use `--view airport-gate --play --act map` for the first jet airport or `--view runway-approach --play --act map` for the second. Use `map-travel` to test landing at the gate.
 
@@ -79,9 +79,9 @@ stations already found by the local map scan.
 Select the same seed to resume its clock, conflicts and destruction. A background worker advances
 distant fires once a minute during play. The game saves after 30 seconds, then once a minute,
 on region changes and on normal exit. Each seed has its own SQLite file under
-`worlds/seed-<number>.sqlite3` in the SDL preferences folder for Claudinator/town.
-Regions share the simulation step and time of day. A changed layout fingerprint clears that
-region's history on the next save. Player position and passing traffic start fresh. Scripted captures and benchmarks skip saves.
+`worlds/seed-<number>-regional.sqlite3` in the SDL preferences folder for Claudinator/town. The earlier layout keeps its separate `seed-<number>.sqlite3` file.
+Regions share the simulation step and time of day. A changed layout fingerprint clears that region's history on the next save. Player position and passing traffic start fresh.
+Completed missions and trophies are tracked separately by seed in `missions.txt` in the SDL application base directory. Replacing the app can leave this file behind.
 
 ## Fences
 

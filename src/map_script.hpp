@@ -57,6 +57,27 @@ struct MapScript {
 
     unsigned destination=0;
     glm::dvec2 expected{};
+    std::optional<glm::dvec3> drivenArrival;
+    double worstSeatGap=0.;
+    int seatFrames=0;
+
+    // A car on a slope can roll several metres while the capture waits
+    // for the last landscape tile. Measure the landing once, then keep
+    // checking the pose against the moving car throughout that interval.
+    void checkDriver(Play& play) {
+        if (!play.controllable()) return;
+        if (!play.driving()) { worstSeatGap=1.e9; return; }
+        if (!drivenArrival) drivenArrival=play.travelPosition();
+        const auto* car=play.car();
+        const auto frame=SeatFrame(*car,play.world().alpha());
+        glm::dvec3 driver;
+        std::vector<glm::mat4> joints;
+        if (!play.body(driver,joints)) { worstSeatGap=1.e9; return; }
+        const auto gap=glm::distance(frame.at(gen::carCabin(car->spec().model).seat),driver);
+        if (!std::isfinite(gap)) { worstSeatGap=1.e9; return; }
+        worstSeatGap=std::max(worstSeatGap,gap);
+        ++seatFrames;
+    }
 
     // Exercise the real wheel limit and hit testing, including a trip
     // out of the desert. The coast survey uses the keyboard shortcut.
@@ -140,7 +161,12 @@ struct MapScript {
     }
 
     void update(Game& game, const Options& opt, float acted) {
-        if (opt.act.starts_with("atlas")) return atlas(game,opt,acted);
+        if (opt.act.starts_with("atlas")) {
+            atlas(game,opt,acted);
+            if (opt.mission>=0 && step==Step::Done && (opt.act=="atlas-local" || opt.act=="atlas-travel"))
+                checkDriver(game.play);
+            return;
+        }
         const int presses=placeSelection(opt);
         const bool highest=opt.view=="summit-road";
         const bool mountain=opt.view=="hill-pass" || highest;
@@ -237,7 +263,7 @@ struct MapScript {
         return true;
     }
 
-    bool verify(Game& game, const Options& opt) const {
+    bool verify(const Game& game, const Options& opt) const {
         if (opt.act=="shop") return game.shop.open() && game.play.inArmoury(true);
         if (opt.act=="fly-hold") {
             const auto* aircraft=game.play.plane();
@@ -267,17 +293,12 @@ struct MapScript {
         }
         if (opt.act=="atlas-travel" || opt.act=="atlas-local") {
             if (opt.mission>=0) {
-                if (!game.play.driving()) return false;
-                const auto* car=game.play.car();
-                const auto frame=SeatFrame(*car,game.play.world().alpha());
-                glm::dvec3 driver;
-                std::vector<glm::mat4> joints;
-                if (!game.play.body(driver,joints)) return false;
-                const auto gap=glm::distance(frame.at(gen::carCabin(car->spec().model).seat),driver);
-                std::printf("Transferred driver seat error %.6f m\n",gap);
-                if (gap>=.001) return false;
+                if (!game.play.driving() || !drivenArrival || seatFrames<2) return false;
+                std::printf("Driver over %d frames, maximum seat error %.6f m, motion since arrival %.2f m\n",
+                            seatFrames,worstSeatGap,glm::distance(*drivenArrival,game.play.travelPosition()));
+                if (worstSeatGap>=.001) return false;
             }
-            const auto p=game.play.travelPosition();
+            const auto p=drivenArrival.value_or(game.play.travelPosition());
             const auto error=glm::distance(glm::dvec2(p.x,p.z),expected);
             std::printf("World chart %u, click %.2f %.2f, arrived %.2f %.2f, error %.3f m\n",
                         destination+1,expected.x,expected.y,p.x,p.z,error);

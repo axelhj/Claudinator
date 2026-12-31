@@ -26,6 +26,30 @@ builds to measure plan construction. Correctness tests have no plan wall-clock
 budget. Measure rendering separately with street benchmarks and flyovers in
 Release, including live traffic, pedestrians, detailed buildings and trees.
 
+## Regional travel
+
+The default game streams the player's province and eight neighbours. For a
+fixed legacy location pass `--reference-world`. For a regional capture use
+`--province X Z` with integer province indices and `--headless`.
+
+The following runs use seed 42 and exercise the live map, ticket machines
+and regional handoffs. Run them from an ignored scratch directory with
+`town` on your path. Each writes one PNG. A failed transfer returns an error.
+
+```bash
+town --headless --seed 42 --view province-crossing --shot motorway.png
+town --headless --seed 42 --play --act atlas-rescue --shot sea.png
+town --headless --seed 42 --play --mission 34 --act atlas-travel --shot desert.png
+town --headless --seed 42 --play --mission 34 --act atlas-local --shot mainland.png
+town --headless --seed 42 --province -16 -7 --play --view air-tickets --act travel-home --shot hub.png
+```
+
+The two drives check the landing position as soon as the car responds to
+input. They also compare the rendered driver to the moving seat until the
+capture finishes. A car on a slope can roll away from the original point.
+Run `town_tests --test-case='map teleport: a visible driver*'` to include the
+first-person camera and getting back out of the vehicle.
+
 ## Vehicle surfaces and aircraft shadows
 
 - Run `ctest -R '^(vehicle_surfaces|cabins|shadow)$' --output-on-failure`
