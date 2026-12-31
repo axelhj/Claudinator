@@ -1,7 +1,6 @@
 #version 460 core
 #include "draw.glsl"
 #include "tree_view.glsl"
-#include "grass_grade.glsl"
 #include "distant_forest.glsl"
                                                                                            
                                                                    
@@ -68,16 +67,8 @@ void main() {
             vWindowId |= uint(int(round((yaw-iPosYaw.w)/treeStep)) & 15)<<8u;
         }
         float c = cos(yaw), s = sin(yaw);
-        float scale = iTintScale.w,rise=0.;
+        float scale = iTintScale.w;
         if (aMaterial==20u && (aWindowId&0xffff0000u)==0x53440000u) pos.xz*=iTintScale.z;
-        if (aMaterial == 16u && (aWindowId & 15u) == 11u) {
-            vWindowId ^= (floatBitsToUint(iPosYaw.w)*0x9E3779B1u)&0x0FFFFF00u;
-            pos.xz = grassScatter(pos.xz,aUv.x,vWindowId);
-            pos.y *= scale * (1. - smoothstep(32.,49.,length((uEye-iPosYaw.xyz-uOffset).xz)));
-            rise=grassRise(iTintScale.rb,mat2(c,-s,s,c)*pos.xz);
-            pos.y+=rise;
-            scale = 1.;
-        }
         if (uParkedCar) {
             for (int i=0; i<uHiddenSlotCount; ++i) {
                 if (distance(iPosYaw.xyz+uOffset,uHiddenSlots[i].xyz)<.4) {
@@ -93,7 +84,7 @@ void main() {
             pos.yz = pitch * pos.yz;
             scale = 1.0;
         }
-        pos = bend(vec3(mat2(c, -s, s, c) * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz,rise);
+        pos = bend(vec3(mat2(c, -s, s, c) * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz,0.);
     }
     #endif
     pos = (uModel * vec4(pos, 1.0)).xyz + uOffset;

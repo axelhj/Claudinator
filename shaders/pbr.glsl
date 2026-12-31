@@ -151,20 +151,6 @@ void shadeMain() {
         if (p.y >= -0.02 && p.y < plane.z && abs(dot(p.xz, vec2(plane.y, -plane.x))) < hole.w &&
             abs(dot(p.xz, plane.xy)) < plane.w) discard;
     }
-    if (vWindowId == 0x7FFFE130u) {
-        if (vMaterial == kGlassMaterial) {
-            float facing = abs(dot(normalize(vNormal), normalize(uCameraPos - vWorldPos)));
-            fragmentAlpha = .14 + .34 * pow(1.0 - min(facing, 1.0), 3.0);
-            oColor = vec4(vColor, 1.0);
-            alphaOutput();
-            return;
-        }
-#ifdef PBR_ALPHA_TARGET
-        discard;
-#endif
-        oColor = vec4(indoorLook(vMaterial, vColor, normalize(vNormal), vWorldPos, vUv), 1.0);
-        return;
-    }
 #ifdef PBR_TREE_ATLAS
     // Atlas trees use the per-root stream selection in pbr.vert. They are
     // never terrain tiles, building openings or cell-opacity transitions.
@@ -173,6 +159,17 @@ void shadeMain() {
 #else
     applyCoverage();
 #endif
+    if (vWindowId == 0x7FFFE130u) {
+        if (vMaterial == kGlassMaterial) {
+            float facing = abs(dot(normalize(vNormal), normalize(uCameraPos - vWorldPos)));
+            fragmentAlpha *= .14 + .34 * pow(1.0 - min(facing, 1.0), 3.0);
+            oColor = vec4(vColor, 1.0);
+            return;
+        }
+        alphaPartition();
+        oColor = vec4(indoorLook(vMaterial, vColor, normalize(vNormal), vWorldPos, vUv), 1.0);
+        return;
+    }
     if (vMaterial == kCarGlassMaterial && uCabinGlass) fragmentPhase = kCabinGlassPhase;
     if (vMaterial == kFenceMaterial) {
         if (fenceHole(vWindowId, vWorldPos)) discard;

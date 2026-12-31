@@ -197,8 +197,8 @@ void main() {
                                                                                                 
                                                                     
                                                                                              
-    float coarse = anchoredNoise(local+vec2(uTime*(.15/1.3),0),13,10);
-    float fine = anchoredNoise(local-vec2(0,uTime*(.2/4.1)),41,10);
+    float coarse = footprint < .7 ? anchoredNoise(local+vec2(uTime*(.15/1.3),0),13,10) : .5;
+    float fine = footprint < .47 ? anchoredNoise(local-vec2(0,uTime*(.2/4.1)),41,10) : .5;
     float grain = 0.6 * mix(coarse, 0.5, smoothstep(0.2, 0.7, footprint)) +
                   0.4 * mix(fine, 0.5, smoothstep(0.06, 0.2, footprint));
     float blur = min(.24, .5*fwidth(depth));
@@ -211,8 +211,8 @@ void main() {
     float crest = abs(fract(phase-.45)-.5);
     float surf = (1. - smoothstep(.026, .174 + blur, crest)) * (1. - smoothstep(.45, 2.3, depth));
     surf *= (1. - smoothstep(.08, .24, blur)) * smoothstep(.14, .58, froth);
-    float specks = mix(anchoredNoise(local + .12 * s - uTime * vec2(.21, .08), 14, 1), .5,
-                       smoothstep(.02, .10, footprint));
+    float specks = footprint < .10 ? mix(anchoredNoise(local + .12 * s - uTime * vec2(.21, .08), 14, 1),
+                                       .5, smoothstep(.02, .10, footprint)) : .5;
     float lace = .44 * grain + .28 * froth + .28 * specks;
     float breakers = smoothstep(.42, .73, compression + .48 * (lace - .5) + .11 * uWeather.y);
     float bubbles = smoothstep(.36, .65, lace + .27 * (specks - .5));
@@ -221,7 +221,7 @@ void main() {
     float foam = max(.66 * rim * smoothstep(.22, .61, lace),
                      bubbles * max(.88 * surf, .69 * breakers));
     foam *= 1. - smoothstep(.7, 3.2, footprint);
-    if (uWakeCount > 0) foam = max(foam, wakeFoam(vWorldPos.xz,footprint,froth,specks) * smoothstep(0.2, 0.62, grain));
+    if (uWakeCount > 0 && footprint < 4.) foam = max(foam, wakeFoam(vWorldPos.xz,footprint,froth,specks) * smoothstep(0.2, 0.62, grain));
     vec3 foamColor=vec3(.85)*(kSunColor*kSunIlluminance*cloud*NdotL+skyLight)/PI;
 
     vec3 water = F * reflection + glint + (1.0 - F) * body * (1.0 - T);

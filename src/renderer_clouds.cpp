@@ -58,13 +58,16 @@ void Renderer::Backend::renderCloudTargets(VkCommandBuffer commands, const glm::
             vkCmdDraw(cmd, 3, 1, 0, 0);
         });
     };
-    bake(*cloudMarch, *marchPipeline, shadowSet);
-    bake(*cloudBlur, *blurPipeline, blurSet);
+    if (light.sunshine < 1.f) {
+        bake(*cloudMarch, *marchPipeline, shadowSet);
+        bake(*cloudBlur, *blurPipeline, blurSet);
+    }
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(), 0, 1, &shadowSet, 0, nullptr);
     timestamp(commands, Renderer::kGpuClouds, true);
 }
 
 void Renderer::Backend::drawClouds(VkCommandBuffer commands, const glm::mat4& invViewProj, glm::vec3 eye) {
+    if (light.sunshine >= 1.f) return;
     vk::DrawUniforms uniforms{};
     uniforms.uSceneSize = size;
     uniforms.uInvViewProj = invViewProj;

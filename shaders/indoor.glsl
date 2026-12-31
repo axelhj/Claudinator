@@ -6,7 +6,8 @@ vec3 counterLighting(vec3 q,vec2 side,vec3 n,vec3 ray,vec3 base,float rough,floa
     if (q.z<0.) {
         if (abs(q.x)>3.36 || q.y> -uShowroom.w+.19) return vec3(0.);
         float stepY=-uShowroom.w*clamp((1.58-q.x)/4.69,0.,1.);
-        float wash=1./(1.+3.*pow(abs(stepY+.23-q.y),2.)+2.1*pow(q.z+1.79,2.));
+        float dy=stepY+.23-q.y, dz=q.z+1.79;
+        float wash=1./(1.+3.*dy*dy+2.1*dz*dz);
         vec3 lamp=vMaterial==kLampMaterial ? vColor*1.83*(1.-uDaylight.z) : vec3(0.);
         return lamp+warm*base*(.08+.52*wash);
     }

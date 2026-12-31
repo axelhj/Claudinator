@@ -36,7 +36,8 @@ void slabFaces(vec3 p,vec3 ray,vec3 axis,float extent,inout vec2 interval,inout 
 vec4 fallingSlab() {
     mat3 frame=mat3(vSlabU,vSlabV,cross(vSlabU,vSlabV));
     vec3 p=transpose(frame)*(uRight*vUv.x+uUp*vUv.y);
-    vec3 ray=transpose(frame)*normalize(vWorldPos);
+    vec3 direction=normalize(vWorldPos);
+    vec3 ray=transpose(frame)*direction;
     float seed=fract(vInfo.z*31.7),pixel=max(fwidth(vUv.x),fwidth(vUv.y));
     vec2 interval=vec2(-3,3);
     vec3 normal=vec3(0);
@@ -46,6 +47,9 @@ vec4 fallingSlab() {
     slabFaces(p,ray,vec3(.8,.6,0),.69+.14*seed,interval,normal);
     slabFaces(p,ray,vec3(.6,-.8,0),.72-.11*seed,interval,normal);
     if (interval.y<interval.x) discard;
+    vec4 clip=uViewProj*vec4(vWorldPos+direction*(vRadius*interval.x),1.);
+    float scene=texelFetch(uSceneDepth,ivec2(gl_FragCoord.xy),0).r;
+    if (clip.z>clip.w || clip.z<=scene*clip.w) discard;
     vec3 hit=p+ray*interval.x;
     vec2 uv=hit.xy+hit.z*vec2(.73,.59)+seed*31.;
     float aggregate=.5;

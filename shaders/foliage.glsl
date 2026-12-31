@@ -93,9 +93,9 @@ float leafShell(uint seed, vec2 q, float pixel, float len, float wide, uint per,
 float frondCard(uint seed,vec2 uv) {
     float s = abs(uv.y - 0.5) * 2.0;                                
     float reach = .07 + .93*pow(max(0.,sin(3.14159 * uv.x)),.68);
+    float pixel=fwidth(uv.x)*32.;
     if (s < .047) return .85;
     float along = uv.x*32.-s*(1.86+1.6*uv.x)+.31*sin(uv.x*21.+float(seed));
-    float pixel=fwidth(uv.x)*32.;
     float strand = foliageRand(uint(floor(along)+4.),5u);
     if (s > reach*(.75+.25*strand)) return 0.;
     float leaflet = .93 - .34*s;

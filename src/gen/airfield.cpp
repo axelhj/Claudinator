@@ -30,22 +30,25 @@ Surface runwaySurface(const town::Airfield& airfield) {
                              : Surface{Material::Asphalt, {0.55f, 0.55f, 0.55f}};
 }
 
-glm::vec2 pavementUv(const town::Airfield& a, double u, double v,town::hub::Rect area,Material m) {
+glm::vec2 pavementUv(const town::Airfield& a, double u, double v,town::hub::Rect area,Material m,bool strip) {
     if (a.widebodyAirport()) return hub_apron::uv(u,v,area,m);
-    return a.military || m!=Material::Asphalt ? glm::vec2(float(u), float(v)) : glm::vec2(float(v + kJunctionUv), float(u));
+    // Anchor the concrete strip at its positive end. The hub shader
+    // reserves UV.x near 1200 for taxi lines on this same material.
+    if (a.military && strip) return {float(u-area.u1),float(v)};
+    return m!=Material::Asphalt ? glm::vec2(float(u), float(v)) : glm::vec2(float(v + kJunctionUv), float(u));
 }
 
 void drapedPavement(std::vector<Vertex>& out, const town::Airfield& a, glm::dvec2 origin,
                     const TerrainSurface& terrain, double lift) {
     const double half = a.length * .5, width = a.width * .5;
-    const auto pavement = [&](double u0, double u1, double v0, double v1, const Surface& surface, bool) {
+    const auto pavement = [&](double u0, double u1, double v0, double v1, const Surface& surface, bool strip) {
         const std::vector<glm::dvec2> footprint{
             a.at(u0, v0) - origin, a.at(u1, v0) - origin, a.at(u1, v1) - origin, a.at(u0, v1) - origin};
 
         drape::polygon(out, terrain, footprint, lift, [&](glm::dvec2 p, double y, glm::vec3 normal) {
             const auto uv = a.local(p + origin);
             return Vertex{{float(p.x), float(y), float(p.y)}, normal,
-                pavementUv(a,uv.x,uv.y,{u0,u1,v0,v1},surface.material),
+                pavementUv(a,uv.x,uv.y,{u0,u1,v0,v1},surface.material,strip),
                 surface.tint, std::uint32_t(surface.material), surface.material==Material::Crop ? hub_apron::grassId : kAirfieldPavement};
         });
     };
@@ -143,7 +146,7 @@ void runway(const Ctx& c,int lod) {
     const auto& a=c.a;
     const auto pavement=[&](double u0,double u1,double v0,double v1,const Surface& s,bool strip) {
         c.flat(u0,u1,v0,v1,strip ? kRunwayLift : kApronLift,s,[&](double u,double v) {
-            return pavementUv(a,u,v,{u0,u1,v0,v1},s.material);
+            return pavementUv(a,u,v,{u0,u1,v0,v1},s.material,strip);
         });
     };
     pavement(-a.length*.5,a.length*.5,-a.width*.5,a.width*.5,runwaySurface(a),true);

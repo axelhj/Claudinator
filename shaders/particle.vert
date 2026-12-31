@@ -72,4 +72,11 @@ void main() {
         vWorldPos=a.xyz+vRadius*(span*shard.x+rise*shard.y);
     }
     gl_Position = uViewProj * vec4(vWorldPos, 1.0);
+    if (vInfo.x==11.) {
+        // Cull occluded slabs at the front of the bounding sphere. Keep
+        // the billboard's screen position for the exact ray intersection.
+        vec4 front=uViewProj*vec4(a.xyz+cross(uRight,uUp)*vRadius,1.);
+        gl_Position.z=gl_Position.w*front.z/max(uNearFar.x,front.w);
+        gl_Position.z=min(gl_Position.z,gl_Position.w);
+    }
 }

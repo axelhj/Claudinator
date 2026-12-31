@@ -22,11 +22,11 @@ TEST_CASE("same seed gives the same stream, different seeds differ") {
 }
 
 TEST_CASE("hash is deterministic, order-sensitive and seed-sensitive") {
-    CHECK(rng::hash(7, 3, -5, 2) == rng::hash(7, 3, -5, 2));
+    CHECK(rng::hash(7, 3, -5, 2) == 0xC1CC23B5FACCEB8Aull);
     CHECK(rng::hash(7, 3, -5, 2) != rng::hash(7, -5, 3, 2));
     CHECK(rng::hash(7, 3, -5, 2) != rng::hash(8, 3, -5, 2));
     CHECK(rng::hash(7, 1) != rng::hash(7, 1, 0));
-    static_assert(rng::hash(1, 2, 3) == rng::hash(1, 2, 3));                           
+    static_assert(rng::hash(1, 2, 3) == 0xD0734750FDE362B3ull);
 }
 
 TEST_CASE("hash has no collisions over every cell and a few indices") {

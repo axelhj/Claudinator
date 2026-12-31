@@ -137,6 +137,33 @@ TEST_CASE("widebody airport has a mixed flyable fleet and doors on both sides of
     }
 }
 
+TEST_CASE("military runway ends stay out of the hub taxiway marking range") {
+    const auto& plan=plan42();
+    const auto& fields=plan.airfields();
+    const auto a=std::find_if(fields.begin(),fields.end(),[](const auto& field){ return field.military; });
+    REQUIRE(a!=fields.end());
+    const auto tip=a->at(a->length*.5,0.);
+    const auto cell=grid::cellAt(tip.x,tip.y);
+    const auto origin=grid::cellOrigin(cell);
+    std::vector<Vertex> ground;
+    gen::TerrainSurface terrain(ground,gen::terrainQuads(2),grid::kCellSize);
+    gen::addTerrain(ground,plan.island(),cell,2,nullptr,&terrain);
+    for (int lod : {0,2}) {
+        CAPTURE(lod);
+        std::vector<Vertex> mesh;
+        gen::addAirfields(mesh,plan,cell,lod,&terrain);
+        int ends=0;
+        for (const auto& v:mesh) {
+            if (v.windowId!=gen::kAirfieldPavement || v.material!=std::uint32_t(Material::Concrete)) continue;
+            const auto local=a->local(origin+glm::dvec2(v.pos.x,v.pos.z));
+            if (std::abs(local.x-a->length*.5)>.01) continue;
+            CHECK(v.uv.x<1100.f);
+            ++ends;
+        }
+        CHECK(ends>0);
+    }
+}
+
 TEST_CASE("widebody runways and taxiways have connected pavement and level grass infields") {
     using namespace town::hub;
     const auto& plan=plan42();

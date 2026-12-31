@@ -73,8 +73,9 @@ TerrainSurface desertSurface(vec3 pos,vec3 normal,vec2 world,float span,float pa
         TerrainSurface slab=pavedSlab(pos.xz,uv,frame);
         t.albedo=mix(t.albedo,slab.albedo,city);
         t.roughness=mix(t.roughness,slab.roughness,city);
+        t.occlusion=mix(t.occlusion,slab.occlusion,city);
         t.n=normalize(mix(t.n,slab.n,city));
     }
-    t.albedo=mix(t.albedo,vec3(.72,.74,.77),uWeather.x*smoothstep(.52,.98,normal.y));
+    t.albedo=mix(t.albedo,vec3(.72,.74,.77),uWeather.x*(1.-city)*smoothstep(.52,.98,normal.y));
     return t;
 }

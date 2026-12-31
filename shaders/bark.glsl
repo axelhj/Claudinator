@@ -6,7 +6,7 @@ float barkHeight(vec2 p, uint kind) {
         float ring = pow(.5 + .5 * cos(p.y * 42.6 + .52 * sin(p.x * 12.0+p.y*4.2)), 5.0);
         return .0048 * ring + .0013 * grain + .001 * sin(p.x * 190.0 + p.y * 41.0);
     }
-    vec2 cell = vec2(p.x * (kind == 1u ? 11.0 : 35.0), p.y * (kind == 1u ? 8.0 : 8.0));
+    vec2 cell = vec2(p.x * (kind == 1u ? 11.0 : 35.0), p.y * 8.0);
     cell.x += .09 * sin(p.y * 9.0);
     cell.y += .35 * sin(p.x * 22.0);
     vec2 f = fract(cell);

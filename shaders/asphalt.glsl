@@ -70,7 +70,7 @@ void asphalt(vec2 uv, inout vec3 base, inout float roughness, inout float occlus
     }
 
                                                                                         
-    if (!fresh && !patched) {
+    if (fade > 0.0 && !fresh && !patched) {
         float old = smoothstep(0.55, 0.8, roadNoise(vec2(x / 6.0, y / 30.0), 10u));
         old *= smoothstep(0.4, 0.55, roadNoise(vec2(x / 2.5, y / 3.0), 20u));                     
         float n = roadNoise(vec2(x / 1.7, y / 2.3), 11u) + 0.4 * roadNoise(vec2(x / 0.5, y / 0.6), 12u);

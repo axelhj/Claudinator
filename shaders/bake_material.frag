@@ -348,10 +348,12 @@ void main() {
     }
     // Keep the large material program in one loop body. Inlining it
     // five times made cold Metal pipeline creation prohibitively slow.
-    // Flat sign and lamp layers need only the centre sample.
+    // Layers with constant height need only the centre sample.
     const vec2 taps[5] = vec2[5](vec2(0),vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1));
     float e = kMaterialTile / float(uSize);
-    int count = (uMaterial == SIGN || uMaterial == LAMP) ? 1 : 5;
+    bool flatHeight = uMaterial == SIGN || uMaterial == LAMP || uMaterial == ALUMINUM ||
+                      uMaterial == RUBBER || uMaterial == GLASS || uMaterial == CAR_GLASS;
+    int count = flatHeight ? 1 : 5;
     vec2 slope = vec2(0.);
     for (int i=0; i<count; ++i) {
         Surface s = material(uMaterial,p + e*taps[i]);

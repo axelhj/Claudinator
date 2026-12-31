@@ -289,6 +289,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         t.occlusion = mix(t.occlusion, ao, rock);
         t.n = normalize(mix(t.n, rn, rock));
     }
+    float slabWeight = 0.0;
     if (paved < 0.0) {
                                                                                              
         float urban = min(-paved, 1.0) * (1.0 - park) * (1.0 - sand) * (1.0 - rock);
@@ -301,12 +302,12 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         t.occlusion = mix(t.occlusion, detail.b, urban);
         t.n = normalize(mix(t.n, frame * tangentNormal(detail), urban));
     } else if (paved > 0.0) {                                                         
-        float p = smoothstep(0.4, 0.6, paved + 0.2 * (n2 - 0.5));
+        slabWeight = smoothstep(0.4, 0.6, paved + 0.2 * (n2 - 0.5));
         TerrainSurface slab = pavedSlab(pos.xz, uv, frame);
-        t.albedo = mix(t.albedo, slab.albedo, p);
-        t.roughness = mix(t.roughness, slab.roughness, p);
-        t.occlusion = mix(t.occlusion, slab.occlusion, p);
-        t.n = normalize(mix(t.n, slab.n, p));
+        t.albedo = mix(t.albedo, slab.albedo, slabWeight);
+        t.roughness = mix(t.roughness, slab.roughness, slabWeight);
+        t.occlusion = mix(t.occlusion, slab.occlusion, slabWeight);
+        t.n = normalize(mix(t.n, slab.n, slabWeight));
     }
                                                                        
                                                                            
@@ -352,7 +353,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         float hold = geomN.y + .24 * (shelter - .5) + .21 * wobble + .10 * (n4 - .5);
         float depth = smoothstep(.30,.78,hold) * smoothstep(.08,.75,h + .19 * wobble);
         float cleared = .39 * smoothstep(.22,.74,abs(paved));
-        float coverSnow = uWeather.x * depth * (1. - cleared);
+        // The slab already includes its own dusting, also on the fast path.
+        float coverSnow = uWeather.x * depth * (1. - cleared) * (1. - slabWeight);
         float drift = .84 + .13 * n3 + .095 * n5 + .035 * n0;
         vec3 powder = vec3(.71,.76,.81) * drift;
         powder *= .93 + .22 * clamp(luma(t.albedo), .02, .62);
