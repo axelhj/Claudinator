@@ -1,4 +1,5 @@
 #include "cars.hpp"
+#include "gen/cinders.hpp"
 #include "traffic/traffic.hpp"
 #include "gen/parking_pose.hpp"
 #include "rng.hpp"
@@ -158,6 +159,15 @@ void Cars::adopt(std::unique_ptr<phys::Vehicle> vehicle, gen::Model model, glm::
     if (drive) driving_ = int(driven_.size()) - 1;
 }
 
+void Cars::adoptWreck(std::unique_ptr<phys::Vehicle> vehicle,glm::vec3 paint,float age) {
+    const auto model=vehicle->spec().model;
+    adopt(std::move(vehicle),model,paint,false);
+    auto& d=driven_.back();
+    d.burnt=d.patrolWreck=true;
+    d.damage=1.f;
+    d.smoke=kFireAfter+kBurnTime+age;
+}
+
 void Cars::transferDriver(const Cars& from,glm::dvec3 position) {
     if (driving() || !from.driving()) return;
     const auto& original=from.driven_[std::size_t(from.driving_)];
@@ -194,25 +204,32 @@ phys::Vehicle* Cars::target(JPH::BodyID id) {
     return nullptr;
 }
 
-void Cars::wakeInBlast(glm::dvec3 centre,float radius) {
+void Cars::wakeInBlast(glm::dvec3 centre,float radius,bool eraseSlots) {
     std::vector<Parked> hit;
     for (const auto& [key,list]:cells_) for (const auto& p:list)
-        if (glm::distance(centre,glm::dvec3(phys::toGlm(world_.bodies().GetPosition(p.body))))<radius)
+        if (glm::distance(centre,phys::fromJoltPos(world_.bodies().GetPosition(p.body)))<radius)
             hit.push_back(p);
     for (const auto& p:hit) promote(p);
+    if (!eraseSlots) return;
     for (auto& d:driven_) if (d.slotPosition) {
         const auto v=*d.slotPosition-centre;
         if (v.x*v.x+v.z*v.z<=radius*radius) d.restoreSlot=false;
     }
 }
 
-void Cars::ignite(JPH::BodyID id,traffic::Traffic& traffic) {
+void Cars::ignite(JPH::BodyID id,traffic::Traffic& traffic,bool directBlast) {
     // Keep the original body. A burning traffic car must survive despawning
     // and run the same burn timer, blast and wreck transition as a parked car.
     if (auto t=traffic.takeForFire(id)) adopt(std::move(t->vehicle),t->model,t->paint,false);
     const auto* v = target(id);
-    for (Driven& d : driven_)
-        if (d.vehicle.get() == v) d.smoke = std::max(d.smoke, kFireAfter);
+    if (!v) return;
+    for (Driven& d : driven_) if (d.vehicle.get()==v) {
+        if (directBlast) {
+            d.smoke=kFireAfter+kBurnTime;
+            explode(d,true);
+        } else d.smoke=std::max(d.smoke,kFireAfter);
+        return;
+    }
 }
 
 void Cars::hurt(const std::vector<phys::Crash>& crashes, float dt) {
@@ -234,7 +251,7 @@ void Cars::hurt(const std::vector<phys::Crash>& crashes, float dt) {
     }
 }
 
-void Cars::explode(Driven& d) {
+void Cars::explode(Driven& d,bool reported) {
     d.burnt = true;
     d.damage = 1.0f;
     const bool driven = driving() && &driven_[std::size_t(driving_)] == &d;
@@ -243,7 +260,9 @@ void Cars::explode(Driven& d) {
     const float a = float(rng::hash(d.slot, 0xB1A5) % 6283u) * 0.001f;
     const glm::vec3 axis(std::cos(a), 0.0f, std::sin(a));
     world_.bodies().AddLinearAndAngularVelocity(d.vehicle->id(), JPH::Vec3(0.0f, 7.5f, 0.0f), phys::toJolt(axis * 2.5f));
-    blasts_.push_back({d.vehicle->position(), d.slot, driven, out});
+    // A direct warhead already owns the flash, sound and shock wave.
+    // Preserve driver ejection when a player boards before impact.
+    if (!reported || driven) blasts_.push_back({d.vehicle->position(), d.slot, driven, out});
 }
 
 float Cars::smoking(std::uint64_t id) const {
@@ -266,7 +285,8 @@ void Cars::fires(std::vector<fx::Source>& out) const {
         if (d.burnt) {                                                                      
             const float after = d.smoke - kFireAfter - kBurnTime;
             s.fire = std::max(0.6f - after / 25.0f * 0.6f, 0.0f);
-            s.smoke = 0.7f;
+            s.smoke = gen::cinders::smoke(after);
+            if (s.smoke<=0.f) continue;
         }
         out.push_back(s);
     }
@@ -335,6 +355,11 @@ void Cars::obstacles(std::vector<traffic::Obstacle>& out) const {
 }
 
 void Cars::draws(float alpha, std::vector<VehicleDraw>& out) const {
+    const auto damage=[&](const Driven& d) {
+        out.back().burnt=d.burnt;
+        out.back().patrol=d.patrolWreck;
+        if (d.burnt) out.back().burnAge=std::max(0.f,d.smoke-kFireAfter-kBurnTime);
+    };
     const auto add = [&](gen::Model m, glm::vec3 paint, glm::dvec3 origin, glm::mat4 body, const std::array<glm::mat4, 4>& wheels) {
         VehicleDraw d;
         d.model = m;
@@ -348,7 +373,7 @@ void Cars::draws(float alpha, std::vector<VehicleDraw>& out) const {
     for (const Driven& d : driven_) {
         const auto origin = d.vehicle->precisePosition(alpha);
         add(d.model, d.paint, origin, d.vehicle->body(alpha, origin), d.vehicle->wheels());
-        out.back().burnt = d.burnt;
+        damage(d);
         out.back().sway = d.vehicle->renderSway();
         out.back().steer = d.vehicle->steering();
         if (gen::isBike(d.model) || gen::isFormula(d.model)) out.back().speedKph = 3.6f*glm::length(d.vehicle->velocity());
@@ -359,7 +384,7 @@ void Cars::draws(float alpha, std::vector<VehicleDraw>& out) const {
         if (const auto* t=d.vehicle->trailer()) {
             const auto o=t->precisePosition(alpha);
             add(t->spec().model,d.paint,o,t->body(alpha,o),t->wheels());
-            out.back().burnt=d.burnt;
+            damage(d);
         }
     }
     const JPH::BodyInterface& bi = world_.bodies();

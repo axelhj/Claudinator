@@ -70,8 +70,9 @@ public:
     void update(glm::vec3 focus);
 
                                                                                        
-    void wakeInBlast(glm::dvec3 centre,float radius);
-    void ignite(JPH::BodyID id,traffic::Traffic& traffic);
+    void adoptWreck(std::unique_ptr<phys::Vehicle> vehicle,glm::vec3 paint,float age);
+    void wakeInBlast(glm::dvec3 centre,float radius,bool eraseSlots=true);
+    void ignite(JPH::BodyID id,traffic::Traffic& traffic,bool directBlast=false);
     phys::Vehicle* target(JPH::BodyID id);
     void hurt(const std::vector<phys::Crash>& crashes, float dt);
     std::uint64_t drivenId() const { return driving() ? driven_[std::size_t(driving_)].slot : kNone; }
@@ -116,12 +117,12 @@ private:
         grid::CellCoord cell{};
         float damage = 0.0f, tipped = 0.0f;
         float smoke = -1.0f;                                                
-        bool burnt = false, restoreSlot = true;
+        bool burnt = false, restoreSlot = true, patrolWreck = false;
     };
     static std::uint64_t slotKey(glm::dvec3 p);
     int promote(Parked p);
     void refreshHidden();
-    void explode(Driven& d);
+    void explode(Driven& d,bool reported=false);
 
     phys::World& world_;
     std::unordered_map<std::uint64_t, std::vector<Parked>> cells_;                
