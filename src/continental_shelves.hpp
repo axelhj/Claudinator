@@ -9,10 +9,10 @@
 
 namespace terrain::outer {
 
-inline double shelfIslands(std::uint64_t seed,glm::dvec2 at,double coast) {
+inline double shelfIslands(std::uint64_t seed,glm::dvec2 at,double coast,double halo=0.) {
     constexpr double edge=.5*town::kChartSpan;
     const auto offset=glm::abs(at)/edge;
-    if (std::min(offset.x,offset.y)<.105 || std::max(offset.x,offset.y)>.999) return coast;
+    if (std::min(offset.x,offset.y)<.105-halo/edge || std::max(offset.x,offset.y)>.999) return coast;
     const auto salt=rng::hash(seed,0xCE47,int(at.x<0.),int(at.y<0.));
     Rng r(salt);
     if (r.uniform()<.21f) return coast;
@@ -20,7 +20,7 @@ inline double shelfIslands(std::uint64_t seed,glm::dvec2 at,double coast) {
     const auto centre=glm::dvec2{r.uniform(.48f,.837f),r.uniform(.48f,.837f)};
     const auto d=offset-centre;
     const double radius=glm::length(d);
-    if (radius>major*1.35) return coast;
+    if (radius>major*1.35+halo/edge) return coast;
     const double angle=r.uniform(-3.14f,3.14f);
     const glm::dvec2 u(std::cos(angle),std::sin(angle)),v(-u.y,u.x);
     const auto q=glm::dvec2(glm::dot(d,u)/major,glm::dot(d,v)/minor);

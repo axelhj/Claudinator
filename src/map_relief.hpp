@@ -15,7 +15,21 @@ namespace town {
 // instead of darkening every pixel that spans an elevation interval.
 struct ReliefPoint {
     float height,shore,hills,rock,excavation;
+    bool desert,jungle;
 };
+
+inline ReliefPoint reliefPoint(const terrain::Island& land,glm::dvec2 p,double pitch) {
+    const auto s=land.sample(p);
+    ReliefPoint point{float(s.height),float(s.shore),float(s.weight[1]),float(s.weight[2]),0.f,
+                      land.desert(),land.jungle()};
+    const auto* sites=pitch<96. ? land.quarries() : nullptr;
+    if (const auto* q=sites ? sites->near(p) : nullptr) {
+        const auto cut=q->surface(p,s.height);
+        point.height=float(cut.height);
+        point.excavation=cut.exposed;
+    }
+    return point;
+}
 
 // Trace one antialiased line per 50 metres. A contour fades out when
 // the slope packs its neighbours too close to resolve at this scale.
@@ -40,22 +54,15 @@ inline glm::dvec3 reliefColour(double height,bool desert,bool jungle) {
                     glm::smoothstep(1500.,2440.,height));
 }
 
-inline std::vector<std::uint8_t> mapRelief(const terrain::Island& land,int size,double half,glm::dvec2 origin) {
+template<class Source>
+inline std::vector<std::uint8_t> reliefPixels(int size,double half,glm::dvec2 origin,Source source) {
     const double pitch=2.*half/size;
     std::vector<std::uint8_t> out(std::size_t(size)*size*4,255);
     const double local=1.-glm::smoothstep(16.,128.,pitch);
-    const auto* quarries=pitch<96. ? land.quarries() : nullptr;
     std::vector<ReliefPoint> terrain(std::size_t(size)*size);
     for (int y=0;y<size;++y) for (int x=0;x<size;++x) {
         const auto p=origin+(glm::dvec2(x,y)+.5-.5*size)*pitch;
-        const auto s=land.sample(p);
-        auto& point=terrain[y*size+x];
-        point={float(s.height),float(s.shore),float(s.weight[1]),float(s.weight[2]),0.f};
-        if (const auto* q=quarries ? quarries->near(p) : nullptr) {
-            const auto cut=q->surface(p,s.height);
-            point.height=float(cut.height);
-            point.excavation=cut.exposed;
-        }
+        terrain[y*size+x]=source(p,pitch);
     }
     const auto h=[&](int x,int y) {
         const auto i=std::clamp(y,0,size-1)*size+std::clamp(x,0,size-1);
@@ -78,10 +85,10 @@ inline std::vector<std::uint8_t> mapRelief(const terrain::Island& land,int size,
             const double gy=gain*(sw+2.*d+se-nw-2.*u-ne);
             const auto normal=glm::normalize(glm::dvec3(-gx,1.,-gy));
             const double high=.46*p.height+.12*(l+r+u+d)+.015*(nw+ne+sw+se);
-            c=reliefColour(high,land.desert(),land.jungle());
+            c=reliefColour(high,p.desert,p.jungle);
             if (local>0.) {
                 const double grade=std::hypot(gx,gy);
-                if (!land.desert()) {
+                if (!p.desert) {
                     c*=1.-local*.15*p.hills;
                     const double crag=std::max(glm::smoothstep(.45,1.3,grade),.5*p.rock);
                     c=glm::mix(c,glm::dvec3(145,137,123),local*crag*(1.-glm::smoothstep(1500.,2400.,high)));
@@ -97,6 +104,12 @@ inline std::vector<std::uint8_t> mapRelief(const terrain::Island& land,int size,
         for (int k=0;k<3;++k) out[4*i+k]=std::uint8_t(std::clamp(c[k]+.5,0.,255.));
     }
     return out;
+}
+
+inline std::vector<std::uint8_t> mapRelief(const terrain::Island& land,int size,double half,glm::dvec2 origin) {
+    return reliefPixels(size,half,origin,[&](auto at,double pitch) {
+        return reliefPoint(land,at,pitch);
+    });
 }
 
 }

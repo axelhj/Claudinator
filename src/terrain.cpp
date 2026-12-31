@@ -1,6 +1,6 @@
 #include "terrain.hpp"
 #include "terrain_outer.hpp"
-#include "continental_shelves.hpp"
+#include "continental_headlands.hpp"
 #include "grid.hpp"
 #include "noise.hpp"
 #include "rng.hpp"
@@ -145,7 +145,7 @@ double Island::farShore(glm::dvec2 xz) const {
            glm::length(q);
 }
 double Island::outerShore(glm::dvec2 at) const {
-    if (regional_) return outer::shelfIslands(seed_,at,outer::regionalShore(seed_,at,-beachDir_));
+    if (regional_) return outer::headlands::sample(seed_,at,-beachDir_).distance;
     if (planetary_ && connectedWorld_) return outer::planetShore(seed_,at,mainCentre_,-beachDir_);
     return outer::worldShore(seed_, at, connectedWorld_, mainCentre_, -beachDir_);
 }

@@ -1,4 +1,5 @@
 #include "province_survey.hpp"
+#include "continental_headlands.hpp"
 #include "continent.hpp"
 
 #if defined(__APPLE__)
@@ -21,6 +22,11 @@ std::uint64_t identity(const terrain::Island& land,Key k) {
     return rng::hash(land.seed(),0xC417,k.x,k.y);
 }
 
+terrain::outer::headlands::Shore coast(const terrain::Island& land,Point p) {
+    if (!land.regional()) return {land.shore(p),true};
+    return terrain::outer::headlands::sample(land.seed(),p,-land.beachDir());
+}
+
 std::optional<Outlet> boundary(const terrain::Island& land,Key a,Key direction) {
     const auto b=a+direction, owner=glm::min(a,b);
     const bool east=direction.x!=0;
@@ -33,11 +39,13 @@ std::optional<Outlet> boundary(const terrain::Island& land,Key a,Key direction) 
     const bool rail=(row%2)==0 || r.uniform()<.22f;
     Point selected{};
     double best=1.e10;
+    bool established=false;
     const double bias=r.uniform(-.24f,.24f)*span;
     for (int i=0;i<15;++i) {
         const double offset=(i-7+r.uniform(-.34f,.34f))*span*.048;
         const Point p=edge+tangent*offset;
-        if (land.shore(p)<1500.) continue;
+        const auto shore=coast(land,p);
+        if (shore.distance<1500. || (established && !shore.established)) continue;
         const double h=land.ground(p);
         if (h<2.) continue;
         double score=h*.15+std::abs(offset-bias)*.003;
@@ -48,16 +56,19 @@ std::optional<Outlet> boundary(const terrain::Island& land,Key a,Key direction) 
             if (level<1. || land.reservesWater(q,24.)) { dry=false; break; }
             score+=std::abs(level-h)*std::min(1.,500./std::abs(d));
         }
-        if (dry && score<best) { best=score; selected=p; }
+        if (dry && (score<best || established!=shore.established)) {
+            best=score;
+            selected=p;
+            established=shore.established;
+        }
     }
     if (best>=1.e10) return {};
     return Outlet{selected,Point(direction),primary,rail};
 }
 
-double suitability(const terrain::Island& land,Point p,int population) {
+double suitability(const terrain::Island& land,Point p,double shore,int population) {
     const bool city=population>=60000;
     const double reach=city ? 800. : population>=3000 ? 400. : 150.;
-    const double shore=land.shore(p);
     if (shore<reach*.9 || land.reservesWater(p,reach*.45)) return -1.;
     const double h=land.ground(p);
     if (h<3.) return -1.;
@@ -161,16 +172,23 @@ Sketch survey(const terrain::Island& land,Key k,bool connections) {
     if (connections) for (const Key d:sides)
         if (const auto link=boundary(land,k,d)) out.outlets.push_back(*link);
 
-    struct Candidate { Point at; double score; std::uint64_t id; };
-    std::vector<Candidate> suitable;
+    // Existing towns and road crossings retain their rank within a
+    // province shared by an established coast and a new headland.
+    struct Candidate { Point at; double score,shore; std::uint64_t id; };
+    std::vector<Candidate> suitable,remote;
     for (int i=0;i<64;++i) {
         const auto id=rng::hash(out.id,0xF311,i);
         Rng r(id);
         const auto p=c+Point{i%8-3.5+r.uniform(-.22f,.22f),i/8-3.5+r.uniform(-.22f,.22f)}*30300.;
-        if (wilderness(land,p) || land.shore(p)<350.) continue;
-        const double grade=suitability(land,p,180);
-        if (grade>=0.) suitable.push_back({p,grade+.33*r.uniform(),id});
+        if (wilderness(land,p)) continue;
+        const auto shore=coast(land,p);
+        if (shore.distance<350. || (!shore.established && !suitable.empty())) continue;
+        const double grade=suitability(land,p,shore.distance,180);
+        if (grade<0.) continue;
+        auto& sites=shore.established ? suitable : remote;
+        sites.push_back({p,grade+.33*r.uniform(),shore.distance,id});
     }
+    if (suitable.empty() && !remote.empty() && !coast(land,c).established) suitable=std::move(remote);
     std::sort(suitable.begin(),suitable.end(),[](auto a,auto b){return a.score!=b.score?a.score>b.score:a.id<b.id;});
     Rng r(rng::hash(out.id,0xCA93));
     int cities=r.uniform()<(land.jungle()?.31f:.46f)*(1.27-out.wilderness) ? 1 : 0;
@@ -180,11 +198,11 @@ Sketch survey(const terrain::Island& land,Key k,bool connections) {
         if (out.settlements.size()>=count) break;
         Rng local(v.id);
         int pop=local.uniform()<.4f ? local.range(30,180) : local.range(190,2300);
-        if (cities>0 && suitability(land,v.at,100000)>=0.) {
+        if (cities>0 && suitability(land,v.at,v.shore,100000)>=0.) {
             const float size=local.uniform();
             pop=land.jungle()?local.range(62000,141000):int(69000+size*size*1430000);
             --cities;
-        } else if (markets>0 && suitability(land,v.at,5000)>=0.) {
+        } else if (markets>0 && suitability(land,v.at,v.shore,5000)>=0.) {
             pop=local.range(3100,49500);
             --markets;
         } else if (local.uniform()>.58f && suitable.size()>12) continue;
@@ -301,7 +319,9 @@ RegionFrame startingWindow(RegionFrame f) {
     for (int i=0;i<480;++i) {
         constexpr int edge=int(kChartSpan/(span*2.))-3;
         const Key key{rng.range(-edge,edge),rng.range(-edge,edge)};
-        if (land.shore(centre(key))<50000.) continue;
+        // Preserve the established home search sequence. A new cape
+        // may support cities but cannot displace an existing start.
+        if (terrain::outer::headlands::settled(land.seed(),centre(key),-land.beachDir())<50000.) continue;
         auto s=survey(land,key,false);
         if (std::none_of(s.settlements.begin(),s.settlements.end(),[](auto& t){return t.population>=60000;})) continue;
         std::vector<Airfield> fields;

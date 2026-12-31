@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <compare>
+#include <array>
 #include <map>
+#include <memory>
 
 namespace town::atlas {
 
@@ -87,13 +89,32 @@ struct SurveyCell {
 
     std::vector<std::uint8_t> sample(const RegionFrame& here) const {
         const auto location=locate(here,centre());
-        auto frame=planet(here.worldSeed)[location.region];
+        const auto catalogue=planet(here.worldSeed);
+        auto frame=catalogue[location.region];
         frame.streaming=here.streaming;
         // The same relief, contours and elevation bands as the street map.
         // Two additional texels provide centred differences and a bilinear
         // halo all the way to each edge, independent of task order.
         const auto land=surveyLand(frame);
-        return mapRelief(land,width,width*pitch(level)*.5,location.local);
+        const double half=width*pitch(level)*.5,edge=kChartSpan*.5;
+        if (glm::all(glm::lessThanEqual(glm::abs(location.local)+half,glm::dvec2(edge))))
+            return mapRelief(land,width,half,location.local);
+
+        // A coarse cell can see another continent in its halo. Read
+        // samples and climate colours on the other side of a chart
+        // edge from that chart, including the wrap across the date line.
+        std::array<std::unique_ptr<terrain::Island>,kRegionCount> neighbours;
+        return reliefPixels(width,half,location.local,[&](glm::dvec2 p,double spacing) {
+            if (std::abs(p.x)<edge && std::abs(p.y)<edge) return reliefPoint(land,p,spacing);
+            const auto point=locate(frame,p);
+            auto& neighbour=neighbours[point.region];
+            if (!neighbour) {
+                auto other=catalogue[point.region];
+                other.streaming=here.streaming;
+                neighbour=std::make_unique<terrain::Island>(surveyLand(other));
+            }
+            return reliefPoint(*neighbour,point.local,spacing);
+        });
     }
 };
 static_assert(2.*SurveyCell::span(SurveyCell::last)==kChartSpan);
