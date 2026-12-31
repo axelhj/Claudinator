@@ -262,6 +262,8 @@ void verges(PlantSite& c,const town::RoadView& roads) {
                     const double h = plan.island().ground(p);
                     if (h < kMinPadGround || plan.trackDistance(p, 4.) < town::kTrackHalf + room) continue;
                     if (h>=terrain::kAlpineGrassLimit) continue;
+                    if (h>150. && (town::slopeAt(plan.island(),p)>.68 ||
+                                  std::abs(plan.island().groundBeforeRoadCuts(p)-h)>3.)) continue;
                     if (h>955. && r.chance(glm::smoothstep(955.f,terrain::kAlpineGrassLimit,float(h)))) continue;
                     const bool palm = h < 70. && r.chance(.15f);
                     c.put(palm ? Model::PalmettoA : Model(int(Model::BushA) + int(r.below(3))), p, r, size);

@@ -122,14 +122,19 @@ inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
         return p+toe*run;
     };
     const auto qa = foot(a, ya, toeA, limitA), qb = foot(b, yb, toeB, limitB);
-    const auto paved = [&](glm::dvec2 p) { return c.city ? c.city->paved(p) : 0.0f; };
     const double sink = 0.08 + c.lodLift();
     const auto footA = c.local(qa, c.island.ground(qa) - sink), footB = c.local(qb, c.island.ground(qb) - sink);
     roadparts::bank(c, a, b, ya, yb, qa, qb, graded);
 
     const auto start=c.m.size();
-    if (closeA) c.m.tri(c.local(a, ya), footA, c.local(a, lowA), {0, paved(a)}, {0, paved(qa)}, {0, paved(a)});
-    if (closeB) c.m.tri(c.local(b, yb), c.local(b, lowB), footB, {0, paved(b)}, {0, paved(b)}, {0, paved(qb)});
+    if (closeA) {
+        const auto top=c.bankUv(a,ya,graded);
+        c.m.tri(c.local(a,ya),footA,c.local(a,lowA),top,c.bankUv(qa,footA.y+sink,graded),top);
+    }
+    if (closeB) {
+        const auto top=c.bankUv(b,yb,graded);
+        c.m.tri(c.local(b,yb),c.local(b,lowB),footB,top,top,c.bankUv(qb,footB.y+sink,graded));
+    }
     if (c.crests) for (auto k=start;k<c.m.size();k+=3) c.crests->push_back(k);
 }
 

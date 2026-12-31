@@ -1,6 +1,8 @@
 #include "gen/terrain_mesh.hpp"
 
 #include "gen/city_ground.hpp"
+#include "gen/bench_gravel.hpp"
+#include "mountain_grade.hpp"
 
 #include <algorithm>
 #include <array>
@@ -19,6 +21,40 @@ void tri(std::vector<Vertex>& out, const Vertex& a, Vertex b, Vertex c, glm::vec
     out.push_back(a);
     out.push_back(b);
     out.push_back(c);
+}
+
+// A ledge cut through a rock face is locally flat. Use the existing
+// fine slope channel to keep its exposed rubble across terrain LODs.
+// Visit only nearby pass segments, with one soil probe per vertex.
+void markShelves(std::vector<Vertex>& verts,const terrain::Island& land,const CityGround& city,
+                 glm::dvec2 origin,double step,int n) {
+    std::vector<bool> visited;
+    const auto tile=[&](glm::dvec2 p){return glm::ivec2(glm::clamp(glm::floor(p/step),0.,double(n)));};
+    constexpr double reach=town::kPassWidth*.5+town::kMountainApron+5.;
+    for (const auto& ref:city.roads().roads) {
+        const auto& road=*ref.road;
+        if (!town::engineeredPass(road)) continue;
+        double arc=0.;
+        for (std::size_t k=1;k<road.pts.size();++k) {
+            const auto a=road.pts[k-1]-origin,b=road.pts[k]-origin;
+            const double length=glm::length(b-a),base=arc;
+            arc+=length;
+            const auto lo=glm::min(a,b)-reach,hi=glm::max(a,b)+reach;
+            if (hi.x<0. || hi.y<0. || lo.x>step*n || lo.y>step*n) continue;
+            const auto first=tile(lo),last=tile(hi);
+            const double level=road.gradeAt(base+.5*length);
+            if (visited.empty()) visited.resize(verts.size());
+            for (int j=first.y;j<=last.y;++j) for (int i=first.x;i<=last.x;++i) {
+                const auto index=std::size_t(j)*(n+1)+i;
+                auto& v=verts[index];
+                if (visited[index] || v.pos.y<150.f || v.uv.x>.44f || std::abs(level-v.pos.y)>7.) continue;
+                const auto p=glm::dvec2(i,j)*step;
+                if (town::segmentDistance(p,a,b)>reach) continue;
+                visited[index]=true;
+                v.uv.x=std::max(v.uv.x,benchGravel(land,origin+p,v.pos.y));
+            }
+        }
+    }
 }
 
 }              
@@ -173,6 +209,7 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
             verts[std::size_t(j) * (n + 1) + i] = {pos, normal, {fine, paved}, glm::vec3(1.0f),
                                                   std::uint32_t(Material::Ground), 0};
         }
+    if (city && H.top>150.) markShelves(verts,island,*city,origin,step,n);
     // Each fine point lies on a parent vertex or the midpoint of a parent
     // triangle edge. Pack that target in the spare ground attribute. The
     // outer edge already follows the common 8 m border and must stay put.

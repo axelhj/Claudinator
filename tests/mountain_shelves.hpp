@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/junction_layout.hpp"
+#include "gen/city_ground.hpp"
 #include "gen/road_parts.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/vegetation.hpp"
@@ -241,6 +242,32 @@ inline void wheelTracks(const town::Plan& plan) {
     }
 }
 
+// The local bench treatment is material only. In particular it must
+// preserve the terrain triangles under the car and the bridge feet.
+inline void gravel(const town::Plan& plan,glm::dvec2 p) {
+    const auto cell=grid::cellAt(p.x,p.y);
+    const gen::CityGround city(plan,cell);
+    std::vector<Vertex> plain,marked;
+    gen::addTerrain(plain,plan.island(),cell,0,nullptr,nullptr);
+    gen::addTerrain(marked,plan.island(),cell,0,&city,nullptr);
+    REQUIRE(plain.size()==marked.size());
+    std::size_t changed=0,shifted=0;
+    for (std::size_t i=0;i<plain.size();++i) {
+        changed+=marked[i].uv.x>plain[i].uv.x;
+        shifted+=marked[i].pos!=plain[i].pos;
+    }
+    CHECK(changed>0);
+    CHECK(shifted==0);
+
+    const auto& land=plan.island();
+    const double surface=land.ground(p),natural=land.groundBeforeRoadCuts(p);
+    std::vector<Vertex> buffer;
+    gen::roadparts::Ctx context{land,cell,grid::cellOrigin(cell),0,MeshBuilder(buffer)};
+    CHECK(context.bankUv(p,surface,true).x>.4f);
+    CHECK(context.bankUv(p,surface,false).x==0.f);
+    CHECK(context.bankUv(p,natural,true).x==0.f);
+}
+
 // Weight each height above the finished terrain by the length of road
 // at that height. Measure excavations against the untouched hillside.
 inline void relief(const town::Plan& plan,bool inspectSnow=false) {
@@ -248,8 +275,8 @@ inline void relief(const town::Plan& plan,bool inspectSnow=false) {
     const auto& land=plan.island();
     double length=0.,bridged=0.,tall=0.,high=0.,cut=0.,peak=0.;
     std::size_t count=0;
-    glm::dvec2 crest{};
-    double highestSoil=0.;
+    glm::dvec2 crest{},shelf{};
+    double highestSoil=0.,depth=0.;
     for (std::size_t id=0;id<net.roads.size();++id) {
         const auto& road=net.roads[id];
         if (!town::engineeredPass(road)) continue;
@@ -286,7 +313,9 @@ inline void relief(const town::Plan& plan,bool inspectSnow=false) {
                 if (rise>25.) elevated+=b-a;
                 if (rise>40.) high+=b-a;
             } else fill=std::max(fill,y-land.ground(p));
-            if (land.groundBeforeRoadCuts(p)-y>25.) cut+=b-a;
+            const auto under=land.groundBeforeRoadCuts(p)-y;
+            if (y>300. && under>depth) depth=under,shelf=p;
+            if (under>25.) cut+=b-a;
         }
         CAPTURE(id);
         CHECK(fill<10.);
@@ -300,6 +329,7 @@ inline void relief(const town::Plan& plan,bool inspectSnow=false) {
     }
     REQUIRE(count>=2);
     wheelTracks(plan);
+    if (depth>10.) gravel(plan,shelf);
     if (inspectSnow) {
         REQUIRE(highestSoil>terrain::kAlpineGrassLimit+50.);
         const auto plants=gen::plantCell(plan,grid::cellAt(crest.x,crest.y),1);

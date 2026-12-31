@@ -313,6 +313,14 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     if (h>70.)
         mountainSurface(t,pos.xz,h,geomN,max(noiseSpan,heightSpan),n3,meadowPatch,rock,wobble,
                         length(toEye),paved,luma(gA.rgb)/mean);
+    // Gravel left on the flat bench below a rock cutting. Let the
+    // normal weather and snow passes settle over it.
+    if (!farTile && h>150. && fineSlope>.09) {
+        float rubble=smoothstep(.09,.38,fineSlope+geomN.y-1.+.07*wobble);
+        rubble*=1.-smoothstep(.0,.25,abs(paved));
+        t.albedo=mix(t.albedo,gravel*(.86+.44*n2+.30*wobble),.91*rubble);
+        t.roughness=mix(t.roughness,.86,rubble);
+    }
     if (!farTile && forest > .18 && paved <= 0. && uWeather.x < .995) {
         float stand = smoothstep(.18,.67,forest) * (1.-smoothstep(115.,395.,length(toEye)));
         stand *= (1.-sand)*(1.-rock)*(1.-park)*(1.-smoothstep(.16,.31,slope));

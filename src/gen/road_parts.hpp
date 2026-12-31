@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gen/bench_gravel.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/road_mesh.hpp"
 #include "mesh.hpp"
@@ -160,8 +161,9 @@ struct Ctx {
         return surface ? surface->height(p, base, lift, lodLift()) : base + lift + lodLift();
     }
     double step() const { return kRoadPiece * double(1 << lod); }
-
-                                                            
+    glm::vec2 bankUv(glm::dvec2 p,double level,bool graded) const {
+        return {graded ? benchGravel(island,p,level) : 0.f,city ? city->paved(p) : 0.f};
+    }
     void quad(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, glm::vec2 ta, glm::vec2 tb,
               glm::vec2 tc, glm::vec2 td, glm::vec3 facing) {
         if (glm::dot(glm::cross(b - a, c - a), facing) >= 0.0f) m.quad(a, b, c, d, ta, tb, tc, td);
@@ -171,19 +173,20 @@ struct Ctx {
 
 inline void bank(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb, glm::dvec2 qa, glm::dvec2 qb,
                  bool graded = false) {
-    const auto uv = [&](glm::dvec2 p) { return glm::vec2(0, c.city ? c.city->paved(p) : 0.0f); };
     const double sink = 0.08 + c.lodLift();
     c.m.surface = kBankSurface;
     const auto va = c.local(a, ya), vb = c.local(b, yb);
     const auto footA = c.local(qa, c.island.ground(qa) - sink), footB = c.local(qb, c.island.ground(qb) - sink);
     const glm::vec3 up(0, 1, 0);
 
+    const auto ta=c.bankUv(a,ya,graded),tb=c.bankUv(b,yb,graded);
+    const auto fa=c.bankUv(qa,footA.y+sink,graded),fb=c.bankUv(qb,footB.y+sink,graded);
     const auto start = c.m.size();
     const double first = glm::cross(vb - va, footB - va).y, second = glm::cross(footB - va, footA - va).y;
     if (first * second < 0.0)
-        c.quad(vb, footB, footA, va, uv(b), uv(qb), uv(qa), uv(a), up);
+        c.quad(vb, footB, footA, va,tb,fb,fa,ta,up);
     else
-        c.quad(va, vb, footB, footA, uv(a), uv(b), uv(qb), uv(qa), up);
+        c.quad(va, vb, footB, footA,ta,tb,fb,fa,up);
     if (c.crests) for (auto k=start;k<c.m.size();++k) {
         const auto p=c.m.vertices()[k].pos;
         if (p==va || p==vb) c.crests->push_back(k);

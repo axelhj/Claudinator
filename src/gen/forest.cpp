@@ -110,6 +110,8 @@ static ForestCover forestAt(const town::Plan& plan,glm::dvec2 p,TreeSite* site=n
     const double treeline = 1.0 - (island.jungle() ? glm::smoothstep(850.,1150.,h) : glm::smoothstep(540.,810.,h));
     if (h >= terrain::kAlpineGrassLimit) return {};
     const auto grade=town::grade::measure(island,p);
+    // Deep road cuts remove the soil beneath the original stand.
+    if (h>150. && grade.height-h>3.) return {};
     if (grade.slope>.8) return {};
     const auto r=town::grade::classify(island,p,town::hoodAt(island,plan.hoods(),p),&grade);
     const bool rural=district==town::District::Rural && r.hood<0;
