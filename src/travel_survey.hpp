@@ -55,6 +55,7 @@ public:
         if (opt.view=="bridge-survey") names={"local-abutment","bridge-bank"};
         if (opt.view=="treeline-survey") names={"treeline-ridge","treeline-belt","treeline-horizon","summit-run","summit-road"};
         if (opt.view=="forest-transition") names={"forest-flight","forest-flight-middle","forest-flight-edge","forest-flight-far"};
+        if (opt.view=="wood-panorama") names={"wood-north","wood-west","wood-east","wood-south"};
         if (opt.view=="forest-survey") names={"forest-flight","ridge-country","mountain-approach"};
         if (opt.view=="pool-survey") names={"pool-flight","pool-bank","pool-hollow","high-traverse","regional-city-street"};
         if (opt.view=="housing-survey")

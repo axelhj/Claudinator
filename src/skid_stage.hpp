@@ -1,6 +1,7 @@
 #pragma once
 
 #include "study_capture.hpp"
+#include <cstdio>
 #include "vehicle.hpp"
 #include "vehicle_draw.hpp"
 
@@ -9,7 +10,7 @@ namespace vehicle_lab {
 // Run a handbrake turn on the riders street. Physics, contact traces and
 // the volume renderer are the ones used during interactive driving.
 template<class View>
-bool skidStudy(StudyCapture& lab,glm::vec3 centre,View view) {
+bool skidStudy(StudyCapture& lab,glm::vec3 centre,View view,bool burnout=false) {
     phys::World world;
     gen::CellColliders block;
     block.cell={0,0};
@@ -18,18 +19,16 @@ bool skidStudy(StudyCapture& lab,glm::vec3 centre,View view) {
     for (const auto model:{gen::Model::Saetta,gen::Model::SuperBike}) {
         const bool bike=gen::isBike(model);
         const auto spec=gen::carSpec(model);
-        phys::Vehicle car(world,spec,centre+glm::vec3(bike ? 1.6f : 3.2f,.2f,-20.f),0.f);
+        phys::Vehicle car(world,spec,centre+(burnout ? glm::vec3(0,.2f,0) : glm::vec3(bike ? 1.6f : 3.2f,.2f,-20.f)),0.f);
         fx::Particles effects;
         constexpr float dt=phys::World::kStep;
         const auto step=[&](phys::DriveInput input,bool record=false) {
             car.drive(input,dt);
             world.step();
             car.afterStep(record ? &effects : nullptr);
-            effects.update({},{.45f,.12f},dt);
+            effects.update({},burnout ? glm::vec2(.7f,-5.f) : glm::vec2(.45f,.12f),dt);
         };
         for (int i=0;i<60;++i) step({});
-        world.bodies().SetLinearVelocity(car.id(),JPH::Vec3(0,0,26));
-        for (int i=0;i<24;++i) step({});
         const auto shot=[&](const char* name,glm::vec3 offset,glm::vec3 focus,float fov) {
             VehicleDraw d;
             d.model=model;
@@ -46,6 +45,40 @@ bool skidStudy(StudyCapture& lab,glm::vec3 centre,View view) {
             lab.renderer.setParticles(effects.all(),lab.now);
             return lab.capture(view(p+offset,p+focus,fov),name,lab.now);
         };
+        if (burnout) {
+            const auto start=car.position();
+            const auto forward=glm::vec3(car.body(1.f)[2]);
+            if (bike) for (int i=0;i<34;++i) step({.keys=true,.burnout=true},true);
+            float angle=0.f;
+            for (int i=0;i<210 && angle<20.f;++i) {
+                step({.steer=1.f,.keys=true,.burnout=true},true);
+                const auto f=glm::vec3(car.body(1.f)[2]);
+                angle=glm::degrees(std::atan2(forward.x*f.z-forward.z*f.x,glm::dot(forward,f)));
+            }
+            const auto offset=car.position()-start;
+            std::printf("%s %.2f degrees, %.3f m, %.0f rpm\n",bike?"bike":"car",angle,
+                        glm::length(glm::vec2(offset.x,offset.z)),car.rpm());
+            if (!car.burningOut()) return false;
+            const auto name=bike ? "burnout-bike-" : "burnout-car-";
+            const float s=bike ? .58f : 1.f;
+            const auto frame=[&](const char* id,glm::vec3 eye,float h,float fov) {
+                return shot((std::string(name)+id).c_str(),eye*s,{0,h,0},fov);
+            };
+            if (!frame("tail",{2.8f,1.02f,-5.7f},.98f,39) ||
+                !frame("street",{-4.8f,.78f,-3.3f},1.f,38) ||
+                !frame("rim",{5.3f,1.5f,-3.05f},.9f,35) ||
+                !frame("tower",{-2.45f,.48f,-3.65f},1.26f,54) ||
+                !frame("profile",{-6.2f,1.5f,.2f},1.03f,34) ||
+                !frame("light",{3.95f,.6f,4.4f},1.04f,35) ||
+                !frame("side",{-4.5f,1.23f,4.32f},1.01f,37) ||
+                !frame("low",{4.1f,.45f,-2.61f},1.37f,48) ||
+                !frame("line",{-3.6f,.63f,-4.73f},.84f,40) ||
+                !frame("turn",{-4.43f,1.66f,-3.18f},.63f,42) ||
+                !frame("rush",{-5.26f,1.06f,2.77f},.84f,39)) return false;
+            continue;
+        }
+        world.bodies().SetLinearVelocity(car.id(),JPH::Vec3(0,0,26));
+        for (int i=0;i<24;++i) step({});
         for (int i=0;i<38;++i) step({.steer=bike ? .14f : .91f,.handbrake=true},true);
         if (bike) {
             if (!shot("bike-lock",{-3.6f,1.08f,2.4f},{0,.8f,-.5f},34) ||

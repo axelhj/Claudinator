@@ -9,15 +9,17 @@
 #include "air_shadow_stage.hpp"
 #include "sky_stage.hpp"
 #include "burn_stage.hpp"
+#include "burnout_stage.hpp"
 #include "facade_stage.hpp"
 
 namespace {
 bool run(Options opt) {
     const auto launched = std::chrono::steady_clock::now();
     const bool riders = opt.garage && opt.view == "riders";
+    const bool burnout=opt.garage && opt.view=="burnout";
     const bool shadowRun=opt.garage && opt.view=="shadow-run";
     const bool towers=opt.buildings && opt.view=="towers";
-    const View* view = findView((riders || shadowRun || towers) ? "default" : opt.view);
+    const View* view = findView((riders || burnout || shadowRun || towers) ? "default" : opt.view);
     if (!view) {
         std::fprintf(stderr, "unknown --view %s; known:", opt.view.c_str());
         for (const View& v : kViews) std::fprintf(stderr, " %s", v.name);
@@ -35,6 +37,7 @@ bool run(Options opt) {
     if (opt.garage && opt.view=="fire-snag") return vehicle_lab::burnStudy(window,opt.hillStage,TOWN_SHADER_DIR);
     if (shadowRun) return vehicle_lab::shadowRun(window,opt.hillStage,TOWN_SHADER_DIR);
     if (opt.garage && opt.view=="sky") return vehicle_lab::skyStudy(window,opt.hillStage,TOWN_SHADER_DIR);
+    if (burnout) return vehicle_lab::burnoutStudy(window,opt.hillStage,TOWN_SHADER_DIR,opt.seed);
     if (riders) return vehicle_lab::riders(window,opt.hillStage,TOWN_SHADER_DIR,opt.seed);
     if (opt.buildings && opt.view=="fire-highrise") return building_lab::facadeStudy(window,opt.hillStage,TOWN_SHADER_DIR);
     if (towers) return building_lab::towers(window,opt.hillStage,TOWN_SHADER_DIR,opt.seed);

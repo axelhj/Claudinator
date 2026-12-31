@@ -109,6 +109,11 @@ inline View woodland(View v,const town::Plan& plan) {
         const auto eye=focus+glm::dvec2(.324,.432)*range;
         return {v.name,at(eye,.84167*range),at(focus,0.),float(glm::degrees(2.*std::atan(118./range)))};
     }
+    // Look out across the same stand at the clouds above the distant canopy.
+    if (name=="wood-north") return {v.name,at(focus,185.),at(focus+glm::dvec2(0.,-470.),95.),57.f};
+    if (name=="wood-west") return {v.name,at(focus,138.),at(focus+glm::dvec2(-450.,0.),66.),48.f};
+    if (name=="wood-east") return {v.name,at(focus,260.),at(focus+glm::dvec2(555.,0.),158.),54.f};
+    if (name=="wood-south") return {v.name,at(focus,95.),at(focus+glm::dvec2(0.,410.),40.),47.f};
     if (name=="wood-detail") return {v.name,at(focus,plan.frame().jungle() ? 1.22 : .72),
                                      at(focus+glm::dvec2(.55,-3.),.34),61.f};
     if (name=="wood-crown") return {v.name,at(focus,1.64),at(focus+glm::dvec2(-7.,-4.),14.),79.f};
