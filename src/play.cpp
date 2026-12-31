@@ -264,6 +264,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         m.turnRate = dt > 0.0f ? FollowCamera::wrap(player_->yaw() - lastYaw_) / dt : 0.0f;
         m.weaponKick = inventory_.kick(), m.weaponSlash = inventory_.slash();
         m.weaponHeavy = weapons::spec(inventory_.selected()).heavy;
+        if (inventory_.selected()==weapons::Id::Flare) m.weaponPitch=camera.pitch;
         m.weaponKnife = inventory_.selected() == weapons::Id::Knife;
         m.punch = inventory_.punch();
         m.arms = aiming_ ? anim::Arms::Aiming : equipped_ ? anim::Arms::Equipped : anim::Arms::Holstered;

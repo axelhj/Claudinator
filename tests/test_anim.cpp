@@ -135,6 +135,23 @@ TEST_CASE("animator: crossfades are continuous, aiming raises the right arm only
     CHECK(anim::Animator::itemMesh(a.joints() - 1).size() % 3 == 0);
 }
 
+TEST_CASE("animator: skyward flare aim elevates the wrist and the launcher together") {
+    const auto& rig=person();
+    anim::Animator a(rig);
+    anim::MotionInput in;
+    in.arms=anim::Arms::Aiming;
+    run(a,in,.6f);
+    const auto wrist=rig.node("Hand.R");
+    const auto hand=[&] { return anim::globals(rig,a.pose())[std::size_t(wrist)][3].y; };
+    const float level=hand();
+    in.weaponPitch=1.27f;
+    run(a,in,.6f);
+    CHECK(hand()>level+.32f);
+    std::vector<glm::mat4> joints;
+    a.skin(.7f,joints);
+    CHECK(-joints.back()[2].y==doctest::Approx(std::sin(in.weaponPitch)).epsilon(.001));
+}
+
 TEST_CASE("animator: knocked down lies low, gets up, walks on") {
     const anim::Rig& rig = person();
     anim::Animator a(rig);

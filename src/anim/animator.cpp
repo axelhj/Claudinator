@@ -106,6 +106,7 @@ void Animator::update(const MotionInput& in, float dt) {
     }
     arms_ = in.arms;
     kick_ = in.weaponKick;
+    pitch_ = in.weaponPitch;
     slash_ = in.weaponSlash;
     punch_ = in.punch;
     knife_ = in.weaponKnife;
@@ -192,7 +193,8 @@ Pose Animator::evaluate() const {
     turn(chestNode_, .28f * punch_, {0, 1, 0});
     turn(armNodes_[1], .75f * punch_, {1, 0, 0});
     const float slash = knife_ ? knifePose(slash_).pitch : 0.0f;
-    turn(armNodes_[2], kick_ + .75f * slash - .28f * heavy_ * aim_, {1, 0, 0});
+    turn(headNode_,.47f*pitch_*aim_,{1,0,0});
+    turn(armNodes_[2], pitch_*aim_ + kick_ + .75f * slash - .28f * heavy_ * aim_, {1, 0, 0});
     turn(armNodes_[2], knife_ ? knifePose(slash_).roll : 0.0f, {0, 0, 1});
     turn(armNodes_[0], 1.1f * heavy_ * aim_, {1, 0, 0});
     turn(armNodes_[1], .7f * heavy_ * aim_, {1, 0, 0});
@@ -226,7 +228,7 @@ void Animator::skin(float yaw, std::vector<glm::mat4>& out) const {
                glm::rotate(glm::mat4(1.0f), -1.5708f, glm::vec3(1, 0, 0));
     else
         item = glm::translate(model, hand) *
-               glm::rotate(glm::mat4(1.0f), knife_ ? .65f + knifePose(slash_).pitch : kick_ - 0.6f * (1.0f - aim_) - .16f * heavy_ * aim_, glm::vec3(1, 0, 0)) *
+               glm::rotate(glm::mat4(1.0f), knife_ ? .65f + knifePose(slash_).pitch : pitch_*aim_ + kick_ - 0.6f * (1.0f - aim_) - .16f * heavy_ * aim_, glm::vec3(1, 0, 0)) *
                glm::rotate(glm::mat4(1.0f), knife_ ? knifePose(slash_).roll : 0.0f, glm::vec3(0, 0, 1));
     out.push_back(item);
 }

@@ -96,6 +96,8 @@ inline bool captureAction(const Options& opt,const Play& play,bool settled) {
                std::abs(play.plane()->body(1.f)[0].y)<.008f;
     if (opt.act=="fly-hover" && play.plane() && play.plane()->heli())
         return play.plane()->flightHold() && glm::length(play.plane()->velocity())<.2f;
+    if (opt.act=="flare") return std::any_of(play.particles().begin(),play.particles().end(),
+        [](const fx::Particle& p){return p.kind==fx::Kind::Signal && p.phase>=1.15f;});
     if (opt.act=="parachute") return play.descent().elapsed>4.5f;
     if (opt.act=="tuck") return play.descent().elapsed>3.5f;
     if (opt.act=="chute-dive") return play.descent().canopyDive()>.99f;
