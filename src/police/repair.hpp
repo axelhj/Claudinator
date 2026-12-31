@@ -60,7 +60,11 @@ public:
         for (const auto& h:craft_) if (h.pad==pad) return !h.away && now>=h.due;
         return true;
     }
-    void deploy(Pad pad,bool deployed) { find(pad).away=deployed; }
+    bool replacing(Pad pad,double now) const {
+        for (const auto& h:craft_) if (h.pad==pad) return now<h.due;
+        return false;
+    }
+    void deploy(Pad pad,bool deployed) { if (pad.site) find(pad).away=deployed; }
     Dollars damage(Pad pad,Dollars loss,double now) {
         auto& h=find(pad);
         if (now<h.due) return 0;

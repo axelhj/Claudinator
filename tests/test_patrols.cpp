@@ -2,6 +2,7 @@
 #include "stream_fixture.hpp"
 #include "vehicle_test.hpp"
 #include "police/garage.hpp"
+#include "police/approach.hpp"
 
 #include <doctest.h>
 #include <algorithm>
@@ -217,4 +218,62 @@ TEST_CASE("police: unassisted street response after a witnessed signal" * doctes
     CHECK(report<180.1);
     CHECK(sight>=report);
     CHECK(peak<=3);
+}
+
+TEST_CASE("police: officers round the nearer end of a parked car without crossing the body") {
+    for (double angle:{0.,.72,1.92}) for (double side:{1.,-1.}) for (double end:{-1.,1.}) {
+        const police::Obstruction car{{520000.,-680000.},{std::sin(angle),std::cos(angle)},{1.25,2.52}};
+        auto pos=car.world({1.6*side,-.38});
+        const auto goal=car.world({-10.*side,6.*end});
+        for (int tick=0;tick<600 && glm::distance(pos,goal)>.02;++tick) {
+            const auto next=car.next(pos,goal);
+            REQUIRE_FALSE(car.crosses(car.local(pos),car.local(next)));
+            const auto d=glm::distance(pos,next);
+            REQUIRE(d>.001);
+            pos+=std::min(.06/d,1.)*(next-pos);
+        }
+        CHECK(glm::distance(pos,goal)<.02);
+        const auto sameSide=car.world({5.*side,8.*end});
+        const auto start=car.world({2.*side,0.});
+        CHECK(car.next(start,sameSide)==sameSide);
+    }
+}
+
+TEST_CASE("police: a dispatched cruiser leaves a generated underground garage" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    const auto& list=plan.precincts();
+    auto site=std::find_if(list.begin(),list.end(),[](const auto& s) { return s.underground; });
+    REQUIRE(site!=list.end());
+    const auto mouth=site->garage();
+    const auto entry=glm::dvec2(mouth.x,mouth.z);
+    const auto at=entry+site->front*3.2-site->right()*4.;
+    Play p(plan,Street::people());
+    p.setTrafficDensity(0);
+    Camera camera;
+    p.spawn(at,0.f);
+    auto step=[&] { p.update({},{},1.f/60.f,camera); };
+    stream_test::until([&] { step(); return p.settled(); });
+    p.stagePatrol(1);
+    std::vector<VehicleDraw> cars;
+    double initial=0.,best=-100.;
+    for (int tick=0;tick<1200 && best<1.;++tick) {
+        step();
+        cars.clear();
+        p.vehicles(cars);
+        auto car=std::find_if(cars.begin(),cars.end(),[](const auto& d){ return d.patrol; });
+        REQUIRE(car!=cars.end());
+        const auto v=car->origin-mouth;
+        const auto depth=glm::dot(site->front,glm::dvec2(v.x,v.z));
+        const auto offset=glm::dot(site->right(),glm::dvec2(v.x,v.z));
+        if (!tick) {
+            CAPTURE(depth); CAPTURE(offset); CAPTURE(v.y);
+            initial=depth;
+            REQUIRE(initial<-10.);
+            REQUIRE(std::abs(offset)<.25);
+            REQUIRE(v.y< -1.7);
+        }
+        best=std::max(best,depth);
+    }
+    CAPTURE(initial); CAPTURE(best);
+    CHECK(best>=1.);
 }

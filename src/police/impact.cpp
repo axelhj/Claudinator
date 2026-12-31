@@ -8,9 +8,13 @@ void Patrols::damage(Patrol& u,double fraction,bool player) {
     const double change=std::min(1.-u.damage,fraction);
     u.damage+=change;
     const auto price=u.air() ? aircraftPrice(gen::Craft::PoliceHeli) : vehiclePrice(u.model());
-    const auto amount=Dollars(std::llround(change*price));
-    if (u.air()) p_.duty_.hangar.damage(u.pad,amount,now());
-    if (player) p_.offence(u.at,amount,0,true);
+    auto amount=Dollars(std::llround(u.damage*price))-Dollars(std::llround((u.damage-change)*price));
+    if (u.air() && u.pad.site) {
+        auto& hangar=p_.duty_.hangar;
+        amount=hangar.damage(u.pad,amount,now());
+        if (hangar.replacing(u.pad,now())) u.damage=1.;
+    }
+    if (player && amount) p_.offence(u.at,amount,0,true);
     if (u.damage<.99999) {
         if (u.car) u.car->bulletHit(int(phys::Vehicle::kIgniteJ*change));
         return;

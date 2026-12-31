@@ -1,4 +1,5 @@
 #include "police/patrols.hpp"
+#include "police/approach.hpp"
 #include "play.hpp"
 #include "crowd/clearance.hpp"
 
@@ -123,20 +124,38 @@ void Patrols::follow(Patrol& unit,std::span<const traffic::Obstacle> traffic,flo
         const auto reach=glm::length(delta);
         const auto ray=delta/std::max(reach,.01f);
         o.aiming=engage && gap<38. && reach>.35f;
+        const auto gun=o.feet+glm::dvec3(0,1.35,0);
+        const auto line=glm::dvec3(ray);
+        JPH::BodyID hit;
+        glm::dvec3 point;
+        const bool blocked=o.aiming && reach>.7f &&
+            p_.world_.sweepRound(gun,gun+line*double(reach-.48f),o.body,hit,point) &&
+            (!p_.car() || hit!=p_.car()->id());
         const auto offset=glm::dvec3((index%2 ? 1. : -1.)*1.65,0,(index/2 ? 1. : -1.)*1.65);
         ++index;
-        const auto speed=engage ? (gap>12.+index ? 4.35f : 0.f) : gap>1.5 ? 1.45f : 0.f;
-        const auto goal=engage && speed>0 && unit.officers.size()>1 ? target+offset : target;
-        o.move(goal,speed,engage,dt);
-        if (!o.aiming || o.nextShot>0.f || std::abs(FollowCamera::wrap(std::atan2(ray.x,-ray.z)-o.yaw))>.32f) continue;
-        const auto muzzle=glm::vec3(o.feet)+glm::vec3(0,1.35f,0)+ray*.48f;
-        JPH::BodyID hit;
-        glm::vec3 point;
-        if (p_.world_.castRay(muzzle,ray,std::max(.01f,reach-1.1f),hit,point) &&
-            (!p_.car() || hit!=p_.car()->id())) {
-            o.nextShot=.18f;
-            continue;
+        const auto speed=engage ? (gap>12.+index || (blocked && gap>2.) ? 4.35f : 0.f) : gap>1.5 ? 1.45f : 0.f;
+        auto goal=engage && speed>0 && unit.officers.size()>1 ? target+offset : target;
+        if (speed>0.f) {
+            const glm::dvec2 here(o.feet.x,o.feet.z);
+            const auto avoid=[&](const Obstruction& car) {
+                const auto next=car.next(here,{goal.x,goal.z});
+                goal.x=next.x;
+                goal.z=next.y;
+            };
+            for (const auto& car:traffic) {
+                if (car.halfLength<.7f || !traffic::sameLevel(float(o.feet.y),car.y) ||
+                    glm::length(car.vel)>1.f || glm::distance(here,glm::dvec2(car.pos))>car.halfLength+3.) continue;
+                avoid({car.pos,car.forward,{car.halfWidth+.27,car.halfLength+.27}});
+            }
+            if (unit.car && glm::distance(unit.at,o.feet)<8.) {
+                const auto h=unit.car->spec().half;
+                avoid({{unit.at.x,unit.at.z},unit.heading,{h.x+.27,h.z+.27}});
+            }
         }
+        o.move(goal,speed,engage,dt);
+        if (!o.aiming || blocked || o.nextShot>0.f ||
+            std::abs(FollowCamera::wrap(std::atan2(ray.x,-ray.z)-o.yaw))>.32f) continue;
+        const auto muzzle=glm::vec3(o.feet)+glm::vec3(0,1.35f,0)+ray*.48f;
         const bool swat=unit.kind==Unit::Van;
         Rng random(rng::hash(unit.id,++shots_));
         o.nextShot=random.uniform(.8f,1.5f)*(swat ? .55f : 1.f);

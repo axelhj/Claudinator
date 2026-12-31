@@ -7,8 +7,7 @@ glm::dvec2 flat(glm::dvec3 p) { return {p.x,p.z}; }
 }
 
 bool Patrol::active() const {
-    if (disabled) return false;
-    if (officers.empty()) return kind!=Unit::Foot;
+    if (officers.empty()) return !disabled && kind!=Unit::Foot;
     return std::any_of(officers.begin(),officers.end(),[](auto& o){ return !o->doll; });
 }
 

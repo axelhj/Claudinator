@@ -40,6 +40,8 @@ inline void startScene(Game& game,Camera& camera,const Options& opt,const std::o
         glm::dvec2 at(camera.precisePosition().x, camera.precisePosition().z);
         float yaw = camera.yaw;
         if (opt.carAction() || opt.view == "default" || opt.view == "megacity") at = Play::onSidewalk(game.world.plan(), at, yaw);
+        if (opt.view=="police-garage" && opt.act.starts_with("patrol"))
+            at-=glm::dvec2(camera.right().x,camera.right().z)*3.2;
         game.play.spawn(at, yaw);
     }
 }

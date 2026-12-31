@@ -37,7 +37,8 @@ bool Patrols::garage(Patrol& u,std::span<const traffic::Obstacle> traffic) {
     // generated lazily in subdistricts far from a city's headquarters.
     glm::dvec3 mouth{};
     glm::dvec2 forward{};
-    double best=235.,depth=0.,drop=0.;
+    const double limit=scripted_ ? 12. : 235.;
+    double best=limit,depth=0.,drop=0.;
     for (const auto& [key,cell]:p_.cells_) if (cell.loaded) {
         for (const auto& plot:cell.buildings) {
             if (!gen::policeFacility(plot.facility)) continue;
@@ -62,7 +63,7 @@ bool Patrols::garage(Patrol& u,std::span<const traffic::Obstacle> traffic) {
             mouth={entrance.x,plot.base+gen::carport::sill,entrance.y};
         }
     }
-    if (best>=235.) return false;
+    if (best>=limit) return false;
     const auto right=glm::dvec2(-forward.y,forward.x);
     const auto entry=flat(mouth);
     for (double hand:{1.,-1.}) {
@@ -103,7 +104,7 @@ bool Patrols::garage(Patrol& u,std::span<const traffic::Obstacle> traffic) {
 bool Patrols::land(Patrol& u,std::span<const traffic::Obstacle> traffic,bool search) {
     u.lanes=p_.traffic_.graph();
     if (!u.lanes || u.lanes->lanes.empty()) return false;
-    if (u.motor() && u.slot==0 && !scripted_ && garage(u,traffic)) return true;
+    if (u.motor() && u.slot==0 && garage(u,traffic)) return true;
     const auto* walks=p_.crowd_ ? p_.crowd_->walks() : nullptr;
     if (u.kind==Unit::Foot && !walks) u.kind=Unit::Cruiser;
     const auto& graph=u.kind==Unit::Foot ? *walks : *u.lanes;
