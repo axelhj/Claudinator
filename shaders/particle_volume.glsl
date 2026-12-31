@@ -1,4 +1,5 @@
 layout(location = 13) flat in vec4 vVolume;
+layout(location = 14) flat in vec3 vSmokeLight;
 layout(binding = 8) uniform sampler2D uBillows;
 
 vec4 plume() {
@@ -73,5 +74,5 @@ vec4 plume() {
     float haze=1.-exp(-length(vVolume.xyz)*(.000025+.00016*veil));
     colour=mix(colour,vec3(.29,.335,.384),haze*(.63+.2*veil));
     alpha*=1.-haze*(.56+.32*veil);
-    return vec4(nightLight(colour)*alpha,alpha);
+    return vec4((nightLight(colour)+colour*vSmokeLight)*alpha,alpha);
 }

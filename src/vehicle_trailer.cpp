@@ -41,6 +41,7 @@ void Vehicle::resume(const Vehicle& old) {
     const auto& prior=*static_cast<const JPH::WheeledVehicleController*>(old.constraint_->GetController());
     controller.GetEngine().SetCurrentRPM(prior.GetEngine().GetCurrentRPM());
     controller.GetTransmission()=prior.GetTransmission();
+    setBurnout(old.burnout_);
     suspension_=old.suspension_;
     steer_=old.steer_;
     load_=old.load_;

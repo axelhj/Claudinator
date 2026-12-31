@@ -1,6 +1,7 @@
 #pragma once
 
 #include "bike_clutch.hpp"
+#include "cart_drive.hpp"
 #include "saetta_grip.hpp"
 
 namespace phys {
@@ -18,6 +19,24 @@ inline void formulaWheel(JPH::WheelSettingsWV& w) {
 }
 
 inline constexpr float kFormulaDrive=4.45f;
+// Removing the front differential also decouples the limited-slip
+// centre drive. A zero front torque share alone still couples the axles.
+inline void driveAxles(auto& axles,const gen::CarSpec& spec,bool burnout) {
+    const bool bike=gen::isBike(spec.model), cart=gen::isCart(spec.model);
+    const bool formula=gen::isFormula(spec.model), v8=gen::isSaetta(spec.model);
+    const int first = burnout || cart || formula || spec.model==gen::Model::SuperBike ? 1 : 0;
+    axles.resize(2-first);
+    for (int d = first; d < 2; ++d) {
+        auto& diff = axles[std::size_t(d-first)];
+        if (bike) diff.mDifferentialRatio = bikeFinalDrive(spec.model);
+        if (cart) diff.mDifferentialRatio = cartDriveRatio(spec);
+        if (formula) diff.mDifferentialRatio = kFormulaDrive;
+        diff.mLeftWheel = 2*d;
+        diff.mRightWheel = 2*d+1;
+        diff.mEngineTorqueRatio = (burnout || bike || cart || formula) ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
+    }
+}
+
 inline void formulaTransmission(JPH::WheeledVehicleControllerSettings& c) {
     auto& engine=c.mEngine;
     engine.mMinRPM=2800.f;

@@ -36,6 +36,12 @@ void Vehicle::configureTireFriction() {
                 ice=world_.ice.grip({p.x,p.z});
             }
         }
+        if (burnout_ && wheel>=2) {
+            // The sliding rear contact transmits only a fraction of the motor torque.
+            longitudinal=.15f*ice;
+            lateral=.035f*ice;
+            return;
+        }
         if (gen::isBike(spec_.model) && !flat_[wheel]) {
             const float surface=ground.GetFriction();
             longitudinal=kBikeGrip*std::sqrt(longitudinal*surface)*(paved_ ? 1.f : kLooseScale);
@@ -164,6 +170,7 @@ void Vehicle::bikeFall() {
 
     auto& bi=world_.bodies();
     rider_.skidSpeed=glm::length(travel);
+    setBurnout(false);
     rider_.ridingShape=bi.GetShape(body_);
     world_.system().RemoveStepListener(constraint_);
     world_.system().RemoveConstraint(constraint_);
@@ -216,7 +223,7 @@ int Vehicle::wheelsOnGround() const {
     return n;
 }
 
-float Vehicle::bikeWheelspin() const {
+float Vehicle::rearWheelspin() const {
     float tread = 0.f;
     for (int i : {2, 3}) {
         const auto* wheel = constraint_->GetWheel(i);
@@ -335,7 +342,7 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
         // Keep the effort feedback from cutting power below the new target.
         budget=std::max(budget,running*drive/(rearLoad*kBikeAsphalt));
     }
-    const float spin = bikeWheelspin();
+    const float spin = rearWheelspin();
     if (sportLaunch(spec_) && in.asphalt && throttle>.75f &&
         speed>=-.1f && speed<8.f && turn<.2f && spin<.1f && !rider_.slide) return throttle;
     const float rate = 3.5f * (budget - rearEffort) - 4.f * glm::smoothstep(.10f, .75f, spin);

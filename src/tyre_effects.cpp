@@ -52,12 +52,17 @@ void phys::Vehicle::tyreEffects(fx::Particles& effects,glm::vec3 linear) {
             const float longitudinal=std::abs(tread-forward)-.12f*std::abs(forward);
             const float lateral=std::abs(sideways)-.075f*std::abs(forward);
             intensity=std::max(intensity,glm::smoothstep(1.15f,6.f,std::max(longitudinal,lateral)));
-            position+=fromJoltPos(wheel->GetContactPosition());
+            // A cylinder cast may report either edge of a flat tread. Centre
+            // the trail on the wheel, preserving the actual contact plane.
+            const auto contact=fromJoltPos(wheel->GetContactPosition());
+            const auto mount=prev_.pos+glm::dvec3(prev_.rot*toGlm(wheelSettings_[j]->mPosition));
+            const glm::dvec3 across=toGlm(wheel->GetContactLateral());
+            position+=contact+across*glm::dot(mount-contact,across);
             velocity+=v;
             normal+=n;
             ++contacts;
         }
-        if (intensity<.04f) {
+        if (intensity<.04f || (burnout_ && i<2)) {
             trace={};
             continue;
         }
@@ -71,14 +76,22 @@ void phys::Vehicle::tyreEffects(fx::Particles& effects,glm::vec3 linear) {
             // throttle shuts. Only sustained slip should leave a trace.
             trace={.last=position,.previous=position,.active=true};
             continue;
-        } else if (gap>.38f) {
+        }
+        if (gap>(burnout_ ? .12f : .38f)) {
             effects.skid(trace.last,position,normal,2.f*spec_.wheelHalfWidth,intensity);
             trace.last=position;
+            trace.patch=4.f;
+        } else if (burnout_ && (trace.patch-=World::kStep)<=0.f) {
+            // Refresh a single footprint before it fades, even against a wall.
+            const auto across=cur_.rot*glm::vec3(1,0,0);
+            const glm::dvec3 half=.10*glm::dvec3(glm::normalize(glm::cross(across,normal)));
+            effects.skid(position-half,position+half,normal,2.f*spec_.wheelHalfWidth,intensity);
+            trace.patch=4.f;
         }
         // Overlap small volumes along the contact path, including between
         // physics ticks. Keep a low rate for stationary wheelspin.
         const float distance=float(glm::distance(position,trace.previous));
-        const float count=std::clamp(distance/.22f,.2f,3.f)*std::sqrt(intensity);
+        const float count=std::clamp(distance/.22f,burnout_ ? .36f : .2f,3.f)*std::sqrt(intensity);
         trace.smoke+=count;
         while (trace.smoke>=1.f) {
             trace.smoke-=1.f;

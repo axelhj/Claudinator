@@ -157,6 +157,7 @@ add_library(townlib STATIC
     src/save_store.cpp src/save_codec.cpp src/save_game.cpp src/save_cells.cpp src/save_residency.cpp src/campaign_state.cpp
     src/battlefield.cpp src/campaign.cpp src/battle_site.cpp src/battle_host.cpp src/shipping.cpp src/boats.cpp
     src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp src/vehicle_trailer.cpp src/vehicle_steering.cpp src/vehicle_tires.cpp src/tyre_effects.cpp
+    src/burnout.cpp
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp src/traffic/density.cpp
     src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/crowd/hostility.cpp src/play.cpp
     src/police/patrols.cpp src/police/ground.cpp src/police/officer.cpp src/police/flight.cpp src/police/draw.cpp src/police/impact.cpp

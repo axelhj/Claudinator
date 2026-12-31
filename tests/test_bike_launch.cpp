@@ -113,7 +113,7 @@ TEST_CASE("twin motorcycles pull through each ratio with a clean drop in engine 
                 shift=trough=tick;
             }
             if (gear<2) continue;
-            peakSpin=std::max(peakSpin,bike.bikeWheelspin());
+            peakSpin=std::max(peakSpin,bike.rearWheelspin());
             if (bike.rpm()<minRpm) minRpm=bike.rpm(),trough=tick;
             if (tick-shift==30) {
                 CAPTURE(gear);
@@ -147,7 +147,7 @@ TEST_CASE("loose ground launches pull through second gear without a burst of whe
             steering_test::step(world,bike,{.throttle=1.f,.keys=true,.asphalt=false});
             if (tick==180) CHECK(bike.forwardSpeed()>10.f);
             if (tick==300) CHECK(bike.forwardSpeed()>17.f);
-            spin=std::max(spin,bike.bikeWheelspin());
+            spin=std::max(spin,bike.rearWheelspin());
             gears=std::max(gears,bike.gear());
         }
         CHECK_FALSE(bike.bikeDown());

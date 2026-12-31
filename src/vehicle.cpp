@@ -110,22 +110,11 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     JPH::WheeledVehicleControllerSettings* controller = new JPH::WheeledVehicleControllerSettings;
     controller->mEngine.mMaxTorque = spec.torqueNm;
     controller->mEngine.mMaxRPM = spec.maxRpm;
-    const bool v8 = gen::isSaetta(spec.model);
     roadTransmission(controller,spec);
     if (bike) bikeGearbox(*controller,spec);
     if (cart) cartDrive(*controller,kart);
     controller->mTransmission.mClutchStrength = kClutch;
-    const int first = cart || formula || spec.model==gen::Model::SuperBike ? 1 : 0;
-    controller->mDifferentials.resize(2-first);
-    for (int d = first; d < 2; ++d) {
-        auto& diff = controller->mDifferentials[std::size_t(d-first)];
-        if (bike) diff.mDifferentialRatio = bikeFinalDrive(spec.model);
-        if (cart) diff.mDifferentialRatio = cartDriveRatio(spec);
-        if (formula) diff.mDifferentialRatio = kFormulaDrive;
-        diff.mLeftWheel = 2*d;
-        diff.mRightWheel = 2*d+1;
-        diff.mEngineTorqueRatio = (bike || cart || formula) ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
-    }
+    driveAxles(controller->mDifferentials,spec,false);
     vehicle.mController = controller;
     vehicle.mAntiRollBars.resize(2);
     vehicle.mAntiRollBars[0].mLeftWheel = 0, vehicle.mAntiRollBars[0].mRightWheel = 1;
@@ -175,6 +164,7 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     if (trailer_) trailer_->drive({.handbrake=in.handbrake, .brake=in.brake || in.throttle*forwardSpeed()<-.2f},dt);
     const float speed = forwardSpeed();
     const bool surfaceChanged = std::exchange(paved_, in.asphalt) != in.asphalt;
+    if ((in.burnout || burnout_) && driveBurnout(in,dt)) return;
     float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = in.brake ? 1.0f : 0.0f;
     const bool roadStop=in.asphalt && !in.handbrake && (in.brake || std::abs(forward)>=.99f) && roadCar(spec_.model);
     const bool bike=gen::isBike(spec_.model);
@@ -214,6 +204,12 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         c->GetTransmission().mClutchStrength = roadStop && serviceBrake_ ? .01f : kClutch;
         if (gen::isFormula(spec_.model) && in.asphalt && !serviceBrake_ && !in.handbrake)
             forward=formulaThrottle(*c,spec_,speed,forward);
+    }
+    // With both pedals released after a burnout, the open clutch leaves
+    // no road load to bring the free-revving engine back to idle.
+    if (forward==0.f && c->GetTransmission().GetCurrentGear()==0 && std::abs(speed)<3.5f) {
+        auto& engine=c->GetEngine();
+        engine.SetCurrentRPM(std::max(engine.mMinRPM,engine.GetCurrentRPM()-1.6f*spec_.maxRpm*dt));
     }
     c->SetDriverInput(forward, steer_, brake, in.handbrake && !frontBrake ? 1.0f : 0.0f);
     braking_ = brake > 0.0f && std::abs(speed) > 3.0f ? braking_ + dt : 0.0f;
@@ -379,6 +375,7 @@ void Vehicle::teleport(glm::dvec3 at) {
     roadKeys_.reset();
     skidKeys_={};
     traces_={};
+    setBurnout(false);
     prev_ = cur_ = read();
 }
 

@@ -1,5 +1,6 @@
 #version 460 core
 #include "draw.glsl"
+#include "daylight.glsl"
                                                                                          
                                                                                        
                                                                          
@@ -10,6 +11,7 @@ layout(location = 1) in vec4 aKindFadeShadePhase;
 layout(location = 2) in vec4 aBounds;
 layout(location = 3) in float aHeight;
 layout(location = 13) flat out vec4 vVolume;
+layout(location = 14) flat out vec3 vSmokeLight;
 layout(location = 2) out vec2 vUv;
 layout(location = 0) out vec3 vWorldPos;
 layout(location = 9) flat out vec4 vInfo;
@@ -25,6 +27,22 @@ void main() {
     vUv = corners[vertexIndex % 6];
     vVolume=vec4(a.xyz,aHeight);
     vSlabU=vSlabV=vec3(0);
+    // Evaluate the local light once per corner, outside the volume march.
+    vSmokeLight=vec3(0.);
+    if (vInfo.x==18. && uDaylight.z>.005) {
+        float cutoff=max(9.,uFacadeCount.z);
+        for (int i=0;i<int(uFacadeCount.y);++i) {
+            vec4 lamp=uFacades[191-i];
+            vec3 delta=lamp.xyz-uCameraPos-a.xyz;
+            float falloff=dot(delta,delta)/(121.*lamp.w*lamp.w);
+            if (falloff>=1.) continue;
+            vec3 eye=lamp.xyz-uCameraPos;
+            float fade=1.-smoothstep(.59*cutoff,cutoff,dot(eye,eye));
+            vec3 tint=abs(lamp.w-.78)<.001 ? vec3(.39,.73,.81) : vec3(1.,.79,.56);
+            vSmokeLight+=tint*(fade*(1.-falloff)*(1.-falloff)/(.21+4.4*falloff));
+        }
+        vSmokeLight*=.45*uDaylight.z;
+    }
     if (vInfo.x==17.) {
         vec3 span=aBounds.xyz;
         vec3 across=normalize(vec3(span.z,0.,-span.x));

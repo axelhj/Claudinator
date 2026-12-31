@@ -120,7 +120,7 @@ TEST_CASE("high-speed bike reaches grip promptly and accelerates gently at stead
                 steady+=g/120.f;
                 load+=bike.load()/120.f;
             }
-            spin=std::max(spin,bike.bikeWheelspin());
+            spin=std::max(spin,bike.rearWheelspin());
         }
         MESSAGE(test.kmh," km/h, time to 0.72 g ",response," s, offset and speed after 1 s ",
                 offset," m and ",speed," km/h, steady ",steady," g, load ",load,", peak spin ",spin);

@@ -17,8 +17,8 @@ TEST_CASE("motorcycle launches meter full throttle to avoid rear wheelspin") {
             for (int tick = 0; tick < 180; ++tick) {
                 steering_test::step(world, bike, {.throttle=1.f, .keys=true, .asphalt=paved});
                 if (paved && tick==59 && spec.maxRpm>12000) CHECK(bike.rpm()>4500.f);
-                peak = std::max(peak, bike.bikeWheelspin());
-                mean += bike.bikeWheelspin() / 180.f;
+                peak = std::max(peak, bike.rearWheelspin());
+                mean += bike.rearWheelspin() / 180.f;
                 slide = std::max(slide, bike.bikeSlide());
             }
             MESSAGE("launch ", spec.torqueNm, " Nm, paved ", paved, ", 3s ", bike.forwardSpeed(),
@@ -47,7 +47,7 @@ TEST_CASE("motorcycle accelerator can be released and reapplied in a slow bend")
             float peak = 0.f, slide = 0.f;
             for (int tick = 0; tick < 120; ++tick) {
                 steering_test::step(world, bike, {.throttle=tick < 15 ? 0.f : 1.f, .steer=.23f, .asphalt=paved});
-                peak = std::max(peak, bike.bikeWheelspin());
+                peak = std::max(peak, bike.rearWheelspin());
                 slide = std::max(slide, bike.bikeSlide());
             }
             MESSAGE("reopen ", v, " paved ", paved, " peak ", peak, " slide ", slide, " end speed ", bike.forwardSpeed());

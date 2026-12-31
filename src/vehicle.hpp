@@ -40,6 +40,7 @@ struct DriveInput {
     bool asphalt = true;                                                                                         
     BikePitch pitch = BikePitch::Neutral;
     float leanSide = 0.f; // Positive towards the rider's left (local +X).
+    bool burnout = false;
 };
 
                                                                                        
@@ -107,7 +108,8 @@ public:
     bool riderFalls() const { return rider_.released; }
     bool canRemount() const { return !bikeDown() || remountPosition().has_value(); }
     bool remount();
-    float bikeWheelspin() const;
+    bool burningOut() const { return burnout_; }
+    float rearWheelspin() const;
     JPH::BodyID id() const { return body_; }
                                                                                   
     int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist, float* distance=nullptr) const;
@@ -167,7 +169,7 @@ private:
     void configureTireFriction();
     struct TyreTrace {
         glm::dvec3 last{},previous{};
-        float smoke=0.f;
+        float smoke=0.f, patch=0.f;
         bool active=false;
     };
     std::array<TyreTrace,4> traces_{};
@@ -180,7 +182,9 @@ private:
     float tripped_ = 0.0f;                          
     int trips_ = 0, impactJ_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
-    bool serviceBrake_ = false, paved_ = true;
+    bool serviceBrake_ = false, paved_ = true, burnout_ = false;
+    void setBurnout(bool active);
+    bool driveBurnout(const DriveInput& input,float dt);
     SkidKeys skidKeys_;
     float driveGrip_ = 1.f;
     struct Riding {

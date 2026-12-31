@@ -145,6 +145,7 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
     const glm::vec2 vel(v->velocity().x, v->velocity().z), fwd = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
     const float across = glm::length(vel - fwd * glm::dot(vel, fwd));
     motion_.slip=v->wheelsOnGround() >= 2 ? std::clamp((across - 2.5f) / 6.0f, 0.0f, 1.0f) : 0.0f;
+    if (v->burningOut()) motion_.slip=std::max(motion_.slip,.78f*glm::smoothstep(2.f,9.f,v->rearWheelspin()));
     as<audio::Squeal>(m, squeal_)->set(motion_.slip);
 }
 
