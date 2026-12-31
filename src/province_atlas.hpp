@@ -20,6 +20,49 @@ struct AtlasSheet {
     struct Town { Point position; int population; };
     std::vector<Town> cities;
 
+    // A wide pan can revisit thousands of the same districts. Keep
+    // just their settled places and public gates, relative to their
+    // charts. The map passes the same table between consecutive
+    // queries. Only one background query reads or writes it at a time.
+    class Cache {
+        struct Marks {
+            std::uint64_t seed=0;
+            int index=-1;
+            std::vector<Town> cities;
+            std::vector<Symbol> fields;
+        };
+        std::vector<Marks> cells_;
+    public:
+        // One slot per visited district up to the fixed limit. A
+        // collision just replaces a district, including its world key.
+        explicit Cache(unsigned count=8192):cells_(std::max(1u,count)) {}
+
+        const auto& surveyCell(const terrain::Island& land,const Continent* continent,unsigned id,Key k) {
+            constexpr int side=Continent::side,r=Continent::radius;
+            const int index=(int(id)*side+k.y+r)*side+k.x+r;
+            auto& out=cells_[index%cells_.size()];
+            if (out.seed==land.seed() && out.index==index) return out;
+            auto entry=continent ? continent->lookup(k) : nullptr;
+            Continent::Entry fresh{};
+            if (!entry) {
+                fresh.area=survey(land,k,false);
+                surveyFields(land,fresh.area,fresh.fields);
+            }
+            const auto& data=entry ? *entry : fresh;
+            out.index=index;
+            out.seed=land.seed();
+            out.cities.clear();
+            out.fields.clear();
+            out.cities.reserve(data.area.settlements.size());
+            out.fields.reserve(data.fields.size());
+            for (const auto& place:data.area.settlements)
+                out.cities.push_back({place.centre,place.population});
+            for (const auto& f:data.fields) if (!f.military)
+                out.fields.push_back({f.gate(),f.widebodyAirport()?3u:largeAirport(f)?2u:1u});
+            return out;
+        }
+    };
+
     static int spacing(double mpp) {
         int step=1;
         while (step*span<28.*mpp) step*=2;
@@ -30,7 +73,8 @@ struct AtlasSheet {
             glm::all(glm::lessThanEqual(glm::abs(view.centre-centre)+view.mpp*.5*size,half));
     }
     static AtlasSheet make(const RegionFrame& from,atlas::Camera view,Point size,
-                           std::shared_ptr<const Continent> continent={}) {
+                           std::shared_ptr<const Continent> continent={},std::shared_ptr<Cache> cache={}) {
+        if (!cache) cache=std::make_shared<Cache>(1);
         AtlasSheet sheet;
         sheet.centre=view.centre;
         sheet.fit=view.full(size);
@@ -43,7 +87,7 @@ struct AtlasSheet {
             const Point offset=Point(x,z)*kChartSpan;
             if (sheet.fit && !atlas::onSheet(from.origin+offset)) continue;
             const auto& f=frames[locate(from,offset).region];
-            sheet.chart(f,offset,continent && continent->matches(f) ? continent.get() : nullptr);
+            sheet.chart(f,offset,*cache,continent && continent->matches(f) ? continent.get() : nullptr);
         }
         std::stable_sort(sheet.symbols.begin(),sheet.symbols.end(),[](auto a,auto b){return a.rank<b.rank;});
         std::stable_sort(sheet.cities.begin(),sheet.cities.end(),[](auto a,auto b){return a.population>b.population;});
@@ -51,7 +95,7 @@ struct AtlasSheet {
     }
 
 private:
-    void chart(const RegionFrame& frame,Point offset,const Continent* continent) {
+    void chart(const RegionFrame& frame,Point offset,Cache& cache,const Continent* continent) {
         const auto land=terrainBase(frame);
         const auto local=centre-offset;
         const auto first=cell(local-half),last=cell(local+half);
@@ -64,21 +108,14 @@ private:
                 const int trials=std::min(5,stride*stride);
                 for (int i=0;i<trials;++i) {
                     const Key k=Key(x,z)+sample(i);
+                    if (k.x>radius || k.y>radius) continue;
                     if (stride>1 && land.shore(province::centre(k)) < -120000.) continue;
-                    auto entry=continent ? continent->lookup(k) : nullptr;
-                    Continent::Entry fresh{};
-                    if (!entry) {
-                        fresh.area=survey(land,k,false);
-                        surveyFields(land,fresh.area,fresh.fields);
-                    }
-                    const auto& data=entry ? *entry : fresh;
-                    if (stride==1) for (const auto& place:data.area.settlements)
-                        cities.push_back({offset+place.centre,place.population});
-                    for (const auto& f:data.fields) {
-                        if (f.military) continue;
-                        const unsigned rank=f.widebodyAirport()?3u:largeAirport(f)?2u:1u;
-                        if (stride==1) symbols.push_back({offset+f.gate(),rank});
-                        else if (rank>best) { best=rank; gate=offset+f.gate(); }
+                    const auto& marks=cache.surveyCell(land,continent,frame.id,k);
+                    if (stride==1) for (const auto& place:marks.cities)
+                        cities.push_back({offset+place.position,place.population});
+                    for (const auto& f:marks.fields) {
+                        if (stride==1) symbols.push_back({offset+f.position,f.rank});
+                        else if (f.rank>best) { best=f.rank; gate=offset+f.position; }
                     }
                     if (best>=2) break;
                 }

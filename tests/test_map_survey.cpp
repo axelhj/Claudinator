@@ -370,3 +370,5 @@ TEST_CASE("map preview keeps district colours and resolves streets without enlar
 }
 
 #include "map_line_checks.hpp"
+
+#include "map_marker_checks.hpp"

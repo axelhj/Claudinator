@@ -24,6 +24,7 @@ class MapAtlas {
     bool ready_=false;
     using Sheet=town::province::AtlasSheet;
     std::future<Sheet> locating_;
+    std::shared_ptr<Sheet::Cache> markers_;
     std::shared_ptr<const town::province::Continent> continent_;
     std::optional<Sheet> air_;
 
@@ -32,7 +33,10 @@ class MapAtlas {
             air_=locating_.get();
         if (!air_ || !air_->covers(view,size)) {
             ready_=false;
-            if (!locating_.valid()) locating_=std::async(std::launch::async,Sheet::make,f,view,size,continent_);
+            if (!locating_.valid()) {
+                if (!markers_) markers_=std::make_shared<Sheet::Cache>();
+                locating_=std::async(std::launch::async,Sheet::make,f,view,size,continent_,markers_);
+            }
             // Keep overlapping places visible while the next level loads.
             if (!air_) return;
         }
