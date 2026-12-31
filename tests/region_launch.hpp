@@ -1,6 +1,8 @@
 #pragma once
 
 #include "air_travel.hpp"
+#include "missions/generate.hpp"
+#include "weapons.hpp"
 #include "province_atlas.hpp"
 #include "region_cache.hpp"
 #include "stream_fixture.hpp"
@@ -132,6 +134,27 @@ TEST_CASE("compact arrival windows retain the starting city and civil ticket des
         REQUIRE(gate);
         CHECK_FALSE(leaving(frame,Point(gate->at.x,gate->at.z)));
     }
+}
+
+TEST_CASE("the compact home district preserves spawn, gateway and mission availability") {
+    const auto frame=town::planet(42)[0];
+    const town::Plan compact(startingArea(frame));
+    const auto kiosk=town::travel::arrival(compact,0,true);
+    const auto start=weapons::starter(compact);
+    REQUIRE(kiosk);
+    REQUIRE(start);
+    CHECK(missions::generateMissions(compact).size()==missions::kMissions);
+    CHECK_FALSE(compact.studios().empty());
+    CHECK_FALSE(compact.showrooms().empty());
+    CHECK_FALSE(compact.railway().empty());
+    const town::Plan reference(startingWindow(frame));
+    CHECK(compact.startCentre()==reference.startCentre());
+    const auto fullStart=weapons::starter(reference);
+    REQUIRE(fullStart);
+    CHECK(start->spawn==fullStart->spawn);
+    const auto fullKiosk=town::travel::arrival(reference,0,true);
+    REQUIRE(fullKiosk);
+    CHECK(kiosk->at==fullKiosk->at);
 }
 
 }

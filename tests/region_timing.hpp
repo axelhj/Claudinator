@@ -6,6 +6,7 @@
 #include "plan.hpp"
 #include "continent.hpp"
 #include <cstdio>
+#include <cstdlib>
 
 TEST_CASE("regional planning: time detailed passes" * doctest::test_suite("benchmark")) {
     using namespace std::chrono;
@@ -36,4 +37,40 @@ TEST_CASE("regional planning: time detailed passes" * doctest::test_suite("bench
         std::fflush(stdout);
         CHECK(survey.phase()==town::Survey::Phase::Ready);
     }
+}
+
+TEST_CASE("regional planning: sample cold corners" * doctest::test_suite("benchmark")) {
+    using namespace town::province;
+    using namespace std::chrono;
+    const auto* limit=std::getenv("TOWN_CORNER_SAMPLES");
+    const int count=limit ? std::clamp(std::atoi(limit),1,256) : 12;
+    std::vector<double> samples;
+    int missing=0;
+    for (int i=0;i<count;++i) {
+        const auto seed=std::uint64_t(42+31*(i/4));
+        const auto chart=town::planet(seed)[(i/4)%town::kRegionCount];
+        const auto base=startingWindow(chart);
+        const auto focus=centre(base.province)+Point(i&1 ? 1 : -1,i&2 ? 1 : -1)*(.5*span-2000.);
+        const auto frame=around(base,focus);
+        const auto started=steady_clock::now();
+        const town::Plan plan(frame);
+        const double seconds=duration<double>(steady_clock::now()-started).count();
+        samples.push_back(seconds);
+        missing+=plan.railway().empty();
+        const auto& p=frame.province;
+        std::printf("Corner seed %llu chart %u at %d,%d neighbours %d, %zu roads %zu plots "
+                    "%zu tracks %zu airports %zu rail stops %.3fs\n",
+                    static_cast<unsigned long long>(seed),frame.id,p.x,p.y,int(frame.neighbours),
+                    plan.roads().roads.size(),plan.plots().size(),plan.tracks().size(),
+                    plan.airfields().size(),plan.railway().stations.size(),seconds);
+        std::fflush(stdout);
+        CHECK_FALSE(plan.airfields().empty());
+        CHECK_FALSE(plan.roads().roads.empty());
+        CHECK_FALSE(plan.towns().empty());
+        CHECK_FALSE(leaving(frame,focus));
+    }
+    std::sort(samples.begin(),samples.end());
+    const auto slow=std::count_if(samples.begin(),samples.end(),[](double t){return t>2.;});
+    std::printf("Cold corners %d, median %.3f, p95 %.3f, max %.3f, %td over 2s, %d without express stops\n",
+                count,samples[count/2],samples[std::size_t(std::ceil(count*.95))-1],samples.back(),slow,missing);
 }
