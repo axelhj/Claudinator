@@ -15,8 +15,8 @@ namespace town::atlas {
 inline bool coversView(const RegionFrame& frame,const Passage& focus,glm::dvec2 half) {
     if (frame.id!=focus.region) return false;
     if (!frame.streaming) return true;
-    const auto offset=glm::abs(focus.local-province::centre(frame.province));
-    return glm::all(glm::lessThan(offset+half,glm::dvec2(1.5*province::span)));
+    return glm::all(glm::greaterThan(focus.local-half,province::lower(frame))) &&
+           glm::all(glm::lessThan(focus.local+half,province::upper(frame)));
 }
 
 // The 160 texel grid divides a chart exactly at every zoom, including

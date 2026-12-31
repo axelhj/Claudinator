@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 #include <unordered_set>
 
 namespace town {
@@ -20,11 +19,6 @@ struct ProvinceDistricts {
 
     const Plan& plan;
     MetroLayout& layout;
-
-    static double radius(int population,bool tropical) {
-        if (tropical) return std::clamp(std::sqrt(double(population))*5.2,820.,2020.);
-        return std::clamp(std::sqrt(double(population))*(population>=600000 ? 14. : 11.6),1200.,16300.);
-    }
 
     bool road(Point a,Point b,std::size_t city,MetroRoadKind kind) {
         const double length=glm::distance(a,b);
@@ -48,27 +42,13 @@ struct ProvinceDistricts {
         return true;
     }
 
-    void bypass(const Metro& m,std::size_t index,double phase) {
-        if (m.radius<3800.) return;
-        if (m.radius>=5100.) {
-            const double distance=std::clamp(m.radius*.215,1590.,3600.);
-            const int count=std::clamp(int(4.*distance/840.),12,18);
-            const auto corner=[&](int i) {
-                const double angle=phase+2.*std::numbers::pi*(i%count+.4)/count;
-                const double r=distance*(1.+.082*std::sin(3.*angle+phase)+.045*std::cos(5.*angle));
-                return m.centre+Point(std::cos(angle),std::sin(angle))*r;
-            };
-            for (int i=0;i<count;++i) road(corner(i),corner(i+1),index,MetroRoadKind::Arterial);
-        }
-        const double reach=m.radius*.63;
-        const int sectors=std::clamp(int(4.*reach/1000.),12,36);
-        const auto ringPoint=[&](int i) {
-            const double angle=phase+2.*std::numbers::pi*(i%sectors)/sectors;
-            const auto ray=Point(std::cos(angle),std::sin(angle));
-            return m.centre+ray*(reach*(1.+.094*std::sin(3.*angle)+.056*std::sin(5.*angle+phase)));
-        };
-        for (int i=0;i<sectors;++i) {
-            const Point a=ringPoint(i),b=ringPoint(i+1);
+    void bypass(const Metro& m,std::size_t index,const province::Bypass& rings) {
+        const auto& inner=rings.inner;
+        for (std::size_t i=0;i<inner.size();++i)
+            road(m.centre+inner[i],m.centre+inner[(i+1)%inner.size()],index,MetroRoadKind::Arterial);
+        const auto& outer=rings.outer;
+        for (std::size_t i=0;i<outer.size();++i) {
+            const Point a=m.centre+outer[i],b=m.centre+outer[(i+1)%outer.size()];
             const auto kind=m.population>=250000 ? MetroRoadKind::Ring : MetroRoadKind::Arterial;
             if (!road(a,b,index,kind) || (i%3)) continue;
             const auto direction=glm::normalize(a-m.centre);
@@ -92,11 +72,11 @@ struct ProvinceDistricts {
         const Key root=layoutAt(s.centre);
         if (layout.tile(root)) return;
         const auto index=layout.metros_.size();
-        const double reach=radius(s.population,land.jungle());
+        const double reach=s.bypass.radius;
         layout.seed_=plan.seed();
         auto& m=layout.metros_.emplace_back(s.town,s.population,s.centre,reach,
             std::vector<Point>{s.centre},urbanAreas(plan.seed(),s.centre,reach));
-        const double phase=Rng(rng::hash(s.id,0xC19)).uniform(0.f,6.283185f);
+        const double phase=s.bypass.industrialBearing;
         const auto central=land.jungle() || s.population>=60000 ? District::Downtown : District::InnerResidential;
         layout.districts_.emplace(grid::pack(root.x,root.y),DistrictTile{root,index,central});
         std::vector<Key> queue{root};
@@ -138,7 +118,7 @@ struct ProvinceDistricts {
                 if (queue.size()>=limit) break;
             }
         }
-        bypass(m,index,phase);
+        bypass(m,index,s.bypass);
     }
 };
 

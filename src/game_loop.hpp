@@ -328,7 +328,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     game.reset();
                     renderer = Renderer();
                     auto nextRegion=town::planet(menu.seed())[regionId];
-                    if (region.streaming) nextRegion=town::province::startingWindow(nextRegion);
+                    if (region.streaming) nextRegion=town::province::startingArea(nextRegion);
                     auto next = startGame(nextRegion,*view);
                     if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale, opt.treeLook)) return false;
                     game = finishGame(next, loading);

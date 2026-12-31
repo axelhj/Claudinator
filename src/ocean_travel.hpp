@@ -26,13 +26,8 @@ struct OceanTravel {
                 auto target=town::planet(frame.worldSeed)[across.region];
                 if (frame.streaming) target=town::province::around(target,across.local);
                 regions.prefetch(target,nullptr,true);
-            } else if (frame.streaming) {
-                const auto d=p-town::province::centre(frame.province);
-                const auto reach=std::max(std::abs(d.x),std::abs(d.y));
-                if (reach>town::province::span*.5-20000.) {
-                    const auto ahead=p+d*std::max(0.,(town::province::span*.5+30.)/reach-1.);
-                    regions.prefetch(town::province::around(frame,ahead));
-                }
+            } else if (town::province::leaving(frame,p,18500.)) {
+                regions.prefetch(town::province::around(frame,p));
             }
             return;
         }

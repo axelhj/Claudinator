@@ -13,7 +13,7 @@
 namespace town {
 
 void Plan::buildProvinces(Survey* survey) {
-    auto areas=province::windowSurvey(island_,frame_.province,airfields_);
+    auto areas=province::windowSurvey(island_,frame_,airfields_,survey ? survey->continent.get() : nullptr);
     for (const auto& field:airfields_) {
         island_.level(field.pad());
         if (field.widebodyAirport()) island_.level(field.crossPad());

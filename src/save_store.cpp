@@ -164,7 +164,10 @@ Location location(const std::filesystem::path& directory,const town::Plan& plan)
     const auto& f=plan.frame();
     auto file="seed-"+std::to_string(seed)+(f.streaming ? "-regional.sqlite3" : ".sqlite3");
     Location location{directory/file,seed,fingerprint(plan),f.id};
-    if (f.streaming) location.window=grid::pack(f.province.x,f.province.y);
+    if (f.streaming) {
+        const auto key=grid::pack(f.province.x,f.province.y);
+        location.window=f.neighbours==15 ? key : rng::hash(key,0xC418,int(f.neighbours));
+    }
     return location;
 }
 

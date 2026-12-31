@@ -21,6 +21,7 @@ class WorldTravel {
         std::uint64_t revision;
         Clock::time_point started;
         std::optional<town::RegionFrame> destination{};
+        Clock::time_point layout{},actors{};
         unsigned region() const { return std::visit([](const auto& t){return t.region;},target); }
         const TicketDestination* ticket() const { return std::get_if<TicketDestination>(&target); }
         std::optional<Point> point() const {
@@ -87,7 +88,8 @@ public:
     }
     void select(town::Passage destination,bool ocean) {
         if (ocean && request_ && request_->ocean && request_->region()==destination.region &&
-            town::province::cell(*request_->point())==town::province::cell(destination.local))
+            town::province::cell(*request_->point())==town::province::cell(destination.local) &&
+            (!request_->destination || town::province::covers(*request_->destination,destination.local,8500.)))
             request_->target=destination;
         else {
             cancel();
@@ -105,7 +107,10 @@ public:
             if (!pausedAt_) pausedAt_=now;
             return *pausedAt_-skipped_;
         }
-        if (pausedAt_) skipped_+=now-*pausedAt_;
+        if (pausedAt_) {
+            skipped_+=now-*pausedAt_;
+            std::printf("Travel paused simulation for %.3f s\n",now-*pausedAt_);
+        }
         pausedAt_.reset();
         return now-skipped_;
     }
@@ -145,7 +150,7 @@ public:
         if (!r.destination) {
             auto f=town::planet(game.seed)[r.region()];
             if (game.world.plan().frame().streaming)
-                f=r.point() ? town::province::around(f,*r.point()) : town::province::startingWindow(f);
+                f=r.point() ? town::province::around(f,*r.point()) : town::province::startingArea(f);
             r.destination=f;
         }
         const auto frame=*r.destination;
@@ -154,6 +159,7 @@ public:
                 survey_=regions.prefetch(frame,nullptr,true);
                 return {};
             }
+            r.layout=Clock::now();
             working_=r.revision;
             const auto* ticket=r.ticket();
             incoming_=start(frame,view,ticket!=nullptr,ticket && ticket->airport,r.point());
@@ -162,6 +168,7 @@ public:
         if (!landing_) {
             if (working_!=r.revision || incoming_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return {};
             landing_=incoming_.get();
+            r.actors=Clock::now();
         }
         if (!prepareArrival(r,scale)) return {};
         auto next=std::move(landing_);
@@ -195,8 +202,11 @@ public:
         next->missions.inheritProgress(game.missions);
         game.missions.quit();
         camera=pose;
-        std::printf("Destination %u prepared in %.2f s\n",frame.id+1,
-                    std::chrono::duration<double>(Clock::now()-r.started).count());
+        const auto now=Clock::now();
+        const auto seconds=[](auto d){return std::chrono::duration<double>(d).count();};
+        std::printf("Destination %u prepared in %.2f s (plan %.3f, game %.3f, meshes and transfer %.3f)\n",
+                    frame.id+1,seconds(now-r.started),seconds(r.layout-r.started),seconds(r.actors-r.layout),
+                    seconds(now-r.actors));
         return next;
     }
 };

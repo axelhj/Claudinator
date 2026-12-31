@@ -26,7 +26,8 @@ bool run(Options opt) {
     town::RegionFrame region = opt.showcase == town::Showcase::None ? town::planet(opt.seed)[regionId]
         : showcaseFrame(opt.seed, opt.showcase);
     if (opt.showcase==town::Showcase::None && !opt.referenceWorld)
-        region=opt.province ? town::province::window(region,*opt.province) : town::province::startingWindow(region);
+        region=opt.province ? town::province::window(region,*opt.province) :
+               opt.view=="default" ? town::province::startingArea(region) : town::province::startingWindow(region);
     if (!opt.map.empty()) return savePlanMaps(opt, region);
     Teardown teardown;
     SDL_Window* window = openWindow(opt, teardown);

@@ -24,6 +24,7 @@ class MapAtlas {
     bool ready_=false;
     using Sheet=town::province::AtlasSheet;
     std::future<Sheet> locating_;
+    std::shared_ptr<const town::province::Continent> continent_;
     std::optional<Sheet> air_;
 
     void settlements(const Frame& f,const town::atlas::Camera& view,Point size,ImDrawList* dl) {
@@ -31,7 +32,7 @@ class MapAtlas {
             air_=locating_.get();
         if (!air_ || !air_->covers(view,size)) {
             ready_=false;
-            if (!locating_.valid()) locating_=std::async(std::launch::async,Sheet::make,f,view,size);
+            if (!locating_.valid()) locating_=std::async(std::launch::async,Sheet::make,f,view,size,continent_);
             // Keep overlapping places visible while the next level loads.
             if (!air_) return;
         }
@@ -151,7 +152,8 @@ class MapAtlas {
 public:
     bool ready() const { return ready_; }
 
-    void prefetch(const Frame& frame) {
+    void prefetch(const Frame& frame,std::shared_ptr<const town::province::Continent> continent={}) {
+        continent_=std::move(continent);
         if (texture_ || pending_.valid()) return;
         auto frames=town::planet(frame.worldSeed);
         if (frame.streaming) for (auto& f:frames) f.streaming=true;

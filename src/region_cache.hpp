@@ -2,6 +2,7 @@
 
 #include "regions.hpp"
 #include "survey.hpp"
+#include "continent.hpp"
 
 #include <chrono>
 #include <future>
@@ -29,10 +30,11 @@ class RegionCache {
         return a.id==b.id && a.planetary==b.planetary && a.worldSeed==b.worldSeed &&
                a.terrainSeed==b.terrainSeed && a.population==b.population &&
                a.origin==b.origin && a.bounds.halfCells==b.bounds.halfCells &&
-               a.streaming==b.streaming && a.province==b.province;
+               a.streaming==b.streaming && a.province==b.province && a.neighbours==b.neighbours;
     }
     Entry current_,previous_;
     std::mutex mutex_;
+    std::shared_ptr<town::province::Continent> continent_;
     Frame preparing_{};
     std::shared_ptr<town::Survey> survey_;
     std::shared_future<Content> pending_;
@@ -47,9 +49,15 @@ class RegionCache {
     }
 public:
     ~RegionCache() { if (survey_) survey_->cancel(); }
+    std::shared_ptr<const town::province::Continent> continent() {
+        std::lock_guard lock(mutex_);
+        return continent_;
+    }
     using Loader=decltype(&generateRegion);
     Content get(const Frame& frame, Loader load=generateRegion) {
         std::unique_lock lock(mutex_);
+        if (frame.streaming && load==generateRegion && (!continent_ || !continent_->matches(frame)))
+            continent_=std::make_shared<town::province::Continent>(frame);
         collect();
         if (previous_.matches(frame)) std::swap(current_,previous_);
         if (current_.matches(frame)) return current_.layout;
@@ -90,6 +98,7 @@ public:
         }
         preparing_=frame;
         survey_=std::make_shared<town::Survey>();
+        if (continent_ && continent_->matches(frame)) survey_->continent=continent_;
         pending_=std::async(std::launch::async,[frame,load,survey=survey_]() -> Content {
             try {
                 survey->check();

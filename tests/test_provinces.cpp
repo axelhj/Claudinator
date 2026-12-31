@@ -194,7 +194,9 @@ TEST_CASE("regional planning uses the same real airfields for the large map and 
     for (int i:towns[4].airfields) if (!fields[i].military)
         CHECK(std::any_of(sheet.symbols.begin(),sheet.symbols.end(),[&](auto& m){return m.position==fields[i].gate();}));
     CHECK_FALSE(leaving(f,position+Point(span*.5+500.,0.)));
-    const auto out=position+Point(span*.5+2550.,0.);
+    CHECK(localDestination(f,town::locate(f,position+Point(span,0.))));
+    CHECK_FALSE(leaving(f,position+Point(fullReach-10.,0.)));
+    const auto out=position+Point(fullReach+10.,0.);
     CHECK(leaving(f,out));
     const auto click=town::locate(f,out);
     CHECK_FALSE(localDestination(f,click));
@@ -394,5 +396,4 @@ TEST_CASE("regional planning keeps basins, streams and roadside services on an e
     }
 }
 }
-
 #include "valley_relief.hpp"

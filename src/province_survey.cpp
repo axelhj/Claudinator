@@ -1,4 +1,9 @@
 #include "province_survey.hpp"
+#include "continent.hpp"
+
+#if defined(__APPLE__)
+#include <pthread/qos.h>
+#endif
 
 #include "noise.hpp"
 #include "rng.hpp"
@@ -120,6 +125,35 @@ bool wilderness(const terrain::Island& land,Point p) {
     return n<(share-.5)*.49;
 }
 
+// Lay out the city rings and industrial sector with the continental
+// survey. Offsets follow the market if detailed siting moves its centre.
+static Bypass cityBypass(std::uint64_t id,int population,bool tropical) {
+    Bypass plan;
+    if (population<12500) return plan;
+    plan.radius=tropical ? std::clamp(std::sqrt(double(population))*5.2,820.,2020.) :
+        std::clamp(std::sqrt(double(population))*(population>=600000 ? 14. : 11.6),1200.,16300.);
+    const double phase=Rng(rng::hash(id,0xC19)).uniform(0.f,6.283185f);
+    plan.industrialBearing=phase;
+    if (plan.radius<3800.) return plan;
+    if (plan.radius>=5100.) {
+        const double distance=std::clamp(plan.radius*.215,1590.,3600.);
+        const int count=std::clamp(int(4.*distance/840.),12,18);
+        for (int i=0;i<count;++i) {
+            const double angle=phase+2.*std::numbers::pi*(i+.4)/count;
+            const double r=distance*(1.+.082*std::sin(3.*angle+phase)+.045*std::sin(5.*angle));
+            plan.inner.push_back(Point(std::cos(angle),std::sin(angle))*r);
+        }
+    }
+    const double reach=plan.radius*.63;
+    const int sectors=std::clamp(int(4.*reach/1000.),12,36);
+    for (int i=0;i<sectors;++i) {
+        const double angle=phase+2.*std::numbers::pi*i/sectors;
+        const double r=reach*(1.+.094*std::sin(3.*angle)+.056*std::sin(5.*angle+phase));
+        plan.outer.push_back(Point(std::cos(angle),std::sin(angle))*r);
+    }
+    return plan;
+}
+
 Sketch survey(const terrain::Island& land,Key k,bool connections) {
     Sketch out{k,identity(land,k),wildShare(land,k),{},{},{}};
     const auto c=centre(k);
@@ -154,7 +188,8 @@ Sketch survey(const terrain::Island& land,Key k,bool connections) {
             pop=local.range(3100,49500);
             --markets;
         } else if (local.uniform()>.58f && suitable.size()>12) continue;
-        out.settlements.push_back({v.id,v.at,pop,v.at});
+        auto& settlement=out.settlements.emplace_back(Settlement{v.id,v.at,pop,v.at});
+        settlement.bypass=cityBypass(v.id,pop,land.jungle());
     }
     return out;
 }
@@ -216,15 +251,49 @@ void surveyFields(const terrain::Island& land,Sketch& s,std::vector<Airfield>& f
     }
 }
 
-std::vector<Sketch> windowSurvey(const terrain::Island& land,Key key,std::vector<Airfield>& fields) {
+std::vector<Sketch> windowSurvey(const terrain::Island& land,const RegionFrame& frame,std::vector<Airfield>& fields,
+                                 const Continent* continent) {
     std::vector<Sketch> result;
     result.reserve(9);
-    for (int y=-1;y<=1;++y) for (int x=-1;x<=1;++x) {
-        auto& s=result.emplace_back(survey(land,key+Key(x,y)));
+    const auto lo=first(frame),hi=last(frame);
+    for (int y=lo.y;y<=hi.y;++y) for (int x=lo.x;x<=hi.x;++x) {
+        if (continent && continent->matches(frame)) {
+            if (const auto prior=continent->lookup({x,y})) {
+                prior->append(result,fields);
+                continue;
+            }
+        }
+        auto& s=result.emplace_back(survey(land,{x,y}));
         surveyFields(land,s,fields);
     }
     return result;
 }
+
+Continent::Continent(RegionFrame frame): frame_(frame),worker_([this](std::stop_token stop) {
+#if defined(__APPLE__)
+    pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND,0);
+#endif
+    const auto land=terrainBase(frame_);
+    const auto start=regionOf(frame_.province);
+    constexpr int extent=(radius+regionSide/2)/regionSide;
+    for (int ring=0;ring<=2*extent;++ring) {
+        for (int z=-ring;z<=ring;++z) for (int x=-ring;x<=ring;++x) {
+            if (std::max(std::abs(x),std::abs(z))!=ring) continue;
+            const auto group=(start+Key(x,z))*regionSide;
+            for (int j=-regionSide/2;j<=regionSide/2;++j) for (int i=-regionSide/2;i<=regionSide/2;++i) {
+                if (stop.stop_requested()) return;
+                const auto k=group+Key(i,j);
+                if (!valid(k)) continue;
+                auto entry=std::make_shared<Entry>();
+                entry->area=survey(land,k);
+                surveyFields(land,entry->area,entry->fields);
+                std::lock_guard guard(mutex_);
+                data_[index(k)]=std::move(entry);
+                count_.fetch_add(1,std::memory_order_relaxed);
+            }
+        }
+    }
+}) {}
 
 RegionFrame startingWindow(RegionFrame f) {
     const auto land=terrainBase(f);
@@ -241,6 +310,15 @@ RegionFrame startingWindow(RegionFrame f) {
         return window(f,key);
     }
     return window(f,{0,0});
+}
+
+RegionFrame startingArea(RegionFrame f) {
+    f=startingWindow(f);
+    const auto area=survey(terrainBase(f),f.province,false);
+    const auto& cities=area.settlements;
+    const auto city=std::max_element(cities.begin(),cities.end(),
+        [](const auto& a,const auto& b){return a.population<b.population;});
+    return around(f,city==cities.end() ? centre(f.province) : city->centre);
 }
 
 }

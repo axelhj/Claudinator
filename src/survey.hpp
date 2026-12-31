@@ -1,13 +1,16 @@
 #pragma once
 
 #include <atomic>
+#include <memory>
 
 namespace town {
+namespace province { class Continent; }
 
 class Survey {
 public:
     enum class Phase { Coast, Roads, Villages, Rail, Tracks, Parks, Water, Services, Stations, Ready };
     struct Aborted {};
+    std::shared_ptr<const province::Continent> continent;
 
     Phase phase() const { return phase_.load(std::memory_order_relaxed); }
     bool cancelled() const { return cancelled_.load(std::memory_order_relaxed); }

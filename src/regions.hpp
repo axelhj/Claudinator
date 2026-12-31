@@ -28,6 +28,7 @@ struct RegionFrame {
     bool planetary=false;
     bool streaming=false;
     glm::ivec2 province{0};
+    std::uint8_t neighbours=15; // detailed tiles to the west, east, south and north
     bool home() const { return id == 0; }
     bool desert() const { return id == kDesertRegion; }
     bool jungle() const { return id == kJungleRegion; }

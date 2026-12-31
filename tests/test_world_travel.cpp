@@ -1,6 +1,8 @@
 #include "region_cache.hpp"
 #include "stream_fixture.hpp"
 #include "survey.hpp"
+#include "region_timing.hpp"
+#include "region_launch.hpp"
 
 #include <algorithm>
 #include <chrono>

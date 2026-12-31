@@ -49,7 +49,7 @@ inline std::unique_ptr<Game> warmGame(RegionCache& regions, town::RegionFrame fr
         at = {p.x, p.z};
         height = warm ? 0.0 : p.y;
     }
-    game->world.update(at, 0, warm, height, {}, drawDistanceScale);
+    game->world.update(at, 0, warm || point || station || airport, height, {}, drawDistanceScale);
     return game;
 }
 inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pending, const std::function<void()>& loading) {

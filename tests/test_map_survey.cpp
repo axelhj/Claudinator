@@ -217,7 +217,10 @@ TEST_CASE("map panning reuses the loaded neighbouring province only while the wh
     const auto frame=province::window(planet(42)[0],{-4,7});
     const auto origin=province::centre(frame.province);
     const auto east=locate(frame,origin+glm::dvec2(.73*province::span,0.));
-    CHECK_FALSE(province::localDestination(frame,east));
+    CHECK(province::localDestination(frame,east));
+    const auto compact=province::around(frame,origin);
+    CHECK_FALSE(province::localDestination(compact,east));
+    CHECK_FALSE(atlas::coversView(compact,east,glm::dvec2(20.)));
     CHECK(atlas::coversView(frame,east,glm::dvec2(.64*province::span)));
     CHECK_FALSE(atlas::coversView(frame,east,glm::dvec2(.78*province::span)));
     CHECK_FALSE(atlas::coversView(frame,{1,origin},glm::dvec2(20.)));

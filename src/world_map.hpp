@@ -49,7 +49,10 @@ class MapView {
         if (!regions_) return nullptr;
         if (source_ && town::atlas::coversView(source_->plan().frame(),passage,half)) return away_.get();
         auto frame=town::planet(frame_.worldSeed)[id];
-        if (frame_.streaming) frame=town::province::window(frame,key);
+        if (frame_.streaming) {
+            frame=town::province::around(frame,passage.local);
+            if (!town::atlas::coversView(frame,passage,half)) frame=town::province::window(frame,key);
+        }
         auto source=regions_->find(frame);
         if (!source) {
             if (streetScale() && Clock::now()-since_>=std::chrono::milliseconds(420))
@@ -86,7 +89,7 @@ public:
         pinClick_=false;
         lookingAt_=town::kRegionCount;
         if (open_) {
-            chart_.prefetch(frame_);
+            chart_.prefetch(frame_,regions_ ? regions_->continent() : nullptr);
             camera_.centre=player;
             if (camera_.mpp==0. || !drawing_)
                 camera_.mpp=height/std::max(1.f,ImGui::GetIO().DisplaySize.y);
