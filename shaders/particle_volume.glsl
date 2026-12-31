@@ -42,7 +42,8 @@ vec4 plume() {
     float mip=clamp(log2(max(pixel*145.,1.)),0.,7.);
     vec3 drift=vec3(vInfo.w*.19,-age*(surge ? 1.6 : .81),vInfo.w*.37);
     vec3 sun=normalize(kSunDir/radii);
-    float light=0.,transmission=1.;
+    float light=0.,transmission=1.,soot=0.;
+    float fresh=tyre ? 1.-smoothstep(.12,.67,age) : 0.;
     for (int i=0;i<steps && transmission>.03;++i) {
         float span=min(1.,intervals-float(i));
         vec3 p=closest+local*(first+(float(i)+.5*span)*dt);
@@ -53,7 +54,11 @@ vec4 plume() {
         float shell=1.-dot(p,p);
         float density=tyre ? smoothstep(.0,.92,shell+.32*curl+.12*detail)*smoothstep(0.,.22,shell)
                            : smoothstep(.04,.55,shell-.26+.92*curl+.52*detail)*smoothstep(0.,.23,shell);
-        float a=1.-exp(-density*opacity*dt*span);
+        // Shade the low, dense part of the wake by height. A radial colour
+        // ramp would outline every overlapping puff along the tyre track.
+        float core=tyre ? fresh*(1.-smoothstep(.10,.71,abs(p.y+.06+.48*curl+.17*detail))) : 0.;
+        float a=1.-exp(-density*(1.+2.45*core)*opacity*dt*span);
+        soot+=transmission*a*core;
         float lit=clamp(.42+.64*dot(p,sun)+.53*curl+.23*detail,0.,1.);
         light+=transmission*a*lit;
         transmission*=1.-a;
@@ -62,7 +67,10 @@ vec4 plume() {
     if (alpha<.001) discard;
     light=light/alpha*(1.-.72*uWeather.z);
     vec3 colour;
-    if (tyre) colour=vec3(.31,.33,.36)*(.65+.74*light);
+    if (tyre) {
+        float black=smoothstep(.09,.87,soot/alpha);
+        colour=mix(vec3(.31,.33,.36),vec3(.008,.010,.013),black)*(.65+.74*light);
+    }
     else if (smoke) colour=vec3(.025+.4*vInfo.z*vInfo.z)*(.53+1.48*light);
     else if (vInfo.x==5.) colour=vec3(1.,.98,.96)*(.013+.032*age+.094*light*light);
     else {
