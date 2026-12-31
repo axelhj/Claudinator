@@ -1,6 +1,7 @@
 #pragma once
 
 #include "armoury_view.hpp"
+#include "gen/city_meadow.hpp"
 #include "district_view.hpp"
 #include "borough_view.hpp"
 #include "province_view.hpp"
@@ -17,6 +18,39 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
     const std::string_view name=view.name;
     if (name.starts_with("valley-") || name.starts_with("strait-")) {
         for (auto v:{&view.pos,&view.target}) v->y-=float(plan.island().ground({v->x,v->z}));
+        return view;
+    }
+    if (name.starts_with("greenway-")) {
+        const glm::dvec2 p(-3826286.8,3833369.);
+        const auto point=[&](glm::dvec2 at,double h) {
+            return glm::vec3(at.x,h,at.y);
+        };
+        view.pos=point(p,61.);
+        view.target=point(p+glm::dvec2(34.,-196.),1.8);
+        if (name=="greenway-gap") return view;
+        const auto centre=grid::cellAt(p.x,p.y);
+        gen::greenway::Walk best{};
+        double score=-1.e6;
+        for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+            const grid::CellCoord cell{centre.x+i,centre.z+j};
+            const auto park=gen::greenway::survey(plan,cell);
+            for (const auto& w:park.paths) {
+                if (w.id%4==0) continue;
+                const auto q=(w.to+w.from)*.5;
+                const double sq=glm::distance(w.from,w.to)-.09*glm::distance(p,q)+2.*park.paths.size();
+                if (sq>score) best=w,score=sq;
+            }
+        }
+        if (score< -1.e5) return view;
+        const auto axis=glm::normalize(best.to-best.from),side=glm::dvec2(-axis.y,axis.x);
+        const auto mid=(best.to+best.from)*.5;
+        if (name=="greenway-ride") {
+            view.pos=point(mid-axis*19.,1.77);
+            view.target=point(mid+axis*24.,1.55);
+        } else {
+            view.pos=point(mid-axis*82.+side*45.,66.);
+            view.target=point(mid+axis*10.,0.);
+        }
         return view;
     }
     if (name.starts_with("abandoned-")) {

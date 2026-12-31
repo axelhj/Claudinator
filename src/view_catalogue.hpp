@@ -8,6 +8,7 @@ struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
     {"formula-survey",{},{}}, {"formula-red",{},{}}, {"formula-green",{},{}}, {"formula-blue",{},{}}, {"formula-seat",{},{}},
+    {"greenway-survey",{},{}}, {"greenway-gap",{},{},63.f}, {"greenway-ride",{},{},72.f}, {"greenway-canopy",{},{},64.f},
     {"abandoned-survey",{},{}}, {"abandoned-hangar",{},{},62.f}, {"abandoned-strip",{},{},63.f}, {"abandoned-bay",{},{},74.f}, {"abandoned-wing",{},{},68.f},
     {"bearing-survey",{},{}}, {"bearing-joint",{},{}}, {"bearing-road",{},{}}, {"ridge-highway",{},{}}, {"ridge-pier",{},{}}, {"ridge-shoulder",{},{}},
     {"ridge-survey",{},{}}, {"ridge-summit",{},{}}, {"ridge-viaduct",{},{}}, {"ridge-cut",{},{}},
@@ -315,8 +316,7 @@ constexpr View kViews[] = {
     {"forest-flight-far", {}, {}},
     {"esplanade",{},{},63.f}, {"esplanade-air",{},{},58.f}, {"esplanade-drive",{},{},65.f}, {"esplanade-double",{},{},62.f},
     {"esplanade-angled",{},{},65.f}, {"esplanade-parallel",{},{},65.f}, {"esplanade-square",{},{},65.f}, {"esplanade-steep",{},{},65.f},
-    {"quarry",{},{},52.f}, {"quarry-yard",{},{},57.f}, {"quarry-floor",{},{},64.f},
-    {"quarry-road",{},{},63.f}, {"quarry-air",{},{},19.f}, {"quarry-ramp",{},{},65.f},
+    {"quarry",{},{},52.f}, {"quarry-yard",{},{},57.f}, {"quarry-floor",{},{},64.f}, {"quarry-road",{},{},63.f}, {"quarry-air",{},{},19.f}, {"quarry-ramp",{},{},65.f},
     {"treeline-survey", {}, {}},
     {"treeline-shelf",{}, {},65.f}, {"treeline-slope",{}, {},54.f}, {"treeline-air",{}, {},42.f},
     {"treeline-ridge", {}, {}, 8.f}, {"treeline-overlap", {}, {}, 6.f},
