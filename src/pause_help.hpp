@@ -47,9 +47,10 @@ inline void controls() {
     control("A / D","Rudder or helicopter yaw");
     control("Q / H","Landing gear / flight hold");
     control("Space","Air brake");
-    control("Left mouse / Z","Cannon");
-    control("Right mouse / X","Missile");
-    control("C","Drop bombs from a fighter or bomber. In an attack helicopter, fire incendiary missiles.");
+    control("Left mouse / Z","Fire the machine gun on any armed aircraft, including the bomber.");
+    control("Right mouse / X","Launch a missile from a fighter or attack helicopter.");
+    control("C","Drop bombs from a fighter or bomber. Hold C for repeated drops in the bomber. "
+                "In an attack helicopter, fire incendiary missiles.");
     control("F","Eject from a fighter or jump from a sport jet. Press again to deploy your parachute.");
 
     heading("Map and travel");

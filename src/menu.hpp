@@ -116,7 +116,9 @@ struct Menu {
                 ImGui::TextDisabled("F     Interact     E   Draw / holster");
                 ImGui::TextDisabled("1-4   Weapons    1   Flares    R   Replay");
                 ImGui::TextDisabled("F     Eject (fighter) / jump (sport jet)");
-                ImGui::TextDisabled("LMB / Z   Cannon     RMB / X   Missile");
+                ImGui::TextDisabled("LMB / Z   Machine gun on armed aircraft");
+                ImGui::TextDisabled("RMB / X   Missile on fighter or attack heli");
+                ImGui::TextDisabled("C   Bombs or incendiary missiles");
             }
         }
         ImGui::End();
