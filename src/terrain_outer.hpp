@@ -297,7 +297,18 @@ inline double ranges(std::uint64_t seed, glm::dvec2 at, double upland, double ri
     const double spine = noise::ridged(salt+2,uv,3);
     const double peak = glm::smoothstep(.15,.94,spine);
     const double ridge = (225.+1490.*peak+265.*ribs)*(.42+.75*upland);
-    return belt*ridge*glm::smoothstep(240000.,635000.,glm::length(p));
+    const double rise = belt*ridge*glm::smoothstep(240000.,635000.,glm::length(p));
+    if (rise<=820.) return rise;
+
+    // Two crossing folds meet in narrow summits. Leave a broad shoulder
+    // above each scarp and fade the whole profile into the foothills.
+    const double foldA = noise::gradient(salt+3,p/glm::dvec2(1520.,620.));
+    const auto skew = glm::dvec2(p.x+.21*p.y,p.y-.15*p.x);
+    const double foldB = noise::gradient(salt+4,skew/glm::dvec2(555.,1770.)+glm::dvec2(.31,-.42));
+    const double flank = std::max(std::abs(foldA),.82*std::abs(foldB));
+    const double shoulder = 1.-glm::smoothstep(.325,.52,flank);
+    const double pinnacle = std::max(0.,1.-3.2*flank);
+    return rise + glm::smoothstep(820.,1710.,rise)*(172.*pinnacle+116.*shoulder-85.);
 }
 
 inline glm::dvec3 mapElevation(glm::dvec3 c, double height) {

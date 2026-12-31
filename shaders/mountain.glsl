@@ -99,21 +99,23 @@ void ridgeErosion(inout TerrainSurface t,vec3 p,vec3 n,float span,float weight) 
     float bed=q.y+.143*q.x-.096*q.z+51.*wall.w;
     vec4 stepField=rockVolume(vec3(q.x/272.,bed/67.,q.z/230.));
     vec3 g=vec3(q.x+.162*q.y,q.y,q.z-.083*q.y);
-    vec4 slot=rockVolume(g/vec3(57.,286.,71.)+vec3(wall.w,0.,.83*wall.w));
+    float medium=1.-smoothstep(14.,55.,span);
+    vec4 slot=vec4(0.);
+    if (medium>.001) slot=medium*rockPlanes(g/vec3(57.,286.,71.)+vec3(wall.w,0.,.83*wall.w));
     float fine=1.-smoothstep(3.,21.,span);
     vec4 rib=vec4(0.);
     if (fine>.001) rib=rockPlanes(g/vec3(19.,76.,16.)+vec3(slot.w,.28*stepField.w,wall.w));
     float joint=slot.w+.19*wall.w+.26*fine*rib.w;
-    float shadow=1.-smoothstep(.017,.136+.007*span,abs(joint));
+    float shadow=medium*(1.-smoothstep(.012,.097+.006*span,abs(joint)));
     float terrace=smoothstep(-.19,.13,stepField.w+.27*wall.w);
     float strata=1.-smoothstep(.014,.055+.007*span,abs(stepField.w+.093));
-    vec3 mineral=mix(vec3(.71,.81,1.04),vec3(1.18,1.02,.824),smoothstep(-.25,.25,wall.w));
-    float colour=(.83+.39*terrace+.19*strata+.45*fine*rib.w)*(1.-.39*shadow);
+    vec3 mineral=mix(vec3(.84,.9,1.08),vec3(1.24,1.09,.92),smoothstep(-.25,.25,wall.w));
+    float colour=(.93+.47*terrace+.19*strata+.53*fine*rib.w)*(1.-.48*shadow);
     t.albedo*=mix(vec3(1.),mineral*colour,weight);
     t.occlusion*=1.-weight*(.27*shadow+.081*(1.-terrace));
     vec3 slope=slot.xyz*vec3(1.,.2,.8)+fine*rib.xyz*vec3(.62,.15,.65);
     vec3 across=stepField.xyz*vec3(.246,1.,.29);
-    vec3 gradient=transpose(turn)*(.37*sign(joint)*slope+.21*across+.13*wall.xyz);
+    vec3 gradient=transpose(turn)*(.69*sign(joint)*slope+.21*across+.13*wall.xyz);
     t.n=normalize(t.n-weight*(gradient-n*dot(n,gradient)));
 }
 
@@ -172,6 +174,13 @@ void mountainSurface(inout TerrainSurface t,vec2 local,float h,vec3 normal,
     float grassy=upland*(1.-smoothstep(850.,1320.,h))*(1.-smoothstep(.09,.40,slope));
     float ledge=grassy*smoothstep(.27,.58,.52*stand+.48*patchTone);
     vec3 moss=mix(vec3(.043,.081,.017),vec3(.175,.213,.049),clamp(.53+warp,0.,1.));
+    if (style==0u) {
+        float shelf=smoothstep(260.,580.,h)*(1.-smoothstep(960.,1280.,h));
+        float soil=1.-smoothstep(.155,.245,slope+.08*(stand-.5)+.05*warp);
+        float turf=smoothstep(.22,.55,.55*patchTone+.45*stand);
+        ledge=mix(ledge,soil*(.62+.58*turf),shelf);
+        moss=mix(moss,mix(vec3(.075,.119,.021),vec3(.257,.294,.065),turf),shelf);
+    }
     t.albedo=mix(t.albedo,moss,ledge*.77);
     float scree=max(rubble,.55*upland*rock)*smoothstep(.24,.63,.73*stand+.27*(warp+.5));
     if (scree>.01 && span<3.5 && nearWeight<1.) {

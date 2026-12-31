@@ -5,6 +5,7 @@
 #include "gen/vegetation.hpp"
 #include "shared_plan.hpp"
 #include "terrain_relief.hpp"
+#include "terrain_outer.hpp"
 #include "valley_approaches.hpp"
 
 #include <doctest.h>
@@ -40,7 +41,6 @@ TEST_CASE("terrain: the coast closes inside the world") {
     for (const auto seed : kSeeds) {
         const Island island(seed);
         CAPTURE(seed);
-                                                                    
         for (double t = -grid::kWorldHalf; t < grid::kWorldHalf; t += 64.0) {
             for (const double edge : {-grid::kWorldHalf + 200.0, grid::kWorldHalf - 200.0}) {
                 CHECK(island.shore({t, edge}) < 0.0);
@@ -48,7 +48,6 @@ TEST_CASE("terrain: the coast closes inside the world") {
             }
         }
         CHECK(island.height(island.centre()) > 0.0);
-                                                                   
         Rng r(seed);
         for (int i = 0; i < 300; ++i) {
             const terrain::Sample s = island.sample(randomPoint(r, grid::kWorldHalf));
@@ -65,7 +64,6 @@ TEST_CASE("terrain: town centre on a low plain behind a gentle beach") {
         CHECK(town.weight[kPlain] > 0.9);
         CHECK(town.height > 0.0);
         CHECK(town.height < 15.0);
-                                                                                         
         const glm::dvec2 d = island.beachDir();
         CHECK(std::abs(island.shore(d * terrain::kBeachInland)) < 1.0);
         double prev = town.height;
@@ -127,7 +125,6 @@ TEST_CASE("terrain: mountains with cliffs exist on every island") {
 }
 
 TEST_CASE("terrain: continuous everywhere, including landscape borders") {
-                                                                         
     for (const auto seed : kSeeds) {
         const Island island(seed);
         CAPTURE(seed);
@@ -193,11 +190,9 @@ TEST_CASE("terrain: the mainland behind the town's island, ten times as wide, fu
     for (const auto seed : kSeeds) {
         const Island island(seed);
         CAPTURE(seed);
-                                                                                    
         const glm::dvec2 mid = island.mainCentre();
         const double far = glm::length(mid);
         for (double d = 400.0; d < far; d += 100.0) CHECK(island.shore(mid * (d / far)) > 0.0);
-                                                                         
         double across = 0.0, top = 0.0;
         for (int a = 0; a < 16; ++a) {
             const glm::dvec2 dir(std::cos(a * 0.3927), std::sin(a * 0.3927));
@@ -212,7 +207,6 @@ TEST_CASE("terrain: the mainland behind the town's island, ten times as wide, fu
         MESSAGE("mainland reach " << across << " m, top " << top << " m");
         CHECK(across > 22000.0);
         CHECK(top > 700.0);
-                                                                                    
         CHECK(island.mainShore(grid::kTownCentre) < -3000.0);
         CHECK(island.shore(island.beachDir() * 1500.0) < 0.0);
     }
@@ -281,6 +275,21 @@ TEST_CASE("mainland ridge has a saddle, unequal flanks, and a continuous foothil
     for (double z = -4500.0; z < 4500.0; z += 13.0) {
         CHECK(std::abs(h(5300.0, z) - h(5300.0, z + 0.01)) < 0.08);
     }
+}
+
+TEST_CASE("remote alpine folds have steep walls and gentle shoulders without height jumps") {
+    const auto rise=[](glm::dvec2 p){ return terrain::outer::ranges(42,p,1.,.5); };
+    int walls=0, shoulders=0;
+    for (int j=-32;j<=32;++j) for (int i=-32;i<=32;++i) {
+        const auto p=glm::dvec2(814000.,-465000.)+45.*glm::dvec2(i,j);
+        const auto h=rise(p);
+        const double grade=std::hypot(rise(p+glm::dvec2(45.,0.))-h,rise(p+glm::dvec2(0.,45.))-h)/45.;
+        walls+=grade>.86;
+        shoulders+=grade<.13;
+        CHECK(std::abs(h-rise(p+glm::dvec2(.001,0.)))<.01);
+    }
+    CHECK(walls>600);
+    CHECK(shoulders>100);
 }
 
 TEST_CASE("runoff cuts continuous branching channels into the upper massif") {
