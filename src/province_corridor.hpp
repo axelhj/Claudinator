@@ -1,6 +1,7 @@
 #pragma once
 
 #include "province_path.hpp"
+#include "province_routes.hpp"
 
 namespace town::province {
 
@@ -24,7 +25,7 @@ struct Exposure {
 
 inline void followValleys(const Survey& survey,std::vector<Point>& path,bool highway) {
     if (path.size()<15) return;
-    const auto limit=highway ? .066 : .084;
+    const auto limit=gradeLimit(highway);
     std::vector<double> arc(path.size()),ground(path.size());
     ground[0]=survey.height(path[0]);
     Exposure total(ground[0]);

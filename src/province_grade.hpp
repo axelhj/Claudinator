@@ -1,7 +1,7 @@
 #pragma once
 
 #include "province_viaducts.hpp"
-#include "province.hpp"
+#include "province_routes.hpp"
 #include "grid.hpp"
 
 #include <algorithm>
@@ -28,7 +28,7 @@ inline RoadProfile profile(const RoadNet& net,std::size_t index,const terrain::I
                            std::span<const Viaduct> reserved={}) {
     const auto& road=net.roads[index];
     constexpr double stride=32.;
-    const double limit=road.kind==RoadKind::Highway ? .066 : .084;
+    const double limit=gradeLimit(road.kind==RoadKind::Highway);
     std::vector<Level> levels;
     std::vector<std::size_t> anchors;
     double arc=0.,next=stride;
@@ -139,7 +139,5 @@ inline void stableLayers(RoadNet& net) {
         for (auto q:road.pts) layers[key(q)][fast]|=std::uint8_t(1u<<road.layer);
     }
 }
-
-void surveyLevels(RoadNet& net);
 
 }

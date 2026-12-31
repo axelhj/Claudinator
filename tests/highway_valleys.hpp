@@ -17,7 +17,8 @@ struct Survey {
     int roads=0,spans=0,piers=0,tall=0;
     double longest=0.,highest=0.,clearance=1.e6,deepest=0.,fill=0.,grade=0.,total=0.,elevated=0.;
     const town::Viaduct* best=nullptr;
-    double peak=0.;
+    const town::Viaduct* steep=nullptr;
+    double peak=0.,ramp=0.;
 
     void route(const town::Road& r,const std::vector<const town::Viaduct*>& decks) {
         const Route path(r);
@@ -46,6 +47,10 @@ struct Survey {
             for (double s:{deck->s0,deck->s1}) for (double offset:{-12.,0.,12.}) {
                 const auto p=path.at(s,offset);
                 CHECK(path.height(s)-land.groundBeforeRoadCuts(p)>town::kDeckDepth);
+            }
+            for (double s:{deck->s0,deck->s1}) {
+                const auto pitch=std::abs(path.height(s+10.)-path.height(s-10.))*.05;
+                if (pitch>ramp) ramp=pitch,steep=deck;
             }
             auto prev=deck->s0;
             for (double s:deck->piers) {
@@ -83,9 +88,9 @@ struct Survey {
                 <<" highways "<<roads<<" km "<<total*.001<<" spans "<<spans<<" on "<<piers<<" piers"
                 <<" km elevated "<<elevated*.001<<" longest "<<longest<<" highest "<<highest
                 <<" over 30m "<<tall<<" min shoulder gap "<<clearance
-                <<" max cut "<<deepest<<" fill "<<fill<<" grade "<<grade);
+                <<" max cut "<<deepest<<" fill "<<fill<<" grade "<<grade<<" steepest ramp "<<ramp);
+        CHECK(ramp<.1201);
         CHECK(clearance>town::kDeckDepth);
-        REQUIRE(best);
     }
 };
 
@@ -166,7 +171,6 @@ inline void shafts(const town::Plan& plan,const town::Viaduct& deck) {
 }
 
 inline void bearings(const town::Plan& plan,const town::Viaduct& deck) {
-    shafts(plan,deck);
     const Route path(plan.roads().roads[deck.road]);
     road_mesh_test::RoadMeshes roads{plan,true,{}};
     for (double station:{deck.s0,deck.s1}) {
@@ -243,6 +247,9 @@ TEST_CASE("streaming highways cross valleys on supported decks with four continu
         const town::Plan plan(f);
         viaduct_test::Survey survey{plan};
         survey.inspect();
-        if (survey.best) viaduct_test::bearings(plan,*survey.best);
+        REQUIRE(survey.best);
+        viaduct_test::shafts(plan,*survey.best);
+        viaduct_test::bearings(plan,*survey.best);
+        if (survey.steep && survey.steep!=survey.best) viaduct_test::bearings(plan,*survey.steep);
     }
 }

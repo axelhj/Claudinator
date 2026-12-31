@@ -118,7 +118,12 @@ class Branches {
     const RoadNet& net_;
     const Survey& survey_;
     std::vector<std::optional<Arm>> arms_;
-    std::vector<Point> used_;
+    struct Join {
+        Point at;
+        std::size_t road;
+        double level;
+    };
+    std::vector<Join> used_;
 public:
     Branches(const Survey& survey,const RoadNet& net,int count):net_(net),survey_(survey),arms_(count) {}
 
@@ -144,9 +149,18 @@ public:
             if (score>best) continue;
             const auto out=side(along)*(glm::dot(side(along),target)<0. ? -1. : 1.);
             if (glm::dot(target,out)<220. || !survey_.dry(p,p+out*220.,23.,65.)) continue;
-            if (std::any_of(used_.begin(),used_.end(),[&](Point q){return glm::distance(p,q)<680.;})) continue;
+            if (std::any_of(used_.begin(),used_.end(),[&](const auto& q){return glm::distance(p,q.at)<680.;})) continue;
             const auto hill=std::abs(survey_.height(prev)-survey_.height(next))/glm::distance(prev,next);
-            const auto rank=score+15000.*std::max(0.,hill-.05);
+            auto rank=score+15000.*std::max(0.,hill-.05);
+            if (rank<best && net_.roads[road].kind==RoadKind::Highway) {
+                // Both joins pin the highway to ground. A flat spot can
+                // still force the intervening kilometre up a steep grade.
+                const auto height=survey_.height(p);
+                double excess=0.;
+                for (const auto& q:used_) if (q.road==road)
+                    excess=std::max(excess,std::abs(height-q.level)-gradeLimit(true)*glm::distance(p,q.at));
+                rank+=210.*excess;
+            }
             if (rank<best) best=rank,source.at=p,source.inward=out;
         }
         return source;
@@ -155,7 +169,7 @@ public:
     void mark(int index,const Terminal& stop,bool reverse) {
         if (!stop.edge) return;
         if (!arms_[index]) arms_[index]=Arm{net_.roads.size()-1,reverse};
-        used_.push_back(stop.at);
+        used_.push_back({stop.at,arms_[index]->road,survey_.height(stop.at)});
     }
 };
 
