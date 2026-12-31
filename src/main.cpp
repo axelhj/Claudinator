@@ -16,7 +16,8 @@ bool run(Options opt) {
     const auto launched = std::chrono::steady_clock::now();
     const bool riders = opt.garage && opt.view == "riders";
     const bool shadowRun=opt.garage && opt.view=="shadow-run";
-    const View* view = findView((riders || shadowRun) ? "default" : opt.view);
+    const bool towers=opt.buildings && opt.view=="towers";
+    const View* view = findView((riders || shadowRun || towers) ? "default" : opt.view);
     if (!view) {
         std::fprintf(stderr, "unknown --view %s; known:", opt.view.c_str());
         for (const View& v : kViews) std::fprintf(stderr, " %s", v.name);
@@ -36,6 +37,7 @@ bool run(Options opt) {
     if (opt.garage && opt.view=="sky") return vehicle_lab::skyStudy(window,opt.hillStage,TOWN_SHADER_DIR);
     if (riders) return vehicle_lab::riders(window,opt.hillStage,TOWN_SHADER_DIR,opt.seed);
     if (opt.buildings && opt.view=="fire-highrise") return building_lab::facadeStudy(window,opt.hillStage,TOWN_SHADER_DIR);
+    if (towers) return building_lab::towers(window,opt.hillStage,TOWN_SHADER_DIR,opt.seed);
     if (opt.buildings) return building_lab::run(window,opt.hillStage,TOWN_SHADER_DIR,opt.seed);
     if (!opt.hillStage.empty()) return (opt.garage ? vehicle_lab::garage : opt.vehicles ? vehicle_lab::run : opt.transitions ? transition_lab::run : hill_lab::run)(window, opt.hillStage, TOWN_SHADER_DIR, opt.seed);
     if (!opt.treeStage.empty()) return treeStage(window, opt.treeStage, TOWN_SHADER_DIR, opt.treeStudy, opt.treeLook, opt.debugOff, opt.shortDrawDistance, opt.weatherMode);

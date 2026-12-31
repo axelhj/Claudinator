@@ -3,6 +3,7 @@
 #include "vehicle_stage.hpp"
 #include "lobby_preview.hpp"
 #include "daylight.hpp"
+#include "tower_stage.hpp"
 
 namespace building_lab {
 inline bool run(SDL_Window* window, const std::string& path, const char* shaders, std::uint64_t seed) {

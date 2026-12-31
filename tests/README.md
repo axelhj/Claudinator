@@ -83,6 +83,17 @@ first-person camera and getting back out of the vehicle.
   must match the same pose rendered after a shadow cache reset. A failure
   names the frame. Compare `live-N.png` with `refresh-N.png` in that directory.
 
+## Tower styles and park paths
+
+- Use `town --headless --seed 42 --building-stage towers --view towers` to
+  compare seven high-rises in `towers/skyline.png`. Each style has a full
+  view, an entrance detail and a crown detail. `towers/towers.csv` gives the
+  building seeds, lot dimensions, floor counts and total heights in metres.
+- Use `town --headless --seed 42 --province -15 15 --view greenway-junction --weather sunshine --short-draw-distance --shot greenway-junction.png`
+  to inspect the gravel path as it meets the sidewalk. Check for grass
+  poking through pavement on either side of the street. The `greenways:*`
+  test samples the terrain triangles under nearby grass and rides the path.
+
 ## Street visibility and distant forests
 
 - Use `town --headless --seed 42 --view housing-survey --check-street-cull --shot housing.png`
