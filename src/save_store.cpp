@@ -202,12 +202,28 @@ bool writeMissions(const std::filesystem::path& file, const MissionRecords& reco
     return false;
 }
 
-Result read(const Location& l,Snapshot& s) try {
+Result read(const Location& l,Snapshot& s,Read scope) try {
     s={};
     if (!std::filesystem::exists(l.file)) return Result::Empty;
     Database db;
     db.open(l);
     db.exec("BEGIN");
+    // Another window of the active chart inherits live damage and clocks.
+    // Read only its private campaign, even if the latest snapshot on disk
+    // contains several million burned trees.
+    const auto campaign=[&] {
+        Query fronts(db,"SELECT data,checkval FROM campaigns WHERE region=? AND window=? AND layout=?");
+        fronts.integer(1,l.region);
+        fronts.integer(2,bits(*l.window));
+        fronts.integer(3,bits(l.fingerprint));
+        s.hasCampaign=fronts.next();
+        Region local;
+        if (s.hasCampaign && !fronts.get(0,local)) return false;
+        s.region.battles=std::move(local.battles);
+        return true;
+    };
+    if (scope==Read::CampaignOnly)
+        return l.window && campaign() ? (s.hasCampaign ? Result::Loaded : Result::Empty) : Result::Error;
     Query time(db,"SELECT steps,sun,seconds FROM clock WHERE seed=?");
     time.integer(1,bits(l.seed));
     if (!time.next()) return Result::Empty;
@@ -221,16 +237,7 @@ Result read(const Location& l,Snapshot& s) try {
     region.integer(1,l.region);
     if (!region.next() || region.integer(0)!=bits(l.fingerprint)) return Result::GlobalClock;
     if (!region.get(1,s.region)) return Result::Error;
-    if (l.window) {
-        Query fronts(db,"SELECT data,checkval FROM campaigns WHERE region=? AND window=? AND layout=?");
-        fronts.integer(1,l.region);
-        fronts.integer(2,bits(*l.window));
-        fronts.integer(3,bits(l.fingerprint));
-        s.hasCampaign=fronts.next();
-        Region local;
-        if (s.hasCampaign && !fronts.get(0,local)) return Result::Error;
-        s.region.battles=std::move(local.battles);
-    }
+    if (l.window && !campaign()) return Result::Error;
     Query cells(db,"SELECT x,z,data,checkval FROM cells WHERE region=?");
     cells.integer(1,l.region);
     while (cells.next()) {

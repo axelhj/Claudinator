@@ -22,14 +22,15 @@ inline std::unique_ptr<Game> warmGame(RegionCache& regions, town::RegionFrame fr
                                      const views::View& view, bool station, bool airport, bool warm,
                                      bool flyover, bool descent, bool timeStartup, town::Showcase showcase,
                                      float drawDistanceScale, const std::filesystem::path& directory,
-                                     std::optional<glm::dvec2> point, std::shared_future<People> roster) {
+                                     std::optional<glm::dvec2> point, std::shared_future<People> roster,
+                                     saves::Read scope) {
     const auto started = std::chrono::steady_clock::now();
     if (!roster.valid()) roster=std::async(std::launch::async,
         [seed=std::uint32_t(frame.worldSeed)] { return People(seed); }).share();
     auto game = showcase == town::Showcase::None ? std::make_unique<Game>(frame, threads, roster, regions, directory)
                                                 : std::make_unique<Game>(frame, threads, showcase, roster);
     if (!directory.empty()) {
-        game->save=std::make_unique<WorldSave>(directory,game->world.plan(),game->play,game->battle);
+        game->save=std::make_unique<WorldSave>(directory,game->world.plan(),game->play,game->battle,scope);
         game->world.applyDamage(game->play.fires().takeUpdates());
     }
     if (timeStartup) std::printf("world and gameplay data ready in %.2f s\n",
@@ -67,9 +68,10 @@ inline auto gameLauncher(const Options& opt,float scale,bool immediate,RegionCac
                         std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     return [cache=&regions,threads,scale,immediate,showcase=opt.showcase,fly=opt.flyover,descent=opt.descent,directory=worldDirectory(opt)]
         (town::RegionFrame frame,const views::View& pose,bool station=false,bool airport=false,
-         std::optional<glm::dvec2> point={},std::shared_future<People> roster={}) {
+         std::optional<glm::dvec2> point={},std::shared_future<People> roster={},
+         saves::Read scope=saves::Read::World) {
         return std::async(std::launch::async,[=] {
-            return warmGame(*cache,frame,threads,pose,station,airport,!immediate,fly,descent,!immediate,showcase,scale,directory,point,roster);
+            return warmGame(*cache,frame,threads,pose,station,airport,!immediate,fly,descent,!immediate,showcase,scale,directory,point,roster,scope);
         });
     };
 }

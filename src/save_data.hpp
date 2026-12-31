@@ -92,7 +92,8 @@ bool decode(std::span<const std::uint8_t> data,police::History& state);
 bool decode(std::span<const std::uint8_t> data,Cell& cell);
 bool decode(std::span<const std::uint8_t> data,Region& state);
 enum class Result { Empty, GlobalClock, Loaded, Error };
-Result read(const Location& location,Snapshot& state);
+enum class Read { World, CampaignOnly };
+Result read(const Location& location,Snapshot& state,Read scope=Read::World);
 std::vector<Patch> otherFires(const Location& location);
 bool write(const Location& location,const Snapshot& state,bool replace);
 

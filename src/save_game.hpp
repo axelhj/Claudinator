@@ -12,7 +12,8 @@ namespace battle { class Campaign; }
 // by the database writer. The game constructs the reader on its boot worker.
 class WorldSave {
 public:
-    WorldSave(const std::filesystem::path& directory,const town::Plan& plan,Play& play,battle::Campaign& campaign);
+    WorldSave(const std::filesystem::path& directory,const town::Plan& plan,Play& play,battle::Campaign& campaign,
+              saves::Read scope=saves::Read::World);
     ~WorldSave();
     std::optional<double> daylight() const { return daylight_; }
     bool loaded() const { return loaded_; }

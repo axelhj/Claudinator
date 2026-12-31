@@ -162,7 +162,9 @@ public:
             r.layout=Clock::now();
             working_=r.revision;
             const auto* ticket=r.ticket();
-            incoming_=start(frame,view,ticket!=nullptr,ticket && ticket->airport,r.point(),game.characters);
+            const auto scope=frame.streaming && plan.frame().id==frame.id && game.save ?
+                saves::Read::CampaignOnly : saves::Read::World;
+            incoming_=start(frame,view,ticket!=nullptr,ticket && ticket->airport,r.point(),game.characters,scope);
             return {};
         }
         if (!landing_) {

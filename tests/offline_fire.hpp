@@ -1,5 +1,7 @@
 #pragma once
 
+#include "province_survey.hpp"
+
 TEST_CASE("world save: offline forest damage catches up once without advancing the player or day clock") {
     Folder folder;
     const auto& plan=plan42();
@@ -68,4 +70,80 @@ TEST_CASE("world save: remote catch-up completing during autosave also survives 
     REQUIRE(after.cells.size()==1);
     CHECK(after.cells.front().damage.burntFence({11,15}));
     CHECK(after.clock.daylight==812.);
+}
+
+namespace save_window {
+inline void exercise(unsigned count,unsigned trees) {
+    Folder folder;
+    const auto frame=town::planet(42)[0];
+    const town::Plan a(town::province::around(frame,town::province::centre({38,38})));
+    const town::Plan b(town::province::around(frame,town::province::centre({39,38})));
+    const auto here=saves::location(folder.path,a),there=saves::location(folder.path,b);
+    REQUIRE(here.window!=there.window);
+    REQUIRE(here.fingerprint==there.fingerprint);
+    const grid::CellCoord at{38760,38812};
+    {
+        saves::Snapshot saved;
+        saved.region.battles.nextSeed=251;
+        saved.clock={1000,712.,250.};
+        saved.record.total=3'200'000;
+        for (unsigned i=0;i<count;++i) {
+            auto& d=saved.cells.emplace_back().damage;
+            d.coord={at.x-int(i%128),at.z-int(i/128)};
+            for (unsigned t=0;t<trees;++t)
+                d.trees.push_back({{float(t%16)*12,35.f,float(t/16)*12},.8f,6.f,3.f,10.f});
+        }
+        REQUIRE(saves::write(there,saved,true));
+        saved.cells.clear();
+        saved.region.battles.nextSeed=419;
+        REQUIRE(saves::write(here,saved,false));
+    }
+    using Clock=std::chrono::steady_clock;
+    const auto duration=[](auto start){return std::chrono::duration<double,std::milli>(Clock::now()-start).count();};
+    Play before(a,nullptr),after(b,nullptr);
+    battle::Campaign first(a,{}),second(b,{});
+    auto start=Clock::now();
+    WorldSave prior(folder.path,a,before,first);
+    REQUIRE(prior.loaded());
+    REQUIRE(first.checkpoint().nextSeed==419);
+    auto updates=before.fires().takeUpdates();
+    CHECK(updates.size()==count);
+    updates.clear();
+    auto open=duration(start);
+    prior.tick(0.,712.);
+    before.fires().breakDisplay(at,1);
+    start=Clock::now();
+    WorldSave arrival(folder.path,b,after,second,saves::Read::CampaignOnly);
+    CHECK(second.checkpoint().nextSeed==251);
+    CHECK_FALSE(after.fires().changes(at));
+    auto campaign=duration(start);
+    start=Clock::now();
+    arrival.handoff(prior);
+    REQUIRE(after.fires().changes(at));
+    CHECK(after.fires().changes(at)->showroomGlass==2);
+    CHECK(after.fires().changes(at)->trees.size()==trees);
+    CHECK(after.fires().takeUpdates().size()==count);
+    CHECK(after.policeRecord().history().total==3'200'000);
+    CHECK(after.time()==250.);
+    CHECK(arrival.daylight()==712.);
+    auto handoff=duration(start);
+    if (count>16) MESSAGE(count << " cells, " << count*trees << " trees: " << open
+        << " ms full read and publish, " << campaign << " ms campaign, " << handoff << " ms through live handoff");
+    arrival.tick(0.,730.);
+    REQUIRE(arrival.flush());
+    saves::Snapshot check;
+    REQUIRE(saves::read(here,check,saves::Read::CampaignOnly)==saves::Result::Loaded);
+    CHECK(check.region.battles.nextSeed==419);
+    CHECK(check.cells.empty());
+    REQUIRE(saves::read(there,check,saves::Read::CampaignOnly)==saves::Result::Loaded);
+    CHECK(check.region.battles.nextSeed==251);
+}
+}
+
+TEST_CASE("world save: same-chart teleport loads only the campaign and inherits live damage") {
+    save_window::exercise(16,3);
+}
+
+TEST_CASE("world save: time a same-chart jump after a large wildfire" * doctest::test_suite("benchmark")) {
+    save_window::exercise(8192,256);
 }

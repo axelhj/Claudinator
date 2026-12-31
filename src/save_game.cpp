@@ -18,11 +18,12 @@ double sessionStart() {
 }
 }
 
-WorldSave::WorldSave(const std::filesystem::path& directory,const town::Plan& plan,Play& play,battle::Campaign& campaign)
+WorldSave::WorldSave(const std::filesystem::path& directory,const town::Plan& plan,Play& play,battle::Campaign& campaign,
+                     saves::Read scope)
     : play_(play),campaign_(campaign),location_(saves::location(directory,plan)),history_(plan.frame(),&plan) {
     sessionStart();
     saves::Snapshot s;
-    const auto result=saves::read(location_,s);
+    const auto result=saves::read(location_,s,scope);
     if (result==saves::Result::Empty) return;
     if (result==saves::Result::Error || (result==saves::Result::Loaded && !restore(plan,s))) {
         std::fprintf(stderr,"Unreadable world save for seed %llu, region %u. Saving disabled for this visit.\n",
@@ -65,13 +66,15 @@ void WorldSave::transferDamage(Play& from,Play& to) {
 }
 
 void WorldSave::handoff(WorldSave& departing) {
+    // The destination still belongs to this chart, so its worker can
+    // finish there without holding the player at the loading screen.
+    neighbours_=std::move(departing.neighbours_);
     departing.flush();
     transferDamage(departing.play_,play_);
     history_=std::move(departing.history_);
     history_.relocate(play_.plan_);
     recovered_=departing.recovered_;
     started_=departing.started_;
-    neighbours_=std::move(departing.neighbours_);
     daylight_=departing.daylight_;
     loaded_=departing.loaded_;
     enabled_=enabled_ && departing.enabled_;
