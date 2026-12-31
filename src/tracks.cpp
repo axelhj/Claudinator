@@ -177,23 +177,31 @@ bool clearOfRamps(const RoadNet& net, const Track& track) {
 }
 
 bool fits(const HoodLookup& coverage,const terrain::Island& island,const std::vector<glm::dvec2>& pts) {
-    double total = 0.0;
-    for (std::size_t i = 1; i < pts.size(); ++i) total += glm::length(pts[i] - pts[i - 1]);
-    double walked = 0.0;
+    // Most rejected approaches cross a neighbourhood just before reaching
+    // the public road. Check that end before sampling any terrain heights.
+    std::vector<double> arc(pts.size());
+    for (std::size_t i=1;i<pts.size();++i)
+        arc[i]=arc[i-1]+glm::length(pts[i]-pts[i-1]);
+    for (std::size_t i=pts.size()-1;i>0;--i) {
+        const double len=glm::length(pts[i]-pts[i-1]);
+        const int steps=int(std::ceil(len/10.));
+        for (int j=steps;j>0;--j) {
+            if (arc.back()-(arc[i-1]+len*j/steps)<=30.) continue;
+            const auto p=glm::mix(pts[i-1],pts[i],double(j)/steps);
+            if (coverage.owner(p,false)>=0) return false;
+        }
+    }
     double height=island.ground(pts.front());
     if (height<1.) return false;
-    for (std::size_t i = 1; i < pts.size(); ++i) {
-        const double len = glm::length(pts[i] - pts[i - 1]);
+    for (std::size_t i=1;i<pts.size();++i) {
+        const double len=glm::length(pts[i]-pts[i-1]);
         const int steps=int(std::ceil(len/10.));
         for (int j=1;j<=steps;++j) {
-            const double s=len*j/steps;
             const auto p=glm::mix(pts[i-1],pts[i],double(j)/steps);
             const double next=island.ground(p);
             if (next<1. || std::abs(next-height)>.155*len/steps) return false;
             height=next;
-            if (total-(walked+s)>30. && coverage.owner(p,false)>=0) return false;
         }
-        walked += len;
     }
     for (std::size_t i=1;i<pts.size();++i)
         if (!farmWater::lane(island,pts[i-1],pts[i],kTrackHalf)) return false;
