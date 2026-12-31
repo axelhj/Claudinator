@@ -1,4 +1,5 @@
 #include "gen/interior.hpp"
+#include "gen/tower_massing.hpp"
 #include "gen/apartment_layout.hpp"
 #include "gen/interior_core.hpp"
 #include "gen/parcel_interior.hpp"
@@ -148,6 +149,12 @@ static InteriorGeometry assemble(const InteriorPlan& p, int detail, bool render)
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
         const auto& f = p.floors[i];
         const bool wrecked=wreckedLevel(p,int(i));
+        if (p.use==InteriorUse::Tower && i && f.storey==0) {
+            const auto style=towers::style(p.seed,p.floors.front().bounds);
+            towers::wings(style,{f.bounds,f.facade,f.base},p.floors[i-1].bounds,[&](const towers::Wing& wing) {
+                towers::solidWing(wing,p,i,block);
+            });
+        }
         const bool vented=std::any_of(p.breaches.begin(),p.breaches.end(),[&](const auto& cut) {
             return cut.glassOnly && cut.bottom==f.base;
         });

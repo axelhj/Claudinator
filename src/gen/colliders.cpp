@@ -15,6 +15,7 @@
 #include "gen/news.hpp"
 #include "gen/police_station.hpp"
 #include "gen/office_roof.hpp"
+#include "gen/tower_massing.hpp"
 #include "gen/railway.hpp"
 
 #include "gen/building.hpp"
@@ -108,6 +109,12 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
             out.push_back(placeBox(p, {section.box.min.x, bottom, section.box.min.y},
                                   {section.box.max.x, top, section.box.max.y}));
         }
+        const auto design=towers::style(params.highRise);
+        for (std::size_t i=1;i<sections.size();++i)
+            towers::wings(design,sections[i],sections[i-1].box,[&](const towers::Wing& wing) {
+                const auto box=wing.bounds();
+                out.push_back(placeBox(p,box.min,box.max));
+            });
         return out;
     }
     Footprint f = footprintOf(params);

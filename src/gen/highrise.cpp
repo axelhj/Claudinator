@@ -4,6 +4,8 @@
 #include "gen/exterior_detail.hpp"
 #include "gen/interior.hpp"
 #include "gen/office_roof.hpp"
+#include "gen/tower_portico.hpp"
+#include "gen/tower_crowns.hpp"
 
 #include <algorithm>
 #include <array>
@@ -173,6 +175,7 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
         if (p.towerInset < .7f) p.podium = false, p.towerInset = 0.f;
         p.floors = std::clamp(p.floors, 16, int((narrow-2.f*p.towerInset)*1.5f));
     }
+    towers::design(p);
     return p;
 }
 
@@ -180,18 +183,22 @@ std::vector<HighRiseSection> highRiseSections(const HighRiseParams& p) {
     std::vector<HighRiseSection> sections;
     float y = 0.0f;
     int below = 0;                                                                         
+    const auto design=towers::style(p);
+    const bool classic=design==towers::Style::Classic;
+    const float minimum=p.floors>=16 ? 20.f : kMinTower;
     Footprint tb = p.box;
     if (p.podium) {
         below = p.podiumFacade.floors;
         sections.push_back({p.box, p.podiumFacade, y});
         y = facadeHeight(p.podiumFacade);
-        tb = p.box.inset(p.towerInset);
+        tb = classic ? p.box.inset(p.towerInset) : towers::terrace(p.box,design,0,minimum);
     }
                                                                                           
     int tiers = 1;
     for (Footprint f = tb.inset(p.setback); tiers < p.tiers && std::min(f.size().x, f.size().y) >= (p.floors >= 16 ? 20.f : kMinTower);
          f = f.inset(p.setback))
         ++tiers;
+    if (!classic) tiers=towers::tiers(p,design,tb,minimum);
     static constexpr float kShare[3] = {0.6f, 0.25f, 0.15f};
     float total = 0.0f;
     for (int i = 0; i < tiers; ++i) total += kShare[i];
@@ -210,6 +217,10 @@ std::vector<HighRiseSection> highRiseSections(const HighRiseParams& p) {
         below += f.floors;
         sections.push_back({tb, f, y});
         y += facadeHeight(f);
+        if (!classic) {
+            tb=towers::terrace(tb,design,i+int(p.podium),minimum);
+            continue;
+        }
         tb = tb.inset(p.setback);
         const auto style = rng::hash(p.seed,0xA110)%6;
         if (style == 1 || style == 2) {
@@ -223,11 +234,15 @@ std::vector<HighRiseSection> highRiseSections(const HighRiseParams& p) {
 
 void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
     const auto sections = highRiseSections(p);
+    const auto design=towers::style(p);
     for (std::size_t i = 0; i < sections.size(); ++i) {
         const auto& section = sections[i];
         auto& vertices=m.vertices();
         const auto start=vertices.size();
-        facadeAround(m, section.box, section.facade, p.front, lod, section.base);
+        // Past the first cell ring keep the relief and silhouette, but
+        // use the repeating window material on elevated sections.
+        const auto panes=i && design!=towers::Style::Classic && lod==1 ? 2 : lod;
+        facadeAround(m, section.box, section.facade, p.front, panes, section.base);
         if (!i && lod < 2) {
             for (auto j=start;j+2<vertices.size();j+=3) {
                 if (vertices[j].material!=std::uint32_t(Material::Glass) || !vertices[j].windowId) continue;
@@ -240,8 +255,20 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
             }
         }
         if (!i && lod<2)
-            lobbyPortal(m,footprintWalls(section.box.min,section.box.max,0)[p.front],section.facade,lod,true);
+            lobbyPortal(m,footprintWalls(section.box.min,section.box.max,0)[p.front],section.facade,lod,design==towers::Style::Classic || lod>0);
         const float top = section.base + facadeHeight(section.facade);
+        if (design!=towers::Style::Classic) {
+            const auto walls=footprintWalls(section.box.min,section.box.max,section.base);
+            if (!i && !lod) towers::portico(m,walls[p.front],section.facade,design);
+            for (int face=0;face<4;++face)
+                towers::embellish(m,walls[face],design,section.facade,lod,face);
+            if (i) towers::wings(design,section,sections[i-1].box,[&](const auto& wing) {
+                towers::gallery(m,wing,section.facade,design,lod);
+            });
+            if (i+1==sections.size()) towers::roof(m,p,sections,top,lod,design);
+            else flatRoof(m,section.box,top,.8f,section.facade.wall,lod,&sections[i+1].box);
+            continue;
+        }
         if (lod < 2 && rng::hash(p.seed,0xA110)%3 == 0) {
             m.surface = {Material::Aluminum,{.48f,.5f,.55f}};
             const auto& box = section.box;
