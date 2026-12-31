@@ -52,4 +52,4 @@ bool court(const Survey& survey,LayoutTile& tile,int owner,std::vector<Road>& st
     return true;
 }
 
-} // namespace town::blocks
+}

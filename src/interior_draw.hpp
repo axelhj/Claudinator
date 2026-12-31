@@ -6,15 +6,11 @@
 #include "vulkan_draw.hpp"
 #include "showrooms.hpp"
 
-// The same two uniforms describe either a showroom (positive intensity)
-// or a below-ground counter (negative stair height), in render-relative metres.
 inline void counterLight(vk::DrawUniforms& u,glm::dvec3 at,glm::vec2 front,float lip) {
     u.uShowroom={glm::vec3(at),-lip};
     u.uShopFront=front;
 }
 
-// Each pair of stores is separated by at least 320 m. A single set of
-// lighting coordinates therefore covers the whole visible display floor.
 inline void showroomLight(vk::DrawUniforms& u,const std::vector<town::ShowroomSite>& shops,glm::dvec3 origin) {
     for (const auto& shop:shops) {
         const auto door=shop.door();
@@ -40,19 +36,13 @@ inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, gl
                            ? (p.stairs->centre().x > p.shaft->centre().x ? 1.f : -1.f) : 0.f;
         u.uLobbyLift = {p.shaft->centre().x, p.shaft->max.y + .16f, 1.23f, side};
     }
-    // Hall doors already count against the broken-pane budget. Reserve
-    // one entrance and two independent roof openings (office and hall).
     static_assert(2*(gen::kMaxBrokenPanes+3) == std::tuple_size_v<decltype(u.uOpenings)>);
     const auto add = [&](glm::vec3 at, glm::vec2 normal, float halfWidth, float height, float depth) {
         const int i = u.uOpeningCount++;
         u.uOpenings[2*i].value = {glm::vec3(p.world(at)-origin),halfWidth};
         u.uOpenings[2*i+1].value = {normal,height,depth};
     };
-    // Towers have tagged lobby glass. Other buildings keep the original
-    // window IDs (room lights, shop signs, glass tint) and use local bounds.
     const bool tower=p.use==gen::InteriorUse::Tower;
-    // A negative ID still selects street glass. Also identify the damaged
-    // building whose temporary shell the loaded interior now replaces.
     const float id=float(p.seed&0xffffffu);
     const float street=p.breaches.empty() ? -1.f : -1.f-id;
     u.uLobbyWindow={tower ? id : street,visibility,p.front};
@@ -60,13 +50,10 @@ inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, gl
     const auto at=p.world({mid.x,ground.base,mid.y})-origin;
     u.uLobbyBounds={float(at.x),float(at.z),ground.bounds.size()*.5f};
     const glm::vec2 right(p.front.y,-p.front.x);
-    // Outside, only broken windows stay open. The entrance and roof close.
     if (detail>=0) {
         add(p.door,p.front,p.aperture.x,p.aperture.y,p.aperture.z);
         if (p.hall && p.hall->officeFace >= 0)
             add(p.hall->opening, p.hall->officeFace == 2 ? p.front : right, .91f, 2.45f, .55f);
-        // The distant lobby preview has no stairs. Real interiors render the
-        // main staircase within one floor of its landing, and the hall at all levels.
         const auto uncover = [&](const gen::Footprint& stairs, float height) {
             const auto c = stairs.centre(), half = stairs.size() * .5f;
             add({c.x,height,c.y}, p.front, half.x, .01f, half.y);

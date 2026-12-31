@@ -11,7 +11,7 @@ void seek(replay::Director& d, float seconds) {
     input.scrub = seconds;
     CHECK_FALSE(d.advance(.125f, input));
 }
-} // namespace
+}
 
 TEST_CASE("replay clock eases around impacts, even overlapping ones") {
     replay::Director d;

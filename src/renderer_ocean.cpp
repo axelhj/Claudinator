@@ -45,8 +45,6 @@ void Renderer::Backend::bindSceneSnapshots() {
 
 void Renderer::Backend::prepareCoast(VkCommandBuffer commands) {
     const auto& scene=appSceneTarget();
-    // Initialize the sampled layout once on resize, then leave it alone
-    // inland. The weight is also zero in the shader on those frames.
     if (scene.coastSnapshot()!=lastCoast || coastReflection>0.f) scene.captureCoast(commands);
     lastCoast=scene.coastSnapshot();
 }

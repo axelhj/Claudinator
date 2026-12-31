@@ -4,10 +4,6 @@
 
 namespace town::regional::running {
 
-// A city can divert two arms of the line into the same valley. Reject
-// an at-grade self-intersection before building the detailed rail index.
-// Chords are at most 140 m, and the 50 m clearance covers their sag on
-// the tightest permitted bend as well as either station's through track.
 inline bool distinct(const Railway& r,Point& blocked) {
     constexpr std::size_t stride=6;
     const auto n=r.pts.size();

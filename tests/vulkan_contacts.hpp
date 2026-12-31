@@ -1,8 +1,6 @@
 #pragma once
 
 namespace {
-// A flat wall meets a receding floor at x = 18. Past x = 45 the background
-// is several metres away. The active viewport excludes the last few columns.
 void checkContactShade(const vk::Context& context, const ShaderLoader& load, float scale) {
     constexpr VkExtent2D extent{64, 40}, active{57, 35};
     constexpr std::array format{VK_FORMAT_R32_SFLOAT}, colour{VK_FORMAT_R16G16B16A16_SFLOAT};
@@ -47,7 +45,6 @@ void checkContactShade(const vk::Context& context, const ShaderLoader& load, flo
     if (!(shade(18, 19) > .1f && shade(18, 19) < (scale > 1.f ? .72f : .5f) &&
           shade(31, 19) < .001f && shade(46, 19) < .001f && shade(56, 34) < .001f))
         throw std::runtime_error("Contact shading missed a join or leaked across a gap, plane or viewport edge");
-    // The wide ring reaches a wall seven pixels away only at close range.
     if (scale > 1.f ? shade(11, 19) < .024f : shade(11, 19) > .001f)
         throw std::runtime_error("Contact support must follow the projected scale");
 }

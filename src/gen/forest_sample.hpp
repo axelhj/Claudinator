@@ -19,4 +19,4 @@ struct ForestSample {
           offset(random.uniform(.1f,.9f),random.uniform(.1f,.9f)) {}
 };
 
-} // namespace gen
+}

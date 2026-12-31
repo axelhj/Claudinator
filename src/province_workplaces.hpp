@@ -7,9 +7,6 @@
 
 namespace town::province {
 
-// Fit workplace plots against the kerbs of their own court. This is a
-// separate allocation from the normal narrow, road-by-road house lots.
-// Otherwise one deep warehouse can strand a 30 m strip along its back.
 struct Workplaces {
     std::vector<Plot> courts;
     std::vector<Plot> approaches;
@@ -73,8 +70,6 @@ struct Workplaces {
                 p.zone=zone;
                 p.centre=lo+step*Point(i+.5,j+.5);
                 const auto size=step-Point(nx>1 ? 2.4 : 0.,ny>1 ? 2.4 : 0.);
-                // Entries line the street the building actually faces.
-                // Measure the verge at that door along the bowed kerb.
                 const bool side=four ? (i==j)==bool(seed&1) : ny==2;
                 if (side && !garden) {
                     const bool east=nx==1 ? x<n : i==1;
@@ -97,8 +92,6 @@ struct Workplaces {
         }
     }
 
-    // Give the collector linking a workplace to the centre a few service
-    // buildings. The open ends allow the existing corner plots to return.
     void approach(const Road& road,int hood,grid::Zone zone,std::uint64_t id) {
         const auto a=road.pts.front(),b=road.pts.back();
         const auto along=glm::normalize(b-a);
@@ -122,9 +115,6 @@ struct Workplaces {
 
     void allocate(std::vector<Plot>& plots,const Plan& plan,const RoadNet& net) const {
         if (courts.empty() && approaches.empty()) return;
-        // Frontages beyond the outer street stay in the normal allocator.
-        // Our replacements are axis-aligned, so compare against the
-        // projected extents of the occasionally rotated peripheral lot.
         const auto touches=[](const Plot& p,const Plot& q) {
             const auto extent=[](const Plot& k) {
                 return .5*(glm::abs(k.right())*k.size.x+glm::abs(k.front)*k.size.y);
@@ -158,4 +148,4 @@ struct Workplaces {
     }
 };
 
-} // namespace town::province
+}

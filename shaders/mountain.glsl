@@ -1,5 +1,3 @@
-// Rock volume in metres. The last component is value and xyz its analytic
-// gradient. A cliff and its horizontal shelf sample the same continuous field.
 vec4 rockVolume(ivec3 offset,vec3 p) {
     ivec3 cell = offset + ivec3(floor(p));
     ivec2 c = ivec2(uvec2(cell.xy) + uvec2(317,157)*uint(cell.z));
@@ -17,8 +15,6 @@ vec4 rockVolume(ivec3 offset,vec3 p) {
     return vec4(6.*f*(1.-f)*d,mix(h.x,h.y,u.y)-.5);
 }
 
-// Linear interpolation inside the six tetrahedra of a cube gives the
-// broken stone alternative continuous colour and sharp plane changes.
 float rockCorner(ivec3 cell) {
     return terrainHash(ivec2(uvec2(cell.xy) + uvec2(317,157)*uint(cell.z)));
 }
@@ -36,9 +32,6 @@ vec4 rockPlanes(ivec3 offset,vec3 p) {
 vec4 rockVolume(vec3 p) { return rockVolume(ivec3(0),p); }
 vec4 rockPlanes(vec3 p) { return rockPlanes(ivec3(0),p); }
 
-// Quantize only the projection's two horizontal axes to a whole number
-// of lattice steps per 256 m render cell. The vertical projection stays
-// continuous. Rebasing moves whole addresses between offset and local.
 vec4 stoneNoise(vec3 p, mat3 turn, float size, bool planes) {
     mat2x3 axes=mat2x3(round(turn[0]*(256./size)),round(turn[2]*(256./size)));
     ivec2 cell=ivec2(round(uRenderOrigin/256.));
@@ -49,7 +42,6 @@ vec4 stoneNoise(vec3 p, mat3 turn, float size, bool planes) {
 
 void nearStone(inout TerrainSurface t, vec3 point, vec3 normal, float span,
                float amount, float rubble, uint style, float range) {
-    // Orthogonal projections rotate the lattice away from the world axes.
     const mat3 turn = mat3(.8,-.6,0., .48,.64,-.6, .36,.48,.8);
     // Slot zero is the live material. Keep the H1 reference variants
     // independent so each camera can still be compared against them.
@@ -88,8 +80,6 @@ void nearStone(inout TerrainSurface t, vec3 point, vec3 normal, float span,
         slope += axis * sign(fract(depth)-.5)*vein;
     }
     float joint = cut * (1.-smoothstep(.38,1.8,span));
-    // The tight network of joints reads as spots on a whole mountain.
-    // Hand off to much larger relief as the individual cracks disappear.
     if (live) joint *= 1.-.64*smoothstep(52.,158.,range);
     float tone = .94 + .42*body.w + .46*crisp*chips.w + .52*grain - .19*joint - .34*vein;
     tone *= mix(1.,.92 + .42*body.w + .38*chips.w*crisp,broken ? 1. : .78*close);
@@ -102,10 +92,6 @@ void nearStone(inout TerrainSurface t, vec3 point, vec3 normal, float span,
     t.n = normalize(t.n - tangent * amount * (rough+.15*joint)*(.55+.45*crisp));
 }
 
-// Above a valley the ten-metre joints are already below one pixel. Let
-// wider tilted bands, eroded gullies and quartzite ribs take over in
-// that range. Derive colour and relief from the same three-dimensional
-// field so a bend in the ridge does not switch the texture direction.
 void ridgeErosion(inout TerrainSurface t,vec3 p,vec3 n,float span,float weight) {
     const mat3 turn=mat3(.8,0.,.6, 0.,1.,0., -.6,0.,.8);
     vec3 q=turn*p;
@@ -153,7 +139,6 @@ void mountainSurface(inout TerrainSurface t,vec2 local,float h,vec3 normal,
         float fine=1.-smoothstep(3.,16.,span);
         vec2 offset=vec2(.73*folds+.31*warp,.64*stand);
         float split=mix(terrainNoise(4.*b+offset,span/13.),terrainNoise(4.*a+offset,span/13.),weight);
-        // Fractures follow the folded strata, with pale lips on exposed edges.
         float beds=terrainNoise(vec2(.033*h+1.85*stand+.32*folds+.006*world.x-.01*world.y,
                                      world.y*.014+world.x*.007+2.*patchTone),span/22.);
         float joint=.58*split+.29*folds+.13*beds+.19*warp;
@@ -165,8 +150,6 @@ void mountainSurface(inout TerrainSurface t,vec2 local,float h,vec3 normal,
         stone*=(.63+.52*exposed+.28*lip+.42*(split-.5))*(1.-.48*fissure);
         vec3 contour=normalize(vec3(-normal.z,0.,normal.x));
         float facet=.48*(folds-.5)+.64*(split-.5)*fine-.17*fissure;
-        // Long, tilted beds interrupted by vertical runnels. Their
-        // lighting follows the wall and uses the same folds as the peaks.
         if (broad>0.) {
             float ledge = smoothstep(.34,.61,beds+.24*(folds-.5));
             float cleft = 1.-smoothstep(.20,.44,.72*split+.28*folds);
@@ -186,8 +169,6 @@ void mountainSurface(inout TerrainSurface t,vec2 local,float h,vec3 normal,
     }
     float ridge=face*smoothstep(365.,1250.,distanceToEye)*(1.-smoothstep(42.,135.,span));
     if (style==0u && ridge>.002) ridgeErosion(t,vec3(world.x,h,world.y),normal,span,ridge);
-    // Grass survives on shelves between the rock bands. Patchy talus
-    // collects at their feet, with smaller, individually shaded stones close up.
     float grassy=upland*(1.-smoothstep(850.,1320.,h))*(1.-smoothstep(.09,.40,slope));
     float ledge=grassy*smoothstep(.27,.58,.52*stand+.48*patchTone);
     vec3 moss=mix(vec3(.043,.081,.017),vec3(.175,.213,.049),clamp(.53+warp,0.,1.));

@@ -263,7 +263,7 @@ private:
     void updateInterior(const phys::PlayerInput& input);
     std::optional<ActiveInterior> interior_, outsideRoom_;
     using ShotPanes = std::unordered_map<std::uint64_t,std::vector<gen::BrokenPane>>;
-    std::unordered_map<std::uint64_t,ShotPanes> shotPanes_; // owning cell, then building seed
+    std::unordered_map<std::uint64_t,ShotPanes> shotPanes_;
     std::optional<gen::InteriorPlan> lobby_;
     float lobbyBlend_ = 0.f;
     void streamColliders(glm::dvec2 at, bool debug = false);

@@ -20,8 +20,6 @@ struct Islet {
 
     double radius() const { return glm::length(half)+18.; }
 
-    // Exposed chains share a prevailing wave direction. The sheltered
-    // side retains beaches suitable for cottages and small boat landings.
     bool cliffs() const { return chain % 4 == 2; }
     glm::dvec2 windward() const { return {-axis.y, axis.x}; }
     double exposure(glm::dvec2 p) const {
@@ -47,15 +45,12 @@ struct Islet {
         const auto wall = glm::abs(q)-half+radius;
         const double coast = radius-glm::length(glm::max(wall,0.))-std::min(0.,std::max(wall.x,wall.y));
         if (coast < -95.) return coast;
-        // Irregular coves separated by short, rocky points.
         const double lobe = std::sin(.041*q.x+.023*q.y+phase)+std::cos(.019*q.x-.062*q.y-phase);
         const double detail=6.*lobe+2.7*std::sin(.113*q.x+.087*q.y+phase);
         return coast+detail*glm::smoothstep(-95.,-72.,coast);
     }
 };
 
-// The cottage faces the pier. Along the same axis the path ends on
-// shore, the boards cross the bank and the boat points into the channel.
 struct Landing {
     glm::dvec2 house, out, pier;
     std::uint64_t seed;
@@ -122,8 +117,6 @@ public:
             }
             const double wall = island.exposure(p);
             if (wall > 0.) {
-                // Leave the zero contour fixed, with a steep drop below the
-                // waterline and resistant strata rising just above the surf.
                 const double along = glm::dot(p-island.centre, island.axis);
                 const double rim = 6.2 + 1.65 * std::sin(along*.11 + island.phase);
                 const double ridge = .85 + .15 * std::sin(along*.058 - island.phase);

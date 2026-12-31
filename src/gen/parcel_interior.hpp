@@ -23,8 +23,6 @@ inline void slab(MeshBuilder& m,const InteriorPlan& p,const std::vector<Footprin
         const auto cut=clip(outline,area);
         prism(m,cut.v,cut.count,bottom,top==0.f ? blast::capLift : top);
     }
-    // The Jolt static mesh uses exactly the rendered slab triangulation,
-    // leaving the narrow end of a triangular building and its stairs open.
     for (auto i=first;i<m.size();++i) {
         auto q=m.vertices()[i].pos;
         if (top==0.f && q.y>0.f) q.y=0.f;
@@ -38,8 +36,6 @@ struct Lining {
     CellColliders& collision;
     glm::dvec2 origin;
 
-    // Tangential run per metre of reveal at the corner. A square joint
-    // uses 1.0, while the point of a wedge needs a much longer mitre.
     glm::vec2 runs(const Frame& f) const {
         const auto b=plan.floors.front().bounds;
         const auto r=plan.outline.ring(b.min,b.max);
@@ -48,9 +44,6 @@ struct Lining {
         return {0.f,0.f};
     }
 
-    // Project the same longitudinal interval into the wall basis for
-    // both pane reveals and their colliders. Diagonal façades must never
-    // become room-sized axis-aligned boxes.
     void wall(const Wall& side,float a,float b,float low,float high,float z0,float z1,
               Surface surface,bool solid,bool draw) const {
         const auto& f=side.frame;
@@ -101,4 +94,4 @@ struct Lining {
     }
 };
 
-} // namespace gen::parcel
+}

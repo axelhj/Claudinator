@@ -19,8 +19,6 @@ struct Sound {
     float pitch = 1.f;
 };
 
-// The live mixer and its event cursors are completely independent. Only the
-// selected mixer's sample clock runs, including with a headless output sink.
 class Audio {
     struct Track {
         audio::Mixer mixer;
@@ -30,9 +28,6 @@ class Audio {
         double time = 0.;
         bool paused = false;
 
-        // A seek can land between the flash and the arrival of the sound.
-        // Recreate only waves still travelling towards this camera. Ignore
-        // earlier shots and blasts whose wavefront has already passed it.
         void start(std::span<const Sound> events,double now) {
             constexpr audio::BlastProfile profile{};
             constexpr double reach=std::max(profile.bombReach,profile.shellReach);
@@ -56,8 +51,6 @@ class Audio {
                         if (radius>=profile.reach(heavy) ||
                             radius>glm::distance(ear,event.at+glm::dvec3(0,1,0))) continue;
                     }
-                    // Advance waves up to the exact emission time. A delayed
-                    // frame may contain several different detonation times.
                     if (time<event.time && !blasts.empty()) arrivals.update(mixer,blasts,event.time-time);
                     time=event.time;
                     blasts.push_back({event.at,heavy});

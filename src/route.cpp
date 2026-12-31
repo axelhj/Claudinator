@@ -117,7 +117,6 @@ std::vector<glm::dvec2> rounded(const terrain::Island& island, const std::vector
         c.turn = std::acos(std::clamp(glm::dot(a / la, b / lb), -1.0, 1.0));
         c.tangent = std::tan(c.turn * .5);
         c.cut = std::min({kRouteCorner * c.tangent, la * .4, lb * .4});
-        // A quadratic reaches its smallest radius halfway through the bend.
         c.circular = c.turn > .05 && c.turn < 3.14 && c.cut * std::cos(.5 * c.turn) < radius * c.tangent;
     }
     std::vector<glm::dvec2> out{pts.front()};
@@ -128,8 +127,6 @@ std::vector<glm::dvec2> rounded(const terrain::Island& island, const std::vector
         const double turn = c.turn;
         double cut = c.cut;
         if (c.circular) {
-            // Share the straight between bends in proportion to tangent demand.
-            // Retain a connector longer than the town linker’s 5 m merge distance.
             const auto room = [&](double length, const Corner& other) {
                 return other.circular ? (length - 6.) / (c.tangent + other.tangent)
                                       : (length - 6. - other.cut) / c.tangent;
@@ -200,9 +197,6 @@ void fitMotorwayEnds(std::vector<glm::dvec2>& path, const terrain::Island& islan
     const auto fit = [&] {
         if (path.size() < 4) return;
         const auto start = path[0];
-        // A town street may reach past several samples of a rounded bend.
-        // Look through the entire reversal before picking the splice. An
-        // intermediate chord can cross a river even when the final one is dry.
         std::size_t join = 1;
         for (std::size_t i = 1; i + 2 < path.size(); ++i) {
             const auto in = path[i] - start, out = path[i + 1] - path[i];
@@ -231,7 +225,6 @@ void fitMotorwayEnds(std::vector<glm::dvec2>& path, const terrain::Island& islan
         const double sweep = std::acos(std::clamp(glm::dot(a / la, outgoing / run), -1., 1.));
         if (sweep < .05) return;
         const double tangent = std::tan(sweep * .5);
-        // The last borrowed sample can itself be the tangent point.
         const double radius = std::min({kHighwayWind.bendRadius, (la - 6.) / tangent, run / tangent});
         if (radius < width * .7) return;
         auto curve = tangentArc(pivot, a, outgoing, sweep, radius);

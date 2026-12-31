@@ -4,8 +4,6 @@
 
 namespace views {
 
-// Compare the wide street survey and an oblique corner of the same
-// neighbourhood. Restrict the search to a few populated city centres.
 inline View boroughView(View view,const town::Plan& plan) {
     double best=0.;
     const bool near=std::string_view(view.name)=="district-borough-corner";
@@ -51,4 +49,4 @@ inline View boroughView(View view,const town::Plan& plan) {
     return view;
 }
 
-} // namespace views
+}

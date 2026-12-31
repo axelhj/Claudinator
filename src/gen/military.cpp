@@ -40,16 +40,12 @@ void gun(Out& barrel, Out& tip, MilitaryKind kind, const Kit& k) {
             if (!tank) for (float end : {-.17f,-.062f})
                 box(barrel,{x,0,z+end},{r*1.47f,r*.437f,.024f},rubber);
         }
-        // Offset flash origins are shared with each muzzle. The flash is
-        // visible during the first fraction of the recoil animation only.
         tube(tip,{{0,0,r*.78f,r*.78f,x},{r*3,0,r*2.43f,r*2.43f,x},{r*13,0,.008f,.008f,x}},
              {Material::Lamp,{1.f,.61f,.088f}},6);
     }
 }
 
 void emplacement(Out& body, Out& top, bool aa, const Kit& k) {
-    // Deployed towed ordnance. A single axle and split braced trails
-    // distinguish the howitzer from the low four-point air defence trailer.
     const float axle=aa ? .408f : .569f;
     box(body,{0,axle,0},{1.157f,.113f,.159f},iron);
     box(body,{0,.812f,0},{.782f,.285f,.704f},k.dark);
@@ -76,7 +72,6 @@ void emplacement(Out& body, Out& top, bool aa, const Kit& k) {
                 rod(body,{s*.441f,.821f,-.754f},{s*.939f,.526f,-1.934f},.068f,iron);
                 box(body,{s*1.408f,.31f,-3.161f},{.183f,.041f,.124f},k.dark);
             }
-            // Two inward-canted shield leaves guard the breech.
             const float x=s*.367f;
             MeshBuilder shield(top);
             shield.surface=k.field;
@@ -146,7 +141,7 @@ void wing(Out& body, Out& rotor, const Kit& k) {
     box(rotor,{0,0,0},{.405f,.029f,.018f},rubber);
 }
 
-} // namespace military
+}
 
 MilitaryMeshes militaryMeshes(MilitaryKind kind, int side, bool detailed) {
     MilitaryMeshes meshes;
@@ -160,7 +155,6 @@ MilitaryMeshes militaryMeshes(MilitaryKind kind, int side, bool detailed) {
         using namespace military;
         armour(body,{-.37f,-.5f,.62f,1.56f,1.34f},{.34f,-.19f,.32f,1.11f,1.06f},
                {Material::DirtTrack,{.39f,.294f,.20f}});
-        // A flattened sack bulges in the middle and tapers at the seams.
         for (int row=0;row<3;++row) for (int i=0;i<5-row%2;++i) {
             const float x=(i-2.f+.5f*(row%2))*.48f, seed=float(5*row+i);
             const float y=.325f+.16f*row+.012f*std::sin(seed*2.7f);

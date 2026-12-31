@@ -12,8 +12,6 @@ constexpr Surface red{Material::Cloth,{.98f,.15f,.024f}};
 constexpr Surface ivory{Material::Cloth,{.95f,.91f,.79f}};
 constexpr Surface blue{Material::Cloth,{.026f,.41f,.49f}};
 
-// A ram-air wing. The lower skin rises towards the trailing edge,
-// with scalloped cells between the load-bearing ribs.
 inline glm::vec3 point(float rib,float chord,float billow=0.f,bool top=false) {
     const float u=2.f*rib/kCells-1.f, tip=u*u;
     const float arch=1.48f*tip+.24f*tip*tip;
@@ -44,7 +42,6 @@ inline void wing(std::vector<Vertex>& out) {
                 patch(skin(x,z,false),skin(x+1,z,false),skin(x+1,z+1,false),skin(x,z+1,false),paint);
             }
             patch(skin(x,cuts,false),skin(x+1,cuts,false),skin(x+1,cuts,true),skin(x,cuts,true),fabric);
-            // Recessed mouth with a light leading lip.
             patch(skin(x,1,false),skin(x,1,true),skin(x+1,1,true),skin(x+1,1,false),dark);
             rod(out,skin(x,0,true),skin(x+1,0,true),.022f,ivory);
         }

@@ -98,7 +98,6 @@ private:
     }
 
     void harness(Paint tape) {
-        // A contoured vest, strapped at each shoulder, over the jacket.
         b.tube({{{0,1.084f,0},.166f,.123f,bind(bone::Spine)},
                 {{0,1.15f,0},.176f,.135f,bind(bone::Spine)},
                 {{0,1.345f,-.007f},.189f,.137f,chest},
@@ -129,11 +128,8 @@ private:
                 if (fine) box({x,1.201f,-.19f},{.007f,.007f,.003f},gunmetal,bind(bone::Spine));
             }
         }
-        // Sewn above the weapon across the carrier, with matching sleeve
-        // bands that follow the upper arms even when aiming or walking.
         box({0,1.385f,armored ? -.167f : -.143f},{.074f,.021f,.005f},tape);
         if (fine) {
-            // Stitched tabs and a pair of steel fasteners below the collar.
             box({.054f,1.42f,-.129f},{.036f,.011f,.004f},web);
             for (float s : {-1.f,1.f})
                 box({s*.03f,1.4f,-.147f},{.006f,.005f,.006f},clip);
@@ -193,7 +189,6 @@ private:
             strap({.086f*s,1.725f,-.044f},{.053f*s,1.604f,-.067f},.009f,.006f,web,head);
             strap({.053f*s,1.604f,-.067f},{.008f*s,1.578f,-.056f},.009f,.006f,web,head);
         }
-        // The skirt extends behind the ears, below the front edge of the brim.
         b.surface([](float u,float v) {
             const float a = (u-.5f)*3.25f;
             return vec3(.096f*std::sin(a),1.671f+.073f*v+.024f*std::abs(std::sin(a)),
@@ -211,7 +206,6 @@ private:
         if (!armored && !pilot) return;
         const Paint glass = pilot ? Paint{{.162f,.088f,.024f},Material::CarPaint} : lens;
         const float radius = pilot ? .053f : .033f;
-        // A wrap-around visor with a separately modeled rubber seal.
         pad({0,1.692f,-.063f},{.092f,radius+.007f,.062f},rubber,head);
         pad({0,1.692f,-.069f},{.088f,radius,.062f},glass,head);
         if (fine) {
@@ -229,7 +223,6 @@ private:
             box({s*.052f,1.64f,-.112f},{.012f,.013f,.014f},clip,head);
             pad({s*.094f,1.45f,-.115f},{.047f,.085f,.039f},edge,chest);
         }
-        // Ribbed oxygen hose. Skin the bend across both joints.
         std::vector<SkinBuilder::Station> tube;
         const int steps = fine ? 40 : 9;
         for (int i = 0; i <= steps; ++i) {

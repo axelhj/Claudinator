@@ -14,9 +14,6 @@ inline void roadSpans(Ctx& c,const town::RoadNet& net,std::uint64_t id) {
         for (const auto& v:net.viaducts) if (v.road==id) c.spans.emplace_back(v.s0,v.s1);
 }
 
-// The terrain needs a little separation at coarse detail, an elevated
-// deck does not. Use distance along the road so both edges of an oblique
-// approach reach the real abutment height at the same cross-section.
 inline double stripLift(const Ctx& c,double s) {
     double gap=24.;
     for (const auto& span:c.spans) gap=std::min(gap,std::max(span.x-s,s-span.y));
@@ -26,9 +23,6 @@ inline double stripHeight(const Ctx& c, const town::Road* graded, const town::Vi
                           const std::vector<JunctionGrade>* joins, double s, glm::dvec2 p, double lift) {
     const double extra=c.spans.empty() ? c.lodLift() : stripLift(c,s);
     if (!graded && !deck) {
-        // A tile with a side street may also supply StreetSurface. Its
-        // nearest strip can be this very pass. The opposite tile must
-        // start the surveyed blend from the same raw arterial height.
         if (joins && std::any_of(joins->begin(),joins->end(),[&](const auto& j){return j.pass && j.weight(s)>0.;}))
             return junctionHeight(*joins,s,p,roadHeight(c.island,p)+lift+extra,c,extra);
         return c.street(p,lift)+(extra-c.lodLift());
@@ -38,8 +32,6 @@ inline double stripHeight(const Ctx& c, const town::Road* graded, const town::Vi
     return joins ? junctionHeight(*joins,s,p,base+extra,c,extra) : base+extra;
 }
 
-// The junction and incoming strip must sample the same cross-section,
-// including the finer street mesh used next to a graded road.
 inline std::vector<double> pavementOffsets(const Ctx& c, const town::Road& r, glm::dvec2 p, glm::dvec2 q) {
     const double half = r.width * 0.5;
     if (r.kind == RoadKind::Highway) return {-half, -1.5, 1.5, half};
@@ -178,11 +170,7 @@ inline bool findTerminalMouths(const Ctx& c, const Near& near, TerminalJunction&
         junction.corners.emplace_back(corner, corner);
     }
     for (TerminalArm& a : arms) {
-        // Give the crown room to meet the outer shoulder on a slope.
-        // A one-metre leftover triangle at a skew approach can be almost vertical.
         a.cut += a.road->sidewalk > 0. ? 1. : 4.;
-        // A short urban block can end just outside the intersection.
-        // Leave the half-segment limit in place for mitred countryside roads.
         const double room = a.road->sidewalk > 0. && a.road->pts.size() > 2 ? a.length - .25 : .5 * a.length;
         if (a.cut > kMaxTerminalTrim || a.cut >= room) return false;
         const double arc = town::arcLength(*a.road, node);
@@ -266,8 +254,6 @@ inline void addTerminalPavement(Ctx& c, const Near& near, const TerminalJunction
         double leftY = glm::mix(level, mouth.back().second, u / a.cut);
         double rightY = glm::mix(level, mouths[next].front().second, v / b.cut);
         if (left == right) {
-            // Share the height mismatch in proportion to triangle area so
-            // the two transverse gradients at this corner stay balanced.
             const double areaA = (a.cut - u) * a.road->width, areaB = (b.cut - v) * b.road->width;
             leftY = rightY = glm::mix(leftY, rightY, areaA / (areaA + areaB));
         }

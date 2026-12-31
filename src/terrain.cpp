@@ -167,7 +167,6 @@ double Island::sampleGround(glm::dvec2 xz, bool roadCuts) const {
         if (h <= 0.0 || h >= kCoastalClearance) return h;
         return glm::mix(h, kCoastalClearance, glm::smoothstep(0.0, kWetFringe, h));
     };
-    // Crossing runways share one grade. Blend only outside both pads.
     double level=0., blend=1.;
     for (const Pad& p : padsAt(xz)) {
         if (blend<1. && level!=p.height) continue;

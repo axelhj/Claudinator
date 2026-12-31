@@ -13,8 +13,6 @@ using P=glm::dvec2;
 inline constexpr P origin{-144495.,331479.};
 inline double height(P d) { return 12.+.031*d.x-.04*d.y; }
 
-// Interpolate the actual paving triangles. The two plot owners have
-// different step counts and the joint crosses a streaming boundary.
 inline std::optional<glm::dvec3> sample(const std::vector<Vertex>& mesh,P p,
                                                Material material=Material::Paving) {
     for (std::size_t k=0;k<mesh.size();k+=3) {
@@ -98,8 +96,6 @@ inline void check(int lod,double angle) {
             p.stone=StoneHouse::None;
             CHECK_FALSE(stone::HistoricPaving::applies(p));
         }
-        // A bank behind the walk can rise above the last tread. Subtract
-        // only that contact area. Preserve the kerb and the rest of the run.
         std::vector<Vertex> street;
         roadparts::Ctx context{land,{},origin+offset,lod,MeshBuilder(street)};
         const auto centre=join+origin+axis*(width*.5+.07);
@@ -153,7 +149,7 @@ inline void check(int lod,double angle) {
     }
 }
 
-} // namespace historic_test
+}
 
 TEST_CASE("historic: wettable stone paving joins across plots and cells and clears the final step") {
     for (int lod:{0,1}) for (double angle:{.48,-.41}) {

@@ -24,9 +24,6 @@ inline Placement address(const town::PlotRef& ref,glm::dvec2 origin,town::Profil
     return p;
 }
 
-// Both wings retain their parent lot and cell. The second looks out
-// onto a small rear court reached by either side passage, so the two
-// service fronts face each other across an uninterrupted back lane.
 inline Placement wing(const town::PlotRef& ref,glm::dvec2 origin,bool street) {
     auto p=address(ref,origin,street ? town::Profile::StreetWing : town::Profile::RearWing);
     const float h=alleyWidth(p.outline)*.5f;
@@ -76,4 +73,4 @@ void place(std::vector<Placement>& out,const town::Plan& plan,const town::PlotRe
     out.push_back(p);
 }
 
-} // namespace gen::parcel
+}

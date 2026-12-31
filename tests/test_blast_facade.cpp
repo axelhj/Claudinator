@@ -38,7 +38,6 @@ fire::Structure damage(const gen::Placement& p,const fire::Breach& b) {
     return s;
 }
 
-// Segment through the glass and the backing mesh in either direction.
 bool blocked(const std::vector<Vertex>& v,glm::vec3 at,glm::vec3 normal={0,0,1}) {
     for (std::size_t i=0;i+2<v.size();i+=3) {
         const auto a=v[i].pos;
@@ -58,9 +57,6 @@ bool same(const Vertex& a,const Vertex& b) {
            a.material==b.material && a.windowId==b.windowId;
 }
 
-// The generated building already has smooth normals on curved decoration.
-// Only the untouched original triangles are compacted ahead of the cut
-// pieces. Check every new triangle against its flat geometric normal.
 void checkCuts(const std::vector<Vertex>& before,const std::vector<Vertex>& after) {
     auto original=before.begin();
     auto cut=after.begin();
@@ -73,8 +69,6 @@ void checkCuts(const std::vector<Vertex>& before,const std::vector<Vertex>& afte
     mesh_checks::checkValid({cut,after.end()});
 }
 
-// A low-detail pane can span multiple storeys. Clipping adds vertices
-// but should preserve the glazed area outside the struck storey per ID.
 std::map<unsigned,double> glassArea(const std::vector<Vertex>& v,const gen::InteriorFloor& floor) {
     std::map<unsigned,double> area;
     mesh_checks::forEachTriangle(v,[&](auto& a,auto& b,auto& c) {
@@ -377,7 +371,6 @@ TEST_CASE("damaged tower decks keep the same exposed finish through streaming an
     for (const int detail:{-1,8}) {
         const auto shell=gen::interiorShell(*room,detail);
         check(shell.mesh,0u);
-        // The unstruck top of the shared slab retains its indoor finish.
         if (detail>=0) CHECK(std::any_of(shell.mesh.begin(),shell.mesh.end(),[&](const auto& v){
             return v.windowId==gen::kIndoorSurface && v.normal.y>.99f &&
                    std::abs(v.pos.y-room->floors[9].base)<.001f;

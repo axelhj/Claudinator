@@ -318,8 +318,6 @@ void Crowd::throwRider(int variant,const glm::mat4& bike,std::vector<glm::mat4> 
     const float yaw=std::atan2(push.x,-push.z);
     if (walks_ && !walks_->lanes.empty()) stepOut(at,yaw,variant);
     else {
-        // Country roads may not have a sidewalk graph. Give the rider a
-        // short stretch of verge to walk along once back on their feet.
         auto path=std::make_shared<traffic::Lanes>();
         const glm::dvec2 foot(at.x,at.z),d(bike[2].x,bike[2].z);
         auto& lane=path->lanes.emplace_back();

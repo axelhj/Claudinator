@@ -8,8 +8,6 @@ float hash2(ivec2 c) {
     return float(h) / 4294967296.0;
 }
 
-// Value and analytic spatial derivatives in lattice units. Sampling
-// through the same four corners prevents a moving checkerboard at sea.
 vec3 anchoredField(vec2 local, int numerator, int denominator) {
     ivec2 scaled = ivec2(uRenderOrigin) * numerator;
     ivec2 base = scaled / denominator;

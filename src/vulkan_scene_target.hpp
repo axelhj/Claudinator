@@ -27,7 +27,6 @@ public:
     void captureCoast(VkCommandBuffer commands) const;
     void recordOverlay(VkCommandBuffer commands, const std::function<void(VkCommandBuffer)>& draw,
                        const std::function<void(VkCommandBuffer)>& prepare) const;
-    // Only the active rectangle changes during FPS tuning. Its origin is (0, 0).
     VkExtent2D capacity() const { return capacity_; }
     VkExtent2D extent() const { return extent_; }
     void setExtent(VkExtent2D extent);

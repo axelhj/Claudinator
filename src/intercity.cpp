@@ -69,8 +69,6 @@ std::vector<Point> corridor(const terrain::Island& land, Point a, Point b) {
                 const double base = current.cost + glm::distance(p, q);
                 if (path[next].cost <= base) continue;
                 const double buffer = std::min(pitch * 0.55, 9500.0);
-                // All approaches to this node share its shoreline and
-                // height. The midpoint still depends on the incoming edge.
                 if (path[next].previous<0 && next!=goal && land.shore(q)<buffer) {
                     path[next].visited=true;
                     continue;
@@ -208,17 +206,12 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
         const Point local(glm::dot(d,axis),glm::dot(d,Point(-axis.y,axis.x)));
         return terrain::outer::landmass(land.seed(),land.planetary() ? terrain::outer::chartPoint(local,false) : local);
     };
-    // Classify each airport and city once, before pairing terminals.
     struct Terminal { Point at; int group; };
     std::map<std::size_t,std::vector<Terminal>> terminals;
     for (const auto& city : plan.metro().metros())
         if (const auto root = components.rootAt(city.centre)) terminals[*root].push_back({city.centre,island(city.centre)});
     for (const auto& field : plan.airfields()) {
         if (field.town >= 0) continue;
-        // A short airport road also serves its surrounding villages.
-        // Include it even when its component has no city and lies close
-        // to the chart origin. The shoreline survey still keeps islands
-        // on opposite banks of the strait separate.
         if (const auto root=components.rootAt(field.accessEnd()))
             terminals[*root].push_back({field.accessEnd(),island(field.accessEnd())});
     }
@@ -267,12 +260,8 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
         built.emplace_back(link.a, link.b);
         parent[u] = v;
     }
-    // A spanning tree strands long rural routes on a single itinerary.
-    // Close loops between different terminal pairs with a distinct bearing.
     std::array<int,6> extra{},tried{};
     for (const auto& link : links) {
-        // Preserve the original four loops on the inner island and
-        // budget a separate return route on each outlying island.
         const auto group=link.group;
         if (extra[group]>=(group==0 ? 4 : 1) || tried[group]>=10) continue;
         if (link.distance<35000. || link.distance>1100000. || root(link.u)!=root(link.v)) continue;

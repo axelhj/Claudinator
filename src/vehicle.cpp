@@ -60,8 +60,6 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     const bool bike = gen::isBike(spec.model), formula=gen::isFormula(spec.model);
     const bool cart=gen::isCart(spec.model), kart=spec.model==gen::Model::GoKart;
     const auto placed = carCollisionShape(spec, spec.wheelR);
-    // The aft powertrain puts 58% of the racer's stationary load over the
-    // driven axle. Leave the wheel and mesh origins at the chassis centre.
     const float comZ=formula ? -.26f : 0.f;
     const auto withCom = [&](float com) {
         return JPH::RefConst<JPH::Shape>(
@@ -95,7 +93,6 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
         w->mRadius = spec.wheelR;
         w->mWidth = 2.0f * spec.wheelHalfWidth;
         if (bike) {
-            // Two contacts share each wheel. Road resistance is applied at the body.
             w->mInertia = .32f;
             w->mAngularDamping = .01f;
         }
@@ -118,8 +115,6 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     if (bike) bikeGearbox(*controller,spec);
     if (cart) cartDrive(*controller,kart);
     controller->mTransmission.mClutchStrength = kClutch;
-    // The supersport must be able to shift with its front wheel in the air.
-    // Only the driven pair should participate in that gearbox's contact test.
     const int first = cart || formula || spec.model==gen::Model::SuperBike ? 1 : 0;
     controller->mDifferentials.resize(2-first);
     for (int d = first; d < 2; ++d) {
@@ -140,8 +135,6 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     constraint_ = new JPH::VehicleConstraint(*b, vehicle);
     configureTireFriction();
     if (bike) constraint_->SetVehicleCollisionTester(new BikeContact(*b));
-    // A round patch keeps a wide slick's load near its centre as the
-    // support moves between coplanar runway triangles.
     else if (formula) constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastSphere(layers::kWheel,.12f));
     else constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(layers::kWheel));
     world.system().AddConstraint(constraint_);
@@ -303,11 +296,9 @@ std::array<glm::mat4, 4> Vehicle::wheels() const {
         glm::mat4 g;
         for (int c = 0; c < 4; ++c)
             for (int r = 0; r < 4; ++r) g[c][r] = m(JPH::uint(r), JPH::uint(c));
-        // Before the first collision query Jolt reports full droop.
         if (firstFrame_) g[3].y = spec_.wheelR;
         out[std::size_t(i)] = g;
     }
-    // Draw and ray-test one centred tyre per axle, averaging the two contact heights.
     if (gen::isBike(spec_.model)) for (auto i : {0, 2}) {
         out[i][3].x = 0;
         out[i][3].y = .5f * (out[i][3].y + out[i+1][3].y);

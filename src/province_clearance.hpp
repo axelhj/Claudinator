@@ -23,8 +23,6 @@ inline void retainFrontages(const Plan& plan,LayoutTile& tile) {
                 bounds.hi=glm::max(bounds.hi,p);
             }
         }
-        // Outer streets vary slightly between successive corners. Allow
-        // the last segment to reach the kerb along the whole perimeter.
         bounds.lo+=h.suburb ? 22. : 7.;
         bounds.hi-=h.suburb ? 22. : 7.;
         if (!bounds.empty()) occupied.push_back(bounds);
@@ -70,4 +68,4 @@ inline void villageGreen(std::vector<Plot>& plots) {
     }
 }
 
-} // namespace town::province
+}

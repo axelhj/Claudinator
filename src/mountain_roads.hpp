@@ -48,8 +48,6 @@ inline std::vector<Point> traverse(const Plan& plan,const Site& site) {
         return glm::mix(site.start,site.end,double(i)/steps) + site.side*(pitch*j);
     };
     const auto& parent=plan.roads().roads[site.parent].pts;
-    // Keep at least 28 degrees from each approaching leg. Shallower
-    // angles produce a long seam where the two road meshes overlap.
     const auto meets=[&](std::size_t k,Point branch) {
         const auto axis=glm::normalize(branch-parent[k]);
         for (auto v:{parent[k-1],parent[k+1]}) {
@@ -68,8 +66,6 @@ inline std::vector<Point> traverse(const Plan& plan,const Site& site) {
     paths[0] = {0.,land.ground(site.start),0};
     for (int i=1;i<=steps;++i) {
         const double t = double(i)/steps;
-        // Steer the cost field. The line can leave that sweep to go
-        // around a spur, rather than forcing a kink into a graded road.
         const double fade=glm::smoothstep(0.,126.,std::min(t,1.-t)*length);
         const double curve=1.65*bendOffset(turns,t*length)/pitch;
         const double target=3.2*t*(1.-t)*(width-1)+fade*curve;
@@ -102,15 +98,12 @@ inline std::vector<Point> traverse(const Plan& plan,const Site& site) {
         line[i] = at(i,j);
         j = paths[i*width+j].previous;
     }
-    // Ease the lateral steps toward a continuous bend before subdividing.
-    // Leave the two tangents fixed so junctions retain their angle.
     for (int k=0;k<2;++k) {
         auto soft=line;
         for (std::size_t i=2;i+2<line.size();++i)
             soft[i]=glm::mix(line[i],.5*(line[i-1]+line[i+1]),.53);
         line=std::move(soft);
     }
-    // Corner cutting retains the exact junctions and the tangent at each.
     for (int k=0;k<2;++k) {
         std::vector<Point> smooth{line.front()};
         for (std::size_t i=1;i<line.size();++i) {
@@ -140,8 +133,6 @@ inline bool usable(const Plan& plan, const std::vector<Point>& line,std::size_t 
     for (auto p:line) span=std::max(span,glm::distance(p,mid));
     const auto near = [&](Point centre, double room) {
         if (glm::distance(centre,mid)>span+room) return false;
-        // All stations advance along the same axis, including after
-        // corner cutting. Only test the short interval beside the obstacle.
         const auto first=std::lower_bound(line.begin()+1,line.end(),-room,
             [&](Point p,double d){return glm::dot(p-centre,axis)<d;});
         for (auto it=first;it!=line.end() && glm::dot(*(it-1)-centre,axis)<=room;++it)
@@ -218,11 +209,8 @@ inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access,
         const auto& r=net.roads[i];
         if (!plan.roadHasAccess(i) || r.hood>=0 || r.kind!=RoadKind::Arterial || r.dirt || r.slip ||
             r.pts.size()<4 || r.width<7.) continue;
-        // Survey each possible junction once. A blocked endpoint can
-        // never be rescued by shifting the middle of the pass.
         std::vector<std::int8_t> state(r.pts.size());
         std::vector<double> heights(r.pts.size());
-        // The entire junction apron and its grade blend must fit on land.
         for (const auto& span:net.viaducts) {
             if (span.road!=i) continue;
             double arc=0.;
@@ -264,9 +252,6 @@ inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access,
                 const int zone=away<75000. ? 0 : away<650000. ? 1 : 2;
                 for (double sign : {-1.,1.}) {
                     const auto normal=Point(-axis.y,axis.x)*sign;
-                    // A shelf beside the existing road and a deeper route
-                    // across the ridge can have very different local slopes.
-                    // Survey only the more promising of the two in detail.
                     Site best{start,end,normal,0.,i,false,a,b};
                     for (bool broad:{false,true}) {
                         const double offset=broad ? std::min(length*.62,890.) : std::min(length*.29,485.);
@@ -291,8 +276,6 @@ inline void add(const Plan& plan, RoadNet& net, std::vector<bool>& access,
         int tries=0, count=0;
         for (const auto& site : list) {
             if (std::any_of(built.begin(),built.end(),[&](Point p){return glm::distance(p,site.middle())<1540.;})) continue;
-            // Reserve a few more candidates for routes displaced by a
-            // crowded apron. Each district still has the same route cap.
             if (++tries>850 || count>=55) break;
             auto points=traverse(plan,site);
             if (!usable(plan,points,site.parent)) continue;

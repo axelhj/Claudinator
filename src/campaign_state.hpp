@@ -6,8 +6,6 @@
 
 namespace battle {
 
-// Replay only changes made outside Battle's seeded simulation. A worker
-// may have started turn N+1 while turn N is still visible to the player.
 struct Loss {
     int turn{};
     std::uint32_t key{};

@@ -197,8 +197,6 @@ inline bool streetscape(StudyCapture& lab) {
     return sample(Type::HighRise,47,"tower");
 }
 
-// --garage-stage DIR --view riders. Use the same articulated actor and paint
-// path as gameplay, including a rider beyond the normal car interior range.
 inline bool riders(SDL_Window* window, const std::string& path, const char* shaders, std::uint64_t seed) {
     StudyCapture lab;
     if (!lab.init(window,path,shaders)) return false;
@@ -299,8 +297,6 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
     if (!wheelieStudy(sport,cockpit)) return false;
     if (!characters(lab,seed,sport,centre,[](auto eye,auto target,float fov) { return view(eye,target,fov); })) return false;
     lab.renderer.setCharacters({},{},{},{});
-    // Hold the camera fixed across both locks. Only the front wheel
-    // joint is steered, just as in gameplay. Include the cheaper mesh.
     const auto turn=[&](VehicleDraw& bike,float angle) {
         const auto spec=gen::carSpec(bike.model);
         const auto frame=sprungBody(bike.joints[0],bike.sway);

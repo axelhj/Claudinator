@@ -120,7 +120,6 @@ static ForestCover forestAt(const town::Plan& plan,glm::dvec2 p,TreeSite* site=n
     const auto meadow = r.hood < 0 ? meadowAt(island, p, upland) : Meadow{};
     const float stream = river && r.hood < 0 ? streamBank(*river) : 0.f;
     const auto natural = [&](double canopy) -> ForestCover {
-        // A few isolated trees survive even in open water meadows.
         const float opening = meadow.opening * (1.f - stream);
         const float trees = float(canopy) * (1.f - .956f * opening);
         return {std::max(trees, float(.032 * meadow.shore * treeline)), opening, stream};
@@ -238,8 +237,6 @@ void tintGroundCover(std::vector<Vertex>& vertices, const town::Plan& plan, grid
         const auto canopy = glm::mix(a, b, f.y);
         v.uv.y = -canopy.x;
         v.color *= meadowTint(canopy.z);
-        // Fine slope occupies [0,1]. Pack pine density in steps of 2 so
-        // pbr.vert can separate the two before raster interpolation.
         v.uv.x += 2.f * std::round(32.f * canopy.y);
     }
 }

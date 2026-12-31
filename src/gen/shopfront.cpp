@@ -24,8 +24,6 @@ void sheet(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
     m.quad(a, d, c, b, t0, t3, t2, t1);
 }
 
-// Cut one scallop per stripe. A fan anchored at the top corner keeps the
-// fabric grain vertical and adds just three triangles on each side.
 void scallop(MeshBuilder& m, const Frame& frame, float x0, float x1, float y, float reach) {
     const auto top = frame.at(x0, y, reach);
     const glm::vec2 uv{x0, kValance};
@@ -44,8 +42,6 @@ void scallop(MeshBuilder& m, const Frame& frame, float x0, float x1, float y, fl
 
 void awning(MeshBuilder& m, const Frame& f, float left, float right, float back,
             glm::vec3 colour, unsigned cut, int lod) {
-    // Limit the pitch at low Mediterranean shopfronts so the hem is above
-    // the doorway. Narrow roll-outs have welted edges, longer ones stripes.
     const bool striped = cut < 2;
     const float reach = std::array{1.35f, 1.18f, .85f, 1.05f}[cut];
     const float y = std::max(back - std::array{.6f, .45f, .14f, .35f}[cut], 2.4f + kValance);
@@ -70,8 +66,6 @@ void awning(MeshBuilder& m, const Frame& f, float left, float right, float back,
         if (cut == 3)
             m.face(f, {{left, seam + .067f}, {right, seam + .079f}}, reach + .006f);
     }
-    // A shadowed side gusset closes each end of the canopy. Both surfaces
-    // are visible to a pedestrian looking up under the valance.
     m.surface = {Material::Cloth, colour * .68f};
     for (const float x : {left, right}) {
         const auto a = f.at(x, back, .06f), b = f.at(x, y, reach), c = f.at(x, y, .06f);
@@ -80,8 +74,6 @@ void awning(MeshBuilder& m, const Frame& f, float left, float right, float back,
     }
 }
 
-// Readable from either end of the street. Names use the same localised
-// indices as sign.glsl, including the second set of Spanish businesses.
 void tradeSymbol(MeshBuilder& m, const Frame& f, unsigned name) {
     m.surface = {Material::Lamp, {.97f,.835f,.58f}};
     const auto bar = [&](float l, float b, float r, float t) { m.face(f, {{l,b},{r,t}}); };
@@ -189,14 +181,13 @@ void shopJoinery(MeshBuilder& m, const Frame& f, float left, float right, float 
     m.block(f, {{a-.024f,.377f},{b+.024f,.414f}}, -.07f,.12f,kFront|kLeft|kRight|kTop);
 }
 
-} // namespace
+}
 
 Shop nextShop(Rng& random, int total, int remaining, bool spanish) {
     const int bays = std::min(remaining, total <= 3 ? total : random.chance(.5f) ? 2 : 3);
     const auto board = random.pick(kBoards);
     const auto cloth = random.pick(kCanvas);
     const auto name = random.below(kShopNames) + (spanish ? kShopNames : 0);
-    // Keep both draws and the name sequence stable for the shop displays.
     if (name%kShopNames == 4) return {bays,kBoards[0],kCanvas[1],name};
     if (name%kShopNames == 15) return {bays,board,board*1.35f,name};
     if (name == 5) return {bays,kBoards[2],kCanvas[0],name};
@@ -231,8 +222,6 @@ void shopfront(MeshBuilder& m, const Wall& w, const FacadeSpec& f, std::uint64_t
         const float sw = std::min((x1 - x0) * 0.8f, 6.0f), sx = (x0 + x1 - sw) * 0.5f, sy = fasciaLo + (kFascia - kSignHeight) * 0.5f;
         const glm::vec3 q[4] = {frame.at(sx, sy, .128f), frame.at(sx+sw, sy, .128f), frame.at(sx+sw, sy+kSignHeight, .128f),
                                 frame.at(sx, sy+kSignHeight, .128f)};
-        // The shader receives width in decimetres. Use exactly the same
-        // width for the texture so even narrow borders meet both edges.
         const auto dm = std::uint32_t(std::lround(sw * 10.0f));
         const float tw = float(dm) * .1f;
         const glm::vec2 t[4] = {{0.0f, 0.0f}, {tw, 0.0f}, {tw, kSignHeight}, {0.0f, kSignHeight}};
@@ -250,4 +239,4 @@ void shopfront(MeshBuilder& m, const Wall& w, const FacadeSpec& f, std::uint64_t
     }
 }
 
-} // namespace gen
+}

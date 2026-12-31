@@ -49,7 +49,7 @@ gen::Placement placement(town::Outline outline,std::uint64_t seed,bool warm) {
     return p;
 }
 
-} // namespace parcel_checks
+}
 
 TEST_CASE("parcels: convex lots contain their angled foundations, stairs and service cores at either hand") {
     using namespace parcel_checks;
@@ -134,7 +134,6 @@ TEST_CASE("parcels: all angular fronts keep the same entrances and occupied floo
             if (lod==2) addDistantBuilding(m,p,model);
             else generateBuilding(m,model,lod);
             peaks[lod]=std::max(peaks[lod],mesh.size()/3);
-            // The eight-sided fan hubs retain their smooth unit normals.
             mesh_checks::checkValid(mesh,lod ? .999f : .92f);
             const auto sides=parcel::walls(p.footprint,p.outline,0);
             for (const auto& side:sides)

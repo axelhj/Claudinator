@@ -87,8 +87,6 @@ void main() {
         std::memcpy(pixels.data(), readback->view().data(), sizeof(pixels));
         return pixels;
     };
-    // A close wall fills the middle of the reflection. Looking along
-    // either end of the lane, over the roof, or away should leave sky.
     const auto reflect = [&](glm::vec3 ray) {
         auto pane = render(ray, 0, 1, 0, {}, -1);
         return glm::unpackHalf4x16(pane[pane.size()/2]).r;
@@ -96,8 +94,6 @@ void main() {
     if (!(reflect({0,0,1}) < .32f && reflect({2,0,1}) == 1.f && reflect({-2,0,1}) == 1.f &&
           reflect({0,6,1}) == 1.f && reflect({0,0,-1}) == 1.f))
         throw std::runtime_error("Lane reflection failed to clear the opposite wall");
-    // The projected lamp at (2,2) should illuminate the wall around it
-    // at night. Check that the falloff ends before the edge of this wall.
     constexpr int lantern = 0x5D000000 | (288 << 14) | (160 << 5) | 3;
     const auto porch = render({0, 0, 1}, 0, 4, 1, {}, lantern);
     const auto sunlit = render({0, 0, 1}, 0, 4, 0, {}, lantern);
@@ -107,8 +103,6 @@ void main() {
     if (!(warm.r > .25f && warm.b < warm.r && side.r > .01f && side.r < warm.r &&
           glm::unpackHalf4x16(porch.front()).r == 0 && glm::unpackHalf4x16(sunlit[centre]).r == 0))
         throw std::runtime_error("Porch lamp projection, falloff or night response is incorrect");
-    // Each shop capital needs solid strokes and partial edge coverage.
-    // Read back night emission separately from the albedo in alpha.
     for (int glyph = 10; glyph < 36; ++glyph) {
         const auto letters = render({0, 0, 1}, 0, 1, 1, {}, glyph);
         int solid = 0, edge = 0;
@@ -148,7 +142,6 @@ void main() {
         brightest = std::max(brightest, glm::length(a));
         parallax = std::max(parallax, glm::length(a - b));
         disabledLight = std::max(disabledLight, glm::length(glm::vec3(glm::unpackHalf4x16(disabled[i]))));
-        // The shop lamps stay on. Only the ambient term drops from .027 to .004.
         const auto day = glm::vec3(glm::unpackHalf4x16(distantDay[i]));
         const auto night = glm::vec3(glm::unpackHalf4x16(distantNight[i]));
         if (glm::length(night) < .05f || glm::length(day - night - glm::vec3(.023f)) > .001f)

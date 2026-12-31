@@ -36,8 +36,6 @@ struct Descent {
         yaw=std::atan2(dir.x,-dir.z);
     }
 
-    // Only key-down events reach here. An early pull waits for the pilot
-    // to clear the aircraft. A released canopy cannot be deployed again.
     void pull(glm::dvec3 at) {
         if (phase==Phase::Falling) phase=Phase::Queued;
         else if (suspended()) {
@@ -49,8 +47,6 @@ struct Descent {
         }
     }
 
-    // No thrust. A head-down tuck sheds vertical drag while the body
-    // presents more area broadside. Small corrections need moving air.
     glm::vec3 freefall(glm::vec3 v,glm::vec2 arrows,float dt,float speed) {
         const float control=glm::smoothstep(kTumble,kTumble+.45f,elapsed)*(1.f-harness());
         const float response=1.f-std::exp(-2.2f*dt);
@@ -110,8 +106,6 @@ struct Descent {
         const float coupling=phase==Phase::Opening ? 9.f*lift/duration : 3.8f;
         auto next=glm::mix(v,target,1.f-std::exp(-coupling*dt));
         if (phase==Phase::Gliding) {
-            // Gravity limits the dive. Allow time and height to recover
-            // from speed even if the pilot immediately pulls both brakes.
             next.y=std::min(-2.f,std::clamp(next.y,v.y-9.81f*dt,v.y+28.f*dt));
         }
         return current+next;

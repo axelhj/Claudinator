@@ -22,7 +22,7 @@ bool profiled(const Vertex& a) {
     return (a.windowId&0xffff0000u)==gen::dirt::kStrip;
 }
 
-} // namespace
+}
 
 TEST_CASE("dirt profiles raise the crown, leave both edges alone and vary wheel wear gradually") {
     for (double width:{3.9,4.2,5.6,8.}) {

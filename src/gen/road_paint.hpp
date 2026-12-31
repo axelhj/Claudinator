@@ -7,9 +7,6 @@
 
 namespace gen::roadparts {
 
-// A graded bend is a twisted quad. Projecting a dash using just its
-// station puts parts of it under the asphalt. Split on the same A-C
-// diagonal as MeshBuilder::quad and lift each part from its own plane.
 inline void paintBand(Ctx& c, const std::array<glm::dvec2, 4>& stripe,
                       glm::dvec2 a, glm::dvec2 b, glm::dvec2 d, glm::dvec2 e,
                       double ha, double hb, double hd, double he) {
@@ -91,8 +88,6 @@ void emitMarkings(Ctx& c, const Strip& s, double t0, double t1, const std::vecto
             // proximity cap must not erase the opposite edge stripe.
             // Find the actual crossing on each side before projecting.
             const auto occupied=[&](double t) {
-                // The two stripes meet at their centreline intersection.
-                // Clipping at the bare edge costs metres on a shallow fork.
                 return l.near->blocked(s.at(t,l.offset),l.road,-.4,0.,true);
             };
             const int count=std::max(1,int(std::ceil(t1-t0)));

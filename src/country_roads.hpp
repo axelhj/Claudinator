@@ -7,8 +7,6 @@
 
 namespace town {
 
-// Short access apron from a real rural road junction to a level pad.
-// The same reservation controls village lots, trees and helicopter slots.
 struct CountryPad {
     glm::dvec2 entry{},centre{};
     double roadY{},top{},foot{};

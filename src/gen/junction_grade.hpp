@@ -69,9 +69,6 @@ inline std::vector<JunctionGrade> junctionGrades(const Ctx& c, const Near& near,
             const double axisLen = glm::length(axis);
             if (axisLen <= 1e-9) continue;
             const double sine = std::abs(axis.x * branch.y - axis.y * branch.x) / (axisLen * len);
-            // A slip approaches tangentially and can overlap the first few
-            // metres of a graded bridge approach. Follow its carriageway
-            // across the entire merge so the tyre does not hit a step.
             if (sine < (road.slip ? .17 : .35)) continue;
             const double cosAngle = std::abs(glm::dot(axis, branch)) / (axisLen * len);
             const double mouth = (other->width + road.width * cosAngle) * 0.5 / sine + 2.0;

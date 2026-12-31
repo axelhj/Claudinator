@@ -5,8 +5,6 @@
 
 namespace gen {
 
-// Shared cosmetic meshes for wall stock, held items and the shop preview.
-// Preserve each model's grip origin, tip distance and animated parts.
 inline void weaponFinish(MeshBuilder& m,weapons::Id id) {
     using weapons::Id;
     constexpr Surface dark{Material::Rubber,{.14f,.155f,.17f}};

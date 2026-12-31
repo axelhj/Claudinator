@@ -21,8 +21,6 @@ void barkLook(uint kind, vec2 uv, vec3 position, vec3 normal,
     vec2 slope = vec2(barkHeight(uv + vec2(e, 0), kind) - barkHeight(uv - vec2(e, 0), kind),
                       barkHeight(uv + vec2(0, e), kind) - barkHeight(uv - vec2(0, e), kind)) / (2*e);
     float detail = 1 - smoothstep(.015, .08, max(length(dFdx(uv)), length(dFdy(uv))));
-    // Long broken furrows on broadleaf trunks, shorter plates on pines.
-    // Attenuate fine grain as it becomes subpixel. Keep the palm rings.
     if (close>0. && kind!=2u) {
         vec2 p=uv*vec2(kind==1u ? 14. : 23.,kind==1u ? 6. : 3.);
         p.x+=1.2*terrainNoise(p*.47)+.32*terrainNoise(p*1.14);

@@ -30,7 +30,6 @@ Alert flightAlert(const FlightState& s,Height height) {
     const bool landing=s.gearDown && sink<4.8f &&
         (s.helicopter ? glm::length(v)<16. : glm::length(v)<s.takeoff*1.35);
     const double horizon=s.helicopter ? 2.25 : 3.2;
-    // Never silence an uphill collision just because the gear is down.
     const int steps=std::clamp(int(glm::length(v)*horizon/28.),6,56);
     for (int i=1;i<=steps;++i) {
         const double t=horizon*i/steps;
@@ -50,8 +49,6 @@ Alert flightAlert(const FlightState& s,Height height) {
     return Alert::Clear;
 }
 
-// Separate non-spatial cockpit voice. The cadence runs on audio samples
-// so warnings stay recognizable through frame drops and pitch changes.
 class FlightWarning final : public Source {
 public:
     void set(Alert mode) {

@@ -21,9 +21,6 @@ std::optional<RiverSample> sampleReach(const RiverReach& reach, const std::array
     const glm::dvec2 normal(-axis.y, axis.x);
     const auto delta = point - reach.from.position;
     const double y = glm::dot(delta, axis), x = glm::dot(delta, normal);
-    // No interpolation of the two banks can grow wider than both ends.
-    // A bend can move the closest point back along the channel. Both
-    // iterations start from y, so a single maximum shift covers both.
     const double limit=reach.kind==Watercourse::Stream ? 56. : Watershed::kMaxBankReach;
     const auto w0=glm::dot(edges[0],normal),w1=glm::dot(edges[1],normal);
     constexpr double tolerance=1.e-6;
@@ -68,8 +65,6 @@ Watershed::Watershed(std::vector<RiverReach> reaches) : reaches_(std::move(reach
             glm::length(r.from.position)<=105000.)
             indexValley(r.from.position,r.to.position,std::max(r.from.halfWidth,r.to.halfWidth));
     }
-    // Cell meshes query by the centre of a 256 m bucket. Include every
-    // occupied bucket even when the last stream ends near its outer edge.
     lo_=glm::floor(lo_/kLookupPitch)*kLookupPitch;
     hi_=(glm::floor(hi_/kLookupPitch)+1.)*kLookupPitch;
     banks_.resize(reaches_.size());

@@ -12,7 +12,6 @@ class CloseGrowth {
     bool dense;
     static constexpr glm::vec3 up{0,1,0};
 
-    // Two folded halves with a lighter ridge along the centre vein.
     void blade(glm::vec3 start, glm::vec3 axis, glm::vec3 wing, glm::vec3 tint) {
         const auto tip=start+axis;
         const auto mid=start+.46f*axis+up*(.44f*glm::length(wing));
@@ -21,8 +20,6 @@ class CloseGrowth {
             const auto n=glm::normalize(up+.66f*sign*glm::normalize(wing));
             const Brush leaf{Material::Leaves,tint*glm::vec3(.85f,.97f,.88f),kSolid};
             const Brush rib{Material::Leaves,tint*1.28f,kSolid};
-            // The nearest tier gets a rounded outline and a bent tip,
-            // not a scaled image. Each half has four separate triangles.
             if (dense) {
                 const auto shoulder=start+.23f*axis+sign*.82f*wing;
                 const auto point=start+.71f*axis+sign*.64f*wing-up*(.2f*glm::length(wing));
@@ -45,7 +42,6 @@ public:
     CloseGrowth(std::vector<Vertex>& v,std::uint64_t seed,bool inside=false)
         : out(v),rng(rng::hash(seed,inside ? 713 : 712)),dense(inside) {}
 
-    // Raised, tapered root flares continue into the stem below eye height.
     void roots(glm::vec3 base, glm::vec3 top, float radius, const Brush& bark) {
         for (int i=0;i<9;++i) {
             const float a=i*.69813f+rng.uniform(-.17f,.17f);
@@ -59,7 +55,6 @@ public:
         }
     }
 
-    // A flared base hides the angular intersection of straight branch tubes.
     void collar(glm::vec3 root, glm::vec3 limb, float radius, const Brush& bark) {
         const auto axis=glm::normalize(limb-root);
         const auto bottom=root-axis*(.68f*radius);

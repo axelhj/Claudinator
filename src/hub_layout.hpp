@@ -6,8 +6,6 @@
 
 namespace town::hub {
 
-// Local axes follow the main runway and the terminal face. Keep the
-// perpendicular runway clear of the terminal stands, gate and access road.
 inline constexpr double crossU = -670., halfLength = 1600., halfWidth = 30.;
 inline constexpr double left = -760., right = -422., front = -235.;
 inline constexpr double taxiU = -494., taxiV = -163., lane = 17.;
@@ -22,8 +20,6 @@ struct Rect {
     }
 };
 
-// The main runway owns both intersections. Subdivide the remaining
-// surfaces so no two layers of asphalt or concrete occupy the same plane.
 inline constexpr std::array runway{
     Rect{crossU-halfWidth,crossU+halfWidth,-halfLength,-30.},
     Rect{crossU-halfWidth,crossU+halfWidth,30.,halfLength}

@@ -35,7 +35,6 @@ static void clutchLaunch(const gen::CarSpec& spec) {
         CHECK(bike.rpm()<1250.f);
         CHECK_FALSE(bike.bikeDown());
     }
-    // A new S press from a standstill still selects reverse.
     step({});
     for (int tick=0;tick<20;++tick) step({.throttle=-1.f,.keys=true});
     CHECK(bike.forwardSpeed()<-.2f);
@@ -55,7 +54,6 @@ TEST_CASE("wheelie starts scale with rated power per kilogram and stay balanced 
         phys::Vehicle bike(world,spec,{0,.25,0},0.f);
         const float speed=kmh/3.6f;
         steering_test::accelerate(world,bike,speed);
-        // Set the exact test speed after accelerating into the appropriate gear.
         const auto forward=glm::vec3(bike.body(1.f)[2]);
         world.bodies().SetLinearVelocity(bike.id(),phys::toJolt(forward*speed));
         REQUIRE(bike.forwardSpeed()==doctest::Approx(speed));

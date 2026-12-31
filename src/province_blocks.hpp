@@ -14,8 +14,6 @@ namespace town::province {
 
 enum class Quarter { Market, Homes, Campus, Foundry, Garden, Historic };
 
-// Build an entire centre in its own local number space. Only the splice into
-// the active window knows the final road, town and neighbourhood indices.
 struct Centre {
     const Plan& plan;
     const Settlement& site;
@@ -59,9 +57,6 @@ struct Centre {
         Quarter use{};
     };
 
-    // An east-west market street fronts a single open block. Cross streets
-    // are laid out once as shared vertices, including the slight bends on
-    // the outer blocks. Shrink the grid when the next block meets a slope.
     bool grid(Block& b,Point at,Quarter use,int n,int hood,std::uint64_t id) const {
         const bool market=use==Quarter::Market;
         const bool industry=use==Quarter::Foundry;
@@ -129,8 +124,6 @@ struct Centre {
             } else if (b.use==Quarter::Historic) h.zone=grid::Zone::Downtown;
             else if (b.use==Quarter::Campus) h.zone=grid::Zone::Office;
         }
-        // A short strip of large retail lots supports dealerships and
-        // studios. Tropical shops still use the local 2–3 storey roofs.
         if (tropical && b.use==Quarter::Market) h.centreReach=123.;
         h.dense=b.use==Quarter::Homes || b.use==Quarter::Market;
         h.mediterranean=warm && b.use!=Quarter::Foundry;
@@ -152,8 +145,6 @@ struct Centre {
             sq.civicSize={36.,29.};
             links.squares.push_back(sq);
             gate=b.exits[0];
-            // Leave one unobstructed outgoing stub before the first
-            // regional turn. Its far endpoint is the trunk-road anchor.
             if (planStreet(gate,gate+right*76.)) {
                 links.roads.push_back({RoadKind::Collector,9.5,2.8,-1,false,{gate,gate+right*76.}});
                 workplaces.serviceLot(plan,links.roads.back(),site.id);
@@ -163,8 +154,6 @@ struct Centre {
         for (auto& r:b.streets) links.roads.push_back(std::move(r));
     }
 
-    // All secondary centres have a two-way road back to an intersection on
-    // the main block. Leave the eastern approach open for regional routes.
     void branch(const std::array<Point,4>& exits,int side,Quarter use,int metres) {
         const Point direction=side==2 ? Point(-1.,0.) : Point(0.,side==1 ? 1. : -1.);
         const auto a=exits[side];
@@ -204,4 +193,4 @@ struct Centre {
     }
 };
 
-} // namespace town::province
+}

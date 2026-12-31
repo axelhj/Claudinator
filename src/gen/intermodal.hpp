@@ -4,8 +4,6 @@
 
 namespace gen::intermodal {
 
-// Container given in a local frame with the long axis along right.
-// Use the same livery sea and land side, independent of the site's seed.
 constexpr glm::vec3 colours[]{{.623f,.131f,.071f},{.968f,.311f,.068f},{.107f,.339f,.55f},
     {.135f,.464f,.348f},{.893f,.673f,.212f},{.754f,.789f,.743f},{.091f,.501f,.554f},
     {.363f,.183f,.162f},{.258f,.328f,.465f},{.724f,.189f,.142f},{.543f,.67f,.665f}};
@@ -39,8 +37,6 @@ inline void doors(MeshBuilder& m,const Frame& f,float h,glm::vec3 tone) {
 }
 
 inline void insignia(MeshBuilder& m,const Frame& f,float u,int pattern) {
-    // Letters are too fine at yard scale. A few contrasting curves and
-    // diagonals are recognizable across the entire stack.
     if (!pattern) {
         for (int i=0;i<3;++i)
             m.quad(f.at(u+.537f*(i-1),0,.017f),.201f*f.right,.348f*f.right+.624f*f.up);
@@ -100,4 +96,4 @@ inline void container(MeshBuilder& m,const Frame& f,float h,float depth,glm::vec
     }
 }
 
-} // namespace gen::intermodal
+}

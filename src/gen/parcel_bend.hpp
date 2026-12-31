@@ -5,9 +5,6 @@
 
 namespace gen::parcel {
 
-// Cross-sections in street coordinates. Each row joins a pair of real
-// vertices, so curbs, drainage, light fittings and the walking line all
-// turn together, even though the two buildings differ in width.
 struct Bend {
     struct Section {
         glm::vec2 north,south;
@@ -23,8 +20,6 @@ struct Bend {
         for (int i=0;i<5;++i) rows[i]={a[2+i],-b[6-i]};
     }
 
-    // Height in the horizontal plot plane at a fixed point along the
-    // service lane, including the two open ends beyond the rear corners.
     template<class Edge>
     float sample(float x,const Edge& edge) const {
         for (int i=0;i<4;++i) {
@@ -36,11 +31,9 @@ struct Bend {
     float wall(float x,bool north) const {
         return sample(x,[&](int i) { return north ? rows[i].north : rows[i].south; });
     }
-    // A cross-section is slightly oblique where the footprints taper,
-    // so the gutter joins their actual midpoints, not vertical slices.
     float middle(float x) const {
         return sample(x,[&](int i){ return rows[i].centre(); });
     }
 };
 
-} // namespace gen::parcel
+}

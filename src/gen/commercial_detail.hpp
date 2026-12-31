@@ -50,8 +50,6 @@ inline void loftFront(MeshBuilder& m, const OfficeParams& p, int lod) {
     const float corner = std::min(s.corner,w*.25f);
     const auto bays = repeatAlong(w-2*corner,s.bay);
     const Surface piers = s.frenchBalconies || style == 0 ? stone : Surface{s.wall.material,s.wall.tint*1.17f};
-    // A projecting cornice, with a shadow reveal under the leading edge.
-    // The thin profile leaves the heads of the top-storey windows clear.
     m.surface = stone;
     if (p.outline.angular()) {
         const auto r=p.outline.ring(p.box.min,p.box.max);
@@ -63,7 +61,6 @@ inline void loftFront(MeshBuilder& m, const OfficeParams& p, int lod) {
     m.block(f,{{0,base-.137f},{w,base+.029f}},0,.187f,lod ? kFront : kNoBack);
     if (!lod) {
         const auto teeth = repeatAlong(w,style == 1 ? .57f : .91f);
-        // Keep the brackets on the frieze, above the windows.
         for (int i=0;i<teeth.count;++i) {
             const float x = teeth.centre(i), radius = style == 1 ? .092f : .16f;
             m.block(f,{{x-radius,top+.075f},{x+radius,top+.222f}},0,.291f,kFront|kLeft|kRight|kBottom);
@@ -115,7 +112,6 @@ inline void canopy(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int lo
     if (lod) return;
     m.surface = alloy;
     m.block(f,{{x-half-.025f,y+.112f},{x+half+.025f,y+.182f}},.012f,2.235f,kFront|kRight|kLeft);
-    // Warm slatted undersides are visible from the street on approach.
     m.surface = warm ? Surface{Material::TrimPaint,{.43f,.25f,.148f}} : alloy;
     const auto slats = repeatAlong(half*2-.25f,.31f);
     for (int i=0; i<slats.count; ++i) {
@@ -133,4 +129,4 @@ inline void canopy(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int lo
     }
 }
 
-} // namespace gen::commercial
+}

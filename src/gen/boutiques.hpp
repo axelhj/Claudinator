@@ -3,8 +3,6 @@
 #include "plots.hpp"
 
 namespace gen {
-// Shops step down the slope individually and leave a wide centre opening
-// on both sides for the paths out to the surrounding street network.
 template<class Height>
 void boutiques(MeshBuilder& m,const town::Plot& p,glm::vec2 half,int lod,Height height) {
     constexpr glm::vec3 plasters[]={{.81f,.75f,.63f},{.83f,.80f,.71f},{.71f,.64f,.54f},{.62f,.70f,.68f}};

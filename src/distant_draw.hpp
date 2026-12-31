@@ -17,8 +17,6 @@ inline std::uint32_t crownCount(const pack::Mesh& mesh) {
     return std::uint32_t(end-at);
 }
 
-// Keep the boundary conservative relative to crownScale. Very distant
-// tiles still provide the shaded canopy and the full urban skyline.
 inline bool inRange(const cull::Aabb& bounds,glm::vec3 eye) {
     const auto near=glm::clamp(eye,bounds.min,bounds.max)-eye;
     return glm::dot(near,near)<19032.f*19032.f;
@@ -34,4 +32,4 @@ std::uint32_t withoutCrowns(std::uint32_t first,std::uint32_t end,std::uint32_t 
     return end-first-(stop-begin);
 }
 
-} // namespace gen::treeline
+}

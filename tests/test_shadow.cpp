@@ -151,7 +151,6 @@ TEST_CASE("terrain receivers follow both cached shadow grids while changing LOD"
     constexpr double start=20., duration=.85;
     std::array<shadow::Sample,shadow::kCascades> maps{};
     const glm::vec3 fine{915.f,886.f,909.f};
-    // Signed packed offsets with a shared corner, interpolated on the face.
     const glm::vec3 heightDelta=glm::vec3(-281,0,122)/32.f;
     const glm::vec3 weights{.5f,.2f,.3f};
     const float base=glm::dot(fine,weights), displacement=glm::dot(heightDelta,weights);

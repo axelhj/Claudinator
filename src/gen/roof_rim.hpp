@@ -15,8 +15,6 @@ inline void roofCourse(MeshBuilder& m, const Footprint& f, float y0, float y1, f
     m.box({hi.x - w * 0.5f, cy, cz}, {w * 0.5f, hy, hz}, kNoBottom);
 }
 
-// The same rim encloses continuous roofs, towers with setbacks and
-// office roofs assembled from adjoining service walkways and membranes.
 inline void roofRim(MeshBuilder& m,const Footprint& f,float y,float parapet,const Surface& wall,int lod) {
     m.surface=wall;
     if (lod>=2) {
@@ -29,4 +27,4 @@ inline void roofRim(MeshBuilder& m,const Footprint& f,float y,float parapet,cons
     roofCourse(m,f,y+parapet,y+parapet+.08f,.3f,.05f);
 }
 
-} // namespace gen
+}

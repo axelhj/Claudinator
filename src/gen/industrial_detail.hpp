@@ -30,8 +30,6 @@ inline void vent(MeshBuilder& m,const Frame& f,float x,float y,float half,int lo
     }
 }
 
-// Trim ends at the office wing. No ribs or ducts cross the internal
-// opening between a workshop and its public entrance.
 inline void cladding(MeshBuilder& m,const Wall& wall,float from,float to,float height,
                      std::uint64_t seed,bool loading,int lod) {
     const auto& f=wall.frame;
@@ -65,7 +63,6 @@ inline void cladding(MeshBuilder& m,const Wall& wall,float from,float to,float h
             m.face(f,{{x+.087f,.938f},{x+step-.087f,1.042f}},.073f);
     }
     if (lod || loading || w<4.2f) return;
-    // Small service cabinet with a recessed latch and fluted cover.
     const float x=from+.614f+.176f*step;
     m.surface=iron;
     m.block(f,{{x-.374f,.72f},{x+.374f,1.967f}},0,.183f);
@@ -102,8 +99,6 @@ inline void title(MeshBuilder& m,const Frame& f,float x,float width,float height
     lettering::text(m,f,x+.686f,y,.298f,name,h,false);
 }
 
-// Match the rolling steel door panel at each distance. View ports here
-// are sealed inserts, outside the office's breakable room glazing.
 inline void roller(MeshBuilder& m,const Frame& f,float x,float width,float bottom,float top,
                    Surface stripe,bool pedestrian,int lod) {
     if (lod>=2 || width<1.3f) return;
@@ -128,7 +123,6 @@ inline void roller(MeshBuilder& m,const Frame& f,float x,float width,float botto
         m.surface={Material::TrimPaint,{.189f,.314f,.362f}};
         m.face(f,{{u-.212f,y-.103f},{u+.212f,y+.104f}},depth+.019f);
     }
-    // A compact wall switch and a green indicator at each winding drum.
     const float u=x+width*.5f+.393f;
     m.surface=iron;
     m.block(f,{{u-.078f,1.452f},{u+.078f,1.853f}},0,.142f);
@@ -187,4 +181,4 @@ inline void loadingShade(MeshBuilder& m,const Frame& f,float left,float right,fl
         m.quad(f.at(u,5.087f,1.547f),f.right*.572f,f.out*.073f);
 }
 
-} // namespace gen::works
+}

@@ -1,7 +1,5 @@
 
 
-// The ceiling fixtures are centred at 2.37 m intervals. Resolve the
-// nearest fixture and the long light over the slotted display separately.
 vec3 counterLighting(vec3 q,vec2 side,vec3 n,vec3 ray,vec3 base,float rough,float metal) {
     if (q.y<-.035 || abs(q.x)>3.87 || q.z< -1.96 || q.z>4.91) return vec3(0.);
     const vec3 warm=vec3(1.,.79,.52);
@@ -34,8 +32,6 @@ vec3 counterLighting(vec3 q,vec2 side,vec3 n,vec3 ray,vec3 base,float rough,floa
     return base*light*(1.-.38*metal)+warm*shine*mix(.19,.89,metal)*pow(1.-rough,2.);
 }
 
-// Limit the strip lights to the open room. Project the reflected ray
-// onto the actual fixtures so highlights move across the displayed cars.
 vec3 displayLighting(vec3 position, vec3 n, vec3 ray, vec3 base, float rough, float metal, bool paint) {
     vec3 d=position-uShowroom.xyz;
     vec2 side=vec2(uShopFront.y,-uShopFront.x);

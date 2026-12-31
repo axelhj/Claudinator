@@ -11,7 +11,6 @@ from zlib import crc32
 
 VIEWS = ["At the rock face · 6 m", "Looking up the ridge · 38 m",
          "Across the valley · 110 m", "Below the summit · 291 m"]
-# Name, grid spacing, renderer material index
 LOOKS = {
     "original": ("Original scree", 8, 1),
     "stone": ("Weathered stone", 8, 0),
@@ -40,8 +39,6 @@ def collect(root):
     expected = tuple(int(i) for i in size.split("x"))
     with (root / "frames.csv").open(newline="") as src:
         rows = list(csv.DictReader(src))
-    # The first ballot used slot zero for weathered stone. Later stages
-    # keep zero for the live material and six for the original reference.
     looks = dict(LOOKS)
     if any(r["variant"] == "tuned" for r in rows):
         looks = {tag: (label, grid, material or 6) for tag, (label, grid, material) in looks.items()}
@@ -79,8 +76,6 @@ def collect(root):
         if len(eyes) != 1:
             raise ValueError(f"Camera moved in view {view}")
     pairs = []
-    # Preserve the original H1 ballot when rebuilding its archive.
-    # A follow-up isolates only the material on the preferred smooth grid.
     tests = TESTS
     if "tuned" in looks:
         tests = [("Weathering and relief", "four", "tuned", range(1, len(views)+1))]

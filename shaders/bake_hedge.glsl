@@ -1,5 +1,3 @@
-// Bake small overlapping leaves into the clipped foliage. The random
-// orientations repeat on the material period, including the veins.
 void hedgeLeaves(inout Surface s,vec2 p) {
     const ivec2 cells=ivec2(28,33);
     vec2 grid=p*vec2(cells)/kMaterialTile;

@@ -7,9 +7,6 @@
 
 namespace town::province {
 
-// Centreline heights are already known from the road profile. Only
-// survey the bearing seats in detail where natural ground actually
-// drops away. A cliff on the uphill side must not pierce the deck.
 class Girders {
     const Road& road_;
     const terrain::Island& land_;

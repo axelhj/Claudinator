@@ -25,8 +25,6 @@ History::Batch History::Work::run() {
 #if defined(__APPLE__)
     pthread_set_qos_class_self_np(QOS_CLASS_UTILITY,0);
 #endif
-    // A single worker, so elapsed time also bounds CPU time. Allow headroom
-    // for the last vegetation query, result delivery and releasing snapshots.
     const auto start=Clock::now();
     end=start+1750ms;
     auto it=pages.lower_bound(cursor);
@@ -58,7 +56,6 @@ bool History::Work::advance(const Key& key,const Ref& page,bool detailed) {
         sim.now_=p.time;
         sim.changes_[key.second]=std::move(p.state.damage);
         sim.buildings_=std::move(p.houses);
-        // Old saves may have had a second fire queued when a roof fell.
         std::erase_if(sim.buildings_,[&](const Building& b) {
             const auto* s=sim.state(c,b.view.seed);
             return !s || b.slot>s->extra.size() || (s->ruined() && b.collapse<0.);
@@ -69,8 +66,6 @@ bool History::Work::advance(const Key& key,const Ref& page,bool detailed) {
             sim.burnFence(c,panel.local);
             return true;
         });
-        // Use the ordinary vent, roof, wall and floor transitions without
-        // allocating visible effects or querying physics in another thread.
         fx::Particles unused;
         std::vector<fx::Source> out;
         sim.update(to-p.time,{1.e10,0.,0.},unused,out);
@@ -112,9 +107,6 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
     const auto keyFor=[&](glm::vec3 base){return rootKey({here,{base,0,0}});};
     for (const auto& cut:page.state.damage.uprooted) occupied.insert(keyFor(cut));
 
-    // Newly lit crowns inside the cell may have had time to catch again
-    // during this minute. Transfer across the edge on delivery, when the
-    // destination's latest damage and ownership are known.
     for (std::size_t i=0;i<embers.size();++i) {
         if (Clock::now()+100ms>=end) return false;
         auto e=embers[i];
@@ -124,8 +116,6 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
             auto lo=grid::cellAt(root.x-reach,root.z-reach),hi=grid::cellAt(root.x+reach,root.z+reach);
             for (int j=lo.z;j<=hi.z;++j) for (int x=lo.x;x<=hi.x;++x) {
                 const grid::CellCoord c{x,j};
-                // Distant fronts use cached neighbouring stands, including
-                // those saved before leaving another island.
                 const auto trees=stand(id,c,detailed || c==here);
                 if (!trees) continue;
                 const auto q=glm::dvec2(root.x,root.z)-grid::cellOrigin(c);
@@ -152,4 +142,4 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
     return true;
 }
 
-} // namespace fire
+}

@@ -41,7 +41,6 @@ inline Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     }
     if (t == BuildingType::Warehouse) {
 
-        // Preserve the loading hall depth and reserve a forecourt on deeper sites.
         if (size.x>=18.f && size.y>=29.f && set>4.1f) set=10.6f;
         set = std::min(set, std::max(0.f, size.y - 20.f));
         fd = std::max(fd, 20.f / size.y);
@@ -62,8 +61,6 @@ inline void setFrontage(Placement& p, const town::Plan& plan, const town::PlotVi
     if (plan.island().jungle() && plan.showcase()==town::Showcase::None &&
         (plot.rowFloors || p.type==BuildingType::HighRise || p.type==BuildingType::Loft ||
          p.type==BuildingType::Office)) {
-        // Retain a continuous shopfront at the market and leave garden space
-        // behind it. The same compact form applies to ports and airport towns.
         p.type=BuildingType::Loft;
         p.mediterranean=true;
         p.rowFloors=std::uint8_t(2+p.seed%2);
@@ -91,14 +88,10 @@ inline void setFrontage(Placement& p, const town::Plan& plan, const town::PlotVi
     p.lot = h.oldTown || p.rowFloors ? Footprint{-half,half} : buildingLot(p.type,{-half,half},r);
 }
 
-// The high-rise business districts and industrial parks stay modern.
-// Small settlements retain a few contemporary offices and workshops.
 inline bool desertResidence(const town::Plan& plan,const town::PlotRef& ref) {
     const auto& plot=*ref.plot;
     const auto district=plan.metro().district(plot.centre);
     using D=town::District;
-    // White courtyard houses cluster in the old lanes. A few streets of
-    // traditional houses also survive within modern apartment districts.
     if (plot.cornerShop) return false;
     if (plan.island().planetary() && ref.index<-1 && !plot.rowFloors) {
         if (ref.hood->oldTown) return rng::hash(plot.seed,0xC178)%7!=0;

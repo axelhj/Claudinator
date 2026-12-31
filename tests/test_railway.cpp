@@ -252,7 +252,7 @@ TEST_CASE("railway: a graded pier is closed beneath the footing and seated insid
                     support.push_back(v);
             return support;
         };
-        if (pier(2, false).empty()) continue; // Reserved for a late road layout.
+        if (pier(2, false).empty()) continue;
         CAPTURE(i);
         for (const int lod : {0, 1, 2, 3}) {
             CAPTURE(lod);
@@ -284,7 +284,6 @@ TEST_CASE("tickets: raised station platforms have closed ends and undersides cle
         const auto mid = std::lround(stop.s / rail.step);
         return std::size_t(mid + offset + long(rail.pts.size())) % rail.pts.size();
     };
-    // Exercise a bridge station whenever this seed has one.
     const auto* station = &rail.stations.front();
     for (const auto& stop : rail.stations)
         for (int k = -half; k < half; ++k)
@@ -323,7 +322,6 @@ TEST_CASE("tickets: raised station platforms have closed ends and undersides cle
         mesh_checks::checkValid(shell);
         CHECK(glm::length(mesh_checks::netArea(shell)) < .01f);
         CHECK(mesh_checks::volume(shell) > 0.f);
-        // Even two equally sized missing end faces would cancel in netArea.
         const auto after = [](std::size_t k) { return k % 3 == 2 ? k - 2 : k + 1; };
         for (std::size_t i = 0; i < shell.size(); ++i) {
             int matches = 0;

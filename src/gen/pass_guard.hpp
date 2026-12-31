@@ -4,8 +4,6 @@
 
 namespace gen::roadparts {
 
-// Sections use the paved edge at each road vertex. Both cells therefore
-// produce the same end section, even when only one owns the reflector.
 struct PassEdge {
     glm::dvec2 p,n;
     double y,rise;
@@ -14,8 +12,6 @@ struct PassEdge {
         return c.local(p+n*out,y+up);
     }
 
-    // Two-sided boards point into the curve for traffic in either
-    // direction. The cantilever keeps them outside the swept width.
     void bendBoard(Ctx& c,glm::vec3 across,glm::vec3 along) const {
         const auto up=glm::vec3(0.f,1.f,0.f);
         const auto mast=at(c,.215,.05)-along*.048f-across*.048f;
@@ -140,8 +136,6 @@ inline void passGuards(Ctx& c,const Near& near) {
                     const bool marker=std::floor((start+t)/24.)!=std::floor((start+d)/24.);
                     bool sharp=false;
                     if (marker && c.lod<2) {
-                        // Look along both adjoining chords. Only the outside
-                        // rail on a substantial turn needs alignment arrows.
                         const auto p=a+axis*t;
                         auto lo=i,hi=i+1;
                         while (lo && glm::distance(line[lo],p)<30.) --lo;

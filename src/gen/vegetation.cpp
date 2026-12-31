@@ -262,8 +262,6 @@ void prunePlants(std::vector<Plant>& plants, const std::vector<Placement>& build
         margin=std::max(margin,shrub(p.model) ? .75f*p.scale : crownReach(p.model)*p.scale+kCrownGap);
     const PlantYards yards(buildings,margin);
     std::erase_if(plants, [&](Plant& t) {
-        // Cottages sit outside the plot index. Keep even spreading scrub
-        // clear of their walls and terraces. Driveways protects the lake path.
         if (shrub(t.model)) return yards.room({t.pos.x,t.pos.z}) < .75f * t.scale;
         const float reach = crownReach(t.model) * t.scale;
         if (reach <= 0.0f) return false;
@@ -306,8 +304,6 @@ Instances assemblePlants(const town::Plan& plan,grid::CellCoord cell,int lod,boo
     }
     prunePlants(c.out,nearby);
     if (!arid) lotTrees(c.out, plan, cell);
-    // Park, lot and quay generators share the temperate species list.
-    // Replace any remaining conifers at the same roots in the tropics.
     if (plan.island().jungle()) for (auto& t:c.out) if (isPineModel(t.model)) {
         t.model=t.model==Model::GrandPine ? Model::GrandHardwood :
             Model(int(Model::PalmA)+int(t.model)-int(Model::PineA));
@@ -342,8 +338,6 @@ Instances assemblePlants(const town::Plan& plan,grid::CellCoord cell,int lod,boo
             return t.model <= Model::PalmettoB && (onTrail(park, p, 2.45) || park->onPitch(p, 6.));
         });
     }
-    // These final generators append grass, crop stalks and reeds only.
-    // The complete clearance pass for all solid objects still runs.
     if (groundCover && !arid && lod < 2) {
         std::vector<CropField> planted;
         addCropPlants(c.out, plan, cell, c.roads, lod == 0 ? &planted : nullptr);
@@ -359,7 +353,7 @@ Instances assemblePlants(const town::Plan& plan,grid::CellCoord cell,int lod,boo
     return packPlants(std::move(c.out));
 }
 
-} // namespace
+}
 
 Instances plantCell(const town::Plan& plan,grid::CellCoord cell,int lod) {
     return assemblePlants(plan,cell,lod,true);
@@ -369,4 +363,4 @@ Instances collisionPlants(const town::Plan& plan,grid::CellCoord cell) {
     return assemblePlants(plan,cell,0,false);
 }
 
-} // namespace gen
+}

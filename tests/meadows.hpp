@@ -121,4 +121,4 @@ inline void banks(const town::Plan& plan) {
     CHECK(streamBank.leafy > streamBank.trees * .78);
 }
 
-} // namespace meadow_tests
+}

@@ -4,8 +4,6 @@
 
 namespace gen {
 
-// Keep both landings and the line from the entrance to the bottom stair
-// open. The equipment runs along the wall opposite the stairwell.
 inline InteriorLayout facilityRooms(const InteriorPlan& p, int index) {
     const auto& floor = p.floors[std::size_t(index)];
     const auto b = floor.bounds.inset(.38f);
@@ -31,7 +29,6 @@ inline InteriorLayout facilityRooms(const InteriorPlan& p, int index) {
     if (p.facility == Facility::Barracks) {
         layout.rooms.push_back({index ? RoomUse::Bedroom : RoomUse::Meeting,b});
         const Surface enamel{Material::TrimPaint,{.29f,.31f,.23f}};
-        // Ventilated lockers, brass latches and a long changing bench.
         for (int i=0; i<6; ++i) {
             const float z = (i-2.5f)*.71f;
             part(7.7f,z,.32f,.347f,0,1.94f,steel,true);
@@ -47,7 +44,6 @@ inline InteriorLayout facilityRooms(const InteriorPlan& p, int index) {
                 part(x,.28f,.18f,1.63f,.38f,.46f,oak,true);
                 for (float z : {-1.1f,1.6f}) part(x,z,.13f,.051f,0,.38f,steel);
             }
-            // Briefing board on a freestanding easel, clear of the windows.
             for (float x : {2.12f,4.74f}) part(x,-2.62f,.052f,.05f,0,2.1f,steel,true);
             part(3.43f,-2.62f,1.5f,.055f,.82f,2.23f,oak,true);
             part(3.43f,-2.55f,1.42f,.019f,.89f,2.16f,enamel);
@@ -58,7 +54,6 @@ inline InteriorLayout facilityRooms(const InteriorPlan& p, int index) {
             part(4.09f,-2.52f,.37f,.012f,1.22f,1.93f,linen);
             return layout;
         }
-        // Tubular metal bunks, folded throws, pillows and ladders.
         for (float mid : {-2.04f,3.26f}) for (float z : {-2.15f,0.f,2.15f}) {
             for (float end : {-1.f,1.f}) for (float face : {-1.f,1.f})
                 part(mid+end*1.03f,z+face*.47f,.03f,.03f,0,1.96f,steel,true);
@@ -79,7 +74,6 @@ inline InteriorLayout facilityRooms(const InteriorPlan& p, int index) {
     }
     layout.rooms.push_back({index ? RoomUse::Dispatch : RoomUse::Lobby,b});
     if (!index) {
-        // Reception and two rows of editing desks with paired displays.
         part(3.83f,b.max.y-2.2f,1.84f,.4f,.02f,1.09f,blue,true);
         part(3.83f,b.max.y-2.2f,1.91f,.47f,1.09f,1.18f,white);
         part(3.83f,b.max.y-1.785f,1.84f,.02f,.16f,.31f,red);
@@ -98,7 +92,6 @@ inline InteriorLayout facilityRooms(const InteriorPlan& p, int index) {
         }
         return layout;
     }
-    // Broadcast wall, anchor desk, studio lights and two pedestal cameras.
     const float centre = 3.16f;
     part(centre,-4.47f,3.54f,.12f,0,3.14f,black,true);
     for (int i=-2; i<=2; ++i) {
@@ -127,4 +120,4 @@ inline InteriorLayout facilityRooms(const InteriorPlan& p, int index) {
     return layout;
 }
 
-} // namespace gen
+}

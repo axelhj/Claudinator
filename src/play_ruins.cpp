@@ -12,8 +12,6 @@ void Play::applyRuins(Cell& cell) {
         const auto* damage=changes->find(p.seed);
         auto& bodies=cell.buildingBodies[k];
         if (!damage) continue;
-        // The same nearest-shell selection handles shot windows and blown-out
-        // bays. Rebuild this index on stream-in, including a restored world.
         if (!damage->breaches.empty() && gen::hasInterior(p))
             shotPanes_[grid::key(cell.cell)].try_emplace(p.seed);
         if (bodies.empty()) {

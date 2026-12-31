@@ -138,8 +138,6 @@ float bladesCard(uint seed, vec2 uv, float pixel, bool dense) {
     float dome = 1.0 - (dense ? 0.28 : 0.6) * edge * edge;
     if (pixel * n > 1.5) return 0.8 * leafCoverage(0.68 * (1.0 - uv.y / dome));
     float col = floor(uv.x * n), best = 0.0;
-    // Evaluated once into the leaf atlas. Neighbouring blades bend in
-    // clusters and fan out, with sufficient room to cross several roots.
     int radius = dense ? 7 : 1;
     for (int k = -radius; k <= radius; ++k) {
         float c = col + float(k);
@@ -206,9 +204,6 @@ bool insideCrownCard(uint id, vec3 delta, float shade) {
     return d2<radius*radius;
 }
 
-// Leaf backs are thin, pigmented surfaces. The normal of a two-sided
-// spray can point away from the viewer even when viewed square on.
-// Limit the white reflection and transmit a little colour near the sun.
 bool canopyLeaf(uint id) {
     uint kind=id & 15u;
     return kind!=4u && kind!=5u && kind!=11u;
@@ -224,8 +219,6 @@ float foliageLeaf(uint id, vec2 uv) {
     float pixel = max(fwidth(uv.x), fwidth(uv.y));                                               
     if (kind == 12u) {
         vec2 leaf = texture(uLeaves,vec3(uv,30.+float(seed&1u))).rg;
-        // An edge-on twig can collapse to the average mip, even at the
-        // four corners. Preserve its tapered outline at every footprint.
         vec2 q=uv*2.-1.;
         float outline=1.-smoothstep(.71,1.,dot(q,q));
         foliageAlpha *= smoothstep(.18,.58,leaf.g*outline);
@@ -243,8 +236,6 @@ float foliageLeaf(uint id, vec2 uv) {
     if (kind == 4u || kind == 11u) {
         if ((seed & 4u) != 0u) uv.x = 1.0 - uv.x;
         vec3 layer = vec3(uv, float(2 + (kind == 11u ? 6 : 4) * kLeafVariants + int(seed & 3u)));
-        // A short tuft spans many more pixels across than up. Filtering
-        // by the height alone merges all the strands into a solid band.
         vec2 dx = dFdx(uv), dy = dFdy(uv);
         float stretch = min(1., 1.6*length(vec2(dx.x,dy.x))/max(1e-6,length(vec2(dx.y,dy.y))));
         vec2 scale = vec2(1., kind == 11u ? stretch : 1.);

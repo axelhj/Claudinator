@@ -229,14 +229,11 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
         const auto start=vertices.size();
         facadeAround(m, section.box, section.facade, p.front, lod, section.base);
         if (!i && lod < 2) {
-            // Tag only actual panes in the street storey. The selected
-            // tower shares its entrance, floor plan and desk with play.
             for (auto j=start;j+2<vertices.size();j+=3) {
                 if (vertices[j].material!=std::uint32_t(Material::Glass) || !vertices[j].windowId) continue;
                 if (std::max({vertices[j].pos.y,vertices[j+1].pos.y,vertices[j+2].pos.y})>
                     section.facade.groundHeight+.001f) continue;
                 for (auto k=j;k<j+3;++k) {
-                    // Middle detail keeps an opaque reflection over the solid facade.
                     if (!lod) vertices[k].material = std::uint32_t(Material::CarGlass);
                     vertices[k].windowId = 0x57000000u | (lod ? 0u : (p.seed & 0xffffffu));
                 }

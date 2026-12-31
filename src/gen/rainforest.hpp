@@ -9,8 +9,6 @@
 
 namespace gen::rainforest {
 
-// Leave irregular glades, river meadows and worked fields. Elsewhere
-// large old crowns overlap the younger trees on the same planting grid.
 inline double cover(std::uint64_t seed,glm::dvec2 p,double treeline) {
     const auto wet=noise::fbm(seed,p/584.,3);
     const auto thicket=noise::fbm(seed+2,p/113.,3);

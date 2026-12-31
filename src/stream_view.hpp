@@ -39,7 +39,6 @@ inline View streamView(View v,const town::Plan& plan) {
             best=rank;
             continue;
         }
-        // Look along open water, with a damp near bank on one side.
         const auto focus=reaches[k+1].from.position;
         for (double sign:{-1.,1.}) {
             const auto eye=p+side*(1.28*sign);

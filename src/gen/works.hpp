@@ -5,7 +5,6 @@
 
 namespace gen {
 
-// Park along the fence, leaving an 8.6 m entry and a cross aisle at the docks.
 constexpr float kBayEdge=4.3f, kBayWidth=3.1f, kBayDepth=6.3f;
 
 template<class Visit>

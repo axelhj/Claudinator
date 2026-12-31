@@ -102,8 +102,6 @@ TEST_CASE("neighbourhood lookup preserves the exact owner and green belts along 
             verify({i*512.,j*512.});
     };
     check(plan.hoods());
-    // Overlapping suburbs, ordinary districts and a pair of equidistant
-    // centres stress ties, reach clipping and negative bin boundaries.
     auto sample=std::vector<Neighbourhood>(24);
     for (int i=0;i<24;++i) {
         sample[i].centre={(i%6-3)*384.,(i/6-2)*512.};
@@ -150,7 +148,6 @@ TEST_CASE("beach villages and street connections on seed 42") {
         for (const auto p:{r.pts.front(),r.pts.back()}) {
             const double coast=plan.island().shore(p);
             if (coast>stats[2].belt) continue;
-            // Count real ends, including those without a marked turning circle.
             const auto view=plan.roadsNear(p-15.,p+15.);
             const bool joined=std::any_of(view.roads.begin(),view.roads.end(),[&](const auto& ref){
                 const auto& other=*ref.road;
@@ -367,7 +364,6 @@ TEST_CASE("a town collector stops on the near bank before a highway can snap to 
     const auto& road = dry.front();
     REQUIRE(road.kind == RoadKind::Collector);
     REQUIRE(road.pts.back().x > 150.);
-    // The channel is narrower than one 16 m growth step.
     land.setWatershed(terrain::Watershed({{1, {{115., -600.}, 12., 3.}, {{115., 600.}, 11., 3.}}}));
     square.reset();
     const auto streets = buildStreets(land, hoods, 1, square);

@@ -11,8 +11,6 @@ constexpr float kDt = 1.0f / float(kRate);
 
 float decay(float t, float tau) { return std::exp(-t / tau); }
 
-// Times in milliseconds. Restore firing as each gearbox finishes its
-// torque interruption. The cruiser rolls off and reapplies more gently.
 struct TwinShift {
     int fade, cut, bite, tail;
     float residual, bark;
@@ -69,8 +67,6 @@ void OneShot::render(float* out, int n) {
 GlassBreak::GlassBreak(std::uint64_t seed) : OneShot(seed,1.35f) {
     Rng rng(rng::hash(seed,0x7291));
     for (auto& chip : chips_) {
-        // Many cracks in the first instant, then a shower of separate
-        // small impacts as fragments from higher in the pane hit the floor.
         const float u=rng.uniform();
         chip.delay=1.13f*u*u;
         chip.duration=rng.uniform(.035f,.17f);
@@ -191,8 +187,6 @@ void Engine::set(float rpm, float load, Layout layout, int gear) {
 }
 
 float Engine::sportSample(double p) {
-    // An even-fire inline four fires every 180 crank degrees. The four
-    // runners feed the collector in 1-3-4-2 order over two revolutions.
     constexpr float runners[] = {1.f, .82f, .94f, .76f};
     const int beat = int(p / kTwoPi) & 3;
     const float pulse = float(std::sin(p) / (1.18 - .89 * std::cos(p)));
@@ -201,16 +195,12 @@ float Engine::sportSample(double p) {
     const float air = throat_(noise_.uniform(-1.f, 1.f), 600.f + .21f*rpmNow_);
     float ignition = 1.f;
     if (shift_ > 0) {
-        // Fade out combustion, keep the crank spinning, then let the
-        // first few firing pulses bark as the next gear takes the load.
         const float ms = (kRate/8 - shift_--) * (1000.f / kRate);
         ignition = 1.f - .92f*std::min(ms/3.f, 1.f) + 1.24f*std::clamp((ms-72.f)/8.f, 0.f, 1.f)
                          - .32f*std::clamp((ms-80.f)/45.f, 0.f, 1.f);
     }
     const float intake = air * (.24f + .62f*loadNow_) * (.44f + std::abs(stroke));
     const float pipes = (1.06f + .46f*loadNow_)*stroke + intake;
-    // Emphasise the crank and four-stroke cycle through the middle of
-    // the rev range. Leave the firing peaks, shift cut and top end intact.
     const float mid = std::clamp(std::min((rpmNow_-2300.f)/2400.f,(10900.f-rpmNow_)/2900.f),0.f,1.f);
     const float boost = mid*mid*(3.f-2.f*mid)*(.26f+.21f*loadNow_);
     const float body = crank * (.28f + .72f*ignition + boost*ignition);
@@ -235,8 +225,6 @@ void Engine::render(float* out, int n) {
         phase_ += kTwoPi * f * kDt;
         if (phase_ >= cycle) phase_ -= cycle;
         if (sport) {
-            // Vary pressure once per ignition. Closed-throttle exhaust
-            // burbles more unevenly than a sustained full-power pull.
             if (int(previous/kTwoPi) != int(phase_/kTwoPi))
                 firing_ = 1.f + (.54f - .43f*loadNow_) * noise_.uniform(-1.f, 1.f);
             out[i] = sportSample(phase_);
@@ -245,7 +233,6 @@ void Engine::render(float* out, int n) {
         const double p = phase_;
         float s, load = loadNow_;
         if (layout_==Layout::ElectricCart) {
-            // Whine follows the motor, wheel noise dies away at a stop.
             const float spin=std::clamp((rpmNow_-12.f)/4800.f,0.f,1.f);
             const float motor=float(.7*std::sin(3*p)+.24*std::sin(6*p)+.06*std::sin(13*p));
             const float roll=throat_(noise_.uniform(-1.f,1.f),420.f+640.f*spin);
@@ -253,7 +240,6 @@ void Engine::render(float* out, int n) {
             continue;
         }
         if (layout_==Layout::KartSingle) {
-            // One short combustion pulse every two crank revolutions.
             const float pulse=float(std::sin(p)/(1.11-std::cos(p)));
             const float rasp=throat_(noise_.uniform(-1.f,1.f),1400.f+.33f*rpmNow_);
             const float pipe=pulse*(.54f+.44f*rasp)+float(.31*std::sin(4*p)+.21*std::sin(7*p));
@@ -261,7 +247,6 @@ void Engine::render(float* out, int n) {
             continue;
         }
         if (twin) {
-            // Two exhaust pulses per 720 crank degrees, with unequal intervals.
             const double offset = kTwoPi * (layout_ == Layout::CruiserTwin ? 315.0 : 270.0) / 720.0;
             const auto pulse = [](double q) { return std::sin(q) / (1.12 - std::cos(q)); };
             const double throb = pulse(.5*p) + .91*pulse(.5*p-offset);
@@ -275,8 +260,6 @@ void Engine::render(float* out, int n) {
                 load *= engaged;
             }
         } else if (v8) {
-            // Eight firings over two crank turns. Uneven spacing within a
-            // bank gives the exhaust a growl under the regular firing tone.
             constexpr float bank[]={1,-1,1,1,-1,1,-1,-1};
             const double beat=p/kTwoPi;
             const float edge=float(std::sin(p)/(1.17-.73*std::cos(p)));

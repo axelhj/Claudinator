@@ -30,7 +30,6 @@ inline void fittings(MeshBuilder& m,const Placement& a,const Placement& b,
             const auto u=right(p);
             return glm::vec3(u.x,0.f,u.y)*(glm::dot(u,route.along)>0 ? 1.f : -1.f);
         };
-        // Each rail follows its own wall on a tapering lane.
         parcel::alley::canvas(m,mount(a,s),mount(b,s),axis(a),std::min(d*.448f,4.52f),key,lod,axis(b));
     }
 }
@@ -48,4 +47,4 @@ inline void draw(MeshBuilder& m,const std::vector<Placement>& sites,const Terrai
     });
 }
 
-} // namespace gen::mews
+}

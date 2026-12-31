@@ -42,8 +42,6 @@ void checkMasonryBake(const vk::Context& context, const ShaderLoader& load) {
         const double variance = square / (size * size) - mean * mean;
         if (!(mean > 40. && mean < 240. && variance > 20.))
             throw std::runtime_error("Missing surface contrast in the masonry bake");
-        // Board overlaps and brick joints are deliberate. Flat pours should
-        // change no more abruptly at a repeat than elsewhere on the slab.
         if ((finishes[layer] == Material::Concrete || finishes[layer] == Material::Paving) &&
             edge > 1.5 * interior / (size-1))
             throw std::runtime_error("Concrete material has a visible seam where the tile repeats");

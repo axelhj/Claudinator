@@ -95,8 +95,6 @@ inline std::vector<Point> alignment(const terrain::Island& land,const std::vecto
     roundBends(smooth,3);
     smooth=sample(smooth,23.);
     contour(land,smooth);
-    // Tighten the slope corrections into a fair curve. This guards
-    // against a knot being pushed back along the inside of a hairpin.
     for (int pass=0;pass<4;++pass) {
         auto shifted=smooth;
         for (std::size_t k=2;k+2<smooth.size();++k) {

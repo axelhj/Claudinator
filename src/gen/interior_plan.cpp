@@ -147,8 +147,6 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
             break;
         case BuildingType::Loft:
         case BuildingType::Office:
-            // Studios retain their dedicated rooftop lift. Ordinary stairs
-            // connect the two occupied storeys beneath the helipad.
             if (p.facility == Facility::None && accessibleRoof(b.office)) out.roofParapet = b.office.parapet;
             out.waterTank = b.office.waterTank;
             out.partyWalls = b.office.partyWalls;

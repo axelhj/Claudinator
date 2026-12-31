@@ -9,9 +9,6 @@
 
 namespace town::mountain {
 
-// Each row is one station on the prospective shelf. Test inexpensive
-// conflicts before sampling thousands of terrain points. The lateral
-// search is at most 48 lanes wide, so a single word holds a whole row.
 class Corridor {
 public:
     using Mask=std::uint64_t;
@@ -61,8 +58,6 @@ public:
             const double radius=hood.reach*1.30+88.;
             if (glm::distance(mid,hood.centre)<=reach+radius) exclude(hood.centre,radius);
         }
-        // A farm can sit outside the corridor while its driveway cuts
-        // through it. Leave space for the bank and later corner smoothing.
         for (const Track& farm:plan.tracksIn(mid-(reach+110.),mid+(reach+110.))) {
             if (farm.pts.empty()) continue;
             exclude(farm.pts.front(),104.);
@@ -73,16 +68,12 @@ public:
                 for (int i=1;i<=n;++i) exclude(glm::mix(a,b,double(i)/n),34.);
             }
         }
-        // Search from both junctions. Only survey the remaining connected
-        // strip. The finished curve still has to pass full clearance tests.
         if (!open_.front() || !open_.back()) return false;
         for (int i=1;i<=steps_;++i)
             if (!(open_[i]&=neighbours(open_[i-1]))) return false;
         for (int i=steps_;i>0;--i) open_[i-1]&=neighbours(open_[i]);
         return true;
     }
-    // The survey can move at most three lanes per station. Follow
-    // plausible bends within eight lanes of the proposed sweep.
     Mask candidates(int i,Mask previous,double target) const {
         const auto band=range(std::max(0,int(std::ceil(target-8.))),
                               std::min(width_-1,int(std::floor(target+8.))));

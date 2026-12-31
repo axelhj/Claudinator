@@ -5,8 +5,6 @@
 
 namespace views {
 
-// Compare an ordinary square and a fitted row at street and rooftop height.
-// The camera follows real lots, even when a new map changes their locations.
 inline View townStreet(View view,const town::Plan& plan) {
     const std::string_view name=view.name;
     const auto start=plan.startCentre();
@@ -95,8 +93,6 @@ inline View townStreet(View view,const town::Plan& plan) {
         }
         if(score<=best) continue;
         best=score;
-        // Stay in the walk's clear strip between the stoops and
-        // parked vans, then look obliquely down the shopping street.
         const auto eye=s.gate+1.49*s.front;
         view.pos=at(eye,1.76);
         view.target=at(eye+24.*side+7.*s.front,5.15);

@@ -30,7 +30,6 @@ struct Kit {
     }
 };
 
-// Each horizontal section has separately tapered rear and front edges.
 struct Slice {
     float y, rear, front, rearWidth, frontWidth;
 };
@@ -72,7 +71,6 @@ inline void roadWheel(Out& out, const Kit& k, float x, float z, float r, float w
 
 inline void tracks(Out& out, float side, const Kit& k) {
     const float x = 1.378f*side;
-    // The upward ramps at both ends wrap the higher drive sprockets.
     constexpr glm::vec2 path[] = {{-2.54f,.045f},{2.54f,.045f},{3.29f,.42f},{3.42f,.75f},
                                  {3.15f,1.10f},{-3.15f,1.10f},{-3.42f,.75f},{-3.29f,.42f},{-2.54f,.045f}};
     MeshBuilder m(out);
@@ -178,7 +176,6 @@ inline void transport(Out& out, const Kit& k) {
     box(out,{0,1.458f,4.21f},{.72f,.341f,.042f},rubber);
     for (int i=0; i<(k.detail ? 7 : 3); ++i)
         box(out,{0,1.193f+i*(k.detail ? .085f : .249f),4.259f},{.69f,.018f,.019f},steel);
-    // Split windscreen recessed behind the central pillar.
     armour(out,{2.107f,4.081f,4.134f,1.082f,1.082f},{2.876f,3.868f,3.931f,1.012f,1.012f},rubber);
     armour(out,{2.13f,4.119f,4.143f,1.057f,1.057f},{2.842f,3.933f,3.957f,.989f,.989f},lens);
     for (float s : {-1.f,1.f}) {
@@ -208,7 +205,6 @@ inline void transport(Out& out, const Kit& k) {
         }
     }
     rod(out,{0,2.016f,4.174f},{0,2.938f,3.927f},.044f,k.dark);
-    // Slatted loading gate and bowed canvas roof with an open, shaded rear.
     box(out,{0,1.635f,-4.088f},{1.169f,.315f,.059f},k.field);
     box(out,{0,2.011f,1.788f},{1.16f,.701f,.067f},k.dark);
     armour(out,{2.691f,1.719f,1.846f,1.179f,1.179f},{3.212f,1.719f,1.846f,.809f,.809f},k.canvas);

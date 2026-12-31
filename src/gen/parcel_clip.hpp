@@ -4,8 +4,6 @@
 
 namespace gen::parcel {
 
-// Divide around stairs, atria or a blast hole before clipping each solid
-// strip to the actual edge beams. All clips stay in building-local metres.
 inline std::vector<Footprint> floorSections(Footprint bounds,const std::vector<Footprint>& holes) {
     std::vector<Footprint> pieces{bounds};
     for (const auto& hole:holes) {
@@ -26,8 +24,6 @@ inline std::vector<Footprint> floorSections(Footprint bounds,const std::vector<F
     return pieces;
 }
 
-// Intersect a convex perimeter of at most seven points with a rectangle.
-// Each half-plane can add at most one vertex.
 struct Cut {
     std::array<glm::vec2,Ring::capacity+4> v{};
     int count=0;
@@ -70,4 +66,4 @@ inline Cut clip(const Ring& outline,Footprint box) {
     return result;
 }
 
-} // namespace gen::parcel
+}

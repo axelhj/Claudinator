@@ -12,8 +12,6 @@
 #include <fstream>
 
 namespace tree_lab {
-// Three adjacent stands, using the same spacing and occupancy units as
-// addForest. Both render paths get the exact same ground and tree instances.
 inline gen::Instances stands(pack::Mesh& floor) {
     std::vector<Vertex> ground;
     std::vector<gen::Plant> plants;
@@ -44,8 +42,6 @@ inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::pat
         for (int i=0;i<2;++i) r.stream(100000000,now+=1.,{128,128});
     };
     auto record = [&](Camera c,std::string name) {
-        // This stand sits on a 20 m floor. Feed the true height above it
-        // through the same low-flight blend used by the streaming world.
         const auto eye=c.precisePosition();
         r.stream(0,now,{eye.x,eye.z},float(eye.y-20.));
         for (int i=-8;i<=16;++i) {
@@ -116,7 +112,6 @@ inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::pat
             load(gen::packPlants({{gen::Model(m),{128,20,128},0.f}}));
             for (int d : {3,4,7,11,20}) {
                 Camera c;
-                // Inspect the crown from below as well as standing at trunk height.
                 const bool tall=m>=int(gen::Model::GrandHardwood);
                 c.fovY=glm::radians(d==4 ? 39.f : tall && d==20 ? 79.f : 59.f);
                 c.place({128,21.65f,128.f+d});

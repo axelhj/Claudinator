@@ -13,8 +13,7 @@ void Building::sources(std::vector<fx::Source>& out,double now) const {
     if (!view.burning()) return;
     const auto first=out.size();
     if (now<start) {
-        if (now<start-kExteriorBurn) return; // heat through an adjoining slab is still travelling
-        // Fuel burns against the exposed face before igniting the room.
+        if (now<start-kExteriorBurn) return;
         for (const auto& pane:vents) {
             if (pane.distance>3.5f || out.size()-first>=6) break;
             out.push_back({world(pane.centre+pane.normal*.58f),{},.85f,.86f});
@@ -39,8 +38,6 @@ void Building::sources(std::vector<fx::Source>& out,double now) const {
 }
 
 void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool explosive,float reach,Payload payload) {
-    // A manually lit room already contains burning material. All shots and
-    // external heat sources enter through impact(), including a flame jet.
     strike(p,c,hit,explosive,reach,payload,explosive || payload!=Payload::Standard);
 }
 
@@ -77,8 +74,6 @@ void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool
         b.collapse=now_;
         b.bottleDelay=0.;
         v.stage=s && s->stage==Stage::Shell ? Stage::Shell : Stage::Collapsed;
-        // Several impulses can land before the next simulation tick.
-        // Transfer an outstanding roof collapse to the replacement burn.
         b.burst=!s || !s->ruined() || std::any_of(buildings_.begin(),buildings_.end(),[&](const auto& a) {
             return a.cell==c && a.view.seed==p.seed && a.burst && a.view.ruined();
         });
@@ -93,8 +88,6 @@ void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool
             b.bottleDelay=0.;
         }
         if (explosive) {
-            // Damage follows the slab containing the point of contact, never
-            // the radius of the crater projected down to ground level.
             v.hit.y=glm::clamp(v.hit.y,v.bottom+.2f,v.top-.2f);
             bool repeated=false,open=false;
             if (s) for (const auto& hole:s->breaches) {
@@ -102,7 +95,6 @@ void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool
                 repeated=true;
                 open|=hole.covers(v.hit);
             }
-            // Sustained fire and ordinary cladding damage never drop a slab.
             const int hits=s ? deckHits(s->breaches,v.bottom) : 0;
             const bool heavy=payload!=Payload::Standard && !v.industrial && v.floors>1 &&
                              v.bottom>0.f && hits<kSlabFailureHits &&
@@ -155,8 +147,6 @@ void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool
     buildings_.push_back(std::move(b));
 }
 
-// Air-dropped weapons know their contact height. Abstract battle reports
-// have only a footprint, so use the nearest ground-floor wall for those.
 void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,float radius,bool destructive,
                    float core,std::optional<double> altitude,Payload payload) {
     const auto* old=state(cell,p.seed);
@@ -186,7 +176,6 @@ void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,fl
         inside=dist==0.f;
         if (inside && p.outline.angular()) edge=gen::parcel::nearestEdge(bounds,p.outline,uv);
         else if (inside) {
-            // For a small round on a broad roof, light the nearest wall.
             const auto inset=half-glm::abs(uv);
             const int axis=inset.x<inset.y ? 0 : 1;
             edge[axis]=std::copysign(half[axis],uv[axis]);
@@ -204,8 +193,6 @@ void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,fl
     strike(p,cell,{origin.x+contact.x,height,origin.y+contact.y},ruin,reach,kind,true);
 }
 
-// The deck and wall open immediately. Only their share of the street pile
-// waits for the fall, even if the particle pool fills or the cell streams out.
 void Scene::drop(const Building& b,Structure& s,std::size_t index,double when) {
     if (s.industrial || s.floors<2 || s.breaches[index].glassOnly) return;
     auto& cut=s.breaches[index];
@@ -287,8 +274,6 @@ void Scene::scorch(grid::CellCoord cell,const Scorch& mark,bool destructive) {
             continue;
         }
         if (const auto* prior=changes(cell); prior && prior->missing(t.base)) continue;
-        // A dropped bomb strips the outer trees immediately. Leave the
-        // shortened, blackened trunks in the existing burnt-tree mesh.
         if (dropped && dist>blast::FighterBomb::core) {
             if (const auto* old=changes(cell); old && std::any_of(old->trees.begin(),old->trees.end(),
                 [&](const Trunk& snag){return snag.base==t.base;})) continue;

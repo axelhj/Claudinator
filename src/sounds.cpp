@@ -38,7 +38,6 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
         arrivals_.reset(m,game.play.detonations().size(),game.seed);
     }
     m.setListener({camera.precisePosition(), camera.right()});
-    // A free camera also hears the front, independently of player vehicle audio.
     arrivals_.update(m,game.play.detonations(),dt,active);
     std::vector<glm::vec3> knocks = game.play.takeKnocks();
     const auto hostileShots = game.play.takeHostileShots();

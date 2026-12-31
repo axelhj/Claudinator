@@ -7,7 +7,6 @@
 
 namespace gen::lettering {
 
-// Five-by-seven transport and industrial signs. Rows run from the top.
 constexpr std::array<unsigned,7> glyph(char c) {
     switch (c) {
         case 'A': return {14,17,17,31,17,17,17};
@@ -53,8 +52,6 @@ constexpr std::array<unsigned,7> glyph(char c) {
     }
 }
 
-// Reflect the inscription inside its own rectangle where the local axes
-// are left-handed. The site transform handles winding after batching.
 inline void text(MeshBuilder& m,const Frame& f,float x,float y,float depth,
                  std::string_view word,float h,bool mirror) {
     const float sy=h/7, sx=sy*.82f;
@@ -62,7 +59,6 @@ inline void text(MeshBuilder& m,const Frame& f,float x,float y,float depth,
     for (char c : word) {
         const auto mask=glyph(c);
         for (int j=0;j<7;) {
-            // Merge identical rows and adjacent dots before making faces.
             int end=j+1;
             while (end<7 && mask[end]==mask[j]) ++end;
             for (int k=0;k<5;) {
@@ -79,4 +75,4 @@ inline void text(MeshBuilder& m,const Frame& f,float x,float y,float depth,
     }
 }
 
-} // namespace gen::lettering
+}

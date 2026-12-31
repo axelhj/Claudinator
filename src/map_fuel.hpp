@@ -12,7 +12,6 @@
 
 namespace town {
 
-// The pumps at a motorway service area are 32 m to one side of the site.
 inline glm::dvec2 fuelMarker(const gen::Placement& p,grid::CellCoord cell) {
     const auto at=gen::pumpOrigin(p);
     const glm::dvec2 f(p.forward), right(f.y,-f.x);
@@ -20,8 +19,6 @@ inline glm::dvec2 fuelMarker(const gen::Placement& p,grid::CellCoord cell) {
 }
 
 inline glm::dvec2 gunshopMarker(const gen::Placement& p,grid::CellCoord cell) {
-    // Pin the outdoor top step so the player arrives on the right side
-    // of the block. The shop counter itself is under another building.
     const auto at=gen::armoury::locate(p).world({gen::armoury::start,0,-.5f*gen::armoury::width},grid::cellOrigin(cell));
     return {at.x,at.z};
 }
@@ -57,9 +54,6 @@ class MapFuel {
         const auto add=[&](Cell c) {
             if (plan.bounds().contains(c) && !checked_.contains(grid::key(c))) queue_.push_back(c);
         };
-        // Include cells whose pumps project across a cell or screen boundary.
-        // Generated infill uses street and city scales. At regional scale use
-        // the plan's explicit plots and motorway stops, plus known locations.
         const auto lo=lo_-48., hi=hi_+48.;
         const auto first=grid::cellAt(lo.x,lo.y), last=grid::cellAt(hi.x,hi.y);
         if (local) {
@@ -119,8 +113,6 @@ public:
         pending_=std::async(std::launch::async,[&plan,batch=std::move(batch)] {
             Batch out;
             for (auto c:batch) {
-                // In the countryside skip farm buildings and shoreline
-                // searches when there is no street plot or service site.
                 if (plan.plotsAt(c).plots.empty() &&
                     std::none_of(plan.stops().begin(),plan.stops().end(),[&](const auto& s) {
                         return grid::cellAt(s.centre.x,s.centre.y)==c;

@@ -63,8 +63,6 @@ std::vector<Station> stations(const town::Road& r, const town::Viaduct& v) {
                     out.push_back({arc + t, r.pts[i] + d * (t / len), sides.at(t)});
             };
             if (out.empty()) add(0.);
-            // Match the roadway sampling and explicitly split at the two
-            // abutments, even when either is just beyond a snapped node.
             double start = 0.;
             for (double next = kRoadPiece; start < len - 1e-6; next += kRoadPiece) {
                 const double stop = std::min(len, next);

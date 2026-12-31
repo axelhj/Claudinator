@@ -20,8 +20,6 @@ void each(std::span<const Placement> sites,Draw draw) {
     }
 }
 
-// Shared by the street-furniture and ground-cover passes, which also
-// receive neighbouring lots. No compound alley can cross the cell edge.
 inline std::vector<Path> paths(std::span<const Placement> sites) {
     std::vector<Path> out;
     each(sites,[&](const Placement&,const Placement&,const Path& route) {
@@ -31,4 +29,4 @@ inline std::vector<Path> paths(std::span<const Placement> sites) {
     return out;
 }
 
-} // namespace gen::mews
+}

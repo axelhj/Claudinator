@@ -12,7 +12,6 @@ using dealer::graphite;
 using dealer::light;
 constexpr Surface shell{Material::Concrete,{.86f,.855f,.81f}};
 
-// Raised monoline letters above the open central entrance.
 void sign(MeshBuilder& m,Shop kind,float z) {
     const std::string_view word=kind==Shop::Motorcycles ? "MOTO" : kind==Shop::Performance ? "SPORT" :
                                 kind==Shop::Classics ? "CLASSIC" : "AUTO";
@@ -128,7 +127,6 @@ void drawShowroom(MeshBuilder& m,const Placement& p,int lod,const fire::Cell* da
             m.box({pane ? 1.858f : -1.858f,2.095f,c.z+.03f},{.021f,2.094f,.027f});
         }
         if (!lod) {
-            // The etched visibility marks disappear with their pane.
             m.surface=dealer::silver;
             for (int i=-11;i<=11;++i)
                 m.box({c.x+.296f*i,1.053f,c.z},{.073f,.024f,.018f},kFront|kBack);
@@ -145,7 +143,6 @@ void drawShowroom(MeshBuilder& m,const Placement& p,int lod,const fire::Cell* da
     m.surface=trim;
     m.box({0,2.2f,b+.349f},{w-.25f,.19f,.013f});
     for (float side:{-1.f,1.f}) m.box({side*(w-.24f),2.2f,b+6.f},{.02f,.19f,5.72f});
-    // Suspended light strips and a two-tone reception counter.
     for (int i=-2;i<=2;++i) {
         m.surface=graphite;
         m.box({i*4.05f,4.13f,b+6.1f},{.16f,.072f,5.5f});

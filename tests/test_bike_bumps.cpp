@@ -24,8 +24,6 @@ void crossSeam(const Crossing& c) {
     gen::CellColliders repair;
     repair.cell={};
     if (c.ramp) {
-        // The clipped road mesh also produces short, slanted triangles at
-        // changes of grade. Give the rider a continuous, raised patch.
         const auto band=[&](float a,float ah,float b,float bh) {
             const auto corner=[&](float x,float offset,float y) { return glm::vec3(x,y,z+offset+c.skew*x); };
             const auto p=corner(-12,a,ah),q=corner(-12,b,bh),r=corner(12,b,bh),s=corner(12,a,ah);
@@ -35,8 +33,6 @@ void crossSeam(const Crossing& c) {
         band(1,c.height,c.width-1.f,c.height);
         band(c.width-1.f,c.height,c.width,0);
     } else {
-        // The same square lip can meet the tyre at the leading corner
-        // or directly under the axle depending on the fraction of a tick.
         repair.boxes.push_back({{0,c.height-.15f,z+c.width*.5f},{80,.15f,c.width*.5f},
                                 glm::normalize(glm::vec2(-c.skew,1.f))});
     }

@@ -10,8 +10,6 @@
 
 namespace gen {
 
-// Only probe the lake's cached depth mesh until we have a shore-facing site.
-// The deepest visible water within reach usually lies normal to the bank.
 inline std::optional<glm::dvec2> lakeFacing(const town::Lake& lake, glm::dvec2 p) {
     if (lake.depth(p) > 0.) return {};
     constexpr double d = .7071067811865475;
@@ -94,8 +92,6 @@ void islandCottages(const terrain::Island& land, grid::CellCoord cell, Fit fitPa
     });
 }
 
-// One cottage at most per cell. Setbacks guarantee separation without
-// consulting a neighbour's placement cache. Paths can cross cell edges.
 template<class Fit>
 std::optional<Placement> lakeCottage(const town::Plan& plan, grid::CellCoord cell,
                                      const town::PlotView& plots, Fit fitPad) {
@@ -134,7 +130,6 @@ std::optional<Placement> lakeCottage(const town::Plan& plan, grid::CellCoord cel
         w.mouth = .48f;
         w.gate.x = r.uniform(-1.5f,1.5f);
         w.gate.y = w.start.y;
-        // Walk from the stairs to the last dry landing before the water.
         const glm::dvec2 right(w.right());
         for (float distance = w.start.y+1; distance <= kBankReach; distance += .5f) {
             const auto q = at+*front*(distance+.85);

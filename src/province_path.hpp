@@ -13,8 +13,6 @@ namespace town::province {
 
 inline Point side(Point d) { return {-d.y,d.x}; }
 
-// Keep the survey inside its own province. The identical route can
-// then be built in any window containing it, independent of load order.
 class Survey {
     const terrain::Island& land_;
     const Sketch& area_;
@@ -56,9 +54,6 @@ class Survey {
         return q.y*size+q.x;
     }
 
-    // Only coastal obstructions and reserved land require a detour.
-    // Seed several neighbours directly, avoiding short dead spurs if a
-    // runway occupies the closest survey vertex.
     std::vector<Point> detour(Point a,Point b,double margin) const {
         struct Item { double estimate; int at; };
         const auto order=[](Item a,Item b){

@@ -1,8 +1,5 @@
 #pragma once
 
-// Included from viaduct.cpp. Sand aggregate in the desert, cooler cement
-// on rock faces and a little moisture staining in the forest. The faces
-// and bearing seats still use the same material as the adjacent spans.
 template<class Builder>
 void ridgeTint(Builder& b,std::size_t first) {
     const auto& land=b.plan.island();
@@ -14,9 +11,6 @@ void ridgeTint(Builder& b,std::size_t first) {
         if (vertices[i].material==std::uint32_t(Material::Concrete)) vertices[i].color*=tone;
 }
 
-// One recessed panel between the corner ribs of a hollow box pier.
-// Both ends of the reveal taper flush before the pedestal and crosshead.
-// The silhouette, shaft taper and bearing heights match the collision hull.
 template<class Builder>
 void ridgePanel(Builder& b,glm::dvec2 p,glm::dvec2 q,glm::dvec2 u,glm::dvec2 v,
                 double low,double high,double depth0,double depth1) {
@@ -42,8 +36,6 @@ void ridgePanel(Builder& b,glm::dvec2 p,glm::dvec2 q,glm::dvec2 u,glm::dvec2 v,
     b.m.surface=wall;
 }
 
-// The drip edge beneath the parapet shades a small recess. Build the
-// three faces from the deck endpoints, keeping every streamed seam exact.
 template<class Builder>
 void ridgeFascia(Builder& b,glm::dvec2 a,glm::dvec2 d,double ya,double yd,glm::vec3 out) {
     const auto wall=b.m.surface;
@@ -61,8 +53,6 @@ void ridgeFascia(Builder& b,glm::dvec2 a,glm::dvec2 d,double ya,double yd,glm::v
     b.m.surface=wall;
 }
 
-// Small retroreflectors sit entirely inside the parapet's kerb line.
-// Both faces are visible to traffic, including on the tightest curves.
 template<class Builder>
 void ridgeStud(Builder& b,const Station& a,const Station& d,double side) {
     constexpr double spacing=15.;

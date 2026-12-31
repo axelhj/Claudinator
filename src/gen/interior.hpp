@@ -61,8 +61,6 @@ struct InteriorPlan {
     glm::dvec3 world(glm::vec3 local) const;
 };
 
-// Outbuildings with closed doors have a visual preview only. Showrooms
-// and fuel kiosks already have permanent furnished shells.
 inline bool hasInterior(const Placement& p) {
     return !p.fuel && !p.dealership() && p.type!=BuildingType::Barn &&
            p.type!=BuildingType::Shed && p.type!=BuildingType::Count;

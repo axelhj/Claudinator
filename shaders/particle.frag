@@ -20,8 +20,6 @@ float viewDistance(float depth) {
     return n * f / (depth * (f - n) + n);
 }
 
-// Render the visible chord of each rolling billow. Age moves noise
-// upwards inside an expanding puff without spinning its lighting normal.
 vec4 plume() {
     vec2 pixel=fwidth(vUv);
     float footprint=max(pixel.x,pixel.y);
@@ -34,15 +32,12 @@ vec4 plume() {
     float age=vInfo.y;
     vec2 flow=1.86*vUv + vec2(vInfo.w,-age*3.6);
     if (surge) flow+=vec2(.65*vUv.x+.14*sin(vInfo.w+age*14.),-age*3.8);
-    // Resolve only the eddies large enough to avoid horizon shimmer.
     float curl=.5, detail=.5;
     if (footprint<.56) curl=mix(periodicNoise(flow,ivec2(64),37),.5,smoothstep(.22,.56,footprint));
     if (footprint<.21) {
         float fine=periodicNoise(2.84*flow+vec2(curl,age*2.7),ivec2(64),41);
         detail=mix(fine,.5,smoothstep(.073,.21,footprint));
     }
-    // Resolve smaller folds on the broad face seen at street level.
-    // Shear them by the larger billows, then fade before subpixel scale.
     float fold=0.;
     if (surge && footprint<.055) {
         vec2 drift=vec2(8.7*flow.x,9.*vUv.y-age*14.);
@@ -53,7 +48,6 @@ vec4 plume() {
     if (field<=0.) discard;
     float chord=sqrt(field);
     float scene=viewDistance(texelFetch(uSceneDepth,ivec2(gl_FragCoord.xy),0).r);
-    // A downward view crosses the shallow vertical extent of the cloud.
     float depthRadius=vRadius;
     if (surge) {
         float height=min(vRadius*.62,mix(clamp(.46*vRadius,4.5,17.4),2.1,smoothstep(.42,1.,age)));
@@ -70,15 +64,12 @@ vec4 plume() {
     float edge=max(0.,dot(n,kSunDir))*(1.-.84*body)*(1.-.72*uWeather.z);
     vec3 soot=vec3(.016+.035*age+.027*curl+.123*edge)*vec3(1.,.98,.96);
     if (vInfo.x>=12.) {
-        // Pale aggregate rolling out from a collapse under the darker smoke.
         float sun=max(dot(n,kSunDir),0.)*(1.-.75*uWeather.z);
         soot=vec3(.39,.335,.268)*(.49+.43*curl+.16*detail+.48*sun+.21*edge);
         if (vInfo.x==13.) {
-            // Light gray powder escaping a high floor, diluted by wind.
             soot=mix(soot,vec3(.39,.381,.36)*(.59+.63*sun),.58);
             density*=1.24*(1.-smoothstep(.085,1.,age))*smoothstep(0.,.046,age);
         } else if (vInfo.x==14.) {
-            // Light timber and sawdust stay close to the collapsed house.
             soot*=vec3(.86,.64,.41);
             density*=.57*(1.-smoothstep(.12,1.,age))*smoothstep(0.,.052,age);
         } else if (surge) {
@@ -89,8 +80,6 @@ vec4 plume() {
         }
     }
     float distanceToEye=length(vWorldPos);
-    // Match the rain curtain over the terrain. A storm hides the base
-    // of a column sooner than the billows that have climbed above it.
     float storm=max(uWeather.y,uWeather.w);
     float veil=storm*(1.-smoothstep(1200.,3300.,uCameraPos.y+vWorldPos.y*.5));
     float haze=1.-exp(-distanceToEye*(.000025+.00016*veil));
@@ -99,8 +88,6 @@ vec4 plume() {
     return vec4(nightLight(lit)*alpha,alpha);
 }
 
-// Intersect a ray with a pair of planes in the falling section's frame.
-// The last two pairs break the corners off the otherwise rectangular slab.
 void slabFaces(vec3 p,vec3 ray,vec3 axis,float extent,inout vec2 interval,inout vec3 normal) {
     float x=dot(p,axis), d=dot(ray,axis);
     if (abs(d)<1.e-6) {
@@ -130,7 +117,6 @@ vec4 fallingSlab() {
     float aggregate=.5;
     if (pixel<.24) aggregate=mix(periodicNoise(uv*7.,ivec2(64),353),.5,smoothstep(.05,.24,pixel));
     if (pixel<.05) aggregate+=(periodicNoise(uv*43.,ivec2(64),73)-.5)*(1.-smoothstep(.01,.05,pixel));
-    // Fresh fracture faces are lighter than the smoke-stained outer skin.
     vec3 albedo=mix(vec3(.44,.40,.34),vec3(.21,.185,.16),abs(normal.z));
     vec3 n=frame*normal;
     float diffuse=.57+.19*n.y+1.24*max(0.,dot(kSunDir,n))*(1.-.78*uWeather.z);
@@ -164,7 +150,6 @@ void main() {
         float curl = periodicNoise(flow,ivec2(64),17);
         float detail = periodicNoise(flow * 2.6 + vec2(curl,age*3.0),ivec2(64),23);
         float field = 0.72 - r2 + .76 * (curl - .5) + .38 * (detail - .5);
-        // Integrate the visible chord of the turbulent plume up to scene depth.
         float chord = sqrt(max(0.0,field)) * vRadius;
         float scene = viewDistance(texelFetch(uSceneDepth,ivec2(gl_FragCoord.xy),0).r);
         float here = viewDistance(gl_FragCoord.z);
@@ -187,8 +172,6 @@ void main() {
         float pixel=max(.01,fwidth(edge));
         vec3 normal=normalize(cross(dFdx(vWorldPos),dFdy(vWorldPos)));
         if (edge<-.5*pixel) discard;
-        // Reuse the tumbling window shard outline for pale chips, wood
-        // splinters and tyre fragments. Only glass gets a reflected sky.
         if (vInfo.x>=7.) {
             vec3 tint=vInfo.x==9. ? vec3(.51,.28,.105) :
                       vInfo.x==10. ? vec3(.023,.026,.031) : vec3(.73,.73,.68);

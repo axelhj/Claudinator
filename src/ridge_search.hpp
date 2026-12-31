@@ -23,10 +23,6 @@ struct Traverse {
     double height;
 };
 
-// Two fronts climb towards a common saddle. A short approach in a
-// cutting can reach the same place as a longer contour road, but only
-// the latter may have gained enough height to continue up the face.
-// Retain one label per band of achievable road elevation.
 class Survey {
     static constexpr int bands=5;
     struct Label {

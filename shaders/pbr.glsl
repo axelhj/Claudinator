@@ -131,7 +131,6 @@ void shadeMain() {
     if ((uGroundOnly && vMaterial != kGroundMaterial) || (uSkipGround && vMaterial == kGroundMaterial)) discard;
 #ifndef EARLY_DEPTH
     if (vMaterial == kCarGlassMaterial) {
-        // Front safety glass and canopies stay clear except at grazing angles.
         float facing = abs(dot(normalize(vNormal),normalize(uCameraPos-vWorldPos)));
         if (vWindowId==0x58000000u) fragmentAlpha *= .17 + .53*pow(1.-min(facing,1.),3.);
         else if (streetPane()) fragmentAlpha *= 1.-streetVisibility()*(.72-.65*pow(1.-min(facing,1.),2.));
@@ -299,7 +298,6 @@ void shadeMain() {
     bool hair = fabric && (vWindowId & kHairStrand) != 0u;
     vec3 strand = vec3(0.0);
     if (hair) {
-        // Fade subpixel fibres before they start crawling across the scalp.
         float k = vUv.x * 8.0, fibre = fract(sin(floor(k) * 12.9898 + float(vWindowId & 1023u)) * 43758.5453) - .5;
         fibre *= 1.0 - smoothstep(.34, 1.2, fwidth(k));
         float edge = sin(PI * clamp(vUv.x, 0.0, 1.0));
@@ -333,7 +331,6 @@ void shadeMain() {
     float shadow = (uDebugOff & 1u) != 0u ? 1.0 :
         (leaf || skin || fabric || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0);
     bool road = vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial;
-    // A cached light-facing crown must not cut a dark plane through its own leaves.
     if (leaf && (vWindowId & 15u) != 11u) shadow = mix(.45,1.,shadow);
     shadow *= road ? dirtShadow : cloud;
     vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;

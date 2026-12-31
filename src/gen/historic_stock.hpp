@@ -4,8 +4,6 @@
 
 namespace gen::stone::historic {
 
-// These are loose goods on an already placed counter. They inherit the
-// room's clearance checks and add no new collision boxes to the aisle.
 template<class Box>
 void displayStock(const Trade& merchant,const Box& box,float u,float v,Rng& r) {
     constexpr Surface paper{Material::TrimPaint,{.958f,.86f,.631f}};
@@ -38,7 +36,6 @@ void displayStock(const Trade& merchant,const Box& box,float u,float v,Rng& r) {
         return;
     }
     if (merchant.emblem==Emblem::Compass) {
-        // A cloth folio, open coastal chart, route rule and atlas rack.
         const float x=u-.204f;
         box(x,v,.51f,.349f,.79f,.829f,brand);
         box(x,v,.482f,.323f,.829f,.846f,paper);
@@ -64,7 +61,6 @@ void displayStock(const Trade& merchant,const Box& box,float u,float v,Rng& r) {
         }
         return;
     }
-    // A small framed painting, a wooden stand and labelled paint pots.
     const float x=u-.194f;
     box(x,v-.116f,.342f,.152f,.79f,.849f,oak);
     box(x,v-.116f,.402f,.034f,.849f,1.491f,oak);

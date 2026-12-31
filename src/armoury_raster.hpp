@@ -5,10 +5,6 @@
 
 namespace weapons::shop {
 
-// Resolve the little turntable in a local depth buffer. Sorting by face
-// centres made long parts move behind shorter ones halfway through a turn.
-// Resolve four subpixels per pixel, then send flat colour spans in a single
-// UI batch. No texture allocation, queue wait or readback during browsing.
 class Raster {
     using Colour=glm::u8vec4;
     struct Sample {

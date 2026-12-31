@@ -162,4 +162,4 @@ inline void yard(const auto& s,float y,std::uint64_t seed) {
     for (int i=-5;i<=5;++i) strip(s,{52.f+i*2.751f,y+.023f,-11.019f},.061f,2.781f,cream);
 }
 
-} // namespace gen::pontoon
+}

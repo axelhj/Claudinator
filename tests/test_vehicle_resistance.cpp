@@ -185,7 +185,7 @@ TEST_CASE("motorcycle controls smooth taps and reversals through the transition 
             CHECK(bike.steering() > .85f * tap);
             if (speed == 18.f) {
                 if (model == gen::Model::CafeBike) firstLean = lean;
-                else CHECK(lean < firstLean); // The heavier cruiser takes longer to bank.
+                else CHECK(lean < firstLean);
             }
             float maximum = 0.f, cornerG = 0.f;
             for (int i = 0; i < 75; ++i) {
@@ -201,8 +201,6 @@ TEST_CASE("motorcycle controls smooth taps and reversals through the transition 
             CHECK(held > tap);
             if (speed <= 2.f) CHECK(held > .6f);
             if (speed >= 18.f) {
-                // No pedal here. Rolling off releases the 20% drive reserve.
-                // Bound lateral demand on both wheelbases at their actual speed.
                 CHECK(cornerG>1.10f);
                 CHECK(cornerG<=1.251f);
                 CHECK(maximum < .09f/.8f);

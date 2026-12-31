@@ -141,9 +141,6 @@ void connect(const Plan& plan,const Basin& lake,Waterfront& site) {
             const auto front=a+across*std::copysign(r.width*.5+std::max(.35,r.sidewalk*.5),offset);
             const double s=glm::dot(lake.centre-a,axis);
             if (broad) {
-                // Both the closest point on an angled kerb and the
-                // centre of a long bay can face a building. Search
-                // usable lengths of sidewalk on either side as well.
                 if (length<13. || std::abs(offset)<r.halfCorridor()+6.) continue;
                 const double centre=std::clamp(s,6.,length-6.);
                 for (int j=-7;j<=7;++j) {
@@ -214,8 +211,6 @@ void furnish(Waterfront& site,const Basin& lake,Rng& rng) {
 }
 }
 
-// Only resolve the surrounding streets and plots when a cell is streamed.
-// Multiple mesh, physics and crowd workers can reach a new shore together.
 struct Waterfronts::Record {
     explicit Record(unsigned id) : pond(id) {}
     unsigned pond;

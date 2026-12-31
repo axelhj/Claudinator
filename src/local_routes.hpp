@@ -27,8 +27,6 @@ inline Railway circuit(const Seed& seed) {
     for (int i=0;i<=steps;++i) {
         const double a=(2.*std::numbers::pi/steps)*i;
         const double v=std::sin(a);
-        // Unequal shoulders and a long sweep displace the two arms from
-        // mirror symmetry. Both station approaches retain their tangent.
         const auto p=seed.a+d*(.5-.5*std::cos(a))+lateral*(v+v*v*(.16+.13*std::sin(3.*a)));
         arc.push_back(i ? arc.back()+glm::distance(curve.back(),p) : 0.);
         curve.push_back(p);
@@ -80,7 +78,6 @@ inline bool add(const Plan& plan,LocalRail& net,const Seed& seed) {
             for (const auto& site:plan.outposts()) if (glm::distance(p,site.centre)<74.) return false;
         }
     }
-    // A branch comes in straight for the last 2 cars on both sides.
     for (const auto i:{std::size_t(0),end}) {
         const auto p=r.pts[i], t=r.dir(i*r.step);
         for (int k=-9;k<=9;++k) {
@@ -92,8 +89,6 @@ inline bool add(const Plan& plan,LocalRail& net,const Seed& seed) {
     }
     for (std::size_t i=0;i<n;++i) {
         const auto p=r.pts[i], q=r.pts[r.next(i)];
-        // The entire pond reservation includes graded banks, walking
-        // decks and vendor aprons. Also check between the rail samples.
         for (const auto id:land.ponds().near((p+q)*.5)) {
             const auto& lake=land.ponds().all()[id];
             if (segmentDistance(lake.centre,p,q)<lake.reach()+6.) return false;
@@ -115,7 +110,6 @@ inline bool add(const Plan& plan,LocalRail& net,const Seed& seed) {
     stop(0,seed.start,seed.express>=0 ? plan.railway().at(plan.railway().stations[seed.express].s)-seed.a :
          plan.towns()[seed.start].centre-seed.a);
     stop(end,seed.end,seed.end<0 ? seed.b-seed.a : plan.towns()[seed.end].centre-seed.b);
-    // Pick up intervening villages and add small rural halts in long gaps.
     for (std::size_t i=0;i<plan.towns().size();++i) {
         const auto& town=plan.towns()[i];
         if (!town.village || int(i)==seed.start || int(i)==seed.end) continue;
@@ -160,7 +154,6 @@ inline void survey(const Plan& plan,LocalRail& net,terrain::Island& land) {
     std::vector<int> villages;
     for (int i=0;i<int(towns.size());++i) if (towns[i].village) villages.push_back(i);
     std::vector<bool> used(towns.size());
-    // Start several circuits directly beside a high-speed station.
     for (int k=0;k<int(trunk.stations.size()) && net.lines.size()<previous+7;++k) {
         const auto st=trunk.stations[k];
         const P centre=trunk.at(st.s), tangent=trunk.dir(st.s);
@@ -183,7 +176,6 @@ inline void survey(const Plan& plan,LocalRail& net,terrain::Island& land) {
             if (++attempts>=6) break;
         }
     }
-    // Serve remote settlements before returning to the denser centre.
     std::stable_sort(villages.begin(),villages.end(),[&](int a,int b){
         return glm::length(towns[a].centre)>glm::length(towns[b].centre);
     });
@@ -219,7 +211,6 @@ inline void survey(const Plan& plan,LocalRail& net,terrain::Island& land) {
                 break;
             }
         }
-        // Isolated outposts get a short service to the rural interior.
         for (int k=0;k<4 && !placed;++k) {
             const double angle=k*1.570796327+a*.743;
             const P d{std::cos(angle),std::sin(angle)};

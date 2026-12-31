@@ -6,9 +6,6 @@
 
 namespace town::mountain::ridge {
 
-// This index is local to one survey. Stamp a conservative reservation
-// into the coarse grid, then check every point of the eased centreline
-// against the actual geometry, including the two junction approaches.
 class Clearance {
     struct Line {
         Point a,b;
@@ -77,8 +74,6 @@ public:
                     return false;
                 }
             }
-            // Keep returning hairpins apart. This leaves enough room
-            // for the lower road's cut without undermining the upper one.
             for (int z=-1;z<=1;++z) for (int x=-1;x<=1;++x) {
                 auto it=visited.find(key(here+glm::ivec2(x,z)));
                 if (it==visited.end()) continue;

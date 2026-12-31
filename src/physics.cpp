@@ -157,7 +157,6 @@ World::World() {
 World::~World() { system_->SetContactListener(nullptr); }
 
 std::vector<World::TroopHit> World::takeTroopHits() {
-    // All Jolt contact workers have joined when step() returns.
     return std::exchange(crashes_->troops, {});
 }
 

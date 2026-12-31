@@ -246,8 +246,6 @@ void jump(bool military,bool sea,bool cut) {
     const auto& island=plan.island();
     const auto site=sea ? glm::mix(island.straitMain(),island.straitFar(),.5) : field->centre+field->side*315.;
     play.teleport(site,camera);
-    // Map travel resumes once the pilot has control. The aircraft keeps
-    // moving into new cells and can outrun background loading.
     for (int i=0;i<6000 && !play.controllable();++i) {
         play.update({}, {},dt,camera);
         std::this_thread::sleep_for(std::chrono::milliseconds(2));

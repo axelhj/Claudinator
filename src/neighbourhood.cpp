@@ -24,8 +24,6 @@ double reachAt(const terrain::Island& island, const std::vector<Neighbourhood>& 
         const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
         return ringRadius(island, hoods, deg) + kPastRing;
     }
-    // Provincial groups use the upper half of the byte. Their indices
-    // change with the active window but their local street survey does not.
     const auto& h=hoods[i];
     const auto seed=h.districtGroup>=128 ? rng::hash(island.seed(),0x2EAC,int(h.centre.x),int(h.centre.y))
                                          : rng::hash(island.seed(),0x2EAC,i);
@@ -120,7 +118,6 @@ void pickCentres(const terrain::Island& island, std::vector<Neighbourhood>& hood
 }
 
 std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
-    // Mainland cities and their districts are all surveyed together by placeTowns.
     if (island.planetary()) return {};
     std::vector<Neighbourhood> out;
     const glm::dvec2 beach = island.beachDir();
@@ -245,9 +242,6 @@ HoodLookup::HoodLookup(const terrain::Island& land,const std::vector<Neighbourho
         radius=std::max(radius,reach);
         visit(hoods[i].centre,reach,[&](auto key){bins_.try_emplace(key);});
     }
-    // A winning centre is within R of the point. Its boundary can be
-    // clipped by another centre up to 2R farther away. Include those
-    // neighbours in original order so ties and seeded radii are unchanged.
     for (std::size_t i=0;i<hoods.size();++i)
         visit(hoods[i].centre,3.*radius,[&](auto key) {
             if (const auto it=bins_.find(key);it!=bins_.end()) it->second.push_back(i);

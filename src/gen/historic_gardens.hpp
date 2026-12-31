@@ -15,8 +15,6 @@ inline void spray(MeshBuilder& m,const Frame& f,glm::vec3 centre,float radius,Rn
     m.windowId=saved;
 }
 
-// Slightly flared ceramic cachepot on a corbel. Use a wall mounting so
-// nothing floats off the kerb on a hill or lands in the approach steps.
 inline void pot(MeshBuilder& m,const Frame& f,float x,Surface clay,Surface stone,int lod) {
     const auto c=f.at(x,0,.379f);
     m.surface=stone;
@@ -130,4 +128,4 @@ inline void threshold(MeshBuilder& m,const OfficeParams& p,const Wall& wall,int 
     }
 }
 
-} // namespace gen::stone::historic
+}

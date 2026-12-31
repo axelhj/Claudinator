@@ -70,8 +70,6 @@ std::vector<Vertex> trainCar(bool pantograph) {
     return out;
 }
 
-// A short two-ended diesel multiple unit. Each half is a cab car,
-// with a blunt sloped windscreen and the doors behind the driver.
 std::vector<Vertex> localCab(bool detailed) {
     Out out;
     underframe(out,-12.f,11.65f,true);
@@ -126,7 +124,6 @@ std::vector<Vertex> localCab(bool detailed) {
     const Surface amber{Material::Lamp,{1.f,.55f,.09f}};
     m.surface=amber;
     lettering::text(m,Frame{},0,3.55f,11.507f,"LOCAL",.187f,false);
-    // Laminated windscreen with two blades parked at the lower edge.
     for(float side:{-1.f,1.f}) {
         const auto windshield=[&](float x,float y) {
             return glm::vec3(side*x,y,12.113f-(y-2.08f)*.47f);

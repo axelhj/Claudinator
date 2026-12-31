@@ -128,8 +128,6 @@ TEST_CASE("successive impacts remove the strike corner and leave a solid rubble 
             CHECK(shell.heightAt(wall.min+.08f)>1.29f);
             CHECK(rubble.heightAt(p.footprint.centre())>1.f);
             for (const auto& box:rubble.boxes) {
-                // Wall fragments carry the old 28 cm wall section.
-                // The mound can extend forward onto the former porch.
                 if (std::min(box.half.x,box.half.z)<=.15f)
                     CHECK(box.centre.y+box.half.y<.51f);
             }

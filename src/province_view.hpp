@@ -5,8 +5,6 @@
 
 namespace views {
 
-// Follow the largest receiving valley with a clear approach to the
-// lake. Both angles look downstream and use the actual river grade.
 inline View basinView(View view,const town::Plan& plan) {
     const bool wide=std::string_view(view.name)=="river-basin";
     const auto& land=plan.island();
@@ -37,8 +35,6 @@ inline View basinView(View view,const town::Plan& plan) {
     return view;
 }
 
-// The survey includes canonical market blocks and surrounding streamed
-// suburbs. Frame the actual civic plot or office quadrangle used in play.
 inline View provinceView(View view,const town::Plan& plan) {
     using Point=glm::dvec2;
     if (std::string_view(view.name)=="road-services") {
@@ -97,9 +93,8 @@ inline View provinceView(View view,const town::Plan& plan) {
             best=score;
         }
     }
-    // Some compact tropical settlements have a market but no office park.
     if (best<0.) view=quad(plan.startCentre(),{0.,1.},315.);
     return view;
 }
 
-} // namespace views
+}

@@ -26,8 +26,6 @@ struct Crossing {
     bool shared;
 };
 
-// Do the intersection in cell-local doubles. Some connections are a
-// T on an unsplit segment, others are two ends or a true X crossing.
 std::optional<Crossing> intersection(const Segment& a,const Segment& b) {
     constexpr double eps=.015;
     const auto d=b.a-a.a;
@@ -39,8 +37,6 @@ std::optional<Crossing> intersection(const Segment& a,const Segment& b) {
             return Crossing{std::clamp(s,0.,a.length),std::clamp(t,0.,b.length),endA && endB};
         }
     }
-    // A very acute merge can miss the mathematical intersection by
-    // centimetres even when both road generators use the same node key.
     for (double s:{0.,a.length}) {
         const double t=std::clamp(glm::dot(a.d*s-d,b.d),0.,b.length);
         if (glm::length(a.d*s-d-b.d*t)<=eps) return Crossing{s,t,t<eps || t>b.length-eps};
@@ -56,8 +52,6 @@ std::optional<Crossing> intersection(const Segment& a,const Segment& b) {
 // Do not use pointers or insertion order to decide who owns the pavement.
 auto priority(const town::Road& r,bool through) {
     const auto a=r.pts.front(),b=r.pts.back();
-    // A wide, streamed side street may end on a narrower graded
-    // avenue. The through surface already carries continuous levels.
     return std::tuple{!r.dirt,r.kind==RoadKind::Highway,!r.slip,bool(r.grade),through,
                       r.width,r.layer,a.x,a.y,b.x,b.y,r.pts.size()};
 }
@@ -92,10 +86,6 @@ void alongside(const Near& near,std::vector<PavementRange>& ranges,const Segment
     if (!clip(glm::dot(d,b.d),cosine,0.,b.length) ||
         !clip(cross(d,b.d),cross(a.d,b.d),.005-width,width-.005) ||
         !clip(a.a.x,a.d.x,-35.,grid::kCellSize+35.) || !clip(a.a.y,a.d.y,-35.,grid::kCellSize+35.)) return;
-    // A real junction nearby already chose the owner. Never cut the
-    // counterpart out from under that patch or trim a bridge approach.
-    // Test the full roads only for actual overlaps. A diverging branch
-    // must keep giving way to the through road beyond its first segment.
     const auto endsOn=[](const town::Road& r,const town::Road& through) {
         for (std::size_t k=1;k<through.pts.size();++k) {
             const auto p=through.pts[k-1],q=through.pts[k];
@@ -113,7 +103,6 @@ void alongside(const Near& near,std::vector<PavementRange>& ranges,const Segment
             return m.through==id && glm::distance(m.node,p)<(m.alongside ? 3.f : m.overlap);
         });
     };
-    // Anchor samples to the same segment on both sides of a cell border.
     const double first=12.*std::ceil(start/12.);
     for (double s=first-12.;s<end+12.;s+=12.) {
         const double u=std::clamp(s,start,end);
@@ -127,7 +116,7 @@ void alongside(const Near& near,std::vector<PavementRange>& ranges,const Segment
     }
 }
 
-} // namespace
+}
 
 void JunctionLayout::discover(const Near& near,glm::dvec2 origin,std::span<const TerminalJunction> fans) {
     std::vector<Segment> local;
@@ -252,8 +241,6 @@ void JunctionLayout::stitch(std::vector<Vertex>& out,const WalkClearance& cleara
             const bool top=(paving || paint) && std::abs(out[k].normal.y)>.2f;
             const float lift=paint ? float(kMarkLift) : material==Material::Paving ? kKerbHeight : 0.f;
 
-            // Road pieces retain the same 8 m ownership on either side
-            // of a cell boundary. Discard only the overlapped fragments.
             if (round) {
                 const auto& end=clearance.caps[cap];
                 bool redundant=false;
@@ -317,4 +304,4 @@ void JunctionLayout::build(Ctx& c,const Near& near,std::span<const TerminalJunct
     if (c.markings) stitch::wearAtCrossings(c.m.vertices(),*this,*c.clearance);
 }
 
-} // namespace gen::roadparts
+}

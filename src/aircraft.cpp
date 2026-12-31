@@ -97,13 +97,9 @@ float Aircraft::groundAt(glm::dvec3 p) const {
     return std::max(h, world_.groundBelow(p.x, p.z, p.y + 0.5f, h - 1.0f));
 }
 
-// The new body was constructed at the translated position. Preserve the
-// complete in-flight attitude and momentum, including a helicopter hover.
 void Aircraft::resume(const Aircraft& old) {
     auto& dst=world_.bodies();
     const auto& src=old.world_.bodies();
-    // A parked craft spawns 2 cm above its pad. An airborne craft keeps
-    // its actual height, including when repeatedly crossing the boundary.
     const auto at=cur_.pos;
     dst.SetPositionAndRotation(body_,JPH::RVec3(at.x,old.cur_.pos.y,at.z),
                                src.GetRotation(old.body_),JPH::EActivation::Activate);
@@ -173,7 +169,6 @@ void Aircraft::afterStep(const fire::Scene* trees) {
     if (world_.postStrike(body_) > kCrashStop || glm::length(v - lastVel_ - glm::vec3(0.0f, -kG * World::kStep, 0.0f)) > kCrashStop) crashed_ = true;
     altitude_ = cur_.pos.y - std::max(float(island_.ground({cur_.pos.x, cur_.pos.z})), 0.0f);
     wheels_ = 0;
-    // A roof pad can be much higher than the terrain underneath it.
     if (altitude_ < 40.f || (heli() && cur_.pos.y-groundAt(cur_.pos)<4.0)) {
         if (gear_ > 0.99f && !crashed_) gearForces();
         probes();
@@ -199,8 +194,6 @@ void Aircraft::gearForces() {
     fwd = glm::normalize(fwd);
     const float speed = glm::length(velocity());
     const float steer = heli() ? 0.0f : -in_.rudder * .74f / (1.0f + (speed / 19.0f) * (speed / 19.0f));                     
-    // S reduces power first, then brakes the mains until the plane has
-    // stopped. Neutral coasts. Space is the airborne speed brake.
     const bool braking = in_.throttle < -.1f && throttle_ < .015f && reverse_ == 0.f;
     const float mainRoll = braking ? (gen::propPlane(craft_) ? .46f : .55f) : .023f;
     for (int i = 0; i < gen::kCraftWheels; ++i) {
@@ -214,9 +207,6 @@ void Aircraft::gearForces() {
         const glm::vec3 vp = toGlm(bi.GetPointVelocity(body_, JPH::RVec3(top.x, top.y, top.z)));
         if (c > spec_.strut * 0.98f && vp.y < -kCrashSink) crashed_ = true;
         const float k = l.share * m * kG / rest, damp = 1.4f * std::sqrt(k * l.share * m);
-        // The high-wing prop plane transfers substantial load to its short
-        // nose strut. Stiffen the compression stroke beyond static sag and
-        // increase damping by roughly the square root of the spring ratio.
         const bool support = l.nose && gen::propPlane(craft_) && c > rest;
         const float spring = k * (c + (support ? 6.f * (c - rest) : 0.f));
         const float n = std::max(0.f, spring - damp * vp.y * (support ? 2.5f : 1.f));

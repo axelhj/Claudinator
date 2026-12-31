@@ -106,13 +106,10 @@ TEST_CASE("Saetta stability catches a high-speed slide without disabling donuts 
         }
         for (auto speed:{60.f,90.f,140.f,210.f,265.f}) {
             CAPTURE(speed);
-            // Hard alternating steering every 0.7 seconds at full power.
             const auto weave=sweep(model,speed,1.f,0,true);
             CHECK(weave.peak<15.f);
             CHECK(weave.speed>.85f*speed);
             CHECK(weave.upright>.90f);
-            // Pull the rear brake for a third of a second, then centre
-            // the steering. The slide should settle within a second.
             const auto pull=sweep(model,speed,1.f,20);
             CHECK(pull.peak>10.f);
             CHECK(pull.recovery<4.f);

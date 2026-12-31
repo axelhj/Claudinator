@@ -62,7 +62,6 @@ TEST_CASE("parcels: street corners and rear addresses occupy their own legal lot
                     const auto v=project(q);
                     CHECK(boundary.contains(v,.005));
                     if (!b.outline.paired()) continue;
-                    // Both passages stay open from the street to the rear court.
                     CHECK(segmentDistance(v,boundary[0],boundary[3])>1.8);
                     CHECK(segmentDistance(v,boundary[1],boundary[2])>1.8);
                 }

@@ -109,8 +109,6 @@ public:
         dl->AddText({left,y},IM_COL32(245,248,255,255),message);
     }
 
-    // Only the immutable layout is prefetched. Starting the independent
-    // worker queues and the new save session waits for an actual journey.
     template<class Launcher>
     std::unique_ptr<Game> poll(Game& game,Camera& camera,bool playing,const OceanTravel& ocean,
               RegionCache& regions,const Launcher& start,const views::View& view,TicketMenu& tickets,float scale) {

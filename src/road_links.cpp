@@ -270,7 +270,6 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
                 if (!field.covers(p,32.)) continue;
                 if (&field!=&a) return 120.;
                 const auto q=field.local(p);
-                // The cargo shed stands just behind the second apron.
                 if (q.y<a.apronFrom()+15. || field.onCrossPad(q,32.) ||
                     (field.widebodyAirport() && hub::paved(q,45.))) return 120.;
             }

@@ -7,14 +7,10 @@
 
 namespace town {
 
-// Temporary read-only broad phase for the many short queries made while
-// fitting tracks. A road may run for hundreds of kilometres, so one box
-// for the entire route is often a poor test of whether a driveway meets it.
 class RoadRuns {
 public:
     struct Run {
         std::size_t road;
-        // Segments are [pts[k-1], pts[k]], first <= k < end.
         std::size_t first, end;
     };
 
@@ -88,4 +84,4 @@ private:
     }
 };
 
-} // namespace town
+}

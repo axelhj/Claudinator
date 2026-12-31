@@ -18,8 +18,6 @@ constexpr Visual airVisual(AirWeapon weapon) {
            weapon==AirWeapon::Missile ? Visual::Missile : Visual::Tracer;
 }
 
-// Game-space projectiles. Each visible round retains the aircraft's launch
-// velocity, then moves independently of later steering and camera changes.
 struct AirRound {
     glm::dvec3 position, velocity, axis;
     AirWeapon weapon;

@@ -5,8 +5,6 @@
 
 namespace views {
 
-// Choose a real, reproducible group of pools rather than assuming a
-// particular coordinate is still wet after a change to the road network.
 inline View poolCamera(View v,const town::Plan& plan) {
     const auto& land=plan.island();
     const auto* field=land.ponds().field();

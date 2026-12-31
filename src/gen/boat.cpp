@@ -184,7 +184,6 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool de
             m.surface = metal;
             m.cylinder({.38f,top,seat.z},.036f,barge?.6f:1.55f,8);
             if (barge) {
-                // A low timber load on bearers with ratchet straps and a clear side deck.
                 m.surface = wood;
                 for (float z : {-1.f,.85f,2.7f}) m.box({0,1.04f,z},{1.23f,.06f,.078f});
                 for (int layer=0;layer<4;++layer) {

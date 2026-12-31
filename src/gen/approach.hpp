@@ -5,9 +5,6 @@
 
 namespace gen {
 
-// Only elevated ramps need the surrounding roads. Keep one broad-phase
-// list per cell and include both sides of any section near a streaming seam.
-// A reference to the owner is only compared on primary roads in Plan.
 class FillClearance {
     const town::Plan& plan_;
     grid::CellCoord cell_;
@@ -39,9 +36,6 @@ class FillClearance {
 public:
     FillClearance(const town::Plan& plan,grid::CellCoord cell):plan_(plan),cell_(cell) {}
 
-    // Conservatively reserve the disk enclosing the whole outer slope.
-    // This leaves a retaining wall where a widened toe would spill onto
-    // a road, another line, a farm drive, or a canal or town centre.
     bool allows(glm::dvec2 edge,glm::dvec2 toe,const town::Road* road,const town::Railway* line) {
         const auto mid=(edge+toe)*.5;
         const double radius=glm::distance(mid,toe);

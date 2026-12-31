@@ -41,7 +41,6 @@ inline void checkDealerDetails() {
                     for (const auto& v:mesh)
                         if (v.material==unsigned(Material::CarGlass) && v.pos.x*x>0) ++glass;
                     CHECK(glass==(intact ? 12 : 0));
-                    // Opaque compliance stripes must vanish with the pane.
                     CHECK(surface_audit::clear(tris,{x,1.053,7},{x,1.053,5})==(!intact || lod>0));
                 }
                 if (lod || broken!=3) continue;
@@ -51,7 +50,6 @@ inline void checkDealerDetails() {
                     for (double offset:{-.97,0.,.97})
                         for (double y:{.18,1.053,1.887})
                             CHECK(surface_audit::clear(tris,{x+offset,y,1.1},{x+offset,y,7.}));
-                    // Each bay gets a platform sized to its actual stock.
                     const auto onMat=[&](float at) {
                         return !surface_audit::clear(tris,{at,1.,1.1},{at,.003,1.1});
                     };

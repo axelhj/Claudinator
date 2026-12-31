@@ -4,8 +4,6 @@
 
 namespace phys {
 
-// Small wheels need less rotational inertia, and the kart's very short
-// travel keeps its floor pan clear of the track under braking.
 inline void cartWheel(JPH::WheelSettingsWV& wheel,bool kart) {
     wheel.mSuspensionMinLength=.065f;
     wheel.mSuspensionMaxLength=kart ? .16f : .19f;
@@ -21,8 +19,6 @@ inline float cartDriveRatio(const gen::CarSpec& spec) {
 }
 
 inline void cartDrive(JPH::WheeledVehicleControllerSettings& c,bool kart) {
-    // Centrifugal clutch and chain drive on the kart. The electric motor
-    // starts from rest and delivers its peak torque before field weakening.
     auto& motor=c.mEngine;
     motor.mInertia=kart ? .026f : .035f;
     motor.mMinRPM=kart ? 1450.f : 1.f;

@@ -52,9 +52,6 @@ inline View gardenHedge(View v,const town::Plan& plan) {
     return v;
 }
 
-// Select an occupied stand near the chart's inland settlement corridor.
-// The same review path works on all continents, including those with no
-// land at the old hard-coded mainland grove.
 inline View woodland(View v,const town::Plan& plan) {
     const auto& land=plan.island();
     const auto p=land.mainCentre()-land.beachDir()*215000.;
@@ -69,8 +66,6 @@ inline View woodland(View v,const town::Plan& plan) {
         if (land.ground(centre)<4.) continue;
         plants.clear();
         gen::addForest(plants,plan,c,0);
-        // Favour a clear foreground with trunks further ahead, avoiding
-        // trees at the camera itself and the crest just behind a ridge.
         for (int j=-2;j<=2;++j) for (int i=-2;i<=2;++i) {
             const glm::dvec2 eye=centre+glm::dvec2(i,j)*28.;
             const auto local=eye-grid::cellOrigin(c);
@@ -92,16 +87,12 @@ inline View woodland(View v,const town::Plan& plan) {
     }
     const double h=land.ground(focus);
     const auto at=[&](glm::dvec2 xz,double y) { return glm::vec3(xz.x,h+y-land.ground(xz),xz.y); };
-    // Repeat the same glancing view on either side of the final light
-    // cascade and the outside edge of the tree-root decals.
     const double range=name=="wood-near" ? 205. : name=="wood-fade" ? 300. :
                        name=="wood-disc" ? 430. : name=="wood-outer" ? 590. : name=="wood-beyond" ? 790. : 0.;
     if (range>0.) {
         const auto eye=focus+glm::dvec2(.324,.432)*range;
         return {v.name,at(eye,.84167*range),at(focus,0.),float(glm::degrees(2.*std::atan(118./range)))};
     }
-    // Aim into the broad leaves from just above their stems. At knee
-    // height one blade can fill most of the lens in the jungle.
     if (name=="wood-detail") return {v.name,at(focus,plan.frame().jungle() ? 1.22 : .72),
                                      at(focus+glm::dvec2(.55,-3.),.34),61.f};
     if (name=="wood-crown") return {v.name,at(focus,1.64),at(focus+glm::dvec2(-7.,-4.),14.),79.f};

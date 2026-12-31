@@ -6,8 +6,6 @@
 
 namespace fire::debris {
 
-// Gameplay estimates in metric tonnes and metres. Use the actual hole in
-// a fallen deck, not the perimeter where its handful of flying pieces spawn.
 inline constexpr float concrete=2.4f;
 inline constexpr float facade=.18f*concrete;
 
@@ -15,8 +13,6 @@ inline float newWall(const Building::Level& level,const std::vector<Breach>& cut
                      town::Outline outline={}) {
     const auto& hit=cuts[index];
     if (hit.glassOnly || hit.radius<=0.f) return 0.f;
-    // Union the same intervals the facade and street rubble use. Subtract
-    // earlier openings, including cuts whose debris is still in the air.
     std::vector<gen::blast::Opening> walls;
     const auto add=[&](const Breach& cut) {
         if (cut.glassOnly || cut.bottom!=hit.bottom || cut.top!=hit.top) return;
@@ -46,8 +42,6 @@ inline float deck(const Building::Level& level,const std::vector<Breach>& cuts,s
 
 inline bool timberShell(const gen::Placement& p) {
     using T=gen::BuildingType;
-    // Inspect the same seeded walls that the renderer uses. A brick
-    // villa and a clapboard one can have exactly the same footprint.
     switch (p.type) {
         case T::Victorian: return p.model().victorian.facade.wall.material==Material::Clapboard;
         case T::Villa: return p.model().villa.facade.wall.material==Material::Clapboard;
@@ -56,9 +50,6 @@ inline bool timberShell(const gen::Placement& p) {
     }
 }
 
-// Cumulative mass for a small structure. The ground slab stays on the
-// ground. Upper storeys and half of the masonry fall at the shell stage,
-// the remaining walls on the final strike. A roof alone is much lighter.
 inline float fallen(const Building& b,Stage stage) {
     if (stage<Stage::Collapsed || b.levels.empty()) return 0.f;
     const auto& levels=b.levels;

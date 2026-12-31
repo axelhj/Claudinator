@@ -40,7 +40,6 @@ class MapView {
         if (frame_.streaming) frame=town::province::window(frame,key);
         auto source=regions_->find(frame);
         if (!source) {
-            // Merely sweeping past a coast must not build the continent.
             if (camera_.mpp<160. && Clock::now()-since_>=std::chrono::milliseconds(600))
                 regions_->prefetch(frame);
             return nullptr;
@@ -89,8 +88,6 @@ public:
         const bool over=ImGui::IsMousePosValid() && glm::all(glm::greaterThanEqual(pos,Point(0))) &&
                         glm::all(glm::lessThan(pos,size)) && !io.WantCaptureMouse;
         if (ImGui::IsKeyPressed(ImGuiKey_G,false)) {
-            // A regional coastline can already be using the atlas texture.
-            // Only a fully fitted planet should toggle back to the bookmark.
             if (camera_.full(size)) camera_=bookmark_;
             else { bookmark_=camera_; camera_.fit(frame_,size); }
         }

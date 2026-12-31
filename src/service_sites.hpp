@@ -60,9 +60,6 @@ inline std::vector<RoadStop> serviceSites(const Plan& plan) {
         return stop;
     };
     if (plan.frame().streaming) {
-        // A village can be a day's walk from its nearest neighbour.
-        // Look along the actual through routes. Tie each search to the
-        // physical road so overlapping planning windows agree.
         for (std::size_t i=0;i<net.roads.size();++i) {
             const auto& r=net.roads[i];
             if (!r.continental || r.slip || r.dirt || r.pts.size()<2) continue;
@@ -78,8 +75,6 @@ inline std::vector<RoadStop> serviceSites(const Plan& plan) {
                 const auto from=arc;
                 arc+=length;
                 if (length<86. || arc<wanted+42.) continue;
-                // The shared gate stays free even when the adjoining
-                // road has not yet been surveyed.
                 const auto axis=glm::normalize(pts[j]-pts[j-1]);
                 const auto p=pts[j-1]+axis*std::clamp(wanted-from,43.,length-43.);
                 const auto d=glm::abs(p-province::centre(province::cell(p)));

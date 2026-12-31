@@ -12,8 +12,6 @@ constexpr Surface redLamp{Material::Lamp,{1.44f,.083f,.028f}};
 constexpr Surface amberLamp{Material::Lamp,{1.34f,.66f,.135f}};
 constexpr Surface limeLamp{Material::Lamp,{.41f,1.27f,.613f}};
 
-// Gate panels are separate from the breakable chain-link fence. Both the
-// mesh and collision world assign each monument by its own centre.
 template<class Visit>
 inline void pylons(const town::Airfield& a,Visit visit) {
     if (!a.military && !town::largeAirport(a)) return;
@@ -115,4 +113,4 @@ inline void markings(const Ctx& c) {
     }
 }
 
-} // namespace gen::airside
+}

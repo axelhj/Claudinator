@@ -11,8 +11,6 @@ namespace phys { class Fences; }
 
 namespace fire {
 
-// Only unsettled cells enter the clock. Permanent damage stays with the
-// normal world save. Keys include the island even on the wrapped ocean.
 class History {
 public:
     static constexpr std::size_t kMemory=500u<<20;
@@ -111,4 +109,4 @@ private:
     void distribute(const std::vector<Step>& steps,Scene& scene);
 };
 
-} // namespace fire
+}

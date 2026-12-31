@@ -11,8 +11,6 @@ inline constexpr Surface bronze{Material::Aluminum,{.69f,.43f,.156f}};
 inline constexpr Surface dark{Material::TrimPaint,{.057f,.079f,.084f}};
 
 inline void dial(MeshBuilder& m, const Frame& f, float r, bool clock, int lod) {
-    // The projected medallion survives the middle LOD, where the pediment
-    // is still conspicuous across a public square.
     const int sectors = lod == 0 ? 24 : 12;
     const auto circle = [&](float radius, float depth) {
         const auto at = [&](int i) {
@@ -74,8 +72,6 @@ inline void dial(MeshBuilder& m, const Frame& f, float r, bool clock, int lod) {
 
 inline void pediment(MeshBuilder& m, const CivicParams& p, const Frame& f,
                      float halfWidth, float rise, int lod) {
-    // The two rakes follow the actual outer edges of the gable roof.
-    // Its overhang extends sideways, the entablature ends 10 cm behind it.
     const float h = halfWidth;
     m.surface = {Material::Concrete,p.stone.tint*.68f};
     const auto a = glm::vec2(-.83f*h,.105f), b = glm::vec2(.83f*h,.105f), c = glm::vec2(0,.9f*rise);
@@ -111,7 +107,6 @@ inline void pediment(MeshBuilder& m, const CivicParams& p, const Frame& f,
         }
     }
     dial(m,inset,radius,p.clock,lod);
-    // Radiating gilt branches flank the seal, kept below the rakes.
     if (!lod) for (float sign : {-1.f,1.f}) {
         m.surface = bronze;
         const auto root = f.at(sign*radius*1.39f, rise*.22f,.048f);
@@ -223,4 +218,4 @@ inline void entrance(MeshBuilder& m, const CivicParams& p, const Wall& wall, int
         m.block(f,{{w*.5f-half-.314f,3.166f},{w*.5f+half+.314f,3.214f}},.25f,.289f);
     }
 }
-} // namespace gen::civic
+}

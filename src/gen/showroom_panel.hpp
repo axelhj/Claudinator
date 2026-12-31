@@ -35,8 +35,6 @@ inline void disc(MeshBuilder& m,const Frame& f,float x,float y,float z,float r,i
     }
 }
 
-// Swept turbine on a wheel rim. Its hub, spokes and enamel inlay are
-// layered in front of one another, including the small sign on the desk.
 inline void wheel(MeshBuilder& m,const Frame& f,float x,float y,float z,float r,Shop shop,bool small) {
     const auto metal=shop==Shop::Classics ? brass : silver;
     const int n=small ? 12 : 24;
@@ -162,7 +160,6 @@ inline void fascia(MeshBuilder& m,const Placement& p,int lod) {
     m.block(front,{{-2.183f,-.787f},{2.183f,-.613f}},.036f,1.042f);
     m.surface=light;
     m.quad(front.at(0,-.799f,.795f),front.right*1.874f,front.out*.072f);
-    // Folded metal returns and a darker kick plate on the service side.
     const float w=kShowHalf;
     const float b=p.footprint.min.y;
     for (int i:{-1,0,1}) {
@@ -190,4 +187,4 @@ inline void fascia(MeshBuilder& m,const Placement& p,int lod) {
     }
 }
 
-} // namespace gen::dealer
+}

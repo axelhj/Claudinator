@@ -5,8 +5,6 @@
 
 namespace views {
 
-// Verify real parking bays on the current map. Prefer the requested finish
-// close to the camera origin, where the survey's float pose is most precise.
 inline View formulaView(View v,const town::Plan& plan) {
     using M=gen::Model;
     const std::string_view name=v.name;

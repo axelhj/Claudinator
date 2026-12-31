@@ -31,8 +31,6 @@ struct Crossing {
     double rank;
 };
 
-// Resolve the lower road from the permanent alignment. Store no pointers
-// into the independently streamed district tiles.
 inline std::optional<Crossing> crossing(const Plan& plan,const Viaduct& deck) {
     if (!deck.crossing || deck.under.size()!=1) return {};
     const auto& road=plan.roads().roads[deck.road];
@@ -66,8 +64,6 @@ struct Survey {
                 const auto a=pts[k-1],b=pts[k];
                 const double length=glm::length(b-a);
                 if (length<.001) { arc+=length; continue; }
-                // Only visit tiles touched by the current segment, even
-                // on a long offshore causeway between mainland regions.
                 const int parts=std::max(1,int(std::ceil(length/kLayoutSize)));
                 for (int j=0;j<parts;++j) {
                     const auto first=glm::mix(a,b,double(j)/parts),last=glm::mix(a,b,double(j+1)/parts);
@@ -102,9 +98,6 @@ struct Survey {
     }
 };
 
-// Check the complete approach, including both shoulders and enough
-// room for the retaining walls. Neighbourhood streets to be generated
-// later use the same corridor exclusion as a regional interchange.
 struct Clearance {
     struct Band { Point a,b; double room; };
     std::vector<Band> roads;
@@ -139,8 +132,6 @@ inline std::optional<Viaduct> fit(const Plan& plan,const RoadNet& net,const Cros
     const auto axis=upper.dir(c.arc);
     const double cos=std::abs(glm::dot(axis,glm::normalize(street.b-street.a)));
     if (cos>.68) return {};
-    // Project the whole cap across the oblique lower carriageway. Put a
-    // real pier on each side, then one short span out to either abutment.
     const double half=upper.r.width*.5;
     const double lower=street.kind==MetroRoadKind::Arterial ? 10. : kHighwayWidth*.5;
     const double gap=(lower+3.+half*cos)/std::sqrt(1.-cos*cos);
@@ -216,8 +207,6 @@ bool install(RoadNet& net,const Plan& plan,Insert insert) {
         const Path upper(road);
         auto deck=fit(plan,net,c,upper);
         if (!deck) continue;
-        // Resolve all four before editing. A long original segment may
-        // contain both a ramp end and its abutment.
         for (auto p:{upper.at(deck->s0),upper.at(deck->a0),upper.at(deck->a1),upper.at(deck->s1)})
             insert(road,p);
         net.viaducts.push_back(std::move(*deck));
@@ -227,4 +216,4 @@ bool install(RoadNet& net,const Plan& plan,Insert insert) {
     return !built.empty();
 }
 
-} // namespace town::flyovers
+}

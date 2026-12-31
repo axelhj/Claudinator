@@ -4,9 +4,6 @@
 
 namespace gen::terminal {
 
-// The outline of the six vaulted bays and projecting entrance survives
-// to the same range as the terminal. Use one contrasting fascia across
-// the two centre bays so that the entrance reads from the gate road.
 inline void entrance(MeshBuilder& m,const Frame& h,bool mirror,int lod) {
     m.surface=graphite;
     m.block(h,{{-11.94f,9.85f},{11.94f,13.87f}},15.75f,16.91f,kAllFaces);
@@ -83,7 +80,6 @@ inline void canopy(MeshBuilder& m,const Frame& h,bool major,bool mirror,int lod)
         m.surface=oak;
         m.block(f,{{-36,4.099f},{36,4.289f}},11.669f,12.075f,kNoBack);
         m.surface=light;
-        // A broad ceiling wash down the central walkway.
         m.quad(f.at(0,11.046f,1.975f),{35.775f,0,0},{0,0,.087f});
         m.surface=steel;
         m.box(f.at(0,11.128f,1.975f),{35.833f,.071f,.17f},kAllFaces);
@@ -146,4 +142,4 @@ inline void finish(MeshBuilder& m,const town::Airfield& a,int lod) {
     if (lod<2) furnishings(m,h,mirror,lod);
 }
 
-} // namespace gen::terminal
+}

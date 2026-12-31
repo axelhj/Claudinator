@@ -175,8 +175,6 @@ TEST_CASE("battle worker holds a completed strike until its turn reaches impact"
     const auto sites=battle::locateAll(plan);
     REQUIRE(sites.size()==5);
     Workers worker(1);
-    // The second engagement begins with a 24-second bombing run. Run
-    // remotely to exercise preparation in a district with no live cells.
     battle::Field field(plan,sites[1],&worker,2.);
     const glm::dvec3 eye(0,200,0);
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
@@ -223,7 +221,6 @@ TEST_CASE("a finished engagement retires cleanly and launches a fresh seed in an
     battle::Campaign campaign(plan,sites);
     campaign.stage(play,0.,true);
     const auto at=glm::dvec3(old.centre.x,plan.island().ground(old.centre)+10.,old.centre.y);
-    // Pause cannot roll the campaign forward.
     campaign.update(play,at,0.f,false);
     CHECK(campaign.sites().size()==5);
     const auto before=campaign.miniUnits(old.centre).size();

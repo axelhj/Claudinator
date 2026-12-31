@@ -41,7 +41,6 @@ Player::Player(World& world, glm::dvec3 feet) : world_(world), previous_(feet) {
 
 Player::~Player() = default;
 
-// Let the capsule slide along panels without pushing over the sleeping bodies.
 void Player::OnContactAdded(const JPH::CharacterVirtual*,const JPH::BodyID& id,const JPH::SubShapeID&,
                             JPH::RVec3Arg,JPH::Vec3Arg,JPH::CharacterContactSettings& settings) {
     if ((world_.userData(id)&tag::kKind)==tag::kFence) settings.mCanReceiveImpulses=false;
@@ -81,9 +80,6 @@ void Player::travel(glm::vec3 velocity, float dt) {
 void Player::step(const PlayerInput& in, float dt, std::optional<double> surface) {
     previous_ = position();
     const bool grounded = onGround();
-    // Check the capsule too: deep water below a bridge or boat does not
-    // make its deck swimmable. A small margin keeps contact with a shoal
-    // from repeatedly switching between walking and swimming.
     const double immersion = surface ? *surface - previous_.y : 0.;
     swimming_ = immersion >= (swimming_ ? .9 : 1.1);
     const float speed = swimming_ ? (in.walk ? 1.f : in.sprint ? kFastSwimSpeed : kSwimSpeed)

@@ -28,7 +28,6 @@ glm::vec4 Renderer::Backend::forestTone() const {
     if (debugOff & kNoForestView) {
         if (treeLook.young()) forest.w*=.65f;
     } else {
-        // Deciduous foliage only. The terrain blends evergreens separately.
         if (treeLook.season==gen::TreeSeason::Autumn) forest={1.78f,.62f,.35f,1.f};
         if (treeLook.season==gen::TreeSeason::Winter) forest={.74f,.62f,.72f,.71f};
     }
@@ -49,7 +48,6 @@ void Renderer::stageTrees(int lod, VkQueryPool query, bool pipeline, bool roots)
 void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Frustum& frustum,
                                       glm::vec3 eye, glm::dvec3 origin, vk::DrawUniforms& uniforms, int phase,
                                       const std::function<void()>& begin) {
-    // Limit the overlap where both complete crowns are drawn and blended.
     const float band = 16.0f * vegetationScale;
     const bool alpha = phase >= 0;
     const auto pass=alpha ? PlantLoad::Alpha : PlantLoad::Solid;
@@ -89,7 +87,6 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             const auto localViewer=viewer-uniforms.uOffset;
             const auto treeRoot=[&](std::uint32_t i) {
                 if (!plant.treeRoots.empty()) return plant.treeRoots[i];
-                // Coarse cells can arrive first during fast flight.
                 gen::Instance instance;
                 std::memcpy(&instance,plant.instances->view().data()+i*sizeof(gen::Instance),sizeof(instance));
                 return glm::vec4(instance.pos,instance.scale);
@@ -109,8 +106,6 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 use(alphaRoots);
                 plantModel(gen::Model::BroadleafA,1).mesh->draw(commands,0,6,plant.scorches,plant.firstScorch);
             }
-            // packPlants sorts by model, so all tree roots are one instance range.
-            // Reuse the unit UVs of the first side quad once per cell, across LODs.
             if (stageRoots && phase == 2 && visibility > 0 && !plant.groups.empty() &&
                 gen::hasImpostor(plant.groups.front().model) &&
                 glm::distance(eye,glm::clamp(eye,bounds.min,bounds.max)) < std::min(2800.f,gen::kTreeCanopyEnd*vegetationScale)) {
@@ -145,8 +140,6 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 roots(regular+grandBare,count-regular-grandBare,7.7f,1.f);
             }
             if (!groups) continue;
-            // All trees precede the other instances. Preserve the culling
-            // and fade decisions of every 64 m chunk, then merge submissions.
             tree_batch::Batch batch;
             std::optional<tree_batch::Draw> bound;
             const auto emit = [&](tree_batch::Draw draw, std::uint32_t start, std::uint32_t count) {
@@ -212,8 +205,6 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 if (light.weather.x >= .86f && gen::isGrass(group.model) && group.model != gen::Model::Reeds)
                     continue;
                 if (visibility <= 0.0f) continue;
-                // Settled grass is entirely cutout. alphaPartition discards
-                // every duplicate fragment in this phase before leaf shading.
                 if (blades && alpha && visibility == 1.f && uniforms.uFarTileLevel < 0 && uniforms.uFarOpacity == 1.f)
                     continue;
                 uniforms.uCellOpacity = tree ? 1.0f : visibility;
@@ -261,8 +252,6 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     const auto worldBounds=modelBounds.offset(uniforms.uOffset);
                     if (!cull::visible(frustum,worldBounds)) return;
                     if (street.active()) {
-                        // Test the whole group with room for canopy sway.
-                        // Retain every shadow caster on the separate sun pass.
                         const float pad=tree ? 2.f : shrub || blades ? .55f : .08f;
                         if (street.hidden({worldBounds.min-pad,worldBounds.max+pad})) {
                             if(!alpha) ++stats.streetProps;
@@ -285,8 +274,6 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     if (atlas) {
                         const auto side = mesh.count()-6u;
                         if (alpha) {
-                            // A group spanning both fade bands may have incoming
-                            // side views and outgoing top views in the same phase.
                             if (mode != 5 || phase != 1) {
                                 first = phase == firstPhase ? 0u : side;
                                 count = first ? 6u : side;
@@ -300,7 +287,6 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     if (first == mesh.count()) return;
                     if (tree) {
                         if (lod==0 && stageLod<0) {
-                            // A 64 m group can surround the camera. Test each full mesh.
                             const tree_batch::Band fade{near-band,near+band};
                             for (auto i=group.first;i<group.first+group.count;++i) {
                                 const auto root=treeRoot(i);

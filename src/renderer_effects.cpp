@@ -83,8 +83,6 @@ void Renderer::Backend::updateEffects(const Camera& camera, double seconds) {
             addStrip(radius - 0.35f, radius, 0.08f, 0.08f, 0.8f, 0.8f);
             addStrip(0.5f, 0.5f, 0.0f, 120.0f, 0.5f, 0.0f);
         } else {
-            // The bright core starts 1.7 m lower, with a skirt down to
-            // the pavement. Leave the speaker's face visible at close range.
             addStrip(0.55f, 0.35f, 0.0f, 0.6f, 0.48f * pulse, 0.7f * pulse);
             addStrip(0.35f, 0.35f, 0.6f, 4.3f, 0.7f * pulse, 0.0f);
             addStrip(0.9f, 1.3f, 0.04f, 0.04f, 0.6f, 0.6f);

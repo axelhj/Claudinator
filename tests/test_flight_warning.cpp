@@ -120,8 +120,6 @@ TEST_CASE("headset cuts through the limited world mix and releases between beeps
         void render(float* out,int n) override { std::fill_n(out,n,4.f); }
     };
     audio::Mixer mixer;
-    // Drive only the right channel into saturation. The left should still
-    // reproduce the exact same centered beep as a headset on its own.
     mixer.setListener({{38000,1200,-40},{0,0,-1}});
     mixer.play(std::make_unique<Loud>(),glm::dvec3(38000,1200,-41));
     const auto id=mixer.playHeadset(std::make_unique<audio::FlightWarning>());
@@ -131,7 +129,6 @@ TEST_CASE("headset cuts through the limited world mix and releases between beeps
     warning.set(Alert::Sink);
     std::vector<float> signal(audio::kRate),mix(2*audio::kRate);
     reference.render(signal.data(),audio::kRate);
-    // Exercise mixer state across many audio callbacks.
     for (int i=0;i<audio::kRate;i+=480) mixer.render(mix.data()+2*i,480);
     float peak=0,error=0,world=0;
     for (int i=0;i<audio::kRate;++i) {

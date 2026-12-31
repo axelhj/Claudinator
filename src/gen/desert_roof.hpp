@@ -24,8 +24,6 @@ inline void wovenCanopy(MeshBuilder& m,const VillaParams& p,LocalBox b,int lod) 
         m.box({x,c.y,c.z},{.079f,r.y,r.z+.123f});
     for (float z:{b.min.z+.16f,b.max.z-.16f})
         m.box({c.x,h-.224f,z},{r.x+.138f,.08f,.085f});
-    // Two edges of the canvas are tied to the side beams. Let it sag
-    // slightly across its span. Each stripe follows the same curve.
     const int steps=lod ? 2 : 6, bands=lod ? 5 : 11;
     const float pitch=2*r.z/bands;
     const auto at=[&](int i,int j) {
@@ -99,8 +97,6 @@ inline void terrace(MeshBuilder& m,const VillaParams& p,int lod) {
             m.face(f,{{0,0},{w,parapet}});
             continue;
         }
-        // Side runs abut the front and back runs. There is only one
-        // upward-facing coping stone at a corner.
         const float end=i%2 ? .30f : 0;
         m.block(f,{{end,0},{w-end,parapet}},-.30f,0,
                 i%2 ? kFront|kBack : kFront|kBack|kRight|kLeft);
@@ -109,7 +105,6 @@ inline void terrace(MeshBuilder& m,const VillaParams& p,int lod) {
         m.block(f,{{trim,parapet},{w-trim,parapet+.088f}},-.30f,.077f,
                 i%2 ? kFront|kBack|kTop : kNoBottom);
         if (lod || i%2==0 || w<4.2f) continue;
-        // Project the scuppers beyond the whitewash on the side walls.
         for (float x:{1.266f,w-1.266f}) {
             m.surface=honey;
             m.block(f,{{x-.164f,-.062f},{x+.164f,.143f}},0,.462f,kNoBack);
@@ -138,4 +133,4 @@ inline void terrace(MeshBuilder& m,const VillaParams& p,int lod) {
     });
 }
 
-} // namespace gen::desert
+}

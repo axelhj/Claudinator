@@ -217,8 +217,6 @@ TEST_CASE("exterior trim and terraces leave the interior stairwell open") {
                 const auto a = at(0), b = at(1), c = at(2);
                 const float ab = cross(a,b), bc = cross(b,c), ca = cross(c,a);
                 if (std::min({ab,bc,ca}) < 0.f && std::max({ab,bc,ca}) > 0.f) continue;
-                // Only the roof deck may cover the centre, and the active
-                // stair opening has to discard that fragment in pbr.glsl.
                 REQUIRE(v.pos.y==doctest::Approx(p.floors.back().top));
                 REQUIRE(u.uOpeningCount==2);
                 const auto hole=u.uOpenings[2].value, plane=u.uOpenings[3].value;

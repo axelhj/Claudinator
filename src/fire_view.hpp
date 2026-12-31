@@ -64,8 +64,6 @@ inline View groveView(View view,const town::Plan& plan,Game* stage) {
     return view;
 }
 
-// Choose real, enterable buildings. All stages except the failed burn use
-// exactly the same corner and camera, and follow the normal damage path.
 inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
     const std::string_view name=v.name;
     if (name=="fire-crater") {
@@ -89,8 +87,6 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
     const bool office=name=="fire-office" || breach || high,failed=name=="fire-char";
     std::vector<grid::CellCoord> candidates;
     if (high) {
-        // Follow a real high-rise in the current procedural cities. A
-        // fixed pair of cells may now be open water or farmland.
         const auto around=[&](glm::dvec2 p) {
             const auto c=grid::cellAt(p.x,p.y);
             for (int ring=0;ring<=2;++ring)
@@ -150,7 +146,6 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
                         salvo(7,4);
                     }
                     if (name=="fire-dust" || study) {
-                        // Advance in real time until the last deck reaches the street.
                         stage->play.stageFire(2.85,at);
                         stage->play.stageFire(2.85,at);
                         if (study) stage->play.stageFire(2.2,at);

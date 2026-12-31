@@ -5,8 +5,6 @@
 
 namespace views {
 
-// Select real, repeatable desert scenery for --region 7. Prefer a low
-// dune field in front of a higher ridge so the windward faces read clearly.
 inline View desertView(View v,const town::Plan& plan) {
     const auto& land=plan.island();
     if (!land.desert()) return v;

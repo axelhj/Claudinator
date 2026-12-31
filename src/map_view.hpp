@@ -99,8 +99,6 @@ public:
             const auto hit=[&](glm::dvec2 gate,float radius) {
                 return visible(screen(gate)) && town::mapTriangle((at-gate)/mpp,radius);
             };
-            // Draw order is reversed for picking. At world scale a marker
-            // merely indicates the region, here it really is a gate.
             for (const auto i:places.largeAirports)
                 if (hit(airfields[i].gate(),mapkey::kJetRadius)) return airfields[i].gate();
             auto destination = town::mapDestination(at, plan_.bounds());

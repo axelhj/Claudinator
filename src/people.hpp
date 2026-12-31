@@ -17,7 +17,6 @@ public:
     static constexpr int kGivers = 5;                       
     static constexpr int giver(int series) { return kVariants + series; }
 
-    // Player clothes and helmeted road users follow the fixed NPC pools.
     static constexpr int kPilot=kVariants+kGivers+military::kit::kLooks;
     static constexpr int kJacket=kPilot+1, kLeather=kPilot+2, kRiding=kPilot+3;
     static constexpr int kRiders=8;

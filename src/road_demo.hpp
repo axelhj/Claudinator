@@ -19,8 +19,6 @@ class RoadDemo {
     double multiplier_=1.;
     const traffic::Lane& lane(int i) const { return graph_.lanes[i]; }
 
-    // Route to successive towns with the same directed turns, bridges and
-    // ramp restrictions used by traffic. Prefer roads we have not toured.
     void extend() {
         const int from=path_.back();
         if(!targets_.empty()) {
@@ -86,9 +84,6 @@ class RoadDemo {
         return glm::mix(y(before,l.pts.front()),y(l.next.front(),l.pts.back()),a.s/std::max(.001,l.length()));
     }
     void travel(double metres) {
-        // At extreme rates a single frame can cross the same directed lane
-        // repeatedly. Skip whole laps without subtracting tiny lengths from
-        // an enormous number or leaving a backlog for the next frame.
         std::unordered_map<int,double> seen;
         double crossed=0.;
         const double end=s_+metres;
@@ -155,7 +150,6 @@ public:
     double speed() const { return speed_*multiplier_; }
     double multiplier() const { return multiplier_; }
     void changeSpeed(int direction) {
-        // Integer steps make + and - exact inverses, even after long holds.
         const int steps=speedSteps_+direction;
         const double factor=std::exp2(steps*.25);
         if(!std::isnormal(factor) || factor>std::numeric_limits<double>::max()/44.) return;

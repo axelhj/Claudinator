@@ -1,9 +1,5 @@
 #pragma once
 
-// Included inside viaduct.cpp. A tall valley pier carries the two girders
-// on separate bearings. Taper the concrete box down to a load-spreading
-// plinth. The plinth is level, seated below the downhill edge of the
-// footprint even where the actual terrain triangles straddle a cliff.
 template<class Builder>
 void ridgePier(Builder& b,const Station& q) {
     const auto along=q.along(),side=glm::normalize(q.n);
@@ -63,8 +59,6 @@ void ridgePier(Builder& b,const Station& q) {
     const Ring base{baseY,depth+toe,neck+toe};
     const Ring capital{crownY-std::min(4.2,1.68+.021*height),depth,neck};
 
-    // A projecting level lip can poke out of a steep slope separately
-    // from the shaft. On such sites taper from just below the bedrock.
     const bool hillside=b.ridge && seat(q.c)>baseY;
     const Ring foundation{hillside ? foot-.15 : baseY-.39,pad.depth,pad.width};
     b.m.surface=kSoffit;
@@ -102,7 +96,6 @@ void ridgePier(Builder& b,const Station& q) {
         }
     }
 
-    // Haunched crosshead, with a projecting lip and two dark bearings.
     const double thickness=std::clamp(.52+height*.004,.58,.98);
     b.m.surface=kWall;
     const Ring top{crownY-thickness+.04,depth+.19,head-.12};
@@ -130,10 +123,6 @@ void ridgePier(Builder& b,const Station& q) {
     }
 }
 
-// The continuous shelf and the rendered terrain can disagree by several
-// metres where the first steep downhill cell straddles the cliff edge.
-// A short, solid abutment carries the deck through that transition. Sink
-// both the wing corners and the middle into the actual terrain triangles.
 template<class Builder>
 void ridgeAbutment(Builder& b,const Station& q,glm::dvec2 inland) {
     const auto normal=glm::normalize(q.n);

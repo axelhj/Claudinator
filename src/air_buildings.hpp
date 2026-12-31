@@ -8,8 +8,6 @@
 
 namespace weapons {
 
-// Air rounds can travel several cells beyond Jolt. Retain immutable plot
-// geometry only. Live collider ownership and damage are queried per sweep.
 class AirBuildings {
 public:
     static constexpr double margin=96.;
@@ -45,4 +43,4 @@ inline bool breachCladding(fire::Scene& fires,grid::CellCoord cell,const gen::Pl
     return true;
 }
 
-} // namespace weapons
+}

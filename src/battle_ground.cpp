@@ -10,8 +10,6 @@ Point right(Point p) { return {p.y,-p.x}; }
 }
 
 void Field::refreshGround(Play& play,Point here) {
-    // The opening town comes from the worker. Include any other streamed
-    // streets the force reaches, even when the player arrives much later.
     if (districts_.size()>40) {
         const auto town=grid::cellAt(site_->centre.x,site_->centre.y);
         std::erase_if(walls_,[&](const Wall& b) {
@@ -63,8 +61,6 @@ double Field::floor(Play& play,Point p) const {
 }
 
 Point Field::clear(Point p,double r) const {
-    // Multiple houses can meet at a corner. Resolve both sides and leave
-    // a small margin so a path along the wall is still walkable.
     for (int pass=0;pass<4;++pass) {
         bool moved=false;
         for (auto& b:walls_) {
@@ -82,8 +78,6 @@ Point Field::clear(Point p,double r) const {
     return p;
 }
 
-// Test the entire path against expanded, oriented footprints. Checking just
-// the two ends lets a moving tank pop from one wall to its opposite wall.
 bool Field::blocked(Point a,Point b,double r,const Wall** obstacle) const {
     double first=2.;
     for (auto& w:walls_) {

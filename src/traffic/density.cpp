@@ -43,4 +43,4 @@ void Traffic::thin(glm::vec3 player,const SpawnView& view) {
     thinning_=excess>0;
 }
 
-} // namespace traffic
+}

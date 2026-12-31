@@ -13,8 +13,6 @@ public:
         const float frameMs = seconds * 1000.f;
         const float cost = workMs > 0 ? std::min(workMs, frameMs) : frameMs;
         const float dt = std::min(seconds, .05f);
-        // Filter short spikes, then ease the rate itself towards zero around
-        // 100 FPS. Sustained spare time restores pixels more slowly.
         averageMs_ += (std::min(cost, 25.f) - averageMs_) * (1.f - std::exp(-dt / .18f));
         const float pressure = std::clamp((averageMs_ - 10.2f) / 6.f, 0.f, 1.f);
         const float headroom = std::clamp((9.8f - averageMs_) / 2.f, 0.f, 1.f);

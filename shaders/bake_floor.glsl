@@ -1,5 +1,3 @@
-// Three overlapping leaf scatters over a recurring 3.2 m tile. The radius
-// includes the petiole, so one jittered candidate per layer suffices.
 void scatterLitter(vec2 uv, int cells, int seed, inout vec3 leaf, inout vec2 slope) {
     vec2 g = uv * float(cells) + float(seed) * vec2(.37,.73);
     ivec2 c = ivec2(floor(g)) % cells;
@@ -29,8 +27,6 @@ void scatterLitter(vec2 uv, int cells, int seed, inout vec3 leaf, inout vec2 slo
     slope = mix(slope, axis*(.09*p.x) - side*(.19*sign(p.y)+.08*p.y),mask);
 }
 
-// Value and analytic gradient of a smooth periodic noise octave. A mask
-// with power-of-two periods handles wrapped corners without division.
 vec3 cushion(vec2 uv, int cells, uint salt) {
     vec2 g = uv * float(cells), f = fract(g);
     ivec2 c = ivec2(floor(g));

@@ -8,8 +8,6 @@
 #include <span>
 #include <vector>
 
-// Test-only surface inspection in mesh-local metres. Triangle numbers
-// index the submitted draw list, even after the broad phase sorts it.
 namespace surface_audit {
 
 using Point=glm::dvec3;
@@ -28,12 +26,9 @@ struct Overlap {
 };
 
 struct Options {
-    // 1.5 mm over 40 mm² or more, normals within about one degree.
     double gap=.0015, area=.00004, alignment=.9998;
 };
 
-// Intersect B's projection with A, carrying B's original heights through
-// all three half-plane clips. The polygon has at most six corners.
 inline bool clip(const Triangle& a,const Triangle& b,const Options& options,Overlap& hit) {
     std::array<Point,8> p{},q{};
     std::copy(b.p.begin(),b.p.end(),p.begin());
@@ -84,7 +79,6 @@ inline std::vector<Triangle> prepare(std::span<const Vertex> mesh) {
     return sorted;
 }
 
-// Respect back-face culling and look through transparent cabin glass.
 inline bool clear(const std::vector<Triangle>& all,Point eye,Point target,
                   std::size_t skipA=SIZE_MAX,std::size_t skipB=SIZE_MAX) {
     const auto ray=target-eye;
@@ -108,7 +102,6 @@ inline bool clear(const std::vector<Triangle>& all,Point eye,Point target,
     return true;
 }
 
-// Occluded faces inside closed trim boxes do not compete for a pixel.
 inline bool visible(Point eye,const Triangle& a,const Triangle& b,const Overlap& hit,
                     const std::vector<Triangle>& all) {
     const auto ray=hit.centre-eye;
@@ -121,8 +114,6 @@ inline bool visible(Point eye,const Triangle& a,const Triangle& b,const Overlap&
 
 inline std::vector<Overlap> inspect(std::span<const Vertex> mesh,std::span<const Point> eyes={},
                                     Options options={}) {
-    // Sweep along the long axis of the vehicle. Only locally overlapping
-    // bounds and same-facing, almost parallel triangles need clipping.
     const auto sorted=prepare(mesh);
     std::vector<Overlap> out;
     for (std::size_t i=0;i<sorted.size();++i) {
@@ -146,4 +137,4 @@ inline std::vector<Overlap> inspect(std::span<const Vertex> mesh,std::span<const
     return out;
 }
 
-} // namespace surface_audit
+}

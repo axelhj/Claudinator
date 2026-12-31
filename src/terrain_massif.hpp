@@ -70,8 +70,6 @@ struct Massif {
             const double ledge = glm::smoothstep(80., 340., rock) * (1. - glm::smoothstep(370., 520., rock));
             rock += ledge * 95. * glm::smoothstep(.2, .8, spur);
 
-            // Fractured beds form irregular shelves. A second fault family
-            // incises steep slots across the shelves before runoff is routed.
             const double mask = glm::smoothstep(185.,460.,rock)*glm::smoothstep(70.,280.,radius)
                               * (1.-glm::smoothstep(2950.,4020.,radius));
             if (mask>0.) {

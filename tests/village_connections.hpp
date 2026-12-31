@@ -86,8 +86,6 @@ inline void checkPhysicalVillageExits(const town::Plan& plan) {
         }
     };
     check(false);
-    // Reverse the directed graph so a one-way motorway ramp pointing
-    // out of town does not double as an entrance.
     std::vector<std::vector<std::pair<int,double>>> reverse(network.nodes.size());
     for (int i=0;i<int(network.nodes.size());++i)
         for (auto [k,d]:network.nodes[i].back) reverse[k].emplace_back(i,d);
@@ -105,8 +103,6 @@ inline void checkPhysicalVillageExits(const town::Plan& plan) {
 }
 
 TEST_CASE("village roads: jungle villages have an exit clear of river bridge railings" * doctest::test_suite("full")) {
-    // At 35141,37991 and 39846,55477 the only two turn-offs landed
-    // halfway up river ramps, under the parapet and metres below the deck.
     const auto& plan=planOf(town::planet(42)[town::kJungleRegion]);
     checkPhysicalVillageExits(plan);
     const auto& net=plan.roads();
@@ -114,8 +110,6 @@ TEST_CASE("village roads: jungle villages have an exit clear of river bridge rai
     std::set<std::size_t> routes;
     for (const auto& field:plan.airfields())
         if (const auto gate=physical.rootAt(field.gate())) routes.insert(*gate);
-    // Two yards were levelled before mainland attachment and wound up
-    // well inland, with 55% and 106% slopes on their gate roads.
     REQUIRE_FALSE(plan.harbours().empty());
     for (const auto& h:plan.harbours()) {
         CAPTURE(h.shore.x);
@@ -148,14 +142,9 @@ TEST_CASE("village roads: jungle villages have an exit clear of river bridge rai
 }
 
 TEST_CASE("village roads: a regional village can reach a physical gate in both directions" * doctest::test_suite("full")) {
-    // The village near (-67 km,-14 km) used to have twelve local roads
-    // and no exit. Include the other shores of the same chart too.
     checkPhysicalVillageExits(town::Plan(town::planet(42)[3]));
 }
 
 TEST_CASE("village roads: gates beyond the desert mountain wall remain reachable" * doctest::test_suite("full")) {
-    // Two settlements near (50 km,-3 km) shared 91 streets behind the
-    // ridge but could not drive out. A terminal street can now take a
-    // through road. Check the real topology after all routes are added.
     checkPhysicalVillageExits(town::Plan(town::planet(42)[7]));
 }

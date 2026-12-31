@@ -12,9 +12,6 @@
 
 namespace rail_trip_checks {
 
-// Follow the same boardable stopping unit through every turnout between
-// the two most widely separated stops in the actual direction of travel.
-// Advance the simulation clock faster on the open track only.
 inline void journey(Trains& trains,const town::LocalRail& rail,int id,double longest) {
     const auto& line=rail.lines[id];
     const auto& r=line.route;
@@ -79,9 +76,6 @@ inline void journey(Trains& trains,const town::LocalRail& rail,int id,double lon
     CHECK(travelled>=4000000.);
 }
 
-// Test the generated pedestrian collision deck, including ownership at
-// cell boundaries. Follow the ramp up to the platform's clear aisle, then
-// walk down the aisle to the arrival marker beside the train door.
 inline void approach(const town::Plan& plan,const town::LocalStation& st) {
     using Point=glm::dvec2;
     const auto& w=st.walk;

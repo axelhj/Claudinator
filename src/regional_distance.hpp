@@ -15,10 +15,6 @@ inline double longestRide(const Railway& r) {
     return r.length()-shortest;
 }
 
-// On a single-direction railway the longest ride between two different
-// stations excludes at least one interval. Keep the chosen villages and
-// their surveyed approaches. Where more running distance is needed,
-// favour broad curves around uneven ground on open, unoccupied legs.
 struct Arc {
     std::size_t first,count;
     Point shift;
@@ -41,7 +37,6 @@ inline std::vector<Arc> openCountry(const terrain::Island& land,const Reservatio
         const auto j=(i+1)%path.stops.size();
         if (r.wrap(r.stations[j].s-r.stations[i].s)<61000.) continue;
         const auto start=path.stops[i].first,end=path.stops[j].first+(j?0:n);
-        // Keep at least six control points either side of the platforms.
         for (auto k=start+6;k+26<end;) {
             const auto m=std::min(end-k-6,std::size_t(rng.range(26,52)));
             const auto first=k;
@@ -93,8 +88,6 @@ inline void extendRide(const terrain::Island& land,const Reservations& sites,con
         if (gain>=need) break;
     }
     if (gain<1.) return;
-    // Recheck the actual spline, including turns and self-intersections.
-    // Always retain the original valid service if the survey fails.
     Point blocked{};
     Railway trial;
     if (resample(changed,sites,trial,blocked) && trial.stations.size()==r.stations.size() &&

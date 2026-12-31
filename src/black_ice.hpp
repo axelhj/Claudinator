@@ -9,9 +9,6 @@
 
 namespace phys {
 
-// Uniform centres, one in each 200 m square. A kilometre of road sweeps
-// 1,000 m * E[diameter] = 20,000 m², or half a patch on average, in any
-// direction. Neighbouring wheels, vehicles and return visits see one field.
 struct BlackIce {
     std::uint64_t seed{};
     bool winter=false;
@@ -41,4 +38,4 @@ struct BlackIce {
     }
 };
 
-} // namespace phys
+}

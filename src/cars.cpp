@@ -20,8 +20,6 @@ JPH::Quat parkedRotation(const gen::Plant& p) {
            JPH::Quat::sRotation(JPH::Vec3::sAxisZ(),p.roll);
 }
 
-// The physics surface is triangulated and can differ slightly from the
-// procedural height, especially near a driveway lip. Only query on entry.
 gen::Plant supportedPose(const phys::World& world, gen::Plant p, glm::dvec3 slot) {
     gen::Plant pose = p;
     const auto front = glm::dvec2(std::sin(p.yaw),std::cos(p.yaw));
@@ -163,8 +161,6 @@ void Cars::transferDriver(const Cars& from,glm::dvec3 position) {
     if (driving() || !from.driving()) return;
     const auto& original=from.driven_[std::size_t(from.driving_)];
     const auto axis=original.vehicle->body(1.f)[2];
-    // New physics world and parking identity. A map jump stops the car,
-    // keeping its paint, heading and damage as it does within a region.
     auto copy=std::make_unique<phys::Vehicle>(world_,original.vehicle->spec(),position,std::atan2(axis.x,axis.z));
     if (position==original.vehicle->precisePosition()) copy->resume(*original.vehicle);
     adopt(std::move(copy),original.model,original.paint);
@@ -198,8 +194,6 @@ phys::Vehicle* Cars::target(JPH::BodyID id) {
 }
 
 void Cars::wakeInBlast(glm::dvec3 centre,float radius) {
-    // Promotion erases the static slot. Collect all affected slots first
-    // so a row of parked cars is hit even if no one has driven them.
     std::vector<Parked> hit;
     for (const auto& [key,list]:cells_) for (const auto& p:list)
         if (glm::distance(centre,glm::dvec3(phys::toGlm(world_.bodies().GetPosition(p.body))))<radius)
@@ -294,8 +288,6 @@ void Cars::update(glm::vec3 focus) {
         if (int(i) == driving_ || glm::distance(driven_[i].vehicle->position(), focus) < kFarAway) continue;
         auto& d = driven_[i];
         taken_.erase(d.slot);
-        // Returning the parked mesh to a still-resident tile also needs
-        // its selectable physics body. Unloaded tiles rebuild on arrival.
         if (d.restoreSlot && d.slotPosition && cells_.contains(grid::key(d.cell))) {
             gen::CellColliders slot;
             slot.cell = d.cell;

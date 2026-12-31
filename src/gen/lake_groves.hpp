@@ -12,8 +12,6 @@
 
 namespace gen {
 
-// Desert park plots already have four hedge openings. Plant rows along
-// the two long sides, leaving clear paths between the opposite openings.
 template<class Context>
 void courtyardPalms(Context& c) {
     const auto plots=c.plan.plotsAt(c.cell);
@@ -96,4 +94,4 @@ void lakeGroves(Context& c) {
     }
 }
 
-} // namespace gen
+}

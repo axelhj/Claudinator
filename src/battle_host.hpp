@@ -64,8 +64,6 @@ struct Event {
     bool heavy, bomb, direct;
 };
 
-// A turn can be displayed while Lua resolves the following one. No Lua
-// state or mutable gameplay objects cross the worker boundary.
 class Turn {
 public:
     const auto& works() const { return works_; }
@@ -95,7 +93,6 @@ public:
     ~Host();
     Host(const Host&)=delete;
     Host& operator=(const Host&)=delete;
-    // The returned events belong only to turns settled in this call.
     void advance(double seconds);
     void remove(Key who);
 private:

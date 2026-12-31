@@ -208,7 +208,6 @@ TEST_CASE("coasting motorcycles reclaim grip with small bar angles at speed") {
             }
             const auto bar=bike.steering()*phys::Vehicle::kMaxSteer;
             MESSAGE("at ",bike.forwardSpeed()*3.6f," km/h, cornering ",early," -> ",steady," g, bars ",glm::degrees(bar)," deg");
-            // The response fraction is unchanged as the rolling limit grows.
             CHECK(early>.45f*steady);
             CHECK(early<.8f*steady);
             CHECK(steady>1.17f);
@@ -337,7 +336,6 @@ TEST_CASE("only timely countersteering catches the same rear brake skid") {
         steering_test::accelerate(world,bike,27.f);
         vehicle_test::run(world,bike,{.steer=dir,.keys=true},1.5f);
         for (int i=0;i<5;++i) steering_test::step(world,bike,{.steer=dir,.handbrake=true,.keys=true});
-        // The slower breakaway leaves more time to react to the same skid.
         vehicle_test::run(world,bike,{.keys=true},.26f);
         REQUIRE(bike.bikeSlide()>.8f);
         REQUIRE_FALSE(bike.bikeDown());

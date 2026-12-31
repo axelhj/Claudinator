@@ -51,7 +51,6 @@ void Rain::render(float* out, int n) {
             out[i] = 0.f;
             continue;
         }
-        // Broad wash under individual, short splashes on nearby surfaces.
         if (--nextDrop_ <= 0) {
             nextDrop_ = int(noise_.uniform(.006f, .058f) * kRate / (.25f + amount));
             drop_ = noise_.uniform(.08f, .32f);
@@ -94,7 +93,6 @@ void Birds::setNight(bool night) {
 
 void Birds::nightCall() {
     if (noise_.below(2)) {
-        // Two low, falling hoots, with a longer, gently quavering reply.
         const float pitch = noise_.uniform(330.f, 440.f);
         chirps_.push_back({t_, .29f, pitch * 1.12f, pitch, 0.f});
         chirps_.push_back({t_ + .49, .63f, pitch, pitch * .86f, 4.f});

@@ -73,4 +73,4 @@ inline void uniqueStreetRuns(RoadNet& net) {
     net.roads=std::move(streets);
 }
 
-} // namespace town::blocks
+}

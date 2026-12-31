@@ -21,8 +21,6 @@ inline void star(MeshBuilder& m,const Frame& f,float x,float y,float depth,float
     m.quad(at+f.out*.018f,f.right*(.313f*r),f.up*(.313f*r));
 }
 
-// Bands of painted limewash frame the base and roof. The lower course
-// stops before the door reveal, even on the narrowest village plots.
 inline void courses(MeshBuilder& m,const VillaParams& p,const Wall& wall,int face,int lod) {
     const auto& g=wall.frame;
     const auto& f=p.facade;
@@ -60,7 +58,6 @@ inline void courses(MeshBuilder& m,const VillaParams& p,const Wall& wall,int fac
 }
 
 inline void jar(MeshBuilder& m,glm::vec3 at,bool planted,Surface colour) {
-    // Faceted terracotta slip, a rolled rim, and a contrasting glazed band.
     constexpr int n=10;
     const auto point=[&](int i,float y,float r) {
         const float t=6.283185307f*i/n;
@@ -98,9 +95,6 @@ inline void jar(MeshBuilder& m,glm::vec3 at,bool planted,Surface colour) {
     }
 }
 
-// An open projecting lattice. The lower sill, flanks and shade project
-// from the reveals. Slender battens leave the actual breakable glazing
-// visible through the screen from both sides.
 inline void screen(MeshBuilder& m,const Frame& g,float x,float y,float half,Surface accent,int lod) {
     m.surface=timber;
     for (float v:{.552f,2.822f})
@@ -191,7 +185,7 @@ inline void portal(MeshBuilder& m,const VillaParams& p,const Wall& wall,int lod)
         m.block(f,{{x-.123f,.037f},{x+.123f,2.86f}},0,.082f,kNoBack);
         for (int i=0;i<8;++i) {
             const float y=.22f+.34f*i;
-            if (sign<0 && (i==4 || i==5)) continue; // Wall lamp.
+            if (sign<0 && (i==4 || i==5)) continue;
             star(m,f,x,y,.094f,.074f,colour);
         }
     }
@@ -206,4 +200,4 @@ inline void portal(MeshBuilder& m,const VillaParams& p,const Wall& wall,int lod)
     }
 }
 
-} // namespace gen::desert
+}

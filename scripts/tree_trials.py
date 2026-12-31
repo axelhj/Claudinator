@@ -13,8 +13,6 @@ LOOKS = ("summer", "spring", "autumn", "winter", "young", "old")
 
 
 def samples(file):
-    # The stage writes 640-square RGB8 PNGs. Undo PNG row filters only as
-    # far as the measurement strips, which fit inside the lowest camera view.
     data = file.read_bytes()
     if data[16:29] != bytes.fromhex("00000280000002800802000000"):
         raise ValueError(f"Expected 640 square RGB8 stage capture in {file}")

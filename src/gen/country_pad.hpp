@@ -11,8 +11,6 @@ inline std::optional<town::CountryPad> owner(const town::Plan& plan,grid::CellCo
     return site;
 }
 
-// The same blocks support the skids and the player's feet. Shallow
-// steps carry the entrance from the junction grade onto the apron.
 template<class Emit>
 void blocks(const town::CountryPad& site,Emit emit) {
     constexpr double half=town::CountryPad::half;

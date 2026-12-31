@@ -24,8 +24,6 @@ inline constexpr double kTerrainEdgePitch = 8.0;
 int terrainQuads(int lod);
 int cellTerrainQuads(const terrain::Island& island, grid::CellCoord cell, int lod);
 
-// Use the same border interpolation for the ground mesh and grass roots.
-// Only the mesh needs an extra row on each side for central differences.
 struct GroundGrid {
     GroundGrid(const terrain::Island& island, glm::dvec2 origin, double step, int n, int edgeStride, int margin);
     double operator()(int i, int j) const { return heights[index(i, j)]; }

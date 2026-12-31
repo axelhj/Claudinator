@@ -1,8 +1,5 @@
 layout(location = 10) in float vTerrainDelta;
 float sampleCascade(int i, vec3 pos, vec3 n) {
-    // The shadow maps refresh independently. Interpolating the same packed
-    // parent displacement as the vertex shader lets each tap follow the
-    // caster height at that map's timestamp, including the cascade overlap.
     if (uTerrainMorph >= 0.) pos.y += vTerrainDelta * uTerrainShadowDelta[i];
     vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i]), 1.0)).xyz;
     vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0).xy);
@@ -29,9 +26,6 @@ float sampleCascade(int i, vec3 pos, vec3 n) {
 }
 float sunShadow(vec3 pos, vec3 n) {
     float depth = dot(pos - uCameraPos, uCameraForward);
-    // Shadow cascades contain the incoming grid, while the previous mesh
-    // remains visible during the dissolve. Allow for their height difference
-    // on distant slopes. Leave the stable mesh and level streets unchanged.
     if (vMaterial == 0u && uCellLodPair && uTransitionSide == 1 && uTerrainMorph < 0.) {
         float slope = 1.0 - smoothstep(.75,.99,n.y);
         float slack = min(7.,max(0.,depth-28.)*.035) * slope;

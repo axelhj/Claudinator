@@ -43,7 +43,6 @@ Profile profileAt(const Shape& s, float z, bool arches) {
          : z < s.blBase ? lerpAt(z, s.blBase, s.belt, -half, s.tail) : s.belt;
     if (s.midEngine) {
         const float axle=(std::abs(z)-.5f*s.wheelbase)/.536f;
-        // The shoulder must meet the bottom of the glass at belt height.
         const float end=z>0 ? z-s.wsBase : s.blBase-z;
         p.yt += .054f*std::exp(-axle*axle)*glm::smoothstep(-.01f,.16f,end);
     }
@@ -204,8 +203,6 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
             }
         }
 
-    // Track the actual glass boundary, including the rounded corners and
-    // moving door pieces. All lining faces share one inset at every vertex.
     std::vector<bool> glazed(lining ? sn*rn : 0);
     std::vector<Vertex>* out = &m.vertices();
     const auto emit = [&](glm::vec3 p, glm::vec3 n, glm::vec2 uv, const Surface& sf) {
@@ -323,7 +320,6 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
             glm::vec3 a = grid[k][j], b = grid[k][(j + 1) % rn];
             if (k == 0) std::swap(a, b);
             if (glm::length(glm::cross(a - c, b - c)) < 1e-6f) continue;
-            // The vertical end cap is bodywork even where the fan meets the floor.
             for (const glm::vec3& p : {c, a, b}) emit(p, out, {p.x, p.y}, paint);
         }
     }

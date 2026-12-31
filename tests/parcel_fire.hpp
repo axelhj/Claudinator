@@ -120,7 +120,6 @@ TEST_CASE("parcels: thermal vents, broken outer bays and collapsed decks follow 
         for (int lod:{0,1,2}) {
             std::vector<Vertex> frame;
             MeshBuilder surface(frame);
-            // Start the breach directly at an acute or obtuse corner.
             auto edge=e;
             edge.lo=0;
             edge.hi=std::min(e.wallWidth,3.8f);

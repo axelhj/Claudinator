@@ -325,7 +325,6 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         float snowline = 1640.0 + 300.0 * (wind - shelter) + 115.0 * (rolls - 0.5);
         float steepness = 1.0 - geomN.y;
         float hold = 0.08 + 0.21 * shelter + 0.15 * rolls;
-        // Snow fills the shelves and leaves the steeper ribs visible.
         float ledge = .37*(t.n.y-geomN.y)*(1.-smoothstep(18.,68.,noiseSpan));
         float retain = 1.0 - smoothstep(hold, hold + 0.22, steepness-ledge);
         float snow = smoothstep(snowline - 160.0, snowline + 140.0, h) * retain;
@@ -340,8 +339,6 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                                  
                                                                             
     if (uWeather.x > .001) {
-        // Wind-exposed ridges and steep rock retain less. Reuse the same
-        // filtered terrain bands from boot height to the last horizon tile.
         float shelter = .5 - .5 * dot(geomN.xz, vec2(.55,-.83));
         float hold = geomN.y + .24 * (shelter - .5) + .21 * wobble + .10 * (n4 - .5);
         float depth = smoothstep(.30,.78,hold) * smoothstep(.08,.75,h + .19 * wobble);
@@ -349,7 +346,6 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         float coverSnow = uWeather.x * depth * (1. - cleared);
         float drift = .84 + .13 * n3 + .095 * n5 + .035 * n0;
         vec3 powder = vec3(.71,.76,.81) * drift;
-        // Keep relief on snowfields as well as exposed stone.
         powder *= .93 + .22 * clamp(luma(t.albedo), .02, .62);
         // Coarse terrain loses relief under diffuse light. Keep snow on
         // the crests brighter than the sheltered slopes below them.
@@ -372,7 +368,6 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
             forestView(t,pos,geomN,forest,habitat,handoff,pooled,crowns,n3,n4,span,belt,abs(paved));
             return t;
         }
-        // Original fixed canopy colour for matched --off forest-view captures.
         float weight = smoothstep(0.08, 0.62, forest) * habitat;
         vec3 canopy = mix(vec3(0.032, 0.057, 0.031), vec3(0.074, 0.111, 0.054), crowns);
         canopy *= uForestTone.rgb;

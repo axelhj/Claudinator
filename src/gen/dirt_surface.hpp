@@ -10,8 +10,6 @@
 
 namespace gen::dirt {
 
-// Only through strips use metres across and along the road. Driveways,
-// farms, caps and clipped bend fans retain their existing texture mapping.
 inline constexpr std::uint32_t kStrip = 0x44520000u;
 inline constexpr double kWheel = .76;
 
@@ -24,7 +22,6 @@ struct Section {
         const double dist=std::abs(std::abs(x-lane)-kWheel);
         const double rut=1.-glm::smoothstep(.06,.48,dist);
         const double gouge=wear*(1.+tilt*t)*rut;
-        // Never dig into the underlying terrain or change a bank seam.
         return weight*crown*std::max(0.,rise+camber*t-gouge);
     }
 };
@@ -38,8 +35,6 @@ class Profile {
 public:
     Profile(const town::Road& r,const std::vector<const town::Road*>& roads,
             glm::dvec2 origin,std::uint64_t seed):half_(r.width*.5),seed_(seed) {
-        // Keep the original grade through junctions and loose ends, as
-        // well as tight turns that need a separate outer pavement fan.
         const auto add=[&](glm::dvec2 a,glm::dvec2 b,double radius) {
             const double reach=radius+22.;
             if (glm::any(glm::greaterThan(glm::min(a,b),origin+grid::kCellSize+reach)) ||
@@ -75,8 +70,6 @@ public:
 
     Section at(glm::dvec2 centre,double arc) const {
         double gap=9.;
-        // The deck mesh is graded separately. Fade to that exact grade
-        // before each abutment, even when it lies in another cell.
         for (auto span:decks_) gap=std::min(gap,std::max(span.x-arc,arc-span.y));
         for (const auto& f:flats_) {
             gap=std::min(gap,town::segmentDistance(centre,f.a,f.b)-f.radius);
@@ -93,4 +86,4 @@ public:
     }
 };
 
-} // namespace gen::dirt
+}

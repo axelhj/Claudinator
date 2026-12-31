@@ -60,7 +60,6 @@ inline View railBridgeView(View v, const town::Plan& plan) {
     return v;
 }
 
-// Select actual generated roads and stretches of open water on this seed.
 inline View hillside(View v,const town::Plan& plan) {
     const auto& land=plan.island();
     double best=-1.;

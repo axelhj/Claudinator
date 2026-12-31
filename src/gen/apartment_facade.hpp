@@ -8,8 +8,6 @@
 
 namespace gen::apartments {
 
-// A residential block uses the existing floor, opening, destruction and
-// roof systems. Its facade has domestic glazing, not a row of shop windows.
 inline BuildingParams model(const Placement& placement) {
     auto building=randomBuilding(BuildingType::Loft,placement.seed,placement.lot,0);
     auto& p=building.office;
@@ -76,8 +74,6 @@ inline void dress(MeshBuilder& m,const OfficeParams& p,int lod) {
         m.block(f,{{l,bottom},{r,top}},a,b,a>.02f ? kAllFaces : kNoBack);
     };
     const auto top=facadeHeight(s);
-    // Balconies project only towards the private setback. Keep both
-    // flanks flush where two neighbouring wings meet.
     for (int level=1;level<s.floors;++level) {
         const float y=s.groundHeight+(level-1)*s.floorHeight;
         for (int first=0;first<bays.count;) {
@@ -116,7 +112,6 @@ inline void dress(MeshBuilder& m,const OfficeParams& p,int lod) {
                 if (code&1) box({Material::TrimPaint,{.92f,.176f,.145f}},l+.24f,y+1.081f,l+.49f,y+1.235f,
                                  projection-.11f,projection-.048f);
             } else if (code%7==2) {
-                // A folded rug or towel over the handrail.
                 const float x=.5f*(l+r);
                 box({Material::Cloth,colours[(code/37)%7]},x-.348f,y+.46f,x+.348f,y+1.008f,
                     projection+.024f,projection+.044f);
@@ -131,7 +126,6 @@ inline void dress(MeshBuilder& m,const OfficeParams& p,int lod) {
     m.windowId=kEntryLight;
     box({Material::Lamp,{1.14f,.90f,.63f}},x-.35f,2.692f,x+.35f,2.73f,.48f,.68f);
     m.windowId=0;
-    // Mail slots and intercom beside the common entrance.
     box(charcoal,x-.999f,1.1f,x-.866f,1.6f,.027f,.091f);
     for (int i=0;i<5;++i)
         box(pale,x-.97f,1.16f+.081f*i,x-.887f,1.19f+.081f*i,.091f,.1f);

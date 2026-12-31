@@ -54,7 +54,6 @@ void localSegment(const Ctx& c,FillClearance& space,PreviousBank& last,const tow
     }
 }
 
-// A striped St Andrew's cross on both approaches, outside the carriageway.
 void crossbucks(const Ctx& c,const town::LevelCrossing& road) {
     const auto p=road.centre-c.origin;
     const auto right=glm::dvec2(-road.along.y,road.along.x);
@@ -121,8 +120,6 @@ void localPlatform(const Ctx& c,FillClearance& space,const town::LocalStation& s
         box(blue,5.15f,top+1.62f,side*21.7f,.06f,1.62f,.06f);
         box(blue,5.15f,top+2.7f,side*21.7f,.139f,.393f,1.45f);
         if (!c.collide && c.lod==0) {
-            // The blue platform boards repeat the line and stop numbers
-            // from the ticket machine. Read from the near side of the track.
             const auto digits=[&](int n,float x,Surface ink) {
                 constexpr int mask[]{0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
                 for (;n>0;n/=10,x-=.36f) {
@@ -154,8 +151,6 @@ void localPlatform(const Ctx& c,FillClearance& space,const town::LocalStation& s
     }
     if (c.lod<2) ticketMachine(c,st.platform);
     if (st.walk.road>=0) return;
-    // A real, walkable link at the quiet end of the canopy. Interchanges
-    // use the facing high-speed platform, clear of the station building.
     const auto along=r.dir(st.s);
     const auto side=st.platform.right;
     const auto p=r.at(st.s)+along*27.;
@@ -189,8 +184,6 @@ void localPlatform(const Ctx& c,FillClearance& space,const town::LocalStation& s
         const auto d=x-c.origin+across*double(offset);
         return glm::vec3(d.x,h,d.y);
     };
-    // A solid slab keeps the soffit and both end faces visible from
-    // below an elevated stop. Preserve the walking surface at each end.
     c.m.surface=kDeck;
     const auto width=glm::vec3(across.x,0.,across.y);
     c.m.beam(pos(edge,start-.28,-1.5f),pos(to,end-.28,-1.5f),width*3.f,{0,.28f,0});

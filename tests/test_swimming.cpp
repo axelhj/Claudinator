@@ -25,7 +25,7 @@ TEST_CASE("swimming uses offshore swell and the correct local inland water level
     const auto pond = phys::swimSurface(land,{1200,300},8);
     REQUIRE(pond);
     CHECK(*pond == doctest::Approx(31.));
-    CHECK_FALSE(phys::swimSurface(land,{1200,317},8)); // ankle deep
+    CHECK_FALSE(phys::swimSurface(land,{1200,317},8));
 
     land.setWatershed(terrain::Watershed({{91, {{400,-100},19.,16.}, {{400,100},18.,16.}}}));
     const auto river = phys::swimSurface(land,{400,0},2);

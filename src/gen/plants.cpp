@@ -21,8 +21,6 @@ namespace gen {
 namespace {
 
 glm::ivec2 chunkOf(glm::vec3 p, Model model) {
-    // Close undergrowth fades in 18–44 m. A large group can straddle
-    // both ends of that range and submit most of its hidden leaves.
     const bool close=model==Model::GrassA || model==Model::GrassB || groundDetail(model);
     const double side=close ? 8. : kPlantChunk;
     return {int(std::floor(p.x / side)), int(std::floor(p.z / side))};
@@ -39,8 +37,6 @@ std::vector<Vertex> billboard(Model m, int lod, TreeLook look) {
         for (int i : {0, 1, 2, 0, 2, 3}) plant::vertex(v, q[std::size_t(i)], n, uv[i], brush);
     };
     const std::uint32_t side = 2u * std::uint32_t(m);
-    // Minimise the projected area at all azimuths. A taper needs some
-    // extra width at one end when the widest branch sits between the ends.
     if (lod == 2) {
         float mid = 1.f, slope = 0.f;
         for (int i=-12;i<=12;++i) {

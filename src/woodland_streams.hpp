@@ -8,10 +8,6 @@ namespace town::streams {
 
 using Point=glm::dvec2;
 
-// An intact woodland catchment, independent of the coast-draining network.
-// Start on a local slope and let the channel wind down into a small pool
-// where the gradient runs out. Survey after the permanent road and pond
-// reservations, before remote hamlets and country lanes are requested.
 inline void trace(const Plan& plan,const pond_sites::Clearances& mask,Point spring,
                   std::uint64_t seed,std::vector<terrain::RiverReach>& result) {
     const auto& land=plan.island();
@@ -48,9 +44,6 @@ inline void trace(const Plan& plan,const pond_sites::Clearances& mask,Point spri
         const double arc=i*stride;
         const double wiggle=.58*std::sin(arc/wave+phase+.55*std::sin(arc/183.))+
                             .21*std::sin(arc/31.+1.3*phase);
-        // Probe the two neighbouring swales every few stations. A small
-        // change of bearing lets the stream follow the valley without
-        // doubling back or making a hard corner at a grid border.
         if (i%5==1) {
             double cost=1e9, bestTurn=0.;
             for (double turn:{0.,-.19,.19}) {
@@ -75,7 +68,6 @@ inline void trace(const Plan& plan,const pond_sites::Clearances& mask,Point spri
         path.push_back({p,surface,std::max(4.1,width+.63*i/count+pool)});
     }
     if (path.size()<23 || woods*18<int(path.size()) || path.front().surface-path.back().surface<.85) return;
-    // The widened end uses the same bank interpolation as every bend.
     const std::size_t last=path.size()-1;
     path[last-1].halfWidth+=1.35;
     path[last].halfWidth+=3.5;
@@ -89,8 +81,6 @@ inline void survey(const Plan& plan,terrain::Island& land,std::span<const Railwa
     land.setPonds(placePonds(plan,mask));
     const auto existing=land.watershed().reaches();
     std::vector<terrain::RiverReach> combined(existing.begin(),existing.end());
-    // Each spring can move within its district, with enough separation
-    // for the full 2.1 km downhill course in any direction.
     constexpr double pitch=12800.;
     const auto half=glm::min(plan.bounds().half(),Point(500000.));
     const auto extent=glm::ivec2(glm::ceil(half/pitch));

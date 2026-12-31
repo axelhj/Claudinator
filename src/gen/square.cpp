@@ -85,8 +85,6 @@ SquareLayout squareLayout(const town::Plot& plot) {
         if (y < l.open + 1.0) break;
         for (const double s : {-1.0, 1.0}) l.benches.push_back({{s * l.rowX, y}, -s});
     }
-    // Interior tree wells leave the perimeter walk, the equipment tables
-    // and a central avenue open. Give wide plazas a second, shaded edge.
     const double side=std::min(h.x-7.,16.);
     if (side>=10.8 && h.y>=13.) {
         const double x=std::min(9.7,side-3.5);

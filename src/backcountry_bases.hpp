@@ -9,7 +9,6 @@
 namespace town {
 namespace backcountry {
 
-// Use the same runway, apron and water survey as the civilian planner.
 bool survey(const terrain::Island& land, Airfield& a);
 
 struct Site {
@@ -18,8 +17,6 @@ struct Site {
     std::uint64_t order;
 };
 
-// Leave room for the shoulders and grading. Only the two edges meeting
-// the proposed junction may enter the access corridor.
 inline bool clear(const RoadNet& net, const std::vector<RoadNet::Box>& boxes,
                   const Site& site, const Airfield& a) {
     const auto gate=a.gate(), p=site.junction;
@@ -73,7 +70,7 @@ inline bool approach(const terrain::Island& land, const Airfield& a, const Site&
     }
     return true;
 }
-} // namespace backcountry
+}
 
 // Append after settlement routing. Starting from existing road vertices
 // gives the bases a way out without moving any roads, cities or airstrips.
@@ -100,7 +97,6 @@ inline void addBackcountryBases(const Plan& plan, terrain::Island& land, RoadNet
         }
     }
     std::stable_sort(sites.begin(),sites.end(),[](auto& a,auto& b){return a.order<b.order;});
-    // Reserve half the sites for the long routes beyond the mainland cities.
     int nearby=0, distant=0;
     for (const auto& site:sites) {
         auto& count=glm::length(site.junction)>500000. ? distant : nearby;
@@ -128,4 +124,4 @@ inline void addBackcountryBases(const Plan& plan, terrain::Island& land, RoadNet
     }
 }
 
-} // namespace town
+}

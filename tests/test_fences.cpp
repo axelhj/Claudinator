@@ -120,7 +120,6 @@ TEST_CASE("cars can pull out of the dirt and asphalt driveways across the cell s
                     const auto p = car.position();
                     return glm::dot(glm::dvec2(p.x,p.z)-gate,glm::dvec2(d.front));
                 };
-                // Some homes park nose-in. Reverse out in that case.
                 const glm::vec2 heading(std::sin(parked.yaw),std::cos(parked.yaw));
                 const float sign=glm::dot(d.front,heading)>0 ? 1.f : -1.f;
                 CHECK(distance()<0.);
@@ -239,8 +238,6 @@ TEST_CASE("battle fences: an infantry crossing breaks one sleeping panel and the
     move(25.);
     CHECK(fences.takeKnocks().empty());
 
-    // Unload while the panel is still moving. It should finish falling
-    // under normal physics and retain its final pose on the next visit.
     fences.remove({});
     fences.add({}, panels);
     const glm::vec3 eye(10,0,20);

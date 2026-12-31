@@ -1,7 +1,5 @@
 #pragma once
 
-// Included inside railway.cpp. Both the bank and the bridge use the
-// sample's own normal, including at a change of cell or detail level.
 constexpr double kLocalHalf=2.3,kLocalSoffit=-1.23;
 
 double localEdge(const town::LocalLine& line,std::size_t i,double side) {
@@ -33,12 +31,10 @@ LocalBank localBank(const Ctx& c,FillClearance& space,const town::LocalLine& lin
             const double drop=h+deck-c.plan.island().ground(edge);
             if (drop>1.45) {
                 run=std::clamp(.65+1.55*drop,2.85,13.);
-                // The platform has its own piers and a walkable ramp.
                 for (const auto& stop:r.stations) {
                     const double delta=std::abs(i*r.step-stop.s);
                     if (side==stop.side && std::min(delta,r.length()-delta)<45.) b.wall[k]=true;
                 }
-                // Clamp the inside toe before neighbouring normals cross.
                 for (const auto j:{prev,r.next(i)}) {
                     const auto chord=r.pts[j]-r.pts[i];
                     const double inward=glm::dot(chord,n-c.normal(j)*side);
@@ -60,8 +56,6 @@ LocalBank localBank(const Ctx& c,FillClearance& space,const town::LocalLine& lin
         b.crest[k]=b.shoulder[k];
         b.drain[k]=b.toe[k];
         if (!crossing && !b.wall[k] && run>3.1 && deck-toe>1.8) {
-            // Exposed aggregate at the crest and a bed of drainage stone
-            // along the toe break up the grass on a deposited embankment.
             Rng soil(rng::hash(c.plan.seed(),0x5011,i,k));
             b.crest[k]=glm::mix(b.shoulder[k],b.toe[k],soil.uniform(.091f,.147f));
             b.drain[k]=glm::mix(b.shoulder[k],b.toe[k],soil.uniform(.77f,.852f));
@@ -77,8 +71,6 @@ LocalBank localBank(const Ctx& c,FillClearance& space,const town::LocalLine& lin
 void localEnd(const Ctx& c,std::size_t i,const LocalBank& bank,float sign) {
     const auto out=endDirection(c,i,sign);
     c.m.surface=kPier;
-    // Leave precisely the deck cross-section open. Each wing shares the
-    // top, ballast, slope, buried skirt and soffit edges with its neighbours.
     glm::vec3 joint[2];
     for (int k=0;k<2;++k) {
         joint[k]=bank.edge[k];
@@ -116,8 +108,6 @@ void localFormation(const Ctx& c,FillClearance& space,PreviousBank& last,const t
         c.m.surface=kFormation;
         face(c.m,a.edge[k],b.edge[k],b.shoulder[k],a.shoulder[k],{n.x,.8f,n.y});
         const auto band=[&](glm::vec3 a0,glm::vec3 b0,glm::vec3 b1,glm::vec3 a1) {
-            // When the stone band ends, put the surviving triangle first
-            // so face() can still determine winding from its area.
             if (b0==b1) {
                 if (a0!=a1) face(c.m,b0,a0,a1,b1,{n.x,.55f,n.y});
             } else face(c.m,a0,b0,b1,a1,{n.x,.55f,n.y});

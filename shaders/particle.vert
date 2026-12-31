@@ -64,8 +64,6 @@ void main() {
             vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y*mix(flatten,1.,abs(uUp.y-1.)));
         }
     } else if (vInfo.x==3. || (vInfo.x>=7. && vInfo.x!=8.)) {
-        // The pane starts upright in world space. Individual shards
-        // tumble about their own axes and settle flat on the pavement.
         float seed=fract(vInfo.z*31.7), age=vInfo.y;
         float turn=age*(1.-.44*age);
         float spin=seed*6.28 + turn*(seed-.5)*24.;

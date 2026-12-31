@@ -84,7 +84,6 @@ std::vector<int> connectedRoads(const town::RoadNet& net,int townId) {
             const auto [it, fresh] = at.try_emplace({std::llround(p.x * 100.0), std::llround(p.y * 100.0)}, int(i));
             if (!fresh) parent[std::size_t(find(int(i)))] = find(it->second);
         }
-    // Prefer the component with the most streets in the designated city.
     std::vector<std::pair<int,int>> size(roads.size());
     for (std::size_t i = 0; i < roads.size(); ++i) {
         auto& [home,total]=size[std::size_t(find(int(i)))];

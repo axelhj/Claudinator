@@ -30,8 +30,6 @@ Land landAt(const terrain::Island& island, const RoadNet& roads, glm::dvec2 p) {
     const terrain::Sample t = island.sample(p);
 
 
-    // A flat plateau can support farms as readily as a low coastal plain.
-    // Discount only the broad uplift. Keep the local slopes and ridges.
     const double height=t.height-(island.regional() && t.height>110. && !wild ?
         terrain::outer::plateLevel(island.seed(),p,t.shore,terrain::outer::province(island.seed(),p)):0.);
     if (!wild && height < 160.0 && t.shore > 100.0 && (island.regional() || glm::dot(p, p) > 80000.0 * 80000.0)) {

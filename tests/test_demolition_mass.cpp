@@ -80,8 +80,6 @@ TEST_CASE("demolition dust tracks landed tonnes with fixed fill cost and grows o
         ++common;
     }
     CHECK(common==fx::rubble::kLobes);
-    // Many further impacts cannot allocate unbounded transparent quads or
-    // evict the cloud while its original mass is still in suspension.
     for (int i=0;i<60;++i) {
         cloud.deckDust(centre,120.f,9.f);
         cloud.update({},{},.025f);
@@ -121,8 +119,6 @@ TEST_CASE("demolition dust waits for the falling floor and survives visual shard
         CHECK(fire::slabGone(damage->breaches,f.base)==(hits==4));
         scene.update(.05,ground,particles,out);
         particles.clear();
-        // The airborne fragments may be dropped by streaming or the FX
-        // budget. The destruction event, and hence its landed mass, survives.
         for (int i=0;i<90;++i) scene.update(1./30.,ground,particles,out);
         CHECK(massOf(particles)==0);
         for (int i=0;i<69;++i) {

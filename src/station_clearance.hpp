@@ -7,8 +7,6 @@
 
 namespace town {
 
-// The road passes below the deepest part of the box girder. Set the
-// clearance from its soffit rather than the top of the railway track.
 inline constexpr double kGirderDepth=2.2;
 inline constexpr double kStationClearance=kRailFloor+kGirderDepth+5.5;
 
@@ -121,4 +119,4 @@ inline void clearStationHalls(const Railway& rail,const terrain::Island& land,co
     }
 }
 
-} // namespace town
+}

@@ -17,9 +17,6 @@ inline double slipFace(double phase) {
     return u*u*(2.-u)+.14*u*u*(1.-u);
 }
 
-// Broad moving dunes broken by crescent ridges and bare hardpan. The
-// clearance mask is established after the major infrastructure has been
-// sited. This keeps the original ground on roads, rail, runways and lots.
 inline double relief(std::uint64_t seed,glm::dvec2 p,double shore,double height,double mask) {
     if (mask<=0. || shore<5. || height>=920.) return 0.;
     const auto salt=rng::hash(seed,0xDE57);

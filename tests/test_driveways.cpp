@@ -6,7 +6,6 @@
 
 namespace {
 
-// Intersect the actual draw triangles independently of the placement sampler.
 double surfaceAt(const std::vector<Vertex>& mesh,glm::dvec2 p) {
     double h = -1.e6;
     for (std::size_t k=0; k+2<mesh.size(); k+=3) {
@@ -82,7 +81,7 @@ void checkDrive(glm::dvec2 pos,bool garage) {
     CHECK(distance>=6.);
 }
 
-} // namespace
+}
 
 TEST_CASE("a raised garage drive supports the parked pickup and the live vehicle") {
     checkDrive({-66.61247,2717.83289},true);
@@ -155,8 +154,6 @@ TEST_CASE("garage retaining walls close only the outside of a clipped ramp") {
             CHECK(a.normal.x>=0);
             length+=glm::length(glm::vec2(c.x-b.x,c.z-b.z));
         }
-        // Six metres along the right plus two three-metre ends. The left
-        // side continues into the neighbour, with no barrier at x = 0.
         CHECK(length==doctest::Approx(12.));
     }
 }

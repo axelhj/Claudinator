@@ -9,10 +9,6 @@
 
 namespace town {
 
-// A motorway survey naturally favours valley bottoms. A city can stand
-// further up the valley side, joined to that road by a graded spur.
-// Test sites before adding a city, while the land still has the same
-// surface used for the continental road alignment.
 struct HillsideSite {
     glm::dvec2 point{};
     double score=0.;
@@ -35,8 +31,6 @@ struct HillsideSite {
                 !continentalRoadClear(plan,p,210.)) continue;
             const auto slope=slopeAt(land,p);
             if (slope<.008 || slope>.076) continue;
-            // Keep a useful belt of gently sloping ground on both sides
-            // of the summit. Isolated crags would strand their streets.
             double low=y,high=y;
             for (const auto offset:{glm::dvec2(740.,0.),{-740.,0.},{0.,740.},{0.,-740.}}) {
                 const auto h=land.height(p+offset);
@@ -53,8 +47,6 @@ struct HillsideSite {
     }
 };
 
-// Retain the first two cities and most regional centres by the through
-// road. Four of the first sixteen alternate sites may gain a hillside spur.
 using RegionalHints=std::array<std::optional<glm::dvec2>,16>;
 
-} // namespace town
+}

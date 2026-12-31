@@ -100,8 +100,6 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
 void Renderer::Backend::bakeTrees(const ShaderLoader& load) {
     const auto& context = appGraphicsContext();
     std::string log;
-    // Sixteen azimuths plus overhead. Bake the lighting variation into the
-    // colour target so doubling the azimuth count still fits the old budget.
     const auto setupStart = std::chrono::steady_clock::now();
     constexpr int views = 17;
     constexpr std::array treeFormat{VK_FORMAT_R8G8B8A8_SRGB};

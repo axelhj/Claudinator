@@ -4,7 +4,6 @@
 
 namespace views {
 inline View archipelago(View v, const town::Plan& plan) {
-    // The view system adds ground elevation, including the seabed depth.
     const auto at = [&](glm::dvec2 p,double level) {
         return glm::vec3(float(p.x),float(level-plan.island().ground(p)),float(p.y));
     };

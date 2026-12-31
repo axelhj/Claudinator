@@ -5,8 +5,6 @@
 
 namespace views {
 
-// Look diagonally down a grassy shore. Seek a visible treeline behind
-// the open bank, leaving room for the lake on one side of the frame.
 inline View meadowView(View v, const town::Plan& plan) {
     const auto& land = plan.island();
     double best = -1.;
@@ -41,4 +39,4 @@ inline View meadowView(View v, const town::Plan& plan) {
     return best >= 0. ? v : ridgeCountryView(v,land);
 }
 
-} // namespace views
+}

@@ -48,7 +48,6 @@ bool fenceHole(uint id, vec3 p) {
         float t = dot(p.xz - a.xz, ab) / max(dot(ab, ab), 1e-6);
         vec2 q = a.xz + ab * clamp(t, 0.0, 1.0);
         float base = mix(a.y, b.y, clamp(t, 0.0, 1.0));
-        // The frame wraps the endpoints and barbed wires extend above the panel.
         bool frame = (id & 15u) == 0u;
         if ((frame || (t > 0.0 && t < 1.0)) && distance(p.xz, q) < (frame ? 0.17 : 0.27) &&
             p.y > base - (frame ? 1.0 : 0.05) &&

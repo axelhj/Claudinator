@@ -104,7 +104,6 @@ public:
         const bool fit=camera.full(size);
         const auto middle=camera.centre-focus.local;
         const auto clicked=overMap && ImGui::IsMouseClicked(ImGuiMouseButton_Right);
-        // At planet scale one gateway marker represents each air network.
         const bool hubs=camera.mpp>=9000.;
         dl->AddRectFilled({0,0},xy(size),IM_COL32(19,53,78,255));
         const auto tile=[&](unsigned id,Point pos) {

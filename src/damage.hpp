@@ -17,7 +17,7 @@ enum class Stage : std::uint8_t { Ignition, Room, Spread, Vented, Scorched, Coll
 
 struct BurnArea {
     Stage stage=Stage::Ignition;
-    glm::vec3 hit{}; // local to the building
+    glm::vec3 hit{};
     float bottom=0, top=0, radius=0;
     bool covers(glm::vec3 local) const {
         return radius>0.f && local.y>=bottom-.04f && local.y<=top+.04f &&
@@ -25,13 +25,9 @@ struct BurnArea {
     }
 };
 
-// The aperture outlives the fire and does not widen as smoke spreads.
-// All coordinates are building-local, including stepped tower setbacks.
 struct Breach {
     glm::vec3 hit{};
     float bottom{}, top{}, radius{};
-    // A missile through an already open bay can load the deck without
-    // removing any more wall. That impact has a zero wall radius.
     bool heavy=false;
     bool glassOnly=false; // Vented windows leave concrete, support and cladding in place.
     bool airborne=false; // Transient only. Restored debris is already on the ground.
@@ -52,8 +48,6 @@ inline bool slabGone(const std::vector<Breach>& cuts,float base) {
     return base>0.f && deckHits(cuts,base)>=kSlabFailureHits;
 }
 
-// The first ignition owns the structure. New hits only add local damage,
-// preserving the other rooms' timers, broken glass and scorch marks.
 struct Structure : BurnArea {
     std::uint64_t seed{};
     int floors=1;
@@ -94,8 +88,6 @@ struct Scorch {
     bool dropped=false;
 };
 
-// Immutable per-cell changes travel with each asynchronous mesh request.
-// Positions are relative to the owning cell, including trees along its edge.
 struct Cell {
     grid::CellCoord coord{};
     std::vector<Structure> buildings;
@@ -115,8 +107,6 @@ struct Cell {
         for (auto& d:excavations) if (d.near(p,margin)) return true;
         return false;
     }
-    // Also used for a strike that arrived before the parked cars and
-    // ground cover in this cell streamed into the physics world.
     bool bombed(glm::vec3 centre) const {
         return std::any_of(marks.begin(),marks.end(),[&](const auto& m) {
             const glm::vec2 d(centre.x-m.centre.x,centre.z-m.centre.z);

@@ -284,7 +284,6 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
         m.surface = f.wall;
         m.box({gx, kGarageHeight * 0.5f, gz}, {(g.x1 - g.x0) * 0.5f, kGarageHeight * 0.5f, (g.z1 - g.z0) * 0.5f},
               kAllFaces & ~kTop & ~(p.garageSide > 0 ? kLeft : kRight));
-        // A projecting garage exposes part of the normally shared wall.
         const float side = p.garageSide>0 ? g.x0 : g.x1;
         const float depth = s.d*.5f;
         for (const auto range : {glm::vec2(g.z0,std::min(-depth,g.z1)),glm::vec2(std::max(depth,g.z0),g.z1)}) {
@@ -350,7 +349,6 @@ void supportPorch(MeshBuilder& m, const VillaParams& p, int lod, float bottom) {
     const auto first = m.size();
     m.box({x,bottom*.5f,hd+.45f},{.9f,-bottom*.5f,.45f});
     if (s.w>20.f) {
-        // With a garage the post bases are already included in villaBoxes.
         if (p.garageWidth <= 0.f) porchPosts(hw,x,p,[&](float px, float) {
             m.box({px,bottom*.5f,hd+kPorchPost},{kBaseHalf,-bottom*.5f,kBaseHalf});
         });

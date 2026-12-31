@@ -153,7 +153,6 @@ TEST_CASE("both airport vehicles are visible, boardable and drivable at the real
         glm::dvec3 feet;
         REQUIRE(play.body(feet,joints));
         REQUIRE(joints.size()==people.rig(0).joints.size()+1);
-        // Compare the actual skinned driver with the moving vehicle frame.
         const auto frame=play.car()->visualBody(play.world().alpha());
         const auto rest=anim::humanJoints(people.look(0).build);
         const auto local=[&](int i) {
@@ -210,8 +209,6 @@ TEST_CASE("airport exteriors: gate clearance, hangar opening, tower doorway and 
             int glazed=0;
             for (auto k=start;k<vertices.size();++k) {
                 const auto& v=vertices[k];
-                // Stop at the rear wall's inner face. The three exterior
-                // ribs on the other side are below the door lintel too.
                 blocked+=std::abs(v.pos.x-h.u)<h.doorHalf-.01 && v.pos.y<h.doorHeight-.01 &&
                          v.pos.z<h.back-.301;
                 glazed+=v.material==std::uint32_t(Material::CarGlass);

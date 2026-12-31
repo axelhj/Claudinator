@@ -79,7 +79,6 @@ TEST_CASE("historic: arched trades use the original apertures and domestic stair
             }
             CHECK(bad==0);
         }
-        // Seeded collision at a full pane and the matching open pane.
         if (shops>12) continue;
         const auto pane=front.frame.at(s.corner+bays.centre(0),1.44f,-.1f);
         const auto occupied=[&](glm::vec3 local) {

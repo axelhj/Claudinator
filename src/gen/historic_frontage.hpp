@@ -14,7 +14,6 @@ inline Balcony balconyStyle(const OfficeParams& p) {
     return pick<8u ? Balcony::Central : Balcony::None;
 }
 
-// Small lozenges between the verticals of a wrought iron balustrade.
 inline void lozenge(MeshBuilder& m,const Frame& f,float x,float y,float depth,float size) {
     const float h=.219f*size,w=.14f*size;
     m.surface=castIron;
@@ -72,8 +71,6 @@ inline void gallery(MeshBuilder& m,const Wall& wall,const FacadeSpec& s,const Re
     }
 }
 
-// Shallow curved guards at individual windows, with turned-in ends. Their
-// verticals and the upper and lower rails share the same swept outline.
 inline void bow(MeshBuilder& m,const Frame& f,Rect o,int lod) {
     const float x=o.centre().x,base=o.min.y+.014f;
     const float half=.5f*o.w()+.094f;
@@ -193,4 +190,4 @@ inline void lanternCap(MeshBuilder& m,const Wall& wall,const FacadeSpec& s) {
     m.block(f,{{x-.039f,2.092f},{x+.039f,2.171f}},.651f,.729f,kAllFaces);
 }
 
-} // namespace gen::stone::historic
+}

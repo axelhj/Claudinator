@@ -4,8 +4,6 @@
 
 namespace views {
 inline View remoteField(View v, const town::Plan& plan) {
-    // Look across the apron from the runway edge, with both aircraft
-    // in front of the hangar and the pair of barracks to one side.
     double best=-1e9;
     for (const auto& a:plan.airfields()) {
         if (!a.military || a.town>=0) continue;
@@ -22,4 +20,4 @@ inline View remoteField(View v, const town::Plan& plan) {
     }
     return v;
 }
-} // namespace views
+}

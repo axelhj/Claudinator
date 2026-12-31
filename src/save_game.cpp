@@ -11,7 +11,6 @@ WorldSave::WorldSave(const std::filesystem::path& directory,const town::Plan& pl
     const auto result=saves::read(location_,s);
     if (result==saves::Result::Empty) return;
     if (result==saves::Result::Error || (result==saves::Result::Loaded && !restore(plan,s))) {
-        // Preserve the last good save if the file is damaged or unavailable.
         std::fprintf(stderr,"Unreadable world save for seed %llu, region %u. Saving disabled for this visit.\n",
                      static_cast<unsigned long long>(location_.seed),location_.region);
         enabled_=false;
@@ -168,8 +167,6 @@ void WorldSave::tick(double dt,double sun) {
     if (!enabled_) return;
     daylight_=sun;
     pending_=true;
-    // A landing can be prepared while another chart is still running.
-    // Wait until this chart owns the clock before reading the other fronts.
     if (!started_) {
         started_=true;
         neighbours_=std::async(std::launch::async,[l=location_] { return saves::otherFires(l); });

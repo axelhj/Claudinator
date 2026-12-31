@@ -9,8 +9,6 @@
 
 namespace fire {
 
-// The stored crown describes the dense core used for heat transfer.
-// A jet can also touch the branches out to the visible foliage silhouette.
 inline constexpr float kDenseCrownFraction=.52f;
 
 struct TreeFlame {
@@ -22,14 +20,10 @@ struct TreeFlame {
         return jet() ? std::max(reach,.5*fx::flameDiameter(float(distance)-.6f)) : reach;
     }
 
-    // Origin and returned contact are relative to the tree base. A zero
-    // length segment is ambient heat and keeps the original fixed radius.
     std::optional<glm::vec3> contact(glm::dvec3 origin,const Trunk& tree) const {
         const double flat=ray.x*ray.x+ray.z*ray.z;
         const double closest=-(origin.x*ray.x+origin.z*ray.z)/std::max(1.e-10,flat);
         const auto cylinder=[&](double low,double high,double radius)->std::optional<glm::vec3> {
-            // Project onto the portion of the stream crossing this height
-            // band. This also handles a straight-up shot below a branch.
             double from=0.,to=1.;
             if (std::abs(ray.y)>1.e-9) {
                 const double a=(low-origin.y)/ray.y,b=(high-origin.y)/ray.y;

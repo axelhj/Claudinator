@@ -19,8 +19,6 @@ float rootShadow(vec3 root,vec2 size,vec3 projected) {
     float radius=size.x, blend=size.y;
     vec2 q=delta.xz/radius;
     if (blend<0.) {
-        // Anchor the burn to the local ground plane. Reject vertical walls
-        // and elevated surfaces, while following stepped paving and banks.
         vec3 n=cross(dFdx(delta),dFdy(delta));
         float offset=delta.y-dot(projected.xy,delta.xz);
         float distanceFromGround=abs(offset);
@@ -41,8 +39,6 @@ float rootShadow(vec3 root,vec2 size,vec3 projected) {
     float height=abs(delta.y)/radius;
     float contact=.29*(1.-smoothstep(0.,1.,length(q)))*(1.-smoothstep(.12,.38,height));
     if (blend==0.) return projected.z*contact;
-    // Grow the penumbra towards the projected crown as the mapped shadow
-    // recedes. Keep the centre on the ground, including on moderate slopes.
     vec2 centre=projected.xy/radius;
     vec2 edge=q-centre;
     // Strengthening the centre alone saturates at black. Spread the shade
@@ -50,11 +46,8 @@ float rootShadow(vec3 root,vec2 size,vec3 projected) {
     float farWeight=smoothstep(320.,680.,length(root-uCameraPos));
     float cover=1.-smoothstep(.32+.20*farWeight,1.66+.48*farWeight,length(edge));
     float receive=1.-smoothstep(.28,.92,height);
-    // Diffuse light in overcast skies, plus bounce from surrounding snow.
     float soft = (1. - .43*uWeather.z) * (1. - .33*uWeather.x);
     float canopy=.82*soft*blend*cover*receive;
-    // Do this in the existing depth-reconstructed footprint. One draw
-    // per tree type can handle contact, projected and circular coverage.
     if ((uDebugOff&32769u)==0u) {
         float limit=uShadowFar[kCascades-1];
         vec3 ray=p.xyz/p.w-uCameraPos;
@@ -67,8 +60,6 @@ float rootShadow(vec3 root,vec2 size,vec3 projected) {
 void main() {
     float alpha=rootShadow(vWorldPos,vUv,vColor);
     if (alpha<=.001) discard;
-    // Keep only the darkest overlapping footprint. Ordinary alpha geometry
-    // uses hardware depth and never writes gl_FragDepth.
     gl_FragDepth=alpha*1.e-9;
     oColor=vec4(0.,0.,0.,alpha);
     oIdentity=vTransitionId;

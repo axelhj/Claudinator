@@ -17,4 +17,4 @@ Placement newsroom(const town::Plan& plan, const town::Station& site, grid::Cell
 void drawFacility(MeshBuilder& m, const OfficeParams& p, int lod);
 std::vector<ColliderBox> stationBoxes(const Placement& p);
 
-} // namespace gen
+}

@@ -12,8 +12,6 @@ bool impostorKeep(uint id, vec2 uv, out vec4 albedo) {
         delta = float(bitfieldExtract(int(id),20,7))*(1./320.)*t*t;
     }
     else if (!top) {
-        // Approximate the front of a rounded crown. Reproject only its
-        // interior, leaving roots and the outer silhouette in their own frame.
         float x=uv.x*2.-1.;
         float y=(uv.y-.68)*3.25;
         delta=-.094*max(0.,1.-x*x-y*y);

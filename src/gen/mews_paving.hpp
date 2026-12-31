@@ -7,8 +7,6 @@
 
 namespace gen::mews {
 
-// The three arms share one pair of mitres at each bend. Beside the
-// common path, fill the space out to the actual rear of each building.
 inline void paving(std::vector<Vertex>& out,const TerrainSurface& ground,const Path& route,
                    std::uint64_t seed,int lod) {
     if (lod>1) return;
@@ -85,4 +83,4 @@ inline void paving(std::vector<Vertex>& out,const TerrainSurface& ground,const P
     stone::HistoricPaving::finish(out,start);
 }
 
-} // namespace gen::mews
+}

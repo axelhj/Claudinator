@@ -40,7 +40,6 @@ struct CarSpec {
     bool broadTorque = false;
     Model model = Model::Sedan;
 };
-// Both factory red finishes identify the higher-output café bike.
 inline constexpr glm::vec3 kScarlet{.82f,.028f,.014f}, kCrimson{.64f,.016f,.008f};
 CarSpec carSpec(Model m, glm::vec3 paint = {});
 std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model m, float bottom);

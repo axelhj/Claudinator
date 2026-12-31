@@ -15,8 +15,6 @@ constexpr const char* modules[]={
 #include "battle_modules.inc"
 };
 
-// Battle owns all orders and combat rolls. Explicit losses inflicted by
-// the player enter through this bridge between worker turns.
 constexpr char bridge[]=R"lua(
 local B=require "battle"
 local Air=require "aircraft"

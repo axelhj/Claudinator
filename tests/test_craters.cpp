@@ -44,7 +44,6 @@ float atVertex(const std::vector<glm::vec3>& triangles,glm::vec2 p) {
 
 TEST_CASE("dropped bombs leave a shallow bowl and a raised rim across cell borders at every LOD") {
     const auto& plan=plan42();
-    // Two cells share this hillside. Only one owns the scorch projector.
     const glm::dvec2 hit(-32000.,40512.);
     const auto east=grid::cellAt(hit.x,hit.y), west=grid::cellAt(hit.x-1.,hit.y);
     std::vector<float> seam;
@@ -74,7 +73,6 @@ TEST_CASE("dropped bombs leave a shallow bowl and a raised rim across cell borde
         for (int lod:{1,2}) CHECK(mesh(plan,cell,lod,&damage)==fine);
         damage.marks.push_back(damage.marks.front());
         CHECK(mesh(plan,cell,0,&damage)==fine);
-        // Recreate the cell after releasing the earlier damage snapshot.
         const auto restored=strike(plan,hit,cell);
         CHECK(mesh(plan,cell,0,&restored)==fine);
         damage.marks.resize(1);

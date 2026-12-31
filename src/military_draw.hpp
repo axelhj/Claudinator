@@ -4,8 +4,6 @@
 
 enum class MilitaryKind { Tank, Transport, Artillery, AntiAir, Quad, Wing, Earthwork };
 
-// Ground origin at the wheel/track contact plane. Flying models use the fuselage centre.
-// Angles in radians from +Z towards +X. The turret traverses relative to the chassis.
 struct MilitaryDraw {
     MilitaryKind kind;
     glm::dvec3 at;

@@ -151,9 +151,6 @@ void farRoadPaint(vec2 uv, uint layoutCode, inout vec3 base) {
     base = mix(base, vec3(0.85), clamp(white, 0.0, 1.0));
 }
 
-// Two short steps toward the sun catch contact shadows from neighbouring
-// stones. Sample the same mip as the normal map, then retire the effect
-// once the stones fall below a pixel. Only direct lighting is shadowed.
 float soilShadow(mat3 frame, float height, float footprint) {
     vec2 dx=dFdx(vUv)/kMaterialTile, dy=dFdy(vUv)/kMaterialTile;
     float weight=1.-smoothstep(.006,.026,footprint);
@@ -181,7 +178,6 @@ float dirtFinish(vec3 geomN, inout vec3 base, inout float roughness, inout float
     float shadow=soilShadow(frame,height,footprint);
     float bed=roadNoise(world*.21,0xD183u);
     float fleck=roadNoise(world*.91,0xD187u);
-    // Mottled clay, loose pale gravel or compact damp earth.
     bool gravel=vColor.b>vColor.r*1.1;
     bool damp=vColor.r<.75 && vColor.b<vColor.r*.95;
     base*=.69+.38*bed+.24*fleck;
@@ -195,10 +191,6 @@ float dirtFinish(vec3 geomN, inout vec3 base, inout float roughness, inout float
         roughness=mix(.94,.24,wet);
     }
 
-    // Only the road strips tagged by gen/dirt_surface.hpp have these UVs.
-    // Wide roads carry a pair of tyre paths on each side of the crown.
-    // A grazing pixel can cover metres along a tyre path while still
-    // resolving centimetres across it. Fade the two scales independently.
     float across=length(vec2(dFdx(vUv.x),dFdy(vUv.x)));
     float trackFade=1.-smoothstep(.115,.48,across);
     if ((vWindowId>>16u)!=0x4452u || trackFade<=0.) return shadow;
@@ -219,8 +211,6 @@ float dirtFinish(vec3 geomN, inout vec3 base, inout float roughness, inout float
     base*=1.+(.255-.69*dampness+.32*score)*rut*drag-.215*lip-.25*shoulder;
     occlusion*=1.-.175*rut-.115*lip;
     roughness=max(.13,roughness-(.15+.09*dampness)*rut);
-    // Thin eroded rut walls catch low-angle light. Traffic crushes the
-    // exposed gravel and leaves a smoother band inside each groove.
     float slope=.105*sign(offset*groove)*lip;
     n=normalize(mix(n,geomN,.55*rut)-frame[0]*slope);
     return shadow;
@@ -255,7 +245,6 @@ void hubMarkings(vec2 uv, uint layer, inout vec3 base) {
             float dash = hubStripe(mod(uv.y + 20., 50.) - 25., 30., px.y);
             white = max(white, hubStripe(x, 1.15, px.x) * dash);
         }
-        // Threshold piano keys merge into a white bar in the distance.
         float keys = hubStripe(mod(x, 3.) - 1.5, 1.8, px.x);
         keys = mix(keys, .6, smoothstep(1., 3., px.x));
         if (x >= 3. && x <= 27.) white = max(white, keys * hubStripe(approach - 21., 30., px.y));

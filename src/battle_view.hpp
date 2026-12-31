@@ -95,8 +95,6 @@ inline View battleView(View view,const Game& game,Game* stage=nullptr) {
 }
 }
 
-// Keep regular pedestrian, mission, inspection and battle poses in one
-// upload, with the camera-relative precision used by the rest of the town.
 inline void drawCharacters(Game& game,Renderer& renderer,const Camera& camera,const Options& opt,
                            const views::View& view,float yaw,bool playing,float now,replay::Frame& draw) {
     auto& joints=draw.joints;

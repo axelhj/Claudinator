@@ -75,8 +75,6 @@ inline void structures(const town::Plan& plan) {
     CHECK(supports>0);
 }
 
-// Station and line ordinals can both change on arrival. The machine is
-// identified by its actual platform in chart-local metres.
 inline auto destinations(const town::Plan& plan,Key next) {
     std::vector<glm::dvec3> tickets;
     const auto count=plan.railway().stations.size();
@@ -150,8 +148,6 @@ inline void inspect(const town::Plan& plan) {
     for (const auto& line:plan.localRail().lines) {
         const auto& r=line.route;
         CHECK(line.regional());
-        // At the outer edge only one village may remain on a through
-        // line. The train still needs both outward and return platforms.
         REQUIRE(r.stations.size()>=2);
         CHECK(r.stations.size()%2==0);
         for (const auto& stop:r.stations) if (stop.town!=r.stations.front().town) connects=true;

@@ -86,7 +86,6 @@ void province::surveyLevels(RoadNet& net) {
         const auto& road=net.roads[i];
         if (!road.continental || road.sidewalk>0. || !road.grade || road.pts.size()<2) continue;
         auto& grade=*road.grade;
-        // Bridge spans keep their detailed, clearance-constrained solver.
         if (!grade.spans.empty() || !grade.terrain) continue;
         std::call_once(grade.ready,[&] {
             const auto start=net.viaducts.size();
@@ -148,9 +147,6 @@ double Road::gradeAt(double s) const {
     }
     if (b != pins.begin()) h += pull(*(b - 1), gap);
     if (b != pins.end()) h += pull(*b, gap);
-    // Respect the surveyed deck over water. The unpinned profile can
-    // still follow a high ridge hundreds of metres above a river. Lifting
-    // the pinned approach back to that ridge over one ramp made a cliff.
     if (h < base)
         for (const auto& deck : grade->spans)
             if (deck.river && deck.over(s))
@@ -172,8 +168,6 @@ static RoadProfile buildProfile(const Road& r, const terrain::Island& island, co
         const glm::dvec2 a = r.pts[seg - 1], b = r.pts[seg];
         const double len = std::max(at[seg] - at[seg - 1], 1e-9);
         const glm::dvec2 d = (b - a) / len, side(-d.y, d.x), p = a + d * (s - at[seg - 1]);
-        // The uphill edge goes into the slope and the downhill edge rests
-        // on a fill bank. Following the highest verge would perch both high.
         if (mountainRoad(r)) {
             raw[std::size_t(i)] = island.ground(p) + .16;
             continue;
@@ -185,9 +179,6 @@ static RoadProfile buildProfile(const Road& r, const terrain::Island& island, co
     const int w = int(std::round(kSmooth / kGradeStep));
     std::vector<double> g = window(window(raw, w, !mountainRoad(r)), w, false);
     if (r.grade->joins) {
-        // Keep both ends on the parent road. The admissible heights at
-        // each station are bounded by the previous point and the distance
-        // left to descend or climb to the far junction.
         const auto ends = *r.grade->joins;
         constexpr double slope = .11;
         g.front() = ends.x;
@@ -237,8 +228,6 @@ namespace {
 void CutRun::build(const terrain::Island& land) {
     const auto& road = *source;
     double arc = startArc;
-    // The survey allows tall excavations in exposed bedrock. A steeper
-    // cut keeps those faces inside the indexed 64 m earthwork strip.
     const bool surveyed=engineeredPass(road);
     cuts.batter = surveyed ? .62 : mountainRoad(road) ? 1. : 1.65;
 

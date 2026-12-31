@@ -52,8 +52,6 @@ void Plan::planShowrooms() {
         return true;
     };
     if (frame_.streaming) {
-        // The neighbouring eight provinces change as the player travels.
-        // Quotas, candidate order and vehicle stock belong to one province.
         struct Region {
             int airports=0;
             bool city=false;
@@ -71,8 +69,6 @@ void Plan::planShowrooms() {
         for (const auto& p:plots_) if (retail(p)) area(p.centre).lots.push_back(&p);
         for (auto& [key,region]:regions) {
             const int quota=std::max(region.airports,region.city ? 2 : 1);
-            // Any two-by-two group with a dealer in each town has all
-            // four trades. Additional sites cycle through the same list.
             const auto first=unsigned(key.first)+2u*unsigned(key.second)+unsigned(rng::hash(seed(),0x5107));
             int n=0;
             const auto reserve=[&](const Plot& p,double gap) {
@@ -88,8 +84,6 @@ void Plan::planShowrooms() {
                 if (n>=quota) break;
                 reserve(*p,gap);
             }
-            // Only pay for a streamed district when flat permanent lots
-            // run out, e.g. in cities straddling a steep valley.
             for (auto c:region.districts) {
                 if (n>=quota) break;
                 const auto tile=layout(c);
@@ -129,7 +123,6 @@ void Plan::planShowrooms() {
     };
     std::vector<const Plot*> local;
     for (const auto& p:plots_) if (retail(p)) local.push_back(&p);
-    // Give every retail district a chance independent of the spawn.
     std::stable_sort(local.begin(),local.end(),[&](auto a,auto b) {
         if (island_.planetary()) return rng::hash(seed(),a->seed,0x5107)<rng::hash(seed(),b->seed,0x5107);
         return glm::length(a->centre-grid::kTownCentre)<glm::length(b->centre-grid::kTownCentre);
@@ -140,7 +133,6 @@ void Plan::planShowrooms() {
     }
     fetch(0);
     for (auto& task:tasks) task.get();
-    // Give each city a site before adding another marque to the same city.
     for (int pass=0;pass<10 && showrooms_.size()<target;++pass) {
         for (const auto& tile:tiles) if (tile && showrooms_.size()<target)
             for (const auto& p:tile->plots) if (reserve(p,pass<3 ? 540. : 320.)) break;

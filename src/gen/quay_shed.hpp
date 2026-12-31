@@ -14,8 +14,6 @@ constexpr Surface glass{Material::Glass,{.166f,.317f,.361f}};
 constexpr Surface rubber{Material::Rubber,{.109f,.112f,.118f}};
 constexpr Surface lamp{Material::Lamp,{1.27f,1.121f,.864f}};
 
-// Stationary chassis. The wheels sit below the container in the same
-// single collision envelope as the loading legs and underframe.
 inline void wheel(MeshBuilder& m,glm::vec3 centre,int lod) {
     const auto first=m.size();
     m.surface=rubber;
@@ -99,8 +97,6 @@ inline void loadingBay(MeshBuilder& m,const Frame& f,float u,int n,Surface strip
     }
 }
 
-// Rows of raised roof lights make the distribution sheds distinct from
-// the workshops. Their placement and dimensions are independent of LOD.
 inline void roofLight(const auto& s,glm::vec3 at,float half) {
     s.box(at,{half,.723f,2.749f},glass);
     s.part(at,[&](MeshBuilder& m) {
@@ -169,4 +165,4 @@ inline void distribution(const auto& s,float u,float v,float y,float halfW,float
     }
 }
 
-} // namespace gen::quay
+}

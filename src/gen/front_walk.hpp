@@ -34,8 +34,6 @@ inline void planWalk(Placement& p, const town::Plot& plot, glm::dvec2 origin) {
     w.mouth = w.truck ? std::min(3.55f, w.width) : w.width;
     if (p.fuel) w.mouth = w.width;
     if (p.cornerShop) {
-        // Span the tapered forecourt to the inside of the mitred kerb.
-        // Leave the full width of the ground-floor displays accessible.
         w.gate.y+=plot.verge-.8f;
         w.verge=.54f;
         w.width=float(plot.size.x*.5-.48);
@@ -77,8 +75,6 @@ inline void planDrive(Placement& p, const VillaParams& house, const town::Plot& 
     d.start.y = std::min(d.start.y,d.gate.y-.10f);
 }
 
-// Work in street coordinates. A rotated house can use up the apparent
-// gap on one side of the lot, even when its local footprint fits.
 inline void planSideDrive(Placement& p, float centre, float halfWidth) {
     auto& d = p.drive;
     if (d.width > 0) return;
@@ -109,7 +105,6 @@ inline void planSideDrive(Placement& p, float centre, float halfWidth) {
     const float start = std::min(face-5.8f,w.gate.y-7.25f);
     if (right-b >= a-left && fit(b,right,start)) return;
     if (fit(left,a,start)) return;
-    // Deep front yards can fit a short bay beside the path instead.
     if (p.type == BuildingType::Barn) return;
     if (right-walkRight >= walkLeft-left && fit(walkRight+.32f,right,face+.25f)) return;
     fit(left,walkLeft-.32f,face+.25f);
@@ -125,8 +120,6 @@ inline void planFarmWalk(Placement& p) {
     w.width=w.mouth=w.truck ? 2.6f : .91f;
 }
 
-// Continue the pavement down to the actual ground at both ends of each
-// clipped edge. Ignore the seams inside the ramp and at terrain cell borders.
 inline void driveWall(std::vector<Vertex>& out, const drape::Sample& a, const drape::Sample& b,
                       const std::vector<glm::dvec2>& band, bool start, bool end) {
     const auto on = [&](int i,int j) {
@@ -184,9 +177,6 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
                 std::uint32_t pattern=0;
                 if (forecourt && m==Material::Kerb) uv={along,across};
                 else if (forecourt) {
-                    // Carry the slate and limestone bond all the way to
-                    // the angled display windows. On deeper openings,
-                    // fit a compass into the wide end by the doorway.
                     pattern=0x53510000u | std::uint32_t((seed/3)%3);
                     const float x=across-w.start.x,y=along-w.start.y;
                     uv=medallion ? glm::vec2(scale*x,scale*y-5.62f) : glm::vec2(32.f+2.f*x,4.24f+2.f*y);
@@ -202,8 +192,6 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
             } else drape::polygon(out,surface,strip,0.,paving);
         };
         if (forecourt) {
-            // Inset the edge stones so neither the lifted sides of the
-            // walk nor a second layer can cover the public pavement.
             constexpr glm::vec3 slate(.35f,.38f,.37f);
             band(-1.f,-.952f,Material::Kerb,slate);
             band(-.952f,.952f,material,{1,1,1});
@@ -211,7 +199,6 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
             continue;
         }
         if (tracks && i < steps) {
-            // Two worn strips with turf between them, widening into a shared apron.
             const float inner = .44f/w.width;
             for (float s : {-1.f,1.f}) band(s*inner,s*1.22f/w.width,material,tint);
         } else band(-1.f,1.f,material,tint);
@@ -234,8 +221,6 @@ inline bool nearWalk(glm::dvec2 p) {
     return glm::all(glm::lessThan(glm::abs(p-grid::kCellSize*.5),glm::dvec2(grid::kCellSize*.5+54.)));
 }
 
-// Only garage ramps can carry a vehicle substantially above the terrain.
-// A neighbouring plot may own a ramp that continues into this physics cell.
 inline void addGarageRamps(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell,
                            const TerrainSurface& surface, const std::vector<Placement>& buildings) {
     const auto origin = grid::cellOrigin(cell);
@@ -271,8 +256,6 @@ inline stone::StairAprons addFrontWalks(std::vector<Vertex>& out, const town::Pl
         const auto farms=farmsteadsIn(plan,other);
         for (const auto& farm : farms) {
             if (!nearWalk(farm.site-origin)) continue;
-            // The cross lane overlaps the ends of the tyre strips. Keep
-            // the two surfaces off the same depth plane at the junction.
             for (const auto& pad : farm.pads())
                 drawWalk(out,surface,pad.centre-origin,pad.path,farm.seed,lod,plan.island(),origin,
                          0.f,Material::Concrete,.008);

@@ -9,7 +9,6 @@ Driver::Driver(const Lanes& lanes, int lane, double s, float wheelbase, std::uin
     : lanes_(&lanes), lane_(lane), s_(s), wheelbase_(wheelbase), rng_(seed) {}
 
 void Driver::motorwayStyle(bool freight,unsigned style) {
-    // Trucks and some unhurried drivers create natural speed differences.
     pace_=freight ? .72f : style%5==0 ? .82f : 1.f;
     mayPass_=pace_==1.f && style%3!=0;
 }
@@ -99,7 +98,6 @@ float Driver::plannedSpeed() {
     float v = quarry_ ? kChaseSpeed : lanes_->lanes[std::size_t(lane_)].speed;
     if(!quarry_ && lanes_->lanes[lane_].motorway) {
         v*=pass_.active() ? 1.14f : pace_;
-        // Wait for a safe opening if the outside lane is still occupied.
         if(pass_.active() && !pass_.returning() && toLaneEnd()<110.)
             v=std::min(v,float(std::sqrt(2.*kBrake*std::max(0.,toLaneEnd()-60.))));
     }
@@ -140,13 +138,10 @@ phys::DriveInput Driver::steerAt(glm::dvec2 to, float look, const Sense& in, flo
                                          in.forward.x * d.x + in.forward.y * d.y));             
     float turn = std::sin(angle);
     if (pass_.active()) {
-        // Damp the lateral swing as the car lines up with its new lane.
         const glm::vec2 dir(lanes_->lanes[lane_].dir(s_));
         turn -= .85f * glm::dot(in.forward, glm::vec2(dir.y, -dir.x));
     }
     const float delta = std::atan(2.0f * wheelbase_ * turn / look);
-    // Invert the analogue rack the vehicle actually uses. At street speeds
-    // a motorcycle has much less steering lock than a car at the same input.
     const float limit = in.bike ? phys::roadSteeringLimit(in.speed, wheelbase_)
                                 : 1.0f / (1.0f + std::abs(in.speed) * 0.06f);
     out.steer = std::clamp(-delta / (phys::Vehicle::kMaxSteer * limit), -1.0f, 1.0f);
@@ -168,8 +163,6 @@ phys::DriveInput Driver::update(const Sense& in, float dt) {
         if (timer_ > kCrashTime && in.upright) {
             const glm::dvec2 to = ahead(6.0) - pos;
             awaySteer_ = float(in.forward.y * to.x - in.forward.x * to.y) > 0.0f ? 1.0f : -1.0f;
-            // The bike holds its service brake through zero while a brake
-            // request persists. Release it before asking for reverse.
             if (in.bike) {
                 if (in.speed > .06f) return out;
                 out.handbrake = false;

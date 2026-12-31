@@ -1,11 +1,5 @@
 #pragma once
 
-// The initial survey places roads and villages against the original river
-// banks. If the continental hills then join the old coast at a river mouth,
-// leave the floodplain in place. A lift of 250 m in the normal 192 m bank
-// profile made even the existing town streets steeper than a cliff road.
-// Sample the influence on the watershed grid, independently of the fine,
-// local reach lists used for shaping the banks themselves.
 void Watershed::indexValley(glm::dvec2 a,glm::dvec2 b,double width) {
     constexpr double radius=4400.;
     const auto d=b-a;
@@ -43,8 +37,6 @@ void Watershed::retainBasins(const Watershed& old) {
 }
 
 double Watershed::valleyGrade(glm::dvec2 p,double original,double inland) const {
-    // Stay dry where the old survey only had seabed. A small fraction
-    // of the new undulation keeps this low ground from being planar.
     const double low=std::max(original,kCoastalClearance);
     if (index_.empty() || inland<=low) return inland;
     const auto cell=bucket(p);

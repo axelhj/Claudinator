@@ -138,7 +138,6 @@ inline void setFlightControls(Play& play, const Options& opt) {
         flight.throttle = 1.0f;
         const phys::Aircraft* a = play.plane();
         if (a && a->heli()) {
-            // Fly the scripted capture with the same controls as the pilot.
             const bool hover=opt.act=="fly-hover";
             if (hover && (a->altitude()>35.f || a->flightHold())) {
                 if (!a->flightHold()) play.toggleFlightHold();
@@ -156,8 +155,6 @@ inline void setFlightControls(Play& play, const Options& opt) {
             if (opt.act=="fly-hold") {
                 flight={};
                 if (!a->flightHold() && a->altitude()>=170.f) {
-                    // Accelerate in a shallow climb before engaging the
-                    // same hold that H applies to manual flight.
                     if (glm::length(a->velocity())<a->spec().vTakeoff*2.35f) {
                         flight.throttle=1.f;
                         flight.pitch=std::clamp(2.f*(.105f-a->forward().y),-.45f,.45f);

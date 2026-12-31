@@ -7,10 +7,6 @@
 
 namespace town::regional::running {
 
-// The survey follows the populated mainland rather than consuming the
-// length budget in a featureless loop through the uninhabited interior.
-// Estimate the width of the settlement belt at successive latitudes.
-// Separate arms have different end points and different turn radii.
 inline auto corridor(const Plan& plan,const std::vector<Anchor>& platforms,unsigned variant) {
     std::array<Point,33> guides{{
         {.025,0},{.013,176},{.055,329},{.14,392},{.217,345},{.216,177},
@@ -125,8 +121,6 @@ inline Guide guide(const Plan& plan,const std::vector<Anchor>& platforms,const a
     return path;
 }
 
-// Select the best fit once stations have displaced the nominal corridor.
-// A small allowance covers local detours around pads and reservations.
 inline Guide fit(const Plan& plan,const std::vector<Anchor>& platforms,unsigned variant) {
     constexpr double target=3968000.;
     const auto controls=corridor(plan,platforms,variant);

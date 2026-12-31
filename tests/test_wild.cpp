@@ -368,7 +368,6 @@ TEST_CASE("short turf follows a villa across cell edges and clears its patio and
     const auto view = plan.roadsNear(cell, 32.);
     std::vector<const town::Road*> roads;
     for (const auto& ref : view.roads) roads.push_back(ref.road);
-    // Stand in for a house owned by the adjoining cell.
     b.centre = {-3,128};
     b.lot = {{-50,-110},{50,110}};
     b.footprint = {{-8,-10},{8,10}};

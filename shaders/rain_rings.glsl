@@ -1,5 +1,3 @@
-// One expanding ripple per wet patch. Each ring dies before reaching its
-// cell edge. World anchoring keeps it still while the render origin moves.
 vec2 rainSlope(vec2 world, float footprint, float time) {
     if (uWeather.y <= .001 || footprint >= .09) return vec2(0.);
     vec2 grid = world * 1.65;

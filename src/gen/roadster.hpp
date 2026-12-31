@@ -4,8 +4,6 @@
 
 namespace gen::car_detail {
 
-// Low two-seater with a long bonnet. The virtual roof profile locates
-// the seat and eye, only the windscreen occupies the upper hull.
 inline Shape roadsterShape() {
     Shape s{4.19f,1.73f,.325f,2.44f,.24f,.77f,.895f,.818f,.69f,.375f,-.79f,-.91f,1.39f};
     s.openTop=true;
@@ -14,7 +12,6 @@ inline Shape roadsterShape() {
     return s;
 }
 
-// A rolled rim with two crossed sets of wire spokes and a central spinner.
 inline void roadsterWheel(MeshBuilder& m,glm::vec3 c,float side) {
     constexpr int n=28;
     const auto at=[&](float i,float radius,float depth) {
@@ -45,7 +42,6 @@ inline void roadsterTrim(MeshBuilder& m,const Shape& s,int lod,const DoorSplit* 
     auto& out=m.vertices();
     const float half=.5f*s.width;
     const auto span=doorSpan(s);
-    // A lightly bowed chrome-framed screen, complete with the lower rubber seal.
     const int count=lod ? 4 : 12;
     const auto edge=[&](int i,bool top) {
         const float u=2.f*i/count-1.f;
@@ -59,7 +55,6 @@ inline void roadsterTrim(MeshBuilder& m,const Shape& s,int lod,const DoorSplit* 
         m.quad(a,b,c,d,{0,0},{1,0},{1,1},{0,1});
         m.windowId=0;
         rod(out,d,c,.025f,kMetal);
-        // Each rubber seal section ends at the next screen vertex.
         const glm::vec3 y(0,.032f,0),z(0,0,.032f);
         hexa(out,{a-y-z,a+y-z,a+y+z,a-y+z,b-y-z,b+y-z,b+y+z,b-y+z},kRubber);
     }
@@ -67,7 +62,6 @@ inline void roadsterTrim(MeshBuilder& m,const Shape& s,int lod,const DoorSplit* 
     m.surface=kRubber;
     m.box({0,s.belt-.014f,s.blBase+.031f},{half-.096f,.026f,.049f});
     if (lod) {
-        // Leave the cockpit open even on the cheap silhouette.
         m.box({0,s.belt-.13f,(s.wsBase+s.blBase)*.5f},{half-.064f,.12f,(s.wsBase-s.blBase)*.5f});
     }
     for (float side:{-1.f,1.f}) {
@@ -90,7 +84,6 @@ inline void roadsterTrim(MeshBuilder& m,const Shape& s,int lod,const DoorSplit* 
             m.surface=kRubber;
             m.box({side*.343f,sectionAt(s,z).top+.002f,z},{.108f,.005f,.009f});
         }
-        // Split the padded cockpit rail with the hinged door.
         const auto rail=[&](auto& dst,float from,float to) {
             if (to<=from) return;
             rod(dst,{side*(half-.125f),s.belt,from},{side*(half-.125f),s.belt,to},.051f,leather);

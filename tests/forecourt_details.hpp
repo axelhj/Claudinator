@@ -42,7 +42,6 @@ inline void checkForecourtDetails() {
                 CHECK(mesh_checks::netArea(display).z==doctest::Approx(12.36f*2.34f));
             }
         }
-        // The narrowest passage to the sandwich counter is the shop door.
         const auto solids=gen::buildingBoxes(station);
         const auto between=[&](glm::vec3 at) {
             return std::any_of(solids.begin(),solids.end(),[&](const auto& b) {

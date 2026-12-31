@@ -5,8 +5,6 @@
 
 namespace {
 
-// Use the production material functions and uniform layout with a small
-// constant patch. Read the surface before lighting or tone mapping.
 void checkWeatherSurfaces(const vk::Context& context, const ShaderLoader& load) {
     constexpr VkExtent2D size{2, 2};
     constexpr std::array formats{VK_FORMAT_R16G16B16A16_SFLOAT};
@@ -83,8 +81,6 @@ void main() {
         std::memcpy(&pixel, readback->view().data(), sizeof(pixel));
         return glm::unpackHalf4x16(pixel);
     };
-    // Two cameras on opposite sides of a streaming boundary see the
-    // same physical stone, including 6.8 cm grit near the edge of a chart.
     for (glm::vec2 origin : {glm::vec2(4006400,32512),glm::vec2(-10240000,9499904)}) {
         auto sample = [&](float offset, float shift) {
             return patch(Material::Ground,0,0,offset-shift,false,false,origin+glm::vec2(shift,0));

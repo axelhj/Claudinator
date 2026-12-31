@@ -6,7 +6,6 @@
 namespace gen::desert {
 
 inline void arch(MeshBuilder& m,const Frame& f,float x,float spring,float radius,int segments) {
-    // Alternating voussoirs follow the opening and project past its reveal.
     const auto at=[&](float a,float r) {
         return f.at(x+std::cos(a)*r,spring+std::sin(a)*r,.042f);
     };
@@ -34,8 +33,6 @@ inline void gateLight(MeshBuilder& m,const Frame& f,float x,bool lit) {
 }
 
 inline void gate(MeshBuilder& m,const LocalBox& box,Surface accent,int lod,bool lit) {
-    // The clearest span is 3.44 metres wide. The jambs are the adjacent
-    // curtain walls themselves and the road surface continues underneath.
     const int n=lod ? 9 : 17;
     const float top=box.max.y;
     const Rect outer{{-gateHalf,2.38f},{gateHalf,top}};
@@ -100,7 +97,6 @@ inline void tower(MeshBuilder& m,LocalBox b,bool vent,Surface accent,int lod) {
     for (const auto& w:walls) {
         const auto& f=w.frame;
         if (vent) {
-            // Timber ties and the dark vertical channels of a windcatcher.
             m.surface=recess;
             m.face(f,{{.16f,-2.14f},{w.width-.16f,-.48f}},.012f);
             m.surface=honey;
@@ -207,4 +203,4 @@ inline void draw(MeshBuilder& m,const VillaParams& p,int lod) {
     }
     portal(m,p,walls.front(),lod);
 }
-} // namespace gen::desert
+}

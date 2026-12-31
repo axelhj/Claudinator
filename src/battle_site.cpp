@@ -11,9 +11,6 @@
 
 namespace battle {
 namespace {
-// Dry-land openings from five different Battle seeds. The coordinates
-// align the first direct airstrike with an actual building. No shots are
-// scripted here. The corresponding Lua turns must produce those impacts.
 constexpr Opening openings[kFronts]={
     {9,485,509,{271.5266,394.1764}},
     {175,484,485,{627.9816,425.4472}},
@@ -99,8 +96,6 @@ std::vector<Site> locateAll(const town::Plan& plan) {
             if (a>=b) continue;
             const auto v=fields[a].centre-at,w=fields[b].centre-at;
             const double da=glm::length(v),db=glm::length(w);
-            // The final pair are the two additional airfields. Prefer
-            // those bases unless one is well outside the district.
             const auto firstNew=strips[strips.size()-2];
             const double cost=(int(a<firstNew)+int(b<firstNew))*15000.+
                               std::max(da,db)+.3*std::min(da,db)+
@@ -143,8 +138,6 @@ std::vector<Site> locateAll(const town::Plan& plan) {
         d.count=0;
         if (anchor(plan,d)) {
             auto& site=d.site;
-            // Shared runways always belong to the same team. Draw their
-            // garrison once even if they service several engagements.
             if (!fronts.empty()) {
                 double cost=1e30;
                 for (auto a:strips) for (auto b:strips) {
@@ -184,9 +177,6 @@ Site relocate(const town::Plan& plan,const std::vector<Site>& active,std::size_t
         for (const auto& other:active) nearest=std::min(nearest,glm::distance(other.centre,p));
         return nearest;
     };
-    // Do the expensive plot and elevation work on the battle worker.
-    // Favour a well separated town, but allow a smaller village on a
-    // sparsely settled island. Rank anew for every engagement.
     auto candidates=districts(plan);
     for (bool sparse:{false,true}) {
         std::vector<District*> ranked;
@@ -210,8 +200,6 @@ Site relocate(const town::Plan& plan,const std::vector<Site>& active,std::size_t
         }
     }
 
-    // No qualifying house remains. Try dry ground around the old town
-    // with a finite search even if the coast surrounds it on three sides.
     Site site=old;
     site.buildings=0;
     site.relief=0.;
@@ -229,7 +217,6 @@ Site relocate(const town::Plan& plan,const std::vector<Site>& active,std::size_t
             return site;
         }
     }
-    // Isolated islands still have two land connections to the strips.
     const auto& a=plan.airfields()[old.fields[0]];
     const auto& b=plan.airfields()[old.fields[1]];
     const auto& strip=gap(a.accessEnd())>gap(b.accessEnd()) ? a : b;
@@ -239,8 +226,6 @@ Site relocate(const town::Plan& plan,const std::vector<Site>& active,std::size_t
 }
 
 Point Site::project(Point p,const std::array<Point,2>& bases) const {
-    // Use full-sized assets. Compress the strategic map outside town,
-    // leaving more space for formations on the streets near the front.
     const auto origin=opening.origin;
     const auto axis=glm::normalize(aprons[1]-aprons[0]);
     const auto q=p-origin;

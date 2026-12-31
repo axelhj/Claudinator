@@ -7,9 +7,6 @@
 
 namespace town::mountain::ridge {
 
-// Survey a pass as an alternate route between two real turnoffs on the
-// valley road. Shortlist climbs by local relief, never by distance to
-// the world origin or by their position in the global road vector.
 struct Ascent {
     Site site;
     Point peak;

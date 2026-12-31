@@ -24,7 +24,6 @@ inline void checkShopSigns() {
             for (std::size_t i = 0; i + 5 < vertices.size(); ++i) {
                 const auto& sign = vertices[i];
                 if (sign.material != unsigned(Material::Sign)) continue;
-                // The board is centred over this run of bays.
                 const float right = sign.pos.x + vertices[i+1].pos.x - left;
                 const float width = float((sign.windowId >> 4) & 255u) * .1f;
                 CHECK(vertices[i+1].uv.x == doctest::Approx(width));

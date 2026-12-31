@@ -3,16 +3,12 @@
 
 namespace phys {
 namespace {
-// Distance from a point to the circular rotor disc, in the tilted rotor
-// frame. A spherical cap on either end of the crown keeps its tip narrow.
 float distanceToDisc(glm::vec3 d,glm::vec3 normal) {
     const float h=glm::dot(d,normal);
     const float over=std::max(0.f,glm::length(d-h*normal)-gen::kRotorRadius);
     return std::sqrt(h*h+over*over);
 }
 
-// Closest approach of a vertical segment to the rotor disc. The distance
-// to this convex set is convex along the segment, including in a bank.
 float treeDistance(glm::vec3 root,glm::vec3 normal,float low,float high) {
     const auto dist=[&](float h){return distanceToDisc(root+glm::vec3(0,h,0),normal);};
     if (std::abs(normal.y)>.99999f) return dist(std::clamp(-root.y,low,high));
@@ -31,7 +27,6 @@ void Aircraft::rotorTrees(const fire::Scene& trees) {
     const auto delta=glm::vec3(hub-start);
     const auto axis=cur_.rot*glm::vec3(0,1,0), previous=prev_.rot*glm::vec3(0,1,0);
     const float travel=glm::length(delta)+gen::kRotorRadius*glm::distance(previous,axis);
-    // Sweep the disc at sub-trunk intervals, even when crossing a cell edge.
     const int steps=std::clamp(int(std::ceil(travel/.18f)),1,64);
     const double extent=gen::kRotorRadius+16.+travel;
     const auto lo=grid::cellAt(hub.x-extent,hub.z-extent), hi=grid::cellAt(hub.x+extent,hub.z+extent);
@@ -72,8 +67,6 @@ void Aircraft::rotorTrees(const fire::Scene& trees) {
         }
     }
     if (drag>0.f) {
-        // throttle_ is shaft speed for helicopters. Lift already follows
-        // its square, and the normal governor recovers after leaving the tree.
         throttle_*=std::exp(-(.54f+1.05f*drag)*World::kStep);
         if (throttle_<.88f) hold_.active=false;
     }

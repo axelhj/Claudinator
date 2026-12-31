@@ -16,8 +16,6 @@ float windNoise(ivec2 fifths,vec2 local,ivec2 num,ivec2 den,float span) {
 
 #include "sandstone.glsl"
 
-// Match the CPU dune axis. Break the fine transverse ridges into shorter
-// runs, fading them before their spacing drops below the pixel footprint.
 TerrainSurface desertSurface(vec3 pos,vec3 normal,vec2 world,float span,float paved,float moist) {
     vec2 axis=vec2(.8,.6);
     vec2 q=vec2(dot(world,axis),dot(world,vec2(-.6,.8)));
@@ -35,8 +33,6 @@ TerrainSurface desertSurface(vec3 pos,vec3 normal,vec2 world,float span,float pa
     vec3 dust=mix(vec3(.34,.146,.056),vec3(.79,.481,.204),dry);
     float heat=smoothstep(.15,.83,terrainNoise(world/1090.,span/1090.));
     dust*=mix(vec3(1.,.86,.8),vec3(1.02,1.12,1.24),heat);
-    // Finer pale grains ride over the ridge. The sheltered lee deposits
-    // are coarser and darker, even with the sun directly overhead.
     float lee=smoothstep(.04,.31,dot(normal.xz,axis)+.037*(streak-.5));
     float sweep=terrainNoise(q/vec2(31.,104.)+vec2(.31*broad,0.),span/31.);
     dust*=mix(vec3(1.),vec3(.68,.56,.47),lee)*(.82+.34*sweep);
@@ -49,7 +45,6 @@ TerrainSurface desertSurface(vec3 pos,vec3 normal,vec2 world,float span,float pa
     float wind=(local.x+.2*float(base.x%20))*4.25+.84*windPatch+.46*streak+.16*fleck;
     float ripples=(1.-rock)*(1.-smoothstep(.026,.092,span))*(.36+.64*windPatch);
     float phase=6.2831853*fract(wind);
-    // Steeper lee on each ripple and broken runs of coarse, dark grains.
     float ripple=cos(phase)-.29*sin(2.*phase);
     dust*=.68+.54*luma(sand.rgb)+.113*ripple*ripples;
     dust*=1.-.23*smoothstep(.35,.68,windPatch)*smoothstep(.41,.89,fleck)*ripples;

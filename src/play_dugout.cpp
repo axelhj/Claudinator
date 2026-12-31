@@ -57,8 +57,6 @@ void Play::rebuildGround(Cell& cell) {
 void Play::excavate(const battle::Dugout& d,bool open,bool newSite) {
     const glm::dvec2 at(d.centre.x,d.centre.z);
     const auto owner=grid::cellAt(at.x,at.y);
-    // Homes are owned by the cell containing the plot centre, which
-    // can differ from the cell the ladder is actually in.
     for (int x=owner.x-1;x<=owner.x+1;++x) for (int z=owner.z-1;z<=owner.z+1;++z) {
         const grid::CellCoord coord{x,z};
         const auto offset=at-grid::cellOrigin(coord);

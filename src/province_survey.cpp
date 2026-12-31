@@ -16,8 +16,6 @@ std::uint64_t identity(const terrain::Island& land,Key k) {
     return rng::hash(land.seed(),0xC417,k.x,k.y);
 }
 
-// A boundary belongs to its lower-index neighbour. Both planners test the
-// very same unmodified terrain, in increasing order along that edge.
 std::optional<Outlet> boundary(const terrain::Island& land,Key a,Key direction) {
     const auto b=a+direction, owner=glm::min(a,b);
     const bool east=direction.x!=0;
@@ -70,8 +68,6 @@ double suitability(const terrain::Island& land,Point p,int population) {
         } else slope=std::max(slope,std::abs(edge-h)/reach);
     }
     if (slope>.18) return -1.;
-    // Prefer a broad low terrace near the sea. Inland upland settlements
-    // are possible in sheltered valleys, even on very mountainous coasts.
     return 1.65-4.*slope-.42*glm::smoothstep(80.,1280.,h)+.42*(1.-glm::smoothstep(1200.,9000.,shore));
 }
 
@@ -113,8 +109,6 @@ double wildShare(const terrain::Island& land,Key k) {
 }
 
 bool wilderness(const terrain::Island& land,Point p) {
-    // Smooth patches rather than a checkerboard of farm plots. Blend the
-    // local target at boundaries using just the adjacent climate samples.
     const auto k=cell(p);
     const auto v=p/span+.5;
     const auto t=glm::smoothstep(Point(.82),Point(1.),glm::fract(v));
@@ -241,8 +235,6 @@ RegionFrame startingWindow(RegionFrame f) {
         if (land.shore(centre(key))<50000.) continue;
         auto s=survey(land,key,false);
         if (std::none_of(s.settlements.begin(),s.settlements.end(),[](auto& t){return t.population>=60000;})) continue;
-        // Pick an existing destination for intercontinental tickets and
-        // sea rescues. The town and airport get no generation exceptions.
         std::vector<Airfield> fields;
         surveyFields(land,s,fields);
         if (std::none_of(fields.begin(),fields.end(),[](auto& a){return !a.military;})) continue;
@@ -251,4 +243,4 @@ RegionFrame startingWindow(RegionFrame f) {
     return window(f,{0,0});
 }
 
-} // namespace town::province
+}

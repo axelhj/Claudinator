@@ -6,9 +6,6 @@
 
 namespace gen {
 
-// Carry the concrete lane up to the end of a district access road. The
-// extra ten metres replace a step between draped concrete and the raised
-// pavement. A farm served by a parcel track already follows the ground.
 inline void yardApron(std::vector<Vertex>& out,const town::Plan& plan,glm::dvec2 origin,
                       const TerrainSurface& surface,int lod) {
     const auto tile=town::layoutAt(origin+grid::kCellSize*.5);
@@ -37,8 +34,6 @@ inline void yardApron(std::vector<Vertex>& out,const town::Plan& plan,glm::dvec2
 }
 
 
-// A single-property lane stays on the terrain until the last few metres.
-// At its gate, follow the road mesh across the width of the fill bank.
 struct TrackApproach {
     const town::Road* road=nullptr;
     glm::dvec2 gate{}, axis{};
@@ -79,8 +74,6 @@ struct TrackApproach {
         const double along=glm::dot(offset,axis);
         const double edge=std::max(glm::length(offset-axis*along),glm::length(offset)-10.)-.5*road->width;
         if (edge>=blend) return ground;
-        // Interpolate the same stations as the through road. Sampling its
-        // raw 4 m profile between two 8 m mesh sections can leave a ledge.
         const double step=kRoadPiece*(road->highwayRoute() ? 1 : 1<<lod);
         const double t=std::clamp(alongGate+along,0.,segment);
         const double a=std::floor(t/step)*step, b=std::min(segment,a+step);

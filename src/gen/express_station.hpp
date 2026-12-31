@@ -18,8 +18,6 @@ float hallFoundation(const Ctx& c,std::size_t i,int side) {
         c.m.surface=s;
         boxAt(c,i,{side*(centre+x),y,z},{w,h,d});
     };
-    // Two decimetres of bearing on the platform and a shallow drip edge.
-    // The soffit remains above the deeper girder under the adjacent tracks.
     part(kPlatformEdge,-.31f,top-.30f,0.f,6.89f,.30f,16.28f);
     for (float x:{-5.58f,5.58f}) {
         part(kPier,x,top-.94f,0.f,.46f,.34f,16.15f);

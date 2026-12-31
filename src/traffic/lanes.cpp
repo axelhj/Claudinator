@@ -182,8 +182,6 @@ GraphRoads::GraphRoads(const town::Plan& plan, const town::RoadView* view)
     original_.reserve(view->roads.size());
     for (const auto& ref : view->roads) {
 
-        // A single property lane is too narrow for two-way traffic,
-        // including after the farmer paves it.
         if (ref.road->width<5. && (ref.road->dirt || ref.road->kind==town::RoadKind::Collector)) continue;
         local_.push_back(*ref.road);
         original_.push_back(ref.seedId < base_.size() && &base_[std::size_t(ref.seedId)] == ref.road
@@ -231,9 +229,6 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
         if (n.degree <= 2) n.radius = n.degree == 2 ? 1.0 : 0.0;                         
 
                                                            
-    // A very acute fork can put the two trimmed lane ends on top of
-    // each other. A 5 m turning circle needs 5 * cot(half the fork
-    // angle) metres of tangent. Bound the reservation on short roads.
     std::vector<std::vector<glm::dvec2>> approaches(out.nodes.size());
     for (const auto& e : edges) {
         const auto& r = roads[e.road];
@@ -320,7 +315,6 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
                 measure(link);
                 const double turn = std::acos(std::clamp(glm::dot(d0, d1), -1.0, 1.0));
                 link.speed = back ? 3.0f : float(glm::mix(9.0, 5.0, std::min(turn / 1.6, 1.0)));
-                // A diverge or merge leaves the motorway carriageway continuous.
                 if (from.kind==town::RoadKind::Highway && to.slip) link.speed=b.speed;
                 if (from.slip && to.kind==town::RoadKind::Highway) link.speed=a.speed;
                 if (&from==&to && from.kind==town::RoadKind::Highway && turn<.2 &&

@@ -90,8 +90,6 @@ TEST_CASE("smoke stays connected through changing wind, fading and both aggregat
                     return glm::distance(q.pos,centre)<.15*q.size && q.shade>.002f;
                 }));
                 CHECK(p.size()<=2*smoke::kPuffs);
-                // The shader feathers a billow towards its rim. Check the
-                // inner 75 percent of its projected vertical interval.
                 std::sort(p.begin(),p.end(),[](auto& a,auto& b){return a.pos.y<b.pos.y;});
                 double top=centre.y;
                 for (const auto& q:p)
@@ -110,7 +108,6 @@ TEST_CASE("distant clusters attach to a real fire instead of the air between hil
     CHECK(columns.front().origin==glm::dvec3(12,120,20));
     const auto close=smoke::detail::columns(sources,{21,129,20});
     CHECK(std::any_of(close.begin(),close.end(),[&](auto& c){ return c.origin==sources[0].at; }));
-    // A genuine airborne fire has no supporting terrain reference.
     const std::array sky{smoke::Source{{45,780,62},1.f}};
     const auto flying=smoke::detail::columns(sky,{3000,70,0});
     REQUIRE(flying.size()==1);

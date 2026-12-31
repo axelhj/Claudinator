@@ -65,7 +65,6 @@ def build(root, previous=None):
             views = []
             for angle in range(len(angles)):
                 stem = f"{model}-{lod}-{angle}"
-                # Dedicated thirty-metre forms have their own height-matched controls.
                 other = ref["photos"][stem] if model < 11 or not controls else new["photos"]["1"+stem]
                 pair = [other, new["photos"][stem]]
                 for photo in pair:

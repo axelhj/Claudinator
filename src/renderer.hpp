@@ -64,7 +64,6 @@ public:
                      const std::vector<weapons::Draw>& items = {},
                      const std::vector<weapons::Table>& tables = {}, glm::dvec3 eye = {});
 
-    // Appends to the moving objects after setVehicles resets the frame.
     void setMilitary(const std::vector<MilitaryDraw>& draws, glm::dvec3 eye);
     void setFences(const std::vector<phys::FenceDraw>& panels, const std::vector<phys::FenceHole>& holes);
     static constexpr std::size_t kFenceHoles = 48;                              

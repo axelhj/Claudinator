@@ -22,7 +22,6 @@ inline bool isNight(double seconds) {
 }
 
 inline double toggleDayNight(double seconds) {
-    // Jump past dusk so the first press visibly changes the light.
     return isNight(seconds) ? morning(seconds) : morning(seconds) - kNight + kFade;
 }
 
@@ -57,8 +56,6 @@ inline Light at(double seconds) {
     l.light=glm::mix(1.f,kNightLight,l.night);
     l.glow=std::min(l.night*1.6f,1.f);
 
-    // Advance the apparent sky about a fixed polar axis. Ease into the
-    // faster night arc with equal angular velocity at either day boundary.
     constexpr double edge=1.27, rate=2.*edge/kDay;
     const double t=glm::clamp((u-kDay)/kNight,0.,1.);
     const double angle=rate*u-edge+(2.*pi-rate*kCycle)*t*t*(3.-2.*t);
@@ -69,16 +66,12 @@ inline Light at(double seconds) {
     l.starAngle=float((angle+2.*pi*day)*.1);
     const auto body=[](double a) { return kNoon*float(std::cos(a))+kWest*float(std::sin(a)); };
     l.sun=body(angle);
-    // Keep an illuminated moon in each short night, with a slight drift
-    // against the stars and an orbital tilt over successive days.
     const double drift=2.*pi*seconds/(27.*kCycle);
     l.moon=glm::normalize(body(angle+pi+.14*std::sin(drift))+
                           glm::cross(kNoon,kWest)*float(.095*std::cos(drift)));
     const bool lunar=l.sun.y<0.f;
     auto source=lunar ? l.moon : l.sun;
     l.direct=(lunar ? .40f : 1.f)*glm::smoothstep(0.f,.26f,source.y);
-    // Keep shadow frusta and the analytic sky well conditioned at the
-    // horizon. The visible discs always use their true elevation.
     source.y=std::max(.115f,source.y);
     l.key=glm::normalize(source);
     return l;

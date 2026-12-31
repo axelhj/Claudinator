@@ -22,8 +22,6 @@ anim::Look playerLook() {
     return l;
 }
 
-// The riding helmet shares its shell and visor with the articulated bike.
-// Characters face -Z in bind space. The shell covers the face.
 void helmet(std::vector<anim::SkinVertex>& mesh,const anim::Look& look,int id) {
     constexpr glm::vec3 colours[]={{.81f,.82f,.75f},{.044f,.054f,.075f},{.65f,.067f,.028f},{.083f,.147f,.205f}};
     const float h=look.build.height;
@@ -64,7 +62,6 @@ People::People(std::uint64_t seed) {
         rigs_.push_back(std::move(rig));
         close_.push_back(anim::humanMesh(l, kCloseDetail));
     }
-    // Keep serving personnel out of the street crowd and mission giver pools.
     for (int i = 0; i < military::kit::kLooks; ++i) {
         const auto& look = looks_.emplace_back(military::kit::uniform(seed, i));
         auto& rig = rigs_.emplace_back(anim::humanRig(look.build));

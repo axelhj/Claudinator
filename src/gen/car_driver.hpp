@@ -9,21 +9,15 @@
 
 namespace gen::car_detail {
 
-// The same rigid transforms apply before skinning and to the boarding clip's
-// skin matrices. Compress the seat cushion a little, then recline from the hips.
-// The legs stay on the pedals and the head still faces the road.
 inline void fitDriver(std::vector<glm::mat4>& pose, glm::vec3 hip, glm::vec3 head, float shortage) {
     if (shortage <= 0.f) return;
     using namespace anim::bone;
     const auto spine = head - hip;
-    // While climbing in, a forward-leaning driver is still crouching.
     const float drop = std::clamp(shortage - .045f, 0.f, .115f) * glm::smoothstep(0.f, .03f, spine.z);
     const float sink = shortage - drop;
     for (auto& m : pose) m[3].y -= sink;
     if (drop <= 0.f) return;
 
-    // Solve the vertical drop at the head joint, keeping its distance from
-    // the hip fixed. The driver looks down local -Z.
     const float height = spine.y - drop;
     const float back = std::sqrt(std::max(0.f, spine.y*spine.y + spine.z*spine.z - height*height));
     const float angle = std::atan2(back, height) - std::atan2(spine.z, spine.y);
@@ -50,4 +44,4 @@ inline void fitLegs(std::vector<glm::mat4>& nodes, float floor, bool reachDown=f
     }
 }
 
-} // namespace gen::car_detail
+}

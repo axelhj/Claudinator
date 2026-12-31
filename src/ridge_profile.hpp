@@ -54,10 +54,6 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
     for (int i=0;i<=count;++i)
         upper[i]=std::max(rock[i],pin(glm::mix(lower[i],upper[i],.57),i,preference));
 
-    // On a broad climb the preferred profile can sail above the hillside
-    // for kilometres. Find a reachable outcrop to cut a short bench in
-    // before each 500 m limit. Favour broad shoulders needing little
-    // extra descent, then carry each new height constraint both ways.
     int last=0;
     for (int i=1;i<=count;++i) {
         if (upper[i]-ground[i]<.8) last=i;
@@ -119,9 +115,6 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
     return result;
 }
 
-// Survey each bearing on the centreline. A deep ravine can be narrower
-// than the usual 38 m span or cut into one side of the road. In both
-// cases it needs a deck even if one girder enters the rock at its edge.
 inline std::vector<Viaduct> supports(const terrain::Island& land,const std::vector<Point>& line,
                                       const Grade& grade,std::size_t road) {
     std::vector<Viaduct> decks;
@@ -154,13 +147,9 @@ inline std::vector<Viaduct> supports(const terrain::Island& land,const std::vect
             deck.s0=arc[start]; deck.s1=arc[end];
             deck.h0=grade.profile.baseHeight(deck.s0);
             deck.h1=grade.profile.baseHeight(deck.s1);
-            // Seat the girders within three metres of the cliff rather
-            // than supporting the last twenty metres on tall fill.
             deck.ramp=std::min(2.,.045*(deck.s1-deck.s0));
             deck.a0=deck.s0+deck.ramp;
             deck.a1=deck.s1-deck.ramp;
-            // Snap every pier to a surveyed midpoint, balancing the
-            // bays without exceeding the permitted girder span.
             const auto stride=std::max<std::size_t>(1,std::size_t(kPierSpacing/longest));
             const auto steps=end-start-1;
             const auto bays=(steps+stride-1)/stride;

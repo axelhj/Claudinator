@@ -177,8 +177,6 @@ void SceneTarget::setExtent(VkExtent2D extent) {
     extent_ = extent;
 }
 
-// Copy only the active scene rectangle. A resized render scale may use a
-// smaller rectangle than the allocation containing it.
 static void captureOpaque(VkCommandBuffer commands, VkImage source, VkImage target,
                           VkExtent2D extent, VkImageAspectFlagBits aspect) {
     constexpr VkImageLayout sampled = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;

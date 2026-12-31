@@ -44,8 +44,6 @@ public:
                         mask[slot]=0;
                         continue;
                     }
-                    // Every grass root stays inside its original block.
-                    // Even its farthest corner is closer than reach.
                     if (line<0) {
                         line=int(lines_.size());
                         lines_.push_back({a,b,half+edge});
@@ -80,4 +78,4 @@ private:
     std::vector<const town::Airfield*> fields_;
 };
 
-} // namespace gen
+}

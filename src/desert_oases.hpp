@@ -4,9 +4,6 @@
 
 namespace town::desert {
 
-// A chain of small spring-fed basins along the main routes, with scattered
-// salt-flat springs in the interior. Buildings, rail, runways and tracks
-// reserve their entire footprint before the bank is graded.
 inline void survey(const Plan& plan,terrain::Island& land) {
     pond_sites::Clearances mask(plan);
     pond_sites::Distribution spacing(plan);
@@ -47,7 +44,6 @@ inline void survey(const Plan& plan,terrain::Island& land) {
             next-=length;
         }
     }
-    // More frequent on the connected mainland, sparse on remote islands.
     for (const double stride:{8800.,62400.}) {
         const bool central=stride<10000.;
         const auto limit=central ? glm::min(extent,glm::dvec2(510000.)) : extent;

@@ -21,8 +21,6 @@ inline bool fitForecourt(Placement& p,const town::Plan& plan,glm::dvec2 origin,f
 
 inline std::optional<Placement> marketStation(const town::Plan& plan,const town::PlotRef& ref,glm::dvec2 origin) {
     const auto& lot=*ref.plot;
-    // The survey sets aside a single compact industrial frontage on a
-    // market exit. Regular workshops and tight residential rows stay put.
     if (!lot.tight || lot.zone!=grid::Zone::Industrial || !ref.hood->dense ||
         ref.hood->districtGroup<128 || lot.size.x<21. || lot.size.y<23.) return {};
     Placement p;
@@ -52,7 +50,6 @@ void forecourt(const Placement& p, int lod, Emit emit) {
         part(s, {(x0 + x1) * .5f, (low + high) * .5f, (z0 + z1) * .5f},
              {(x1 - x0) * .5f, (high - low) * .5f, (z1 - z0) * .5f}, true);
     };
-    // A walk-in shop occupies the left half, separate from the roof stairs.
     kiosk(-8.9f,-.3f,-21.83f,-21.63f,0,3.83f,white);
     kiosk(-8.9f,-8.7f,-21.63f,-15.07f,0,3.83f,white);
     kiosk(-.5f,-.3f,-21.63f,-15.07f,0,3.83f,white);
@@ -70,7 +67,6 @@ void forecourt(const Placement& p, int lod, Emit emit) {
     if (lod<2) {
         const Surface display{lod ? Material::Glass : Material::CarGlass,glass.tint};
         part(display,{-6.34f,1.67f,-15.04f},{2.09f,1.17f,.044f});
-        // Adjoining display panes meet under the mullion at x=3.07.
         part(glass,{.84f,1.67f,-15.04f},{2.23f,1.17f,.044f});
         for (int shelf=0;shelf<4;++shelf) {
             const float height=.43f+.41f*shelf;

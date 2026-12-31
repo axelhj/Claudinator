@@ -47,7 +47,7 @@ inline float distance(glm::vec2 pos,const std::vector<gen::Placement>& sites) {
     return gap;
 }
 
-} // namespace mews_checks
+}
 
 TEST_CASE("mews: a facing wall projects only on rear lobby glass at either detail level") {
     for (float yaw:{0.f,.67f,2.1f}) for (float taper:{0.f,.025f,-.04f}) {

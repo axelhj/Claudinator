@@ -5,8 +5,6 @@
 
 namespace gen::facility {
 
-// These are close-up finishes on the room furniture. No independent
-// bodies, layout or details are emitted for wrecked floors or previews.
 inline void notes(MeshBuilder& m,const Frame& f) {
     m.surface=enamel;
     m.block(f,{{-.122f,-.161f},{.122f,.161f}},0,.027f);
@@ -72,8 +70,6 @@ inline void quarters(MeshBuilder& m,float side,float y,int index) {
 }
 
 inline void camera(MeshBuilder& m,const Frame& f,char number) {
-    // The operator's monitor looks towards the rear, the cue hood and
-    // lens towards the desk. Use the existing rolling pedestal footprint.
     m.surface=iron;
     m.block(f,{{-.281f,1.367f},{.281f,1.678f}},-.556f,-.406f,kAllFaces);
     m.block(f,{{-.213f,1.386f},{.213f,1.626f}},.383f,.461f);
@@ -117,7 +113,6 @@ inline void studio(MeshBuilder& m,float side,float y) {
         camera(m,{{side*x,y,1.97f}},x<3 ? '1' : '2');
         notes(m,{{side*(x+(x<3 ? .564f : -.564f)),y+1.094f,-2.18f},{1,0,0},{0,0,-1},{0,1,0}});
     }
-    // Continuous studio truss and a backlight above the scene wall.
     m.surface=iron;
     for (float z:{-.18f,-.022f})
         m.box({side*3.16f,y+3.683f,z},{3.277f,.043f,.043f});
@@ -138,7 +133,6 @@ inline void reception(MeshBuilder& m,float side,float y,float end) {
     lettering::text(m,counter,.337f,.693f,.017f,"NEWS",.452f,false);
     networkMark(m,{counter.at(-.844f,.693f,.028f)},.304f);
     notes(m,{counter.at(-.351f,1.184f,-.432f),counter.right,-counter.out,counter.up});
-    // Alternating headlines, live frames and readouts on paired monitors.
     for (float x:{2.34f,5.1f}) for (float z:{-3.35f,.48f}) {
         for (int i:{-1,1}) {
             const Frame screen{{(x+i*.398f)*side,y+1.261f,z-.133f}};
@@ -162,4 +156,4 @@ inline void furnished(MeshBuilder& m,const InteriorPlan& p,int floor,float y) {
     else reception(m,side,y,p.floors.front().bounds.max.y-.38f);
 }
 
-} // namespace gen::facility
+}

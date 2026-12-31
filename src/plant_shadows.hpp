@@ -6,9 +6,6 @@
 
 namespace tree_batch {
 
-// Test every original group against the sun's frustum. Consecutive
-// visible groups in the same instance buffer can share one shadow draw.
-// Every parked group still needs its own list of removed vehicle slots.
 template<class Visible,class Emit>
 void shadows(std::span<const gen::InstanceGroup> groups,glm::vec3 eye,int lod,
              const Visible& visible,const Emit& emit) {
@@ -47,4 +44,4 @@ void shadows(std::span<const gen::InstanceGroup> groups,glm::vec3 eye,int lod,
     flush();
 }
 
-} // namespace tree_batch
+}

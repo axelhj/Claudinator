@@ -112,7 +112,7 @@ constexpr Model enclosed[]{Model::Sedan, Model::Coupe, Model::Suv, Model::Van, M
     Model::Hatchback, Model::Estate, Model::Pickup, Model::Executive, Model::Taxi,
     Model::HatchUpright, Model::CoupeShort, Model::Saetta, Model::Semi};
 
-} // namespace
+}
 
 TEST_CASE("boarding: windscreen height and sight lines over dash and steering rim") {
     for (auto m : enclosed) {

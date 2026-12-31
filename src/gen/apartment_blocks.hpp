@@ -6,9 +6,6 @@
 
 namespace gen::apartments {
 
-// Select whole cities, then streets within them. Grouping by threes keeps
-// the fraction close to two thirds on small continents as well. A city has
-// the same policy on either side of an asynchronously generated layout tile.
 inline bool selected(std::uint64_t seed,std::size_t city) {
     return city%3!=rng::hash(seed,0xF1A75,city/3)%3;
 }
@@ -36,14 +33,11 @@ inline bool eligible(const town::Plan& plan,const town::PlotRef& ref) {
         city=grid::pack(int(centre.x),int(centre.y));
     }
     if (!selected(plan.seed(),city)) return false;
-    // Mediterranean cities use avenues for most of the housing district.
-    // Keep the arcaded core and the terraced rows on those avenues intact.
     if (h.avenue && zone!=D::InnerResidential) return false;
     if (p.size.x>80. || p.size.y>65.) return false;
     const auto ward=rng::hash(plan.seed(),0x7416,int(h.centre.x),int(h.centre.y));
     if (zone==D::Suburb && (!h.dense || ward%5>1)) return false;
     if (zone!=D::InnerResidential && ward%5==4) return false;
-    // Keep individual homes and the occasional office between blocks.
     const auto chance=zone==D::InnerResidential ? 73u : p.zone==grid::Zone::Downtown ? 31u : 58u;
     return rng::hash(p.seed,0xBF4)%100<chance;
 }
@@ -77,8 +71,6 @@ inline Layout layout(glm::vec2 size,std::uint64_t seed,bool central) {
     float x=.71f-.5f*size.x;
     for (int i=0;i<count;++i) {
         const float width=count==1 || i==1 ? inner : (usable-inner)/(count-1);
-        // Offsets and rooflines vary together in a block. Some wings run
-        // to the back garden while others leave a wider front court.
         const bool shorter=type==2 ? i!=1 : type==3 ? i==0 : type==4 ? i+1==count : i==1;
         const float pull=std::min(depth-8.8f,std::min(9.4f,depth*(shorter ? .36f : .035f)));
         const float length=std::min(depth-pull,r.uniform(15.f,25.f));

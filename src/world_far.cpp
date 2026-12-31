@@ -158,7 +158,6 @@ std::optional<glm::vec3> farCropTint(const town::Plan& plan, glm::dvec2 p) {
     const auto crop = town::cropOf(farm, field);
     if (crop == town::Crop::Pasture || !farm.contains(field, p)) return std::nullopt;
     constexpr glm::vec3 grass{0.11f, 0.156f, 0.056f};
-    // Coarse samples also cover hedges, exposed soil and unplanted margins.
     return glm::mix(glm::vec3(1.f), town::cropColour(crop) * .79f / grass, .77f);
 }
 
@@ -166,7 +165,6 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
     if (plan.island().desert()) {
         forest=0.f;
         auto tint=plan.island().desertTint(p);
-        // A single wet sample must not stain a kilometre-wide desert tile.
         if (pitch>64.) tint.g*=float(64./pitch);
         return tint;
     }
@@ -205,9 +203,6 @@ int farTerrainQuads(const terrain::Island& land, const FarTile& t) {
         }
     }
 
-    // A ridge can pass between the centre and the corners of an 8 km
-    // tile. Probe the intervening slopes and refine for local relief,
-    // including the lower coastal ridges well below the alpine peaks.
     double low = 1e9, high = -1e9;
     const int steps = t.level == 0 ? 4 : 8;
     for (int j = 0; j <= steps; ++j) for (int i = 0; i <= steps; ++i) {
@@ -216,8 +211,6 @@ int farTerrainQuads(const terrain::Island& land, const FarTile& t) {
         high = std::max(high, y);
     }
     const double relief = high - low;
-    // The lee face is only 70 m wide. Resolve it in the first distant
-    // ring, while preserving the cheap mesh offshore and on city flats.
     if (land.desert() && t.level==0 && high>0. && low<920. && relief>6.)
         return (relief>20. ? 4 : 2)*kFarQuads;
     if (t.level == 2) return high > 350. && relief > 350. ? 2 * kFarQuads : kFarQuads;
@@ -232,7 +225,6 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
     std::vector<Vertex> out;
     const double size = kFarTile[std::size_t(t.level)], step = size / kFarQuads;
     const int quads = farTerrainQuads(plan.island(), t);
-    // Adjacent tiles share edge samples even when their interiors differ.
     constexpr double pitch[] = {gen::kTerrainEdgePitch, 64., 512., 0.};
     gen::TerrainSurface surface(out, quads, size);
     gen::addTerrainPatch(out, plan.island(), t.origin(), size, quads, t.level ? 200.f : 60.f,

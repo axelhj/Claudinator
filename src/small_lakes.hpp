@@ -9,10 +9,6 @@ namespace town { class Plan; struct Railway; }
 namespace terrain {
 class Island;
 
-// These basins fit entirely inside their own survey squares. A point query
-// needs one candidate, even on a continent millions of metres across.
-// The only persistent spatial data are dry corridors for existing roads,
-// settlements, railways and other infrastructure.
 class SmallLakes {
     static constexpr int pitch=128;
     std::unordered_map<std::uint64_t,std::uint64_t> occupied_;
@@ -27,8 +23,6 @@ class SmallLakes {
 public:
     explicit SmallLakes(const town::Plan& plan,std::span<const town::Railway> otherExpress={});
     double shape(const Island& land,glm::dvec2 at,double ground) const;
-    // Wide reservations include the entire graded rim for road and plot
-    // clearance. Smaller margins follow the outline for grass and shrubs.
     std::optional<Pond> at(const Island& land,glm::dvec2 p,double margin=0.) const;
     std::size_t bins() const { return occupied_.size(); }
 
@@ -44,4 +38,4 @@ public:
     }
 };
 
-} // namespace terrain
+}

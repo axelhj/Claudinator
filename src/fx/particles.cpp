@@ -8,7 +8,6 @@
 
 namespace fx {
 
-// Prioritize a fresh impact even if adjacent fires have filled the pool.
 void Particles::roomFor(std::size_t count) {
     if (p_.size()+count<=kMax) return;
     auto remove=p_.size()+count-kMax;
@@ -67,8 +66,6 @@ void Particles::burst(glm::dvec3 at,bool bomb) {
         p_.push_back(p);
     };
     if (bomb) {
-        // Fast, white-hot centre. A lower, cooler front rolls outwards
-        // ahead of the rising fireball, followed by slower black smoke.
         constexpr int rays=26, tongues=39, count=5+rays+tongues+26+38;
         roomFor(count);
         for (int i=0;i<5;++i) add(Kind::Jet,6.f,3.f,13.f,24.f,.32f,1.28f);
@@ -77,14 +74,10 @@ void Particles::burst(glm::dvec3 at,bool bomb) {
             const float a=i*(6.2831853f/rays)+rng_.uniform(-.04f,.04f);
             const glm::vec3 d(std::cos(a),0,std::sin(a));
             const float half=radius*rng_.uniform(.15f,.29f);
-            // The outside of each billow reaches the same radius even
-            // when its diameter varies. Particle size is a diameter.
             const auto travel=d*(radius-half)+glm::vec3(0,rng_.uniform(.55f,4.4f),0);
             p_.push_back({at,travel,0.f,rng_.uniform(.84f,1.08f),half,half,
                           rng_.uniform(.56f,1.03f),Kind::Blast,a});
         }
-        // Fill the volume behind the front with rising lobes. Vary their
-        // height and heat so the flash breaks up before it becomes smoke.
         for (int i=0;i<tongues;++i) {
             const float a=i*2.399963f,r=rng_.uniform(3.f,7.f);
             const glm::vec3 d(std::cos(a),0,std::sin(a));
@@ -102,8 +95,6 @@ void Particles::burst(glm::dvec3 at,bool bomb) {
 }
 
 void Particles::flameJet(glm::dvec3 at, glm::vec3 dir, float reach) {
-    // Overlap expanding volumes along the central ray. Fewer samples are
-    // needed at the wide end, where their footprints already overlap.
     for (float d=.04f; d<reach && p_.size()<kMax;) {
         const float span=flameDiameter(d);
         const glm::vec3 swirl(rng_.uniform(-1,1),rng_.uniform(-.3f,1.f),rng_.uniform(-1,1));
@@ -126,8 +117,6 @@ void Particles::stream(glm::dvec3 at, glm::vec3 dir, float reach) {
 }
 
 void Particles::splash(glm::dvec3 at, bool entry) {
-    // Reuse the sky reflections and gravity of the glass effect. These
-    // tiny droplets fade by the time they fall back to the surface.
     const int count = entry ? 44 : 14;
     for (int i = 0; i < count && p_.size() < kMax; ++i) {
         const float angle = rng_.uniform(0.f, 6.283185f);
@@ -148,7 +137,6 @@ void Particles::shatter(glm::dvec3 at, glm::vec3 dir) {
     }
 }
 
-// Keep large sections in flight to street level even from a high-rise.
 static float flightTime(double height,float lift) {
     return (lift+std::sqrt(lift*lift+19.6f*float(std::max(0.,height))))/9.8f;
 }
@@ -167,9 +155,6 @@ void Particles::wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float 
         const auto start=centre+glm::dvec3(side*x+normal*.29f+glm::vec3(0,y,0));
         const auto push=normal*rng_.uniform(1.7f,4.6f)+side*rng_.uniform(-1.3f,1.3f)
                        +glm::vec3(0,rng_.uniform(-1.2f,2.4f),0);
-        // Fine material vents from the actual break, while larger pieces
-        // continue on to the independent landing event. Crosswind takes the
-        // airborne fraction away within a few seconds.
         if (powder) for (float sign:{-1.f,1.f}) {
             const auto plume=start+glm::dvec3(side*(.21f*step*sign));
             const auto vel=.63f*push+side*sign*rng_.uniform(.38f,1.8f);
@@ -193,8 +178,6 @@ void Particles::wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float 
 // Keep the cloud close to the impact height, even in a strong crosswind.
 void Particles::deckDust(glm::dvec3 at,float tonnes,float radius) {
     if (tonnes<=0.f) return;
-    // A ring of landing points keeps the source aligned to the footprint,
-    // even when a busy scene has already culled the individual flying chips.
     constexpr int sites=10;
     const float strength=std::clamp(.65f+.19f*std::sqrt(tonnes),.8f,2.1f);
     for (int i=0;i<sites;++i) {
@@ -207,7 +190,6 @@ void Particles::deckDust(glm::dvec3 at,float tonnes,float radius) {
 void Particles::dust(glm::dvec3 at,glm::vec3 outward,float strength,float tonnes,bool timber) {
     strength=std::clamp(strength,.38f,2.1f);
     const int count=2+int(2.6f*strength);
-    // Soil excavated by a bomb has no associated structural event.
     if (tonnes<0) tonnes=2.f*strength*strength;
     roomFor(count);
     for (int i=0;i<count;++i) {
@@ -243,7 +225,6 @@ void Particles::cladding(glm::dvec3 centre,glm::vec3 normal,bool sound,double gr
 
 void Particles::shatterPane(glm::dvec3 centre,glm::dvec3 right,glm::vec2 half,
                              glm::dvec3 hit,glm::vec3 velocity) {
-    // One positional sound for the pane, even if a fire has filled the particle pool.
     if (glassBreaks_.size()<16) glassBreaks_.push_back(hit);
     constexpr int columns=20, rows=12, chips=32, count=columns*rows+chips;
     roomFor(count);
@@ -266,7 +247,6 @@ void Particles::shatterPane(glm::dvec3 centre,glm::dvec3 right,glm::vec2 half,
 }
 
 void Particles::impact(glm::dvec3 at, glm::vec3 dir, Kind material) {
-    // Metal sheds a few cold chips among the short-lived hot sparks.
     const bool metal=material==Kind::Spark;
     for (int i = 0; i < 10 && p_.size() < kMax; ++i) {
         const glm::vec3 spray(rng_.uniform(-1.3f, 1.3f), rng_.uniform(-.2f, 1.7f), rng_.uniform(-1.3f, 1.3f));
@@ -283,8 +263,6 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
     if (dt <= 0.0f) return;
     std::erase_if(p_,[](const Particle& p){return p.anchored;});
     rubble::raise(p_);
-    // Reserve a flame at each ignition before allocating the animated
-    // plume budget. No fire competes for simulation time with the effects.
     const auto count=std::size_t(std::count_if(sources.begin(),sources.end(),
         [](const Source& s){return s.seatOfFire && s.fire>0.f;}));
     pulse_=std::fmod(pulse_+dt,6.283185307179586);
@@ -348,8 +326,6 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
             continue;
         }
         if (p.kind==Kind::Blast) {
-            // Integrate an expanding, decelerating front independently
-            // of frame time and wind. The rising core takes over above it.
             const auto remaining=[](float age) {
                 const float f=std::max(0.f,1.f-age/.46f);
                 return f*f;
@@ -386,7 +362,6 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
         }
     }
     std::erase_if(p_, [](const Particle& p) { return p.age >= p.life; });
-    // The effect can evict old particles, so emit only after iteration.
     for (const auto& impact:impacts) dust(impact.at,{},impact.strength,impact.tonnes);
 }
 

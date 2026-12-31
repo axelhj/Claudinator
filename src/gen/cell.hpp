@@ -30,7 +30,6 @@ inline constexpr float kMaxPadDrop = 4.0f;
                                                                                                
                                     
 inline constexpr double kLowFromCentre = 160.0;
-// Only upland lake cells need an extra search for off-road homes.
 inline constexpr double kBankReach = 52.;
 inline bool lakeBorderCell(const town::Plan& plan, grid::CellCoord cell) {
     const auto& lake = plan.lake();

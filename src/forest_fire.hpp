@@ -21,8 +21,6 @@ inline double transferRadius(Transfer pass) {
     return pass==Transfer::Spot ? kSpotReach : pass==Transfer::Grass ? 3. : 24.;
 }
 
-// The crown envelope is usually much smaller than the search window.
-// Reject gaps before either hashing a tree or asking for water levels.
 inline bool inEnvelope(glm::dvec2 source,float crown,const Trunk& t,Transfer pass) {
     const double r=pass==Transfer::Crown ? 2.+std::max(0.f,crown)+std::max(0.f,t.crown) : transferRadius(pass);
     const double x=source.x-t.base.x,z=source.y-t.base.z;
@@ -69,8 +67,6 @@ inline bool transfers(const Tree& a,const Tree& b,Transfer mode,const terrain::I
         if (d2>kSpotReach*kSpotReach || d2<4. || b.trunk.crown<=0.f || a.trunk.crown<=0.f) return false;
         const double flat=std::hypot(v.x,v.z);
         if (flat<.1 || std::abs(v.y)>1.25+.49*flat) return false;
-        // Lofted embers can cross a gap between dry crowns. Wind stretches
-        // the footprint downwind, while cliffs and open water break the run.
         const double wind=(v.x*.93+v.z*.36)/flat;
         const double reach=std::clamp(7.5+.24*a.trunk.tip()+.61*b.trunk.crown+4.2*wind,6.,kSpotReach);
         if (flat>reach) return false;
@@ -92,4 +88,4 @@ inline bool transfers(const Tree& a,const Tree& b,Transfer mode,const terrain::I
     return (mode==Transfer::Spot ? chance/101 : chance)%100<odds;
 }
 
-} // namespace fire
+}

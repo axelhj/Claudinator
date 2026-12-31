@@ -35,8 +35,6 @@ struct Sample {
     Vertex top;
 };
 
-// An optional edge visitor sees the clipped perimeter of each piece with the
-// unraised ground still available. Keep the same winding as the top triangles.
 template <typename F, typename Edge = std::nullptr_t>
 void polygon(std::vector<Vertex>& out, const TerrainSurface& g, const std::vector<P2>& local, double lift,
              F&& vertexAt, Edge edge = nullptr) {

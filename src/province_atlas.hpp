@@ -8,9 +8,6 @@
 
 namespace town::province {
 
-// Large map symbols refer to real airport gates in chart-local metres.
-// Sparse levels survey representative provinces in fixed blocks. Their
-// contents are independent of scroll position and of the active Plan.
 struct AtlasSheet {
     struct Symbol {
         Point position;
@@ -88,4 +85,4 @@ private:
     }
 };
 
-} // namespace town::province
+}

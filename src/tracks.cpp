@@ -51,8 +51,6 @@ std::vector<glm::dvec2> nearestRoads(const RoadNet& net, const RoadRuns& runs, g
         }
         if (r.pts.size()<2 || !atGrade(net,i,at)) continue;
         (r.hood < 0 ? main : out).push_back(at);
-        // The closest point can sit across a gully. Also try neighbouring
-        // bends on that same road before abandoning a hillside parcel.
         if (best<=kFarmReach && r.hood<0) for (int step:{-1,1}) {
             auto from=at;
             int k=step>0 ? segment : segment-1;
@@ -147,8 +145,6 @@ bool endAtRoad(const RoadNet& net, const RoadRuns& runs, std::vector<glm::dvec2>
             const auto& road=net.roads[run.road];
             for (std::size_t k=run.first;k<run.end;++k) {
                 const auto x=segmentCross(p,q,road.pts[k-1],road.pts[k]);
-                // Several roads may meet at the very same junction.
-                // Break equal-distance ties by original road order.
                 if (x && (x->x<bestT || (x->x==bestT && run.road<owner)) &&
                     walked+x->x*glm::length(q-p)>10.) bestT=x->x,owner=run.road;
             }
@@ -165,8 +161,6 @@ bool endAtRoad(const RoadNet& net, const RoadRuns& runs, std::vector<glm::dvec2>
 
                                                                                          
                             
-// A route aimed at a public street may have been shortened by endAtRoad,
-// or its rounded corner may now graze a slip lane. Try the next street.
 bool clearOfRamps(const RoadNet& net, const Track& track) {
     for (auto i=net.roads.size(); i && net.roads[i-1].slip; --i) {
         const auto& road=net.roads[i-1];
@@ -233,9 +227,6 @@ std::vector<glm::dvec2> rounded(const std::vector<glm::dvec2>& pts,double radius
 
 static bool farmSite(const terrain::Island& island,const std::vector<Neighbourhood>& hoods,
                      const RoadNet& roads,const Farm& f,const RoadRuns* runs) {
-    // A site needs a road within reach, with no main road closer than
-    // 40 m. Both conditions are local. Never survey an entire continent
-    // for the nearest main road just to answer the second question.
     bool access=false,clear=true;
     const auto test=[&](RoadRuns::Run run) {
         const Road& road=roads.roads[run.road];
@@ -266,8 +257,6 @@ bool hasFarmstead(const terrain::Island& island,const std::vector<Neighbourhood>
 
 std::vector<Track> buildTracks(const Plan& plan,const Survey* survey) {
     if (survey && survey->cancelled()) return {};
-    // Main-road earthworks are normally installed after the relief mask
-    // and mountain passes. Survey their cut banks before choosing a gate.
     auto island=plan.island();
     island.setRoadCuts(roadCuts(plan.roads(),island));
     const auto& hoods=plan.hoods();
@@ -340,7 +329,6 @@ std::vector<Track> buildTracks(const Plan& plan,const Survey* survey) {
                 done = true;
             }
     });
-    // Join every worker before discarding a cancelled batch in full.
     if (survey && survey->cancelled()) return {};
     std::erase_if(out, [](const Track& track) { return track.pts.empty(); });
     return out;

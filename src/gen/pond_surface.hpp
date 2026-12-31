@@ -121,9 +121,6 @@ inline void addPondSurface(std::vector<Vertex>& out,const terrain::Ponds& ponds,
             } else if (size>1024.) {
                 polygon({centre,next,prev});
             } else {
-                // Add two contours and a narrow, wet lip. A single
-                // centre fan gives the whole margin a linear depth
-                // gradient even on broad, shallow lakes.
                 auto a=glm::mix(centre,prev,.54),b=glm::mix(centre,next,.54);
                 polygon({centre,b,a});
                 for (double t:{.835,.955,1.}) {
@@ -143,4 +140,4 @@ inline void addPondSurface(std::vector<Vertex>& out,const terrain::Ponds& ponds,
     } else for (const auto& pond:ponds.all()) draw(pond);
 }
 
-} // namespace gen
+}

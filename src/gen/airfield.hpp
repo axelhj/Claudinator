@@ -16,8 +16,6 @@
 namespace gen {
 
 inline constexpr float kApronLift = 0.025f;
-// Match pbr_coverage.glsl. Both asphalt and concrete tarmac track the
-// terrain underneath when a different streaming level takes over.
 inline constexpr std::uint32_t kAirfieldPavement = 0x4150524eu;
 
                                                                                                      
@@ -39,8 +37,6 @@ inline glm::dvec2 aircraftStand(const town::Airfield& a, int index=0) {
     const auto h = hangarOf(a);
     return a.at(h.u,a.military ? h.front-25. : (h.front+h.back)*.5+1.);
 }
-// The widebodies face the runway on the west end of the apron. The
-// opposing end has rotor clearance well away from the access road.
 inline int widebodyCount(const town::Airfield& a) { return a.widebodyAirport() ? 2 : 0; }
 inline glm::dvec2 widebodyStand(const town::Airfield& a, int index = 0) {
     return a.at(-230. + 85. * index, a.apronFrom() + 110.);

@@ -39,7 +39,6 @@ TEST_CASE("a real dug-in squad shares an open trench with a walkable ladder and 
     const auto* damage=play.fires().changes(cell);
     REQUIRE(damage);
     CHECK(damage->cut(glm::vec3(d.centre-glm::dvec3(grid::cellOrigin(cell).x,0,grid::cellOrigin(cell).y))));
-    // Keep the live garrison collidable throughout the round trip.
     field.update(play,d.centre,0.f);
     auto& contacts=play.forces();
     contacts.begin();

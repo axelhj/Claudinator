@@ -27,7 +27,7 @@ struct Mission {
 };
 
 inline constexpr float kReach = 6.0f;
-using Seat = std::optional<std::uint32_t>; // Physics body index and sequence while the player is driving.
+using Seat = std::optional<std::uint32_t>;
 
 enum class State : std::uint8_t { Waiting, Active, Passed, Failed };
 enum class Fail : std::uint8_t { None, Time, Wrecked, Caught, LeftVehicle, Quit, BlewUp, Died };

@@ -19,8 +19,6 @@ inline constexpr Surface cement{Material::Concrete,{.58f,.566f,.535f}};
 inline constexpr Surface enamel{Material::TrimPaint,{.115f,.202f,.183f}};
 inline constexpr Surface lamp{Material::Lamp,{1.27f,.92f,.59f}};
 
-// Cast collars and shoes bring the downpipe out from the cornice, then
-// back to the wall, clear of the sill and window breaks on every storey.
 inline void downpipe(MeshBuilder& m,const Frame& f,float x,const FacadeSpec& s,Surface finish,int lod) {
     const float top=facadeHeight(s);
     m.surface=finish;
@@ -89,9 +87,6 @@ inline void sconce(MeshBuilder& m,const Frame& f,float x,float y,int lod) {
         m.block(f,{{u-.013f,y-.201f},{u+.013f,y+.047f}},v-.013f,v+.013f,kFront|kLeft|kRight|kBack);
 }
 
-// Four stockroom bays follow the curved masonry. Place service fittings
-// only in the two wider end bays, leaving the central squeeze completely
-// clear. The high bonding course continues across the inner corners.
 inline void returnBay(MeshBuilder& m,const Wall& wall,const OfficeParams& p,int face,int lod) {
     const auto& [f,w]=wall;
     const auto& s=p.facade;
@@ -162,7 +157,6 @@ void pendant(MeshBuilder& m,const Point& point,glm::vec3 side,float x,std::uint6
         auto a=point(x,0,sag);
         for (int i=1;i<=6;++i) {
             const auto b=point(x,i/6.f,sag);
-            // Continuous cable with shared edges, no internal caps.
             const auto across=side*.011f,above=up*.011f;
             const auto c=(a+b)*.5f,step=(b-a)*.5f;
             m.quad(c-across,above,step);
@@ -188,8 +182,6 @@ void pendant(MeshBuilder& m,const Point& point,glm::vec3 side,float x,std::uint6
     m.windowId=prev;
 }
 
-// A line spans two separate buildings. The endpoints sit in the
-// stockroom lintels at their actual heights, even on an inclined lot.
 inline void span(MeshBuilder& m,const Placement& front,const Placement& back) {
     std::optional<Bend> bend;
     if (front.outline.curved()) bend.emplace(front,back);
@@ -224,4 +216,4 @@ inline void across(MeshBuilder& m,const std::vector<Placement>& sites,const fire
     }
 }
 
-} // namespace gen::parcel::alley
+}

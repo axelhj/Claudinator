@@ -15,8 +15,6 @@ inline constexpr std::array stock{
 
 inline constexpr int count=int(stock.size());
 
-// Three bays. A local +Z axis on the wall points into the brick,
-// while the guns' long axes follow the face of the rack.
 inline void display(std::vector<Draw>& draws,const gen::armoury::Site& s,glm::dvec2 origin) {
     const auto turn=std::atan2(s.front.x,s.front.y)-1.57079633f;
     const auto pose=glm::rotate(glm::mat4(1),turn,glm::vec3(0,1,0));
@@ -29,8 +27,6 @@ inline void display(std::vector<Draw>& draws,const gen::armoury::Site& s,glm::dv
     }
 }
 
-// Use the nearest visible room. Its display belongs to the streamed
-// geometry, so a replay camera sees the same wall as a player on foot.
 inline const gen::armoury::Site* nearest(const std::vector<gen::armoury::Site>& counters,
                                          glm::dvec2 origin,glm::dvec3 eye) {
     const gen::armoury::Site* pick=nullptr;

@@ -5,8 +5,6 @@
 namespace gen::facility {
 
 inline void helipad(MeshBuilder& m,float h,int lod) {
-    // All markings share the same plane orientation and follow the edge
-    // of the pad. Joined ring segments replace overlapping tangent boxes.
     const Frame f{{0,h,-.5f},{1,0,0},{0,0,-1},{0,1,0}};
     m.surface={Material::Asphalt,{.217f,.218f,.23f}};
     m.cylinder(f.origin,6,.04f,lod==0 ? 56 : lod==1 ? 32 : 12);
@@ -117,4 +115,4 @@ inline void stairHouse(MeshBuilder& m,glm::vec3 hut,int lod) {
     }
 }
 
-} // namespace gen::facility
+}

@@ -76,9 +76,6 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
     CHECK(big >= 3);
 
 
-    // The straits split the outer continents into several inhabited islands.
-    // Count each city once, even where two networks pass near its centre.
-    // The backbone should still serve at least two thirds of the regional cities.
     CHECK(3 * onBackbone >= 2 * int(centres.size() - 2));
     std::unordered_set<std::size_t> overseas;
     for (const auto& [id, cities] : citiesByNetwork)

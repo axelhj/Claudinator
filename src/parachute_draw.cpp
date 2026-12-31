@@ -9,7 +9,6 @@ void drawParachute(std::vector<weapons::Draw>& items,const phys::Descent& d,cons
         items.push_back({weapons::Id::Count,feet,pose,0.f,v});
     };
     if (!firstPerson) {
-        // The pack follows the shoulders during the initial roll.
         const auto x=glm::normalize(body.shoulders[1]-body.shoulders[0]);
         const auto z=glm::normalize(glm::cross(x,body.chest-body.hips));
         const auto center=glm::mix(body.hips,body.chest,.82f);
@@ -22,8 +21,6 @@ void drawParachute(std::vector<weapons::Draw>& items,const phys::Descent& d,cons
     const float stretch=glm::smoothstep(0.f,.67f,pull);
     const float spread=glm::smoothstep(.21f,1.f,pull);
     const auto axis=glm::rotate(glm::mat4(1),-(cut ? d.releaseYaw : d.yaw),glm::vec3(0,1,0));
-    // Swing the entire suspension about the shoulders so the wing pitches
-    // forward with the pilot and the lines retain their length in a dive.
     const glm::vec3 pivot(0,1.52f,0);
     const auto frame=glm::rotate(glm::translate(axis,pivot),-.96f*d.canopyDive(),glm::vec3(1,0,0));
     const auto centre=glm::vec3(0,5.25f*stretch,1.55f*(1.f-spread)+(cut ? 0.f : .11f*d.trim));

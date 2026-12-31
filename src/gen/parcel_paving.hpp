@@ -11,9 +11,6 @@
 
 namespace gen::parcel {
 
-// Work in the parent lot's street coordinates. Cut the paving before
-// draping it over the original terrain triangles in each receiving cell.
-// No pad under either house, and no depth overlap at the channel strips.
 struct Paving {
     std::vector<Vertex>& out;
     const TerrainSurface& surface;
@@ -39,8 +36,6 @@ struct Paving {
                 const float light=glm::smoothstep(.064f,1.14f,wall);
                 tint*=glm::mix(.456f+.414f*light,1.f,end);
             } else if (lane.z>0.f) {
-                // Darker against the facing walls, open to daylight at the
-                // two passages. Keep the centre joint a separate material.
                 const float end=glm::smoothstep(lane.z-2.1f,lane.z+.65f,std::abs(q.x));
                 const float wall=glm::smoothstep(0.f,.85f,std::min(q.y-lane.x,lane.y-q.y));
                 tint*=glm::mix(.54f+.244f*wall,1.f,end);
@@ -85,8 +80,6 @@ struct Paving {
                 course({cut.v.data(),std::size_t(cut.count)},surface,{0,mid},{1,0},repeat,{low,top,half});
             }
         };
-        // Retain the gutter in the middle distance. Close up, a brick
-        // or dark concrete lane also has drainage stones at the walls.
         const bool brick=p.seed%3==0;
         const auto path=brick ? Surface{Material::Brick,{.715f,1.197f,1.267f}} :
                                  Surface{Material::Concrete,{.58f,.582f,.565f}};
@@ -94,7 +87,6 @@ struct Paving {
         const float rim=lod ? 0.f : .34f;
         if (!lod) band(low,low+rim,edging,1.16f);
         band(low+rim,mid-drain::radius,path,brick ? .727f : 1.f);
-        // Both inlets are out beyond the landing and stair guardrails.
         const float offset=std::clamp(.65f*half,5.25f,8.5f);
         const auto channel=[&](float a,float b) {
             band(mid-drain::radius,mid+drain::radius,{Material::Kerb,{.362f,.373f,.382f}},2.16f,a,b);
@@ -139,4 +131,4 @@ struct Paving {
     }
 };
 
-} // namespace gen::parcel
+}

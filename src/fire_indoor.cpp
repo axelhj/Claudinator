@@ -12,7 +12,6 @@ void Building::fragments(fx::Particles& particles,const Breach& hole) const {
 }
 
 void panelDebris(const Building& b,fx::Particles& particles,std::span<const Breach> holes) {
-    // One positional shatter per release, including a simultaneous blowout.
     bool sound=true;
     std::vector<gen::blast::Opening> edges;
     for (const auto& hole:holes) {
@@ -24,13 +23,9 @@ void panelDebris(const Building& b,fx::Particles& particles,std::span<const Brea
             const float width=edge.hi-edge.lo,h=edge.height;
             const auto normal=glm::vec3(b.world(f.out)-b.origin);
             const auto centre=b.world(f.at((edge.lo+edge.hi)*.5f,h*.5f));
-            // Tall buildings settle by the independent rubble clock. Their
-            // visual fragments may be evicted early, or bounce several times.
             if (!hole.glassOnly) particles.wallDebris(centre,normal,width,h,b.origin.y,
                 b.view.industrial ? .018f : b.view.floors>1 ? 0.f : debris::facade);
             if (b.view.industrial) continue;
-            // A curtain wall may be one long ribbon, with its only sampled
-            // centre far outside this bay. Fill missing samples across the cut.
             const int count=std::clamp(int(std::ceil(width/3.6f)),1,5);
             for (int i=0;i<count;++i) {
                 const float x=edge.lo+width*(i+.5f)/count;
@@ -72,8 +67,6 @@ void Building::indoorSources(std::vector<fx::Source>& out, glm::dvec3 focus, dou
         if (d.y<level.base-.35f || d.y>level.top+.15f) continue;
         const auto lo=level.bounds.min+.65f,hi=level.bounds.max-.65f;
         if (glm::any(glm::lessThan(hi,lo)) || glm::distance(eye,glm::clamp(eye,lo,hi))>6.f) continue;
-        // A fixed grid keeps individual fires stationary as the viewer moves.
-        // Visit the nearest cells first in a large hall.
         const auto size=glm::max(glm::ivec2(1),glm::ivec2(glm::ceil((hi-lo)/2.45f)));
         const auto step=(hi-lo+.5f)/glm::vec2(size);
         const auto centre=glm::clamp(glm::ivec2(glm::floor((eye-lo+.25f)/step)),glm::ivec2(0),size-1);
@@ -87,8 +80,6 @@ void Building::indoorSources(std::vector<fx::Source>& out, glm::dvec3 focus, dou
                 const glm::vec3 at(xz.x,level.base+.45f,xz.y);
                 if (!view.covers(at) || (outline.angular() && !gen::parcel::inside(level.bounds,outline,xz,.25f))) continue;
                 const float flicker=.86f+.12f*std::sin(float(now)*2.1f+float(seed%100));
-                // The distant window and mesh states change in a few steps.
-                // Let the visible fire move through those rooms progressively.
                 const float age=float(now-start);
                 const float reached=age*.32f+.85f;
                 const float distance=glm::distance(xz,glm::vec2(view.hit.x,view.hit.z));

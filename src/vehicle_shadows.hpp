@@ -6,9 +6,6 @@
 
 namespace shadow {
 
-// The normal cache tolerates some camera motion. A large moving silhouette
-// can travel several metres inside that interval, especially in the far map.
-// Compare interpolated render poses with the poses that wrote each map.
 struct VehicleCasters {
     struct Pose {
         glm::dvec3 centre;
@@ -30,8 +27,6 @@ struct VehicleCasters {
 
         bool affects(int level,const Sample& view,const Cascade& map) const {
             const auto local=glm::vec3(centre-view.origin);
-            // Close road vehicles need prompt self-shadow updates only in
-            // the near map. Aircraft can cast into either map from above.
             if (kind<0 && (level || glm::distance(local,view.eye)>kSplits[1]+radius)) return false;
             if (glm::distance(local,view.eye)>kCasterReach+map.radius*2.f+radius) return false;
             const auto xy=glm::vec2(map.viewProj*glm::vec4(local,1.f));
@@ -41,8 +36,6 @@ struct VehicleCasters {
     std::vector<Pose> current;
     std::array<std::vector<Pose>,kCascades> stamped;
 
-    // Include wings, fin, and the complete landing gear. A rotating prop
-    // alone does not force the entire static environment to redraw.
     float aircraft(const AircraftDraw& a) {
         const float radius=a.craft==gen::Craft::Widebody ? 39.f : 15.f;
         current.push_back({a.origin,a.joints[0],a.joints[2],int(a.craft),radius,a.cockpit});
@@ -59,7 +52,6 @@ struct VehicleCasters {
         for (const auto& pose:current) if (pose.affects(level,view,map)) {
             if (n>=prior.size() || !pose.matches(prior[n++],.025f*map.texelWorld)) return true;
         }
-        // Also clear the old silhouette immediately on departure or despawn.
         return n!=prior.size();
     }
 

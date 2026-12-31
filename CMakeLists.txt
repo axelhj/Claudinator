@@ -5,10 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(CMAKE_CXX_SCAN_FOR_MODULES OFF)  # no C++ modules: skip the scan step (and allow unity builds)
-# Build speed, for every target (ours and vendored): Debug keeps line tables only (backtraces and
-# stepping by line, no variables: the debugger is rarely used); Release is -O2 (as fast here as
-# -O3, measured with --flyover).
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_C_FLAGS_DEBUG "-gline-tables-only")
 set(CMAKE_CXX_FLAGS_DEBUG "-gline-tables-only")
 set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
@@ -19,7 +16,6 @@ if(APPLE)
     set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Target architecture")
 endif()
 
-# ---- Third-party (vendored) ------------------------------------------------
 
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
@@ -27,17 +23,14 @@ set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SDL_OPENGL OFF CACHE BOOL "" FORCE)
 set(SDL_OPENGLES OFF CACHE BOOL "" FORCE)
-# Keep SDL’s embedded revision independent of town’s Git history.
 set(SDL_REVISION "SDL-3.2.30-f5e5f6588921" CACHE STRING "" FORCE)
 add_subdirectory(third_party/SDL SYSTEM EXCLUDE_FROM_ALL)
 
 set(GLM_BUILD_LIBRARY OFF CACHE BOOL "" FORCE)
 set(GLM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLM_BUILD_INSTALL OFF CACHE BOOL "" FORCE)
-# GLM 1.0.3
 add_subdirectory(third_party/glm SYSTEM EXCLUDE_FROM_ALL)
 
-# Jolt uses doubles for world positions in the extended travel regions.
 set(DOUBLE_PRECISION ON CACHE BOOL "" FORCE)
 set(TARGET_UNIT_TESTS OFF CACHE BOOL "" FORCE)
 set(TARGET_HELLO_WORLD OFF CACHE BOOL "" FORCE)
@@ -50,14 +43,11 @@ set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
 set(FLOATING_POINT_EXCEPTIONS_ENABLED OFF CACHE BOOL "" FORCE)
 set(DEBUG_RENDERER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
 set(PROFILER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
-# JoltPhysics v5.3.0
 add_subdirectory(third_party/JoltPhysics/Build SYSTEM EXCLUDE_FROM_ALL)
 # Debug Jolt at -O1 too: unoptimised it dominates the physics tests, and we never step into it.
 target_compile_options(Jolt PRIVATE $<$<CONFIG:Debug>:-O1>)
 
-# Dear ImGui v1.92.9
 set(imgui_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
-# Compile the ImGui core and platform and renderer backends.
 add_library(imgui STATIC
   ${imgui_SOURCE_DIR}/imgui.cpp
   ${imgui_SOURCE_DIR}/imgui_draw.cpp
@@ -68,7 +58,6 @@ add_library(imgui STATIC
 target_include_directories(imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(imgui PUBLIC SDL3::SDL3-static)
 
-# ---- Third-party (vendored) ------------------------------------------------
 add_library(stb STATIC third_party/stb/stb_impl.c)
 target_include_directories(stb SYSTEM PUBLIC third_party/stb)
 
@@ -101,7 +90,6 @@ function(town_options target)
   endif()
 endfunction()
 
-# Seeded planning and content generation, with GLM as its only dependency.
 add_library(town_generation STATIC
     src/gen/military.cpp src/anim/field_kit.cpp src/anim/rig.cpp
     src/anim/human.cpp src/anim/human_clips.cpp src/anim/human_seated.cpp src/anim/skin_builder.cpp
@@ -175,7 +163,6 @@ target_include_directories(townlib SYSTEM PRIVATE ${SQLite3_INCLUDE_DIRS})
 target_link_libraries(townlib PUBLIC town_stream Jolt PRIVATE ${SQLite3_LIBRARIES} ${LUA_LIBRARIES})
 town_options(townlib)
 
-# Link glslang for in-process Vulkan shader compilation.
 set(BUILD_EXTERNAL OFF CACHE BOOL "" FORCE)
 set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
 set(GLSLANG_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
@@ -205,7 +192,6 @@ target_link_libraries(town_vulkan_shaders PRIVATE town_shader_source
   glslang::glslang glslang::glslang-default-resource-limits)
 town_options(town_vulkan_shaders)
 
-# ---- Tests -----------------------------------------------------------------
 enable_testing()
 set(TOWN_TEST_FILES tests/test_replay.cpp tests/test_replay_damage.cpp tests/test_replay_camera.cpp tests/test_replay_audio.cpp
     tests/test_air_brakes.cpp tests/test_dugout.cpp tests/test_dugout_cut.cpp tests/test_dugout_mesh.cpp tests/test_battle_crew.cpp tests/test_flight_warning.cpp
@@ -226,10 +212,7 @@ add_executable(town_tests tests/test_main.cpp ${TOWN_TEST_FILES})
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest ${SQLite3_INCLUDE_DIRS})
 target_link_libraries(town_tests PRIVATE townlib town_shader_source town_vulkan_shaders glslang::glslang)
 target_compile_definitions(town_tests PRIVATE TOWN_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
-# target_link_options(town_tests PRIVATE -static)
 town_options(town_tests)
-# Related plan-heavy files share the process-local immutable fixtures. Cheap suites
-# retain individual CTest names; every group has case-level fast and full selections.
 set(TOWN_PLAN_core map map_highways waterfront wild towns railway trains neighbourhood roads)
 set(TOWN_PLAN_geometry cell cell_detail crops terrain_mesh road_mesh road_cover parking driveways plants tree_lod highway motorway)
 set(TOWN_PLAN_gameplay urban_frontage saetta_corner crosstown rural_paving dirt_surface bike_bumps bike_weave craters fire_panels blast_facade ruin_stages save_game ground_floor continental airport_carts tree_strike parachute widebody cargo_ports showrooms air_brakes dugout battle_crew battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft beach_planes rotor traffic crowd fences missions mission_play audio vertex)
@@ -323,7 +306,6 @@ if(TARGET town_vulkan)
   endif()
 endif()
 
-# Optional graphics regressions.
 option(TOWN_GPU_TESTS "Build GPU regression checks" OFF)
 if(TOWN_GPU_TESTS AND TARGET town_vulkan)
   add_executable(town_vulkan_window_test tests/vulkan_window.cpp tests/vulkan_transitions.cpp)

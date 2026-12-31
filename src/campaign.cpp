@@ -12,7 +12,6 @@ Campaign::Campaign(const town::Plan& plan,std::vector<Site> sites) : sites_(std:
     nextSeed_=unsigned(rng::hash(plan.seed(),0x7215));
     if (sites_.empty()) return;
     worker_=std::make_unique<Workers>(1);
-    // Separate the first attacks while keeping their smoke visible together.
     constexpr double offsets[kFronts]={0.,6.,13.,34.,25.};
     for (std::size_t i=0;i<sites_.size();++i)
         fields_.push_back(std::make_unique<Field>(plan,sites_[i],worker_.get(),offsets[i%kFronts]));
@@ -52,7 +51,6 @@ void Campaign::update(Play& play,glm::dvec3 eye,float seconds,bool playing) {
 }
 
 const std::vector<MapUnit>& Campaign::mapUnits(Point player) {
-    // Panning a paused map does not move the observer or the units.
     if (mapAt_ && *mapAt_==player) return map_;
     map_.clear();
     bool ready=true;
@@ -64,8 +62,6 @@ const std::vector<MapUnit>& Campaign::mapUnits(Point player) {
 }
 
 const std::vector<MapUnit>& Campaign::miniUnits(Point player) {
-    // Use the same positions and live roster as M. Update the expensive
-    // building avoidance at 10 Hz while rotating the HUD every frame.
     if (miniAge_>=.1f || glm::distance(player,miniAt_)>100.) return mapUnits(player);
     return map_;
 }
@@ -82,7 +78,6 @@ void Field::retire(Play& play) {
         gunfire_.clear();
         jet_.reset();
     }
-    // Never close up a trench under a player or during a ladder crossing.
     std::erase_if(dugouts_,[&](const auto& entry) {
         const auto& d=entry.second;
         if (play.inTrench(d) || play.climbing(d.key)) return false;

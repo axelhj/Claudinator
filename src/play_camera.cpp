@@ -10,8 +10,6 @@ void Play::updateCamera(glm::vec2 look,float dt,Camera& camera) {
     const glm::dvec3 walkPose = boat ? boat->precisePosition(world_.alpha()) : plane ? plane->precisePosition(world_.alpha()) : player_->drawnPosition(world_.alpha());
     const auto cameraTarget = cars_.driving() ? cars_.driven()->precisePosition(world_.alpha()) : walkPose;
     const auto cell = grid::cellOrigin(grid::cellAt(cameraTarget.x, cameraTarget.z));
-    // Retain a nearby origin through boarding. At remote stops, adding
-    // centimetre-sized focus changes to world coordinates loses whole frames.
     const glm::dvec3 localOrigin(cell.x,0.,cell.y);
     const glm::vec3 shift(followOrigin_ - localOrigin);
     follow_.focus += shift;

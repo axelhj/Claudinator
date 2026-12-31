@@ -6,9 +6,6 @@ namespace gen::rooftop {
 
 enum class Fixture { AirHandler, Tank, FlowerBed, Collector, ShadePost, Shade };
 
-// One footprint plan feeds both mesh and collision. The landing and
-// stairs stay on one side. Services, planting and solar collectors use
-// the opposite side, with a cross-aisle at least 1.2 m wide.
 template<class Emit>
 inline void layout(Footprint roof,Footprint stairs,float h,std::uint64_t seed,
                    bool tank,bool residential,Emit emit) {
@@ -38,7 +35,6 @@ inline void layout(Footprint roof,Footprint stairs,float h,std::uint64_t seed,
         for (float start:{z,z+depth-.796f})
             emit(Fixture::FlowerBed,LocalBox{{x,h,start},{x+width,h+.679f,start+.796f}});
     } else if (style%6<=4) {
-        // Each bank sits on its own rack, leaving a gap between banks.
         const int rows=depth>=3.37f ? 2 : 1;
         const float span=std::min(depth/rows,2.22f);
         for (int i=0;i<rows;++i) {
@@ -51,4 +47,4 @@ inline void layout(Footprint roof,Footprint stairs,float h,std::uint64_t seed,
     }
 }
 
-} // namespace gen::rooftop
+}

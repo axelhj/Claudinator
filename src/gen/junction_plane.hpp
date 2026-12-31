@@ -5,9 +5,6 @@
 
 namespace gen::roadparts::stitch {
 
-// With several terminating carriageways, pairwise matching alone can
-// depend on which fragment of a third approach survived clipping. Fit
-// one local plane from the actual sections at a complex intersection.
 struct JunctionPlane {
     glm::vec2 node{};
     float radius=0.f;
@@ -35,9 +32,6 @@ struct JunctionPlane {
         if (total==0.f) return false;
         level=altitude/total;
         radius=std::clamp(.94f*widest,6.f,23.f);
-        // Least squares over mouth centre points and shoulders captures
-        // both longitudinal grades and crossfall. Bound ill-conditioned
-        // nearly parallel approaches with a weak horizontal prior.
         glm::mat2 system(12.f);
         glm::vec2 moment(0.f);
         for (auto i:roads) {
@@ -89,8 +83,6 @@ inline std::vector<std::vector<JunctionPlane>> planes(const JunctionLayout& layo
             patch.include(m.through);
         }
     std::vector<std::vector<JunctionPlane>> byRoad(layout.ranges.size());
-    // Corner fans precede individual approach ranges. Keep each plane
-    // just once for these independent pieces.
     byRoad.emplace_back();
     for (auto& plane:patches) if (plane.solve(layout,clearance)) {
         for (auto i:plane.roads) byRoad[i].push_back(plane);
@@ -114,4 +106,4 @@ inline void matchPlane(Vertex& v,std::span<const JunctionPlane> patches,float li
     if (weight>0.f) v.pos.y=glm::mix(v.pos.y,sum/weight,peak);
 }
 
-} // namespace gen::roadparts::stitch
+}

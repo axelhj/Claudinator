@@ -6,9 +6,6 @@
 #include "traffic/lanes.hpp"
 #include <doctest.h>
 namespace motorway_test {
-// The same draw path carries mountain viaducts over ravines and
-// urban flyovers over district roads. Neither lower route appears
-// as another permanent motorway junction in the through-road graph.
 inline bool motorwayCrossing(const town::Plan& plan,const town::Viaduct& deck) {
     if (!deck.crossing) return false;
     const auto& road=plan.roads().roads[deck.road];
@@ -87,8 +84,6 @@ inline void coverage(const town::RoadNet& net, const traffic::Lanes& graph) {
         CHECK(a.exits<=1);
         CHECK(a.entries<=1);
         CHECK(a.entries+a.exits>=1);
-        // A crosstown diamond can connect two divided highways. Both
-        // endpoints are motorway lanes even though it has just four ramps.
         if (a.entries && a.exits && !a.city) ++leaves;
         else {
             ++diamonds;

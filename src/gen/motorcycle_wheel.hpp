@@ -15,8 +15,6 @@ constexpr Surface alloy{Material::Aluminum,{.38f,.405f,.433f}};
 constexpr Surface bronze{Material::Aluminum,{.69f,.448f,.24f}};
 constexpr Surface red{Material::TrimPaint,{.88f,.032f,.012f}};
 
-// Revolve a shaft about its own axis. Short shafts double as the fasteners
-// and collars on the fork, engine and brake carriers.
 inline void shaft(Out& out, glm::vec3 a, glm::vec3 b, float radius, Surface finish, int sides=12) {
     const auto z=glm::normalize(b-a);
     const auto x=glm::normalize(glm::cross(std::abs(z.y)<.9f ? glm::vec3(0,1,0) : glm::vec3(0,0,1),z));
@@ -32,7 +30,6 @@ inline void shaft(Out& out, glm::vec3 a, glm::vec3 b, float radius, Surface fini
 
 inline glm::vec3 radial(float angle) { return {0,std::cos(angle),std::sin(angle)}; }
 
-// A closed annular section, with the interior of the rim or rotor left open.
 inline void annulus(Out& out, glm::vec3 hub, float radius, float inside, float half, Surface finish) {
     const glm::vec3 offset(half,0,0);
     for (int i=0;i<64;++i) {
@@ -52,7 +49,6 @@ inline void annulus(Out& out, glm::vec3 hub, float radius, float inside, float h
 }
 
 inline void tyre(Out& out, glm::vec3 hub, float width) {
-    // Rounded crown and vertical sidewalls on either side of the wheel.
     constexpr float height=.063f, r=.335f-height;
     constexpr int n=80,m=20;
     const auto point=[&](float a,float b,float depth) {
@@ -69,7 +65,6 @@ inline void tyre(Out& out, glm::vec3 hub, float width) {
             const auto v=point(a,p,0),w=point(b,p,0),x=point(b,q,0),y=point(a,q,0);
             out.insert(out.end(),{v,w,x,v,x,y});
         }
-        // Diagonal tread cuts sweep outwards from a solid centre strip.
         if (i%2) continue;
         for (float side : {-1.f,1.f}) {
             const auto edge=[&](int k,float da) {

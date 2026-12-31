@@ -16,7 +16,6 @@ inline bool fits(const Placement& p) {
     if (p.outline.shape!=town::Profile::StreetWing || p.outline.tilt<16 ||
         p.footprint.size().y<5.55f || p.footprint.size().x<8.6f || p.base-p.footing>1.91f ||
         p.footing<2.85f || p.dealership() || p.services || p.fuel) return false;
-    // Keep both the room and the access in the same streaming cell.
     const auto centre=rear(p)+.5f*(depth-width)*p.forward;
     const auto span=glm::abs(glm::vec2(p.forward.y,-p.forward.x))*right+glm::abs(p.forward)*(.5f*(depth+width));
     return glm::all(glm::greaterThan(centre-span,glm::vec2(.18f))) &&
@@ -41,4 +40,4 @@ std::vector<float> install(std::vector<Vertex>& ground,const std::vector<Placeme
                            grid::CellCoord cell,const terrain::Island& land,const TerrainSurface* surface,int lod,
                            std::vector<Site>* counters=nullptr);
 
-} // namespace gen::armoury
+}

@@ -7,9 +7,6 @@
 
 namespace town {
 
-// Reserve occasional broad basins while urban side streets are still lazy.
-// Both the commercial spine and the railway have already been surveyed.
-// Keep enough dry land at the tile boundaries for all cross-district routes.
 inline void reserveDistrictLakes(const Plan& plan,terrain::Island& land,std::span<const Railway> otherExpress={}) {
     if (!land.planetary() || land.jungle()) return;
     const auto& metro=plan.metro();
@@ -58,4 +55,4 @@ inline void reserveDistrictLakes(const Plan& plan,terrain::Island& land,std::spa
     if (!lakes.empty()) land.setPonds(std::move(lakes));
 }
 
-} // namespace town
+}

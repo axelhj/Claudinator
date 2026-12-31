@@ -32,7 +32,6 @@ inline void facadeLights(std::vector<FacadeLight>& out,const Scene& scene,glm::d
                 for (const auto& cut:v.breaches) if (cut.radius>0.f)
                     emit(cut.hit,cut.bottom,cut.top,-cut.radius);
             } else {
-                // Local smoke marks the struck bay before the room ignites.
                 emit(v.hit,v.bottom,v.top,age<0.f ? 3.2f : v.radius);
             }
         }

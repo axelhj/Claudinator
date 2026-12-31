@@ -9,8 +9,6 @@
 
 namespace town::seams {
 
-// Sixteen 2048 m layout tiles make a district. Both sides use exactly the
-// same port, even when surveying the road in the opposite direction.
 inline constexpr double span=32768.;
 using Point=glm::dvec2;
 
@@ -25,7 +23,6 @@ inline void connect(std::vector<Point>& points) {
             for (double edge=(std::floor(lo[axis]/span)+1.)*span;edge<hi[axis];edge+=span) {
                 auto p=lo+(hi-lo)*((edge-lo[axis])/(hi[axis]-lo[axis]));
                 p[axis]=edge;
-                // Do not create a sliver at a bend or a grid corner.
                 if (glm::distance(p,lo)>.1 && glm::distance(p,hi)>.1) ports.push_back(p);
             }
         }

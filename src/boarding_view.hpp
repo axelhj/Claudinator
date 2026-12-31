@@ -5,9 +5,6 @@
 
 namespace boarding {
 
-// The rider changes direction twice around a parked bike. Keep the yaw
-// under mouse control and frame both subjects, easing toward chase height
-// during the leg swing. The saddle is never a substitute for foot height.
 inline void followBike(FollowCamera& view,const Person& rider,const glm::mat4& bike,
                        float height,float range,glm::vec2 look,float dt,const FollowCamera::Cast& cast) {
     const float mount=rider.act==anim::Act::GetIn ? glm::smoothstep(0.f,1.f,rider.phase) : 0.f;

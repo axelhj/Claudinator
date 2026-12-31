@@ -10,9 +10,6 @@
 
 namespace town::blocks {
 
-// A 700 m straight boulevard often fails on a ridge even where a short
-// side street could cross on the contour. Work in the same canonical
-// directions from both tiles so the two ends of the road always agree.
 inline void hillsideSeam(std::vector<Road>& roads,const Plan& plan,glm::ivec2 cell,
                          glm::ivec2 dir,int town) {
     if (!plan.island().planetary() || plan.island().jungle()) return;
@@ -47,9 +44,6 @@ inline void hillsideSeam(std::vector<Road>& roads,const Plan& plan,glm::ivec2 ce
     }
 }
 
-// A park, a motorway or a deep cut can split a common street survey into
-// several fragments. Test the final noded network rather than assuming
-// that every street in a neighbourhood reaches its original collector.
 class Access {
     struct Mouth {
         std::array<glm::dvec2,4> arms{};
@@ -107,8 +101,6 @@ class Access {
     bool clear(const Link& link,const StreetSetback& setback,const MetroPark* park) const {
         const auto a=link.from,b=link.to;
         if (!setback.clear(a,b,5.25,park) || crossesInterchange(plan.roads(),a,b)) return false;
-        // A short extension should not introduce another crossing on its
-        // way to the selected intersection or straddle a parallel kerb.
         const auto low=glm::min(a,b)-12.,high=glm::max(a,b)+12.;
         const auto blocked=[&](const Road& road) {
             for (std::size_t k=1;k<road.pts.size();++k) {
@@ -166,9 +158,6 @@ class Access {
         return false;
     }
 
-    // Two districts with their own exits can still require a detour
-    // around a whole tile. Let the largest continuous street grid extend
-    // to the nearest smaller networks using unobstructed, short links.
     void knit(const LayoutTile& tile,const StreetSetback& setback,const MetroPark* park) {
         std::vector<double> length(count);
         for (std::size_t i=0;i<count;++i) {
@@ -219,8 +208,6 @@ public:
                 }
             }
         }
-        // Only local vertices left disconnected from tile seams need to
-        // be checked against the separate regional network.
         for (std::size_t i=0;i<count;++i) {
             const auto root=components.root(i);
             if (reached[root]) continue;
@@ -258,8 +245,6 @@ public:
         knit(tile,setback,park);
         if (std::all_of(need.begin(),need.end(),[&](auto root){return reached[root];})) return;
 
-        // A stream or a cliff can leave a small loop with no lawful
-        // access. Keep those parcels open instead of stranding houses.
         std::vector<bool> built(tile.hoods.size());
         std::size_t next=0;
         for (std::size_t i=0;i<net.roads.size();++i) {
@@ -286,4 +271,4 @@ inline void connectBlocks(const Plan& plan,LayoutTile& tile) {
     Access access(plan,tile);
 }
 
-} // namespace town::blocks
+}

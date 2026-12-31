@@ -7,8 +7,6 @@
 
 namespace traffic {
 
-// A motorway has two lanes per direction. The graph follows the outer one.
-// Offset the path only on the straight part of a single uninterrupted lane.
 class Passing {
     static constexpr double width=town::kHighwayLanes[1]-town::kHighwayLanes[0];
     static constexpr double change=52.;
@@ -44,7 +42,6 @@ public:
             cooldown_-=dt;
             if(cooldown_>0 || speed<12.f || s<24. || remaining<300. ||
                glm::dot(car.forward,f)<.98f || std::abs(glm::dot(car.pos-glm::vec2(p),left))>1.f) return;
-            // Do not start a pass on the approach to a bend or a ramp.
             for(double d=12.;d<=300.;d+=12.) if(glm::dot(dir,lane.dir(s+d))<.988) return;
         }
         bool clear=true,home=true;
@@ -71,8 +68,6 @@ public:
             }
         }
         if(!active()) {
-            // Moving traffic only. Leave enough distance to change lanes
-            // before closing the gap even if the lead vehicle is slower.
             if(clear && lead>5.f && speed-lead>2.f && nearest>10.f+2.f*(speed-lead) && nearest<43.f) {
                 phase_=Phase::Passing;
                 start_=s;

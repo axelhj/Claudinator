@@ -15,9 +15,6 @@ struct Sample {
     float height=0.f;
 };
 
-// Extend the local tangent plane just beyond the edge. For a banked
-// or twisting strip use the tilt at the contact, not a single average
-// inclination for the length of the road.
 inline Sample project(const Strip& strip,glm::vec2 p) {
     const auto& q=strip.points;
     const auto& h=strip.levels;
@@ -67,8 +64,6 @@ struct Contact {
         return squared(glm::clamp(mouth.node,lo,hi)-mouth.node)<reach*reach;
     }
 
-    // A real underpass can be within a few horizontal centimetres of
-    // the other route. Only fit roads on the same level.
     float tolerance() const { return mouth.shared ? 3.2f : mouth.alongside ? .38f : 1.15f; }
 
     Sample closest(glm::vec2 p,float y) const {
@@ -89,8 +84,6 @@ inline void fit(Vertex& v,std::span<const Contact* const> active,float lift) {
     float weights=0.f,correction=0.f,peak=0.f;
     for (const auto* link:active) {
         const auto& m=link->mouth;
-        // Both pass arms already share a continuous crossfall. Projecting
-        // only one side a second time kinks the cut edge through the lane.
         if (m.surveyed) continue;
         const float radial=glm::distance(p,m.node);
         const float reach=m.overlap+m.blend;
@@ -98,8 +91,6 @@ inline void fit(Vertex& v,std::span<const Contact* const> active,float lift) {
         const auto sample=link->closest(p,y);
         const float f=1.f-glm::smoothstep(0.f,m.blend,std::sqrt(sample.gap2));
         const float strength=f*(1.f-glm::smoothstep(m.overlap,reach,radial));
-        // At an actual cut match that exact edge, even if a second
-        // intersection lies within the first one's approach apron.
         const float w=strength/(.001f+sample.gap2);
         peak=std::max(peak,strength);
         weights+=w;
@@ -137,8 +128,6 @@ inline bool finish(Vertex& a,Vertex& b,Vertex& c,bool horizontal,bool asphalt) {
     const auto n=glm::cross(x,y);
     const float len=glm::length(n);
     if (len<1.e-6f) return false;
-    // Successive coincident strip ends can leave a micron-wide shard
-    // after float conversion. Its ill-conditioned normal is a tyre hazard.
     const auto longest=std::max({squared(WalkClearance::flat(x)),squared(WalkClearance::flat(y)),
                                  squared(WalkClearance::flat(y-x))});
     if (horizontal && n.y<=.000065f*std::sqrt(longest)) return false;
@@ -168,4 +157,4 @@ inline void cut(std::vector<Face>& faces,const Strip& s,glm::vec2 lo,glm::vec2 h
     }
 }
 
-} // namespace gen::roadparts::stitch
+}

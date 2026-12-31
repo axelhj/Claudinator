@@ -1,4 +1,3 @@
-// Directions only, independent of world coordinates and camera origin.
 vec3 skyHash(vec3 p) {
     p=fract(p*vec3(.1031,.1030,.0973));
     p+=dot(p,p.yxz+33.33);
@@ -13,8 +12,6 @@ float dust(vec2 uv) {
     return mix(mix(n.x,b,f.x),mix(m.x,d,f.x),f.y);
 }
 
-// One candidate per tile on six cube faces. The high-frequency layer
-// becomes a soft background when more than one star fits in a pixel.
 vec3 stars(vec2 plane,float face,float scale,float pixel,float visibility,float energy) {
     vec2 uv=plane*scale;
     vec3 h=skyHash(vec3(floor(uv),face+scale));
@@ -46,7 +43,6 @@ vec3 starField(vec3 dir,float pixel) {
     float rural=1.-uSkyGlow;
     vec3 points=stars(uv,face,33.,dx,.36,2.1)*mix(.42,1.,rural);
     points+=stars(uv,face,139.,dx,.34,.23)*(.06+.94*rural);
-    // Inclined Milky Way with a broken dark lane and a granular outer halo.
     vec3 pole=normalize(vec3(.28,.92,.35));
     vec2 cloud=vec2(dot(p,normalize(cross(pole,vec3(0,0,1)))),dot(p,pole));
     vec2 place=cloud*vec2(7.,13.)+p.z*vec2(4.,.25);

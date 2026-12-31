@@ -9,8 +9,6 @@ layout(location = 0) in vec2 vNdc;
 
 layout(location = 0) out vec4 oLeaf;
 
-// Grow paired leaves on staggered lateral twigs. The midrib runs all the
-// way back to the attachment point. This runs only during texture baking.
 float twig(uint seed,vec2 uv) {
     vec2 p=vec2(uv.x,uv.y-.5);
     float s=p.y<0.?-1.:1.;

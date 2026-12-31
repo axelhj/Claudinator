@@ -28,9 +28,6 @@ Zone locate(const RoadNet& net,const Sketch& area) {
     return zone;
 }
 
-// Express terminals belong on an actual approach road outside the built
-// layout. A changing express service must not reclaim houses and streets
-// from an overlapping city's core as the active window advances.
 Zone outskirts(const Plan& plan,const Zone& zone) {
     const auto& net=plan.roads();
     Zone result{zone.area,{}};
@@ -62,8 +59,6 @@ Zone outskirts(const Plan& plan,const Zone& zone) {
     return result;
 }
 
-// Prefer larger population centres on express services. A stopping
-// service instead takes the closest village on each side of the border.
 std::optional<Path> connection(const Plan& plan,const Zone& from,const Zone& to,
                                const Outlet* edge,bool express) {
     struct Choice { Halt a,b; double rank; };
@@ -109,12 +104,8 @@ void buildRail(const Plan& plan,std::span<const Sketch> sketches,terrain::Island
     rail::throughServices(plan,zones,local);
     std::vector<rail::Zone> expressZones;
     for (const auto& z:zones) expressZones.push_back(rail::outskirts(plan,z));
-    // A window can be ocean, border wilderness or an outlying islet.
-    // Install train services only if two real platforms can be built.
     for (bool central:{true,false}) for (const auto& z:expressZones) {
         if ((z.area.key==plan.frame().province)!=central) continue;
-        // A newly central province must not lift a local platform or
-        // take back the rock underneath a previously surveyed pass.
         if (auto path=rail::connection(plan,z,z,nullptr,true)) {
             auto& line=express.empty() ? express : reserves.emplace_back();
             rail::expressLine(plan,line,std::move(*path));

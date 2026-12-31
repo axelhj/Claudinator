@@ -21,7 +21,6 @@ void Play::loadCombustibles(Cell& c,gen::CellColliders& data) {
     }
     c.extras.resize(c.buildings.size());
     if (!data.extras.empty()) {
-        // The terrain mesh is optional. Boxes follow it in generator order.
         const auto first=std::find(c.bodies.begin(),c.bodies.end(),c.buildingBodies.front().front());
         const auto start=std::size_t(first-c.bodies.begin());
         for (auto [owner,index]:data.extras) c.extras.at(owner).push_back(c.bodies.at(start+index));
@@ -73,14 +72,11 @@ void affectedCells(const town::Plan& plan,glm::dvec2 at,float radius,Visit visit
     }
 }
 
-// LOD 1 keeps the same trunks without generating the near grass.
 auto trunks(const town::Plan& plan,grid::CellCoord c) {
     return gen::treeTrunks(gen::plantCell(plan,c,1));
 }
 }
 
-// Worker-safe. No references to live physics, fire clocks or mutable
-// loaded cells cross the boundary. Prepare for the larger blast radius.
 Play::PreparedBlast Play::prepareBlast(const town::Plan& plan,glm::dvec2 at) {
     PreparedBlast data;
     if (!plan.bounds().contains(grid::cellAt(at.x,at.y))) return data;
@@ -154,8 +150,6 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast,bool direct) {
             if (p.fuel || hit.y<p.footing-radius) return;
             const auto* old=fires_.state(c,p.seed);
             if (old && (old->stage==fire::Stage::Rubble || (!direct && !blast))) return;
-            // Direct incendiary bursts ignite small buildings from the
-            // outside. Both types of missile can break a steel facade.
             const auto payload=!blast ? fire::Payload::Standard :
                                direct ? fire::Payload::Napalm : fire::Payload::Missile;
             fires_.impact(p,c,{point.x,point.z},radius,blast,radius,point.y,payload);
@@ -163,7 +157,6 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast,bool direct) {
         if (it!=cells_.end() && it->second.loaded) {
             for (auto& p:it->second.buildings) test(p);
         } else if (blast && plan_.bounds().contains(c)) {
-            // Missiles can outrun the physics ring.
             const auto q=glm::dvec2(hit.x,hit.z);
             if (glm::distance(q,glm::clamp(q,glm::dvec2(0.),glm::dvec2(grid::kCellSize)))<=radius+weapons::AirBuildings::margin)
                 for (auto& p:gen::planCell(plan_,c)) test(p);
@@ -185,8 +178,6 @@ void Play::bombBurst(glm::dvec3 at,glm::vec3 direction,JPH::BodyID direct) {
     // The explosion and its sound belong at contact. A demolished rooftop
     // cannot support a lingering column, so root just the soot at the crater.
     plumes_.back().baseDrop=float(std::max(0.,at.y+.35-height));
-    // Burning fragments land inside the scorched footprint. Never light
-    // the water just beyond a quay or beach.
     const auto& land=plan_.island();
     const double phase=at.x*.27+at.z*.31;
     for (int i=0;i<8;++i) {
@@ -227,8 +218,6 @@ std::vector<smoke::Source> Play::smokeSources() const {
     std::vector<smoke::Source> smoke;
     smoke.reserve(mobileSmoke_.size()+fires_.active().size()+fires_.embers().size()+firePatches_.size()+plumes_.size());
     smoke.insert(smoke.end(),mobileSmoke_.begin(),mobileSmoke_.end());
-    // One plume per ignition, independent of how many windows or particles
-    // are close enough for detailed rendering.
     for (const auto& b:fires_.active()) {
         if (!b.view.burning() || now<b.start-fire::kExteriorBurn) continue;
         const float growth=float(glm::smoothstep(0.,60.,now-b.start));
@@ -259,8 +248,6 @@ std::vector<smoke::Source> Play::smokeSources() const {
 
 void Play::advanceFireScene(double dt,glm::dvec3 focus,std::vector<fx::Source>& sources) {
     fires_.update(dt,focus,particles_,sources,&plan_.island());
-    // Resolve secondary fires after the scene has finished iterating the
-    // burning structures, including when a distant shed has streamed out.
     for (auto at:fires_.takeBottleBlasts()) {
         igniteNear(at,4.f);
         blastWave(at);
@@ -281,8 +268,6 @@ void Play::updateFires(float dt,bool spectator) {
     std::erase_if(plumes_,[&](const blast::Plume& p) {
         return p.opacity(fires_.seconds(),detonations_[p.event].heavy)<=0.f;
     });
-    // Reuse the mobile source pass for both the close particle system and
-    // remote columns, including damage smoke before a vehicle ignites.
     std::vector<fx::Source> sources;
     mobileSmoke_.clear();
     const auto collect=[&](const auto& group,float scale) {

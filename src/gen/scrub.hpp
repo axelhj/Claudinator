@@ -29,8 +29,6 @@ void addScrub(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         const auto centre = (glm::dvec2(g) + glm::dvec2(x,z)) * spacing;
         if (glm::distance(centre, glm::clamp(centre, origin, origin + grid::kCellSize)) > 5.) continue;
 
-        // Leave glades between stands. Wind-exposed high ground carries
-        // lower, warmer scrub, and fewer shoots near the alpine limit.
         const auto patch = float(noise::fbm(seed, centre / 63., 2));
         const auto water = island.watershed().sample(centre);
         const float stream = water ? streamBank(*water) : 0.f;
@@ -57,7 +55,6 @@ void addScrub(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         const int count = r.range(2, 5) + int(std::round(2.f * stream));
         const double bearing = r.uniform(0.f, 6.283185f);
         for (int k = 0; k < count; ++k) {
-            // The dominant plant shades smaller, irregularly spaced shoots.
             const double a = bearing + k * 2.40 + r.uniform(-.55f,.55f);
             const double reach = k == 0 ? 0. : r.uniform(1.1f, 1.8f) * size;
             const auto p = centre + glm::dvec2(std::cos(a), std::sin(a)) * reach;

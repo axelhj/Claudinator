@@ -54,8 +54,6 @@ inline void battlefield(ImDrawList* dl, ImVec2 p, float r) {
     }
 }
 
-// Keep the centre of each engagement visible. Use the same offset
-// for the right-click target as for the badge.
 inline double frontLift(double mpp) {
     return std::clamp(36. + 80./mpp,36.,56.);
 }
@@ -80,7 +78,6 @@ inline void triangle(ImDrawList* dl, ImVec2 p, ImU32 colour, float radius = 8.f)
 template<class Screen>
 void nearbyAirports(ImDrawList* dl, const town::Plan& plan, const Screen& screen, glm::dvec2 player,
                     double edge, double reach) {
-    // A nearby airstrip should not hide the bearing to a larger airport.
     for (const auto colour : {kAirport, kLargeAirport, kWidebodyAirport}) {
         double nearest = reach;
         glm::dvec2 direction{};

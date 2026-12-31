@@ -5,7 +5,6 @@
 
 #include <thread>
 
-// Captures and benchmarks are reproducible and never touch a player's world.
 inline std::filesystem::path worldDirectory(const Options& opt) {
     if (!opt.shot.empty() || opt.frames>=0 || opt.flyover || opt.roadDemo || opt.lineup ||
         opt.streetBenchmark || !opt.act.empty() || opt.showcase!=town::Showcase::None) return {};

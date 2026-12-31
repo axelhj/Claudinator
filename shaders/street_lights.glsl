@@ -1,6 +1,3 @@
-// Light scattered by a town's streets and windows reaches the masonry
-// across the street even outside a direct lamp pool. Low cloud returns
-// more of that light. Fade this local term out before the distant meshes.
 vec3 cityBounce(vec3 diffuse, vec3 n, float occlusion, vec3 ray) {
     float night = uDaylight.y * uDaylight.y * uSkyGlow;
     if (night < .001) return vec3(0.);
@@ -10,9 +7,6 @@ vec3 cityBounce(vec3 diffuse, vec3 n, float occlusion, vec3 ray) {
     return fill * diffuse * (night * occlusion * lift * local);
 }
 
-// The last unused vectors of the facade block are the nearest stationary
-// light sources. xyzw is render-relative centre and width of light pool.
-// Filter by squared range before normalizing. The daylight path runs no loop.
 vec3 lanterns(vec3 n, vec3 base, vec3 view, float roughness) {
     if (uDaylight.z < .005 || uFacadeCount.y < .5) return vec3(0.);
     vec3 eyeRay = vWorldPos-uCameraPos;
@@ -33,7 +27,6 @@ vec3 lanterns(vec3 n, vec3 base, vec3 view, float roughness) {
         float cone = smoothstep(mix(-.43,.04,road),mix(.21,.56,road),l.y);
         float attenuation = (1.-falloff)*(1.-falloff) / (.21+4.4*falloff);
         vec3 hue = mix(vec3(1.,.60,.26),vec3(1.,.79,.52),road);
-        // A cool ring light sits under the central fountain bowl.
         if (abs(lamp.w-.78)<.001) hue=vec3(.39,.73,.81);
         float spec = 0.;
         if (roughness<.78) {

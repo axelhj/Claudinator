@@ -15,8 +15,6 @@ inline const Surface metal{Material::Aluminum,{.69f,.72f,.76f}};
 inline const Surface red{Material::TrimPaint,{.82f,.092f,.03f}};
 inline const Surface light{Material::Lamp,{.90f,.83f,.68f}};
 
-// Interior stations follow the narrowing canopy. The lower wall, window
-// opening, canted shoulder and headliner share all their edge vertices.
 struct Station {
     float z, width, sill, shoulder, top, crown;
     std::array<glm::vec3,8> outline(float floor) const {
@@ -57,8 +55,6 @@ inline void cabin(Out& out,glm::vec3 eye,float floor,Station rear,Station post,S
     face(c[0],c[7],b[7],cushion);
 }
 
-// Backrest clear of the pilot's rearward sight line, with a folded lap
-// cushion, webbing and metal catches on the jump seats behind the crew.
 inline void seat(MeshBuilder& m,float x,float y,float z,float w,bool folded) {
     const auto at=[&](float u,float v,float d) { return glm::vec3(x+w*u,y+w*v,z+w*d); };
     m.surface=rubber;
@@ -208,8 +204,6 @@ inline void small(Out& out,Craft craft,glm::vec3 eye,float floor,glm::vec3 panel
     m.box({0,post.top-.026f,post.z+.15f},{.056f,.004f,.056f});
 }
 
-// The overhead switch panel sits between the two seats. Switch banks,
-// raised guards and annunciators read in silhouette against the headliner.
 inline void overhead(MeshBuilder& m) {
     m.surface=trim;
     m.box({0,7.824f,27.47f},{.43f,.156f,.81f});
@@ -268,7 +262,6 @@ inline void airliner(Out& out,glm::vec3 eye) {
             m.surface=metal;
             m.box({side*1.48f,6.43f,z},{.01f,.017f,.074f});
         }
-        // Breaker panels on the sidewalls just aft of the windows.
         m.surface=trim;
         m.box({1.82f*side,7.08f,26.05f},{.059f,.35f,.48f});
         m.surface=rubber;
@@ -284,7 +277,6 @@ inline void airliner(Out& out,glm::vec3 eye) {
         }
         rod(out,{1.44f*side,6.68f,28.74f},{1.49f*side,6.70f,brow.z},.03f,rubber);
     }
-    // Guarded handle and retaining bands on the emergency bottle.
     rod(out,{.61f,6.64f,24.19f},{.61f,7.03f,24.19f},.069f,red);
     m.surface=rubber;
     for (float y : {6.72f,6.94f})
@@ -293,4 +285,4 @@ inline void airliner(Out& out,glm::vec3 eye) {
     rod(out,{.57f,7.11f,24.19f},{.72f,7.11f,24.19f},.018f,rubber);
 }
 
-} // namespace gen::flight_deck
+}

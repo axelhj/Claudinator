@@ -28,8 +28,6 @@ public:
             for (std::size_t j=0;j<p.size();++j) {
                 if (j) length+=glm::distance(p[j-1],p[j]);
                 radius=std::max(radius,glm::distance(p[j],mid));
-                // Terrain already carries this road's cut. Avoid forcing
-                // a full lazy grade just to order destinations on the map.
                 if (j%6==0 || j+1==p.size()) high=std::max(high,plan.island().ground(p[j]));
             }
             all.push_back({i,mid,length,high,radius});
@@ -74,4 +72,4 @@ private:
     std::size_t next=0,peak=0;
 };
 
-} // namespace town
+}

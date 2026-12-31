@@ -5,7 +5,6 @@ namespace battle {
 
 CampaignState Campaign::checkpoint() const {
     CampaignState result;
-    // A speculative relocation is not committed until its field is swapped in.
     result.nextSeed=nextSeed_-unsigned(next_.valid());
     for (const auto& ptr:fields_) {
         const auto& f=*ptr;
@@ -25,7 +24,6 @@ CampaignState Campaign::checkpoint() const {
 }
 
 bool Campaign::restore(const town::Plan& plan,CampaignState state) {
-    // Restore during world construction, before the first map or simulation request.
     if (state.fronts.size()!=fields_.size() || next_.valid()) return false;
     for (const auto& s:state.fronts) {
         const auto& o=s.site.opening;

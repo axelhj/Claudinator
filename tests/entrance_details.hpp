@@ -42,7 +42,7 @@ inline void checkPorchProjection() {
         std::vector<Vertex> vertices;
         MeshBuilder m(vertices);
         const auto face = [&] { m.face(f, {{0,0}, {3,3}}); };
-        face(); // neighbouring building already in this mesh
+        face();
         face();
         m.windowId = 39;
         face();

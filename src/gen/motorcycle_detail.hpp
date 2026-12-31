@@ -71,7 +71,6 @@ inline void engine(Out& out, Model model) {
             shaft(out,p,p+.013f*x,.008f,dark,6);
             shaft(out,p+.013f*x,p+.015f*x,.005f,steel,6);
         }
-        // Ribbed head covers and spark plug leads on the exposed V twin.
         if (!super) for (float bank : {-1.f,1.f}) {
             const auto up=glm::normalize(vertical+.65f*bank*ahead);
             const auto head=glm::vec3(.118f*side,.684f,.178f*bank);
@@ -85,7 +84,6 @@ inline void engine(Out& out, Model model) {
             shaft(out,plug,plug+.056f*up,.012f,black);
             shaft(out,plug+.056f*up,head-.165f*bank*ahead,.006f,black);
         }
-        // Coil spring around the original rear damper.
         const glm::vec3 rear(.114f*side,.335f,-.72f),top(.114f*side,.72f,-.41f);
         const auto normal=glm::normalize(glm::cross(top-rear,right));
         const auto coil=[&](int i) {
@@ -119,7 +117,6 @@ inline void engine(Out& out, Model model) {
             }
             shaft(out,v,b,.037f,trim,20);
         } else {
-            // Recessed intake mesh behind the paired running lamps.
             for (int k=0;k<6;++k) {
                 const auto p=glm::vec3(0,.907f+.021f*k,.668f+.011f*k);
                 rod(out,p,p+.113f*x,.011f,dark);
@@ -132,7 +129,6 @@ inline void engine(Out& out, Model model) {
             }
         }
     }
-    // Top and return runs of the chain line up with the rear sprocket.
     for (float s : {-1.f,1.f}) {
         const glm::vec3 a(-.079f,.335f+s*.12f,-.72f),b(-.079f,.42f+s*.065f,-.148f);
         rod(out,a,b,.009f,dark);

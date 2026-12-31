@@ -27,11 +27,8 @@
 #include <array>
 #include <future>
 namespace town {
-// Assign gameplay only after the network, neighbourhoods and lots exist.
-// No district is built or reordered to make it the starting location.
 static int chooseStarter(const Plan& plan) {
     std::vector<int> streets(plan.towns().size());
-    // Favour a plaza within a short walk of the centre over a satellite square.
     std::vector<int> square(streets.size());
     for (const auto& p:plan.plots()) if (p.square && std::size_t(p.hood)<plan.hoods().size()) {
         const auto id=std::size_t(plan.hoods()[p.hood].town);
@@ -74,8 +71,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
           land.setWatershed(terrain::buildWatershed(basin));
           if (frame.home()) land.setLake(buildLake(land));
           auto channels=terrain::addInlandWater(land);
-          // Those rivers already follow the final mainland profile.
-          // Lowering the old floodplain again would leave them aloft.
           if (frame.home()) channels.clearBasins();
           land.setWatershed(std::move(channels));
           return land;
@@ -88,8 +83,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     if (survey) survey->check();
     sites_->index(tracks_);
     for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));
-    // Reserve the through alignment along with the other permanent
-    // routes, before extra ridges, stream beds or pads can cut it off.
     if (!frame.streaming) regional::running::survey(*this,localRail_);
     terrain::ReliefMask relief;
     const auto protect = [&](glm::dvec2 p, double radius) { relief.protect(p - radius, p + radius); };
@@ -109,9 +102,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     for (const auto& field : airfields_) protect(field.centre, field.length * 0.5 + field.apronTo() + 150.0);
     for (const auto& p : rail_.pts) protect(p, 160.0);
     for (const auto& line:sites_->expressRoutes) for (auto p:line.pts) protect(p,160.);
-    // The start of a regional line can move by any number of samples
-    // when an adjacent section enters the window. Sampling every sixth
-    // point made the relief mask, and nearby streams, jump by a tile.
     for (const auto& line : localRail_.lines)
         for (std::size_t k=0;k<line.route.pts.size();k+=frame.streaming ? 1 : 6)
             protect(line.route.pts[k],200.);
@@ -205,8 +195,6 @@ void Plan::buildReference(const RegionFrame& frame,Survey* survey) {
     if (frame.home()) archipelago::add(*this,island_,roads_,hoods_,towns_,plots_,harbours_);
     addBackcountryBases(*this,island_,roads_,airfields_);
     if (survey) survey->advance(Survey::Phase::Rail);
-    // After ports and airfields are final, all subsequent site tests
-    // and streamed cells can share one immutable spatial index.
     sites_=std::make_shared<PlanSites>(airfields_,harbours_,800.);
     finalizeRoads(roads_, island_, towns_.size(), true);
     addRiverBridges(roads_, island_);

@@ -10,8 +10,6 @@ inline constexpr Surface edge{Material::Concrete,{.58f,.52f,.45f}};
 inline constexpr Surface rim{Material::Concrete,{1.13f,1.08f,.96f}};
 inline constexpr float tau=6.28318530718f;
 
-// A turned stone or metal profile. The ledges have their own upward facing
-// surfaces. Nothing has to sit on top of a coincident cylinder cap.
 inline void profile(MeshBuilder& m,glm::vec3 centre,int n,Surface s,
                     std::initializer_list<glm::vec2> rings) {
     m.surface=s;
@@ -129,8 +127,6 @@ inline void fountain(MeshBuilder& m,glm::vec3 p,int lod,bool collision) {
     }
 }
 
-// Turn the stand and the counters toward the central avenue, even in towns
-// whose streets run diagonally. Use the same axis for their collision boxes.
 inline void pitch(MeshBuilder& m,glm::vec3 p,glm::vec2 front,bool cafe,int colour,int lod,bool collision) {
     const auto start=m.size();
     if (collision && !cafe) {

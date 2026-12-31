@@ -9,14 +9,11 @@ float streetVisibility() {
     if (uLobbyWindow.x >= 0. || uLobbyWindow.y <= 0.) return 0.;
     vec2 d=vWorldPos.xz-uLobbyBounds.xy, f=uLobbyWindow.zw;
     vec2 at=abs(vec2(dot(d,vec2(f.y,-f.x)),dot(d,f)));
-    // Projecting bay windows extend by up to 75 cm.
     return all(lessThanEqual(at,uLobbyBounds.zw+.76)) ? uLobbyWindow.y : 0.;
 }
 
 void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float roughness,
                   inout vec3 f0, inout float metallic, inout float occlusion, inout vec3 n, inout vec3 emissive) {
-    // Mirror porchSpill's UV projection. The normal distance supplies the
-    // cosine falloff and a small source radius keeps the fixture finite.
     if ((vWindowId >> 24u) == 0x5Du && vMaterial >= 2u && vMaterial <= 9u) {
         vec2 centre = vec2((vWindowId >> 14u) & 1023u, (vWindowId >> 5u) & 511u) / 16. - vec2(16.,8.);
         vec3 delta = vec3(centre - vUv, float(vWindowId & 31u) / 16.);
@@ -62,7 +59,6 @@ void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float
             emissive = windowLook(id, room, vec2(vUv.x - pane, vUv.y), metres, dir, span, vColor,
                                   pixelSpan, geomN, base, roughness, f0);
             if (streetPane()) {
-                // Fade the simulated room as the actual furniture appears.
                 float amount=streetVisibility();
                 base=mix(base,vec3(.055,.078,.093),amount);
                 emissive *= 1.-amount;
@@ -96,9 +92,6 @@ void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float
     }
 }
 
-// Reflection of the wall across a narrow rear lane. Its local interval
-// projects onto the glass as the eye moves, leaving sky at either end.
-// Filter the reflected bays sooner than the real ones at grazing angles.
 vec3 laneReflection(vec3 outside,vec3 r,vec3 wall,vec3 light) {
     float cosine=dot(r,wall);
     if (cosine<=.01) return outside;
@@ -120,7 +113,6 @@ vec3 laneReflection(vec3 outside,vec3 r,vec3 wall,vec3 light) {
 }
 
 vec3 lobbyGlass(vec3 direct,vec3 r,vec3 geomN,vec3 n,vec3 envSpec,bool proxy) {
-    // Keep the same sky and street reflection throughout the lobby fade.
     float horizon=smoothstep(-.19,.25,r.y);
     vec3 tint=mix(vec3(.067,.080,.086),vec3(.16,.218,.268),horizon);
     vec3 light=skyIrradiance(n);
@@ -128,7 +120,6 @@ vec3 lobbyGlass(vec3 direct,vec3 r,vec3 geomN,vec3 n,vec3 envSpec,bool proxy) {
     if (vPineCover<0.) reflection=laneReflection(reflection,r,geomN,light);
     vec3 result=.24*direct+reflection;
     if (proxy || vMaterial==kCarGlassMaterial) {
-        // Fade the frosted safety band before it becomes subpixel.
         float band=abs(vUv.y-.26);
         float fw=max(fwidth(vUv.y),.0001);
         float frost=(1.-smoothstep(.004,.006+fw,band))*(1.-smoothstep(.003,.018,fw));

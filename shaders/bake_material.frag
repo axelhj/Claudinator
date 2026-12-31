@@ -117,8 +117,6 @@ Surface material(int id, vec2 p) {
         s.roughness = 0.96 - 0.12 * stone;
         s.height = 0.002 * stone + 0.0007 * grit;
     } else if (id == DIRT_TRACK) {
-        // A two-metre tile at 512 texels resolves grit down to about
-        // four millimetres. Mix angular crushed stone with soil clods.
         float dust = fbm(p, 7, 400), grains = noise(p, 389, 407);
         float crumbs = noise(p, 159, 409);
         float bed = noise(p, ivec2(33, 22), 410);
@@ -134,8 +132,6 @@ Surface material(int id, vec2 p) {
         s.roughness = .96 - .17*stone - .08*grit;
         s.height = .006*bed + .005*lumps + .009*stone + .0036*grit + .003*grains;
         s.ao = clamp(.79+.18*grains+.09*grit+.12*stone-.22*crevice-.21*pores, .39, 1.);
-        // Dielectric dirt uses this channel for metric relief instead of
-        // metalness. It is read only by dirtFinish for sun occlusion.
         s.metallic = s.height/.032;
     } else if (id == FLOOR_BOARDS) {
         vec2 local;

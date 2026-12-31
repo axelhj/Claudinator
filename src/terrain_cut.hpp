@@ -22,7 +22,6 @@ struct Cut {
     std::vector<float> floor;                                                        
     double half = 6.5, batter = 1.5;
     std::vector<float> widths;
-    // Optional length of a gentle approach outside the formation at each point.
     std::vector<float> approaches;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> index;                     
 

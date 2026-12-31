@@ -145,8 +145,6 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
         if (plot.zone != grid::Zone::Residential && plot.zone != grid::Zone::Industrial) continue;
         if (plan.island().ground(plot.centre) < kMinPadGround) continue;
         const auto b = std::find_if(buildings.begin(), buildings.end(), [&](const Placement& p){return p.plot==ref.index;});
-        // Market corners retain the local residential zoning, but their
-        // display windows and side passages open onto the pavement.
         if (b != buildings.end() && (b->fuel || b->desert || b->outline.angular())) continue;
         float gateX = 0;
         if (b != buildings.end() && b->walk.width > 0) {

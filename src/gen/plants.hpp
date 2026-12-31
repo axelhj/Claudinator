@@ -85,8 +85,6 @@ inline constexpr float kGrassFar = 49.0f;
 inline bool isGrass(Model m) { return (m >= Model::GrassA && m <= Model::CropHead) || groundDetail(m); }              
 
                                                              
-// Both slope angles occupy the former pitch word. Two signed 12-bit
-// values fit exactly in the fractional part of the unit instance scale.
 struct ParkAngle {
     std::int16_t steps;
     ParkAngle(float radians = 0.f) : steps(std::int16_t(std::round(glm::clamp(radians*2048.f,-2048.f,2047.f)))) {}

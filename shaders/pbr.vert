@@ -52,8 +52,6 @@ void main() {
     vWindowId = aWindowId;
     uint aMaterial = aNormalMaterial >> 24;
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
-    // Only the active building replaces its inward-facing blast lining
-    // with furnished rooms, stairs, and real window openings.
     if (aMaterial == 2u && (aWindowId >> 24u) == 0x56u && uLobbyWindow.zw != vec2(0.)) {
         float id = float(aWindowId & 0xffffffu);
         if (uLobbyWindow.x == id || uLobbyWindow.x == -1. - id) {
@@ -114,8 +112,6 @@ void main() {
         }
         if (uFadeMode == 6 || uFadeMode == 7) {
             bool scorch = uFadeMode == 7;
-            // Bound the projected root even on slopes. Depth reconstruction in
-            // the alpha pass makes the footprint follow the receiving surface.
             vWorldPos = iPosYaw.xyz + uOffset;
             vMaterial = 18u;
             float radius = uFadeRange.x * iTintScale.w;
@@ -127,17 +123,13 @@ void main() {
                 gl_Position=vec4(2.,0.,0.,1.);
                 return;
             }
-            // Match the angular extent of the last light cascade, including
-            // trees viewed off axis. Reuse a single quad for both shadows.
             float limit=uShadowFar[kCascades-1];
             float blend=scorch ? -1. : smoothstep(.85*limit,limit,dot(ray,uCameraForward));
             vec2 shift=scorch ? iTintScale.xy : -uFacing.xz/uFacing.y*(1.68*radius);
-            vTransitionId=0x80000002u; // Reserved even ID for projected shadows.
+            vTransitionId=0x80000002u;
             vUv=vec2(radius,blend);
             vPineCover=0.;
             vColor=vec3(shift,strength*uFadeRange.y);
-            // Project the two cylinders separately. A sphere around their
-            // union wastes most fragments at low viewing angles.
             vec4 p = uViewProj * vec4(vWorldPos,1.);
             mat4 rows = transpose(uViewProj);
             vec3 horizontal = vec3(length(rows[0].xz),length(rows[1].xz),length(rows[3].xz));
@@ -170,19 +162,13 @@ void main() {
                 return;
             }
         }
-        // Match tree_batch::CrownRange for the leaf overlay, bark and both
-        // sides of each tree transition. Only distance depends on this viewer.
         vec3 lodDelta = uEye - iPosYaw.xyz - uOffset;
         if (uTransitionSide < 0) {
             lodDelta += uTreeViewer.xyz;
             if (uTreeViewer.w > 0.) {
-                // Additive layers use the scaled height, so flying into a
-                // tall crown resolves its twigs even far above the trunk.
                 lodDelta.y -= clamp(lodDelta.y,0.,uTreeViewer.w*iTintScale.w);
             } else lodDelta.y = uCrownFlight * max(abs(lodDelta.y),uNearTreeFade.y);
         }
-        // Bark IDs use only the low byte. Pass the same per-tree blend to
-        // every limb without allocating a new varying or another draw.
         if (aMaterial==17u && uTransitionSide<0 && (uDebugOff&128u)==0u) {
             float amount=1.-smoothstep(7.,10.,length(lodDelta));
             vWindowId |= uint(round(255.*amount))<<8u;
@@ -198,7 +184,6 @@ void main() {
                 vMiddlePhase = incoming < 1.0 ? 1 : 0;
                 vFade *= incoming;
             }
-            // Reject whole opaque tree instances before rasterizing their leaf cards again.
             if (uTransitionSide < 0 && aMaterial != 18u) {
                 float opacity = uFadeMode == 2 ? 1.0 - vFade : vFade;
                 if ((uAlphaPass && (opacity >= .999 || (uFadeMode == 5 && vMiddlePhase != uAlphaPhase))) ||
@@ -239,7 +224,6 @@ void main() {
         mat2 turn = mat2(axis.x, -axis.y, axis.y, axis.x);
         float scale = iTintScale.w;
         if (uParkedCar) {
-            // Signed 12-bit pitch and roll in the otherwise unused instance scale.
             float packedTilt = scale*16777216.;
             vec2 angle = (vec2(mod(packedTilt,4096.),floor(packedTilt/4096.))-2048.)/2048.;
             vec2 c = cos(angle), s = sin(angle);
@@ -250,10 +234,7 @@ void main() {
             normal.yz = pitch * normal.yz;
             scale = 1.0;
         }
-        // Preserve the planted yaw and every strand's XZ, including during fade.
         if (grassCard) {
-            // The fine strips disappear in two stages. The entire draw
-            // group drops their indices once even its nearest tuft has faded.
             vec2 band = aPos.z == 0. && uPlantVisibility.y > 0. ? uPlantVisibility : vec2(32.,49.);
             if ((aWindowId & 16u) != 0u) band = vec2(10.,17.);
             if ((aWindowId & 64u) != 0u) band = vec2(13.,25.);
@@ -277,15 +258,12 @@ void main() {
             scale *= 1.0 - smoothstep(10.0, 18.0, length((uEye - iPosYaw.xyz - uOffset).xz));
         pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
         normal = vec3(turn * normal.xz, normal.y).xzy;
-        // An overhead atlas view has no geometric lighting normal. Carry its
-        // rotated +U direction so the crown stays lit from the world sun.
         if (aMaterial==18u && (aWindowId&1u)!=0u) normal=vec3(axis.x,0.,axis.y);
                                                                                               
                                                                        
         if (aMaterial != 5u && aMaterial != 9u && aMaterial != 10u && aMaterial != 20u && aMaterial < 27u)
             color *= iTintScale.rgb;
         if (uAutumnCrown && (aMaterial==16u || aMaterial==18u)) {
-            // Fixed roots give all view angles and LODs the same leaf stage.
             uvec2 seed=floatBitsToUint(iPosYaw.xz);
             uint id=(seed.x*0x85ebca77u)^(seed.y*0xc2b2ae3du)^floatBitsToUint(iPosYaw.w);
             float stage=float((id^(id>>16u))&65535u)/65535.;
@@ -303,19 +281,14 @@ void main() {
     #endif
     vWorldPos = (uModel * vec4(pos, 1.0)).xyz + uOffset;
     vNormal = normalize(mat3(uModel) * normal);
-    // See tintGroundCover. Terrain UVs carry fine slope plus the sampled
-    // conifer density. Separate them here to preserve both across triangles.
     float pine = aMaterial == 0u ? floor(aUv.x * .5) : 0.;
     vUv.x -= pine * 2.;
     vPineCover = pine / 32.;
-    // On asphalt this interpolator holds crossing wear instead of pine cover.
     if (aMaterial==1u && (aWindowId&0xffffff00u)==0x4A430000u) {
         vPineCover=float(aWindowId&255u)*(1./255.);
         color=mix(color,vec3(.98,.96,.93),vPineCover);
         vWindowId=0u;
     }
-    // The white lobby tint stores the interval across a paired rear lane.
-    // Decode its signed coordinate before interpolation (mews_glass.hpp).
     if ((aWindowId>>24u)==0x57u && (aMaterial==10u || aMaterial==29u) && aColor.b>1.25) {
         bool left=aColor.g<1.;
         color=left ? vec3(-aColor.r,aColor.g*128.,1.) : vec3(aColor.rg,1.);

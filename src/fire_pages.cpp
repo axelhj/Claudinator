@@ -47,7 +47,6 @@ void History::remember(Key key,Roots roots) {
 }
 
 void History::prune() {
-    // Drop cached vegetation as soon as the last neighbouring front passes.
     std::erase_if(roots_,[&](const auto& item) {
         const auto [region,id]=item.first;
         const auto x=int(std::uint32_t(id>>32)),z=int(std::uint32_t(id));
@@ -191,4 +190,4 @@ void History::sync(Scene& scene,phys::Fences* fences) {
     scene.indexed_=!pages_.empty();
 }
 
-} // namespace fire
+}

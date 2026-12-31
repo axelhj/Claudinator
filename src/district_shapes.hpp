@@ -65,7 +65,6 @@ public:
 };
 
 inline Outline bevel(const Plot& p,std::uint8_t tilt) {
-    // Keep at least a full casement in each bay on a compound radius.
     Outline corner{Profile::Bevel,tilt};
     if (corner.sides()>5 && std::min(p.size.x,p.size.y)<16.2) corner.tilt=tilt<16 ? 6 : 24;
     return corner;
@@ -86,9 +85,6 @@ inline Outline parcelShape(const Plot& p,const CrossFront& edge,std::uint64_t ke
     return bevel(p,std::uint8_t(hand+int(edge.front)));
 }
 
-// Only a handful of market corners in a larger tropical town. Leave
-// village streets, private gardens, and the great majority of ordinary
-// shops alone. At most one deep market yard in each eligible town.
 inline void marketCorners(std::vector<Plot>& plots,const LayoutTile& tile,const Metro& town) {
     if (town.population<10000 || tile.cell!=layoutAt(town.centre)) return;
     const CrossStreets streets(tile.streets);
@@ -125,8 +121,6 @@ inline void marketCorners(std::vector<Plot>& plots,const LayoutTile& tile,const 
 // packed merchant houses. Decide the character at district scale before
 // picking individual lots, so a walk can encounter several nearby bends.
 inline bool windingCity(const Metro& metro) {
-    // Capital surveys can each have the same local town index. Group
-    // the districts by their actual city centre on the continent.
     const auto c=layoutAt(metro.centre);
     return rng::hash(0xBE17,c.x,c.y)%100<49;
 }
@@ -134,11 +128,8 @@ inline bool windingCity(const Metro& metro) {
 inline Outline courtPlan(const Neighbourhood& h,const Plot& p,std::uint64_t key,bool original,bool winding) {
     auto tilt=std::uint8_t((key/53)%(original ? 32 : 16));
     if (tilt>=16) return {Profile::Court,tilt}; // broad service lanes with cellar access
-    // The local town number can change when a neighbouring survey opens.
     const auto area=rng::hash(rng::hash(0xBE17,0),int(h.centre.x/510.),int(h.centre.y/510.));
     if (winding && (h.borough || area%100<70) && rng::hash(p.seed,0x5148)%100<78) {
-        // Most necks are 2–3 m. Fewer than one in twenty is a single
-        // file squeeze. The outer bays flare to 4–6 m at each return.
         constexpr std::uint8_t variant[]{7,7,7,7,8,8,8,9,9,9,9,10,10,11,11,11,11,12,13,13,13,13};
         return {Profile::Court,variant[rng::hash(key,0x371)%std::size(variant)]};
     }
@@ -159,8 +150,6 @@ inline void designParcels(std::vector<Plot>& plots,const LayoutTile& tile,const 
             p.zone!=grid::Zone::Downtown || gen::isPark(p)) continue;
         const auto key=rng::hash(p.seed,0xF061);
         if (p.cornerShop) {
-            // A long mitre identifies an acute junction. Narrow the
-            // street face while keeping the entrance on the bisector.
             const auto taper=std::uint8_t(std::clamp(int((p.verge-6.)*2.7),1,31));
             p.outline=key%4 ? Outline{Profile::Splay,taper} :
                               bevel(p,std::uint8_t((key/4)%16*2));
@@ -170,7 +159,6 @@ inline void designParcels(std::vector<Plot>& plots,const LayoutTile& tile,const 
         if (w<11.85 || d<12.5 || w>35. || d>38.) continue;
         const auto choice=rng::hash(key,0xADA)%100;
         if (w>=22. && d>=28.8 && choice<(h.borough ? 65 : 46)) {
-            // Two independently serviced buildings and a through alley.
             p.outline=courtPlan(h,p,key,w>=22.8 && d>=30.4 && choice<23,winding);
         } else {
             if (choice>56) continue;
@@ -182,4 +170,4 @@ inline void designParcels(std::vector<Plot>& plots,const LayoutTile& tile,const 
     }
 }
 
-} // namespace town::blocks
+}

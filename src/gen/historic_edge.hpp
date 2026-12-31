@@ -6,9 +6,6 @@
 
 namespace gen::stone {
 
-// Fit the public edge of a frontage to its actual street. Requiring both
-// the right offset and the correct tangent rejects roads passing behind a
-// house and crossing roads at the end of the block.
 struct StreetEdge {
     std::size_t segment;
     double sign,len,along;
@@ -33,4 +30,4 @@ inline std::optional<StreetEdge> matchStreet(const town::Road& road,glm::dvec2 e
     return {};
 }
 
-} // namespace gen::stone
+}

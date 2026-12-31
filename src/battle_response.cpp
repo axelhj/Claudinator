@@ -5,7 +5,6 @@
 
 namespace battle {
 
-// Local shots do not consume orders, ammunition or randomness in Battle.
 void Contact::respond(Play& play,float dt) {
     warning_-=dt;
     rifle_-=dt;
@@ -35,7 +34,6 @@ void Contact::respond(Play& play,float dt) {
             const double range=glm::distance(to,from);
             if (range>choice.range || (range==choice.range && k>=choice.k)) return;
             if (range<(armor ? 13. : enemy ? .6 : 6.)) return;
-            // Do not aim through buildings, other soldiers or civilian traffic.
             JPH::BodyID body;
             glm::dvec3 stop;
             if (world_.sweepRound(from,to,b.id,body,stop)) {

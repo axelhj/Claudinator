@@ -95,8 +95,6 @@ void Inventory::receive(Id id) {
 }
 
 bool Inventory::purchase(Id id) {
-    // An ordinary pickup keeps the current weapon on a refill. A counter
-    // selection always equips the chosen item, even if it is already owned.
     if (id<Id::Pistol || id>Id::Rotary) return false;
     receive(id);
     return choose(id);
@@ -113,7 +111,6 @@ void Inventory::update(float dt, bool held) {
 
 float Inventory::punch() const {
     if (selected_ != Id::Hands || slash_ >= 1.0f) return 0.0f;
-    // Reach full extension a third of the way through the strike and ease back.
     const float t = std::min(3.0f * slash_, 1.5f * (1.0f - slash_));
     return t * t * (3.0f - 2.0f * t);
 }

@@ -13,8 +13,6 @@ Director::Director(const town::Plan& plan, std::filesystem::path progressFile,
       progress_(std::move(progressFile), seed_, legacy) {}
 
 glm::dvec3 Director::ground(glm::dvec2 p, bool sidewalk) const {
-    // Match the near street surface even where a graded road flattens
-    // the pavement. Each offer or objective needs just one local query.
     auto& cache = sidewalk ? kerb_ : street_;
     for (const auto& q : cache)
         if (p.x == q.x && p.y == q.z) return q;

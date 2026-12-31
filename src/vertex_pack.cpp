@@ -112,7 +112,6 @@ Mesh indexed(const std::vector<Vertex>& triangles) {
 
 Mesh indexedCell(const std::vector<Vertex>& triangles, std::vector<cull::Building> buildings) {
     Mesh mesh = indexed(triangles);
-    // Ground and road surfaces never blend during streaming transitions.
     std::vector<std::uint32_t> ground, pavement, cutouts, translucent;
     std::size_t ordinary = 0, next = 0;
     for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
@@ -127,9 +126,6 @@ Mesh indexedCell(const std::vector<Vertex>& triangles, std::vector<cull::Buildin
             if (mesh.lamps.empty() || glm::distance(glm::vec3(mesh.lamps.back()),lamp)>.87f)
                 mesh.lamps.emplace_back(lamp,.68f);
         }
-        // Actual shop panes are tagged by the facade. Store a few low
-        // area-light approximations rather than a light per triangle.
-        // Destroyed shop glass disappears here with the replacement cell.
         if (material==Material::Glass && (triangles[i+2].windowId&0xf0000001u)==0x20000001u) {
             const auto& a=triangles[i];
             const auto& b=triangles[i+1];

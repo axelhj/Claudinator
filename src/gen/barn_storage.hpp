@@ -4,8 +4,6 @@
 
 namespace gen::farm {
 
-// A roll with its axis along the frame normal. Separate end discs keep
-// the wrap and the cut ends distinct on both bales and machinery tyres.
 inline void roll(MeshBuilder& m,const Frame& f,float radius,float half,Surface wall,Surface cap) {
     constexpr int n=12;
     const auto at=[&](int i,float z) {
@@ -101,4 +99,4 @@ inline void rafters(MeshBuilder& m,const InteriorFloor& room,bool steel) {
     }
 }
 
-} // namespace gen::farm
+}

@@ -4,8 +4,6 @@
 
 namespace town {
 
-// The quiet end of a village platform opens onto the actual road
-// surface. The access path is also a reservation for streamed vegetation.
 struct StationWalk {
     glm::dvec2 from{}, to{};
     int road=-1;
@@ -31,8 +29,6 @@ struct LocalLine {
     std::vector<std::uint8_t> crossing;
     std::vector<LevelCrossing> signs;
     std::size_t firstStation{};
-    // Signed displacement from the stopping track to the through
-    // alignment, zero outside a turnout. Short circuits have no points.
     std::vector<float> mainOffset{};
     std::unordered_multimap<std::uint64_t,std::size_t> walks{};
     bool regional() const { return !mainOffset.empty(); }

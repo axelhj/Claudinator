@@ -29,7 +29,6 @@ struct MapPlaces {
     MapPasses passes;
     explicit MapPlaces(const Plan& plan) : passes(plan) {
         showrooms=plan.showrooms().size();
-        // Centre on the uncovered end so a map arrival lands on the platform.
         for (const auto& stop:plan.localRail().stations) {
             const auto& p=stop.platform;
             railStops.push_back(glm::dvec2(p.arrival.x,p.arrival.z)+24.*glm::dvec2(-p.right.y,p.right.x));
@@ -45,8 +44,6 @@ struct MapPlaces {
                 else hasLargeAirport = true;
             } else airports.push_back(i);
         }
-        // The general cycle starts with nearby jet airports, including the
-        // new long runways. Keep small airstrips in their established order.
         std::stable_sort(largeAirports.begin(), largeAirports.end(), [&](auto i, auto j) {
             const auto focus=plan.frame().streaming ? plan.startCentre() : glm::dvec2(0.);
             return glm::distance(focus,fields[i].gate()) < glm::distance(focus,fields[j].gate());
@@ -99,9 +96,6 @@ inline const ShowroomSite* closestShowroom(const Plan& plan,glm::dvec2 point,dou
     return nearest;
 }
 
-// Match the filled north-facing hud::arrow and its 1.5 px outline.
-// The old circular target covered ocean and nearby streets to either
-// side of the tip, even outside the visible triangle.
 inline bool mapTriangle(glm::dvec2 offset,double radius) {
     return offset.y>=-radius-.75 && offset.y<=.5*radius+.75 &&
            std::abs(offset.x)<=.4*(radius+offset.y)+.81;

@@ -264,7 +264,6 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         } else {
             if(demo) demo->advance(camera,dt);
             else camera.update(readCameraInput(looking, mouseDelta), dt);
-            // Preserve a paused driver's vehicle and collider island while touring.
             if (opt.shot.empty() && !opt.lineup && !(demo && savedPlay)) play.debugFlight(camera, dt);
         }
         const bool active=sceneVisible && !menu.open && !panelOpen() && !game->map.open() &&
@@ -294,7 +293,6 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         }
         mapLoading = false;
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
-        // Fast static captures can finish streaming before the first block becomes opaque.
         const bool waitForFade = !opt.shot.empty() && opt.act.empty() && !street && !demo && !opt.flyover;
         const bool ready = world.idle() && !renderer.busy() && (!waitForFade || !renderer.fadingCells());
         acted=advanceCapture(*game,opt,playing,shotPhase && ready,mapScript,acted,dt,rode,settled);

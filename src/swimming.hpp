@@ -7,8 +7,6 @@
 
 namespace phys {
 
-// Use the actual offshore swell. Inland water meshes follow their local
-// river, pond or lake level, which can be far above sea level.
 inline std::optional<double> swimSurface(const terrain::Island& land, glm::dvec2 xz, float seconds) {
     const auto inland = land.inlandWaterLevel(xz);
     if (!inland && land.shore(xz) >= 0.0) return {};
@@ -19,8 +17,6 @@ inline std::optional<double> swimSurface(const terrain::Island& land, glm::dvec2
 
 inline void stepSwimmer(Player& player, const PlayerInput& input, float dt,
                         std::optional<double> surface, fx::Particles& particles) {
-    // Alternate strokes by distance travelled so idling or pushing against
-    // a hull does not leave a trail. Spray on entry is a single wider burst.
     const auto stroke = [&] { return int(player.swimDistance() / .84f); };
     const bool entry = !player.swimming();
     const int before = stroke();

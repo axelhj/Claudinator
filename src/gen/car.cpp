@@ -143,7 +143,6 @@ void addWheel(MeshBuilder& m, const Shape& s, glm::vec3 c, bool outerPlusX) {
 }
 void addBox(MeshBuilder& m, const Shape& s, int lod) {
     const float bw = (s.width + s.boxWiden) * 0.5f;
-    // A small overhang clears the chassis end cap even in the far model.
     const float rear = s.boxFrom - .014f;
     const float zc = (rear + s.boxTo) * 0.5f, zh = (s.boxTo - rear) * 0.5f;
     const float yc = (s.boxBottom + s.boxTop) * 0.5f, yh = (s.boxTop - s.boxBottom) * 0.5f;
@@ -192,8 +191,6 @@ std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom
     if (isFormula(model)) return formula::hull(bottom);
     if (isCart(model)) return cart::hull(model,bottom);
     if (isBike(model)) return bike::hull(model, bottom);
-    // Sedan and taxi share the original crash rails. Raising the window
-    // trim must not move the shoulder contact that governs kerb rollovers.
     const Shape s = model == Model::Sedan || model == Model::Taxi ? original(model) : shapeOf(model);
     std::array<std::vector<glm::vec3>, 3> parts;
     const auto rectangle = [](auto& part, float halfWidth, float y, float z) {

@@ -34,13 +34,10 @@ inline std::vector<BridgeReservation> bridgeReservations(const Plan& plan,glm::d
     return out;
 }
 
-// Hillside roads can follow the block of slip roads in a finished plan.
 inline auto lastSlip(const RoadNet& net) {
     return std::find_if(net.roads.rbegin(),net.roads.rend(),[](const auto& road){ return road.slip; });
 }
 
-// Keep later connector streets away from slip roads and the closed
-// approach walls. This also applies to streets entering from another tile.
 inline bool crossesInterchange(const RoadNet& net,glm::dvec2 a,glm::dvec2 b) {
     const auto mid=(a+b)*.5;
     const double length=glm::distance(a,b);
@@ -64,9 +61,6 @@ inline bool crossesInterchange(const RoadNet& net,glm::dvec2 a,glm::dvec2 b) {
     return false;
 }
 
-// Trimming to a new interchange can leave a frontage without an exit.
-// Give isolated blocks a short connection to the surface road beyond the
-// ramp mouths. Existing cross-tile links already provide an exit.
 inline void connectFrontages(RoadNet& district,const Plan& plan,glm::dvec2 lo,glm::dvec2 hi) {
     const auto& net=plan.roads();
     std::vector<const Road*> ramps;
@@ -122,8 +116,6 @@ inline void connectFrontages(RoadNet& district,const Plan& plan,glm::dvec2 lo,gl
     if (district.roads.size()!=count) nodeCrossings(district,false);
 }
 
-// Broad urban lakes are seeded within 138 m of the district centre. The
-// metres beyond their banks include the full terrain grading apron.
 inline const terrain::Pond* districtBasin(const Plan& plan,glm::ivec2 cell) {
     const auto& ponds=plan.island().ponds();
     for (auto id:ponds.near(layoutCentre(cell))) {
@@ -151,8 +143,6 @@ struct StreetSetback {
                     box.lo=glm::min(box.lo,p);
                     box.hi=glm::max(box.hi,p);
                 }
-                // Conservative world bounds for either orientation of the
-                // road footprint, including a possible dead-end turnaround.
                 const double margin=2.*road.halfCorridor()+4.;
                 highways.push_back({&road,{box.lo-margin,box.hi+margin}});
             }

@@ -16,8 +16,6 @@ void castConcrete(inout Surface s, vec2 p, bool brushed) {
 }
 
 void firedBrick(inout Surface s, vec2 p) {
-    // Uneven beds with rounded edges and occasional chips. Move the
-    // courses before measuring the joint so both sides share its outline.
     vec2 offset = vec2(noise(p, ivec2(13,9), 61), noise(p, ivec2(6,23), 62)) - .5;
     vec2 local;
     ivec2 unit = bond(mod(p + offset * vec2(.004,.003), kMaterialTile), 9, 26, local);

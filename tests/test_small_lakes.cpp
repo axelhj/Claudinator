@@ -39,7 +39,6 @@ TEST_CASE("small lakes: a wet lowland survey includes tiny ponds and broader bas
     int total=0,tiny=0,broad=0,wet=0,coast=0;
     std::set<std::uint64_t> unique;
     const auto patch=[](int x,int z) { return glm::dvec2(x*20480.,z*20480.); };
-    // Sample one square kilometre every 20 km, away from the coastal fringe.
     for (int z=-15;z<=15;++z) for (int x=-16;x<=16;++x) {
         const auto origin=patch(x,z);
         const auto mid=origin+512.;
@@ -146,8 +145,6 @@ TEST_CASE("small lakes: recessed banks agree with the graded shore, meadow and p
     const auto* field=land.ponds().field();
     REQUIRE(field);
     int inlets=0,wet=0,plants=0,stones=0;
-    // Cover the inland grid in both axes. A single diagonal spends most
-    // of its length out to sea on this chart.
     for (int i=0;i<33*31 && inlets<20;++i) {
         const auto origin=glm::dvec2(i%33-16,i/33-15)*20480.;
         field->visit(land,origin,1024.,[&](const terrain::Pond& lake) {

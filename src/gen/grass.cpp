@@ -47,8 +47,6 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                : c + (d - c) * (1.0f - fx) + (b - c) * (1.0f - fy);
     };
 
-    // A tuft has several horizontal strips. Its height varies with growing
-    // conditions, but the vertex shader preserves their horizontal reach.
     constexpr float tuft = 1.08f;
     const auto lanes = farmLanesNear(plan,cell,buildings);
     const auto passages=mews::paths(buildings);
@@ -100,8 +98,6 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     struct Yard { const Placement* placement; bool mown; const town::ParcelRing<float>* paving; };
     constexpr int bins = 16;
     constexpr float width = float(grid::kCellSize / bins);
-    // A proposed field can shrink or vanish near roads, ponds and houses.
-    // Only the final footprints replace grass, including ploughed ground.
     std::vector<CropField> localFields;
     if (!planted) {
         forEachField(plan,cell,[&](const CropField& field) { localFields.push_back(field); });
@@ -136,8 +132,6 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     const std::uint64_t seed = plan.seed();
     const int n = 320;
     const bool nearPond = !island.ponds().near(origin + grid::kCellSize * .5).empty();
-    // Interpolate moisture and meadow cover together, once per 4 m rather
-    // than querying the lake index and forest noise at every grass root.
     std::array<glm::vec2, (kBlocks + 1) * (kBlocks + 1)> wet{};
     const auto at = [&](int x, int z) -> glm::vec2& { return wet[std::size_t(z * (kBlocks + 1) + x)]; };
     for (int j = 0; j <= kBlocks; ++j) for (int i = 0; i <= kBlocks; ++i) {
@@ -225,15 +219,12 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (!r.chance(grassCoverage(style, .23f * clumps + .12f * float(patch) - worn, meadowInterior))) continue;
             const bool stripe = pitch && (int(std::floor(glm::dot(p - *trail->pitch, trail->along) / 4.)) & 1);
             auto grass = grassPlant(style, r, {f.x, y, f.y}, clumps, stripe);
-            // Sunlit seed heads come in little drifts among the greener tufts.
             if (meadow > 0.f && style == GrassStyle::Tall) {
                 const float gold = meadow * glm::smoothstep(-.42f, .28f, clumps - float(patch));
                 grass.tint *= glm::mix(glm::vec3(1.f), glm::vec3(1.64f, 1.09f, .88f), gold);
                 grass.scale *= 1.f + .18f * meadow;
             }
             if (layer==Layer::Glade) woodland::Understory::glade(grass,r,float(patch),clumps);
-            // Store the tangent of this terrain triangle. The cards stay
-            // upright, with their entire lower edge following the slope.
             grass.pitch=grade.x;
             grass.roll=grade.y;
             out.push_back(grass);

@@ -118,7 +118,6 @@ BarnParams randomBarn(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     p.cupola = r.chance(0.4f);
     const auto form=rng::hash(seed,0xFAE0)%5;
     if (form==1 || form==2) {
-        // Low, long steel machinery halls with sliding doors.
         p.pitch=form==1 ? .24f : .38f;
         p.gambrel=p.cupola=false;
         p.wall={Material::CorrugatedSteel,form==1 ? glm::vec3(.29f,.355f,.31f) : glm::vec3(.61f,.58f,.52f)};
@@ -209,7 +208,6 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
     const auto& back=walls[(p.front+2)%4].frame;
     const float ridge=roofRise(p,hw,0);
     if (p.gambrel) {
-        // Follow both pitches with a bargeboard on either gable.
         const float k=hw*kKnee;
         m.surface=p.trim;
         for (const auto& g:{f,back}) for (float sign:{-1.f,1.f}) {

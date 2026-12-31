@@ -5,9 +5,6 @@
 
 namespace gen::parcel {
 
-// The two long oblique edges of a wedge meet at its tip. Shrinking just
-// the bounding box at the front would push those sides over the lot line.
-// Scale about a point in the back fifth, inside every supported outline.
 inline Footprint housePad(Footprint lot) {
     const auto size=lot.size();
     return size.y>1.12f
@@ -21,8 +18,6 @@ inline void shopHouse(OfficeParams& p,Footprint lot,town::Outline outline) {
     p.box=housePad(lot);
     const auto front=walls(p.box,outline,0)[0];
     auto& f=p.facade;
-    // One doorway on the street axis even on the narrow end of a
-    // trapezoid. A two-pane door would shift the accessible leaf.
     f.door=true;
     f.groundOwn=true;
     f.ground=defaultWindow(WindowKind::Storefront);
@@ -36,7 +31,6 @@ inline void shopHouse(OfficeParams& p,Footprint lot,town::Outline outline) {
     p.shops=true;
     p.parapet=1.12f;
     if (f.floors<=3) {
-        // Timber shutters and limewash match the low market streets.
         const auto key=rng::hash(p.seed,0xA97C);
         constexpr glm::vec3 plaster[]={{.862f,.824f,.676f},{.79f,.895f,.812f},
             {.953f,.721f,.448f},{.917f,.848f,.69f},{.739f,.855f,.892f}};
@@ -45,10 +39,7 @@ inline void shopHouse(OfficeParams& p,Footprint lot,town::Outline outline) {
         f.groundWall={Material::Concrete,f.wall.tint*.819f};
         if (!accessibleRoof(p)) p.parapet=.47f;
     }
-    // Avenue flats keep their full-height French doors and balconies.
     if (outline.curved() && f.floors>3 && !f.frenchBalconies) {
-        // Keep the street shop and the service returns in the same brick.
-        // Buff stone surrounds and painted sash frames vary by address.
         const auto key=rng::hash(p.seed,0xF625);
         constexpr glm::vec3 brick[]={{.862f,.544f,.395f},{.638f,.421f,.416f},{.743f,.419f,.355f},
             {.810f,.867f,.799f},{.847f,.916f,1.15f},{.946f,.909f,.638f}};
@@ -75,8 +66,6 @@ inline void roof(MeshBuilder& m,const OfficeParams& p,float h,int lod) {
     const float top=h+p.parapet;
     m.windowId=0;
     if (!accessibleRoof(p)) {
-        // Hip roof follows the real eaves, including the cut back fifth
-        // side. Its high point lies above the usable centre of the plan.
         m.surface=p.facade.wall;
         for (const auto& w:walls(p.box,p.outline,h))
             m.face(w.frame,{{0,0},{w.width,p.parapet}});
@@ -137,4 +126,4 @@ inline void roof(MeshBuilder& m,const OfficeParams& p,float h,int lod) {
     belt(m,inset(r,.21f),inset(r,.333f),h-.021f,h+.043f);
 }
 
-} // namespace gen::parcel
+}

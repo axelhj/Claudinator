@@ -5,8 +5,6 @@
 #include "daylight.hpp"
 
 namespace building_lab {
-// Deliberately oversample rare finishes for close inspection. A second
-// camera and the same seed at LOD1 make changes to facade detail repeatable.
 inline bool run(SDL_Window* window, const std::string& path, const char* shaders, std::uint64_t seed) {
     using T=gen::BuildingType;
     using C=gen::Condition;
@@ -59,7 +57,6 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
             auto plan = gen::interiorPlan(building, {0,0});
             if (!plan) return false;
             if (e.type==T::Office) {
-                // Same sightline before and after a shot from the upper office.
                 const auto& f=plan->floors[std::min<std::size_t>(1,plan->floors.size()-1)];
                 const auto wall=footprintWalls(f.bounds.min,f.bounds.max,f.base)[0];
                 const float edge=std::min(f.facade.corner,wall.width*.25f);

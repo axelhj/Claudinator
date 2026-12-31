@@ -8,9 +8,6 @@
 
 namespace gen::treeline {
 
-// Each strip carries one crown, with both ends planted on the
-// actual rendered triangles. Only its silhouette and canopy height are
-// geometry. The forest underneath is shaded continuously out to the horizon.
 inline constexpr std::uint32_t kCrowns=0x464F5253u;
 struct Cover { float trees, paving; };
 
@@ -49,15 +46,10 @@ public:
     }
 };
 
-// A fixed axis prevents view-dependent rotation or swapping. Shade and
-// pine fraction change by stand, with the late autumn colour and snow
-// supplied by the renderer so a season change needs no new geometry.
 inline void strip(std::vector<Vertex>& out,glm::vec2 a,float ya,glm::vec2 b,float yb,
                   float lift,glm::vec3 stand) {
     const auto normal=glm::normalize(glm::vec3(a.y-b.y,0.f,b.x-a.x));
     const auto vertex=[&](glm::vec2 p,float y,float u,float rise) {
-        // Both ends need the height to reverse winding in the backface-culled
-        // opaque pass. Its sign distinguishes the lower and upper vertices.
         return Vertex{{p.x,y+rise-.48f,p.y},normal,{u,rise>0.f ? lift : -lift},stand,
                       std::uint32_t(Material::Leaves),kCrowns};
     };
@@ -66,10 +58,6 @@ inline void strip(std::vector<Vertex>& out,glm::vec2 a,float ya,glm::vec2 b,floa
     out.insert(out.end(),{left,right,r,left,r,l});
 }
 
-// The first band uses one of four real forest samples. The next band
-// keeps a nested subset from the same world lattice. Only the probability
-// field is filtered at distance. There is no need to build the full set
-// of streams, traffic reservations and clearings for remote cells.
 constexpr int kCandidates=128;
 
 inline glm::ivec2 rootSquare(std::uint64_t seed,glm::ivec2 patch,bool wide) {
@@ -77,8 +65,6 @@ inline glm::ivec2 rootSquare(std::uint64_t seed,glm::ivec2 patch,bool wide) {
         const auto pick=rng::hash(seed,0xF04D,patch.x,patch.y);
         patch=patch*4+glm::ivec2(int(pick&3),int((pick>>2)&3));
     }
-    // The sample that needs the least forest cover is the most likely
-    // to survive a change from the filtered hillside to the exact site.
     auto root=patch*2;
     float threshold=1.f;
     for (int k=0;k<4;++k) {
@@ -104,8 +90,6 @@ void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
         const auto lookup=centre*(32.f/size);
         const auto cover=sample(i/4,j/4,lookup-glm::vec2(i/4,j/4));
         if (cover.paving>.035f || cover.trees<.08f || candidate.chance>cover.trees) continue;
-        // A separate roll retains open forest and meadow margins. Use
-        // the same 16 m patch key for a parent and its surviving child.
         const auto group=glm::ivec2(glm::floor(glm::dvec2(square)*.5));
         Rng roll(rng::hash(seed,0xF04E,group.x,group.y));
         if (roll.uniform()>std::min(.96f,cover.trees+.14f)) continue;
@@ -128,4 +112,4 @@ void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
     }
 }
 
-} // namespace gen::treeline
+}

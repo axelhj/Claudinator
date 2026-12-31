@@ -15,9 +15,6 @@
 #include <cmath>
 
 namespace {
-// Sample by metres, not by vertex count. Compare successive 20 m chords.
-// A lateral change of 3% is atan(.03), about 1.72 degrees per 20 m.
-// Continue the endpoint tangent outside the route so gates count as well.
 struct Bends {
     double length=0., turning=0., degrees=0., tight=0.;
     std::vector<double> shares, severity;
@@ -53,7 +50,7 @@ struct Bends {
             if (turn<std::atan(.03)) continue;
             active+=ds;
             total+=glm::degrees(turn)*ds;
-            if (turn>=.125) tight+=ds; // approximately 160 m radius or less
+            if (turn>=.125) tight+=ds;
         }
         shares.push_back(100.*active/arc.back());
         severity.push_back(active>0. ? total/active : 0.);
@@ -156,7 +153,6 @@ TEST_CASE("long farm approaches turn across the fields and avoid steep climbs") 
             for (int j=1;j<=n;++j) {
                 const auto p=glm::mix(from,to,double(j)/n);
                 const double next=plan.island().ground(p);
-                // The raised approach replaces the last stretch at the main road.
                 if (glm::distance(p,b)>65. && std::abs(next-height)>.156*len/n+.001) {
                     ++steep;
                     MESSAGE("steep ",p.x," ",p.y," grade ",std::abs(next-height)*n/len," from ",glm::distance(p,a),
@@ -224,8 +220,6 @@ TEST_CASE("rural paving retains winding narrow roads and half of very remote acc
             if (r.kind!=town::RoadKind::Collector) continue;
             const auto a=r.pts.front(),b=r.pts.back();
             if (r.deadEnd) {
-                // Pruned through roads can also end at a village. Only
-                // count the narrower, single-property branches here.
                 if (r.width>=5.) continue;
                 if (town::remoteAccess(plan,b)) { ++remote; remoteDirt+=r.dirt; }
                 else { ++local; localDirt+=r.dirt; }
@@ -258,8 +252,6 @@ TEST_CASE("rural paving retains winding narrow roads and half of very remote acc
     MESSAGE(unpaved," dirt of ",through," through roads, ",winding," winding of ",narrow,
             " narrow paved roads, ",remoteDirt," dirt of ",remote," remote spurs, ",localDirt," of ",local," local");
     MESSAGE(windingPairs," of ",touring," cross-country drives link opposite bends, widths ",narrowest," to ",widest);
-    // Distinct easy and twisting drives, with both long straights and
-    // continuous bends. Sharpness and coverage vary independently.
     const auto n=drives.shares.size();
     CHECK(drives.shares[n*9/10]-drives.shares[n/10]>28.);
     CHECK(drives.severity[n*9/10]-drives.severity[n/10]>2.);

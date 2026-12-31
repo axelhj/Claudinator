@@ -23,7 +23,7 @@ void districtBuildings(const town::Plan& plan,glm::ivec2 cell,Check check) {
     }
 }
 
-} // namespace
+}
 
 TEST_CASE("districts: compact jungle markets and villages stay low rise at ports and inland" * doctest::test_suite("full")) {
     const auto& plan=planOf(town::planet(42)[town::kJungleRegion]);
@@ -114,7 +114,7 @@ void verifyExits(const town::Plan& plan,const town::LayoutTile& tile) {
     }
 }
 
-} // namespace
+}
 
 TEST_CASE("districts: about three fifths of buildable grids group together, preserving independent blocks") {
     using namespace town;

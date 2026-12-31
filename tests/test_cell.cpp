@@ -342,7 +342,6 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
         std::vector<ColliderBox> boxes;
         airfieldBoxes(boxes, plan, cell);
         const auto fixtures=airportFixtureColliders(plan,a,cell,boxes);
-        // Seven hangar panels, plus the walk-in kiosk and cab if the tower belongs to this cell.
         const auto centre = towerCentre(a);
         const auto tower = a.at(centre.x,centre.y);
         CHECK(boxes.size() == 7 + fixtures + (grid::cellAt(tower.x,tower.y) == cell ? 10 : 0));

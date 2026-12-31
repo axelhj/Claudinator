@@ -10,7 +10,6 @@ namespace weather {
 
 enum class Mode { Auto, Clear, Rain, Snow, Sunshine, Scattered, Overcast };
 
-// Clear is a dry capture override. The normal in-game setting follows the forecast.
 constexpr Mode nextMode(Mode mode) {
     if (mode == Mode::Rain) return Mode::Snow;
     if (mode == Mode::Snow) return Mode::Sunshine;
@@ -24,8 +23,6 @@ inline bool icyRoads(gen::TreeSeason season,Mode mode) {
     return mode==Mode::Snow || (mode==Mode::Auto && season==gen::TreeSeason::Winter);
 }
 
-// A front first covers the sun, then brings showers. Timings are attached to
-// world time so waiting through the night and changing regions stay coherent.
 inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed, double seconds, bool desert=false, bool jungle=false) {
     const bool winter = season == gen::TreeSeason::Winter;
     const bool autumn = season == gen::TreeSeason::Autumn;
@@ -46,8 +43,6 @@ inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed,
     if (desert && rng::hash(seed,front,0xA81D)%12!=0) return sky;
     const auto along = float(t - double(front) * 210.);
     Rng rng(rng::hash(seed, front, 0x5C0D));
-    // Earlier, longer, warmer showers in the wet tropics. Explicit
-    // weather and season choices remain available on every chart.
     const float wet=jungle && !winter ? 1.f : 0.f;
     const float start = rng.uniform(110.f, 122.f)-28.f*wet;
     const float end = rng.uniform(151.f, 166.f) + 10.f*wet + (autumn || winter ? 10.f : 0.f);
@@ -70,7 +65,6 @@ struct Current {
 
     void update(dayclock::Light& light, glm::vec4 target, float dt, float altitude, bool indoors, bool cabin,
                 Mode mode = Mode::Auto) {
-        // Ease the manual season key and jumps to morning. Start shots at the requested state.
         const float blend = initialized ? 1.f - std::exp(-std::clamp(dt, 0.f, .2f) * 1.65f) : 1.f;
         initialized = true;
         sky = glm::mix(sky, target, blend);
@@ -82,7 +76,6 @@ struct Current {
         breaks = glm::mix(breaks, gap, blend);
         if (std::abs(breaks - gap) < .0005f) breaks = gap;
         light.cloudBreaks = breaks;
-        // Return to the zero-cost dry shader branches once the fade is invisible.
         for (int i = 0; i < 4; ++i)
             if (std::abs(sky[i] - target[i]) < .0005f) sky[i] = target[i];
         light.weather = sky;

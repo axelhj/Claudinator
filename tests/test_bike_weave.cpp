@@ -10,8 +10,6 @@ struct Sweep {
     float crossSlope=0.f;
 };
 
-// Give each bike enough level road to run through the gears before
-// the first crest. Use the actual run-up so it follows engine changes.
 float approach(const gen::CarSpec& spec,float speed) {
     phys::World world;
     steering_test::runway(world);

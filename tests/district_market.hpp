@@ -130,7 +130,6 @@ TEST_CASE("markets: the far point of a desert corner shop keeps a paved edge at 
             const auto u=cross(d,z)/area,w=cross(x,d)/area;
             if (u>=0 && w>=0 && u+w<=1.f) mask=a.uv.y*(1.f-u-w)+b.uv.y*u+c.uv.y*w;
         }
-        // At .68 the desert shader has fully transitioned to flagstones.
         CHECK(mask>=.68f);
     }
 }

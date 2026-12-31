@@ -35,8 +35,6 @@ public:
     explicit Clearances(const Plan& plan,std::span<const Railway> otherExpress={}) {
         for (const auto& road:plan.roads().roads) path(road.pts,road.halfCorridor()+10.);
         for (const auto& road:plan.metro().roads()) add(road.a,road.b,26.);
-        // The normal point query only carries a 64 m halo at the cell
-        // edge. Wide basins can reach a whole cell beyond their centre.
         const auto express=[&](const Railway& rail) {
             for (std::size_t k=0;k<rail.pts.size();++k) add(rail.pts[k],rail.pts[rail.next(k)],39.);
         };
@@ -76,8 +74,6 @@ public:
     }
 };
 
-// Both the multi-kilometre open road spacing and the shorter gaps on
-// town approaches can be checked in a constant number of buckets.
 class Distribution {
     std::unordered_map<std::uint64_t,std::vector<glm::dvec2>> towns_,ponds_;
     static glm::ivec2 bin(glm::dvec2 p) { return glm::ivec2(glm::floor(p/5500.)); }
@@ -104,8 +100,6 @@ public:
 };
 
 inline bool ruralTile(const Plan& plan,glm::dvec2 p,double radius) {
-    // Stay out of lazily populated neighbourhoods. Future country lanes
-    // and isolated houses also check the finished water reservations.
     const auto lo=layoutAt(p-radius), hi=layoutAt(p+radius);
     for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x) {
         const glm::ivec2 tile(x,z);
@@ -115,8 +109,6 @@ inline bool ruralTile(const Plan& plan,glm::dvec2 p,double radius) {
     return true;
 }
 
-// A second pass may use a gap within an already urbanised tile, but
-// only after checking its actual local street network, yards and squares.
 inline bool availableGap(const Plan& plan,glm::dvec2 p,double radius) {
     const auto cell=layoutAt(p);
     if (layoutAt(p-radius)!=cell || layoutAt(p+radius)!=cell || plan.metroPark(cell)) return false;
@@ -143,8 +135,6 @@ inline bool excavate(const Plan& plan,terrain::Pond& lake) {
         plan.onAirfield(p,r+140.) || plan.onHarbour(p,r+110.) || plan.waterReserved(p,r+28.)) return false;
     if (const auto& old=plan.lake();old && glm::all(glm::greaterThan(p+r+150.,old->lo)) &&
         glm::all(glm::lessThan(p-r-150.,old->hi))) return false;
-    // Roads already have a reserved corridor. Read undisturbed heights
-    // here so testing a remote bank needn't construct its deferred cut.
     double lo=land.groundBeforeRoadCuts(p),hi=lo;
     const bool wide=lake.half.x>=180.;
     const int n=wide ? 32 : 16;
@@ -182,16 +172,11 @@ inline terrain::Pond make(Rng& rng,glm::dvec2 axis,double major,bool urban) {
     return lake;
 }
 
-// A candidate in one province must not depend on a road or pond
-// outside the planning window. Keep neighbouring spacing tests local
-// and seed each attempt independently of earlier successes.
 inline bool interior(glm::dvec2 p,double margin) {
     const auto d=glm::abs(p-province::centre(province::cell(p)));
     return std::max(d.x,d.y)<province::span*.5-margin;
 }
 
-// Broad basins use a separate survey from roadside ponds. Follow passes
-// first so there are lakes within sight of a drive, then visit unserved land.
 inline void lakeDistricts(const Plan& plan,const Clearances& mask,Distribution& spacing,
                           std::vector<terrain::Pond>& ponds) {
     const auto& land=plan.island();
@@ -237,7 +222,6 @@ inline void lakeDistricts(const Plan& plan,const Clearances& mask,Distribution& 
         }
     }
 
-    // One seeded sample per remote district, without generating its roads.
     constexpr double stride=116000.;
     const auto count=glm::ivec2(glm::ceil(extent/stride));
     const auto [low,high]=province::range(plan.frame(),stride,count);
@@ -250,7 +234,7 @@ inline void lakeDistricts(const Plan& plan,const Clearances& mask,Distribution& 
     }
 }
 
-} // namespace town::pond_sites
+}
 
 namespace town {
 
@@ -261,10 +245,6 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Cleara
     for (const auto& lake:urbanLakes) spacing.plant(lake.centre);
     std::vector<terrain::Pond> ponds;
 
-    // Park ponds fit between the two axial paths and inside the loop
-    // (minimum normalised loop radius .515), clear of the sports pitch.
-    // Site checks have independent seeds. Publish the winners in park
-    // order before the first roadside placement queries their spacing.
     std::vector<std::optional<terrain::Pond>> sites(plan.parks().size());
     planBatch<64>(sites.size(),[&](std::size_t index) {
         const auto& park=plan.parks()[index];
@@ -297,11 +277,7 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Cleara
         spacing.plant(site->centre);
     }
 
-    // Sample by arc length, independent of how finely the polyline was
-    // tessellated. Keep busier neighbourhoods and the open road distinct.
     const auto& roads=plan.roads().roads;
-    // Fill long dry approaches with smaller ponds only where no existing
-    // basin is nearby. A separate pass leaves the first choices untouched.
     for (const bool fill:{false,true}) for (std::size_t i=0;i<roads.size();++i) {
         const auto& road=roads[i];
         if (road.slip || road.dirt || road.pts.size()<2 || !plan.roadHasAccess(i)) continue;
@@ -353,4 +329,4 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Cleara
     return ponds;
 }
 
-} // namespace town
+}

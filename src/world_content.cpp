@@ -89,8 +89,6 @@ void World::applyDamage(std::vector<fire::Snapshot> updates) {
     }
 }
 
-// Only changes to a building's silhouette invalidate the two far levels
-// that place individual buildings. Several cells may share a skyline tile.
 void World::updateSkyline(const fire::Cell& cell) {
     const auto old = damage(cell.coord);
     const auto changed = [&](const auto& building) {

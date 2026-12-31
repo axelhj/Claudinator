@@ -16,7 +16,6 @@ struct MilitaryPose {
         MilitaryPart part;
         glm::mat4 transform;
     };
-    // Four spinning rotors can share a single mesh.
     std::array<Joint, 5> joints;
     int count = 0;
 };

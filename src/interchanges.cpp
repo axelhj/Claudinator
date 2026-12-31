@@ -49,9 +49,6 @@ bool reserved(const Plan* plan, Point p) {
     return plan->nearRail(p,24.) || plan->onAirfield(p,32.) || plan->onHarbour(p,32.);
 }
 
-// On a shallow crossing the tangent at a single point can be misleading.
-// Find the actual end of the shared corridor on both sides. Reject a long
-// parallel alignment, or an approach that curves back under a retaining wall.
 double shallowSpan(const Path& h, double s, const Road& lower) {
     const double gap=h.r.halfCorridor()+lower.halfCorridor()+9.;
     double half=0.;
@@ -76,8 +73,6 @@ double shallowSpan(const Path& h, double s, const Road& lower) {
 
 bool fitDeck(Viaduct& v, const RoadNet& net, const Path& h, const terrain::Island& land,
              const Plan* plan, const std::vector<double>& fixed) {
-    // Stretch a grade on rolling terrain or shorten a level approach just
-    // enough to clear the next junction. Retain the same clearance and slope.
     for (double ramp : {kRampLength,175.,215.,126.,105.}) {
         v.ramp=ramp;
         v.s0=v.a0-ramp;
@@ -102,8 +97,6 @@ bool fitDeck(Viaduct& v, const RoadNet& net, const Path& h, const terrain::Islan
     return false;
 }
 
-// Accepted ramps and underpass extensions have not been inserted into the
-// road index yet. Check them as well as the existing network.
 struct Extension { Node node; Road road; };
 struct Site {
     const terrain::Island& land;
@@ -177,8 +170,6 @@ Ramps exits(const RoadNet& net, const terrain::Island& land, const Path& h, std:
         if (valid(ramps)) return ramps;
         return {};
     }
-    // Try a shallower diamond when the usual 66 m setback conflicts with
-    // an adjacent road. On a skew crossing allow a longer taper as well.
     const bool urban=street.r.crosstown || h.r.crosstown;
     for (double offset:{92.,66.,46.}) {
         if (!urban && offset>66.) continue;
@@ -211,7 +202,7 @@ void insert(Road& road, Point p) {
         return;
     }
 }
-} // namespace
+}
 
 static void buildInterchanges(RoadNet& net, const terrain::Island& land, const Plan* plan) {
     JunctionMap<std::vector<Node>> joins;
@@ -234,7 +225,6 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
         if (plan && flyovers::install(net,*plan,insert)) gradeRoads(net,land,true);
         return;
     }
-    // Keep at least one route between every pair of connected roads.
     RoadComponents links(net,&candidates);
     JunctionSet bridged;
     std::vector<std::vector<Point>> cuts(net.roads.size());
@@ -246,8 +236,6 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
         if (road.kind!=RoadKind::Highway || road.pts.size()<3) continue;
         const Path h(road);
         std::vector<Crossing> xs;
-        // A second motorway can carry the bridge if the first alignment
-        // is blocked. The junction stays undecided until both have tried.
         const auto retain=[&](std::size_t lower) {
             if (lower<i || net.roads[lower].kind!=RoadKind::Highway) links.connect(i,lower);
         };
@@ -333,9 +321,6 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
     }
     for (std::size_t i=0;i<cuts.size();++i)
         for (auto p : cuts[i]) insert(net.roads[i],p);
-    // Install every ramp mouth before shifting junction keys. On long
-    // country segments even a tiny shift at a bend moves the insertion
-    // line and can strand the end of a slip road.
     for (std::size_t i=0;i<separated.size();++i) {
         auto& pts=net.roads[i].pts;
         for (auto p : separated[i]) {
@@ -357,11 +342,9 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
 }
 
 void province::installFlyovers(const Plan& plan,RoadNet& net) {
-    // The local ramps have to be part of the final grade seen by rail
-    // crossings. Leave the regional road routing and its gates intact.
     if (flyovers::install(net,plan,insert)) gradeRoads(net,plan.island(),true);
 }
 
 void addInterchanges(RoadNet& net, const terrain::Island& land) { buildInterchanges(net,land,nullptr); }
 void addInterchanges(RoadNet& net, const Plan& plan) { buildInterchanges(net,plan.island(),&plan); }
-} // namespace town
+}

@@ -12,13 +12,11 @@ inline CarSpec spec(Model model, glm::vec3 paint = {}) {
     const float base = low ? 1.59f : 1.44f;
     const float length = base + .67f;
     if (model == Model::SuperBike) {
-        // The broad map carries 90% torque at redline, where shaft power peaks.
         constexpr float rpm = 13800.f;
         constexpr float torque = 160.f * 745.699872f * 60.f / (.9f * 2.f * study::pi * rpm);
         return {length, .88f, .335f, base, .25f, .07f, 190.f, {.44f, .69f, length * .5f},
                 torque, rpm, .262f, .012f, true, model};
     }
-    // The paired suspension rays are a narrow virtual track for low-speed balance.
     return {length, .88f, .335f, base, .25f, .07f, low ? 355.f : 288.f,
             {.44f, .69f, length * .5f}, low ? 86.f : sport ? 95.f : 74.f,
             low ? 6700.f : sport ? 12400.f : 10200.f,
@@ -85,8 +83,6 @@ inline Out wheel(Model model, bool rear = false, bool detailed = false) {
 }
 
 inline void fullFace(Out& helmet,glm::vec3 head,Surface enamel,Surface visor) {
-    // Continuous full-face shell. Horizontal rings let the tinted visor wrap
-    // around both temples without a second intersecting lens.
     const auto start = helmet.size();
     tube(helmet,{{-.157f,-.062f,.073f,.09f},{-.125f,-.044f,.122f,.142f},
               {-.052f,-.018f,.14f,.155f},{-.026f,-.013f,.146f,.158f},
@@ -119,7 +115,6 @@ struct RiderArms {
     std::array<Out,2> upper, lower;
 };
 
-// Split the arms only for animated riders. The gloves turn rigidly with the grips.
 inline Out rider(Model model, bool cockpit = false, RiderArms* arms = nullptr) {
     const bool low = model == Model::CruiserBike;
     const Surface jacket{Material::Cloth,low ? glm::vec3(.205f,.09f,.048f) : glm::vec3(.047f,.066f,.084f)};
@@ -129,7 +124,6 @@ inline Out rider(Model model, bool cockpit = false, RiderArms* arms = nullptr) {
     const Surface enamel{Material::TrimPaint, low ? glm::vec3(.09f,.084f,.078f) : glm::vec3(.91f,.87f,.73f)};
     const Surface visor{Material::TrimPaint, low ? glm::vec3(.39f,.245f,.108f) : glm::vec3(.058f,.113f,.147f)};
     Out out;
-    // Revolve tapered sleeves and trousers around the actual line between joints.
     Out* target=&out;
     const auto limb = [&](glm::vec3 a, glm::vec3 b, float r, float end, Surface finish, float depth=1.f) {
         auto& mesh=*target;
@@ -177,8 +171,6 @@ inline Out rider(Model model, bool cockpit = false, RiderArms* arms = nullptr) {
             limb(glm::mix(elbow,grip,.76f),grip+glm::vec3(0,.01f,.019f),.058f,.06f,boot);
             continue;
         }
-        // A tapered gauntlet and individually curled fingers leave a clear
-        // gap to the lever. Knuckle pads sit on the back of the hand.
         const auto along=[&](float t){return glm::mix(elbow,grip,t);};
         const Surface glove{Material::Rubber,{.114f,.123f,.13f}};
         const Surface pad{Material::TrimPaint,{.216f,.224f,.24f}};
@@ -204,4 +196,4 @@ inline Out rider(Model model, bool cockpit = false, RiderArms* arms = nullptr) {
     return out;
 }
 
-} // namespace gen::bike
+}

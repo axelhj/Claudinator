@@ -1,7 +1,5 @@
 #pragma once
 
-// Included beside the junction fixture to exercise the full sequence of
-// level correction, clipping and edge stripe geometry as a single mesh.
 TEST_CASE("junction layout: both outer edge lines reach the tip of a shallow split") {
     struct Strip {
         P centre,along,side;

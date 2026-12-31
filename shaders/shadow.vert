@@ -81,7 +81,6 @@ void main() {
                     return;
                 }
             }
-            // Signed 12-bit pitch and roll in the otherwise unused instance scale.
             float packedTilt = scale*16777216.;
             vec2 angle = (vec2(mod(packedTilt,4096.),floor(packedTilt/4096.))-2048.)/2048.;
             vec2 c = cos(angle), s = sin(angle);

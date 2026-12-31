@@ -53,8 +53,6 @@ RoadView Plan::roadsNear(glm::dvec2 lo, glm::dvec2 hi) const {
         return b.lo.x<=hi.x && b.hi.x>=lo.x && b.lo.y<=hi.y && b.hi.y>=lo.y;
     };
     if (runs_) {
-        // Several runs of one winding highway may touch the same cell.
-        // Restore authored order before returning references to consumers.
         std::vector<std::size_t> ids;
         runs_->visit(lo,hi,[&](const RoadRuns::Run& run) {
             if (overlaps(run.road) && intersects(roads_.roads[run.road],run.first,run.end))
@@ -82,4 +80,4 @@ RoadView Plan::roadsNear(glm::dvec2 lo, glm::dvec2 hi) const {
     return view;
 }
 
-} // namespace town
+}

@@ -71,7 +71,6 @@ inline void gangway(const auto& s,float x,float deck) {
             m.beam(point(edge-.036f,.536f,0),point(edge-.036f,.536f,1),{.072f,0,0},{0,.057f,0});
         }
         if (s.lod) return;
-        // Tread strips follow the actual gradient all the way down.
         m.surface=rubber;
         const auto slope=(point(0,0,0)-point(0,0,1))*.00167f;
         for (int i=1;i<30;++i)
@@ -81,8 +80,6 @@ inline void gangway(const auto& s,float x,float deck) {
 
 inline void finger(const auto& s,float x,float z) {
     using namespace quay;
-    // The branch ends abut the central planks, eliminating the old
-    // overlapping top faces while keeping the same walking surface.
     for (float side:{-1.f,1.f}) {
         const float u=x+side*4.99f;
         s.box({u,floating-.2f,z},{3.41f,.20f,.76f},boards);
@@ -144,4 +141,4 @@ inline void pier(const auto& s,float x,float deck,char code) {
     for (int i=0;i<town::kMarinaBerthRows;++i) finger(s,x,town::marinaFinger(i));
 }
 
-} // namespace gen::pontoon
+}

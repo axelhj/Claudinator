@@ -283,8 +283,6 @@ TEST_CASE("regional planning seed 42 puts gameplay in an ordinary reachable city
     CHECK(missions::generateMissions(plan).size()==missions::kMissions);
     CHECK_FALSE(plan.showrooms().empty());
     CHECK_FALSE(plan.studios().empty());
-    // Start the alley walk in this window. A camera originally picked
-    // a city 113 km east, across the border, losing the walk on transfer.
     {
         auto visit=weapons::shop::sample(plan);
         REQUIRE(visit);

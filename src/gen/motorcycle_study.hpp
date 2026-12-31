@@ -2,7 +2,6 @@
 #include "gen/sport_bike.hpp"
 
 namespace gen::study {
-// Shared by the review stage and the articulated road bikes.
 inline void bikeWheel(Out& out, glm::vec3 hub, float r, float rubber, bool classic, bool trail,
                       bool race, Surface trim) {
     hoop(out,hub,r-rubber,rubber,tire);
@@ -17,8 +16,6 @@ inline void bikeWheel(Out& out, glm::vec3 hub, float r, float rubber, bool class
     }
 }
 
-// Parked bikes use a single mesh. Driven bikes pose the controls, the
-// telescoping fork and the unsprung hardware independently.
 struct BikeFront { Out bars, fork, axle; };
 
 inline Out motorcycle(int version, bool wheels = true, bool detailed = false, BikeFront* parts = nullptr) {
@@ -41,7 +38,6 @@ inline Out motorcycle(int version, bool wheels = true, bool detailed = false, Bi
         const glm::vec3 hub(0,r,front?rake:-.72f);
         const float rubber=front?.064f:cruiser?.091f:.079f;
         if (wheels) bikeWheel(out,hub,r,rubber,classic,trail,race,trim);
-        // Crown of the mudguard follows the tyre.
         MeshBuilder guard(front ? axleParts : out);
         guard.surface=front ? paint : dark;
         if (!detailed) for (int i=0;i<16;++i) {

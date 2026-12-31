@@ -78,7 +78,6 @@ Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
             const float l = g.reach * probe.legLength();
             y = std::min(y, f.y + std::sqrt(std::max(l * l - f.fwd * f.fwd, 0.01f)) + above);
         }
-        // Absorb load as the planted knee bends, then rise through push-off.
         const float compression=.5f+.5f*std::cos(4.f*kPi*(phase-(running ? .115f : .045f)));
         hipY[k]=std::min(y,rest-s*(g.sink+compression*(running ? .053f : .013f)));
     }
@@ -114,8 +113,6 @@ Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
             p.arm(side,g.armSwing*swing-(running ? .085f : .118f),
                   g.armOut+.023f*trail,elbow,-.057f+.028f*swing+.013f*beat);
             const int arm=side==0 ? bone::UpperArmL : bone::UpperArmR;
-            // Shoulder leads the elbow. The forearm swings in toward
-            // the midline as the hand comes forward.
             p.pose[arm].r*=euler(0,sign*(running ? .245f : .132f)*(.66f+.34f*swing),0);
             const int hand=side==0 ? bone::HandL : bone::HandR;
             p.pose[hand].r*=euler(.12f*trail,sign*.08f*swing,-.07f*sign*trail);

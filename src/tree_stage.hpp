@@ -47,7 +47,6 @@ inline pack::Mesh floorMesh() {
     return pack::indexedCell(ground);
 }
 
-// Straddle both the old 22.5-degree boundary and the new 11.25-degree one.
 inline constexpr float azimuth[] = {0,73,154,5,10,11.25f,12.5f,17,21,24,28,34,39,45};
 
 inline Camera camera(float size, int angle, float width = 0, float yaw = 0) {
@@ -83,12 +82,10 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
     Counter counter;
     Renderer r;
     const auto start = SDL_GetTicks();
-    // Force the complete terrain handoff below the clouds for paired shots.
     const float range = study=="forest" && shortRange ? .18f : 1.f;
     if (!r.init(shaders, {}, Renderer::kNoCloudShadows | off,range,look)) return false;
     std::ofstream(fs::path(path)/"startup-ms.txt") << SDL_GetTicks()-start;
     if (weatherMode!=weather::Mode::Auto) {
-        // Match surface lighting without streaks obscuring the paired crowns.
         dayclock::Light light;
         weather::Current{}.update(light, weather::forecast(look.season, weatherMode, 0, 0.), 0.f, 0.f, true, false, weatherMode);
         r.setDaylight(light);
@@ -111,8 +108,6 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
         r.stream(100000000,t+=1.,{128,128});
     };
     if (study=="roadside" || study=="shadows" || study=="distance" || study=="seasons") {
-        // Same receiver, camera and instance buffer. Alternate block order and
-        // flush in-flight timestamps before timing. No readbacks during a lap.
         auto frame=[&](Camera cam,bool roots,bool capture,bool measure=false) {
             SDL_Event e;
             while (SDL_PollEvent(&e)) if (e.type==SDL_EVENT_QUIT) return false;
@@ -126,9 +121,6 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
             return true;
         };
         if (study=="roadside") {
-            // A lateral camera move along a row of overlapping crowns.
-            // Every root is 128 m deep. Each 3 m step should translate the
-            // entire row by exactly 1/16 of a frame, including the foliage.
             std::vector<gen::Plant> trees;
             for (int i=0;i<gen::kFirstBush;++i)
                 trees.push_back({gen::Model(i),{98.f+5.f*i,20,128},i*2.3999632f});
@@ -147,8 +139,6 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
                 const auto name="roadside-"+std::to_string(j+4)+".png";
                 if (rgb.empty() || !writeRgbPng((fs::path(path)/name).string(),w,h,rgb.data())) return false;
                 if (!last.empty()) {
-                    // Ignore the ground and count large colour changes in
-                    // the registered crowns, allowing for lighting and fog.
                     int changed=0, compared=0;
                     for (int y=h/10;y<h/2;++y) for (int x=0;x<w-w/16;++x) {
                         const int k=(y*w+x)*3;
@@ -185,8 +175,6 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
             return bool(swaps);
         }
         if (study=="distance") {
-            // Fixed vertical FOV and tilt. Do not zoom the impostors to fill
-            // the frame. Use normal renderer fades and no forced detail level.
             std::ofstream range(fs::path(path)/"distance.csv");
             range << "metres,fov_y,tree_draws,footprint_draws,opaque_instances,opaque_triangles,scene_ms,alpha_ms\n";
             std::ofstream coverage(fs::path(path)/"coverage.csv");
@@ -294,8 +282,6 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
             for (int a=0;a<(study=="portraits" ? 3 : int(std::size(azimuth)));++a) if (!record(model,lod,a,1,size,true)) return false;
     }
     if (study=="portraits") return bool(out);
-    // Normal LOD selection with a fixed field of view, then a telephoto
-    // inspection of the same distant grove beyond the directional cascades.
     load(-1,8);
     for (int distance : {95,240,850,851}) {
         auto cam = camera(12.f,0);

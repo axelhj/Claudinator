@@ -70,4 +70,4 @@ void littoral(const Plan& plan,const Sketch& s,terrain::Island& land,RoadNet& ne
     }
 }
 
-} // namespace town::province
+}

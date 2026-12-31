@@ -33,8 +33,6 @@ TEST_CASE("flamethrower lights the outer foliage of each tree model and leaves h
         CHECK(forest.embers().empty());
         forest.flame(from,target+tangent);
         REQUIRE(forest.embers().size()==1);
-        // Even after the former 26-source limit, the fresh jet should
-        // light the struck branch separately from the fire at the roots.
         std::vector<fx::Source> sources(26);
         fx::Particles particles;
         forest.update(.3,from,particles,sources);

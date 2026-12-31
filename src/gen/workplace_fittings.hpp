@@ -4,9 +4,6 @@
 
 namespace gen::works {
 
-// Hall furniture only appears in an active, intact room. The navigation
-// shell and its solid racks, benches and stairs use the same bounds as the
-// street preview. All finishes sit on the interior side of those solids.
 inline void lining(MeshBuilder& m,const Wall& wall,const glm::vec3* opening,
                    float radius,float top,Surface accent) {
     const auto& g=wall.frame;
@@ -39,7 +36,6 @@ inline void joist(MeshBuilder& m,float left,float right,float y,float z) {
     m.surface=alloy;
     m.box({(left+right)*.5f,y-.377f,z},{(right-left)*.5f,.024f,.161f},kAllFaces);
     m.surface=iron;
-    // Junction boxes and red conduit following each span.
     for (float x:{left+.253f,right-.253f})
         m.box({x,y-.169f,z+.113f},{.145f,.14f,.104f},kNoBack);
     m.surface={Material::TrimPaint,{.709f,.144f,.087f}};
@@ -56,8 +52,6 @@ inline void fixture(MeshBuilder& m,float x,float y,float z) {
 
 inline void hoist(MeshBuilder& m,float x,float y,float z) {
     m.surface=iron;
-    // The hoist block rides two ropes. Its black lifting hook hangs below
-    // the witness stripes, safely above the walkable portion of the hall.
     for (float sign:{-1.f,1.f}) {
         const Frame f{{x,y,z},{sign,0,0},{0,1,0},{0,0,sign}};
         for (int i=-1;i<=1;++i)
@@ -134,8 +128,6 @@ inline void rackEnd(MeshBuilder& m,float x,float z,int row,Surface accent) {
 }
 
 inline void package(MeshBuilder& m,float x,float z,float base,float top,int tier,bool active) {
-    // Replace the solid label block passing through the carton with
-    // stickers on the two aisle-facing sides. Keep the street preview cheap.
     m.surface=white;
     for (float sign:{-1.f,1.f})
         m.quad({x+.491f*sign,base+.31f,z},{0,0,-.14f*sign},{0,.08f,0});
@@ -153,4 +145,4 @@ inline void package(MeshBuilder& m,float x,float z,float base,float top,int tier
     }
 }
 
-} // namespace gen::works
+}

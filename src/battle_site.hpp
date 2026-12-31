@@ -24,8 +24,6 @@ struct Site {
     std::array<bool,2> staff{true,true};
     double relief=0.;
     int buildings=0;
-    // The front of the dry-valley scenario. The two rear echelons
-    // converge here, with their bases at the actual runway thresholds.
     Point project(Point p,const std::array<Point,2>& bases) const;
 };
 

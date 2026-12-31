@@ -1,7 +1,3 @@
-// Anchor procedural ripples in the infinite world, retaining centimetres
-// even when the scene origin is millions of metres from the first city.
-// Integer lattice translation keeps the field continuous over a rebase.
-// Return the height and analytic slope of cubic value noise.
 vec3 inlandSwell(vec2 local, ivec2 origin, ivec2 num, int den) {
     ivec2 whole = origin*num;
     ivec2 base = whole/den;
@@ -27,8 +23,6 @@ struct FreshWave {
 };
 
 FreshWave inlandWaves(vec2 p,ivec2 grid,vec2 flow,float t,float fp) {
-    // Uneven wind lanes with short, cross-cutting wavelets. The current
-    // advects the fine detail without rotating the wind over river joints.
     vec3 lanes = inlandSwell(p-.81*t*vec2(.55,.21),grid,ivec2(2,5),79);
     vec3 longWave = inlandSwell(p+t*vec2(-.18,.32),grid,ivec2(3,5),19);
     vec2 q = p-t*flow + 1.12*lanes.yz + .54*longWave.yz;

@@ -25,7 +25,6 @@ inline void crane(MeshBuilder& m,float x,float y,float trolley,float lift,int nu
     }
     if (lod>=2) return;
 
-    // Machinery-room vents and the suspended operator's glazed cab.
     m.surface=charcoal;
     m.block(f,{{-6.381f,40.336f},{6.381f,42.849f}},-9.05f,-8.785f);
     m.surface=steel;
@@ -48,7 +47,6 @@ inline void crane(MeshBuilder& m,float x,float y,float trolley,float lift,int nu
         const float h=40.51f+j*.613f;
         m.block(f,{{-6.186f,h},{6.186f,h+.127f}},-8.812f,-8.595f,kFront|kBottom);
     }
-    // Wheel bogies and chevrons on the truck side of every leg.
     for (float side:{-1.f,1.f}) for (float rail:{5.f,42.f}) {
         const Frame leg{f.at(side*11.f,0,rail)};
         m.surface=charcoal;
@@ -95,7 +93,6 @@ inline void tank(MeshBuilder& m,glm::vec3 base,float height,int number,int lod) 
         if (!lod) m.box(a-glm::vec3{0,.57f,0},{.052f,.608f,.052f},kNoBottom);
     }
     if (lod) return;
-    // A broad inspection walkway across the tank roof to its hatch.
     m.surface=steel;
     m.box(base+glm::vec3{0,height+.49f,6.f},{.683f,.088f,4.855f},kNoBottom);
     m.surface=charcoal;
@@ -103,8 +100,6 @@ inline void tank(MeshBuilder& m,glm::vec3 base,float height,int number,int lod) 
 }
 
 inline void manifold(const auto& s,float x,float y) {
-    // All pipework lies inside the four walls of the bund. The existing
-    // truck lane along the back of the stacks stays completely open.
     for (float dz:{-.618f,.618f}) {
         const float v=-234.f+dz;
         s.box({x,y+1.673f,v},{50.637f,.227f,.218f},dz<0 ? rust : amber);
@@ -147,7 +142,6 @@ inline void quayside(const auto& s,float x,float y) {
             m.face(f,{{u-.763f,-1.093f},{u+.763f,-.711f}},.949f);
         }
         if (s.lod>=2) return;
-        // A ladder in the gap between each pair of rubber fenders.
         m.surface=steel;
         for (float u:{-.474f,.474f}) {
             m.box(f.at(u,-1.92f,.391f),{.057f,2.547f,.052f});
@@ -165,4 +159,4 @@ inline void quayside(const auto& s,float x,float y) {
     });
 }
 
-} // namespace gen::quay
+}

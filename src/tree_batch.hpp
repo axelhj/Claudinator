@@ -2,15 +2,11 @@
 #include "gen/plants.hpp"
 
 namespace tree_batch {
-// Two separately batched layers add detail to the shared 3D scaffold.
-// CPU and GPU both use distance to the tree's vertical extent for these
-// layers. Flying far above a root need not submit thousands of tiny leaves.
 inline constexpr int kCloseMesh = -1, kInsideMesh = -2;
 struct Band {
     float full, end;
     bool visible(glm::vec3 d,int phase) const {
         const float d2=glm::dot(d,d);
-        // Straddle the shader's .999 opaque boundary to allow for rounding.
         const float solid=full+.025f*(end-full);
         return phase<0 ? d2<solid*solid : phase==0 && d2>=full*full && d2<end*end;
     }
@@ -21,8 +17,6 @@ inline glm::vec3 toCrown(glm::vec3 d,float height) {
     d.y-=glm::clamp(d.y,0.f,height);
     return d;
 }
-// Keep the base tree in full 3D by horizontal distance through 100 m AGL,
-// then smoothly relinquish it to the cached overhead and side views.
 inline float flightBlend(float aboveGround) {
     return glm::smoothstep(100.f,115.f,aboveGround);
 }
@@ -34,14 +28,10 @@ struct CrownRange {
         return delta;
     }
 };
-// The cell bounds include all tree cards and the roots. Beyond the last
-// mesh fade, phase 2 can only contain footprints. Below the elevation fade,
-// phase 1 has no overhead view and phase 0 only fades into terrain.
 inline bool needsGroups(int phase, glm::vec3 eye, glm::vec3 lo, glm::vec3 hi,
                         float farEdge, float canopyStart, float canopyEnd) {
     const auto closest = eye-glm::clamp(eye,lo,hi);
     const float run2 = closest.x*closest.x + closest.z*closest.z;
-    // Shrubs, grass, vehicles and props have their own horizontal cutoffs.
     if (run2 <= 450.f*450.f) return true;
     const auto range2 = glm::dot(closest,closest);
     if (range2 >= canopyEnd*canopyEnd) return false;

@@ -43,8 +43,6 @@ Sense Traffic::sense(Car& c, const std::vector<Obstacle>& all, int self) {
                                                                          
     Driver& d = c.driver;
     const float front = v.spec().half.z;
-    // Build the exact sampled corridor once. Most parked cars and walkers
-    // are outside it, even when the path bends through an intersection.
     std::array<glm::vec2,27> probe;
     int count=0;
     glm::vec2 lo=s.pos, hi=s.pos;
@@ -154,8 +152,6 @@ void Traffic::populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& 
                        std::vector<Obstacle> all, const SpawnView& view, int budget, bool driving, bool flying) {
     if (!lanes_) return;
     if (thinning_) thin(player,view);
-    // Let higher settings fill behind the player over several frames,
-    // keeping the existing initial arrival budget and sight-line checks.
     const int goal=target(grid::cellAt(player.x,player.z));
     if (count()>=goal && !(chase_ && lost_>kChaserRespawn)) return;
     if (budget>0 && density_>100) budget=std::max(budget,1+(density_-1)/150);

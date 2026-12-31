@@ -42,8 +42,6 @@ static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int l
     const auto mid=origin+size*.5;
     for (const auto i:island.ponds().near(mid)) {
         const auto& lake=island.ponds().all()[i];
-        // The extra 4 m shoreline samples only matter near the viewer.
-        // A road cut can request an 8 m grid even in a distant cell.
         if (glm::distance(lake.centre,glm::clamp(lake.centre,origin,origin+size))<=lake.reach())
             return pondLod==0 ? 64 : 32;
     }
@@ -57,8 +55,6 @@ static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int l
     }
     if (island.desert() && island.reliefWeight(mid)>0. && island.shore(mid)>0.)
         return 64 >> std::clamp(lod,0,2);
-    // Keep pitch changes to a factor of two on steep ground. The outer
-    // cell then matches the 16 m massif mesh instead of coarsening on approach.
     if (lod >= 0 && lod <= 2) {
         double low = island.ground(mid), high = low;
         const auto probe = [&](double x, double z) {
@@ -93,7 +89,6 @@ double TerrainProbe::height(glm::dvec2 world) {
         i = x;
         j = z;
         const auto corner = [&](int u,int v) {
-            // GroundGrid keeps fine edge vertices on the common 8 m border.
             const int stride = std::max(1,n / grid::kCellTiles);
             const int dx = (v == 0 || v == n) ? u % stride : 0;
             const int dz = (u == 0 || u == n) ? v % stride : 0;
@@ -267,8 +262,6 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
             const int left = i % stride == 0 ? parts : 1, right = (i + 1) % stride == 0 ? parts : 1;
             const int top = j % stride == 0 ? parts : 1, bottom = (j + 1) % stride == 0 ? parts : 1;
             if (farEdgePitch > 0.) {
-                // Pick the diagonal that follows the crest. Add one centre
-                // sample only where both diagonals miss the actual relief.
                 const auto [low, high] = std::minmax({a.pos.y, b.pos.y, c.pos.y, d.pos.y});
                 if (high > 120.f && high - low > step * .15) {
                     const double h = island.ground(origin + glm::dvec2(i + .5, j + .5) * step);

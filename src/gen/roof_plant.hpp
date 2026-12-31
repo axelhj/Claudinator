@@ -77,8 +77,6 @@ inline void stairHouse(MeshBuilder& m,const OfficeParams& p,Footprint stairs,flo
     m.surface=steel;
     for (float x:{a.x-.17f,b.x+.17f})
         m.box({x,h+2.389f,c.y},{.037f,.041f,.5f*stairs.size().y+.141f});
-    // A small escape-route placard under the existing hood. No extra
-    // door or railing crosses the player's exit.
     m.surface={Material::TrimPaint,{.059f,.253f,.201f}};
     m.block(f,{{-.416f,2.32f},{.416f,2.517f}},0,.073f,kNoBack);
     m.surface={Material::Lamp,{.755f,.969f,.718f}};
@@ -249,4 +247,4 @@ inline void garden(MeshBuilder& m,LocalBox b,std::uint64_t seed,int lod) {
     m.windowId=saved;
 }
 
-} // namespace gen::rooftop
+}

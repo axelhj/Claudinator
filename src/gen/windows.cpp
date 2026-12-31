@@ -110,8 +110,6 @@ void frameAndBars(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const Windo
             barGrid(m, f, {{in.min.x, transom}, in.max}, r.count, 1, fw, zb, zf);
             const int door = s.door ? r.count / 2 : -1;
             for (int i = 0; i < r.count; ++i) {
-                // Only a shared mullion needs half a frame on each side.
-                // The outside panes already start inside the jambs.
                 const float left = i == 0 ? in.min.x : in.min.x + r.step * float(i) + fw * .5f;
                 const float right = i + 1 == r.count ? in.max.x : in.min.x + r.step * float(i + 1) - fw * .5f;
                 const Rect pane{{left, in.min.y}, {right, transom}};

@@ -323,7 +323,7 @@ TEST_CASE("only a fresh collapse throws up house dust, with denser clouds for mo
     CHECK(dust()==0);
     auto house=fire::ignite(p,{},at,0.);
     house.view.stage=fire::Stage::Rubble;
-    house.timber=false; // Compare the masonry variants at fixed footprint.
+    house.timber=false;
     house.view.floors=1;
     house.collapseDust(particles);
     const auto one=dust();
@@ -352,7 +352,6 @@ TEST_CASE("masonry dust from a falling deck covers the block and gradually settl
     int billows=0;
     for (const auto& q:p.all()) if (rubble::broad(q)) {
         ++billows;
-        // Projected height of the rolling layer in particle.vert.
         const double top=q.pos.y-centre.y+std::min(.31*q.size,6.6);
         CHECK(top>5.);
         CHECK(top<10.5);

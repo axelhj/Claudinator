@@ -13,9 +13,6 @@ inline Surface covering(const OfficeParams& p) {
                                     : covers[rng::hash(p.seed,0x71CD)%6];
 }
 
-// The distant roof still costs one quad. Keep the stair side in the UV
-// orientation. Sizes are in half metres, with four possible stair insets.
-// The remaining bits name the two groups of actual fixtures on the deck.
 inline std::uint32_t deckPattern(const OfficeParams& p,Footprint box,Footprint stairs) {
     const auto size=box.size();
     if (size.x>63.5f || size.y>63.5f) return 0;

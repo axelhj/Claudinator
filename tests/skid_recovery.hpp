@@ -7,7 +7,7 @@ TEST_CASE("skid keys require a forward run and a broadside slide before rolling 
     for (const float key:{-1.f,1.f}) {
         CAPTURE(key);
         phys::SkidKeys s;
-        CHECK(s.update(key,-10.f,0.f,false)==key); // rolling backwards on a slope
+        CHECK(s.update(key,-10.f,0.f,false)==key);
         CHECK(s.update(key,16.f,0.f,false)==key);
         CHECK(s.update(key,-8.f,0.f,false)==key); // collision straight back
         s.update(0.f,-2.f,8.f,false);
@@ -17,7 +17,7 @@ TEST_CASE("skid keys require a forward run and a broadside slide before rolling 
         s.update(0.f,3.f,-16.f,false);
         CHECK(s.update(key,-12.f,1.f,false)==-key);
         CHECK(s.update(-key,-9.f,4.f,false)==key);
-        CHECK(s.update(-key,-8.f,3.f,true)==-key); // explicit S
+        CHECK(s.update(-key,-8.f,3.f,true)==-key);
         CHECK(s.update(-key,-7.f,1.f,false)==-key);
         s.update(0.f,12.f,0.f,false);
         s.update(0.f,0.f,10.f,false);

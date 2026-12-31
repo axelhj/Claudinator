@@ -7,8 +7,6 @@
 
 namespace town {
 
-// A pair of small billets sharing a roadside frontage in the backcountry.
-// Prefer long, unbuilt stretches with a level walk to the existing road.
 inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
     std::vector<Outpost> sites;
     if (plan.showcase()!=Showcase::None) return sites;
@@ -19,9 +17,6 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
     const auto nearbyLots = [&](glm::dvec2 c) -> std::shared_ptr<const LayoutTile> {
         const auto cell=layoutAt(c);
         if (!plan.roadLayout(cell)) {
-            // A rural tile either publishes its own village, or countryLots
-            // puts all cabins within 30 m of a road (including spurs).
-            // Leave room for the largest lot's 27 m half-diagonal too.
             if (auto homes=plan.countryVillage(cell)) return homes;
             if (plan.countryRoads(c-180.,c+180.).roads.empty()) return {};
         }
@@ -37,7 +32,6 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
             plan.trackDistance(c,40.)<38. || glm::distance(c, farmAt(plan.seed(),c).site)<80.) return false;
         for (const auto& hood : plan.hoods()) if (glm::distance(c,hood.centre)<hood.reach+1800.) return false;
         for (const auto& stop : plan.stops()) if (glm::distance(c,stop.centre)<1200.) return false;
-        // A whole station has to fit, with the entrances level enough for stairs.
         double lo = 1e9, hi = -1e9;
         for (double x : {-21.,-12.,-3.,3.,12.,21.}) for (double z : {-5.,0.,5.,setback}) {
             const auto p = c+x*right+z*front;
@@ -46,7 +40,6 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
             hi = std::max(hi,h);
             if (h<4. || hi-lo>1.55 || plan.waterReserved(p,3.)) return false;
         }
-        // Only a handful of finalists need full streamed layout queries.
         const auto streets = plan.roadsNear(c-54.,c+54.);
         for (const auto& ref : streets.roads)
             if (!footprintClearOfRoad(c,front,{23.,7.},*ref.road)) return false;
@@ -65,8 +58,6 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
         if (road.kind==RoadKind::Arterial || (road.kind==RoadKind::Highway && road.continental))
             roads.push_back(id);
     }
-    // Start with country roads. The least populated regions often have
-    // only the intercity route, so allow its level, unbuilt verges too.
     const auto rank=[&](std::size_t id) {
         if (!land.regional()) return rng::hash(seed,id);
         const auto& path=net.roads[id].pts;
@@ -111,4 +102,4 @@ inline std::vector<Outpost> remoteBarracks(const Plan& plan) {
     return sites;
 }
 
-} // namespace town
+}

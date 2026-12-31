@@ -7,9 +7,6 @@
 
 namespace town {
 
-// The frontage is always edge zero, looking towards local +y. Preserve
-// clockwise order so the same edges work for walls, foundations, roofs,
-// physics and clipping. The rectangle stays as a conservative broad phase.
 template<class T>
 struct ParcelRing {
     using Point=glm::vec<2,T>;
@@ -31,8 +28,6 @@ struct ParcelRing {
     }
 };
 
-// One byte per site including the direction and extent of the taper.
-// A court is a single legal lot with two separately occupied buildings.
 enum class Profile : std::uint8_t { Box, Triangle, Splay, Skew, Bevel, Court, StreetWing, RearWing };
 
 struct Outline {
@@ -59,8 +54,6 @@ struct Outline {
         auto& v=r.vertices;
         const auto start=v[2],end=v[3];
         const bool street=shape==Profile::StreetWing;
-        // One proud rear wall sweeps around the inside of the bend. The
-        // other is flatter, with both aligned at the narrowest station.
         const bool inside=street==bool(tilt&1);
         const auto rise=inside ? glm::min(depth*T(.322),T(2.84)+T(.23)*T(tilt%4)) : T(.28);
         for (int i=1;i<=4;++i) v[2+i]=glm::mix(start,end,T(i)*T(.25));
@@ -97,8 +90,6 @@ struct Outline {
             const T bevel=T(.22)+amount*T(.151);
             const T depth=d*(T(.61)-bevel);
             if (frontCut()) {
-                // For a corner on the cross street, turn the glazing
-                // through a fifth face between the two pavements.
                 if (tilt<16) {
                     v[4]=v[3];
                     v[3]=v[2];
@@ -141,4 +132,4 @@ struct Outline {
 };
 static_assert(sizeof(Outline)==1);
 
-} // namespace town
+}

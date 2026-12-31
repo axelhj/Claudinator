@@ -117,8 +117,6 @@ struct Corridor {
             road.push_back(b);
             if (clear(road)) return road;
         }
-        // A wide arc may run into a ridge or leave the corridor. Try
-        // narrow linked S bends on either side before giving up the link.
         const double wave=std::min(length,560.+160.*std::cos(phase));
         for (const double scale:{1.,-.82,.48}) {
             road={a};
@@ -132,8 +130,6 @@ struct Corridor {
             road.push_back(b);
             if (clear(road)) return road;
         }
-        // Where relief rules out the tighter bends, try a wider traverse
-        // before asking the terrain router for a path around the hill.
         road={a};
         const int n=std::max(6,int(std::ceil(length/42.)));
         for (int i=1;i<n;++i) {
@@ -192,7 +188,6 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
         if (existing && glm::distance(at, access) < 220.0) at = access;
     }
     const double height = land.ground(at);
-    // A flat high plain should get as many links as a coastal plain.
     const double base = height <= 145. ? 0. : terrain::outer::plateLevel(
         land.seed(),at,land.shore(at),terrain::outer::province(land.seed(),at));
     const bool mountains = height - base > 145.0 || slopeAt(land, at) > 0.075;
@@ -203,8 +198,6 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
             if (glm::distance(at, town.centre) < (town.city ? 14000.0 : 5200.0)) { settled = true; break; }
     const bool lakeside = plan.lake() && inBox(at, plan.lake()->lo - 3000.0, plan.lake()->hi + 3000.0);
     const double activity = noise::fbm(rng::hash(plan.seed(), 0xC012), at / 16400.0, 3);
-    // Give remote ridges and lake districts alternative junctions when
-    // water or a steep crossing rules out the most direct route.
     const double density=settled || lakeside ? .98 : (mountains?.89:.93)+activity+(land.jungle()?.12:0.);
     if (!settled && !lakeside && activity < (land.jungle()?-.61:-.43)) return {};
     return {at, std::clamp(density, 0.25, 0.99), existing, mountains, settled || lakeside, access, index};
@@ -255,9 +248,6 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
         }
         Rng rng(rng::hash(plan.seed(), 0xC013, cell.x, cell.y, delta.x, delta.y));
         const double activity = (a.density + b.density) * 0.5;
-        // Remote districts have no local streets to fill gaps when a
-        // new ridge cuts a route. Try more cardinal links there, keeping
-        // every existing path and the same slope and crossing limits.
         const bool remote=!a.settled && !b.settled && !a.existing && !b.existing;
         const double weight=1.-(remote ? .38 : .55)*glm::smoothstep(1650.,3450.,length);
         const double chance=remote ? (diagonal ? .94 : .99) : (diagonal ? .83 : .76);

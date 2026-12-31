@@ -18,8 +18,6 @@ inline constexpr Surface oak{Material::FloorBoards,{.54f,.31f,.16f}};
 inline constexpr Surface plaster{Material::Concrete,{.86f,.82f,.64f}};
 inline constexpr Surface lamp{Material::Lamp,{1.14f,.83f,.49f}};
 
-// Every navigable part has identical extents on the renderer and in
-// Jolt. Retain the steps as solid treads for the character step solver.
 template<class Emit>
 void envelope(const Site& s,Emit box) {
     box(stone,{-halfRun,-.16f,-width},{start,s.lip,0.f});
@@ -118,8 +116,6 @@ inline void furnishings(MeshBuilder& m,const Site& s,int lod) {
     }
     if (lod) return;
 
-    // Slotted backboard, separate display bays and a brass rail. Actual
-    // stock uses the player's weapon meshes and the same poses as the menu.
     for (int i=0;i<11;++i) part(black,{0,.96f+.12f*i,4.636f},{3.56f,.011f,.012f});
     for (float x:{-3.49f,-1.17f,1.17f,3.49f}) {
         part(brass,{x,1.596f,4.59f},{.021f,.682f,.048f});
@@ -149,7 +145,6 @@ inline void furnishings(MeshBuilder& m,const Site& s,int lod) {
             part(steel,{3.13f,1.634f+.062f*j,z},{.012f,.012f,.184f});
         part(brass,{3.116f,1.12f,z-.15f},{.022f,.096f,.025f});
     }
-    // A workbench at one end and stacked tins with contrasting seals.
     part(oak,{left+.472f,1.057f,1.541f},{.325f,.05f,1.344f});
     for (int j=0;j<4;++j) for (int i=0;i<3;++i) {
         if (j==2 && i>0) continue;
@@ -163,4 +158,4 @@ inline void furnishings(MeshBuilder& m,const Site& s,int lod) {
         part(brass,{-2.88f,2.313f,.44f+.83f*i},{.13f,.151f,.023f});
 }
 
-} // namespace gen::armoury
+}

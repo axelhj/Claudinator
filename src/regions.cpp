@@ -22,8 +22,6 @@ RegionCatalogue catalogue(std::uint64_t seed) {
                   distance * glm::dvec2(std::cos(a), std::sin(a)), {{halfX * grid::kTravelScale, halfZ * grid::kTravelScale}},
                   i == kMetroRegion ? 650000 : r.range(18, 60) * 10000};
     }
-    // Give the outer desert coasts the same sea margin as Home. A smaller
-    // rectangle clipped the two ends of the continent on rotated seeds.
     const auto direction=glm::normalize(out[1].origin);
     out[kDesertRegion]={kDesertRegion,seed,rng::hash(seed,0x7E610C,kDesertRegion),
                         out[1].origin+direction*94000000.,out[0].bounds,1650000};
@@ -52,4 +50,4 @@ Passage locate(const RegionFrame& from,glm::dvec2 p) {
     return {unsigned(y*kChartSide+x),p-offset*kChartSpan};
 }
 
-} // namespace town
+}

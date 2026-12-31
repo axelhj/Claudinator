@@ -32,8 +32,6 @@ const Surface kBankSurface{Material::Ground};
 constexpr double kBank = 1.6;
 inline constexpr double kMaxTerminalTrim = 24.;
 
-// Keep the kerbs and bridge walls on the same lateral section as the
-// pavement, including a perpendicular mouth at each potential trim.
 struct RoadSides {
     glm::dvec2 start{}, end{};
     double from = 0., to = 0.;
@@ -190,9 +188,6 @@ inline void bank(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb, glm::
         if (p==va || p==vb) c.crests->push_back(k);
     }
     if (!graded) return;
-    // A curved bank narrows towards the inside foot. Its skinny triangles
-    // can individually trigger the rock material. Shade by the cross-slope
-    // shared by adjoining sections, preserving the actual collision faces.
     const auto normal = [&](glm::vec3 top, glm::vec3 foot) {
         const auto d = foot - top;
         const float run2 = d.x * d.x + d.z * d.z;
@@ -341,8 +336,6 @@ inline double halfTurn(const town::Road& r, std::size_t i, bool inside = false) 
     const double a = glm::distance(pts[i], pts[i - 1]), b = glm::distance(pts[i], pts[i + 1]);
     if (!inside) return town::clippedMitre(angle, r.width, std::min(a, b));
     if (std::abs(m) * r.width <= .9 * std::min(a, b)) return m;
-    // The inside can use more than half of a short chord when the next
-    // corner turns away, or needs less room. Reserve the other end first.
     const auto room = [&](std::size_t k, double len) {
         const double limit = 1.8 * len / r.width;
         const double adjacent = std::tan(.5 * turn(k));

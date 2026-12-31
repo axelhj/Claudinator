@@ -28,9 +28,6 @@ float kerbJoints(float along, float px) {
     return pavingLine(d, 0.004, px) * (1.0 - smoothstep(0.01, 0.04, px));
 }
 
-// Limestone setts in a staggered bond, edged in slate and fired clay.
-// Coordinates are continuous across the draped triangles of this square.
-// Suppress high-frequency detail a level at a time as the view rises.
 void squarePaving(vec2 uv,vec2 dx,vec2 dy,mat3 tbn,float px,
                   out vec3 base,out float roughness,out float occlusion,out vec3 n) {
     uint style=vWindowId&3u;
@@ -47,8 +44,6 @@ void squarePaving(vec2 uv,vec2 dx,vec2 dy,mat3 tbn,float px,
     vec3 brick=style==2u ? vec3(.4,.49,.42) : vec3(.77,.43,.27);
     vec2 a=abs(uv);
     float r=length(a);
-    // Outline both promenades with paired bands. Draw one inset rosette
-    // where the axes meet, with a circular row of cut keystones.
     float bands=min(abs(a.x-4.9),abs(a.y-4.9));
     float trim=pavingLine(abs(bands-.28),.042,px);
     float broad=pavingLine(bands,.157,px);
@@ -57,7 +52,6 @@ void squarePaving(vec2 uv,vec2 dx,vec2 dy,mat3 tbn,float px,
     if (r<4.2) {
         float circle=pavingLine(abs(r-3.77),.18,px);
         float thread=pavingLine(abs(abs(r-3.77)-.29),.032,px);
-        // Long north/south facets alternate with shorter diagonal points.
         vec2 d=vec2(a.x+a.y,abs(a.x-a.y))*.707107;
         float cardinal=max(a.x,a.y)+min(a.x,a.y)*3.05;
         float diagonal=d.x+d.y*3.05;

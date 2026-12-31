@@ -25,9 +25,6 @@ Walker::Walker(const traffic::Lanes& walks, int lane, double s, std::uint64_t se
 glm::dvec2 Walker::graphPos() const {
     const traffic::Lane& l = walks_->lanes[std::size_t(lane_)];
     const glm::vec2 d(l.dir(s_));
-    // A walker from a wide promenade can turn into a narrow passage.
-    // At a one-metre throat there is room for one body on the centre
-    // line, including the radius used by the static obstruction sweep.
     const auto offset=std::min(side_,std::max(0.f,float(l.halfWidth)-.35f));
     const float sideways=l.link ? 0.f : (reversing_ ? -offset : offset)-l.roadSide*dodge_;
     return l.point(s_)+glm::dvec2(rightOf(d)*sideways+offset_);
@@ -149,7 +146,6 @@ void Walker::moveFree(glm::vec2 dir, float speed, const Threats& t, float dt) {
     dir = glm::normalize(dir);
     const float step = speed * dt;
     if (!t.clear(pos_, pos_ + glm::dvec2(dir * step))) {
-        // Keep the side chosen on first contact while following a wall.
         const auto side = freeSide_ == glm::vec2(0) ? rightOf(dir) : freeSide_;
         if (t.clear(pos_, pos_ + glm::dvec2(side * step))) dir = side;
         else if (t.clear(pos_, pos_ - glm::dvec2(side * step))) dir = -side;
@@ -185,7 +181,6 @@ void Walker::follow(const Threats& t, const traffic::Lane& lane, float step) {
         s_ = std::clamp(s_ + (reversing_ ? -step : step), 0., lane.length());
         auto next = graphPos();
         if (!t.blocked && !t.obstructed) { pos_ = next; return; }
-        // Keep the walker rooted through changes of lane width and heading.
         const double gap = glm::distance(next, pos_);
         if (gap > 1.4f * step && gap > .1f) {
             next = pos_ + (next - pos_) * (1.4f * step / gap);
@@ -202,8 +197,6 @@ void Walker::follow(const Threats& t, const traffic::Lane& lane, float step) {
             holdSide_ = .5f;
             return;
         }
-        // Hold the lane coordinate while searching the walkable width. A
-        // short forward probe avoids choosing a dead end behind a post.
         s_ = start;
         const auto right = rightOf(forward);
         const float lateral = glm::dot(glm::vec2(pos_ - lane.point(s_)), right);

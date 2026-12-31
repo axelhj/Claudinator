@@ -279,7 +279,7 @@ inline View overpass(View view,const town::Plan& plan,bool below) {
     return view;
 }
 
-} // namespace districts
+}
 
 inline View districtView(View view,const town::Plan& plan) {
     const std::string_view name(view.name);
@@ -293,4 +293,4 @@ inline View districtView(View view,const town::Plan& plan) {
     return districts::centre(view,plan);
 }
 
-} // namespace views
+}

@@ -111,9 +111,6 @@ TEST_CASE("plumes: async terrain queries apply real damage without replaying a d
             " ms, scene application ",Millis(end-ready).count()," ms");
     const auto* damage=play.fires().state({},target.seed);
     REQUIRE(damage);
-    // Seed 42 starts with a framed building. The prepared hit has to
-    // remove its cladding and ignite only the struck floor, even before
-    // collision for the district is loaded.
     REQUIRE(damage->steel);
     CHECK_FALSE(damage->ruined());
     CHECK(damage->stage==fire::Stage::Ignition);

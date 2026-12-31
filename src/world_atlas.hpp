@@ -11,12 +11,9 @@
 
 namespace town::atlas {
 
-// Leave the lower strip clear for navigation hints even in portrait.
 inline constexpr double sheetTop=.04,sheetBottom=.888;
 inline constexpr double sheetCentre=(sheetTop+sheetBottom)*.5;
 
-// A single, continuous metric projection. Adjacent chart edges and
-// player coordinates use the same scale even on narrow displays.
 inline double chartWidth(glm::dvec2 size) {
     return std::min(.944*size.x,(sheetBottom-sheetTop)*size.y)/kChartSide;
 }
@@ -47,8 +44,6 @@ struct Projection {
     }
 };
 
-// All zoom levels share this camera. Its origin is the active simulation
-// frame and its units are metres, even while looking at a different coast.
 struct Camera {
     using Point=glm::dvec2;
     Point centre{};
@@ -70,9 +65,6 @@ struct Camera {
         centre+=cursor*(mpp-next);
         mpp=next;
     }
-    // The full chart and the street layer use the same local metres.
-    // A gateway triangle can cover hundreds of kilometres at world zoom.
-    // It must never replace a clicked point with a terminal ticket.
     std::optional<Passage> pick(const RegionFrame& frame,Point size,Point cursor) const {
         const auto p=at(cursor);
         if (full(size) && !onSheet(p+frame.origin)) return {};

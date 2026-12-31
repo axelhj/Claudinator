@@ -8,8 +8,6 @@
 
 namespace gen {
 
-// Half-open cells scatter the same plants at all distances. Palms extend
-// through the tree atlas. Small succulents and dry brush use shrub LODs.
 inline void desertPlants(std::vector<Plant>& out,const town::Plan& plan,
                          grid::CellCoord cell,int lod,const auto& clear) {
     const auto& land=plan.island();
@@ -43,8 +41,6 @@ inline void desertPlants(std::vector<Plant>& out,const town::Plan& plan,
         }
     }
 
-    // Clumps follow the irregular shoreline. Use separate random streams
-    // for the canopy and understory so the same palm survives LOD changes.
     for (const auto i:nearby) {
         const auto& lake=land.ponds().all()[i];
         if (glm::distance(lake.centre,glm::clamp(lake.centre,origin,origin+grid::kCellSize))>lake.reach()) continue;

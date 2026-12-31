@@ -188,7 +188,7 @@ TEST_CASE("both motorcycle grips stay in view and show the lean against a level 
         };
         const float delta=grip(1)-grip(-1);
         if (lean==0.f) CHECK(std::abs(delta)<.01f);
-        else CHECK(delta/lean>.8f); // Projected grip separation per radian of bank.
+        else CHECK(delta/lean>.8f);
         CHECK(cam.pitch==0.f);
     }
 }
@@ -351,7 +351,6 @@ TEST_CASE("road demo: speed steps are reversible through slow motion and fast fo
     CHECK(demo.multiplier()==factor);
     CHECK(demo.distance()==0.);
 
-    // Far beyond one map length per frame, then straight back to slow motion.
     for(int i=0;i<256;++i) demo.changeSpeed(1);
     demo.advance(camera,.05);
     CHECK(demo.distance()>1.e15);

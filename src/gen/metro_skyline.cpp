@@ -52,9 +52,6 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
     }
 }
 
-// Match the ungraded street's round asphalt cap, including the part past
-// the last centreline point. The terrain beneath the cap may be in a
-// different cell from the one which owns the visible road mesh.
 void streetCap(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 p, double radius) {
     if (glm::any(glm::lessThan(p, glm::dvec2(-radius))) ||
         glm::any(glm::greaterThan(p, glm::dvec2(grid::kCellSize + radius)))) return;
@@ -81,8 +78,6 @@ void addRoadBed(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
     for (const auto& ref : view.roads) {
         const auto& r = *ref.road;
         const double half = r.width * 0.5;
-        // A span can start or end partway along a much longer road segment.
-        // Leave the actual underpass open, retaining both grounded approaches.
         std::vector<std::pair<double,double>> spans;
         if (ref.seedId < net.roads.size()) {
             for (const auto& deck : net.viaducts)
@@ -101,8 +96,6 @@ void addRoadBed(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
             if (glm::any(glm::greaterThan(glm::min(a, b), glm::dvec2(grid::kCellSize + half))) ||
                 glm::any(glm::lessThan(glm::max(a, b), glm::dvec2(-half)))) continue;
 
-            // Ungraded streets can dip below a coarse ground triangle too.
-            // Drape their carriageway only, with each cell owning its own bed.
             const auto bed = [&](double from, double to) {
                 if (to - from < .01) return;
                 const auto p = from == start ? a : glm::mix(a,b,(from-start)/(arc-start));

@@ -22,7 +22,6 @@ constexpr Surface sea{Material::TrimPaint,{.05f,.4f,.42f}};
 V at(Point p,float y) { return {float(p.x),y,float(p.y)}; }
 
 void kiosk(MeshBuilder& m,int lod,bool collision,bool broad) {
-    // Lake-facing hatch, glazed returns and a shaded counter.
     m.surface=cream;
     m.box({0,.91f,0},{2.96f,1.48f,1.92f},kNoBottom);
     if (collision) return;
@@ -93,8 +92,6 @@ void produceStand(MeshBuilder& m,int lod) {
 }
 
 void bay(MeshBuilder& m,Use use,int lod,bool collision,bool broad,bool alternate) {
-    // Local +z faces the water. Landings overlap the deck by half a
-    // metre and stand just above the boards, leaving the full lane free.
     const bool pier=use==Use::Lookout;
     const float h=use==Use::Pavilion ? 4.05f : 2.85f;
     m.surface=stone;
@@ -135,8 +132,6 @@ void path(std::vector<Vertex>& out,const TerrainSurface& surface,const Walk& w,
     const Point axis=glm::normalize(b-start),n=Point(-axis.y,axis.x)*1.58;
     const Point a=start+axis*(w.width-.66),apron=start+axis*(w.width+.54);
     const double height=town::roadHeight(land,gate.end)+(gate.sidewalk ? kKerbHeight : 0.);
-    // Clip to the actual terrain triangles. Lift both ends into ramps
-    // ending flush with the timber apron and the kerb respectively.
     const auto vertex=[&](Point q,double y,V normal) {
         const double deck=w.height+.015-.13*std::max(0.,glm::dot(q-apron,axis));
         const double street=height-.13*std::max(0.,glm::dot(b-q,axis));
@@ -147,9 +142,6 @@ void path(std::vector<Vertex>& out,const TerrainSurface& surface,const Walk& w,
     drape::polygon(out,surface,{apron-n,b-n,b+n,apron+n},.055,vertex);
 }
 
-// The gap at each viewing platform is measured in metres. Opening a
-// whole segment for a long section of wall can leave it unprotected
-// beyond the actual platform, especially around a broad, gentle curve.
 void waterside(MeshBuilder& m,const Walk& w,const Walk::Station& a,const Walk::Station& b,
                V p,V q,V u,V v,int lod,bool collision,bool wall,bool broad) {
     double first=0.,last=1.;
@@ -206,8 +198,6 @@ void deck(MeshBuilder& m,const Walk& w,const terrain::Pond& lake,grid::CellCoord
         const V u=at(a.edge(width)-origin,h),v=at(b.edge(width)-origin,h);
         const bool wall=broad || canal || (dam && glm::dot(lake.axis,a.outward)>.98);
         if (broad) {
-            // Carry the slate borders continuously around the embankment.
-            // Each cell uses the same cumulative distance from station 0.
             m.surface={Material::Paving,{1,1,1}};
             m.windowId=0x53510000u | (w.pond%3u);
             const float s=start+12.f,t=float(length)+12.f;

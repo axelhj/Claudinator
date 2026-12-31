@@ -6,9 +6,6 @@
 
 namespace gen::parcel {
 
-// Dress the point of a wedge or the two ends of a chamfer. Each stone
-// has a common mitre on the angle bisector, including a very acute tip.
-// The returns leave both the first pane and the awning clear.
 inline void quoin(MeshBuilder& m,const Ring& r,int joint,float extent,float depth,
                   float low,float high,Surface stone,int lod) {
     const auto normal=parcel::normal;
@@ -16,8 +13,6 @@ inline void quoin(MeshBuilder& m,const Ring& r,int joint,float extent,float dept
     const auto u=glm::normalize(a-b),v=glm::normalize(c-a);
     const auto left=normal(u),right=normal(v);
     const auto mitre=(left+right)/(1.f+glm::dot(left,right));
-    // Scale all courses together so the sharpest nose returns no
-    // further than a third of a metre and the plinth remains proud.
     depth*=std::min(1.f,1.3f/glm::length(mitre));
     const auto tip=a+mitre*depth;
     const auto p=a-u*extent,q=a+v*extent;
@@ -96,4 +91,4 @@ inline void corner(MeshBuilder& m,const Walls& sides,const OfficeParams& p,int l
     run(right,true);
 }
 
-} // namespace gen::parcel
+}

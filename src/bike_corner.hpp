@@ -4,8 +4,6 @@
 
 namespace phys {
 
-// Peak contact forces in units of normal load. These already include
-// the bike's tyre gain in the material combination callback.
 inline constexpr float kBikeGrip=1.20f;
 inline constexpr float kBikeAsphalt=1.11f*kBikeGrip, kBikeLoose=.70f*kBikeGrip;
 inline constexpr float kBikeDriveReserve=.20f;
@@ -42,9 +40,6 @@ inline BikeCorner poweredCorner(const DriveInput& in,const gen::CarSpec& spec,fl
 }
 
 
-// A rider can spend the drive reserve on a tighter line when rolling off.
-// Give it back progressively above half lock. Small adjustments and the
-// first 150 ms of a key press have the same gain on and off the throttle.
 inline float bikeCornerInput(const DriveInput& in,float input,float range,float bank,bool braking,float release=1.f) {
     const float surface=in.asphalt ? kBikeAsphalt : kBikeLoose;
     const float powered=std::min(range,(1.f-kBikeDriveReserve)*surface);
@@ -55,14 +50,11 @@ inline float bikeCornerInput(const DriveInput& in,float input,float range,float 
     return std::lerp(input,std::copysign(base+(rolling-powered)*free*use*release,input),bank);
 }
 
-// Brake with the bars in their current position. Squeezing the brake at
-// maximum lean should open the line enough for the tyres to slow the bike.
 inline float bikeCornerBrake(const DriveInput& in,const gen::CarSpec& spec,float speed,float steer) {
     const float side=speed*speed*std::abs(std::tan(steer*Vehicle::kMaxSteer))/(9.81f*spec.wheelbase);
     const float surface=in.asphalt ? kBikeAsphalt : kBikeLoose;
     const auto force=poweredCorner(in,spec,speed,side,surface);
     const float demand=std::lerp(force.drive,kBikeDriveReserve,force.taper);
-    // Cap each contact independently of the front/rear split.
     const float bank=glm::smoothstep(15.f/3.6f,30.f/3.6f,speed);
     return std::lerp(2.f*kBikeGrip,demand*surface,bank*glm::smoothstep(.01f,.30f,side));
 }

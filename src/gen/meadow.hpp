@@ -7,8 +7,6 @@
 
 namespace gen {
 
-// Use world coordinates so openings agree across cell seams, distant canopy,
-// saplings and the near grass grid. Two scales give small bays in the treeline.
 struct Meadow {
     float opening = 0.f;
     float shore = 0.f;
@@ -28,8 +26,6 @@ inline Meadow meadowAt(const terrain::Island& land, glm::dvec2 p, double upland)
     const auto seed = land.seed() + 0x9EAD;
     const double shape = noise::gradient(seed, p / 139.) + .29 * noise::gradient(seed + 1, p / 39.);
     const double glade = glm::smoothstep(.26, .48, shape);
-    // Keep some wooded promontories. The spill lake has a smaller fringe
-    // because its original forest banks also support secluded cottages.
     double edge = .71 * upland;
     if (const auto* lake = land.ponds().at(p, 120.); lake && !lake->urban) {
         if (lake->islet > 0. && lake->inland(p) >= 0.) return {};
@@ -37,8 +33,6 @@ inline Meadow meadowAt(const terrain::Island& land, glm::dvec2 p, double upland)
                              std::clamp(1. + shape * .55, .50, 1.17);
         edge = 1. - glm::smoothstep(.47 * width, width, lake->bank(p));
     } else if (const auto pool=land.smallLake(p,28.)) {
-        // Keep small, irregular clearings. Allow a wooded side to reach
-        // down to the pool while the opposite margin opens to long grass.
         const auto d=p-pool->centre;
         const double side=glm::dot(pool->axis,d)/pool->half.x;
         const double width=std::clamp(14.+7.*side+13.*shape,5.,28.);
@@ -61,4 +55,4 @@ inline glm::vec3 meadowTint(float opening) {
     return glm::mix(glm::vec3(1.f), glm::vec3(1.09f, 1.18f, .88f), opening);
 }
 
-} // namespace gen
+}

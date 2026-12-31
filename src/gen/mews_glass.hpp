@@ -28,4 +28,4 @@ inline void lobbyReflection(std::span<Vertex> vertices,const Placement& p,const 
     }
 }
 
-} // namespace gen::mews
+}

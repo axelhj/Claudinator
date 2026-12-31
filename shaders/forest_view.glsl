@@ -13,10 +13,6 @@ vec3 reliefNoise(GroundGrid grid, vec2 offset) {
 
 vec3 reliefNoise(vec2 p) { return reliefNoise(GroundGrid(ivec2(0),p),vec2(0)); }
 
-// The density channel is the probability of a tree in each 8 m planting
-// square. Approximate the fraction of unoccluded ground by the probability
-// that no projected crown intersects the ray. Limit the path at grazing
-// angles so isolated stands retain gaps, even on a ridge.
 void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
                 float mask, float handoff, float pooled, float crowns,
                 float stand, float cluster, float span, float belt, float paving) {
@@ -39,9 +35,6 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
     vec3 relief = vec3(0.);
     if (span<5.) relief=reliefNoise(groundGrid(pos.xz,ivec2(10,0),43),vec2(crowns,cluster)*(5./4.3))
                       *(1.-smoothstep(.8,5.,span));
-    // Merge individual crowns into sun-facing groups before fading
-    // their gradient. The 27 m features stay fixed through LOD changes
-    // and render-origin shifts, including on oblique hillside views.
     if (distant && span>1. && span<24. && handoff>0.) {
         float groups = smoothstep(1.,4.,span)*(1.-smoothstep(7.,24.,span));
         relief += reliefNoise(groundGrid(pos.xz,ivec2(1,0),27),vec2(0))*(.46*handoff*groups);
@@ -57,8 +50,6 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
         relief+=layer*(.75*resolved*woods);
     }
     float path = inversesqrt(.055 + .945*down*down);
-    // Coarse estimate of the generator's lowland and upland pine fractions.
-    // Reuse the terrain's filtered 70 m stand noise and the two crown scales.
     float pine = clamp(.14 + .55*smoothstep(60.,120.,pos.y)
                      + .24*smoothstep(100.,260.,pos.y) + .64*(stand-.5), .04, .94);
     float age = uPineTone.w;
@@ -68,11 +59,8 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
     float ground = exp2(-(1.55+.90*woods) * depth * path);
     float cover = mask * (1.-ground) * handoff;
 
-    // Ground receives shadows even through gaps. Fade these in as projected
-    // individual shadows retire. Crown self-shading only affects proxy leaves.
     float shades = (uDebugOff & 32u)==0u ? (1. - .30*uWeather.z)*(1. - .25*uWeather.x) : 0.;
     float groundShade = shades * mask * pooled * (1.-exp2(-1.65*depth));
-    // At low elevations shaded sides of trees obscure sunlit gaps.
     float sides = (1.-smoothstep(.20,.75,down))*(1.-smoothstep(.35,.8,density));
     groundShade += (1.-groundShade)*sides*.29*min(1.,age)*mask*pooled*shades;
     float canopyShade = shades * (.38-.28*crowns+.13*density+.08*sides);
@@ -88,8 +76,6 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
         leaves = mix(leaves, vec3(.53,.57,.60), uWeather.x * boughs);
     }
     leaves *= max(.23,.47+.96*crowns+1.14*relief.z+.17*smoothstep(.55,1.,down)) * (1.-canopyShade);
-    // Transfer the wider individual shadows to pooled ground shade and
-    // darken the proxy crowns too, including when draw distance contracts.
     float closure = smoothstep(.10,.82,density*min(1.1,sqrt(age)));
     float loss = mix(.12+.33*closure,.245+.045*closure,1.-smoothstep(.2,.62,down));
     vec3 shelter = 1.-shades*pooled*mask*loss*vec3(1.,.98,1.18);
@@ -97,8 +83,6 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
     t.occlusion *= 1.-mix(.18*groundShade,.42*canopyShade,cover);
     t.roughness = mix(t.roughness,.96,cover);
 
-    // Tilt the proxy normal at crown scale. Fade relief as the pixel
-    // footprint grows beyond individual crowns, retaining the hillside slope.
     vec3 bump = normalize(normal - vec3(relief.x,0.,relief.y)*.72);
     t.n = normalize(mix(t.n,bump,cover));
 }

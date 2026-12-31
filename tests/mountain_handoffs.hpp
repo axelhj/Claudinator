@@ -91,8 +91,6 @@ TEST_CASE("mountain roads: abutments close the deepest opening to the visible hi
             std::vector<Face> walls;
             cells(end.centre,14.,[&](grid::CellCoord cell) {
                 std::vector<Vertex> mesh;
-                // The approach face carries the top edge up to the
-                // joint. The slab and seated abutment take over there.
                 gen::addRoads(mesh,plan,cell,lod,false);
                 gen::addViaducts(mesh,plan,cell,lod);
                 const auto local=end.centre-grid::cellOrigin(cell);
@@ -140,8 +138,6 @@ TEST_CASE("mountain roads: the car keeps ground contact over the first and final
             const double h=path.height(s);
             return world.groundBelow(p.x,p.y,h+1.5,h-3.);
         };
-        // Hit actual collision triangles, including where the contact
-        // changes owners from the road cut to the elevated span.
         double worst=0.;
         for (double lane:{-2.85,-1.7,0.,1.7,2.85}) {
             double previous=0.;

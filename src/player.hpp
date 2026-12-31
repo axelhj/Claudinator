@@ -39,7 +39,6 @@ public:
 
                                                    
     void step(const PlayerInput& in, float dt, std::optional<double> surface = {});
-    // Collision sweep for externally integrated motion, such as a parachute descent.
     void travel(glm::vec3 velocity, float dt);
     void teleport(glm::dvec3 feet, glm::vec3 velocity = glm::vec3(0.0f));
     void launch(glm::vec3 velocity);

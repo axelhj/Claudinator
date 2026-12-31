@@ -13,8 +13,6 @@ inline bool fastCar(const gen::CarSpec& spec) {
 }
 
 inline float roadDownforce(const gen::CarSpec& spec,float speed) {
-    // Scale the base 1.05 m² negative lift area to the full-width open
-    // wheel wings and floor. About 23 kN presses the racer down at 100 m/s.
     const float area=gen::isFormula(spec.model) ? 3.6f : spec.model==gen::Model::SaettaSport ? 1.3f : 1.f;
     return wingLoad(speed)*area;
 }
@@ -23,8 +21,6 @@ inline bool roadCar(gen::Model model) {
     return gen::isCar(model) && !gen::isBike(model) && !gen::isCart(model) && model!=gen::Model::Semi;
 }
 
-// Stronger road-speed braking with the wheels straight. Reserve grip
-// for cornering and let the existing downforce take over at speed.
 inline float saettaBrakeGrip(float speed,float steer) {
     const float slow=1.f-glm::smoothstep(27.f,42.f,std::abs(speed));
     return 1.f+.20f*slow*(1.f-glm::smoothstep(.02f,.22f,std::abs(steer)));

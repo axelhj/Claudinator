@@ -13,10 +13,7 @@ namespace smoke {
 struct Source {
     glm::dvec3 at;
     float strength;
-    // Unclocked sources have already developed their full plume.
     float age=120.f, opacity=1.f;
-    // Keep an elevated window or crown as the close emitter. Once the
-    // structure is distant its smoke must reach the supporting surface.
     float baseDrop=0.f;
 };
 
@@ -36,8 +33,6 @@ struct Cluster {
         const double energy=double(source.strength)*source.strength;
         const double active=energy*std::min(1.f,source.opacity);
         const double rise=std::clamp(source.age/(12.+5.*source.strength),0.,1.);
-        // An average position can be in mid-air between opposite banks
-        // of a ravine. Attach to a real fire even for the 160 m grid.
         if (active>strongest || (active==strongest && source.at.y<anchor.y)) {
             anchor=source.at;
             baseDrop=source.baseDrop;
@@ -55,8 +50,6 @@ struct Column {
 };
 
 inline std::vector<Column> columns(std::span<const Source> sources,glm::dvec3 eye) {
-    // At altitude or across the valley, merge individual fires into their
-    // neighbourhood's plume. Crossfade the two fixed grids as the eye moves.
     using Tile=std::pair<int,int>;
     std::map<Tile,Cluster> local, district;
     const auto tile=[](glm::dvec3 p,double width) {
@@ -93,8 +86,6 @@ inline std::vector<Column> columns(std::span<const Source> sources,glm::dvec3 ey
     collect(district,true);
     if (result.size()<=kMaxColumns) return result;
 
-    // Reserve a sightline in each direction before filling by prominence.
-    // Hundreds of burning trees nearby should not hide a different battle.
     std::stable_sort(result.begin(),result.end(),[](auto& a,auto& b){return a.priority>b.priority;});
     std::array<bool,16> seen{};
     std::vector<Column> selected;
@@ -140,8 +131,6 @@ inline void emit(std::vector<fx::Particle>& out,const Column& column,glm::dvec3 
         const auto phase=rng.uniform(0.f,62.f);
         const double t=cycle+double(i)/(kPuffs-1);
         const float age=float(t-std::floor(t));
-        // Stretch the upper billows as the soot dissipates. Translating
-        // the entire column made a fading bomb hover hundreds of metres up.
         const float fraction=age*(.025f+.975f*age);
         const float front=glm::smoothstep(fraction,fraction+.072f,column.growth*1.072f);
         const float h=height*fraction*(1.f+column.lift*fraction);
@@ -169,8 +158,6 @@ inline void emit(std::vector<fx::Particle>& out,const Column& column,glm::dvec3 
 
 }
 
-// Add long-range columns to a frame copy, leaving the particle simulation
-// and its lifetime budget untouched. All coordinates remain world doubles.
 inline void append(std::vector<fx::Particle>& out,std::span<const Source> sources,glm::dvec3 eye,double seconds) {
     if (sources.empty()) return;
     const auto columns=detail::columns(sources,eye);

@@ -21,7 +21,6 @@ TEST_CASE("farm water: the whole barn and both shoulders must clear the bank") {
     CHECK_FALSE(town::farmWater::lane(land,{-62.,8.},{34.,8.},2.));
     CHECK_FALSE(town::farmWater::lane(land,{-22.,-62.},{-22.,84.},2.));
     CHECK(town::farmWater::lane(land,{-15.,-62.},{-15.,84.},2.));
-    // The main lake is a depth map. A dry centre alone misses its edge.
     town::Lake lake;
     lake.hi={128.,128.};
     lake.depths.resize(town::Lake::kSide*town::Lake::kSide,3.f);

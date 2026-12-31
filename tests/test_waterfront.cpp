@@ -160,13 +160,9 @@ TEST_CASE("waterfront: the lake, quay and dam retain their decks at every detail
             std::size_t top=0;
             for (int z=lo.z;z<=hi.z;++z) for (int x=lo.x;x<=hi.x;++x) {
                 std::vector<Vertex> mesh;
-                // Empty ground isolates the elevated mesh from the draped
-                // path, which is covered by the player traversal above.
                 const gen::TerrainSurface empty(mesh,1,grid::kCellSize);
                 gen::addBoardwalks(mesh,plan,{x,z},lod,empty);
                 if (mesh.empty()) continue;
-                // Round handrail posts use interpolated normals over six
-                // faces. At a vertex their dot with the face is cos(30°).
                 mesh_checks::checkValid(mesh,.86f);
                 for (const auto& v:mesh)
                     if (v.normal.y>.99f && v.pos.y==site->height) ++top;

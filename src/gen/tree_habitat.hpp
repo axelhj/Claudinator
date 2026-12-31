@@ -8,7 +8,6 @@ namespace gen {
 
 inline bool pineTown(const town::Plan& plan, glm::dvec2 p) {
     if (plan.island().jungle()) return false;
-    // All streets, gardens and parks in the same city share a palette.
     const auto palette=[&](glm::dvec2 centre) {
         return rng::hash(plan.seed(),0xC17A,int(centre.x),int(centre.y))%7==0;
     };
@@ -47,4 +46,4 @@ inline Model matureTree(Model m) {
     return isPineModel(m) ? Model::GrandPine : Model::GrandHardwood;
 }
 
-} // namespace gen
+}

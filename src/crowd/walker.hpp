@@ -105,8 +105,6 @@ private:
     float pace_, side_;                                              
     WalkerState state_ = WalkerState::Walk;
     float timer_ = 0.0f, dodge_ = 0.0f;
-    // A one-frame stride can be much smaller than a float at a remote
-    // town. Preserve it until the renderer subtracts the camera origin.
     glm::dvec2 pos_{}, detour_{};
     glm::vec2 vel_{0.0f}, away_{0.0f}, offset_{0.0f}, shove_{}, freeSide_{};
     bool reversing_ = false, sidestepping_ = false;

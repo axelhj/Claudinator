@@ -13,8 +13,6 @@ TEST_CASE("continental overlap keeps a downstream valley without enlarging the w
     CHECK(water.valleyGrade({5000.,0.},3.,250.)==250.);
     CHECK(water.reachesNear({1600.,0.}).empty());
     CHECK_FALSE(water.sample({1600.,0.}));
-    // Cross multiple lookup cells. Neither the cell edges nor the end
-    // of the valley may form a new step on the way back to high ground.
     double last=water.valleyGrade({-71.,0.},3.,250.);
     for (double x=-67.;x<5000.;x+=4.) {
         const double h=water.valleyGrade({x,0.},3.,250.);

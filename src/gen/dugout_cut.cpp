@@ -12,8 +12,6 @@ glm::vec3 position(glm::vec3 p) { return p; }
 bool terrain(const Vertex& v) { return v.material==unsigned(Material::Ground); }
 bool terrain(glm::vec3) { return false; }
 
-// Use barycentric weights until the last split, so that both sides of
-// an edge round to the same point and texture attributes stay continuous.
 struct Point {
     glm::dvec2 local;
     glm::dvec3 weight;
@@ -24,7 +22,6 @@ Point mix(const Point& a, const Point& b, double t) {
 }
 
 struct Polygon {
-    // Intersecting a triangle with an axis-aligned box yields at most 7 corners.
     std::array<Point,8> p;
     int count=0;
     void add(Point v) { p[count++]=v; }
@@ -40,8 +37,6 @@ Vertex vertex(const Vertex* v, glm::vec3 pos, glm::vec3 w, float grade) {
     result.uv=a.uv*w.x+b.uv*w.y+c.uv*w.z;
     const auto n=a.normal*w.x+b.normal*w.y+c.normal*w.z;
     if (glm::dot(n,n)>1.e-10f) result.normal=glm::normalize(n);
-    // Mountain meshes also move in the vertex shader. Pin that second
-    // height at the rim and interpolate the parent target on new edges.
     if (result.material==unsigned(Material::Ground) && (result.windowId>>28)==6u) {
         const auto delta=[](const Vertex& t) { return float((t.windowId>>16)&4095u)-2048.f; };
         const auto dy=grade*(delta(a)*w.x+delta(b)*w.y+delta(c)*w.z);
@@ -81,7 +76,6 @@ struct Cut {
         for (int i=0;i<poly.count;++i) centre+=poly.p[i].local;
         centre/=double(poly.count);
         if (rim.offset(centre)<0.) return;
-        // A cell seam can cross the room, whose ceiling otherwise stays buried.
         if (skirt && std::abs(centre.x)<3.7 && centre.y> -6.1 && centre.y<1.4) return;
         const auto a=sample(poly.p[0]);
         auto b=sample(poly.p[1]);
@@ -93,8 +87,6 @@ struct Cut {
         }
     }
 
-    // Subdivide both axes through the entire grading band. Simply removing
-    // the inner rectangle leaves unsplit edges beside its four corners.
     void partition(const Polygon& poly, int first=0) const {
         const auto h=rim.half, r=h+rim.band;
         const double planes[]={-r.x,-h.x,h.x,r.x,-r.y,-h.y,h.y,r.y,-3.7,3.7,-6.1,1.4};
@@ -142,7 +134,6 @@ struct Cut {
             }
         }
         if (!split[0] && !split[1] && !split[2]) return partition(tri);
-        // The triangle at a cell corner can touch two different borders.
         const auto centre=mix(mix(tri.p[0],tri.p[1],.5),tri.p[2],1./3.);
         for (int i=0;i<3;++i) {
             const auto a=tri.p[i],b=tri.p[(i+1)%3];
@@ -168,8 +159,6 @@ void cut(std::vector<V>& mesh,const Rim& d) {
         const auto a=position(v[0]),b=position(v[1]),c=position(v[2]);
         const auto low=glm::min(a,glm::min(b,c)),high=glm::max(a,glm::max(b,c));
         if (low.x>=hi.x || low.z>=hi.y || high.x<=lo.x || high.z<=lo.y) return false;
-        // A 32 m terrain triangle may span a dip that the near mesh follows.
-        // Leave elevated structures alone, but still open that coarse terrain.
         if (low.y>d.height+(d.band>0. ? 2.5 : .25) && !terrain(v[0])) return false;
         const auto border=[&](int axis) {
             return low[axis]==high[axis] && (low[axis]==0.f || low[axis]==grid::kCellSize);
@@ -186,15 +175,12 @@ void cut(std::vector<V>& mesh,const Rim& d) {
         }
         const auto min=glm::min(tri.p[0].local,glm::min(tri.p[1].local,tri.p[2].local));
         const auto max=glm::max(tri.p[0].local,glm::max(tri.p[1].local,tri.p[2].local));
-        // Paving can already terminate on the stair edge. Allow for
-        // float roundoff at 256 m when reprojecting those clipped edges.
         const auto limit=r-(d.band>0. ? 0. : .00005);
         if (min.x>=limit.x || max.x<=-limit.x || min.y>=limit.y ||
             max.y<=(skirt ? -6.1 : -limit.y)) return false;
         Cut<V>{v,patch,d,skirt}.triangle(tri);
         return true;
     };
-    // Only the triangles touched by the cut need temporary storage.
     for (std::size_t i=0;i+2<mesh.size();i+=3) {
         if (replace(mesh.data()+i)) continue;
         if (keep!=i) std::copy_n(mesh.data()+i,3,mesh.data()+keep);

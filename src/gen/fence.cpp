@@ -67,7 +67,6 @@ std::vector<Vertex> fencePanelMesh(float length, float height, std::uint32_t win
     m.surface = {Material::Fence, color};
     m.windowId = windowId;
     panel(m, {-0.5f * length, 0.0f}, {0.5f * length, 0.0f}, -0.5f * height, height, 0.0f, 0.0f);
-    // Posts and tension wires rotate with the detached sheet.
     m.windowId = windowId & 0x80000000u;
     const auto kind = FencePattern(windowId & 15u);
     const bool wire = kind == FencePattern::ChainLink;
@@ -105,7 +104,6 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
             const bool gone = detail && r.chance(s.missing);
             const float lean = detail && r.chance(s.lean) ? r.uniform(-0.25f, 0.25f) : 0.0f;
             const float jitter = r.uniform(-0.08f, 0.08f);
-            // Collision generation and both mesh levels share the local midpoint.
             if (damage && flammable(s.style) && damage->burntFence((p+q)*.5f)) {
                 if (!lod) {
                     m.surface = {Material::Rock,{.063f,.049f,.041f}};

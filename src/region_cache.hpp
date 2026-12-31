@@ -79,8 +79,6 @@ public:
         if (current_.matches(frame)) return current_.layout;
         return previous_.matches(frame) ? previous_.layout : Content{};
     }
-    // One background task, even when the map is panned repeatedly.
-    // A real journey takes priority over a speculative map survey.
     std::shared_ptr<town::Survey> prefetch(const Frame& frame, Loader load=nullptr, bool journey=false) {
         std::lock_guard lock(mutex_);
         collect();

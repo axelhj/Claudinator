@@ -9,13 +9,8 @@
 
 namespace town {
 
-// The track list is final before surveying mountain roads, services or
-// streams. A small halo makes common point tests a single bucket lookup.
-// The original vector stays in seed order for maps and global surveys.
 struct PlanSites final : SiteClearance {
     using SiteClearance::SiteClearance;
-    // Reserve the other provinces’ express corridors while planning
-    // passes and lakes. The live service itself belongs to Plan::railway.
     std::vector<Railway> expressRoutes;
     using Point=glm::dvec2;
     using Ids=std::vector<std::uint32_t>;
@@ -36,8 +31,6 @@ struct PlanSites final : SiteClearance {
         return it->second;
     }
 
-    // Most views occupy a single bucket. Larger boxes gather deduplicated
-    // IDs in the source order so the same geometry wins at exact ties.
     template<class Visitor>
     void visit(const std::vector<Track>& tracks,Point min,Point max,Visitor fn) const {
         const auto lo=cell(min),hi=cell(max);
@@ -64,4 +57,4 @@ private:
     std::unordered_map<std::uint64_t,Ids> tracks_;
 };
 
-} // namespace town
+}

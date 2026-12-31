@@ -12,9 +12,6 @@
 
 namespace town {
 
-// A regional town may be placed even when its initial terrain route
-// fails. Its own street grid, or a neighbour on the same isolated grid,
-// is insufficient evidence of an exit. Only seed from physical gates.
 inline void joinStrandedVillages(const Plan& plan,RoadNet& net,const JunctionSet& landings) {
     using Point=glm::dvec2;
     const auto count=net.roads.size();
@@ -87,8 +84,6 @@ inline void joinStrandedVillages(const Plan& plan,RoadNet& net,const JunctionSet
                 return glm::distance(p,b)<glm::distance(q,b);
             });
             if (glm::distance(a,b)<4.) continue;
-            // Keep the new road on exact nodes. A successful route is
-            // graded, noded and indexed along with all the other links.
             auto path=routeOverLand(land,a,b,[&](Point p){return blocked(p) ? 10000. : 0.;},.109,kCountryWind);
             if (!clear(path)) {
                 if (path.empty()) shores.emplace_back(a,b);

@@ -132,7 +132,6 @@ TEST_CASE("cargo port: detailed door hardware is limited to exposed tiers") {
             CHECK((hardware>0)==(!lod && bool(visible&(kLeft|kRight))));
         }
     }
-    // Previously every tier used one box and six full boxes for hardware.
     CHECK(totals[0]<5u*(30u+6u*36u));
     CHECK(totals[1]<totals[0]);
     CHECK(totals[2]<totals[1]);
@@ -179,7 +178,6 @@ TEST_CASE("cargo ships: hull dimensions and stacked freight stay fixed as the br
                 outside+=std::abs(v.pos.x)>size.beam*.5f+.061f ||
                          std::abs(v.pos.z)>size.length*.5f+.061f || v.pos.y< -size.draft-.001f;
                 lamps+=v.pos.y>27.f && v.material==unsigned(Material::Lamp);
-                // The upper face of each stack remains across LODs.
                 cargo+=v.pos.y>size.deck && v.normal.y>.999f &&
                        v.material==unsigned(Material::CorrugatedSteel);
             }

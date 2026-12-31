@@ -9,8 +9,6 @@
 
 namespace terrain::outer {
 
-// Satellite plates reach out into the surrounding ocean. The same seed
-// determines the sea lanes seen on the atlas, from a ship and in flight.
 inline double shelfIslands(std::uint64_t seed,glm::dvec2 at,double coast) {
     constexpr double edge=.5*town::kChartSpan;
     const auto offset=glm::abs(at)/edge;
@@ -47,4 +45,4 @@ inline double shelfIslands(std::uint64_t seed,glm::dvec2 at,double coast) {
     return std::max(coast,shore);
 }
 
-} // namespace terrain::outer
+}

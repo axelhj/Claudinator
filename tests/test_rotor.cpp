@@ -29,7 +29,6 @@ TEST_CASE("helicopter cyclic stays usable through loops and barrel rolls") {
         phys::World world;
         phys::Aircraft heli(world, gen::Craft::Heli, land, {0, 1000, 0}, 0.0f);
         REQUIRE(run(world, heli, {.piloted = true}, 6.0f));
-        // Demand full rotor power through the inversion.
         const phys::FlightInput input{.throttle = 1.f, .pitch = float(!roll), .roll = float(roll), .piloted = true};
         const float initialAltitude = heli.position().y;
         bool poweredBank = false, poweredInversion = false, recovered = false;
@@ -84,8 +83,6 @@ TEST_CASE("rotor thrust resolves into vertical and horizontal components at neut
         REQUIRE(run(w,h,{.piloted=true},2.f));
         const float angle=glm::radians(degrees);
         const auto axis=bank ? JPH::Vec3::sAxisZ() : JPH::Vec3::sAxisX();
-        // One step samples the new rotor direction. Its force then acts
-        // over exactly one fixed timestep, before airspeed builds up.
         w.bodies().SetRotation(h.id(),JPH::Quat::sRotation(axis,angle),JPH::EActivation::Activate);
         REQUIRE(run(w,h,{.piloted=true},phys::World::kStep));
         const auto before=h.velocity();
@@ -116,7 +113,6 @@ TEST_CASE("manual helicopter yaw follows horizontal speed in either direction") 
             w.bodies().SetLinearVelocity(h.id(),JPH::Vec3(t.x,t.y,t.z)/3.6f);
             REQUIRE(run(w,h,{.rudder=side,.piloted=true},1.f));
             const float yaw=w.bodies().GetAngularVelocity(h.id()).GetY();
-            // The body damps rotation slightly as the rotor approaches the target.
             CHECK(-side*yaw/h.spec().yawRate == doctest::Approx(t.scale).epsilon(.03));
         }
     }

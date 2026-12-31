@@ -4,8 +4,6 @@
 
 namespace gen {
 
-// Only the selected barn or shed needs an inside. Leave the external
-// collision box intact and line the walls around the real pane openings.
 inline void storageRoom(MeshBuilder& m,const InteriorPlan& p) {
     const auto& room=p.floors.front();
     const auto& box=room.bounds;
@@ -41,7 +39,6 @@ inline void storageRoom(MeshBuilder& m,const InteriorPlan& p) {
         panel(at,sill,w,lintel);
     }
     const float x=box.min.x+(barn ? .969f : .45f);
-    // Storage shelves face the shed window, with cans and crates.
     const float span=std::min(1.6f,half.y-.27f);
     m.surface=metal;
     for (float end:{c.y-span,c.y+span})

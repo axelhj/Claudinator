@@ -19,7 +19,6 @@ double rms(const std::vector<float>& signal) {
     return std::sqrt(sum / signal.size());
 }
 
-// Measure one crank order over an integral number of four-stroke cycles.
 double amplitude(const std::vector<float>& signal, double frequency) {
     double x = 0., y = 0.;
     for (std::size_t i = 0; i < signal.size(); ++i) {
@@ -99,7 +98,6 @@ TEST_CASE("twin exhaust cuts once under load and returns as the selected clutch 
             if (bike.gears==6) CHECK(cut<.16);
             engine.set(bike.rpm*.8f,1.f,bike.layout,gear);
             sample(engine,15);
-            // Repeated frame updates must not restart the cut.
             CHECK(rms(sample(engine,40))>.62*steady);
             engine.set(float(bike.rpm),1.f,bike.layout,gear);
             sample(engine,220);

@@ -100,7 +100,6 @@ inline void chimney(MeshBuilder& m,glm::vec3 top,float base,float depth,int lod)
         m.box(top-glm::vec3{0,h*.5f,0},{.45f,h*.5f,depth},kNoBottom);
         return;
     }
-    // Fit the crown and two terracotta flues inside the original height.
     m.box(top-glm::vec3{0,.5f*(h+.353f),0},{.45f,.5f*(h-.353f),depth},kNoBottom&~kTop);
     if (!lod) {
         m.surface.tint*=.69f;
@@ -130,7 +129,6 @@ inline void entrance(MeshBuilder& m,const Frame& f,const FacadeSpec& s,float flo
         m.block(f,{{x-.057f,floor},{x+.057f,floor+.239f}},0,.124f,kFront|kLeft|kRight|kTop);
         m.block(f,{{x-.057f,top-.124f},{x+.057f,top}},0,.121f,kFront|kLeft|kRight|kBottom);
     }
-    // Pair the porch light on the left with a brass bell on the right.
     m.surface=iron;
     m.block(f,{{w+.135f,1.193f},{w+.213f,1.361f}},0,.049f);
     m.surface={Material::Aluminum,{.82f,.594f,.256f}};
@@ -176,8 +174,6 @@ inline void eaves(MeshBuilder& m,const VillaParams& p,float x,float z,float w,fl
     m.surface=accent(p);
     m.box({x,y+.025f,z+depth},{w+.041f,.057f,.049f},kNoBack);
     if (lod) return;
-    // The soffit is offset from the old slab underside, with exposed
-    // rafter tails on the street edge on pitched-roof houses.
     m.surface={Material::FloorBoards,{.93f,.741f,.532f}};
     m.quad({x,y-.009f,z+depth*.5f},{w-.03f,0,0},{0,0,depth*.487f});
     m.surface=p.pitch==0 ? iron : plaster;
@@ -199,8 +195,6 @@ inline void eaves(MeshBuilder& m,const VillaParams& p,float x,float z,float w,fl
                {x,y+.907f,z+depth+.058f},{0,.071f,0},{0,0,.077f});
 }
 
-// Keep the carved truss in the space between the attic arch and the
-// front ridge. On a low gable that space is too short to fit a king post.
 inline void verge(MeshBuilder& m,const Wall& front,float top,float run,float rise,
                   Surface trim,Surface colour,int lod) {
     if (lod || run<1.f || rise<1.f) return;
@@ -235,4 +229,4 @@ inline void veranda(MeshBuilder& m,const Frame& f,float x0,float x1,float d,floa
     }
 }
 
-} // namespace gen::porch
+}

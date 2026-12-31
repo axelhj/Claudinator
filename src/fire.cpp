@@ -16,8 +16,6 @@ glm::dvec3 offset(grid::CellCoord cell) {
 glm::vec3 rotate(glm::vec2 f,glm::vec3 q) {
     return {f.y*q.x+f.x*q.z,q.y,f.y*q.z-f.x*q.x};
 }
-// Take the actual facade openings, including annexes and irregular bays.
-// Sample only once on ignition, never while drawing or advancing the clock.
 void windows(Building& b,const gen::Placement& p) {
     std::vector<Vertex> mesh;
     MeshBuilder m(mesh);
@@ -54,7 +52,6 @@ void windows(Building& b,const gen::Placement& p) {
 }
 template<class Fn> void nearby(glm::dvec3 at,double r,Fn visit) {
     const auto lo=grid::cellAt(at.x-r,at.z-r),hi=grid::cellAt(at.x+r,at.z+r);
-    // A neighbouring cell may own a street tree outside its nominal bounds.
     for (int z=lo.z-1;z<=hi.z+1;++z)
         for (int x=lo.x-1;x<=hi.x+1;++x) visit(grid::CellCoord{x,z});
 }
@@ -309,8 +306,6 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         if (inside) b.view.radius=2.8f;
         const auto previous=b.view.stage;
         const bool stageChanged=b.advance(now_);
-        // The serialized and live tallies must agree between stage changes.
-        // Heat alone needs no mesh rebuild or collision invalidation.
         if (!stageChanged && !inside && b.view.house && b.view.damage.heatJ>0.f) {
             auto& cell=changes_.at(grid::key(b.cell));
             for (auto& s:cell.buildings) if (s.seed==b.view.seed && s.damage.heatJ<b.view.damage.heatJ) {
@@ -336,7 +331,6 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
                 }
         }
     }
-    // Reserve close particles for the occupied storey before window jets.
     for (const auto& b:buildings_) {
         if (!b.view.burning() || b.view.radius<=0.f) continue;
         if (b.view.steel && slabGone(state(b.cell,b.view.seed)->breaches,b.view.bottom)) continue;
@@ -354,7 +348,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         if (it->jetSource(now_,focus,out)) ++contacts;
     const auto count=embers_.size();
     for (std::size_t i=0;i<embers_.size();++i) {
-        const auto e=embers_[i]; // Spread may grow the vector.
+        const auto e=embers_[i];
         const auto age=now_-e.start;
         auto advanced=e;
         burnTree(advanced,now_,summer,[&](Transfer pass) { spread(e,pass,ground); },[&] {

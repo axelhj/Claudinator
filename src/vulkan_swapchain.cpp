@@ -143,8 +143,6 @@ void Swapchain::createOffscreenImages(VkExtent2D pixelSize) {
     image.tiling = VK_IMAGE_TILING_OPTIMAL;
     image.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     image.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    // ImGui uses at least two frame resources. The same completion fence as
-    // normal presentation protects each reuse of these local images.
     targets_.resize(2);
     for (auto& target : targets_) {
         require(vkCreateImage(device, &image, nullptr, &target.image), "vkCreateImage");

@@ -214,7 +214,6 @@ TEST_CASE("tree batching keeps culling gaps, LOD transitions and top slices sepa
     CHECK_FALSE(calls[4].draw.sameUniforms(calls[3].draw));
     CHECK(calls[5].draw.sameUniforms(calls[4].draw));
     CHECK_FALSE(calls[6].draw.sameUniforms(calls[5].draw));
-    // Height and fade intervals are uniforms of each additive layer.
     Draw close{gen::Model::PineA,kCloseMesh,1,kClose.end,0,6};
     auto changed=close;
     changed.model=gen::Model::GrandPine;
@@ -268,8 +267,6 @@ TEST_CASE("a raised camera sees crown detail by ground distance until the high f
     for (const float nearEnd : {21.9f,111.f}) {
         for (const float height : {1.8f,5.f,12.f,28.f,72.f,90.f,100.f}) {
             const CrownRange crown{flightBlend(height),nearEnd};
-            // The camera is above mountain terrain. The tree sits farther
-            // downhill and is over ten metres away even at walking height.
             const glm::vec3 eye(0,735.f+height,0), root(-3,713.f,-3);
             CHECK(glm::length(crown.project(eye-root))<nearEnd);
             CHECK(glm::length(crown.project({nearEnd-1,height,0}))<nearEnd);
@@ -306,8 +303,6 @@ TEST_CASE("tree 3D coverage survives simultaneous frame time and draw distance p
         for (float altitude:{18.f,50.f,100.f})
             CHECK(detail.meshRadius(scale,altitude)==doctest::Approx(50.f));
     }
-    // A pilot crossing a tall crown sees the individual leaves. Looking
-    // down on the same tree from 50 m only needs the scaffold at its root.
     CHECK(kInside.visible(toCrown({7,27,0},31),-1));
     CHECK_FALSE(kInside.visible(toCrown({0,50,0},31),0));
     CHECK_FALSE(kClose.visible(toCrown({0,50,0},21),-1));

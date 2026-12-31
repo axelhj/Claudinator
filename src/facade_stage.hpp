@@ -5,8 +5,6 @@
 #include "vehicle_stage.hpp"
 
 namespace building_lab {
-// --building-stage <dir> --view fire-highrise. The first shot keeps the
-// clean mesh deliberately to exercise the frame before the new cell uploads.
 inline bool facadeStudy(SDL_Window* window,const std::string& path,const char* shaders) {
     StudyCapture lab;
     if (!lab.init(window,path,shaders)) return false;

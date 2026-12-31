@@ -18,8 +18,6 @@ inline bool shadowRun(SDL_Window* window,const std::string& path,const char* sha
     const auto render=[&](int i,bool reference) {
         AircraftDraw craft;
         craft.craft=gen::Craft::Widebody;
-        // First taxi at 12 m/s. Repeat at takeoff speed with pitch and
-        // rising gear. Each group fits within a far cascade cache interval.
         const bool rotate=i>=frames;
         const int frame=i%frames;
         const float dz=(rotate ? 80.f : 12.f)*frame/60.f;
@@ -36,7 +34,6 @@ inline bool shadowRun(SDL_Window* window,const std::string& path,const char* sha
         return lab.capture(camera,name,4.+(rotate ? 1. : 0.)+frame/60.);
     };
     for (int i=0;i<frames*2;++i) if (!render(i,false)) return false;
-    // Advance beyond cache expiry before the first reference.
     if (!lab.capture(camera,"end",6.)) return false;
     int failures=0;
     for (int i=frames*2-1;i>=0;--i) {

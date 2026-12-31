@@ -178,8 +178,6 @@ void terminal(const Scene& s, std::uint64_t seed) {
 void cargoTerminal(const Scene& s,std::uint64_t seed) {
     const float y=float(s.harbour.deck);
     const auto key=rng::hash(seed,0xCE71,int(s.harbour.shore.x),int(s.harbour.shore.y));
-    // Keep ownership local even on long quays. Each slab lives with its
-    // wheel contact surface, close to the vehicle that streams it.
     for (int i=-6;i<6;++i) {
         const float u=72.f*i+36.f;
         for (int j=0;j<5;++j) {
@@ -244,8 +242,6 @@ void concretePier(const Scene& s, const terrain::Island& land, float len, float 
     }
 }
 
-// One open boat bay alongside a continuous walk. The pier enters through
-// the door at the back. The tall gable clears a fishing launch's antenna.
 void boathouse(const Scene& s, const terrain::Island& land, const terrain::Landing& dock) {
     constexpr glm::vec3 colours[]={{.58f,.13f,.094f},{.24f,.39f,.39f},{.62f,.47f,.29f},{.25f,.31f,.42f}};
     const Surface siding{Material::Clapboard,colours[(dock.seed>>16)%4]};
@@ -292,8 +288,6 @@ void boathouse(const Scene& s, const terrain::Island& land, const terrain::Landi
     }
 }
 
-// A shared solid deck for walking and rendering, with piles driven into
-// the actual sea floor. On narrow decks leave the boarding side clear.
 void landing(const Scene& s, const terrain::Island& land, const terrain::Landing& dock) {
     const float top=float(dock.deck), len=float(dock.length);
     if (dock.boathouse()) boathouse(s,land,dock);
@@ -321,7 +315,6 @@ void landing(const Scene& s, const terrain::Island& land, const terrain::Landing
         for (int i=1; i<len/.24f; ++i)
             s.box({0,top+.001f,.24f*i},{width,.001f,.005f},kTimber,false);
         if (dock.boathouse()) return;
-        // A ladder on the side opposite the berth.
         for (float z : {len-2.f,len-1.42f})
             s.box({-width-.09f,top-.56f,z},{.03f,1.05f,.03f},kFloat,false);
         for (int i=0;i<6;++i)

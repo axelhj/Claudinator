@@ -18,8 +18,6 @@ void applyCoverage() {
 #else
 
     if (vMaterial == 33u && vWindowId == 1u) fragmentAlpha *= smoothstep(0.25, 1.15, vWorldPos.y);
-    // Tarmac follows the exact ground triangles at every far level.
-    // Use their complementary pixel masks even on concrete aprons.
     bool tarmac = vWindowId == kAirfieldPavement && (vMaterial == kAsphaltMaterial || vMaterial == kConcreteLayer);
     bool pavement = !tarmac && (vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial);
     bool ground = vMaterial == kGroundMaterial || tarmac || vWindowId == kAirfieldGrass;
@@ -27,8 +25,6 @@ void applyCoverage() {
     vec2 sampleAt = farCoveragePosition(vWorldPos.xz, surface);
     float opacity = farTileOpacity(sampleAt + uRenderOrigin, pavement);
     if (ground && farTilePhase >= 0) {
-        // Use the same pixel ordering on both opaque meshes. Liquid and
-        // translucent geometry still use their original compositing phases.
         float incoming = farTilePhase == 0 ? opacity : 1. - opacity;
         if ((surfaceRank(71u) < incoming) != (farTilePhase == 0)) discard;
     } else fragmentAlpha *= opacity;
@@ -44,8 +40,6 @@ void applyCoverage() {
     } else if (ground && uFarMask.z == 0 && uFieldProxyWeight > 0.) {
         if (surfaceRank(93u) < uFieldProxyWeight && distance(uCameraPos,vWorldPos) > 160.) discard;
     } else if (!ground && !pavement) fragmentAlpha *= uCellOpacity;
-    // Field overlays have solid terrain underneath. Blend continuously
-    // over the distant crop tint as it comes in over the same range in pbr.vert.
     if (vMaterial == kCropMaterial && vWindowId != kAirfieldGrass)
         fragmentAlpha *= 1. - smoothstep(600., 1750., distance(uCameraPos, vWorldPos));
     if (uFarMask.z != 0) {

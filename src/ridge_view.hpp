@@ -5,8 +5,6 @@
 
 namespace views {
 
-// Find a high bend, a section in rock and a supported ravine on the
-// current map. Camera heights in the catalogue are relative to ground.
 inline View ridgePassView(View v,const town::Plan& plan) {
     using Point=glm::dvec2;
     const auto& net=plan.roads();
@@ -27,9 +25,6 @@ inline View ridgePassView(View v,const town::Plan& plan) {
         return true;
     };
     const auto aim=[&](double score,Point eye,double y,Point at,double target,float fov) {
-        // A high wall across a ravine can be hundreds of metres above
-        // the eye’s terrain sample. Prefer an opposing slope close
-        // enough to the deck to retain its supports at normal detail.
         const auto altitude=y-land.ground(eye);
         if (pier) score-=std::max(0.,altitude-155.)*.68;
         if (score<=best || altitude<1.2 || !visible(eye,y,at,target)) return;
@@ -98,8 +93,6 @@ inline View ridgePassView(View v,const town::Plan& plan) {
                 for (double sign:{-1.,1.}) {
                     const auto eye=p+side*(sign*128.)-d*94.;
                     const double score=h+std::min(1.2,turn)*147.;
-                    // A spur can hide the carriageway just beside a visible
-                    // summit. Show the approach and the continuation too.
                     const auto summit=[&](double rank,double y,float fov) {
                         if (rank<=best) return;
                         for (int step=-8;step<=8;step+=2) {

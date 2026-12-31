@@ -3,8 +3,6 @@
 
 namespace views {
 
-// Survey actual roadside plots so these views exercise the same architecture,
-// orientation and doorway that are generated when walking through a village.
 inline View desertVillageView(View v,const town::Plan& plan) {
     if (!plan.frame().desert()) return v;
     const bool fort=std::string_view(v.name)=="desert-fort";

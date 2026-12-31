@@ -47,7 +47,6 @@ struct CraftWheel {
     float radius, halfWidth;
     int tyres = 1;
     glm::vec3 axle() const { return contact + glm::vec3(0, radius, 0); }
-    // A widebody's six main tyres share a sprung leg and steering frame.
     glm::vec3 centre(int tyre, float compression = 1.f) const {
         const float side = tyres == 1 ? 0.f : tyre%2 ? 1.f : -1.f;
         const int row = tyre/2 - tyres/4;

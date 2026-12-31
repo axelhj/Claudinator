@@ -4,7 +4,6 @@
 
 namespace gen::car_detail {
 
-// The track package keeps the same wheelbase and cabin as the road car.
 inline void trackTrim(MeshBuilder& m,int lod) {
     m.surface={Material::TrimPaint,{.023f,.029f,.034f}};
     m.box({0,1.197f,-2.059f},{.901f,.021f,.139f});
@@ -18,8 +17,6 @@ inline void trackTrim(MeshBuilder& m,int lod) {
     }
 }
 
-// The V8 sits behind the seats. Air enters ahead of each rear arch and
-// exits through the slats between the buttresses and the tail grille.
 inline void saetta(MeshBuilder& m, const Shape& s, int lod, const DoorSplit* doors, bool cockpit) {
     constexpr Surface carbon{Material::TrimPaint,{.02f,.024f,.031f}};
     constexpr Surface inlet{Material::Rubber,{.022f,.023f,.024f}};
@@ -74,8 +71,6 @@ inline void saetta(MeshBuilder& m, const Shape& s, int lod, const DoorSplit* doo
             m.surface=carbon;
             m.box({side*x,.268f,-half+.149f},{.012f,.056f,.204f});
         }
-        // Only the exterior sees the raised rear haunches. Their
-        // hidden end caps would protrude through the rear shelf lining.
         if (!cockpit) tube(m.vertices(),{{-2.16f,.862f,.063f,.027f,side*.625f},
             {-1.72f,.897f,.126f,.068f,side*.69f},{-1.29f,.96f,.147f,.105f,side*.728f},
             {-.73f,1.042f,.086f,.092f,side*.717f},{-.585f,1.103f,.054f,.055f,side*.708f}},kPaint,10);

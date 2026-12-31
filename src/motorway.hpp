@@ -68,8 +68,6 @@ inline glm::dvec2 motorwaySection(const Road& r, std::size_t i, glm::dvec2* bank
     const auto in = prev / a, out = next / b;
     auto lo = in, hi = out;
     if (first < last) {
-        // A snapped pin may lie slightly off the through line. Bisect the
-        // extreme headings so even that link retains its perpendicular width.
         const auto angle = [&](glm::dvec2 d) { return std::atan2(glm::dot(left(in), d), glm::dot(in, d)); };
         if (angle(out) < 0.) std::swap(lo, hi);
         for (auto k = first; k < last; ++k) {
@@ -107,8 +105,6 @@ inline glm::dvec2 motorwaySection(const Road& r, std::size_t i, glm::dvec2* bank
     return side * scale;
 }
 
-// Taper into the capped bank over the neighbouring chords. A sudden change
-// of width at a tangent creates one near-vertical triangle on the hillside.
 inline glm::dvec2 motorwayBanks(const Road& r, std::size_t i, glm::dvec2& limits, bool leaving = false) {
     const auto side = motorwaySection(r, i, &limits, leaving);
     for (auto k : {i ? i - 1 : i, std::min(i + 1, r.pts.size() - 1)}) {
@@ -120,8 +116,6 @@ inline glm::dvec2 motorwayBanks(const Road& r, std::size_t i, glm::dvec2& limits
     return side;
 }
 
-// The inside shoulder travels less distance for the same elevation gain.
-// Limit the grade over its projected run, including partial sample steps.
 inline void limitMotorwayGrade(const Road& r, const std::vector<double>& at, double maxDrop,
                                std::vector<double>& drop) {
     for (std::size_t i = 1; i < at.size(); ++i) {

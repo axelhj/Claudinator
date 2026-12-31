@@ -8,8 +8,6 @@
 
 namespace town {
 
-// Use the road vertices actually shared by the final network. An overpass
-// without an exit has no shared vertex. Slip roads are directional.
 struct RuralNetwork {
     struct Node {
         glm::dvec2 p;
@@ -84,8 +82,6 @@ inline void villageAccess(const Plan& plan,RoadNet& net) {
         }
     }
     std::stable_sort(through.begin(),through.end(),[](auto a,auto b){return a.p.x<b.p.x;});
-    // A belt of villages may lie on the far side of the railway from every
-    // motorway. Connect its feeder roads lengthwise on that side as well.
     std::vector<End> feeders;
     for(const auto& a:approach) {
         if(cost[a.id]<5500. || cost[a.id]>=1.e19) continue;

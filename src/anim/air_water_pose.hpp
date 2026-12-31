@@ -14,8 +14,6 @@ struct AirWaterPose {
     float windPitch=0, flare=0, tuck=0, canopyDive=0;
 };
 
-// World axes relative to the render origin. Hands are the centres of the
-// palms, not the wrist joints. Pair order is left, then right.
 struct AirWaterAnchors {
     glm::vec3 hips{}, chest{}, head{};
     std::array<glm::vec3,2> hands{}, shoulders{};
@@ -57,8 +55,6 @@ inline void arm(Pose& p,int side,glm::quat frame,Reach reach,float scale,float t
     p[arm+2].r=euler(flex,sign*twist);
 }
 
-// Closed cubic path through extension, catch, pull, push, exit and high
-// elbow recovery. The hand is in the water longer than it is in the air.
 inline Reach crawl(float cycle) {
     constexpr std::array<Reach,8> keys={{
         {{ .02f,-.085f,-.585f},{1,.18f,.18f}},
@@ -107,7 +103,6 @@ inline float swim(Pose& p,const AirWaterPose& m,float scale) {
         p[shoulder].r=euler(0,side*.18f*std::cos(a)*pace,side*.10f*pace);
         arm(p,i,chest*p[shoulder].r,reach,scale,-.64f+.40f*std::sin(a),.07f-.12f*std::cos(a));
     }
-    // Keep the mouth clear during a breath, with a higher chin while treading.
     return (glm::mix(.106f,.072f,pace)+.015f*bob+.032f*breath)*scale;
 }
 
@@ -137,8 +132,6 @@ inline void fly(Pose& p,const AirWaterPose& m,float scale) {
                        side*(glm::mix(.39f,.125f,open)-.27f*m.tuck-.24f*eject+.08f*steer*side));
         p[leg+1].r=euler(-.92f+.11f*ripple+.10f*side-.44f*eject+.10f*open+.68f*m.tuck);
         p[leg+2].r=euler(-.38f+.25f*open,side*.13f);
-        // Spread, then reach up as the wing inflates. Steering draws one
-        // toggle down towards the chest and leaves the other line taut.
         const glm::vec3 wide(.43f-.08f*brake,.31f+.03f*ripple,.085f+.06f*ripple);
         const auto spread=glm::mix(wide,glm::vec3(.11f,-.5f,.14f),m.tuck);
         const glm::vec3 grip(.15f,.355f-.29f*brake,-.27f-.08f*brake);

@@ -232,7 +232,6 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
     REQUIRE(run(world, h, in, 5.0f));
     CHECK(std::abs(h.velocity().y) < 0.3f);                                
     const float hover = h.position().y;
-    // The test pilot must add collective to support a banked rotor disc.
     const auto trim = [&] {
         const float cosine = std::max(.25f, h.body(1.f)[1].y);
         in.throttle = std::min(1.f, .88f * (1.f / cosine - 1.f));
@@ -256,8 +255,6 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
         trim();
         const glm::vec3 f = glm::vec3(h.body(1.0f)[2]), v = h.velocity();
         const float along = glm::dot(glm::vec2(v.x, v.z), glm::normalize(glm::vec2(f.x, f.z)));
-        // Flare within the available collective so the following descent
-        // still starts well above the near-ground landing assist.
         const float targetPitch = std::clamp(along * .04f, -.75f, .75f);
         in.pitch = std::clamp(2.f * (targetPitch - std::asin(std::clamp(f.y,-1.f,1.f))), -1.f, 1.f);
         REQUIRE(run(world, h, in, 1.0f / 60.0f));

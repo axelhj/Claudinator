@@ -8,7 +8,6 @@ namespace gen {
 inline double walkLift(int lod) { return lod == 0 ? .032 : .095; }
 inline float driveSlab(const Placement& p) { return p.garage ? p.base+.025f : 0.f; }
 
-// Shared by the visible paving, the garage collision mesh and the four tyre contacts.
 inline double walkHeight(const FrontWalk& w, const terrain::Island& land, glm::dvec2 world,
                          float along, double ground, float slab, int lod) {
     double h = ground + walkLift(lod);
@@ -25,4 +24,4 @@ inline double walkHeight(const FrontWalk& w, const terrain::Island& land, glm::d
     return h;
 }
 
-} // namespace gen
+}

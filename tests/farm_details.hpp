@@ -47,8 +47,6 @@ inline void checkFarmDetails() {
                 const auto& [f,w]=walls[face];
                 for (int bay=0;bay<barn.sideWindows;++bay) {
                     const float x=w*(bay+.5f)/barn.sideWindows;
-                    // Test the plane in front of the centre muntin as
-                    // well as the actual view through a clear pane.
                     CHECK(surface_audit::clear(tris,f.at(x,2.13f,1),f.at(x,2.13f,-.009f)));
                     CHECK(surface_audit::clear(tris,f.at(x+.19f,2.374f,1),f.at(x+.19f,2.374f,-.42f)));
                     ++panes;

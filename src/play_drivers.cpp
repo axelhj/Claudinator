@@ -55,7 +55,6 @@ void Play::vehicles(std::vector<VehicleDraw>& out) const {
     if (const auto* assault = carAssault()) out[start + std::size_t(cars_.drivingIndex())].doors[0] = assault->door;
     const auto first=out.size();
     traffic_.draws(world_.alpha(), out);
-    // The nearby skinned character replaces the simple distant rider.
     if (people_) for (auto i=first;i<out.size();++i)
         if (out[i].rider && glm::distance(out[i].origin,glm::dvec3(focus_))<=kDriversShown) out[i].rider=false;
 }

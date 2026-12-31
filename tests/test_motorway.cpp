@@ -105,7 +105,6 @@ TEST_CASE("motorway: both seed 42 hillside bends support four lanes and continuo
     CHECK(tyreError < .002f);
     CHECK(paintError < .001f);
 
-    // Run the same grade with tyre suspension, steering and the traffic brake model.
     const auto lanes = traffic::buildLanes(mesh.plan);
     const auto drive = [&](glm::dvec2 from, glm::dvec2 heading, glm::dvec2 to) {
         double s = 0.;

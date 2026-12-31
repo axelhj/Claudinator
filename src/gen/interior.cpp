@@ -161,7 +161,6 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         }
         if (p.hall->officeFace == -1) return out;
     }
-    // Also draw the room visible through a fallen deck above it.
     bool below=false;
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
         const auto& f = p.floors[i];
@@ -258,7 +257,6 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             }
             const auto part = [&](float a, float b, float bottom, float top, bool collision) {
                 if (b <= a || top <= bottom) return;
-                // Keep the decorative lining behind the recessed lobby panes.
                 const float inset = !collision && !i ? .18f : .05f;
                 intactWall(p,side,(y0+y1)*.5f,a,b,[&](float start,float end) {
                     lining.wall(side,start,end,bottom,top,-kInteriorWallDepth,-inset,

@@ -7,8 +7,6 @@
 
 namespace anim::mount {
 
-// Character bind space faces -Z. Work in bike space (+Z forward,
-// +X to the rider's left), then apply the vehicle frame once.
 inline std::vector<glm::mat4> nodes(gen::Model model,const Build& build,float phase,
                                     float shove=0.f,float steer=0.f) {
     using namespace bone;
@@ -93,4 +91,4 @@ inline void draw(const Rig& rig,const Build& build,gen::Model model,const glm::m
     out.emplace_back(0.f);
 }
 
-} // namespace anim::mount
+}

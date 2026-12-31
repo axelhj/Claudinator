@@ -8,7 +8,6 @@
 
 namespace gen::blast {
 
-// The steel edge beam carries the remaining facade and a narrow rim.
 inline constexpr float rim=.82f;
 inline constexpr float slabDepth=.16f, capLift=.006f;
 inline constexpr Surface charred{Material::Concrete,{.116f,.099f,.082f}};
@@ -32,8 +31,6 @@ struct Opening {
     }
 };
 
-// Use the real storey perimeter, including upper tower setbacks, the
-// industrial office wing and the adjoining tall production hall.
 inline void exposures(std::vector<Opening>& out,Footprint box,float base,float top,const fire::Breach& b,
                       town::Outline outline={}) {
     const float y=std::max(base,b.bottom),height=std::min(top,b.top)-y;
@@ -49,8 +46,6 @@ inline void exposures(std::vector<Opening>& out,Footprint box,float base,float t
         Opening edge{f,w,depth,std::max(0.f,x-half),std::min(w,x+half),height};
         if (edge.hi-edge.lo<.48f) continue;
         if (outline.angular()) edge.mitre=parcel::mitreRuns(outline.ring(box.min,box.max),i);
-        // A second hit through the same bay should leave one opening with
-        // no duplicate jambs or dangling sheet fragments across the middle.
         for (auto it=out.begin();it!=out.end();) {
             if (it->frame.origin==f.origin && it->frame.out==f.out && it->height==height &&
                 it->hi>=edge.lo && it->lo<=edge.hi) {
@@ -69,7 +64,6 @@ inline void columns(const Opening& o,Emit emit) {
     if (span.y-span.x<=.34f) return;
     emit(span.x+.17f);
     emit(span.y-.17f);
-    // Retain a central bay between the two nearest steel posts.
     const float mid=(span.x+span.y)*.5f;
     for (float offset=3.2f;offset<(span.y-span.x)*.5f-1.6f;offset+=6.4f) {
         emit(mid-offset);
@@ -77,8 +71,6 @@ inline void columns(const Opening& o,Emit emit) {
     }
 }
 
-// Collision-only boxes in the same frame and at the same offsets as the
-// exposed I-beams. The streamed exterior supplies the detailed flanges.
 template<class Emit>
 inline void supportColumns(const InteriorPlan& p,int level,Emit emit) {
     const auto& floor=p.floors[level];
@@ -101,4 +93,4 @@ inline void supports(const InteriorPlan& p,int level,Emit emit) {
     });
 }
 
-} // namespace gen::blast
+}

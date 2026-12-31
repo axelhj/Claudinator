@@ -77,7 +77,6 @@ void connect(traffic::Lanes& out,int a,int b) {
 }
 
 void waterfrontLoops(const town::Plan& plan,traffic::Lanes& out,const town::RoadView& view) {
-    // Limit lazy routing to the streets in this streamed graph window.
     const auto& walks=plan.waterfronts();
     std::set<unsigned> active;
     for (const auto& ref:view.roads) {
@@ -106,7 +105,6 @@ void waterfrontLoops(const town::Plan& plan,traffic::Lanes& out,const town::Road
         std::vector<int> forward(n,-1),back(n,-1);
         std::set<int> stops;
         for (const auto& gate:site->entrances) stops.insert(int(gate.station));
-        // Split long shores so pedestrians can spawn on the visible arc.
         double distance=0.;
         for (int i=0;i<n;++i) {
             if (distance>38.) stops.insert(i);

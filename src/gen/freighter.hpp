@@ -13,7 +13,6 @@ constexpr Surface crimson{Material::Lamp,{1.27f,.087f,.028f}};
 constexpr Surface green{Material::Lamp,{.077f,1.044f,.307f}};
 constexpr Surface runningLight{Material::Lamp,{1.24f,1.132f,.941f}};
 
-// Follow the hull samples exactly, including their rise at bow and stern.
 inline void rail(MeshBuilder& m,glm::vec3 a,glm::vec3 b,float side,int lod) {
     const auto mid=(a+b)*.5f, span=(a-b)*(.5f*side);
     m.surface=hullWhite;
@@ -83,7 +82,6 @@ inline void bridge(MeshBuilder& m,glm::vec3 paint,int lod) {
     m.box({0,19.998f,-47.f},{10.569f,.392f,8.426f});
     m.surface={Material::TrimPaint,paint};
     m.box({0,16.61f,-47.f},{10.603f,.111f,8.451f});
-    // A solid funnel leads into the machinery aft of the accommodation.
     m.box({-3.5f,13.6f,-61.f},{2.2f,8.4f,2.2f});
     m.surface=intermodal::dark;
     m.box({-3.5f,21.3f,-61.f},{2.27f,.76f,2.27f});
@@ -121,7 +119,6 @@ inline void bridge(MeshBuilder& m,glm::vec3 paint,int lod) {
         }
         m.face(f,{{0,17.231f},{wall.width,17.632f}},.043f);
     }
-    // Mooring winches on the rising foredeck.
     for (float x:{-4.213f,4.213f}) {
         m.surface=steel;
         m.cylinder({x,5.319f,61.483f},1.472f,.411f,10);
@@ -149,4 +146,4 @@ inline void holds(MeshBuilder& m,Rng& r,std::uint64_t seed,int lod) {
     }
 }
 
-} // namespace gen::freighter
+}

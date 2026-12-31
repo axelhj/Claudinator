@@ -12,9 +12,6 @@ namespace gen::roadparts {
 // the half-width and midpoint ownership offset of the outermost strip.
 inline constexpr double kJoinSamples = 40. + 23. + 12. + .5*kRoadPiece;
 
-// A connection is between physical surfaces, not just between map nodes.
-// The nominated through road retains its actual cut lines and markings.
-// Each secondary approach has its own reach for skew and compound joins.
 struct Mouth {
     std::size_t through;
     glm::vec2 node;                     // relative to this mesh cell

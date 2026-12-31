@@ -25,7 +25,6 @@ inline Out coach(int group, int option) {
     const bool heritage=group>=3, alt=option==2;
     const auto spec=carSpec(model);
     auto s=shapeOf(model);
-    // Keep axle centres and rolling radius identical to the comparison car.
     if (group==0) {
         s.nose=alt?.78f:.935f; s.roof=alt?1.435f:1.55f; s.endRound=alt?.474f:.204f;
         s.wsBase=alt?1.42f:1.11f; s.roofFront=.29f; s.roofRear=alt?-.946f:-1.285f;

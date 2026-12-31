@@ -15,7 +15,6 @@
 
 namespace gen {
 
-// Shared between the draped paving and the vegetation in each touched cell.
 struct FarmLane {
     glm::dvec2 centre;
     FrontWalk path;

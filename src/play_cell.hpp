@@ -4,7 +4,6 @@
 #include "physics.hpp"
 #include <unordered_map>
 
-// One streamed physics cell and the bodies that change as it takes damage.
 struct PlayCell {
     grid::CellCoord cell;
     bool loaded = false;
@@ -19,7 +18,6 @@ struct PlayCell {
     std::array<JPH::BodyID,2> glass{};
     std::size_t missingTrees=0, bareTrees=0;
 
-    // A stripped tree keeps only the shortened trunk drawn in the ruins mesh.
     void survivingPosts(const fire::Cell& damage, std::vector<gen::ColliderPost>& out) const {
         for (auto p : posts) {
             if (damage.missing(p.base) || damage.cut(p.base,1.45f)) continue;

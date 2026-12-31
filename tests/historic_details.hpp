@@ -30,7 +30,6 @@ TEST_CASE("historic: finishes and rooflines vary without changing window or entr
         CHECK(roof.shoulderHeight<=roof.rise);
         CHECK(roof.shoulder<=roof.run);
         CHECK(roof.run==doctest::Approx(.5f*old.box.size().y));
-        // Reserve the isolation joint on top of the original frontage.
         site.rowFloors=6;
         site.lot.min.x-=.035f;
         site.lot.max.x+=.035f;

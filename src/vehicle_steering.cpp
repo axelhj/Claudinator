@@ -45,8 +45,6 @@ float Vehicle::carKeyAuthority(const DriveInput& in,float speed,float dt) {
     const float ordinary=slow ? 1.f : steeringGripLimit(steeringGrip_,in.steer,kMaxSteer,precision);
     steeringAuthority_=steeringAuthority(steeringAuthority_,in.steer,ordinary,dt);
     if (fastCar(spec_) && in.asphalt && !in.handbrake && speed>12.f) {
-        // Full rack lock scrubs across the bend. Retain the tap window,
-        // then let a held key use the tyre's peak plus some oversteer.
         const float bite=gen::isFormula(spec_.model) ? 14.f+roadDownforce(spec_,speed)/spec_.mass : 12.f;
         const float turn=std::atan(spec_.wheelbase*bite/(speed*speed));
         const float rack=std::lerp(1.f,(turn+.086f)/kMaxSteer,glm::smoothstep(12.f,23.f,speed));
@@ -125,15 +123,12 @@ void Vehicle::steerCar(const DriveInput& controls, float speed, float dt) {
 
 void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
     const float v = std::abs(speed);
-    // Direct bars when manoeuvring, then steer by asking for lateral g.
     const float balance = glm::smoothstep(15.f/3.6f,30.f/3.6f,v);
     const float curvature = 9.81f * spec_.wheelbase / std::max(9.f,v*v);
     const float request = std::clamp(in.steer,-1.f,1.f);
     auto& keys = rider_.keys;
     float input = request;
     if (in.keys && std::abs(request)>=.99f) {
-        // Allow a short neutral gap while moving between A and D. A reversal
-        // changes the response time only. Both directions have the same limit.
         if (keys.side*request<=0.f || keys.gap>0.f) {
             keys.reversing = keys.side*request<0.f && keys.held>=.4f && keys.gap<=.1f;
             keys.held = 0.f;
@@ -158,7 +153,6 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
     const float bankRate = spec_.model==gen::Model::SuperBike ? 19.f : std::lerp(12.f,14.7f,glm::smoothstep(20.f,35.f,v));
     const float response = keys.reversing ? 24.f : std::lerp(17.f,bankRate,balance);
     const float rate = (in.keys ? response : 17.f) / std::sqrt(inertia);
-    // Exact critically damped response for a constant handlebar force over dt.
     const float delta = rider_.pressure - input;
     const float impulse = rider_.rate + rate * delta;
     const float decay = std::exp(-rate * dt);
@@ -173,14 +167,10 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
     float target = in.keys ? std::lerp(direct,turn,balance)/kMaxSteer
                            : rider_.pressure * roadSteeringLimit(v, spec_.wheelbase);
     float barRate = std::lerp(5.f, keys.reversing ? 4.f : 2.f, balance);
-    // A sliding front contact needs enough lock to point along its travel.
-    // Only the rider steering into the skid can request this extra range.
     if (rider_.slide>0.f && speed>4.f) {
         const float front=rollingAngle(speed,0).value_or(0.f);
         const float rear=rollingAngle(speed,2).value_or(0.f);
         if (front*request>0.f && rear*request>0.f) {
-            // Close the extra range as either wheel lines up. Holding a
-            // key through recovery then returns to the ordinary lean.
             const float error=std::min(std::abs(front),std::abs(rear));
             const float amount=glm::smoothstep(.012f,.070f,error);
             const float lock=std::min(1.f,(error+.022f)/kMaxSteer);
@@ -193,7 +183,6 @@ void Vehicle::steerBike(const DriveInput& in, float speed, float dt) {
 }
 
 void Vehicle::moveRider(const DriveInput& in,float dt) {
-    // Wheelies and stoppies own the pitch controls until touchdown.
     glm::vec2 target(0.f);
     if (!rider_.liftTime) {
         target.x=in.leanSide;
@@ -203,7 +192,6 @@ void Vehicle::moveRider(const DriveInput& in,float dt) {
     if (wheelie()) rider_.shift.y=std::max(0.f,rider_.shift.y);
     rider_.priorShift=rider_.shift;
     rider_.shift=glm::mix(rider_.shift,target,1.f-std::exp(-11.f*dt));
-    // Only the posture supported by the road can set pitch at takeoff.
     rider_.launchLean=!rider_.liftTime && !rider_.slide && !landed_ && wheelsOnGround() ? rider_.shift.y : 0.f;
 }
 
@@ -211,21 +199,15 @@ void Vehicle::trimWheelie(const DriveInput& in, bool power, float dt, float& thr
     const bool brake = serviceBrake_ || in.handbrake || in.throttle<0.f;
     if (brake || flat_[2] || in.pitch==BikePitch::Lower) rider_.landing=true;
     rider_.braked |= brake;
-    // A tap still completes the initial pull. Releasing either control
-    // trims the wheelie and pressing it again can catch the falling nose.
     const bool pull=power && in.pitch==BikePitch::Lift;
     if (pull) rider_.latched=in.pitch;
     if (rider_.liftTime<=.43f && !rider_.landing) {
         rider_.liftTarget=.38f*glm::smoothstep(0.f,.43f,rider_.liftTime);
     } else {
-        // Radians per second. Full power reaches the balance limit in
-        // about two seconds, even after regaining the throttle.
         float change = pull ? .67f : -1.55f;
         if (rider_.landing) change = rider_.braked ? -3.2f : -.95f;
         rider_.liftTarget=std::clamp(rider_.liftTarget+dt*change,0.f,1.43f);
     }
-    // While raised, the rider keeps some drive on the rear tyre. A brake
-    // overrides this, and the player's throttle takes over at touchdown.
     if (!rider_.lifted) return;
     if (brake) throttle=0.f;
     else if (rider_.landing || !pull) throttle=.28f;
@@ -280,8 +262,6 @@ void Vehicle::balanceBike(const DriveInput& in, float speed, float dt, float& th
     const float rate = glm::dot(omega, axis);
     const float arm = .5f * spec_.wheelbase;
     if (!contact(pivot) || (rider_.lifted && touching)) {
-        // A hard, braked touchdown can unload the fork once. Rebound
-        // about the rear tyre so the driven wheel stays on the road.
         if (rider_.braked && touching && contact(pivot) && rate<-.5f) {
             const float rebound = std::min(-2.5f*rate,2.4f);
             world_.bodies().AddLinearAndAngularVelocity(body_, JPH::Vec3(0,arm*rebound,0),toJolt(axis*rebound));
@@ -305,16 +285,11 @@ void Vehicle::balanceBike(const DriveInput& in, float speed, float dt, float& th
     } else {
         if (!rider_.lifted && time>.43f) { time=0.f; return; }
         trimWheelie(in,power,dt,throttle);
-        // Start on the slope, then balance against gravity as the fork lifts.
         target=rider_.liftTarget+rider_.startPitch*(1.f-glm::smoothstep(.06f,.38f,rider_.liftTarget));
-        // Let gravity finish the return, even if the road now slopes
-        // down below the original takeoff angle.
         const float remaining=std::max(rider_.liftTarget,pitch-rider_.startPitch);
         if (rider_.lifted) ease*=glm::smoothstep(0.f,.05f,remaining);
     }
     if (rider_.lifted) {
-        // Level about a horizontal axis. Using the pitched frame couples
-        // roll into yaw on camber, and leaves a fast stoppie free to tip.
         const auto side=-sign*axis;
         const auto flat=glm::cross(side,glm::vec3(0,1,0));
         const auto* wheel=constraint_->GetWheel(constraint_->GetWheel(pivot)->HasContact() ? pivot : pivot+1);
@@ -330,20 +305,14 @@ void Vehicle::balanceBike(const DriveInput& in, float speed, float dt, float& th
         // the rider's weight and bar pressure until the rear lands.
         const auto side = cur_.rot * glm::vec3(1,0,0);
         const float slip = std::atan2(glm::dot(velocity(),side), speed);
-        // A single loaded front contact can pull to one side under
-        // braking. Hold the approach heading until the rider steers.
         if (std::abs(in.steer)>.01f) rider_.liftCourse={};
         const float error=glm::dot(rider_.liftCourse,side);
         const float yaw = std::clamp(180.f*slip+100.f*error-24.f*omega.y,-10.f,10.f);
         world_.bodies().AddTorque(body_, JPH::Vec3(0,spec_.mass*yaw,0));
     }
-    // Balance about the loaded tyre. Mirror the pitch axis for front
-    // braking and account for the greater load transfer under braking.
     const float inertia = arm * arm + spec_.length * spec_.length / 12.f;
     const float support = 9.81f * (arm * std::cos(pitch) - .19f * std::sin(pitch)) - (rider_.stoppie ? 2.f : .8f);
     const float drive = support + inertia * (95.f * (target - pitch) - 17.f * rate);
-    // As the nose rises, the rider and fairing present a larger area
-    // above the rear contact. Drag then adds a nose-up pitching moment.
     const float exposed = rider_.stoppie ? 0.f : glm::smoothstep(.76f,1.26f,pitch);
     const float drag = resistanceForce(spec_,speed,false)*exposed*.8f;
     const float torque = spec_.mass * std::clamp(drive, -4.f, 14.f) * ease + drag;

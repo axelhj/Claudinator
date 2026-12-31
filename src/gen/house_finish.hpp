@@ -43,8 +43,6 @@ inline void windowFlowers(MeshBuilder& m,const Frame& f,float x,float base,float
     const auto colour=r.pick(blooms);
     const int count=std::clamp(int(width/.215f),4,9);
     const auto savedId=m.windowId;
-    // Cross the sprays above the planter lip so the flowers are visible
-    // both from the street below and from the window above.
     const auto spray=[&](glm::vec3 centre, float radius, float tilt, plant::Pattern pattern) {
         const auto u=f.right*radius+f.out*r.uniform(-.031f,.031f);
         const auto v=f.up*radius+f.out*tilt;

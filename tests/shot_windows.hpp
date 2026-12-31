@@ -38,7 +38,6 @@ inline void checkShotWindow(Play& play,Camera& camera,const gen::InteriorPlan& p
         CHECK_FALSE(play.world().castRay(centre-through*.45f,through,.8f,body,hit));
     };
     checkExterior();
-    // Force the entire previous collider ring out of memory.
     play.spawn({entrance.x+5.0*grid::kCellSize,entrance.z},0.f);
     play.update({}, {},1.f/60.f,camera);
     CHECK_FALSE(entranceSolid(play,p));

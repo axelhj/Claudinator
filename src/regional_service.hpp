@@ -12,9 +12,6 @@ inline void add(const Plan& plan,LocalRail& net,Railway route,const Guide& path)
     const auto n=r.pts.size();
     line.firstStation=net.stations.size();
     line.mainOffset.assign(n,0.f);
-    // The railway samples describe the route taken by stopping units.
-    // Two tapered turnouts connect this loop to the through alignment.
-    // The village is on the outside so passengers need not cross a rail.
     for (const auto& stop:r.stations) {
         const auto i=std::size_t(std::lround(stop.s/r.step));
         const auto side=r.normalAt(i)*double(stop.side);
@@ -59,9 +56,6 @@ inline void add(const Plan& plan,LocalRail& net,Railway route,const Guide& path)
     }
 }
 
-// A platform can pinch the route near an airfield. In open country
-// dropping the nearest village can leave a bad bend hundreds of
-// kilometres away unchanged. Reroute the corridor in that case.
 inline bool rejectStop(std::vector<Anchor>& stops,const Guide& path,Point blocked) {
     if (path.stops.size()<2) return false;
     const auto near=std::min_element(path.stops.begin(),path.stops.end(),[&](const auto& a,const auto& b) {

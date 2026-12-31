@@ -28,8 +28,6 @@ std::vector<Cluster> bushClusters(Rng& r, float& size) {
 }
 
                                                                                              
-// Match the planted crown's off-centre envelope during the 74-106 m
-// crossfade. A single cutout shell shades the whole shrub from every angle.
 std::vector<Vertex> distantBush(const std::vector<Vertex>& close, Rng& r, glm::vec3 tint) {
     glm::vec3 lo(0.f,-.13f,0.f), hi(0.f);
     for (const auto& p : close) {
@@ -44,7 +42,6 @@ std::vector<Vertex> distantBush(const std::vector<Vertex>& close, Rng& r, glm::v
         first = glm::min(first, p.pos);
         last = glm::max(last, p.pos);
     }
-    // Reserve the outer 5% for individual, sparse leaf tips.
     for (auto& p : v)
         p.pos = glm::mix(lo, hi, .05f + .90f * (p.pos - first) / (last - first));
     return v;
@@ -130,7 +127,6 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
     if (lod > 1) return {};
     Rng r(seed);
     std::vector<Vertex> v;
-    // All parallel layers share the fixed azimuth assigned at planting.
     const bool singleLayer = lod == 1;
     const float h = r.uniform(0.23f, 0.32f), w = r.uniform(0.78f, 0.96f);
     const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
@@ -148,9 +144,6 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
         strip(x, z, w, h * r.uniform(0.95f, 1.12f), 0);
     }
     if (singleLayer) return v;
-    // Six staggered rows of short, fine strips fill space between existing
-    // roots. Each retains the entire baked blade pattern. Stagger the
-    // three pieces in depth to keep overlaps off the same plane.
     constexpr float rows[] = {-.36f,-.09f,.27f,.36f,.09f,-.27f};
     static_assert(std::size(rows)*3 == 2*kGrassExtra);
     for (std::size_t row=0; row<std::size(rows); ++row) {
@@ -195,7 +188,6 @@ std::vector<Vertex> reedClump(std::uint64_t seed, int lod) {
         const float x = r.uniform(-0.15f, 0.15f), z = r.uniform(-0.15f, 0.15f);
         const glm::vec3 low(x, r.uniform(0.69f, 1.02f), z);
         const glm::vec3 high = low + glm::vec3(0.025f, r.uniform(0.11f, 0.19f), 0.01f);
-        // Keep the spike attached when the fine cutout leaves disappear.
         const glm::vec3 base(x*.56f,-.085f,z*.56f);
         tube(reeds,base,low+.09f*(high-low),.013f,.009f,3,stem);
         for (int j=0;j<2;++j) {

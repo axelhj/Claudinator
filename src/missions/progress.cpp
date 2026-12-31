@@ -66,7 +66,6 @@ void Progress::award(std::uint64_t seed) {
     save();
 }
 
-// A mission can finish after the next province has started loading.
 void Progress::inherit(std::uint64_t seed, const Progress& previous) {
     auto it = previous.seeds_.find(seed);
     if (it == previous.seeds_.end()) return;

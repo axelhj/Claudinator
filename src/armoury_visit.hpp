@@ -10,8 +10,6 @@
 
 namespace weapons::shop {
 
-// A reproducible inspection route through the actual generated alley.
-// Start outside and exercise the regular character controller throughout.
 struct Visit {
     gen::armoury::Site site;
     glm::dvec2 origin;

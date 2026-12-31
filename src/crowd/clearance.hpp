@@ -8,9 +8,6 @@
 
 namespace crowd {
 
-// Only the feet can clear a kerb. Sweep the rest of the standing body
-// against the world, including thin rails and sleeping fence panels.
-// Moving cars are handled separately by the walker's traffic response.
 class Clearance {
 public:
     static constexpr float kStep = .26f;
@@ -57,9 +54,6 @@ private:
             const float bottom=feet_-.65f;
             const auto ray=[&](glm::dvec2 p){ return world_.groundBelow(p.x,p.y,feet_+.38f,bottom); };
             ground_=ray(at);
-            // A vertical ray can land exactly on a quantized terrain edge.
-            // Recover only on a miss between two matching supports less
-            // than a centimetre apart. A real drop still blocks the step.
             if (grounded_ && ground_==bottom) {
                 constexpr glm::dvec2 d(.003,.0015);
                 const float a=ray(at+d),b=ray(at-d);

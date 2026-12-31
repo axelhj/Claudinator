@@ -20,13 +20,11 @@ void Contact::destroy(Body& b) {
 }
 
 void Contact::retire(int seed) {
-    // The top two bits distinguish wrecks and parapets from live units.
     const auto belongs=[&](Key k){return int((k>>16)&0x3fff)==seed;};
     std::erase_if(losses_,belongs);
     std::erase_if(burning_,[&](const auto& entry){return belongs(entry.first);});
     std::erase_if(health_,[&](const auto& entry){return belongs(entry.first);});
     std::erase_if(rounds_,[&](const Round& r){return belongs(r.shooter);});
-    // finish() drops unseen bodies after the other fronts have registered.
 }
 
 void Contact::begin() {
@@ -45,8 +43,6 @@ Contact::Body& Contact::sync(Key k,Shape shape,glm::dvec3 at,glm::vec3 up,float 
                     JPH::Quat::sRotation(JPH::Vec3::sAxisY(),heading);
     const auto centre=at+glm::dvec3(up)*double(h);
     auto& bi=world_.bodies();
-    // Keep actual displacement since the previous contact pass. A new
-    // body (including a passenger dismounting) has no path to sweep.
     b.movement = !b.id.IsInvalid() && b.shape == shape ? glm::vec3(centre - b.centre) : glm::vec3(0.f);
     if (!b.id.IsInvalid() && b.shape!=shape) destroy(b);
     if (b.id.IsInvalid()) {
@@ -61,8 +57,6 @@ Contact::Body& Contact::sync(Key k,Shape shape,glm::dvec3 at,glm::vec3 up,float 
                              new JPH::BoxShapeSettings(phys::toJolt(spec.wingHalf),.05f));
             collider=fighter.Create().Get();
         } else if (shape==Shape::Truck) {
-            // The bed, sides and cab are solid. Leave the back open to
-            // rays above the tailgate, where the seated riders are visible.
             JPH::StaticCompoundShapeSettings truck;
             const auto part=[&](float x,float y,float z,float w,float height,float l) {
                 truck.AddShape({x,y-h,z},JPH::Quat::sIdentity(),
@@ -79,8 +73,6 @@ Contact::Body& Contact::sync(Key k,Shape shape,glm::dvec3 at,glm::vec3 up,float 
             collider=shape==Shape::Bank ? new JPH::BoxShape({1.21f,h,.32f}) :
                      new JPH::BoxShape({gun ? 1.1f : 1.68f,h,gun ? 1.58f : 3.42f});
         }
-        // Kinematic contacts push dynamic cars and obstruct the player's
-        // character controller. Neither can push the formation off its route.
         JPH::BodyCreationSettings settings(collider,phys::toJoltPos(centre),turn,
             JPH::EMotionType::Kinematic,phys::layers::kMoving);
         settings.mUserData=phys::tag::kMilitary|k;

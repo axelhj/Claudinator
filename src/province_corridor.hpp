@@ -22,10 +22,6 @@ struct Exposure {
     double score() const { return cost+peak*94.; }
 };
 
-// The final detailed grade solver will supply retaining cuts and pier
-// spans. First try to round the foot of a large escarpment. Offset a
-// broad section of the alignment with zero derivative at both ends,
-// preserving gate headings and all reserved town and runway approaches.
 inline void followValleys(const Survey& survey,std::vector<Point>& path,bool highway) {
     if (path.size()<15) return;
     const auto limit=highway ? .066 : .084;

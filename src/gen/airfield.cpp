@@ -77,8 +77,6 @@ struct Ctx {
     }
     template <typename UV>
     void flat(double u0, double u1, double v0, double v1, float lift, const Surface& s, UV&& uvAt) const {
-        // A centre-owned quad can straddle a cell that independently switched
-        // to draped pavement. Clip both paint and tarmac to that same border.
         const auto mid = a.at((u0 + u1) * .5, (v0 + v1) * .5) - origin;
         const auto extent = (glm::abs(a.along) * (u1 - u0) + glm::abs(a.side) * (v1 - v0)) * .5;
         constexpr double size = grid::kCellSize;
@@ -220,7 +218,7 @@ void tower(MeshBuilder& m,const town::Airfield& a,int lod) {
     airside::towerFinish(m,a,lod);
 }
 
-} // namespace
+}
 
 std::array<glm::dvec2, 2> barracksOf(const town::Airfield& a) {
     return {{{-26.0, a.apronTo() - 10.0}, {-3.0, a.apronTo() - 10.0}}};

@@ -40,8 +40,6 @@ TEST_CASE("parcels: shell, sloping panes and clipped floor agree in Jolt far fro
             const auto v=-p.forward*f.out.z-glm::vec2(p.forward.y,-p.forward.x)*f.out.x;
             return glm::vec3(v.x,0,v.y);
         };
-        // Include all seven walls. Both the facade and stair room are
-        // rotated relative to the world grid.
         for (const auto& side:sides) {
             const auto q=plan.world(side.frame.at(.5f*side.width,1.42f,2.f));
             const auto gap=world.sphereCast(q,inward(side.frame),4.f,.13f);

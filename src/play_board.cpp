@@ -273,7 +273,6 @@ bool Play::boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
 }
 
 int Play::outfit() const {
-    // Race in a full-face helmet. Keep the player's clothes on leaving.
     const auto model=cars_.drivenModel();
     return driving() && gen::isFormula(model) ? People::rider(int(model)-int(gen::Model::FormulaRed)) : outfit_;
 }
@@ -366,7 +365,6 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
         return true;
     }
     feet = player_->drawnPosition(world_.alpha());
-    // A fully compressed spring arm can put the eye inside the player's head.
     const auto offset = followOrigin_ + glm::dvec3(follow_.eye()) - feet;
     if (follow_.placed && offset.y < 2. && glm::length(glm::dvec2(offset.x, offset.z)) < .36) return false;
     if (swimming()) {

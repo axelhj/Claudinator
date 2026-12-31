@@ -5,8 +5,6 @@
 
 namespace gen::stone::historic {
 
-// Only borrow houses whose original shop bays are already arched. Keep
-// their door, window apertures, partition depth and stair geometry.
 inline bool shopHouse(const OfficeParams& p) {
     return p.historic && p.facade.ground.arch && p.box.size().x>=9.6f && p.box.size().y>=8.25f &&
            p.partyWalls!=10 && buildingCondition(BuildingType::Loft,p.seed)!=Condition::Neglected &&
@@ -16,8 +14,6 @@ inline bool shopHouse(const OfficeParams& p) {
 inline constexpr Surface cream{Material::TrimPaint,{1.037f,.949f,.736f}};
 inline constexpr Surface gilding{Material::Aluminum,{1.04f,.807f,.389f}};
 
-// Local coordinates on one side of the projecting enamel blade. Model
-// both faces for people approaching from either end of the street.
 inline void emblem(MeshBuilder& m,const Frame& f,Emblem sign) {
     const auto triangle=[&](glm::vec2 a,glm::vec2 b,glm::vec2 c) {
         const auto v=[&](glm::vec2 p){return f.at(p.x,p.y,.052f);};
@@ -104,8 +100,6 @@ inline void signboard(MeshBuilder& m,const Frame& f,float x,float y,float width,
     lettering::text(m,f,x,y,.143f,word,height,false);
 }
 
-// No extra glazing. An opened pane reveals the same sales room that the
-// player enters, and the painted panels end below the actual stone sill.
 inline void shop(MeshBuilder& m,const OfficeParams& p,const Wall& wall,int lod) {
     const auto& [f,w]=wall;
     const auto& s=p.facade;
@@ -135,4 +129,4 @@ inline void shop(MeshBuilder& m,const OfficeParams& p,const Wall& wall,int lod) 
     }
 }
 
-} // namespace gen::stone::historic
+}

@@ -1,6 +1,3 @@
-// Match gen::treeline::kCrowns and Renderer::kNoDistantForest.
-// The top row stores its unscaled lift. Shrink that lift continuously
-// before individual stands become too small to affect the skyline.
 const uint kForestCrowns = 0x464F5253u;
 const uint kNoDistantForest = 4096u;
 float crownScale(vec3 foot, float pine) {

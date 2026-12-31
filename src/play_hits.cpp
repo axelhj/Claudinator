@@ -52,7 +52,6 @@ void Play::knockPlayer(glm::vec3 vel) {
 }
 
 void Play::explosions() {
-    // An unoccupied wreck has a local blast, never the pilot's death fade.
     while (const auto at=planes_.takeParkedCrash()) rocketBurst(glm::vec3(*at));
     for (const Cars::Blast& b : cars_.takeBlasts()) {
         igniteNear(b.at,3.f,true);

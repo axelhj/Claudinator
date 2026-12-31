@@ -10,8 +10,6 @@
 namespace battle {
 namespace {
 
-// Only clear lightweight buildings. Shift the trench around a permanent
-// frame instead of cutting a tunnel through its foundation.
 bool hitsFrame(const town::Plan& plan,const Dugout& dugout,Point c) {
     const auto near=grid::cellAt(c.x,c.y);
     for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
@@ -91,7 +89,6 @@ void Field::works(Play& play,Point here) {
         if (old) {
             if (w.ditch && old->shelter==w.shelter && old->wall==w.wall &&
                 old->plate==w.plate && old->bags==w.bags) continue;
-            // Do not fill the occupied chamber around a visiting player.
             if ((!w.ditch || (!w.shelter && old->shelter)) && play.inTrench(*old)) continue;
             d=*old;
         } else {

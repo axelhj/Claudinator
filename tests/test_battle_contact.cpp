@@ -67,7 +67,7 @@ TEST_CASE("battle field seats actual passengers, preserves casualties and unlist
     REQUIRE(field.mapUnits(site.centre,before));
     field.update(play,near,0.f);
     REQUIRE(field.mapUnits(site.centre,after));
-    CHECK(after.size()+1==before.size()); // Passengers share the truck's marker.
+    CHECK(after.size()+1==before.size());
     CHECK(count(Posture::Seated)==19);
     CHECK(count(Posture::Fallen)==2);
     field.update(play,near+glm::dvec3(5000,0,5000),0.f);

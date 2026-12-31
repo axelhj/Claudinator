@@ -21,8 +21,6 @@ inline Surface darken(Surface s,float factor) {
     return s;
 }
 
-// Work in the intact model's front-facing frame. A projecting porch,
-// garage or portico is part of the footprint but not its enclosing wall.
 struct House {
     Footprint main;
     FacadeSpec facade;
@@ -138,8 +136,6 @@ struct Site {
         mesh->surface=s;
         mesh->beam(a-u-v,b-u-v,2.f*u,2.f*v);
     }
-    // A hit knocks out adjacent faces. The opposite corner remains
-    // standing even if damage arrived very close to the centre.
     bool standing(int face) const {
         const auto hit=glm::vec2(damage.hit.x,damage.hit.z)-house.main.centre();
         const float d=face%2 ? hit.x:hit.y;
@@ -218,7 +214,6 @@ struct Face {
             s.beam(trim,wall.frame.at(x0,y,-.04f),
                    wall.frame.at(glm::mix(x0,x1,r.uniform(.48f,1.f)),y-r.uniform(.06f,.36f),-.15f),.034f,.028f);
         }
-        // Soot above the lintel and irregular streaks below the sill.
         for (int j=0;j<5;++j) {
             const float x=glm::mix(x0,x1,(j+.5f)/5.f),w=(x1-x0)*.099f;
             const auto stain=darken(charred,r.uniform(.36f,.81f));
@@ -250,7 +245,6 @@ struct Face {
             }
             const float oldRoof=s.house.height()-r.uniform(.015f,.33f);
             const float roof=s.first() ? oldRoof:std::min(oldRoof-.18f,f.groundHeight*r.uniform(.69f,1.11f));
-            // Rest large rafters on the surviving piers, never on a missing lintel.
             if (face%2 && i%std::max(1,(n+2)/3)==0)
                 attach(wall.frame.at(x0+.12f,roof-.09f,-.21f),wall.frame);
             for (int level=0;level<f.floors;++level) {
@@ -259,8 +253,6 @@ struct Face {
                 const float top=std::min(roof,level ? y+f.floorHeight:s.house.foundation+f.groundHeight);
                 if (top-bottom<.06f) break;
                 if (level && s.first() && top>bottom+.3f) {
-                    // A broken edge of the old floor still clings to the
-                    // wall. Above the central gap, only joist ends remain.
                     const float depth=.52f+float(rng::hash(s.p.seed,face,i,level)%112)*.01f;
                     piece(charred,x0,x1,bottom-.13f,bottom,-depth,-thickness);
                     if (s.mesh && s.lod<2) for (int k=0;k<4;++k) {

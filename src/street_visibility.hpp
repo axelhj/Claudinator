@@ -30,7 +30,6 @@ class StreetVisibility {
         return std::isfinite(screen.x) && std::isfinite(screen.y);
     }
 
-    // Walk the top and bottom envelopes of the projected inner hull.
     void cover(Screen points, float farthest) {
         std::sort(points.begin(),points.end(),[](auto a,auto b) {
             return a.x<b.x || (a.x==b.x && a.y<b.y);
@@ -47,8 +46,6 @@ class StreetVisibility {
         for(auto p:points) append(p,0);
         const int pivot=n-1;
         for(int i=6;i>=0;--i) append(points[i],pivot);
-        // Every hull edge defines a half-plane. Constrain the entire width
-        // of a column, choosing the restrictive end of each linear function.
         for(int x=left;x<right;++x) {
             float top=0, bottom=float(height);
             for (int k=1;k<n;++k) {
@@ -160,8 +157,6 @@ public:
         return ready_ && terrainMorph<=0.f && !b.empty() && hidden({b.min-1.f,b.max+1.f},true);
     }
 
-    // Only the camera pass can use the screen-space depth mask. A tower
-    // hidden behind a wall or behind the viewer may shade the entire street.
     template<class Draw>
     std::uint32_t draw(const Frustum& frustum, glm::vec3 offset, std::span<const Building> buildings,
                        std::uint32_t first, std::uint32_t end, Draw emit,
@@ -179,8 +174,6 @@ public:
     std::uint32_t drawShadow(const Frustum& light, glm::vec3 offset, float texel,
                              std::span<const Building> buildings, std::uint32_t first,
                              std::uint32_t end, Draw emit) const {
-        // The scissor rounds out to pixel boundaries. Allow two texels
-        // plus float rounding to keep every potential shadow caster.
         const glm::vec3 margin(2.f*texel+.03f);
         return ranges(buildings,first,end,emit,[&](const Building& b,std::uint32_t) {
             const auto bounds=b.bounds.offset(offset);

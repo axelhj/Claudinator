@@ -17,9 +17,6 @@ inline double walkWidth(const gen::Placement& p) {
     return p.outline.curved() && gen::parcel::alleyWidth(p.outline)<1.35f ? kSingleFile : kHalfWidth;
 }
 
-// A service passage leaves and returns to a single pavement. Use both
-// real gates rather than taking the nearest street to the lot centre,
-// which could be across an intersection or even on the opposite kerb.
 struct Gates {
     int lane;
     double enter,leave;
@@ -65,9 +62,6 @@ inline std::optional<Gates> gates(const traffic::Lanes& walks,const town::Plot& 
     return {};
 }
 
-// Work down the middle of the tapered side passages. Round each corner
-// out in the lane, with a bias towards the back house beside a basement
-// stair. Walkers never have to squeeze between a wall and the stair rail.
 inline std::vector<glm::dvec2> path(const town::Plot& lot,int hand,const gen::Placement& front,
                                     const gen::Placement& back) {
     using namespace gen;
@@ -123,8 +117,6 @@ void passages(const town::Plan& plan,const town::LayoutTile& tile,const traffic:
         if (lot.outline.shape!=town::Profile::Court) continue;
         const auto g=gates(walks,lot);
         if (!g) continue;
-        // A sloping lot can be occupied by one continuous foundation
-        // instead. Only use the route if both buildings were placed.
         const auto sites=gen::planCell(plan,grid::cellAt(lot.centre.x,lot.centre.y));
         for (std::size_t j=0;j+1<sites.size();++j) {
             if (sites[j].plot!=-int(i)-2) continue;
@@ -141,4 +133,4 @@ void passages(const town::Plan& plan,const town::LayoutTile& tile,const traffic:
     }
 }
 
-} // namespace crowd::service
+}

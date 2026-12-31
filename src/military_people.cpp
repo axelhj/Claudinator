@@ -18,7 +18,6 @@ constexpr int first = People::kVariants + People::kGivers;
 constexpr float pi = std::numbers::pi_v<float>;
 
 glm::quat align(glm::vec3 from, glm::vec3 to) {
-    // All limb bends in these poses are well short of a half turn.
     from = glm::normalize(from);
     to = glm::normalize(to);
     return glm::normalize(glm::quat(1.f + glm::dot(from, to), glm::cross(from, to)));
@@ -119,8 +118,6 @@ void append(const People& people, glm::dvec3 feet, float yaw, int side, Role rol
         }
         pose=std::move(p.pose);
     } else if (posture==P::Seated && role==Role::Infantry) {
-        // The seated clip is a vehicle pose with feet on the pedals.
-        // Dugout chairs stand 46 cm over the floor, with room for boots.
         anim::posing::Poser p(rig,{});
         p.hips({0,.10f-p.joint(anim::bone::Hips).y,0},anim::posing::euler(.08f));
         p.torso(.12f,0,-.05f);
@@ -145,8 +142,6 @@ void append(const People& people, glm::dvec3 feet, float yaw, int side, Role rol
     }
     if (!fallen && posture!=P::Climbing) hold(pose,kit::type(id-first));
     if (aim && !fallen && posture!=P::Climbing) {
-        // The carried rifle is bound to the chest. Rotate the torso from
-        // low ready onto the actual firing line, keeping both hand grips.
         const auto raised=align(kit::rifleAxis(),{0,std::sin(*aim),-std::cos(*aim)});
         const auto hips=pose[anim::bone::Hips].r;
         const auto torso=glm::slerp(glm::quat(1,0,0,0),raised,.5f);
@@ -159,7 +154,7 @@ void append(const People& people, glm::dvec3 feet, float yaw, int side, Role rol
     const auto global = anim::globals(rig, pose);
     for (const auto& joint : rig.joints)
         joints.push_back(turn * global[std::size_t(joint.node)] * joint.inverseBind);
-    joints.emplace_back(0.f); // The shared player accessory slot stays hidden.
+    joints.emplace_back(0.f);
     variants.push_back(id);
     positions.push_back(feet);
 }

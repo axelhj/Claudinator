@@ -109,8 +109,6 @@ fx::Kind Play::hitMaterial(JPH::BodyID id, glm::dvec3 point) const {
     case phys::tag::kCar:
     case phys::tag::kAircraft: return fx::Kind::Spark;
     case phys::tag::kPost: {
-        // Trees and street furniture share a compound collider. Look for
-        // a stem at the contact, including across a cell boundary.
         const auto lo=grid::cellAt(point.x-3.,point.z-3.), hi=grid::cellAt(point.x+3.,point.z+3.);
         for (int x=lo.x;x<=hi.x;++x) for (int z=lo.z;z<=hi.z;++z) {
             const grid::CellCoord cell{x,z};

@@ -31,7 +31,6 @@ void Renderer::Backend::prepareStreet(const glm::mat4& vp,glm::vec3 eye,glm::dve
     nearCells([&](const auto& b,auto at){street.survey(b.shell,at);});
     if (!street.startMask()) return;
     nearCells([&](const auto& b,auto at){
-        // A temporary blast opening can be visible ahead of the rebuilt cell.
         for (const auto& f:facades) if (f.radius<0) {
             const auto d=glm::vec3(f.centre-origin)-at;
             if (d.x>=b.bounds.min.x+f.radius && d.x<=b.bounds.max.x-f.radius &&
@@ -224,8 +223,6 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
             }
         if (item.mesh.groundIndices && item.lod>=0 && item.lod<=2) {
             const auto id=item.mesh.vertices[item.mesh.indices.front()].windowId;
-            // A cultivated corner may use the same attribute for a field
-            // backdrop. Only animate grids with a complete parent target.
             ready.mountain=(id>>28)==6u && std::none_of(item.mesh.vertices.begin(),item.mesh.vertices.end(),
                 [](const auto& v){ return (v.normalMaterial>>24)==0u && (v.windowId>>28)!=6u; });
         }

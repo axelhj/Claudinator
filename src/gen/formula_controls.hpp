@@ -25,8 +25,6 @@ inline void box(Out& out,V c,V h,Surface finish) {
     addBox(out,c,h,finish);
 }
 
-// Eye a little behind the hips, with clear sight over the cowl, mirrors and
-// front wheels. The headrest and bolsters wrap the shoulders, never the lens.
 inline void tub(Out& out,Surface stripe,bool close) {
     box(out,{0,.103f,-.08f},{.34f,.019f,.74f},carbon);
     box(out,{0,.49f,-.598f},{.299f,.395f,.047f},liner);
@@ -34,7 +32,6 @@ inline void tub(Out& out,Surface stripe,bool close) {
     box(out,{0,.15f,-.105f},{.2f,.02f,.272f},liner);
     box(out,{0,.828f,-.571f},{.129f,.115f,.047f},carbon);
     for (float s:{-1.f,1.f}) {
-        // Raised coaming and its inner carbon sill run into the cowl.
         const Ring a{-.69f,.484f,.085f,.305f,.283f*s};
         const Ring b{-.39f,.455f,.063f,.242f,.302f*s};
         const Ring c{.165f,.451f,.052f,.192f,.302f*s};
@@ -43,7 +40,6 @@ inline void tub(Out& out,Surface stripe,bool close) {
         box(out,{s*.276f,.392f,-.039f},{.026f,.226f,.513f},carbon);
         rod(out,{s*.256f,.653f,-.54f},{s*.256f,.603f,.49f},.018f,carbon);
         rod(out,{s*.251f,.684f,-.54f},{s*.251f,.632f,.49f},.009f,stripe);
-        // Long, narrow stalks and a separate polished mirror surface.
         rod(out,{s*.326f,.53f,.359f},{s*.542f,.678f,.421f},.013f,carbon);
         tube(out,{{.377f,.723f,.098f,.048f,s*.55f},{.438f,.724f,.101f,.044f,s*.55f},
                   {.475f,.724f,.073f,.023f,s*.538f}},stripe,close ? 16 : 8);
@@ -64,7 +60,6 @@ inline void tub(Out& out,Surface stripe,bool close) {
     const V hub(steering(0)[3]);
     rod(out,hub,hub+V(0,-.077f,.225f),.029f,graphite);
     if (!close) return;
-    // Raised edge keeps the dark cockpit face continuous with the nose shell.
     for (int i=-6;i<6;++i) {
         const auto arc=[](int j) { return V(.042f*j,.713f-.0013f*j*j,.451f-.0019f*j*j); };
         rod(out,arc(i),arc(i+1),.012f,carbon);
@@ -73,8 +68,6 @@ inline void tub(Out& out,Surface stripe,bool close) {
     box(out,{0,.394f,-.472f},{.134f,.176f,.042f},liner);
 }
 
-// A paddle-shift wheel. Keep the two vertical grips on the actual hand IK
-// targets while the switch panel, rotary controls and speed strip turn with it.
 inline void controls(Out& out,bool close) {
     box(out,{0,0,0},{.101f,.076f,.018f},carbon);
     box(out,{0,.032f,-.02f},{.064f,.028f,.005f},graphite);

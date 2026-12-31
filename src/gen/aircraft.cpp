@@ -202,15 +202,12 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
         }
         default: {
             const Canopy canopy{-0.55f, 1.68f, kCanopyGlass, detailed, brow};
-            // Carry the cabin belly forward through the firewall to the
-            // nose strut. The top of the windshield sill stays at 1.65 m.
             tube(out, {{-4.6f,1.65f,.08f,.1f}, {-2.5f,1.48f,.3f,.36f}, {-.55f,1.45f,.52f,.61f},
                        {.65f,1.45f,.60f,.69f}, {1.68f,1.32f,.58f,.33f,0,.56f}, {1.9f,1.31f,.58f,.37f,0,.548f},
                        {2.42f,1.285f,.579f,.405f,0,.513f}, {2.92f,1.26f,.562f,.421f,0,.471f},
                        {3.18f,1.246f,.536f,.423f}, {3.30f,1.25f,.503f,.394f},
                        {3.36f,1.25f,.454f,.352f}}, kWhite,24,&canopy);
             for (float side : {-1.f,1.f}) {
-                // Inlets either side of the spinner, with a rolled metal lip.
                 const float x=side*.309f;
                 tube(out,{{3.354f,1.278f,.107f,.090f,x},{3.376f,1.278f,.103f,.085f,x}},kGrey,16);
                 tube(out,{{3.375f,1.278f,.091f,.073f,x},{3.379f,1.278f,.090f,.072f,x}},kDark,16);
@@ -230,8 +227,6 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
         }
     }
 
-    // The pilot looks through clear panes. From outside, the same glass
-    // needs enough reflected sky to outline the closed bubble canopy.
     if (!detailed) for (auto& vertex:out)
         if (vertex.material==std::uint32_t(Material::CarGlass)) vertex.windowId=0;
 
@@ -244,7 +239,6 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
     if (detailed) flight_deck::small(out,c,eye,floor,brow);
     cockpit.surface = {Material::Cloth, {0.24f, 0.25f, 0.26f}};
     const bool prop=c==Craft::Cessna;
-    // Keep the square cockpit fittings inside the oval section.
     if (!prop) cockpit.box({0, floor, (front + back) * .5f}, {width, .045f, (front - back) * .5f});
     cockpit.surface = kDark;
     for (const float z : {back, front}) {

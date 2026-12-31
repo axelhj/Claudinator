@@ -71,7 +71,6 @@ inline bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 ce
         const auto& land = plan.island();
         const int steps = std::max(2, int(std::ceil(link.distance / 19.0)));
         std::vector<glm::dvec2> path{link.local};
-        // Try either side of the direct alignment before changing the exit.
         const auto axis=(link.network-link.local)/link.distance;
         const auto side=glm::dvec2(-axis.y,axis.x);
         Rng style(rng::hash(plan.seed(),0x1C4E,cell.x,cell.y,int(link.local.x),int(link.local.y)));

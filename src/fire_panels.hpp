@@ -11,9 +11,6 @@ void panelDebris(const Building&,fx::Particles&,std::span<const Breach>);
 inline constexpr double kExteriorBurn=15., kVentAge=60.;
 inline bool panelFloor(const Structure& s) { return s.steel && !s.industrial && s.floors>1; }
 
-// Select bays along the actual setback perimeter, including concrete walls.
-// A direct hit opens the next nearby bay. Heat vents only the glazing in a single
-// group, counting the width already missing from earlier impacts.
 inline std::vector<Breach> panels(const Building& b,const Structure& damage,bool thermal) {
     const auto& v=b.view;
     if (b.levels.empty()) return {};
@@ -55,4 +52,4 @@ inline std::vector<Breach> panels(const Building& b,const Structure& damage,bool
     return selected;
 }
 
-} // namespace fire
+}

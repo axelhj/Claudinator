@@ -271,7 +271,6 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             p.forward = glm::vec2(f.front);
             if (fitPad(plan.island(), origin, p)) {
                 planFarmWalk(p);
-                // Face the shared farm lane between the barn and house.
                 const float inward = glm::dot(glm::vec2(f.side),p.walk.right()) * (offset < 0 ? 1.f : -1.f);
                 planSideDrive(p, inward*2.f, half.x);
                 out.push_back(p);
@@ -354,7 +353,6 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
                           [&](const Placement& a, const Placement& b) { return rank(a) < rank(b); });
         placements.resize(limit);
     }
-    // Mews paving uses the uncut terrain offsets, as do the shop steps.
     if (!simplified && lod<2) mews::draw(m,placements,surface,damage,plan.island().desert(),lod);
     const auto bottoms=armoury::install(v,placements,cell,plan.island(),surface,simplified ? 2 : lod,counters);
     if (!simplified && lod<2) parcel::alley::across(m,placements,damage,plan.island().desert(),lod);

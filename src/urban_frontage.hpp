@@ -22,9 +22,6 @@ inline bool inUrbanCore(const Neighbourhood& h, glm::dvec2 at) {
     return glm::distance(at, h.centre) <= radius;
 }
 
-// Keep cornice lines related along a street, with occasional taller corner
-// houses. Small town streets stop at four storeys. Large cities also have
-// entire low streets and, in some districts, rows rising to nine storeys.
 inline int streetStoreys(const Neighbourhood& h, std::uint64_t street, std::uint64_t building, bool corner) {
     if (h.zone != grid::Zone::Downtown && !h.dense) return 4;
     const int height = 4 + int(street % 5);
@@ -53,15 +50,11 @@ void infillStreets(Builder& b,FrontagePass pass=FrontagePass::Infill) {
             const auto tangent = delta / length;
             const auto street = rng::hash(district, int(start.x*4.), int(start.y*4.),
                                           int(road.pts[k].x*4.), int(road.pts[k].y*4.));
-            // Leave a mixture of open and built streets, especially along
-            // the edge of a centre. Both sides share the height profile.
             if (street % 11 == 0) continue;
             const auto quota=h.zone==grid::Zone::Downtown || h.dense ? 36u : 27u;
             const bool terrace=road.kind==RoadKind::Street && length>=41. &&
                                rng::hash(street,0x7183)%100<quota;
             if (pass==FrontagePass::Row && !terrace) continue;
-            // Keep block-depth sites available opposite a row in the
-            // business district. Older avenues can have two facing rows.
             const bool paired=h.zone!=grid::Zone::Downtown || h.avenue || h.dense || street%4==0;
             for (double side : {-1.,1.}) {
                 const bool priority=terrace && (paired || (side>0.)==bool(street&1u));
@@ -89,8 +82,6 @@ void infillStreets(Builder& b,FrontagePass pass=FrontagePass::Infill) {
                         placed = continuing = true;
                         break;
                     }
-                    // Dropping the whole width here would miss corner sites
-                    // just beyond the intersecting street's pavement.
                     if (!placed) {
                         x += 3.2;
                         continuing = false;

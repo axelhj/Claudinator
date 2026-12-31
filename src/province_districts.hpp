@@ -48,14 +48,8 @@ struct ProvinceDistricts {
         return true;
     }
 
-    // Leave the market, campuses and station approaches to the street
-    // planner. Outside that core, short chords follow the contour and
-    // meet the district collectors at their actual crossings.
     void bypass(const Metro& m,std::size_t index,double phase) {
         if (m.radius<3800.) return;
-        // An inner boulevard joins radial streets before the suburban
-        // motorway takes over. Its second crossing gives a through route
-        // the option of passing above the business quarter safely.
         if (m.radius>=5100.) {
             const double distance=std::clamp(m.radius*.215,1590.,3600.);
             const int count=std::clamp(int(4.*distance/840.),12,18);
@@ -148,4 +142,4 @@ struct ProvinceDistricts {
     }
 };
 
-} // namespace town
+}

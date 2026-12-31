@@ -4,10 +4,6 @@
 
 namespace town {
 
-// The arteries connecting metropolitan neighbourhoods have no single
-// neighbourhood ID. Give each side to the nearest urban block, including
-// the thin internal strip between two closely spaced blocks. Stop at
-// genuine green belts, plots around rail and separate settlements.
 inline int boulevardOwner(const std::vector<Neighbourhood>& hoods,glm::dvec2 p) {
     double best=1.e30;
     int owner=-1,nearby=0;
@@ -37,7 +33,6 @@ void infillBoulevards(Builder& b) {
             const auto along=delta/length;
             const auto key=rng::hash(b.island.seed(),0xB071,int(start.x*4.),int(start.y*4.),
                                      int(road.pts[k].x*4.),int(road.pts[k].y*4.));
-            // Preserve a mix of open corners, paired rows and single sides.
             if (key%12==0) continue;
             for (double side:{-1.,1.}) {
                 if (key%4==0 && bool(key&32u)==(side>0.)) continue;

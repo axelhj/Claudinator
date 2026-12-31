@@ -9,11 +9,7 @@ struct Colours {
     int number;
 };
 
-// A folded multi-element aerofoil. Each span has its own incidence and
-// chord, so the endplates can sweep up clear of the track and the tyres.
 inline void blade(Out& out,float x0,float x1,V root,V tip,Surface finish) {
-    // Points are the rear height, rear Z and chord. The leading edge drops
-    // progressively on the longer sections.
     const auto at=[](float x,V a,float side,float d) {
         return V(x,a.x-side*a.z*.29f+d*.012f,a.y+a.z*side);
     };
@@ -23,7 +19,6 @@ inline void blade(Out& out,float x0,float x1,V root,V tip,Surface finish) {
 
 inline void wings(Out& out,Colours c,bool close) {
     for (float s:{-1.f,1.f}) {
-        // The narrow pylons and the low front wing leave room for steering lock.
         rod(out,{s*.077f,.229f,2.357f},{s*.087f,.112f,2.47f},.018f,carbon);
         blade(out,0,s*.412f,{.127f,2.396f,.244f},{.145f,2.37f,.225f},paintwork);
         blade(out,s*.412f,s*.995f,{.145f,2.37f,.225f},{.198f,2.277f,.202f},paintwork);
@@ -80,8 +75,6 @@ void stripedShell(Out& out,const Ring (&rings)[N],int n,float side,const auto& a
     }
 }
 
-// Make the nose stripe a strip of the actual shell. An overlaid decal at
-// this grazing angle can shimmer near the driver or disappear into the nose.
 inline void nose(Out& out,Colours c,bool close) {
     const Ring rings[]{{.438f,.495f,.321f,.206f},{.62f,.491f,.304f,.186f},
                        {1.08f,.48f,.229f,.133f},{1.72f,.426f,.158f,.105f},
@@ -97,7 +90,6 @@ inline void nose(Out& out,Colours c,bool close) {
     });
 }
 
-// The same number faces forwards on the nose and outwards on each endplate.
 inline void raceNumber(Out& out,Colours c,float s) {
     const int segments[]{63,6,91,79,102,109,125,7,127,111};
     const V centre=s ? V(s*.59f,.56f,-2.285f) : V(0,.592f,1.27f);
@@ -116,8 +108,6 @@ inline void raceNumber(Out& out,Colours c,float s) {
     }
 }
 
-// Upswept side intakes. The inlet top runs nearly flat as the floor is
-// pinched in below it. A stripe wraps the outer edge of the moulded panel.
 inline void pod(Out& out,Colours c,bool close,float s) {
     const Ring path[]{{-1.62f,.215f,.097f,.086f,.246f},{-1.07f,.258f,.18f,.128f,.339f},
                       {-.473f,.313f,.239f,.203f,.455f},{.043f,.376f,.229f,.219f,.52f},
@@ -133,8 +123,6 @@ inline void pod(Out& out,Colours c,bool close,float s) {
 }
 
 inline void sidepods(Out& out,Colours c,bool close) {
-    // A flat floor ending in a rising diffuser, with a pinched waist ahead
-    // of the rear wheels and a clean, recessed inlet on either side.
     box(out,{0,.09f,-.17f},{.764f,.018f,.927f},carbon);
     panel(out,{{0,.09f},{.51f,.09f},{-1.904f,-1.043f},{-1.882f,-1.043f},.032f,.032f},carbon);
     blade(out,-.512f,.512f,{.234f,-2.311f,.462f},{.234f,-2.311f,.462f},carbon);

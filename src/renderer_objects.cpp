@@ -132,7 +132,6 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             if (!freight) for (int side = 0; side < 2; ++side)
                 add(meshes.doors[side], car.origin, body * gen::carDoorFrame(car.model, side, car.doors[side]), paint, true, car.cockpit);
         }
-        // Include open doors, suspension travel and body sway in the shared car bound.
         const float radius = glm::length(gen::carHalfExtents(car.model)) + 2.5f;
         b.vehicleCasters.car(car,body,radius);
         for (auto j = first; j < b.actors.size(); ++j) b.actors[j].radius = radius;

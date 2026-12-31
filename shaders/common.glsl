@@ -39,7 +39,6 @@ vec3 perez(float cosTheta, float gamma, float cosGamma) {
                           
 vec3 skyRadiance(vec3 dir) {
     const float T = kTurbidity;
-    // Fade the directional lobe at the handoff between sun and moon.
     float directional=smoothstep(0.,.16,abs(uSunDisk.y));
     float altitude=mix(.115,kSunDir.y,directional);
     float thetaS = acos(altitude);
@@ -88,8 +87,6 @@ float fogAmount(vec3 camPos, vec3 worldPos) {
     float mean = dy < 1e-4 ? 1.0 - 0.5 * dy : (1.0 - exp(-dy)) / dy;
     float low = kFogDensity * exp(-kFogFalloff * min(camPos.y, worldPos.y)) * mean;
     float high = 7.3e-5 * exp(-max(0.5 * (camPos.y + worldPos.y), 0.0) / 1700.0);
-    // A passing rain curtain closes in below cloud base. Ease it away
-    // above the cloud deck so a pilot can still see the distant horizon.
     float storm = max(uWeather.y, uWeather.w);
     float veil = (uWeather.z * .65 + storm * 2.8) * (1. - smoothstep(1200., 3300., camPos.y));
     float optical = (low + high) * (1. + veil) * max(dist - mix(220., 42., storm), 0.);

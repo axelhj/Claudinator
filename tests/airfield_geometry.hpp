@@ -4,9 +4,6 @@
 #include "gen/airfield_entry.hpp"
 #include <doctest.h>
 
-// The ticket hall now has solid glazing, walls, seating and check-in islands.
-// Verify the physical placement of each part belonging to this cell, even
-// when the building's centre is on the other side of a streaming boundary.
 inline std::size_t airportFixtureColliders(const town::Plan& plan,const town::Airfield& field,
                                      grid::CellCoord cell,const std::vector<gen::ColliderBox>& boxes) {
     std::size_t count=0;

@@ -43,8 +43,6 @@ void trench(MeshBuilder& m, const battle::Dugout& d) {
         m.quad({0,y,0},{6,0,0},{0,0,-1});
         return;
     }
-    // The upper face also owns the vertical inner walls of the hatch.
-    // The headroom beneath the whole trench remains continuous.
     const Rect opening{{-.82f,-.8f},{.82f,.8f}};
     const Frame deck{{0,y,0},{1,0,0},{0,0,-1},{0,1,0}};
     m.insetFrame(deck,{{-6,-1},{6,1}},opening,y-ceiling);
@@ -62,8 +60,6 @@ void trench(MeshBuilder& m, const battle::Dugout& d) {
     m.windowId = 0;
 }
 
-// A low bank of excavated soil and two staggered courses of sandbags.
-// The coarse version also serves as a smooth, snag-free collision boundary.
 void breastwork(MeshBuilder& m, const battle::Dugout& d, bool detail) {
     float base = 0;
     if (d.wall) {
@@ -72,8 +68,6 @@ void breastwork(MeshBuilder& m, const battle::Dugout& d, bool detail) {
         base = .23f;
     }
     if (d.bags) {
-        // A hit can take the earth bank before the bags. Retain the timber
-        // sill below them so the stack meets the sloped lip on both sides.
         if (!d.wall) box(m,beam,{0,-.153f,1.28f},{5.97f,.15f,.168f});
         if (!detail) box(m,canvas,{0,base+.14f,1.29f},{6,.17f,.22f});
         else for (int row = 0; row < 2; ++row) for (int i = 0; i < 24-row; ++i) {
@@ -93,7 +87,6 @@ void breastwork(MeshBuilder& m, const battle::Dugout& d, bool detail) {
         base += .30f;
     }
     if (d.plate) for (float s : {-1.f,1.f}) {
-        // Steel shields with an observation slot.
         const float x = 3.5f*s;
         box(m,olive,{x,base+.068f,1.33f},{.62f,.091f,.035f});
         for (float k : {-1.f,1.f})
@@ -116,7 +109,6 @@ void revetment(MeshBuilder& m, const battle::Dugout& d) {
             box(m,beam,{x,-.781f,s*.922f},{.046f,.78f,.05f},kNoBottom);
             box(m,steel,{x,-.23f,s*.867f},{.029f,.025f,.012f});
         }
-        // Drain slats are flush with the sloping approaches.
         for (int i = 0; i < 9; ++i) {
             const float x = s*(6.22f+.44f*i);
             m.surface = beam;
@@ -139,8 +131,6 @@ void ladder(MeshBuilder& m, const battle::Dugout& d) {
         box(m,i==10 ? brass : steel,{0,floorY+.22f+i*.275f,.694f},{.33f,.022f,.04f});
 }
 
-// Solid objects follow the same dimensions in the rendering and physics
-// meshes. Tiny lamp fittings, map details and the rungs stay non-blocking.
 void furniture(MeshBuilder& m, const battle::Dugout& d, bool detail) {
     for (int i = 0; i < d.seats; ++i) {
         const auto at = d.seat(i);
@@ -161,7 +151,6 @@ void furniture(MeshBuilder& m, const battle::Dugout& d, bool detail) {
         box(m,steel,top+glm::vec3(x,-.188f,0),{.036f,.046f,.405f});
     }
     if (!detail) return;
-    // Paper, a pair of route markers, and a field radio with aerial.
     box(m,{Material::Cloth,{.86f,.75f,.49f}},top+glm::vec3(-.16f,.006f,.03f),{.454f,.005f,.32f});
     for (int i = -3; i <= 3; ++i)
         box(m,olive,top+glm::vec3(-.16f+.081f*i,.013f,.02f),{.003f,.002f,.287f});
@@ -177,7 +166,6 @@ void furniture(MeshBuilder& m, const battle::Dugout& d, bool detail) {
 }
 
 void lining(MeshBuilder& m) {
-    // Props and roof beams stay clear of both approaches and the shaft.
     for (float z : {-5.6f,-3.32f,-1.035f,.995f}) {
         box(m,beam,{0,ceiling-.08f,z},{3.4f,.08f,.092f},kAllFaces & ~kTop);
         for (float s : {-1.f,1.f}) {
@@ -190,7 +178,6 @@ void lining(MeshBuilder& m) {
         box(m,light,{0,ceiling-.121f,z},{.566f,.045f,.085f});
         for (float s : {-1.f,1.f}) box(m,steel,{s*.528f,ceiling-.135f,z},{.016f,.055f,.095f});
     }
-    // A planning board on the rear wall, visible straight off the ladder.
     box(m,beam,{0,-3.005f,-5.73f},{1.24f,.668f,.061f});
     box(m,olive,{0,-3.005f,-5.66f},{1.182f,.612f,.013f});
     constexpr Surface paper{Material::Cloth,{.776f,.723f,.566f}};

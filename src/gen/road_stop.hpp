@@ -37,7 +37,6 @@ template<class Emit> void stopBuildings(const Placement& p,int lod,Emit emit) {
             for(float side:{-1.f,1.f}) {
                 const float u=x+side*5;
                 if(i==3) {
-                    // Stacked bun, lettuce and patty emblems.
                     emit(gold,{u,4.32f,-11.98f},{1.02f,.18f,.14f},false);
                     emit(frame,{u,4,-11.97f},{1.1f,.12f,.14f},false);
                     emit(gold,{u,3.72f,-11.98f},{1.02f,.11f,.14f},false);
@@ -61,7 +60,6 @@ inline void stopSigns(MeshBuilder& m,const Placement& p,int lod) {
         shopfront(m,w,spec,rng::hash(p.seed,i),lod);
     }
     if(lod>0) return;
-    // Block lettering on the two restaurant fascias.
     const auto word=[&](float x,const std::array<unsigned,5>& text) {
         m.surface={Material::Lamp,{1.f,.91f,.69f}};
         for(auto bits:text) {
@@ -70,8 +68,8 @@ inline void stopSigns(MeshBuilder& m,const Placement& p,int lod) {
             x+=.88f;
         }
     };
-    word(14.f,{0x6b6eu,0x7497u,0x5ffdu,0x79a7u,0x6badu}); // DINER
-    word(30.f,{0x6ba4u,0x7497u,0x72a7u,0x72a7u,0x2bedu}); // PIZZA
+    word(14.f,{0x6b6eu,0x7497u,0x5ffdu,0x79a7u,0x6badu});
+    word(30.f,{0x6ba4u,0x7497u,0x72a7u,0x72a7u,0x2bedu});
 }
 
 inline void stopEntrances(MeshBuilder& m,const Placement& p) {

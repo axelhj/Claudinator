@@ -11,9 +11,6 @@
 namespace town::crosstown {
 using Point=glm::dvec2;
 
-// Run a chord between two existing city roads across an inbound regional
-// route. A district will insert the exact tie point when it streams in.
-// Reserve enough uninterrupted road either side for all four slip lanes.
 struct Arm {
     double length=0.;
     Point end{};
@@ -21,8 +18,6 @@ struct Arm {
 
 inline Arm terminal(const std::vector<const MetroRoad*>& city,Point pivot,Point dir) {
     Arm arm;
-    // Extend by 0.05 mm for the inclusive segment test, well inside the
-    // district joiner's 1 mm snap distance.
     const auto far=pivot+dir*5400.;
     for (const auto* road:city) {
         const auto hit=segmentCross(pivot,far,road->a,road->b);
@@ -54,9 +49,6 @@ inline bool connects(const Plan& plan,Point pivot,const Arm& arm,std::vector<Poi
     return true;
 }
 
-// The interchange, slips and final city tie-in stay on their surveyed
-// tangents. Use only unconstrained stretches of long arms for variation.
-// Reject the whole change if a street or a steep bank lies in the way.
 inline void sweep(const Plan& plan,const std::vector<const MetroRoad*>& city,const Arm& arm,
                   bool local,std::vector<Point>& points) {
     constexpr double lead=680., exit=230.;
@@ -121,8 +113,6 @@ inline void add(const Plan& plan,RoadNet& net) {
                 const auto u=site.dir*std::cos(angle)+interchange::right(site.dir)*std::sin(angle);
                 const auto a=terminal(streets,p,-u), b=terminal(streets,p,u);
                 if (!a.length || !b.length || a.length+b.length<1950.) continue;
-                // Keep the crossing and approaches clear of metro streets
-                // which are generated independently of the regional graph.
                 if (std::any_of(streets.begin(),streets.end(),[&](const auto* road) {
                     return segmentDistance(p,road->a,road->b)<350.;
                 })) break;

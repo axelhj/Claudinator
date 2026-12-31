@@ -12,8 +12,6 @@ class HoodLookup {
 public:
     HoodLookup(const terrain::Island& land,const std::vector<Neighbourhood>& hoods);
 
-    // Matches the owner reported by hoodAt, with the option to exclude
-    // green belts. The exact distance to a distant town is not needed.
     int owner(glm::dvec2 p,bool includeGreen=true) const;
 
 private:
@@ -23,4 +21,4 @@ private:
     std::unordered_map<std::uint64_t,std::vector<std::size_t>> bins_;
 };
 
-} // namespace town
+}

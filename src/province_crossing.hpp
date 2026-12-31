@@ -7,8 +7,6 @@
 
 namespace views {
 
-// Launch the free camera just beyond a real road boundary. The normal
-// game loop must replace the window and preserve this exact camera.
 inline View provinceCrossing(const town::Plan& plan,const View& original) {
     using namespace town::province;
     const auto c=centre(plan.frame().province);
@@ -33,4 +31,4 @@ inline View provinceCrossing(const town::Plan& plan,const View& original) {
     return {original.name,{float(eye.x),84.f,float(eye.y)},{float(look.x),6.f,float(look.y)},original.fov};
 }
 
-} // namespace views
+}

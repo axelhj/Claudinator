@@ -58,4 +58,4 @@ inline BuildingParams facilityModel(const Placement& placement) {
     return b;
 }
 
-} // namespace gen
+}

@@ -10,7 +10,6 @@ constexpr Surface concrete{Material::Concrete,{.58f,.59f,.55f}}, blue{Material::
 constexpr Surface steel{Material::Aluminum,{.064f,.094f,.12f}}, light{Material::Lamp,{1.14f,1.08f,.89f}};
 constexpr Surface yellow{Material::TrimPaint,{.99f,.61f,.043f}}, cyan{Material::Lamp,{.37f,.8f,.96f}};
 
-// View from the gate. The runway axis reverses on left-handed aprons.
 template<class Part>
 void tickets(const town::Airfield& a,int lod,Part& emit) {
     const auto at=town::travel::kiosk(a);
@@ -34,8 +33,6 @@ void tickets(const town::Airfield& a,int lod,Part& emit) {
     box(yellow,0,2.293f,-.19f,1.24f,.019f,.09f);
 }
 
-// One layout feeds visible geometry and the collision world. The large
-// terminal keeps its old footprint, six roof bays and three boarding arms.
 template<class Part>
 void hall(const town::Airfield& a,int lod,Part emit) {
     if (!town::largeAirport(a)) { tickets(a,lod,emit); return; }
@@ -45,7 +42,6 @@ void hall(const town::Airfield& a,int lod,Part emit) {
     };
     box({Material::FloorTile,{.57f,.62f,.63f}},0,.005f,0,36,.075f,12);
     for (float side:{-1.f,1.f}) {
-        // Four entrances, with the principal through aisle facing the runway.
         for (float sign:{-1.f,1.f}) {
             box(concrete,sign*19.5f,.52f,side*11.87f,16.5f,.44f,.13f);
             box(glass,sign*19.5f,6.42f,side*11.87f,16.5f,5.46f,.048f);
@@ -84,14 +80,12 @@ void hall(const town::Airfield& a,int lod,Part emit) {
         }
         if (lod<2) box(steel,u,11.45f,0,.15f,.31f,16.1f,false);
     }
-    // Suspended entry canopy clears the doorway and projects over the walk.
     box(steel,0,4.914f,13.97f,8.f,.565f,2.067f);
     for (float u:{-24.f,0.f,24.f}) {
         box(silver,u,5,-21,1.85f,1.7f,9);
         box(blue,u,5,-30,2.4f,2.1f,2.4f);
         box(concrete,u,1.7f,-28,.7f,1.7f,.7f);
     }
-    // Check-in islands, belt scales, planting beds and linked seats.
     for (float sign:{-1.f,1.f}) {
         for (int i=0;i<3;++i) {
             const float x=sign*(10.f+i*3.1f);

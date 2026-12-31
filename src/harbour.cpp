@@ -82,10 +82,6 @@ void levelHarbour(terrain::Island& land, const Harbour& h) {
 std::vector<Harbour> placeHarbours(terrain::Island& land, grid::Bounds bounds, const std::vector<Neighbourhood>& hoods,
                                   const std::vector<Airfield>& airfields, const std::vector<Town>& towns,
                                   const MetroLayout& metro) {
-    // These sites are linked to the local town roads before the rest
-    // of a continent is attached. Check the berth on that coast too.
-    // An old headland can finish tens of kilometres inland, stranding
-    // the ship and putting a harbour gate at the bottom of a cliff.
     std::optional<terrain::Island> mainlandSurvey;
     if (land.planetary() || land.desert()) {
         mainlandSurvey=land;

@@ -135,7 +135,7 @@ void Fences::pushThrough(JPH::BodyID mover, glm::vec3 movement, bool vehicle) {
     const glm::vec3 kick = (flat / distance) * (vehicle ? 6.f : 2.4f) + glm::vec3(0, .45f, 0);
     for (const auto& hit : hits.mHits) {
         auto& p = *byBody_.at(hit.mBodyID2.GetIndexAndSequenceNumber());
-        if (p.knocked) continue; // compound vehicles can touch one fence more than once
+        if (p.knocked) continue;
         p.knocked = true;
         knocks_.push_back(p.rest);
         const auto high = glm::dvec3(p.rest) + glm::dvec3(0, .32 * p.spec.height, 0);

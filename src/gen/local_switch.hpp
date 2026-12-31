@@ -1,8 +1,5 @@
 #pragma once
 
-// The through rails and the line taken by stopping trains share sleepers
-// between the blades and crossing nose. All lateral dimensions come from
-// LocalLine::mainOffset, including on the neighbouring bridge spans.
 void throughRails(const Ctx& c,std::size_t i,std::size_t j,double a,double b) {
     if (std::abs(a)+std::abs(b)<.001) return;
     const auto normal=glm::vec2(c.normal(i));

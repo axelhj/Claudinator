@@ -86,7 +86,6 @@ TEST_CASE("vehicle surface audit clips oblique triangles and rejects crossing sh
     m.face(f,{{0,0},{1,1}});
     m.face(f,{{0,0},{1,1}});
     CHECK(inspect(mesh).size()==2);
-    // Opposite winding cannot compete under back-face culling.
     for (int i:{6,9}) std::swap(mesh[i],mesh[i+1]);
     CHECK(inspect(mesh).empty());
     mesh.resize(6);

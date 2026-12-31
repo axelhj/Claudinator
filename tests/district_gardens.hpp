@@ -46,7 +46,7 @@ void checkEmbankment(const town::Plan& plan,const town::Waterfront& walk) {
     CHECK(triangles[3]<triangles[0]);
 }
 
-} // namespace
+}
 
 TEST_CASE("districts: paved urban shores retain complete walking circuits and leave some lakes natural" * doctest::test_suite("full")) {
     using namespace town;

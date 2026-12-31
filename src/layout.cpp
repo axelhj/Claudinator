@@ -267,7 +267,6 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 road.town = town;
                 net.roads.push_back(std::move(road));
             }
-            // Joined blocks choose their access after the actual intersections are known.
             if (first<net.roads.size() && !hoods[i].districtGroup && !hoods[i].polygonSides)
                 connectStreet(net,plan,first,0,first,town);
             if (square && (!basin || (glm::distance(square->centre,basin->centre)>basin->reach()+glm::length(square->size)*.5 &&

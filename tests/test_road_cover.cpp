@@ -18,8 +18,6 @@
 
 namespace {
 
-// Interpolate both rendered triangles. Sampling island.ground alone misses
-// the case where a sloping terrain facet crosses the inside of a road quad.
 double top(const std::vector<Vertex>& mesh, Material material, glm::dvec2 p) {
     double y = -1.e6;
     const auto xz = [](auto q) { return glm::dvec2(q.x,q.z); };
@@ -120,7 +118,6 @@ TEST_CASE("road cover: pavement spans both sides of cell seams after distant int
                 double surface=-1.e6;
                 for (const auto& [key,tile]:tiles) {
                     const int lod=(pair>>((key.first^key.second)&1))&1;
-                    // Renderers lift distant pavement above the coarse terrain.
                     const double y=top(tile.mesh[lod],Material::Paving,at-tile.origin);
                     surface=std::max(surface,y-gen::roadparts::roadLodLift(lod));
                 }
@@ -174,8 +171,6 @@ TEST_CASE("road cover: the farm near -471.9 8578.8 keeps paving and tyre strips 
                 if (glm::length(d) > 32.) continue;
                 grass += tuft;
                 const double x = glm::dot(d,farm.side), z = glm::dot(d,farm.front);
-                // Allow for the width of tufts and for low crowns. The young
-                // tree at (-469.78,8580.54) has its trunk beside the rut.
                 const float room = tuft ? 1.f : gen::shrub(group.model) ? t.scale : 1.1f;
                 obstructions += x > -19.-room && x < 16.+room && z > 16.05-room && z < 19.95+room;
                 obstructions += std::abs(x) < 1.85+room && z > -room && z < 16.05+room;
@@ -239,8 +234,6 @@ TEST_CASE("road cover: both cells meet at the same river bridge height for every
             const auto axis=(b-a)/len;
             for (double t=gen::kRoadPiece;t<len;t+=gen::kRoadPiece) {
                 if (!v.over(start+t)) continue;
-                // Ownership is by the midpoint of each 8 m strip, even
-                // where the asphalt crosses a cell edge at a shallow angle.
                 const auto cell=[&](double u) {
                     const auto p=a+axis*std::min(len,u);
                     return grid::cellAt(p.x,p.y);
@@ -262,13 +255,11 @@ TEST_CASE("road cover: both cells meet at the same river bridge height for every
                     REQUIRE(y>r.gradeAt(start+t)-.001);
                     lo=std::min(lo,y); hi=std::max(hi,y);
 
-                    // A continuous strip can still be pierced by a coarse
-                    // triangle from the bank. Compare the rendered faces.
                     const double u=owner==before ? t-4. : t+4.;
                     if (u>=len || !v.over(start+u)) continue;
                     std::vector<Vertex> ground;
                     gen::addTerrain(ground,plan.island(),owner,lod);
-                    if (ground.empty()) continue; // Deep water has no bed mesh.
+                    if (ground.empty()) continue;
                     for (double offset:{-.28,0.,.28}) {
                         const auto point=a+axis*u+glm::dvec2(-axis.y,axis.x)*(r.width*offset);
                         if (grid::cellAt(point.x,point.y)!=owner) continue;
@@ -293,7 +284,6 @@ TEST_CASE("road cover: both cells meet at the same river bridge height for every
 
 TEST_CASE("road cover: high valley spans cannot stretch sign posts or their colliders down to the valley floor") {
     const auto& plan=plan42();
-    // Two offending posts on the seed 42 pass used to measure 74 and 131 m.
     for (auto p:{glm::dvec2(-958827.4,298187.95),glm::dvec2(-958607.33,298013.9),glm::dvec2(0.)}) {
         const auto cell=grid::cellAt(p.x,p.y);
         const auto signs=gen::signSpots(plan,cell);

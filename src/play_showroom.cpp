@@ -1,7 +1,6 @@
 #include "play.hpp"
 #include "gen/showroom.hpp"
 
-// Cell damage is also the source of truth when the physics ring reloads.
 void Play::syncGlass(Cell& cell) {
     const auto* damage=fires_.changes(cell.cell);
     const auto& b=cell.buildings[cell.showroom];
@@ -32,7 +31,6 @@ bool Play::breakGlass(glm::dvec3 at,glm::vec3 direction,JPH::BodyID hit,float bl
             const glm::dvec3 half(gen::kPaneHalf,local.y,.04);
             auto impact=glm::clamp(q,-half,half);
             if (car) {
-                // Test the swept footprint before Jolt treats the display as a rigid wall.
                 const auto f=glm::dvec3(car->body(1.f)[2]);
                 const auto h=car->spec().half;
                 const double c=std::abs(glm::dot(f,front)),s=std::abs(glm::dot(f,right));

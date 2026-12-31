@@ -21,8 +21,6 @@ inline bool build(const Plan& plan,RoadNet& net,std::vector<bool>& access,const 
         std::vector<Viaduct> decks;
         for (int attempt=0;;++attempt) {
             grade=surveyGrade(land,line,ends,attempt>=3 ? .202 : .178);
-            // Keep the rock face inside the terrain cut reach. Larger
-            // embankments are only feasible where a deck spans the gap.
             if (grade.cut>73. || grade.fill>163.) return false;
             if (!site.rescue && grade.highest<std::max(a.height,b.height)+gain*.87) return false;
             decks=supports(land,line,grade,net.roads.size());

@@ -14,9 +14,6 @@ glm::dvec2 roadOpening(const town::Viaduct& v,const std::vector<Station>& statio
     return opening;
 }
 
-// Limit the width on the inside of a turn. In the direction of the
-// pavement edge, even two maximal adjacent slopes may use at most 85%
-// of its length. This prevents a bow tie at a tight bend or snapped node.
 void slopeLimits(std::vector<Station>& stations,double halfWidth) {
     for (std::size_t i=1;i<stations.size();++i) {
         auto& a=stations[i-1];
@@ -45,7 +42,6 @@ RampSide rampSide(const Builder& b,const Station& q,int k,bool abutment,FillClea
     const double side=k ? 1. : -1.;
     const auto dir=glm::normalize(q.n)*side;
     const auto p=q.c+q.n*(b.halfWidth*side);
-    // The deck, abutment and earthworks share the same height at every LOD.
     const double level=b.top(q,b.halfWidth*side);
     const double land=b.plan.island().ground(p),drop=level-land;
     const double lip=level-(abutment ? b.endDepth() : .28);
@@ -54,8 +50,6 @@ RampSide rampSide(const Builder& b,const Station& q,int k,bool abutment,FillClea
     RampSide s{b.local(p,level),edge,edge,edge,base,true};
     if (q.s<=b.v.s0+1.e-6 || q.s>=b.v.s1-1.e-6 || drop<.46 || drop>14.) return s;
 
-    // Roll the toe inward on the last few courses of fill. The wing
-    // wall meets a compact shoulder rather than the full-width bank.
     const double approach=std::min(std::abs(q.s-b.v.a0),std::abs(q.s-b.v.a1));
     const double slope=b.city ? glm::mix(.99,1.6,glm::smoothstep(0.,24.,approach)) : 1.6;
     const double run=std::min(q.room[k],1.15+slope*drop);
@@ -86,9 +80,6 @@ void roadRamp(Builder& b,const Station& a,const Station& e,glm::dvec2 opening,
     const Surface stone{Material::Rock,b.plan.island().desert() ?
         glm::vec3(.69f,.54f,.37f) : glm::vec3(.51f,.465f,.389f)};
     const Surface subsoil{Material::Rock,{.44f,.37f,.29f}};
-    // A slope may disappear entirely where it meets a retaining wall.
-    // Wind the remaining triangle from its own area, even if its sibling
-    // in the strip has zero area at that end.
     const auto triangle=[&](glm::vec3 x,glm::vec3 y,glm::vec3 z,glm::vec3 out) {
         if (glm::dot(glm::cross(y-x,z-x),out)<0.f) std::swap(y,z);
         const auto uv=[&](glm::vec3 p) {
@@ -125,7 +116,6 @@ void roadRamp(Builder& b,const Station& a,const Station& e,glm::dvec2 opening,
         strip(roadparts::kBankSurface,p.shoulder,q.shoulder,q.toe,p.toe,up);
         strip(p.retained || q.retained ? kWall : subsoil,p.toe,q.toe,q.base,p.base,n);
     }
-    // Seal the base even on the coarse, steeply triangulated terrain.
     b.m.surface=kSoffit;
     b.quad(left[0].base,right[0].base,right[1].base,left[1].base,{0,-1,0});
     const auto close=[&](const std::array<RampSide,2>& r,glm::dvec2 dir) {

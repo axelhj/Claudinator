@@ -34,13 +34,9 @@ public:
             return road_.Collide(system,vehicle,wheel,from,direction,id,base,part,point,surface,reach)
                 && base->IsStatic() && surface.GetY()>.94f && std::abs(reach-length)<.175f;
         };
-        // A missing surface, a tall step, or a genuine incline retains
-        // the complete tyre response. No extra ground contact is created.
         if (!sample(origin,up)) return true;
         if (normal.Dot(up)<.999f) normal=up;
         if (up.GetY()>.999f) return true;
-        // A bevel can be long enough to contain the axle. Only smooth
-        // that local slope if the road either side is nearly parallel.
         const auto velocity=bike_.GetLinearVelocity();
         const auto offset=JPH::Vec3(velocity.GetX(),0,velocity.GetZ()).NormalizedOr(JPH::Vec3::sZero())*1.25f;
         JPH::Vec3 before,after;
@@ -80,7 +76,6 @@ inline void settleBike(World& world,const Vehicle& bike,float speed,float remain
             world.bodies().AddTorque(bike.id(),toJolt(forward*(correction*spec.mass*fast)));
         }
     }
-    // A sharp compression also needs the short-lived yaw correction.
     if (remaining<=0.f) return;
     const float target=-speed*std::tan(bike.steering()*Vehicle::kMaxSteer)/spec.wheelbase;
     const float yaw=std::clamp(80.f*slip-10.f*(spin.y-target),-4.1f,4.1f);

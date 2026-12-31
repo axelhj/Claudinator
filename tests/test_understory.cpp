@@ -137,7 +137,6 @@ TEST_CASE("understory: solid local models leave no distant draws or shadow caste
 }
 }
 
-// Exercise the same fade function compiled by the Vulkan pipeline.
 namespace shade_check {
 using glm::smoothstep;
 using glm::vec2,glm::floatBitsToUint;

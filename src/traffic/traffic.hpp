@@ -49,8 +49,6 @@ public:
     Traffic& operator=(const Traffic&) = delete;
 
     void setLanes(std::shared_ptr<const Lanes> lanes) { lanes_ = std::move(lanes); }
-    // Apply the slider to ordinary road users. Mission pursuits can
-    // always enter, including in cells whose target rounds down to zero.
     void setDensity(int percent);
     int target(grid::CellCoord cell) const;
     bool ready() const { return lanes_ != nullptr; }

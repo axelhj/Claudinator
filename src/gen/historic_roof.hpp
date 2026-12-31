@@ -11,8 +11,6 @@ inline constexpr Surface lead{Material::StandingSeam,{.29f,.335f,.36f}};
 inline constexpr Surface patina{Material::StandingSeam,{.21f,.385f,.347f}};
 
 struct Profile {
-    // Measured in from either eave. A straight pitch has its shoulder
-    // on the ridge, a mansard has a steeper lower run and a zinc cap.
     float run, rise, shoulder, shoulderHeight;
     Surface tiles, metal;
     bool mansard() const { return shoulder < run; }
@@ -62,8 +60,6 @@ inline void cover(MeshBuilder& m,const OfficeParams& p,const Profile& roof,float
                 const float y=h+roof.shoulderHeight,z0=z-sign*roof.shoulder;
                 m.box({b.centre().x,y,z0},{length*.5f,.063f,.133f},kFront|kBack|kTop|kBottom);
             }
-            // Close each end at both pitches, including roofs exposed
-            // above the shorter half of an attached pair.
             const auto toMid=glm::vec3(0,0,-sign*roof.run);
             m.surface=p.facade.wall;
             const auto wall=[&](glm::vec3 origin,bool far) {
@@ -85,8 +81,6 @@ inline void cover(MeshBuilder& m,const OfficeParams& p,const Profile& roof,float
     m.box({b.centre().x,h+roof.rise+.012f,b.centre().y},{b.size().x*.5f,.052f,.13f},kNoBottom);
 }
 
-// The dormer cheek meets the lower roof slope. End the cap inside
-// that slope rather than carrying a horizontal box through the ridge.
 inline void dormer(MeshBuilder& m,Frame f,float x,float h,const Profile& roof,
                    const FacadeSpec& facade,int i,int lod) {
     auto pane=defaultWindow(WindowKind::Dormer);
@@ -130,7 +124,6 @@ inline void dormer(MeshBuilder& m,Frame f,float x,float h,const Profile& roof,
     m.block(f,{{x-half,base+pane.sill-.077f},{x+half,base+pane.sill}},-.13f,.106f);
     m.block(f,{{x-edge,top-.073f},{x+edge,top}},0,.074f);
     if (!peaked) return;
-    // A small raised stone finial in the tympanum of the pediment.
     m.surface=facade.doorSpec.frameSurface;
     m.quad(f.at(x,top+.117f,.109f),f.right*.079f+f.up*.06f,f.up*.06f-f.right*.079f);
 }
@@ -192,8 +185,6 @@ inline void stacks(MeshBuilder& m,const OfficeParams& p,const Profile& roof,floa
     }
 }
 
-// A masonry verge follows each rake and the break in the mansard. An
-// attached pair shares one raised divider inset from the ownership seam.
 inline void coping(MeshBuilder& m,const OfficeParams& p,const Profile& roof,float h) {
     const auto& b=p.box;
     for (const int end:{1,3}) {
@@ -223,8 +214,6 @@ inline void coping(MeshBuilder& m,const OfficeParams& p,const Profile& roof,floa
     }
 }
 
-// Cast-iron rooflights over the courtyard. The sash lies on the upper
-// pitch only, clear of the ridge, lead flashing and chimney pots.
 inline void atticLights(MeshBuilder& m,const OfficeParams& p,const Profile& roof,float h) {
     Rng r(rng::hash(p.seed,0xCE17));
     if (r.chance(.207f)) return;
@@ -305,4 +294,4 @@ inline float draw(MeshBuilder& m,const OfficeParams& p,const Wall& front,int lod
     return roof.rise;
 }
 
-} // namespace gen::stone::roof
+}

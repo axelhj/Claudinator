@@ -6,7 +6,6 @@
 namespace gen {
 inline double bankRun(double drop) { return 1.6+1.6*std::max(0.,drop); }
 
-// A retaining face replaces the fill where a live track runs alongside it.
 inline double railLimit(const town::Railway& rail,glm::dvec2 p,glm::dvec2 toe,double y,double run) {
     const double scale=glm::length(toe);
     if(scale<1e-8 || rail.empty()) return run;
@@ -24,8 +23,6 @@ class Banks {
     struct Band { glm::dvec2 a,b; double radius; };
     std::vector<Band> bands_;
 
-    // Reserve the sloping parts only. Vegetation beneath an open span is
-    // separate from the bank, even on a very long cable-stayed bridge.
     void roadRamps(const town::Plan& plan,const town::Viaduct& v,glm::dvec2 mid,double reach) {
         const auto& road=plan.roads().roads[v.road];
         const bool piers=v.river && !v.pylons.empty();
@@ -65,7 +62,6 @@ class Banks {
                 if (r.bridge[i]) continue;
                 const auto j=r.next(i);
                 const double drop=std::max(r.height[i]-r.ground[i],r.height[j]-r.ground[j]);
-                // The normal vegetation setback already covers 9 metres.
                 if (drop<2.) continue;
                 const auto radius=[&](std::size_t k) {
                     const auto p=r.pts[k],n=r.normalAt(k)*2.3;

@@ -13,15 +13,11 @@
 
 namespace terrain {
 
-// The radial outline is shared by the rendered edge, swimming and the
-// excavated basin. Three- and five-lobed offsets break up the oval outline.
 struct Pond {
     glm::dvec2 centre{}, axis{1.,0.}, half{};
     float surface=0.f, depth=0.f;
     double blend=0., bend=0., scallop=0.;
     bool urban=false;
-    // An eccentric rocky knob left above the waterline in a broad basin.
-    // The lee end has room for a building; the two flanks are not mirror images.
     double islet=0.;
     enum class Rim { Natural, Canal, Dam };
     Rim rim=Rim::Natural;
@@ -41,14 +37,10 @@ struct Pond {
     double reach() const { return half.x*1.16+blend; }
     double radius(glm::dvec2 d) const {
         const double x=d.x, y=d.y;
-        // An elongated basin with quay walls, or a straight dam face.
-        // The rounded corners stay within the original clearance envelope.
         if (rim==Rim::Canal) return .96/std::sqrt(std::sqrt(x*x*x*x+y*y*y*y));
         if (rim==Rim::Dam && x>.79) return .79/x;
         double r=1.+bend*x*(4.*x*x-3.)+scallop*y*(5.-y*y*(20.-16.*y*y));
         if (half.x>=490.) {
-            // Satellite bays soften a long oval rim. Evaluate in unit
-            // directions to keep the shore continuous past either axis.
             const double a=8.*x-4.*y+29.*bend;
             const double b=14.*y+5.*x+51.*scallop;
             r=1.+.54*(r-1.)+.043*std::sin(a)+.019*std::sin(b)+.011*std::sin(a-b);
@@ -61,7 +53,6 @@ struct Pond {
         const auto q=d*radius(d)*half;
         return centre+axis*q.x+glm::dvec2(-axis.y,axis.x)*q.y;
     }
-    // Radial distance in metres, negative under water.
     double bank(glm::dvec2 p) const {
         const auto delta=p-centre;
         const auto local=glm::dvec2(glm::dot(delta,axis),axis.x*delta.y-axis.y*delta.x)/half;
@@ -70,8 +61,6 @@ struct Pond {
         return islet>0. ? std::max(rim,inland(p)) : rim;
     }
     double depthAt(double distance) const {
-        // In the channel between island and rim both banks slope into
-        // a deeper bed. Leave a flat patch at the centre of the lake.
         const double width=islet>0. ? .345*half.x-islet : half.y;
         const double t=std::clamp(1.+distance/width,0.,1.);
         return depth*(1.-t*t);
@@ -132,7 +121,6 @@ public:
             if (lake.islet>0.) {
                 const double dry=lake.inland(p);
                 if (dry>=0.) {
-                    // A shelf beneath the house, then a short walk down to the shore.
                     const double edge=std::min(.15*dry,.83);
                     return lake.surface+glm::mix(edge,2.38,glm::smoothstep(3.,.58*lake.islet,dry));
                 }

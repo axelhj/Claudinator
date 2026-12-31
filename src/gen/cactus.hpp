@@ -57,7 +57,6 @@ inline std::vector<Vertex> cactusMesh(Model species,int lod) {
                        {.47f,2.68f,.085f},{.47f,2.75f,.036f}});
     }
     if (!lod) {
-        // Sun-bleached areoles sit at intervals along the outer ribs.
         const int rows=barrel ? 4 : 16;
         const float spacing=barrel ? .107f : .204f;
         for (int i=0;i<sides;i+=2) for (int j=0;j<rows;++j) {
@@ -71,7 +70,6 @@ inline std::vector<Vertex> cactusMesh(Model species,int lod) {
             plant::tube(mesh,p,p+dir*.049f+glm::vec3(0,.026f,0),.014f,.001f,3,
                         {Material::Cloth,{.86f,.67f,.33f}});
         }
-        // A ring of ruby fruits surrounding the growing tip.
         Rng rng(0xC4C7);
         const glm::vec3 top=barrel ? glm::vec3(0,.71f,0) : glm::vec3(.80f,3.066f,.26f);
         for (int i=0;i<6;++i) {

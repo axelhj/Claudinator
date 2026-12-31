@@ -106,8 +106,6 @@ std::vector<glm::dvec2> corridor(const terrain::Island& land, glm::dvec2 a, glm:
         const bool open=outerStreet(land,a) && outerStreet(land,b) && length>1800.;
         for (int i = 1; i <= segments; ++i) {
             const double t = double(i) / segments;
-            // Add variation only to the initial survey. Keep the straight
-            // and the wide obstacle detours as original fallback alignments.
             const double sweep=k==0 && open ? bendOffset(turns,length*t) : 0.;
             const glm::dvec2 p = glm::mix(a, b, t) + side * (4.0 * t * (1.0 - t) * bend+sweep);
             if (!buildable(land, points.back(), p, grade, fields)) break;
@@ -143,8 +141,6 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     if (towns.empty()) return out;
     const Town& city = towns.front();
     if (population == 0) population = city.population;
-    // Port and airport callers also pass a nominal city population. Tropical
-    // settlements have a compact market centre and no ring motorway system.
     if (land.jungle()) population = std::min(population, 18000);
     const double footprint = population > city.population ? std::sqrt(2.0 / 3.0) : 1.0;
     const bool regionalCapital = centreHint && population >= 600000;

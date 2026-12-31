@@ -32,8 +32,6 @@ struct Survey {
     int owner(glm::dvec2 p,int group) const {
         const auto d=p-origin;
         if (std::min(d.x,d.y)<24. || std::max(d.x,d.y)>kLayoutSize-24.) return 0;
-        // A shared boundary is a building line, not a strip of grass.
-        // Leave the usual buffer against independently surveyed streets.
         int result=0;
         double inside=405.*405.,outside=1e12;
         for (int i=1;i<int(hoods.size());++i) {
@@ -46,9 +44,6 @@ struct Survey {
         return result;
     }
 
-    // Use shared heights at all crossings, including the boundary between
-    // adjacent neighbourhoods. Probe the intervening grade before adding
-    // a block, so a dip, rail line or stream can interrupt one street only.
     int route(const Station& a,const Station& b,int group,double corridor) const {
         if (!a.owner || !b.owner) return 0;
         const double length=glm::distance(a.p,b.p);
@@ -91,7 +86,6 @@ struct Lattice {
     int width=0,height=0;
 
     static std::vector<double> lines(double minimum,double maximum,float pitch,Rng& r) {
-        // Use the same coordinates on both sides of any plot boundary.
         std::vector<double> result;
         for (double y=0.;y>=minimum;y-=pitch*r.uniform(.88f,1.12f)) result.push_back(y);
         std::reverse(result.begin(),result.end());
@@ -111,9 +105,6 @@ struct Lattice {
         auto x=lines(lo.x,hi.x,style.pitchX,r);
         auto y=lines(lo.y,hi.y,style.pitchY,r);
         if (g.borough) {
-            // Fixed crossings along each axis keep opposing frontages in
-            // step. Shorten streets at a setback instead of rotating lots
-            // through a protected bank, railway or park.
             const double pitch=(.5*kPitch*std::popcount(g.slots)-184.)/16.;
             x.resize(17); y.resize(8);
             for (int i=0;i<17;++i) x[i]=(i-8)*pitch+r.uniform(-4.f,4.f);
@@ -134,8 +125,6 @@ struct Lattice {
         for (int j=0;j<height;++j) for (int i=0;i<width;++i) {
             double dx=shift*std::sin(y[j]/period+wave),dz=shift*std::cos(x[i]/period-wave);
             if (g.borough) {
-                // A short dogleg and two splayed edge streets produce
-                // angled corners using the same inexpensive plot survey.
                 const double bend=std::max(0.,1.-std::abs(i-kink)*.5);
                 dz+=bend*(j<4 ? -29. : 17.);
                 dx+=std::max(0.,1.-std::abs(j-3)*.5)*(i<5 ? 29. : -13.);
@@ -156,8 +145,6 @@ struct Lattice {
         prune();
     }
 
-    // Peel dangling branches made by the clipping pass. All surviving
-    // streets run into a junction or a corner at both ends.
     void prune() {
         bool changed;
         do {
@@ -199,8 +186,6 @@ struct Lattice {
     }
 };
 
-// Split only at a change of address. Every street end on such a boundary
-// is an exact shared point, preserving the lane graph and pavement edges.
 inline auto design(const Plan& plan,LayoutTile& tile,const Metro& city,std::uint64_t salt,
                    const StreetSetback& setback,const MetroPark* park) {
     auto& hoods=tile.hoods;
@@ -227,4 +212,4 @@ inline auto design(const Plan& plan,LayoutTile& tile,const Metro& city,std::uint
     return roads;
 }
 
-} // namespace town::blocks
+}

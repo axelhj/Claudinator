@@ -13,12 +13,9 @@ void Aircraft::rotor() {
     const auto v = velocity();
     const glm::vec3 horizontal(v.x,0,v.z);
     const float upright = std::max(0.f,up.y);
-    // Force per unit mass. At the existing cruise speed, a 0.5 rad tilt
-    // and enough collective to stay level exactly balance the air drag.
     constexpr float linear = .01f, cruiseTilt = .5f;
     const float cd = (kG * std::tan(cruiseTilt) - linear * spec_.vMax) / (spec_.vMax * spec_.vMax);
     const auto drag = [&](glm::vec3 speed) { return speed * (linear + cd * glm::length(speed)); };
-    // Skids and rotor disc present less area in an edge-on dive.
     constexpr float climb = 1.35f, descent = .50f, verticalCd = .006f;
     constexpr float raise = kHeliClimb * (climb + verticalCd * kHeliClimb);
     constexpr float lower = kHeliSink * (descent + verticalCd * kHeliSink);
@@ -49,16 +46,11 @@ void Aircraft::rotor() {
         collective_ = std::clamp(.5f + .5f * (thrust-kG) / (thrust > kG ? raise : lower), 0.f, 1.f);
     } else {
         const float rate = (1.f + .22f * (1.f-upright)) * (in_.aerobatic ? 1.25f : 1.f);
-        // Keep fine pedal control in a hover, including vertical takeoff and descent.
         const float groundKmh = glm::length(horizontal) * 3.6f;
         const float yawScale = glm::mix(.35f, .60f, glm::smoothstep(4.f, 20.f, groundKmh));
         target = {-in_.pitch * spec_.pitchRate * rate, -in_.rudder * spec_.yawRate * yawScale, in_.roll * spec_.rollRate * rate};
-        // A bank or pitch left uncorrected deepens with the same sign on
-        // either axis. Ignore tiny skid angles on departure from a pad.
         const auto fall = glm::cross(glm::conjugate(q) * glm::vec3(0,1,0),glm::vec3(0,1,0));
         target += fall * (.14f * glm::smoothstep(.04f,.16f,glm::length(fall)));
-        // Neutral leaves weight on the skids. Full down collective
-        // adds 12% of the craft's weight, only after contact.
         if (settled) thrust = kG * glm::mix(.74f,-.12f,std::max(0.f,-command));
         else if (command < 0 && upright > .94f) {
             const float room = float(cur_.pos.y) - groundAt(cur_.pos);
@@ -66,7 +58,6 @@ void Aircraft::rotor() {
             thrust = std::max(thrust, std::min(kG+raise,kG+resistance-2.f*(v.y+limit)));
         }
     }
-    // Don't convert residual bank into sustained thrust along the pad.
     const auto axis = settled ? glm::vec3(0,1,0) : up;
     const auto force = (axis * (thrust * throttle_ * throttle_) - acceleration) * spec_.mass;
     bi.AddForce(body_,toJolt(force));

@@ -4,9 +4,6 @@
 
 namespace town {
 
-// Speculative geography runs independently of the visible world. The
-// requesting map or journey can relinquish the job between survey passes.
-// Only finished immutable plans are ever published.
 class Survey {
 public:
     enum class Phase { Coast, Roads, Villages, Rail, Tracks, Parks, Water, Services, Stations, Ready };
@@ -27,4 +24,4 @@ private:
     std::atomic_bool cancelled_{false};
 };
 
-} // namespace town
+}

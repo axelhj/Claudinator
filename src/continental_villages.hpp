@@ -23,7 +23,6 @@ inline bool continentalRoadClear(const Plan& plan,glm::dvec2 p,double margin,con
 inline bool continentalPathClear(const Plan& plan,const std::vector<glm::dvec2>& path,const SiteClearance* mask=nullptr) {
     for (std::size_t i = 1; i < path.size(); ++i) {
         const int steps = std::max(1, int(std::ceil(glm::distance(path[i - 1], path[i]) / 45.0)));
-        // The previous segment has already checked the shared endpoint.
         for (int j=i==1 ? 0 : 1;j<=steps;++j)
             if (!continentalRoadClear(plan, glm::mix(path[i - 1], path[i], double(j) / steps), 25.0,mask)) return false;
     }
@@ -170,7 +169,6 @@ inline bool connectVillageSite(const Plan& plan, RoadNet& net, std::vector<Neigh
 
 
     const auto entry = site + glm::normalize(anchor - site) * std::min(neighbourhood.reach + 35., .8 * glm::distance(site, anchor));
-    // Routing and corner fitting never move the two endpoints.
     if (!clear(anchor,25.) || !clear(entry,25.)) return false;
     const auto penalty = [&](glm::dvec2 p) { return clear(p, 25.0) ? 0.0 : 1000.0; };
     auto spur = routeOverLand(land, anchor, entry, penalty, 0.10, kCountryWind);

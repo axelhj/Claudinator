@@ -78,7 +78,6 @@ private:
     };
     World& world_;
     std::unordered_map<std::uint64_t, std::vector<Panel>> cells_;
-    // Panel vectors are immutable between cell add and remove.
     std::unordered_map<std::uint32_t, Panel*> byBody_;
     std::unordered_map<std::uint64_t, std::vector<Fallen>> fallen_;
     std::vector<Burning> burning_;

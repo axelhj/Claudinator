@@ -46,8 +46,6 @@ inline float foundationBottom(const Placement& p, const TerrainSurface* surface)
 void supportTurret(MeshBuilder& m, const VictorianParams& p, int lod, float bottom);
 void supportPorch(MeshBuilder& m, const VillaParams& p, int lod, float bottom);
 
-// Closed solids come from the same structural shapes as the house. Recessed
-// doors, shop glass, narrow frame strips and facade LOD no longer create gaps.
 inline void foundation(MeshBuilder& m, const Placement& p, const BuildingParams& model,
                        int lod, bool simplified, float bottom) {
     if (bottom >= 0.f) return;

@@ -62,7 +62,6 @@ void hairStrands(SkinBuilder& b, const Look& look, const Scalp& sc) {
                 theta+=side*t*(kPi-std::abs(th))*reach*.57f;
                 phi=glm::mix(ph,.49f,t*.63f)+.23f*face*arc;
             } else if (st.falls) {
-                // Part away from the face and turn in toward the shoulders.
                 const float end=side*(1.12f+.072f*wave);
                 theta=glm::mix(th,end,glm::smoothstep(0.f,.5f,t)*face);
                 theta+=side*.08f*std::sin(6.f*t+th*4.f)*t;

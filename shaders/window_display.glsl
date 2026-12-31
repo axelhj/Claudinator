@@ -1,5 +1,3 @@
-// The front bays carry the index of the sign above them. Match the
-// fixtures and stock to the business, preserving the office strip logic.
 #include "shop_stock.glsl"
 const uint kCounter = 0u, kShelf = 1u, kDesk = 2u;
 
@@ -19,7 +17,6 @@ uint shopStyle(uint room) {
 vec3 serviceWall(uint kind, vec2 face, float extent, float aa, vec3 albedo) {
     vec2 p = face - vec2(.5*extent,1.92);
     if (kind == 5u) {
-        // Tall mirrors with a header of warm vanity bulbs.
         p.x = mod(p.x+.7,1.4) - .7;
         float frame = displayBox(p,vec2(.51,.68));
         float stripe = smoothstep(-.22,.19,p.y-.72*p.x);
@@ -29,7 +26,6 @@ vec3 serviceWall(uint kind, vec2 face, float extent, float aa, vec3 albedo) {
         vec3 trim = mix(vec3(.26,.116,.031),mirror,displayEdge(frame+.065,aa));
         return mix(albedo,trim,displayEdge(frame,aa)) + bulbs;
     }
-    // A teller wall has a dark panel with brass trim and a station clock.
     float blue = displayEdge(abs(p.y)-.66,aa);
     vec3 panelling = mix(albedo,vec3(.023,.078,.115),blue);
     panelling = mix(panelling,vec3(.78,.54,.19),displayEdge(abs(abs(p.y)-.62)-.019,aa));
@@ -70,13 +66,11 @@ vec3 roomFinish(uint cls, uint room, uint style, vec2 face, float extent, float 
             albedo = serviceWall(kind, face, extent, aa, albedo);
         }
     } else if (furniture && cls == kGlassShop) {
-        // Countertop, dark kick plate and vertical timber facing.
         float joint = abs(fract(face.x / .19 + .5) - .5) * .19;
         albedo = style == kDesk ? vec3(.32,.33,.31) : vec3(.41,.21,.095);
         albedo *= .83 + .17 * smoothstep(.007-aa,.007+aa,joint);
         albedo = mix(albedo, vec3(.78,.68,.51), smoothstep(fh-.08-aa,fh-.08+aa,face.y));
     } else if (!furniture && cls == kGlassShop && style == kCounter) {
-        // Dark menu with a timber frame and ruled rows of chalk lettering.
         vec2 q = face - vec2(.5*extent, 1.98);
         vec2 d = abs(q) - vec2(min(1.,.34*extent),.56);
         float outer = max(d.x, d.y);

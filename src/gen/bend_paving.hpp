@@ -62,8 +62,6 @@ void bendPaving(const Paving& paving,const Ring& site,const Placement& front,con
         };
         const auto channel=[&](float lo,float hi) {
             if (paving.lod) return tile(lo,hi,-radius,radius,slot);
-            // Jointed granite gutter. The iron lids take the place of
-            // complete stones, with the same width and crossfall.
             const int count=std::max(1,int(std::round((hi-lo)/.733f)));
             const float size=(hi-lo)/count;
             Rng r(rng::hash(front.seed,0x8216,k,lo>0.f));
@@ -86,4 +84,4 @@ void bendPaving(const Paving& paving,const Ring& site,const Placement& front,con
     strip(bend.rows.back(),b,4);
 }
 
-} // namespace gen::parcel
+}

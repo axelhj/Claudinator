@@ -67,8 +67,6 @@ struct Archive {
         else if constexpr (std::is_base_of_v<fire::BurnArea,T>) {
             (*this)(v.stage,v.hit,v.bottom,v.top,v.radius);
             if constexpr (std::is_same_v<T,fire::Structure>) {
-                // Older records carry either no damage or a blast fraction
-                // (bit 1). Bit 2 introduces capacity and absorbed joules.
                 auto& d=v.damage;
                 auto flags=std::uint8_t(unsigned(v.house) | (d.capacityJ==1 ? 2u : d.capacityJ>0 ? 4u : 0u));
                 (*this)(v.seed,v.floors,flags,v.broken,v.extra,v.steel,v.industrial,v.breaches);
@@ -84,8 +82,6 @@ struct Archive {
                 }
             }
         } else if constexpr (std::is_same_v<T,fire::Breach>) {
-            // Old records have a nonnegative wall radius. A negative tag
-            // identifies a structural hit or heat-shattered glass.
             float size=v.glassOnly ? -2.f : v.heavy ? -1.f : v.radius;
             (*this)(v.hit,v.bottom,v.top,size);
             if constexpr (reading) {
@@ -103,7 +99,6 @@ struct Archive {
         else if constexpr (std::is_same_v<T,Stand>) (*this)(v.cell,v.roots);
         else if constexpr (std::is_same_v<T,Region>) {
             (*this)(v.fireTime,v.fires,v.embers,v.burning,v.battles);
-            // Old region records end after the battle state.
             if constexpr (reading) { if (!in.empty()) field(v.stands); }
             else if (!v.stands.empty()) field(v.stands);
         }

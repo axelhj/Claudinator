@@ -37,8 +37,6 @@ inline Out gear(const CraftSpec& spec) {
     return out;
 }
 
-// Spanwise sections carry a rounded leading edge, raised upper surface,
-// narrow flap hinge and swept trailing edge. Both wings share the profile.
 inline void wings(Out& out) {
     struct Section { float x,y,front,back,thickness; };
     constexpr Section sections[]={{2.1f,4.14f,10.6f,-6.8f,1.56f},{10.5f,4.61f,5.92f,-6.1f,1.05f},
@@ -89,8 +87,6 @@ inline void turbine(Out& out,float x,float y,float z) {
     panel(out, {{x,y+1.16f},{x,y+2.34f},{z+.48f,z-3.1f},{z-1.42f,z-4.81f},.44f,.24f,true},pearl,false);
 }
 
-// Match the polygonal cross section of the cabin wall so trim and
-// windows stay flush at the sill, door hinges and upper deck.
 inline float section(float h,float width,int segments) {
     const float step=2.f*std::numbers::pi_v<float>/float(segments);
     const float t=step*std::floor(std::asin(h)/step);
@@ -151,7 +147,6 @@ inline void cockpit(Out& out,glm::vec3 eye,bool detailed) {
     if (detailed) flight_deck::airliner(out,eye);
     else {
         m.box({0,6.02f,27.56f},{2.f,.08f,1.5f});
-        // Conform the bulkhead to the rounded roof behind the seats.
         constexpr glm::vec3 centre(0,5.68f,26.12f);
         const auto edge=[&](int i) {
             const float a=i*std::numbers::pi_v<float>/16.f;
@@ -188,7 +183,6 @@ inline void cockpit(Out& out,glm::vec3 eye,bool detailed) {
 
 inline Out body(glm::vec3 eye,bool detailed) {
     Out out;
-    // Seat the glare shield below the dashboard top to avoid a bright seam.
     const Canopy canopy{26.4f,30.5f,window,detailed,{1.44f,6.73f,eye.z+.93f}};
     Out shellMesh;
     tube(shellMesh,{{-32.4f,6.69f,.14f,.22f},{-30.5f,6.62f,.72f,.78f},{-26.f,6.1f,2.1f,2.07f},
@@ -226,4 +220,4 @@ inline Out body(glm::vec3 eye,bool detailed) {
     return out;
 }
 
-} // namespace gen::widebody
+}

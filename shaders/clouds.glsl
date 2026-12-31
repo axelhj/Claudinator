@@ -17,7 +17,6 @@ layout(binding = 8) uniform sampler2D uCloudMap;
 
                                                                                                  
                                                    
-// Open gaps in the sheet while retaining opaque cumulus cores.
 float brokenCloud(float coverage) {
     return max(0., coverage - .24 * uCloudBreaks * (1. - coverage));
 }
@@ -43,8 +42,6 @@ float cloudDensity(vec3 p, float seconds, bool lumpy, float footprint, out float
                                                                                                 
                                                                                                 
                                                                                          
-    // Two oblique cuts through the same drifting field. A single cut
-    // extruded the same ridge from the cloud base to its sunlit crown.
     float broad = 0., fine = 0.;
     if (lumpy) {
         vec2 q = p.xz - kCloudWind * seconds;
@@ -121,8 +118,6 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     float cosTheta = dot(dir, kSunDir);
                                                                                                     
     float phase = 3.0 * mix(henyeyGreenstein(cosTheta, -0.2), henyeyGreenstein(cosTheta, 0.65), 0.6);
-    // Limit the forward scattering peak. Preserve the bright rim of a
-    // thin cloud while retaining self-shadowing through its thick centre.
     phase /= 1. + .38 * phase;
     vec3 sun = kSunColor * kSunIlluminance;
     vec3 sky = PI * skyRadiance(vec3(0.0, 1.0, 0.0));
@@ -203,8 +198,6 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
             transmittance *= stepT;
         }
     }
-    // Compress only bright cloud radiance, before haze and composition
-    // with the solar disc. Opacity stays independent of exposure.
     float brightness = dot(light,vec3(.2126,.7152,.0722)) / max(1. - transmittance,.001);
     float excess = max(0.,brightness - .85);
     light *= (.85 + excess / (1. + .39 * excess)) / (.85 + excess);

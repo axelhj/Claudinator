@@ -67,7 +67,6 @@ TEST_CASE("the high-wing prop plane keeps its propeller above the runway on touc
         auto& bodies = r.world.bodies();
         const auto id = r.plane.id();
         bodies.SetPosition(id,{0,102,0},JPH::EActivation::Activate);
-        // Build approach speed in increments below the impact detector.
         for (float speed=10; speed<=60; speed+=10) {
             r.speed(speed);
             r.step({});

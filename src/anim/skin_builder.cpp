@@ -174,8 +174,6 @@ void SkinBuilder::surface(const std::function<glm::vec3(float, float)>& pos, int
             const float u = float(i) / float(nu), v = float(j) / float(nv);
             const glm::vec3 p = pos(u, v);
             glm::vec3 nr = glm::cross(pos(u + kE, v) - pos(u - kE, v), pos(u, v + kE) - pos(u, v - kE));
-            // At kE=1e-3 even a centimetre-wide eyelid has a cross
-            // product around 1e-10. Reserve radial normals for poles.
             if (glm::dot(nr, nr) < 1e-24f) nr = p - inside;
             nr = glm::normalize(nr);
             if (glm::dot(nr, p - inside) < 0.0f) nr = -nr;

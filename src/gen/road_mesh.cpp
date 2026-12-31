@@ -122,8 +122,6 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
     }
 }
 
-// Close the two exposed ends of the run. The next cell may draw a lower
-// detail level. Cover the quarter-metre step beneath a raised pavement too.
 void walkEnd(Ctx& c,const Strip& s,double t,const std::vector<double>& h,glm::dvec2 facing) {
     c.m.surface=kKerb;
     const auto a=s.at(t,s.offsets[0]),b=s.at(t,s.offsets[1]);
@@ -385,7 +383,6 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     for (const auto& junction : terminals) addTerminalPavement(c, near, junction);
     if(c.clearance) clearance.apply(out,first);
     passGuards(c,near);
-    // Match the adjoining sand and interpolate oasis moisture on every bank.
     if (c.island.desert()) for (std::size_t i=first;i<out.size();++i) {
         auto& v=out[i];
         if (v.material==std::uint32_t(Material::Ground))

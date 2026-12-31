@@ -15,9 +15,6 @@ namespace noise {
 
 namespace detail {
 
-// Neighbouring road and terrain samples usually fall in the same noise
-// cell. Remember only its four hash-derived directions. Position, fade
-// and interpolation are evaluated separately for every sample.
 inline std::array<std::uint8_t,4> directions(std::uint64_t seed,int x,int z) {
     struct Cell {
         std::uint64_t seed;
@@ -28,8 +25,6 @@ inline std::array<std::uint8_t,4> directions(std::uint64_t seed,int x,int z) {
     static constinit thread_local std::array<Cell,512> cells{};
     const auto key=seed ^ std::uint64_t(x)*157u ^ std::uint64_t(z)*317u;
     auto& cell=cells[key%cells.size()];
-    // The slot is only a hint. Match both signed coordinates and the
-    // complete seed, including octave and world, before reusing a cell.
     if (!cell.valid || cell.seed!=seed || cell.x!=x || cell.z!=z) {
         cell.seed=seed;
         cell.x=x;
@@ -41,7 +36,7 @@ inline std::array<std::uint8_t,4> directions(std::uint64_t seed,int x,int z) {
     return cell.dir;
 }
 
-} // namespace detail
+}
 
 inline double gradient(std::uint64_t seed, glm::dvec2 p) {
     static constexpr double d = 0.70710678118654752;

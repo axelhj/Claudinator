@@ -156,7 +156,6 @@ TEST_CASE("street visibility never hides a target with an exposed sightline") {
             const auto b=box({r.uniform(-45,45),r.uniform(-3,24),-r.uniform(27,110)},r.uniform(.1f,4.f));
             if (!v.hidden(b)) continue;
             ++rejected;
-            // Independent ray versus oriented box intersection for every corner.
             for (int k=0;k<8;++k) {
                 const auto local=[&](glm::vec3 q) {
                     const auto h=glm::vec2(q.x,q.z)-s.centre;
@@ -266,8 +265,6 @@ TEST_CASE("street visibility clips shadow casters to the light and preserves off
     auto v=street();
     v.add({{0,-12},{0,1},{5,4},0,18},{0,0,0});
     const auto light=cull::frustum(glm::ortho(-25.f,25.f,-5.f,70.f,-95.f,95.f));
-    // First one is hidden from the camera, second behind the eye. Both
-    // can affect this shadow map. Third is within the rounded scissor.
     const std::vector<cull::Building> buildings{
         {30,60,1,box({0,2,-30},1),{}}, {60,81,2,box({0,2,50},1),{}},
         {81,96,3,box({26.12f,2,-5},1),{}}, {96,120,4,box({200,2,-37},1),{}}};

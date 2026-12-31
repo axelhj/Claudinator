@@ -24,8 +24,6 @@ struct Path {
     Point dir(double s) const { return glm::normalize(at(s+5.)-at(s-5.)); }
 };
 
-// Keep the actual attachment points. Proximity to the crossing alone cannot
-// distinguish the two ends of a ramp at an oblique intersection.
 struct Ramps {
     std::vector<Road> roads;
     std::vector<Point> upper, lower;
@@ -51,8 +49,6 @@ inline void curve(Road& ramp, Point c, Point e, Point finish, int count) {
     }
 }
 
-// One approach at each end of the underpass, with both motorway directions
-// connected. A terminal feeder continues only as far as the opposite pair.
 inline Ramps diamond(const Path& h, const Path& street, double s, double t,
                      double before, double after, double offset) {
     const auto axis=h.dir(s), u=street.dir(t);
@@ -67,8 +63,6 @@ inline Ramps diamond(const Path& h, const Path& street, double s, double t,
         const Point start=h.at(a), finish=extend ? street.at(t)+u*(side*reach) : street.at(b);
         const auto along=-end*h.dir(a), across=side*(extend ? u : street.dir(b));
         if (glm::dot(along,-end*axis)<.78 || glm::dot(across,side*u)<.78) return {};
-        // Keep a straight approach on both sides of each ramp terminal.
-        // On a bend the compact layout gets a second try closer to the deck.
         if (!extend && glm::dot(street.dir(b-18.),street.dir(b+18.))<.94) return {};
         const double run=glm::dot(finish-start,along);
         if (run<64.) return {};
@@ -85,9 +79,6 @@ inline Ramps diamond(const Path& h, const Path& street, double s, double t,
     return result;
 }
 
-// Each quadrant has a sweeping right turn outside a returning left-turn
-// loop. The inner mouths sit beyond the raised approach on the high road.
-// Orient each pair independently so both roads always merge on the right.
 inline Ramps cloverleaf(const Path& h, const Path& low, double s, double t, double inner) {
     if (std::min(t,low.arc.back()-t)<344. || std::abs(glm::dot(h.dir(s),low.dir(t)))>.65) return {};
     Ramps out;
@@ -115,4 +106,4 @@ inline Ramps cloverleaf(const Path& h, const Path& low, double s, double t, doub
     }
     return out;
 }
-} // namespace town::interchange
+}

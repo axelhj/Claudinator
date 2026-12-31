@@ -4,9 +4,6 @@
 
 namespace town::province::rivers {
 
-// Each source and its receiving basin come from a single catchment.
-// Clip to a fixed chart lattice so the same lake and all its tributaries
-// survive recentering a window, even when a neighbour is unloaded.
 constexpr double pitch=span*.25;
 constexpr double step=118.;
 
@@ -119,4 +116,4 @@ inline void install(const Plan& plan,const pond_sites::Clearances& clearance,ter
     land.setWatershed(terrain::Watershed(std::move(channels)));
 }
 
-} // namespace town::province::rivers
+}

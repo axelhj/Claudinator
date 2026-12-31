@@ -68,8 +68,6 @@ inline void masonry(std::vector<Vertex>& vertices,std::size_t start,const Office
     for (auto k=start;k<vertices.size();++k) {
         auto& v=vertices[k];
         if (v.material!=unsigned(Material::Concrete) || v.windowId || std::abs(v.normal.y)>=.1f) continue;
-        // Limewash has fine mottling but lacks the large dressed stone joints
-        // of the plinth. Only opaque wall triangles carry this weather code.
         const bool plain=plaster && v.color==p.facade.wall.tint;
         v.windowId=(plain ? 0x59000000u : 0x5A000000u) | unsigned(p.seed&0x7fff00) | wear;
     }
@@ -107,8 +105,6 @@ inline void lintel(MeshBuilder& m,const Frame& f,Rect o,const FacadeSpec& facade
     }
 }
 
-// A shallow painted pane on an upper end or courtyard wall still needs
-// the same large divisions as a sash seen on the return around the corner.
 inline void mullions(MeshBuilder& m,const Frame& f,Rect o,const WindowSpec& w,bool cross) {
     m.surface=w.frameSurface;
     const float x=o.centre().x;
@@ -139,7 +135,6 @@ inline void sill(MeshBuilder& m,const Frame& f,Rect o,const WindowSpec& w,int le
     m.surface=w.trimSurface;
     if (lod) {
         m.face(f,{{x-half,base-.112f},{x+half,base}},.101f);
-        // Keep the principal mullion as the deep window frame drops away.
         mullions(m,f,o,w,false);
         return;
     }
@@ -168,7 +163,6 @@ inline void doorFurniture(MeshBuilder& m,const Frame& f,Rect door,const FacadeSp
         const auto normal=std::cos(angle)*f.up-std::sin(angle)*f.right;
         m.quad(f.at(x,cy,.084f-facade.doorSpec.depth)+axis*(.5f*r),axis*(r*.44f),normal*.013f);
     }
-    // A vitreous enamel number and a brass bell panel share one jamb.
     const float u=x+r+.107f;
     m.surface={Material::TrimPaint,{.891f,.836f,.717f}};
     m.block(f,{{u-.112f,1.641f},{u+.112f,1.806f}},.19f,.226f);
@@ -191,8 +185,6 @@ inline void doorFurniture(MeshBuilder& m,const Frame& f,Rect door,const FacadeSp
     }
 }
 
-// Dressed quoins return around an exposed end. Against a shared wall the
-// same material thins to a pilaster rather than joining the next window.
 inline void piers(MeshBuilder& m,const OfficeParams& p,const Wall& wall,int lod) {
     const auto& [f,w]=wall;
     const auto& s=p.facade;
@@ -236,4 +228,4 @@ inline void piers(MeshBuilder& m,const OfficeParams& p,const Wall& wall,int lod)
     m.block(f,{{0,y-.172f},{w,y-.105f}},0,.074f,kFront|kBottom);
 }
 
-} // namespace gen::stone::historic
+}

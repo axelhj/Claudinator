@@ -40,8 +40,6 @@ struct Cell {
     std::vector<Panel> panels;
 };
 
-// Only the stands around a still-burning front need to survive a journey
-// to another island. The rest can be recovered from the local generator.
 struct Stand {
     grid::CellCoord cell{};
     std::vector<fire::Trunk> roots;

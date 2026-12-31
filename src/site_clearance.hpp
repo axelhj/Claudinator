@@ -8,9 +8,6 @@
 
 namespace town {
 
-// Built for one survey in which neither the ports nor the airstrips
-// change. Coarse bins are conservative, exact clearance still comes
-// from the runway, crossing strip and quay footprints.
 class SiteClearance {
 public:
     SiteClearance(const std::vector<Airfield>& fields,const std::vector<Harbour>& ports,double limit)
@@ -83,4 +80,4 @@ private:
     std::unordered_map<std::uint64_t,Bin> bins_;
 };
 
-} // namespace town
+}

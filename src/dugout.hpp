@@ -8,8 +8,6 @@
 
 namespace battle {
 
-// Shared metres for the rendered trench, terrain cut, collision shell,
-// ladder and troop paths. +Z points over the breastwork toward the front.
 struct Dugout {
     std::uint32_t key=0;
     glm::dvec3 centre{};
@@ -34,7 +32,6 @@ struct Dugout {
         const auto p=local(point);
         return std::abs(p.x)<10.+margin && std::abs(p.z)<1.+margin;
     }
-    // A separating-axis test keeps neighbouring houses on angled streets intact.
     bool intersects(glm::dvec2 at,glm::dvec2 facing,glm::dvec2 half) const {
         const glm::dvec2 across(facing.y,-facing.x);
         const auto overlaps=[&](glm::dvec2 extent,double shift) {

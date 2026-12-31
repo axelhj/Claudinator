@@ -48,8 +48,6 @@ inline void checkBank(const town::Plan& plan) {
     CHECK(plan.island().ground(aim)<water->surface);
 }
 
-// Same real lane routes for the control (old inland lake alone) and new
-// basins. Count each shoreline once per drive even if a route loops.
 inline void measure(const town::Plan& plan) {
     const auto& ponds=plan.island().ponds();
     RoadDemo demo(plan,grid::kTownCentre);
@@ -126,8 +124,6 @@ inline void checkIslands(const town::Plan& plan) {
             const auto peak=home+glm::dvec2(std::cos(a),std::sin(a))*1200.;
             rise=std::max(rise,land.height(peak)-lake.surface);
         }
-        // Exercise both the LOD water cutout and the normal cell placement
-        // path, including the entrance and its dry walk to the shore.
         if (islands>10 && (villas>0 || lake.islet<33.)) continue;
         const auto cell=grid::cellAt(home.x,home.y);
         const auto origin=grid::cellOrigin(cell);
@@ -158,4 +154,4 @@ inline void checkIslands(const town::Plan& plan) {
     CHECK(rise>130.);
 }
 
-} // namespace pond_drives
+}

@@ -40,8 +40,6 @@ void joinCoastalStreets(Context& c) {
     int blind=0;
     for (const auto& r:roads)
         if (r.deadEnd && r.kind==RoadKind::Street && c.island.shore(r.pts.back())<1700.) ++blind;
-    // The collector ends also contribute to the total, so reconnect
-    // slightly more than a fifth of the smaller streets.
     int remaining=int(std::round(blind*.22));
     for (std::size_t i=0; i<count && remaining>0; ++i) {
         const auto& r=roads[i];

@@ -28,9 +28,6 @@
 #include <string_view>
 
 namespace {
-// Compare the two edge directions against the same red triangle and green
-// background. Sloping edges should have partial coverage. At native size the
-// horizontal base should still switch colours within a single pixel.
 void checkTriangleEdges(const std::vector<unsigned char>& rgb, VkExtent2D size, bool native) {
     const int w = int(size.width), h = int(size.height);
     const auto contrast = [&](int x, int y) {
@@ -97,7 +94,6 @@ void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load
 int main(int argc, char** argv) {
     const std::string_view mode = argc > 1 ? argv[1] : "";
     try {
-        // The pixel checks draw into attachments and need no desktop or swapchain.
         if (mode == "--transitions") {
             const auto context = vk::Context::create(nullptr);
             checkVulkanTransitions(*context, loadProjectShader);
@@ -185,7 +181,6 @@ void main() { color = vec4(uTint, 1.0); }
         std::vector<unsigned char> screenshot;
         for (int frame = 0; frame < 3; ++frame) {
             SDL_PumpEvents();
-            // Exercise a different, odd active size and then restore the same attachments.
             scene->setExtent(frame == 1 ? VkExtent2D{extent.width * 7 / 10 + 1, extent.height * 7 / 10 + 1} : extent);
             if (frame == 1) texture->upload(std::as_bytes(std::span(green)));
             ui->newFrame();

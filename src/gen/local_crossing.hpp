@@ -1,7 +1,5 @@
 #pragma once
 
-// The flat approach extends several survey intervals for the wheels of
-// the train. Only the road itself needs a concrete and rubber apron.
 void localCrossing(const Ctx& c,const town::LocalLine& line,std::size_t i,std::size_t j) {
     if (c.collide) return;
     const auto a=c.rail.pts[i],b=c.rail.pts[j];
@@ -26,7 +24,6 @@ void localCrossing(const Ctx& c,const town::LocalLine& line,std::size_t i,std::s
         face(c.m,at(left,lo,y),at(left,hi,y),at(right,hi,y),at(right,lo,y),{0,1,0});
     };
     if (middle+half>0. && middle-half<length) {
-        // Keep the rubber between the rails clear of the wheel flanges.
         const int count=std::max(1,int(std::ceil(half*2./1.76)));
         for (int k=0;k<count;++k) {
             const double lo=middle+half*(2.*k/count-1.)+.017;

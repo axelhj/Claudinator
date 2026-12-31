@@ -17,7 +17,7 @@ namespace replay {
 struct Controls {
     glm::vec2 mouse{};
     float wheel = 0, forward = 0, right = 0, up = 0;
-    bool pause = false;  // key down edge
+    bool pause = false;
     float scrub = 0;     // signed recording seconds
 };
 
@@ -38,15 +38,12 @@ public:
 
     double height() const { return height_; }
 
-    // Calibrate once against the aircraft at the recorded strike. A bomb
-    // may land well behind a fast jet or a missile far ahead of a helicopter.
     void anchor(glm::dvec3 aircraft, glm::dvec3 hit) {
         correction_ = {hit.x-aircraft.x, hit.z-aircraft.z};
     }
 
     bool advance(float dt, const Controls& input) {
         const double seconds = std::isfinite(dt) ? std::max(double(dt), 0.) : 0.;
-        // The operator moves in real time, even at quarter speed or paused.
         const glm::dvec2 axes(unit(input.right), unit(input.forward));
         height_ = std::clamp(height_ + unit(input.up) * 35. * seconds, 2., 3000.);
         travel_ += axes * (seconds * 250. / std::max(1., glm::length(axes)));
@@ -64,7 +61,6 @@ public:
         if (impacts_.empty()) time_ = std::min(last_, time_ + seconds);
         else if (seconds * .25 >= last_ - time_) time_ = last_;
         else {
-            // Integrate in short midpoint steps so a slow frame can't skip a hit.
             for (double left = seconds; left > 0. && time_ < last_;) {
                 const double step = std::min(left, 1. / 60.);
                 time_ += step * rate(time_ + .5 * step * rate(time_));
@@ -87,8 +83,6 @@ public:
         const auto aim = target && finite(*target) ? *target : aircraft;
         const glm::dvec2 base(aircraft.x, aircraft.z);
         if (!placed_) {
-            // Establish the angle only once. Subsequent turns, seeks and rolls
-            // all translate the eye by the aircraft's displacement in world XZ.
             glm::dvec2 forward(flightForward.x, flightForward.z);
             const double n = glm::length(forward);
             forward = std::isfinite(n) && n > .0001 ? forward / n : glm::dvec2(0., -1.);
@@ -98,8 +92,6 @@ public:
             placed_ = true;
         }
 
-        // Translate along the previous view's ground axes, including when
-        // looking almost straight down. Releasing a key preserves the offset.
         const glm::dvec2 right(std::cos(yaw_), std::sin(yaw_));
         offset_ += travel_.x * right + travel_.y * glm::dvec2(right.y, -right.x);
         travel_ = glm::dvec2(0.);
@@ -135,9 +127,6 @@ public:
     }
 
 private:
-    // A cubic B-spline over a fixed world grid smooths vertical motion and
-    // starts the climb before a ridge. It reproduces a constant grade and
-    // gives the same pose on pause, reverse seek and slow-motion playback.
     double profile(const terrain::Island& ground,glm::dvec2 p) {
         const auto grid=p/spacing_;
         const auto cell=glm::floor(grid);
@@ -170,8 +159,6 @@ private:
     }
 
     double rate(double t) const {
-        // Full speed a second out, quarter speed throughout the blast. Nearby
-        // hits share a window without multiplying their slowdowns together.
         const auto next = std::lower_bound(impacts_.begin(), impacts_.end(), t);
         double distance = next == impacts_.end() ? 1. : *next - t;
         if (next != impacts_.begin()) distance = std::min(distance, t - *(next - 1));
@@ -188,4 +175,4 @@ private:
     float fov_ = glm::radians(60.f);
 };
 
-} // namespace replay
+}

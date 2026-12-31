@@ -34,7 +34,6 @@ TEST_CASE("every glazed building type previews its furnished ground floor and pr
         b.centre={67,120};
         b.base=85.f;
         b.seed=43;
-        // A distribution shed without an office only has steel loading doors.
         if (type==BuildingType::Warehouse)
             while (b.seed<90 && b.model().warehouse.annex.size().x<=0.f) ++b.seed;
         const auto model=b.model();
@@ -333,7 +332,6 @@ TEST_CASE("office roof fixtures have matching colliders and leave one uninterrup
             CHECK(b.max.x<office.box.max.x);
             CHECK(b.min.z>office.box.min.y);
             CHECK(b.max.z<office.box.max.y);
-            // The player can still walk a metre out from the stairs.
             if (b.min.z<stair.max.y+1.f && b.max.z>stair.min.y && b.min.y<h+2.1f)
                 CHECK(std::abs(c.x-128.f-stair.centre().x)>r.x+.619f);
         });

@@ -55,7 +55,6 @@ TEST_CASE("blast reports reach a moving listener once and pan relative to its cu
     sky.add(-3430.,true);
     sky.tick(8.);
     CHECK(sky.voices() == 0);
-    // Fly 343 metres towards the wave during the ninth second.
     const auto at = sky.ear-glm::dvec3(343,0,0);
     sky.mixer.setListener({at,{1,0,0}});
     sky.tick(.9);

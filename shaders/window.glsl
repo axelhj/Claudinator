@@ -173,8 +173,6 @@ vec3 lampTint(uint cls, uint tenant) {
     return mix(vec3(1., .79, .58), vec3(.87, .94, 1.), windowRand(tenant, 27u));
 }
 
-// Vertical sun-facing panes reflect more of the bright sky. Preserve the
-// lights behind the glazing as the street darkens.
 float officeVisibility(vec3 normal) {
     float sun = smoothstep(0., .30, dot(normal, kSunDir) + .08 * uDaylight.w);
     return mix(mix(.68, .50, sun), .94, uDaylight.y);
@@ -202,7 +200,6 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
     float lit = floorLight(cls, tenant);
     vec3 lamp = lampTint(cls, tenant);
     float resolved = 1.0 - smoothstep(.08, .42, pixelSpan);
-    // Reduce contrast against the same distant average used by painted windows.
     if (commercial) resolved *= officeVisibility(normal);
     vec3 transmit = cls == kGlassCurtain ? tint * .55 : mix(vec3(1.), tint, .5);
     vec3 mean = glassMean(cls, tenant, tint, lit);
@@ -241,8 +238,6 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
             cover = step(1.0 - drop, uv.y) * slat;
         }
     }
-    // Give clear panes a cool diffuse floor, fading to the same distant
-    // average. Gentle pleats break up side curtains in close street views.
     if (cls == kGlassHome && cover>0. && pixelSpan<.06) {
         float folds = sin(uv.x*size.x*48.+windowRand(id,9u)*6.);
         blind *= 1.+.16*folds*(1.-smoothstep(.012,.06,pixelSpan));

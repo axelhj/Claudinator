@@ -192,9 +192,6 @@ inline double worldShore(std::uint64_t seed, glm::dvec2 p, bool home, glm::dvec2
     return islandShore(seed,local,d);
 }
 
-// Expand only the continental scale. Town streets, river gradients and
-// airport dimensions remain in metres. The forward and inverse radial
-// transform are also used by routes and destinations on distant shores.
 inline glm::dvec2 chartPoint(glm::dvec2 p,bool expand) {
     const double r=glm::length(p);
     constexpr double core=430000.,scale=1.72;
@@ -204,8 +201,6 @@ inline glm::dvec2 chartPoint(glm::dvec2 p,bool expand) {
 
 inline double planetShore(std::uint64_t seed,glm::dvec2 at,glm::dvec2 anchor,glm::dvec2 inland) {
     const auto p=chartPoint({glm::dot(at-anchor,inland),glm::dot(at-anchor,glm::dvec2(-inland.y,inland.x))},false);
-    // The eastern island continues uninterrupted behind the regional
-    // capital. No neck, starter spit or causeway at the old survey limit.
     const double v=std::abs(p.y);
     // On the inner bay the coastal noise has zero weight. The setback
     // stays below 15 km, so this edge wins against the 55 km cap, the
@@ -213,8 +208,6 @@ inline double planetShore(std::uint64_t seed,glm::dvec2 at,glm::dvec2 anchor,glm
     // inside all straits and islands. Avoid surveying the outer coasts
     // here for every few metres of road and every corner of a plot.
     if (p.x>=0. && p.x<=600000. && v<=60000.) return p.x-(12500.+p.y*p.y/1840000.);
-    // Bend each coastline independently, keeping airport approaches and
-    // the continental straits in the same local coordinate system.
     const auto salt=rng::hash(seed,0xC04713,p.x<0.);
     const double r=glm::length(p);
     if (r>4860000.) return -500000.;
@@ -249,8 +242,6 @@ inline double regionalShore(std::uint64_t seed,glm::dvec2 at,glm::dvec2 along) {
     const auto salt=rng::hash(seed,0xF035);
     const auto side=glm::dvec2(-along.y,along.x);
     glm::dvec2 q(glm::dot(at,along),glm::dot(at,side));
-    // A sinuous strait with wider inlets. Compute its signed distance
-    // identically from either bank, before choosing that bank's scale.
     q.x+=572000.*noise::fbm(salt,glm::dvec2(q.y/1850000.,.39),4);
     const double strait=std::abs(q.x)-72000.+45000.*noise::fbm(salt+1,q/207000.,3);
     const bool west=q.x<0.;
@@ -269,7 +260,6 @@ inline double regionalShore(std::uint64_t seed,glm::dvec2 at,glm::dvec2 along) {
         const double rim=edge*.93-r+617000.*noise::fbm(salt+6,at/815000.,4);
         d=std::min(d,rim);
     }
-    // Local coves and beaches retain metre dimensions across all plates.
     if (std::abs(d)<37500.)
         d+=(1.-glm::smoothstep(6000.,37500.,std::abs(d)))*
             (10800.*noise::fbm(salt+7,at/28600.,4)+1750.*noise::fbm(salt+8,at/5100.,3));
@@ -296,8 +286,6 @@ inline double plateLevel(std::uint64_t seed, glm::dvec2 at, double coast, double
     return inland * high * (470.+105.*basin+43.*shelf);
 }
 
-// Several parallel ridges form a broken chain. A broad crest carries
-// narrower ribs, with subsidiary peaks that taper into the same valleys.
 inline double ranges(std::uint64_t seed, glm::dvec2 at, double upland, double ribs) {
     if (glm::dot(at,at) <= 240000.*240000.) return 0.;
     const auto salt = rng::hash(seed,0xA7BE);
@@ -318,8 +306,6 @@ inline glm::dvec3 mapElevation(glm::dvec3 c, double height) {
     return glm::mix(alpine,glm::dvec3(.91,.94,.98),glm::smoothstep(1520.,2280.,height));
 }
 
-// Windward headlands. Raise a few kilometres of foothills right out of
-// the surf. Broad shoulders and low ridges here leave the crags inland.
 inline double headland(std::uint64_t seed,glm::dvec2 p,double coast) {
     if (coast<=0. || coast>=4600. || glm::dot(p,p)<190000.*190000.) return 0.;
     const auto salt=rng::hash(seed,0xCEBA);

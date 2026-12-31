@@ -8,8 +8,6 @@
 
 namespace gen {
 
-// Loose stone sits on the same pair of triangles as the formation. Sample
-// the diagonal explicitly: bilinear positions float on a twisting bank.
 inline void ballastStones(MeshBuilder& m,Rng& r,glm::vec3 a,glm::vec3 b,glm::vec3 c,glm::vec3 d,bool toe) {
     if (glm::distance(a,d)<.65f || glm::distance(b,c)<.65f || glm::distance(a,b)<3.f) return;
     const auto along=glm::normalize(b-a);
@@ -34,9 +32,6 @@ inline void ballastStones(MeshBuilder& m,Rng& r,glm::vec3 a,glm::vec3 b,glm::vec
     }
 }
 
-// Add the bearing seat at the end of the slab. The wall is already sealed
-// by the foundation. The cap follows the actual bank outline on each side,
-// including asymmetric shoulders on bends and narrowed retaining walls.
 struct Wing {
     glm::vec3 joint,shoulder,toe;
 };
@@ -71,7 +66,6 @@ inline void abutmentDetail(MeshBuilder& m,const Wing& left,const Wing& right,
         m.beam(start,end,up*.215f,face*.285f);
     }
     if (lod>0) return;
-    // The thin steel fillet casts a continuous shadow under the sill.
     m.surface=iron;
     m.beam(at(-half-.09f,-.463f,.26f),at(half+.09f,-.463f,.26f),up*.06f,face*.115f);
     if (!drains) return;

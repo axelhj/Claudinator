@@ -17,9 +17,6 @@ inline Plot cornerApron(const Plot& corner) {
     return result;
 }
 
-// A cut-back corner and two short terraces form three occupied fronts.
-// Use the actual angle at this vertex for both the shop setback and its
-// wings. Each has a separate foundation, entrance, collision and interior.
 struct Corner {
     glm::dvec2 apex{},inward{};
     std::array<glm::dvec2,2> along{};
@@ -35,8 +32,6 @@ struct Corner {
         sine=std::sqrt(std::max(0.,1.-cosine*cosine));
     }
 
-    // The usual rectangular frontage setback is measured perpendicular
-    // to the street. Project both corners onto the two pavement normals.
     double setback(double width) const {
         const double reserve=Polygon::corridor+kPlotGap+.4;
         return (.5*width*cosine+reserve*(sine+cosine))/sine;
@@ -115,4 +110,4 @@ void cornerPlots(Builder& b) {
     }
 }
 
-} // namespace town::blocks
+}

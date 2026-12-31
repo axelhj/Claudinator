@@ -25,8 +25,6 @@ struct Particle {
     Kind kind = Kind::Smoke;
     float phase = 0.f;
     double surface = 0.; // Ceiling for indoor smoke, floor for broken panes.
-    // Share of the material that landed, in metric tonnes. This survives
-    // plume coalescence independently of the size and number of sprites.
     float tonnes = 0.f;
     std::uint8_t cloud = 0;
     bool anchored=false;

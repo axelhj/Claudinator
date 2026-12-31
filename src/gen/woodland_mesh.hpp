@@ -14,8 +14,6 @@ using plant::Brush;
 inline constexpr V up(0,1,0);
 inline V radial(float a) { return {std::cos(a),0,std::sin(a)}; }
 
-// Small, solid, two-sided blades. Bias the thin tips upward for diffuse
-// transmission, with deeper colour where the rosette shades itself.
 inline void blade(Mesh& v,V a,V b,V c,V tint,Material mat=Material::Leaves) {
     auto n=glm::cross(b-a,c-a);
     if (n.y<0) n=-n;
@@ -123,8 +121,6 @@ inline void tropical(Mesh& v,Rng& r,bool flower) {
             const float w=width*std::sin(3.14159f*(t*.97f+.02f));
             return rib(t)+sign*w*side-up*(w*.36f);
         };
-        // Pleated halves share the midrib. Small splits at the perimeter
-        // change the silhouette where sunlight catches the upper leaves.
         for (int j=0;j<6;++j) {
             const float t0=j/6.f,t1=(j+1)/6.f;
             const auto a=rib(t0),b=rib(t1);
@@ -168,8 +164,6 @@ inline void branch(Mesh& v,Rng& r) {
 }
 
 inline void litter(Mesh& v,Rng& r) {
-    // Lobed scales spiral around a fallen cone. Local X runs along
-    // the contour so the long branch and cone rest on the ground.
     const V a(-.085f,.053f,0),b(.092f,.043f,0);
     plant::tube(v,a,b,.033f,.016f,6,{Material::Bark,{.82f,.62f,.39f}});
     for (int i=0;i<34;++i) {
@@ -207,4 +201,4 @@ inline Mesh mesh(Model m) {
     return v;
 }
 
-} // namespace gen::woodland
+}

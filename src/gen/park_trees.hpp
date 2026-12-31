@@ -8,7 +8,6 @@
 
 namespace gen {
 
-// Small shaded seating areas on free corners in the paved parts of town.
 template<class Context>
 void cornerGardens(Context& c,const CityGround& city) {
     if (!c.plan.island().planetary()) return;

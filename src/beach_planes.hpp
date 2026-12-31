@@ -8,8 +8,6 @@
 
 namespace town {
 
-// Intersect the coast with the grid lines most nearly perpendicular to
-// it. Along straight beaches the separation is 900 to 1273 metres.
 inline constexpr double kBeachPlanePitch = 900.;
 inline constexpr double kBeachRoll = 90.;
 struct BeachPlane {
@@ -69,8 +67,6 @@ inline std::optional<BeachPlane> beachPlane(const Plan& plan, glm::ivec2 cell) {
             (land.shore(p)>0. ? dry : sea) = p;
         }
         const auto slope = [&](glm::dvec2 d) { return land.shore(dry+d)-land.shore(dry-d); };
-        // Use the broader coastline to select the grid direction, then
-        // use the actual bend under the wheels to aim the takeoff roll.
         if (axis != int(std::abs(slope({0.,300.}))>std::abs(slope({300.,0.})))) continue;
         const glm::dvec2 gradient(slope({50.,0.}),slope({0.,50.}));
         if (glm::length(gradient)<5.) continue;
@@ -78,8 +74,6 @@ inline std::optional<BeachPlane> beachPlane(const Plan& plan, glm::ivec2 cell) {
         const glm::dvec2 tangent(-inland.y,inland.x);
         if (land.ground(dry-inland*30.) >= 0.) continue;
 
-        // Follow the local profile to dry sand. Its width varies from a
-        // narrow strip at the foot of a hill to a broad, flat tidal beach.
         double low=0., high=180.;
         for (int i=0;i<9;++i) {
             const double mid=.5*(low+high);
@@ -98,4 +92,4 @@ inline std::optional<BeachPlane> beachPlane(const Plan& plan, glm::ivec2 cell) {
     return {};
 }
 
-} // namespace town
+}

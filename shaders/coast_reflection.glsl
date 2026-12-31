@@ -1,5 +1,3 @@
-// The depth and colour snapshots are both from the current opaque pass.
-// Work in camera-relative metres, including during a render-scale change.
 layout(binding = 18) uniform sampler2D uCoastColour;
 
 vec4 coastalReflection(vec3 origin, vec3 ray, float dist, float weight) {
@@ -21,8 +19,6 @@ vec4 coastalReflection(vec3 origin, vec3 ray, float dist, float weight) {
         float depth = texelFetch(uSceneDepth,px,0).r;
         if (depth>0.) {
             vec4 p = uInvViewProj*vec4((vec2(px)+.5)*2./size-1.,depth,1.);
-            // A depth crossing is valid only above the waterline and
-            // within this step. Discard foreground silhouettes and sand.
             float gap = clip.w-1./max(p.w,1e-7);
             float tolerance = .28+.95*stepLength;
             if (gap>=0. && gap<tolerance && p.y>p.w*(origin.y+.035)) {

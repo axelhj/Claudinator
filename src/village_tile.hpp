@@ -7,8 +7,6 @@
 
 namespace town {
 
-// Entry zero represents the district outside the tile. The first active
-// town is unrelated and can change as the streaming window moves.
 inline Neighbourhood outsideHood(const Plan& plan,glm::ivec2 cell) {
     if (!plan.frame().streaming && !plan.hoods().empty()) return plan.hoods().front();
     Neighbourhood edge;
@@ -18,8 +16,6 @@ inline Neighbourhood outsideHood(const Plan& plan,glm::ivec2 cell) {
     return edge;
 }
 
-// Short cross streets between gently curved lanes. Each street ends on
-// another street, and the centre cross street receives the access road.
 inline std::vector<Road> beachBlocks(const Neighbourhood& h, std::uint64_t seed) {
     Rng r(seed);
     const double depth = r.uniform(84.f,108.f), pitch = r.uniform(60.f,72.f);

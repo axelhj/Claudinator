@@ -32,8 +32,6 @@ void eachSlot(unsigned slots,Visit visit) {
     for (;slots;slots&=slots-1) visit(std::countr_zero(slots));
 }
 
-// Neighbourhoods retain their own addresses, parks and local land use.
-// Give connected sets of them one street survey and a common building line.
 struct Groups {
     std::array<int,kSide*kSide> owners{};
     std::vector<Group> groups;
@@ -105,8 +103,6 @@ struct Groups {
             }
             if (chosen) take(chosen,true);
         }
-        // A cluster of pre-existing lanes gets the same crossing rules,
-        // keeping a smaller old quarter joined even in less central tiles.
         while (old) {
             unsigned mask=1u<<std::countr_zero(old);
             while (const unsigned next=adjacent(mask)&old&~mask) mask|=next;
@@ -121,9 +117,6 @@ struct Groups {
                 take(mask&~pair,true);
             } else if (std::popcount(mask)>=2) take(mask,true);
         }
-        // Reserve a long run of ordinary blocks for broader lots before
-        // filling the remaining allocation. Parks and missing slots break
-        // the run. The historic centre has first choice of its footprint.
         Rng districts(rng::hash(salt,0xB070));
         if (needed>=6 && districts.chance(.27f)) {
             unsigned mask=0,count=0;
@@ -141,8 +134,6 @@ struct Groups {
             }
             if (mask) take(mask,false,true);
         }
-        // Grow towards neighbouring districts. Prefer compact shapes over
-        // ribbons, but let parks, rail and the urban fringe interrupt them.
         while (needed>=2 && (available&adjacent(available))) {
             const int size=std::min(needed,5+int(r.below(5)));
             unsigned chosen=0;
@@ -164,4 +155,4 @@ struct Groups {
     }
 };
 
-} // namespace town::blocks
+}

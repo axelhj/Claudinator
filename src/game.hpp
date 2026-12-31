@@ -129,8 +129,6 @@ struct Game {
         play.setChase(r && r->carrying() && r->mission().condition == missions::Condition::Chaser);
         const float speed = dt > 0.0f ? float(glm::length(s.at - last_) / double(dt)) : 0.0f;
         last_ = s.at;
-        // A passenger is not driving. A plane passing far overhead
-        // should never be pulled into a conversation at street level.
         const bool present = play.onFoot() || (s.vehicle && (!play.flying() || play.plane()->onGround()));
         if (present) givers.update(missions, world.plan(), s.at, speed, bool(s.vehicle), dt, play.inTaxi());
         else givers.stopTalk();
@@ -316,7 +314,6 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     if (playing && g.play.swimming()) {
         auto wake=g.play.wake();
         const auto swimmer=g.play.drawnFeet();
-        // A negative strength selects the narrow, short wake of a swimmer.
         if (wake.size()>=kWakeSamples) wake.erase(wake.begin());
         const float yaw=g.play.yaw();
         wake.push_back({{swimmer.x,swimmer.z},{std::sin(yaw),-std::cos(yaw)},seconds,

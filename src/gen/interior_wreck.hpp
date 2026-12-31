@@ -13,8 +13,6 @@ inline bool wreckedLevel(const InteriorPlan& p,int level) {
     });
 }
 
-// A slab may be emitted from the room underneath it, or from the
-// exposed room itself in preview mode. Finish its two faces independently.
 inline void finishSlab(const InteriorPlan& p,int level,std::vector<Vertex>& mesh,
                        std::size_t first,const Surface* finish) {
     const auto exposed=[&](int i) {
@@ -26,7 +24,6 @@ inline void finishSlab(const InteriorPlan& p,int level,std::vector<Vertex>& mesh
         auto& v=mesh[k];
         const bool burned=v.normal.y>.5f ? above : v.normal.y<-.5f ? below : above || below;
         if (burned) {
-            // Use the same exterior lighting as the streamed lining.
             v.windowId=0;
             blast::finishDeck(v);
         } else if (finish && v.normal.y>.5f) {
@@ -72,7 +69,6 @@ void intactWall(const InteriorPlan& p,const Wall& wall,float level,float a,float
     for (auto v:intervals) emit(v.x,v.y);
 }
 
-// Furniture and stairwell debris fall with the slab. The supports remain.
 template<class Block>
 void wreckFloor(const InteriorPlan& p,int level,float base,float ceiling,Block block) {
     const auto& bounds=p.floors[level].bounds;

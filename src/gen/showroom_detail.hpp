@@ -15,8 +15,6 @@ constexpr float setback=4.9f;
 constexpr glm::vec3 cream{.87f,.78f,.56f},green{.019f,.164f,.088f},navy{.025f,.075f,.22f};
 constexpr glm::vec3 gold{.98f,.48f,.012f};
 
-// A single stock list drives the parked vehicles, platform sizes, paint
-// samples and plaques. The two cafe bikes have different engine tunes.
 inline std::array<Display,4> lineUp(Shop shop) {
     using M=Model;
     switch (shop) {
@@ -54,8 +52,6 @@ inline void platform(MeshBuilder& m,const Frame& f,const Display& item,Surface t
             m.face(f,{{u-.029f,v-.291f},{u+.029f,v+.291f}},.032f);
         }
     }
-    // A flush plaque is readable when entering from the street and low
-    // enough to leave the full run out to both breakaway windows clear.
     m.surface=slate;
     m.face(f,{{-.938f,.149f-y},{.938f,.474f-y}},.023f);
     m.surface=enamel;
@@ -121,7 +117,6 @@ inline void desk(MeshBuilder& m,const Frame& f,Shop shop) {
         m.surface=silver;
         m.block(f,{{x-.092f,1.298f},{x+.092f,1.331f}},-.378f,-.359f,kFront);
     }
-    // Fan out a few hardbound catalogues between terminals.
     for (int i=-1;i<=1;++i) {
         const float a=i*.19f;
         const Frame copy{f.at(.335f*i,1.087f,-.362f),{std::cos(a),0,std::sin(a)},
@@ -159,4 +154,4 @@ inline void room(MeshBuilder& m,const Placement& p,int lod) {
     }
 }
 
-} // namespace gen::dealer
+}

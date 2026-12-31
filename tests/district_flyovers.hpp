@@ -68,8 +68,6 @@ void checkDeckMesh(const town::Plan& plan,const town::flyovers::Crossing& site) 
         CHECK((ownKerb || d>aboveRoad.halfCorridor()+2.72));
     }
 
-    // Use the ordinary streamed road view. No traffic turn connects
-    // these two carriageways directly through the deck.
     const auto window=plan.roadsNear(p-42.,p+42.);
     const auto graph=traffic::buildLanes(plan,&window);
     int above=0,below=0;
@@ -150,7 +148,7 @@ void checkFlyover(const town::Plan& plan,const town::Viaduct& deck,const town::f
     CHECK(seen>0);
 }
 
-} // namespace
+}
 
 TEST_CASE("districts: industrial and commercial flyovers carry both street levels and keep the ramps clear" * doctest::test_suite("full")) {
     using namespace town;

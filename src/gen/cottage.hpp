@@ -6,7 +6,6 @@
 
 namespace gen {
 
-// Small one-storey houses with a tall, lake-facing gable over a timber gallery.
 inline VillaParams lakeHouse(std::uint64_t seed) {
     constexpr std::array<glm::vec3, 6> paints{{
         {.71f,.15f,.09f}, {.50f,.28f,.14f}, {.24f,.40f,.31f},
@@ -50,7 +49,6 @@ inline VillaParams lakeHouse(std::uint64_t seed) {
 inline constexpr float kGalleryDepth = 1.85f, kGalleryTop = .04f, kGalleryEave = 2.45f;
 inline constexpr float kGalleryGap = 1.13f, kGalleryRail = .94f;
 
-// Footprint, steps, collisions and visible deck share the same dimensions.
 inline std::vector<LocalBox> cottageBoxes(const VillaParams& p) {
     const auto half = p.box.max;
     const float w = half.x-.17f, z = half.y+kGalleryDepth;
@@ -86,7 +84,6 @@ inline void cottageDetails(MeshBuilder& m, const VillaParams& p, float H, float 
         m.box((b.min+b.max)*.5f,(b.max-b.min)*.5f,kNoBottom);
     }
 
-    // Glazed loft window stands proud of the solid gable, with a matching sash.
     const float y = H + .45f*rise;
     const Frame frame{{0,y,half.y+.04f},{1,0,0},{0,1,0},{0,0,1}};
     m.surface = trim;

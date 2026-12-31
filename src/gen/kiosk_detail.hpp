@@ -8,8 +8,6 @@ constexpr Surface tea{Material::TrimPaint,{.019f,.208f,.153f}};
 constexpr Surface cream{Material::TrimPaint,{.983f,.912f,.731f}};
 
 inline void chiller(MeshBuilder& m,const Frame& f,int lod) {
-    // The solid refrigerator case against the back wall is shared with
-    // collision. Shelves, products and doors sit on its aisle-facing side.
     constexpr float z=-20.946f;
     m.surface=tea;
     m.block(f,{{-7.893f,2.184f},{-5.176f,2.637f}},-21.588f,z+.038f,kNoBack);
@@ -64,7 +62,6 @@ inline void snacks(MeshBuilder& m,const Frame& f,Surface stripe) {
 
 inline void counter(MeshBuilder& m,const Frame& f,int lod) {
     const Frame till{f.at(-2.8f,0,-20.92f)};
-    // Keep the outside shop name separate from the food counter.
     m.surface=lit;
     lettering::text(m,till,0,2.52f,-.062f,"SANDWICHES",.409f,false);
     if (lod) return;
@@ -81,7 +78,6 @@ inline void counter(MeshBuilder& m,const Frame& f,int lod) {
     m.face(till,{{-.895f,.263f},{.895f,.674f}},.419f);
     m.surface=tea;
     lettering::text(m,till,0,.473f,.429f,"Odd",.293f,false);
-    // The hooded lintel light washes the serving area and the menu.
     m.surface=iron;
     m.block(till,{{-.677f,2.979f},{.677f,3.073f}},.944f,1.181f,kNoBack);
     for (float x:{-.549f,.549f})
@@ -99,8 +95,6 @@ inline void counter(MeshBuilder& m,const Frame& f,int lod) {
 }
 
 inline void kioskTrim(MeshBuilder& m,const Frame& f,Surface stripe,int lod) {
-    // Separate the shop and stair door from the display glass. Both
-    // openings stay clear up to their original masonry lintels.
     m.surface=iron;
     for (float x:{-8.411f,-4.264f,-1.386f,3.068f,6.772f})
         m.block(f,{{x-.047f,.488f},{x+.047f,2.867f}},-15.112f,-14.921f,kNoBack);
@@ -115,7 +109,6 @@ inline void kioskTrim(MeshBuilder& m,const Frame& f,Surface stripe,int lod) {
     m.surface=lit;
     lettering::text(m,f,7.731f,2.716f,-14.865f,"STAIRS",.267f,false);
     if (lod) return;
-    // Small promotional cards in the outer bays.
     for (float x:{.469f,5.732f}) {
         m.surface=cream;
         m.block(f,{{x-.434f,.916f},{x+.434f,2.432f}},-14.988f,-14.951f,kNoBack);
@@ -141,4 +134,4 @@ inline void finish(MeshBuilder& m,const Placement& p,int lod) {
     if (!lod) snacks(m,f,stripe);
 }
 
-} // namespace gen::fuelling
+}

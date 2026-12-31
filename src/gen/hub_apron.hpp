@@ -14,8 +14,6 @@ inline constexpr Surface apron{Material::Concrete,{.565f,.555f,.53f}};
 inline constexpr Surface yellow{Material::TrimPaint,{.96f,.72f,.08f}};
 inline constexpr Surface safety{Material::TrimPaint,{.78f,.094f,.052f}};
 
-// The PBR shader uses the same UV origins at every streaming distance.
-// Runways are always centred in the asphalt shader's road-free UV range.
 inline constexpr std::uint32_t grassId=0x41505247u;
 inline glm::vec2 uv(double u,double v,town::hub::Rect r,Material material) {
     if (material==Material::Asphalt) {
@@ -29,7 +27,6 @@ inline glm::vec2 uv(double u,double v,town::hub::Rect r,Material material) {
     return {float(4000.+u),float(v)};
 }
 
-// Shared by cell meshes and terrain-draped distant pavement.
 template<class Emit>
 void concrete(Emit emit) {
     for (auto r : town::hub::taxi) emit(r.u0,r.u1,r.v0,r.v1,taxi,false);
@@ -37,8 +34,6 @@ void concrete(Emit emit) {
     emit(r.u0,r.u1,r.v0,r.v1,apron,false);
 }
 
-// Paint a two-digit heading as seen on final. The terminal may be on
-// either side, so use the pilot's right for the digit order.
 template<class Context>
 void numbers(const Context& c, double end) {
     const auto heading=-end*c.a.along;
@@ -93,8 +88,6 @@ void pitches(Emit emit) {
 template<class Context>
 void taxiPaint(const Context& c) {
     using namespace town::hub;
-    // Yellow wayfinding lines run through parallel taxiways. A double
-    // solid and double dashed bar mark the runway hold on each spur.
     const auto link=[&](double u,double v0,double v1,bool cross) {
         const auto mark=[&](double x0,double x1,double y0,double y1) {
             if (cross) c.paint(y0,y1,x0,x1,yellow);
@@ -115,8 +108,6 @@ void taxiPaint(const Context& c) {
     c.paint(taxiU-.22,taxiU+.22,crossExits.front(),-30.,yellow);
     c.paint(taxiU-.22,taxiU+.22,30.,crossExits.back(),yellow);
 
-    // Empty hardstands for visiting aircraft with two runway entries,
-    // a link to the terminal and a red service road boundary at the back.
     c.paint(267.,910.,101.8,102.2,yellow);
     for (double u : {525.,910.}) c.paint(u-.2,u+.2,30.,102.,yellow);
     for (int i=0;i<4;++i) {
@@ -133,9 +124,6 @@ void taxiPaint(const Context& c) {
     for (int i=0;i<35;++i) c.paint(510.+12.*i,516.+12.*i,209.,209.4);
 }
 
-// A cargo shed with loading docks beside the service road, plus short
-// rows of freight dollies in the pockets between the four 72 m stands.
-// Only the solid volumes are submitted to the physics world.
 template<class Emit>
 void freight(int lod,Emit emit) {
     constexpr Surface steel{Material::CorrugatedSteel,{.64f,.66f,.69f}};
@@ -173,8 +161,6 @@ void freight(int lod,Emit emit) {
     }
 }
 
-// Only the outside boundary is fenced. Leave the existing gate opening
-// and remove the two former fence segments across the runway and taxiway.
 template<class Run>
 void fence(const town::Airfield& a,double end,double back,double gate,Run run) {
     using namespace town::hub;

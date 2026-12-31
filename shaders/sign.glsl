@@ -159,35 +159,33 @@ const uint kShopNames[256] = uint[](
     35u, 10u, 25u, 10u, 29u, 24u, 28u, 37u,
     11u, 10u, 23u, 12u, 24u, 37u, 37u, 37u);
 
-// Stroke paths for painted shop lettering. Each byte gives X,Y in hexadecimal
-// on an 8 by 12 grid. 00 lifts the brush and 00 00 ends the path.
 const uvec4 kShopStrokes[26] = uvec4[](
-    uvec4(0x114B7100u, 0x25650000u, 0u, 0u), // A
+    uvec4(0x114B7100u, 0x25650000u, 0u, 0u),
     uvec4(0x111B5B7Au, 0x78561600u, 0x56757351u, 0x11000000u), // B
-    uvec4(0x795B3B19u, 0x13315173u, 0u, 0u), // C
-    uvec4(0x111B5B79u, 0x73511100u, 0u, 0u), // D
-    uvec4(0x7B1B1171u, 0x00166600u, 0u, 0u), // E
+    uvec4(0x795B3B19u, 0x13315173u, 0u, 0u),
+    uvec4(0x111B5B79u, 0x73511100u, 0u, 0u),
+    uvec4(0x7B1B1171u, 0x00166600u, 0u, 0u),
     uvec4(0x7B1B1100u, 0x16660000u, 0u, 0u), // F
-    uvec4(0x795B3B19u, 0x13315173u, 0x76460000u, 0u), // G
-    uvec4(0x111B0016u, 0x7600717Bu, 0u, 0u), // H
-    uvec4(0x2B6B004Bu, 0x41002161u, 0u, 0u), // I
-    uvec4(0x2B7B7351u, 0x31130000u, 0u, 0u), // J
-    uvec4(0x111B007Bu, 0x16003771u, 0u, 0u), // K
-    uvec4(0x1B117100u, 0u, 0u, 0u), // L
-    uvec4(0x111B457Bu, 0x71000000u, 0u, 0u), // M
-    uvec4(0x111B717Bu, 0u, 0u, 0u), // N
-    uvec4(0x19133151u, 0x73795B3Bu, 0x19000000u, 0u), // O
-    uvec4(0x111B5B79u, 0x78561600u, 0u, 0u), // P
-    uvec4(0x19133151u, 0x73795B3Bu, 0x19004471u, 0u), // Q
-    uvec4(0x111B5B79u, 0x78561600u, 0x46710000u, 0u), // R
-    uvec4(0x795B3B19u, 0x18365675u, 0x73513113u, 0u), // S
+    uvec4(0x795B3B19u, 0x13315173u, 0x76460000u, 0u),
+    uvec4(0x111B0016u, 0x7600717Bu, 0u, 0u),
+    uvec4(0x2B6B004Bu, 0x41002161u, 0u, 0u),
+    uvec4(0x2B7B7351u, 0x31130000u, 0u, 0u),
+    uvec4(0x111B007Bu, 0x16003771u, 0u, 0u),
+    uvec4(0x1B117100u, 0u, 0u, 0u),
+    uvec4(0x111B457Bu, 0x71000000u, 0u, 0u),
+    uvec4(0x111B717Bu, 0u, 0u, 0u),
+    uvec4(0x19133151u, 0x73795B3Bu, 0x19000000u, 0u),
+    uvec4(0x111B5B79u, 0x78561600u, 0u, 0u),
+    uvec4(0x19133151u, 0x73795B3Bu, 0x19004471u, 0u),
+    uvec4(0x111B5B79u, 0x78561600u, 0x46710000u, 0u),
+    uvec4(0x795B3B19u, 0x18365675u, 0x73513113u, 0u),
     uvec4(0x1B7B004Bu, 0x41000000u, 0u, 0u), // T
-    uvec4(0x1B133151u, 0x737B0000u, 0u, 0u), // U
+    uvec4(0x1B133151u, 0x737B0000u, 0u, 0u),
     uvec4(0x1B417B00u, 0u, 0u, 0u), // V
     uvec4(0x1B114771u, 0x7B000000u, 0u, 0u), // W
-    uvec4(0x1B710011u, 0x7B000000u, 0u, 0u), // X
-    uvec4(0x1B467B00u, 0x46410000u, 0u, 0u), // Y
-    uvec4(0x1B7B1171u, 0u, 0u, 0u)); // Z
+    uvec4(0x1B710011u, 0x7B000000u, 0u, 0u),
+    uvec4(0x1B467B00u, 0x46410000u, 0u, 0u),
+    uvec4(0x1B7B1171u, 0u, 0u, 0u));
 
 float shopLetter(uint glyph, vec2 p, float aa) {
     if (glyph < 10u || glyph > 35u) return 0.0;
@@ -234,7 +232,6 @@ vec3 shopAlbedo(uint id, vec2 m, vec3 board) {
         if (softness < 2.0) ink = shopLetter(glyph, q, softness);
         ink = mix(ink, .31, smoothstep(.8, 2.0, softness));
     }
-    // A gilt keyline and paired, tapered rules frame short names.
     float gap = abs(p.x) - (unit * float(n) * 5.0 + .14);
     float edge = min(.5 * w - abs(p.x), .3 - abs(p.y));
     float line = max(abs(p.y) - .013, -gap - abs(p.y));

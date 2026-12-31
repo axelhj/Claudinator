@@ -7,7 +7,6 @@
 #include <vector>
 
 namespace gen {
-// Additive layers share the main tree's growth sites and seasonal palette.
 struct TreeLayers {
     std::vector<Vertex>* close=nullptr;
     std::vector<Vertex>* inside=nullptr;

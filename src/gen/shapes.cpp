@@ -98,8 +98,6 @@ void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg, c
                     push(out, p[j], -n[j], lining);
             }
         }
-    // The cockpit sees the back faces of the nose shell. Seal the exact
-    // canopy cross-section so the panel, sill and nose meet at any eye angle.
     if (canopy && canopy->cabin) {
         for (const auto& r : rings) {
             if (r.z != canopy->to) continue;
@@ -107,8 +105,6 @@ void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg, c
             const Surface cowl{Material::TrimPaint,s.tint*.47f};
             for (int i=0; i<seg; ++i)
                 tri(out,centre,point(r,i),point(r,i+1),centre+glm::vec3(0,0,1),cowl);
-            // Sloping anti-glare shroud from the instrument brow to the
-            // curved windscreen sill. Its far edge uses the exact shell ring.
             const auto brow = [&](int i) {
                 const auto p = canopy->panel;
                 const float x = std::cos(kTwoPi*float(i)/seg);

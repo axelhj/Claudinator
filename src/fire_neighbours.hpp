@@ -25,7 +25,6 @@ class Neighbours {
         for (auto& t:stand) ++order_[key(t)+1];
         order_[0]=count+1;
         for (int i=0;i<count;++i) order_[i+1]+=order_[i];
-        // Reverse insertion makes order stable within every square.
         for (auto i=stand.size();i>0;--i) order_[--order_[key(stand[i-1])+1]]=std::uint32_t(i-1);
         for (int i=0;i<count;++i) order_[i]=order_[i+1];
         order_[count]=std::uint32_t(order_.size());
@@ -63,4 +62,4 @@ public:
     }
 };
 
-} // namespace fire
+}

@@ -24,7 +24,6 @@ void doorDetails(MeshBuilder& m,const Wall& w,float x0,float width,float top,boo
     for (float x:{x0-.072f,x1})
         m.block(f,{{x,0},{x+.072f,top}},0,.089f,kFront|kLeft|kRight);
     if (garage) {
-        // Four sectional leaves with pressed panels and a rubber bottom seal.
         const float span=(width-.06f)/4, step=(top-.072f)/4;
         m.surface={Material::TrimPaint,{.747f,.738f,.702f}};
         m.face(f,{{x0,0},{x1,top}},.047f);
@@ -44,7 +43,6 @@ void doorDetails(MeshBuilder& m,const Wall& w,float x0,float width,float top,boo
         m.block(f,{{x-.123f,.777f},{x+.123f,.813f}},.074f,.134f,kNoBack);
         return;
     }
-    // Z-braced timber with two strap hinges and a sliding bolt.
     m.surface={Material::TrimPaint,{.71f,.62f,.491f}};
     m.beam(f.at(x0+.027f,.393f,.04f),f.at(x1-.108f,top-.359f,.04f),
            f.right*.081f,f.out*.029f);

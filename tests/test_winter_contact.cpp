@@ -101,7 +101,6 @@ TEST_CASE("winter ice: Jolt tyre contact reduces braking on the patch and preser
             phys::World w;
             vehicle_test::floor(w);
             w.ice={3,winter};
-            // Select a broad patch so both axles stay on it during the stop.
             for (;w.ice.patch(0,0).radius<12.;++w.ice.seed) {}
             const auto p=w.ice.patch(0,0).centre;
             phys::Vehicle car(w,gen::carSpec(model),{p.x,.28,p.y-4.},0.f);

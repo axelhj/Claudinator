@@ -105,8 +105,6 @@ struct Camera {
         constexpr double clearance = .36;
         const double sampled = land.ground(p);
         if (eye.y > sampled + 16.) return;
-        // Match the near terrain triangle, which can span a dip in the
-        // continuous height field. Work in doubles even in remote cities.
         const auto origin = grid::tileOrigin(grid::tileAt(p.x, p.y));
         constexpr double step = grid::kTileSize;
         const auto f = (p - origin) / step;

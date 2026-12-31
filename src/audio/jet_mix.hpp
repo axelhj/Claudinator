@@ -29,8 +29,6 @@ public:
             const float shaft=float(std::sin(phase_)+.32*std::sin(3.*phase_));
             const float rasp=rasp_(exhaust-rumble,1250.f)*(.78f+.56f*shaft);
             const float motor=(.72f+.62f*spool_)*(core+rasp)*(1.f+.18f*pulse);
-            // Compress only the exhaust peaks before they meet the other
-            // voices, preserving the rise in level as the turbines spool up.
             out[i]=motor/std::sqrt(1.f+2.8f*motor*motor);
         }
     }
@@ -42,13 +40,9 @@ private:
 };
 
 inline int startExhaust(Mixer& mixer, std::uint64_t seed, glm::dvec3 at) {
-    // Full power near the apron and cockpit, a modest reduction at the
-    // 25 m chase camera, then normal distance attenuation on flybys.
     return mixer.play(std::make_unique<FighterExhaust>(seed),at,1.65f,850.f,20.f);
 }
 
-// The inlet is audible in the cabin and on the apron. The two shafts respond
-// at different rates and wander slightly, keeping their pitch from locking.
 class Turbine final : public Source {
 public:
     explicit Turbine(std::uint64_t seed) : noise_(rng::hash(seed,0xF41A)) {}

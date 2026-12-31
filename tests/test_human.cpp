@@ -250,7 +250,6 @@ TEST_CASE("stance travels at the reference speed for different leg lengths") {
             CAPTURE(name);
             CHECK(std::abs((b.z-a.z)/(end-start)-(walk ? 1.6f : 4.5f))<.055f);
             CHECK(std::abs(b.x-a.x)<.004f);
-            // The opposite arm leads the heel at initial contact.
             const auto strike=sampled(rig,name,0.f);
             CHECK(at(rig,strike,anim::bone::HandR).z<at(rig,strike,anim::bone::HandL).z-.12f);
         }

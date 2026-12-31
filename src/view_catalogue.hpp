@@ -22,7 +22,6 @@ constexpr View kViews[] = {
     {"district-pinch",{},{}}, {"district-seven",{},{}},
     {"district-wynd",{},{}}, {"district-crook",{},{}}, {"district-borough",{},{}}, {"district-borough-corner",{},{}},
     {"district-corner",{},{}}, {"district-shade",{},{}}, {"district-mews",{},{}}, {"district-court",{},{}}, {"district-promenade",{},{}},
-    // Seed 50, chart 3. Check both landfalls and the 560 m shipping channel.
     {"strait-channel",{-20035,332,-21636},{-21084,72,-21012},52.f},
     {"strait-deck",{-21086.7f,78.25f,-21316},{-21084.7f,81,-21222},72.f},
     {"strait-south",{-21192,116,-23437},{-21088.6f,61,-23285},65.f},
@@ -396,4 +395,4 @@ constexpr View kViews[] = {
     {"pool-hollow",{},{},58.f}
 };
 
-} // namespace views
+}

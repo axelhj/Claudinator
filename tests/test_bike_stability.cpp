@@ -15,8 +15,6 @@ TEST_CASE("high-speed bike steering taps under power leave both tyres tracking")
         phys::Vehicle bike(world,gen::carSpec(test.model,test.paint),{0,.25f,0},0.f);
         steering_test::accelerate(world,bike,test.speed);
 
-        // A 100 ms tap followed by a release used to spin out the rear in
-        // under a second. Repeat to cross shifts, then quickly reverse lean.
         float peakSlip=0.f,peakSlide=0.f,peakG=0.f;
         for (int tick=0;tick<300 && !bike.bikeDown();++tick) {
             const float steer=tick<180 ? (tick%90<6 ? 1.f : 0.f) : (tick%30<15 ? 1.f : -1.f);
@@ -84,7 +82,7 @@ TEST_CASE("supersport upshifts through six gears and sheds revs before taking up
         while (bike.gear()==gear-1 && tick<1200) accelerate();
         REQUIRE(bike.gear()==gear);
         const float speed=bike.forwardSpeed(),rpm=bike.rpm(),time=tick*phys::World::kStep;
-        for (int i=0;i<6;++i) accelerate(); // 100 ms covers the 80 ms torque cut.
+        for (int i=0;i<6;++i) accelerate();
         MESSAGE("gear ",gear," at ",time," s, ",speed*3.6f," km/h, rpm ",rpm," -> ",bike.rpm());
         CHECK(bike.gear()==gear);
         CHECK(speed>previous+6.f);
@@ -138,8 +136,6 @@ TEST_CASE("high-speed bike reaches grip promptly and accelerates gently at stead
         CHECK(spin<.6f);
         CHECK_FALSE(bike.bikeDown());
         CHECK(bike.bikeSlide()==0.f);
-        // Exclude the entry and check both seconds at steady lean. At
-        // 300 km/h drag leaves very little reserve, even in sixth gear.
         const float gain=bike.forwardSpeed()*3.6f-speed;
         MESSAGE("gain in the next 2 s ",gain," km/h");
         CHECK(gain>.1f);

@@ -28,8 +28,6 @@ constexpr float bikeDrivePeak(gen::Model model) {
 void Vehicle::configureTireFriction() {
     constraint_->SetCombineFriction([this](JPH::uint wheel, float& longitudinal, float& lateral,
                                           const JPH::Body& ground, const JPH::SubShapeID&) {
-        // Use the contact rather than the chassis. Front and rear axles
-        // should cross the frozen edge at different moments.
         float ice=1.f;
         if (world_.ice.winter && paved_) {
             const auto* tyre=constraint_->GetWheel(wheel);
@@ -39,7 +37,6 @@ void Vehicle::configureTireFriction() {
             }
         }
         if (gen::isBike(spec_.model) && !flat_[wheel]) {
-            // bikeGrip already budgets the lateral force against measured drive/brake impulse.
             const float surface=ground.GetFriction();
             longitudinal=kBikeGrip*std::sqrt(longitudinal*surface)*(paved_ ? 1.f : kLooseScale);
             if (wheel>=2) longitudinal*=driveGrip_;
@@ -140,20 +137,15 @@ void Vehicle::slowFallenBike() {
     bodies.SetLinearVelocity(body_,JPH::Vec3(v.GetX()*scale,v.GetY(),v.GetZ()*scale));
 }
 
-// Measure course error in the horizontal plane. Rear contact slip
-// also includes yaw in a tight turn and is not the rider's travel angle.
 void Vehicle::bikeFall() {
     const auto up=cur_.rot*glm::vec3(0,1,0);
     if (bikeDown()) {
         slowFallenBike();
         rider_.fallTime+=World::kStep;
-        // Transfer the drawn cornering lean to the rolling chassis.
         rider_.lean*=std::exp(-World::kStep*6.f);
         if (rider_.fallTime>=.15f && up.y<.5f) rider_.released=true;
         return;
     }
-    // Transfer the last grounded weight shift to pitch once as both
-    // tyres leave the crest. Preserve the ramp's existing rotation.
     if (rider_.launchLean!=0.f && !wheelsOnGround() && up.y>.65f) {
         const float rate=.40f*rider_.launchLean*glm::smoothstep(5.f,14.f,forwardSpeed());
         const auto axis=cur_.rot*glm::vec3(1,0,0);
@@ -170,9 +162,6 @@ void Vehicle::bikeFall() {
     const float limit = wheelie ? .27f : .48f;
     if (rider_.unbalanced<.05f && up.y>limit) return;
 
-    // Release the virtual tyre supports. A full-height collision hull takes
-    // over so that handlebar, frame and wheel ends can strike the ground.
-    // Once down, only the rigid body's actual contacts can change its roll.
     auto& bi=world_.bodies();
     rider_.skidSpeed=glm::length(travel);
     rider_.ridingShape=bi.GetShape(body_);
@@ -182,8 +171,6 @@ void Vehicle::bikeFall() {
     load_=0.f;
     if (sidewaysSkid) {
         const auto omega=toGlm(bi.GetAngularVelocity(body_));
-        // The tyres catch on the leading side. Bound the momentum transfer
-        // by lateral speed and retain any roll already imparted by the road.
         const float side=std::copysign(1.f,sideways);
         const float roll=std::min(5.8f,std::abs(sideways)*.47f);
         const float add=std::max(0.f,roll+side*glm::dot(omega,forward));
@@ -191,7 +178,6 @@ void Vehicle::bikeFall() {
     }
 }
 
-// Lifting a fallen motorcycle is a deliberate action on re-entry.
 bool Vehicle::remount() {
     if (!bikeDown()) return true;
     if (glm::length(velocity())>2.f) return false;
@@ -205,8 +191,6 @@ bool Vehicle::remount() {
 
 float Vehicle::forwardSpeed() const {
     auto front = cur_.rot * glm::vec3(0,0,1);
-    // During a wheelie measure rolling speed along the road for the clutch
-    // and traction control. Pitching the frame up looks like wheelspin.
     if (rider_.liftTime>0 && !rider_.stoppie && !bikeDown()) {
         const auto* rear = constraint_->GetWheel(2);
         if (!rear->HasContact()) rear=constraint_->GetWheel(3);
@@ -227,7 +211,6 @@ int Vehicle::wheelsOnGround() const {
 }
 
 float Vehicle::bikeWheelspin() const {
-    // Each rear contact represents half of one tyre.
     float tread = 0.f;
     for (int i : {2, 3}) {
         const auto* wheel = constraint_->GetWheel(i);
@@ -237,24 +220,17 @@ float Vehicle::bikeWheelspin() const {
 }
 
 float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throttle) {
-    // Use rear contact velocity, including yaw, so a tight turn with a
-    // rolling rear tyre is distinct from the tail stepping out.
     const float v=glm::length(velocity());
     const auto rear=rollingAngle(speed,2);
     const float slip=std::abs(rear.value_or(0.f));
-    // Allow brief tyre scrub during a paved direction change or a brake
-    // tap. A locked rear or loose surface still breaks away immediately.
     const bool rolling=in.asphalt && !in.handbrake;
     if (rear && v>5.f && slip>(rolling ? .08f : .055f) && v*std::sin(slip)>1.f)
         rider_.slide=std::min(1.f,rider_.slide+dt*3.5f);
-    // A rolling rear tyre on dry pavement bites again as it lines up.
     else if (rear && in.asphalt && !in.handbrake && !serviceBrake_ && slip<.045f)
         rider_.slide=std::max(0.f,rider_.slide-20.f*dt);
     else if (v<4.f || (rear && slip<.028f && !in.handbrake && std::abs(in.throttle)<.45f))
         rider_.slide=std::max(0.f,rider_.slide-dt*(v<4.f ? 4.f : .8f));
 
-    // During breakaway the rear contact loses lateral force first. Dampen
-    // the excess yaw while the skid grows, leaving the rider free to catch it.
     if (rider_.slide>0.f && rear && wheelsOnGround()>=2 && speed>5.f) {
         const float yaw = world_.bodies().GetAngularVelocity(body_).GetY();
         const float turn = -speed*std::tan(steer_*kMaxSteer)/spec_.wheelbase;
@@ -272,17 +248,12 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     // steering corrections under power. Match the contact solver's drive
     // peak here and keep the throttle controller in its original units.
     const float lateral=in.asphalt ? kBikeAsphalt : kBikeLoose;
-    // On loose ground give just the driven tyre more purchase. Fade the
-    // extra pull in a bend, leaving lateral grip and locked wheels alone.
     const float turn = speed * speed * std::abs(std::tan(steer_ * kMaxSteer)) / (9.81f * spec_.wheelbase);
     const auto force=poweredCorner(in,spec_,speed,turn,lateral);
     const float corner=throttle>0.f && !in.handbrake && !serviceBrake_ ? force.taper :
                        glm::smoothstep(.2f,.95f,turn);
     const bool powering=!in.asphalt && throttle>0.f && !in.handbrake && !serviceBrake_ && !flat_[0] && !flat_[2];
     driveGrip_=powering ? std::lerp(kLooseDriveGain,1.f,corner) : 1.f;
-    // The loose drive curve peaks at 8% slip. Measuring the drive
-    // impulse against the weaker lateral peak spent all lateral grip
-    // in the first tick of an upshift, even at modest steering angles.
     const float loosePeak=kLooseScale*kBikeGrip*std::sqrt(kLoosePeak*World::kGroundFriction);
     const float rearPeak=rolling && !serviceBrake_ && !flat_[2]
         ? kBikeGrip*std::sqrt(bikeDrivePeak(spec_.model)*World::kGroundFriction)
@@ -299,8 +270,6 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
         if (axle==2) rearEffort=drive/std::max(.01f,load*lateral);
         const float used=drive/std::max(.01f,load*(axle==2 ? rearPeak : lateral));
         float grip=std::max(.06f,1.f-used*used);
-        // Once broadside, both tyres slide. Keeping the front hooked up
-        // while the rear is sliding would turn the bike into a pivot.
         if (axle==2) {
             const float skid=in.asphalt && !serviceBrake_ ? glm::smoothstep(.032f,.13f,slip) : 1.f;
             grip*=in.handbrake ? .02f : 1.f-.76f*rider_.slide*skid;
@@ -320,31 +289,22 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
     if (in.handbrake || serviceBrake_ || flat_[2]) return throttle;
     const float fast=in.asphalt ? glm::smoothstep(25.f,36.f,speed) : 0.f;
     if (powering && turn>.1f && rider_.slide==0.f) {
-        // Leave enough contact for a gear change during a gentle
-        // bend. At full steering demand the ordinary skid rules apply.
         const float spare=std::max(kBikeDriveReserve,force.drive-.025f);
         const float demand=force.request;
         rider_.driveLimit=rearPeak*std::lerp(spare,1.f,std::max(demand,corner));
     }
     if (in.asphalt && turn>.2f) {
-        // At speed reserve lateral grip in the engine request. Applying the
-        // same reduction again at the contact patch makes the rear spin.
         const float launch=kBikeAsphalt*std::sqrt(std::max(.14f,1.f-turn*turn*.88f));
         const float limit=std::lerp(launch,rearPeak,fast);
         rider_.driveLimit=throttle>0.f ? std::lerp(rearPeak,limit,corner) : limit;
     }
-    // Meter the engine slightly below that limit at full lean.
     if (throttle <= 0.f) return throttle;
     const float straight = spec_.model==gen::Model::SuperBike ? 1.68f : 1.16f;
     const float banked=std::lerp(.34f,.2f,fast);
     float budget=in.asphalt ? std::lerp(straight,banked,corner)
                             : std::lerp(.8f*driveGrip_,.38f,corner);
-    // No lean-related throttle cut through half lock. Real wheelspin
-    // and combined force at the rear contact still constrain the drive.
     budget=std::min(budget,force.drive*rearPeak/lateral);
     if (fast>0.f && corner>0.f) {
-        // A banked bike gets 5-15% of the power left after rolling, aero and
-        // engine losses. Near top speed only a small surplus remains.
         const auto& engine=static_cast<const JPH::WheeledVehicleController*>(constraint_->GetController())->GetEngine();
         const float omega=rpm()*(glm::two_pi<float>()/60.f);
         const float watts=std::max(1.f,spec_.torqueNm*engine.mNormalizedTorque.GetValue(rpm()/spec_.maxRpm)*omega);
@@ -355,16 +315,12 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
         const float rearLoad=.5f*spec_.mass*9.81f;
         const float traction=rearLoad*rider_.driveLimit*force.drive*.95f;
         const float drive=std::min(demand/speed,traction);
-        // Ease the drive while tipping in near top speed. Restore the
-        // selected power as soon as the lean settles.
         const float settle=glm::smoothstep(.15f,.9f,std::abs(rider_.rate))*glm::smoothstep(.68f,.84f,losses/watts);
         throttle=std::min(throttle,std::lerp(1.f,std::min(1.f,drive*speed/watts)*(1.f-.42f*settle),relief));
         // Keep the effort feedback from cutting power below the new target.
         budget=std::max(budget,fast*drive/(rearLoad*kBikeAsphalt));
     }
     const float spin = bikeWheelspin();
-    // At launch the clutch meters torque. Let the engine respond to W
-    // immediately instead of also ramping the twistgrip for 250 ms.
     if (sportLaunch(spec_) && in.asphalt && throttle>.75f &&
         speed>=-.1f && speed<8.f && turn<.2f && spin<.1f && !rider_.slide) return throttle;
     const float rate = 3.5f * (budget - rearEffort) - 4.f * glm::smoothstep(.10f, .75f, spin);

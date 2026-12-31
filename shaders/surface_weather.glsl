@@ -19,7 +19,7 @@ void surfaceWeather(vec3 up, inout vec3 base, inout float roughness, inout float
     }
     bool ground = vMaterial == kGroundMaterial;
     bool field = vMaterial == kCropMaterial;
-    if (ground && rain < .001) return; // snow is already in terrainSurface
+    if (ground && rain < .001) return;
     vec2 world = vWorldPos.xz + uRenderOrigin;
     float footprint = max(length(dFdx(vWorldPos)), length(dFdy(vWorldPos)));
     if ((ground || field) && rain > .001) {
@@ -81,8 +81,6 @@ void surfaceWeather(vec3 up, inout vec3 base, inout float roughness, inout float
     float clump = terrainNoise(world * .87, footprint * .87);
     float powder = levelness * (.84 + .16 * clump);
     if (road) {
-        // Use the surface's existing across-lane coordinates for compacted
-        // tracks. Junctions have no single direction and stay churned up.
         float grit = terrainNoise(world * 5., footprint * 5.);
         float slush = .11 + .26 * clump + .16 * grit;
         if (vMaterial == kAsphaltMaterial && vUv.x < kJunctionUv - 200.) {
@@ -92,8 +90,6 @@ void surfaceWeather(vec3 up, inout vec3 base, inout float roughness, inout float
             float track = abs(across - .81 + .09 * (clump - .5) + .06 * (grit - .5));
             float band = 1. - smoothstep(.08,.27 + .09 * grit,track);
             float traffic = 1. - smoothstep(.10,.74,footprint);
-            // Slush builds up at the edges of a lane. Offset the two passes
-            // together and let the powder show through in broken patches.
             float churn = .38 * (1. - smoothstep(.5,1.66,across));
             float furrow = band * (.32 + .38 * grit + .12 * drift);
             slush *= 1. - traffic * (churn + (1.-churn) * furrow);

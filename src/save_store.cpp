@@ -14,13 +14,9 @@
 
 namespace saves {
 namespace {
-// Bump for incompatible generator or wire layout changes. The other
-// inputs catch large layout changes even if nobody updates this number.
 constexpr unsigned version=2;
 
 std::uint64_t fingerprint(const town::Plan& p) {
-    // A window can move while every damaged building keeps its chart
-    // coordinates. Neighbour counts are not part of the world identity.
     if (p.frame().streaming)
         return rng::hash(p.frame().worldSeed,version,0xC41701,p.frame().id,p.seed(),town::kChartHalfCells);
     auto h=rng::hash(p.frame().worldSeed,version,p.frame().id,p.seed(),
@@ -138,7 +134,6 @@ void mergeMissions(Database& db,const MissionRecords& records) {
 void Database::migrateMissions() {
     if (!Query(*this,"SELECT 1 FROM sqlite_master WHERE type='table' "
                      "AND name IN ('mission_progress','missions_completed')").next()) return;
-    // Recheck under the write lock in case another loading window got here first.
     exec("BEGIN IMMEDIATE");
     MissionRecords old;
     if (Query(*this,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='mission_progress'").next()) {
@@ -291,8 +286,6 @@ bool write(const Location& l,const Snapshot& s,bool replace) try {
     Database db;
     db.open(l);
     db.exec("BEGIN IMMEDIATE");
-    // All changed cells and the turn boundary commit together. Closing
-    // this connection before COMMIT automatically rolls a failed batch back.
     if (replace) {
         Query remove(db,"DELETE FROM cells WHERE region=?");
         remove.integer(1,l.region);
@@ -309,8 +302,6 @@ bool write(const Location& l,const Snapshot& s,bool replace) try {
     region.integer(2,bits(l.fingerprint));
     region.put(3,encode(s.region));
     if (l.window) {
-        // Fronts reference local runway indices. Fire and building state
-        // stay chart-wide, but each active neighbourhood owns its battle.
         Query fronts(db,"INSERT OR REPLACE INTO campaigns VALUES(?,?,?,?,?)");
         fronts.integer(1,l.region);
         fronts.integer(2,bits(*l.window));

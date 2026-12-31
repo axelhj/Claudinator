@@ -66,7 +66,6 @@ static bool planLift(InteriorPlan& p, Footprint core) {
     return false;
 }
 
-// An arched ground-floor trader still uses the original domestic stairs.
 static bool shopHouse(const InteriorPlan& p) {
     return p.use==InteriorUse::Shop && stone::historic::shopFacade(p.floors.front().facade);
 }

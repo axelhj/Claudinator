@@ -145,9 +145,6 @@ struct WetRun {
     double start, end, surface;
 };
 
-// Reuse the watershed's spatial index. Only refine blocks near a bank, and
-// sample both outer lanes as well as the road axis (bends can clip a river
-// without the two centrelines ever crossing).
 std::vector<WetRun> wetRuns(const Road& road, const std::vector<double>& arcs, const terrain::Watershed& water) {
     std::vector<WetRun> runs;
     const double half = road.width*.5;
@@ -204,19 +201,16 @@ std::optional<RiverSpan> safeguard(const RoadNet& net, std::size_t id, const std
         if (v.road!=id || (v.river && v.a0>=bank0 && v.a1<=bank1)) continue;
         room = std::min(room,std::max(bank0-v.s1,v.s0-bank1));
     }
-    // A road terminating in water has no far abutment.
     if (room<2.) return {};
     const double ramp = std::min(145.,room);
     const double foot0 = bank0-ramp, foot1 = std::min(length,bank1+ramp);
     const double h0 = h(foot0), h1 = h(foot1);
     const double base = glm::mix(std::min(h0,h1),std::max(h0,h1),ramp/(foot1-foot0));
-    // Short approaches trade headroom for a traversable grade, keeping the
-    // surface dry even where there is no space for a full shipping channel.
     const double rise = std::max({0.,retained-base,run.surface+.75-base,std::min(target-base,.092*ramp)});
     return RiverSpan{foot0,bank0,bank1,foot1,h0,h1,rise,0.};
 }
 
-} // namespace
+}
 
 void addRiverBridges(RoadNet& net, const terrain::Island& land) {
     if (land.watershed().reaches().empty()) return;
@@ -241,4 +235,4 @@ void addRiverBridges(RoadNet& net, const terrain::Island& land) {
     gradeRoads(net, land, true);
 }
 
-} // namespace town
+}

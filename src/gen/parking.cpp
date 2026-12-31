@@ -194,7 +194,6 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
             if (d.width <= 0 || !r.chance(b.type == BuildingType::Victorian ? .6f : .7f)) continue;
             const auto model = b.type == BuildingType::Barn ? Model::Suv : pickModel(r,false,estateDrive(b) ? kEstateV8Share : 0.f);
             const auto half = carHalfExtents(model);
-            // Reserve room behind the bumper and keep the whole car inside the fence.
             const float length = d.gate.y - d.start.y;
             const float depth = half.z + (b.garage ? .64f : .30f);
             if (depth + half.z > length-.85f) continue;

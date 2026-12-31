@@ -91,8 +91,6 @@ public:
         return base;
     }
     double height(glm::dvec2 xz) const { return sample(xz).height; }
-    // A zero blue channel on desert ground identifies the biome for both
-    // terrain passes. Green carries moisture across the exact oasis rim.
     glm::vec3 desertTint(glm::dvec2 p) const {
         const auto* lake=ponds().at(p,42.);
         const auto damp=lake ? 1.-glm::smoothstep(3.,42.,lake->bank(p)) : 0.;

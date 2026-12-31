@@ -37,10 +37,9 @@ struct Building {
     float extent=0, nextFloor=0;
     bool catches=false, falls=false, timber=false;
     town::Outline outline{};
-    // A falling roof and the remaining walls use the same local clock across streaming.
     double collapse=-1.;
     bool burst=false; // one-shot debris event, intentionally absent from checkpoints
-    bool floorBurst=false; // single shower of concrete on deck failure
+    bool floorBurst=false;
     double bottleDelay=0.;
     glm::vec3 bottle{};
 
@@ -63,8 +62,6 @@ struct Ember {
     Tree tree;
     double start;
     unsigned next=0;
-    // Brief flame on the struck bark or leaves. Only the ongoing burn
-    // and its original ignition time belong in a checkpoint.
     glm::vec3 contact{};
     double lastJet=-10.;
 

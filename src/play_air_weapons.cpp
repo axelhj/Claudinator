@@ -22,8 +22,6 @@ AirBuildings::Block& AirBuildings::block(grid::CellCoord cell) {
         }));
     }
     for (const auto& p:gen::planCell(plan_,cell)) {
-        // Most plots are well off the ray. Delay generating sections and
-        // annexes until the sweep actually passes the footprint.
         const auto half=glm::max(glm::abs(p.footprint.min),glm::abs(p.footprint.max));
         const auto f=glm::abs(p.forward);
         result.plots.push_back({p,half.x*glm::vec2(f.y,f.x)+half.y*f+8.f});
@@ -31,8 +29,6 @@ AirBuildings::Block& AirBuildings::block(grid::CellCoord cell) {
     return result;
 }
 
-// Clip a short flight segment to the three slabs of the rotated collider.
-// The supplied endpoint is already limited by any closer ground or body.
 static bool clipBox(glm::dvec3 from,glm::dvec3 delta,const gen::ColliderBox& box,double& best,
                     town::Outline outline={}) {
     const auto f=glm::dvec2(box.forward);
@@ -61,8 +57,6 @@ static bool clipBox(glm::dvec3 from,glm::dvec3 delta,const gen::ColliderBox& box
 
 std::optional<AirBuildings::Hit> AirBuildings::trace(glm::dvec3 start,glm::dvec3 end,
                                                     const Owners& owners,const fire::Scene& fires) {
-    // A tower may straddle a cell boundary. Include the owning plot on
-    // either side even when the point of contact is in a loaded cell.
     const auto lo=grid::cellAt(std::min(start.x,end.x)-margin,std::min(start.z,end.z)-margin);
     const auto hi=grid::cellAt(std::max(start.x,end.x)+margin,std::max(start.z,end.z)+margin);
     const auto delta=end-start;
@@ -83,7 +77,6 @@ std::optional<AirBuildings::Hit> AirBuildings::trace(glm::dvec3 start,glm::dvec3
             if (glm::any(glm::greaterThan(glm::abs(mid-p.centre),plot.reach+span))) continue;
             const auto* state=damage ? damage->find(p.seed) : nullptr;
             if (state && state->ruined()) {
-                // A second round can still hit a roofless wall beyond Jolt.
                 if (state->stage==fire::Stage::Rubble) continue;
                 gen::CellColliders shell;
                 gen::ruinBoxes(shell,p,*state);
@@ -99,7 +92,7 @@ std::optional<AirBuildings::Hit> AirBuildings::trace(glm::dvec3 start,glm::dvec3
     return result;
 }
 
-} // namespace weapons
+}
 
 bool Play::armedAircraft() const {
     const auto* aircraft = plane();
@@ -143,8 +136,6 @@ void Play::updateAirWeapons(float dt) {
     const auto clearance = [&](glm::dvec3 p) {
         const glm::dvec2 xz(p.x, p.z);
         double y = island.inlandWaterLevel(xz).value_or(0.);
-        // Outside the streamed collider ring the terrain still intercepts
-        // rounds. Within it the exact road, bridge and terrain meshes win.
         if (!loaded(xz)) y = std::max(y, island.ground(xz));
         return p.y - y;
     };
@@ -163,7 +154,6 @@ void Play::updateAirWeapons(float dt) {
             bool solid = world_.sweepRound(start, round.position, shot.source, body, hit);
             const auto end = solid ? hit : round.position;
             if (clearance(end) <= 0.) {
-                // Refine distant impacts to the slope and sea surface.
                 auto a = start, b = end;
                 for (int i = 0; i < 8; ++i) {
                     const auto mid = (a + b) * .5;
@@ -190,7 +180,6 @@ void Play::updateAirWeapons(float dt) {
                 const double water=island.inlandWaterLevel(at).value_or(0.);
                 if (hit.y<=water+.02 && island.ground(at)<water) {
                     particles_.splash(hit,true);
-                    // A water strike carries the report but leaves no soot column.
                     detonations_.push_back({hit,round.weapon==weapons::AirWeapon::Bomb});
                 } else if (round.weapon==weapons::AirWeapon::Bomb) {
                     bombBurst(hit,dir,body);

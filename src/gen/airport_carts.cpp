@@ -76,7 +76,6 @@ void box(Out& out,V at,V half,Surface surface) {
     m.box(at,half);
 }
 
-// Rounded fairings and cushions, with a narrower crown.
 void shell(Out& out,V c,V h,float corner,Surface finish,float taper=.95f) {
     const auto rim=[&](int i,float y) {
         const float angle=tau*(i%4)/12.f+tau*(i/4)/4.f;
@@ -178,7 +177,6 @@ void racingKart(Out& out,bool close) {
     for (float z:{-.57f,.57f}) rod(out,{-.54f,.145f,z},{.54f,.145f,z},.023f,dark);
     shell(out,{0,.154f,.81f},{.637f,.066f,.13f},.102f,paint,.89f);
     shell(out,{0,.103f,.81f},{.66f,.023f,.131f},.097f,dark);
-    // Raked nose and the centre racing stripe.
     const auto fairing=[&](float x,float y,float w,Surface surface) {
         hexa(out,{{{-w,.208f+y,.907f},{w,.208f+y,.907f},{x,.511f+y,.352f},{-x,.511f+y,.352f},
                    {-w,.166f+y,.802f},{w,.166f+y,.802f},{x,.462f+y,.302f},{-x,.462f+y,.302f}}},surface);
@@ -205,7 +203,6 @@ void golfCart(Out& out,bool close) {
     shell(out,{0,.452f,-.574f},{.595f,.174f,.546f},.131f,paint);
     shell(out,{0,.47f,.835f},{.596f,.233f,.374f},.135f,paint);
     shell(out,{0,.694f,.82f},{.6f,.078f,.374f},.15f,paint,.80f);
-    // Moulded bench, piping and back cushion.
     shell(out,{0,.601f,-.29f},{.502f,.049f,.224f},.069f,tan);
     shell(out,{0,.874f,-.521f},{.482f,.172f,.061f},.051f,tan);
     shell(out,{0,1.775f,-.039f},{.649f,.031f,.965f},.141f,dark);
@@ -228,7 +225,6 @@ void golfCart(Out& out,bool close) {
         box(out,{s*.57f,1.365f,.572f},{.07f,.053f,.031f},dark);
         box(out,{s*.57f,1.365f,.538f},{.058f,.044f,.004f},metal);
         for (int j=0;j<3;++j) box(out,{s*(.154f+.068f*j),.251f,.235f},{.009f,.003f,.18f},rubber);
-        // Loaded golf bags with shoulder straps, collars and offset club heads.
         const V foot(.197f*s,.608f,-.99f), top(.217f*s,1.206f,-.77f);
         rod(out,foot,top,.104f,s>0 ? dark : paint);
         rod(out,foot+V(0,.04f,-.103f),top+V(0,-.015f,-.113f),.018f,tan);
@@ -255,7 +251,7 @@ void golfCart(Out& out,bool close) {
     rod(out,{-.516f,1.313f,.579f},{.516f,1.313f,.579f},.007f,dark);
 }
 
-} // namespace
+}
 
 std::vector<Vertex> wheel(Model model) {
     Out out;

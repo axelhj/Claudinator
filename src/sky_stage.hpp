@@ -4,8 +4,6 @@
 
 namespace vehicle_lab {
 
-// Repeatable sky and light study with a fixed treeline and matched clear,
-// city and overcast night frames. --garage-stage <dir> --view sky
 inline bool skyStudy(SDL_Window* window, const std::string& path, const char* shaders) {
     StudyCapture lab;
     if (!lab.init(window,path,shaders)) return false;
@@ -18,7 +16,6 @@ inline bool skyStudy(SDL_Window* window, const std::string& path, const char* sh
         const float scale=(.65f+.072f*((i*59)%10))*(1.f-.61f*glm::smoothstep(.945f,.99f,gap));
         glm::vec3 base(radius*std::cos(angle),-.2f,radius*std::sin(angle));
         for (auto v:(i%2 ? a : b)) {
-            // The side cards in this fixed camera study always face the eye.
             const auto face=[&](glm::vec3 p) {
                 return glm::vec3(-p.x*std::sin(angle)-p.z*std::cos(angle),p.y,
                                  p.x*std::cos(angle)-p.z*std::sin(angle));

@@ -44,9 +44,6 @@ public:
     Driveways(const town::Plan& plan, grid::CellCoord cell, const std::vector<Placement>& nearby)
         : farm(farmLanesNear(plan,cell,nearby)), passages(mews::paths(nearby)) {
         for (const auto& b : nearby) {
-            // A pair of shops has two public entrances to the service lane.
-            // Protect these on both sides of the cell boundary, including the
-            // kerb where a lamp, post box or parked car could choke the turn.
             if (b.outline.shape==town::Profile::StreetWing) {
                 const auto centre=b.centre+b.forward*(b.lot.max.y-.95f);
                 const auto side=glm::vec2(b.forward.y,-b.forward.x)*
@@ -54,7 +51,6 @@ public:
                 for (float sign:{-1.f,1.f})
                     add(centre+side*sign,b.forward,.92f,0,0,b.walk.verge+5.f);
             }
-            // Preserve a sightline from the verandah down the path to the lake.
             if (b.cottage) add(b.centre+b.forward*b.walk.gate.y,b.forward,4.f,b.walk.gate.y+5.f,5.6f);
             if (b.facility != Facility::None && b.walk.width>0)
                 add(b.centre+b.walk.at(1),b.walk.front,b.walk.mouth,b.walk.gate.y-b.walk.start.y+1.f,b.walk.width);
@@ -82,8 +78,6 @@ public:
         for (const auto& lane : lanes) {
             const auto delta=p-lane.at;
             const float depth=glm::dot(delta,lane.front);
-            // The resident car belongs inside the gate. Keep other objects
-            // out all the way back to its bay, including in adjacent cells.
             const bool inside = !vehicle && lane.length > 0 && depth < 0;
             if (depth < (inside ? -lane.length-room : -.7f) || depth>lane.reach) continue;
             const glm::vec2 right(lane.front.y,-lane.front.x);
@@ -99,8 +93,6 @@ public:
             const bool vehicle = isCar(p.model);
             const float room = vehicle ? carHalfExtents(p.model).z :
                                p.model == Model::Timber ? 1.8f : p.model == Model::Bench ? 1.1f : .65f;
-            // Rural scrub and low saplings can cover the whole track
-            // even with their trunks well outside the travelled strip.
             float spread = 0.f;
             if (!farm.empty() || !passages.empty()) {
                 if (shrub(p.model)) spread = 1.7f * p.scale;

@@ -12,8 +12,6 @@
 namespace gen::armoury {
 
 Site survey(const Placement& p,grid::CellCoord cell,const terrain::Island& land) {
-    // Use the near ground triangles, just like the player's collision
-    // shell. The top step is level across the lip, even on a sloping lot.
     auto s=locate(p);
     const auto origin=grid::cellOrigin(cell);
     TerrainProbe terrain(land);
@@ -79,4 +77,4 @@ std::vector<float> install(std::vector<Vertex>& ground,const std::vector<Placeme
     return bottoms;
 }
 
-} // namespace gen::armoury
+}

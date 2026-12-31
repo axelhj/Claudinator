@@ -50,7 +50,6 @@ inline float keyGain(float speed, bool held) {
 inline constexpr float kV8PeakRpm = 7500.f;
 inline constexpr float kV8PeakTorqueAtPower = 500.f*745.699872f*60.f/(6.283185307f*kV8PeakRpm);
 inline float wingLoad(float forwardSpeed) {
-    // Effective negative lift area of the floor, splitter and rear wing.
     const float speed = std::clamp(forwardSpeed,0.f,100.f);
     return .5f*1.225f*1.05f*speed*speed;
 }
@@ -104,7 +103,7 @@ public:
     bool bikeDown() const { return rider_.ridingShape!=nullptr; }
     bool riderFalls() const { return rider_.released; }
     bool remount();
-    float bikeWheelspin() const; // rear tread overspeed in m/s
+    float bikeWheelspin() const;
     JPH::BodyID id() const { return body_; }
                                                                                   
     int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const;

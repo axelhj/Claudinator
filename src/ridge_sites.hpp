@@ -51,15 +51,11 @@ inline Mouth mouth(const Plan& plan,const Anchor& a) {
     return {a.p,{d,e},surfaceHeight(plan.island(),plan.roads(),int(a.road),a.p)};
 }
 
-// Use existing two-sided arterial vertices. An elevated road overhead
-// is not an entrance, even if its centreline runs through the pass map.
 inline std::vector<Anchor> anchors(const Plan& plan) {
     const auto& net=plan.roads();
     std::vector<Anchor> result;
     for (std::size_t i=0;i<net.roads.size();++i) {
         const auto& r=net.roads[i];
-        // In a stranded village the outward end of the existing main
-        // street can be the only safe way through its building reserve.
         if (!plan.roadHasAccess(i) && std::size_t(r.hood)<plan.hoods().size() && r.kind==RoadKind::Collector &&
             r.pts.size()>2 && !r.deadEnd && plan.hoods()[r.hood].village) {
             for (const auto k:{std::size_t(0),r.pts.size()-1}) {
@@ -134,8 +130,6 @@ inline std::vector<Site> approaches(const Plan& plan,const std::vector<Anchor>& 
         if (!a.terminal && d>=2250. && d<12000. && plan.roadHasAccess(a.road) && usable(plan,a)) local.push_back(a);
     }
     if (local.size()<2) return {};
-    // A village street can be very close to the ridge yet emerge inside
-    // a ring of other roads. Prefer approaches with open terrain ahead.
     const auto& net=plan.roads();
     struct Barrier { Point a,b; std::size_t road; };
     std::vector<Barrier> walls;
@@ -181,8 +175,6 @@ inline std::vector<Site> approaches(const Plan& plan,const std::vector<Anchor>& 
         const double cross=glm::dot(delta,side);
         const double skew=std::abs(glm::dot(delta,axis));
         if (cross>9250. || skew>2950.) continue;
-        // Approach from either side of the massif. An already high
-        // valley road benefits from a gentler first curve into the pass.
         const auto align=[&](const Anchor& r) {
             return std::abs(glm::dot(glm::normalize(summit.p-r.p),r.d));
         };

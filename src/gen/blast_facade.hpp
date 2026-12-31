@@ -77,8 +77,6 @@ public:
             inside_.assign(mesh.begin()+i,mesh.begin()+i+3);
             split({0,-1,0},-b.bottom);
             split({0,1,0},b.top);
-            // Axis-aligned faces have an exact chord. The remaining small
-            // trims, railings and soffits use tangent planes around the cut.
             if (lo.z==hi.z) {
                 const float half=std::sqrt(std::max(0.f,r2-gap.z*gap.z));
                 split({1,0,0},b.hit.x+half);
@@ -103,10 +101,6 @@ public:
 inline constexpr Surface steel{Material::Aluminum,{.18f,.155f,.137f}};
 inline constexpr Surface raw{Material::Aluminum,{.48f,.42f,.34f}};
 
-// Only the nearest building has a real interior. Give each exposed
-// storey an inward-facing shell at its actual walls, floor and ceiling.
-// It goes through the same cuts so a second strike can open the far side.
-// The vertex shader drops these faces when the real interior is loaded.
 inline void lining(MeshBuilder& m,Footprint box,float base,float top,const fire::Structure& s,
                    const InteriorPlan* plan=nullptr) {
     const bool floorGone=fire::slabGone(s.breaches,base);
@@ -139,7 +133,6 @@ inline void lining(MeshBuilder& m,Footprint box,float base,float top,const fire:
             return;
         }
         if (!gone || !plan) return face(box,y,sign);
-        // Where a tower steps in, keep the terrace outside the upper floor.
         const auto gap=plan->floors[plan->floorAt(sign>0.f ? top : base)].bounds.inset(rim);
         const auto a=glm::clamp(gap.min,box.min,box.max),b=glm::clamp(gap.max,box.min,box.max);
         face({box.min,{a.x,box.max.y}},y,sign);
@@ -147,7 +140,6 @@ inline void lining(MeshBuilder& m,Footprint box,float base,float top,const fire:
         face({{a.x,box.min.y},{b.x,a.y}},y,sign);
         face({{a.x,b.y},{b.x,box.max.y}},y,sign);
     };
-    // Keep both faces clear of the foundation cap and adjacent storeys.
     deck(ceilingGone,top-slabDepth,1);
     const float ground=plan ? std::max(capLift,plan->door.y) : capLift;
     deck(floorGone,base==0.f ? ground : base,-1);
@@ -163,8 +155,6 @@ inline void bar(MeshBuilder& m,glm::vec3 a,glm::vec3 b,float width,float height)
     m.beam(a-u-v,b-u-v,u*2.f,v*2.f);
 }
 
-// Crumpled sheeting has a scorched, fixed end, a buckled crease and a
-// lighter fresh tear. Individual strips peel away at different depths.
 inline void tornMetal(MeshBuilder& m,const Frame& f,float edge,float sign,float height,int lod,Rng& rng) {
     const int n=std::max(3,int(height/(lod ? .95f : .45f)));
     for (int i=0;i<n;++i) {
@@ -224,8 +214,6 @@ inline void frameOpening(MeshBuilder& m,const Opening& o,bool industrial,int lod
     Rng rng(rng::hash(seed,0xC172,int(f.origin.y*100),int(f.out.x),int(f.out.z),int(o.lo*100)));
     const float h=o.height,w=o.hi-o.lo;
     const float behind=std::min(o.depth*.42f,2.1f);
-    // Keep the new surfaces at the perimeter of the real floor rather
-    // than spanning any stairwell or atrium behind this opening.
     const auto band=[&](float bottom,float top,float depth,float front) {
         if (o.mitre==glm::vec2(0)) {
             m.block(f,{{o.lo,bottom},{o.hi,top}},-depth,front,kAllFaces);
@@ -272,7 +260,6 @@ inline void frameOpening(MeshBuilder& m,const Opening& o,bool industrial,int lod
         if (lod>=2) continue;
         if (industrial) tornMetal(m,f,x,sign,h,lod,rng);
         else {
-            // Broken masonry, snapped mullions and fractured returns.
             for (float y=.07f;y<h-.38f;) {
                 const float end=std::min(y+rng.uniform(.19f,.56f),h-.23f);
                 const float depth=rng.uniform(.04f,.18f);
@@ -290,7 +277,6 @@ inline void frameOpening(MeshBuilder& m,const Opening& o,bool industrial,int lod
     if (lod>=2) return;
     if (w>1.5f) wreckage(m,o,lod,rng,floorGone);
     if (floorGone && !lod) {
-        // Splintered slab edge and bent reinforcement hanging into the void.
         const auto range=o.clear(rim+.69f);
         for (float x=range.x+.18f;x<range.y;x+=rng.uniform(.24f,.52f)) {
             const float length=rng.uniform(.16f,.69f);
@@ -301,7 +287,6 @@ inline void frameOpening(MeshBuilder& m,const Opening& o,bool industrial,int lod
         }
     }
     if (!lod) {
-        // Varied chipped slab faces catch light against the black underside.
         for (float x=o.lo;x<o.hi-.15f;) {
             const float end=std::min(x+rng.uniform(.24f,.75f),o.hi);
             m.surface=charred;
@@ -313,7 +298,7 @@ inline void frameOpening(MeshBuilder& m,const Opening& o,bool industrial,int lod
     }
 }
 
-} // namespace gen::blast
+}
 
 namespace gen {
 
@@ -344,7 +329,6 @@ inline void blastFacade(MeshBuilder& m,std::size_t first,const Placement& p,cons
     }
     m.windowId=0;
     for (const auto& edge:edges) {
-        // Do not put columns through a showroom's permanent drive-in entrance.
         if (p.dealership() && edge.frame.out.z>0.f) continue;
         const float base=edge.frame.origin.y;
         blast::frameOpening(m,edge,s.industrial,lod,p.seed,fire::slabGone(s.breaches,base),
@@ -353,4 +337,4 @@ inline void blastFacade(MeshBuilder& m,std::size_t first,const Placement& p,cons
     if (plan) rubbleWall(&m,nullptr,p,s,*plan,lod,land,origin);
 }
 
-} // namespace gen
+}

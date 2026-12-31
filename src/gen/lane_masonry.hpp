@@ -6,9 +6,6 @@
 
 namespace gen::parcel::alley {
 
-// Splayed voussoirs over a flat-headed stockroom window. The colour and
-// count change with the address, but the centre stone and clear opening
-// always follow the actual window used for both the shell and the room.
 inline void jackArch(MeshBuilder& m,const Frame& f,Rect pane,std::uint64_t key) {
     constexpr glm::vec3 colours[]={{.712f,.612f,.439f},{.80f,.744f,.638f},
         {.647f,.324f,.202f},{.801f,.491f,.315f},{.751f,.622f,.422f}};
@@ -32,8 +29,6 @@ inline void jackArch(MeshBuilder& m,const Frame& f,Rect pane,std::uint64_t key) 
              {(half+.084f)*v-.006f,top},{(half+.084f)*u+.006f,top},centre ? .047f : .024f);
     }
 
-    // Only the lip projects beyond the brickwork. Even the narrowest
-    // pair leaves more than a metre between the opposing sill edges.
     const float y=pane.min.y;
     m.surface={Material::Concrete,{.388f,.361f,.308f}};
     m.block(f,{{x-half,y-.115f},{x+half,y-.042f}},0,.017f,kFront|kLeft|kRight);
@@ -41,8 +36,6 @@ inline void jackArch(MeshBuilder& m,const Frame& f,Rect pane,std::uint64_t key) 
     m.block(f,{{x-half-.054f,y-.078f},{x+half+.054f,y}},0,.028f,kNoBack);
 }
 
-// A small enamel nameplate identifies the turn from either end. The
-// street house supplies a single name shared by both returns.
 inline void yardName(MeshBuilder& m,const Frame& f,float x,std::uint64_t key) {
     constexpr std::string_view names[]{"ROSE YARD","BELL CT","WREN CT","SALT YARD","BOW MEWS","DEAN YARD",
                                        "KING CT","MALT YARD","SWAN CT","DOVE MEWS","PORT CT","CHAPEL CT"};
@@ -74,4 +67,4 @@ inline void masonry(MeshBuilder& m,const Wall& wall,const OfficeParams& p,int fa
         yardName(m,f,w*(face==3 ? .24f : .76f),key);
 }
 
-} // namespace gen::parcel::alley
+}

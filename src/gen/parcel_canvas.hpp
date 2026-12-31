@@ -9,8 +9,6 @@
 
 namespace gen::parcel::alley {
 
-// Roll cloth between two façades. The hems and narrow colour stripes
-// follow the same hanging curve. Keep both sides for balcony views.
 inline void canvas(MeshBuilder& m,glm::vec3 a,glm::vec3 b,glm::vec3 along,
                    float width,std::uint64_t seed,int lod,glm::vec3 farAlong={}) {
     if (farAlong==glm::vec3(0)) farAlong=along;
@@ -76,4 +74,4 @@ inline void courtyardShade(MeshBuilder& m,const Placement& front,const Placement
     canvas(m,{a.x,front.base+3.685f,a.y},{b.x,back.base+3.61f,b.y},{along.x,0,along.y},width,key,lod);
 }
 
-} // namespace gen::parcel::alley
+}

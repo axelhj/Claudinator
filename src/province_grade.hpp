@@ -11,10 +11,6 @@
 
 namespace town::province {
 
-// Several thousand kilometres of country roads can share a planning
-// window. Survey the centreline at civil alignment scale, then restore
-// the four-metre grid for the terrain, tyre and road mesh consumers.
-// Join anchors use exactly the same footprint as the local streets.
 struct Level {
     double s,h,slope=0.;
     bool anchor=false;
@@ -53,8 +49,6 @@ inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island&
     }
     RoadProfile out;
     if (levels.size()<2) return out;
-    // Solve two slope envelopes, one cutting into rock and one filling
-    // out the valley. Balance the two between hard junction constraints.
     for (auto& level:levels) level.ground=level.h;
     for (std::size_t j=1;j<anchors.size();++j) {
         const auto first=anchors[j-1],last=anchors[j];
@@ -64,7 +58,6 @@ inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island&
         // only one feasible grade. Easing its endpoints would create a
         // steeper pitch between them than the actual height gap demands.
         if (grade>limit) for (auto k=first;k<last;++k) levels[k].constrained=true;
-        // Borrow the unused slope slot for the upper envelope.
         for (auto k=first;k<=last;++k) levels[k].slope=levels[k].ground;
         const auto relax=[&](auto k,auto prior) {
             const auto& q=levels[prior];
@@ -84,7 +77,6 @@ inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island&
         }
         for (auto k=first;k<=last;++k) levels[k].slope=0.;
     }
-    // Monotone cubic interpolation rounds the crests without overshoot.
     for (std::size_t k=1;k+1<levels.size();++k) {
         auto& p=levels[k];
         if (p.anchor) continue;

@@ -10,8 +10,6 @@ Trains::Trains(const town::Railway& rail,const town::LocalRail* local) : rail_(r
     if (local) for (const auto& line:local->lines) {
         auto& tt=local_.emplace_back();
         build(tt,line.route,1,true);
-        // Three minute service on a single-direction circuit. The train
-        // runs through the village and stops centred on the short platform.
         tt.count=std::max(1,int(std::round(tt.period/180.)));
         if (line.regional()) {
             tt.regional=&line;
@@ -158,10 +156,6 @@ Trains::Rider Trains::rider(int train) const {
     return {rail.at(s),rail.dir(s)*double(t.dir),t.line>=0,limited};
 }
 
-// Project onto the same physical track in the new window. Routes are
-// resampled when a distant terminus is added or removed. Invert the
-// timetable, including station bypasses, and rephase the whole service
-// together so the following train still has a full headway.
 int Trains::resume(const Rider& from,double time) {
     double best=35.,target=0.;
     int selected=-1,dir=1;
@@ -275,8 +269,6 @@ void Trains::draws(glm::dvec3 near, double reach, std::vector<TrainDraw>& out, i
 }
 
 float Trains::platformSide(const Train& t,const Pose& car) const {
-    // The local train runs down the centre of one track, with the
-    // platform on the village side. The trailing cab faces backwards.
     const auto& rail=route(t);
     const int side=t.line<0 ? t.dir : t.stopped>=0 ? rail.stations[t.stopped].side : 1;
     const auto out=rail.normal(t.head)*double(side);

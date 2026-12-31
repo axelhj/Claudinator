@@ -44,8 +44,6 @@ void Plan::buildProvinces(Survey* survey) {
         const auto tile=layoutAt(hoods_[i].centre);
         villageIndex_.emplace(grid::pack(tile.x,tile.y),i);
     }
-    // A continuation into a neighbouring region counts as access even
-    // when the next port on the route falls outside this planning window.
     RoadComponents network(roads_);
     std::unordered_set<std::size_t> access;
     const auto include=[&](glm::dvec2 p) {
@@ -58,4 +56,4 @@ void Plan::buildProvinces(Survey* survey) {
         roadAccess_.push_back(access.contains(network.root(i)));
 }
 
-} // namespace town
+}

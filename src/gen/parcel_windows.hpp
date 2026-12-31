@@ -9,9 +9,6 @@ inline bool service(town::Outline outline,int face) {
     return outline.paired() && (face==2 || (outline.curved() && face>=3 && face<=5));
 }
 
-// Stockroom windows sit over a masonry plinth in the rear lane. The
-// lower lintel on the wide street wing keeps the basement sign clear.
-// Both the exterior and the indoor hole use the same reveal.
 inline WindowSpec servicePane(town::Outline outline) {
     const bool wide=outline.shape==town::Profile::StreetWing && outline.tilt>=16;
     auto pane=defaultWindow(WindowKind::Casement);
@@ -38,4 +35,4 @@ inline bool returnShop(town::Outline g,int side) {
     return g.frontCut() && side==(g.tilt<16 ? 1 : 4);
 }
 
-} // namespace gen::parcel
+}

@@ -23,7 +23,6 @@ inline void dispenser(MeshBuilder& m,const town::Airfield& a,int lod) {
     lettering::text(m,backFace(f),0,2.67f,.291f,"TICKETS",.46f,mirror);
     if (lod) return;
 
-    // Face the small screen and ticket return towards the arrival point.
     m.surface=graphite;
     const float dir=mirror ? -1.f : 1.f;
     m.face(f,{{-.373f,1.169f},{.373f,1.641f}},.392f);
@@ -44,8 +43,6 @@ inline void dispenser(MeshBuilder& m,const town::Airfield& a,int lod) {
     }
 }
 
-// Airport wayfinding is printed on the boards themselves. Lay out the
-// three check-in positions in physical desk order on either handedness.
 inline void counters(MeshBuilder& m,const Frame& hall,float sign,bool mirror,int lod) {
     const float dir=mirror ? -1.f : 1.f;
     const Frame board{hall.at(13.1f*sign,4.37f,-3.88f)};
@@ -103,8 +100,6 @@ inline void planter(MeshBuilder& m,const Frame& hall,float x,float z,int lod) {
     m.box(centre,{1.329f,.061f,.613f},kNoBottom);
     m.surface={Material::TrimPaint,{.109f,.066f,.032f}};
     m.quad(centre+glm::vec3{0,.073f,0},{1.247f,0,0},{0,0,-.533f});
-    // Thin jointed fronds. Their texture coordinates run root to tip,
-    // with the spine along v=.5, matching the outdoor palm cutout.
     const auto id=m.windowId;
     for (int plantIndex=-1;plantIndex<=1;++plantIndex) {
         const float h=plantIndex ? .77f : 1.24f;
@@ -140,7 +135,6 @@ inline void furnishings(MeshBuilder& m,const Frame& h,bool mirror,int lod) {
         m.quad(h.at(0,.092f,side*10.386f),{2.804f,0,0},{0,0,-1.454f});
         m.quad(h.at(side*34.447f,.092f,0),{1.403f,0,0},{0,0,-2.804f});
         if (lod) continue;
-        // Dark tile borders pick out both unobstructed walking routes.
         m.surface=steel;
         m.quad(h.at(side*2.7f,.092f,0),{.064f,0,0},{0,0,-8.92f});
         m.quad(h.at(side*17.9f,.092f,2.709f),{15.1f,0,0},{0,0,-.063f});
@@ -155,4 +149,4 @@ inline void furnishings(MeshBuilder& m,const Frame& h,bool mirror,int lod) {
         }
     }
 }
-} // namespace gen::terminal
+}

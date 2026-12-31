@@ -296,7 +296,6 @@ TEST_CASE("fire history: sparse faraway fires share one budget and release their
     CHECK(first.cycles==1);
     MESSAGE("One background minute, " << first.processed << " out of " << count
         << " indexed cells, " << size << " bytes, " << first.seconds << " s");
-    // A resumed stand that has gone cold must not lose its blackened trunks.
     for (int i=0;i<8 && f.history.report().cells;++i) f.pass(60.);
     CHECK(f.history.report().cells==0);
     CHECK(f.history.report().bytes==0);

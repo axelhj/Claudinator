@@ -181,8 +181,6 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
             buildFacade(m,wall,rear,face,lod);
             parcel::alley::rear(m,wall,p,lod,face);
         } else if (p.shops && parcel::returnShop(p.outline,face)) {
-            // Carry the glazing, stock and awnings around the corner
-            // while keeping the main street as the only shop doorway.
             auto shop=f;
             shop.door=false;
             shop.seed=rng::hash(p.seed,0xF361,face);

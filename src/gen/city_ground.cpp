@@ -50,8 +50,6 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
                 if (isPark(plot)) parks_.push_back(&plot);
                 if (plot.parking != town::ParkingUse::None) parking_.push_back(&plot);
                 if (!plot.outline.angular() && !plot.cornerShop) continue;
-                // The display can face away from its own kerb at the point
-                // of a deep wedge. Use only shops that were actually built.
                 const auto centre=grid::cellOrigin(cell)+.5*grid::kCellSize;
                 const auto half=glm::abs(plot.right())*(.5*plot.size.x)+
                                 glm::abs(plot.front)*(.5*plot.size.y)+(plan.island().jungle() ? 26. : 16.);
@@ -68,11 +66,8 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
         }
     const glm::dvec2 o = grid::cellOrigin(cell);
     for (const auto& ref : roads_.roads) {
-        // An expressway or its slip roads should never turn a vacant
-        // interchange into an enormous concrete plaza.
         if (!ref.road->highwayRoute() && !ref.road->slip && !ref.road->dirt && ref.road->sidewalk>0.)
             streets_.push_back(ref.road);
-        // Mountain road cuts also need the fine grid at a distance.
         if (highway_ || (!ref.road->highwayRoute() && !town::mountainRoad(*ref.road))) continue;
         const auto& line = ref.road->pts;
         for (std::size_t k = 1; k < line.size() && !highway_; ++k)
@@ -121,9 +116,6 @@ void CityGround::plantCorners(glm::dvec2 origin) {
         }
     }
     if (plan_.island().jungle()) {
-        // Long, angled walls leave triangular pockets that were inside
-        // the original rectangular yards. Keep away from the shopfront
-        // and let the existing street trees compete for the same ground.
         for (const auto& shop:shops_) {
             const auto& q=shop.lot;
             for (int i=1;i<q.count;++i) {
@@ -141,7 +133,6 @@ void CityGround::plantCorners(glm::dvec2 origin) {
     }
     for(const auto& site:candidates) {
         if(!near(site.at,6.)) continue;
-        // Nearby opposing road fronts compete by position, never iteration order.
         if (std::any_of(candidates.begin(),candidates.end(),[&](const auto& other) {
             return other.seed<site.seed && glm::distance(other.at,site.at)<11.;
         })) continue;
@@ -158,7 +149,6 @@ bool CityGround::cornerClear(glm::dvec2 p) const {
         if(std::max(gap.x,gap.y)>=4.95) continue;
         if(!plan_.island().jungle() || !lot.outline.angular() || lot.boundary().contains(p,-4.95))
             return false;
-        // An unoccupied residential lot can retain a perimeter hedge.
         if (std::none_of(shops_.begin(),shops_.end(),[&](const auto& s){return s.centre==lot.centre;}))
             return false;
     }
@@ -234,8 +224,6 @@ float CityGround::paved(glm::dvec2 p) const {
     if (!built) return 0.f;
     const float apron=shopPaving(p);
     if (apron>=1.f) return 1.f-park;
-    // On tropical residential streets keep just the public pavement
-    // and a short verge. The front path and the shop apron are separate.
     const double reach=plan_.island().jungle() ? 6.5 :
                        glm::mix(19.,12.,double(town::mediterraneanSun(plan_,p)));
     double d=reach;

@@ -10,8 +10,6 @@ inline Model family(Model m) {
     return m;
 }
 
-// The chosen bodywork changes the cabin and the collision envelope together.
-// Axle spacing, track, tyre size and the dimensions used for inertia stay fixed.
 inline Shape coachwork(Shape s, Model model, bool alternate = false) {
     alternate = alternate || model != family(model);
     switch (family(model)) {
@@ -23,7 +21,7 @@ inline Shape coachwork(Shape s, Model model, bool alternate = false) {
         case Model::Saetta:
             s.roof=1.351f; s.roofFront=.25f; s.belt=.959f;
             break;
-        case Model::Executive: // Meridian
+        case Model::Executive:
             s.nose=.78f; s.roof=1.435f; s.endRound=.474f;
             s.wsBase=1.42f; s.roofFront=.46f; s.roofRear=-.946f;
             s.blBase=-2.33f; s.tumble=.149f; s.belt=1.015f;
@@ -39,7 +37,7 @@ inline Shape coachwork(Shape s, Model model, bool alternate = false) {
             s.roofRear=-1.29f; s.roofFront=.33f; s.blBase=-2.24f; s.tail=1.09f;
             s.belt=1.16f;
             break;
-        case Model::Estate: // Ochre
+        case Model::Estate:
             s.nose=.872f; s.tail=.93f; s.endRound=.134f; s.wsBase=.965f;
             s.roofFront=.492f; s.roofRear=-2.f; s.tumble=.071f;
             s.blBase=-2.32f; s.roof=1.591f; s.belt=1.102f;

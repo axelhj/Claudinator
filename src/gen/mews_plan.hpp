@@ -23,8 +23,6 @@ inline bool eligible(const Placement& p,const town::LayoutTile& tile) {
 }
 
 inline bool clear(const Path& route,std::span<const Placement> sites) {
-    // All solids and reserved entrances, including sheds, stairs and
-    // adjacent garage ramps. The box is conservative for an angled house.
     for (const auto& p:sites) {
         if (touches(route,p,p.footprint,kClearance)) return false;
         if (p.patio.present() && touches(route,p,p.patio.bounds,kClearance)) return false;
@@ -141,4 +139,4 @@ inline void assign(std::vector<Placement>& sites,const town::Plan& plan,grid::Ce
     }
 }
 
-} // namespace gen::mews
+}

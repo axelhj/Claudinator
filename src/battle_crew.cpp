@@ -150,7 +150,6 @@ std::optional<Person> Crew::Section::position(const Unit& u,Key k) const {
         heading-=std::copysign(pi*.5f,p.x);
         posture=Posture::Seated;
     } else if (exit[u.id]>0.f) {
-        // Step into the rear aisle, then leave by the nearest ramp.
         const float back=p.z+.43f;
         const float side=std::copysign(1.f,p.x);
         p.z-=std::min(back,exit[u.id]);

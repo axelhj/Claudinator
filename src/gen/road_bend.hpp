@@ -74,8 +74,6 @@ inline void bendPavement(Ctx& c, const town::Road& r, std::size_t i, double arc,
         to = (glm::dvec2(-b.y, b.x) + m * b) / glm::length(b);
     }
     if (glm::distance(from, to) < 1e-7) return;
-    // On a gentle bend the inside mitre was shortened to avoid folding
-    // a tiny link. Its outside corner still reaches the exact offset lines.
     glm::dvec2 tip{};
     if (glm::dot(a, b) >= 0.) {
         const auto n = glm::dvec2(-a.y, a.x) / glm::length(a);
@@ -106,7 +104,6 @@ inline void disc(Ctx& c, glm::dvec2 p, double r, double lift, const town::Road& 
         return glm::vec2(kJunctionUv + float(rr * std::cos(a)), float(rr * std::sin(a)));
     };
     const glm::vec3 centre = c.local(p, height(p));
-    // A loose cap also needs clearance from the sidewalk's end bank.
     const auto first=c.m.size();
     if(c.clearance && !road.grade) {
         c.clearance->cap=true;
@@ -125,8 +122,6 @@ inline void disc(Ctx& c, glm::dvec2 p, double r, double lift, const town::Road& 
     if(c.clearance && !c.lod && !bank)
         c.clearance->caps.push_back({first,c.m.size(),{centre.x,centre.z},float(r)});
     if (!bank) {
-        // Most junction rims are buried in the adjoining road or walk.
-        // On a steep fill, close any exposed arc down to the actual ground.
         if (c.lod == 2) return;
         for (int k = 0; k < seg; ++k) {
             const auto v = at(rings, k), w = at(rings, k + 1);
@@ -177,8 +172,6 @@ inline bool highwayCovers(const Near& near, const town::Road& r, glm::dvec2 node
 
 enum class EndCap { None, Junction, Loose };
 
-// Two roads can describe one hairpin. Fill the space between their ends
-// once, in road order, rather than leaving two overlapping round caps.
 inline EndCap roadEnd(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
     if (i && near.hasBulb(&r)) return EndCap::None;
     const auto node = r.pts[i];
@@ -196,7 +189,6 @@ inline EndCap roadEnd(Ctx& c, const Near& near, const town::Road& r, std::size_t
             break;
         }
     }
-    // A bulb suppressed by a nearby street still needs a bank at its tip.
     if (!mate) return EndCap::Loose;
     if (!paired) return r.grade ? EndCap::None : EndCap::Junction;
     if (!owner) return EndCap::None;

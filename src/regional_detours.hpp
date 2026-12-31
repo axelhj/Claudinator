@@ -19,9 +19,6 @@ inline bool route(const terrain::Island& land,const Reservations& sites,Guide& p
     std::vector<bool> fixed(n);
     for (const auto& stop:path.stops)
         for (int j=-1;j<=1;++j) fixed[(n+stop.first+j)%n]=true;
-    // Close the search on a clear piece of plain. Platform approaches
-    // are a strong preference, not a hard constraint. If a runway or
-    // town blocks an approach the path can divert past the stop.
     for (std::size_t i=0;i<n;++i) {
         if (fixed[i] || land.shore(path.pts[i])<5000.) continue;
         bool clear=true;
@@ -91,8 +88,6 @@ inline bool route(const terrain::Island& land,const Reservations& sites,Guide& p
     return path.stops.size()>=2;
 }
 
-// The cubic B-spline stays inside the control polygon around corners,
-// has a continuous tangent, and passes straight through each platform.
 inline bool resample(const Guide& path,const Reservations& sites,Railway& r,Point& blocked) {
     const auto n=path.pts.size();
     struct Sample { Point p; double s; };
@@ -130,8 +125,6 @@ inline bool resample(const Guide& path,const Reservations& sites,Railway& r,Poin
     for (const auto& [s,st]:stops) {
         const auto centre=std::size_t(std::lround(s/r.step))%count;
         r.stations.push_back({centre*r.step,st.town,st.side});
-        // Through the turnout align the nearest samples exactly with
-        // the station tangent, blending the approaches over 150 m.
         const Point q=st.p+st.along*(std::round(s/r.step)*r.step-s);
         for (int j=-21;j<=21;++j) {
             const auto i=(centre+count+j)%count;

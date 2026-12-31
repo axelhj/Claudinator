@@ -277,8 +277,6 @@ TEST_CASE("platform furniture clears boarding paths and transfer ramps at all di
                 ++boxes;
                 lights+=s.material==Material::Lamp;
                 REQUIRE(std::min({w,h,d})>0.f);
-                // Between the white line and the ticket machine. The entire
-                // transfer opens on the back of the platform at z=27.
                 if(y+h>.08f && y-h<2.1f) {
                     CHECK(x-w>4.25f);
                     CHECK(std::abs(z-27.f)-d>1.55f);

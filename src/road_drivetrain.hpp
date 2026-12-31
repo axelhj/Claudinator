@@ -7,8 +7,6 @@ namespace phys {
 
 inline constexpr float kFormulaWheelInertia=1.12f;
 
-// Short-travel, high-rate suspension keeps the floor clear as the wings
-// put several times the stationary weight through the four contact patches.
 inline void formulaWheel(JPH::WheelSettingsWV& w) {
     w.mSuspensionMinLength=.062f;
     w.mSuspensionMaxLength=.18f;
@@ -42,9 +40,6 @@ inline void formulaTransmission(JPH::WheeledVehicleControllerSettings& c) {
     box.mClutchReleaseTime=.055f;
 }
 
-// Meter rear-axle torque against the load on the slicks. Launch with a
-// slipping clutch, then let the extra normal force from the wings hand
-// control back to the driver as the engine becomes the limiting factor.
 inline float formulaThrottle(JPH::WheeledVehicleController& c,const gen::CarSpec& spec,float speed,float pedal) {
     auto& box=c.GetTransmission();
     const float ratio=box.GetCurrentRatio()*kFormulaDrive;

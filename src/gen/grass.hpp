@@ -14,9 +14,6 @@ namespace gen {
 
 inline constexpr double kGrassPitch = 0.8;                                                   
 
-// Every range is a slice of the same mesh. Extra strips fade, then the
-// outer two long strips, leaving the middle layer over the whole meadow.
-// Match the two short-strip bands in pbr.vert.
 inline constexpr std::uint32_t kGrassInner = 16u, kGrassOuter = 64u;
 inline constexpr std::uint32_t kGrassRows = 3, kGrassExtra = 9;
 inline constexpr float kGrassInnerEnd = 17.f, kGrassOuterEnd = 25.f;

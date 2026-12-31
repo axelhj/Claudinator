@@ -6,8 +6,6 @@
 
 namespace gen::formula {
 
-// The outer apron edge has a clear run around the hangar. Leave over
-// four metres between the closest tyre and the back wall for boarding.
 inline glm::dvec2 standUV(const town::Airfield& field) {
     const auto h=hangarOf(field);
     return {h.u,h.back+5.25};

@@ -18,7 +18,7 @@ fire::Snapshot strike(grid::CellCoord cell, fire::Stage stage) {
     return state;
 }
 
-} // namespace
+}
 
 TEST_CASE("damage replay records only changes, retains the prior state and seeks in both directions") {
     world::DamageHistory<fire::Snapshot, CellMesh> tape(1024);
@@ -37,7 +37,7 @@ TEST_CASE("damage replay records only changes, retains the prior state and seeks
     int calls = 0;
     const auto changed = [&](auto) { ++calls; };
     tape.seek(10.99, changed);
-    CHECK(tape.get(0) == vented); // The earlier fire is outside the window.
+    CHECK(tape.get(0) == vented);
     CHECK_FALSE(tape.get(1));
     CHECK(calls == 2);
     tape.seek(10.5, changed);

@@ -158,8 +158,6 @@ public:
         return true;
     }
 
-    // --act fly-replay actually flies the selected craft, releases its
-    // payload and plays the recorded strike through the interactive path.
     bool checkStrike(const Play& play,const std::string& path,float acted) {
         const auto* hit=tape_.focus(tape_.last());
         if (!hit || !hit->major() || tape_.last()<hit->time+1.) {
@@ -199,8 +197,6 @@ public:
         return true;
     }
 
-    // Called in place of the entire live frame, including all fixed steps,
-    // battle updates, mission clocks and the live sound event consumers.
     void render(SDL_Window* window,Renderer& r,World& world,Speaker& speaker,
                 const Camera& live,float dt,double now,bool tint) {
         frozen_+=dt;
@@ -256,4 +252,4 @@ public:
     }
 };
 
-} // namespace replay
+}

@@ -44,7 +44,6 @@ inline bool fitEntrance(const terrain::Island& land, glm::dvec2 origin, Placemen
     float step = rise/(count+1);
     if (step > .31f) return false;
     if (p.cottage) {
-        // Clear the uphill edge of the draped path as well as its centre.
         const float edge = std::max(ground(count*.3f,-.76f),ground(count*.3f,.76f));
         const float clearance = (start.y-edge-.065f)/count;
         const float minRise = std::max(.055f,(rise-.28f)/count);

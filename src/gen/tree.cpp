@@ -70,7 +70,6 @@ void seasonalColour(std::vector<Vertex>& v,TreeLook look,Habit habit,float heigh
                 tint=glm::vec3(.91f,.86f,.79f);
                 if (habit==Habit::Pine) {
                     const float frost=glm::smoothstep(.56f,1.14f,patch*.51f+.64f*x.normal.y);
-                    // A thin grey rime scatters light independently of the needle pigment.
                     const float value=glm::dot(x.color,glm::vec3(.21f,.72f,.07f));
                     const glm::vec3 rime=glm::vec3(.96f,1.f,.965f)*value*1.85f;
                     x.color=glm::mix(x.color*glm::vec3(.82f,.89f,.78f),rime,.64f*frost);
@@ -83,8 +82,6 @@ void seasonalColour(std::vector<Vertex>& v,TreeLook look,Habit habit,float heigh
     }
 }
 
-// Overlap tapered segments at the bends. The tiny offset along the tangent
-// prevents light showing between the differently oriented end rings.
 glm::vec3 limb(std::vector<Vertex>& v, glm::vec3 a, glm::vec3 b, glm::vec3 bend,
           float width,float tip,int sides,const Brush& bark) {
     auto joint = glm::mix(a,b,.46f)+bend;
@@ -94,8 +91,6 @@ glm::vec3 limb(std::vector<Vertex>& v, glm::vec3 a, glm::vec3 b, glm::vec3 bend,
     return joint;
 }
 
-// Fold the two sides down around the growth axis. The midrib begins
-// inside its parent branch or leaf mass. The leaf texture trims the corners.
 void spray(std::vector<Vertex>& v, glm::vec3 a, glm::vec3 b, float width,
            glm::vec3 side, const Brush& brush) {
     for (float sign : {-1.f,1.f}) {
@@ -140,8 +135,6 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
     Rng shoots(rng::hash(seed,5));
     auto tuft = [&](glm::vec3 tip,float size) {
         if (!oak && look.season==TreeSeason::Winter) {
-            // Terminal shoots emerge from the actual endpoints of the same
-            // woody scaffold. Their private RNG leaves the main forks intact.
             const float phase=shoots.uniform(0,2*kPi);
             for (int j=0;j<5;++j) {
                 const float a=phase+2.4f*j;
@@ -212,7 +205,6 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
             if (old && i%4==0 && k==-1) {
                 tube(v,tip,tip+horizontal(a)*(.085f*height)+up*width,width*.34f,.019f,4,bark);
             } else if (grand && !young) {
-                // Older limbs divide again into pairs of rising lateral shoots.
                 for (float sign : {-1.f,1.f}) {
                     auto shoot = tip + horizontal(a+sign*1.35f)*r.uniform(1.1f,2.1f) + up*r.uniform(.4f,1.9f);
                     tube(v,tip,shoot,.093f,.028f,4,bark);
@@ -327,7 +319,6 @@ std::vector<Vertex> pineTree(std::uint64_t seed,bool grand,TreeLook look, TreeLa
     detailedStem(v,-.4f*up,up*(h-.52f),(grand ? .59f : .26f)*(look.young() ? .43f : look.old() ? 1.54f : 1.f),.035f,bark,8,10);
     if (detail) detail->roots(-.4f*up,up*(h-.52f),
         (grand ? .59f : .26f)*(look.young() ? .43f : look.old() ? 1.54f : 1.f),bark);
-    // Rotate successive whorls. Lower boughs sag, younger tips turn upwards.
     const int tiers = look.young() ? (grand ? 11 : 8) : grand ? 22 : r.range(13,15);
     for (int i=0;i<tiers;++i) {
         float t = float(i)/tiers, reach = spread*(1-.89f*(look.old() ? t*t : t));

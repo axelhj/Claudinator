@@ -13,13 +13,10 @@ constexpr Surface zinc{Material::StandingSeam,{.78f,.8f,.78f}};
 constexpr Surface lamp{Material::Lamp,{1.f,.9f,.71f}};
 constexpr Surface ochre{Material::TrimPaint,{.97f,.61f,.083f}};
 
-// Components use metres from the track centreline, platform and stop marker.
-// The ticket machine, boarding strip and the transfer at +27 m stay open.
 template<class Box>
 void shelter(Box box,float reach,bool junction,int line,int lod,bool collision) {
     const Surface stripe=line%3==0 ? ochre : line%3==1 ? Surface{Material::TrimPaint,{.8f,.22f,.13f}}
                                                        : Surface{Material::TrimPaint,{.32f,.63f,.41f}};
-    // Windbreaks sit behind each bench, one on each side of the machine.
     for(float side:{-1.f,1.f})
         box({Material::CarGlass,{.43f,.65f,.7f}},5.38f,1.42f,side*3.1f,.036f,1.36f,1.61f);
     for(float side:{-1.f,1.f}) box(paint,5.15f,1.9f,side*31.f,.078f,1.91f,.078f);
@@ -34,7 +31,6 @@ void shelter(Box box,float reach,bool junction,int line,int lod,bool collision) 
         box(iron,5.38f,.135f,side*3.1f,.066f,.122f,1.61f);
         box(ivory,5.38f,1.41f,side*3.1f,.049f,.045f,1.61f);
         box(stripe,5.38f,1.3f,side*3.1f,.05f,.032f,1.61f);
-        // Framed route strip behind the seat at each end.
         box(paint,5.28f,1.965f,side*3.1f,.058f,.376f,1.27f);
         box(ivory,5.21f,1.964f,side*3.1f,.014f,.315f,1.21f);
         box(stripe,5.18f,1.97f,side*3.1f,.018f,.037f,1.09f);
@@ -42,7 +38,6 @@ void shelter(Box box,float reach,bool junction,int line,int lod,bool collision) 
             box(iron,5.149f,1.97f,side*3.1f+.34f*j,.018f,.055f,.046f);
             box(iron,5.18f,1.97f+.144f*(j%2 ? 1.f : -1.f),side*3.1f+.34f*j,.019f,.018f,.104f);
         }
-        // End lamps remain visible beyond a stopped train from the road.
         const float z=side*31.f;
         box(iron,4.59f,3.82f,z,.69f,.07f,.136f);
         box(lamp,4.23f,3.704f,z,.321f,.06f,.115f);
@@ -61,14 +56,11 @@ void shelter(Box box,float reach,bool junction,int line,int lod,bool collision) 
     if(!lod) {
         box(iron,3.61f,2.536f,0,.224f,.222f,.05f);
         box(paint,3.61f,2.921f,0,.047f,.112f,.05f);
-        // The turning edge is a contrasting coping, with short inset studs
-        // breaking up the yellow stripe on the existing platform.
         box(ivory,1.752f,.012f,0,.117f,.012f,35.99f);
         for(int i=-17;i<=17;++i) box(iron,1.75f,.029f,2.f*i,.096f,.007f,.019f);
     }
 }
 
-// A fixed 10:10 dial like the ones above the town hall pediments.
 inline void clock(MeshBuilder& m,glm::vec3 centre,glm::vec3 along) {
     for(float sign:{-1.f,1.f}) {
         const auto z=along*sign;
@@ -77,8 +69,6 @@ inline void clock(MeshBuilder& m,glm::vec3 centre,glm::vec3 along) {
     }
 }
 
-// Bring the brick hall, roofline and transfer bridge into the same
-// architectural family as the local platforms.
 template<class Box>
 void express(Box box,float x,float mid,int lod) {
     if(lod>=2) return;
@@ -87,7 +77,6 @@ void express(Box box,float x,float mid,int lod) {
         box(iron,s*mid,4.f,0,2.66f,.11f,31.12f);
         box(ochre,s*(mid-2.606f),3.74f,0,.025f,.055f,31.f);
         box(iron,s*(mid+2.55f),3.71f,0,.157f,.135f,31.12f);
-        // Glazing mullions and an edge girder on the enclosed footbridge.
         box(paint,0,8.231f,45.f+s*1.21f,mid,.096f,.179f);
         box(iron,0,7.043f,45.f+s*1.34f,mid,.08f,.072f);
         const int steps=std::max(3,int(std::ceil(mid/2.)));

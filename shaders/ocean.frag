@@ -25,7 +25,6 @@ layout(location = 0, index = 0) out vec4 oColor;
 layout(location = 0, index = 1) out vec4 oOpacity;
 #endif
 
-// Warm offshore provinces share the sky's continuous regional blend.
 vec3 waterScatter(float warm, float sediment) {
     vec3 cold = mix(vec3(.003, .013, .018), vec3(.022, .027, .016), sediment);
     return mix(cold, vec3(.009, .052, .057), warm);
@@ -51,7 +50,6 @@ vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost, out fl
         lost -= w.w * fade;
         if (fade > 0.0) {
             float phase = dot(w.xy, p + drift) + uChopPhase[i/4][i%4];
-            // Positive orbital convergence marks the advancing wave crest.
             compression += w.w * fade * sin(phase);
             slope += w.xy * (len / (2.0 * PI) * w.w * fade * cos(phase));
         }
@@ -76,8 +74,6 @@ vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost, out fl
     }
     lost += .05 * (2. - smoothstep(2., 5., 9. / footprint) - smoothstep(2., 5., 3.5 / footprint));
 
-    // Short, wind-driven capillary waves break up the mirror-like patches
-    // between swells. Filter each scale separately as the footprint grows.
     for (int octave = 0; octave < 3; ++octave) {
         int frequency = octave == 0 ? 2 : octave == 1 ? 6 : 17;
         float scale = 1. / float(frequency);
@@ -100,7 +96,6 @@ float wakeFoam(vec2 xz, float footprint) {
         float longitudinal = abs(dot(d, forward));
         float lateral = abs(dot(d, vec2(forward.y, -forward.x)));
         if (uWakeData[i].y < 0.0) {
-            // Froth from the shoulders narrows at the feet, then disperses.
             float back = -dot(d, forward);
             if (back < -.86 || back > 2.45 || lateral > .64) continue;
             float extent = smoothstep(-.86, -.33, back) * (1.0 - smoothstep(.72, 2.45, back));
@@ -200,10 +195,7 @@ void main() {
     float rim = 1.0 - smoothstep(.01, .045 + .13 * grain + blur, depth);
 
 
-    // Break the shore wash into irregular tongues and bubble rafts.
     float froth = anchoredNoise(local - vec2(.53, .25) * uTime + .48 * s, 2, 5);
-    // Keep the front attached to the coast while wind and smaller breakers
-    // disrupt the bathymetric contours, especially on straight beaches.
     float phase = depth * 1.19 + uTime * .18 + .76 * current + .43 * froth
                 + .19 * (grain - .5) + .09 * compression;
     float crest = abs(fract(phase-.45)-.5);
@@ -233,15 +225,11 @@ void main() {
     float fog = fogAmount(uCameraPos, vWorldPos);
     vec3 surface = nightLight(mix(color, fogRadiance(-v, dist), fog));
 #ifdef COAST_REFLECTIONS
-    // The scene sample is already lit. Replace the sky contribution
-    // after grading, leaving whitecaps, glints and transmission intact.
     vec4 shore = coastalReflection(vWorldPos,r,dist,(1.-foam)*(1.-fog)*F);
     surface += (shore.rgb-nightLight(reflection))*shore.a;
 #endif
     vec4 foreground = foregroundAlpha(ivec2(gl_FragCoord.xy), gl_FragCoord.z);
 
-    // Let the last few centimetres of wash drain into the sand. A hard
-    // opaque foam edge would outline each triangle of the shallow seabed.
     float wash = smoothstep(0., .022 + .066*froth + .024*grain, depth);
     surface *= wash;
     vec3 opacity = wash * (1.0 - (1.0 - fog) * through);

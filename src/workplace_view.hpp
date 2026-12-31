@@ -76,4 +76,4 @@ inline void showWorkplace(Camera& camera, const gen::InteriorPlan& p) {
     }
 }
 
-} // namespace views
+}

@@ -1,6 +1,3 @@
-// All dimensions in metres. Only evaluated at a resolved shop window.
-// The sign identifies the stock independently of fixture variation.
-// Codes 32..35 are the four arched historic shops (historic_merchant.hpp).
 float displayEdge(float d, float aa) {
     return 1. - smoothstep(-aa, aa, d);
 }
@@ -10,8 +7,6 @@ float displayBox(vec2 p, vec2 halfSize) {
 }
 
 vec3 merchandise(uint kind, uint seed, vec2 face, float aa) {
-    // One bay of a shop wall. The shelf pitch and number of columns
-    // are chosen so that an entire shelf ends neatly against a stile.
     bool florist = kind == 8u;
     bool bakery = kind == 1u || kind == 16u;
     bool shoe = kind == 14u || kind == 30u;
@@ -41,7 +36,6 @@ vec3 merchandise(uint kind, uint seed, vec2 face, float aa) {
         float score = displayEdge((cut-.11)*.1,aa) * smoothstep(.08,.14,p.y);
         item = mix(vec3(.48,.16,.022),vec3(1.,.73,.27),score+.44*p.y/.18);
     } else if (fruit || florist) {
-        // Baskets of produce, or stems in small clay pots.
         if (florist) {
             float r = length((p - vec2(.0,.33)) * vec2(1.,.71));
             float leaf = displayEdge(r-.119, aa);
@@ -96,7 +90,6 @@ vec3 merchandise(uint kind, uint seed, vec2 face, float aa) {
     return mix(goods,trim,displayEdge(rail,aa));
 }
 
-// Framed charts and small atelier prints above shelves of atlases or paint.
 vec3 historicPrint(uint kind, uint seed, vec2 face, float aa) {
     vec2 span = vec2(1.02,.845);
     vec2 slot = floor(face/span);
@@ -110,7 +103,6 @@ vec3 historicPrint(uint kind, uint seed, vec2 face, float aa) {
     vec3 scene;
     vec2 p = q*vec2(1.,1.24);
     if (kind == 33u) {
-        // A coastal atlas with a graticule, red road and printed towns.
         float coast = p.x+.144*sin(7.*p.y+5.*variant)+.038*sin(24.*p.y);
         scene = mix(vec3(.087,.421,.523),vec3(.94,.789,.504),displayEdge(coast-.05,aa));
         scene = mix(scene,vec3(.361,.51,.23),displayEdge(coast+.029,aa));

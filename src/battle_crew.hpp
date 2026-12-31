@@ -8,8 +8,6 @@
 
 namespace battle {
 
-// The host supplies orders and permanent personnel IDs. This class
-// assigns local guard posts and runs the short journeys between them.
 class Crew {
 public:
     static glm::dvec2 map(const Dugout& d,const Unit& u);

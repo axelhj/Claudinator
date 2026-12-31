@@ -70,4 +70,4 @@ inline void rail(MeshBuilder& m,const Placement& p,int lod) {
     }
 }
 
-} // namespace gen::stone::historic
+}

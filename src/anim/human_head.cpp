@@ -106,8 +106,6 @@ private:
         }, nu * m, nv * m, c_, p, [&](glm::vec3 q) { return bindAt(q); });
     }
 
-    // Concentrate samples around the eyes, nostrils and lips. Colour the
-    // recesses in bind space so soft occlusion follows the head indoors too.
     void skull() {
         const int nu=fine_ ? 96 : 32, nv=fine_ ? 58 : 20;
         std::vector<SkinVertex> prev(nu+1),row(nu+1);
@@ -143,7 +141,6 @@ private:
     }
 
     void mouth() {
-        // The dark seam bridges the two lips as the jaw opens for speech.
         const int n=fine_ ? 24 : 10;
         const auto lip=[&](float u,float v,int part) {
             const float x=2.f*u-1.f, fullness=1.f-x*x;
@@ -281,8 +278,6 @@ private:
     }
 
     void beard() {
-        // Leave the lips visible. The beard grows lower beneath the chin
-        // and meets the sideburns just in front of the ears.
         const auto fixed=[&](glm::vec3 p){return bindAt(p);};
         b_.surface([&](float u,float v) {
             const float t=glm::mix(-1.48f,1.48f,u), a=std::abs(t);

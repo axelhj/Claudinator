@@ -74,7 +74,6 @@ WeaponParts weaponParts(weapons::Id id, weapons::Visual visual) {
         return parts;
     }
     if (id == Id::Hands) {
-        // First-person punch. In third person the animated rig already has hands.
         const Surface skin{Material::Skin, {.66f, .42f, .30f}};
         const Surface cuff{Material::Plaid, {.31f, .024f, .022f}};
         const Surface sleeve{Material::Plaid, {.40f, .030f, .030f}};

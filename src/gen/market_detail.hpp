@@ -10,8 +10,6 @@ inline constexpr Surface board{Material::TrimPaint,{.055f,.124f,.11f}};
 inline constexpr Surface ink{Material::TrimPaint,{.95f,.855f,.67f}};
 inline constexpr Surface steel{Material::Aluminum,{.38f,.42f,.39f}};
 
-// Stalls open on both sides. Fit the base, drawers and display on the
-// existing plinth, leaving circulation between adjacent pitches unchanged.
 inline void display(MeshBuilder& m,glm::vec3 at,int index) {
     const auto box=[&](Surface s,float x,float y,float z,float a,float b,float c) {
         m.surface=s;
@@ -42,8 +40,6 @@ inline void display(MeshBuilder& m,glm::vec3 at,int index) {
             box(ink,u,1.109f,end*.561f,.076f,.007f,.004f);
             box(ink,u,1.072f,end*.561f,.045f,.006f,.004f);
         }
-        // Low-poly fruit with a lighter shoulder. All rows stay within
-        // their trays, including on the narrower boardwalk counters.
         for(int a=-1;a<=1;++a) for(int b=-2;b<=2;++b) {
             const auto fruit=at+glm::vec3(u+a*.155f,1.138f,b*.182f);
             const float size=.072f+.006f*((a+2*b+7)%3);

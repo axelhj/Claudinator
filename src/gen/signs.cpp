@@ -52,8 +52,6 @@ std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
             const glm::dvec2 on = a + dir * (c.s - at[i - 1]);
             const glm::dvec2 p = on + right * (offset * c.side);
             if (!(grid::cellAt(p.x, p.y) == cell)) continue;
-            // Freestanding posts sit outside the paved edge. On bridges
-            // that position can be hundreds of metres above the valley.
             if (std::any_of(net.viaducts.begin(),net.viaducts.end(),[&](const auto& v) {
                 return v.road==ri && c.s>=v.s0 && c.s<=v.s1;
             })) continue;
@@ -63,8 +61,6 @@ std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
             bool blocksRoad = false;
             for (std::size_t other = 0; other < roads.size() && !blocksRoad; ++other) {
                 const auto& crossing = roads[other];
-                // A hairpin can put the return lane directly under a sign.
-                // Exempt the mounting segment, keeping the rest of the road clear.
                 const double clearance = crossing.width * .5 + (other == ri ? .2 : .6);
                 if (!net.near(other, p, clearance)) continue;
                 for (std::size_t k = 1; k < crossing.pts.size(); ++k) {

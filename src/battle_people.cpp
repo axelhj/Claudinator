@@ -39,8 +39,6 @@ void Field::soldier(const Unit& u,Point p,float heading,bool moving,Play& play) 
                          crouch ? Posture::Crouching : Posture::Standing});
     if (moving || !u.dug) return;
 
-    // Dig in only where Battle has established a position. Nearby men
-    // share sections of parapet, with space to move behind the sacks.
     const auto q=p+Point(std::sin(heading),std::cos(heading))*1.18;
     if (blocked(p,q,.48) || blocked(q,q,1.3) || plan_.island().reservesWater(q,1.)) return;
     for (auto& m:hardware_) if (glm::distance(xz(m.at),q)<3.05) return;
@@ -110,7 +108,6 @@ void Field::remember(Play& play,const Turn& next) {
             wreck.key=k|kWreck;
             wrecks_.push_back(wreck);
         }
-        // Crew inside a sealed tank remain with the wreck.
         if (u.kind==Kind::Tank) continue;
         for (int id=1;id<=23;++id) {
             if (!(lost&seat(id))) continue;

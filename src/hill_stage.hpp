@@ -23,7 +23,6 @@ struct Site {
     double height;
 };
 
-// Find a sunlit wall just above the tree line, with room to pull back.
 inline Site hillside(const terrain::Island& land) {
     const auto& m = land.massif();
     const auto height = [&](glm::dvec2 p) { return land.ground(p); };
@@ -83,8 +82,6 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
     const Camera views[] = {camera(s,6.,2.,-1.,63), camera(s,32.,-21.,-4.,61),
                             camera(s,55.,92.,26.,59), camera(s,280.,36.,-70.,56),
                             camera(s,237.,36.,165.,56)};
-    // A ridge can intercept the centre ray well before the intended
-    // target. Measure the first crossing on the procedural height field.
     std::ofstream ranges(fs::path(path)/"ranges.csv");
     ranges << "view,target_m,first_ground_m\n";
     for (const auto& c : views) {
@@ -102,8 +99,6 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
     if (!ranges) return false;
     double now = 0;
     for (int step : {8,4,2}) {
-        // Only the central nine patches change. Their 8 m edge samples
-        // stay on the original boundary even for a 2 m interior grid.
         const int radius = step == 8 ? 12 : 1;
         for (int z=-radius; z<=radius; ++z) for (int x=-radius; x<=radius; ++x) {
             const grid::CellCoord cell{centre.x+x,centre.z+z};
@@ -149,4 +144,4 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
     }
     return bool(csv);
 }
-} // namespace hill_lab
+}

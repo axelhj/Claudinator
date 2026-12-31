@@ -107,8 +107,6 @@ void History::distribute(const std::vector<Step>& steps,Scene& scene) {
 }
 
 void History::capture(saves::Snapshot& snapshot,const Scene& scene) {
-    // All fires in the current chart share the existing world-save clock.
-    // Other charts need a patch only if a worker actually advanced them.
     std::array<saves::Patch*,town::kRegionCount> patches{};
     snapshot.away.reserve(town::kRegionCount);
     for (unsigned i=0;i<remote_.size();++i) {
@@ -159,4 +157,4 @@ void History::saved(bool success) {
     }
 }
 
-} // namespace fire
+}

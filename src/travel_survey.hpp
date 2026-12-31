@@ -26,7 +26,6 @@ inline bool failedAirTrip(const Options& opt,const town::Plan& plan,const Play& 
 }
 
 namespace views {
-// Batch the fixed cameras in one world, with normal streaming between shots.
 class TravelSurvey {
     std::vector<const char*> names;
     std::size_t i=0;

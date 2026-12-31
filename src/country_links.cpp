@@ -17,7 +17,6 @@ std::shared_ptr<const LayoutTile> CountryRoads::village(const Plan& plan, glm::i
 }
 
 bool CountryPad::candidate(std::uint64_t seed,glm::ivec2 cell) {
-    // Mirror the same home demand draw as settle, including terminal sites.
     return Rng(rng::hash(seed,0xC017,cell.x,cell.y)).chance(.74f);
 }
 

@@ -21,8 +21,6 @@ struct Form {
     }
 };
 
-// One species and pruning regime per garden, across the gate, around
-// corners and in the two mesh LODs. A hedge is still a normal fence run.
 inline Form form(std::uint64_t seed) {
     constexpr std::array<Form,6> styles{{
         {Kind::Box,     .46f,.58f,1.10f,.12f,.025f,{.88f,1.06f,.58f},{1.18f,1.31f,.68f}},
@@ -39,14 +37,10 @@ inline Form form(std::uint64_t seed) {
 }
 
 inline void sizeForGarden(FenceSpec& s,bool front) {
-    // The existing yard generator supplies one random height per run.
-    // Reuse it to preserve the layout of neighbouring gates and fences.
     const float relative=front ? s.height/1.1f : s.height/1.85f;
     s.height=form(s.seed).height(front,relative);
 }
 
-// Choose once for the field, so every streamed portion and both sides
-// of the tractor gate have the same age and dominant species.
 inline void fieldBoundary(FenceSpec& s,std::uint64_t field) {
     if (s.style!=FenceStyle::PostRail) return;
     Rng r(rng::hash(field,0xF035));
@@ -86,8 +80,6 @@ inline void draw(MeshBuilder& m,const Frame& f,float length,float h,const FenceS
         }
     }
 
-    // Privet and box have planar tops. The other species break up the
-    // silhouette with distinct rounded, spreading or upright crowns.
     if (!sheared) {
         const int bushes=std::max(1,int(std::round(length/(conifer ? .69f : .89f))));
         for (int j=0;j<bushes;++j) {
@@ -122,4 +114,4 @@ inline void draw(MeshBuilder& m,const Frame& f,float length,float h,const FenceS
     }
 }
 
-} // namespace gen::hedges
+}

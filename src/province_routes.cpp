@@ -41,8 +41,6 @@ std::vector<Terminal> terminals(const Sketch& area,const Survey& survey,
     for (const auto& t:area.settlements) {
         if (t.town<0) continue;
         Point q=t.anchor;
-        // Branch outside the occupied blocks. Reserve the full carriageway
-        // between a public street node and the first countryside junction.
         const auto delta=t.anchor-t.centre;
         const double sign=delta.x<0. ? -1. : 1.;
         const auto level=survey.height(t.anchor);
@@ -73,8 +71,6 @@ std::vector<Terminal> terminals(const Sketch& area,const Survey& survey,
     return result;
 }
 
-// Long waves on the motorway, shorter and less regular bends on the
-// country feeders. Keep each junction on the surveyed point and tangent.
 void chord(std::vector<Point>& line,Point end,bool fast,std::uint64_t seed,double strength) {
     const auto a=line.back();
     const double length=glm::distance(a,end);
@@ -113,9 +109,6 @@ std::vector<Point> smooth(const std::vector<Point>& path,bool fast,std::uint64_t
     return out;
 }
 
-// A shared outlet denotes a border crossing, not a junction for every
-// branch in the next province. Retain the first through road and take
-// later exits at distinct interior vertices, on the side of their goal.
 class Branches {
     struct Arm {
         std::size_t road;
@@ -190,8 +183,6 @@ void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vec
         if (glm::distance(a.at,b.at)<1.) continue;
         auto via=survey.route(a.at,b.at,fast ? 35. : 18.);
         if (via.empty()) continue;
-        // Enter through routes on the common boundary normal. Any
-        // course change is made on the fully rounded inland bend.
         const auto extend=[&](const Terminal& stop,Point next,bool first) {
             if (!stop.edge) return;
             const auto run=stop.branch ? (fast ? 1470. : 410.) : (fast ? 7000. : 2420.);

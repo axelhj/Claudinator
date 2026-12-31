@@ -17,8 +17,6 @@ using Key = glm::ivec2;
 inline Key cell(Point p) { return Key(glm::floor(p / span + .5)); }
 inline Point centre(Key key) { return Point(key) * span; }
 
-// Clip secondary surveys to the same chart-space lattice as the planner.
-// Include the outer pitch intersecting the window, never renumber samples.
 inline std::pair<Key,Key> range(const RegionFrame& f,double pitch,Key legacy) {
     if (!f.streaming) return {-legacy,legacy};
     const auto c=centre(f.province);
@@ -31,12 +29,12 @@ struct Settlement {
     std::uint64_t id;
     Point centre;
     int population;
-    Point anchor; // Updated to an actual public road node during layout.
+    Point anchor;
     int town = -1;
 };
 
 struct Outlet {
-    Point at;       // Shared point on the edge in chart metres.
+    Point at;
     Point outward;  // Unit normal pointing to the neighbouring cell.
     bool highway;
     bool rail;
@@ -51,4 +49,4 @@ struct Sketch {
     std::vector<int> airfields; // Indices in Plan::airfields().
 };
 
-} // namespace town::province
+}

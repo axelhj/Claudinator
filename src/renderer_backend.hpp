@@ -189,8 +189,6 @@ struct Renderer::Backend {
                         glm::vec3 offset,std::uint32_t first,std::uint32_t end,int level,float texel);
     double now = 0.0;
     static constexpr double kFadeSeconds = .85;
-    // -1 uses the ordinary cell fade, -2 omits the duplicate coarse ground.
-    // Otherwise the finer mesh is drawn once with this parent weight.
     float terrainMorph(std::uint64_t key, const MeshDraw& item, bool outgoing,
                        glm::vec2* delta=nullptr) const {
         if (!item.mountain || !item.fadeStart) return -1.f;
@@ -206,7 +204,6 @@ struct Renderer::Backend {
         cull::Aabb bounds;
         cull::Aabb instanceBounds(const gen::InstanceGroup& group, glm::vec2 bend = {}) const;
     };
-    // Dense model IDs, with two additive detail layers preceding the base tree.
     std::array<std::array<PlantModel,gen::kPlantLods+2>,gen::kModelCount> plantModels;
     PlantModel& plantModel(gen::Model model,int lod) {
         return plantModels.at(std::size_t(model)).at(std::size_t(lod+2));

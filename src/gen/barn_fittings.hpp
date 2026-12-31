@@ -43,8 +43,6 @@ inline void vane(MeshBuilder& m,glm::vec3 at,const Frame& facade) {
 }
 
 inline void pulley(MeshBuilder& m,const Frame& f,float x,float y) {
-    // Suspended from the beam under the loft hood. The iron pin runs
-    // through both cheeks, with a loop of rope below.
     m.surface={Material::TrimPaint,{.317f,.207f,.109f}};
     m.block(f,{{x-.091f,y-.151f},{x+.091f,y}},0,1.255f,kNoBack);
     m.surface=iron;
@@ -101,7 +99,6 @@ inline void doorGear(MeshBuilder& m,const Frame& f,const BarnParams& p,
         }
     }
     if (!steel) return;
-    // Small machinery bay identifier, avoiding farm or company names.
     const auto number=rng::hash(p.seed,0xC349);
     const char id[]{char('A'+number%5),char('1'+(number/5)%9)};
     const float x=mid+width*.5f+.993f;
@@ -115,7 +112,6 @@ inline void louvresAndPosts(MeshBuilder& m,const BarnParams& p,const Wall& w,boo
     const auto& f=w.frame;
     const int bays=p.sideWindows;
     const float step=w.width/bays;
-    // Place uprights on the joins, never down the middle of a window.
     if (!lod) for (int j=1;j<bays;++j) {
         const float x=step*j;
         m.surface=p.trim;
@@ -127,7 +123,6 @@ inline void louvresAndPosts(MeshBuilder& m,const BarnParams& p,const Wall& w,boo
             louvres(m,f,x,p.eave-.657f,std::min(2.4f,step*.657f),.484f,p.trim,lod);
         }
     } else if (!steel && !lod && step>2.379f) {
-        // Upper wall sill and knee braces below the eaves.
         m.surface=p.trim;
         m.block(f,{{0,p.eave-.198f},{w.width,p.eave-.059f}},0,.147f,kFront|kBottom);
         for (int j=0;j<bays;++j) for (float side:{-1.f,1.f}) {
@@ -138,4 +133,4 @@ inline void louvresAndPosts(MeshBuilder& m,const BarnParams& p,const Wall& w,boo
     }
 }
 
-} // namespace gen::farm
+}

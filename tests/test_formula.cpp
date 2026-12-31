@@ -176,8 +176,6 @@ TEST_CASE("Formula launch is consistent across the triangle seams on a paved apr
 }
 
 TEST_CASE("Formula holds a straight line at full power over a long tessellated runway") {
-    // An angled strip crosses thousands of triangle edges. On wide, flat
-    // slicks a contact that hops between the tyre shoulders can steer the car.
     for (float yaw:{.1f,.5f,1.2f,2.22f,-.5f,-1.2f}) {
         CAPTURE(yaw);
         phys::World world;

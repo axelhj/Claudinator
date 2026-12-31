@@ -32,8 +32,6 @@ struct Waterfront {
     bool clearOfGates(glm::dvec2 p,double radius) const;
 };
 
-// One survey for rendering, collision, ground cover and pedestrian routes.
-// Cell entries include the approaches even if the pond is several cells away.
 class Waterfronts {
     struct Record;
     std::vector<std::shared_ptr<Record>> sites_;

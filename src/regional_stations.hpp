@@ -51,9 +51,6 @@ struct Anchor {
     StationWalk walk{};
 };
 
-// A village platform belongs to a street endpoint, not the nearest
-// settlement by name. Reserve a straight approach for both sets of
-// points and leave the access road crossing beyond the stopping cars.
 inline std::vector<Anchor> platforms(const Plan& plan,const LocalRail& net,const Reservations& sites) {
     std::vector<Anchor> choices;
     const auto& towns=plan.towns();
@@ -72,8 +69,6 @@ inline std::vector<Anchor> platforms(const Plan& plan,const LocalRail& net,const
         used[road.town]=true;
         const auto out=glm::normalize(entry-town.centre);
         const auto corner=entry+out*136.;
-        // Survey the terrain only. Resolving a long lazy road grade for
-        // every candidate would eagerly build thousands of unused spurs.
         const double h=land.ground(entry);
         for (int sign:{-1,1}) {
             const auto t=normal(out)*double(sign);

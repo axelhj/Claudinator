@@ -61,9 +61,6 @@ struct MapScript {
     double worstSeatGap=0.;
     int seatFrames=0;
 
-    // A car on a slope can roll several metres while the capture waits
-    // for the last landscape tile. Measure the landing once, then keep
-    // checking the pose against the moving car throughout that interval.
     void checkDriver(Play& play) {
         if (!play.controllable()) return;
         if (!play.driving()) { worstSeatGap=1.e9; return; }
@@ -79,8 +76,6 @@ struct MapScript {
         ++seatFrames;
     }
 
-    // Exercise the real wheel limit and hit testing, including a trip
-    // out of the desert. The coast survey uses the keyboard shortcut.
     void atlas(Game& game,const Options& opt,float acted) {
         auto& io=ImGui::GetIO();
         const auto& frame=game.world.plan().frame();
@@ -118,9 +113,6 @@ struct MapScript {
                     }
                 }
                 if (opt.act=="atlas-travel") {
-                    // A dry hillside within the old gateway's hit radius
-                    // in both directions on seed 42. Mouse input rounds to
-                    // whole pixels, each spanning many kilometres here.
                     target=glm::round(target+glm::dvec2(4.,-3.));
                     expected=(target-map.centre[destination])*(town::kChartSpan/(2.*map.radius));
                 }
@@ -232,8 +224,6 @@ struct MapScript {
                     return;
                 }
                 if (!game.map.captureReady()) return;
-                // The jet icon is a triangle. At y=0 its half-width is
-                // only 4.8 px. Aim for the lower wing near the edge.
                 const float dy=presses && !mountain ? 4.f : 0.f;
                 io.AddMousePosEvent(io.DisplaySize.x * .5f + (presses ? 6.f : 0.f), io.DisplaySize.y * .5f+dy);
                 io.AddMouseButtonEvent(ImGuiMouseButton_Right, true);

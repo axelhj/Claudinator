@@ -11,8 +11,6 @@ struct Crossing {
     bool candidate;
 };
 
-// Query the line index once along each road. A route can recur in the
-// same coarse search cell, so deduplicate at the physical crossing.
 inline auto roadCrossings(const Plan& plan,const LocalRail& net) {
     std::vector<std::vector<Crossing>> result(net.lines.size());
     const auto visit=[&](glm::dvec2 a,glm::dvec2 b,int ri) {

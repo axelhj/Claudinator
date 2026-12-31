@@ -13,8 +13,6 @@
 
 namespace audio {
 
-// Distances are world metres and propagation uses game seconds. Keep the
-// point-source falloff next to the explosion, then ease it for distant rolls.
 struct BlastProfile {
     double soundSpeed = 343.;
     float bombReach = 30000.f, shellReach = 16000.f;
@@ -69,7 +67,6 @@ public:
             roll_ += filter_ * (bass_-roll_);
             line_[cursor_] = roll_;
             if (++cursor_ == length) cursor_ = 0;
-            // Keep subsonic build-up out of the feedback tail.
             slow_ += .0026f*(roll_-slow_);
             const float fade = std::clamp(float(duration_-played_++)/(.3f*kRate),0.f,1.f);
             out[i] = glm::mix(out[i],1.28f*(roll_-slow_),wet_)*fade;
@@ -88,8 +85,6 @@ private:
     }
 };
 
-// Pending waves have no audio buffers. Each is heard once, when the expanding
-// wave reaches the moving listener. The mixer keeps panning its entire tail.
 class BlastArrivals {
 public:
     explicit BlastArrivals(BlastProfile profile = {}) : profile_(profile) {}
@@ -126,7 +121,6 @@ public:
             const double range = profile_.reach(wave.bomb);
             const double distance = glm::distance(ear,wave.at);
             if (distance > wave.radius) return wave.radius >= range;
-            // Teleporting behind an old wave must not play its missed report.
             if (distance < range && wave.radius-distance <= 10. + advance*4.)
                 play(mixer,wave,float(distance));
             return true;
@@ -149,8 +143,6 @@ private:
         const float gain = near ? 1.f : profile_.gain(wave.bomb,distance);
         const float radius = near ? Mixer::kNear : std::max(Mixer::kNear,distance);
         const float level = gain*distanceGain(distance,reach,radius);
-        // Bound DSP work during simultaneous salvos. A nearby blast can always
-        // take a slot from a quieter distant report.
         if (active_.size() >= 16) {
             auto quietest = std::min_element(active_.begin(),active_.end(),
                 [](const Playing& a,const Playing& b){ return a.gain < b.gain; });

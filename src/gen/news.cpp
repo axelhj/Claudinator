@@ -29,8 +29,6 @@ constexpr float kParapet = .9f, kWall = .3f;
 
 namespace {
 
-// Backlit letters, built from planar strokes so the sign remains legible
-// even when the facade is too small to draw the window reveals.
 void newsMarquee(MeshBuilder& m,float hd) {
     m.box({0.f,3.54f,hd+1.69f},{2.f,.435f,.071f});
     m.surface = {Material::Lamp,{.99f,.94f,.87f}};
@@ -83,7 +81,7 @@ void barracksTrim(MeshBuilder& m,const OfficeParams& p,float h,int lod) {
     facility::barracks(m,p,h,lod);
 }
 
-} // namespace
+}
 
 void drawFacility(MeshBuilder& m, const OfficeParams& p, int lod) {
     const auto hw = p.box.max.x, hd = p.box.max.y, h = facadeHeight(p.facade);

@@ -5,8 +5,6 @@
 
 namespace town::archipelago {
 
-// Work seawards from a junction on the mainland network. Keep the existing
-// mainland coast intact and leave enough deep water for the first channel.
 struct Site {
     glm::dvec2 junction, beach, out;
     double side;
@@ -110,7 +108,6 @@ inline void addLand(terrain::Island& land, const Site& site) {
     const glm::dvec2 sizes[]={{169.,192.},{199.,177.},{200.,157.}};
     for (int i=0; i<3; ++i)
         group.add({centres[i],site.out,sizes[i],random.uniform(3.2f,i==1 ? 3.4f : 5.4f),random.uniform(0.f,6.28f)});
-    // A few undeveloped outcrops in the lee of the inhabited islands.
     for (const auto at : {site.at(410.,391.),site.at(290.,498.),site.at(1236.,369.),
                           site.at(1175.,645.),site.at(809.,-313.),site.at(962.,-345.)}) {
         if (land.shore(at)>-190.) continue;
@@ -126,7 +123,6 @@ inline void addBridge(RoadNet& net, const terrain::Island& land, glm::dvec2 from
     Viaduct span;
     span.road=net.roads.size();
     span.river=true;
-    // Leave sidewalks and junctions on level ground at either end.
     span.s0=14.;
     span.s1=glm::distance(from,to)-14.;
     span.h0=roadHeight(land,from+axis*span.s0);
@@ -155,8 +151,6 @@ inline void add(const Plan& plan, terrain::Island& land, RoadNet& net, std::vect
     city.hoods=3;
     const int id=int(towns.size());
     towns.push_back(city);
-    // Use the ordinary street frontage allocator on just these blocks.
-    // Include the bridge approaches as exclusions during lot subdivision.
     RoadNet local;
     std::vector<Neighbourhood> districts{hoods.front()};
     const glm::dvec2 pitch[]={{50.,58.},{65.,55.},{68.,46.}};
@@ -190,8 +184,6 @@ inline void add(const Plan& plan, terrain::Island& land, RoadNet& net, std::vect
     addBridge(local,land,foot,end(0,-2,0),true);
     addBridge(local,land,end(0,2,0),end(1,-2,0),false);
     addBridge(local,land,end(1,0,2),end(2,0,-2),false);
-    // Give the outer waterfront a working harbour. The pier opens into
-    // open sea, away from both the bridges and the small skerries.
     const auto mouth=end(1,2,0);
     const Harbour marina{HarbourKind::Marina,mouth+site->out*88.,site->out,79.,67.,land.ground(mouth)+.12,true};
     levelHarbour(land,marina);

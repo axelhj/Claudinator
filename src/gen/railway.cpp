@@ -99,8 +99,6 @@ void boxAt(const Ctx& c, std::size_t i, glm::vec3 centre, glm::vec3 half, unsign
     for (std::size_t k = first; k + 2 < v.size(); k += 3) std::swap(v[k + 1], v[k + 2]);
 }
 
-// A rail section belongs to the centreline sample, independent of which
-// neighbouring segment, cell or LOD emits the faces that meet there.
 struct Bank {
     glm::vec3 edge[2], toe[2], base[2];
 };
@@ -118,7 +116,6 @@ Bank bankAt(const Ctx& c, std::size_t i) {
         b.toe[k] = c.at(i, off, y - h);
         low = std::min(low, y);
     }
-    // The ground triangles can dip below either toe between samples.
     for (int k = 0; k < 2; ++k) b.base[k] = {b.toe[k].x, float(low - 2.), b.toe[k].z};
     return b;
 }
@@ -131,8 +128,6 @@ glm::vec3 endDirection(const Ctx& c, std::size_t i, float sign) {
 void bankEnd(const Ctx& c, std::size_t i, const Bank& b, float sign, bool meetsBridge) {
     const glm::vec3 out = endDirection(c, i, sign);
     c.m.surface = kPier;
-    // The opening follows the deck's bevel exactly. There is no overlapping
-    // pair of end faces inside the joint, even with asymmetric earthworks.
     const auto left = c.at(i, -kSoffitHalf, kSoffit), right = c.at(i, kSoffitHalf, kSoffit);
     face(c.m, b.base[0], b.toe[0], b.edge[0], left, out);
     face(c.m, b.base[1], b.toe[1], b.edge[1], right, out);
@@ -187,8 +182,6 @@ void segment(const Ctx& c, std::size_t i) {
     const std::size_t j = r.next(i);
     const float floor = kFloor;
     c.m.surface = r.bridge[i] ? kDeck : kFormation;
-    // Keep the exposed deck between the parapets. The two strips on the
-    // approach meet their foot edges without buried deck faces or T-joints.
     strip(c, i, j, {-kParapetIn, floor}, {kParapetIn, floor}, {0., 1.});
     if (!r.bridge[i])
         for (const double side : {-1., 1.})
@@ -244,8 +237,6 @@ void platforms(const Ctx& c, std::size_t i, bool first, bool last) {
         strip(c, i, j, {in, top}, {out, top}, {0., 1.});
         c.m.surface = kPlatformEdge;
         strip(c, i, j, {in, top}, {in, floor}, {-side, 0.});
-        // Cantilever above an underpass. On land the same end section is
-        // shared by both neighbours, even where the terrain drops suddenly.
         const auto base = [&](std::size_t k) {
             const auto prev = (k + c.rail.pts.size() - 1) % c.rail.pts.size();
             if (c.rail.bridge[prev] || c.rail.bridge[k]) return c.at(k, out, floor);
@@ -299,8 +290,6 @@ void ticketMachine(const Ctx& c, const town::RailPlatform& p) {
                                                                            
 void pier(const Ctx& c, std::size_t i) {
     const town::Railway& r = c.rail;
-    // Tile streets and ramps can appear after the track was graded.
-    // Reserve the entire pier base, including clearance to the shoulders.
     const auto p=r.pts[i];
     const auto nearby=c.plan.roadsNear(p-24.,p+24.);
     for (const auto& ref : nearby.roads) {
@@ -308,8 +297,6 @@ void pier(const Ctx& c, std::size_t i) {
         for (std::size_t k=1;k<road.pts.size();++k)
             if (town::segmentDistance(p,road.pts[k-1],road.pts[k])<road.halfCorridor()+4.5) return;
     }
-    // Seat both ends inside their supports. Even on a grade break, the
-    // 3.5% deck rises less than 13 cm over the pier's half-diagonal.
     const double g = std::min({c.groundAt(i, 0.), c.groundAt(i, -3.5), c.groundAt(i, 3.5)});
     const float top = kSoffit + .2f, bottom = float(g - 2. - double(r.height[i]));
     if (top - bottom < 1.f) return;

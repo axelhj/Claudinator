@@ -68,8 +68,6 @@ bool eachSample(const Airfield& a, F&& f) {
         for (int i = 0; i <= n; ++i)
             if (!f(a.at(-half + 2.0 * half * i / n, v), v)) return false;
     if (a.widebodyAirport()) {
-        // Sample both the taxiway and the runway reserves, including the
-        // four approaches, before committing to this heading and elevation.
         for (int i=0;i<=n;++i)
             if (!f(a.at(-half+2.*half*i/n,hub::taxiV*.65),hub::taxiV*.65)) return false;
         const double end=hub::halfLength+kPadEnd;
@@ -244,16 +242,12 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
             if (bases()>=kMilitaryBases) break;
         }
     }
-    // Reserve the largest aprons after the established airstrips and bases.
-    // Prefer a road-facing site on the home side of the water.
     const auto nearby = [&](double length) {
         const auto before = out.size();
         for (double range : {12000., 20000., 33000.}) {
             place(false, 0, kStripFrom, range, range / 23., kLocalSpacing, length);
             if (out.size() > before) return;
         }
-        // Some coastlines leave only a handful of road corridors. Allow
-        // a longer access road while retaining the same grade and water tests.
         place(false, 0, kStripFrom, 49000., 1050., kLocalSpacing, length, 9000.);
     };
     nearby(kHubLength);

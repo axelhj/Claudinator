@@ -78,8 +78,6 @@ Cabin cabinOf(const Shape& s) {
     c.dash = s.wsBase - 0.5f;
     c.frontBack = c.dash - 0.85f;
     c.seatX = std::min(0.38f, s.width * 0.21f);
-    // Reserve room for a full-size torso before choosing the seat riser.
-    // In low cars rake the backrest and bring the steering column closer.
     const float target = s.rearGlass ? s.roof - 1.055f : std::min(s.belt - .5f, s.roof - 1.095f);
     c.seatTop = std::max({target, c.floor + .12f, underOver(s, c.frontBack, c.frontBack + .5f) + .13f});
     c.recline = .23f + 2.2f * std::clamp(c.seatTop + 1.055f - s.roof, 0.f, .13f);
@@ -119,8 +117,6 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
         const float z1 = std::min(z + 0.25f, floorTo);
         const float y = std::max(c.floor, underOver(s, z, z1) + 0.03f);
         m.box({0.0f, y - 0.02f, (z + z1) * 0.5f}, {inner, 0.02f, (z1 - z) * 0.5f}, kTop);
-        // The floor steps over the wheel wells. Cover the full riser, including
-        // steep steps where a fixed thickness left sky between the panels.
         if (lastFloor && std::abs(y-lastFloor)>.0001f)
             m.box({0,(y+lastFloor)*.5f,z+(y>lastFloor?.003f:-.003f)},
                   {inner,std::abs(y-lastFloor)*.5f,.003f},y>lastFloor?kBack:kFront);
@@ -146,8 +142,6 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
         const float split = s.belt - .023f;
         m.box({0.0f, (c.floor + split) * 0.5f, z}, {inner, (split - c.floor) * 0.5f, 0.02f});
         if (s.midEngine) {
-            // The engine cover sits below the backlight. A full-height
-            // van partition here blocked the view through the rear glass.
             const float length = z - .02f - s.blBase;
             m.box({0,split-.018f,s.blBase+.5f*length},{inner,.018f,.5f*length},kTop);
         } else if (!s.openTop)
@@ -159,11 +153,9 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
     const float dashLow = s.belt - 0.32f;
     const float dashTop = s.belt - 0.025f;
     const float dashFront = s.wsBase;
-    // The footwell and the ends of the dash tuck inside the door lining.
     const float z=c.dash+.08f;
     const float wall = sectionAt(s,z).halfWidth-.048f;
     const float base = std::max(c.floor,underOver(s,z-.02f,z+.02f)+.008f);
-    // Terminate the firewall under the dash pad, clear of its top surface.
     const float bulkTop = dashTop - .075f;
     m.box({0,(base+bulkTop)*.5f,z},{wall,(bulkTop-base)*.5f,.02f});
     for (float side : {-1.f,1.f}) {
@@ -259,7 +251,6 @@ CarCabin carCabin(Model model) {
     const DoorSpan d = doorSpan(s);
     const bool van = model == Model::Van || model == Model::BoxVan;
     const float z = c.frontBack + (van ? .26f : .245f);
-    // The head is above and behind the hip, clear of the sloping windscreen.
     const float behind = van ? .16f : .39f;
     const float roof = std::min(sectionAt(s, z - behind).roof, sectionAt(s, z + .08f).roof);
     return {{c.seatX, c.seatTop, z}, {sectionAt(s, d.to).halfWidth, 0.f, d.to}, d.from, roof - c.seatTop - .065f, c.floor};

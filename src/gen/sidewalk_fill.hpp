@@ -6,7 +6,6 @@ namespace gen::roadparts {
 
 using WalkPolygon = std::vector<glm::dvec2>;
 
-// Partition the portion outside a convex clip into disjoint convex polygons.
 inline void subtractWalk(std::vector<WalkPolygon>& faces, const WalkPolygon& clip) {
     std::vector<WalkPolygon> result;
     for (auto& face : faces) {
@@ -97,8 +96,6 @@ inline void walkApron(Ctx& c, const Near& near, const town::Road& self,
     }
 }
 
-// The straight runs stop early to leave space for rounded corners. Restore
-// every unfilled part of that band, even when a third street splits it.
 inline void fillWalk(Ctx& c, const Near& near, const town::Road& self, glm::dvec2 base,
                      glm::dvec2 along, double side, double length) {
     const glm::dvec2 across = side * glm::dvec2(-along.y,along.x);

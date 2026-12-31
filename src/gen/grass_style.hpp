@@ -6,7 +6,6 @@
 
 namespace gen {
 
-// Amber litter persists under dry tufts and beyond the card fade.
 inline glm::vec3 grassLitter(float dry) {
     return glm::mix(glm::vec3(1.f), glm::vec3(1.70f, .94f, .82f), glm::smoothstep(.48f, .93f, dry));
 }
@@ -58,4 +57,4 @@ inline Plant grassPlant(GrassStyle style, Rng& r, glm::vec3 p, float clump, bool
             height, tint * r.uniform(.9f, 1.1f)};
 }
 
-} // namespace gen
+}

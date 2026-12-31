@@ -43,8 +43,6 @@ TEST_CASE("mountain roads: passes are distributed, with visible junctions and ro
             CHECK_FALSE(plan.onAirfield(q,140.));
             CHECK_FALSE(plan.onHarbour(q,120.));
             CHECK(plan.trackDistance(q,17.)>=17.);
-            // Express rail exists at survey time. A local line added
-            // afterwards can cross the pass if it has a viaduct.
             constexpr double margin=town::kRailHalf+60.;
             CHECK(plan.railway().distance(q,margin)>=margin);
             const auto cell=grid::cellAt(q.x,q.y);
@@ -191,8 +189,6 @@ TEST_CASE("mountain roads: engineered passes scale high ridges on graded cutting
         gen::addViaducts(mesh,plan,*cell,lod);
         REQUIRE_FALSE(mesh.empty());
         mesh_checks::checkValid(mesh,.3f);
-        // The panel recesses, bearing shoes and reflectors are only
-        // visible details. The envelope and rubber contact faces stay put.
         if (lod<2) CHECK(bool(bearings(mesh)==rubber));
         if (!lod) {
             const auto [low,high]=bounds(mesh);
@@ -254,8 +250,6 @@ TEST_CASE("mountain roads: the outside guard follows the steep bank and opens fo
         CHECK(top>120.8f);
         CHECK((top>121.1f)==(visible && !lod));
     }
-    // Turn away from the exposed slope. Only the visible outer
-    // railing should carry an arrow, with clear road underneath.
     near.roads={&pass};
     for (std::size_t k=11;k<pass.pts.size();++k) pass.pts[k].y-=6.*double(k-10);
     for (bool visible:{true,false}) {

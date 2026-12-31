@@ -9,9 +9,6 @@
 
 namespace gen::woodland {
 
-// Accumulate the trees which survived road, plot and water clearance.
-// The first channel measures overlapping drip lines, the second is just
-// the conifer contribution. A lone ornamental tree produces no thicket.
 class Understory {
     static constexpr int pitch=4, side=int(grid::kCellSize)/pitch+1;
     std::vector<glm::vec2> field_;
@@ -82,7 +79,6 @@ public:
         const float yaw=r.uniform(0.f,6.2831853f);
         if (u<wood) {
             const bool cone=r.chance(.79f*cover.y);
-            // Along a contour, with some freedom on gentler slopes.
             float angle=yaw;
             const auto grade=glm::length(slope);
             if (grade>.033f)
@@ -105,4 +101,4 @@ public:
     }
 };
 
-} // namespace gen::woodland
+}

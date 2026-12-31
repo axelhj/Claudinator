@@ -141,7 +141,6 @@ void Renderer::Backend::initAlpha(const ShaderLoader& load, const ShaderSource& 
 }
 
 void Renderer::Backend::drawAlphaComposite(VkCommandBuffer commands, const glm::mat4& projection) {
-    // Shade the opaque scene before glass, particles and cloud layers cover it.
     if (!(debugOff & Renderer::kNoShadows)) {
         vk::DrawUniforms u{};
         u.uViewProj = projection;

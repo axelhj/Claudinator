@@ -23,7 +23,6 @@ std::vector<Plant> parkCars(const town::Plan& plan, grid::CellCoord cell,
 void dropCarsInTrees(std::vector<Plant>& cars, const std::vector<Plant>& plants);
 
                                                                                       
-// Supercars appear only at the two explicit spawn sites below.
 inline constexpr float kCoastalV8Share = .11f, kEstateV8Share = .30f;
 inline bool coastalTraffic(double shore) { return shore>=0. && shore<=1000.; }
 inline bool estateDrive(const Placement& b) {

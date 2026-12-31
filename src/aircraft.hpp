@@ -74,7 +74,6 @@ public:
     float gear() const { return gear_; }                         
     bool onGround() const { return wheels_ > 0; }
     bool crashed() const { return crashed_; }
-    // Same impact budget as a car. Punctures alone never count as a hull hit.
     static constexpr int kBlastJ=25000;
     void hit(int joules) {
         if (joules<=0 || crashed_) return;

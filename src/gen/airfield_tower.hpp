@@ -7,8 +7,6 @@ namespace gen::airside {
 
 inline void snackBar(MeshBuilder& m,const Frame& f,bool mirror) {
     using namespace terminal;
-    // f faces the runway. The two boards are fixed to the existing tower
-    // shop structure. Use planar strokes for the ten lit letters per side.
     m.surface=light;
     lettering::text(m,f,0,2.77f,3.271f,"SANDWICHES",.436f,mirror);
     lettering::text(m,f,0,2.52f,-2.066f,"SANDWICHES",.436f,mirror);
@@ -20,7 +18,6 @@ inline void snackBar(MeshBuilder& m,const Frame& f,bool mirror) {
     m.block(f,{{-2.762f,2.905f},{2.762f,3.238f}},-2.779f,-2.257f);
     m.surface=light;
     m.quad(f.at(0,2.897f,-2.404f),f.right*2.548f,f.out*.066f);
-    // A preparation shelf with a tiled backsplash behind the food.
     m.surface={Material::FloorTile,{.87f,.891f,.739f}};
     m.face(f,{{-1.534f,.852f},{1.534f,1.996f}},-2.754f);
     m.surface=steel;
@@ -49,7 +46,6 @@ inline void snackBar(MeshBuilder& m,const Frame& f,bool mirror) {
         }
         m.surface=yellow;
         m.face(side,{{-.933f,2.258f},{.933f,2.29f}},.108f);
-        // Keep all furniture beyond the walk-in counter or on the wall.
         const float x=end*2.159f;
         m.surface=steel;
         m.block(f,{{x-.481f,.085f},{x+.481f,2.626f}},-2.773f,-2.689f);
@@ -74,7 +70,6 @@ inline void cab(MeshBuilder& m,glm::vec3 centre,bool military,int lod) {
     const auto mark=military ? orange : yellow;
     m.surface=band;
     m.box(centre+glm::vec3{0,8.764f,0},{3.479f,.251f,3.479f});
-    // The inclined octagonal cab has a clear silhouette at runway height.
     constexpr glm::vec2 corners[]{{-.76f,1},{.76f,1},{1,.76f},{1,-.76f},
                                   {.76f,-1},{-.76f,-1},{-1,-.76f},{-1,.76f}};
     for (int i=0;i<8;++i) {
@@ -153,4 +148,4 @@ inline void towerFinish(MeshBuilder& m,const town::Airfield& a,int lod) {
     }
 }
 
-} // namespace gen::airside
+}

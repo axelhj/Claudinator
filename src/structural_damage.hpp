@@ -5,8 +5,6 @@
 
 namespace fire {
 
-// Effective energy absorbed by the structure, in gameplay joules. These
-// are balance values independent of blast radius and visual effects.
 inline constexpr float kMissileJ=4'000'000.f;
 inline constexpr float kAircraftBombJ=3.f*kMissileJ;
 inline constexpr double kRoofBurnSeconds=7200.;
@@ -19,8 +17,6 @@ struct StructuralDamage {
     static float capacity(float area,int floors,bool home) {
         const float levels=float(std::max(0,floors-1));
         if (home) {
-            // Fixed shell, floor area and upper storeys. Small homes span
-            // 28–72 MJ. Round to whole kJ for exact repeated impacts.
             const float kj=20000.f+125.f*area+6000.f*levels;
             return std::clamp(std::round(kj),28000.f,72000.f)*1000.f;
         }
@@ -43,7 +39,6 @@ struct StructuralDamage {
 
     void retain(const StructuralDamage& previous) {
         if (previous.capacityJ<=0) return;
-        // A 1 J capacity represents an old save's normalized blast fraction.
         if (capacityJ<=1) capacityJ=previous.capacityJ;
         const float scale=previous.capacityJ==1 ? capacityJ : 1.f;
         impactJ=std::max(impactJ,previous.impactJ*scale);

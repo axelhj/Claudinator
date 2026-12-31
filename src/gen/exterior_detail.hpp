@@ -5,8 +5,6 @@
 
 namespace gen {
 
-// Follow the actual low edges of a pitched roof. A hip has four gutters,
-// a gable two. The elbow, clips and shoe share the same pipe centreline.
 inline void roofDrainage(MeshBuilder& m,Footprint box,float height,float overhang,int front,
                          bool hip,bool frontGable,std::uint64_t seed,int lod) {
     if (lod>=2) return;
@@ -93,7 +91,6 @@ inline void porchLight(MeshBuilder& m,const Wall& wall,const FacadeSpec& s,int l
     m.block(f,{{x-.079f,1.604f},{x+.079f,1.86f}},.08f,.21f);
 }
 
-// Anchor the portico to the entrance bay, which is off-centre on even grids.
 inline void lobbyPortal(MeshBuilder& m,const Wall& wall,const FacadeSpec& s,int lod,bool canopy) {
     if (lod>=2 || !s.door) return;
     const auto door=entrance(wall,s);

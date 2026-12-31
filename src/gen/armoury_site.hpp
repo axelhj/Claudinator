@@ -4,13 +4,9 @@
 
 namespace gen::armoury {
 
-// The wide court reserves the back of the street wing for the stair.
-// A cut belongs to just one terrain mesh, even at rotated plot edges.
 inline constexpr float halfRun=3.35f, width=1.95f;
 inline constexpr float ceiling=2.53f, left=-3.85f, right=3.85f, depth=4.88f;
 
-// Cell-local metres relative to the centre of the back wall at shop
-// floor height. Positive Z enters the shop, X follows the descending run.
 inline constexpr float start=-3.11f, end=1.58f, doorLeft=1.71f, doorRight=3.11f;
 struct Site {
     glm::vec2 at,front;
@@ -38,4 +34,4 @@ struct Site {
     }
 };
 
-} // namespace gen::armoury
+}

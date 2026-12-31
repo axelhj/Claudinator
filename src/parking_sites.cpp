@@ -87,8 +87,6 @@ static bool clearOfRoads(const Plot& p, const RoadNet& net, glm::dvec2 half, boo
 bool parkingClearOfRoads(const Plot& p, const RoadNet& net) {
     return clearOfRoads(p, net, parkingHalf(p), false);
 }
-// Evaluate original parcels against the same street network the renderer and
-// physics will see. Query once per cell and preserve plot order for site IDs.
 void removeRoadConflicts(std::vector<Plot>& plots, const Plan& plan) {
     struct Batch {
         grid::CellCoord cell{};

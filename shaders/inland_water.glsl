@@ -24,8 +24,6 @@
             body = vec3(.026,.38,.55)*(.81+.24*wave.height+.43*glimmer)+vec3(.11,.14,.12)*joint;
             fresnel = min(.7,.12+.6*fresnel);
         } else {
-            // Light sand and gravel show through in the first few metres.
-            // At grazing angles a longer path through the water obscures them.
             float depth = max(.0,vUv.x);
             float path = depth/max(.52,ndv);
             float shoal = inlandSwell(p,grid,ivec2(3,2),13).x;
@@ -40,7 +38,6 @@
             }
             vec3 water = mix(deep,shelf,exp(-.39*path));
             body = mix(water,sand,exp(-2.61*path));
-            // Break the contact line into flecks of foam and eddies.
             float curl = smoothstep(.68,1.04,wave.height+.17*(grit-.5));
             float bank = 1.-smoothstep(.024,.20+.26*shoal,depth);
             flecks = (.59*bank+.12*river)*curl*(1.-smoothstep(.065,.55,fp));

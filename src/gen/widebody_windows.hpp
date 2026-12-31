@@ -5,8 +5,6 @@
 
 namespace gen::widebody {
 
-// Split the original skin into paint, gasket and glass. Keeping the same
-// curved surface at their common edges avoids floating trim or decals.
 namespace glazing {
 using Patch=std::vector<Vertex>;
 
@@ -51,8 +49,6 @@ inline void finish(Out& out,const Patch& piece,const Surface& surface,bool detai
     }
 }
 
-// One windscreen, one corner light and an aft sliding window on each
-// side. The two forward panes meet at a sloping post on the curved nose.
 enum class Pane { Front, Corner, Aft };
 struct Frame {
     glm::vec3 origin{0.f,7.f,28.f}, scale{1.f};
@@ -89,8 +85,6 @@ inline void pane(Out& out,Patch piece,Pane face,const Frame& frame,bool detailed
 
 inline void windows(Out& out,const Vertex* triangle,bool detailed,const Surface& paint,const Surface& glass,const Frame& frame={}) {
     Patch patch(triangle,triangle+3);
-    // The fuselage has an existing ring at the post separating the side
-    // windows from the wraparound portion of the windscreen.
     if (std::max({triangle[0].pos.z,triangle[1].pos.z,triangle[2].pos.z})<=frame.origin.z) {
         pane(out,std::move(patch),Pane::Aft,frame,detailed,paint,glass);
     } else {
@@ -98,5 +92,5 @@ inline void windows(Out& out,const Vertex* triangle,bool detailed,const Surface&
         pane(out,std::move(patch),Pane::Corner,frame,detailed,paint,glass);
     }
 }
-} // namespace glazing
-} // namespace gen::widebody
+}
+}

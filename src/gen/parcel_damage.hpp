@@ -26,8 +26,6 @@ inline float deckArea(Footprint bounds,town::Outline outline,float rim) {
     return area*.5f;
 }
 
-// A distant air round uses the same wall planes as the convex Jolt
-// shell at street level. The broad phase already clipped the height.
 inline bool clipRay(town::Outline outline,glm::dvec2 half,glm::dvec2 start,glm::dvec2 step,
                     double& enter,double& leave) {
     const auto r=outline.ring(-half,half);
@@ -44,4 +42,4 @@ inline bool clipRay(town::Outline outline,glm::dvec2 half,glm::dvec2 start,glm::
     return true;
 }
 
-} // namespace gen::parcel
+}

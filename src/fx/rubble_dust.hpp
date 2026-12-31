@@ -8,16 +8,10 @@
 
 namespace fx::rubble {
 
-// A block is covered with the same bounded number of overlapping billows
-// at any scale. A second independent collapse can run alongside it.
 inline constexpr int kLobes=48,kMaxBroad=2*kLobes;
 inline constexpr float kReferenceTonnes=72.f,kSurgeTonnes=27.f;
 inline bool broad(const Particle& p) { return p.kind==Kind::Dust && p.cloud!=0; }
 
-// Equal volumes of entrained dust give similar optical depth. Increasing
-// the mass therefore increases all three dimensions by its cube root,
-// then increases the visible column through each lobe by the same factor.
-// Beyond the spatial cap the extra mass thickens and prolongs the cloud.
 struct Profile {
     float range,density,life;
 };
@@ -60,9 +54,6 @@ inline void raise(std::vector<Particle>& particles) {
         b.age/=b.count;
     }
     for (int k=0;k<count;++k) {
-        // Several wall pieces and staggered decks may touch down over
-        // successive ticks. Consume each tonne only once, even when two
-        // nearby landing sites overlap or the source is the same address.
         const auto eligible=[&](const Particle& p) {
             return p.kind==Kind::Dust && !broad(p) && p.tonnes>0.f && p.age<=1.25f &&
                    std::abs(p.surface-sites[k].y)<4. && glm::distance(p.pos,sites[k])<40.;
@@ -101,9 +92,6 @@ inline void raise(std::vector<Particle>& particles) {
         const auto id=std::uint8_t(slot+1);
         for (auto& p:particles) if (eligible(p)) p.tonnes=0.f;
         if (bank.count) {
-            // Old material settles. Newly arrived material adds momentum
-            // and lifetime to these lobes without snapping them to a new
-            // position or allocating another full-screen set of quads.
             const float settled=glm::smoothstep(.42f,1.f,bank.age);
             const float prior=bank.tonnes*(1.f-settled);
             const float total=prior+mass;

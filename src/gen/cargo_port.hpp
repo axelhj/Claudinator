@@ -59,8 +59,6 @@ inline void portal(const auto& s,float u,float y,int bay) {
     });
 }
 
-// A rail-mounted portal straddles the truck lanes. The waterside stays
-// carry the cantilever over the vessel, clear of the bridge and funnel.
 inline void gantry(const auto& s,float x,float y,Surface paint,bool lifting,int number) {
     const float z= lifting ? 68.f : 17.f;
     for (float side : {-1.f,1.f}) {
@@ -121,8 +119,6 @@ inline void gantry(const auto& s,float x,float y,Surface paint,bool lifting,int 
 }
 
 inline void stacks(const auto& s,float x,float y,float z,std::uint64_t seed) {
-    // Resolve the original tier sequence once, then spend detail only
-    // on outside faces and on internal faces exposed by a lower stack.
     Rng r(seed);
     int heights[8][8]{};
     for (auto& row:heights) for (int& n:row) if (r.chance(.88f)) n=r.range(1,5);
@@ -151,7 +147,6 @@ inline void stacks(const auto& s,float x,float y,float z,std::uint64_t seed) {
     }
 }
 
-// Bunded storage, with individual tanks solid all the way to their lids.
 inline void tankFarm(const auto& s,float x,float y) {
     quay::manifold(s,x,y);
     for (float dx : {-54.f,54.f}) s.box({x+dx,y+.58f,-234.f},{.24f,.58f,28.f},steel);
@@ -204,4 +199,4 @@ inline void entrance(const auto& s,float y) {
     }
 }
 
-} // namespace gen::cargo
+}

@@ -41,7 +41,6 @@ inline void sportBody(Out& out, bool road, bool detailed, Out& front) {
     const Surface shell{Material::CarPaint,road ? glm::vec3(.11f,.27f,.345f) : red.tint};
     const Surface graphite{Material::TrimPaint,{.025f,.032f,.037f}};
     const Surface vinyl{Material::Cloth,{.049f,.042f,.037f}};
-    // A rising subframe carries a tapered one-piece tail and recessed saddle.
     tube(out,{{-.91f,1.008f,.061f,.019f},{-.715f,.962f,.153f,.052f},{-.516f,.856f,.158f,.078f},
               {-.305f,.754f,.145f,.051f},{-.105f,.711f,.124f,.033f}},shell,18);
     tube(out,{{-.69f,1.002f,.098f,.013f},{-.484f,.894f,.143f,.029f},
@@ -62,7 +61,6 @@ inline void sportBody(Out& out, bool road, bool detailed, Out& front) {
         bar({s*.246f,1.04f,.441f},{s*.368f,1.13f,.562f},.012f,graphite);
         tube(out,{{.533f,1.13f,.071f,.031f,s*.366f},{.58f,1.13f,.063f,.027f,s*.366f}},graphite,12);
         if (!detailed) {
-            // Paired front brake rotors and radial calipers.
             const glm::vec3 centre(s*.082f,.335f,.72f);
             axle(front,centre,.151f,.006f,steel);
             axle(front,centre+glm::vec3(s*.009f,0,0),.108f,.005f,graphite);

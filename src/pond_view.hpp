@@ -43,8 +43,6 @@ inline View pondView(View v,const town::Plan& plan) {
             }
         }
     }
-    // Place the eye on foot beside the reeds, looking across the water
-    // towards the town, with trees framing rather than hiding the view.
     double viewScore=-1e9;
     for (int j=0;j<48;++j) {
         const double a=j*6.283185307179586/48.;

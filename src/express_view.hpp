@@ -5,8 +5,6 @@
 
 namespace views {
 
-// Aim for the deepest overlap of a real road and station hall. Prefer the
-// city side of the crossing so the building and street are both visible.
 inline View expressView(View v,const town::Plan& plan) {
     const auto& rail=plan.railway();
     double best=-1.e6;
@@ -37,4 +35,4 @@ inline View expressView(View v,const town::Plan& plan) {
     return v;
 }
 
-} // namespace views
+}

@@ -11,9 +11,6 @@
 
 namespace gen {
 
-// Only the buildings a given canopy can reach affect pruning. Include
-// the adjoining cells, patios, and the complete paved polygon of a shop.
-// The receiving bin is clamped at the edge for overhanging gardens.
 class PlantYards {
     static constexpr int bins=8;
     static constexpr float width=float(grid::kCellSize)/bins;
@@ -77,4 +74,4 @@ public:
     }
 };
 
-} // namespace gen
+}

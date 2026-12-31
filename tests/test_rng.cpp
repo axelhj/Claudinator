@@ -79,8 +79,6 @@ TEST_CASE("chance and pick") {
 }
 
 
-// Uncached reference for comparing the actual interpolated values, even
-// when consecutive samples overwrite each other in the lattice cache.
 static double directGradient(std::uint64_t seed, glm::dvec2 p) {
     static constexpr double d = 0.70710678118654752;
     static constexpr std::array<glm::dvec2, 8> kDirs{{

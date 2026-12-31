@@ -5,8 +5,6 @@
 namespace town {
 inline bool pavedForDriving(const Plan& plan, glm::dvec3 at) {
     const glm::dvec2 p(at.x, at.z);
-    // The airport pad also contains grass. Use the same runway, apron,
-    // hangar lane and taxiway polygons that the renderer actually paves.
     if (plan.onAirfield(p,.4))
         for (const auto& field:plan.airfields())
             if (std::abs(field.height-at.y)<3. && field.paved(p,.4)) return true;

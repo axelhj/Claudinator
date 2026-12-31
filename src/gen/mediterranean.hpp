@@ -100,8 +100,6 @@ inline void juliet(MeshBuilder& m,const Frame& f,Rect pane,std::uint64_t house,s
         m.block(f,{{x-.026f,y+.94f},{x+.026f,y+1.f}},0,.24f,kTop|kLeft|kRight|kBottom);
     }
     if (style==2) {
-        // Four lozenges between the two rails. The frame follows the house,
-        // while occupancy of each individual window box follows the room.
         constexpr int count=4;
         const float span=(r-l)/count;
         for (int i=0;i<count;++i) {
@@ -130,4 +128,4 @@ inline void juliet(MeshBuilder& m,const Frame& f,Rect pane,std::uint64_t house,s
     windowFlowers(m,bed,x,y+.842f,.82f,plants);
 }
 
-} // namespace gen
+}

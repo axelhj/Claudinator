@@ -61,8 +61,6 @@ glm::mat4 barFrame(float kph) {
 
 namespace {
 
-// Both faces of an open wheel are exposed. A shallow dish, annular tyre
-// markings and a single centre-lock nut turn with each independent joint.
 void slick(Out& out,V at,bool close) {
     constexpr Surface rubber{Material::Rubber,{.073f,.072f,.071f}};
     constexpr Surface shoulder{Material::Rubber,{.054f,.055f,.057f}};

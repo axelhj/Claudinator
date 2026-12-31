@@ -139,7 +139,6 @@ const turning=data.orbit.length>0;
 const size=data.pairs.length, storeKey="tree-votes-"+data.version;
 let current=0, angle=0, votes=Array(size).fill(null), notes=Array(size).fill(0);
 const names=data.names, levels=data.levels;
-// Stable within a pair so navigation and revisits preserve the ballot.
 const which=i=>turning?Number("101100100011010011101000110110010100101"[i]):(Math.floor(i/3)+i%3+Math.floor(i/7))%2;
 const counter=data.counter==="samples"?"passing samples":"fragment invocations";
 const concerns=[

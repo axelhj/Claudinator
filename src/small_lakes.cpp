@@ -24,8 +24,6 @@ struct Site {
 Pond proposal(std::uint64_t seed,glm::ivec2 tile) {
     Rng r(rng::hash(seed,0xF061,tile.x,tile.y));
     const auto patch=rng::hash(seed,0xD095,tile.x>>4,tile.y>>4);
-    // Wet and dry districts span two kilometres. A few have long pools,
-    // others mostly shallow, reed-fringed depressions.
     if (r.uniform()>.024f+.132f*float(patch%256)/255.f) return {};
     Pond p;
     const double extent=r.uniform();
@@ -170,4 +168,4 @@ std::optional<Pond> SmallLakes::at(const Island& land,Point p,double margin) con
     return {};
 }
 
-} // namespace terrain
+}

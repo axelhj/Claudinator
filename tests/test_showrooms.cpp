@@ -379,7 +379,6 @@ TEST_CASE("a bike left inside an office lobby can be mounted and dismounted with
     }
     REQUIRE(play.driving());
     const auto yaw=std::atan2(office->front.x,office->front.y);
-    // Park beside the door, then put the bike inside the open shell.
     play.world().relocate(bike,point(-1.1f,1.3f),yaw,{});
     for (int i=0;i<4;++i) play.update({},{},dt,camera);
     REQUIRE(play.toggleCar());

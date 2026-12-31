@@ -45,7 +45,7 @@ void fountain(MeshBuilder& m,float y,int lod) {
     }
 }
 
-} // namespace
+}
 
 void marketStall(MeshBuilder& m,float x,float y,float z,int index,int lod) {
     m.surface=stone;

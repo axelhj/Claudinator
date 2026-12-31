@@ -22,7 +22,6 @@ void Play::closeInterior() {
 
 bool Play::insideBuilding() const {
     if (!player_) return false;
-    // While driving, the on-foot body stays at the boarding position.
     const auto feet=cars_.driving() ? cars_.driven()->precisePosition() : player_->position();
     if (!interior_) {
         if (inSandwichShop() || inArmoury()) return true;
@@ -44,8 +43,6 @@ bool Play::insideBuilding() const {
     const auto& roof = p.floors.back();
     if (p.roofParapet && at.y >= roof.top-.3f && at.y < roof.top+4.5f &&
         gen::parcel::inside(roof.bounds,p.outline,{at.x,at.z})) return true;
-    // The walkable top of an active shell is recessed 2 cm. Feet on
-    // that slab (notably the studio helipad) are above the occupied room.
     for (const auto& f : p.floors)
         if (at.y>=f.base-.3f && at.y<f.top-gen::blast::slabDepth &&
             gen::parcel::inside(f.bounds,p.outline,{at.x,at.z})) return true;
@@ -87,8 +84,6 @@ bool Play::openInterior(glm::vec2 input) {
                 }
                 fires_.shatter(*p,coord);
                 if (roof) {
-                    // Open the stairwell before a player arriving from above
-                    // reaches its doorway. The outside collider caps the stairs.
                     if (!p->roofParapet || !p->stairs || p->floors.empty()) continue;
                     const auto& top = p->floors.back();
                     const auto at = p->local(feet);
@@ -118,8 +113,6 @@ bool Play::openInterior(glm::vec2 input) {
 bool Play::toggleInterior() {
     if (cars_.driving()) return false; // F must still dismount in a lobby.
     if (inArmoury() || useLadder()) return true;
-    // Walking across a studio threshold opens its lobby. F at the lift
-    // remains the shortcut to the roof, even with the lobby already open.
     if (onFoot() && player_ && planes_.lift(player_->feet())) return false;
     if (!interior_) return openInterior(glm::vec2(0.0f));
     if (!insideBuilding()) return false;
@@ -177,7 +170,6 @@ void Play::updateInterior(const phys::PlayerInput& input) {
     }
     const auto feet=cars_.driving() ? cars_.driven()->precisePosition() : player_->position();
     if (outsideRoom_ && onFoot()) {
-        // A player can jump back through a low broken pane without using F.
         const auto& p=outsideRoom_->plan;
         const auto at=p.local(feet);
         const int level=p.floorAt(at.y);
@@ -207,8 +199,6 @@ void Play::updateInterior(const phys::PlayerInput& input) {
     if (!interior_ && !shotPanes_.empty()) updateOutsideRoom(feet);
 }
 
-// Keep one real shell near the player. A closed entrance still behaves like
-// a door, while rays through a shot pane can reach the room behind it.
 void Play::updateOutsideRoom(glm::dvec3 feet) {
     const auto here=grid::cellAt(feet.x,feet.z);
     const Cell* selected=nullptr;
@@ -296,10 +286,8 @@ const gen::InteriorPlan* Play::lobby(glm::dvec3 eye, float dt, float& visibility
             const float amount = lobby::visibility(distance, float(eye.y - b.base), reach);
             if (amount <= 0.f) continue;
             const bool same = lobby_ && lobby_->seed == b.seed && glm::dvec2(lobby_->origin.x, lobby_->origin.z) == centre;
-            // Do not alternate between opposite sides of the street near the centre line.
             const float score = distance - (same ? 2.f : 0.f);
             if (score >= best) continue;
-            // Open carports and windowless loading halls have no street glazing.
             if (b.type==gen::BuildingType::Shed && !same && b.model().shed.carport) continue;
             if (b.type==gen::BuildingType::Warehouse && b.model().warehouse.annex.size().x<=0.f) continue;
             const auto* damage=fires_.state({x,z},b.seed);

@@ -15,7 +15,6 @@ inline Shape freightShape(Model model) {
 
 inline void tractorTrim(MeshBuilder& m,int lod) {
     m.surface=kPaint;
-    // Swept air deflector and the raised sleeper over the bunk.
     const auto start=m.vertices().size();
     m.box({0,3.212f,1.452f},{1.141f,.372f,.956f});
     auto& vertices=m.vertices();
@@ -54,8 +53,6 @@ inline void freightBox(MeshBuilder& m,int lod) {
     constexpr Surface red{Material::Lamp,{.95f,.032f,.024f}};
     m.surface=white;
     m.box({0,2.66f,0},{1.237f,1.31f,6.785f},lod ? kAllFaces : kNoBack);
-    // Recess both door skins into the frame. Nothing directly behind
-    // the panels can win the depth test from a following vehicle.
     const Frame rear{{0,0,-6.813f},{-1,0,0},{0,1,0},{0,0,-1}};
     if (!lod) {
         m.surface=kMetal;

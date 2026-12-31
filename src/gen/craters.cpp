@@ -12,8 +12,6 @@ namespace {
 using Point = glm::vec2;
 Point flat(glm::vec3 p) { return {p.x,p.z}; }
 
-// Work in world coordinates when choosing the footprint. A strike is copied
-// to neighbouring cells, even when a building belongs to just one of them.
 float soilRadius(const town::Plan& plan,glm::dvec2 at,float maxRadius) {
     const double margin=maxRadius+1.;
     if (plan.onAirfield(at,margin) || plan.onHarbour(at,margin) || plan.nearRail(at,margin) ||
@@ -55,8 +53,6 @@ struct Bowl {
         return glm::dot(delta,delta)<radius*radius;
     }
 
-    // A fractured lip of ejected soil surrounds the compacted bowl. The
-    // displacement and its derivative both vanish at the outside edge.
     float height(Point p) const {
         const auto d=p-centre;
         const float u=glm::dot(d,d)/(radius*radius);
@@ -79,7 +75,6 @@ struct Dig {
             low=std::min(low,h);
             high=std::max(high,h);
         }
-        // Overlapping hits share a floor. A second mark never raises it.
         return low<0.f ? low : high;
     }
 
@@ -97,8 +92,6 @@ struct Dig {
         return v;
     }
 
-    // Refine only triangles touching a hole, including the vertical seam
-    // skirts. Interpolating the old triangle keeps untouched edges fixed.
     void refine(std::vector<Vertex>& out,const Vertex& a,const Vertex& b,const Vertex& c) const {
         const auto lo=glm::min(flat(a.pos),glm::min(flat(b.pos),flat(c.pos)));
         const auto hi=glm::max(flat(a.pos),glm::max(flat(b.pos),flat(c.pos)));

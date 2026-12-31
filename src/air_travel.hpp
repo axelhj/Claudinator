@@ -6,8 +6,6 @@
 
 namespace town::travel {
 
-// Even the outer ring can be entirely empty at sea. There is no local
-// town square in that case, and the chart origin can be an ocean away.
 inline bool needsRemoteRespawn(const Plan& plan) {
     return plan.frame().streaming && plan.towns().empty();
 }
@@ -73,8 +71,6 @@ struct StationMachine {
     bool local() const { return line>=0; }
 };
 
-// Use the same platform and tolerances for the prompt and the ticket list.
-// The camera focus can be displaced from the passenger's actual feet.
 inline StationMachine machine(const Plan& plan,glm::dvec3 feet) {
     auto near=[&](glm::dvec3 at) {
         const auto d=feet-at;

@@ -1,6 +1,3 @@
-// The last shadow cascade is camera-depth based. A circular footprint
-// fills the gap under the crown as the mapped shadow recedes. Distance
-// from the viewer bounds the outer edge even at the sides of the image.
 const float kWoodlandRadius=1.62f;
 float woodlandShade(float limit,float depth,float range,float radius,float height) {
     float handoff=smoothstep(.85f*limit,limit,depth);

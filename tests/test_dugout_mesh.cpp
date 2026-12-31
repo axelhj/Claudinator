@@ -9,7 +9,6 @@ namespace {
 using V = glm::vec3;
 using Soup = std::vector<V>;
 
-// Front-face intersections only, as seen by a player walking inside the excavation.
 float distanceTo(const Soup& soup, V start, V dir) {
     float hit = 100.f;
     for (std::size_t i = 0; i < soup.size(); i+=3) {

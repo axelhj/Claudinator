@@ -11,9 +11,6 @@ namespace road_mesh_test {
 
 using namespace gen;
 
-// Compare the projected *union*. A far mesh can lay two full-width
-// ribbons across one another. The close layout cuts one of them back.
-// Counting triangle area twice at the crossing misses actual coverage gaps.
 struct AsphaltCoverage {
     static constexpr int side=2176; // 4 by 4 central cells and 32 m perimeter, at 0.5 m
     std::vector<unsigned char> samples=std::vector<unsigned char>(side*side);

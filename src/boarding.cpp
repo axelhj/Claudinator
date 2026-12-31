@@ -52,8 +52,6 @@ Sequence Sequence::in(gen::Model m, glm::vec3 from, bool jack) {
     const glm::vec3 h = gen::carHalfExtents(m);
     const float end = (from.z >= 0.0f ? 1.0f : -1.0f) * (h.z + 0.6f), side = h.x + 0.6f;
     from.y = 0.0f;
-    // Round both bumper corners within the 60 cm clearance. A driver
-    // already beyond the bumper can go straight to the far corner.
     std::vector<glm::vec3> waypoints{from};
     if (from.x < -.6f*h.x && std::abs(from.z)<std::abs(end)) waypoints.push_back({-side,0,end});
     if (from.x < .6f*h.x) waypoints.push_back({side,0,end});
@@ -109,8 +107,6 @@ void Sequence::next() {
 }
 
 void Sequence::update(float dt,bool sprint) {
-    // Walk time measures distance at the base pace. Only the time left
-    // after reaching the handle advances the door and boarding animation.
     speed_=sprint ? kRun : kWalk;
     while (stage_!=Stage::Seated && stage_!=Stage::Done) {
         const float rate=stage_==Stage::Walk ? speed_/kWalk : 1.f;

@@ -13,8 +13,6 @@ constexpr glm::vec3 vertical(0,1,0), right(1,0,0), ahead(0,0,1);
 inline float dialAngle(float kph) { return std::lerp(-2.31f,2.31f,std::clamp(kph/350.f,0.f,1.f)); }
 
 inline glm::mat4 dial(Model model) {
-    // Includes the cruiser fork offset. The face and needle use the same
-    // transform on parked instances, traffic, and the player's bike.
     const auto at=model==Model::CruiserBike ? glm::vec3(0,1.237f,.341f) :
                   model==Model::SuperBike ? glm::vec3(0,1.137f,.326f) : glm::vec3(0,1.131f,.39f);
     return glm::rotate(glm::translate(glm::mat4(1),at),.55f,right);
@@ -105,7 +103,6 @@ inline void bars(Out& out, Out& body, Model model, bool parked) {
         shaft(out,fork-.022f*vertical,fork+.022f*vertical,.037f,alloy,20);
         shaft(out,fork+.022f*vertical,fork+.03f*vertical,.025f,super ? gold : steel,6);
         shaft(out,fork+.03f*vertical,fork+.033f*vertical,.010f,dark,12);
-        // Switchgear, fluid reservoir, lever pivot and ball end.
         const auto switchAt=grip-.086f*axis;
         shaft(out,switchAt-.024f*axis,switchAt+.022f*axis,.037f,dark,18);
         m.surface=side<0 ? red : alloy;
@@ -126,7 +123,6 @@ inline void bars(Out& out, Out& body, Model model, bool parked) {
             shaft(out,jar,jar+.044f*vertical,.027f,bronze,20);
             shaft(out,jar+.04f*vertical,jar+.05f*vertical,.029f,dark,20);
         }
-        // Two bowed lines loop under each grip to the head stock.
         for (int i=0;i<2;++i) {
             const auto a=i ? pivot : switchAt;
             const auto b=yoke+.073f*x-.086f*vertical;
@@ -134,11 +130,9 @@ inline void bars(Out& out, Out& body, Model model, bool parked) {
             const auto at=[&](float t){return glm::mix(glm::mix(a,control,t),glm::mix(control,b,t),t);};
             for (int k=0;k<10;++k) shaft(out,at(.1f*k),at(.1f*(k+1)),.0045f,i ? black : alloy,8);
         }
-        // Cool glass set into the original mirrors, behind the stalk.
         const auto mirror=super ? glm::vec3(.366f*side,1.13f,.531f)
                                 : glm::vec3(.38f*side,low ? 1.346f : 1.168f,.388f);
         const auto c=mirror-vertical*.002f;
-        // The sport mirrors mount on the fairing. The others mount on the bars.
         auto& glass=super ? body : out;
         const auto start=glass.size();
         tube(glass,{{c.z-.001f,c.y,.055f,super?.024f:.033f,c.x},

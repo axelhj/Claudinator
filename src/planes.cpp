@@ -157,7 +157,6 @@ const phys::Aircraft* Planes::runningJet(glm::dvec3 near, double reach) const {
     const phys::Aircraft* nearest = nullptr;
     for (const auto& p : planes_) {
         const auto& a = *p.craft;
-        // A jet can still be under power after the pilot has stepped out.
         if (&a == flown() || a.crashed() || a.throttle() <= .005f) continue;
         if (!gen::jet(a.craft())) continue;
         const double distance = glm::distance(near, a.worldPoint(a.spec().hullCentre));
@@ -201,12 +200,9 @@ void Planes::blast(glm::vec3 at, float radius, JPH::BodyID direct) {
         if (a.crashed()) continue;
         if (a.id()==direct) {
             a.hit(phys::Aircraft::kBlastJ);
-            // The rocket is already bursting at the contact point.
             plane.reported = &a != flown();
             continue;
         }
-        // Measure from the nearest surface of either rotated collision box.
-        // A wide wing may be within reach even if the body centre is not.
         const auto rotation=glm::mat3(a.body(1.f));
         const auto local=glm::transpose(rotation)*glm::vec3(glm::dvec3(at)-a.precisePosition());
         const auto exposed=[&](glm::vec3 centre,glm::vec3 half) {
@@ -237,7 +233,6 @@ std::optional<glm::dvec3> Planes::takeCrash() {
     if (flown_ < 0) return std::nullopt;
     Plane& p = planes_[std::size_t(flown_)];
     if (!p.craft->crashed() || p.reported) return std::nullopt;
-    // Report the blast once. The pilot stays seated through the fade.
     p.reported = true;
     input_ = {};
     return p.craft->precisePosition();

@@ -11,9 +11,6 @@
 
 namespace gen::stone {
 
-// The fill beneath a raised public walk can cover the bottom tread of a
-// long flight. Cut only the hidden slope where the threshold replaces it.
-// Collect nearby flights even if their building belongs to the next cell.
 struct StairAprons {
     std::vector<std::array<glm::vec3,4>> patches;
     void add(glm::dvec2 kerb,glm::dvec2 front,float top) {
@@ -39,9 +36,6 @@ struct StairAprons {
     }
 };
 
-// A complete run of small setts from the plinth to the raised public walk.
-// Store the heights at the same section boundaries as the walk, once per
-// side of a street. Adjacent owners share these joints even across cells.
 class HistoricPaving {
     using P=glm::dvec2;
     struct Joint { double t,y; };
@@ -105,8 +99,6 @@ class HistoricPaving {
     }
 
 public:
-    // Setts are actually sloped between the two surfaces. Use their true
-    // normal for wet highlights. Discard slivers at exact terrain-grid hits.
     static void finish(std::vector<Vertex>& out,std::size_t start) {
         auto write=start;
         for (auto k=start;k+2<out.size();k+=3) {
@@ -141,8 +133,6 @@ public:
               StairAprons* aprons=nullptr) {
         if (lod_>1 || !applies(p)) return false;
         const P front=glm::normalize(P(p.walk.front)),right(front.y,-front.x);
-        // planWalk extends eight centimetres into the public walk. Stop the
-        // new border at the outer edge, with only a tiny overlap at its lip.
         const double edge=p.walk.gate.y+p.walk.verge-.08;
         const double depth=edge-p.footprint.max.y;
         if (depth<=1.6) return false;
@@ -164,7 +154,6 @@ public:
             const auto& b=next==joints.end() ? joints.back() : *next;
             return b.t>a.t ? std::lerp(a.y,b.y,(t-a.t)/(b.t-a.t)) : a.y;
         };
-        // At the second LOD the road lift can also hide a three-step tread.
         const bool steep=p.entry.count>=4 || (lod_ && p.entry.count==3);
         if (steep && aprons) {
             const double x=p.entry.start.x;
@@ -187,8 +176,6 @@ public:
             const double run=std::lerp(.81,1.6,blend);
             const double lift=std::lerp(walkLift(0),walkLift(lod_),blend);
             const double h=std::lerp(top,ground+lift,std::clamp(gap/run,0.,1.));
-            // Use the outer band of the square's limestone paving. An along-
-            // street origin preserves the bond at every individual threshold.
             const glm::vec2 uv(32.+2.*t,4.9+2.*(gap-.37));
             return Vertex{{float(q.x),float(h),float(q.y)},normal,uv,{1,1,1},unsigned(Material::Paving),0x53510002u};
         };
@@ -224,4 +211,4 @@ public:
     }
 };
 
-} // namespace gen::stone
+}

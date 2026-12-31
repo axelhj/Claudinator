@@ -209,8 +209,6 @@ void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCo
             const glm::vec2 local(glm::dot(d,glm::vec2(b.forward.y,-b.forward.x)),glm::dot(d,b.forward));
             if (glm::distance(local,glm::clamp(local,b.footprint.min,b.footprint.max)) < radius+.2f) return;
         }
-        // At this scale a curved lamp projects 1.92 m past its foot.
-        // Leave clearance to a skew deck for the whole lantern head.
         if (m==Model::Lantern && plan.nearRail(p,town::kRailHalf+2.6)) return;
         for (const auto* road : roads) {
             const double clear=(road==kerb ? road->width*.5 : road->halfCorridor())+radius;
@@ -269,8 +267,6 @@ void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCo
     const auto plots = plan.plotsAt(cell);
     for (const auto& ref : plots.plots) {
         const auto& plot = *ref.plot;
-        // Park hedges sit half a metre inside their boundary, exactly
-        // where a house normally has room for a service box or hydrant.
         if (plot.square || isPark(plot) || plot.parking != town::ParkingUse::None || plot.size.x < 6) continue;
         Rng r(rng::hash(plot.seed,0xF017));
         const auto f = plot.front, right = plot.right()*(r.chance(.5f) ? 1. : -1.);

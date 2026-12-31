@@ -15,9 +15,6 @@ void timber(MeshBuilder& m,glm::vec3 a,glm::vec3 b,float r) {
     m.beam(a-u-v,b-u-v,u*2.f,v*2.f);
 }
 
-// A low pile of broken roof tiles gives way to fallen floors, then a
-// complete heap. The backing mesh, solid core and visible loose fragments
-// all sample the same piecewise planar height field.
 struct Heap {
     const ruins::Site& site;
     Footprint area;
@@ -32,8 +29,6 @@ struct Heap {
         nx=std::clamp(int(size.x*.5f),2,n/2)*2;
         nz=std::clamp(int(size.y*.5f),2,n/2)*2;
         step=size/glm::vec2(nx,nz);
-        // A roof alone contributes little. Each fallen storey adds joists,
-        // partitions and masonry, with a broader crown as material builds up.
         const float floors=float(std::clamp(s.damage.floors,1,12));
         const float roof=.35f+.013f*std::min(size.x,size.y);
         const float peak=s.first() ? roof : s.rubble() ? roof+.54f+.59f*floors : roof+.15f+.23f*floors;
@@ -81,7 +76,6 @@ struct Heap {
         const auto b=at({q.x,q.z});
         site.beam(ruins::charred,a,b,.115f,.135f,true);
         if (!site.mesh || site.lod>=2) return;
-        // Short runs of cladding cling to a few adjacent broken battens.
         const auto edge=glm::normalize(glm::cross(side,b-a));
         const auto up=edge.y<0.f ? -edge:edge;
         const auto start=glm::mix(a,b,.12f),end=glm::mix(a,b,.54f);
@@ -121,7 +115,6 @@ struct Heap {
             const auto finish=wood?ruins::charred:slab?ruins::ash:r.chance(.44f)?ruins::soot:tile;
             site.beam(ruins::darken(finish,r.uniform(.48f,1.52f)),a,b,w,h);
             if (!site.lod && slab) {
-                // A broken slab with exposed rods at its torn edge.
                 const auto rod=glm::vec3(direction.x,.14f,direction.y)*.37f;
                 const auto across=glm::vec3(-direction.y,0,direction.x)*w;
                 for (float j:{-.53f,0.f,.53f})
@@ -134,8 +127,6 @@ struct Heap {
 void remnants(const ruins::Site& s) {
     if (glm::any(glm::lessThan(s.house.main.size(),glm::vec2(1.f)))) return;
     ruins::foundation(s);
-    // The curtain wall and watchtowers stand on their own foundations.
-    // Losing the house roof removes the windcatcher but leaves the gate open.
     if (s.p.desert && s.first()) {
         const auto v=s.p.model().villa;
         if (v.fortified()) {
@@ -181,9 +172,6 @@ void burnFacade(std::vector<Vertex>& v,std::size_t first,const fire::Structure& 
         const bool glass=v[i].material==unsigned(Material::Glass) || v[i].material==unsigned(Material::CarGlass);
         const auto mid=(glm::min(v[i].pos,glm::min(v[i+1].pos,v[i+2].pos))+
                         glm::max(v[i].pos,glm::max(v[i+1].pos,v[i+2].pos)))*.5f;
-        // The breach pass removes the intersecting part of the glass.
-        // Leave the rest of a long window ribbon at its original depth
-        // and material, even if its triangle centre lies inside the blast.
         if (glass && std::any_of(s.breaches.begin(),s.breaches.end(),[&](const auto& b) {
             return b.covers(mid) || b.covers(v[i].pos) || b.covers(v[i+1].pos) || b.covers(v[i+2].pos);
         })) continue;
@@ -197,8 +185,6 @@ void burnFacade(std::vector<Vertex>& v,std::size_t first,const fire::Structure& 
             if (window) {
                 if (broken && !s.steel) x.pos-=.08f*x.normal;
                 x.material=unsigned(black ? Material::Concrete : Material::Lamp);
-                // The shader reads the live room clock, including while a
-                // replacement cell is queued or a replay is running.
                 x.color=black ? glm::vec3(.045f) : glm::vec3(.13f,.12f,.115f);
                 x.windowId=black ? 0u : 0x46495245u;
             } else {
@@ -212,8 +198,6 @@ void burnFacade(std::vector<Vertex>& v,std::size_t first,const fire::Structure& 
 
 void burntTrees(std::vector<Vertex>& mesh,Instances& plants,const fire::Cell& cell,int lod) {
     if (cell.trees.empty() && cell.uprooted.empty() && cell.marks.empty() && cell.excavations.empty()) return;
-    // Solid hedges share their collider with the remaining burnt stems.
-    // Char the hedge and its leaf clumps together across plot boundaries.
     if (std::any_of(cell.marks.begin(),cell.marks.end(),[](auto& mark){return mark.dropped;}))
         for (auto& v:mesh)
             if ((v.material==unsigned(Material::Hedge) || v.material==unsigned(Material::Leaves)) &&

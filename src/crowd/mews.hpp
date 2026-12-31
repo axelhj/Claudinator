@@ -28,8 +28,6 @@ inline Gate gate(const traffic::Lanes& walks,glm::dvec2 at,glm::dvec2 front,glm:
     return {};
 }
 
-// A rounded inside corner is still at least a metre from the wall.
-// Both ends remain at their original kerbs even on a tapering street.
 inline traffic::Lane path(const gen::mews::Path& route,glm::dvec2 origin,bool reverse) {
     traffic::Lane lane;
     lane.pts.reserve(12);
@@ -51,10 +49,6 @@ inline traffic::Lane path(const gen::mews::Path& route,glm::dvec2 origin,bool re
     return lane;
 }
 
-// A house may sit anywhere inside its lot, including one off-centre
-// wing of a courtyard. Project both *whole* lots onto the lane axis,
-// then measure the narrowest possible gap over one shared wall run.
-// A setback can only increase the gap between the rear boundary lines.
 inline bool facing(const town::Plot& a,const town::Plot& b) {
     if (glm::dot(a.front,b.front)>-.98399) return false;
     const auto d=a.centre-b.centre;
@@ -74,8 +68,6 @@ inline bool facing(const town::Plot& a,const town::Plot& b) {
     return start+(offset-2.*x)*s/c<gen::mews::kMaxGap+.15;
 }
 
-// On a fresh tile request actual placements only for viable cells
-// within the active sidewalk graph.
 inline bool potential(const town::LayoutTile& tile,std::span<const std::uint32_t> indices) {
     for (std::size_t i=0;i<indices.size();++i) {
         const auto& a=tile.plots[indices[i]];
@@ -112,4 +104,4 @@ void passages(const town::Plan& plan,const town::LayoutTile& tile,const traffic:
     }
 }
 
-} // namespace crowd::mews
+}

@@ -1,6 +1,3 @@
-// Fixed, isolated tree silhouettes. A smooth oak dome gives way to a
-// tapered conifer with short ledges. Filter out the branch tiers before
-// their vertical spacing drops below one pixel.
 vec3 crownColour(vec2 uv,vec3 stand,vec3 pos) {
     float pine = smoothstep(.18,.84,stand.x);
     float v = uv.y;

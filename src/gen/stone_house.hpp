@@ -21,8 +21,6 @@ inline BuildingParams house(const Placement& placement) {
     p.style = OfficeStyle::Loft;
     p.box = placement.lot;
     if (placement.rowFloors) {
-        // Leave a narrow isolation joint between adjacent walls. This also
-        // keeps a destroyed neighbour's exposed side clean at oblique views.
         p.box.min.x+=.035f;
         p.box.max.x-=.035f;
     }
@@ -133,7 +131,6 @@ inline void lintels(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int l
                 m.block(frame,{{a-.5f*trim,o.min.y},{a+.5f*trim,cy}},0,trim);
                 if (!lod) m.block(frame,{{a-.15f,cy-.12f},{a+.15f,cy}},0,trim+.06f);
             }
-            // Wedge-shaped blocks meet the eight segments of the window arch.
             for (int j=0; j<8; ++j) {
                 const auto point = [&](int k,float r,float z) {
                     const float t = float(k)*.392699082f;
@@ -179,7 +176,6 @@ inline void endTrim(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, float
     }
 }
 
-// Anchor the bracket lamp beside the doorway in its own bay.
 inline void lantern(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int lod) {
     const auto& [frame,w] = wall;
     const auto bays = repeatAlong(w-2.f*f.corner,f.bay);

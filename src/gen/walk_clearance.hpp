@@ -4,8 +4,6 @@
 
 namespace gen::roadparts {
 
-// Clip in 3D so vertical kerbs and their UVs survive at the cut. Only
-// travelled strips count. Junction underlays also extend under the walks.
 struct WalkClearance {
     struct StripFace {
         std::array<glm::vec2,4> points;
@@ -27,8 +25,6 @@ struct WalkClearance {
     static int bin(float x) { return std::clamp(int((x+32.f)/16.f),0,side-1); }
     static glm::vec2 flat(glm::vec3 p) { return {p.x,p.z}; }
     void add(glm::vec3 a,glm::vec3 b,glm::vec3 c,glm::vec3 d) {
-        // On very short links the mitred sides can cross. A half-plane
-        // clip needs convex faces, so follow the paving's triangle diagonal.
         const auto turn = [](auto x, auto y, auto z) { return glm::cross(z-x,y-x).y; };
         if (turn(a,b,c)>0.f && turn(b,c,d)>0.f && turn(c,d,a)>0.f && turn(d,a,b)>0.f)
             return addConvex(a,b,c,d);
@@ -75,9 +71,6 @@ struct WalkClearance {
                 const float y=side(b);
                 if((x<0)!=(y<0)) {
                     Vertex split=a;
-                    // A shared edge is traversed in opposite directions.
-                    // Symmetric weights and a single rounding to float
-                    // give both triangles exactly the same new vertex.
                     const auto t=double(x)/(double(x)-double(y));
                     split.pos=glm::mix(glm::dvec3(a.pos),glm::dvec3(b.pos),t);
                     split.uv=glm::mix(glm::dvec2(a.uv),glm::dvec2(b.uv),t);
@@ -107,9 +100,6 @@ struct WalkClearance {
         }
         return std::abs(area)<=.000065f*std::sqrt(extent);
     }
-    // A clipped top can acquire a new exposed edge beside the asphalt.
-    // Seal only finite edges of the cutting strips. Extending their lines
-    // through the other pieces would create upright fins inside the paving.
     static void cutKerbs(std::vector<Vertex>& out,const Face& face,const std::vector<const StripFace*>& cuts) {
         MeshBuilder m(out);
         m.surface=kKerb;
@@ -148,14 +138,10 @@ struct WalkClearance {
         std::vector<const StripFace*> cuts;
         for(auto k=first;k<count;k+=3) {
             const auto mat=Material(v[k].material);
-            // This range contains only the road mesh. Its ground triangles
-            // are embankments, whose toes can extend beyond a junction mouth.
             if(mat==Material::Ground || (!onlyBanks && (mat==Material::Kerb || mat==Material::Paving))) {
                 const auto a=v[k].pos,b=v[k+1].pos,c=v[k+2].pos;
                 const auto lo=flat(glm::min(a,glm::min(b,c))),hi=flat(glm::max(a,glm::max(b,c)));
                 const float top=std::max({a.y,b.y,c.y});
-                // A long sloped bank may span more than a metre at the
-                // middle LOD. Test its whole interval against stair aprons.
                 const float bottom=onlyBanks ? std::min({a.y,b.y,c.y}) : top;
                 faces.clear();
                 cuts.clear();

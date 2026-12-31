@@ -10,9 +10,6 @@ void regionalWalk(const Ctx& c,FillClearance& space,const town::LocalStation& st
     const auto across=glm::dvec2(-along.y,along.x);
     const auto width=glm::vec3(across.x,0.f,across.y);
     const auto depth=glm::vec3(along.x,0.f,along.y);
-    // Keep a flat landing under both sides of the diagonal platform
-    // entrance. Starting the slope inside the deck left a step of up
-    // to 31 cm where a steep descending walk came out from underneath.
     const auto landing=walk.from+along*2.15;
     const double length=glm::distance(landing,walk.to);
     const int spans=std::max(2,int(std::ceil(length/4.)));

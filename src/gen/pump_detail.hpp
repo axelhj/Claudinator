@@ -18,7 +18,6 @@ inline Surface brand(const Placement& p) {
 }
 
 inline void mark(MeshBuilder& m,const Frame& f,float x,float y,float depth,float r) {
-    // Swept drop set beside the station's name.
     m.surface=orange;
     m.polygon(f,{{x,y+1.29f*r},{x-.67f*r,y-.128f*r},{x-.59f*r,y-.611f*r},
                  {x-.294f*r,y-.869f*r},{x+.234f*r,y-.895f*r},{x+.621f*r,y-.533f*r},
@@ -54,7 +53,6 @@ inline void mast(MeshBuilder& m,const Frame& base,std::uint64_t seed,int lod) {
 }
 
 inline void hose(MeshBuilder& m,const Frame& f,Surface colour) {
-    // The full loop and handle remain inside the 72 cm island half-width.
     m.surface={Material::Rubber,{.065f,.071f,.077f}};
     constexpr glm::vec3 path[]{{.459f,1.174f,-.193f},{.619f,1.083f,-.217f},
         {.668f,.516f,-.203f},{.666f,.357f,-.139f},{.655f,.304f,.077f},
@@ -146,4 +144,4 @@ inline void canopy(MeshBuilder& m,const Frame& f,int lod) {
     }
 }
 
-} // namespace gen::fuelling
+}

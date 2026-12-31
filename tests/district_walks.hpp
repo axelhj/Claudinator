@@ -53,7 +53,7 @@ inline Route example(int tilt) {
     return r;
 }
 
-} // namespace service_checks
+}
 
 TEST_CASE("passages: a walker leaves a wide pavement and clears both wings, rails and signs") {
     using namespace crowd;
@@ -76,7 +76,6 @@ TEST_CASE("passages: a walker leaves a wide pavement and clears both wings, rail
             CHECK(lane.length()>p.size.x+.5*p.size.y);
             auto& least=home.a.outline.curved() ? throat : gap;
             for (double s=0;s<lane.length();s+=.13) least=std::min(least,home.clearance(lane.point(s)));
-            // A large initial lateral offset has to narrow for the turn.
             auto& in=graph.lanes[0];
             in.pts={pts.front()+p.front*3.1,pts.front()};
             in.next={1};

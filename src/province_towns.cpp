@@ -69,8 +69,6 @@ struct Network {
     bool village(Settlement& s) {
         const double reach=std::clamp(73.+3.25*std::sqrt(double(s.population)),87.,226.);
         if (villageAt(s,s.centre,reach)) return true;
-        // A village first surveyed next to a tile boundary may move
-        // inland onto a bluff. Try a compact terrace in the same tile.
         const auto room=std::min(reach,104.);
         for (auto offset:{Point(0.),Point(370.,0.),Point(-370.,0.),Point(0.,370.),Point(0.,-370.)})
             if (villageAt(s,s.centre+offset,room)) return true;
@@ -119,7 +117,7 @@ struct Network {
     }
 };
 
-} // namespace
+}
 
 void buildTowns(const Plan& plan,std::span<Sketch> regions,MetroLayout& metro,RoadNet& net,
                 std::vector<Neighbourhood>& hoods,std::vector<Town>& towns,std::vector<Plot>& plots) {
@@ -150,4 +148,4 @@ void buildTowns(const Plan& plan,std::span<Sketch> regions,MetroLayout& metro,Ro
     for (const auto& [area,s]:sites) districts.add(*s,area->settlements);
 }
 
-} // namespace town::province
+}

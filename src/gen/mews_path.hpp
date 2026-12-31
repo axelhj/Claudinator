@@ -21,7 +21,7 @@ struct Path {
     glm::vec2 along,across;
     glm::vec2 half; // width each side of the centre at the ends
     float first,last; // lengthwise extent of the walls together
-    std::array<glm::vec2,4> line; // kerb, turn, turn, kerb
+    std::array<glm::vec2,4> line;
 
     glm::vec2 at(float distance) const { return line[1]+along*distance; }
 
@@ -50,7 +50,6 @@ inline glm::vec2 local(const Placement& p,glm::vec2 point) {
     return {glm::dot(d,right(p)),glm::dot(d,p.forward)};
 }
 
-// Take a section normal to the lane, out to the actual rear of a house.
 inline float wall(const Placement& p,glm::vec2 point,glm::vec2 axis) {
     return (p.footprint.min.y-glm::dot(point-p.centre,p.forward))/glm::dot(axis,p.forward);
 }
@@ -113,4 +112,4 @@ inline bool touches(const Path& route,const Placement& p,Footprint box,float rad
     return false;
 }
 
-} // namespace gen::mews
+}

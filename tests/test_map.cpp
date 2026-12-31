@@ -252,8 +252,6 @@ TEST_CASE("country roads: gravel visible in regional tiles and cell meshes has u
     const auto& plan = plan42();
     const auto& land = plan.island();
     const auto centre = land.mainCentre() - land.beachDir() * 215000.0;
-    // The old isolated gravel cluster at the centre has no road exit.
-    // Search the surrounding districts for a connected through lane.
     const auto view = plan.countryRoads(centre - 9800.0, centre + 9800.0);
     const auto found = std::find_if(view.roads.begin(), view.roads.end(), [](const auto& ref) {
         return ref.road->dirt && !ref.road->deadEnd;
@@ -333,8 +331,6 @@ TEST_CASE("intercity highways: remote metros share continental networks and keep
         shared += count >= 2;
         isolated += count == 1;
     }
-    // Each continent now has three separate islands. A single-city
-    // island can only join the other networks by air or sea.
     CHECK(shared >= 4);
     CHECK(isolated <= 3);
     CHECK(cities.size()<=7);

@@ -48,7 +48,7 @@ TEST_CASE("outside pavement follows both street ends even at shallow bends and s
     using namespace roadparts;
     for (double degrees : {5., 43., 83., 101., 167., 179., 179.9, 179.99}) {
         for (bool bend : {false,true}) {
-            if (bend && degrees >= 90.) continue; // the straight mitres already meet
+            if (bend && degrees >= 90.) continue;
             CAPTURE(degrees);
             CAPTURE(bend);
             const double a = degrees * kPi / 180.;

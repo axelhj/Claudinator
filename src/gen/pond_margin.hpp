@@ -65,7 +65,6 @@ inline void reeds(std::vector<Plant>& out,const terrain::Island& land,grid::Cell
     if (const auto* pools=land.ponds().field()) pools->visit(land,origin,grid::kCellSize,add);
 }
 
-// Shallow, notched pads with the lip just above the water plane.
 inline void lily(MeshBuilder& m,glm::vec3 centre,Rng& r) {
     const float spin=r.uniform(0.f,6.28f),size=r.uniform(.105f,.231f);
     const auto dir=[](float a){return glm::vec3(std::cos(a),0,std::sin(a));};

@@ -9,8 +9,6 @@
 namespace gen {
 using Grips = std::array<glm::vec3,2>;
 
-// Bake the same articulated mesh and materials as pedestrians into the
-// cached launch. The controls are built from the posed hands.
 inline Grips boatCrew(Out& out, glm::vec3 seat, bool rowing, std::uint64_t seed) {
     auto look = anim::randomLook(rng::hash(seed,0xC2E7),seed%3 ? anim::Sex::Male : anim::Sex::Female);
     look.build.height = 1.68f + .024f*float(seed%6);

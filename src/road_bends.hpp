@@ -11,16 +11,11 @@
 
 namespace town {
 
-// The original two landmasses have established streets, viaducts and
-// parcel frontages. Preserve their alignment when expanding the network.
 inline bool outerStreet(const terrain::Island& land,glm::dvec2 p) {
     return glm::distance(p,land.mainCentre())>1.4*land.mainlandRadius() &&
            glm::distance(p,land.farCentre())>1.5*terrain::kFarIslandRadius;
 }
 
-// Lengths in metres. The fraction is the share available for the turns,
-// including entry and exit easements. The minimum radius limits individual
-// bends even on the tightest of the sampled sections.
 struct BendProfile {
     double region;
     glm::vec2 fraction;
@@ -35,15 +30,9 @@ inline constexpr BendProfile kMountainBends{1200.,{.72f,.99f},{46.,108.},38.,{14
 inline constexpr BendProfile kStreetBends{600.,{.35f,.88f},{100.,202.},85.,{126.,220.},.066,12.};
 inline constexpr BendProfile kArterialBends{2100.,{.44f,.90f},{164.,395.},145.,{346.,625.},.117,42.};
 inline constexpr BendProfile kMotorwayBends{2950.,{.30f,.84f},{740.,1800.},620.,{660.,1060.},.044,28.};
-// Continental links are sampled every few hundred metres. Use longer
-// sweeps so the bend is still defined by several centreline samples.
 inline constexpr BendProfile kMetroBends{3500.,{.46f,.92f},{640.,1700.},530.,{1400.,2100.},.058,52.};
 inline constexpr BendProfile kTrunkBends{5900.,{.35f,.95f},{3800.,9700.},3600.,{3270.,5350.},.033,112.};
 
-// Choose the fraction devoted to linked turns independently from their
-// sharpness. Each section is surveyed once. Within it, change the length,
-// spacing, handedness and radius of each bend. The polynomial and its first
-// two derivatives vanish at both ends, including at a change of survey.
 struct Bend {
     double start, span, offset;
     double at(double distance) const {
@@ -72,8 +61,6 @@ inline std::vector<Bend> bends(double length,Rng rng,const BendProfile& style=kC
             gap-=space;
             const double span=remaining/i*(i==1 ? 1. : rng.uniform(.73f,1.28f));
             remaining-=span;
-            // At the apex curvature is 24*offset/span^2. Limit the
-            // approach angle too, even on a particularly long bend.
             const double r=std::max(style.minimum,radius*rng.uniform(.64f,1.29f));
             const double amplitude=std::min({style.maxOffsetRatio*span,span*span/(24.*r),style.maxOffset});
             result.push_back({pos,span,sign*amplitude});

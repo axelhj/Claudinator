@@ -171,13 +171,11 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
                 blocked((outer + cb.outer) * .5)) return;
         }
     }
-    // Keep the entire footprint in double precision. Subtracting the rendered
-    // fan triangle by triangle left thin slivers with upright walls on each ray.
     for (const auto& cut : {ca,cb}) {
         c.cornerCuts.push_back({kerbCorner,cut.kerb,cut.outer});
         c.cornerCuts.push_back({kerbCorner,cut.outer,outer});
     }
-    if (!c.owns(j)) return; // Neighbouring cells also need the cuts for their clipped strips.
+    if (!c.owns(j)) return;
     const KerbUv walk(kerb);
     const auto fill = [&](glm::dvec2 p) { return uv(p) + glm::vec2(kJunctionUv, 0.0f); };                   
     const glm::vec2 apex(walk(outer).x, float(walk.along.back() * 0.5));                        
@@ -214,8 +212,6 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
                                                                                              
                                                      
 void outside(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) {
-    // Continue from the actual strip ends. A sharp bend of a single road
-    // has already used up a width of mitre on each side of the gap.
     const bool bend = A.road == B.road;
     const auto nA = glm::dvec2(-A.d.y, A.d.x) - (bend ? A.d : glm::dvec2(0));
     const auto nB = glm::dvec2(B.d.y, -B.d.x) - (bend ? B.d : glm::dvec2(0));
@@ -233,8 +229,6 @@ void outside(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B)
         in.push_back(j + u * hw);
         out.push_back(j + u * (hw + sw));
     }
-    // A shared endpoint can be inside an unrelated through street. The clipped
-    // bands already cover the junction in that case, including the outer kerb.
     for (const auto* other : near.roads) {
         if (other == A.road || other == B.road) continue;
         for (std::size_t i=1; i<other->pts.size(); ++i) {
@@ -352,7 +346,6 @@ void addCorners(Ctx& c, const Near& near) {
                 continue;
             }
             if (both && turn > kPi && endsAt(*a.road, j) && endsAt(*b.road, j)) outside(c, near, j, a, b);
-            // Rounding is optional. Clipped sidewalk bands cover every angle.
             if (turn < 0.35 || turn > 2.8) continue;              
             const glm::dvec2 na(-a.d.y, a.d.x), nb(b.d.y, -b.d.x);                       
             if (both) corner(c, near, j, a, b);

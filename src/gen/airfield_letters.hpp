@@ -9,7 +9,6 @@ inline bool reversed(const town::Airfield& a) {
     return a.along.x*a.side.y-a.along.y*a.side.x<0.;
 }
 
-// Plane silhouette on vertical wayfinding signs and apron markers.
 inline void plane(MeshBuilder& m,const Frame& f,float x,float y,float depth,float h) {
     const auto at=[&](float u,float v){return f.at(x+h*u,y+h*v,depth);};
     m.face(f,{{x-.055f*h,y-.47f*h},{x+.055f*h,y+.426f*h}},depth);
@@ -25,4 +24,4 @@ inline void plane(MeshBuilder& m,const Frame& f,float x,float y,float depth,floa
         wing(.178f,-.421f,.087f,.054f,.055f);
     }
 }
-} // namespace gen::air_sign
+}

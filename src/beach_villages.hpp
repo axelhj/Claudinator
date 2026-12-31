@@ -4,8 +4,6 @@
 
 namespace town {
 
-// Approach the beach from a road already on the connected network. The
-// shoreline field bends round bays, so re-sample its gradient as we go.
 inline std::optional<glm::dvec2> beachSite(const terrain::Island& land, glm::dvec2 anchor) {
     auto site = anchor;
     for (int step=0; step<8; ++step) {
@@ -48,8 +46,6 @@ inline void addBeachVillages(const Plan& plan, RoadNet& net, std::vector<Neighbo
             std::any_of(hoods.begin(),hoods.end(),[&](const auto& h) {
                 return glm::distance(p,h.centre) < h.reach+1420. || layoutAt(h.centre)==cell;
             })) return false;
-        // Reserve the entire street grid and its frontages on gently sloping,
-        // buildable shore. Keep the entrance aligned with the incoming spur.
         const auto inland = glm::normalize(anchor-p);
         const glm::dvec2 along(-inland.y,inland.x);
         bool gentle = true;
@@ -77,8 +73,6 @@ inline void addBeachVillages(const Plan& plan, RoadNet& net, std::vector<Neighbo
         if (!site) continue;
         const auto axis=glm::normalize(anchor-*site);
         const glm::dvec2 along(-axis.y,axis.x);
-        // A direct approach often lands on a headland. Look either way
-        // along the coast for the next sheltered stretch of buildable sand.
         for (const double offset : {0.,850.,-850.,1700.,-1700.,2900.,-2900.}) {
             if (attempts>=40) return;
             const auto beach=beachSite(land,*site+along*offset);

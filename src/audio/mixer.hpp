@@ -26,7 +26,6 @@ public:
 
                                                           
     int play(std::unique_ptr<Source> s, float gain = 1.0f);
-    // One centered intercom feed with priority over the world mix.
     int playHeadset(std::unique_ptr<Source> s);
                            
     int play(std::unique_ptr<Source> s, glm::dvec3 pos, float gain = 1.0f, float reach = 150.0f, float radius = kNear);

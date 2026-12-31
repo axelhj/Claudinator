@@ -6,8 +6,6 @@ struct TicketDestination {
     unsigned region;
     int station;
     bool airport=false;
-    // The first page always names the same physical gateways. The rest
-    // of the board indexes nearby terminals in the live plan.
     bool gateway=false;
 
     bool local(const town::RegionFrame& from) const {

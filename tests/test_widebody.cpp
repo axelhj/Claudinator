@@ -162,7 +162,6 @@ TEST_CASE("widebody runways and taxiways have connected pavement and level grass
         for (double u=265.;u<=910.;u+=5.) paved(u,102.);
         for (double u:{525.,910.}) for (double v=0.;v<=206.;v+=5.) paved(u,v);
 
-        // Embedded terrain, not a second collision layer, carries the wheels.
         for (glm::dvec2 q: {glm::dvec2(crossU,1250.),{taxiU,-760.},{780.,150.},{1230.,taxiV}}) {
             const auto p=a.at(q.x,q.y);
             const auto cell=grid::cellAt(p.x,p.y);
@@ -171,7 +170,6 @@ TEST_CASE("widebody runways and taxiways have connected pavement and level grass
             bool ground=false;
             for (const auto& t:solid.triangles) {
                 if (glm::distance(p,origin+glm::dvec2(t.x,t.z))>10.) continue;
-                // The ordinary terrain skirt hangs below the playable surface at cell seams.
                 const bool edge=t.x==0 || t.z==0 || t.x==grid::kCellSize || t.z==grid::kCellSize;
                 if (edge && std::abs(t.y-a.height+3.)<.001) continue;
                 CHECK(t.y==doctest::Approx(a.height).epsilon(.0001));
@@ -226,8 +224,6 @@ TEST_CASE("widebody runways and taxiways have connected pavement and level grass
                 CHECK_FALSE(a.paved(pos));
                 ++grass;
             }
-            // Distant runway UVs stay in the dedicated marking range,
-            // never the public-road range that adds stripes of old asphalt.
             mesh.clear();
             std::vector<Vertex> ground;
             gen::TerrainSurface terrain(ground,gen::terrainQuads(2),grid::kCellSize);

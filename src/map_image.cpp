@@ -185,8 +185,6 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         if (!visible(line.lo-20.,line.hi+20.)) continue;
         const auto& route=line.route;
         const std::size_t stride=std::size_t(std::clamp(texel/route.step,1.,15.));
-        // A regional service spans about 170,000 samples. Reject whole
-        // ranges by arc length before rasterizing a neighbourhood map.
         const auto batch=128*stride;
         for (std::size_t k=0;k<route.pts.size();k+=batch) {
             const auto end=std::min(k+batch,route.pts.size());
@@ -259,8 +257,6 @@ std::vector<MapLine> mapHighways(const Plan& plan) {
             s += len;
         }
     }
-    // District highways are streamed as local roads, so the seed network
-    // alone misses the rings and links between neighbourhoods.
     for (const auto& road : plan.metro().roads())
         if (road.kind != MetroRoadKind::Arterial)
             out.push_back({road.a,road.b,kHighwayWidth,false,true});

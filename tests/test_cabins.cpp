@@ -33,7 +33,7 @@ float opaqueDistance(const std::vector<Vertex>& body,glm::vec3 eye,glm::vec3 ray
     return surfaceDistance(body,eye,ray,false);
 }
 
-} // namespace
+}
 
 TEST_CASE("every flight deck has an opaque back and a clear forward view") {
     for (int i=0;i<int(gen::Craft::Count);++i) {
@@ -53,7 +53,6 @@ TEST_CASE("every flight deck has an opaque back and a clear forward view") {
                 CHECK(rear<(wide ? 4.1f : 1.95f));
             }
         }
-        // The fighter retains the overhead view through its bubble canopy.
         const float up=opaqueDistance(body,eye,{0,1,0});
         if (craft==gen::Craft::Fighter) CHECK(up>2.f);
         else {
@@ -91,7 +90,6 @@ TEST_CASE("widebody cockpit has three short, separated panes per side in both ca
     for (bool detailed:{false,true}) {
         CAPTURE(detailed);
         const auto body=gen::craftBody(gen::Craft::Widebody,detailed);
-        // Probe the actual first surface, so a missing panel fails as well.
         const auto probe=[&](glm::vec3 from,glm::vec3 ray,bool glass) {
             CAPTURE(from.x);
             CAPTURE(from.y);
@@ -138,7 +136,6 @@ TEST_CASE("business jet keeps six separate scaled panes and a clear forward view
             for (float z:{4.76f,5.14f,5.24f})
                 probe({side*2,2.34f,z},{-side,0,0},z!=5.14f);
         }
-        // The smaller jet's nose rises into view just below the runway sight line.
         if (detailed) for (float x:{-.12f,0.f,.12f})
             CHECK(opaqueDistance(body,gen::craftSpec(gen::Craft::Jet).eye,{x,-.09f,1})>5.f);
     }

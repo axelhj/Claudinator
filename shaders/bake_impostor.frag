@@ -27,8 +27,6 @@ void main() {
     vec3 n = normalize(vNormal);
     vec3 local = uBakeView*n;
     float sky = smoothstep(-.55,.85,n.y);
-    // Warm sky-facing leaves and cool, occluded interiors. Lateral detail
-    // follows the local surface, independently of the camera-facing quad.
     vec3 light = mix(vec3(.23,.33,.41),vec3(.84,.98,.79),sky);
     light *= .82+.21*abs(local.z);
     if (!leaf) {

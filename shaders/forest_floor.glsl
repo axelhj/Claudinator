@@ -1,5 +1,3 @@
-// Ground only, before snow settles and before the distant canopy takes over.
-// The same density grid drives stems, shed leaves and moss at each cell edge.
 void forestFloor(inout TerrainSurface t, vec2 local, mat3 frame, vec2 dx, vec2 dy,
                  float mask, float pine, float damp, float drifts, float clump, float grain) {
     if (mask <= .001) return;
@@ -25,18 +23,15 @@ void forestFloor(inout TerrainSurface t, vec2 local, mat3 frame, vec2 dx, vec2 d
         curl = transpose(turn)*bump.zw;
     }
 
-    // Damp cushions break into hummocks over darker decomposing needles.
     float hummock = .34*damp + .21*clump + .18*grain + .27*pattern.r;
     float moss = smoothstep(.29,.54,hummock) * mix(.18,1.,pine);
     vec3 velvet = mix(vec3(.033,.073,.018),vec3(.143,.205,.038),smoothstep(.19,.85,pattern.r));
     velvet *= (.84+.28*grain) * (1.-.24*bare);
     vec3 soil = vec3(.141,.094,.051)*(.68+.36*pattern.r+.35*grain);
     vec3 floorTone = mix(soil,velvet,moss);
-    // Keep weeds and the original meadow colour between leaf drifts.
     float clearing = (1.-pine)*(.17+.37*smoothstep(.35,.76,clump));
     floorTone = mix(floorTone,t.albedo,clearing);
 
-    // In autumn connected drifts spread out from the patches of older litter.
     float fallen = .46*drifts + .29*grain + .25*clump + .21*autumn + .11*bare;
     float drift = smoothstep(.36,.60,fallen) * (1.-.92*pine);
     vec3 ochre = mix(vec3(.079,.029,.010),vec3(.32,.174,.046),pattern.b);

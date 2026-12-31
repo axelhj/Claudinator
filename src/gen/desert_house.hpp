@@ -48,7 +48,6 @@ inline BuildingParams house(const Placement& placement) {
     f.groundHeight=r.uniform(3.43f,3.78f);
     f.floorHeight=r.uniform(3.16f,3.45f);
     f.corner=.45f;
-    // Odd counts centre the entrance exactly on the outer gate.
     const float span=p.box.size().x-2*f.corner;
     const int bays=std::max(3,2*int(.5f*span/r.uniform(2.85f,3.56f))+1);
     f.bay=span/bays;
@@ -113,8 +112,6 @@ inline void pieces(const VillaParams& p,Emit emit) {
     emit(Part::Gate,LocalBox{{-gateHalf,3.87f,front-1.65f},{gateHalf,4.78f,front-.83f}});
 }
 
-// These pieces belong to the roof, unlike the free-standing gate and
-// towers. A collapsed roof takes its shade, seat and their solids with it.
 enum class Terrace { Post, Canopy, Seat };
 
 template<class Emit>

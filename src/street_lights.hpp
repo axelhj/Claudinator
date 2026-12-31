@@ -67,7 +67,6 @@ void streetLights(fire::FacadeBlock& block,const Cells& cells,glm::dvec3 origin,
         if (cell.lamps.empty()) continue;
         const glm::vec3 offset(cell.origin-origin);
         const auto d=glm::abs(glm::vec2(offset.x-eye.x,offset.z-eye.z)+radius);
-        // Plaza plots can extend into a neighbouring cell.
         if (std::max(d.x,d.y)>radius+StreetLights::reach+80.f) continue;
         for (auto lamp:cell.lamps) nearest.add(lamp+glm::vec4(offset,0),eye);
     }

@@ -98,7 +98,6 @@ TEST_CASE("cell indices separate opaque, binary-cutout and translucent triangles
     CHECK(spans.buildings[1].first==12);
     CHECK(spans.buildings[1].end==15);
     const auto flat = pack::vertices(triangles);
-    // Field overlays fade even in steady cells and need the translucent pass.
     const std::size_t source[] = {18, 15, 21, 3, 9, 12, 0, 6, 24};
     for (std::size_t i = 0; i < cell.indices.size(); ++i)
         CHECK(std::memcmp(&cell.vertices[cell.indices[i]], &flat[source[i / 3] + i % 3], sizeof(PackedVertex)) == 0);

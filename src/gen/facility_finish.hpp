@@ -60,8 +60,6 @@ inline void barracks(MeshBuilder& m,const OfficeParams& p,float h,int lod) {
         m.quad(f.at(-.781f+.133f*side,y,.147f),{.133f,-.076f*side,0},{0,.049f,0});
     m.surface=gold;
     m.block(f,{{-1.44f,2.733f},{1.44f,2.808f}},1.365f,1.411f);
-    // Masonry flues pass through the rear pitch. The feet extend inside
-    // the roof to hide the slope, without extending into the upper room.
     const int stacks=1+int(p.seed%2);
     for (int j=0;j<stacks;++j) {
         const float x=stacks==2 ? (j ? -5.23f : 5.23f) : (n%2 ? 3.65f : -3.65f);
@@ -98,7 +96,6 @@ inline void barracks(MeshBuilder& m,const OfficeParams& p,float h,int lod) {
             m.box({x,h-.168f,side*(d+.184f)},{.065f,.059f,.132f});
         }
     }
-    // A compact utility panel and external conduit at the back pier.
     const Frame back{{0,0,-d},{-1,0,0},{0,1,0},{0,0,-1}};
     const float x=1.5f*p.facade.bay;
     m.surface=iron;
@@ -114,7 +111,6 @@ inline void barracks(MeshBuilder& m,const OfficeParams& p,float h,int lod) {
 }
 
 inline void networkMark(MeshBuilder& m,const Frame& f,float r) {
-    // Concentric broadcast waves, centred on a live tally light.
     for (float side:{-1.f,1.f}) for (int i=0;i<2;++i) {
         const float d=r*(.48f+.421f*i);
         const float t=r*.152f;
@@ -164,4 +160,4 @@ inline void news(MeshBuilder& m,const OfficeParams& p,float h,int lod) {
     m.quad(front.at(0,3.019f,.831f),front.right*1.681f,front.out*.103f);
 }
 
-} // namespace gen::facility
+}

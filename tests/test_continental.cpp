@@ -49,8 +49,6 @@ TEST_CASE("rural road survey finds the same nearby and crossing segments as a fu
     std::size_t hits=0,visited=0;
     for (const auto& road:net.roads) {
         for (std::size_t key=0;key<road.pts.size();key+=4) {
-            // Include negative coordinates, end points, and boundaries
-            // between consecutive runs as well as a wider search.
             const auto p=road.pts[key],q=p+glm::dvec2(273.,-367.);
             for (double r:{0.,town::kFarmReach}) {
                 const auto lo=glm::min(p,q)-r,hi=glm::max(p,q)+r;

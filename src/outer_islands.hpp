@@ -21,8 +21,6 @@ inline bool openSea(const Plan& plan, glm::dvec2 p, double radius) {
     return true;
 }
 
-// Look along sheltered shores first, away from deep-sea swells. Check the
-// whole run out of the berth, including room for the largest fishing hull.
 inline std::optional<terrain::Landing> landing(const terrain::Island& land,
         const terrain::Islet& island, glm::dvec2 home, std::uint64_t seed) {
     Rng r(seed);
@@ -74,8 +72,6 @@ inline void scatter(const Plan& plan, terrain::Island& land) {
     Rng r(rng::hash(plan.seed(),0x151AD));
     constexpr int target=500;
     std::vector<glm::dvec2> centres;
-    // Long broken chains separated by wide expanses of open water. The
-    // innermost skerries are visible from the city across its sailing lane.
     for (int attempt=0; attempt<800 && group.all().size()<target; ++attempt) {
         const double a=r.uniform(-1.48f,1.48f);
         const double d=attempt<8 ? r.uniform(2400.f,5700.f) : r.uniform(4900.f,23500.f);
@@ -116,8 +112,6 @@ inline void scatter(const Plan& plan, terrain::Island& land) {
             !r.chance(glm::distance(port.shore,island.centre)>6000. ? .62f : .31f)) continue;
         if (auto site=landing(land,island,port.shore,rng::hash(plan.seed(),0xD0C,i))) populated.addLanding(*site);
     }
-    // A small level terrace fits the house, front steps and verandah.
-    // Blend it back into the hillside well short of the natural foreshore.
     for (const auto& dock : populated.docks()) {
         const double h=land.groundBeforeRoadCuts(dock.house+dock.out*4.);
         land.level({dock.house,dock.out,{9.,6.},h,7.});

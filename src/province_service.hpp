@@ -9,9 +9,6 @@ struct Zone {
     std::vector<Halt> stops;
 };
 
-// Opposing tracks share a centreline. Each has a platform and a turnout
-// facing the village street between them. The gentle approach at a chart
-// boundary is the same when either neighbour enters or leaves the window.
 inline constexpr double spacing=235.;
 struct Section {
     std::vector<Axis> spine;
@@ -81,9 +78,6 @@ struct Section {
         return false;
     }
 
-    // A cliff several kilometres away can force a train high above a
-    // level village. Check both platforms against the same longitudinal
-    // rise and maximum excavation that the regional grade solver uses.
     bool accessible(const Survey& survey) const {
         for (const auto& [index,stop]:stops) {
             const double level=survey.height(stop.at)+.142*(spacing-16.);
@@ -163,8 +157,6 @@ inline Section surveyLine(const Plan& plan,const Zone& zone,Point dir) {
         const auto distance=[&](const auto& edge) {
             return glm::distance(stop.at,edge ? edge->point : middle);
         };
-        // Through-running on a reasonably direct alignment, with a bias
-        // towards useful small local stops in preference to city centres.
         return distance(start)+distance(end)+glm::distance(stop.at,middle)*.12+
                (stop.population>=3000 ? 29500. : 0.);
     };
@@ -182,7 +174,6 @@ inline Section surveyLine(const Plan& plan,const Zone& zone,Point dir) {
         auto direct=stations(survey,start,end,dir,std::span(&stop,1));
         if (!direct.stops.empty()) return direct;
     }
-    // Wilderness need not break a service between inhabited regions.
     if (start && end) {
         Section s;
         if (s.arc(survey,*start,*end,1800.,1800.)) {
@@ -193,9 +184,6 @@ inline Section surveyLine(const Plan& plan,const Zone& zone,Point dir) {
     return {};
 }
 
-// Sample each fixed approach and the section between a pair of boundary
-// gates independently. Adding the next province must not change the
-// sampling phase (and hence the height) at the active crossing.
 inline Railway sample(const Loop& loop,const std::vector<std::size_t>& pins,
                       std::vector<std::pair<std::size_t,Halt>>& stops) {
     Railway line;

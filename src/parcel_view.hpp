@@ -60,8 +60,6 @@ inline std::optional<ParcelView> mews(const town::Plan& plan) {
     return view;
 }
 
-// The two photos look at the same compound. From above the two swept
-// rooflines show the plan, while the path below follows the drainage run.
 inline std::optional<ParcelView> winding(const town::Plan& plan,bool aerial,bool pinch=false) {
     std::optional<ParcelView> view;
     double best=-1e9;
@@ -220,4 +218,4 @@ inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view 
     return view;
 }
 
-} // namespace views::districts
+}

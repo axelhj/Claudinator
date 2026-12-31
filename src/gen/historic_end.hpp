@@ -17,7 +17,6 @@ struct Plate {
     bool right;
 };
 
-// Both sides of a street and all its segments share one name.
 inline Plate streetName(std::uint64_t seed,std::uint64_t road,bool right) {
     constexpr std::string_view names[]={
         "RUE DES LYS","RUE HAUTE","RUE DU FOUR","RUE VERTE","RUE DU MIDI","RUE DES ARTS",
@@ -84,8 +83,6 @@ inline void anchor(MeshBuilder& m,const Frame& f,float x,float y) {
     m.block(f,{{x-.048f,y-.048f},{x+.048f,y+.048f}},.088f,.148f,kNoBack);
 }
 
-// A once-shared wall stays solid and windowless. Exposed brick, a faded
-// hand-painted advertisement or a trained climber breaks up its large face.
 inline void exposed(MeshBuilder& m,const Wall& wall,const OfficeParams& p,int face) {
     const auto& [f,w]=wall;
     const auto& s=p.facade;
@@ -197,4 +194,4 @@ public:
     }
 };
 
-} // namespace gen::stone::historic
+}

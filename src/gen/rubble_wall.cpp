@@ -29,8 +29,6 @@ struct Load {
                     blast::exposures(walls,floor.bounds,floor.base,floor.top,b,plan.outline);
             if (fire::deckHits(s.breaches,floor.base,true)<fire::kSlabFailureHits) continue;
             const auto hole=parcel::deckArea(floor.bounds,plan.outline,blast::rim);
-            // Equivalent loose volume of concrete, floor finish and contents,
-            // spread over the length of the supporting walls.
             slabs+=.21f*hole/perimeter;
         }
     }
@@ -103,7 +101,7 @@ void fragments(MeshBuilder& m,const Ridge& a,const Ridge& b,int lod,std::uint64_
     }
 }
 
-} // namespace
+}
 
 void rubbleWall(MeshBuilder* mesh,CellColliders* collision,const Placement& p,const fire::Structure& s,
                 const InteriorPlan& plan,int lod,const terrain::Island* land,glm::dvec2 origin) {
@@ -177,4 +175,4 @@ void rubbleWall(MeshBuilder* mesh,CellColliders* collision,const Placement& p,co
     }
 }
 
-} // namespace gen
+}

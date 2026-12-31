@@ -7,8 +7,6 @@
 
 namespace town {
 
-// Each selected neighbourhood spans several short blocks. Core tiles get one
-// adjacent pair, with a second centre only occasionally farther out.
 inline bool historicBlocks(std::uint64_t salt, bool centre, int x, int z) {
     const auto key = rng::hash(salt, 0x5704E);
     if (!centre && key % 6) return false;

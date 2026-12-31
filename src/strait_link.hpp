@@ -13,8 +13,6 @@ inline bool clear(Point a,Point b,Point p,Point q,double radius) {
            segmentDistance(b,p,q)>radius;
 }
 
-// Use existing nodes on both shores. Neither an acute fork nor a road or
-// building trapped under the bridge is an acceptable price for the link.
 inline bool clearLandings(const Plan& plan,const RoadNet& net,Point a,Point b) {
     const auto along=glm::normalize(b-a);
     const auto lo=glm::min(a,b)-40.,hi=glm::max(a,b)+40.;
@@ -50,12 +48,8 @@ inline std::optional<Viaduct> survey(const terrain::Island& land,Point a,Point b
     const auto at=[&](double s) { return a+dir*s; };
     Viaduct v;
     v.river=true; // A cable-stayed span on a local road.
-    // The local street follows the ground under each wheel, whereas the
-    // bridge starts with a level cross section. Seat the abutment where
-    // that transition is smooth across the entire carriageway.
     const auto edge=Point(-dir.y,dir.x)*(kCountryWidth*.5);
     const auto landing=[&](Point start,Point forward) {
-        // Keep 24 m of detail blending plus a 12 m junction apron.
         for (double s=36.;s<=64.;s+=4.) {
             const auto p=start+forward*s;
             const double h=roadHeight(land,p);

@@ -55,10 +55,7 @@ void facadeLighting(inout vec3 surface,inout vec3 glow) {
         cover=paintedWindow(vWindowId,vUv,tenant,tint,lit);
     }
 
-    // Smoke gives way to deep orange, with gold at the hottest tips.
-    // Individual tongues rise behind a slower pulse shared by the room.
     float x=plane.x*2.7;
-    // Propagation delays change heat, never the spatial frequency of flicker.
     float t=clockAge*6.2;
     float flicker=.50+.19*sin(t*1.41)+.18*sin(t*2.36+x)+.13*sin(3.21*t+x*1.73);
     float tongue=.46+.20*sin(x+t)+.17*sin(1.7*x-.67*t)+.18*flicker;

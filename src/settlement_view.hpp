@@ -91,8 +91,6 @@ inline View settlementView(View v, const town::Plan& plan) {
         return v;
     };
     if (name=="costa-shore") {
-        // Follow the warm coast from a real city to the waterline. The
-        // regular beach and pier views are on the cooler side of the sea.
         const auto out=land.beachDir();
         const glm::dvec2 side(out.y,-out.x);
         for (const auto& city:plan.metro().metros()) {

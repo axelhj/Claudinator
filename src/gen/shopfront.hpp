@@ -12,7 +12,6 @@
 namespace gen {
 
 inline constexpr int kShopNames = 16;                                    
-// The sign and its window displays use the same seeded run of bays.
 struct Shop {
     int bays;
     glm::vec3 board, canvas;

@@ -179,7 +179,6 @@ TEST_CASE("grass verges: collision streaming preserves every near solid and vehi
                     CHECK_FALSE(plantPost(g.model,radius,height));
                     continue;
                 }
-                // A few hand-planted flowers may be part of a garden.
                 while (it!=physical.groups.end() && groundDetail(it->model)) ++it;
                 REQUIRE(it!=physical.groups.end());
                 CHECK(it->model==g.model);

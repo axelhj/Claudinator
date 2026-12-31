@@ -154,8 +154,6 @@ TEST_CASE("map teleport: a driver arrives in the same car facing the same way") 
     CHECK(std::cos(car->heading() - heading) > 0.999f);
     CHECK(glm::length(car->velocity()) < 1.0f);
 
-    // Switching charts constructs a new Play, even for the same seed.
-    // Exercise both halves of a world-map handoff with independent Jolt worlds.
     Play next(plan,nullptr);
     const auto gate=plan.airfields().front().gate();
     const auto at=play.travelPosition();

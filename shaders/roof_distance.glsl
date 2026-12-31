@@ -1,5 +1,3 @@
-// The last office LOD uses just two roof triangles. Retain the main
-// shapes as filtered coverage on the roof when the meshes disappear.
 float rooftopBox(vec2 p, vec2 a, vec2 b, vec2 width) {
     vec2 span = clamp(.5 + (p-a)/width, 0., 1.) - clamp(.5 + (p-b)/width, 0., 1.);
     return span.x * span.y;

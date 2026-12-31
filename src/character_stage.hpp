@@ -4,7 +4,6 @@
 #include "people.hpp"
 #include "study_capture.hpp"
 
-// Exercise the same outfit meshes, bike-space joints and pose sampling as Play.
 namespace vehicle_lab {
 template<class View>
 bool characters(StudyCapture& lab,std::uint64_t seed,VehicleDraw bike,glm::vec3 centre,const View& view) {

@@ -82,8 +82,6 @@ void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const 
     const auto deck = [&](float x0, float z0, float x1, float z1) {
         m.quad({(x0+x1)*.5f,y,(z0+z1)*.5f}, {0,0,(z1-z0)*.5f}, {(x1-x0)*.5f,0,0});
     };
-    // Only the next solid tower tier is a permanent cutout. The active
-    // interior opens its own stairwell when the real stairs are available.
     if (opening) {
         deck(f.min.x,f.min.y,opening->min.x,f.max.y);
         deck(opening->max.x,f.min.y,f.max.x,f.max.y);

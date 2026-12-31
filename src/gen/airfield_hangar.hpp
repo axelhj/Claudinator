@@ -8,8 +8,6 @@ namespace gen::airside {
 inline void hangarSide(MeshBuilder& m,const Frame& f,float w,float y,
                        Surface walls,Surface mark,int lod) {
     using namespace terminal;
-    // Real clerestories, glazed continuously inside the wall collider.
-    // The thin glass sits between the jambs rather than over a solid wall.
     const float top=y-.98f, sill=top-2.229f;
     m.surface=walls;
     m.block(f,{{-w,0},{w,sill}},-.3f,0,kNoBottom);
@@ -36,7 +34,6 @@ inline void hangarSide(MeshBuilder& m,const Frame& f,float w,float y,
     if (lod) return;
     m.surface=concrete;
     m.block(f,{{-w,.019f},{w,.779f}},0,.14f,kFront|kTop);
-    // Closed maintenance hatch on the field side of the service bay.
     const float x=-w+bays.step*.5f;
     m.surface=steel;
     m.block(f,{{x-.843f,0},{x+.843f,2.964f}},0,.174f);
@@ -90,7 +87,6 @@ inline void hangarDoor(MeshBuilder& m,const Frame& f,float w,float y,float rise,
             m.block(f,{{right-.329f,2.379f},{right+.329f,2.616f}},.208f,.267f);
         }
     }
-    // A winged roundel in contrasting metal at the gable peak.
     m.surface=silver;
     air_sign::plane(m,f,0,y+rise*.444f,.043f,rise*.545f);
     for (float side:{-1.f,1.f}) for (int i=0;i<3;++i) {
@@ -163,4 +159,4 @@ inline void hangar(MeshBuilder& m,const town::Airfield& a,const Hangar& h,int lo
     m.face(rear,{{-w+.26f,y-2.122f},{w-.26f,y-2.004f}},.115f);
 }
 
-} // namespace gen::airside
+}

@@ -40,8 +40,6 @@ struct StreetScene {
     bool operator==(const StreetScene&) const=default;
 };
 
-// A visually identical plot is not enough if the road index changes
-// the signs, parked cars or trees on the pavement during a handoff.
 inline StreetScene streetScene(const town::Plan& plan,Point centre) {
     const auto cell=grid::cellAt(centre.x,centre.y);
     const auto near=plan.roadsNear(cell,42.);
@@ -70,9 +68,6 @@ struct Survey {
     std::map<Spot,town::Showroom> dealers;
 };
 
-// Rebuild the same province alone, then reverse both the towns and the
-// regions. Compare world positions, road endpoints and actual lot choices.
-// Indices in the containing plan are deliberately not part of the identity.
 inline void reordered(const town::Plan& plan) {
     using namespace town;
     const auto key=plan.frame().province;
@@ -303,7 +298,7 @@ inline Survey overlap(town::RegionFrame frame,Key first,bool inspect) {
     return snapshot;
 }
 
-} // namespace district_proofs
+}
 
 TEST_CASE("provinces: a moving window retains streets, market halls, estates and dealership stock" *
           doctest::test_suite("full")) {

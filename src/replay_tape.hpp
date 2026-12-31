@@ -27,8 +27,6 @@ struct Impact {
     bool major() const { return weapon != weapons::AirWeapon::Cannon; }
 };
 
-// Reuse the live renderer's draw lists. Never retain a Game, physics body,
-// renderer resource or pointer into a streamed cell in a recorded frame.
 struct Frame {
     double time = 0., water = 0., smokeTime = 0.;
     glm::dvec3 aircraft{};
@@ -111,8 +109,6 @@ struct Sample {
                 move(d.at,b.weapons[i].at,1300.);
                 continue;
             }
-            // A projectile no longer has a draw entry in its impact frame.
-            // Carry it to the contact point before the fireball appears.
             if (d.id!=weapons::Id::Count) continue;
             for (const auto& hit:b.contacts)
                 if (d.visual==weapons::airVisual(hit.weapon)) { move(d.at,hit.at,1300.); break; }
@@ -161,8 +157,6 @@ public:
         frames_.push_back(std::move(frame));
         bytes_+=frames_.back().bytes();
         while (size()>2 && frames_[1].time<=t-length) evict(0);
-        // Under crowd/particle pressure thin the closest ordinary pair.
-        // Retain the time window, exact impact instants and both end points.
         while (bytes_>budget && size()>2) {
             std::size_t best=1;
             double gap=1e30;
@@ -204,4 +198,4 @@ public:
     }
 };
 
-} // namespace replay
+}

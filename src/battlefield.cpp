@@ -129,7 +129,6 @@ void Field::settle(Play& play,const Completed* work) {
     }
 }
 
-// Deterministic inspection views and tests run without a background clock.
 void Field::stage(Play& play,double seconds) {
     if (!site_ || pending_.valid()) return;
     delay_=0.;
@@ -138,7 +137,6 @@ void Field::stage(Play& play,double seconds) {
         walls_=streets(plan_,*site_);
         view_=*sim_;
     }
-    // A long inspection jump still records each loss at its own turn.
     do {
         const double step=sim_->ended() ? seconds : std::min(seconds,sim_->untilImpact());
         if (worker_) clock_+=step;
@@ -148,8 +146,6 @@ void Field::stage(Play& play,double seconds) {
     } while (seconds>1.e-8);
 }
 
-// Even a paused map can retrieve the first snapshot. Only advance()
-// resolves live turns or emits their effects.
 bool Field::initialize() {
     if (view_.turn()) return true;
     if (!worker_) return false;
@@ -224,8 +220,6 @@ Point Field::formation(const Unit& u,Point p) const {
 bool Field::mapUnits(Point player,std::vector<MapUnit>& out) {
     if (!site_) return true;
     if (!initialize()) return false;
-    // Most formations are outside the streamed blocks. Bound the same
-    // expanded footprints that clear() tests, including the widest truck.
     Point lo(1.e20),hi(-1.e20);
     for (const auto& b:walls_) if (!b.ruined) {
         const auto size=b.size+radius(Kind::Truck);
@@ -318,8 +312,6 @@ void Field::render(Play& play,glm::dvec3 eye) {
     aftermath(eye);
 }
 
-// Preview the shot reserved by B.begin. Only B.complete can apply
-// damage. Rifle and gun tracers share the aircraft tracer mesh.
 void Field::incoming(std::vector<weapons::Draw>& out,glm::dvec3 eye) const {
     if (!view_.turn() || inspection_) return;
     const auto& land=plan_.island();
@@ -355,8 +347,6 @@ void Field::drawPlanes(std::vector<AircraftDraw>& out) const {
     for (const auto& jet:planes_) out.push_back(jet.draw);
 }
 
-// Inspection views use the same equipment, shaders, poses and lighting as
-// the live scene. No mission order or simulation state is changed.
 void Field::showKit() {
     const auto& a=plan_.airfields()[site_->fields[0]];
     const auto centre=a.at(310.,0.);

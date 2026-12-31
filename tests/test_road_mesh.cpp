@@ -359,7 +359,6 @@ TEST_CASE("river bridges stay dry across shallow crossings and short approaches"
     for (bool shallow : {false,true}) for (bool graded : {false,true}) {
         INFO("shallow " << shallow << " graded " << graded);
         terrain::Island land(shallow ? 1 : 0);
-        // Custom profiles bypass terrain carving. Model the bed explicitly.
         land.setGroundProfile([](std::uint64_t skew, glm::dvec2 p) {
             return std::abs(skew ? .14834*p.x-.98894*p.y : p.x) < 42. ? 16.45 : 20.;
         });

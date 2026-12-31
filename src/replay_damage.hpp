@@ -10,8 +10,6 @@
 
 namespace world {
 
-// Both cells and skyline tiles use immutable, shared snapshots. A null
-// snapshot is meaningful here: the first strike can rewind to clean ground.
 template<class Snapshot, class Mesh>
 class DamageHistory {
     using Key = std::uint64_t;
@@ -59,7 +57,6 @@ public:
     void record(double time) {
         if (now_ && time < *now_) clear();
         now_ = time;
-        // Leave room for the previous interpolation frame at the 15 s cut.
         while (!changes_.empty() && changes_.front().time < time - 15.5) changes_.pop_front();
         cursor_ = changes_.size();
         if (changes_.empty() && !meshes_.empty()) {
@@ -79,8 +76,6 @@ public:
         return true;
     }
 
-    // Only visit changes crossed by the playhead. During a long seek several
-    // fire stages in one cell should still cause just one replacement.
     template<class Changed>
     void seek(double time, Changed changed) {
         std::unordered_map<Key, Snapshot> target;

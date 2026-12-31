@@ -211,7 +211,6 @@ TEST_CASE("junction layout: far cells keep the coarse join untouched") {
 }
 
 TEST_CASE("junction layout: nine roads meeting at a mountain town share a single cambered surface") {
-    // Relative headings of a real 6-highway junction on the home chart.
     const std::array<double,9> heading={39.9,-140.3,-174.,-15.9,-134.,-56.,-94.9,131.8,141.};
     const P node(128,128);
     Fixture f;
@@ -223,8 +222,6 @@ TEST_CASE("junction layout: nine roads meeting at a mountain town share a single
                  [&](P p){return 194.83+.003*k+glm::dot(p-node,d)*(.012*k-.05);});
     }
     f.join();
-    // Independently sample the resulting triangle soup, including the
-    // transitions between three overlapping incoming pavements.
     const auto sample=[&](P p) {
         int count=0;
         double height=0.;
@@ -287,9 +284,6 @@ TEST_CASE("junction layout: sloping road held at its real edge on either side of
 
 TEST_CASE("junction layout: through highway meets a banked branch across streaming ownership") {
     const auto& plan=planOf(town::planet(42).front());
-    // A wide through highway meets another highway and a parallel ramp.
-    // The branch is a metre below the through road. Although the actual
-    // node is 18 m into one cell, the fitting stencil crosses its border.
     const P node(-6894.081,14746.808);
     struct Section { P a,b,c; float x,y,z; };
     std::vector<Section> surface;

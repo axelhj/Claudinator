@@ -155,12 +155,9 @@ TEST_CASE("distant forest: wooded slopes hand over to the horizon surface" * doc
         CAPTURE(level);
         CHECK(trees>100);
         if (level==0) {
-            // Compare the rendered distant roots directly to the trunks
-            // that grow when all 64 detailed cells are visited.
             const auto corner=glm::dvec2(cell)*world::kFarTile[level];
             const auto base=grid::cellAt(corner.x,corner.y);
             constexpr int side=2048/gen::ForestSample::pitch;
-            // A companion sapling can share a square with the adult trunk.
             std::vector<std::vector<glm::vec2>> actual(side*side);
             const auto index=[](glm::vec2 at) {
                 const auto ix=glm::clamp(glm::ivec2(at/float(gen::ForestSample::pitch)),

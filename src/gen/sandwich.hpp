@@ -8,7 +8,6 @@
 
 namespace gen {
 
-// The two station layouts share a kiosk, offset to one side at a motorway stop.
 inline glm::vec3 pumpOrigin(const Placement& p) {
     return p.services ? glm::vec3(-32,0,20) : glm::vec3(0,0,p.footprint.max.y);
 }
@@ -49,17 +48,13 @@ void sandwichStand(int lod,float door,ShopSign sign,Emit emit) {
         part(green,{side*1.335f,1.58f,-.28f},{.035f,.61f,.049f});
     if (lod) return;
 
-    // The same counter board sits behind two different entrance signs.
-    // Clear the projecting fuel canopy fascia above the door.
     const float board=door+(sign==ShopSign::Odd ? .13f : 0.f);
     part(green,{0,2.77f,board},{1.67f,.33f,.175f});
     part(gold,{0,2.43f,board+.035f},{1.7f,.043f,.24f});
     for (float side : {-1.f,1.f})
         part(green,{side*1.14f,1.2f,door},{.07f,1.2f,.15f});
     part(light,{0,3.04f,2.67f},{1.45f,.045f,.13f});
-    // Each site places the lettering in the board's local frame.
 
-    // Paper trays, split rolls, lettuce, cheese and tomato in the serving window.
     constexpr Surface crust{Material::TrimPaint,{.83f,.385f,.088f}},bread{Material::TrimPaint,{1.f,.72f,.33f}};
     constexpr Surface leaves{Material::TrimPaint,{.186f,.55f,.063f}},tomato{Material::TrimPaint,{.87f,.053f,.021f}};
     for (int i=0;i<4;++i) {
@@ -90,8 +85,6 @@ inline bool inTowerShop(const town::Airfield& a,glm::dvec3 feet,bool counterOnly
     return std::abs(q.x)<3. && std::abs(q.y)<3.;
 }
 
-// A door facing the runway leads into the ground floor of the tower.
-// Use the same walls for the renderer and for collision queries.
 template<class Emit>
 void towerShop(const town::Airfield& a,int lod,Emit emit) {
     const auto pos=towerCentre(a);

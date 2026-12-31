@@ -8,8 +8,6 @@
 void Play::eject(const phys::Aircraft& plane,glm::dvec3 door) {
     const bool fighter=plane.craft()==gen::Craft::Fighter;
     const auto axes=glm::mat3(plane.body(1.f));
-    // A seat fires up from the cockpit. From a cabin door push outboard
-    // above the wing, carrying the aircraft's full velocity in both cases.
     const auto feet=fighter ? plane.worldPoint(plane.spec().eye+glm::vec3(0,1.35f,0))
                             : door+glm::dvec3(axes[1]*2.05f+axes[0]*.45f);
     const auto kick=fighter ? axes[1]*12.f : axes[0]*6.f+axes[1]*3.5f;
@@ -35,8 +33,6 @@ void Play::stepDescent(glm::vec2 arrows) {
     const bool wet=surface && at.y<=*surface && !player_->onGround();
     if (!wet && !player_->onGround()) return;
 
-    // Sample impact before the character sweep zeroes the vertical speed.
-    // Carry just a short run-out into a successful landing.
     const float fall=std::max(0.f,-velocity.y);
     const float lateral=glm::length(glm::vec2(velocity.x,velocity.z));
     const float damage=std::max(0.f,lateral-23.f)*.035f+

@@ -14,8 +14,6 @@ inline void checkRoadBends() {
     SUBCASE("motorway: snapped town approaches clear the entire reversal on either bank") {
         terrain::Island land(42);
         land.setGroundProfile([](std::uint64_t, glm::dvec2) { return 40.; });
-        // Seed 50 relative to the collector. The old route crossed this
-        // channel twice on overlapping decks before leaving town.
         land.setWatershed(terrain::Watershed({{1, {{-80., 80.}, 36., 7.}, {{60., -180.}, 35., 7.}}}));
         using P = glm::dvec2;
         const std::vector<P> route{{0., 0.}, {-124., -87.}, {-78., -85.}, {-35., -71.},
@@ -23,7 +21,6 @@ inline void checkRoadBends() {
         for (bool reverse : {false, true}) {
             auto path = route;
             if (reverse) std::reverse(path.begin(), path.end());
-            // Only the final shortcut is permitted.
             town::fitMotorwayEnds(path, land, town::kHighwayWidth, [](P a, P b) { return a.x >= 0. && b.x >= 0.; });
             if (reverse) std::reverse(path.begin(), path.end());
             REQUIRE(path.size() >= 3);
@@ -121,14 +118,12 @@ inline void checkRoadBends() {
                 }));
             }
         }
-        // Never trim a second junction into an already short segment.
         net.roads[1].pts[1] = p + glm::dvec2(4.,12.);
         CHECK(terminalJunctions(c, near).empty());
     }
 
     SUBCASE("road meshes: clipped outside bends have asphalt and continuous earth down to grade") {
         using namespace gen::roadparts;
-        // Force a high fill and inspect both handednesses and a very short link.
         terrain::Island hill(42), valley(42);
         hill.setGroundProfile([](std::uint64_t, glm::dvec2) { return 20.; });
         valley.setGroundProfile([](std::uint64_t, glm::dvec2) { return 4.; });
@@ -282,7 +277,6 @@ inline void checkRoadBends() {
     }
 
     SUBCASE("road meshes: a very short chord on a high bridge leaves no gap in the asphalt") {
-        // The two pins are only 13 cm apart on this bridge approach.
         RoadMeshes mesh{planOf(7), false, {}};
         const glm::dvec2 node(30999.563, -28931.934);
         const auto a = glm::normalize(glm::dvec2(18.34874, -29.96183));
@@ -297,7 +291,6 @@ inline void checkRoadBends() {
 
     SUBCASE("motorway: snapped oblique crossings and a hairpin retain full lane width without folding") {
         using Point = glm::dvec2;
-        // Short connector shapes observed on seeds 7 and 50, relative to their first bend.
         for (const auto& path : std::vector<std::vector<Point>>{
                  {{7.65, 108.04}, {4.68, 66.11}, {0., 0.}, {8.79, -.79}, {59.34, -6.75}},
                  {{42.37, -25.41}, {0., 0.}, {5.62, 4.83}, {205.39, 184.66}},

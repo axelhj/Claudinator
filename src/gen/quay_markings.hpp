@@ -4,14 +4,9 @@
 
 namespace gen::quay {
 
-// Flat paint and driving surfaces share the ownership convention of the
-// underlying slabs. They have no underside and never need collision boxes.
 inline void strip(const auto& s,glm::vec3 at,float w,float d,Surface paint) {
     s.part(at,[&](MeshBuilder& m) {
         m.surface=paint;
-        // Asphalt uses U across the lane, V along the direction of travel.
-        // On the long loading bays a generic quad put a tyre stripe across
-        // the lane every 3.5 metres.
         if (paint.material==Material::Asphalt) {
             const glm::vec3 u=w>d ? glm::vec3(0,0,d) : glm::vec3(w,0,0);
             const glm::vec3 v=w>d ? glm::vec3(w,0,0) : glm::vec3(0,0,-d);
@@ -62,7 +57,6 @@ inline void control(const auto& s,float y) {
 }
 
 inline void yard(const auto& s,float y) {
-    // Taper the stack-end stripes to a stop before all road crossings.
     for (float side:{-1.f,1.f}) {
         for (int row=0;row<3;++row) {
             const float x=side*(77.f+134.f*row);
@@ -76,7 +70,6 @@ inline void yard(const auto& s,float y) {
                     strip(s,{x+12.7f*i,y+.035f,z},2.75f,.081f,amber);
             }
         }
-        // Truck routes below the gantries, set back from their rails.
         for (int i=0;i<6;++i) {
             const float x=side*(35.5f+71.f*i);
             for (float z:{9.34f,37.642f}) strip(s,{x,y+.038f,z},35.478f,.127f,fresh);
@@ -96,4 +89,4 @@ inline void yard(const auto& s,float y) {
         strip(s,{i*1.269f,y+.079f,-236.f},.342f,1.563f,fresh);
 }
 
-} // namespace gen::quay
+}

@@ -73,8 +73,6 @@ void surveySaddle(glm::dvec2 a,glm::dvec2 b,const Height& elevation,const Clear&
     }
     route.front()=a;
     route.back()=b;
-    // Smooth only in the transverse direction, then repeat the exact
-    // reserve and grade checks at the displaced locations.
     for (int pass=0;pass<6;++pass) {
         auto old=route;
         for (int i=1;i<count;++i) route[i]=old[i]*.5+(old[i-1]+old[i+1])*.25;
@@ -122,8 +120,6 @@ void bypassRidges(std::vector<glm::dvec2>& line,const Height& elevation,const Cl
         const auto delta=line[last]-line[first];
         if (span<2400. || glm::length(delta)<.77*span) continue;
         const auto lateral=glm::normalize(P(-delta.y,delta.x));
-        // Penalise the metres of infeasible climb or descent. A detour
-        // through a valley should win even when it adds a few kilometres.
         const auto cost=[](double run,double rise) {
             const double excess=std::max(0.,std::abs(rise)-run*.09);
             return run+excess*(32.+440.*excess/std::max(run,1.));

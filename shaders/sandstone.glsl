@@ -16,8 +16,6 @@ void sandstone(inout TerrainSurface t,vec3 p,vec3 n,float amount,float broad,flo
     vec2 dx=unturn*(x.xy*2.-1.),dy=unturn*(y.xy*2.-1.),dz=unturn*(z.xy*2.-1.);
     vec3 relief=w.x*vec3(0.,dx.y,dx.x)+w.y*vec3(dy.x,0.,dy.y)+w.z*vec3(dz.x,dz.y,0.);
     float cavity=w.x*x.z+w.y*y.z+w.z*z.z;
-    // At road scale use a continuous fracture pattern. Sedimentary layers bend
-    // around the same faults, softening into larger beds with distance.
     const mat3 turn=mat3(.8,-.6,0., .48,.64,-.6, .36,.48,.8);
     vec3 world=vec3(p.x+uRenderOrigin.x,p.y,p.z+uRenderOrigin.y);
     vec4 plate=rockVolume(turn*(world/19.4));

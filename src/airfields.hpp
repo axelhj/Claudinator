@@ -45,8 +45,6 @@ struct Airfield {
     double apronDepth() const { return widebodyAirport() ? 210. : kApronDepth; }
     double apronFrom() const { return width * 0.5; }
     double apronTo() const { return apronFrom() + apronDepth(); }
-    // Civilian hangars have a short rear service lane within the existing
-    // level pad. Share its exact extent with the tarmac and vegetation.
     hub::Rect serviceLane() const { return {-kApronHalf+2.,-kApronHalf+66.,apronTo(),apronTo()+5.}; }
     glm::dvec2 gate() const { return at(kGateU, apronTo() - 6.0); }                          
     glm::dvec2 accessEnd() const { return at(kGateU + 220.0, apronTo() + 450.0); }
