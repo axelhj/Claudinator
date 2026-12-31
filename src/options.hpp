@@ -59,7 +59,7 @@ struct Options {
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
     bool streetBenchmark = false, descent = false, fastFlyover = false, captureFades = false, watersheds = false;
     bool referenceWorld=false, review=false;
-    bool roadDemo=false, profileView=false, checkStreetCull=false;
+    bool roadDemo=false, profileView=false, profileBlasts=false, checkStreetCull=false;
     bool help = false, shortDrawDistance = false, headless = false;
     int mission = -1;                              
     bool overrideTime = false;
@@ -80,6 +80,7 @@ inline constexpr const char* kUsage =
     "  --headless --building-stage DIRECTORY --view towers  compare tower styles and roof details\n"
     "  --headless --shot PATH  render directly to an image without opening a desktop window\n"
     "  --check-street-cull --headless --shot PATH  compare full and culled pixels at one fixed view\n"
+    "  --profile-blasts --shot PATH  measure 180 frames of bomb impacts and spreading fires\n"
     "  --profile-view --shot PATH  measure 180 settled frames at the selected fixed view\n"
     "  --review --play --shot PATH  inspect a short replay of the selected action\n"
     "  --road-demo  tour the road network from the selected view (F9 to toggle, +/- for speed)\n"
@@ -141,6 +142,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         if (a == "--lod-tint") o.lodTint = true;
         else if (a == "--headless") o.headless = true;
         else if (a == "--check-street-cull") o.checkStreetCull=true;
+        else if (a == "--profile-blasts") o.profileBlasts=true;
         else if (a == "--profile-view") o.profileView=true;
         else if (a == "--road-demo") o.roadDemo=true;
         else if (a == "--flyover") o.flyover = true;
@@ -264,11 +266,17 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
     if (o.watersheds && o.map.empty()) return bad("requires --map", "--watersheds");
     if (o.captureFades && (!o.flyover || o.shot.empty()))
         return bad("requires a flyover and --shot", "--capture-fades");
+    if (o.profileBlasts) {
+        if (o.profileView || o.checkStreetCull || o.view!="default" || o.showcase!=town::Showcase::None)
+            return bad("incompatible options for","--profile-blasts");
+        o.profileView=true;
+        o.view="fire-bomb";
+    }
     if(o.checkStreetCull && (!o.headless || (o.debugOff & Renderer::kNoStreetCull)))
         return bad("requires --headless and street culling enabled","--check-street-cull");
     if((o.profileView || o.checkStreetCull) && (o.shot.empty() || o.play || !o.act.empty() || o.streetBenchmark || o.flyover ||
         o.roadDemo || o.frames>=0 || !o.map.empty() || !o.treeStage.empty() || !o.hillStage.empty() || o.mission>=0))
-        return bad("requires a standalone --shot",o.profileView ? "--profile-view" : "--check-street-cull");
+        return bad("requires a standalone --shot",o.profileBlasts ? "--profile-blasts" : o.profileView ? "--profile-view" : "--check-street-cull");
     if(o.roadDemo && (o.streetBenchmark || o.play || !o.act.empty() || o.flyover || o.lineup ||
                        !o.map.empty() || o.mission>=0 || o.showcase!=town::Showcase::None))
         return bad("incompatible options for","--road-demo");

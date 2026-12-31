@@ -94,6 +94,20 @@ first-person camera and getting back out of the vehicle.
   poking through pavement on either side of the street. The `greenways:*`
   test samples the terrain triangles under nearby grass and rides the path.
 
+## Destruction performance
+
+Run `town --headless --seed 42 --profile-blasts --render-scale 100 --shot impacts.png`
+in Release. After the first staged explosion has loaded, nine more bombs land
+12 m apart at five per simulated second. The camera stays fixed for 180 frames
+at a simulation step of 1/30 s. The report uses real elapsed frame times and
+includes mesh replacement, fire spread and particle updates. This is a spectator
+run with no traffic or player input. Use the street benchmark for live play.
+
+For a fixed comparison, run `town --headless --seed 42 --profile-view --view fire-dust --render-scale 100 --shot dust.png`.
+Repeat with `fire-dust-seven` for an elevated view or `fire-bomb-after` for smoke.
+Replace `--profile-view` with `--check-street-cull` to compare pixels including
+freshly rendered shadows with and without building culling.
+
 ## Street visibility and distant forests
 
 - Use `town --headless --seed 42 --view housing-survey --check-street-cull --shot housing.png`

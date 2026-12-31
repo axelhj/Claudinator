@@ -194,6 +194,7 @@ inline float advanceCapture(Game& game,const Options& opt,bool playing,bool read
                       play.pursued() && (opt.act!="patrol-foot" || police::outOfCar(play)) &&
                       (opt.view!="police-garage" || opt.act!="patrol" || acted>=25.f ||
                        police::leavingGarage(play,game.world.plan())));
+    if (opt.profileBlasts && settled>=30) ready=true; // Include frames waiting for replacement meshes.
     settled = staged && (opt.act!="shop" || game.shop.open()) && ready && (!playing || play.settled() || play.flying()) &&
                       (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act=="fly-replay" ? 45.f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
                       (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&

@@ -232,7 +232,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const double sceneTime=replay.sceneTime(now), waterTime=opt.shot.empty() || street ? sceneTime : 0.0;
         play.setWaterTime(float(waterTime));
         if (sceneVisible && dt>0.f) stats.add(dt * 1000.0f);
-        if (opt.profileView && settled==30) gameplay=FrameTimeReport{};
+        if (opt.profileView && !advanceProfile(opt,settled,gameplay,play,camera,world.plan())) return false;
         if ((opt.profileView && settled>=30) || (opt.frames > 0 && frame >= opt.frames / 2 && sceneVisible))
             gameplay.add(dt * 1000, renderer.stats(), world.stats(), previousWorkMs, submission.timing());
         if (street) street->advance(dt, sceneVisible && play.settled() && world.idle() && !renderer.busy(),

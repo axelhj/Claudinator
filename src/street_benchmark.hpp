@@ -100,6 +100,28 @@ private:
     FrameTimeReport report_;
 };
 
+// Start with the staged fire-bomb impact. Move the next nine strikes across
+// the street at five per simulated second, then let smoke and debris evolve.
+// Keep the camera and simulation step fixed even when streaming falls behind.
+inline bool advanceProfile(const Options& opt,long settled,FrameTimeReport& report,
+                           Play& play,const Camera& camera,const town::Plan& plan) {
+    if (settled==30) report=FrameTimeReport{};
+    if (!opt.profileBlasts || settled<30) return true;
+    const auto frame=settled-30;
+    if (play.detonations().empty()) {
+        std::fprintf(stderr,"fire-bomb target unavailable\n");
+        return false;
+    }
+    if (frame<60 && frame>0 && frame%6==0) {
+        auto at=play.detonations().front().at;
+        at.x+=12.*double(frame/6);
+        at.y=plan.island().ground({at.x,at.z})+1.;
+        play.bombBurst(at,{0,-1,0});
+    }
+    play.spectatorFires(camera.precisePosition(),1.f/30.f);
+    return true;
+}
+
 inline void reportFrames(const Options& opt,const Renderer& renderer,FrameTimeReport& gameplay) {
     if (opt.frames > 0 || opt.profileView) {
         const auto size = renderer.sceneSize();
@@ -107,7 +129,7 @@ inline void reportFrames(const Options& opt,const Renderer& renderer,FrameTimeRe
         std::printf("draw-distance budget %.0f%%, trees %.0f / %.0f m, canopy end %.0f m%c", renderer.drawDistanceScale() * 100.0f, renderer.stats().treeMeshRadius,
                     renderer.treeDetail().farDistance() * renderer.drawDistanceScale(), gen::kTreeCanopyEnd * renderer.drawDistanceScale(), 10);
         if (opt.profileView) renderer.stats().plantLoad.print();
-        gameplay.print(opt.profileView ? "settled view" : opt.play ? "gameplay second half" : "view second half");
+        gameplay.print(opt.profileBlasts ? "bomb impacts" : opt.profileView ? "settled view" : opt.play ? "gameplay second half" : "view second half");
     }
 }
 
