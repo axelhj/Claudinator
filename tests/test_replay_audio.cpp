@@ -105,6 +105,42 @@ TEST_CASE("replay delayed reports survive seeks inside a wave and never leak int
     CHECK(live.voices()==1);
 }
 
+TEST_CASE("replay plays one hatch closure per release and keeps the later blast separate") {
+    replay::Audio route;
+    audio::Mixer live;
+    const std::array events{Sound{1.,{4,0,0},Kind::Hatch},
+                            Sound{1.65,{4,0,0},Kind::Hatch},
+                            Sound{2.,{343,-1,0},Kind::Bomb}};
+    route.update(events,.95,{});
+    REQUIRE(route.voices()==0);
+    for (double t:{1.,1.65}) {
+        route.update(events,t,{});
+        route.update(events,t,{});
+        REQUIRE(route.voices()==1);
+        std::vector<float> pcm(audio::kRate);
+        route.render(live,pcm.data(),int(pcm.size()/2));
+        CHECK(power(pcm,0)<1.e-7);
+        const auto energy=[&](int from) {
+            double e=0.;
+            for (int i=from*audio::kRate/1000;i<(from+10)*audio::kRate/1000;++i)
+                e+=pcm[2*i+1]*pcm[2*i+1];
+            return e;
+        };
+        CHECK(energy(82)>4.*energy(65));
+        CHECK(energy(119)>1.);
+        CHECK(energy(375)==0.);
+        CHECK(route.voices()==0);
+        route.update(events,t+.4,{});
+    }
+    route.update(events,2.5,{});
+    route.update(events,2.99,{});
+    CHECK(route.voices()==0);
+    route.update(events,3.01,{});
+    CHECK(route.voices()==1);
+    route.update(events,1.,{{150.,0.,0.}});
+    CHECK(route.voices()==0);
+}
+
 TEST_CASE("replay bounds simultaneous reports and drops expired salvos on a seek") {
     replay::Audio route;
     std::vector<Sound> events(1000,Sound{5.,{0,0,1},Kind::Shot});
