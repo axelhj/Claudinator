@@ -47,6 +47,7 @@ public:
     static constexpr float kPlaybackGain = .5f;
     explicit BombHatch(std::uint64_t seed) : OneShot(seed,.36f) {}
 private:
+    LowPass contact_;
     float sample(float t) override;
 };
 
@@ -67,7 +68,7 @@ public:
 private:
     float sample(float t) override;
     float pitch_;
-    LowPass boom_, tail_;
+    LowPass boom_, body_, tail_;
     double phase_ = 0.0;
 };
 

@@ -34,18 +34,18 @@ TwinShift twinShift(Engine::Layout layout) {
 
 // One muted knock per release, with a short latch resonance.
 float BombHatch::sample(float t) {
-    const float r=noise();
+    const float r=contact_(noise(),2200.f);
     float v=0.f;
     const auto hit=[&](float at,float pitch,float weight) {
         const float u=t-at;
         if (u<0) return;
         const float phi=float(kTwoPi)*pitch*u;
-        v+=weight*(.58f*r*decay(u,.008f)+
-            .48f*std::sin(phi)*decay(u,.043f)+.28f*std::sin(2.83f*phi)*decay(u,.027f)+
-            .18f*std::sin(7.21f*phi)*decay(u,.032f));
+        v+=weight*(.72f*r*decay(u,.007f)+
+            .54f*std::sin(phi)*decay(u,.032f)+.27f*std::sin(2.37f*phi)*decay(u,.018f)+
+            .09f*std::sin(5.1f*phi)*decay(u,.009f));
     };
-    hit(.082f,132.f,1.f);
-    hit(.119f,517.f,.63f);
+    hit(.082f,119.f,1.f);
+    hit(.119f,236.f,.49f);
     return std::clamp(v,-1.f,1.f);
 }
 
@@ -113,9 +113,10 @@ float Gunshot::sample(float t) {
     t *= pitch_;
     const float n = noise();
     const float crack = n * decay(t, 0.006f) * 0.9f;
-    const float boom = boom_(n, 900.0f) * decay(t, 0.09f) * 1.6f;
+    const float rumble = boom_(n, 900.0f);
+    const float boom = (1.55f * rumble + .38f * body_(rumble, 320.f)) * decay(t, 0.09f);
     phase_ += kTwoPi * (45.0 + 90.0 * std::exp(-t / 0.05)) * pitch_ * kDt;                         
-    const float thud = float(std::sin(phase_)) * decay(t, 0.12f) * 0.45f;
+    const float thud = float(std::sin(phase_)) * decay(t, 0.12f) * 0.49f;
     const float tail = tail_(n, 500.0f) * decay(t, 0.3f) * 0.35f * std::min(t / 0.02f, 1.0f);
     return std::clamp(crack + boom + thud + tail, -1.0f, 1.0f);
 }
