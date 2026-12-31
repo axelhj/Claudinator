@@ -280,7 +280,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const bool loadingInitialFrame = !sceneVisible;
         if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + submission.timing()[0], dt);
         renderer.setTreeViewer(playing && (play.onFoot() || play.driving()) ? glm::dvec3(play.focus()) : camera.precisePosition());
-        streamWorld(world, renderer, camera, !sceneVisible);
+        streamWorld(world, renderer, camera, !sceneVisible, dt);
         if (!sceneVisible) {
             if (loadingInitialFrame) reportFarCoverage(world, loggedFar, initialStreaming);
             const auto eye = camera.precisePosition();

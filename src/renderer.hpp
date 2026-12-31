@@ -49,6 +49,7 @@ public:
     void uploadFar(const world::FarTile& tile, const pack::Mesh& mesh, bool changed=false);
     void evictFar(std::uint64_t key);
     void stream(std::size_t budget, double seconds, glm::dvec2 camera, float aboveGround = 0.f);
+    void previewTerrain(const World& world,const Camera& camera,float dt);
     bool fadingCells() const;
     void streetCullForCapture(bool enabled);
 

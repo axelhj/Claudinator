@@ -18,7 +18,7 @@ inline void queueWorldChanges(Renderer& renderer, World::Changes& changes, bool 
         renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants), m.replacesFar, !warming, m.replaySwap);
 }
 
-inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, bool warming) {
+inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, bool warming,float dt=0.f) {
     const std::size_t budget = (warming ? 16u : 4u) << 20;
     const glm::dvec3 eye = camera.precisePosition();
     const glm::dvec2 at(eye.x, eye.z);
@@ -27,4 +27,5 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
         [&renderer](grid::CellCoord cell) { return renderer.cellCoverageComplete(cell); }, renderer.drawDistanceScale());
     queueWorldChanges(renderer,changes,warming);
     renderer.stream(budget, double(SDL_GetTicks()) / 1000.0, at, float(aboveGround));
+    renderer.previewTerrain(world,camera,dt);
 }

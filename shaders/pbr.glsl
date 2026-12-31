@@ -158,6 +158,9 @@ void shadeMain() {
     fragmentAlpha = lodOpacity(vFade);
 #else
     applyCoverage();
+#ifdef PBR_GROUND_BACKUP
+    if (uGroundBackup) { oColor = vec4(nightLight(vColor), 1.0); return; }
+#endif
 #endif
     if (vWindowId == 0x7FFFE130u) {
         if (vMaterial == kGlassMaterial) {

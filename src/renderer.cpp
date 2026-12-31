@@ -204,7 +204,9 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             b.cachedCascades = cascades;
         }
     };
-    auto drawGeometry = [&b, localEye, origin, cell, viewProj, visible, cascades,
+    const bool fadingGround = b.nearFading || !b.leaving.empty()
+        || std::any_of(b.far.begin(), b.far.end(), [](const auto& entry) { return entry.second.samplesFarFade; });
+    auto drawGeometry = [&b, fadingGround, localEye, origin, cell, viewProj, visible, cascades,
                          forward = camera.forward(), lodTint, cloudSeconds](VkCommandBuffer commands, int phase,
                                                            const std::function<void()>& begin = [] {}) {
         const bool alpha = phase >= 0, backup = phase == kGroundBackup, glass = phase == Backend::kCabinGlassPhase;
@@ -295,8 +297,17 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             uniforms.uOpeningCount = 0;
         }
         uniforms.uFarMask = {b.coverageOrigin - glm::ivec2(cell.x, cell.z), 1};
-        if (!glass) drawMeshes(b.far, -1);
+        if (!glass && (!backup || fadingGround)) drawMeshes(b.far, -1);
         if (backup) {
+            if (b.showPreview) {
+                const auto p=b.preview.centre;
+                uniforms.uOffset=glm::vec3(glm::dvec3(p.x,0,p.y)-origin);
+                uniforms.uFarMask.z=0;
+                uniforms.uGroundBackup=true;
+                uniforms.uTint=glm::vec3(1);
+                b.bindings->bindScene(commands,uniforms);
+                b.previewMesh->draw(commands,0,b.previewMesh->count());
+            }
             b.timestamp(commands, Renderer::kGpuGroundBackup, true);
             return;
         }
@@ -346,10 +357,8 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             b.timestamp(commands, Renderer::kGpuScene, true);
         }
     };
-    const bool backup = b.nearFading || !b.leaving.empty()
-        || std::any_of(b.far.begin(), b.far.end(), [](const auto& entry) { return entry.second.samplesFarFade; });
     std::function<void(VkCommandBuffer)> drawBackup;
-    if (backup) drawBackup = [drawGeometry](VkCommandBuffer commands) { drawGeometry(commands, kGroundBackup); };
+    if (fadingGround || b.showPreview) drawBackup = [drawGeometry](VkCommandBuffer commands) { drawGeometry(commands, kGroundBackup); };
     queueScene([drawGeometry](VkCommandBuffer commands) { drawGeometry(commands, -1); },
        b.health, b.fade, std::move(prepare), std::move(drawBackup),
        [&b, viewProj, projection, effectsViewProj, localEye, origin, cloudSeconds, right = camera.right(),

@@ -1,4 +1,5 @@
 #include "world.hpp"
+#include "flight_preview.hpp"
 #include "fire_scars.hpp"
 #include "gen/colliders.hpp"
 #include "region_cache.hpp"
@@ -14,6 +15,17 @@
 
 #include <cstdio>
 #include <limits>
+
+bool World::loadingAhead(glm::dvec2 forward) const {
+    if (!far_ || idle_ || !previousCamera_) return false;
+    const auto ahead=[&](glm::dvec2 p) { return world::distantAhead(p-*previousCamera_,forward); };
+    for (const auto& [id,s]:farTiles_)
+        if (!s.resident && s.requested && ahead(s.tile.origin()+.5*world::kFarTile[s.tile.level])) return true;
+    for (const auto& [id,s]:cells_)
+        if (s.resident==world::kNone && s.requested!=world::kNone &&
+            ahead(grid::cellOrigin(s.cell)+.5*grid::kCellSize)) return true;
+    return false;
+}
 
 fire::Snapshot World::damage(grid::CellCoord cell) const {
     return damage_.get(grid::key(cell));

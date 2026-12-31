@@ -116,6 +116,7 @@ public:
     using CellCoverage = std::function<bool(grid::CellCoord)>;
     Changes update(glm::dvec2 camera, std::size_t uploadBudget, bool warming = false, double aboveGround = 0.0,
                    const CellCoverage& covered = {}, double drawDistanceScale = 1.0);
+    bool loadingAhead(glm::dvec2 forward) const;
     bool farReady() const { return farReady_; }
     bool startupReady() const { return startupReady_; }
                                                                                           

@@ -1,4 +1,5 @@
 #include "stream_fixture.hpp"
+#include "flight_preview.hpp"
 #include "tree_detail.hpp"
 #include "resolution.hpp"
 
@@ -198,4 +199,32 @@ TEST_CASE("adaptive GPU timing samples both busy and ordinary frames without cou
     }
     CHECK(observed==32);
     for (int n:phases) CHECK(n==4);
+}
+
+TEST_CASE("flight preview tracks rapid motion and missing distant ground ahead") {
+    CHECK_FALSE(world::rapidFlight({5,0,0},1./60.));
+    CHECK(world::rapidFlight({0,30,0},1./60.));
+    CHECK_FALSE(world::rapidFlight({100,0,0},0.));
+    CHECK_FALSE(world::distantAhead({0,800},{0,1}));
+    CHECK_FALSE(world::distantAhead({0,-8000},{0,1}));
+    CHECK(world::distantAhead({1000,8000},{0,1}));
+    World w(std::make_shared<stream_test::Content>(16),2,true);
+    w.update({0,0},0);
+    CHECK(w.loadingAhead({1,0}));
+    stream_test::until([&] { w.update({0,0},16u<<20); return w.idle(); });
+    CHECK_FALSE(w.loadingAhead({1,0}));
+}
+
+TEST_CASE("flight preview caches a small grid and preserves the sign of the shoreline") {
+    const auto patch=world::FlightPreview::around({0,0},70000.);
+    CHECK(patch==world::FlightPreview::around({-5000,5000},70000.));
+    CHECK_FALSE(patch==world::FlightPreview::around({0,0},1100000.));
+    const terrain::Island land(42);
+    const auto mesh=patch.mesh(land,{});
+    REQUIRE(mesh.vertices.size()==41*41);
+    CHECK(mesh.groundIndices==40*40*6);
+    CHECK(mesh.bytes()<100*1024);
+    CHECK(mesh.vertices[mesh.vertices.size()/2].uv.y>0);
+    CHECK(mesh.vertices.front().uv.y<0);
+    for (auto index:mesh.indices) REQUIRE(index<mesh.vertices.size());
 }

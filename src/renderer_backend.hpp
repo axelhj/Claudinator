@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer.hpp"
+#include "flight_preview.hpp"
 #include "tree_atlas.hpp"
 #include "vehicle_shadows.hpp"
 #include "showrooms.hpp"
@@ -201,6 +202,10 @@ struct Renderer::Backend : RendererShaders {
     GpuSamples timing;
 
     std::map<std::uint64_t, MeshDraw> cells, leaving, far;
+    world::FlightPreview preview;
+    std::unique_ptr<vk::PackedMesh> previewMesh;
+    std::optional<glm::dvec3> lastEye;
+    bool showPreview=false;
     cull::StreetVisibility street;
     void prepareStreet(const glm::mat4& vp, glm::vec3 eye, glm::dvec3 origin);
     void drawCell(VkCommandBuffer commands,const MeshDraw& item,const cull::Frustum& frustum,

@@ -9,6 +9,7 @@ float surfaceRank(uint salt) {
 
 void applyCoverage() {
 #ifdef PBR_GROUND_BACKUP
+    if (uGroundBackup && vUv.y < 0.) discard;
     if (vMaterial != kGroundMaterial || texelFetch(uOccupiedDepth, ivec2(gl_FragCoord.xy), 0).r > 0.0) discard;
     // Empty depth includes sky. A coarse parent spanning a valley can be
     // above the camera during streaming, even when its fine cell is ready.

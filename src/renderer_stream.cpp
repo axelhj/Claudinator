@@ -172,7 +172,21 @@ void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh, boo
     b.farBytes += mesh.bytes();
     b.farCoverageDirty = true;
 }
-
+void Renderer::previewTerrain(const World& world,const Camera& camera,float dt) {
+    auto& b=*backend_;
+    const auto eye=camera.precisePosition();
+    const auto previous=std::exchange(b.lastEye,eye);
+    const glm::dvec2 forward(std::sin(camera.yaw),-std::cos(camera.yaw));
+    b.showPreview=(previous && world::rapidFlight(eye-*previous,dt)) || world.loadingAhead(forward);
+    if (!b.showPreview) for (const auto& pending:b.pending)
+        if (!b.cells.contains(grid::key(pending.cell)) && world::distantAhead(
+            grid::cellOrigin(pending.cell)+.5*grid::kCellSize-glm::dvec2(eye.x,eye.z),forward)) { b.showPreview=true; break; }
+    if (!b.showPreview) return;
+    const auto patch=world::FlightPreview::around({eye.x,eye.z},camera.far());
+    if (b.previewMesh && patch==b.preview) return;
+    b.preview=patch;
+    b.previewMesh=vk::PackedMesh::create(appGraphicsContext(),patch.mesh(world.island(),world.plan().bounds()));
+}
 void Renderer::evictFar(std::uint64_t key) {
     auto& b = *backend_;
     const auto it = b.far.find(key);
@@ -342,6 +356,7 @@ void Renderer::switchLandscape(const town::Plan& plan) {
     b.plants.clear();
     b.leavingPlants.clear();
     b.far.clear();
+    b.previewMesh.reset(); b.lastEye.reset(); b.showPreview=false;
     b.farBytes=0;
     b.farCoverageDirty=b.coverageDirty=true;
     b.farCoveragePending=b.coveragePending=b.nearFading=false;
