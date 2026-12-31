@@ -4,6 +4,7 @@
 #pragma once
 
 #include "rng.hpp"
+#include "pause_help.hpp"
 
 #include "trophy_draw.hpp"
 
@@ -13,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 
 enum class MenuAction { None, NewGame, Resume, Demo, Quit };
 
@@ -20,6 +22,7 @@ struct Menu {
     std::uint64_t totalDamage=0, spawnDamage=0;
     int trafficPercent=100;
     bool touring=false;
+    help::Page guide;
     bool open = false;
     bool inGame = false;                                      
     bool trophy = false;                                                         
@@ -42,11 +45,27 @@ struct Menu {
         ImGui::TextUnformatted(money.c_str());
     }
 
+    void escape(bool repeat) {
+        if (repeat) return;
+        if (open && guide.open) guide.open=false;
+        else open=!(open && inGame);
+    }
+
+    void capture(std::string_view act,float elapsed,bool shot) {
+        if (!shot || elapsed<=1.5f) return;
+        if (act=="pause" || act=="damages" || act=="help") open=inGame=true;
+        if (act=="help") guide.show();
+    }
+
     MenuAction draw(std::uint64_t ticks) {
         if (!open) return MenuAction::None;
         const ImGuiIO& io = ImGui::GetIO();
         ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, io.DisplaySize, IM_COL32(10, 14, 20, 140));
         ImGui::SetNextWindowPos({io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f}, ImGuiCond_Always, {0.5f, 0.5f});
+        if (inGame && guide.open) {
+            guide.draw(io.DisplaySize);
+            return MenuAction::None;
+        }
         ImGui::SetNextWindowSize({356, 0});
         const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
                                        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize;
@@ -64,6 +83,7 @@ struct Menu {
             const ImVec2 wide(-1.0f, 34.0f);
             if (inGame) {
                 if (ImGui::Button("Resume",wide)) action=MenuAction::Resume;
+                if (ImGui::Button("Help",wide)) guide.show();
                 ImGui::Spacing();
                 ImGui::TextUnformatted("Property damage");
                 ImGui::SetWindowFontScale(.8f);
@@ -88,13 +108,16 @@ struct Menu {
             if (touring) ImGui::TextDisabled("Road demo speed   + / -");
             if (ImGui::Button(touring?"Leave road demo  F9":"Road demo  F9",wide)) action=MenuAction::Demo;
             if (ImGui::Button("Quit", wide)) action = MenuAction::Quit;
-            ImGui::TextDisabled("Esc   Menu     Tab   Walk / fly");
-            ImGui::TextDisabled("M     Map      O     Season");
-            ImGui::TextDisabled("I     Day/night    P   Weather");
-            ImGui::TextDisabled("F     Interact     E   Draw / holster");
-            ImGui::TextDisabled("1-4   Weapons    1   Flares    R   Replay");
-            ImGui::TextDisabled("F     Eject (fighter) / jump (sport jet)");
-            ImGui::TextDisabled("LMB / Z   Cannon     RMB / X   Missile");
+            if (inGame) ImGui::TextDisabled("Esc   Resume     Tab   Walk / fly");
+            else {
+                ImGui::TextDisabled("Esc   Menu     Tab   Walk / fly");
+                ImGui::TextDisabled("M     Map      O     Season");
+                ImGui::TextDisabled("I     Day/night    P   Weather");
+                ImGui::TextDisabled("F     Interact     E   Draw / holster");
+                ImGui::TextDisabled("1-4   Weapons    1   Flares    R   Replay");
+                ImGui::TextDisabled("F     Eject (fighter) / jump (sport jet)");
+                ImGui::TextDisabled("LMB / Z   Cannon     RMB / X   Missile");
+            }
         }
         ImGui::End();
         return action;

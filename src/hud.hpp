@@ -7,6 +7,7 @@
 #include "camera.hpp"
 #include "weapons.hpp"
 #include "police/record.hpp"
+#include "report_marker.hpp"
 #include "missions/director.hpp"
 
 #include <imgui.h>
@@ -107,7 +108,9 @@ inline void parachute(const char* hint,double height,float airspeedKmh) {
 
 inline float instrumentsTop() { return 49.f+ImGui::GetTextLineHeight(); }
 
-inline void wanted(const police::Wanted& w,bool tracking) {
+inline void wanted(const police::Record& record,bool tracking) {
+    const auto& w=record.wanted();
+    const bool witness=!record.history().pending.empty(),alert=!record.history().active.empty();
     auto* list=ImGui::GetForegroundDrawList();
     const float right=ImGui::GetIO().DisplaySize.x-24.f;
     const float bottom=instrumentsTop()-6.f;
@@ -118,11 +121,19 @@ inline void wanted(const police::Wanted& w,bool tracking) {
     else std::snprintf(distance,sizeof distance,"%.0f m",std::ceil(w.radius));
     const float px=ImGui::GetFontSize()*.75f;
     const auto width=ImGui::GetFont()->CalcTextSizeA(px,1.e6f,0.f,distance).x;
-    const float left=right-width-ImGui::CalcTextSize(status).x-32.f;
+    const float step=ImGui::GetTextLineHeight()+2.f;
+    const float left=right-width-ImGui::CalcTextSize(status).x-32.f-step*(int(witness)+int(alert));
     const auto accent=tracking ? IM_COL32(255,172,111,255) : w.level ? IM_COL32(116,197,255,255) :
                              IM_COL32(188,201,211,235);
-    list->AddRectFilled({left,y-6.f},{right,bottom},IM_COL32(14,24,34,w.level ? 218 : 148),4.f);
-    list->AddText({left+10.f,y},accent,status);
+    list->AddRectFilled({left,y-6.f},{right,bottom},IM_COL32(14,24,34,(witness || alert) ? 218 : 148),4.f);
+    float x=left+10.f;
+    const auto mark=[&](ImU32 colour) {
+        plus(list,{x+step*.4f,y+ImGui::GetTextLineHeight()*.5f},ImGui::GetTextLineHeight(),colour);
+        x+=step;
+    };
+    if (witness) mark(kWitness);
+    if (alert) mark(kAlert);
+    list->AddText({x,y},accent,status);
     const float baseline=y+(ImGui::GetTextLineHeight()-px)*.65f;
     list->AddText(ImGui::GetFont(),px,{right-width-10.f,baseline},IM_COL32(240,245,250,242),distance);
 }

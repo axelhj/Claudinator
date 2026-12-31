@@ -234,7 +234,7 @@ struct Game {
         };
         if (free) return hud::draw(cam, here, cam.pos.y, blips, missions.run(), missions.percent(), mini, miniRange_);
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent(), mini, miniRange_);
-        hud::wanted(play.policeRecord().wanted(),play.pursued());
+        hud::wanted(play.policeRecord(),play.pursued());
         hud::health(play.health(), play.deathFade());
         if (play.inSandwichShop(true)) hud::sandwich(play.health(),ImGui::GetTime()<sandwichUntil_);
         lift.draw(play);

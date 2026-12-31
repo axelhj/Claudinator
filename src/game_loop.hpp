@@ -114,13 +114,13 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     if (playing && game->lift.key(play, event.key.key)) break;
                     if (event.key.key == SDLK_ESCAPE) {
                         if (opt.menu()) {
-                            menu.open = !(menu.open && menu.inGame);
+                            menu.escape(event.key.repeat);
                             captured = false;
                         } else if (captured) captured = false;
                         else running = false;
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
-                    if(event.key.key==SDLK_F9 && !event.key.repeat && fly==Fly::Off && !game->map.open()) {
+                    if(event.key.key==SDLK_F9 && !event.key.repeat && fly==Fly::Off && !game->map.open() && !menu.guide.open) {
                         toggleDemo(); captured=rightHeld=aimOn=false; break;
                     }
                     if (menu.open) break;
@@ -299,7 +299,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const bool waitForFade = !opt.shot.empty() && opt.act.empty() && !street && !demo && !opt.flyover;
         const bool ready = world.idle() && !renderer.busy() && (!waitForFade || !renderer.fadingCells());
         acted=advanceCapture(*game,opt,playing,shotPhase && ready,mapScript,acted,dt,rode,settled);
-        if ((opt.act=="pause" || opt.act=="damages") && acted>1.5f && !opt.shot.empty()) menu.open=menu.inGame=true;
+        menu.capture(opt.act,acted,!opt.shot.empty());
         if (!menu.open) drawPlayOverlay(*game,camera,tickets,playing,(!demo || game->map.open()) &&
                                          fly==Fly::Off && (opt.shot.empty() || game->map.open()));
         if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);

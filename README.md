@@ -83,7 +83,7 @@ The same database stores completed missions, trophies and import status in one `
 
 ## Police and damage
 
-The upper-right digits show severity and search radius. An asterisk marks an active search. Pause to see the damage since your last spawn and your lifetime total.
+Open **Help** from the pause menu for controls and a guide to wanted levels. A yellow **+** means a witness report is pending. A red **+** means police have an active report. Both can appear together. The upper-right digits show severity and the search radius around the latest reported incident. An asterisk means a unit is tracking you. Pause to see the damage since your last spawn and your lifetime total.
 Witnesses can report damage, injuries and disturbances after three minutes. Damage to police property triggers an immediate report. Patrols also investigate smoke.
 Blue flashing map blips identify units that spotted you. Get more than a kilometre away to break contact. Higher levels can bring helicopters and a SCRAM van. Reports fade over 20 minutes of play. Respawning after defeat ends the search.
 
