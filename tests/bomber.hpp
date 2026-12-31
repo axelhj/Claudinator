@@ -65,7 +65,10 @@ inline void roll(const town::Plan& plan,const town::abandoned::Field& field) {
         REQUIRE_FALSE(a->crashed());
     };
     for (int i=0;i<120;++i) step({});
-    CHECK(a->onGround());
+    REQUIRE(a->onGround());
+    planes.toggleGear();
+    step({});
+    CHECK(a->gear()==1.f);
     CHECK(glm::length(a->velocity())<.2f);
     const auto door=planes.leave();
     REQUIRE(door);
@@ -76,8 +79,22 @@ inline void roll(const town::Plan& plan,const town::abandoned::Field& field) {
     const double roll=glm::distance(at,a->precisePosition());
     MESSAGE("Bomber lift-off after ",roll," m at ",glm::length(a->velocity())*3.6f," km/h");
     CHECK(roll<field.length-45.);
-    for (int i=0;i<360;++i)
+    const auto checkGear=[&](float scale) {
+        CHECK(a->gear()==doctest::Approx(scale).epsilon(.001));
+        std::vector<AircraftDraw> draws;
+        planes.draws(1.f,draws);
+        const auto it=std::find_if(draws.begin(),draws.end(),[](const auto& d){return d.craft==gen::Craft::Bomber;});
+        REQUIRE(it!=draws.end());
+        for (int i=2;i<3+gen::kCraftWheels;++i)
+            CHECK(glm::length(glm::vec3(it->joints[i][0]))==doctest::Approx(scale).epsilon(.001));
+    };
+    for (int i=0;i<360;++i) {
+        if (i==60 || i==210) planes.toggleGear();
         step({.throttle=1.f,.pitch=std::clamp(3.f*(.24f-a->forward().y),-1.f,1.f)});
+        if (i==119 || i==269) checkGear(.5f);
+        if (i==209) checkGear(0.f);
+    }
+    checkGear(1.f);
     CHECK(a->altitude()>12.f);
     CHECK(a->forward().y>0.f);
 }

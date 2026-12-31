@@ -162,7 +162,8 @@ void Aircraft::teleport(glm::dvec3 at) {
 }
 
 void Aircraft::toggleGear() {
-    if (wheels_ == 0 && !crashed_ && gen::jet(craft_)) gearDown_ = !gearDown_;
+    if (wheels_ == 0 && !crashed_ && (gen::jet(craft_) || craft_ == gen::Craft::Bomber))
+        gearDown_ = !gearDown_;
 }
 
 bool Aircraft::toggleFlightHold() {
