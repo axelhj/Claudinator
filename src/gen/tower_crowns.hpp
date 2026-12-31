@@ -2,7 +2,7 @@
 
 #include "gen/interior.hpp"
 #include "gen/office_roof.hpp"
-#include "gen/tower_style.hpp"
+#include "gen/tower_finish.hpp"
 
 #include <algorithm>
 #include <array>
@@ -79,7 +79,10 @@ struct Cap {
         }
         plate(steel,.86f*h,.27f*w,.27f*d,.10f*h);
         plate(brass,.92f*h,.29f*w,.29f*d,.035f*h);
-        box(brass,{0,.96f*h,0},{.072f*w,.04f*h,.072f*d},kNoBottom);
+        box(ivory,{0,.957f*h,0},{.138f*w,.033f*h,.138f*d},kNoBottom);
+        box(brass,{0,.99f*h,0},{.073f*w,.01f*h,.073f*d},kNoBottom);
+        if (!lod) for (float s:{-1.f,1.f})
+            box(brass,{0,.96f*h,s*.138f*d},{.053f*w,.03f*h,.082f});
     }
 
     // A ribbon sweeps away from the straight spar, returning to it
@@ -227,7 +230,7 @@ struct Cap {
             const auto band=[&](Surface s,float low,float high,float r,float R) {
                 const V bottom(0,h*low,0),top(0,h*high,0);
                 panel(s,bottom+a*r,bottom+b*r,top+b*R,top+a*R);
-                if (lod<2 && s.material!=Material::Lamp)
+                if (s.material!=Material::Lamp && (!lod || (lod==1 && low==.115f)))
                     bar(brass,bottom+a*r,top+a*R,.106f);
             };
             band(copper,0,.115f,1,.8f);
@@ -263,6 +266,84 @@ struct Cap {
         if (!lod) plate(warm,h*.29f,.36f*w,.365f*d,.14f);
     }
 };
+
+// Dress the coping without narrowing the walkable deck. The outer
+// face stays inside the wall, the inner edge over the parapet core.
+// At middle distance only the outward profile needs to survive.
+inline void rim(MeshBuilder& m,Footprint box,float y,Style style,Finish palette,int lod) {
+    for (const auto& wall:footprintWalls(box.min,box.max,y)) {
+        const auto& f=wall.frame;
+        const float w=wall.width;
+        const auto pier=[&](Surface s,float x0,float x1,float h) {
+            m.surface=s;
+            if (lod) m.face(f,{{x0,0},{x1,h}},-.035f);
+            else m.block(f,{{x0,0},{x1,h}},-.29f,-.025f,kNoBottom);
+        };
+        const auto rail=[&](Surface s,float a,float low,float b,float high,float gauge=.12f) {
+            m.surface=s;
+            const auto start=f.at(a,low,-.02f),end=f.at(b,high,-.02f);
+            if (lod) m.quad((start+end+f.up*gauge)*.5f,(end-start)*.5f,f.up*gauge*.5f);
+            else m.beam(start,end,f.up*gauge,-f.out*.275f);
+        };
+        const auto trim=palette.trim,accent=palette.highlight;
+        switch (style) {
+            case Style::Deco:
+                for (int k=0;k<(lod?2:3);++k) {
+                    const float end=2.4f-.91f*k,start=k==2?.03f:end-.91f;
+                    const float h=.43f*(k+1);
+                    pier(palette.wall,start,end,h);
+                    pier(palette.wall,w-end,w-start,h);
+                    if (!lod || k) {
+                        rail(accent,start,h,end,h);
+                        rail(accent,w-end,h,w-start,h);
+                    }
+                }
+                break;
+            case Style::Sail: {
+                const bool flip=std::abs(f.out.x)>.5f;
+                const int n=lod ? 3 : 7;
+                const auto rise=[&](float x) { return .14f+1.25f*(flip ? x*x : (1-x)*(1-x)); };
+                for (int i=0;i<n;++i) {
+                    const float a=float(i)/n,b=float(i+1)/n;
+                    rail(accent,w*a,rise(a),w*b,rise(b));
+                    pier(trim,w*a,w*a+.105f,rise(a));
+                }
+                pier(trim,w-.105f,w,rise(1));
+                break;
+            }
+            case Style::Arcade:
+                pier(trim,w*.23f,w*.77f,.24f);
+                rail(accent,w*.22f,.24f,w*.5f,1.46f,.22f);
+                rail(accent,w*.5f,1.46f,w*.78f,.24f,.22f);
+                pier(trim,w*.48f,w*.52f,1.43f);
+                break;
+            case Style::Truss:
+                for (int i=0;i<4;++i)
+                    rail(i%2 ? accent : trim,w*.25f*i,i%2 ? .78f : 0.f,w*.25f*(i+1),i%2 ? 0.f : .78f);
+                rail(steel,0,.79f,w,.79f,.18f);
+                break;
+            case Style::Pagoda:
+                for (int i=0;i<4;++i) {
+                    const float t=i*.5f-1,u=t+.5f;
+                    rail(copper,w*.25f*i,.85f*t*t,w*.25f*(i+1),.85f*u*u,.24f);
+                }
+                pier(accent,0,.44f,1.22f);
+                break;
+            case Style::Lantern:
+                rail(copper,0,0,w,0,.34f);
+                for (int i=0;i<4;++i) pier(accent,w*i*.25f,w*i*.25f+.18f,.61f);
+                break;
+            case Style::Twins:
+                pier(trim,.42f,w*.44f,.56f);
+                pier(trim,w*.56f,w-.42f,.95f);
+                rail(accent,.42f,.56f,w*.44f,.56f);
+                rail(accent,w*.56f,.95f,w-.42f,.95f);
+                break;
+            default: break;
+        }
+    }
+}
+
 }
 
 inline void roof(MeshBuilder& m,const HighRiseParams& p,const std::vector<HighRiseSection>& sections,
@@ -273,16 +354,20 @@ inline void roof(MeshBuilder& m,const HighRiseParams& p,const std::vector<HighRi
     const auto stair=towerStair(p,sections,returning);
     const auto wall=p.tower.wall.material==Material::Glass ? alloy : p.tower.wall;
     flatRoof(m,top,y,crownParapet(p.crown),wall,lod,lod<2 ? &stair : nullptr);
-    if (lod<2) drawEntry(m,stair,y,returning,lod);
+    const auto palette=finish(style);
+    if (lod<2) {
+        drawEntry(m,stair,y,returning,lod,&palette.wall);
+        rim(m,top,y+crownParapet(p.crown)+.08f,style,palette,lod);
+    }
 
     const auto plant=towerPlant(top,stair,y,p.crown);
     const auto half=(plant.max-plant.min)*.5f,c=(plant.max+plant.min)*.5f;
-    const Cap cap{m,{c.x,plant.max.y,c.z},half.x,half.z,p.crownHeight,lod};
-    const bool masonry=style==Style::Arcade || style==Style::Deco;
-    m.surface=masonry ? ivory : Surface{Material::CorrugatedSteel,{.28f,.33f,.36f}};
+    const float flare=style==Style::Pagoda || style==Style::Sail ? 1.09f : 1.f;
+    const Cap cap{m,{c.x,plant.max.y,c.z},half.x*flare,half.z*flare,p.crownHeight,lod};
+    m.surface=palette.wall;
     m.box(c,half,kNoBottom);
     if (lod<2) {
-        cap.plate(masonry ? brass : alloy,-.065f,half.x+.075f,half.z+.075f,.15f);
+        cap.plate(palette.trim,-.065f,half.x+.075f,half.z+.075f,.15f);
         for (float side:{-1.f,1.f}) {
             const float a=half.x*.72f;
             cap.box(steel,{0,-half.y,side*(half.z+.016f)},{a,1.14f,.02f});
