@@ -22,7 +22,6 @@ public:
     explicit MapSurface(const town::Plan& plan)
         : plan_(plan),
           highways_(town::mapHighways(plan)) {
-
         for (std::size_t i = 0; i < highways_.size(); i += kBatch) {
             town::RoadNet::Box bounds;
             for (auto k = i; k < std::min(i + kBatch, highways_.size()); ++k) {
@@ -45,7 +44,7 @@ public:
     // reset zoom, move the cursor, or change games.
     std::optional<glm::dvec2> draw(glm::dvec2& centre,double& mpp,bool pinClick,
               glm::dvec2 player,glm::vec2 facing,const std::vector<missions::Blip>& blips,
-              const std::vector<battle::MapUnit>& units,const std::vector<battle::Site>& sites) {
+              const std::vector<battle::MapUnit>& units,const std::vector<battle::Site>& sites,town::MapPatrol police) {
         if (!places_) places_.emplace(plan_);
         ImGuiIO& io = ImGui::GetIO();
         const ImVec2 size = io.DisplaySize;
@@ -216,6 +215,8 @@ public:
             const auto p=screen(unit.at);
             if (visible(p)) mapkey::unit(dl,p,unit.kind,unit.side,mpp);
         }
+        for (auto at:police.units)
+            if (const auto p=screen(at-police.origin);visible(p)) mapkey::police(dl,p);
         if (pin_) hud::drawPin(dl, screen(*pin_), 1.0f, kPinColour);
         const float f = glm::length(facing);
         if (visible(screen(player))) hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
@@ -231,7 +232,7 @@ public:
             const auto p = screen(airfields[*it].gate());
             if (visible(p)) mapkey::triangle(dl, p, mapkey::airportColour(airfields[*it]), mapkey::kJetRadius);
         }
-        mapkey::draw(dl, size, mpp, places, !harbours.empty(),!sites.empty());
+        mapkey::draw(dl, size, mpp, places, !harbours.empty(),!sites.empty(),!police.units.empty());
         const auto* label=passHere;
         if (!label && places.passes.selected && mpp<14.) label=&places.passes.all[*places.passes.selected];
         if (hover) mapkey::showroomLabel(dl, screen(hover->gate()), shopRadius, hover->kind);
@@ -240,7 +241,7 @@ public:
     }
 
     void mini(ImDrawList* dl, ImVec2 c, float r, glm::dvec2 player, float yaw, double range,
-              const std::vector<battle::MapUnit>& units) {
+              const std::vector<battle::MapUnit>& units,town::MapPatrol police) {
         glm::dvec2 origin;
         double half;
         const MapTileImage* image = tiles_.minimap(plan_, player, range, origin, half);
@@ -317,6 +318,8 @@ public:
         mapkey::nearbyAirports(dl, plan_, screen, player, edge, kLandmarkRange);
         for (const auto& unit:units) if (unit.inRange(player,range))
             mapkey::unit(dl,screen(unit.at),unit.kind,unit.side,range/r);
+        for (auto at:police.units)
+            mapkey::police(dl,screen(town::MapPatrol::bearing(player,at,edge)),4.4f);
         if (pin_) {
             const auto delta = *pin_ - player;
             const double distance = glm::length(delta);

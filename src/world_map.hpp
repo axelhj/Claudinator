@@ -80,7 +80,8 @@ public:
     }
 
     void draw(Point player,glm::vec2 facing,const std::vector<missions::Blip>& blips,
-              const std::vector<battle::MapUnit>& units,const std::vector<battle::Site>& sites) {
+              const std::vector<battle::MapUnit>& units,const std::vector<battle::Site>& sites,
+              std::span<const Point> police) {
         if (!open_) return;
         const auto& io=ImGui::GetIO();
         const Point size(std::max(1.f,io.DisplaySize.x),std::max(1.f,io.DisplaySize.y));
@@ -108,13 +109,13 @@ public:
             const auto offset=camera_.centre-local->local;
             focus_=local->local;
             std::optional<Point> point;
-            if (here) point=home_.draw(focus_,camera_.mpp,pinClick_,player-offset,facing,blips,units,sites);
-            else point=away_->draw(focus_,camera_.mpp,pinClick_,player-offset,facing,{},{},{});
+            if (here) point=home_.draw(focus_,camera_.mpp,pinClick_,player-offset,facing,blips,units,sites,{police,offset});
+            else point=away_->draw(focus_,camera_.mpp,pinClick_,player-offset,facing,{},{},{},{police,offset});
             camera_.centre=offset+focus_;
             if (here) bookmark_=camera_;
             if (point) trip_=town::Passage{local->region,*point};
         } else {
-            trip_=chart_.draw(frame_,camera_,player,facing,size,over,local && camera_.mpp<160.);
+            trip_=chart_.draw(frame_,camera_,player,facing,size,over,local && camera_.mpp<160.,{police});
         }
         if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) pinClick_=false;
         if (trip_) {
@@ -127,7 +128,7 @@ public:
     }
 
     void mini(ImDrawList* dl,ImVec2 c,float r,Point player,float yaw,double range,
-              const std::vector<battle::MapUnit>& units) {
-        home_.mini(dl,c,r,player,yaw,range,units);
+              const std::vector<battle::MapUnit>& units,std::span<const Point> police) {
+        home_.mini(dl,c,r,player,yaw,range,units,{police});
     }
 };

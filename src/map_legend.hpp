@@ -3,6 +3,7 @@
 #include "battle_map.hpp"
 #include "hud.hpp"
 #include "map_places.hpp"
+#include "map_patrol.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -144,7 +145,17 @@ inline void passLabel(ImDrawList* dl,ImVec2 p,ImVec2 player,const town::MapPass&
     dl->AddText({x,y},IM_COL32(250,237,255,255),title);
 }
 
-inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces& places, bool harbours, bool battle) {
+inline void police(ImDrawList* dl,ImVec2 p,float r=5.1f) {
+    const bool lit=town::MapPatrol::bright(ImGui::GetTime());
+    const int alpha=lit ? 255 : 118;
+    if (lit) dl->AddCircleFilled(p,r+3.3f,IM_COL32(24,118,255,90),20);
+    dl->AddCircleFilled(p,r+1.6f,IM_COL32(4,17,51,alpha),16);
+    dl->AddCircleFilled(p,r,IM_COL32(27,107,255,alpha),16);
+    if (lit) dl->AddCircle(p,r-.45f,IM_COL32(188,233,255,245),16,1.3f);
+}
+
+inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces& places, bool harbours,
+                 bool battle, bool pursued) {
     auto* font = ImGui::GetFont();
     const float px = std::min(ImGui::GetFontSize() * 0.8f, size.x / 34.0f);
     const float row = px * 1.4f, left = 1.45f * px, top = size.y - row * 3.0f - px;
@@ -243,6 +254,11 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
                 dl->AddCircleFilled(b,.35f*px,kBlue);
             }
             text("Units");
+        }
+        if (pursued) {
+            const auto p=symbol();
+            if (paint) police(dl,p,px*.32f);
+            text("Police");
         }
         if (!places.overseas.empty()) text("Overseas Shift+C");
         width = std::max(width, x);

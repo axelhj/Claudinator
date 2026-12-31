@@ -213,7 +213,8 @@ struct Game {
             freePosition_ = here;
             freeFrame_ = frame;
         }
-        if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips, battle.mapUnits(here),battle.sites());
+        if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips,
+                                        battle.mapUnits(here),battle.sites(),play.policeBlips());
         if (!free && givers.talking() >= 0) return hud::offer(colour(givers.talking()), bool(driver()));
         const bool metro = world.plan().metro().tile(town::layoutAt(here)) != nullptr;
         const bool airborne = free || play.flying() || play.descent().active();
@@ -221,7 +222,7 @@ struct Game {
                            play.driving() ? (metro ? 650.f : 450.f) : 200.f;
         miniRange_ = hud::smoothRange(miniRange_, want, dt);
         const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) {
-            map.mini(dl,c,r,here,cam.yaw,miniRange_,battle.miniUnits(here));
+            map.mini(dl,c,r,here,cam.yaw,miniRange_,battle.miniUnits(here),play.policeBlips());
         };
         if (free) return hud::draw(cam, here, cam.pos.y, blips, missions.run(), missions.percent(), mini, miniRange_);
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent(), mini, miniRange_);

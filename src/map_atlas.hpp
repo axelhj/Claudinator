@@ -89,7 +89,7 @@ class MapAtlas {
 public:
     bool ready() const { return ready_; }
     std::optional<town::Passage> draw(const Frame& frame,const town::atlas::Camera& camera,
-                    Point player,glm::vec2 facing,Point size,bool overMap,bool findingStreets) {
+                    Point player,glm::vec2 facing,Point size,bool overMap,bool findingStreets,town::MapPatrol police) {
         auto frames=town::planet(frame.worldSeed);
         if (frame.streaming) for (auto& f:frames) f.streaming=true;
         request(frames);
@@ -132,6 +132,11 @@ public:
                 const auto at=middle+patch_.centre;
                 dl->AddImage(detail_->id(),xy(screen(at-patch_.radius)),xy(screen(at+patch_.radius)));
             }
+        }
+        for (const auto at:police.units) {
+            const auto p=screen(at);
+            if (glm::all(glm::greaterThanEqual(p,Point(0))) && glm::all(glm::lessThan(p,size)))
+                mapkey::police(dl,xy(p));
         }
         const auto playerAt=screen(player);
         if (glm::all(glm::greaterThanEqual(playerAt,Point(0))) && glm::all(glm::lessThan(playerAt,size)))
