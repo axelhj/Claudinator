@@ -1,5 +1,6 @@
 #pragma once
 
+#include "block_division.hpp"
 #include "district_groups.hpp"
 #include "district_courts.hpp"
 #include "street_setback.hpp"
@@ -7,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 
 namespace town::blocks {
 
@@ -85,11 +87,107 @@ struct Lattice {
     std::vector<Station> nodes;
     int width=0,height=0;
 
+    struct Link {
+        int start, end, owner;
+        std::optional<glm::dvec2> turn;
+    };
+    std::vector<Link> links;
+    std::vector<Plot> mergedLots;
+
+    static bool collector(int row,int rows) { return (row-rows/2)%4==0; }
+
+    void vary(const Group& g,const Survey& survey,Section style,int group) {
+        std::vector<int> cells;
+        std::vector<bool> open(nodes.size()),junction(nodes.size());
+        for (int j=0;j+1<height;++j) for (int i=0;i+1<width;++i) {
+            const int k=j*width+i;
+            if (nodes[k].across && nodes[k].down && nodes[k+1].down && nodes[k+width].across) {
+                cells.push_back(k);
+                open[k]=true;
+            }
+        }
+        Rng random(rng::hash(g.seed,0xC17B));
+        const int count=int(cells.size());
+        for (int i=count-1;i>0;--i) std::swap(cells[i],cells[random.below(i+1)]);
+
+        // Only remove dividers between two enclosed blocks. Their perimeter
+        // still connects both endpoints, even at the edge of a hillside.
+        const int merges=(count+8)/16, bends=(count-merges+10)/20;
+        for (bool bend:{false,true}) {
+            int left=bend ? bends : merges;
+            for (int k:cells) {
+                if (!left) break;
+                if (!open[k]) continue;
+                const bool horizontal=random.chance(.5f);
+                for (bool along:{horizontal,!horizontal}) {
+                    const int stride=along ? 1 : width, next=k+(along ? width : 1);
+                    if (!open[next] || collector(along ? next/width : next%width,along ? height : width)) continue;
+                    auto& edge=along ? nodes[next].across : nodes[next].down;
+                    const int end=next+stride;
+                    const auto a=nodes[next].p,b=nodes[end].p;
+                    const auto axis=glm::normalize(b-a);
+                    const glm::dvec2 side(-axis.y,axis.x);
+                    if (bend) {
+                        const auto offset=std::min(24.,glm::distance(a,b)*.19);
+                        const auto p=(a+b)*.5+side*(random.chance(.5f) ? offset : -offset);
+                        if (g.borough && std::min(glm::distance(p,a),glm::distance(p,b))<=70.) continue;
+                        if (!survey.clear(p)) continue;
+                        const Station elbow{p,survey.plan.island().ground(p),survey.owner(p,group)};
+                        if (!survey.route(nodes[next],elbow,group,style.verge()) ||
+                            !survey.route(elbow,nodes[end],group,style.verge())) continue;
+                        links.push_back({next,end,edge,p});
+                    } else {
+                        const bool reverse=random.chance(.5f);
+                        const int anchor=reverse ? end : next;
+                        const int cross=along ? width : 1;
+                        const auto across=nodes[anchor+cross].p-nodes[anchor-cross].p;
+                        Plot lot;
+                        lot.hood=nodes[anchor].owner;
+                        lot.size={random.uniform(49.f,68.f),std::min(45.,glm::distance(a,b)*.54)};
+                        lot.seed=rng::hash(g.seed,0xC17C,next,end);
+                        lot.verge=1.6f;
+                        faceStreet(lot,nodes[anchor].p,reverse ? a : b,across,style.verge());
+                        const auto& hood=survey.hoods[lot.hood];
+                        lot.zone=hood.inCentre(lot.centre,kCentreFringe) ? grid::Zone::Downtown : hood.zone;
+                        mergedLots.push_back(lot);
+                    }
+                    edge=0;
+                    open[k]=open[next]=false;
+                    --left;
+                    break;
+                }
+            }
+        }
+
+        // A bent divider creates two pentagons. A diagonal creates two
+        // triangles and adds one block to the denominator of the 1:5 target.
+        int left=(count-int(mergedLots.size())-10*int(links.size())+4)/9;
+        for (int k:cells) {
+            if (left<=0) break;
+            if (!open[k]) continue;
+            const bool flip=random.chance(.5f);
+            for (bool reverse:{flip,!flip}) {
+                const int start=k+int(reverse),end=k+width+int(!reverse);
+                if (junction[start] || junction[end]) continue;
+                const auto& a=nodes[start];
+                const auto& b=nodes[end];
+                if (!diagonalFits(a.p,b.p,nodes[k+int(!reverse)].p,nodes[k+width+int(reverse)].p)) continue;
+                const int owner=survey.route(a,b,group,style.verge());
+                if (!owner) continue;
+                links.push_back({start,end,owner,{}});
+                junction[start]=junction[end]=true;
+                --left;
+                break;
+            }
+        }
+    }
+
     static std::vector<double> lines(double minimum,double maximum,float pitch,Rng& r) {
+        const auto step=[&] { return pitch*r.uniform(.73f,1.31f); };
         std::vector<double> result;
-        for (double y=0.;y>=minimum;y-=pitch*r.uniform(.88f,1.12f)) result.push_back(y);
+        for (double y=0.;y>=minimum;y-=step()) result.push_back(y);
         std::reverse(result.begin(),result.end());
-        for (double y=pitch*r.uniform(.88f,1.12f);y<=maximum;y+=pitch*r.uniform(.88f,1.12f)) result.push_back(y);
+        for (double y=step();y<=maximum;y+=step()) result.push_back(y);
         return result;
     }
 
@@ -143,6 +241,7 @@ struct Lattice {
             if (j+1<height) here.down=survey.route(here,nodes[index+width],group,style.verge());
         }
         prune();
+        if (!g.largeQuarter()) vary(g,survey,style,group);
     }
 
     void prune() {
@@ -168,7 +267,7 @@ struct Lattice {
         for (bool along:{true,false}) {
             const int rows=along ? height : width, columns=along ? width : height;
             for (int row=0;row<rows;++row) {
-                const bool main=(row-rows/2)%4==0;
+                const bool main=collector(row,rows);
                 const auto kind=main ? RoadKind::Collector : RoadKind::Street;
                 int previous=0;
                 for (int col=0;col+1<columns;++col) {
@@ -181,6 +280,12 @@ struct Lattice {
                     previous=owner;
                 }
             }
+        }
+        for (const auto& link:links) {
+            Road street{RoadKind::Street,style.width,style.sidewalk,link.owner,false,{nodes[link.start].p},0,town};
+            if (link.turn) street.pts.push_back(*link.turn);
+            street.pts.push_back(nodes[link.end].p);
+            out.push_back(std::move(street));
         }
         return out;
     }
@@ -198,6 +303,7 @@ inline auto design(const Plan& plan,LayoutTile& tile,const Metro& city,std::uint
         const auto style=section(tile.use,g);
         const int group=hoods[survey.owners[std::countr_zero(g.slots)]].districtGroup;
         const Lattice grid(g,checks,style,group);
+        tile.mergedLots.insert(tile.mergedLots.end(),grid.mergedLots.begin(),grid.mergedLots.end());
         auto streets=grid.streets(style,city.town);
         for (auto& road:streets) roads[road.hood].push_back(std::move(road));
     }

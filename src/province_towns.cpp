@@ -83,7 +83,7 @@ struct Network {
             if (plan.island().shore(at)<245. || plan.waterReserved(at,112.) || plan.onAirfield(at,640.)) continue;
             Centre survey(plan,s);
             if (!survey.grow(at)) continue;
-            auto frontages=buildPlots(plan.island(),survey.hoods,survey.links);
+            auto frontages=buildPlots(plan.island(),survey.hoods,survey.links,false,survey.mergedLots);
             if (std::none_of(frontages.begin(),frontages.end(),[](const auto& p){return p.square;})) continue;
             survey.workplaces.allocate(frontages,plan,survey.links);
             auto& t=assign(s,at,survey.gate);

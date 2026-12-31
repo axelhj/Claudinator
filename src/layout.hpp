@@ -38,6 +38,7 @@ struct LayoutTile {
     District use = District::Rural;
     RoadNet streets;
     std::vector<Plot> plots;
+    std::vector<Plot> mergedLots;
     std::vector<Neighbourhood> hoods;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> byCell;
     std::unique_ptr<LayoutPlacements> buildings = std::make_unique<LayoutPlacements>();

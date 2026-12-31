@@ -80,7 +80,7 @@ TEST_CASE("road cover: pavement spans both sides of cell seams after distant int
     using V=glm::dvec2;
     // At the first passage the two cells see different upstream T junctions.
     // Originating each strip at the visible cut lost 1.043 m at the seam.
-    for (auto target:{V(-69121.22,92665.91),V(-109979.95,39677.35),V(-26366.74,113071.99)}) {
+    for (auto target:{V(-69121.22,92665.91),V(-109979.95,39677.35),V(-26368.,113086.)}) {
         INFO("Approach at " << target.x << ", " << target.y);
         V along{},centre{},edge{};
         double nearest=15.;

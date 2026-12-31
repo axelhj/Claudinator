@@ -1,5 +1,6 @@
 #pragma once
 
+#include "block_division.hpp"
 #include "plan.hpp"
 #include "province.hpp"
 #include "province_workplaces.hpp"
@@ -20,6 +21,7 @@ struct Centre {
     RoadNet links;
     Workplaces workplaces;
     std::vector<Neighbourhood> hoods;
+    std::vector<Plot> mergedLots;
     Point gate{};
     bool tropical=false;
     bool warm=false;
@@ -51,11 +53,93 @@ struct Centre {
 
     struct Block {
         std::vector<Road> streets;
+        std::vector<Plot> mergedLots;
         std::array<Point,4> exits{};
         double radius=0.;
         Point centre{};
         Quarter use{};
     };
+
+    void reshape(Block& b,int n,std::uint64_t seed) const {
+        using Cell=glm::ivec2;
+        const bool market=b.use==Quarter::Market;
+        const int width=2*n+1-int(market),depth=2*n+1;
+        const auto point=[&](Cell q) { return b.streets[q.y].pts[q.x]; };
+        const auto index=[&](Cell q,Cell axis) { return axis.x ? q.y : depth+q.x; };
+        bool open[8][8]{},busy[9][9]{};
+        std::vector<Cell> cells;
+        for (int y=0;y<depth-1;++y) for (int x=0;x<width-1;++x) {
+            if (market && x==n-1 && (y==n-1 || y==n-2)) continue;
+            cells.push_back({x,y});
+            open[y][x]=true;
+        }
+        for (int x:{0,n,width-1}) busy[n][x]=true;
+        for (int y:{0,n,depth-1}) busy[y][n]=true;
+        if (market) for (int y=n-2;y<=n;++y) busy[y][n-1]=busy[y][n]=true;
+        Rng r(seed);
+        for (int k=int(cells.size())-1;k>0;--k) std::swap(cells[k],cells[r.below(k+1)]);
+
+        const int count=(width-1)*(depth-1);
+        std::vector<std::pair<int,int>> cuts;
+        for (const Cell c:cells) {
+            if (int(cuts.size())>=(count+8)/16) break;
+            if (!open[c.y][c.x]) continue;
+            const bool row=r.chance(.5f);
+            for (bool horizontal:{row,!row}) {
+                const Cell along(horizontal,!horizontal),across(!horizontal,horizontal);
+                const auto d=c+across;
+                if (d.x>=width-1 || d.y>=depth-1 || !open[d.y][d.x]) continue;
+                const int line=index(d,along);
+                if (b.streets[line].kind==RoadKind::Collector) continue;
+                cuts.emplace_back(line,horizontal ? d.x : d.y);
+                open[c.y][c.x]=open[d.y][d.x]=false;
+
+                // Reserve frontage across the former divider before ordinary infill.
+                const bool reverse=r.chance(.5f);
+                const auto edge=d+int(reverse)*along;
+                const auto& road=b.streets[index(edge,across)];
+                const Point tangent=point(edge+across)-point(edge-across);
+                const auto span=point(d+along)-point(d);
+                auto& lot=b.mergedLots.emplace_back();
+                lot.hood=road.hood;
+                lot.size={r.uniform(50.f,64.f),std::min(42.,.51*glm::length(span))};
+                lot.seed=rng::hash(seed,c.x,c.y);
+                lot.verge=2.5f;
+                blocks::faceStreet(lot,point(edge),point(d+int(!reverse)*along),tangent,road.halfCorridor());
+                break;
+            }
+        }
+
+        // Every diagonal adds one bounded face and two triangular blocks.
+        int wanted=(count-int(cuts.size())+int(r.below(9)))/9;
+        for (const Cell c:cells) {
+            if (!wanted) break;
+            if (!open[c.y][c.x]) continue;
+            const bool flip=r.chance(.5f);
+            for (bool reverse:{flip,!flip}) {
+                const auto a=c+Cell(reverse,0),z=c+Cell(!reverse,1);
+                if (busy[a.y][a.x] || busy[z.y][z.x]) continue;
+                const auto from=point(a),to=point(z);
+                if (!blocks::diagonalFits(from,to,point({a.x,z.y}),point({z.x,a.y})) || !planStreet(from,to)) continue;
+                const auto& side=b.streets.front();
+                b.streets.push_back({RoadKind::Street,side.width,side.sidewalk,side.hood,false,{from,to}});
+                busy[a.y][a.x]=busy[z.y][z.x]=true;
+                --wanted;
+                break;
+            }
+        }
+
+        // Descending cuts leave each earlier index valid on the original street.
+        std::sort(cuts.rbegin(),cuts.rend());
+        for (const auto& [line,k]:cuts) {
+            auto& lane=b.streets[line];
+            Road tail{RoadKind::Street,lane.width,lane.sidewalk,lane.hood,false,{}};
+            tail.pts.assign(lane.pts.begin()+k+1,lane.pts.end());
+            lane.pts.resize(k+1);
+            if (tail.pts.size()>1) b.streets.push_back(std::move(tail));
+        }
+        std::erase_if(b.streets,[](const Road& road){ return road.pts.size()<2; });
+    }
 
     bool grid(Block& b,Point at,Quarter use,int n,int hood,std::uint64_t id) const {
         const bool market=use==Quarter::Market;
@@ -77,13 +161,28 @@ struct Centre {
             ys[n+k]=ys[n+k-1]+r.uniform(span-8.f,span+13.f);
             ys[n-k]=ys[n-k+1]-(market && k==1 ? 76. : r.uniform(span-8.f,span+13.f));
         }
+        // Shift interior lines in pairs, keeping every gate and the market
+        // square fixed. Industrial yards need space for two service fronts.
+        const auto seed=rng::hash(site.id,id,0x679A);
+        Rng offsets(seed);
+        const double minimum=industry || campus || garden ? .85*span : .76*span;
+        for (bool row:{true,false}) {
+            auto& lines=row ? ys : xs;
+            for (int k=1;k+1<(row ? depth : width);k+=2) {
+                if (k==n || (market && (k==n-1 || (row && k==n-2)))) continue;
+                const double room=(lines[k+1]-lines[k-1])*.5-minimum;
+                if (room<=0.) continue;
+                const double sign=offsets.chance(.5f) ? 1. : -1.;
+                lines[k]=(lines[k+1]+lines[k-1])*.5+sign*room*offsets.uniform(.55f,1.f);
+            }
+        }
         Point node[9][9];
         double far=0.;
         const float bow=garden ? 12.f : old ? 5.f : 3.4f;
         for (int y=0;y<depth;++y) for (int x=0;x<width;++x) {
             const bool middle=x==n || (market && x==n-1);
-            const auto offset=Point(middle || y==n ? 0. : r.uniform(-bow,bow),
-                                    y==n || middle ? 0. : r.uniform(-bow,bow));
+            const Point offset{middle || y==n ? 0. : r.uniform(-bow,bow),
+                               middle || y==n ? 0. : r.uniform(-bow,bow)};
             node[y][x]=at+Point(xs[x],ys[y])+offset;
             far=std::max(far,glm::distance(node[y][x],at));
         }
@@ -106,6 +205,7 @@ struct Centre {
         b.centre=at;
         b.exits={node[n][width-1],node[depth-1][n],node[n][0],node[0][n]};
         b.radius=far*1.08+53.;
+        if (!industry && !campus && n>1) reshape(b,n,rng::hash(seed,n));
         return true;
     }
 
@@ -150,6 +250,10 @@ struct Centre {
                 workplaces.serviceLot(plan,links.roads.back(),site.id);
                 gate+=right*76.;
             }
+        }
+        for (auto& lot:b.mergedLots) {
+            lot.zone=h.inCentre(lot.centre,kCentreFringe) ? grid::Zone::Downtown : h.zone;
+            mergedLots.push_back(lot);
         }
         for (auto& r:b.streets) links.roads.push_back(std::move(r));
     }

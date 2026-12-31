@@ -1,4 +1,5 @@
 #include "province_atlas.hpp"
+#include "province_centres.hpp"
 #include "ticket_destination.hpp"
 #include "armoury_visit.hpp"
 #include <thread>
@@ -19,6 +20,10 @@
 
 namespace {
 using namespace town::province;
+
+TEST_CASE("regional planning combines lots and splits one in five market blocks into triangles") {
+    checkProvinceCentres();
+}
 
 TEST_CASE("numbered airport tickets return to the same hub after crossing provinces") {
     for (auto index:{0u,town::kDesertRegion,town::kJungleRegion}) {

@@ -339,10 +339,14 @@ struct Builder {
 }              
 
 std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                             const RoadNet& roads, bool metro) {
+                             const RoadNet& roads, bool metro, std::span<const Plot> merged) {
     Builder b(island, hoods, roads);
     reservePublicSites(b);
     for (const SquareSite& site : roads.squares) b.square(site);
+    for (const Plot& p : merged) {
+        const auto gate=p.centre+p.front*(.5*p.size.y+p.verge+2.);
+        if (b.broadSite(p) && !b.clearOfRoads(gate,0.)) b.add(p);
+    }
     if (metro) blocks::cornerPlots(b);
     infillStreets(b,FrontagePass::Row);
     for (std::size_t i = 0; i < roads.roads.size(); ++i)

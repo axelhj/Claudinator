@@ -17,6 +17,7 @@
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace town {
@@ -64,6 +65,6 @@ struct Plot {
 };
 
 std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                             const RoadNet& roads, bool metro = false);
+                             const RoadNet& roads, bool metro = false, std::span<const Plot> merged = {});
 
 }                   

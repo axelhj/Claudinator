@@ -316,7 +316,7 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
             return glm::all(glm::greaterThanEqual(hood.centre,lo-radius)) &&
                    glm::all(glm::lessThanEqual(hood.centre,hi+radius));
         });
-        auto plots = buildPlots(land, out.hoods, out.streets, true);
+        auto plots = buildPlots(land, out.hoods, out.streets, true, out.mergedLots);
         const auto spans = bridgeReservations(plan, lo, hi);
         auto links = plan.countryRoads(lo - 18.0, hi + 18.0);
         const auto& regional = plan.roads();

@@ -76,6 +76,9 @@ std::vector<town::Neighbourhood> dryDistrict(std::uint64_t salt) {
 }
 
 #include "district_borough.hpp"
+#include "district_blocks.hpp"
+
+TEST_CASE("districts: merged lots span former streets and one in five blocks has angled sides") { checkDistrictBlocks(); }
 
 void verifyExits(const town::Plan& plan,const town::LayoutTile& tile) {
     using namespace town;
