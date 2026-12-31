@@ -106,7 +106,7 @@ void parkTrees(Context& c) {
             if (!open(p, 5.) || onTrail(park, p, 3.)) continue;
             Rng r(rng::hash(c.plan.seed(), 0x7A11, int(park->centre.x), int(sign), i));
             const auto m = matureTree(townTree(r, c.plan, p));
-            const float scale = matureScale(m, r.uniform(28.f, 34.f));
+            const float scale = matureScale(m, matureSize(28.f,34.f,r.uniform()));
             const glm::vec2 local(p - c.origin);
             c.out.push_back({m, {local.x, float(land.ground(p)), local.y}, r.uniform(0.f, 6.28f),
                              scale, {r.uniform(.87f, 1.1f), r.uniform(.89f, 1.08f), .89f}});
@@ -126,7 +126,7 @@ void parkTrees(Context& c) {
         const auto model = matureTree(townTree(r, c.plan, p));
         const glm::vec2 local(p - c.origin);
         c.out.push_back({model, {local.x, float(land.ground(p)), local.y}, r.uniform(0.f, 6.28f),
-                         matureScale(model, r.uniform(22.f, 32.f)), {.92f, 1.03f, .89f}});
+                         matureScale(model, matureSize(22.f,32.f,r.uniform())), {.92f, 1.03f, .89f}});
     }
     if (c.bushes) for (std::size_t k = 2; k + 1 < path.size(); k += 4) {
         const auto axis = glm::normalize(path[k + 1] - path[k - 1]);

@@ -337,7 +337,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             if (isPineModel(m)) scale *= 1.f + .18f * glm::smoothstep(60.f, 240.f, float(h));
             if (!jungle && !isPalmModel(m) && age % 100 < (garden ? 16u : 4u) && h < 570.) {
                 m = matureTree(m);
-                scale = matureScale(m, 28.f + float((age >> 12) % 8));
+                scale = matureScale(m, matureSize(28.f,35.f,float((age >> 12) % 8)/7.f));
             }
             const float wet = glm::smoothstep(.15f,.48f,float(terrain::outer::province(plan.seed(),p)));
             glm::vec3 tint(tone * r.uniform(.86f,1.23f),tone*(1.f+.14f*wet),tone * r.uniform(.81f,1.15f));
@@ -365,7 +365,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
     const auto reg=town::hoodAt(island,plan.hoods(),p);
     if (reg.hood >= 0 || h < 5.0 || h > 200.0 || town::slopeAt(island, p) > 0.3 || forestDensity(plan, p) > 0.15f) return;
     if (plan.waterReserved(p)) return;
-    if (plan.onAirfield(p, 60.0) || plan.onHarbour(p, 20.0) || plan.nearRail(p, 30.0) || !clear(p, 20.0)) return;
+    if (plan.onAirfield(p, 60.0) || plan.onHarbour(p, 20.0) || plan.nearRail(p, 30.0)) return;
     const town::Land land = plan.land(p);
     if (land.cultivation > 0.5) {                                    
         const town::Farm f = plan.farmAt(p);
@@ -373,8 +373,10 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
         if (field == glm::ivec2(0) || town::cropOf(f, field) != town::Crop::Pasture) return;
     }
     const Model m = a.chance(0.5f) ? pick(a, Model::LiveOakA, 2) : pick(a, Model::BroadleafA, 3);
-    out.push_back({m, {float(p.x - origin.x), float(h - 0.2), float(p.y - origin.y)}, a.uniform(0.0f, 2.0f * kPi),
-                   a.uniform(2.4f, 3.0f), glm::vec3(a.uniform(0.85f, 0.95f), 0.9f, a.uniform(0.8f, 0.9f))});
+    const float yaw=a.uniform(0.f,2.f*kPi);
+    const float scale=matureSize(2.4f,3.f,a.uniform());
+    if (!clear(p,std::max(20.,double(crownRadius(m)*scale)))) return;
+    out.push_back({m, {float(p.x - origin.x), float(h - 0.2), float(p.y - origin.y)}, yaw, scale, glm::vec3(a.uniform(0.85f, 0.95f), 0.9f, a.uniform(0.8f, 0.9f))});
 }
 
 }                  

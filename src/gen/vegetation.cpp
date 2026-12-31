@@ -74,7 +74,7 @@ void streetTrees(PlantSite& c, const town::RoadView& view, int lod) {
                     const bool mature = !pits && !isPalmModel(m) && rng::hash(plan.seed(), roadSeed, k, step, int(s), 0xBA7) % 8 == 0;
                     if (mature) m = matureTree(m);
                     c.put(m, p, r, pits ? (oak ? .78f : 1.03f) : (oak ? 1.1f : 1.36f));
-                    if (mature) c.out.back().scale = matureScale(m, 27.f + float(step % 7));
+                    if (mature) c.out.back().scale = matureScale(m, matureSize(27.f,33.f,float(step % 7)/6.f));
                 }
                 if (!pits || road->sidewalk < 3.0 || !c.bushes || step % 3 != 1) continue;
                 for (const double s : {-1.0, 1.0}) {

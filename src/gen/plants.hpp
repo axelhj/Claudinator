@@ -20,7 +20,7 @@ enum class Model : std::uint8_t {
     BroadleafA, BroadleafB, BroadleafC,
     LiveOakA, LiveOakB,
     PalmA, PalmB, PalmC,
-    PineA, PineB, PineC, GrandHardwood, GrandPine,
+    PineA, PineB, PineC, GrandHardwood, GrandPine, Ficus,
                                                         
     BushA, BushB, BushC,
     AzaleaA, AzaleaB,
@@ -35,7 +35,7 @@ enum class Model : std::uint8_t {
     Bench, Mailbox, Hydrant, Bin, Cabinet, Pallet, Barrels, Bales, Trough, Timber, Planter, Transit, Lantern, Chevron, Semi, FreightTrailer,
     CafeBike, CruiserBike, SuperBike, Roadster, SaettaSport, GoKart, GolfCart,
     Cactus, BarrelCactus,
-    WoodGrass, Bracken, Wildflower, Brushwood, PineLitter, ElephantEar, Heliconia,
+    WoodGrass, Bracken, Wildflower, Brushwood, PineLitter, ElephantEar, Heliconia, Bamboo,
     FormulaRed, FormulaGreen, FormulaBlue,
     Count
 };
@@ -58,7 +58,7 @@ inline constexpr float kPlantFade = 10.0f, kShadowFade = 4.0f;
 std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look = {}, std::vector<Vertex>* close = nullptr);
 inline bool cactus(Model m) { return m==Model::Cactus || m==Model::BarrelCactus; }
 inline bool shrub(Model m) { return (m >= Model::BushA && m <= Model::PalmettoB) || cactus(m); }
-inline constexpr bool groundDetail(Model m) { return m>=Model::WoodGrass && m<=Model::Heliconia; }
+inline constexpr bool groundDetail(Model m) { return m>=Model::WoodGrass && m<=Model::Bamboo; }
 inline bool smallProp(Model m) { return m >= Model::Mailbox && !cactus(m) && !groundDetail(m); }
 inline bool pine(Model m) { return (m>=Model::PineA && m<=Model::PineC) || m==Model::GrandPine; }
 inline bool hasImpostor(Model m) { return int(m) < kFirstBush; }

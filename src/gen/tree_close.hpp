@@ -9,7 +9,7 @@ namespace gen::plant {
 class CloseGrowth {
     std::vector<Vertex>& out;
     Rng rng;
-    bool dense;
+    bool dense, rubber;
     static constexpr glm::vec3 up{0,1,0};
 
     void blade(glm::vec3 start, glm::vec3 axis, glm::vec3 wing, glm::vec3 tint) {
@@ -39,8 +39,8 @@ class CloseGrowth {
     }
 
 public:
-    CloseGrowth(std::vector<Vertex>& v,std::uint64_t seed,bool inside=false)
-        : out(v),rng(rng::hash(seed,inside ? 713 : 712)),dense(inside) {}
+    CloseGrowth(std::vector<Vertex>& v,std::uint64_t seed,bool inside=false,bool fig=false)
+        : out(v),rng(rng::hash(seed,inside ? 713 : 712)),dense(inside),rubber(fig) {}
 
     void roots(glm::vec3 base, glm::vec3 top, float radius, const Brush& bark) {
         for (int i=0;i<9;++i) {
@@ -85,10 +85,11 @@ public:
             for (int j=0;j<7;++j) {
                 float t=.19f+.13f*j;
                 const auto p=glm::mix(bend,tip,t);
-                float len=rng.uniform(.10f,.18f);
+                float len=rubber ? rng.uniform(.21f,.31f) : rng.uniform(.10f,.18f);
                 const auto away=across*(j%2 ? 1.f : -1.f);
                 blade(p,len*(away+.58f*forward+up*rng.uniform(-.64f,.35f)),
-                      len*.24f*(forward-.58f*away),tint*rng.uniform(.87f,1.4f));
+                      len*(rubber ? .29f : .24f)*(forward-.58f*away),
+                      rubber && j==6 ? glm::vec3(1.34f,.32f,.21f) : tint*rng.uniform(.87f,1.4f));
             }
         }
     }

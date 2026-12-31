@@ -280,6 +280,7 @@ void shadeMain() {
         roughness = metallicFinish ? .225 : .42;
         metallic = metallicFinish ? .81 : .12;
     }
+    if (leaf && vWindowId==0x46494300u) roughness=.24;
     surfaceWeather(geomN, base, roughness, metallic, n);
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);

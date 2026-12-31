@@ -23,7 +23,7 @@ inline constexpr glm::vec2 plantVisibility(Model m) {
     if (plantedGrass(m)) return kGrassCentreFade;
     if (!groundDetail(m)) return {320.f,450.f};
     if (m==Model::Brushwood || m==Model::PineLitter) return {10.f,18.f};
-    if (m==Model::ElephantEar || m==Model::Heliconia) return {28.f,44.f};
+    if (m==Model::Bamboo || m==Model::ElephantEar || m==Model::Heliconia) return {28.f,44.f};
     return {20.f,35.f};
 }
 struct GrassIndices { std::uint32_t first, count; };

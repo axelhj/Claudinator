@@ -85,12 +85,14 @@ TEST_CASE("understory: deterministic drifts, pine litter, slope alignment and tr
         CHECK(gradeError<=.032f);
         if (tropical) {
             CHECK(n(Model::Heliconia)>32);
+            CHECK(n(Model::Bamboo)>100);
             CHECK(n(Model::ElephantEar)>820);
             CHECK(n(Model::PineLitter)==0);
         } else {
             CHECK(n(Model::PineLitter)>200);
             CHECK(n(Model::Wildflower)>24);
             CHECK(n(Model::ElephantEar)==0);
+            CHECK(n(Model::Bamboo)==0);
         }
         const auto a=packPlants(growth);
         // Keep the bounds tight enough to reject foliage beyond the fade
@@ -116,7 +118,7 @@ TEST_CASE("understory: deterministic drifts, pine litter, slope alignment and tr
 }
 
 TEST_CASE("understory: solid local models leave no distant draws or shadow casters") {
-    for (int i=int(Model::WoodGrass);i<=int(Model::Heliconia);++i) {
+    for (int i=int(Model::WoodGrass);i<=int(Model::Bamboo);++i) {
         const auto model=Model(i);
         CAPTURE(i);
         CHECK_FALSE(castsShadow(model));

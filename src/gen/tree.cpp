@@ -106,13 +106,13 @@ void spray(std::vector<Vertex>& v, glm::vec3 a, glm::vec3 b, float width,
     }
 }
 
-std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook look, TreeLayers layers) {
+std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook look, TreeLayers layers,bool fig=false) {
     Rng r(seed), leaves(rng::hash(seed,4));
     const bool young=look.young(), old=look.old();
     const float growth=young ? .61f : old ? 1.035f : 1.f;
-    const auto height = growth*(grand ? 30.f : oak ? r.uniform(10.f,12.f) : r.uniform(8.f,11.3f));
+    const auto height = growth*(grand ? 30.f : fig ? 15.7f : oak ? r.uniform(10.f,12.f) : r.uniform(8.f,11.3f));
     const auto spread = (young ? .46f : old ? 1.10f : 1.f)*
-        (grand ? 8.6f : oak ? r.uniform(8.35f,9.45f) : height/growth*r.uniform(.29f,.37f));
+        (grand ? 8.6f : fig ? 6.25f : oak ? r.uniform(8.35f,9.45f) : height/growth*r.uniform(.29f,.37f));
     const float radius = (young ? .33f : old ? 1.53f : 1.f)*(grand ? .82f : oak ? .54f : height*.024f/growth);
     const auto lean = horizontal(r.uniform(0,2*kPi))*r.uniform(.22f,.58f)*(young ? .4f : old ? 1.4f : 1.f);
     const auto fork = up * (oak ? 2.1f*growth : (old ? .21f : .26f)*height) + lean;
@@ -121,8 +121,8 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
     const Brush bark{Material::Bark,glm::vec3(oak ? .84f : 1.f),0};
     std::vector<Vertex> v;
     std::optional<CloseGrowth> detail,inside;
-    if (layers.close) detail.emplace(*layers.close,seed);
-    if (layers.inside) inside.emplace(*layers.inside,seed,true);
+    if (layers.close) detail.emplace(*layers.close,seed,false,fig);
+    if (layers.inside) inside.emplace(*layers.inside,seed,true,fig);
     detailedStem(v,-.4f*up,fork,radius,radius*.79f,bark,6,10);
     if (detail) detail->roots(-.4f*up,fork,radius,bark);
     const auto crook = glm::mix(fork,leader,.42f)+horizontal(seed)*height*(young ? .024f : old ? .109f : oak ? .092f : .054f);
@@ -153,10 +153,10 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
         }
         if (!oak && look.season==TreeSeason::Spring) size*=.86f;
         if (young) size*=.88f;
-        const glm::vec3 species = oak ? glm::vec3(.76f,.91f,.8f) :
+        const glm::vec3 species = fig ? glm::vec3(.39f,.79f,.63f) : oak ? glm::vec3(.76f,.91f,.8f) :
             seed==12 ? glm::vec3(.79f,1.02f,.72f) : seed==13 ? glm::vec3(1.06f,1.03f,.74f) : glm::vec3(.94f,.99f,.79f);
         const auto tint = species * glm::mix(glm::vec3(.71f,.92f,1.12f),glm::vec3(1.32f,1.09f,.69f),leaves.uniform());
-        auto extent = size * glm::vec3(oak ? 2.1f : 1.f, oak ? .72f : .99f, oak ? 2.1f : 1.f);
+        auto extent = size * glm::vec3(fig ? 1.05f : oak ? 2.1f : 1.f, oak ? .72f : .99f, fig ? 1.05f : oak ? 2.1f : 1.f);
         shell(v,tip,extent*.75f,0,.34f,leaves,centre,{Material::Leaves,tint*.83f,kLeafShell});
         for (int j=0;j<10;++j) {
             float a = j*2.4f+leaves.uniform(-.45f,.45f);
@@ -212,7 +212,15 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
                 }
             } else tuft(tip,height*r.uniform(.125f,.177f));
         }
-        if (oak && !young && i<(old ? 10 : 6)) {
+        if (fig && !young) {
+            for (int k=0;k<3;++k) {
+                const auto start=glm::mix(joint,elbow,.14f+.19f*k);
+                const auto end=start-up*start.y*(k==0 ? 1.02f : .35f+.17f*((i+k)%3));
+                const auto bend=glm::mix(start,end,.58f)+horizontal(a+1.4f)*.09f;
+                tube(v,start,bend,.074f,.048f,4,bark);
+                tube(v,bend,end,.048f,k==0 ? .114f : .009f,4,bark);
+            }
+        } else if (oak && !young && i<(old ? 10 : 6)) {
             auto side = horizontal(a)*.34f;
             auto hang = up*leaves.uniform(.65f,1.47f);
             const Brush moss{Material::Leaves,{.42f,.46f,.39f},kMoss | (leaves.below(1u<<20)<<8)};
@@ -233,6 +241,7 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand, TreeLook 
 }
 
 std::vector<Vertex> broadleafTree(std::uint64_t seed,bool grand,TreeLook look, TreeLayers layers) { return hardwood(seed,false,grand,look,layers); }
+std::vector<Vertex> rubberTree(TreeLook look,TreeLayers layers) { return hardwood(83,true,false,look,layers,true); }
 std::vector<Vertex> liveOak(std::uint64_t seed,TreeLook look, TreeLayers layers) { return hardwood(seed,true,false,look,layers); }
 
 std::vector<Vertex> palmTree(std::uint64_t seed,TreeLook look, TreeLayers layers) {

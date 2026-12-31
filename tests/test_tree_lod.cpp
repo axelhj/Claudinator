@@ -1,5 +1,7 @@
 #include "gen/plants.hpp"
 #include "gen/tree.hpp"
+#include "gen/vegetation.hpp"
+#include "gen/tree_habitat.hpp"
 #include "gen/plant_parts.hpp"
 #include "tree_detail.hpp"
 #include "tree_batch.hpp"
@@ -7,6 +9,21 @@
 #include <algorithm>
 #include <utility>
 #include <vector>
+
+TEST_CASE("the tallest mature trees extend height and spread together at every detail level") {
+    using namespace gen;
+    CHECK(matureSize(28.f,35.f,0.f)==28.f);
+    CHECK(matureSize(2.4f,3.f,1.f)==doctest::Approx(3.9f));
+    for (const auto model:{Model::GrandHardwood,Model::GrandPine}) {
+        const auto scale=matureScale(model,matureSize(28.f,35.f,1.f));
+        const auto old=matureScale(model,35.f);
+        for (int lod:{0,1,2}) {
+            const auto frame=impostorFrame(plantMesh(model,lod));
+            CHECK(frame.top*scale==doctest::Approx(45.5f));
+            CHECK(frame.radius*scale==doctest::Approx(1.3f*frame.radius*old));
+        }
+    }
+}
 
 TEST_CASE("whole tree bakes include every branch, root and leaf at every azimuth") {
     for (int model=0;model<gen::kFirstBush;++model) {

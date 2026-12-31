@@ -6,6 +6,12 @@
 
 namespace gen {
 
+// Only the upper endpoint grows. A uniform instance scale keeps the
+// crown, trunk, impostor and collision shape in the same proportions.
+inline float matureSize(float minimum,float maximum,float age) {
+    return glm::mix(minimum,maximum*1.30f,age);
+}
+
 inline bool pineTown(const town::Plan& plan, glm::dvec2 p) {
     if (plan.island().jungle()) return false;
     const auto palette=[&](glm::dvec2 centre) {

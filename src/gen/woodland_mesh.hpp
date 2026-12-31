@@ -185,6 +185,35 @@ inline void litter(Mesh& v,Rng& r) {
     }
 }
 
+inline void bamboo(Mesh& v,Rng& r) {
+    for (int i=0;i<5;++i) {
+        const auto dir=radial(2.4f*i),axis=glm::cross(dir,up);
+        const auto base=dir*r.uniform(.09f,.42f)-.055f*up;
+        const auto stem=dir*r.uniform(.16f,.56f)+up*r.uniform(1.75f,3.54f);
+        const V lime(.84f,1.12f,.42f);
+        for (int k=0;k<6;++k) {
+            const auto node=base+stem*(k/6.f);
+            const auto end=base+stem*((k+1)/6.f);
+            const float radius=.027f-.0026f*k;
+            for (auto across:{dir,axis}) {
+                const auto w=radius*across;
+                blade(v,node-w,node+w,end-w,lime);
+                blade(v,end-w,node+w,end+w,lime);
+                blade(v,node-1.42f*w,node+1.42f*w,node+up*.041f,V(1.62f,1.47f,.72f));
+            }
+            if (k<2) continue;
+            const auto fan=radial(1.92f*(k+i));
+            for (int j=-2;j<=2;++j) {
+                const auto tip=end+fan*r.uniform(.24f,.55f)+axis*(j*.122f)+up*r.uniform(-.24f,.23f);
+                const auto wing=glm::normalize(glm::cross(tip-end,up))*.028f;
+                const auto mid=glm::mix(end,tip,.45f)+.058f*up;
+                blade(v,end,mid-wing,mid+wing,lime);
+                blade(v,mid-wing,tip,mid+wing,lime);
+            }
+        }
+    }
+}
+
 inline Mesh mesh(Model m) {
     Mesh v;
     Rng r(rng::hash(0x35a191u,int(m)));
@@ -196,6 +225,7 @@ inline Mesh mesh(Model m) {
     case Model::PineLitter: litter(v,r); break;
     case Model::ElephantEar: tropical(v,r,false); break;
     case Model::Heliconia: tropical(v,r,true); break;
+    case Model::Bamboo: bamboo(v,r); break;
     default: break;
     }
     return v;

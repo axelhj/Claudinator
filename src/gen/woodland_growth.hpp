@@ -90,6 +90,8 @@ public:
             const float type=r.uniform();
             if (jungle_ && type<.41f+.16f*wet)
                 p(r.chance(.089f) ? Model::Heliconia : Model::ElephantEar,size*1.36f,green,yaw);
+            else if (jungle_ && type<.57f+.16f*wet)
+                p(Model::Bamboo,size*1.14f,green,yaw);
             else if (!jungle_ && type<.019f+.085f*glm::smoothstep(.20f,.51f,patch-clumps))
                 p(Model::Wildflower,size,glm::vec3(1.f),yaw);
             else if (type<(jungle_ ? .69f : .19f)+.23f*wet)

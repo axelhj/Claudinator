@@ -67,7 +67,8 @@ TEST_CASE("rainforest: lowland glades, overlapping hardwoods, palms and an upper
     CHECK(forest>landPoints*.52);
     CHECK(open>landPoints*.012);
     const auto base=grid::cellAt(p.x,p.y);
-    int trees=0,palms=0,pines=0,emergent=0,moved=0,shrubs=0;
+    int trees=0,figs=0,palms=0,pines=0,emergent=0,moved=0,shrubs=0;
+    float tallest=0.f;
     for (int j=-2;j<3;++j) for (int i=-2;i<3;++i) {
         const grid::CellCoord cell{base.x+i*3,base.z+j*3};
         std::vector<Plant> a,b;
@@ -77,6 +78,9 @@ TEST_CASE("rainforest: lowland glades, overlapping hardwoods, palms and an upper
         for (const auto& t:a) {
             if (!hasImpostor(t.model)) {shrubs+=shrub(t.model); continue;}
             ++trees;
+            figs+=t.model==Model::Ficus;
+            if (t.model==Model::GrandHardwood)
+                tallest=std::max(tallest,t.scale/matureScale(t.model,1.f));
             palms+=isPalmModel(t.model);
             pines+=isPineModel(t.model);
             emergent+=t.scale>matureScale(t.model,22.f);
@@ -88,6 +92,10 @@ TEST_CASE("rainforest: lowland glades, overlapping hardwoods, palms and an upper
     }
     MESSAGE("Dense cover ",forest," of ",landPoints,", trees ",trees,", palms ",palms,", tall ",emergent,", shrubs ",shrubs);
     REQUIRE(trees>8500);
+    CHECK(tallest>53.f);
+    CHECK(tallest<=54.601f);
+    MESSAGE(figs," rubber trees among ",trees," trees");
+    CHECK(figs>trees*.20);
     CHECK(pines==0);
     CHECK(palms>trees*.08);
     CHECK(emergent>trees*.05);

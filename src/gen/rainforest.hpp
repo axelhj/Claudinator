@@ -25,7 +25,7 @@ inline glm::vec3 floorTint(std::uint64_t seed,glm::dvec2 p) {
 inline Model canopy(const town::Plan& plan,glm::dvec2 p,double height,Rng& r) {
     const bool wet=height<24. || plan.island().shore(p)<640.;
     if (r.chance(wet ? .47f : .22f)) return Model(int(Model::PalmA)+int(r.below(3)));
-    return leafyTree(r);
+    return r.chance(.62f) ? Model::Ficus : leafyTree(r);
 }
 
 inline glm::vec3 foliage(Rng& r,float tone,float age) {
@@ -39,7 +39,7 @@ inline void crown(Model& m,float& scale,glm::vec3& tint,float age,float tone,boo
     const bool palm=isPalmModel(m);
     if (!palm && r.chance(.12f+.095f*age)) {
         m=Model::GrandHardwood;
-        scale=matureScale(m,r.uniform(27.f,42.f));
+        scale=matureScale(m,matureSize(27.f,42.f,r.uniform()));
         return;
     }
     const float h=palm ? r.uniform(11.f,24.f) : glm::mix(13.5f,25.f,age)*r.uniform(.76f,1.23f);

@@ -110,6 +110,8 @@ std::vector<Vertex> treeFinish(std::vector<Vertex> mesh, Model model) {
     const bool oak = model == Model::LiveOakA || model == Model::LiveOakB;
     for (auto& v : mesh) {
         if (oak) { v.pos.x *= .5f; v.pos.z *= .5f; v.normal = glm::normalize(v.normal * glm::vec3(2, 1, 2)); }
+        if (model==Model::Ficus && v.material==std::uint32_t(Material::Leaves) && !v.windowId)
+            v.windowId=0x46494300u;
         if (v.material == std::uint32_t(Material::Bark))
             v.windowId = pine(model) ? 1u : model >= Model::PalmA && model <= Model::PalmC ? 2u : 0u;
     }
@@ -135,6 +137,7 @@ std::vector<Vertex> treeMesh(Model m,TreeLook look,TreeLayers layers) {
         case Model::PineC: return finish(pineTree(43,false,look,layers));
         case Model::GrandHardwood: return finish(broadleafTree(61,true,look,layers));
         case Model::GrandPine: return finish(pineTree(62,true,look,layers));
+        case Model::Ficus: return finish(rubberTree(look,layers));
         default: return {};
     }
 }
