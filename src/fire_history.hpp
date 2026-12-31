@@ -90,11 +90,12 @@ private:
         std::map<Key,Neighbours> neighbours{};
         Stands* ahead=nullptr;
         std::shared_ptr<Regions> regions{};
-        const town::Plan* sourceFor(unsigned id,grid::CellCoord cell);
+        const town::Plan* sourceFor(unsigned id,grid::CellCoord cell,double margin=grid::kCellSize);
         void warmStands();
         Batch run();
         bool advance(const Key& key,const Ref& page,bool detailed);
         bool trees(Step& step,double now,bool detailed);
+        bool yieldPage() const;
         Roots stand(unsigned region,grid::CellCoord c,const town::Plan* source);
     };
 
@@ -119,6 +120,7 @@ private:
     void sync(Scene& scene,phys::Fences* fences);
     void merge(Batch batch,Scene* scene);
     void distribute(const std::vector<Step>& steps,Scene* scene);
+    void advanceForests(Work& pass,double from,double until);
     bool advanceFront(const town::Plan& plan,const Index& active,double from,double until);
 };
 

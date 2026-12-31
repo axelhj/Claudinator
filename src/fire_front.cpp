@@ -96,6 +96,39 @@ struct Edge {
 };
 }
 
+// Only pool active trees that might share a front. A lone burning
+// trunk elsewhere on the chart must still follow its saved neighbours.
+// One empty 16 km sector separates even two full five-hour fronts.
+void History::advanceForests(Work& pass,double from,double until) {
+    using Sector=std::pair<int,int>;
+    std::map<Sector,Index> sectors;
+    for (const auto& [key,ref]:pass.pages) {
+        const auto c=ref->state.damage.coord;
+        sectors[{c.x>>6,c.z>>6}].emplace(key,ref);
+    }
+    while (!sectors.empty()) {
+        Index linked;
+        std::vector<Sector> pending;
+        const auto visit=[&](Sector at) {
+            auto bucket=sectors.extract(at);
+            if (!bucket) return;
+            linked.merge(bucket.mapped());
+            pending.push_back(at);
+        };
+        visit(sectors.begin()->first);
+        while (!pending.empty()) {
+            auto [x,z]=pending.back();
+            pending.pop_back();
+            for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) visit({x+i,z+j});
+        }
+        if (linked.size()<4) continue;
+        const auto& [first,ref]=*linked.begin();
+        const auto* area=pass.sourceFor(first.first,ref->state.damage.coord,6500.);
+        if (area && advanceFront(*area,linked,from,until))
+            for (const auto& [key,page]:linked) pass.pages.erase(key);
+    }
+}
+
 bool History::advanceFront(const town::Plan& plan,const Index& active,double from,double until) {
     const auto id=plan.frame().id;
     const int through=int(until-from);

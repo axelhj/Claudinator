@@ -144,9 +144,8 @@ bool History::recover(const town::RegionFrame& frame,unsigned id,saves::Region& 
         // wildfire with hours still to run can cross thousands of cells.
         if (frame.streaming && r.summer && target-start>=3600. && start>=nextSurvey && pass.pages.size()>=4) {
             nextSurvey=start+300.;
-            const auto c=pass.pages.begin()->second->state.damage.coord;
-            const auto* area=pass.sourceFor(id,c);
-            if (area && work.advanceFront(*area,pass.pages,start,target)) {
+            work.advanceForests(pass,start,target);
+            if (pass.pages.empty()) {
                 work.roots_=std::move(pass.roots);
                 break;
             }

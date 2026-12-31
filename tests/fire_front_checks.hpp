@@ -2,6 +2,7 @@
 
 #include "fire_front.hpp"
 #include "fire_scars.hpp"
+#include "gen/forest.hpp"
 #include <bit>
 
 namespace fire_front_test {
@@ -140,4 +141,58 @@ TEST_CASE("fire front: indexed trees agree with linear searches around duplicate
             }
         }
     }
+}
+
+TEST_CASE("fire front: a large fire must not turn a distant isolated tree into a second wildfire") {
+    const auto frame=town::province::startingArea(town::planet(42)[town::kJungleRegion]);
+    const town::Plan plan(frame);
+    saves::Region burn;
+    burn.summer=true;
+    burn.fireTime=1.;
+    burn.fireSavedAt=500.;
+    const auto origin=plan.startCentre();
+    const auto forest=origin+glm::dvec2(12350.,-8260.);
+    const auto base=grid::cellAt(forest.x,forest.y);
+    // A dense active front with 45 minutes left, plus a saved stand
+    // containing a single surviving trunk in a separate area.
+    for (int z=0;z<2;++z) for (int x=0;x<2;++x) {
+        const grid::CellCoord cell{base.x+x,base.z+z};
+        auto roots=gen::fireRoots(gen::plantCell(plan,cell,1));
+        int count=0;
+        for (const auto& t:roots) if (!t.shrub() && count<80) {
+            burn.embers.push_back({{cell,t},1.,0,15300});
+            ++count;
+        }
+    }
+    REQUIRE(burn.embers.size()>=256);
+    for (double offset:{72000.,-72000.}) for (int i=0;i<60 && burn.stands.empty();++i) {
+        const auto p=origin+glm::dvec2(offset,317.*i);
+        if (!town::province::covers(frame,p,7000.) || gen::canopyAt(plan,p).density<.9f) continue;
+        const auto cell=grid::cellAt(p.x,p.y);
+        for (const auto& t:gen::fireRoots(gen::plantCell(plan,cell,1))) {
+            if (t.shrub() || glm::length(glm::vec2(t.base.x,t.base.z)-128.f)>48.f) continue;
+            burn.embers.push_back({{cell,t},1.,0,15300});
+            burn.stands.push_back({cell,{t}});
+            break;
+        }
+    }
+    REQUIRE(burn.stands.size()==1);
+    const auto remote=burn.stands.front().cell;
+    std::vector<saves::Cell> saved;
+    REQUIRE(fire::History::recover(frame,frame.id,burn,saved,4100.,&plan));
+    CHECK_FALSE(burn.burningNow());
+    unsigned patches=0,isolated=0;
+    for (const auto& s:saved) {
+        const auto& d=s.damage;
+        if (d.coord==remote) {
+            ++isolated;
+            CHECK(d.burntPatches==0);
+            CHECK(d.trees.size()==1);
+        } else {
+            CHECK(glm::distance(grid::cellOrigin(d.coord),forest)<2400.);
+            patches+=std::popcount(d.burntPatches);
+        }
+    }
+    CHECK(isolated==1);
+    CHECK(patches>=64);
 }

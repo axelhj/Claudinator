@@ -127,13 +127,13 @@ void History::Work::warmStands() {
 // The chart-wide damage index outlives the detailed tiles around the
 // player. Resolve the land at the fire, including bordering road networks,
 // before using its height, water or planted roots. One worker owns the cache.
-const town::Plan* History::Work::sourceFor(unsigned id,grid::CellCoord cell) {
+const town::Plan* History::Work::sourceFor(unsigned id,grid::CellCoord cell,double margin) {
     if (id>=town::kRegionCount || !frame.bounds.contains(cell)) return nullptr;
     if (!frame.streaming) return plan && id==frame.id ? plan : nullptr;
     const auto point=grid::cellOrigin(cell)+grid::kCellSize*.5;
-    if (plan && id==frame.id && town::province::covers(frame,point,grid::kCellSize)) return plan;
+    if (plan && id==frame.id && town::province::covers(frame,point,margin)) return plan;
     for (auto& saved:*regions) {
-        if (id==saved->frame().id && town::province::covers(saved->frame(),point,grid::kCellSize)) return saved.get();
+        if (id==saved->frame().id && town::province::covers(saved->frame(),point,margin)) return saved.get();
     }
     const auto chart=id==frame.id ? frame : town::planet(frame.worldSeed)[id];
     auto area=std::make_shared<const town::Plan>(town::province::around(chart,point));
@@ -141,12 +141,20 @@ const town::Plan* History::Work::sourceFor(unsigned id,grid::CellCoord cell) {
     return regions->emplace_back(std::move(area)).get();
 }
 
+// Resolve at least one active page per slice. Under load a cold
+// province and its first stand can consume the whole slice on their
+// own. The elapsed time still includes that work. Later pages can yield
+// and resume with the newly cached geography on the following pass.
+bool History::Work::yieldPage() const {
+    return !result.steps.empty() && Clock::now()+100ms>=end;
+}
+
 History::Roots History::Work::stand(unsigned region,grid::CellCoord c,const town::Plan* source) {
     const Key key{region,grid::key(c)};
     if (const auto it=roots.find(key);it!=roots.end()) return it->second;
     if (const auto it=result.generated.find(key);it!=result.generated.end()) return it->second;
     if (!source || !source->bounds().contains(c) ||
-        room<4096 || Clock::now()+100ms>=end) return {};
+        room<4096 || yieldPage()) return {};
     Roots stand;
     if (ahead) {
         auto slot=ahead->extract(key);
@@ -175,7 +183,7 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
     for (const auto& cut:page.state.damage.uprooted) occupied.insert(keyFor(cut));
 
     for (std::size_t i=0;i<embers.size();++i) {
-        if (Clock::now()+100ms>=end) return false;
+        if (yieldPage()) return false;
         auto e=embers[i];
         const auto root=e.tree.at();
         burnTree(e,to,summer,[&](Transfer mode) {
@@ -205,6 +213,10 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
             else page.state.damage.charTree(e.tree.trunk,e.start+kSnagAge);
             step.changed=true;
         });
+        // The last transfer may have hit the time guard in stand().
+        // Retry the whole page with its cached roots, never publish a
+        // spent ignition whose neighbouring stand was skipped.
+        if (yieldPage()) return false;
         embers[i].next=e.next;
     }
     std::erase_if(embers,[&](const auto& e){return to-e.start>=e.lifetime();});
