@@ -6,6 +6,7 @@
 #include "map_image.hpp"
 #include "mountain_grade.hpp"
 #include "mountain_routes.hpp"
+#include "mountain_traction.hpp"
 #include "highway_valleys.hpp"
 #include "highway_design.hpp"
 #include "shared_plan.hpp"

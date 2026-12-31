@@ -139,7 +139,10 @@ TEST_CASE("mountain roads: the car keeps ground contact over the first and final
             return world.groundBelow(p.x,p.y,h+1.5,h-3.);
         };
         double worst=0.;
-        for (double lane:{-2.85,-1.7,0.,1.7,2.85}) {
+        // Include the wheel tracks of a car grazing the approach kerb.
+        // A projecting abutment can catch its bumper at the deck seam.
+        const double edge=path.road.width*.5-.19;
+        for (double lane:{-edge,-2.85,-1.7,0.,1.7,2.85,edge}) {
             double previous=0.;
             for (double ds=-10.;ds<=10.;ds+=.125) {
                 const double s=station+ds;

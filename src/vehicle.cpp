@@ -195,7 +195,9 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     if (bike) {
         if (in.asphalt && speed>3.f) brake *= bikeBrakePressure(speed,rider_.lean,braking_);
         steerBike(in, speed, dt);
-        const float fast=serviceBrake_ ? 0.f : glm::smoothstep(26.f,38.f,speed);
+        // Both axles may still touch a crest while one entire side
+        // unloads. Apply the same roll damping at mountain-road speeds.
+        const float fast=serviceBrake_ ? 0.f : glm::smoothstep(13.f,21.f,speed);
         balanceBike(in, speed, dt, forward);
         if ((rider_.bumpTime>0.f || fast>0.f) && !rider_.liftTime && speed>9.f &&
             !in.handbrake && in.asphalt && !flat_[0] && !flat_[2] && !rider_.slide && wheelsOnGround())
