@@ -63,8 +63,24 @@ vec3 lobbyStone(vec2 at, vec3 ray, vec3 base) {
     vec2 ceiling = at + r.xz * (uLobbyCeiling.w / max(.05, r.y));
     vec2 grid = (ceiling - uLobbyCeiling.xy) / vec2(uLobbyCeiling.z, 1.48);
     vec2 d = abs(fract(grid) - vec2(.5, .31));
+    float track = (1.-smoothstep(.025,.088,d.x))*smoothstep(.16,.56,r.y);
     float glow = exp(-dot(d, d) * 55.) * smoothstep(.16, .6, r.y);
-    vec3 reflected = vec3(.87, .84, .8) + vec3(.54, .45, .32) * glow;
+    vec3 reflected = vec3(.87, .84, .8) * (1.-.39*track) + vec3(.92,.8,.58)*glow;
+
+    // Project the same ray onto the first glass wall before the ceiling.
+    // The local bounds also work for towers rotated off the street grid.
+    vec2 span=2.*uLobbyBounds.zw-.62;
+    vec2 local=at-uLobbyCeiling.xy;
+    vec2 exits=mix(local,span-local,greaterThan(r.xz,vec2(0)))/max(abs(r.xz),vec2(.0001));
+    float tWall=max(0.,min(exits.x,exits.y));
+    vec2 hit=local+r.xz*tWall;
+    float along=exits.x<exits.y ? hit.y : hit.x;
+    float frame=abs(fract(along/2.1+.5)-.5);
+    float blur=min(.28,.047+.009*tWall);
+    float pane=smoothstep(.01,.04+blur,frame)*smoothstep(.1,.85,tWall*r.y);
+    float window=1.-smoothstep(-.4,.4,tWall*r.y-uLobbyCeiling.w);
+    vec3 glass=vec3(.31,.33,.34)+vec3(.89,.97,1.04)*pane*(1.-.86*uDaylight.y);
+    reflected=mix(reflected,glass,window);
     float occlusion = 0.;
     for (int i = 0; i < 2; ++i) {
         vec4 face = i == 0 ? uLobbyLift : uLobbyDesk;
@@ -80,7 +96,7 @@ vec3 lobbyStone(vec2 at, vec3 ray, vec3 base) {
         float blur = .045 + .075 * t;
         float extent = abs(x) - face.z;
         if (i == 0 && face.w != 0.) extent = min(extent, abs(x - face.w * 2.93) - 1.7);
-        float mask = 1. - smoothstep(-blur, blur, extent);
+        float mask = (1. - smoothstep(-blur, blur, extent)) * (1. - smoothstep(tWall, tWall + blur, t));
         mask *= 1. - smoothstep(-blur, blur, y - (i == 0 ? uLobbyCeiling.w : face.w));
         vec3 panel = vec3(.56, .51, .45);
         if (i == 0 && y < 2.45) {
@@ -89,7 +105,7 @@ vec3 lobbyStone(vec2 at, vec3 ray, vec3 base) {
         }
         reflected = mix(reflected, panel, mask);
     }
-    return mix(base, reflected, .19 + .38 * grazing) * (1. - occlusion);
+    return mix(base, reflected, .23 + .41 * grazing) * (1. - occlusion);
 }
 
                                                                                        
