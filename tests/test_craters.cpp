@@ -4,6 +4,7 @@
 #include "gen/terrain_mesh.hpp"
 #include "shared_plan.hpp"
 #include "detonation.hpp"
+#include "world.hpp"
 
 #include <doctest.h>
 #include <algorithm>
@@ -103,6 +104,36 @@ TEST_CASE("blast marks preserve runways, roads and building foundations") {
     safe((r->pts.front()+r->pts[1])*.5);
 }
 
+
+TEST_CASE("blast damage keeps neighbouring buildings cullable without sealing the ruin") {
+    const auto& plan=plan42();
+    const auto intact=damagedCell(plan,{},1,{}).mesh.buildings;
+    const auto target=std::find_if(intact.begin(),intact.end(),[](auto& b){return b.shell.valid();});
+    REQUIRE(target!=intact.end());
+    auto damage=std::make_shared<fire::Cell>(strike(plan,{128.,128.},{}));
+    auto& ruin=damage->buildings.emplace_back();
+    ruin.seed=target->seed;
+    ruin.stage=fire::Stage::Rubble;
+    const auto rebuilt=damagedCell(plan,{},1,damage);
+    const auto& m=rebuilt.mesh;
+    REQUIRE(m.buildings.size()==intact.size());
+    unsigned next=m.surfaceIndices;
+    for (std::size_t i=0;i<intact.size();++i) {
+        const auto& b=m.buildings[i];
+        CHECK(b.seed==intact[i].seed);
+        CHECK(b.shell.valid()==(b.seed!=ruin.seed && intact[i].shell.valid()));
+        REQUIRE(b.first>=next);
+        REQUIRE(b.first<=b.end);
+        REQUIRE(b.end<=m.opaqueIndices);
+        next=b.end;
+        CHECK(std::all_of(m.indices.begin()+b.first,m.indices.begin()+b.end,[&](auto index){
+            const auto v=m.vertices[index].pos;
+            return glm::all(glm::greaterThanEqual(v,b.bounds.min)) && glm::all(glm::lessThanEqual(v,b.bounds.max));
+        }));
+    }
+    damage->excavations.push_back({1,{128.,plan.island().ground({128.,128.}),128.}});
+    CHECK(damagedCell(plan,{},1,damage).mesh.buildings.empty());
+}
 
 float roadHeightAt(glm::vec2 p,const std::vector<glm::vec3>& v) {
     const auto cross=[](glm::vec2 a,glm::vec2 b){return a.x*b.y-a.y*b.x;};

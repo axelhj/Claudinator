@@ -194,7 +194,9 @@ private:
                 submitted+=stop-first;
             }
         };
-        if (ready_) for(const auto& building:buildings) {
+        // Camera and light frusta remain valid above the roofs. Only
+        // hidden() needs the street-level depth mask.
+        for(const auto& building:buildings) {
             if (building.end<=first || building.first>=end) continue;
             const auto start=std::max(first,building.first);
             const auto stop=std::min(building.end,end);

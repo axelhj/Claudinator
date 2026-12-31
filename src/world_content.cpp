@@ -123,12 +123,13 @@ void World::updateSkyline(const fire::Cell& cell) {
 }
 
 CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::Snapshot damage) {
-    // Excavations and damage can cut or reorder triangles after generation.
-    // Keep such cells on the original whole-mesh path.
+    // Building spans already include cuts and rubble. Tree damage only
+    // appends or recolours vertices, but dugouts recut the finished mesh.
+    const bool recut=damage && !damage->excavations.empty();
     std::vector<cull::Building> blocks;
     std::vector<glm::vec4> lamps;
     std::vector<gen::armoury::Site> counters;
-    auto vertices=gen::generateCell(plan,cell,lod,damage.get(),damage ? nullptr : &blocks,&lamps,&counters);
+    auto vertices=gen::generateCell(plan,cell,lod,damage.get(),recut ? nullptr : &blocks,&lamps,&counters);
     gen::Instances plants;
     if (plan.showcase()==town::Showcase::None || plan.showcase()==town::Showcase::Farms ||
         plan.showcase()==town::Showcase::Dirt) plants=gen::plantCell(plan,cell,lod);

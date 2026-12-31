@@ -196,7 +196,8 @@ TEST_CASE("street visibility clips only complete opaque building spans, coalesci
     CHECK(behindWalls==12);
     CHECK(collect(120,150)==glass);
     v=street({0,42,0});
-    const std::vector<unsigned> aerial{0,150};
+    // Above the roofs the mask is off, but building 4 is still off screen.
+    const std::vector<unsigned> aerial{0,96,120,30};
     CHECK(collect(0,150)==aerial);
     CHECK(behindWalls==0);
 }
@@ -283,8 +284,8 @@ TEST_CASE("street visibility clips shadow casters to the light and preserves off
     const std::vector<unsigned> moved{0,30,96,54,84};
     CHECK(collect({-200,0,0},0,150)==moved);
     v=street({0,42,0});
-    const std::vector<unsigned> full{0,150,150};
-    CHECK(collect({},0,150)==full);
+    // The light volume is independent of the street mask.
+    CHECK(collect({},0,150)==streetLevel);
 }
 
 TEST_CASE("shadow casters survive camera motion, full terrain morph and grazing light") {

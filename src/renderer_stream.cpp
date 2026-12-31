@@ -52,7 +52,7 @@ void Renderer::Backend::drawCell(VkCommandBuffer commands,const MeshDraw& item,c
         }
         return;
     }
-    if (!opaque || !street.active() || item.buildings.empty()) {
+    if (!opaque || (debugOff&kNoStreetCull) || item.buildings.empty()) {
         item.mesh->draw(commands,first,end-first);
         if (opaque) {
             ++stats.meshes[0];
@@ -74,7 +74,8 @@ void Renderer::Backend::drawShadowCell(VkCommandBuffer command,const MeshDraw& i
     const auto draw=[&](auto start,auto size){item.mesh->draw(command,start,size);};
     const auto count=item.crowns
         ? gen::treeline::withoutCrowns(first,end,item.mesh->translucentOffset(),item.crowns,draw)
-        : street.drawShadow(light,offset,texel,item.buildings,first,end,draw);
+        : street.drawShadow(light,offset,texel,
+            debugOff&kNoStreetCull ? std::span<const cull::Building>{} : item.buildings,first,end,draw);
     stats.meshes[1+level]+=count!=0;
     stats.triangles[1+level]+=count/3;
     stats.shadowSkipped[level]+=(end-first-count)/3;
