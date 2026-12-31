@@ -89,6 +89,7 @@ struct Placement {
     Patio patio{};
     bool mediterranean=false, avenue=false;
     std::uint8_t rowFloors=0, apartments=0;
+    StreetLevel street=StreetLevel::Housing;
     bool cottage = false, desert = false, riverside = false;
     Facility facility = Facility::None;
     Carport carport=Carport::None;

@@ -87,6 +87,16 @@ std::string rhythmString(const FacadeSpec& s) {
 const WindowSpec& windowAt(const FacadeSpec& s, int floor, int bay, int bays, bool front) {
     if (floor == 0) {
         if (front && s.door && bay == bays / 2) return s.doorSpec;
+        if (front && shopBay(s.street,bay,bays)) {
+            static const auto window=defaultWindow(WindowKind::Storefront);
+            static const auto door=[] {
+                auto p=defaultWindow(WindowKind::Storefront);
+                p.door=true;
+                p.sill=.03f;
+                return p;
+            }();
+            return shopDoor(s.street,bay,bays) ? door : window;
+        }
         if (s.groundOwn) return s.ground;
     }
     if (s.topOwn && floor > 0 && floor == s.floors - 1) return s.top;

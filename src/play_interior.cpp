@@ -93,11 +93,14 @@ bool Play::openInterior(glm::vec2 input) {
                     best = 0.f;
                     continue;
                 }
-                const glm::vec3 d = p->local(feet) - p->door;
-                const float distance = glm::length(glm::vec2(d.x, d.z));
-                if (d.z < -.2f || std::abs(d.y) > .9f || distance >= best ||
-                    std::abs(d.x) > p->aperture.x + (walking ? .22f : .65f)) continue;
-                best = distance;
+                const auto at=p->local(feet);
+                const auto previous=best;
+                p->entrances([&](auto door,auto aperture) {
+                    const auto d=at-door;
+                    if (d.z<-.2f || std::abs(d.y)>.9f || std::abs(d.x)>aperture.x+(walking ? .22f : .65f)) return;
+                    best=std::min(best,glm::length(glm::vec2(d.x,d.z)));
+                });
+                if (best>=previous) continue;
                 find = ActiveInterior{std::move(*p), c.buildingBodies[k], {}, coord};
             }
         }
@@ -147,6 +150,7 @@ bool Play::atLift() const {
 bool Play::takeLift(int floor) {
     if (!atLift() || floor < 0 || floor >= int(interior_->plan.floors.size())) return false;
     if (fire::slabGone(interior_->plan.breaches,interior_->plan.floors[floor].base)) return false;
+    if (floor!=interior_->floor) rebuildInterior(floor);
     player_->teleport(interior_->plan.world(interior_->plan.liftAt(floor)));
     follow_.snap(glm::vec3(player_->position() - followOrigin_), player_->yaw());
     return true;
@@ -186,8 +190,10 @@ void Play::updateInterior(const phys::PlayerInput& input) {
         if (insideBuilding()) {
             const int floor = plan.floorAt(at.y);
             if (floor != interior_->floor) rebuildInterior(floor);
-        } else if (glm::distance(at,plan.door) > 2.8f) {
-
+        } else {
+            bool near=false;
+            plan.entrances([&](auto door,auto){ near|=glm::distance(at,door)<=2.8f; });
+            if (near) return;
             const auto& b = plan.floors[std::size_t(plan.floorAt(at.y))].bounds;
             const glm::vec2 xz(at.x,at.z);
             if (gen::parcel::distance(b,plan.outline,xz)>.85f || at.y < -.5f)
@@ -239,10 +245,13 @@ void Play::updateOutsideRoom(glm::dvec3 feet) {
     fires_.shatter(*p,coord);
     auto shell=gen::interiorShell(*p,0);
     const auto o=grid::cellOrigin(shell.collision.cell);
-    const auto door=p->world(p->door+glm::vec3(0,p->aperture.y*.5f,-.1f));
-    if (std::none_of(p->breaches.begin(),p->breaches.end(),[&](const auto& b){return !b.glassOnly && b.covers(p->local(door));}))
-        shell.collision.boxes.push_back({{float(door.x-o.x),float(door.y),float(door.z-o.y)},
-                                     {p->aperture.x,p->aperture.y*.5f,.1f},p->front});
+    p->entrances([&](auto at,auto aperture) {
+        const auto local=at+glm::vec3(0,aperture.y*.5f,-.1f);
+        const auto door=p->world(local);
+        if (std::none_of(p->breaches.begin(),p->breaches.end(),[&](const auto& b){return !b.glassOnly && b.covers(local);}))
+            shell.collision.boxes.push_back({{float(door.x-o.x),float(door.y),float(door.z-o.y)},
+                                            {aperture.x,aperture.y*.5f,.1f},p->front});
+    });
     outsideRoom_=ActiveInterior{std::move(*p),selected->buildingBodies[index],world_.addStatic(shell.collision),coord};
     for (auto id:outsideRoom_->replaced) world_.bodies().RemoveBody(id);
     lobbyBlend_=0.f;

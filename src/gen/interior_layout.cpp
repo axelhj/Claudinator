@@ -1,4 +1,5 @@
 #include "gen/interior.hpp"
+#include "gen/apartment_layout.hpp"
 #include "gen/parcel_geometry.hpp"
 #include "gen/historic_stock.hpp"
 #include "gen/estate_rooms.hpp"
@@ -126,6 +127,7 @@ std::vector<InteriorPart> interiorStairs(const InteriorPlan& p, int from) {
 }
 
 InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
+    if (p.residentialBlock) return apartments::Builder(p,index).build();
     if (policeFacility(p.facility)) return station::rooms(p,index);
     if (p.facility != Facility::None) return facilityRooms(p,index);
     InteriorLayout out;
@@ -354,7 +356,6 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
                      {side < 0 ? edge : shell.max.x,f.top-.16f,mid+.06f});
             }
             if (stairSide) {
-
                 const float a = side < 0 ? p.stairs->max.x + .55f : p.stairs->min.x - .55f;
                 const float u = a - side * .34f;
                 if ((a-edge)*side > 1.65f && frontDoor-rearDoor > 2.7f) {

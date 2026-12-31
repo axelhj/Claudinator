@@ -2,6 +2,7 @@
 
 #include "gen/placement.hpp"
 #include "gen/entry_light.hpp"
+#include "gen/service_letters.hpp"
 #include "gen/building.hpp"
 
 #include <algorithm>
@@ -22,8 +23,12 @@ inline BuildingParams model(const Placement& placement) {
     f.floors=placement.apartments;
     f.floorHeight=kind>=4 ? 3.14f : 3.02f;
     f.groundHeight=3.54f;
-    f.bay=kind%2 ? 3.36f : 2.92f;
     f.corner=.62f;
+    f.street=placement.street;
+    // An odd number of bays puts the entrance on the hall centreline.
+    const auto span=p.box.size().x-2*f.corner;
+    const auto pairCount=std::max(1,int(span/(kind%2 ? 6.72f : 5.84f)));
+    f.bay=span/(2*pairCount+1);
     f.detailFloors=4;
     f.groundOwn=f.topOwn=false;
     f.windowGardens=false;
@@ -117,6 +122,24 @@ inline void dress(MeshBuilder& m,const OfficeParams& p,int lod) {
                     projection+.024f,projection+.044f);
                 box(pale,x-.346f,y+.516f,x+.346f,y+.572f,projection+.042f,projection+.052f);
             }
+        }
+    }
+    if (s.street!=StreetLevel::Housing) {
+        constexpr std::string_view names[]={"GROCER","CAFE","PHARMACY","BOOKS","BAKERY","DELI"};
+        for (const bool right:{false,true}) {
+            if (!shopSide(s.street,right)) continue;
+            const auto brand=rng::hash(p.seed,right,0x5107);
+            const auto l=s.corner+(right ? (bays.count/2+1)*bays.step : 0.f);
+            const auto r=l+(bays.count/2)*bays.step;
+            const auto color=Surface{Material::TrimPaint,colours[brand%7]};
+            box(color,l,2.786f,r,3.319f,-.044f,.19f);
+            box(charcoal,l,2.701f,r,2.79f,-.017f,1.067f);
+            box(color,l,2.542f,r,2.781f,1.057f,1.13f);
+            if (lod) continue;
+            m.surface=pale;
+            lettering::text(m,f,(l+r)*.5f,3.056f,.204f,names[(brand/7)%6],.366f,false);
+            for (float a=l+.16f;a<r-.15f;a+=.47f)
+                box(pale,a-.097f,2.561f,a+.097f,2.778f,1.123f,1.146f);
         }
     }
     const float x=s.corner+bays.centre(bays.count/2);

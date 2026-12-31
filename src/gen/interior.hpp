@@ -32,6 +32,8 @@ struct IndustrialHall {
     bool workshop;
 };
 
+struct ShopEntrance { glm::vec3 at,aperture; };
+
 struct InteriorPlan {
     InteriorUse use;
     std::uint64_t seed;
@@ -51,7 +53,13 @@ struct InteriorPlan {
     std::optional<IndustrialHall> hall{};
     std::uint8_t partyWalls = 0;
     RowHouse rowHouse=RowHouse::None;
-    bool apartments=false;
+    bool apartments=false, residentialBlock=false;
+    std::vector<ShopEntrance> shopDoors{};
+    template<class Visit>
+    void entrances(Visit visit) const {
+        visit(door,aperture);
+        for (const auto& d:shopDoors) visit(d.at,d.aperture);
+    }
     Facility facility = Facility::None;
     town::Outline outline{};
     std::vector<fire::Breach> breaches{};
@@ -76,11 +84,15 @@ struct InteriorGeometry {
     glm::vec4 reception{};
 };
 
-enum class RoomUse { Hall, Living, Kitchen, Bedroom, Sales, Stock, Work, Lobby, Meeting, Chamber, Dispatch, Workshop, Storage };
-struct InteriorRoom { RoomUse use; Footprint bounds; };
+enum class RoomUse { Hall, Living, Kitchen, Bedroom, Sales, Stock, Work, Lobby, Meeting, Chamber, Dispatch, Workshop, Storage, Bathroom };
+struct InteriorRoom { RoomUse use; Footprint bounds; std::uint16_t unit=0; };
+struct Apartment { Footprint bounds; glm::vec2 entry; int rooms; };
+struct InteriorSeat { glm::vec3 at; glm::vec2 facing; };
 struct InteriorPart { glm::vec3 lo, hi; Surface surface; bool solid = true; };
 struct InteriorLayout {
     std::vector<InteriorRoom> rooms;
+    std::vector<Apartment> units{};
+    std::vector<InteriorSeat> seats{};
     std::vector<InteriorPart> parts;
     std::vector<glm::vec3> trees;
     glm::vec4 reception{};

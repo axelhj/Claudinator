@@ -9,6 +9,7 @@
 #pragma once
 
 #include "gen/windows.hpp"
+#include "gen/street_level.hpp"
 #include "mesh.hpp"
 #include "rng.hpp"
 
@@ -37,6 +38,7 @@ struct FacadeSpec {
     Surface wall{Material::Brick}, groundWall{Material::Brick};
     std::uint64_t seed = 0;               
     bool frenchBalconies = false, windowGardens = true;
+    StreetLevel street=StreetLevel::Housing;
 };
 
 float facadeHeight(const FacadeSpec& s);

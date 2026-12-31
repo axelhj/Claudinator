@@ -1,4 +1,5 @@
 #include "gen/interior.hpp"
+#include "gen/apartment_layout.hpp"
 #include "gen/interior_core.hpp"
 #include "gen/parcel_interior.hpp"
 #include "gen/parcel_windows.hpp"
@@ -243,6 +244,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         if (furnished) {
             const auto layout = interiorLayout(p, int(i));
             if (grand) out.reception = layout.reception;
+            if (p.residentialBlock) apartments::numbers(m,p,layout,int(i));
             for (const auto& part : layout.parts) block(part.lo, part.hi, part.surface, part.solid);
             if (p.facility!=Facility::None && !policeFacility(p.facility) && detail>=0) facility::furnished(m,p,int(i),y0);
             for (std::size_t k = 0; k < layout.trees.size(); ++k)
@@ -270,8 +272,10 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             const Repeat bays = repeatAlong(side.width - 2.0f * edge, f.facade.bay);
             std::vector<Rect> exits;
             if (i == 0 && face == 0) {
-                const float a = p.door.x - side.frame.origin.x - p.aperture.x;
-                exits.push_back({{a,y0},{a + 2.0f*p.aperture.x,y0 + p.aperture.y}});
+                p.entrances([&](auto door,auto aperture) {
+                    const float x=door.x-side.frame.origin.x;
+                    exits.push_back({{x-aperture.x,y0},{x+aperture.x,y0+aperture.y}});
+                });
             }
             for (const auto& pane : p.broken) {
                 if (pane.floor != int(i) || pane.face != face) continue;
@@ -279,7 +283,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 exits.push_back({pane.opening.min+offset,pane.opening.max+offset});
             }
             if (vented) for (int bay=0;bay<bays.count;++bay) {
-                if (!i && !face && bay==bays.count/2) continue;
+                if (!i && !face && (bay==bays.count/2 || shopDoor(f.facade.street,bay,bays.count))) continue;
                 const auto pane=paneRect(f,edge,bays,face,bay,p.outline);
                 const auto mid=(pane.min+pane.max)*.5f;
                 const auto at=side.frame.at(mid.x,mid.y);
@@ -303,11 +307,12 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             }
             float cursor = 0.0f;
             for (int bay = 0; bay < bays.count; ++bay) {
-                const bool door = i == 0 && face == 0 && bay == bays.count / 2;
+                const bool main=!i && !face && bay==bays.count/2;
+                const bool door=main || (!i && !face && shopDoor(f.facade.street,bay,bays.count));
                 const Rect opening = paneRect(f,edge,bays,face,bay,p.outline);
                 // The walkable door occupies one pane. Keep its sidelights and
                 // transom clear in the render mesh, leaving the collision opening above intact.
-                const bool solidDoor = door && f.facade.doorSpec.kind != WindowKind::Storefront;
+                const bool solidDoor = main && f.facade.doorSpec.kind != WindowKind::Storefront;
                 const float lo = solidDoor ? p.door.x - side.frame.origin.x - p.aperture.x : opening.min.x;
                 const float hi = solidDoor ? lo + 2.0f * p.aperture.x : opening.max.x;
                 const float bottom = door ? y0 : f.base + opening.min.y;
@@ -350,9 +355,12 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                     lining.wall(side,a,b,y0,y0+.125f,-.265f,-.225f,slab,false,true);
                 };
                 if (!i && !face) {
-                    const float x = p.door.x-side.frame.origin.x;
-                    trim(0,x-p.aperture.x);
-                    trim(x+p.aperture.x,side.width);
+                    float start=0;
+                    for (const auto& cut:exits) if (cut.min.y<=y0+.02f) {
+                        trim(start,cut.min.x);
+                        start=std::max(start,cut.max.x);
+                    }
+                    trim(start,side.width);
                 } else trim(0,side.width);
             }
         }

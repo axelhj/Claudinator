@@ -3,6 +3,7 @@
 #include "gen/cell.hpp"
 #include "gen/front_walk.hpp"
 #include "gen/port_access.hpp"
+#include "gen/apartment_plan.hpp"
 #include "rng.hpp"
 
 namespace gen::apartments {
@@ -112,7 +113,13 @@ bool build(std::vector<Placement>& out,const town::Plan& plan,const town::PlotRe
             out.resize(start);
             return false;
         }
+        // An independent level threshold for every shop. Steeper lots
+        // keep the single stepped residential entrance.
+        if (!b.entry.count && b.base-b.footing<.75f)
+            b.street=streetUse(b.footprint,b.seed,plot.zone==grid::Zone::Downtown);
         planWalk(b,part,origin);
+        if (b.street!=StreetLevel::Housing)
+            b.walk.width=b.walk.mouth=b.footprint.size().x*.5f-.28f;
         carport::fit(b,plan.island(),origin);
         out.push_back(b);
     }

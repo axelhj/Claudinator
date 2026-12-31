@@ -43,7 +43,8 @@ inline std::optional<View> housingView(View v,const town::Plan& plan) {
     }
     const bool row=name=="row-houses" || name=="row-door";
     const bool parking=name=="basement-parking";
-    const bool flats=name=="apartment-hall";
+    const bool retail=name=="apartment-shop" || name=="apartment-retail";
+    const bool flats=retail || name=="apartment-hall" || name=="apartment-unit" || name=="apartment-lift";
     if (!row && !parking && !flats) return {};
     std::vector<std::pair<double,std::uint64_t>> sites;
     for (const auto& [key,tile]:plan.metro().districts()) {
@@ -62,6 +63,7 @@ inline std::optional<View> housingView(View v,const town::Plan& plan) {
                 if (b.entry.count>0) continue;
                 if (row && (b.type!=gen::BuildingType::RowHouse || b.row.floors<2 || !(b.partyWalls&2))) continue;
                 if (flats && (!b.apartments || b.footprint.size().x<13.f || b.footprint.size().y<15.f)) continue;
+                if (flats && (retail ? b.street!=gen::StreetLevel::Shops : b.street!=gen::StreetLevel::Housing)) continue;
                 if (parking && (b.carport!=gen::Carport::Underground || gen::policeFacility(b.facility))) continue;
                 const auto p=gen::interiorPlan(b,grid::cellOrigin(cell));
                 if (!p) continue;
@@ -69,7 +71,9 @@ inline std::optional<View> housingView(View v,const town::Plan& plan) {
                     const auto entry=p->world({b.drive.start.x,0.f,b.drive.start.y});
                     return from(entry,p->front,{-1.15,1.81,3.8},{0,.75,-2.});
                 }
-                const auto door=p->world(p->door);
+                const auto door=p->world(retail ? p->shopDoors.front().at : p->door);
+                if (name=="apartment-retail")
+                    return from(p->world(p->door),p->front,{6.2,2.4,11.},{0,3.8,0});
                 if (name=="row-houses") return from(door,p->front,{-5.,3.44,12.},{5.,3.72,0});
                 return from(door,p->front,{0,1.65,1.35},{0,1.65,-1.5});
             }
@@ -83,6 +87,31 @@ inline bool showDwelling(Camera& camera,const gen::InteriorPlan& p,std::string_v
         const float side=p.stairs->centre().x<0 ? 1.f : -1.f;
         camera.place(p.world(p.door+glm::vec3(-.72f*side,1.71f,-.79f)));
         camera.lookAt(p.world(p.door+glm::vec3(3.2f*side,1.37f,-3.04f)));
+        return true;
+    }
+    if (name=="apartment-lift" && p.shaft) {
+        const auto lift=p.liftAt(0);
+        const float toward=p.shaft->centre().x<p.door.x ? 1.f : -1.f;
+        camera.place(p.world(lift+glm::vec3(3.12f*toward,1.58f,.39f)));
+        camera.lookAt(p.world(lift+glm::vec3(0,1.42f,0)));
+        return true;
+    }
+    if (name=="apartment-shop" && !p.shopDoors.empty()) {
+        const auto& d=p.shopDoors.front().at;
+        camera.place(p.world(d+glm::vec3(0,1.64f,-.79f)));
+        camera.lookAt(p.world(d+glm::vec3(.62f,1.27f,-4.f)));
+        return true;
+    }
+    if (name=="apartment-unit" && p.residentialBlock) {
+        const auto layout=gen::interiorLayout(p,0);
+        const auto room=std::find_if(layout.rooms.begin(),layout.rooms.end(),[](auto& r){
+            return r.use==gen::RoomUse::Living;
+        });
+        if (room==layout.rooms.end()) return false;
+        const auto mid=room->bounds.centre();
+        const auto at=layout.units[room->unit-1].entry;
+        camera.place(p.world({at.x,p.door.y+1.63f,at.y}));
+        camera.lookAt(p.world({mid.x,p.door.y+1.32f,mid.y}));
         return true;
     }
     if (name=="apartment-hall" || name=="row-door") {

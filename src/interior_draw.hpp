@@ -52,6 +52,11 @@ inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, gl
     const glm::vec2 right(p.front.y,-p.front.x);
     if (detail>=0) {
         add(p.door,p.front,p.aperture.x,p.aperture.y,p.aperture.z);
+        // Ground shop doors share the two roof slots. Residential
+        // blocks have at least three floors, so the sets never overlap.
+        if (!detail && p.floors.size()>=3)
+            for (const auto& d:p.shopDoors)
+                add(d.at,p.front,d.aperture.x,d.aperture.y,d.aperture.z);
         if (p.hall && p.hall->officeFace >= 0)
             add(p.hall->opening, p.hall->officeFace == 2 ? p.front : right, .91f, 2.45f, .55f);
         const auto uncover = [&](const gen::Footprint& stairs, float height) {

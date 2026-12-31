@@ -39,7 +39,8 @@ inline void deck(MeshBuilder& m,const OfficeParams& p,Footprint stairs,float h,
     const float x=stairs.centre().x, centre=(unit.min.x+unit.max.x)*.5f;
     const float left=std::max(a.x,std::min(x,centre)-.567f);
     const float right=std::min(b.x,std::max(x,centre)+.567f);
-    const float z0=stairs.max.y+.161f,z1=std::min(b.y,z0+1.034f);
+    const float z0=p.apartments ? stairs.min.y-1.195f : stairs.max.y+.161f;
+    const float z1=std::min(b.y,z0+1.034f);
     const float to=std::clamp(unit.max.z+.292f,z1,b.y);
     fill(a.x,a.y,b.x,z0,finish);
     fill(a.x,z0,left,z1,finish);
@@ -57,7 +58,7 @@ inline void stairHouse(MeshBuilder& m,const OfficeParams& p,Footprint stairs,flo
     const Surface finish=p.style==OfficeStyle::Loft && style%3 ? p.facade.wall :
         style%2 ? Surface{Material::Aluminum,{.472f,.515f,.529f}} :
                   Surface{Material::Concrete,{.949f,.906f,.808f}};
-    drawEntry(m,stairs,h,false,lod,&finish);
+    drawEntry(m,stairs,h,p.apartments,lod,&finish);
     const auto a=stairs.min,b=stairs.max,c=stairs.centre();
     if (style%5!=0 && stairs.size().y>3.f) {
         const float span=stairs.size().y-.716f;
@@ -73,7 +74,8 @@ inline void stairHouse(MeshBuilder& m,const OfficeParams& p,Footprint stairs,flo
         }
     }
     if (lod) return;
-    const Frame f{{c.x,h,b.y+.15f}};
+    const Frame f=p.apartments ?
+        Frame{{c.x,h,a.y-.15f},{-1,0,0},{0,1,0},{0,0,-1}} : Frame{{c.x,h,b.y+.15f}};
     m.surface=steel;
     for (float x:{a.x-.17f,b.x+.17f})
         m.box({x,h+2.389f,c.y},{.037f,.041f,.5f*stairs.size().y+.141f});

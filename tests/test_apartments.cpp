@@ -1,6 +1,7 @@
 #include "gen/apartment_blocks.hpp"
 #include "gen/interior.hpp"
 #include "gen/row_house.hpp"
+#include "apartment_checks.hpp"
 #include "mesh_checks.hpp"
 #include "vertex_pack.hpp"
 #include "shared_plan.hpp"
@@ -124,7 +125,7 @@ TEST_CASE("apartment landmarks are real occupied lots with walks, never village 
         if (populated>30) break;
     }
     CHECK(populated>0);
-    int wings=0,sites=0;
+    int wings=0,sites=0,mixed=0,retail=0;
     std::set<std::uint64_t> ids;
     const auto& cities=plan.metro().metros();
     for (std::size_t n=0;n<std::min<std::size_t>(6,cities.size());++n) {
@@ -144,6 +145,14 @@ TEST_CASE("apartment landmarks are real occupied lots with walks, never village 
                 REQUIRE(plan);
                 CHECK(std::abs(plan->door.x-p.walk.start.x)<.1f);
                 CHECK(plan->floors.size()==p.apartments);
+                CHECK(plan->residentialBlock);
+                CHECK(plan->shaft);
+                if (p.street!=gen::StreetLevel::Housing) {
+                    const bool exclusive=p.street==gen::StreetLevel::Shops;
+                    CHECK(plan->shopDoors.size()==(exclusive ? 2 : 1));
+                    CHECK(p.entry.count==0);
+                    if (exclusive) ++retail; else ++mixed;
+                }
                 CHECK_FALSE(p.fuel);
                 if (plots.insert(p.plot).second) ++sites;
                 ++wings;
@@ -153,6 +162,9 @@ TEST_CASE("apartment landmarks are real occupied lots with walks, never village 
     MESSAGE("Residential wings ",wings," on ",sites," sites in the first six city centres");
     CHECK(sites>0);
     CHECK(wings>sites);
+    MESSAGE(mixed<<" mixed-use and "<<retail<<" all-retail ground floors");
+    CHECK(mixed>0);
+    CHECK(retail>0);
 }
 
 TEST_CASE("row house terraces share blind party walls and keep independent addresses, tenures and entrances") {
@@ -249,4 +261,20 @@ TEST_CASE("one, two and three storeys are common and taller row houses are rare"
     for (int i=1;i<=3;++i) CHECK(floors[i]>100);
     CHECK(floors[4]>0);
     CHECK(floors[4]<40);
+}
+
+TEST_CASE("apartment suites vary across floors from studios to seven-room plans") {
+    apartments_test::sectioning();
+}
+
+TEST_CASE("apartment entry halls connect stairs, elevators and every room but stay separate from retail") {
+    apartments_test::paths();
+}
+
+TEST_CASE("apartment stairs are reachable from the lift and return to the next hall on compact and deep blocks") {
+    apartments_test::stairs();
+}
+
+TEST_CASE("street-level shops have individual walkable and rendered door openings") {
+    apartments_test::shopDoors();
 }

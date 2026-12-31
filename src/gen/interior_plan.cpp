@@ -1,5 +1,6 @@
 #include "gen/parcel_geometry.hpp"
 #include "gen/interior.hpp"
+#include "gen/apartment_plan.hpp"
 #include "gen/office_roof.hpp"
 #include "gen/police_station.hpp"
 #include "gen/windows.hpp"
@@ -19,20 +20,27 @@ void entrance(InteriorPlan& p, Footprint box, const FacadeSpec& f, float y) {
     const Wall w=parcel::walls(box,p.outline,y)[0];
     const float corner = std::min(f.corner, w.width * .25f);
     const Repeat bays = repeatAlong(w.width - 2.0f * corner, f.bay);
-    const float left = corner + bays.step * float(bays.count / 2);
-    const auto& spec = f.doorSpec;
-    const Rect opening = openingIn({{left, 0.0f}, {left + bays.step, f.groundHeight}}, spec);
-    float width = opening.w();
-    float x = opening.centre().x;
-    if (spec.kind == WindowKind::Storefront) {
-        const Rect inside = opening.inset(spec.frame);
-        const Repeat panes = repeatAlong(inside.w(), 1.6f);
-        width = panes.step;
-        x = inside.min.x + panes.centre(panes.count / 2);
+    for (int bay=0;bay<bays.count;++bay) {
+        const bool main=bay==bays.count/2;
+        if (!main && !shopDoor(f.street,bay,bays.count)) continue;
+        const float left=corner+bays.step*float(bay);
+        const auto& spec=main ? f.doorSpec : windowAt(f,0,bay,bays.count,true);
+        const Rect opening=openingIn({{left,0.f},{left+bays.step,f.groundHeight}},spec);
+        float width=opening.w(),x=opening.centre().x;
+        if (spec.kind==WindowKind::Storefront) {
+            const Rect inside=opening.inset(spec.frame);
+            const Repeat panes=repeatAlong(inside.w(),1.6f);
+            width=panes.step;
+            x=inside.min.x+panes.centre(panes.count/2);
+        }
+        const float height=std::clamp(opening.h(),2.08f,2.4f);
+        const auto at=w.frame.at(x,opening.min.y);
+        const glm::vec3 aperture{std::max(.46f,width*.5f-.04f),height,std::max(spec.depth+.15f,.34f)};
+        if (main) {
+            p.door=at;
+            p.aperture=aperture;
+        } else p.shopDoors.push_back({at,aperture});
     }
-    const float height = std::clamp(opening.h(), 2.08f, 2.4f);
-    p.door = w.frame.at(x, opening.min.y);
-    p.aperture = {std::max(.46f, width * .5f - .04f), height, std::max(spec.depth + .15f, .34f)};
 }
 
 void tower(InteriorPlan& out, const HighRiseParams& p) {
@@ -159,6 +167,7 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
             out.partyWalls = b.office.partyWalls;
             out.outline=b.office.outline;
             out.apartments=b.office.apartments || p.cornerShop || p.outline.angular();
+            out.residentialBlock=b.office.apartments;
             out.use = b.office.shops ? InteriorUse::Shop :
                       b.office.stone != StoneHouse::None || out.apartments ? InteriorUse::House : InteriorUse::Office;
             entrance(out, b.office.box, b.office.facade, floor);
@@ -174,7 +183,12 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
             return std::nullopt;
     }
     if (policeFacility(p.facility)) station::core(out);
-    else planInteriorCore(out);
+    else if (out.residentialBlock) {
+        const apartments::Core core(out.floors.front().bounds,out.seed);
+        out.stairs=core.stairs;
+        out.shaft=core.lift;
+        out.switchback=out.enclosed=true;
+    } else planInteriorCore(out);
     if (!out.stairs) out.roofParapet = 0;
     return out;
 }
