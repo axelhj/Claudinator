@@ -29,6 +29,51 @@ namespace {
 constexpr float kPi = 3.14159265f;
 constexpr int kBlocks = GrassCorridors::blocks;
 static_assert(int(grid::kCellSize / kGrassPitch + 0.5) == 320);
+
+// City paving is a vertex weight on the terrain, interpolated on two
+// triangles per quad. The grass mask otherwise samples only the centre
+// of each 4 m block and misses a partially paved corner. Cache the
+// terrain weights and only inspect individual tufts around those edges.
+class Slabs {
+    const int n;
+    const double pitch;
+    std::vector<float> weight;
+    std::array<bool,kBlocks*kBlocks> near{};
+
+    float sample(glm::dvec2 p) const {
+        const auto q=glm::clamp(p/pitch,glm::dvec2(0.),glm::dvec2(n));
+        const int i=std::min(n-1,int(q.x)),j=std::min(n-1,int(q.y));
+        const auto k=j*(n+1)+i;
+        const float u=float(q.x-i),v=float(q.y-j);
+        const auto a=weight[k],b=weight[k+1],c=weight[k+n+2],d=weight[k+n+1];
+        return u+v<=1.f ? a+(b-a)*u+(d-a)*v : c+(b-c)*(1.f-v)+(d-c)*(1.f-u);
+    }
+public:
+    Slabs(const CityGround& city,glm::dvec2 origin,int count)
+        : n(count),pitch(grid::kCellSize/count),weight((count+1)*(count+1)) {
+        constexpr auto block=grid::kCellSize/kBlocks;
+        for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) {
+            const auto v=glm::dvec2(i,j)*pitch;
+            const auto h=city.paved(origin+v);
+            weight[j*(n+1)+i]=h;
+            if (h<.32f) continue;
+            const auto lo=glm::max(glm::ivec2((v-pitch-1.3)/block),glm::ivec2(0));
+            const auto hi=glm::min(glm::ivec2((v+pitch+1.3)/block),glm::ivec2(kBlocks-1));
+            for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x) near[z*kBlocks+x]=true;
+        }
+    }
+
+    bool covers(std::size_t slot,glm::dvec2 local) const {
+        if (!near[slot]) return false;
+        // Include the swept ends of the crossing strips, not just
+        // their common root. Terrain starts blending to paving at .4.
+        if (sample(local)>.32f) return true;
+        constexpr glm::dvec2 offsets[]={{1.2,0.},{0.,1.2},{.85,.85},{.85,-.85}};
+        for (const auto d:offsets)
+            if (sample(local+d)>.36f || sample(local-d)>.36f) return true;
+        return false;
+    }
+};
 }              
 
 void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell,
@@ -79,6 +124,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     const GrassCorridors corridors(origin,roads,plan.airfields(),mask);
     const auto strips=town::abandoned::sites(plan);
     const CityGround city(plan, cell);
+    const Slabs slabs(city,origin,tiles);
     const auto* trail = plan.metroPark(town::layoutAt(origin + grid::kCellSize * .5));
     constexpr double reach=GrassCorridors::reach;
     for (int j = 0; j < kBlocks; ++j)
@@ -163,7 +209,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (m == 0) continue;
             Rng r(rng::hash(seed, 0x6A55, base.x + i, base.y + j));
             const glm::dvec2 q = local + glm::dvec2(r.uniform(-0.4f, 0.4f), r.uniform(-0.4f, 0.4f)) * kGrassPitch;
-            if ((m & 32) && onLane(q,tuft)) continue;
+            if (slabs.covers(slot,q) || ((m & 32) && onLane(q,tuft))) continue;
             const glm::dvec2 p = origin + q;
             if (quarry && !quarry->clearOf(p,tuft)) continue;
             const auto bin = std::size_t((j / (n/bins))*bins + i / (n/bins));

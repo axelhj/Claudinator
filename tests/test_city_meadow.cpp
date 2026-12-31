@@ -1,4 +1,5 @@
 #include "gen/city_meadow.hpp"
+#include "gen/city_ground.hpp"
 #include "gen/cell.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/vegetation.hpp"
@@ -16,6 +17,46 @@
 #include <set>
 
 namespace {
+// Inspect the actual triangles sent to the ground shader. A turf
+// patch can share a quad with a sidewalk but never grow through it.
+void clearPaving(const town::Plan& plan,const gen::greenway::Walk& gate) {
+    const auto c=grid::cellAt(gate.to.x,gate.to.y);
+    const auto park=gen::greenway::survey(plan,c);
+    const gen::CityGround city(plan,c);
+    std::vector<Vertex> ground;
+    gen::TerrainSurface mesh(ground,gen::terrainQuads(0),grid::kCellSize);
+    gen::addTerrain(ground,plan.island(),c,0,&city,&mesh);
+    const auto coverage=[&](glm::dvec2 local) {
+        const auto v=local/mesh.step;
+        if (v.x<0. || v.y<0. || v.x>=mesh.n || v.y>=mesh.n) return 0.f;
+        const int x=int(v.x),z=int(v.y);
+        const auto k=mesh.quadOffsets[z*mesh.n+x];
+        const float u=float(v.x-x),w=float(v.y-z);
+        const auto a=ground[k].uv.y,b=ground[k+1].uv.y,d=ground[k+2].uv.y,h=ground[k+5].uv.y;
+        return u+w<=1.f ? a*(1-u-w)+b*w+d*u : b*(1-u)+d*(1-w)+h*(u+w-1);
+    };
+    const auto plants=gen::plantCell(plan,c,0);
+    int grass=0,blocked=0;
+    float maximum=0.f;
+    for (const auto& g:plants.groups) if (gen::isGrass(g.model)) {
+        for (auto k=g.first;k<g.first+g.count;++k) {
+            const auto v=plants.data[k].pos;
+            const auto p=glm::dvec2(v.x,v.z);
+            ++grass;
+            if (park.paved(park.origin+p,1.2)) ++blocked;
+            maximum=std::max(maximum,coverage(p));
+            for (const auto offset:{glm::dvec2(1.,0.),{0.,1.},{.707,.707},{.707,-.707}})
+                maximum=std::max({maximum,coverage(p+offset),coverage(p-offset)});
+        }
+    }
+    CAPTURE(grass); CAPTURE(maximum); CAPTURE(blocked);
+    CHECK(grass>50);
+    CHECK(blocked==0);
+    CHECK(maximum<.42f);
+    if (std::getenv("TOWN_MEADOW_SURVEY"))
+        MESSAGE("Inspected ",grass," tufts around a sidewalk and park. Peak paving weight ",maximum);
+}
+
 void kerb(phys::World& world,gen::TerrainProbe& floor,const gen::greenway::Walk& w) {
     const auto dir=glm::normalize(w.to-w.from);
     const glm::dvec2 side(-dir.y,dir.x);
@@ -168,6 +209,7 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
     CHECK(trees>90);
     CHECK(hedges>0);
     REQUIRE(gates>0);
+    clearPaving(plan,*gate);
     if (!survey) {
         phys::World world;
         gen::TerrainProbe floor(plan.island());

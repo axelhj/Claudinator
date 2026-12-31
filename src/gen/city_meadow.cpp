@@ -335,7 +335,7 @@ void Park::clear(std::vector<Plant>& plants) const {
         if (!tree && !shrub(t.model) && !isGrass(t.model)) return false;
         const Point p(t.pos.x,t.pos.z);
         const auto b=bin(p);
-        const auto margin=tree ? 2.45 : shrub(t.model) ? 1.27 : .28;
+        const auto margin=tree ? 2.45 : shrub(t.model) ? 1.27 : 1.24;
         const auto& bits=masks[b.y*bins+b.x];
         for (int index=0;index<2;++index)
             for (auto mask=bits[index];mask;mask&=mask-1)
