@@ -28,7 +28,7 @@ Release, including live traffic, pedestrians, detailed buildings and trees.
 
 ## Regression checklist
 
-The [world and gameplay checklist](requirements.md) ties player requirements to named cases.
+The [world and gameplay checklist](requirements.md) collects manual review prompts.
 Keep the expected behaviour with its regression test when replacing a generator. Exercise
 the default launch path and any additional paths where the requirement applies. For city
 terrain, use `town::startRegion(seed, id)` to select the same area as normal play.
@@ -37,8 +37,8 @@ terrain, use `town::startRegion(seed, id)` to select the same area as normal pla
 Run `ctest --preset release-full -R '^(requirements|urban_relief)$'` to verify registration
 and inspect actual city grades on every continent. The fast preset checks seams, runway
 plates and the distinction between reference and streamed fixtures. The requirements audit
-compares the registered test names against the full suite's source filters. Add the exact
-name of each checklist case on its own indented line in backticks. A name check alone
+compares the registered test names against the full suite's source filters. If adding a test-backed item before the visual review, put the
+exact case name on its own indented line in backticks. A name check alone
 cannot establish that the test exercises the right behaviour.
 
 ## Regional travel
