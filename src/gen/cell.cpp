@@ -38,6 +38,7 @@
 #include "gen/signs.hpp"
 #include "gen/square.hpp"
 #include "gen/terrain_mesh.hpp"
+#include "gen/craters.hpp"
 #include "gen/yard.hpp"
 #include "noise.hpp"
 #include "rng.hpp"
@@ -65,6 +66,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addTracks(v, plan, cell, lod, surface);
     addRoadBed(v, plan, cell, surface, city.roads());
     aprons.addStreets(v,plan,cell,lod);
+    craterPaving(v,plan,cell,surface,damage);
     addViaducts(v, plan, cell, lod);
     addMonument(v, plan, cell, lod);
     addSquares(v, plan, cell, lod, false, lamps);

@@ -103,4 +103,55 @@ TEST_CASE("blast marks preserve runways, roads and building foundations") {
     safe((r->pts.front()+r->pts[1])*.5);
 }
 
+
+float roadHeightAt(glm::vec2 p,const std::vector<glm::vec3>& v) {
+    const auto cross=[](glm::vec2 a,glm::vec2 b){return a.x*b.y-a.y*b.x;};
+    const auto flat=[](glm::vec3 a){return glm::vec2(a.x,a.z);};
+    float top=-1.e6f;
+    for (std::size_t i=0;i+2<v.size();i+=3) {
+        const auto a=v[i],b=v[i+1]-a,c=v[i+2]-a;
+        const auto det=cross(flat(b),flat(c));
+        if (std::abs(det)<1.e-7f) continue;
+        const auto u=cross(p-flat(a),flat(c))/det;
+        const auto w=cross(flat(b),p-flat(a))/det;
+        if (u>=-.0001f && w>=-.0001f && u+w<1.0001f) top=std::max(top,a.y+u*b.y+w*c.y);
+    }
+    return top;
+}
+
+TEST_CASE("road damage: a direct strike deforms pavement, markings and the physical surface together") {
+    const auto& plan=plan42();
+    CHECK(gen::pavingHit(plan,plan.airfields().front().centre).sections==0);
+    for (const auto& road:plan.roads().roads) {
+        if (road.layer || road.dirt || road.kind!=town::RoadKind::Arterial) continue;
+        for (std::size_t i=1;i<road.pts.size();++i) {
+            const auto at=(road.pts[i-1]+road.pts[i])*.5;
+            const auto cell=grid::cellAt(at.x,at.y);
+            const auto p=glm::vec2(at-grid::cellOrigin(cell));
+            if (p.x<12 || p.y<12 || p.x>244 || p.y>244) continue;
+            const auto hit=gen::pavingHit(plan,at);
+            if (hit.sections!=1 || hit.radius<5.f) continue;
+            const auto damage=strike(plan,at,cell);
+            const auto plots=gen::planCell(plan,cell);
+            const auto old=roadHeightAt(p,gen::collisionSurface(plan,cell,plots,nullptr));
+            const auto dented=gen::collisionSurface(plan,cell,plots,&damage);
+            const auto now=roadHeightAt(p,dented);
+            CAPTURE(at.x); CAPTURE(at.y); CAPTURE(old); CAPTURE(now);
+            CHECK(old-now==doctest::Approx(.225f*hit.radius).epsilon(.05));
+            std::vector<glm::vec3> asphalt;
+            for (const auto& vertex:gen::generateCell(plan,cell,0,&damage)) {
+                if (vertex.material==unsigned(Material::Asphalt)) asphalt.push_back(vertex.pos);
+                if (glm::distance(glm::vec2(vertex.pos.x,vertex.pos.z),p)<hit.radius)
+                    REQUIRE(std::isfinite(glm::length(vertex.normal)));
+            }
+            REQUIRE_FALSE(asphalt.empty());
+            CHECK(roadHeightAt(p,asphalt)==doctest::Approx(now).epsilon(.0001));
+            const auto far=p+glm::vec2(8,0);
+            CHECK(roadHeightAt(far,dented)==doctest::Approx(roadHeightAt(far,gen::collisionSurface(plan,cell,plots))));
+            return;
+        }
+    }
+    FAIL("No isolated road for the crater check");
+}
+
 }
