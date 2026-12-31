@@ -32,6 +32,24 @@ TwinShift twinShift(Engine::Layout layout) {
 
 }              
 
+// Shutter travel, then the panel seats against the frame and the catch snaps shut.
+float BombHatch::sample(float t) {
+    const float r=noise(), rasp=r-metal_(r,1100.f);
+    float v=.23f*rasp*decay(t,.034f);
+    if (t<.082f) v+=.16f*metal_.y*std::sin(float(kTwoPi)*6.1f*t);
+    const auto hit=[&](float at,float pitch,float weight) {
+        const float u=t-at;
+        if (u<0) return;
+        const float phi=float(kTwoPi)*pitch*u;
+        v+=weight*(.58f*r*decay(u,.008f)+
+            .48f*std::sin(phi)*decay(u,.043f)+.28f*std::sin(2.83f*phi)*decay(u,.027f)+
+            .18f*std::sin(7.21f*phi)*decay(u,.032f));
+    };
+    hit(.082f,132.f,1.f);
+    hit(.119f,517.f,.63f);
+    return std::clamp(v,-1.f,1.f);
+}
+
 void JetEngine::render(float* out, int n) {
     const float speed = std::clamp((speed_ - 470.0f) / 660.0f, 0.0f, 1.0f);
     for (int i = 0; i < n; ++i) {

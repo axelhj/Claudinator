@@ -172,7 +172,8 @@ public:
         if (p.shotsFired()>shots_) {
             const auto& spec=weapons::spec(p.lastWeapon());
             const auto kind=spec.melee() ? Kind::Knock : p.lastWeapon()==weapons::Id::Flame ? Kind::Flame : Kind::Shot;
-            tape_.sound({f.time,f.subject.at,kind,spec.soundPitch});
+            for (int shot=shots_+1;shot<=p.shotsFired();++shot)
+                tape_.sound({f.time,f.subject.at,p.bombReleased(shot) ? Kind::Hatch : kind,spec.soundPitch});
         }
         shots_=p.shotsFired();
         for (auto at:game.battle.gunfire()) tape_.sound({f.time,at,Kind::Shot,.82f});

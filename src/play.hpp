@@ -90,7 +90,8 @@ public:
     bool aiming() const { return aiming_; }
     bool toggleCar(float reach = Cars::kReach);
     bool boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints, bool external=false) const;
-    bool hijackBoat() { return boats_.hijack(waterTime_.value_or(float(time_))); }
+    bool hijackBoat();
+    bool respawnVehicle();
     const phys::Boat* boat() const { return boats_.driven(); }
     bool boarding() const { return board_ && !board_->seated(); }
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
@@ -161,6 +162,7 @@ public:
     void hurtPlayer(float damage);
     bool hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage, weapons::Id weapon = weapons::Id::Pistol);
     int shotsFired() const { return shots_; }
+    bool bombReleased(int shot) const { return shot>0 && shot==hatchShot_; }
     std::vector<weapons::Fired> takeHostileShots() { return std::exchange(hostileShots_, {}); }
     void vehicles(std::vector<VehicleDraw>& out) const;
     void setTrafficDensity(int percent) { traffic_.setDensity(percent); }
@@ -300,6 +302,17 @@ private:
     phys::World world_;
     battle::Contact forces_{world_};
     std::unique_ptr<phys::Player> player_;
+    void rememberVehicle();
+    struct LastVehicle {
+        enum Kind { None, Road, Air, Water } kind=None;
+        JPH::BodyID body;
+        gen::Model model{};
+        glm::vec3 paint{};
+        gen::Craft craft{};
+        gen::BoatKind boat{};
+        std::size_t berth=~std::size_t{};
+        std::uint64_t seed{};
+    } last_;
     Cars cars_{world_};                                      
     Planes planes_{world_, plan_};
     sea::Boats boats_{world_, plan_};
@@ -349,7 +362,7 @@ private:
     bool upFront_ = false;
     float health_ = 1.0f, deathAge_ = 0.0f, fadeIn_ = 0.0f;
     int deaths_ = 0;
-    int shots_ = 0;
+    int shots_ = 0, hatchShot_ = 0;
     weapons::Id lastWeapon_ = weapons::Id::Pistol;
     weapons::Inventory inventory_;
     weapons::Supply supplies_ = weapons::supplies(plan_);

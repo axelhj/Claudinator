@@ -11,7 +11,7 @@
 
 namespace replay {
 
-enum class Kind { Shot, Blast, Bomb, Flame, Knock, Step };
+enum class Kind { Shot, Blast, Bomb, Flame, Knock, Step, Hatch };
 
 struct Sound {
     double time;
@@ -61,7 +61,9 @@ class Audio {
                 }
                 if ((starting && event.time<now) || mixer.voices()>=24) continue;
                 const double distance=glm::distance(ear,event.at);
-                if (event.kind==Kind::Shot && distance<600.)
+                if (event.kind==Kind::Hatch && distance<100.)
+                    mixer.play(std::make_unique<audio::BombHatch>(key),event.at,1.f,100.f,18.f);
+                else if (event.kind==Kind::Shot && distance<600.)
                     mixer.play(std::make_unique<audio::Gunshot>(key,event.pitch),event.at,1.f,600.f);
                 else if (event.kind==Kind::Flame && distance<85.)
                     mixer.play(std::make_unique<audio::FlameJet>(key),event.at,.8f,85.f);

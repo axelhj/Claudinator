@@ -26,6 +26,7 @@ void Play::seatDriver(bool taxi) {
     const auto at = player_->position() + glm::dvec3(0.,.05,0.);
     auto car = std::make_unique<phys::Vehicle>(world_,gen::carSpec(model,paint),at,glm::pi<float>()-spawnYaw_);
     cars_.adopt(std::move(car),model,paint);
+    rememberVehicle();
     clearBoarding();
     board_ = boarding::Sequence::seated(model);
     aiming_ = false;
@@ -57,6 +58,7 @@ bool Play::toggleCar(float reach) {
     auto feetAtWater=player_->position();
     if (swimming()) feetAtWater.y+=phys::Player::kSwimDepth;
     if (!cars_.driving() && !planes_.flying() && boats_.enter(feetAtWater, waterTime_.value_or(float(time_)))) {
+        rememberVehicle();
         aiming_ = false;
         return true;
     }
@@ -71,6 +73,7 @@ bool Play::toggleCar(float reach) {
         return feet.has_value();
     }
     if (!cars_.driving() && planes_.enter(player_->position())) {
+        rememberVehicle();
         if (gen::armed(planes_.flown()->craft())) outfit_=People::kPilot;
         return true;
     }
@@ -106,6 +109,7 @@ bool Play::toggleCar(float reach) {
         }
         cars_.adopt(std::move(taken->vehicle), taken->model, taken->paint);
     }
+    rememberVehicle();
     const glm::mat4 body = cars_.driven()->body(1.0f);
     if (gen::openSeat(cars_.drivenModel())) {
         if (jacked_ >= 0 && crowd_) {

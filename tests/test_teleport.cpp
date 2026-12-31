@@ -19,6 +19,8 @@ bool settleAfterTravel(Play& play, Camera& camera) {
 }
 }
 
+#include "recall_vehicle.hpp"
+
 TEST_CASE("map teleport: distant arrival on foot and in a helicopter") {
     const auto& plan = plan42();
     REQUIRE(plan.station().has_value());

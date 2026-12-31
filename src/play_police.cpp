@@ -3,6 +3,9 @@
 
 void Play::inheritInventory(const Play& from) {
     inventory_=from.inventory_;
+    last_=from.last_;
+    last_.body={};
+    last_.berth=~std::size_t{};
     time_=from.time_;
     steps_=from.steps_;
     duty_.restore(from.duty_.snapshot());

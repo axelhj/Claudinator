@@ -111,8 +111,8 @@ bool Play::fireAircraft(weapons::AirWeapon weapon) {
     if ((drop && plane()->heli()) || (weapon==AirWeapon::Incendiary && !plane()->heli())) return false;
     const bool ordnance=weapon!=AirWeapon::Cannon;
     auto& timer = ordnance ? missileCooldown_ : cannonCooldown_;
-    if (timer > 0) return false;
-    timer = drop ? 1.3f : ordnance ? .68f : .07f;
+    if (timer > 1.e-6f) return false;
+    timer = drop ? .65f : ordnance ? .34f : .07f;
     const auto* aircraft = plane();
     const float side = leftRail_ ? -1.f : 1.f;
     const auto muzzle = aircraft->heli() ? glm::vec3(0, .66f, 3.38f) : glm::vec3(.39f, 1.67f, 6.27f);
@@ -125,6 +125,7 @@ bool Play::fireAircraft(weapons::AirWeapon weapon) {
     if (round.powered()) leftRail_ = !leftRail_;
     lastWeapon_ = ordnance ? weapons::Id::Rocket : weapons::Id::Machine;
     ++shots_;
+    if (drop) hatchShot_=shots_;
     return true;
 }
 
@@ -194,7 +195,7 @@ void Play::updateAirWeapons(float dt) {
                     auto cannon = weapons::spec(weapons::Id::Machine);
                     cannon.joules = round.joules();
                     cannon.oomph *= std::sqrt(float(cannon.joules) / weapons::AirRound::kMuzzleEnergy);
-                    resolveStrike(body, point, glm::vec3(start), dir, cannon, false, round.breaksCladding());
+                    resolveStrike(body, hit, glm::vec3(start), dir, cannon, false, round.breaksCladding());
                 } else if (building) {
                     if (!round.breaksCladding() || !strikeFacade(building->cell,building->building,hit))
                         particles_.impact(hit,dir,fx::Kind::Chip);

@@ -5,6 +5,7 @@
 #include "audio_samples.hpp"
 #include "audio/mixer.hpp"
 #include "shared_plan.hpp"
+#include "hatch_sound.hpp"
 
 #include <doctest.h>
 #include <cmath>

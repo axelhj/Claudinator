@@ -134,6 +134,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     }
                     if (event.key.key == SDLK_O && !event.key.repeat) renderer.setSeason(opt.treeLook.nextSeason());
                     if (event.key.key == SDLK_P && !event.key.repeat) notice.show(cycleWeather(opt.weatherMode));
+                    if (event.key.key == SDLK_F2 && playing && !event.key.repeat && play.respawnVehicle()) rightHeld=aimOn=false;
                     if (event.key.key == SDLK_E && playing && !event.key.repeat) play.toggleHolster();
                     if (event.key.key == SDLK_F && playing && !game->map.open() && !event.key.repeat &&
                         game->useKey(tickets,(event.key.mod & SDL_KMOD_SHIFT)!=0)) captured=rightHeld=false;

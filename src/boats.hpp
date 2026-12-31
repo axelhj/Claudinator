@@ -18,6 +18,9 @@ public:
     bool enter(glm::dvec3 feet, float seconds);
     bool hijack(float seconds);
     std::optional<glm::dvec3> leave();
+    std::size_t drivenSlot() const;
+    std::uint64_t seedAt(std::size_t i) const { return slots_[i].seed; }
+    void respawn(std::size_t index,gen::BoatKind kind,std::uint64_t seed,glm::dvec3 at,float yaw);
     void crossOcean(const Boats& old, glm::dvec3 shift);
     void abandon() { driven_ = nullptr; }
     phys::Boat* driven() { return driven_; }

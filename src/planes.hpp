@@ -33,6 +33,7 @@ public:
     std::optional<glm::vec3> lift(glm::vec3 feet) const;
     bool enter(glm::dvec3 feet);                                                 
     std::optional<glm::dvec3> leave();                                                         
+    void respawn(JPH::BodyID old,gen::Craft type,glm::dvec3 at,float yaw,bool airborne);
     void crossOcean(const Planes& old, glm::dvec3 shift);
     void abandon() { flown_ = -1, input_ = {}; }                                         
     bool flying() const { return flown_ >= 0; }

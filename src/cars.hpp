@@ -59,6 +59,8 @@ public:
     bool flip() { return driving() && driven_[std::size_t(driving_)].vehicle->flip(); }              
                                                                           
     void adopt(std::unique_ptr<phys::Vehicle> vehicle, gen::Model model, glm::vec3 paint, bool drive = true);
+    glm::vec3 drivenPaint() const { return driven_[std::size_t(driving_)].paint; }
+    void respawn(JPH::BodyID old,gen::Model model,glm::vec3 paint,glm::dvec3 at,float yaw);
     void transferDriver(const Cars& from,glm::dvec3 position);
     gen::Model drivenModel() const { return driving() ? driven_[std::size_t(driving_)].model : gen::Model::Count; }
     phys::Vehicle* driven() { return driving() ? driven_[std::size_t(driving_)].vehicle.get() : nullptr; }

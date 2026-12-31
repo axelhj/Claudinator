@@ -42,6 +42,14 @@ private:
     double t_ = 0.0;
 };
 
+class BombHatch final : public OneShot {
+public:
+    explicit BombHatch(std::uint64_t seed) : OneShot(seed,.36f) {}
+private:
+    LowPass metal_;
+    float sample(float t) override;
+};
+
 class GlassBreak : public OneShot {
 public:
     explicit GlassBreak(std::uint64_t seed);

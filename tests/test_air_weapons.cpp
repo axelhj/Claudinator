@@ -141,6 +141,15 @@ TEST_CASE("aircrew can fire both weapons without spending infantry ammunition" *
         REQUIRE(play.toggleCar());
         REQUIRE(play.armedAircraft());
         CHECK(play.plane()->craft() == craft);
+        // Fire while airborne. A bomb released on the apron hits the
+        // launching fighter before the next release can be tested.
+        play.teleport(field->gate(),camera);
+        for (int i=0;i<6000 && !play.controllable();++i) {
+            advance();
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        REQUIRE(play.controllable());
+        REQUIRE(play.plane()->altitude()>30.f);
         REQUIRE(play.shoot(camera));
         REQUIRE(play.fireAircraft(weapons::AirWeapon::Missile));
         CHECK_FALSE(play.fireAircraft(weapons::AirWeapon::Missile));
@@ -151,15 +160,23 @@ TEST_CASE("aircrew can fire both weapons without spending infantry ammunition" *
         play.weaponDraws(camera, draws, true);
         for (const auto model : {weapons::Visual::Tracer, weapons::Visual::Missile})
             CHECK(std::count_if(draws.begin(), draws.end(), [&](const auto& d) { return d.visual == model; }) == 1);
-        for (int i = 0; i < 44; ++i) advance();
+        for (int i=1;i<20;++i) advance();
+        CHECK_FALSE(play.fireAircraft(weapons::AirWeapon::Missile));
+        advance();
         CHECK(play.fireAircraft(weapons::AirWeapon::Missile));
         CHECK(play.fireAircraft(weapons::AirWeapon::Cannon));
         CHECK(play.shotsFired() == 4);
         CHECK_FALSE(play.firePayload());
-        for (int i=0;i<45;++i) advance();
+        for (int i=0;i<21;++i) advance();
         CHECK_FALSE(play.fireAircraft(rotor ? weapons::AirWeapon::Bomb : weapons::AirWeapon::Incendiary));
         REQUIRE(play.firePayload());
+        CHECK(play.bombReleased(play.shotsFired())==!rotor);
         CHECK_FALSE(play.firePayload());
+        const int ticks=rotor ? 21 : 39;
+        for (int i=0;i<ticks-1;++i) advance();
+        CHECK_FALSE(play.firePayload());
+        advance();
+        REQUIRE(play.firePayload());
         draws.clear();
         play.weaponDraws(camera,draws,true);
         const auto model=rotor ? weapons::Visual::Incendiary : weapons::Visual::Bomb;
