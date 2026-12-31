@@ -371,6 +371,7 @@ void shadeMain() {
     if (uShowroom.w!=0.) glow += displayLighting(vWorldPos,n,paint ? reflect(-v,geomN) : r,base,roughness,metallic,paint);
     facadeLighting(color,glow);
     glow += lanterns(n,base,v,roughness);
+    if (uFacadeCount.w>0.) glow+=signals(n,base);
     vec3 fogRay = vWorldPos - uCameraPos;
     glow += cityBounce(diffuseColor,geomN,occlusion,fogRay);
     if (road) color *= roadCloudShadow(cloud, fogRay.xz);

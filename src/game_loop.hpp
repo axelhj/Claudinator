@@ -179,6 +179,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             }
         }
         if (ticketAct && !travelled && opt.act!="tickets") destination=scriptedTicket(opt,world.plan(),play,tickets,travelled);
+        play.allowFlareIgnition(weather::flareIgnition(opt.treeLook.season,opt.weatherMode,climate.sky.w));
         OceanTravel ocean;
         const auto trip=game->map.takeTrip();
         const auto localPoint=game->map.takeTeleport();

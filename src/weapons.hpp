@@ -13,9 +13,9 @@ namespace town { class Plan; }
 
 namespace weapons {
 
-enum class Id : std::uint8_t { Knife, Pistol, HeavyPistol, Compact, Machine, Pump, Auto, Rocket, Flame, Rotary, Hands, Count };
+enum class Id : std::uint8_t { Knife, Pistol, HeavyPistol, Compact, Machine, Pump, Auto, Rocket, Flame, Rotary, Hands, Flare, Count };
 inline constexpr int kCount = int(Id::Count);
-inline constexpr int kNormalAmmo = 600, kMilitaryAmmo = 3000;
+inline constexpr int kNormalAmmo = 600, kMilitaryAmmo = 3000, kFlares = 24;
 
 struct Spec {
     const char* name;
@@ -26,7 +26,7 @@ struct Spec {
     bool repeat, heavy;
     float soundPitch;
     int joules = 0; // Per ray, including individual shotgun pellets.
-    bool melee() const { return group == 1; }
+    bool melee() const { return pickupAmmo == 0; }
 };
 
 const Spec& spec(Id id);
@@ -53,7 +53,7 @@ public:
     bool fire(bool held);
 private:
     bool choose(Id id);
-    std::array<int, kCount> ammo_{0, kNormalAmmo, -1, -1, -1, -1, -1, -1, -1, -1, 0};
+    std::array<int, kCount> ammo_{0, kNormalAmmo, -1, -1, -1, -1, -1, -1, -1, -1, 0, kFlares};
     int unavailable_ = 0;
     Id selected_ = Id::Pistol;
     float panel_ = 0.0f, cooldown_ = 0.0f, kick_ = 0.0f, slash_ = 1.0f, spin_ = 0.0f;

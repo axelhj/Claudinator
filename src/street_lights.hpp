@@ -2,6 +2,7 @@
 
 #include "facade_light.hpp"
 #include "grid.hpp"
+#include "fx/particles.hpp"
 
 #include <algorithm>
 #include <array>
@@ -57,6 +58,28 @@ private:
     std::array<Candidate,limit+1> near_{};
     int size_=0;
 };
+
+// Four spare vec4s after the facade and street records can light
+// nearby surfaces. Replayed frames use the same recorded particles.
+inline void signals(fire::FacadeBlock& block,std::span<const fx::Particle> particles,
+                    glm::dvec3 origin,glm::vec3 eye) {
+    const auto row=int(block.header.x);
+    if (4*(fire::FacadeBlock::limit-row)-int(block.header.y)<4) return;
+    auto& p=block.patches[row];
+    for (auto it=particles.rbegin();it!=particles.rend();++it) {
+        if (it->kind!=fx::Kind::Signal) continue;
+        const auto at=glm::vec3(it->pos-origin);
+        const float strength=it->shade*(1.f-glm::smoothstep(165.f,220.f,glm::distance(at,eye)));
+        if (strength<=0.f) continue;
+        const glm::vec4 light(at,strength);
+        switch (int(block.header.w++)) {
+        case 0:p.centre=light; break;
+        case 1:p.bounds=light; break;
+        case 2:p.frame=light; break;
+        default:p.span=light; return;
+        }
+    }
+}
 
 template<typename Cells>
 void streetLights(fire::FacadeBlock& block,const Cells& cells,glm::dvec3 origin,glm::vec3 eye) {

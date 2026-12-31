@@ -19,6 +19,7 @@ void Play::updateCamera(glm::vec2 look,float dt,Camera& camera) {
         return world_.sphereCast(glm::dvec3(from) + followOrigin_, dir, maxDist, FollowCamera::kRadius, true, own);
     };
     follow_.maxPitch = car ? 0.0f : FollowCamera::kMaxPitch;
+    if (onFoot() && inventory_.selected()==weapons::Id::Flare) follow_.maxPitch=1.48f;
     follow_.aiming = aiming_;
     follow_.manual = firstPerson();
     follow_.range = boat ? (boat->kind() == gen::BoatKind::Sail ? 19.0f : 13.0f) : car ? carCam_.range() : FollowCamera::kDistance;

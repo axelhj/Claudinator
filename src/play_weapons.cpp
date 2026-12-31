@@ -45,6 +45,14 @@ bool Play::shoot(const Camera& camera, bool held) {
     glm::vec3 target;
     const weapons::Id weapon = inventory_.selected();
     const auto& spec = weapons::spec(weapon);
+    if (weapon==weapons::Id::Flare) {
+        const auto eye=camera.precisePosition();
+        const auto end=eye+glm::dvec3(dir)*double(spec.range);
+        glm::dvec3 hit;
+        if (!world_.sweepRound(eye,end,{},body,hit)) hit=end;
+        const auto ray=hit-(player_->position()+glm::dvec3(0,1.4,0));
+        return fire(from,glm::dot(ray,glm::dvec3(dir))>.2 ? glm::vec3(glm::normalize(ray)) : dir,held);
+    }
     if (!world_.castRay(camera.pos, dir, spec.range, body, target))
         target = camera.pos + dir * spec.range;
     if (!spec.melee() && weapon != weapons::Id::Flame && weapon != weapons::Id::Rocket)
@@ -59,6 +67,11 @@ bool Play::fire(glm::vec3 from, glm::vec3 dir, bool held) {
     ++shots_;
     if (crowd_) crowd_->provoke(from);
     const auto& spec = weapons::spec(lastWeapon_);
+    if (lastWeapon_==weapons::Id::Flare) {
+        flares_.push_back({player_->position()+glm::dvec3(0,1.4,0),
+                           glm::dvec3(dir)*weapons::Flare::kLaunch+glm::dvec3(player_->velocity())});
+        return true;
+    }
     if (lastWeapon_ == weapons::Id::Rocket) {
         rockets_.push_back({from, dir, spec.range});
         return true;

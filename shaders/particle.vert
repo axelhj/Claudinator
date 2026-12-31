@@ -43,7 +43,10 @@ void main() {
         vec2 streak=mat2(cos(t),sin(t),-sin(t),cos(t))*vec2(.13*vUv.x,1.35*vUv.y);
         vWorldPos=a.xyz+vRadius*(uRight*streak.x+uUp*streak.y);
     }
-    if (vInfo.x==11.) {
+    if (vInfo.x==15.) {
+        vRadius=clamp(.24+.025*length(a.xyz),.24,2.2*vRadius);
+        vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y);
+    } else if (vInfo.x==11.) {
         // Keep the entire tumbling block inside its camera-facing bound.
         // Its width follows the wall tangent until it peels away.
         float seed=fract(vInfo.z*31.7),age=vInfo.y;
@@ -56,7 +59,7 @@ void main() {
         vSlabU=cos(spin)*span+sin(spin)*rise;
         vSlabV=cos(spin)*rise-sin(spin)*span;
         vWorldPos=a.xyz+vRadius*(uRight*vUv.x+uUp*vUv.y);
-    } else if (vInfo.x==3. || (vInfo.x>=7. && vInfo.x!=8.)) {
+    } else if (vInfo.x==3. || (vInfo.x>=7. && vInfo.x<15. && vInfo.x!=8.)) {
         float seed=fract(vInfo.z*31.7), age=vInfo.y;
         float turn=age*(1.-.44*age);
         float spin=seed*6.28 + turn*(seed-.5)*24.;

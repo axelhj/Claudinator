@@ -24,6 +24,7 @@
 #include "traffic/traffic.hpp"
 #include "workers.hpp"
 #include "weapons.hpp"
+#include "flare.hpp"
 #include "air_round.hpp"
 #include "air_buildings.hpp"
 #include "play_state.hpp"
@@ -132,6 +133,7 @@ public:
     const auto& airHits() const { return airHits_; }
     std::size_t activeAirRounds() const { return airShots_.size(); }
     void trigger(bool held) { trigger_ = held; }
+    void allowFlareIgnition(bool dry) { flareDry_=dry; }
     void equipFlamethrower() { inventory_.receive(weapons::Id::Flame); equipped_ = true; }
     void selectWeapon(int group) { if (onFoot() && inventory_.select(group)) equipped_ = true; }
     void cycleWeapon(int direction) { if (onFoot() && inventory_.cycle(direction)) equipped_ = true; }
@@ -225,6 +227,7 @@ private:
     void bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapons::Spec& spec);
     void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool central);
     void resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool canBreach=false);
+    void updateFlares(float dt);
     void updateAirWeapons(float dt);
     void drawAirWeapons(std::vector<weapons::Draw>& out) const;
     void updateWeapons(float dt);
@@ -319,6 +322,8 @@ private:
     std::optional<weapons::Starter> starter_;
     struct Rocket { glm::vec3 at, dir; float remaining; };
     std::vector<Rocket> rockets_;
+    std::vector<weapons::Flare> flares_;
+    bool flareDry_=true;
     struct AirShot { weapons::AirRound flight; JPH::BodyID source; };
     std::vector<AirShot> airShots_;
     weapons::AirBuildings airBuildings_{plan_};

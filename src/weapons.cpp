@@ -25,6 +25,7 @@ constexpr std::array<Spec, kCount> kSpecs{{
     {"Flamethrower",    4, kMilitaryAmmo, .08f, .07f, .02f,  18.0f,  .0f, 3, true,  true,   .5f},
     {"Minigun",         4, kMilitaryAmmo, .06f, .07f, .06f, 130.0f, 1.0f, 1, true,  true,  1.1f, 3500},
     {"Bare hands",      1,   0, .38f, .00f, .00f,   1.0f, .42f, 1, false, false, 1.0f},
+    {"Signal flare",    1, kFlares, 1.15f, .00f, .09f, 240.0f,  .0f, 1, false, false, .62f},
 }};
 
 void addTablePickups(std::vector<Pickup>& out, const Table& table, int first, int end) {
@@ -52,7 +53,7 @@ glm::vec3 spreadRay(glm::vec3 direction, float spread, Rng& random) {
 const Spec& spec(Id id) { return kSpecs[std::size_t(id)]; }
 
 const char* category(int group) {
-    constexpr std::array names{"1  Melee", "2  Handguns", "3  Auto / heavy", "4  Military"};
+    constexpr std::array names{"1  Flare / melee", "2  Handguns", "3  Auto / heavy", "4  Military"};
     return names[std::size_t(group - 1)];
 }
 
@@ -67,7 +68,8 @@ bool Inventory::choose(Id id) {
 
 bool Inventory::select(int group) {
     if (group < 1 || group > 4) return false;
-    const int first = spec(selected_).group == group ? int(selected_) + 1 : 0;
+    const int first = spec(selected_).group == group ? int(selected_) + 1 :
+                      group == 1 ? int(Id::Flare) : 0;
     for (int n = 0; n < kCount; ++n) {
         const Id id = Id((first + n) % kCount);
         if (spec(id).group == group && choose(id)) return true;
@@ -95,7 +97,7 @@ void Inventory::receive(Id id) {
 }
 
 bool Inventory::purchase(Id id) {
-    if (id<Id::Pistol || id>Id::Rotary) return false;
+    if (id>=Id::Count || spec(id).melee()) return false;
     receive(id);
     return choose(id);
 }

@@ -71,6 +71,12 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
     }
     if (!play.onFoot()) aimOn = false;
     updateTrigger(play, camera, captured, aimOn, opt.act);
+    if (opt.act=="flare" && play.onFoot()) {
+        if (play.inventory().selected()!=weapons::Id::Flare) play.selectWeapon(1);
+        play.setAiming(true);
+        look.y=(camera.pitch-1.11f)/FollowCamera::kSensitivity;
+        if (acted>.72f && !play.shotsFired()) play.shoot(camera);
+    }
     if (opt.act == "shoot" && acted > 0.3f * float(play.shotsFired() + 1) && play.shotsFired() < 5) play.shootNearest();
     if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
         demoCarHit(play, camera.yaw);

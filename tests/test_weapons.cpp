@@ -50,6 +50,8 @@ TEST_CASE("weapon keys 1 to 4 cycle owned members of each group and skip missing
     CHECK(inv.selected() == Id::Pistol);
     REQUIRE(inv.select(1));
     CHECK(inv.unavailable() == 0);
+    CHECK(inv.selected() == Id::Flare);
+    REQUIRE(inv.select(1));
     CHECK(inv.selected() == Id::Knife);
     REQUIRE(inv.select(1));
     REQUIRE(inv.selected() == Id::Hands);
@@ -61,6 +63,8 @@ TEST_CASE("weapon keys 1 to 4 cycle owned members of each group and skip missing
     CHECK(inv.punch() == 0.f);
     CHECK(inv.fire(false));
     CHECK(inv.ammo(Id::Hands) == 0);
+    REQUIRE(inv.select(1));
+    CHECK(inv.selected() == Id::Flare);
     REQUIRE(inv.select(1));
     CHECK(inv.selected() == Id::Knife);
     REQUIRE(inv.select(2));
@@ -266,6 +270,8 @@ TEST_CASE("military table pickups reach both held weapon views with live spin" *
     }
     play.trigger(false);
     play.setAiming(false);
+    play.selectWeapon(1);
+    REQUIRE(play.inventory().selected() == Id::Flare);
     play.selectWeapon(1);
     REQUIRE(play.inventory().selected() == Id::Knife);
     play.selectWeapon(1);

@@ -53,6 +53,7 @@ public:
         else if (!repeat) {
             if (key==SDLK_ESCAPE) open_=false;
             else if (key==SDLK_RETURN || key==SDLK_KP_ENTER || key==SDLK_F) buy(play);
+            else if (key==SDLK_0 || key==SDLK_KP_0) { row_=9; buy(play); }
             else if (key>=SDLK_1 && key<=SDLK_9) { row_=int(key-SDLK_1); buy(play); }
             else if (key>=SDLK_KP_1 && key<=SDLK_KP_9) { row_=int(key-SDLK_KP_1); buy(play); }
         }
@@ -84,14 +85,14 @@ public:
                 for (int i=0;i<weapons::shop::count;++i) {
                     const auto id=weapons::shop::stock[i];
                     const auto ink=i==row_ ? gold : ImGui::GetStyleColorVec4(ImGuiCol_Text);
-                    ImGui::TextColored(ink,"%d    %s",i+1,weapons::spec(id).name);
+                    ImGui::TextColored(ink,"%d    %s",(i+1)%10,weapons::spec(id).name);
                     if (inv.owns(id)) {
                         ImGui::SameLine(width*.71f);
                         ImGui::TextColored(sage,"%s",inv.ammo(id)<weapons::spec(id).pickupAmmo ? "Refill" : "Owned");
                     }
                 }
                 ImGui::Separator();
-                ImGui::TextUnformatted("1-9   Buy      Arrows   Preview");
+                ImGui::TextUnformatted("1-9, 0   Buy      Arrows   Preview");
                 ImGui::TextUnformatted("F   Buy selected      Esc   Close");
             }
         }

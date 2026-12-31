@@ -7,6 +7,19 @@ vec3 cityBounce(vec3 diffuse, vec3 n, float occlusion, vec3 ray) {
     return fill * diffuse * (night * occlusion * lift * local);
 }
 
+vec3 signals(vec3 normal,vec3 base) {
+    float glow=0.;
+    for (int i=0;i<int(uFacadeCount.w);++i) {
+        vec4 signal=uFacades[4*int(uFacadeCount.x)+i];
+        vec3 delta=signal.xyz-vWorldPos;
+        float d2=max(dot(delta,delta),.001);
+        float diffuse=max(0.,dot(normal,delta)*inversesqrt(d2));
+        float cutoff=1.-smoothstep(900.,4096.,d2);
+        glow+=signal.w*cutoff*(.08+diffuse)*105./(9.+d2);
+    }
+    return base*vec3(1.,.049,.012)*glow;
+}
+
 vec3 lanterns(vec3 n, vec3 base, vec3 view, float roughness) {
     if (uDaylight.z < .005 || uFacadeCount.y < .5) return vec3(0.);
     vec3 eyeRay = vWorldPos-uCameraPos;

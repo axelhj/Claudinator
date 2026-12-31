@@ -59,6 +59,28 @@ vec4 fallingSlab() {
 }
 
 void main() {
+    if (vInfo.x==15.) {
+        float r2=dot(vUv,vUv);
+        float halo=max(0.,1.-r2);
+        float hot=exp2(-205.*r2);
+        float glare=exp2(-8.*r2)+.18*halo*halo;
+        float spike=exp2(-1200.*vUv.y*vUv.y-4.*vUv.x*vUv.x)*halo;
+        vec3 glow=vec3(16.,8.,3.)*hot+vec3(3.9,.078,.016)*(glare+.26*spike);
+        float power=vInfo.z*smoothstep(.03,.42,length(vWorldPos));
+        fragColor=vec4(glow*power,clamp(hot+.15*glare,0.,1.)*power);
+        return;
+    }
+    if (vInfo.x==16.) {
+        float r2=dot(vUv,vUv);
+        float n=periodicNoise(vUv*2.7+vec2(vInfo.w,vInfo.y),ivec2(64),87);
+        float scene=viewDistance(texelFetch(uSceneDepth,ivec2(gl_FragCoord.xy),0).r);
+        float soft=smoothstep(0.,vRadius,scene-viewDistance(gl_FragCoord.z)+vRadius*.22);
+        float a=.44*soft*vInfo.z*(1.-smoothstep(.0,.79+.21*n,r2+.32*(n-.5)))*
+                (1.-smoothstep(.03,1.,vInfo.y));
+        vec3 tint=nightLight(vec3(.74,.67,.64)) + vec3(2.4,.066,.013)*exp2(-17.*vInfo.y);
+        fragColor=vec4(tint*a,a);
+        return;
+    }
     if (vInfo.x==11.) {
         fragColor=fallingSlab();
         return;

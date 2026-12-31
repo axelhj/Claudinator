@@ -10,7 +10,7 @@ namespace weapons::shop {
 
 inline constexpr std::array stock{
     Id::Pistol,Id::HeavyPistol,Id::Compact,Id::Machine,Id::Pump,
-    Id::Auto,Id::Rocket,Id::Flame,Id::Rotary
+    Id::Auto,Id::Rocket,Id::Flame,Id::Rotary,Id::Flare
 };
 
 inline constexpr int count=int(stock.size());
@@ -22,7 +22,9 @@ inline void display(std::vector<Draw>& draws,const gen::armoury::Site& s,glm::dv
         const auto id=stock[i];
         const float h=2.024f-.394f*(i%3);
         const float grip=id==Id::Rotary || id==Id::Flame ? .44f : i<3 ? .07f : .155f;
-        const auto at=s.world({2.32f*(1-i/3)-grip,h,4.466f},origin);
+        // Hang the short flare pistol next to the standard sidearm.
+        const float x=id==Id::Flare ? 2.92f : 2.32f*(1-i/3)-grip;
+        const auto at=s.world({x,h,4.466f},origin);
         draws.push_back({id,at,pose});
     }
 }

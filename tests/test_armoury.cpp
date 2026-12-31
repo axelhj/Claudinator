@@ -324,7 +324,7 @@ TEST_CASE("armoury: counter stocks every ranged weapon, switches selection and r
         CHECK(inv.ammo(id)==weapons::spec(id).pickupAmmo);
         ++count;
     }
-    CHECK(count==9);
+    CHECK(count==10);
     REQUIRE(inv.purchase(weapons::Id::Pistol));
     inv.update(2.f,false);
     CHECK_FALSE(inv.fire(true)); // Held trigger on a semi-automatic.

@@ -73,6 +73,29 @@ WeaponParts weaponParts(weapons::Id id, weapons::Visual visual) {
         m.box({0,0,.94f},{.015f,.32f,.18f});
         return parts;
     }
+    if (id==Id::Flare) {
+        const Surface orange{Material::TrimPaint,{1.f,.136f,.012f}};
+        const Surface metal{Material::Aluminum,{.31f,.35f,.38f}};
+        const Surface grip{Material::Rubber,{.095f,.075f,.072f}};
+        tube(parts.body,{{-.196f,.034f,.038f,.038f},{-.08f,.034f,.04f,.04f},
+                         {-.07f,.034f,.044f,.044f},{.021f,.034f,.044f,.044f}},orange,12);
+        tube(parts.body,{{-.199f,.034f,.029f,.029f},{-.1965f,.034f,.037f,.037f}},grip,12);
+        tube(parts.body,{{-.164f,.034f,.039f,.039f},{-.151f,.034f,.039f,.039f}},metal,12);
+        MeshBuilder m(parts.body);
+        m.surface=orange;
+        m.box({0,-.013f,-.018f},{.026f,.018f,.051f});
+        m.box({0,-.116f,.01f},{.027f,.009f,.034f});
+        m.box({0,-.059f,-.059f},{.008f,.004f,.041f});
+        m.box({0,-.041f,-.096f},{.008f,.019f,.004f});
+        m.surface=grip;
+        m.box({0,-.067f,.01f},{.026f,.044f,.031f});
+        m.box({0,.028f,.033f},{.026f,.036f,.013f});
+        m.surface=metal;
+        m.box({0,.068f,.047f},{.01f,.018f,.015f});
+        m.box({0,-.037f,-.041f},{.006f,.014f,.004f});
+        m.box({0,-.012f,-.054f},{.031f,.009f,.009f});
+        return parts;
+    }
     if (id == Id::Hands) {
         const Surface skin{Material::Skin, {.66f, .42f, .30f}};
         const Surface cuff{Material::Plaid, {.31f, .024f, .022f}};

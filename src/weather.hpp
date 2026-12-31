@@ -19,6 +19,10 @@ constexpr Mode nextMode(Mode mode) {
     return Mode::Rain;
 }
 
+inline bool flareIgnition(gen::TreeSeason season,Mode mode,float snowfall) {
+    return season!=gen::TreeSeason::Winter && mode!=Mode::Snow && snowfall<=0.f;
+}
+
 inline bool icyRoads(gen::TreeSeason season,Mode mode) {
     return mode==Mode::Snow || (mode==Mode::Auto && season==gen::TreeSeason::Winter);
 }

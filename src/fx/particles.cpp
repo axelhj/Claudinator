@@ -94,6 +94,19 @@ void Particles::burst(glm::dvec3 at,bool bomb) {
     for (int i = 0; i < 40; ++i) add(Kind::Smoke, 6.0f, 2.5f, 2.0f, 1.4f, 7.0f, 0.12f);               
 }
 
+void Particles::signal(glm::dvec3 at,float age,float intensity) {
+    roomFor(1);
+    p_.push_back({at,{},0.f,1.f,4.2f,0.f,intensity,Kind::Signal,age});
+    p_.back().anchored=true;
+}
+
+void Particles::trail(glm::dvec3 at,glm::vec3 wind,float stretch) {
+    if (p_.size()>=kMax) return;
+    const auto swirl=glm::vec3(rng_.uniform(-.3f,.3f),rng_.uniform(.5f,1.3f),rng_.uniform(-.3f,.3f));
+    p_.push_back({at,wind*.64f+swirl,0.f,rng_.uniform(1.6f,2.4f),.32f+stretch,
+                  rng_.uniform(.73f,1.18f),rng_.uniform(.68f,1.f),Kind::Trail,rng_.uniform(0.f,6.28f)});
+}
+
 void Particles::flameJet(glm::dvec3 at, glm::vec3 dir, float reach) {
     for (float d=.04f; d<reach && p_.size()<kMax;) {
         const float span=flameDiameter(d);
@@ -305,6 +318,11 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
     for (Particle& p : p_) {
         if (p.anchored) continue;
         p.age += dt;
+        if (p.kind==Kind::Trail) {
+            p.pos+=glm::dvec3(p.vel*dt);
+            p.size+=p.grow*dt;
+            continue;
+        }
         if (p.kind==Kind::Powder) {
             const auto breeze=.84f*w-glm::vec3(0,.63f,0);
             const auto relative=p.vel-breeze;
