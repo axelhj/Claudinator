@@ -27,6 +27,7 @@ std::vector<unsigned char> readFramePixels(int width, int height);
 
 namespace vk { class Context; class SceneTarget; }
 ShaderLoader appShaderLoader(const std::string& directory);
+void reloadTonemap(const ShaderLoader& load);
 const vk::Context& appGraphicsContext();
 const vk::SceneTarget& appSceneTarget();
 void queueScene(std::function<void(VkCommandBuffer)> draw, float health, float fade,

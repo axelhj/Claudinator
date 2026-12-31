@@ -4,6 +4,7 @@
 #include "options.hpp"
 #include "resolution.hpp"
 #include "vulkan_context.hpp"
+#include "vulkan_buffer.hpp"
 #include "vulkan_scene_target.hpp"
 #include "vulkan_swapchain.hpp"
 #include "vulkan_texture.hpp"
@@ -31,12 +32,24 @@ extern "C" void townDisableCloseShortcuts(void);
 
 namespace {
 
+struct MapTexture {
+    std::unique_ptr<vk::Texture2D> image;
+    std::unique_ptr<vk::UploadBuffer> staging;
+    VkDescriptorSet descriptor = VK_NULL_HANDLE;
+    bool queued = false;
+    ~MapTexture() {
+        if (descriptor) ImGui_ImplVulkan_RemoveTexture(descriptor);
+    }
+};
+
 struct Graphics {
     std::unique_ptr<vk::Context> context;
     std::unique_ptr<vk::Swapchain> swapchain;
     std::unique_ptr<vk::SceneTarget> scene;
     std::unique_ptr<vk::TonemapPass> tonemap;
     std::unique_ptr<vk::Ui> ui;
+    // Keep descriptors alive even if the map cache evicts a tile mid-frame.
+    std::vector<std::shared_ptr<MapTexture>> tiles, submittedTiles;
     std::function<void(VkCommandBuffer)> drawScene, prepareScene, drawGroundBackup, drawOverlay, prepareOverlay;
     std::function<void(VkCommandBuffer, bool)> timeOutput;
     std::vector<unsigned char> capture;
@@ -84,7 +97,6 @@ void resize(SDL_Window* window) {
     if (g.swapchain && !g.rebuild && g.requestedExtent.width == unsigned(w)
         && g.requestedExtent.height == unsigned(h)) return;
     vk::require(vkDeviceWaitIdle(g.context->device()), "vkDeviceWaitIdle");
-    g.tonemap.reset();
     g.swapchain.reset();
     g.swapchain = vk::Swapchain::create(*g.context, {unsigned(w), unsigned(h)}, g.uncapped);
     const auto drawable = g.swapchain->extent();
@@ -98,29 +110,32 @@ void resize(SDL_Window* window) {
         g.scene = vk::SceneTarget::create(*g.context, sceneExtent, true);
         g.hasScene=false;
     }
-    g.tonemap = vk::TonemapPass::create(*g.context, *g.scene, *g.swapchain, appShaderLoader(TOWN_SHADER_DIR));
+    if (g.tonemap) g.tonemap->resize(*g.scene, *g.swapchain);
+    else g.tonemap = vk::TonemapPass::create(*g.context, *g.scene, *g.swapchain, appShaderLoader(TOWN_SHADER_DIR));
     g.requestedExtent = {unsigned(w), unsigned(h)};
     g.rebuild = false;
 }
 
 class VulkanMapTile : public MapTileImage {
 public:
-    VulkanMapTile(const vk::Context& context, std::span<const std::uint8_t> rgba, std::uint32_t size)
-        : context_(context), image_(vk::Texture2D::create(context, {size, size}, VK_FORMAT_R8G8B8A8_UNORM)) {
-        image_->upload(std::as_bytes(rgba));
-        descriptor_ = ImGui_ImplVulkan_AddTexture(image_->view(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-    }
-    ~VulkanMapTile() override {
-        vkDeviceWaitIdle(context_.device());
-        ImGui_ImplVulkan_RemoveTexture(descriptor_);
+    VulkanMapTile(const vk::Context& context, std::span<const std::uint8_t> rgba, std::uint32_t size) {
+        tile_->image = vk::Texture2D::create(context, {size, size}, VK_FORMAT_R8G8B8A8_UNORM);
+        tile_->staging = vk::UploadBuffer::create(context, rgba.size_bytes(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+        tile_->staging->write(std::as_bytes(rgba));
+        tile_->descriptor = ImGui_ImplVulkan_AddTexture(tile_->image->view(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        queue();
     }
     ImTextureID id() const override {
-        return static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(descriptor_));
+        queue();
+        return static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(tile_->descriptor));
     }
 private:
-    const vk::Context& context_;
-    std::unique_ptr<vk::Texture2D> image_;
-    VkDescriptorSet descriptor_ = VK_NULL_HANDLE;
+    void queue() const {
+        if (tile_->queued) return;
+        graphics->tiles.push_back(tile_);
+        tile_->queued = true;
+    }
+    std::shared_ptr<MapTexture> tile_ = std::make_shared<MapTexture>();
 };
 
 }
@@ -149,6 +164,10 @@ ShaderLoader appShaderLoader(const std::string& directory) {
         if (!file) return std::nullopt;
         return std::string(std::istreambuf_iterator<char>(file), {});
     };
+}
+
+void reloadTonemap(const ShaderLoader& load) {
+    graphics->tonemap->reload(*graphics->swapchain, load);
 }
 
 Teardown::~Teardown() {
@@ -222,7 +241,12 @@ void startUi(SDL_Window* window) {
 
 void beginUiFrame() { graphics->ui->newFrame(); }
 
-void finishWindowFrame() { graphics->swapchain->finishFrame(); }
+void finishWindowFrame() {
+    auto& g = *graphics;
+    g.swapchain->finishFrame();
+    for (auto& tile : g.submittedTiles) tile->staging.reset();
+    g.submittedTiles.clear();
+}
 
 static bool present(SDL_Window* window,bool deferCompletion,bool holdScene) {
     bool pending=false;
@@ -241,7 +265,11 @@ static bool present(SDL_Window* window,bool deferCompletion,bool holdScene) {
         const auto capacity = g.scene->capacity();
         const bool reuse=holdScene && g.hasScene;
         if (!reuse) g.scene->setExtent({g.resolution.dimension(capacity.width), g.resolution.dimension(capacity.height)});
+        bool recorded = false;
         const auto offscreen = [&](VkCommandBuffer commands) {
+            for (auto& tile : g.tiles)
+                if (tile->staging) tile->image->recordUpload(commands, *tile->staging);
+            recorded = true;
             if (reuse) return;
             g.hasScene=bool(g.drawScene);
             const auto recording = Clock::now();
@@ -264,9 +292,17 @@ static bool present(SDL_Window* window,bool deferCompletion,bool holdScene) {
         g.rebuild = !g.swapchain->present({{0.05f, 0.06f, 0.08f, 1.0f}}, onscreen, offscreen,
                                          g.captureRequested ? &g.capture : nullptr);
         pending=deferCompletion && g.allowOverlap && !g.captureRequested && !g.rebuild;
-        if (!pending) g.swapchain->finishFrame();
+        if (recorded) {
+            for (auto& tile : g.tiles) tile->queued = false;
+            g.submittedTiles.swap(g.tiles);
+        }
+        if (!pending) finishWindowFrame();
         g.presentationMs[1] = elapsed(started) - g.presentationMs[0];
     }
+    // A minimized or out-of-date surface skipped recording. Retry uploads
+    // when the tile is drawn again, retaining its staging data until then.
+    for (auto& tile : g.tiles) tile->queued = false;
+    g.tiles.clear();
     g.captureRequested = false;
     g.drawScene = {};
     g.prepareScene = {};

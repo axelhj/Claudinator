@@ -11,8 +11,28 @@
 
 #include <bit>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <stdexcept>
+
+void Renderer::reloadShaders() {
+    auto& b = *backend_;
+    const auto load = appShaderLoader(b.shaderDir);
+    RendererShaders& active = b;
+    RendererShaders previous = std::move(active);
+    try {
+        b.buildShaders(load);
+        reloadTonemap(load);
+        b.shadowSamples = {};
+    } catch (const std::exception& error) {
+        active = std::move(previous);
+        if (!active.pipeline) throw;
+        // Sky and tree baking temporarily point the shared descriptors at
+        // new inputs. Restore the entire sampled set on any failed reload.
+        b.bindMaterials();
+        std::fprintf(stderr, "Shader reload failed: %s\n", error.what());
+    }
+}
 
 void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     const auto& context = appGraphicsContext();
@@ -49,7 +69,6 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     auto cloudProgram = pipelineFor("bake_clouds.frag", *nextCloud, 1);
     auto environmentProgram = pipelineFor("bake_sky.frag", *nextEnvironment, 1);
     writeTexture(8, linearSampler, nextCloud->view());
-    writeTexture(8, linearSampler, nextCloud->view(), compositeSet);
     constexpr int shLevel = 2, shSize = 128 >> shLevel;
     auto readback = vk::UploadBuffer::create(context, 6 * shSize * shSize * 8, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
     bindings->reset();
@@ -86,15 +105,20 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     leaves = std::move(nextLeaves);
     cloudMap = std::move(nextCloud);
     environment = std::move(nextEnvironment);
+    bindMaterials();
+    bakeTrees(load);
+}
+
+void Renderer::Backend::bindMaterials() {
+    writeTexture(8, linearSampler, cloudMap->view());
+    writeTexture(8, linearSampler, cloudMap->view(), compositeSet);
     writeTexture(2, linearSampler, environment->view());
     writeTexture(2, linearSampler, environment->view(), compositeSet);
     writeTexture(3, linearSampler, materials->view(0));
     writeTexture(4, linearSampler, materials->view(1));
-    writeTexture(5, shadowSampler, shadows[0]->depth());
+    if (impostors) writeTexture(6, clampSampler, impostors->view());
     writeTexture(9, linearSampler, leaves->view());
     writeTexture(13, clampSampler, parks ? parks->view() : emptyArray->view(0));
-
-    bakeTrees(load);
 }
 
 void Renderer::Backend::bakeTrees(const ShaderLoader& load) {
@@ -105,14 +129,16 @@ void Renderer::Backend::bakeTrees(const ShaderLoader& load) {
     constexpr std::array treeFormat{VK_FORMAT_R8G8B8A8_SRGB};
     auto atlas = vk::BakeTarget::create(context, 256, views * gen::kFirstBush, 9,
                                        treeFormat, VK_IMAGE_VIEW_TYPE_2D_ARRAY, VK_FORMAT_D16_UNORM);
-    const auto treeVertex = expandIncludes("pbr.vert", load, log);
-    const auto treeFragment = expandIncludes("bake_impostor.frag", load, log);
-    if (!treeVertex || !treeFragment) throw std::runtime_error(log);
-    const auto treeShaders = vk::compileProgram(*treeVertex, *treeFragment, log);
-    if (!treeShaders) throw std::runtime_error(log);
-    const auto treePipeline = vk::GraphicsPipeline::create(context.device(), {atlas->renderPass(),
-        bindings->layout(), treeShaders.vertex, treeShaders.fragment, std::span(&vk::kPackedBinding, 1),
-        vk::kPackedAttributes, true, nullptr, vk::Blend::opaque, 1});
+    if (!treeBakePipeline) {
+        const auto treeVertex = expandIncludes("pbr.vert", load, log);
+        const auto treeFragment = expandIncludes("bake_impostor.frag", load, log);
+        if (!treeVertex || !treeFragment) throw std::runtime_error(log);
+        const auto treeShaders = vk::compileProgram(*treeVertex, *treeFragment, log);
+        if (!treeShaders) throw std::runtime_error(log);
+        treeBakePipeline = vk::GraphicsPipeline::create(context.device(), {atlas->renderPass(),
+            bindings->layout(), treeShaders.vertex, treeShaders.fragment, std::span(&vk::kPackedBinding, 1),
+            vk::kPackedAttributes, true, nullptr, vk::Blend::opaque, 1});
+    }
     std::array<gen::ImpostorFrame, gen::kFirstBush> frames{};
     std::array<std::unique_ptr<vk::PackedMesh>, gen::kFirstBush> trees;
     for (int model = 0; model < gen::kFirstBush; ++model) {
@@ -145,7 +171,7 @@ void Renderer::Backend::bakeTrees(const ShaderLoader& load) {
             draw.uTint = glm::vec3(1);
             const auto basis = top ? glm::mat3({1, 0, 0}, {0, 0, 1}, {0, -1, 0}) : glm::mat3(view);
             for (int column = 0; column < 3; ++column) draw.uBakeView[column].value = basis[column];
-            treePipeline->bind(cmd, atlas->extent());
+            treeBakePipeline->bind(cmd, atlas->extent());
             bindings->bind(cmd, draw);
             trees[model]->draw(cmd, 0, trees[model]->count());
         });

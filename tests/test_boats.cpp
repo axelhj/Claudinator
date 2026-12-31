@@ -8,6 +8,7 @@
 #include "sea.hpp"
 
 #include <doctest.h>
+#include <algorithm>
 
 namespace {
 
@@ -279,4 +280,22 @@ TEST_CASE("broad river traffic, moorings and villages use the actual river cours
             for (const auto& v : vertices) REQUIRE(std::isfinite(glm::length(v.pos)));
         }
     }
+}
+
+TEST_CASE("the mainsail and boom rotate about the mast while the jib stays on the hull") {
+    std::vector<Vertex> whole, fixed, moving;
+    MeshBuilder boat(whole), hull(fixed), sail(moving);
+    gen::addBoat(boat, gen::BoatKind::Sail, 42, 1);
+    gen::addBoat(hull, gen::BoatKind::Sail, 42, 1, false, false, &sail);
+    CHECK(whole.size() == fixed.size() + moving.size());
+    const auto cloth=[](const Vertex& v) { return v.material == unsigned(Material::Cloth); };
+    CHECK(std::count_if(fixed.begin(), fixed.end(), cloth) == 6);
+    CHECK(std::count_if(moving.begin(), moving.end(), cloth) == 6);
+    REQUIRE(moving.size() > 6);
+    const auto body = glm::rotate(glm::mat4(1), .25f, glm::vec3(0,0,1));
+    const auto pose = gen::sailPose(body, .6f);
+    const glm::vec4 pivot(gen::kMast, 1);
+    CHECK(glm::length(pose*pivot-body*pivot) < 1.e-5f);
+    const glm::vec4 end(0,2,-2.33f,1);
+    CHECK((pose*end).x < (body*end).x - 1.f);
 }

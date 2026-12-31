@@ -58,13 +58,17 @@ inline Cascade fitCascade(glm::vec3 pos, glm::vec3 forward, float fovY, float as
     for (const glm::vec3& c : corners) centre += c * 0.125f;
     float radius = 0.0f;
     for (const glm::vec3& c : corners) radius = std::max(radius, glm::length(c - centre));
-    radius = std::ceil(radius * 16.0f) / 16.0f;                                               
+    // Flooring the centre can move either edge inward by a full texel.
+    if (mapSize > 2) radius *= float(mapSize) / float(mapSize - 2);
+    radius = std::ceil(radius * 16.0f) / 16.0f;
 
     const float texel = 2.0f * radius / float(mapSize);
     const glm::mat4 view = lightView(sunDir);
     glm::vec3 lc = glm::vec3(view * glm::vec4(centre, 1.0f));
-    lc.x = std::floor(lc.x / texel) * texel;
-    lc.y = std::floor(lc.y / texel) * texel;
+    if (mapSize > 2) {
+        lc.x = std::floor(lc.x / texel) * texel;
+        lc.y = std::floor(lc.y / texel) * texel;
+    }
                                                              
     const glm::mat4 proj = glm::ortho(lc.x - radius, lc.x + radius, lc.y - radius, lc.y + radius,
                                       -(lc.z + radius + kCasterReach), -(lc.z - radius));

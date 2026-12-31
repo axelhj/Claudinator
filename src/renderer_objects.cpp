@@ -201,13 +201,16 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
 
     for (const auto& boat : boats) {
         auto [it, created] = b.boatModels.try_emplace({boat.kind, boat.seed, boat.cockpit, boat.crew});
+        auto& model = it->second;
         if (created) {
-            std::vector<Vertex> vertices;
-            MeshBuilder builder(vertices);
-            gen::addBoat(builder, boat.kind, boat.seed, 1, boat.cockpit, boat.crew);
-            it->second = upload(vertices);
+            std::vector<Vertex> vertices, sail;
+            MeshBuilder builder(vertices), mainsail(sail);
+            gen::addBoat(builder, boat.kind, boat.seed, 1, boat.cockpit, boat.crew, &mainsail);
+            model.hull = upload(vertices);
+            if (!sail.empty()) model.mainsail = upload(sail);
         }
-        add(it->second, boat.origin, boat.rotation, glm::vec3(1), false, boat.cockpit);
+        add(model.hull, boat.origin, boat.rotation, glm::vec3(1), false, boat.cockpit);
+        if (model.mainsail) add(model.mainsail, boat.origin, gen::sailPose(boat.rotation, boat.sailAngle));
     }
     b.counterLamp.reset();
     b.counterStock.clear();

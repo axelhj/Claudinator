@@ -41,7 +41,27 @@ struct MeshDraw {
     std::uint32_t crowns=0;
 };
 
-struct Renderer::Backend {
+// One F5 generation. Keep the last working pipelines and their baked
+// textures together until all replacements, including presentation, succeed.
+struct RendererShaders {
+    std::unique_ptr<vk::GraphicsPipeline> shadowPipeline, plantShadowPipeline;
+    std::unique_ptr<vk::GraphicsPipeline> oceanPipeline;
+    std::unique_ptr<vk::GraphicsPipeline> marchPipeline, blurPipeline, upPipeline;
+    std::unique_ptr<vk::GraphicsPipeline> atlasOpaque, atlasAlpha, leafOpaque, leafAlpha, barkOpaque, barkAlpha;
+    std::unique_ptr<vk::GraphicsPipeline> alphaMesh, alphaPlant, alphaRoots, alphaComposite, contacts;
+    std::unique_ptr<vk::GraphicsPipeline> pipeline, groundBackupPipeline;
+    std::unique_ptr<vk::GraphicsPipeline> skinPipeline, skinShadowPipeline;
+    std::unique_ptr<vk::GraphicsPipeline> additiveEffects, particlePipeline, precipitationPipeline;
+    std::unique_ptr<vk::GraphicsPipeline> plantPipeline, skyPipeline;
+    std::unique_ptr<vk::GraphicsPipeline> treeBakePipeline;
+    std::unique_ptr<vk::BakeTarget> materials, leaves, cloudMap, environment, impostors;
+    sh::Coeffs irradiance{};
+};
+
+struct Renderer::Backend : RendererShaders {
+    void buildShaders(const ShaderLoader& load);
+    void initClouds(const ShaderLoader& load);
+    void bindMaterials();
     struct PlantDraw {
         glm::dvec3 origin;
         cull::Aabb bounds;
@@ -51,6 +71,8 @@ struct Renderer::Backend {
         int lod;
         std::uint32_t firstScorch=0, scorches=0;
         tree_batch::AtlasEnds atlasEnds{};
+        float rootRadius = 0.f;
+        bool hasSnags = false;
     };
     void drawVegetation(VkCommandBuffer commands, const cull::Frustum& frustum, glm::vec3 eye,
                         glm::dvec3 origin, vk::DrawUniforms& uniforms, int phase, const std::function<void()>& begin);
@@ -106,23 +128,19 @@ struct Renderer::Backend {
     ~Backend();
     std::unique_ptr<vk::DrawBindings> bindings;
     std::array<std::unique_ptr<vk::SceneTarget>, shadow::kCascades> shadows;
-    std::unique_ptr<vk::GraphicsPipeline> shadowPipeline, plantShadowPipeline;
     VkDevice shadowDevice = VK_NULL_HANDLE;
     VkDescriptorSetLayout shadowLayout = VK_NULL_HANDLE;
     VkDescriptorPool shadowPool = VK_NULL_HANDLE;
     VkDescriptorSet shadowSet = VK_NULL_HANDLE;
     VkSampler shadowSampler = VK_NULL_HANDLE, linearSampler = VK_NULL_HANDLE, clampSampler = VK_NULL_HANDLE, compareSampler = VK_NULL_HANDLE;
-    std::unique_ptr<vk::BakeTarget> materials, leaves, cloudMap, environment, impostors, parks, emptyArray;
+    std::unique_ptr<vk::BakeTarget> parks, emptyArray;
     std::unique_ptr<vk::UploadBuffer> parkBounds;
     int parkLayers = 0;
-    sh::Coeffs irradiance{};
     void bakeTrees(const ShaderLoader& load);
     void loadPlant(gen::Model model, int detail);
     void bakeMaterials(const ShaderLoader& load);
     void writeTexture(std::uint32_t binding, VkSampler sampler, VkImageView view, VkDescriptorSet set = VK_NULL_HANDLE);
-    std::unique_ptr<vk::GraphicsPipeline> oceanPipeline;
     std::unique_ptr<vk::BakeTarget> cloudMarch, cloudBlur;
-    std::unique_ptr<vk::GraphicsPipeline> marchPipeline, blurPipeline, upPipeline;
     VkDescriptorSet blurSet = VK_NULL_HANDLE, compositeSet = VK_NULL_HANDLE;
     void prepareCloudTargets();
     void renderCloudTargets(VkCommandBuffer commands, const glm::mat4& invViewProj, glm::vec3 eye,
@@ -131,8 +149,6 @@ struct Renderer::Backend {
     static constexpr int kCabinGlassPhase = 3;
     std::array<std::unique_ptr<vk::BakeTarget>, kCabinGlassPhase + 1> alphaTargets;
     std::array<bool, kCabinGlassPhase + 1> alphaNeedsClear{};
-    std::unique_ptr<vk::GraphicsPipeline> atlasOpaque, atlasAlpha, leafOpaque, leafAlpha, barkOpaque, barkAlpha;
-    std::unique_ptr<vk::GraphicsPipeline> alphaMesh, alphaPlant, alphaRoots, alphaComposite, contacts;
     VkDescriptorSetLayout alphaLayout = VK_NULL_HANDLE;
     VkDescriptorPool alphaPool = VK_NULL_HANDLE;
     VkPipelineLayout alphaPipelineLayout = VK_NULL_HANDLE;
@@ -184,7 +200,6 @@ struct Renderer::Backend {
     bool queriesReady = false;
     GpuSamples timing;
 
-    std::unique_ptr<vk::GraphicsPipeline> pipeline, groundBackupPipeline;
     std::map<std::uint64_t, MeshDraw> cells, leaving, far;
     cull::StreetVisibility street;
     void prepareStreet(const glm::mat4& vp, glm::vec3 eye, glm::dvec3 origin);
@@ -224,7 +239,8 @@ struct Renderer::Backend {
     std::map<std::tuple<gen::Model, bool, bool, bool, bool>, CarModel> carModels;
     std::map<std::pair<gen::Craft, bool>, std::vector<std::unique_ptr<vk::PackedMesh>>> aircraftModels;
     std::array<std::unique_ptr<vk::PackedMesh>, 6> trainModels;
-    std::map<std::tuple<gen::BoatKind, std::uint64_t, bool, bool>, std::unique_ptr<vk::PackedMesh>> boatModels;
+    struct BoatModel { std::unique_ptr<vk::PackedMesh> hull, mainsail; };
+    std::map<std::tuple<gen::BoatKind, std::uint64_t, bool, bool>, BoatModel> boatModels;
     std::map<std::tuple<std::uint32_t, float, float>, std::unique_ptr<vk::PackedMesh>> fenceModels;
     using MilitaryParts = std::array<std::unique_ptr<vk::PackedMesh>, std::size_t(gen::MilitaryPart::Count)>;
     std::map<std::tuple<MilitaryKind, int, bool>, MilitaryParts> militaryModels;
@@ -246,7 +262,6 @@ struct Renderer::Backend {
     std::vector<CharacterDraw> characters;
     std::vector<CharacterModel> characterModels, closeCharacterModels;
     std::unique_ptr<vk::UploadBuffer> skinJoints;
-    std::unique_ptr<vk::GraphicsPipeline> skinPipeline, skinShadowPipeline;
     std::unique_ptr<vk::PackedMesh> interiorMesh;
     std::optional<ActorDraw> interior;
     float lobbyVisibility=0.f;
@@ -279,7 +294,6 @@ struct Renderer::Backend {
         float height=0.f;
     };
     std::unique_ptr<vk::UploadBuffer> effects;
-    std::unique_ptr<vk::GraphicsPipeline> additiveEffects, particlePipeline, precipitationPipeline;
     void drawPrecipitation(VkCommandBuffer commands, const glm::mat4& viewProj, glm::vec3 right,
                            glm::vec3 up, glm::dvec3 eye, double seconds);
     std::uint32_t markerVertices = 0, particleCount = 0;
@@ -287,7 +301,6 @@ struct Renderer::Backend {
     void updateEffects(const Camera& camera, double seconds, const glm::mat4& projection);
     void drawEffects(VkCommandBuffer commands, const glm::mat4& viewProj,
                      glm::vec3 right, glm::vec3 up, glm::vec3 eye, float far, bool drawParticles);
-    std::unique_ptr<vk::GraphicsPipeline> plantPipeline, skyPipeline;
     std::deque<PendingCell> pending;
     gen::TreeLook treeLook{};
     glm::vec4 forestTone() const;

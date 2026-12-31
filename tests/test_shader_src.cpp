@@ -252,3 +252,16 @@ TEST_CASE("glossy surfaces keep reflected energy as a highlight shrinks below a 
         }
     }
 }
+
+TEST_CASE("shader includes respect comments across directive boundaries") {
+    std::string err;
+    const auto src = expandIncludes("a", fakeFiles({
+        {"a", "/*\n#include \"bad\"\n*/ #include \"ok\" /*\n#include \"bad\"\n*/\n"
+              "// /*\n/* closed */ # include \"ok\"\n"},
+        {"ok", "float x;\n"}}), err);
+    REQUIRE(src);
+    CHECK(src->files == std::vector<std::string>{"a", "ok", "ok"});
+    CHECK(src->text.find("float x;\n#line 4 0") != std::string::npos);
+    CHECK(src->text.find("float x;\n#line 8 0") != std::string::npos);
+    CHECK_FALSE(expandIncludes("a", fakeFiles({{"a", "/*"}}), err));
+}

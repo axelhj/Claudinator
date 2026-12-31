@@ -10,7 +10,7 @@
 void Renderer::Backend::prepareCloudTargets() {
     const auto extent = appSceneTarget().capacity();
     const VkExtent2D half{(extent.width + 1) / 2, (extent.height + 1) / 2};
-    if (marchPipeline && cloudMarch->extent().width == half.width && cloudMarch->extent().height == half.height)
+    if (cloudMarch && cloudMarch->extent().width == half.width && cloudMarch->extent().height == half.height)
         return;
 
     const auto& context = appGraphicsContext();
@@ -18,7 +18,18 @@ void Renderer::Backend::prepareCloudTargets() {
     constexpr std::array colorFormat{VK_FORMAT_R16G16B16A16_SFLOAT};
     auto nextMarch = vk::BakeTarget::create(context, half, 1, 1, marchFormats, VK_IMAGE_VIEW_TYPE_2D);
     auto nextBlur = vk::BakeTarget::create(context, half, 1, 1, colorFormat, VK_IMAGE_VIEW_TYPE_2D);
-    const auto load = appShaderLoader(shaderDir);
+    writeTexture(10, shadowSampler, nextMarch->view(0), blurSet);
+    writeTexture(11, shadowSampler, nextMarch->view(1), blurSet);
+    writeTexture(10, shadowSampler, nextBlur->view(), compositeSet);
+    writeTexture(11, shadowSampler, nextMarch->view(1), compositeSet);
+    cloudMarch = std::move(nextMarch);
+    cloudBlur = std::move(nextBlur);
+}
+
+void Renderer::Backend::initClouds(const ShaderLoader& load) {
+    // The target formats and subpasses are independent of drawable size.
+    prepareCloudTargets();
+    const auto& context = appGraphicsContext();
     std::string log;
     const auto vertex = expandIncludes("fullscreen.vert", load, log);
     if (!vertex) throw std::runtime_error(log);
@@ -30,15 +41,9 @@ void Renderer::Backend::prepareCloudTargets() {
         return vk::GraphicsPipeline::create(context.device(), {pass, bindings->layout(),
             shaders.vertex, shaders.fragment, {}, {}, false, nullptr, blend, outputs});
     };
-    marchPipeline = make("clouds.frag", nextMarch->renderPass(), 2, vk::Blend::opaque);
-    blurPipeline = make("cloud_blur.frag", nextBlur->renderPass(), 1, vk::Blend::opaque);
+    marchPipeline = make("clouds.frag", cloudMarch->renderPass(), 2, vk::Blend::opaque);
+    blurPipeline = make("cloud_blur.frag", cloudBlur->renderPass(), 1, vk::Blend::opaque);
     upPipeline = make("cloud_up.frag", appSceneTarget().renderPass(), 1, vk::Blend::transmittance);
-    writeTexture(10, shadowSampler, nextMarch->view(0), blurSet);
-    writeTexture(11, shadowSampler, nextMarch->view(1), blurSet);
-    writeTexture(10, shadowSampler, nextBlur->view(), compositeSet);
-    writeTexture(11, shadowSampler, nextMarch->view(1), compositeSet);
-    cloudMarch = std::move(nextMarch);
-    cloudBlur = std::move(nextBlur);
 }
 
 void Renderer::Backend::renderCloudTargets(VkCommandBuffer commands, const glm::mat4& invViewProj,

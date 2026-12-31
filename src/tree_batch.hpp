@@ -1,5 +1,6 @@
 #pragma once
 #include "gen/plants.hpp"
+#include "cull.hpp"
 #include <algorithm>
 
 namespace tree_batch {
@@ -55,12 +56,26 @@ struct CrownRange {
         return delta;
     }
 };
+inline float rootRadius(gen::Model model, gen::TreeLook look) {
+    const float width=look.young() ? .55f : look.old() ? 1.09f : 1.f;
+    return (model<gen::Model::GrandHardwood ? 3.65f : 7.7f)*width;
+}
+
+// Include both the woodland ring and the displaced penumbra from pbr.vert.
+inline cull::Aabb projectorBounds(cull::Aabb bounds,float radius,glm::vec3 light) {
+    const glm::vec3 shift=-1.68f*radius*glm::vec3(light.x,0.f,light.z)/light.y;
+    const auto margin=radius*glm::vec3(2.14f,1.06f,2.14f);
+    return {bounds.min-margin+glm::min(shift,glm::vec3(0)), bounds.max+margin+glm::max(shift,glm::vec3(0))};
+}
+
+inline constexpr glm::vec2 kSnagFade{850.f,1250.f};
 inline bool needsGroups(int phase, glm::vec3 eye, glm::vec3 lo, glm::vec3 hi,
-                        float farEdge, float canopyStart, float canopyEnd) {
+                        float farEdge, float canopyStart, float canopyEnd, bool drawSnags=false) {
     const auto closest = eye-glm::clamp(eye,lo,hi);
     const float run2 = closest.x*closest.x + closest.z*closest.z;
     if (run2 <= 450.f*450.f) return true;
     const auto range2 = glm::dot(closest,closest);
+    if (drawSnags && range2 < kSnagFade.y*kSnagFade.y) return true;
     if (range2 >= canopyEnd*canopyEnd) return false;
     if (phase < 0 || run2 <= farEdge*farEdge) return true;
     if (phase == 2) return false;

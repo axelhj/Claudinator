@@ -30,13 +30,12 @@ bool Renderer::init(const std::string& shaderDir, std::function<void()> pump, un
     backend_->shaderDir = shaderDir;
     backend_->initShadow();
     backend_->bindings = vk::DrawBindings::create(appGraphicsContext(), 4096, backend_->shadowLayout);
-    reloadShaders();
+    backend_->buildShaders(appShaderLoader(shaderDir));
     if (pump) pump();
     return bool(backend_->pipeline);
 }
-void Renderer::reloadShaders() {
-    auto& b = *backend_;
-    const auto load = appShaderLoader(b.shaderDir);
+void Renderer::Backend::buildShaders(const ShaderLoader& load) {
+    auto& b = *this;
     std::string log;
     const auto vertex = expandIncludes("pbr.vert", load, log);
     const ShaderLoader pbrLoad = [&](const std::string& name) -> std::optional<std::string> {
@@ -58,11 +57,7 @@ void Renderer::reloadShaders() {
     const auto fragment = expandIncludes("pbr_vulkan.frag", pbrLoad, log);
     if (!vertex || !fragment) throw std::runtime_error(log);
     const auto pair = vk::compileProgram(*vertex, *fragment, log);
-    if (!pair) {
-        if (!b.pipeline) throw std::runtime_error(log);
-        std::fprintf(stderr, "%s\n", log.c_str());
-        return;
-    }
+    if (!pair) throw std::runtime_error(log);
     const std::array attributes{vk::kPackedAttributes[0], vk::kPackedAttributes[1], vk::kPackedAttributes[2], vk::kPackedAttributes[3], vk::kPackedAttributes[4]};
     vk::PipelineInfo opaqueInfo{
         appSceneTarget().renderPass(), b.bindings->layout(), pair.vertex, pair.fragment,
@@ -145,14 +140,11 @@ void Renderer::reloadShaders() {
     skyInfo.depthCompare = VK_COMPARE_OP_GREATER_OR_EQUAL;
     skyInfo.writeDepth = false;
     b.skyPipeline = vk::GraphicsPipeline::create(appGraphicsContext().device(), skyInfo);
-    b.bakeMaterials(load);
     b.initEffects(load);
     b.initOcean(load);
-    b.marchPipeline.reset();
-    b.blurPipeline.reset();
-    b.upPipeline.reset();
+    b.initClouds(load);
+    b.bakeMaterials(load);
     b.pipeline = std::move(pipeline);
-    b.shadowSamples = {};
 }
 void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, double seconds, double cloudSeconds) {
     auto& b = *backend_;

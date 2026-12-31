@@ -227,6 +227,37 @@ void main() {
             propagated = true;
         }
         if (!propagated) throw std::runtime_error("Vulkan frame recording exception did not propagate");
+        if (!swapchain->present({{0.f, 1.f, 0.f, 1.f}}, [](VkCommandBuffer) {}, {}, &screenshot)
+            || screenshot.size() < 3 || screenshot[1] < 240 || screenshot[0] > 15)
+            throw std::runtime_error("Could not present a fresh frame after a recording exception");
+
+        // A failed shader edit and a compatible resize keep the last accepted presentation pass.
+        std::string source = R"(#version 460 core
+layout(location = 0) in vec2 vNdc;
+layout(location = 0) out vec4 color;
+void main() { color = vec4(1., 0., 1., 1.); }
+)";
+        const ShaderLoader edit = [&](const std::string& file) -> std::optional<std::string> {
+            if (file == "tonemap.frag") return source;
+            if (file == "missing.glsl") return std::nullopt;
+            return loadProjectShader(file);
+        };
+        tonemap->reload(*swapchain, edit);
+        source = "#version 460 core\n#include \"missing.glsl\"\n";
+        bool rejected = false;
+        try {
+            tonemap->reload(*swapchain, edit);
+        } catch (const std::runtime_error& error) {
+            rejected = std::string_view(error.what()).find("missing.glsl") != std::string_view::npos;
+        }
+        if (!rejected) throw std::runtime_error("Missing tonemap include was not reported");
+        tonemap->resize(*scene, *swapchain);
+        const auto grade = [&](VkCommandBuffer commands) {
+            tonemap->record(commands, swapchain->extent(), scene->extent(), 1.f, 0.f);
+        };
+        if (!swapchain->present({}, grade, {}, &screenshot) || screenshot.size() < 3
+            || screenshot[0] < 240 || screenshot[1] > 15 || screenshot[2] < 240)
+            throw std::runtime_error("Tonemap did not retain the last successful reload");
 
         VkPhysicalDeviceProperties properties{};
 #if defined(__APPLE__)

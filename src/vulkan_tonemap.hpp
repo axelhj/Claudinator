@@ -1,6 +1,7 @@
 #pragma once
 
 #include "shader_src.hpp"
+#include "vulkan_shader.hpp"
 
 #include <vulkan/vulkan.h>
 
@@ -24,6 +25,8 @@ public:
     TonemapPass(const TonemapPass&) = delete;
     TonemapPass& operator=(const TonemapPass&) = delete;
 
+    void reload(const Swapchain& swapchain, const ShaderLoader& load);
+    void resize(const SceneTarget& scene, const Swapchain& swapchain);
     void record(VkCommandBuffer commands, VkExtent2D extent, VkExtent2D source, float health, float fade);
 
 private:
@@ -31,7 +34,11 @@ private:
     void initialize(const Context& context, const SceneTarget& scene, const Swapchain& swapchain,
                     const ShaderLoader& load);
 
+    void createPipeline(const Swapchain& swapchain, const ShaderProgram& shaders);
+
     VkDevice device_;
+    VkFormat format_ = VK_FORMAT_UNDEFINED;
+    ShaderProgram shaders_;
     VkDescriptorSetLayout texturesLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool pool_ = VK_NULL_HANDLE;
     VkDescriptorSet textures_ = VK_NULL_HANDLE;

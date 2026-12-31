@@ -1,4 +1,5 @@
 #include "cull.hpp"
+#include "tree_batch.hpp"
 #include "street_visibility.hpp"
 #include "rng.hpp"
 #include "shadow.hpp"
@@ -349,4 +350,36 @@ TEST_CASE("a shadow slice rejects casters that cannot reach the view") {
     CHECK(cull::visible(shape,box({0,100,-30},10.f)));
     CHECK(cull::visible(shape,box({215,12,-295},10.f)));
     CHECK(cull::visible(shape,box({210,120,-80},170.f)));
+}
+
+TEST_CASE("snapping a cascade near a texel boundary keeps the far corners inside") {
+    const glm::vec3 eye(39.337925f,143.463019f,101.115108f), forward(-.21739454f,-.79701677f,-.56347483f);
+    constexpr float fov=1.0471976f, aspect=16.f/9.f;
+    const auto map=shadow::fitCascade(eye,forward,fov,aspect,40.f,320.f);
+    for (auto corner:shadow::sliceCorners(eye,forward,fov,aspect,40.f,320.f)) {
+        const auto clip=map.viewProj*glm::vec4(corner,1);
+        CHECK(glm::abs(clip.x)<=clip.w);
+        CHECK(glm::abs(clip.y)<=clip.w);
+    }
+}
+
+TEST_CASE("low sunlight projects shade into view from a tree outside the frustum") {
+    const auto view=cull::frustum(kViewProj);
+    const auto cell=box({110,0,-45},8);
+    const auto radius=tree_batch::rootRadius(gen::Model::GrandPine,{})*1.25f;
+    CHECK_FALSE(cull::visible(view,cell));
+    CHECK(cull::visible(view,tree_batch::projectorBounds(cell,radius,{1,.3f,0})));
+    CHECK_FALSE(cull::visible(view,tree_batch::projectorBounds(cell,radius,{-1,.3f,0})));
+}
+
+TEST_CASE("a fading snag keeps the low-angle alpha pass through its own fade range") {
+    for (int phase:{0,1}) {
+        const auto draw=[&](float x,bool snags) {
+            return tree_batch::needsGroups(phase,{0,2,0},{x,0,-12},{x+24,40,12},551,3250,4200,snags);
+        };
+        CHECK_FALSE(draw(700,false));
+        CHECK(draw(700,true));
+        CHECK(draw(1249,true));
+        CHECK_FALSE(draw(1251,true));
+    }
 }

@@ -125,7 +125,8 @@ BoatSize boatSize(BoatKind kind) {
     return {};
 }
 
-void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool detailed, bool crew) {
+void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool detailed, bool crew,
+             MeshBuilder* mainsail) {
     constexpr std::array<glm::vec3, 5> colours{{{0.25f, 0.42f, 0.49f}, {0.52f, 0.19f, 0.10f},
         {0.21f, 0.31f, 0.19f}, {0.32f, 0.45f, 0.55f}, {0.64f, 0.33f, 0.12f}}};
     Rng r(seed);
@@ -258,12 +259,14 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool de
     } else {
         cabin(m, {0, 0.98f, 0.32f}, {0.76f, 0.20f, 1.23f});
         m.surface = {Material::Aluminum, glm::vec3(0.7f)};
-        m.box({0, 5.0f, 0.78f}, {0.055f, 4.1f, 0.055f});
-        if (lod < 2) m.box({0, 2.0f, -0.78f}, {0.042f, 0.042f, 1.55f});
-        m.surface = {Material::Cloth, {0.82f, 0.85f, 0.83f}};
+        m.box({0, 5.0f, kMast.z}, {0.055f, 4.1f, 0.055f});
+        auto& sail = mainsail ? *mainsail : m;
+        sail.surface = m.surface;
+        if (lod < 2) sail.box({0, 2.0f, -0.78f}, {0.042f, 0.042f, 1.55f});
+        sail.surface = {Material::Cloth, {0.82f, 0.85f, 0.83f}};
         const glm::vec3 a(0.05f, 8.8f, 0.7f), b(0.12f, 2.05f, 0.7f), c(0.24f, 2.05f, -2.31f);
-        m.tri(a, b, c, {0, 0}, {0, 1}, {1, 1});
-        m.tri(a, c, b, {0, 0}, {1, 1}, {0, 1});
+        sail.tri(a, b, c, {0, 0}, {0, 1}, {1, 1});
+        sail.tri(a, c, b, {0, 0}, {1, 1}, {0, 1});
         const glm::vec3 head(0.0f, 7.65f, 0.86f), tack(0.0f, 1.26f, 3.78f), clew(0.18f, 2.0f, 1.19f);
         m.surface = {Material::Cloth, {0.88f, 0.86f, 0.78f}};
         m.tri(head, tack, clew, {0, 0}, {1, 1}, {0, 1});

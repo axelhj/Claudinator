@@ -7,6 +7,15 @@
 #include "gen/car.hpp"
 #include "vulkan_context.hpp"
 
+cull::Aabb Renderer::Backend::PlantModel::instanceBounds(const gen::InstanceGroup& group, glm::vec2 bend) const {
+    const auto extent = glm::max(glm::abs(bounds.min), glm::abs(bounds.max));
+    const auto radius = glm::length(glm::vec2(extent.x, extent.z)) * group.maxScale + .05f;
+    const auto low = std::min(0.0f, bounds.min.y * group.maxScale);
+    const auto high = std::max(0.0f, bounds.max.y * group.maxScale);
+    return {group.lo + glm::vec3(-radius - bend.x, low - bend.y, -radius - bend.x),
+            group.hi + glm::vec3(radius + bend.x, high, radius + bend.x)};
+}
+
 void Renderer::streetCullForCapture(bool enabled) {
     if (enabled) backend_->debugOff&=~kNoStreetCull;
     else backend_->debugOff|=kNoStreetCull;
@@ -262,10 +271,14 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
                                                        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
             instances->write(std::as_bytes(std::span(item.plants.data)));
             cull::Aabb plantBounds;
+            float radius = 0.f;
+            bool snags = false;
             std::vector<glm::vec4> roots;
             const bool closeEnabled = !(b.debugOff & kNoTreeClose);
             for (const auto& group : item.plants.groups) {
                 const bool tree = gen::hasImpostor(group.model);
+                if (tree) radius = std::max(radius, tree_batch::rootRadius(group.model,b.treeLook)*group.maxScale);
+                if (group.model==gen::Model::BurntSnag) snags=true;
                 if (tree && closeEnabled && lod==0)
                     for (auto i=group.first;i<group.first+group.count;++i) roots.emplace_back(item.plants.data[i].pos,item.plants.data[i].scale);
                 const bool small = gen::smallProp(group.model) || gen::shrub(group.model);
@@ -290,7 +303,7 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
             }
             b.plants.insert_or_assign(key, Backend::PlantDraw{{pos.x, 0.0, pos.y}, plantBounds,
                 item.plants.groups, std::move(roots), std::move(instances), lod, firstScorch, item.plants.scorches,
-                tree_batch::atlasEnds(item.plants.groups)});
+                tree_batch::atlasEnds(item.plants.groups), radius, snags});
         } else {
             b.plants.erase(key);
         }

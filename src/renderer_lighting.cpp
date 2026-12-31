@@ -7,27 +7,7 @@
 #include "vulkan_draw.hpp"
 Renderer::Backend::~Backend() {
     if (gpuQueries) vkDestroyQueryPool(shadowDevice, gpuQueries, nullptr);
-    shadowPipeline.reset();
-    plantShadowPipeline.reset();
-    skyPipeline.reset();
-    marchPipeline.reset();
-    blurPipeline.reset();
-    upPipeline.reset();
-    oceanPipeline.reset();
-    additiveEffects.reset();
-    particlePipeline.reset();
-    plantPipeline.reset();
-    pipeline.reset();
-    groundBackupPipeline.reset();
-    skinPipeline.reset();
-    skinShadowPipeline.reset();
-    contacts.reset();
-    alphaComposite.reset();
-    barkOpaque.reset(); barkAlpha.reset();
-    leafOpaque.reset(); leafAlpha.reset();
-    atlasOpaque.reset(); atlasAlpha.reset();
-    alphaRoots.reset(); alphaPlant.reset();
-    alphaMesh.reset();
+    static_cast<RendererShaders&>(*this) = {};
     if (alphaPipelineLayout) vkDestroyPipelineLayout(shadowDevice, alphaPipelineLayout, nullptr);
     if (alphaPool) vkDestroyDescriptorPool(shadowDevice, alphaPool, nullptr);
     if (alphaLayout) vkDestroyDescriptorSetLayout(shadowDevice, alphaLayout, nullptr);

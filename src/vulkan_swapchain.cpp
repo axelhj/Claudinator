@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <exception>
 #include <limits>
 #include <stdexcept>
 
@@ -282,18 +283,20 @@ bool Swapchain::present(VkClearColorValue clear, const std::function<void(VkComm
     pass.renderArea.extent = extent_;
     pass.clearValueCount = 1;
     pass.pClearValues = &clearValue;
-    bool onscreenPass = false;
+    std::exception_ptr failure;
     try {
         if (beforePresent) beforePresent(commands_);
         vkCmdBeginRenderPass(commands_, &pass, VK_SUBPASS_CONTENTS_INLINE);
-        onscreenPass = true;
         draw(commands_);
     } catch (...) {
-
-        if (onscreenPass) vkCmdEndRenderPass(commands_);
-        vkEndCommandBuffer(commands_);
-        vkResetCommandPool(device, commandPool_, 0);
-        throw;
+        // Discard any partial render passes. A surface acquisition still needs
+        // a submit and present to consume its semaphore and return the image.
+        failure = std::current_exception();
+        require(vkResetCommandPool(device, commandPool_, 0), "vkResetCommandPool");
+        if (!swapchain_) throw;
+        require(vkBeginCommandBuffer(commands_, &begin), "vkBeginCommandBuffer");
+        vkCmdBeginRenderPass(commands_, &pass, VK_SUBPASS_CONTENTS_INLINE);
+        screenshot = nullptr;
     }
     vkCmdEndRenderPass(commands_);
     if (screenshot) recordScreenshot(target.image);
@@ -324,6 +327,7 @@ bool Swapchain::present(VkClearColorValue clear, const std::function<void(VkComm
         require(vkWaitForFences(device, 1, &completed_, VK_TRUE, forever), "vkWaitForFences");
         readScreenshot(*screenshot);
     }
+    if (failure) std::rethrow_exception(failure);
     if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) return false;
     require(result, "vkQueuePresentKHR");
     return acquired != VK_SUBOPTIMAL_KHR;

@@ -9,15 +9,6 @@
 
 #include <cstring>
 
-cull::Aabb Renderer::Backend::PlantModel::instanceBounds(const gen::InstanceGroup& group, glm::vec2 bend) const {
-    const auto extent = glm::max(glm::abs(bounds.min), glm::abs(bounds.max));
-    const auto radius = glm::length(glm::vec2(extent.x, extent.z)) * group.maxScale + .05f;
-    const auto low = std::min(0.0f, bounds.min.y * group.maxScale);
-    const auto high = std::max(0.0f, bounds.max.y * group.maxScale);
-    return {group.lo + glm::vec3(-radius - bend.x, low - bend.y, -radius - bend.x),
-            group.hi + glm::vec3(radius + bend.x, high, radius + bend.x)};
-}
-
 void Renderer::stageHills(unsigned material) {
     backend_->debugOff = (backend_->debugOff & ~kMountainStyle) | ((material & 15u) << 8);
 }
@@ -57,9 +48,12 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             const auto& [key,plant]=item;
             const auto offsetToEye = glm::vec3(plant.origin - origin);
             const auto bounds = plant.bounds.offset(offsetToEye);
-            if (!cull::visible(frustum, {bounds.min - 4.f, bounds.max + 4.f})) return;
-            const bool groups = tree_batch::needsGroups(phase,eye,bounds.min,bounds.max,far+band,
-                gen::kTreeCanopyStart*vegetationScale,gen::kTreeCanopyEnd*vegetationScale);
+            const bool visible = cull::visible(frustum, {bounds.min - 4.f, bounds.max + 4.f});
+            if (!visible && !(phase==2 && stageRoots && plant.rootRadius>0.f &&
+                cull::visible(frustum,tree_batch::projectorBounds(bounds,plant.rootRadius,light.key)))) return;
+            const bool snags = plant.hasSnags && (phase<0 || (phase==int(outgoing) && geometry.at(key).fadeStart));
+            const bool groups = visible && tree_batch::needsGroups(phase,eye,bounds.min,bounds.max,far+band,
+                gen::kTreeCanopyStart*vegetationScale,gen::kTreeCanopyEnd*vegetationScale,snags);
             if (!groups && phase!=2) return;
             const auto& cell = geometry.at(key);
             const float incoming = cell.fadeStart ? float(std::clamp((now - *cell.fadeStart) / kFadeSeconds, 0.0, 1.0)) : 1.0f;
@@ -83,7 +77,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 return cull::visible(frustum,{b.min-2.f,b.max+2.f});
             };
             const glm::vec2 eyeXZ(localEye.x, localEye.z);
-            if (phase==2 && plant.scorches && visibility>0.f) {
+            if (visible && phase==2 && plant.scorches && visibility>0.f) {
                 uniforms.uFadeMode=7; // Ground burns use the same depth reconstruction as roots.
                 uniforms.uFadeRange={1.f,1.f};
                 uniforms.uTreeStream=cell.fadeStart ? glm::vec2(incoming,outgoing ? -1.f : 1.f) : glm::vec2(0);
@@ -111,8 +105,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 const auto& quad = plantModel(plant.groups.front().model,1).mesh;
                 auto roots = [&](std::uint32_t first,std::uint32_t size,float radius,float opacity) {
                     if (!size) return;
-                    float width=treeLook.young() ? .55f : treeLook.old() ? 1.09f : 1.f;
-                    uniforms.uFadeRange = {radius*width,opacity};
+                    uniforms.uFadeRange = {radius,opacity};
                     bindings->bindScene(commands,uniforms);
                     begin();
                     use(alphaRoots);
@@ -120,10 +113,12 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     stats.plantLoad.add(pass,PlantLoad::Shade,6,size);
                     quad->draw(commands,0,6,size,first);
                 };
-                roots(0,bare,3.65f,.26f);
-                roots(bare,regular-bare,3.65f,1.f);
-                roots(regular,grandBare,7.7f,.26f);
-                roots(regular+grandBare,count-regular-grandBare,7.7f,1.f);
+                const float small=tree_batch::rootRadius(gen::Model::BroadleafA,treeLook);
+                const float large=tree_batch::rootRadius(gen::Model::GrandHardwood,treeLook);
+                roots(0,bare,small,.26f);
+                roots(bare,regular-bare,small,1.f);
+                roots(regular,grandBare,large,.26f);
+                roots(regular+grandBare,count-regular-grandBare,large,1.f);
             }
             if (!groups) return;
             const auto submit=[&](tree_batch::Draw draw,std::uint32_t start,std::uint32_t count) {
@@ -216,8 +211,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 if (light.weather.x >= .86f && gen::isGrass(group.model) && group.model != gen::Model::Reeds)
                     continue;
                 if (visibility <= 0.0f) continue;
-                if (blades && alpha && visibility == 1.f && uniforms.uFarTileLevel < 0 && uniforms.uFarOpacity == 1.f)
-                    continue;
+                if (blades && alpha && visibility == 1.f) continue;
                 uniforms.uCellOpacity = tree ? 1.0f : visibility;
                 uniforms.uTransitionSide = tree ? -1 : int(outgoing);
                 uniforms.uTreeStream = tree && cell.fadeStart
@@ -230,7 +224,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 const auto bladesAt = blades ? gen::grassIndices(glm::distance(localEye,
                     glm::clamp(localEye,group.lo,group.hi))) : gen::GrassIndices{};
                 if ((blades && !bladesAt.count)
-                    || (!blades && gen::isGrass(group.model) && distance > (crop ? 250.0f : gen::kGrassFar))
+                    || ((crop || group.model==gen::Model::Reeds) && distance > (crop ? 250.0f : gen::kGrassFar))
                     || (shrub && distance > 450.0f)
                     || (tree && glm::distance(localEye, glm::clamp(localEye, group.lo, group.hi)) >= gen::kTreeCanopyEnd * vegetationScale))
                     continue;
@@ -337,12 +331,12 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     const float range = glm::distance(localEye,glm::clamp(localEye,group.lo,group.hi));
                     const bool snag=group.model==gen::Model::BurntSnag;
                     const bool prop = gen::smallProp(group.model);
-                    if ((prop && range>(snag ? 1250.f : 340.f)) || (shrub && range>450.f)) continue;
+                    if ((prop && range>(snag ? tree_batch::kSnagFade.y : 340.f)) || (shrub && range>450.f)) continue;
                     if (gen::isBike(group.model) && range<gen::kBikeDetailRange) {
                         draw(gen::kBikeDetailLod,0,0.f);
                         continue;
                     }
-                    if (prop) uniforms.uPlantVisibility = snag ? glm::vec2(850,1250) : glm::vec2(255,340);
+                    if (prop) uniforms.uPlantVisibility = snag ? tree_batch::kSnagFade : glm::vec2(255,340);
                     if (!prop && !shrub) {
                         draw(plant.lod, 0, 0.f);
                         continue;

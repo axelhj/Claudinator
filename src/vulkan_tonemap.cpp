@@ -64,24 +64,39 @@ void TonemapPass::initialize(const Context& context, const SceneTarget& scene, c
     sampler.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     require(vkCreateSampler(device_, &sampler, nullptr, &sampler_), "vkCreateSampler");
 
+    draws_ = DrawBindings::create(context, 1, texturesLayout_);
+    reload(swapchain, load);
+    resize(scene, swapchain);
+}
+
+void TonemapPass::resize(const SceneTarget& scene, const Swapchain& swapchain) {
+    // All swapchain render passes with the same format are compatible.
+    // Keep using the accepted shader even if the file is mid-edit.
+    if (format_ != swapchain.format()) createPipeline(swapchain, shaders_);
     const VkDescriptorImageInfo image{sampler_, scene.color(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet write{};
     write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
     write.dstSet = textures_;
-    write.dstBinding = binding.binding;
+    write.dstBinding = 0;
     write.descriptorCount = 1;
-    write.descriptorType = binding.descriptorType;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     write.pImageInfo = &image;
     vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
+}
 
-    draws_ = DrawBindings::create(context, 1, texturesLayout_);
+void TonemapPass::reload(const Swapchain& swapchain, const ShaderLoader& load) {
     std::string log;
     const auto vertex = expandIncludes("fullscreen.vert", load, log);
     if (!vertex) throw std::runtime_error(log);
     const auto fragment = expandIncludes("tonemap.frag", load, log);
     if (!fragment) throw std::runtime_error(log);
-    const auto shaders = compileProgram(*vertex, *fragment, log);
+    auto shaders = compileProgram(*vertex, *fragment, log);
     if (!shaders) throw std::runtime_error(log);
+    createPipeline(swapchain, shaders);
+    shaders_ = std::move(shaders);
+}
+
+void TonemapPass::createPipeline(const Swapchain& swapchain, const ShaderProgram& shaders) {
     const VkBool32 srgb = swapchain.format() == VK_FORMAT_B8G8R8A8_SRGB
                         || swapchain.format() == VK_FORMAT_R8G8B8A8_SRGB;
     constexpr VkSpecializationMapEntry entry{0, 0, sizeof(VkBool32)};
@@ -89,6 +104,7 @@ void TonemapPass::initialize(const Context& context, const SceneTarget& scene, c
     pipeline_ = GraphicsPipeline::create(device_, {
         swapchain.renderPass(), draws_->layout(), shaders.vertex, shaders.fragment, {}, {}, false, &specialization
     });
+    format_ = swapchain.format();
 }
 
 void TonemapPass::record(VkCommandBuffer commands, VkExtent2D extent, VkExtent2D source, float health, float fade) {
