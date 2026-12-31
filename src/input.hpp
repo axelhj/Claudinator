@@ -146,7 +146,8 @@ inline void setFlightControls(Play& play, const Options& opt) {
             flight.pitch = std::clamp(-2.f * (a->forward().y + (!hover && a->altitude()>40.f ? .35f : 0.f)), -1.f, 1.f);
             flight.roll = std::clamp(-2.f * a->body(1.f)[0].y, -1.f, 1.f);
         } else if (a) {
-            flight.pitch = a->altitude() < 60.f && glm::length(a->velocity()) > 60.f ? .6f : 0.f;
+            if (glm::length(a->velocity())>.90f*a->spec().vTakeoff)
+                flight.pitch=std::clamp(2.f*(.22f-a->forward().y),-.6f,.6f);
             if (opt.act=="fly-replay" && glm::length(a->velocity())>65.f) {
                 const float climb=std::clamp((115.f-a->altitude())*.003f,-.08f,.23f);
                 flight.pitch=std::clamp(2.f*(climb-a->forward().y),-.7f,.7f);

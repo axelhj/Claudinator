@@ -3,6 +3,7 @@
 #include "game_session.hpp"
 #include "map_script.hpp"
 #include "input.hpp"
+#include "police/study.hpp"
 #include "street_benchmark.hpp"
 
 inline void startScene(Game& game,Camera& camera,const Options& opt,const std::optional<StreetBenchmark>& street,
@@ -46,6 +47,17 @@ inline void startScene(Game& game,Camera& camera,const Options& opt,const std::o
 inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,float acted,bool& aimOn,
                          bool captured,glm::vec2 look) {
     auto& play=game.play;
+    if (!opt.shot.empty() && !opt.review && (opt.act=="fly" || opt.act=="fly-cockpit") &&
+        acted>=30.f && play.flying()) return;
+    const bool study=!opt.shot.empty() && opt.act.starts_with("patrol");
+    if (study && play.settled() && !play.deaths()) {
+        if (!play.policeRecord().wanted().level)
+            play.stagePatrol(police::studyLevel(opt.act));
+        if (play.pursued() && acted>police::studySeconds(opt.act)) {
+            if (opt.act=="patrol-map" && !game.map.open()) game.map.toggle(game.at(),300.);
+            if (police::studyCamera(play,camera,opt.act)) return;
+        }
+    }
     phys::PlayerInput in = game.lift.open() ? phys::PlayerInput{} : readPlayerInput(camera.yaw,play.descent().active());
     scriptedWalk(opt, camera, in, acted);
     if (game.visit && play.settled() && game.visit->walk(play.travelPosition(),in)) game.shop.show(play);
@@ -83,6 +95,18 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
     setDriveControls(play, opt);
     if (opt.act=="fly-hold" && !play.flying() && play.settled() &&
         play.toggleCar() && play.flying()) play.teleport(game.at(),camera);
+    // The parked fighter faces across the runway. Start scripted rolls
+    // on its centreline, with a full runway ahead of the aircraft.
+    if (!opt.shot.empty() && opt.view=="pilot" && opt.act.starts_with("fly") && opt.act!="fly-hold" &&
+        !play.flying() && play.settled() && play.toggleCar() && play.armedAircraft()) {
+        for (const auto& a:game.world.plan().airfields()) {
+            if (!a.military || !a.covers(game.at(),5.)) continue;
+            const auto start=a.at(gen::hangarOf(a).u,0.);
+            play.world().relocate(play.plane()->id(),{start.x,a.height+gen::kApronLift+.05,start.y},
+                                  float(std::atan2(a.along.x,a.along.y)),{});
+            break;
+        }
+    }
     setFlightControls(play, opt);
     if (opt.act=="fly-replay" && acted>=16.f && play.armedAircraft() && play.shotsFired()==0)
         play.firePayload();
@@ -129,7 +153,9 @@ inline float advanceCapture(Game& game,const Options& opt,bool playing,bool read
     const bool seated = !opt.carAction() || play.driving() || play.boating();
     acted = playing && seated && (play.settled() || play.flying()) ? acted + dt : 0.f;
     mapScript.update(game, opt, acted);
-    settled = (opt.act!="shop" || game.shop.open()) && ready && (!playing || play.settled() || play.flying()) &&
+    const bool staged=!opt.act.starts_with("patrol") || (acted>police::studySeconds(opt.act)+.1f &&
+                      play.pursued() && (opt.act!="patrol-foot" || police::outOfCar(play)));
+    settled = staged && (opt.act!="shop" || game.shop.open()) && ready && (!playing || play.settled() || play.flying()) &&
                       (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act=="fly-replay" ? 45.f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
                       (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&
                       (!opt.act.starts_with("fly") || play.flying())
