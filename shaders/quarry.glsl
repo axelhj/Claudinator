@@ -1,6 +1,12 @@
 // Ground UVs here carry the degree of exposure and the proportion
 // covered by loose gravel. Interpolate both before applying a chipped
 // edge, so neither the ramp nor the yard traces the terrain triangles.
+vec2 quarryMasks(vec2 mask,float jitter,float slope) {
+    float cut = smoothstep(.08,.92, mask.x + jitter * (4.*mask.x*(1.-mask.x)));
+    float fines = smoothstep(.02,.85,mask.y+.58*jitter) * (1.-.94*slope);
+    return vec2(cut,fines);
+}
+
 void quarryFinish(inout TerrainSurface t, vec3 up, vec2 mask) {
     vec3 pos = vWorldPos;
     vec2 local = pos.xz;
@@ -8,9 +14,9 @@ void quarryFinish(inout TerrainSurface t, vec3 up, vec2 mask) {
     float flecks = groundNoise(local,ivec2(9,4),9,vec2(0),span);
     float stains = groundNoise(local,ivec2(5,-3),32,vec2(0),span*.18);
     float jitter = .23*(flecks-.5) + .28*(stains-.5);
-    float cut = smoothstep(.08,.92, mask.x + jitter * (4.*mask.x*(1.-mask.x)));
     float slope = 1.-smoothstep(.72,.95,up.y);
-    float fines = smoothstep(.02,.85,mask.y+.58*jitter) * (1.-.94*slope);
+    vec2 k = quarryMasks(mask,jitter,slope);
+    float cut = k.x, fines = k.y;
     vec2 uv = local/kMaterialTile;
     vec3 gravel = vec3(uv,float(kDirtTrackMaterial));
     vec3 stone = vec3(uv,float(kRockLayer));

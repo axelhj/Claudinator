@@ -46,6 +46,14 @@ layout(location = 10) out float vTerrainDelta;
                                               
 #include "packed_normal.glsl"
 
+// Aggregate rides the belts at 1.5 m/s, then falls from the chutes.
+// A whole number of texture repeats keeps the clock wrap invisible.
+vec2 quarryFlow(vec2 uv,uint layer,uint tag,float seconds) {
+    if ((layer==11u || layer==12u) && (tag==0x514d0001u || tag==0x514d0002u))
+        uv.y -= mod(seconds,256.) * (tag==0x514d0001u ? 1.5 : 4.5);
+    return uv;
+}
+
 void main() {
     vTerrainDelta = 0.;
     vTransitionId = 0u;
@@ -59,10 +67,7 @@ void main() {
             return;
         }
     }
-    vUv = aUv;
-    // Aggregate rides the belts at 1.5 m/s, then falls from the chutes.
-    if ((aMaterial==11u || aMaterial==12u) && (aWindowId>>16u)==0x514du)
-        vUv.y -= mod(uCloudTime,256.) * (aWindowId==0x514d0001u ? 1.5 : 4.5);
+    vUv = quarryFlow(aUv,aMaterial,aWindowId,uCloudTime);
     if (aMaterial==16u && aWindowId==kForestCrowns) {
         if ((uDebugOff & (kNoDistantForest|64u))!=0u) {
             gl_Position=vec4(2.,0.,0.,1.);

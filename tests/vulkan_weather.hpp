@@ -1,6 +1,7 @@
 #pragma once
 
 #include "material_id.hpp"
+#include "gen/quarry_works.hpp"
 #include "daylight.hpp"
 
 namespace {
@@ -21,7 +22,7 @@ void main() {
     gl_Position = vec4(p, 0, 1);
     vMaterial = uDebugOff;
     vWindowId = uint(uMin.x);
-    vUv = vec2(uFade, 4.);
+    vUv = quarryFlow(vec2(uFade,4.),vMaterial,uint(uLayer),uCloudTime);
     vNormal = uTint;
     vWorldPos = vec3(p.x, 0., p.y) * .01;
     if (uRenderOrigin.x!=0.) {
@@ -40,6 +41,10 @@ void main() {
 #include "pbr.glsl"
 #undef main
 void main() {
+    if (vMaterial==kSandLayer || vMaterial==kRockLayer) {
+        oColor=vec4(vUv,quarryMasks(uWeather.xy,0.,1.-vNormal.y));
+        return;
+    }
     if (uRenderOrigin.x!=0. && vMaterial==kGroundMaterial) {
         vec2 p=vec2(uFade,8.75);
         vec3 rock=vec3(p.x,419.5,p.y);
@@ -84,6 +89,8 @@ void main() {
                 u.uTint = vertical ? glm::vec3(0,0,1) : glm::vec3(0,1,0);
                 u.uMoving = moving;
                 u.uFade = lateral;
+                u.uCloudTime = lateral;
+                if (moving) u.uLayer=int(vertical ? gen::quarry::kDrop : gen::quarry::kFeed);
                 u.uRenderOrigin = origin;
                 bindings->bind(cmd, u);
                 vkCmdDraw(cmd, 3, 1, 0, 0);
@@ -129,6 +136,17 @@ void main() {
         auto detail=turf(.039f,1.f).r-turf(.039f,0.f).r;
         if (!(close ? detail>.05f : detail<.001f))
             throw std::runtime_error("Mountain turf should retain grass grain only when resolved");
+    }
+    for (auto material:{Material::Sand,Material::Rock}) {
+        const auto pile=patch(material,.5f,.5f,.5f);
+        const auto belt=patch(material,1.f,1.f,.5f,false,true);
+        const auto drop=patch(material,1.f,1.f,.5f,true,true);
+        const auto wrap=patch(material,1.f,1.f,256.5f,false,true);
+        if (!(pile.y==4.f && belt.y==3.25f && drop.y==1.75f && wrap.y==belt.y))
+            throw std::runtime_error("Quarry feed or chute speed is wrong, or stockpiles move");
+        if (!(std::abs(pile.z-.5f)<.002f && pile.w>.25f && pile.w<.75f &&
+              belt.z==1.f && belt.w==1.f && drop.w<.1f))
+            throw std::runtime_error("Quarry edges must blend and steep cuts must expose the rock");
     }
     auto dry = patch(Material::Asphalt, 0, 0);
     auto wet = patch(Material::Asphalt, 0, 1);
