@@ -162,7 +162,7 @@ public:
             r.layout=Clock::now();
             working_=r.revision;
             const auto* ticket=r.ticket();
-            incoming_=start(frame,view,ticket!=nullptr,ticket && ticket->airport,r.point());
+            incoming_=start(frame,view,ticket!=nullptr,ticket && ticket->airport,r.point(),game.characters);
             return {};
         }
         if (!landing_) {

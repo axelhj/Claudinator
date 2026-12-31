@@ -34,7 +34,10 @@
 struct Game {
     std::uint32_t seed;
     World world;
-    People people;
+    // A transfer can prepare the next simulation while this one is still
+    // drawing. Both own the same immutable rigs until the handoff completes.
+    std::shared_future<People> characters;
+    const People& people;
     Play play;
     missions::Director missions;
     missions::Givers givers{people};
@@ -56,9 +59,10 @@ struct Game {
         } else interact();
         return false;
     }
-    Game(const town::RegionFrame& frame, int threads, std::future<People> characters, RegionCache& regions,
+    Game(const town::RegionFrame& frame, int threads, std::shared_future<People> roster, RegionCache& regions,
          const std::filesystem::path& directory)
-        : seed(std::uint32_t(frame.worldSeed)), world(regions.get(frame),threads), people(characters.get()), play(world.plan(), &people),
+        : seed(std::uint32_t(frame.worldSeed)), world(regions.get(frame),threads),
+          characters(std::move(roster)), people(characters.get()), play(world.plan(), &people),
           missions(world.plan(), directory.empty() ? std::filesystem::path{} : saves::location(directory, world.plan()).file,
                    directory.empty() ? std::filesystem::path{} : legacyMissions()),
           map(world.plan(),&regions) {}
@@ -68,8 +72,9 @@ struct Game {
         const double span = (free || play.flying()) && tile ? world.plan().metro().metros()[tile->metro].radius * 1.9 : 2500.0;
         map.toggle(at, span);
     }
-    Game(const town::RegionFrame& frame, int threads, town::Showcase showcase)
-        : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, showcase), people(seed),
+    Game(const town::RegionFrame& frame, int threads, town::Showcase showcase, std::shared_future<People> roster)
+        : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, showcase),
+          characters(std::move(roster)), people(characters.get()),
           play(world.plan(), &people), missions(world.plan(), {}), map(world.plan()) {}
 
     void teleport(glm::dvec2 at, Camera& camera, bool free) {

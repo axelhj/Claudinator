@@ -78,7 +78,12 @@ struct MapScript {
 
     static glm::dvec2 benchmarkPoint(const town::RegionFrame& frame,bool city) {
         using namespace town::province;
-        const Key key(15,0);
+        // Launch from a distant province to time the approach back home.
+        auto key=startingWindow(frame).province;
+        const auto nearby=[&](Key tile) {
+            return glm::all(glm::lessThanEqual(glm::abs(tile-frame.province),Key(1)));
+        };
+        if (nearby(key)) key=nearby({15,0}) ? Key(-15,0) : Key(15,0);
         const auto corner=centre(key)+Point(.5*span-2000.);
         if (!city) return corner;
         const auto land=terrainBase(frame);
@@ -86,7 +91,7 @@ struct MapScript {
         int best=0;
         for (int j=-2;j<=2;++j) for (int i=-2;i<=2;++i) {
             const auto tile=key+Key(i,j);
-            if (glm::all(glm::lessThanEqual(glm::abs(tile-frame.province),Key(1)))) continue;
+            if (nearby(tile)) continue;
             const auto area=survey(land,tile,false);
             for (const auto& place:area.settlements)
                 if (place.population>best) best=place.population,focus=place.centre;
