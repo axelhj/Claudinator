@@ -12,10 +12,15 @@
 namespace town::province {
 
 struct Level {
-    double s,h,slope=0.;
+    double s,h,ceiling=0.;
     bool anchor=false;
     double ground=0.;
-    bool constrained=false;
+    double radius=0.,curvature=0.;
+
+    double rounding(double distance) const {
+        const auto d=std::max(0.,radius-distance);
+        return curvature*d*d;
+    }
 };
 
 inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island& land,const auto& junctions) {
@@ -54,28 +59,23 @@ inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island&
         const auto first=anchors[j-1],last=anchors[j];
         const auto a=levels[first],b=levels[last];
         const auto grade=std::max(limit,std::abs(b.h-a.h)/(b.s-a.s));
-        // A short, steep connection between two pinned junctions has
-        // only one feasible grade. Easing its endpoints would create a
-        // steeper pitch between them than the actual height gap demands.
-        if (grade>limit) for (auto k=first;k<last;++k) levels[k].constrained=true;
-        for (auto k=first;k<=last;++k) levels[k].slope=levels[k].ground;
+        for (auto k=first;k<=last;++k) levels[k].ceiling=levels[k].ground;
         const auto relax=[&](auto k,auto prior) {
             const auto& q=levels[prior];
             auto& p=levels[k];
             const double delta=grade*std::abs(p.s-q.s);
             p.h=std::min(p.h,q.h+delta);
-            p.slope=std::max(p.slope,q.slope-delta);
+            p.ceiling=std::max(p.ceiling,q.ceiling-delta);
         };
         for (auto k=first+1;k<last;++k) relax(k,k-1);
         for (auto k=last-1;k>first;--k) relax(k,k+1);
         for (auto k=first+1;k<last;++k) {
             auto& p=levels[k];
-            const auto h=glm::mix(p.h,p.slope,.48);
+            const auto h=glm::mix(p.h,p.ceiling,.48);
             const auto lo=grade*(p.s-a.s),hi=grade*(b.s-p.s);
             p.h=std::min(std::clamp(h,a.h-lo,a.h+lo),b.h+hi);
             p.h=std::max(p.h,b.h-hi);
         }
-        for (auto k=first;k<=last;++k) levels[k].slope=0.;
     }
     for (std::size_t k=1;k+1<levels.size();++k) {
         auto& p=levels[k];
@@ -83,7 +83,12 @@ inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island&
         const auto& a=levels[k-1];
         const auto& b=levels[k+1];
         const double left=(p.h-a.h)/(p.s-a.s),right=(b.h-p.h)/(b.s-p.s);
-        if (left*right>0.) p.slope=2.*left*right/(left+right);
+        // A symmetric parabolic crest or sag meets both tangents with
+        // matching slope. Its grade stays between those of the straight
+        // segments, including when both are already at the grade limit.
+        // Leave the pinned road junctions at their surveyed elevations.
+        p.radius=.5*std::min(p.s-a.s,b.s-p.s);
+        p.curvature=(right-left)*.25/p.radius;
     }
     const auto count=std::size_t(std::ceil(arc/kGradeStep))+1;
     out.grade.resize(count);
@@ -94,8 +99,7 @@ inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island&
         const auto& a=levels[k-1];
         const auto& b=levels[k];
         const auto d=b.s-a.s,t=(s-a.s)/d;
-        out.grade[i]=a.constrained ? float(glm::mix(a.h,b.h,t)) : float(glm::mix(a.h,b.h,t*t*(3.-2.*t))+
-                           d*t*(1.-t)*(a.slope*(1.-t)-b.slope*t));
+        out.grade[i]=float(glm::mix(a.h,b.h,t)+a.rounding(s-a.s)+b.rounding(b.s-s));
     }
     for (auto i:anchors) {
         const auto a=levels[i];
