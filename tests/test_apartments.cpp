@@ -1,5 +1,6 @@
 #include "gen/apartment_blocks.hpp"
 #include "gen/interior.hpp"
+#include "gen/row_house.hpp"
 #include "mesh_checks.hpp"
 #include "vertex_pack.hpp"
 #include "shared_plan.hpp"
@@ -152,4 +153,100 @@ TEST_CASE("apartment landmarks are real occupied lots with walks, never village 
     MESSAGE("Residential wings ",wings," on ",sites," sites in the first six city centres");
     CHECK(sites>0);
     CHECK(wings>sites);
+}
+
+TEST_CASE("row house terraces share blind party walls and keep independent addresses, tenures and entrances") {
+    const auto& plan=plan42();
+    int groups=0,homes=0,owners=0;
+    std::set<std::uint64_t> ids;
+    std::vector<std::uint64_t> keys;
+    const auto& districts=plan.metro().districts();
+    for (const auto& [key,tile]:districts) {
+        if (tile.use==town::District::InnerResidential || tile.use==town::District::Suburb)
+            keys.push_back(key);
+    }
+    std::sort(keys.begin(),keys.end());
+    constexpr int n=town::kCellsPerLayoutSide;
+    for (auto key:keys) {
+        const auto tile=districts.at(key).cell;
+        for (int z=0;z<n && groups<10;++z) for (int x=0;x<n && groups<10;++x) {
+            const grid::CellCoord cell{tile.x*n+x,tile.y*n+z};
+            const auto buildings=gen::planCell(plan,cell);
+            for (std::size_t k=0;k<buildings.size();++k) {
+                const auto& b=buildings[k];
+                if (b.type!=gen::BuildingType::RowHouse) continue;
+                CAPTURE(b.seed); CAPTURE(b.plot);
+                ++homes;
+                CHECK(ids.insert(b.seed).second);
+                CHECK(b.rowHouse!=gen::RowHouse::None);
+                owners+=b.rowHouse==gen::RowHouse::Owned;
+                REQUIRE(b.partyWalls);
+                CHECK((b.partyWalls&5)==0);
+                if (!(b.partyWalls&8)) ++groups;
+                else {
+                    REQUIRE(k>0);
+                    const auto& left=buildings[k-1];
+                    CHECK(left.plot==b.plot);
+                    CHECK((left.partyWalls&2)!=0);
+                    CHECK(left.base==b.base);
+                    CHECK(left.row.number+2==b.row.number);
+                    CHECK(left.row.floors==b.row.floors);
+                    CHECK(left.row.style==b.row.style);
+                    CHECK(glm::length(b.centre-left.centre-b.walk.right()*b.footprint.size().x)<.001f);
+                    CHECK(glm::length(b.centre+b.walk.at(1)-left.centre-left.walk.at(1))>6.f);
+                }
+                if (b.partyWalls&2) {
+                    REQUIRE(k+1<buildings.size());
+                    CHECK(buildings[k+1].plot==b.plot);
+                    CHECK((buildings[k+1].partyWalls&8)!=0);
+                }
+                auto home=gen::interiorPlan(b,grid::cellOrigin(cell));
+                REQUIRE(home);
+                CHECK(home->use==gen::InteriorUse::House);
+                CHECK(home->rowHouse==b.rowHouse);
+                CHECK(home->partyWalls==b.partyWalls);
+                CHECK(std::abs(home->door.x-b.walk.start.x)<.001f);
+                CHECK(home->floors.size()==b.row.floors);
+                CHECK(bool(home->stairs)==(b.row.floors>1));
+                for (int floor=0;floor<b.row.floors;++floor) {
+                    const auto layout=gen::interiorLayout(*home,floor);
+                    CHECK(layout.rooms.size()>=3);
+                    CHECK_FALSE(layout.parts.empty());
+                }
+                const auto model=b.model();
+                for (int lod=0;lod<3;++lod) {
+                    std::vector<Vertex> vertices;
+                    MeshBuilder mesh(vertices);
+                    gen::generateBuilding(mesh,model,lod);
+                    mesh_checks::checkValid(vertices,.51f);
+                    int hiddenGlass=0;
+                    for (const auto& v:vertices) {
+                        if (v.material!=unsigned(Material::Glass) && v.material!=unsigned(Material::CarGlass)) continue;
+                        const int mask=v.normal.x>.9f ? 2 : v.normal.x<-.9f ? 8 : 0;
+                        if (b.partyWalls&mask) ++hiddenGlass;
+                    }
+                    CHECK(hiddenGlass==0);
+                }
+            }
+        }
+        if (groups>=10) break;
+    }
+    MESSAGE("Row houses "<<homes<<" on "<<groups<<" sites, "<<owners<<" owned");
+    CHECK(groups>=10);
+    CHECK(homes>=2*groups);
+    CHECK(owners>0);
+    CHECK(owners<homes);
+}
+
+TEST_CASE("one, two and three storeys are common and taller row houses are rare") {
+    int floors[5]{};
+    for (int i=0;i<1000;++i) {
+        const auto row=gen::row::details(i);
+        REQUIRE(row.floors>0);
+        REQUIRE(row.floors<=4);
+        ++floors[row.floors];
+    }
+    for (int i=1;i<=3;++i) CHECK(floors[i]>100);
+    CHECK(floors[4]>0);
+    CHECK(floors[4]<40);
 }

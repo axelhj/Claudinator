@@ -12,7 +12,7 @@ namespace gen {
 inline cull::Shell streetShell(const Placement& p,const BuildingParams& model) {
     Footprint box;
     float height;
-    if (model.type==BuildingType::Loft || model.type==BuildingType::Office) {
+    if (model.type==BuildingType::Loft || model.type==BuildingType::Office || model.type==BuildingType::RowHouse) {
         if (p.facility!=Facility::None) return {};
         box=parcel::core(model.office.box,p.outline);
         height=facadeHeight(model.office.facade);

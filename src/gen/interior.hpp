@@ -50,6 +50,7 @@ struct InteriorPlan {
     bool switchback=false, reverse=false, enclosed=false;
     std::optional<IndustrialHall> hall{};
     std::uint8_t partyWalls = 0;
+    RowHouse rowHouse=RowHouse::None;
     bool apartments=false;
     Facility facility = Facility::None;
     town::Outline outline{};

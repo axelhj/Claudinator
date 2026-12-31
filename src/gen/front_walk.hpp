@@ -15,7 +15,8 @@ inline void planWalk(Placement& p, const town::Plot& plot, glm::dvec2 origin) {
     const float centre = glm::dot(delta, w.right());
     w.gate = {centre, float(plot.size.y * .5) + .5f + glm::dot(delta,w.front)};
     w.verge = plot.verge - .42f;
-    const bool house = p.type == BuildingType::Victorian || p.type == BuildingType::Villa;
+    const bool house = p.type == BuildingType::Victorian || p.type == BuildingType::Villa ||
+                       p.type == BuildingType::RowHouse;
     w.truck = p.type == BuildingType::Warehouse || p.type == BuildingType::Barn || p.fuel;
     const bool industrial = w.truck || plot.zone == grid::Zone::Industrial;
     const auto landing = p.entry.start;

@@ -124,6 +124,30 @@ void addParkHedge(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, 
             fenceRun(m, {at(sx * gx, sy), at(sx, sy), at(sx, sy * gy)}, s, ground, lod, panels, damage);
 }
 
+// Separate gardens start at the solid party wall. A single gate cut at
+// the plot centre would have closed off all but one of the front walks.
+static void rowGardens(MeshBuilder& m,const town::Plan& plan,grid::CellCoord cell,
+                       const town::Plot& plot,const Placement& b,int lod,
+                       std::vector<FencePanel>* panels,const fire::Cell* damage) {
+    const auto origin=grid::cellOrigin(cell);
+    const GroundFn ground=[&](glm::vec2 at){ return float(plan.island().ground(origin+glm::dvec2(at))); };
+    const auto point=[&](float x,float z){ return b.centre+x*b.walk.right()+z*b.forward; };
+    const auto lo=b.footprint.min,hi=b.footprint.max;
+    const float end=float(plot.size.y*.5)+.22f;
+    const auto left=point(lo.x,end),right=point(hi.x,end);
+    Rng r(rng::hash(b.seed,0xF017));
+    const auto front=spec(b.row.style%2 ? S::Picket : S::Iron,true,r);
+    const auto rear=spec(S::Board,false,r);
+    const float gate=b.walk.mouth+.42f;
+    fenceRun(m,{point(lo.x,hi.y),left,point(b.walk.gate.x-gate,end)},front,ground,lod,panels,damage);
+    fenceRun(m,{point(b.walk.gate.x+gate,end),right},front,ground,lod,panels,damage);
+    fenceRun(m,{point(lo.x,lo.y),point(lo.x,-end),point(hi.x,-end)},rear,ground,lod,panels,damage);
+    if (!(b.partyWalls&2)) {
+        fenceRun(m,{right,point(hi.x,hi.y)},front,ground,lod,panels,damage);
+        fenceRun(m,{point(hi.x,-end),point(hi.x,lo.y)},rear,ground,lod,panels,damage);
+    }
+}
+
 void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,
                    std::vector<FencePanel>* panels, const fire::Cell* damage) {
     const auto plots = plan.plotsAt(cell);
@@ -146,6 +170,11 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
         if (plan.island().ground(plot.centre) < kMinPadGround) continue;
         const auto b = std::find_if(buildings.begin(), buildings.end(), [&](const Placement& p){return p.plot==ref.index;});
         if (b != buildings.end() && (b->fuel || b->desert || b->outline.angular() || b->apartments || policeFacility(b->facility))) continue;
+        if (b!=buildings.end() && b->type==BuildingType::RowHouse) {
+            for (auto unit=b;unit!=buildings.end() && unit->plot==ref.index;++unit)
+                rowGardens(m,plan,cell,plot,*unit,lod,panels,damage);
+            continue;
+        }
         float gateX = 0;
         if (b != buildings.end() && b->walk.width > 0) {
             const auto delta = b->centre + b->walk.at(1.f) - glm::vec2(plot.centre-grid::cellOrigin(cell));

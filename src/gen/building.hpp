@@ -16,7 +16,7 @@
 
 namespace gen {
 
-enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft, Villa, Flex, Count };
+enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft, Villa, Flex, RowHouse, Count };
 inline constexpr int kBuildingTypes = static_cast<int>(BuildingType::Count);
 const char* buildingTypeName(BuildingType t);
 
@@ -31,6 +31,10 @@ struct Footprint {
                                                                                            
                                                                                        
                                                                                               
+enum class RowHouse : std::uint8_t { None, Owned, Rented };
+struct RowDetails {
+    std::uint8_t style=0, floors=0, number=0;
+};
 enum class StoneHouse : std::uint8_t { None, Limestone, Brownstone };
 enum class Facility : std::uint8_t { None, Barracks, Newsroom, PoliceOffice, Headquarters };
 constexpr bool policeFacility(Facility f) { return f==Facility::PoliceOffice || f==Facility::Headquarters; }
@@ -49,6 +53,8 @@ struct OfficeParams {
     bool apartments = false;
     bool shops = false;                                                                                 
     std::uint64_t seed = 0;
+    RowHouse rowHouse=RowHouse::None;
+    RowDetails row{};
     StoneHouse stone = StoneHouse::None;
     std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.
     bool historic = false; // Original town houses, separate from taller residential terraces.

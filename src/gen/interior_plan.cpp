@@ -146,6 +146,12 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
             entrance(out, b.villa.box, b.villa.facade, floor);
             addLevels(out, b.villa.box, b.villa.facade, floor);
             break;
+        case BuildingType::RowHouse:
+            out.partyWalls=b.office.partyWalls;
+            out.rowHouse=b.office.rowHouse;
+            entrance(out,b.office.box,b.office.facade,floor);
+            addLevels(out,b.office.box,b.office.facade,floor);
+            break;
         case BuildingType::Loft:
         case BuildingType::Office:
             if (p.facility == Facility::None && accessibleRoof(b.office)) out.roofParapet = b.office.parapet;

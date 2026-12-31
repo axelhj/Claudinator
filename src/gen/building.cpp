@@ -1,6 +1,7 @@
 #include "gen/building.hpp"
 #include "gen/house_finish.hpp"
 #include "gen/roof_rim.hpp"
+#include "gen/row_house.hpp"
 #include "gen/exterior_detail.hpp"
 #include "gen/mediterranean.hpp"
 
@@ -11,7 +12,7 @@ namespace gen {
 namespace {
 
 constexpr std::array<const char*, kBuildingTypes> kNames{"office", "highrise", "victorian",
-                                                         "barn", "warehouse", "shed", "civic", "loft", "villa", "flex"};
+                                                         "barn", "warehouse", "shed", "civic", "loft", "villa", "flex", "row house"};
 
 }              
 
@@ -120,6 +121,7 @@ BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint l
         case BuildingType::HighRise: p.highRise = randomHighRise(r, lot, front, seed); break;
         case BuildingType::Shed: p.shed = randomShed(r, lot, front, seed); break;
         case BuildingType::Civic: p.civic = randomCivic(r, lot, front, seed); break;
+        case BuildingType::RowHouse: p.office = row::standalone(seed,lot,front); break;
         case BuildingType::Loft: p.office = randomLoft(r, lot, front, seed); break;
         case BuildingType::Villa: p.villa = randomVilla(r, lot, front, seed); break;
         case BuildingType::Flex: p.flex = randomFlex(r, lot, front, seed); break;
@@ -214,6 +216,7 @@ static void streetGlass(std::vector<Vertex>& v,std::size_t first,const BuildingP
     float top;
     switch (p.type) {
         case BuildingType::Office:
+        case BuildingType::RowHouse:
         case BuildingType::Loft: top=p.office.facade.groundHeight; break;
         case BuildingType::Victorian: top=.5f+p.victorian.facade.groundHeight; break;
         case BuildingType::Civic: top=p.civic.plinth+p.civic.facade.groundHeight; break;
@@ -240,6 +243,7 @@ void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod) {
         case BuildingType::HighRise: generateHighRise(m, p.highRise, lod); break;
         case BuildingType::Shed: generateShed(m, p.shed, lod); break;
         case BuildingType::Civic: generateCivic(m, p.civic, lod); break;
+        case BuildingType::RowHouse: row::draw(m,p.office,lod); break;
         case BuildingType::Loft: generateOffice(m, p.office, lod); break;
         case BuildingType::Villa: generateVilla(m, p.villa, lod); break;
         case BuildingType::Flex: generateFlex(m, p.flex, lod); break;

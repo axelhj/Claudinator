@@ -5,6 +5,7 @@
                                                                                       
 #include "gen/building.hpp"
 #include "gen/apartment_facade.hpp"
+#include "gen/row_house.hpp"
 #include "gen/facility.hpp"
 #include "gen/police_station.hpp"
 #include "gen/cottage.hpp"
@@ -111,6 +112,7 @@ BuildingParams Placement::model() const {
     if (policeFacility(facility)) return station::model(*this);
     if (facility != Facility::None) return facilityModel(*this);
     if (apartments) return gen::apartments::model(*this);
+    if (type==BuildingType::RowHouse && row.floors) return gen::row::model(*this);
     if (desert) return gen::desert::house(*this);
     if (rowFloors && type==BuildingType::Loft) {
         auto b = stone != StoneHouse::None ? gen::stone::house(*this)

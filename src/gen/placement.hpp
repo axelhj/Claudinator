@@ -97,6 +97,8 @@ struct Placement {
         if (carport!=Carport::None) area.max.x+=town::Precinct::laneWidth;
         return area;
     }
+    RowHouse rowHouse=RowHouse::None;
+    RowDetails row{};
     StoneHouse stone = StoneHouse::None;
     std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.
     bool cornerShop = false; // Cut-back entrance facing the two adjacent pavements.

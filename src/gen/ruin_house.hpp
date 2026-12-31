@@ -81,6 +81,7 @@ struct House {
             wideDoor=true;
             break;
         case BuildingType::Office:
+        case BuildingType::RowHouse:
         case BuildingType::Loft:
             facade=model.office.facade;
             break;

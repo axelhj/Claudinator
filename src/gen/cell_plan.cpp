@@ -15,6 +15,7 @@
 #include "gen/port_access.hpp"
 #include "gen/port_houses.hpp"
 #include "gen/rural.hpp"
+#include "gen/row_sites.hpp"
 #include "gen/showroom.hpp"
 #include "gen/stone_house.hpp"
 #include "historic_quarter.hpp"
@@ -47,7 +48,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
     const auto overlapsRoad = [&](const Placement& p) {
         if (plan.showcase() != town::Showcase::None ||
             (p.type != BuildingType::Office && p.type != BuildingType::HighRise && p.type != BuildingType::Loft &&
-             !(p.type == BuildingType::Villa && (p.desert || p.lot.size().x >= 84.f)))) return false;
+             p.type!=BuildingType::RowHouse && !(p.type == BuildingType::Villa && (p.desert || p.lot.size().x >= 84.f)))) return false;
         if (!roads) roads.emplace(plan.roadsNear(cell, 112.0));
         const auto mid = glm::dvec2(p.grounds().centre());
         const glm::dvec2 front(p.forward), right(front.y, -front.x);
@@ -209,6 +210,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         if (!p.fuel && !(p.type==BuildingType::HighRise && model.highRise.floors>=16) &&
             apartments::build(out,plan,ref,origin,[&](Placement& b){
             return !overlapsRoad(b) && fitPad(plan.island(),origin,b,half.y); })) continue;
+        if (!p.fuel && row::build(out,plan,ref,origin,overlapsRoad)) continue;
         if (plan.showcase()==town::Showcase::None && !nb.oldTown) carport::reserve(p,plot);
         if (overlapsRoad(p) || (!p.fuel && !fitPad(plan.island(), origin, p, half.y))) continue;
         planWalk(p, plot, origin);
