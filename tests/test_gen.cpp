@@ -1,3 +1,4 @@
+#include "gen/shopfront.hpp"
 #include "gen/cell.hpp"
 #include "desert_village.hpp"
 #include "gen/facade.hpp"
@@ -293,11 +294,8 @@ TEST_CASE("office styles all occur") {
     CAPTURE(count[2]);
     for (int c : count) CHECK(c > 45);
 }
-
-#include "gen/shopfront.hpp"
-
 TEST_CASE("shop fronts: a sign per shop (kind 4, its width and name in the id) and awnings; carports open") {
-    int shops = 0, carports = 0;
+    int shops = 0, shaded = 0, carports = 0;
     for (std::uint64_t seed = 1; seed <= 40; ++seed) {
         const BuildingParams p = randomBuilding(BuildingType::Loft, seed, {{0, 0}, {24, 18}}, 0);
         if (!p.office.shops) continue;
@@ -316,9 +314,11 @@ TEST_CASE("shop fronts: a sign per shop (kind 4, its width and name in the id) a
             CHECK(x.uv.x <= w + 0.06f);                                
         }
         CHECK(signs >= 6);
-        CHECK(canvas > 0);
+        shaded += canvas > 0;
     }
-    CHECK(shops > 20);               
+    CHECK(shops > 20);
+    CHECK(shaded > 0);
+    CHECK(shaded < shops);
     for (std::uint64_t seed = 0; seed < 60; ++seed) {
         const BuildingParams p = randomBuilding(BuildingType::Shed, seed, {{-10, -10}, {10, 10}}, 0);
         if (!p.shed.carport) continue;

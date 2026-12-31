@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gen/awning.hpp"
 #include "gen/building_condition.hpp"
 #include "gen/entry_light.hpp"
 #include "gen/placement.hpp"
@@ -200,24 +201,14 @@ inline void lantern(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int l
 inline void awnings(MeshBuilder& m, const Wall& wall, const FacadeSpec& f, int lod) {
     const auto& [frame,w] = wall;
     const auto bays = repeatAlong(w-2.f*f.corner,f.bay);
+    Rng shade(rng::hash(f.seed,0xA721));
+    const auto cloth=shade.pick(awning::cloth);
+    const float reach=shade.uniform(.83f,1.22f);
+    const float half=std::min(bays.step*.46f,.5f*f.ground.width+shade.uniform(.1f,.32f));
     for (int i=0; i<bays.count; ++i) {
         if (i == bays.count/2) continue;
-        const float x = f.corner+bays.centre(i), y = f.ground.sill+f.ground.height+.26f;
-        const auto half = std::min(bays.step*.46f,.5f*f.ground.width+.28f);
-        const int strips = lod ? 1 : 11;
-        for (int j=0; j<strips; ++j) {
-            const float a = x-half+j*2*half/strips, b = x-half+(j+1)*2*half/strips;
-            m.surface = {Material::TrimPaint,j%2 ? glm::vec3(.85f,.73f,.55f) : f.doorSpec.frameSurface.tint*1.35f};
-            m.quad(frame.at(a,y,0),frame.at(a,y-.57f,1.08f),frame.at(b,y-.57f,1.08f),frame.at(b,y,0),
-                   {0,0},{0,1.2f},{b-a,1.2f},{b-a,0});
-            m.quad(frame.at(b,y,0),frame.at(b,y-.57f,1.08f),frame.at(a,y-.57f,1.08f),frame.at(a,y,0),
-                   {0,0},{0,1.2f},{b-a,1.2f},{b-a,0});
-            m.block(frame,{{a,y-.74f},{b,y-.57f}},1.063f,1.08f,kFront|kBack);
-        }
-        m.surface = iron;
-        for (float dx : {-half,half})
-            m.beam(frame.at(x+dx-.013f,y-.87f,.0f),frame.at(x+dx-.013f,y-.57f,1.08f),
-                   frame.right*.026f,frame.up*.033f);
+        const float x=f.corner+bays.centre(i), y=f.ground.sill+f.ground.height+.26f;
+        awning::wall(m,frame,x-half,x+half,y,reach,cloth,lod);
     }
 }
 
@@ -345,7 +336,7 @@ inline void draw(MeshBuilder& m, const OfficeParams& p, int lod) {
     }
     lantern(m,front,f,lod);
     if (p.historic && p.shops) historic::shop(m,p,front,lod);
-    else if (p.seed%5 == 2) awnings(m,front,f,lod);
+    else if (p.seed%10 == 2) awnings(m,front,f,lod);
     if (p.historic) {
         if (!p.shops) historic::threshold(m,p,front,lod);
         historic::drain(m,front,f,lod);

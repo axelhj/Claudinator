@@ -1,4 +1,5 @@
 #include "gen/shopfront.hpp"
+#include "gen/awning.hpp"
 
 #include "rng.hpp"
 
@@ -11,68 +12,9 @@ namespace {
 
 constexpr std::array<glm::vec3, 6> kBoards{{{.044f,.19f,.135f}, {.32f,.048f,.047f}, {.055f,.095f,.18f},
                                             {.037f,.043f,.051f}, {.36f,.20f,.086f}, {.12f,.205f,.23f}}};
-constexpr std::array<glm::vec3, 6> kCanvas{{{.61f,.088f,.063f}, {.085f,.32f,.155f}, {.088f,.185f,.39f},
-                                            {.81f,.47f,.095f}, {.22f,.28f,.29f}, {.41f,.085f,.20f}}};
-constexpr float kFascia = .8f, kSignHeight = .6f, kValance = .23f;
-constexpr glm::vec3 kLinen{.96f,.887f,.716f};
+constexpr float kFascia = .8f, kSignHeight = .6f;
 constexpr Surface kBrass{Material::Aluminum,{.69f,.475f,.215f}};
 constexpr Surface kIron{Material::Aluminum,{.087f,.087f,.084f}};
-
-void sheet(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
-    const glm::vec2 t0(0.0f), t1(glm::length(b - a), 0.0f), t2(glm::length(b - a), glm::length(c - b)), t3(0.0f, glm::length(c - b));
-    m.quad(a, b, c, d, t0, t1, t2, t3);
-    m.quad(a, d, c, b, t0, t3, t2, t1);
-}
-
-void scallop(MeshBuilder& m, const Frame& frame, float x0, float x1, float y, float reach) {
-    const auto top = frame.at(x0, y, reach);
-    const glm::vec2 uv{x0, kValance};
-    glm::vec2 ta{x0, .081f};
-    auto a = frame.at(x0, y - kValance + ta.y, reach);
-    const glm::vec2 hem[]{{glm::mix(x0, x1, .2f), .017f}, {(x0 + x1) * .5f, 0.f},
-                          {glm::mix(x0, x1, .8f), .017f}, {x1, .081f}, {x1, kValance}};
-    for (const auto tb : hem) {
-        const auto b = frame.at(tb.x, y - kValance + tb.y, reach);
-        m.tri(top, a, b, uv, ta, tb);
-        m.tri(top, b, a, uv, tb, ta);
-        a = b;
-        ta = tb;
-    }
-}
-
-void awning(MeshBuilder& m, const Frame& f, float left, float right, float back,
-            glm::vec3 colour, unsigned cut, int lod) {
-    const bool striped = cut < 2;
-    const float reach = std::array{1.35f, 1.18f, .85f, 1.05f}[cut];
-    const float y = std::max(back - std::array{.6f, .45f, .14f, .35f}[cut], 2.4f + kValance);
-    const float width = right - left;
-    const int pairs = std::max(1, int(width / (cut == 0 ? .72f : 1.f)));
-    const int count = striped && !lod ? pairs * 2 + 1 : 1;
-    if (lod && striped) colour = glm::mix(colour, kLinen, .38f);
-    for (int i = 0; i < count; ++i) {
-        const float a = left + width * float(i) / float(count);
-        const float b = left + width * float(i + 1) / float(count);
-        m.surface = {Material::Cloth, i % 2 ? kLinen : colour};
-        const auto l = f.at(a, y, reach), r = f.at(b, y, reach);
-        sheet(m, l, r, f.at(b, back, .06f), f.at(a, back, .06f));
-        if (cut == 0 && !lod) scallop(m, f, a, b, y, reach);
-        else sheet(m, f.at(a, y - kValance, reach), f.at(b, y - kValance, reach), r, l);
-    }
-    if (lod) return;
-    if (!striped) {
-        m.surface = {Material::Cloth, kLinen};
-        const float seam = y - kValance + .028f;
-        m.face(f, {{left, seam}, {right, seam + .028f}}, reach + .006f);
-        if (cut == 3)
-            m.face(f, {{left, seam + .067f}, {right, seam + .079f}}, reach + .006f);
-    }
-    m.surface = {Material::Cloth, colour * .68f};
-    for (const float x : {left, right}) {
-        const auto a = f.at(x, back, .06f), b = f.at(x, y, reach), c = f.at(x, y, .06f);
-        m.tri(a,b,c,{0,back-y},{reach,0},{0,0});
-        m.tri(c,b,a,{0,0},{reach,0},{0,back-y});
-    }
-}
 
 void tradeSymbol(MeshBuilder& m, const Frame& f, unsigned name) {
     m.surface = {Material::Lamp, {.97f,.835f,.58f}};
@@ -185,15 +127,12 @@ void shopJoinery(MeshBuilder& m, const Frame& f, float left, float right, float 
 
 Shop nextShop(Rng& random, int total, int remaining, bool spanish) {
     const int bays = std::min(remaining, total <= 3 ? total : random.chance(.5f) ? 2 : 3);
-    const auto board = random.pick(kBoards);
-    const auto cloth = random.pick(kCanvas);
+    auto board = random.pick(kBoards);
+    const auto cloth = random.pick(awning::cloth);
     const auto name = random.below(kShopNames) + (spanish ? kShopNames : 0);
-    if (name%kShopNames == 4) return {bays,kBoards[0],kCanvas[1],name};
-    if (name%kShopNames == 15) return {bays,board,board*1.35f,name};
-    if (name == 5) return {bays,kBoards[2],kCanvas[0],name};
-    if (name == 1 || name == 16) return {bays,board,glm::mix(cloth,kCanvas[3],.65f),name};
-    const auto fabric = glm::mix(cloth, board * 1.86f, .34f);
-    return {bays, board, fabric, name};
+    if (name%kShopNames == 4) board = kBoards[0];
+    if (name == 5) board = kBoards[2];
+    return {bays, board, cloth, name};
 }
 
 void shopfront(MeshBuilder& m, const Wall& w, const FacadeSpec& f, std::uint64_t seed, int lod) {
@@ -207,9 +146,6 @@ void shopfront(MeshBuilder& m, const Wall& w, const FacadeSpec& f, std::uint64_t
         const auto store = nextShop(r, bays.count, bays.count - bay, f.frenchBalconies);
         const auto& [n, board, canvas, name] = store;
         const float x0 = corner + float(bay) * bays.step, x1 = x0 + float(n) * bays.step;
-        unsigned cut = unsigned(rng::hash(seed, bay, 0xA721) % 4);
-        if (name%kShopNames == 15 || name%kShopNames == 4) cut = 2;
-        if (name == 5) cut = 1;
         const auto& frame = w.frame;
         m.surface = {Material::TrimPaint, board * .8f};
         m.block(frame, {{x0+.025f, fasciaLo}, {x1-.025f, top}}, 0.f, .12f);
@@ -233,7 +169,13 @@ void shopfront(MeshBuilder& m, const Wall& w, const FacadeSpec& f, std::uint64_t
             const float a = x0 + k * bays.step, b = a + bays.step;
             if (f.groundOwn && f.ground.kind == WindowKind::Storefront && bays.step > 1.1f)
                 shopJoinery(m, frame, a, b, fasciaLo, board, k, n, f.door && (bay+k == bays.count/2), lod);
-            awning(m, frame, a+.18f, b-.18f, fasciaLo, canvas, cut, lod);
+        }
+        // Keep placement independent of the shop sequence shared with the glazing.
+        Rng shade(rng::hash(seed,bay,0xA721));
+        if (shade.chance(.45f)) {
+            const float centre = (x0+x1)*.5f;
+            const float half = (centre-x0-.24f)*shade.uniform(.55f,1.f);
+            awning::wall(m,frame,centre-half,centre+half,fasciaLo,shade.uniform(.83f,1.42f),canvas,lod);
         }
         bay += n;
     }

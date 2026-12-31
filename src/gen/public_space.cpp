@@ -1,4 +1,5 @@
 #include "gen/public_space.hpp"
+#include "gen/awning.hpp"
 #include "gen/paseo_hedges.hpp"
 #include "damage.hpp"
 #include "gen/port_court.hpp"
@@ -55,23 +56,12 @@ void marketStall(MeshBuilder& m,float x,float y,float z,int index,int lod) {
     m.box({x,y+.34f,z},{1.71f,.64f,.65f},kNoBottom);
     m.surface=iron;
     for (float dx : {-1.58f,1.58f}) m.box({x+dx,y+1.79f,z},{.06f,.82f,.06f});
-    for (int i=-4;i<=4;++i) {
-        m.surface=i%2 ? chalk : index%2 ? copper : Surface{Material::Cloth,{.08f,.42f,.38f}};
-        const float u=x+i*.46f;
-        for (float sign : {-1.f,1.f}) {
-            m.beam({u-.23f,y+2.6f,z},{u-.23f,y+2.14f,z+sign*1.46f},{.46f,0,0},{0,.09f,0});
-            if (lod) continue;
-            const auto corner=[&](int j,bool hem) {
-                const float f=j*.25f;
-                const float drop=hem ? .13f+.069f*std::sin(f*3.14159265f) : 0.f;
-                return glm::vec3(u+.46f*(f-.5f),y+2.152f-drop,z+sign*1.457f);
-            };
-            for (int j=0;j<4;++j) {
-                const int a=sign>0 ? j : j+1,b=sign>0 ? j+1 : j;
-                m.quad(corner(a,true),corner(b,true),corner(b,false),corner(a,false),
-                       {0,0},{.115f,0},{.115f,.16f},{0,.16f});
-            }
-        }
+    Rng shade(rng::hash(0xAFF1,index));
+    const float half=shade.uniform(1.81f,2.11f), reach=shade.uniform(1.23f,1.46f);
+    const auto tint=awning::cloth[(index%3+3)%3];
+    for (float sign : {-1.f,1.f}) {
+        const Frame f{{x,y,z},{sign,0,0},{0,1,0},{0,0,sign}};
+        awning::panel(m,f,-half,half,2.61f,2.15f,0.f,reach,.15f,tint);
     }
     if (!lod) market::display(m,{x,y,z},index);
     else for (int i=-2;i<=2;++i) {
