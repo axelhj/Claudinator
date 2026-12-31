@@ -110,6 +110,8 @@ void Play::battleImpact(glm::dvec2 at,bool bomb,bool direct,bool effects,const P
 
 void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,const PreparedBlast* prepared,std::optional<double> contact) {
     const bool dropped=contact.has_value();
+    std::vector<fire::Tree> damaged;
+    bool crater=false;
     fences_.ignite({at.x,height+.45,at.y},radius);
     const auto owner=grid::cellAt(at.x,at.y);
     const auto gradient=prepared ? prepared->slope : blastSlope(plan_.island(),at);
@@ -118,7 +120,10 @@ void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,
         if (prepared) for (const auto& candidate:prepared->sites)
             if (candidate.cell==c) { site=&candidate; break; }
         const auto apply=[&](const auto& buildings) {
-            for (const auto& b:buildings) fires_.impact(b,c,at,radius,destructive,dropped ? blast::FighterBomb::core : 0.f,contact);
+            for (const auto& b:buildings) duty_.claims.impact(plan_,fires_,c,b,dropped,[&] {
+                fires_.impact(b,c,at,radius,destructive,dropped ? blast::FighterBomb::core : 0.f,contact);
+                return true;
+            });
         };
         // A cell can have streamed in since preparation began. Live geometry
         // and existing fire history always take precedence.
@@ -130,17 +135,20 @@ void Play::strikeArea(glm::dvec2 at,double height,float radius,bool destructive,
         if (trees) {
             const bool temporary=!fires_.hasGrove(c);
             if (temporary) fires_.load(c,site ? site->trees : trunks(plan_,c));
-            fires_.scorch(c,{{local.x,float(height),local.y},gradient,radius,c==owner,dropped},destructive);
+            const fire::Scorch mark{{local.x,float(height),local.y},gradient,radius,c==owner,dropped};
+            if (fires_.scorch(c,mark,destructive,dropped ? &damaged : nullptr) && c==owner) crater=true;
             if (temporary) fires_.unload(c);
             if (loaded && dropped && glm::distance(local,glm::clamp(local,glm::vec2(0),glm::vec2(grid::kCellSize)))<=radius)
                 rebuildGround(it->second);
         }
         if (loaded) applyRuins(it->second);
     });
+    if (dropped) assessCrater(at,height,damaged,crater);
 }
 
-void Play::igniteNear(glm::dvec3 point,float radius,bool blast,bool direct) {
-    fires_.heat(point,radius);
+void Play::igniteNear(glm::dvec3 point,float radius,bool blast,bool direct,bool player) {
+    if (player) playerFlame(point,point,radius);
+    else fires_.heat(point,radius);
     fences_.ignite(point,radius);
     const auto here=grid::cellAt(point.x,point.z);
     for (int z=here.z-1;z<=here.z+1;++z) for (int x=here.x-1;x<=here.x+1;++x) {
@@ -154,7 +162,10 @@ void Play::igniteNear(glm::dvec3 point,float radius,bool blast,bool direct) {
             if (old && (old->stage==fire::Stage::Rubble || (!direct && !blast))) return;
             const auto payload=!blast ? fire::Payload::Standard :
                                direct ? fire::Payload::Napalm : fire::Payload::Missile;
-            fires_.impact(p,c,{point.x,point.z},radius,blast,radius,point.y,payload);
+            duty_.claims.impact(plan_,fires_,c,p,player,[&] {
+                fires_.impact(p,c,{point.x,point.z},radius,blast,radius,point.y,payload);
+                return true;
+            });
         };
         if (it!=cells_.end() && it->second.loaded) {
             for (auto& p:it->second.buildings) test(p);
@@ -253,7 +264,7 @@ std::vector<smoke::Source> Play::smokeSources() const {
 void Play::advanceFireScene(double dt,glm::dvec3 focus,std::vector<fx::Source>& sources) {
     fires_.update(dt,focus,particles_,sources,&plan_.island());
     for (auto at:fires_.takeBottleBlasts()) {
-        igniteNear(at,4.f);
+        igniteNear(at,4.f,false,false,false);
         blastWave(at,Explosion::Normal,false);
     }
 }
@@ -294,7 +305,7 @@ void Play::updateFires(float dt,bool spectator) {
     const bool heat=fires_.seconds()>=nextHeat_;
     if (heat) {
         nextHeat_=fires_.seconds()+.5;
-        for (const auto& s:sources) if (s.fire>.52f) igniteNear(s.at,1.35f);
+        for (const auto& s:sources) if (s.fire>.52f) igniteNear(s.at,1.35f,false,false,false);
     }
     const auto structures=sources.size();
     advanceFireScene(dt,debugEye_.value_or(focus_),sources);
@@ -302,6 +313,7 @@ void Play::updateFires(float dt,bool spectator) {
         if (sources[i].fire>.52f) fences_.ignite(sources[i].at,1.35f);
     if (fireRevision_!=fires_.revision()) {
         fireRevision_=fires_.revision();
+        settleClaims();
         for (auto& [id,cell]:cells_) if (cell.loaded) applyRuins(cell);
     }
     if (!spectator && heat)

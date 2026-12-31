@@ -14,7 +14,7 @@ void Play::syncGlass(Cell& cell) {
     }
 }
 
-bool Play::breakGlass(glm::dvec3 at,glm::vec3 direction,JPH::BodyID hit,float blast,const phys::Vehicle* car) {
+bool Play::breakGlass(glm::dvec3 at,glm::vec3 direction,JPH::BodyID hit,float blast,const phys::Vehicle* car,bool player) {
     if (car && glm::dot(direction,direction)<.25f) return false;
     bool broken=false;
     for (auto& [key,cell]:cells_) {
@@ -47,6 +47,7 @@ bool Play::breakGlass(glm::dvec3 at,glm::vec3 direction,JPH::BodyID hit,float bl
             const auto dir=blast>0.f ? glm::vec3(q.z>0. ? -front : front) : glm::normalize(direction);
             particles_.shatterPane(centre,right,glm::vec2(half),point,car ? direction : dir*(blast>0.f ? 15.f : 4.f));
             fires_.breakDisplay(cell.cell,i);
+            if (player) offence(point,2500);
             syncGlass(cell);
             broken=true;
         }

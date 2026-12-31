@@ -91,7 +91,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
     glm::vec3 point;
     const bool any = world_.castRay(from, dir, spec.range, id, point);
     const float range = any ? glm::distance(from, point) : spec.range;
-    if (flame && central) fires_.flame(from,from+dir*range);
+    if (flame && central) playerFlame(from,from+dir*range);
     if (flame && central && range > 0.6f) particles_.flameJet(glm::dvec3(from + dir * 0.6f), dir, range - 0.6f);
     if (!flame && !spec.melee()) {
         const auto tyre = planes_.wheelOnRay(from, dir, range);
@@ -143,6 +143,7 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
     else {
         if (!spec.melee()) {
             if (const auto style=fences_.shoot(id,dir)) {
+                offence(point,125);
                 particles_.impact(glm::dvec3(point),dir,gen::flammable(*style) ? fx::Kind::Splinter : fx::Kind::Spark);
                 return;
             }
@@ -162,7 +163,7 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
                     };
                     if (std::find(bodies.begin(),bodies.end(),id)==bodies.end() &&
                         !room(interior_) && !room(outsideRoom_)) continue;
-                    if (weapons::breachCladding(fires_,c.cell,p,point)) return;
+                    if (strikeFacade(c.cell,p,point)) return;
                 }
             }
         }
@@ -173,6 +174,7 @@ void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::v
         const auto& p = interior_->plan;
         shotPanes_[grid::key(interior_->cell)][p.seed].push_back(p.broken.back());
         fires_.changed(interior_->cell);
+        offence(point,250);
         particles_.shatter(glm::dvec3(point),dir);
         rebuildInterior(interior_->floor);
         return;
@@ -229,7 +231,7 @@ void Play::blastWave(glm::dvec3 centre,Explosion kind,bool player) {
     const bool bomb=kind==Explosion::FighterBomb;
     const float radius=bomb ? blast::FighterBomb::radius : kBlastReach;
     reportBlast(centre,kind!=Explosion::Normal);
-    breakGlass(centre,{}, {},radius);
+    breakGlass(centre,{}, {},radius,nullptr,player);
     const auto range=(debugEye_ || player_) ? glm::distance(centre,debugEye_.value_or(focus_)) : 0.;
     if (range<(bomb ? 6000. : 1250.)) particles_.burst(centre,bomb);
     if (range>=1250.) return;

@@ -48,6 +48,7 @@ void WorldSave::transferDamage(Play& from,Play& to) {
     to.steps_=from.steps_;
     to.time_=from.time_;
     to.duty_.record.restore(from.duty_.record.history());
+    to.duty_.claims=std::move(from.duty_.claims);
 }
 
 void WorldSave::handoff(WorldSave& departing) {

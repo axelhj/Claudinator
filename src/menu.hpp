@@ -47,7 +47,7 @@ struct Menu {
         const ImGuiIO& io = ImGui::GetIO();
         ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, io.DisplaySize, IM_COL32(10, 14, 20, 140));
         ImGui::SetNextWindowPos({io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f}, ImGuiCond_Always, {0.5f, 0.5f});
-        ImGui::SetNextWindowSize({320, 0});
+        ImGui::SetNextWindowSize({356, 0});
         const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
                                        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize;
         MenuAction action = MenuAction::None;

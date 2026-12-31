@@ -54,7 +54,7 @@ void Play::knockPlayer(glm::vec3 vel) {
 void Play::explosions() {
     while (const auto at=planes_.takeParkedCrash()) rocketBurst(glm::vec3(*at));
     for (const Cars::Blast& b : cars_.takeBlasts()) {
-        igniteNear(b.at,3.f,true);
+        igniteNear(b.at,3.f,true,false,b.driven);
         particles_.burst(glm::dvec3(b.at));
         reportBlast(b.at,false);
         if (!player_) continue;

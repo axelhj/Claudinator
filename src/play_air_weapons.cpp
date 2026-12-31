@@ -196,7 +196,7 @@ void Play::updateAirWeapons(float dt) {
                     cannon.oomph *= std::sqrt(float(cannon.joules) / weapons::AirRound::kMuzzleEnergy);
                     resolveStrike(body, point, glm::vec3(start), dir, cannon, false, round.breaksCladding());
                 } else if (building) {
-                    if (!round.breaksCladding() || !weapons::breachCladding(fires_,building->cell,building->building,hit))
+                    if (!round.breaksCladding() || !strikeFacade(building->cell,building->building,hit))
                         particles_.impact(hit,dir,fx::Kind::Chip);
                 } else {
                     const glm::dvec2 at(hit.x,hit.z);

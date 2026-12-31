@@ -127,6 +127,8 @@ TEST_CASE("flare: tree and house contact is seasonal without an explosion" * doc
                 camera.place(start);
                 camera.lookAt(target);
                 REQUIRE(play.shoot(camera));
+                CHECK_FALSE(play.policeRecord().history().pending.empty());
+                CHECK(play.policeRecord().wanted().level==0);
                 CHECK(play.lastWeapon()==weapons::Id::Flare);
                 for (int i=0;i<8;++i) advance();
                 CHECK(std::any_of(play.particles().begin(),play.particles().end(),[](auto& p) {
@@ -135,8 +137,16 @@ TEST_CASE("flare: tree and house contact is seasonal without an explosion" * doc
                 CHECK(play.detonations().empty());
                 CHECK(bool(play.fires().state(cell,b.seed))==dry);
                 CHECK(play.fires().embers().empty()!=dry);
+                CHECK((play.policeRecord().history().spawn>0)==dry);
                 for (int i=0;i<70;++i) advance();
             }
+            const auto total=play.policeRecord().history().total;
+            REQUIRE(total>0);
+            CHECK(total==play.policeRecord().history().spawn);
+            play.hurtPlayer(1.f);
+            CHECK(play.policeRecord().history().pending.empty());
+            CHECK(play.policeRecord().history().spawn==0);
+            CHECK(play.policeRecord().history().total==total);
             return;
         }
     }

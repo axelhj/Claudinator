@@ -31,7 +31,7 @@ void Play::updateFlares(float dt) {
                 }
                 // Crowns and shrubs have no solid collider. Sweep the
                 // short luminous segment only up to the nearest wall.
-                if (flareDry_) fires_.flame(start,hit,.09);
+                if (flareDry_) playerFlame(start,hit,.09);
                 if (solid) {
                     if (flareDry_) igniteNear(hit,.43f,false,true);
                     const auto dir=glm::normalize(f.velocity);
