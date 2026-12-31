@@ -12,3 +12,7 @@ Run `ctest --preset release-full` or `ctest --preset debug-full`. The `requireme
 - [ ] Check the yellow witness plus, red report plus, pause totals and Help. Confirm that small gun shop markers are legible.
 - [ ] Inspect irregular cloud edges, smoke, embers, ash, stumps, rubber trees and bamboo. Drive through low plants and check that they move aside.
 - [ ] Time cold city and corner transfers on an idle machine. Record the full pause separately from the two-second planning target. Record street frame time and p99 with cars and pedestrians, then check streaming in a flyover.
+
+## Stability of requirements and regressions
+
+Many non-benchmark tests encode strict requirements and tried-and-true regression- and playtest findings. A failed test is likely to demarcate significant regressions that have been found and corrected previously. As such be very careful when finding test case failures. Write a justification before changing, reducing or removing an existing test-case. Performance regressions are similarly grave. When implementing or altering a feature, old requirements could be replaced wholesale, on the other hand, so be mindful of this when observing test failures.
