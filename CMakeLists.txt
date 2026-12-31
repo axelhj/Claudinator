@@ -207,7 +207,7 @@ set(TOWN_TEST_FILES tests/test_police.cpp tests/test_patrols.cpp tests/test_disp
     tests/test_shadow.cpp tests/test_daylight.cpp tests/test_sh.cpp tests/test_rng.cpp
     tests/test_headlands.cpp tests/test_provinces.cpp tests/test_grid.cpp tests/test_regions.cpp tests/test_harbour.cpp tests/test_boats.cpp tests/test_world.cpp tests/test_stream_policy.cpp tests/test_far.cpp tests/test_wild.cpp tests/test_towns.cpp tests/test_railway.cpp tests/test_trains.cpp tests/test_cull.cpp
     tests/test_residents.cpp tests/test_occupants.cpp tests/test_apartments.cpp tests/test_precinct.cpp tests/test_mesh.cpp tests/test_ground_surface.cpp tests/test_gen.cpp tests/test_cell.cpp tests/test_cell_detail.cpp tests/test_crops.cpp
-    tests/test_abandoned.cpp tests/test_city_meadow.cpp tests/test_terrain.cpp tests/test_quarry.cpp tests/test_small_lakes.cpp tests/test_terrain_mesh.cpp tests/test_watershed.cpp
+    tests/test_abandoned.cpp tests/test_city_meadow.cpp tests/test_urban_relief.cpp tests/test_terrain.cpp tests/test_quarry.cpp tests/test_small_lakes.cpp tests/test_terrain_mesh.cpp tests/test_watershed.cpp
     tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_highway.cpp tests/test_motorway.cpp tests/test_map.cpp tests/test_map_survey.cpp tests/test_map_highways.cpp tests/test_waterfront.cpp tests/test_minimap_range.cpp tests/test_teleport.cpp tests/test_bushes.cpp tests/test_particles.cpp tests/test_road_mesh.cpp tests/test_road_layout.cpp tests/test_parking.cpp tests/test_driveways.cpp
     tests/test_plants.cpp tests/test_tree_lod.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_interiors.cpp tests/test_workplace.cpp tests/test_weapons.cpp tests/test_air_weapons.cpp tests/test_fire.cpp tests/test_cars.cpp tests/test_boarding.cpp tests/test_anim.cpp tests/test_vehicle.cpp tests/test_aircraft.cpp tests/test_helipad.cpp tests/test_armoury.cpp tests/test_formula.cpp tests/test_beach_planes.cpp tests/test_rotor.cpp tests/test_traffic.cpp tests/test_crowd.cpp tests/test_crowd_response.cpp tests/test_human.cpp tests/test_ragdoll.cpp tests/test_crash.cpp tests/test_fences.cpp tests/test_hedges.cpp tests/test_rainforest.cpp tests/test_understory.cpp tests/test_missions.cpp tests/test_mission_play.cpp tests/test_audio.cpp tests/test_sport_engine.cpp
     tests/test_traffic_sampling.cpp tests/test_traffic_density.cpp tests/test_handgun_accuracy.cpp tests/test_steering.cpp tests/test_urban_area.cpp tests/test_urban_frontage.cpp tests/test_districts.cpp tests/test_vehicle_resistance.cpp tests/test_window_continuity.cpp)
@@ -220,6 +220,13 @@ set(TOWN_PLAN_core map map_survey urban_area map_highways waterfront wild towns 
 set(TOWN_PLAN_geometry abandoned city_meadow apartments precinct quarry helipad cell cell_detail crops terrain_mesh road_mesh road_cover parking driveways plants tree_lod highway motorway)
 set(TOWN_PLAN_gameplay dispatch patrols residents armoury flare formula traffic_sampling camera urban_frontage saetta_corner crosstown rural_paving dirt_surface bike_bumps bike_weave craters fire_panels blast_facade ruin_stages save_game ground_floor continental airport_carts tree_strike parachute widebody cargo_ports showrooms air_brakes dugout battle_crew battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft beach_planes rotor traffic crowd fences missions mission_play audio vertex)
 set(TOWN_PLAN_regions world_travel replay_damage regions provinces headlands far world stream_policy watershed)
+# Capture the actual full-suite filters for the requirements audit.
+function(town_full name labels filter)
+  add_test(NAME ${name} COMMAND town_tests "--source-file=${filter}" --test-suite-exclude=benchmark)
+  set_tests_properties(${name} PROPERTIES LABELS "full;${labels}")
+  set_property(DIRECTORY APPEND PROPERTY TOWN_FULL_FILTERS "${filter}")
+endfunction()
+
 set(TOWN_GROUPED)
 foreach(group core geometry gameplay regions)
   set(filters)
@@ -228,8 +235,7 @@ foreach(group core geometry gameplay regions)
     list(APPEND TOWN_GROUPED ${name})
   endforeach()
   list(JOIN filters "," filter)
-  add_test(NAME plan_${group} COMMAND town_tests --source-file=${filter} --test-suite-exclude=benchmark)
-  set_tests_properties(plan_${group} PROPERTIES LABELS "full;${group}")
+  town_full(plan_${group} "${group}" "${filter}")
   add_test(NAME fast_${group} COMMAND town_tests --source-file=${filter} --test-suite-exclude=full,benchmark)
   set_tests_properties(fast_${group} PROPERTIES LABELS "fast;${group}")
 endforeach()
@@ -239,13 +245,21 @@ foreach(file IN LISTS TOWN_TEST_FILES)
   if(name IN_LIST TOWN_GROUPED)
     continue()
   endif()
-  add_test(NAME ${name} COMMAND town_tests --source-file=*/${file} --test-suite-exclude=benchmark)
-  set_tests_properties(${name} PROPERTIES LABELS "fast;full;${name}")
+  if(name STREQUAL "urban_relief")
+    town_full(${name} "${name}" "*/${file}")
+    add_test(NAME fast_${name} COMMAND town_tests "--source-file=*/${file}" --test-suite-exclude=full,benchmark)
+    set_tests_properties(fast_${name} PROPERTIES LABELS "fast;${name}")
+  else()
+    town_full(${name} "fast;${name}" "*/${file}")
+  endif()
 endforeach()
 # Doctest attributes cases in included headers to the header, so none
 # of the .cpp filters above see these regional and geometry sweeps.
-add_test(NAME plan_headers COMMAND town_tests "--source-file=*/tests/*.hpp" --test-suite-exclude=benchmark)
-set_tests_properties(plan_headers PROPERTIES LABELS "full;headers")
+town_full(plan_headers headers "*/tests/*.hpp")
+get_property(full_filters DIRECTORY PROPERTY TOWN_FULL_FILTERS)
+add_test(NAME requirements COMMAND "${CMAKE_COMMAND}" "-Drunner=$<TARGET_FILE:town_tests>"
+         "-Dfilters=${full_filters}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/requirements.cmake")
+set_tests_properties(requirements PROPERTIES LABELS "fast;full;requirements")
 add_test(NAME plan_benchmark COMMAND town_tests --test-suite=benchmark --duration)
 set_tests_properties(plan_benchmark PROPERTIES LABELS "benchmark" RUN_SERIAL TRUE)
 

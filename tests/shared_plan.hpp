@@ -11,13 +11,18 @@
 #include <memory>
 #include <mutex>
 
+inline auto testPlanKey(const town::RegionFrame& frame) {
+    return std::tuple{frame.worldSeed,frame.id,frame.terrainSeed,frame.origin.x,frame.origin.y,
+                      frame.bounds.halfCells.x,frame.bounds.halfCells.y,frame.population,
+                      frame.planetary,frame.streaming,frame.province.x,frame.province.y,frame.neighbours};
+}
+
 inline const town::Plan& planOf(const town::RegionFrame& frame) {
-    using Key = std::tuple<std::uint64_t, unsigned, std::uint64_t, double, double, int, int, int>;
+    using Key = decltype(testPlanKey(frame));
     static std::map<Key, std::unique_ptr<const town::Plan>> plans;
     static std::mutex mutex;
     const std::lock_guard lock(mutex);
-    const Key key{frame.worldSeed, frame.id, frame.terrainSeed, frame.origin.x, frame.origin.y,
-                  frame.bounds.halfCells.x, frame.bounds.halfCells.y, frame.population};
+    const auto key=testPlanKey(frame);
     auto& p = plans[key];
     if (!p) {
         const auto start = std::chrono::steady_clock::now();

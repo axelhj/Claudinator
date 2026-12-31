@@ -8,6 +8,7 @@ A background survey groups 25 provinces into each 1,310.72 km region. Travel pla
 | [AGENTS.md](AGENTS.md) | Project agent instructions |
 | [Source index](CLAUDE.md#where-things-are) | Where to find each subsystem |
 | [Test guide](tests/README.md) | Test presets and targeted checks |
+| [Regression checklist](tests/requirements.md) | Player requirements, named tests and visual checks |
 
 ## Map and travel
 

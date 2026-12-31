@@ -5,7 +5,7 @@
 #include "transition_stage.hpp"
 #include "building_stage.hpp"
 #include "game_loop.hpp"
-#include "province_survey.hpp"
+#include "start_region.hpp"
 #include "air_shadow_stage.hpp"
 #include "sky_stage.hpp"
 #include "burn_stage.hpp"
@@ -23,12 +23,9 @@ bool run(Options opt) {
         std::fprintf(stderr, "\n");
         return false;
     }
-    const unsigned regionId = opt.region.value_or(0u);
-    town::RegionFrame region = opt.showcase == town::Showcase::None ? town::planet(opt.seed)[regionId]
-        : showcaseFrame(opt.seed, opt.showcase);
-    if (opt.showcase==town::Showcase::None && !opt.referenceWorld)
-        region=opt.province ? town::province::window(region,*opt.province) :
-               opt.view=="default" ? town::province::startingArea(region) : town::province::startingWindow(region);
+    const auto region=opt.showcase==town::Showcase::None
+        ? town::startRegion(opt.seed,opt.region.value_or(0u),opt.province,opt.referenceWorld,opt.view)
+        : showcaseFrame(opt.seed,opt.showcase);
     if (!opt.map.empty()) return savePlanMaps(opt, region);
     Teardown teardown;
     SDL_Window* window = openWindow(opt, teardown);

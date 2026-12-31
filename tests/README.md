@@ -26,11 +26,26 @@ builds to measure plan construction. Correctness tests have no plan wall-clock
 budget. Measure rendering separately with street benchmarks and flyovers in
 Release, including live traffic, pedestrians, detailed buildings and trees.
 
+## Regression checklist
+
+The [world and gameplay checklist](requirements.md) ties player requirements to named cases.
+Keep the expected behaviour with its regression test when replacing a generator. Exercise
+the default launch path and any additional paths where the requirement applies. For city
+terrain, use `town::startRegion(seed, id)` to select the same area as normal play.
+`planet(seed)[id]` alone selects the reference layout.
+
+Run `ctest --preset release-full -R '^(requirements|urban_relief)$'` to verify registration
+and inspect actual city grades on every continent. The fast preset checks seams, runway
+plates and the distinction between reference and streamed fixtures. The requirements audit
+compares the registered test names against the full suite's source filters. Add the exact
+name of each checklist case on its own indented line in backticks. A name check alone
+cannot establish that the test exercises the right behaviour.
+
 ## Regional travel
 
-The default game streams the player's province and eight neighbours. For a
-fixed legacy location pass `--reference-world`. For a regional capture use
-`--province X Z` with integer province indices and `--headless`.
+The default game plans the player's province and up to three neighbours, depending
+on proximity to the borders. A named view or explicit `--province X Z` uses the full
+nine-province window. For a fixed legacy location pass `--reference-world`.
 
 The following runs use seed 42 and exercise the live map, ticket machines
 and regional handoffs. Run them from an ignored scratch directory with
@@ -39,6 +54,7 @@ and regional handoffs. Run them from an ignored scratch directory with
 ```bash
 town --headless --seed 42 --view province-crossing --shot motorway.png
 town --headless --seed 42 --play --act atlas-rescue --shot sea.png
+town --headless --seed 42 --play --act atlas-pass --shot summit.png
 town --headless --seed 42 --play --mission 34 --act atlas-travel --shot desert.png
 town --headless --seed 42 --play --mission 34 --act atlas-local --shot mainland.png
 town --headless --seed 42 --province -16 -7 --play --view air-tickets --act travel-home --shot hub.png
