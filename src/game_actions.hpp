@@ -9,6 +9,13 @@
 inline void startScene(Game& game,Camera& camera,const Options& opt,const std::optional<StreetBenchmark>& street,
                        bool ticketAct) {
     const bool playing=opt.play;
+    if (playing && opt.act=="damages" && !opt.shot.empty()) {
+        if (const auto* site=police::nearestHQ(game.world.plan())) {
+            const auto pad=site->pad(0);
+            const auto side=site->right();
+            return game.play.spawn(glm::dvec2(pad.x,pad.z)+side*3.3,float(std::atan2(-side.x,side.y)));
+        }
+    }
     if (playing && opt.act=="shop" && (game.visit=weapons::shop::sample(game.world.plan()))) {
         const auto q=game.visit->approach();
         const auto f=game.visit->site.front;
@@ -57,7 +64,9 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
             play.stagePatrol(police::studyLevel(opt.act));
         if (play.pursued() && acted>police::studySeconds(opt.act)) {
             if (opt.act=="patrol-map" && !game.map.open()) game.map.toggle(game.at(),300.);
-            if (police::studyCamera(play,camera,opt.act)) return;
+            if (opt.view=="police-garage" && opt.act=="patrol" && acted<25.f) {
+                if (police::leavingGarage(play,game.world.plan(),&camera)) return;
+            } else if (police::studyCamera(play,camera,opt.act)) return;
         }
     }
     phys::PlayerInput in = game.lift.open() ? phys::PlayerInput{} : readPlayerInput(camera.yaw,play.descent().active());
@@ -85,6 +94,15 @@ inline void liveControls(Game& game,const Options& opt,Camera& camera,float dt,f
     }
     if (!play.onFoot()) aimOn = false;
     updateTrigger(play, camera, captured, aimOn, opt.act);
+    if (opt.act=="damages" && !opt.shot.empty() && acted>.4f && !play.shotsFired()) {
+        if (const auto* site=police::nearestHQ(game.world.plan())) {
+            Camera aim;
+            aim.place(play.travelPosition()+glm::dvec3(0,1.4,0));
+            aim.lookAt(site->pad(0)+glm::dvec3(0,1.4,0));
+            play.setAiming(true);
+            play.shoot(aim);
+        }
+    }
     if (opt.act=="flare" && play.onFoot()) {
         if (play.inventory().selected()!=weapons::Id::Flare) play.selectWeapon(1);
         play.setAiming(true);
@@ -156,7 +174,9 @@ inline float advanceCapture(Game& game,const Options& opt,bool playing,bool read
     acted = playing && seated && (play.settled() || play.flying()) ? acted + dt : 0.f;
     mapScript.update(game, opt, acted);
     const bool staged=!opt.act.starts_with("patrol") || (acted>police::studySeconds(opt.act)+.1f &&
-                      play.pursued() && (opt.act!="patrol-foot" || police::outOfCar(play)));
+                      play.pursued() && (opt.act!="patrol-foot" || police::outOfCar(play)) &&
+                      (opt.view!="police-garage" || opt.act!="patrol" || acted>=25.f ||
+                       police::leavingGarage(play,game.world.plan())));
     settled = staged && (opt.act!="shop" || game.shop.open()) && ready && (!playing || play.settled() || play.flying()) &&
                       (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act=="fly-replay" ? 45.f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
                       (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&

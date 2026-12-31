@@ -296,7 +296,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const bool waitForFade = !opt.shot.empty() && opt.act.empty() && !street && !demo && !opt.flyover;
         const bool ready = world.idle() && !renderer.busy() && (!waitForFade || !renderer.fadingCells());
         acted=advanceCapture(*game,opt,playing,shotPhase && ready,mapScript,acted,dt,rode,settled);
-        if (opt.act=="pause" && acted>1.5f && !opt.shot.empty()) menu.open=menu.inGame=true;
+        if ((opt.act=="pause" || opt.act=="damages") && acted>1.5f && !opt.shot.empty()) menu.open=menu.inGame=true;
         if (playing && play.aiming() && !menu.open) drawCrosshair();
         if (playing && !menu.open) game->overlay(camera);
         else if ((!demo || game->map.open()) && fly == Fly::Off && !menu.open && (opt.shot.empty() || game->map.open())) game->overlay(camera, true);

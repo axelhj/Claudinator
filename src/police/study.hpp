@@ -6,6 +6,14 @@
 
 namespace police {
 
+inline const town::Precinct* nearestHQ(const town::Plan& plan) {
+    const town::Precinct* best=nullptr;
+    for (const auto& site:plan.precincts()) if (site.headquarters &&
+        (!best || glm::distance(site.centre,plan.startCentre())<glm::distance(best->centre,plan.startCentre())))
+        best=&site;
+    return best;
+}
+
 inline int studyLevel(std::string_view act) {
     if (act=="patrol-van" || act=="patrol-map") return 3;
     if (act=="patrol-bike" || act=="patrol-air") return 2;
@@ -22,6 +30,28 @@ inline bool outOfCar(const Play& play) {
     return std::any_of(cars.begin(),cars.end(),[](const auto& d) {
         return d.patrol && !d.burnt && d.doors[0]>=.9f;
     });
+}
+
+// Wait for the nose of a departing car to clear the lintel before
+// framing it from across the driveway. The ramp length varies by site.
+inline bool leavingGarage(const Play& play,const town::Plan& plan,Camera* camera=nullptr) {
+    std::vector<VehicleDraw> cars;
+    play.vehicles(cars);
+    for (const auto& site:plan.precincts()) {
+        const auto entrance=site.garage();
+        if (glm::distance(entrance,play.travelPosition())>12.) continue;
+        for (const auto& d:cars) if (d.patrol) {
+            const auto v=d.origin-entrance;
+            const auto depth=glm::dot(site.front,glm::dvec2(v.x,v.z));
+            if (depth<1.6) continue;
+            if (camera) {
+                camera->place(site.at(site.half.x+5.25,1.47,site.half.y+6.35));
+                camera->lookAt(entrance+glm::dvec3(0,1.47,0));
+            }
+            return true;
+        }
+    }
+    return false;
 }
 
 inline bool studyCamera(Play& play,Camera& camera,std::string_view act) {
