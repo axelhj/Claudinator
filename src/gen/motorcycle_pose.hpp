@@ -75,15 +75,23 @@ inline glm::vec3 wheelieVisor(const glm::mat4& body) {
 
 struct Arm {
     glm::vec3 shoulder, elbow, grip;
-    glm::vec3 wrist() const { return glm::mix(elbow,grip,.82f); }
+    float cuffScale=1.f;
+    glm::vec3 along(float t) const { return glm::mix(grip,elbow,(1.f-t)*cuffScale); }
+    glm::vec3 wrist() const { return along(.82f); }
 };
 
 inline Arm arm(Model model, bool cockpit, float side) {
     const bool low=model==Model::CruiserBike;
+    const glm::vec3 grip(side*.374f,low ? 1.234f : 1.05f,low ? .211f : .288f);
+    if (cockpit) {
+        // Extend the sleeves behind the visor. Keep the glove and cuff
+        // dimensions fixed at the bars, independent of sleeve length.
+        const glm::vec3 elbow(side*.445f,low ? .92f : .85f,-.89f);
+        const float reach=low ? .386f : .438f;
+        return {{side*.175f,1.34f,-.85f},elbow,grip,reach/glm::distance(elbow,grip)};
+    }
     const auto shoulder=riderNeck(model)+glm::vec3(side*.175f,-.037f,0);
-    const auto elbow=cockpit ? glm::vec3(side*.358f,low ? 1.08f : .976f,-.143f)
-                             : shoulder+glm::vec3(side*.147f,low ? -.186f : -.225f,.074f);
-    return {shoulder,elbow,{side*.374f,low ? 1.234f : 1.05f,low ? .211f : .288f}};
+    return {shoulder,shoulder+glm::vec3(side*.147f,low ? -.186f : -.225f,.074f),grip};
 }
 
 inline glm::mat4 sleeve(glm::vec3 a, glm::vec3 b, glm::vec3 from, glm::vec3 to) {
@@ -105,7 +113,8 @@ inline ArmPose armPose(const Arm& bind, const glm::mat4& bars, bool cockpit,
     const auto move=shoulder-bind.shoulder;
     const auto wrist=glm::vec3(bars*glm::vec4(bind.wrist(),1));
     const auto delta=wrist-bind.wrist()-move;
-    auto elbow=bind.elbow+move+delta*(cockpit ? .75f : .48f);
+    auto elbow=bind.elbow+move+delta*(cockpit ? .25f : .48f);
+    if (cockpit) elbow.z=std::min(elbow.z,bind.elbow.z);
     elbow.x+=std::copysign(.28f*std::max(0.f,-delta.z),bind.elbow.x);
     return {cockpit ? glm::mat4(1) : sleeve(bind.shoulder,bind.elbow,shoulder,elbow),
             sleeve(bind.elbow,bind.wrist(),elbow,wrist)};

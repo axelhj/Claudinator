@@ -1,5 +1,6 @@
 #include "gen/motorcycle.hpp"
 #include "cars.hpp"
+#include "car_camera.hpp"
 #include "renderer_parked.hpp"
 #include "mesh_checks.hpp"
 #include "steering_scenarios.hpp"
@@ -201,5 +202,36 @@ TEST_CASE("lateral rider weight shifts move independently from steering and ease
         CHECK(std::abs(bike.riderShift().x-side)<.03f);
         CHECK(bike.steering()==0.f);
         CHECK(bike.renderSway().y==0.f);
+    }
+}
+
+TEST_CASE("cockpit sleeves reach behind the visor with both wrists on the moving bars") {
+    using namespace gen::bike;
+    for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike}) {
+        RiderArms parts;
+        rider(model,true,&parts);
+        for (float side:{-1.f,1.f}) {
+            const auto bind=arm(model,true,side);
+            const float original=model==gen::Model::CruiserBike ? .317f : .359f;
+            CHECK(parts.upper[side>0].empty());
+            CHECK(verticesNear(parts.lower[side>0],bind.elbow,.08f)>0);
+            for (float yaw:{-.52f,0.f,.52f}) for (float lean:{-1.f,0.f,1.f}) {
+                CAPTURE(model); CAPTURE(side); CAPTURE(yaw); CAPTURE(lean);
+                const glm::mat4 body(1);
+                const auto wheel=glm::rotate(body,yaw,glm::vec3(0,1,0));
+                const auto bars=frontPose(model,body,wheel).bars;
+                const glm::vec2 shift(0,lean);
+                const auto pose=armPose(bind,bars,true,torsoPose(model,shift));
+                const auto elbow=pose.lower*glm::vec4(bind.elbow,1);
+                const auto wrist=pose.lower*glm::vec4(bind.wrist(),1);
+                CarCamera cam;
+                cam.select(CarCamera::View::FirstPerson);
+                cam.update(body,gen::carHalfExtents(model),{},{},.016f,{},gen::carEye(model),true,viewShift(model,shift));
+                CHECK(elbow.z<cam.pos.z);
+                CHECK(bind.shoulder.z<cam.pos.z);
+                CHECK(glm::distance(elbow,wrist)>=2.f*original);
+                CHECK(glm::distance(wrist,bars*glm::vec4(bind.wrist(),1))<.0001f);
+            }
+        }
     }
 }

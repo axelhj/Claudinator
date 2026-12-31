@@ -157,7 +157,8 @@ inline Out rider(Model model, bool cockpit = false, RiderArms* arms = nullptr) {
         limb(ankle+glm::vec3(0,.095f,0),ankle,.069f,.065f,boot);
         limb(ankle+glm::vec3(0,-.015f,-.047f),ankle+glm::vec3(0,-.039f,.174f),.072f,.058f,boot,.77f);
 
-        const auto [shoulder,elbow,grip]=arm(model,cockpit,s);
+        const auto bind=arm(model,cockpit,s);
+        const auto& [shoulder,elbow,grip,cuffScale]=bind;
         const int side=s>0.f;
         if (!cockpit) {
             if (arms) target=&arms->upper[side];
@@ -171,7 +172,7 @@ inline Out rider(Model model, bool cockpit = false, RiderArms* arms = nullptr) {
             limb(glm::mix(elbow,grip,.76f),grip+glm::vec3(0,.01f,.019f),.058f,.06f,boot);
             continue;
         }
-        const auto along=[&](float t){return glm::mix(elbow,grip,t);};
+        const auto along=[&](float t){return bind.along(t);};
         const Surface glove{Material::Rubber,{.114f,.123f,.13f}};
         const Surface pad{Material::TrimPaint,{.216f,.224f,.24f}};
         limb(elbow,along(.74f),.073f,.05f,jacket);
