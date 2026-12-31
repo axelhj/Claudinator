@@ -144,6 +144,7 @@ public:
     std::size_t activeAirRounds() const { return airShots_.size(); }
     void trigger(bool held) { trigger_ = held; }
     void allowFlareIgnition(bool dry) { flareDry_=dry; }
+    void equipRocketLauncher() { inventory_.receive(weapons::Id::Rocket); equipped_ = true; }
     void equipFlamethrower() { inventory_.receive(weapons::Id::Flame); equipped_ = true; }
     void selectWeapon(int group) { if (onFoot() && inventory_.select(group)) equipped_ = true; }
     void cycleWeapon(int direction) { if (onFoot() && inventory_.cycle(direction)) equipped_ = true; }
@@ -252,18 +253,18 @@ private:
     float lobbyBlend_ = 0.f;
     void streamColliders(glm::dvec2 at, bool debug = false);
     bool loaded(glm::dvec2 at) const;
-    bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);
+    bool fire(glm::dvec3 from, glm::vec3 dir, bool held = false);
     void addWeaponTableCollider(const weapons::Table& table);
     fx::Kind hitMaterial(JPH::BodyID id, glm::dvec3 point) const;
     void bulletHit(JPH::BodyID id,glm::vec3 point,glm::vec3 dir,const weapons::Spec& spec,bool player=false);
-    void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool central);
-    void resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool canBreach=false);
+    void strike(glm::dvec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool central);
+    void resolveStrike(JPH::BodyID id, glm::dvec3 exact, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool canBreach=false);
     void updateFlares(float dt);
     void updateAirWeapons(float dt);
     void drawAirWeapons(std::vector<weapons::Draw>& out) const;
     void updateWeapons(float dt);
     void updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt);
-    void rocketBurst(glm::vec3 at);
+    void rocketBurst(glm::vec3 at,JPH::BodyID direct={});
     void incendiaryBurst(glm::dvec3 at);
     enum class Explosion { Normal, Heavy, FighterBomb };
     void blastWave(glm::dvec3 centre,Explosion kind=Explosion::Normal,bool player=true);
@@ -353,7 +354,7 @@ private:
     weapons::Inventory inventory_;
     weapons::Supply supplies_ = weapons::supplies(plan_);
     std::optional<weapons::Starter> starter_;
-    struct Rocket { glm::vec3 at, dir; float remaining; };
+    struct Rocket { glm::dvec3 at; glm::vec3 dir; float remaining; };
     std::vector<Rocket> rockets_;
     std::vector<weapons::Flare> flares_;
     bool flareDry_=true;

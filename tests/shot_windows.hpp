@@ -94,3 +94,5 @@ inline void checkExposedFloors() {
         }));
     }
 }
+
+#include "lobby_glass.hpp"
