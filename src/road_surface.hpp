@@ -2,6 +2,7 @@
 #include "plan.hpp"
 #include "esplanade.hpp"
 #include "gen/city_ground.hpp"
+#include "gen/city_meadow.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "parking_sites.hpp"
 #include "rural_surface.hpp"
@@ -12,18 +13,19 @@ class DrivePaving {
     const Plan& plan_;
     grid::CellCoord cell_;
     gen::CityGround city_;
+    gen::greenway::Park park_;
     const double pitch_;
     glm::ivec2 last_{-1,-1};
     float a_=0,b_=0,c_=0,d_=0;
 public:
     DrivePaving(const Plan& plan,grid::CellCoord cell)
-        : plan_(plan),cell_(cell),city_(plan,cell),
+        : plan_(plan),cell_(cell),city_(plan,cell),park_(gen::greenway::survey(plan,cell)),
           pitch_(grid::kCellSize/gen::cellTerrainQuads(plan.island(),cell,0)) {}
 
     bool matches(const Plan& plan,grid::CellCoord c) const { return &plan==&plan_ && c==cell_; }
 
     bool paved(glm::dvec2 p) {
-        if (city_.pavedSquare(p)) return true;
+        if (city_.pavedSquare(p) || park_.paved(p)) return true;
         const auto origin=grid::cellOrigin(cell_);
         const auto q=(p-origin)/pitch_;
         const glm::ivec2 index(glm::floor(q));
@@ -43,6 +45,8 @@ public:
 };
 inline bool pavedForDriving(const Plan& plan, glm::dvec3 at,std::shared_ptr<DrivePaving>* cache=nullptr) {
     const glm::dvec2 p(at.x, at.z);
+    for (const auto& a:abandoned::sites(plan))
+        if (std::abs(a.height-at.y)<3. && a.paved(p,.4)) return true;
     if (plan.onAirfield(p,.4))
         for (const auto& field:plan.airfields())
             if (std::abs(field.height-at.y)<3. && field.paved(p,.4)) return true;

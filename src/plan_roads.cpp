@@ -27,7 +27,10 @@ Plan::TrackView Plan::tracksIn(glm::dvec2 lo,glm::dvec2 hi) const {
 }
 
 bool Plan::onAirfield(glm::dvec2 p,double margin) const {
-    if (sites_) return sites_->onAirfield(p,margin);
+    if (sites_) {
+        for (const auto& a:sites_->abandonedFields) if (a.covers(p,margin)) return true;
+        return sites_->onAirfield(p,margin);
+    }
     for (const auto& a:airfields_) if (a.covers(p,margin)) return true;
     return false;
 }

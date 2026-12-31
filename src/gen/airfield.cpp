@@ -1,5 +1,6 @@
 #include "gen/airfield.hpp"
 #include "gen/country_pad.hpp"
+#include "gen/derelict.hpp"
 #include "gen/terminal_detail.hpp"
 #include "gen/hub_apron.hpp"
 #include "gen/airport_carts.hpp"
@@ -277,6 +278,7 @@ void airfieldFence(MeshBuilder& m,const town::Airfield& a,grid::CellCoord cell,i
 
 void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, const TerrainSurface* terrain) {
     rural_pad::mesh(out,plan,cell,lod);
+    derelict::mesh(out,plan,cell,lod,terrain);
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const auto local = plan.showcaseAirfields(origin - 190.0, origin + grid::kCellSize + 190.0);
     const auto& airfields = plan.showcase() == town::Showcase::Airports ? local : plan.airfields();
@@ -324,6 +326,7 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
 
 void addFarAirfields(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 origin, double size,
                      const TerrainSurface& terrain) {
+    derelict::far(out,plan,origin,size,terrain);
     const auto local = plan.showcaseAirfields(origin - town::kBaseLength * .5, origin + size + town::kBaseLength * .5);
     const auto& airfields = plan.showcase() == town::Showcase::Airports ? local : plan.airfields();
     for (const auto& a : airfields) {
@@ -336,6 +339,7 @@ void addFarAirfields(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec
 
 void airfieldBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::CellCoord cell) {
     rural_pad::boxes(out,plan,cell);
+    derelict::boxes(out,plan,cell);
     const glm::dvec2 origin = grid::cellOrigin(cell);
     for (const town::Airfield& a : plan.airfields()) {
         const Hangar h = hangarOf(a);

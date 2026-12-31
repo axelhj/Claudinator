@@ -1,5 +1,6 @@
 #pragma once
 
+#include "abandoned.hpp"
 #include "site_clearance.hpp"
 #include "railway.hpp"
 #include "tracks.hpp"
@@ -12,6 +13,8 @@ namespace town {
 struct PlanSites final : SiteClearance {
     using SiteClearance::SiteClearance;
     std::vector<Railway> expressRoutes;
+    std::vector<abandoned::Field> abandonedFields;
+    void placeAbandoned(const Plan& plan,terrain::Island& land,glm::ivec2 home);
     using Point=glm::dvec2;
     using Ids=std::vector<std::uint32_t>;
     static constexpr double halo=96.;

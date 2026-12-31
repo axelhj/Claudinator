@@ -3,6 +3,7 @@
                                       
 #pragma once
 
+#include "abandoned.hpp"
 #include "airfields.hpp"
 #include "city_plan.hpp"
 #include "country_roads.hpp"
@@ -147,6 +148,7 @@ public:
     bool onRunway(glm::dvec2 p, double margin = 0.0) const {                                  
         for (const Airfield& a : airfields_)
             if (a.paved(p, margin)) return true;
+        for (const auto& a:abandoned::sites(*this)) if (a.paved(p,margin)) return true;
         return false;
     }
                                                                                
@@ -202,6 +204,7 @@ public:
     Farm farmAt(glm::dvec2 p) const { return town::farmAt(island_, p); }
 
 private:
+    friend std::span<const abandoned::Field> abandoned::sites(const Plan&);
     void buildProvinces(Survey* survey);
     void buildReference(const RegionFrame& frame,Survey* survey);
     std::shared_ptr<const CityPlan> cityPlan_;

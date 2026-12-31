@@ -28,7 +28,7 @@
 #include <array>
 #include <future>
 namespace town {
-static int chooseStarter(const Plan& plan) {
+static int chooseStarter(const Plan& plan,province::Key home) {
     std::vector<int> streets(plan.towns().size());
     std::vector<int> square(streets.size());
     for (const auto& p:plan.plots()) if (p.square && std::size_t(p.hood)<plan.hoods().size()) {
@@ -40,7 +40,6 @@ static int chooseStarter(const Plan& plan) {
     for (const auto& r:plan.roads().roads) if (std::size_t(r.town)<streets.size() && r.sidewalk>0. && r.pts.size()>1)
         ++streets[r.town];
     int best=0;
-    const auto home=plan.frame().streaming ? province::startingWindow(plan.frame()).province : province::Key{};
     std::pair<int,std::uint64_t> score{};
     for (int i=0;i<int(plan.towns().size());++i) {
         const auto& t=plan.towns()[i];
@@ -118,7 +117,8 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     if (survey) survey->check();
     removeRoadConflicts(plots_, *this,survey);
     studios_ = reserveStudios(island_, plots_);
-    if (frame.planetary) starter_=chooseStarter(*this);
+    const auto home=frame.streaming ? province::startingWindow(frame).province : province::Key{};
+    if (frame.planetary) starter_=chooseStarter(*this,home);
     if (!studios_.empty()) {
         const auto nearest=[&](const auto& a,const auto& b) {
             return glm::distance(startCentre(),a.centre)<glm::distance(startCentre(),b.centre);
@@ -145,6 +145,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     planRiverSites();
     planPrecincts();
     island_.setQuarries(terrain::surveyQuarries(*this,sites_->expressRoutes));
+    sites_->placeAbandoned(*this,island_,home);
     if (survey) survey->advance(Survey::Phase::Ready);
 }
 

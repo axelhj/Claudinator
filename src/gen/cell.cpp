@@ -3,6 +3,7 @@
 #include "gen/showroom.hpp"
 #include "gen/patio.hpp"
 #include "gen/cell.hpp"
+#include "gen/city_meadow.hpp"
 #include "gen/quarry_mesh.hpp"
 #include "gen/street_shell.hpp"
 #include "gen/ruins.hpp"
@@ -63,6 +64,8 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     if (lod <= 1) addPondStones(v, plan, cell, lod);
     if (plan.showcase() == town::Showcase::None) addFields(v, plan, cell, lod, surface);
     const auto aprons=addFrontWalks(v, plan, cell, lod, surface, &city.roads());
+    const auto paths=greenway::survey(plan,cell);
+    paths.mesh(v,surface,lod);
     addTrails(v, plan, cell, lod, surface);
     addBoardwalks(v,plan,cell,lod,surface);
     addTracks(v, plan, cell, lod, surface);
@@ -77,6 +80,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addParkingLots(v, plan, cell, lod);
     addRailway(v, plan, cell, lod);
     MeshBuilder m(v);
+    paths.borders(m,plan,lod,nullptr,damage);
     addRuralFences(m, plan, cell, lod, nullptr, damage);
     if (plan.showcase() == town::Showcase::None) addCellFences(m, plan, cell, lod, nullptr, damage, &city.roads());
     addSigns(m, plan, cell, lod);

@@ -8,8 +8,8 @@ struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
     {"formula-survey",{},{}}, {"formula-red",{},{}}, {"formula-green",{},{}}, {"formula-blue",{},{}}, {"formula-seat",{},{}},
-    {"bearing-survey",{},{}}, {"bearing-joint",{},{}}, {"bearing-road",{},{}},
-    {"ridge-highway",{},{}}, {"ridge-pier",{},{}}, {"ridge-shoulder",{},{}},
+    {"abandoned-survey",{},{}}, {"abandoned-hangar",{},{},62.f}, {"abandoned-strip",{},{},63.f}, {"abandoned-bay",{},{},74.f}, {"abandoned-wing",{},{},68.f},
+    {"bearing-survey",{},{}}, {"bearing-joint",{},{}}, {"bearing-road",{},{}}, {"ridge-highway",{},{}}, {"ridge-pier",{},{}}, {"ridge-shoulder",{},{}},
     {"ridge-survey",{},{}}, {"ridge-summit",{},{}}, {"ridge-viaduct",{},{}}, {"ridge-cut",{},{}},
     {"wood-shadows",{},{}}, {"wood-near",{},{}}, {"wood-fade",{},{}}, {"wood-disc",{},{}}, {"wood-outer",{},{}}, {"wood-beyond",{},{}},
     {"wood-survey",{},{}}, {"wood-floor",{},{}}, {"wood-crown",{},{}}, {"wood-ficus",{},{}}, {"wood-detail",{},{}},
@@ -60,7 +60,7 @@ constexpr View kViews[] = {
     {"district-survey",{},{}}, {"transit-survey",{},{}}, {"evening-survey",{},{}}, {"dune-survey",{},{}},
     {"apartments",{},{},68.f}, {"apartment-roofs",{},{},54.f}, {"apartment-entry",{},{},69.f},
     {"apartment-hall",{},{},74.f}, {"apartment-unit",{},{},72.f}, {"apartment-shop",{},{},70.f},
-    {"apartment-lift",{},{},70.f}, {"apartment-retail",{},{},65.f},
+    {"planted-survey",{},{}}, {"planted-lobby",{},{},68.f}, {"planted-shop",{},{},68.f}, {"planted-office",{},{},68.f}, {"apartment-lift",{},{},70.f}, {"apartment-retail",{},{},65.f},
     {"row-houses",{},{},65.f}, {"row-door",{},{},74.f}, {"basement-parking",{},{},72.f},
     {"police-hq",{},{},68.f}, {"police-roof",{},{},59.f}, {"police-garage",{},{},72.f},
     {"police-office",{},{},68.f}, {"police-desk",{},{},75.f}, {"city-mast",{},{},61.f},

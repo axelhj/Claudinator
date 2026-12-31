@@ -13,6 +13,7 @@
 #include "gen/props.hpp"
 #include "gen/parking_lots.hpp"
 #include "gen/vegetation.hpp"
+#include "gen/city_meadow.hpp"
 #include "gen/esplanade.hpp"
 #include "gen/pond_margin.hpp"
 #include "gen/cell.hpp"
@@ -320,6 +321,7 @@ Instances assemblePlants(const town::Plan& plan,grid::CellCoord cell,int lod,boo
         t.model=Model(int(Model::PalmA)+int(t.model)%3);
         t.scale=std::min(t.scale,1.35f);
     }
+    const auto parkPaths=greenway::survey(plan,cell,&c.out,lod);
     prunePlants(c.out,nearby);
     if (!arid) lotTrees(c.out, plan, cell);
     if (plan.island().jungle()) for (auto& t:c.out) if (isPineModel(t.model)) {
@@ -362,6 +364,7 @@ Instances assemblePlants(const town::Plan& plan,grid::CellCoord cell,int lod,boo
         if (lod == 0) addGrass(c.out, plan, cell, c.roads, nearby, &planted);
     }
     if (groundCover && lod<2) margin::reeds(c.out,plan.island(),cell,lod);
+    parkPaths.clear(c.out);
     clearBoardwalks(c.out,plan,cell);
     if (const auto pad=plan.countryPad(town::layoutAt(c.origin))) {
         std::erase_if(c.out,[&](const Plant& t){

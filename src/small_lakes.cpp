@@ -103,6 +103,14 @@ bool SmallLakes::fit(const Island& land,Pond& lake) {
     const double reach=lake.reach();
     if (land.ponds().at(p,reach+48.) || land.nearRiver(p,reach+12.) ||
         land.shore(p)<reach+9. || (land.inlandLake() && land.inlandLake()->depth(p)>0.)) return false;
+    // A final landing-strip survey can level a formerly steep hillside
+    // after this lake index was built. A fresh worker must not suddenly
+    // accept a lake there just because the new surface passes its slope test.
+    for (const auto& pad:land.padsAt(p)) {
+        const auto d=p-pad.centre;
+        const Point local(glm::dot(d,pad.axis),d.x*pad.axis.y-d.y*pad.axis.x);
+        if (glm::length(glm::max(glm::abs(local)-pad.half,0.))<reach+pad.blend) return false;
+    }
     const double h=land.sampleGround(p,true);
     if (h<2.8) return false;
     // Keep an ordinary grade outside the basin. Cliff faces and narrow

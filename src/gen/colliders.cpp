@@ -18,6 +18,7 @@
 
 #include "gen/building.hpp"
 #include "gen/cell.hpp"
+#include "gen/city_meadow.hpp"
 #include "gen/quarry_mesh.hpp"
 #include "gen/parking.hpp"
 #include "gen/parking_lots.hpp"
@@ -297,6 +298,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, 1, &panels);
     addCellFences(m, plan, cell, 1, &panels);
+    greenway::survey(plan,cell).borders(m,plan,1,&panels);
     for (const auto& field : plan.airfields()) airfieldFence(m,field,cell,1,&panels);
     for (const FencePanel& f : panels)
         if (f.style==FenceStyle::Hedge) c.hedges.push_back(f);
