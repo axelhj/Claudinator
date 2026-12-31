@@ -1,4 +1,5 @@
 #include "map_image.hpp"
+#include "map_stroke.hpp"
 #include "esplanade.hpp"
 #include "map_relief.hpp"
 #include "map_footprints.hpp"
@@ -101,31 +102,12 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     // Major routes are drawn over the preview as crisp vectors. Avoid
     // the coarse raster's minimum stroke width bleeding across the map.
     if (detail==MapDetail::Preview && texel>4.) return out;
-    const auto stroke = [&](glm::dvec2 a, glm::dvec2 b, double radius, const auto& colourAt) {
-        const glm::dvec2 extent(half + (radius + 1.0) * texel);
-        if (glm::any(glm::greaterThan(glm::min(a, b), origin + extent)) ||
-            glm::any(glm::lessThan(glm::max(a, b), origin - extent))) return;
-        const double len = glm::length(b - a);
-        const int r = int(std::ceil(radius));
-        for (double t = 0.0; t <= len; t += texel * 0.5) {
-            const glm::dvec2 w = a + (b - a) * (len > 0.0 ? t / len : 0.0), q = mapPixel(w, size);
-            const glm::dvec3 c = colourAt(w);
-            for (int dy = -r; dy <= r; ++dy)
-                for (int dx = -r; dx <= r; ++dx) {
-                    const glm::ivec2 k(glm::floor(q) + glm::dvec2(dx, dy));
-                    if (glm::length(glm::dvec2(k) + 0.5 - q) <= radius + 0.5) blend(k.x, k.y, c, 1.0);
-                }
-        }
-    };
-                                                                                
-                                                                                
-
-
+    MapStroke stroke(out,size,half,origin);
     if (texel<=40.) for (const auto& r:plan.island().watershed().reaches()) {
         if (r.kind!=terrain::Watercourse::Stream) continue;
         const double width=.5*(r.from.halfWidth+r.to.halfWidth);
         stroke(r.from.position,r.to.position,std::max(.23,width/texel),
-               [](glm::dvec2) { return glm::dvec3(.19,.53,.69); });
+               {.19,.53,.69});
     }
     const auto garden=[&](glm::dvec2 a,glm::dvec2 b) {
         const esplanade::Block block(a,b);
@@ -149,7 +131,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             const double radius = std::max(road.dirt ? 0.26 : 0.36, road.width * 0.5 / texel);
             const bool avenue=texel<6. && esplanade::divided(road);
             for (std::size_t k = 1; k < road.pts.size(); ++k) {
-                stroke(road.pts[k - 1], road.pts[k], radius, [&](glm::dvec2) { return colour; });
+                stroke(road.pts[k - 1], road.pts[k], radius, colour);
                 if (avenue) garden(road.pts[k-1],road.pts[k]);
             }
         }
@@ -160,7 +142,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
                 for (std::size_t k = 1; k < track.pts.size(); ++k) {
                     const auto a = track.pts[k - 1], b = track.pts[k];
                     if (!plan.metro().tile(layoutAt((a + b) * .5)))
-                        stroke(a, b, 0.28, [&](glm::dvec2) { return colour; });
+                        stroke(a, b, 0.28, colour);
                 }
             }
     }
@@ -180,7 +162,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
                                                : street ? glm::dvec3(0.86, 0.85, 0.82) : glm::dvec3(0.98);
             const bool avenue=texel<6. && esplanade::divided(road);
             for (std::size_t i = 1; i < road.pts.size(); ++i) {
-                stroke(road.pts[i - 1], road.pts[i], radius, [&](glm::dvec2) { return c; });
+                stroke(road.pts[i - 1], road.pts[i], radius, c);
                 if (avenue) garden(road.pts[i-1],road.pts[i]);
             }
         }
@@ -190,13 +172,13 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             if (glm::any(glm::greaterThan(glm::abs(cell - origin), glm::dvec2(half + kLayoutSize)))) continue;
             for (const auto& seam : metroSeams(plan, district.cell))
                 stroke(seam.pts.front(), seam.pts.back(), .25,
-                       [](glm::dvec2) { return glm::dvec3(.69, .72, .68); });
+                       {.69,.72,.68});
         }
     }
     for (const MetroRoad& road : plan.metro().roads()) {
         const bool arterial = road.kind == MetroRoadKind::Arterial;
         stroke(road.a, road.b, arterial ? 0.4 : 1.15,
-               [&](glm::dvec2) { return arterial ? glm::dvec3(0.82, 0.80, 0.72) : glm::dvec3(.94, .22, .18); });
+               arterial ? glm::dvec3(0.82, 0.80, 0.72) : glm::dvec3(.94, .22, .18));
     }
                                                                                         
     for (const auto& line:plan.localRail().lines) {
@@ -211,34 +193,33 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             for (std::size_t i=k;i<end;i+=stride) {
                 const auto next=(i+stride>=route.pts.size()?0:i+stride);
                 const auto color=(i/(stride*4))%2?glm::dvec3(.78,.89,.92):glm::dvec3(.16,.27,.34);
-                const auto tint=[&](glm::dvec2){return color;};
-                stroke(route.pts[i],route.pts[next],std::max(.45,1.3/texel),tint);
+                stroke(route.pts[i],route.pts[next],std::max(.45,1.3/texel),color);
                 if (line.regional() && texel<4. && (line.mainOffset[i] || line.mainOffset[next])) {
                     const auto track=[&](std::size_t j) {
                         return route.pts[j]+route.normalAt(j)*double(line.mainOffset[j]);
                     };
-                    stroke(track(i),track(next),std::max(.45,1.3/texel),tint);
+                    stroke(track(i),track(next),std::max(.45,1.3/texel),color);
                 }
             }
         }
         if (line.regional() && texel<6.) for (std::size_t k=0;k<route.stations.size();++k) {
             const auto& walk=plan.localRail().stations[line.firstStation+k].walk;
-            stroke(walk.from,walk.to,std::max(.4,1.5/texel),[](glm::dvec2){return glm::dvec3(.85,.85,.77);});
+            stroke(walk.from,walk.to,std::max(.4,1.5/texel),{.85,.85,.77});
         }
         for (const auto& st:route.stations) {
             const auto p=route.at(st.s), delta=route.dir(st.s)*36.;
-            stroke(p-delta,p+delta,std::max(1.48,5./texel),[](glm::dvec2){return glm::dvec3(.08,.14,.21);});
+            stroke(p-delta,p+delta,std::max(1.48,5./texel),{.08,.14,.21});
         }
     }
     const Railway& rail = plan.railway();
     for (std::size_t i = 0; i < rail.pts.size(); ++i) {
         const glm::dvec3 c = rail.tunnel[i] ? glm::dvec3(0.55) : (i / 4) % 2 ? glm::dvec3(0.97) : glm::dvec3(0.25);
-        stroke(rail.pts[i], rail.pts[rail.next(i)], std::max(0.7, 3.0 / texel), [&](glm::dvec2) { return c; });
+        stroke(rail.pts[i], rail.pts[rail.next(i)], std::max(0.7, 3.0 / texel), c);
     }
     for (const RailStation& st : rail.stations) {
         const glm::dvec2 p = rail.at(st.s);
         stroke(p - rail.dir(st.s) * kPlatform * 0.5, p + rail.dir(st.s) * kPlatform * 0.5, std::max(1.5, 9.0 / texel),
-               [&](glm::dvec2) { return glm::dvec3(0.2); });
+               glm::dvec3(.2));
     }
     return out;
 }

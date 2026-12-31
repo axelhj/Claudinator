@@ -368,3 +368,5 @@ TEST_CASE("map preview keeps district colours and resolves streets without enlar
     CHECK(changed>0u);
     CHECK(changed<full.size()/8);
 }
+
+#include "map_line_checks.hpp"
