@@ -252,6 +252,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         uniforms.uDebugOff = b.debugOff;
         uniforms.uModel = glm::mat4(1.0f);
         uniforms.uTime = b.light.light; uniforms.uCloudTime = float(cloudSeconds);
+        uniforms.uFireTime = b.fireTime;
         uniforms.uEye = localEye;
         uniforms.uMaterial = -1;
         b.writeFenceHoles(uniforms,origin);
@@ -320,6 +321,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             if (!actor.visibleIn(visible, uniforms.uOffset)) return;
             uniforms.uModel = actor.transform;
             uniforms.uTint = actor.tint;
+            uniforms.uBurnAge = actor.burnAge;
             uniforms.uTintCarPaintOnly = actor.carPaintOnly;
             uniforms.uCabinGlass = actor.cabinGlass;
             b.bindings->bindScene(commands, uniforms);
@@ -338,6 +340,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         }
         uniforms.uModel = glm::mat4(1.0f);
         uniforms.uTint = glm::vec3(1);
+        uniforms.uBurnAge = -1.f;
         uniforms.uTintCarPaintOnly = uniforms.uCabinGlass = false;
         if (!alpha) {
             b.skinPipeline->bind(commands, appSceneTarget().extent());

@@ -1,6 +1,7 @@
 #include "gen/plants.hpp"
 
 #include "gen/bush.hpp"
+#include "gen/burnt_wood.hpp"
 #include "gen/cactus.hpp"
 #include "gen/props.hpp"
 #include "gen/car.hpp"
@@ -146,6 +147,12 @@ std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look, std::vector<Verte
     if (close) close->clear();
     if (hasImpostor(m) && lod > 0) return billboard(m,lod,look);
     if (lod == 2) return {};
+    if (m==Model::BurntSnag) {
+        std::vector<Vertex> out;
+        MeshBuilder b(out);
+        cinders::snag(b,cinders::kPrototype,-1.,lod);
+        return out;
+    }
     if (isCar(m) || m==Model::FreightTrailer) return carMesh(m, lod);
     if (cactus(m)) return cactusMesh(m,lod);
     if (groundDetail(m)) return lod ? std::vector<Vertex>{} : woodland::mesh(m);

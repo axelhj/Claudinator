@@ -76,6 +76,7 @@ struct Options {
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --province X Z  choose a planning window for a headless capture\n"
+    "  --headless --garage-stage DIRECTORY --view fire-snag  compare wreck and stump weathering\n"
     "  --headless --shot PATH  render directly to an image without opening a desktop window\n"
     "  --check-street-cull --headless --shot PATH  compare full and culled pixels at one fixed view\n"
     "  --profile-view --shot PATH  measure 180 settled frames at the selected fixed view\n"
@@ -250,8 +251,9 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         return bad("requires a regional --headless capture","--province");
     if (o.review && (!o.play || o.shot.empty() || o.streetBenchmark || o.flyover || o.roadDemo || o.lineup))
         return bad("requires --play and --shot","--review");
-    if (o.headless && (o.shot.empty() || !o.map.empty() || !o.treeStage.empty() || !o.hillStage.empty()))
-        return bad("requires a game --shot", "--headless");
+    const bool burnStudy=o.garage && o.view=="fire-snag" && !o.hillStage.empty() && o.shot.empty();
+    if (o.headless && (!o.map.empty() || !o.treeStage.empty() || (!burnStudy && (o.shot.empty() || !o.hillStage.empty()))))
+        return bad("requires a game --shot or --garage-stage DIRECTORY --view fire-snag", "--headless");
     if (o.showcase != town::Showcase::None &&
         (o.shot.empty() || !o.map.empty() || o.play || !o.act.empty() || o.flyover || o.lineup ||
          o.streetBenchmark || o.frames >= 0 || o.region || o.mission >= 0))

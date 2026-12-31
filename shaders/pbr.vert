@@ -242,6 +242,13 @@ void main() {
         if (grassCard) vWindowId ^= (floatBitsToUint(iPosYaw.w) * 0x9E3779B1u) & 0x0FFFFF00u;
         mat2 turn = mat2(axis.x, -axis.y, axis.y, axis.x);
         float scale = iTintScale.w;
+        if (aMaterial==20u && (aWindowId&0xffff0000u)==0x53440000u) {
+            vUv.x=iTintScale.x;
+            vUv.y*=iTintScale.z*iTintScale.w;
+            vWindowId=0x53440000u|uint(iTintScale.y);
+            pos.xz*=iTintScale.z;
+            normal.y*=iTintScale.z;
+        }
         if (uParkedCar) {
             float packedTilt = scale*16777216.;
             vec2 angle = (vec2(mod(packedTilt,4096.),floor(packedTilt/4096.))-2048.)/2048.;
@@ -314,6 +321,17 @@ void main() {
     float pine = aMaterial == 0u ? floor(aUv.x * .5) : 0.;
     vUv.x -= pine * 2.;
     vPineCover = pine / 32.;
+    // Burn ages use this otherwise idle varying on tagged matte surfaces.
+    // Reconstruct physical UVs in model space so ash stays on a moving wreck.
+    if ((aMaterial==19u || aMaterial==20u) && (aWindowId&0xfffc0000u)==0x53440000u) {
+        bool wood=(aWindowId&0x30000u)==0u;
+        float age=wood ? (vUv.x<0. ? -1. : uFireTime-vUv.x) : uBurnAge;
+        vPineCover=age<0. ? 8192. : min(age,8192.);
+        vec3 axis=abs(normal), local=wood ? pos : aPos;
+        if (wood && aUv.y>=0.) vUv=vec2(vUv.y,local.y);
+        else if (axis.y>max(axis.x,axis.z)) vUv=local.xz;
+        else vUv=axis.x>axis.z ? local.zy : local.xy;
+    }
     if (aMaterial==1u && (aWindowId&0xffffff00u)==0x4A430000u) {
         vPineCover=float(aWindowId&255u)*(1./255.);
         color=mix(color,vec3(.98,.96,.93),vPineCover);

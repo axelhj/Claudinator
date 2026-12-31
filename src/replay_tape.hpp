@@ -132,6 +132,7 @@ struct Sample {
             if (d.model==next.model && d.paint==next.paint && move(d.origin,next.origin,125.)) {
                 pose(d,next);
                 d.sway=glm::mix(d.sway,next.sway,amount);
+                if (d.burnAge>=0.f && next.burnAge>=0.f) d.burnAge=glm::mix(d.burnAge,next.burnAge,amount);
                 d.steer=glm::mix(d.steer,next.steer,amount);
                 d.riderShift=glm::mix(d.riderShift,next.riderShift,amount);
                 for (std::size_t j=0;j<d.doors.size();++j) d.doors[j]=glm::mix(d.doors[j],next.doors[j],amount);

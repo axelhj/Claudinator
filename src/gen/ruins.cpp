@@ -1,4 +1,6 @@
 #include "gen/ruins.hpp"
+#include "gen/burnt_wood.hpp"
+#include "fire_scars.hpp"
 #include "gen/car.hpp"
 #include "gen/ruin_house.hpp"
 #include "gen/desert_architecture.hpp"
@@ -7,13 +9,6 @@
 
 namespace gen {
 namespace {
-
-void timber(MeshBuilder& m,glm::vec3 a,glm::vec3 b,float r) {
-    const auto d=glm::normalize(b-a);
-    const auto side=std::abs(d.y)<.9f ? glm::vec3(0,1,0) : glm::vec3(1,0,0);
-    const auto u=glm::normalize(glm::cross(side,d))*r,v=glm::cross(d,u);
-    m.beam(a-u-v,b-u-v,u*2.f,v*2.f);
-}
 
 struct Heap {
     const ruins::Site& site;
@@ -201,6 +196,7 @@ void burntTrees(std::vector<Vertex>& mesh,Instances& plants,const fire::Cell& ce
         for (auto& v:mesh)
             if ((v.material==unsigned(Material::Hedge) || v.material==unsigned(Material::Leaves)) &&
                 cell.bombed(v.pos)) v.color*=glm::vec3(.16f,.072f,.055f);
+    const fire::DamagedRoots roots(cell);
     std::uint32_t dst=0;
     for (auto& g:plants.groups) {
         const auto begin=g.first,end=begin+g.count;
@@ -208,9 +204,8 @@ void burntTrees(std::vector<Vertex>& mesh,Instances& plants,const fire::Cell& ce
         for (auto i=begin;i<end;++i) {
             const auto& instance=plants.data[i];
             if (cell.cut(instance.pos,1.45f)) continue;
-            if (shrub(g.model) && cell.missing(instance.pos)) continue;
-            if (hasImpostor(g.model) && (cell.missing(instance.pos) ||
-                std::any_of(cell.trees.begin(),cell.trees.end(),[&](auto& t){return t.base==instance.pos;}))) continue;
+            if (shrub(g.model) && roots.missing(instance.pos)) continue;
+            if (hasImpostor(g.model) && (roots.missing(instance.pos) || roots.burnt(instance.pos))) continue;
             if ((isCar(g.model) || shrub(g.model) || isGrass(g.model)) && cell.bombed(instance.pos)) continue;
             if (isGrass(g.model) && std::any_of(cell.marks.begin(),cell.marks.end(),[&](auto& mark) {
                 const auto d=instance.pos-mark.centre;
@@ -222,24 +217,26 @@ void burntTrees(std::vector<Vertex>& mesh,Instances& plants,const fire::Cell& ce
     }
     plants.data.resize(dst);
     std::erase_if(plants.groups,[](auto& g){ return !g.count; });
+    // Give isolated fires individual silhouettes. Bound the work when
+    // a whole stand burns by sharing the detailed model for later roots.
+    MeshBuilder m(mesh);
+    unsigned individual=lod ? 0u : 8u;
+    for (std::size_t i=0;i<cell.trees.size();++i) {
+        const auto& t=cell.trees[i];
+        if (t.radius<=0.f || t.height<=0.f || cell.cut(t.base,1.45f) ||
+            roots.missing(t.base) || roots.snag(t.base)!=&t) continue;
+        if (!individual) cinders::instance(plants,t,cell.charTime(i));
+        else {
+            cinders::snag(m,t,cell.charTime(i),0);
+            --individual;
+        }
+    }
     // A single projector covers both sides of a cell seam. Only the
     // clipped grass and tree list need to be updated in neighbouring cells.
     plants.scorches=0;
     for (const auto& mark:cell.marks) if (mark.ownsDecal) {
         plants.data.push_back({mark.centre,0.f,glm::vec3(mark.slope,0.f),mark.radius});
         ++plants.scorches;
-    }
-    MeshBuilder m(mesh);
-    m.surface={Material::Concrete,{.083f,.071f,.062f}};
-    for (auto& t:cell.trees) {
-        const auto a=t.base;
-        const float h=t.height,r=t.radius;
-        m.cylinder(a-glm::vec3(0,.27f,0),r*.92f,h+.24f,lod ? 5 : 8);
-        for (int j=0;j<(lod ? 2 : 5);++j) {
-            const float angle=a.x+2.42f*j;
-            const auto b=a+glm::vec3(0,h*(.45f+j*.115f),0);
-            timber(m,b,b+glm::vec3(.22f*std::cos(angle),.34f,.22f*std::sin(angle))*h,r*.31f);
-        }
     }
 }
 }

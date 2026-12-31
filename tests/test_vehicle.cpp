@@ -1,6 +1,7 @@
 #include "cars.hpp"
 #include "vehicle_test.hpp"
 #include "steering_scenarios.hpp"
+#include "burn_afterglow.hpp"
 
 #include <doctest.h>
 

@@ -330,13 +330,14 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 };
                 if (!tree) {
                     const float range = glm::distance(localEye,glm::clamp(localEye,group.lo,group.hi));
+                    const bool snag=group.model==gen::Model::BurntSnag;
                     const bool prop = gen::smallProp(group.model);
-                    if ((prop && range>340.f) || (shrub && range>450.f)) continue;
+                    if ((prop && range>(snag ? 1250.f : 340.f)) || (shrub && range>450.f)) continue;
                     if (gen::isBike(group.model) && range<gen::kBikeDetailRange) {
                         draw(gen::kBikeDetailLod,0,0.f);
                         continue;
                     }
-                    if (prop) uniforms.uPlantVisibility = {255.f,340.f};
+                    if (prop) uniforms.uPlantVisibility = snag ? glm::vec2(850,1250) : glm::vec2(255,340);
                     if (!prop && !shrub) {
                         draw(plant.lod, 0, 0.f);
                         continue;

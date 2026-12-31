@@ -94,7 +94,7 @@ class Playback {
         r.setHealthGrade(1.f,0.f);
         r.setBends(draw_.bends);
         smoke::append(draw_.particles,draw_.smoke,eye,draw_.smokeTime);
-        r.setParticles(draw_.particles);
+        r.setParticles(draw_.particles, draw_.smokeTime);
         draw_.light.precipitationNear=.85f;
         if (!draw_.subject.inside) draw_.light.precipitationDensity=1.f;
         r.setFacades(draw_.facades);

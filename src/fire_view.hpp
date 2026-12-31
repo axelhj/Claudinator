@@ -7,6 +7,8 @@
 namespace views {
 
 inline View groveView(View view,const town::Plan& plan,Game* stage) {
+    const std::string_view name=view.name;
+    const bool close=name.starts_with("fire-stump");
     const auto cell=grid::cellAt(-48127.1,-5244.);
     auto data=gen::cellColliders(plan,cell);
     if (data.trees.empty()) return view;
@@ -17,21 +19,25 @@ inline View groveView(View view,const town::Plan& plan,Game* stage) {
     for (const auto& candidate:data.trees) {
         const fire::Tree root{cell,candidate};
         const auto at=root.at();
-        const double range=std::clamp(candidate.tip()*1.34,12.,24.);
+        const double range=close ? std::max(1.7,.67*candidate.height) : std::clamp(candidate.tip()*1.34,12.,24.);
         for (int i=0;i<8;++i) {
             const auto back=glm::dvec3(std::sin(i*.7854),0,std::cos(i*.7854));
             const auto camera=at+back*range;
             const auto local=glm::dvec2(camera.x,camera.z)-origin;
             if (std::min({local.x,local.y,256.-local.x,256.-local.y})<13.) continue;
             const double ground=plan.island().ground({camera.x,camera.z});
-            double score=-std::abs(ground-at.y)-.45*std::abs(12.-candidate.tip());
+            double score=-std::abs(ground-at.y)+(close ? 18.*candidate.radius : -.45*std::abs(12.-candidate.tip()));
             for (const auto& other:data.trees) {
                 if (other.base==candidate.base) continue;
                 auto delta=glm::dvec3(other.base-candidate.base);
-                if (glm::length(delta)<candidate.crown+other.crown+2.) score+=5.;
+                if (!close && glm::length(delta)<candidate.crown+other.crown+2.) score+=5.;
                 delta.y=0.;
                 const auto t=glm::dot(delta,back);
                 const double r=glm::length(delta-back*glm::clamp(t,0.,range));
+                if (close) {
+                    if (t>0. && r<other.crown+.85) score-=95.;
+                    continue;
+                }
                 if (t>1. && r<other.crown*1.93+1.5) score-=95.;
                 if (glm::length(delta-back*range)<std::max(7.,2.2*other.crown)) score-=500.;
             }
@@ -44,8 +50,8 @@ inline View groveView(View view,const town::Plan& plan,Game* stage) {
     }
     if (best<=-1.e6) return view;
     const auto at=tree.at();
-    if (std::string_view(view.name).starts_with("canopy-")) {
-        const auto axis=std::string_view(view.name)=="canopy-sun" ?
+    if (name.starts_with("canopy-")) {
+        const auto axis=name=="canopy-sun" ?
             glm::dvec3(.45,.8,.3) : glm::dvec3(-.25,1.,-.12);
         const auto aim=at+glm::dvec3(0,tree.trunk.tip()*.68,0);
         const auto from=aim-axis*((aim.y-at.y-1.7)/axis.y);
@@ -55,11 +61,18 @@ inline View groveView(View view,const town::Plan& plan,Game* stage) {
     }
     view.pos={float(eye.x),4.6f,float(eye.z)};
     view.target={float(at.x),tree.trunk.tip()*.4f,float(at.z)};
+    if (close) {
+        view.pos.y=float(at.y+tree.trunk.height*1.38-plan.island().ground({eye.x,eye.z}));
+        view.target.y=tree.trunk.height*.83f;
+        view.fov=39.f;
+    }
     if (stage) {
         auto& fires=stage->play.fires();
-        fires.load(cell,std::move(data.trees));
+        if (close) fires.load(cell,{tree.trunk});
+        else fires.load(cell,std::move(data.trees));
         fires.light(tree);
-        stage->play.stageFire(std::string_view(view.name)=="fire-grove" ? 16. : 97.,at);
+        const int days=name=="fire-stump-cold" ? 4 : name=="fire-stump-ash" ? 1 : 0;
+        stage->play.stageFire(name=="fire-grove" ? 16. : fire::kSnagAge+22.+days*dayclock::kCycle,at);
         stage->world.applyDamage(fires.takeUpdates());
     }
     return view;
@@ -102,7 +115,7 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
         const auto eye=at+glm::dvec2(7.,11.);
         return {v.name,{eye.x,h+8.-plan.island().ground(eye),eye.y},{at.x,-.4,at.y},59.f};
     }
-    if (name=="fire-grove" || name=="fire-snag") return groveView(v,plan,stage);
+    if (name=="fire-grove" || name=="fire-snag" || name.starts_with("fire-stump")) return groveView(v,plan,stage);
     const bool study=name.starts_with("fire-dust-");
     const bool street=name=="fire-street" || name=="fire-wall" || name=="fire-dust" || study;
     const bool high=name=="fire-highrise" || name=="fire-highrise-after" || name=="fire-deck" || street;

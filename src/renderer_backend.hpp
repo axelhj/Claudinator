@@ -60,6 +60,7 @@ struct Renderer::Backend {
         bool carPaintOnly = false, cabinGlass = false;
         float radius = 0.f;
         bool aircraft = false;
+        float burnAge = -1.f;
         bool visibleIn(const cull::Frustum& frustum, glm::vec3 offset) const {
             return radius == 0.f || cull::visible(frustum, {offset - radius, offset + radius});
         }
@@ -256,6 +257,7 @@ struct Renderer::Backend {
     int characterJoints = 0;
     std::vector<missions::Marker> markers;
     std::vector<fx::Particle> particles;
+    float fireTime = 0.f;
     std::vector<phys::FenceHole> fenceHoles;
     void writeFenceHoles(vk::DrawUniforms& uniforms,glm::dvec3 origin) const {
         uniforms.uFenceHoleCount = int(std::min(fenceHoles.size(), kFenceHoles));

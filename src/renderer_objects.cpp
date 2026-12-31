@@ -4,6 +4,7 @@
 #include "gen/aircraft.hpp"
 #include "gen/boat.hpp"
 #include "gen/car.hpp"
+#include "gen/cinders.hpp"
 #include "police/livery.hpp"
 #include "gen/motorcycle.hpp"
 #include "gen/fence.hpp"
@@ -48,16 +49,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         auto& meshes = it->second;
         if (created) {
             auto uploadPart = [&](std::vector<Vertex> vertices) {
-                if (car.burnt) {
-                    for (auto& vertex : vertices) {
-                        const auto material = Material(vertex.material);
-                        const float rust = .5f + .5f * std::sin(glm::dot(vertex.pos, glm::vec3(5.1f, 3.7f, 4.3f)));
-                        vertex.color = material == Material::Glass || material == Material::CarGlass
-                            ? glm::vec3(.02f)
-                            : glm::mix(glm::vec3(.07f, .065f, .06f), glm::vec3(.3f, .13f, .06f), rust * rust * .8f);
-                        vertex.material = std::uint32_t(Material::Rubber);
-                    }
-                }
+                if (car.burnt) gen::cinders::wreck(vertices);
                 return upload(vertices);
             };
             if (car.patrol && !car.burnt)
@@ -102,7 +94,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             const glm::dvec3 lamps(lamp * glm::vec4(0.0f, bike ? .94f : half.y * .83f, bike ? .65f : half.z - .05f, 1.0f));
             b.headlights.push_back({car.origin + lamps, glm::vec3(lamp[2]), bike ? 0.f : half.x * .72f, distance});
         }
-        const glm::vec3 paint = car.burnt ? glm::vec3(1.0f) : car.paint;
+        const auto paint = car.burnt ? gen::cinders::paint(car.paint,car.burnAge) : car.paint;
         const auto first = b.actors.size();
         add(meshes.body, car.origin, body, paint, true, car.cockpit);
         if (car.patrol && car.flash>=0 && !car.burnt) {
@@ -150,7 +142,10 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         }
         const float radius = glm::length(gen::carHalfExtents(car.model)) + 2.5f;
         b.vehicleCasters.car(car,body,radius);
-        for (auto j = first; j < b.actors.size(); ++j) b.actors[j].radius = radius;
+        for (auto j = first; j < b.actors.size(); ++j) {
+            b.actors[j].radius = radius;
+            b.actors[j].burnAge = car.burnAge;
+        }
     }
     std::stable_sort(b.headlights.begin(), b.headlights.end(), [](const auto& a, const auto& c) {
         return a.distance < c.distance;
@@ -303,4 +298,7 @@ void Renderer::setHiddenCars(const std::vector<glm::dvec3>& slots) {
 }
 void Renderer::setBends(const phys::PlantBends& bends) { backend_->bends = bends; }
 void Renderer::setMarkers(std::vector<missions::Marker> markers) { backend_->markers = std::move(markers); }
-void Renderer::setParticles(const std::vector<fx::Particle>& particles) { backend_->particles = particles; }
+void Renderer::setParticles(const std::vector<fx::Particle>& particles, double fireTime) {
+    backend_->particles = particles;
+    backend_->fireTime = float(fireTime);
+}

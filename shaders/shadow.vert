@@ -69,6 +69,7 @@ void main() {
         }
         float c = cos(yaw), s = sin(yaw);
         float scale = iTintScale.w,rise=0.;
+        if (aMaterial==20u && (aWindowId&0xffff0000u)==0x53440000u) pos.xz*=iTintScale.z;
         if (aMaterial == 16u && (aWindowId & 15u) == 11u) {
             vWindowId ^= (floatBitsToUint(iPosYaw.w)*0x9E3779B1u)&0x0FFFFF00u;
             pos.xz = grassScatter(pos.xz,aUv.x,vWindowId);

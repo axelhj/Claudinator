@@ -37,6 +37,7 @@ enum class Model : std::uint8_t {
     Cactus, BarrelCactus,
     WoodGrass, Bracken, Wildflower, Brushwood, PineLitter, ElephantEar, Heliconia, Bamboo,
     FormulaRed, FormulaGreen, FormulaBlue,
+    BurntSnag,
     Count
 };
 inline constexpr int kModelCount = int(Model::Count);

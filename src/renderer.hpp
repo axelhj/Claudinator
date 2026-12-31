@@ -75,7 +75,7 @@ public:
                        const std::vector<glm::mat4>& joints, glm::dvec3 eye);
 
     void setMarkers(std::vector<missions::Marker> m);
-    void setParticles(const std::vector<fx::Particle>& p);
+    void setParticles(const std::vector<fx::Particle>& p, double fireTime);
 
     const TreeDetail& treeDetail() const;
     float drawDistanceScale() const;

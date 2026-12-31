@@ -80,6 +80,7 @@ vec3 weave(vec3 n, vec3 p, vec2 uv) {
 }
 #include "paving.glsl"
 #include "asphalt.glsl"
+#include "cinders.glsl"
 #include "quarry.glsl"
 #include "surface_weather.glsl"
 void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, vec3 tint,
@@ -276,16 +277,16 @@ void shadeMain() {
     if (vWindowId == kAirfieldPavement || vWindowId == kAirfieldGrass) hubMarkings(vUv, vMaterial, base);
     if ((vWindowId>>24u)==0x6Cu && (vMaterial==kConcreteLayer || vMaterial==32u))
         distantRooftop(vWindowId,vUv,base);
-    bool paint = vMaterial == kCarPaintMaterial;
+    bool paint = vMaterial == kCarPaintMaterial && (vWindowId&0xfffc0000u)!=0x53440000u;
     if (paint) {
         bool metallicFinish = vWindowId == 0x4D455441u;
         roughness = (metallicFinish ? .235 : .36) + (roughness - .16);
         metallic = metallicFinish ? .81 : .12;
     }
     if (leaf && vWindowId==0x46494300u) roughness=.24;
+    vec3 emissive=shadeCinders(geomN,base,roughness,metallic);
     surfaceWeather(geomN, base, roughness, metallic, n);
     vec3 f0 = mix(vec3(0.04), base, metallic);
-    vec3 emissive = vec3(0.0);
     if (uDaylight.z > .001 && uFarMask.z >= 2 && vMaterial == kGroundMaterial) emissive = distantCityGlow(vWorldPos);
     if (vWindowId == 0x7FFFE131u && (vMaterial == 5u || vMaterial == 2u))
         emissive = base * vec3(.92, .99, 1.08) * (.16 + .53 * max(geomN.y, 0.0)) * uDaylight.z;
