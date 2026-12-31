@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/cell.hpp"
+#include "gen/garden.hpp"
 #include "gen/interior.hpp"
 #include "gen/occupants.hpp"
 #include "views.hpp"
@@ -46,7 +47,8 @@ inline std::optional<View> housingView(View v,const town::Plan& plan) {
     const bool parking=name=="basement-parking";
     const bool retail=name=="apartment-shop" || name=="apartment-retail";
     const bool flats=retail || name=="apartment-hall" || name=="apartment-unit" || name=="apartment-lift";
-    if (!row && !parking && !flats) return {};
+    const bool planted=name.starts_with("planted-");
+    if (!row && !parking && !flats && !planted) return {};
     std::vector<std::pair<double,std::uint64_t>> sites;
     for (const auto& [key,tile]:plan.metro().districts()) {
         if (row && tile.use!=town::District::InnerResidential && tile.use!=town::District::Suburb) continue;
@@ -62,6 +64,15 @@ inline std::optional<View> housingView(View v,const town::Plan& plan) {
             const grid::CellCoord cell{tile.x*n+x,tile.y*n+z};
             for (const auto& b:gen::planCell(plan,cell)) {
                 if (b.entry.count>0) continue;
+                if (planted) {
+                    const auto court=gen::garden::plan(b);
+                    if (court.count<2 || bool(b.apartments)!=(name!="planted-office")) continue;
+                    if ((b.street!=gen::StreetLevel::Housing)!=(name=="planted-shop")) continue;
+                    const auto f=glm::dvec2(b.forward);
+                    const auto base=grid::cellOrigin(cell)+glm::dvec2(b.centre)+f*double(b.footprint.max.y);
+                    const double gap=court.z-b.footprint.max.y;
+                    return from({base.x,b.base,base.y},f,{-7.2,2.38,gap+8.8},{.6,1.71,gap*.3});
+                }
                 if (row && (b.type!=gen::BuildingType::RowHouse || b.row.floors<2 || !(b.partyWalls&2))) continue;
                 if (flats && (!b.apartments || b.footprint.size().x<13.f || b.footprint.size().y<15.f)) continue;
                 if (flats && (retail ? b.street!=gen::StreetLevel::Shops : b.street!=gen::StreetLevel::Housing)) continue;

@@ -1,4 +1,5 @@
 #include "gen/hedge.hpp"
+#include "gen/garden_fence.hpp"
 #include "gen/esplanade.hpp"
 #include "gen/paseo_hedges.hpp"
 #include "gen/embankment.hpp"
@@ -179,9 +180,21 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
             continue;
         }
         if (plot.square || plot.parking != town::ParkingUse::None) continue;
-        if (plot.zone != grid::Zone::Residential && plot.zone != grid::Zone::Industrial) continue;
-        if (plan.island().ground(plot.centre) < kMinPadGround) continue;
         const auto b = std::find_if(buildings.begin(), buildings.end(), [&](const Placement& p){return p.plot==ref.index;});
+        bool gardenFront=false;
+        if (plan.showcase()==town::Showcase::None && lod<2) {
+            for (auto unit=b;unit!=buildings.end() && unit->plot==ref.index;++unit) {
+                if (const auto court=garden::plan(*unit)) {
+                    const auto ground=[&](glm::vec2 p) {
+                        return float(plan.island().ground(grid::cellOrigin(cell)+glm::dvec2(p)));
+                    };
+                    garden::furniture(m,*unit,court,ground,lod,panels,damage);
+                    gardenFront=true;
+                }
+            }
+        }
+        if (gardenFront || (plot.zone!=grid::Zone::Residential && plot.zone!=grid::Zone::Industrial)) continue;
+        if (plan.island().ground(plot.centre) < kMinPadGround) continue;
         if (b != buildings.end() && (b->fuel || b->desert || b->outline.angular() || b->apartments || policeFacility(b->facility))) continue;
         if (b!=buildings.end() && b->type==BuildingType::RowHouse) {
             for (auto unit=b;unit!=buildings.end() && unit->plot==ref.index;++unit)

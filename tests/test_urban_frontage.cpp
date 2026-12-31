@@ -9,6 +9,7 @@
 #include "gen/city_ground.hpp"
 #include "parking_sites.hpp"
 #include "shared_plan.hpp"
+#include "planted_fronts.hpp"
 #include <doctest.h>
 #include <set>
 
