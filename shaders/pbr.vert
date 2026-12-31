@@ -245,7 +245,16 @@ void main() {
                 return;
             }
             float fade = 1. - smoothstep(band.x,band.y,dist);
+            pos.xz = grassScatter(pos.xz,aUv.x,vWindowId);
             pos.y *= scale * (1. - smoothstep(.08,.86,uWeather.x)) * fade;
+            // Keep the roots fixed while a coherent gust moves the
+            // tips. The period divides a terrain cell in both axes.
+            float gust = dot(iPosYaw.xz,vec2(.392699,.687223));
+            float phase = float(vWindowId >> 16u) * .00105;
+            float drift = sin(1.7*uCloudTime + gust + .42*phase);
+            vec2 breeze = vec2(.15,.06) * drift + vec2(.048,.09)*sin(2.35*uCloudTime+phase);
+            pos.xz += transpose(turn)*breeze * max(0.,pos.y);
+            color *= mix(vec3(.84,.9,.93),vec3(1.19,1.12,.84),aUv.y);
             rise=grassRise(iTintScale.rb,turn*pos.xz);
             pos.y+=rise;
             scale = 1.;

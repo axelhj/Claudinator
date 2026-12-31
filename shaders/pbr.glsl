@@ -187,13 +187,7 @@ void shadeMain() {
     if (impostor && !impostorKeep(vWindowId, vUv, impostorAlbedo)) discard;
     bool leaf = vMaterial == kLeavesMaterial;
     bool moss = leaf && (vWindowId & 15u) == 5u;
-    vec2 leafUv = vUv;
-    if (leaf && (vWindowId & 15u) == 11u) {
-        float phase = float((vWindowId >> 8u) & 255u) + leafUv.x * 17.0;
-        float breeze = sin(uCloudTime * 1.7 + phase) + 0.32 * sin(uCloudTime * 2.3 + leafUv.x * 81.0 + phase);
-        leafUv.x = clamp(leafUv.x + 0.006 * leafUv.y * leafUv.y * breeze, 0.0, 1.0);
-    }
-    float leafShade = leaf ? foliageLeaf(vWindowId, leafUv) : 1.0;
+    float leafShade = leaf ? foliageLeaf(vWindowId,vUv) : 1.0;
     if (leafShade <= 0.0 || (leaf && foliageAlpha < 0.5)) discard;
     if (leaf && (uDebugOff&128u)==0u && insideCrownCard(vWindowId,uCameraPos-vWorldPos,leafShade)) discard;
     if (leaf && (vWindowId & 32u) != 0u) leafShade = max(leafShade, 1.15);

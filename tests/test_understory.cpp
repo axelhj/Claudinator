@@ -141,7 +141,8 @@ TEST_CASE("understory: solid local models leave no distant draws or shadow caste
 
 namespace shade_check {
 using glm::smoothstep;
-using glm::vec2,glm::floatBitsToUint;
+using glm::vec2,glm::floatBitsToUint,glm::normalize,glm::sign;
+using uint=std::uint32_t;
 #include "../shaders/grass_grade.glsl"
 
 TEST_CASE("understory: every blade row sits on the tilted ground at any yaw and fade") {
@@ -160,7 +161,9 @@ TEST_CASE("understory: every blade row sits on the tilted ground at any yaw and 
                 const auto tint=vec2(g.tint.r,g.tint.b);
                 const float c=std::cos(g.yaw),s=std::sin(g.yaw);
                 for (const auto& v:mesh) {
-                    const auto d=glm::mat2(c,-s,s,c)*vec2(v.pos.x,v.pos.z);
+                    const auto id=v.windowId^((floatBitsToUint(g.yaw)*0x9E3779B1u)&0x0FFFFF00u);
+                    const auto root=grassScatter(vec2(v.pos.x,v.pos.z),v.uv.x,id);
+                    const auto d=glm::mat2(c,-s,s,c)*root;
                     const float plane=glm::dot(d,slope);
                     const float height=grassRise(tint,d);
                     worst=std::max(worst,std::abs(plane-height));
@@ -172,6 +175,41 @@ TEST_CASE("understory: every blade row sits on the tilted ground at any yaw and 
                 }
             }
         CHECK(worst<.0004f);
+    }
+}
+
+TEST_CASE("understory: grass fans out without moving the last LOD or crossing the root envelope") {
+    using namespace gen;
+    for (const auto model:{Model::GrassA,Model::GrassB}) {
+        const auto mesh=plantMesh(model,0);
+        for (float yaw:{.0f,.49f,1.58f,3.98f,5.86f}) {
+            int left=0,right=0;
+            auto at = [&](const Vertex& v) {
+                const auto id=v.windowId^((floatBitsToUint(yaw)*0x9E3779B1u)&0x0FFFFF00u);
+                return grassScatter(vec2(v.pos.x,v.pos.z),v.uv.x,id);
+            };
+            for (std::size_t k=0;k<mesh.size();k+=6) {
+                const auto& a=mesh[k];
+                const auto& b=mesh[k+1];
+                auto p=at(a), q=at(b);
+                CHECK(glm::length(p)<1.07f);
+                CHECK(glm::length(q)<1.07f);
+                CHECK(q==at(mesh[k+2]));
+                CHECK(p==at(mesh[k+5]));
+                if (a.pos.z==0.f) {
+                    CHECK(p==vec2(a.pos.x,0.f));
+                    CHECK(q==vec2(b.pos.x,0.f));
+                }
+                auto axis=glm::normalize(q-p);
+                left+=int(axis.y<-.3f);
+                right+=int(axis.y>.3f);
+                float span=glm::length(q-p)/(b.pos.x-a.pos.x);
+                CHECK(span>.90f);
+                CHECK(span<1.10f);
+            }
+            CHECK(left>=3);
+            CHECK(right>=3);
+        }
     }
 }
 

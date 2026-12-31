@@ -70,6 +70,8 @@ void main() {
         float c = cos(yaw), s = sin(yaw);
         float scale = iTintScale.w,rise=0.;
         if (aMaterial == 16u && (aWindowId & 15u) == 11u) {
+            vWindowId ^= (floatBitsToUint(iPosYaw.w)*0x9E3779B1u)&0x0FFFFF00u;
+            pos.xz = grassScatter(pos.xz,aUv.x,vWindowId);
             pos.y *= scale * (1. - smoothstep(32.,49.,length((uEye-iPosYaw.xyz-uOffset).xz)));
             rise=grassRise(iTintScale.rb,mat2(c,-s,s,c)*pos.xz);
             pos.y+=rise;

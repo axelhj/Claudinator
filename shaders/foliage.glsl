@@ -135,7 +135,7 @@ float fanCard(uint seed, vec2 uv, float pixel) {
 float bladesCard(uint seed, vec2 uv, float pixel, bool dense) {
     float n = dense ? 160.0 : 24.0;
     float edge = abs(uv.x * 2.0 - 1.0);
-    float dome = 1.0 - (dense ? 0.28 : 0.6) * edge * edge;
+    float dome = 1.0 - (dense ? .48 : .6) * edge * edge;
     if (pixel * n > 1.5) return 0.8 * leafCoverage(0.68 * (1.0 - uv.y / dome));
     float col = floor(uv.x * n), best = 0.0;
     int radius = dense ? 7 : 1;
@@ -148,9 +148,9 @@ float bladesCard(uint seed, vec2 uv, float pixel, bool dense) {
         float stem = .38;
         if (dense) {
             uint tuft = foliageHash(seed + uint(c+32.)/9u);
-            height *= .69+.31*foliageRand(tuft,1u);
-            lean = 4.7*lean+4.4*(foliageRand(tuft,2u)-.5);
-            stem *= .72+.56*foliageRand(h,6u);
+            height *= .52+.48*foliageRand(tuft,1u);
+            lean = 4.5*lean+5.0*(foliageRand(tuft,2u)-.5);
+            stem *= (.72+.56*foliageRand(h,6u))*(.62+.58*foliageRand(tuft,4u));
         }
         float y = uv.y / height;
         if (y > 1.0) continue;
@@ -240,7 +240,7 @@ float foliageLeaf(uint id, vec2 uv) {
         float stretch = min(1., 1.6*length(vec2(dx.x,dy.x))/max(1e-6,length(vec2(dx.y,dy.y))));
         vec2 scale = vec2(1., kind == 11u ? stretch : 1.);
         vec2 blade = textureGrad(uLeaves, layer, dx*scale, dy*scale).rg;
-        float feather = kind == 11u ? .14 : (id & 32u) != 0u ? .08 : 0.;
+        float feather = kind == 11u ? .22 : (id & 32u) != 0u ? .08 : 0.;
         float ends = feather > 0. ? smoothstep(0., feather, min(uv.x,1.-uv.x)) : 1.;
         foliageAlpha *= smoothstep(0.12, 0.55, ends * blade.g);
         return 1.5 * blade.r / max(blade.g, 1e-3);
