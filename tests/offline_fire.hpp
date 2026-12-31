@@ -42,3 +42,30 @@ TEST_CASE("world save: offline forest damage catches up once without advancing t
     CHECK(after.clock.seconds==67.);
     CHECK(after.clock.daylight==802.);
 }
+
+TEST_CASE("world save: remote catch-up completing during autosave also survives immediate exit") {
+    Folder folder;
+    const auto& home=plan42();
+    auto away=saves::location(folder.path,home);
+    away.region=3;
+    saves::Snapshot saved;
+    saved.region.fireTime=300.;
+    saved.region.fireSavedAt=1.;
+    saved.region.burning.push_back({{8,5},4,{11,15},{},3,12});
+    REQUIRE(saves::write(away,saved,true));
+    {
+        Play play(home,nullptr);
+        battle::Campaign campaign(home,{});
+        WorldSave save(folder.path,home,play,campaign);
+        // Start the neighbour read and snapshot the running world before
+        // the worker returns the newly burnt panel.
+        save.tick(30.,812.);
+        REQUIRE(save.flush());
+    }
+    saves::Snapshot after;
+    REQUIRE(saves::read(away,after)==saves::Result::Loaded);
+    CHECK_FALSE(after.region.burningNow());
+    REQUIRE(after.cells.size()==1);
+    CHECK(after.cells.front().damage.burntFence({11,15}));
+    CHECK(after.clock.daylight==812.);
+}

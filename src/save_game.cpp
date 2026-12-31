@@ -223,7 +223,8 @@ void WorldSave::tick(double dt,double sun) {
 bool WorldSave::flush() {
     if (!enabled_) return false;
     if (neighbours_.valid()) history_.resume(neighbours_.get());
-    history_.finish(play_.fires_,&play_.fences_);
+    // A worker can deliver its last minute after the autosave took a snapshot.
+    if (history_.finish(play_.fires_,&play_.fences_)) pending_=true;
     finish();
     if (!pending_ && (!daylight_ || play_.fires_.saveDirty_.empty())) return true;
     const auto s=capture();

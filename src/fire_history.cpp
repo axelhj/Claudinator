@@ -34,10 +34,13 @@ void History::tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences)
     running_=std::async(std::launch::async,[task=std::move(task)]() mutable {return task.run();});
 }
 
-void History::finish(Scene& scene,phys::Fences* fences) {
-    if (!running_.valid()) return;
-    sync(scene,fences);
-    merge(running_.get(),&scene);
+bool History::finish(Scene& scene,phys::Fences* fences) {
+    if (running_.valid()) {
+        sync(scene,fences);
+        merge(running_.get(),&scene);
+        return true;
+    }
+    return std::any_of(remote_.begin(),remote_.end(),[](const Remote& r){ return r.dirty; });
 }
 
 void History::merge(Batch batch,Scene* scene) {

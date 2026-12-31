@@ -28,7 +28,7 @@ public:
     void relocate(const town::Plan& plan);
     void restore(std::vector<saves::Stand> stands);
     void tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences=nullptr);
-    void finish(Scene& scene,phys::Fences* fences=nullptr);
+    bool finish(Scene& scene,phys::Fences* fences=nullptr);
     void capture(saves::Snapshot& snapshot,const Scene& scene);
     void saved(bool success);
     Report report() const;
