@@ -160,8 +160,10 @@ void History::wake(Key key,Scene& scene,phys::Fences* fences) {
             [&](const Trunk& t){return t.base==e.tree.trunk.base;})) continue;
         if (scene.litTrees_.insert(rootKey(e.tree)).second) scene.embers_.push_back(e);
     }
-    if (fences) for (const auto& f:p.panels)
-        fences->burning_.push_back({f.cell,f.index,f.local,f.at,f.age,f.duration});
+    if (fences) for (const auto& f:p.panels) {
+        const float age=f.age+float(std::max(0.,scene.seconds()-p.time));
+        fences->burning_.push_back({f.cell,f.index,f.local,f.at,age,f.duration});
+    }
     set(key,{});
 }
 
@@ -174,12 +176,16 @@ void History::sync(Scene& scene,phys::Fences* fences) {
     }
     // A missile or a newly loaded cell outranks a result in flight. Compare
     // immutable page identities again on delivery to avoid any stale write.
+    const auto burning=fences ? fences->burning_.size() : 0;
     for (auto key:scene.touched_) wake({id,key},scene,fences);
     scene.touched_.clear();
     for (int j=-2;j<=2;++j) for (int i=-2;i<=2;++i) {
         const grid::CellCoord c{centre.x+i,centre.z+j};
         if (close(c,scene)) wake({id,grid::key(c)},scene,fences);
     }
+    // Resolve finished panels through the live path, including any
+    // newly streamed collider. This can add entries to touched_.
+    if (fences && fences->burning_.size()!=burning) fences->updateFire(0.f,scene);
     std::map<std::uint64_t,std::shared_ptr<Page>> sleeping;
     std::unordered_set<std::uint64_t> falling;
     for (auto& event:scene.falling_) falling.insert(grid::key(event.cell));

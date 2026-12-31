@@ -383,3 +383,5 @@ TEST_CASE("fire history: five hours of offline summer spread in a generated fore
     }
     CHECK_FALSE(burn.burningNow());
 }
+
+#include "fire_history_events.hpp"

@@ -294,3 +294,21 @@ TEST_CASE("replay cuts cleanly across a lift, including the body and residents, 
     CHECK(shown.subject.at.y==doctest::Approx(114.4));
     CHECK(shown.feet[0].y==doctest::Approx(114.4));
 }
+
+TEST_CASE("replay uses the full aircraft at a bailout cut and waits for endpoint warmup") {
+    auto flight=pose(7.),fall=pose(7.05);
+    flight.subject.mode=replay::Mode::Plane;
+    fall.subject.mode=replay::Mode::Fall;
+    replay::Frame shown;
+    replay::Sample{flight,fall,.9,7.045}.interpolate(shown);
+    REQUIRE(shown.planes.size()==1);
+    CHECK_FALSE(shown.planes.front().cockpit);
+    CHECK(flight.planes.front().cockpit);
+
+    replay::Director d;
+    d.start(7.,7.05,{});
+    CHECK_FALSE(d.advance(0.f,{.scrub=1.f}));
+    CHECK_FALSE(d.advance(0.f,{}));
+    CHECK(d.time()==7.05);
+    CHECK(d.advance(.01f,{}));
+}

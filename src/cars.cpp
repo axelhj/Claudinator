@@ -115,7 +115,7 @@ bool Cars::enter(glm::vec3 feet, float reach) {
         if (driven_[i].burnt) continue;
         const glm::mat4 b = driven_[i].vehicle->body(1.0f);
         const float g = gap(glm::vec3(b[3]), glm::quat_cast(b), driven_[i].model);
-        if (g < best) best = g, bestDriven = int(i);
+        if (g < best && driven_[i].vehicle->canRemount()) best = g, bestDriven = int(i);
     }
     JPH::BodyInterface& bi = world_.bodies();
     for (auto& [k, list] : cells_)
@@ -262,7 +262,7 @@ void Cars::explode(Driven& d,bool reported) {
     world_.bodies().AddLinearAndAngularVelocity(d.vehicle->id(), JPH::Vec3(0.0f, 7.5f, 0.0f), phys::toJolt(axis * 2.5f));
     // A direct warhead already owns the flash, sound and shock wave.
     // Preserve driver ejection when a player boards before impact.
-    if (!reported || driven) blasts_.push_back({d.vehicle->position(), d.slot, driven, out});
+    if (!reported || driven) blasts_.push_back({d.vehicle->position(), d.slot, driven, out, reported});
 }
 
 float Cars::smoking(std::uint64_t id) const {
@@ -337,21 +337,19 @@ void Cars::refreshHidden() {
 }
 
 void Cars::obstacles(std::vector<traffic::Obstacle>& out) const {
-    std::vector<VehicleDraw> d;
-    draws(1.0f, d);
-    for (const VehicleDraw& v : d) {
-        const glm::vec3 h = gen::carHalfExtents(v.model);
-        const glm::vec2 f = glm::normalize(glm::vec2(v.joints[0][2].x, v.joints[0][2].z) + glm::vec2(0.0f, 1e-6f));
-        out.push_back({glm::vec2(v.origin.x, v.origin.z), f, glm::vec2(0.0f), h.z, h.x, float(v.origin.y)});
-    }
-    if (const phys::Vehicle* car = driven()) {                         
-        const glm::vec3 vel = car->velocity();
-        for (traffic::Obstacle& o : out)
-            if (glm::distance(o.pos, glm::vec2(car->position().x, car->position().z)) < 0.01f) {
-                o.vel = {vel.x, vel.z};
-                o.playerDriven = true;
-            }
-    }
+    const auto& bi=world_.bodies();
+    const auto add=[&](JPH::BodyID id,gen::Model model,bool player=false) {
+        const auto body=bi.GetWorldTransform(id);
+        const auto p=phys::toGlm(body.GetTranslation()),v=phys::toGlm(bi.GetLinearVelocity(id));
+        const auto axis=body.GetAxisZ();
+        const glm::vec2 f(axis.GetX(),axis.GetZ());
+        const auto h=gen::carHalfExtents(model);
+        out.push_back({{p.x,p.z},glm::length(f)>1e-6f ? glm::normalize(f) : glm::vec2(0,1),{v.x,v.z},h.z,h.x,p.y,player});
+    };
+    for (const auto& d:driven_) add(d.vehicle->id(),d.model,d.vehicle.get()==driven());
+    for (const auto& d:driven_) if (auto* t=d.vehicle->trailer()) add(t->id(),t->spec().model);
+    for (const auto& [key,list]:cells_) for (const auto& p:list)
+        if (p.moved) add(p.body,p.plant.model);
 }
 
 void Cars::draws(float alpha, std::vector<VehicleDraw>& out) const {

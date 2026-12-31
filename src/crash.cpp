@@ -19,9 +19,9 @@ void CrashKicks::apply(World& world, float dt) {
                                                                                           
                                                                                               
 void CrashKicks::kick(World& world, JPH::BodyID id, glm::vec3 normal, float speed) {
-    const auto it = kicked_.find(id.GetIndex());
+    const auto it = kicked_.find(id.GetIndexAndSequenceNumber());
     if (it != kicked_.end() && clock_ - it->second < kCooldown) return;
-    kicked_[id.GetIndex()] = clock_;
+    kicked_[id.GetIndexAndSequenceNumber()] = clock_;
     ++kicks_;
     const float s = std::min(speed, 30.0f);
     glm::vec3 n(normal.x, 0.0f, normal.z);

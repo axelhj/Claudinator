@@ -99,6 +99,7 @@ void Planes::crossOcean(const Planes& old,glm::dvec3 shift) {
     body->resume(craft);
     flown_=int(planes_.size());
     planes_.push_back({std::move(body),pos});
+    boardingDoor_=old.boardingDoor_;
     input_=old.input_;
     camYaw_=old.camYaw_; camPitch_=old.camPitch_; camSnap_=old.camSnap_;
     lookYaw_=old.lookYaw_; lookPitch_=old.lookPitch_; lookHold_=old.lookHold_;
@@ -211,10 +212,11 @@ std::optional<Planes::WheelHit> Planes::wheelOnRay(glm::vec3 from, glm::vec3 dir
     return hit;
 }
 
-const phys::Aircraft* Planes::hit(JPH::BodyID body, int joules) {
+const phys::Aircraft* Planes::hit(JPH::BodyID body, int joules, bool player) {
     for (auto& plane : planes_) if (plane.craft->id()==body) {
         if (plane.craft->crashed()) return nullptr;
         plane.craft->hit(joules);
+        plane.playerCrash=player && plane.craft->crashed();
         return plane.craft.get();
     }
     return nullptr;
@@ -227,6 +229,7 @@ std::vector<const phys::Aircraft*> Planes::blast(glm::vec3 at, float radius, JPH
         if (a.crashed()) continue;
         if (a.id()==direct) {
             a.hit(phys::Aircraft::kBlastJ);
+            plane.playerCrash=true;
             damaged.push_back(&a);
             plane.reported = &a != flown();
             continue;
@@ -245,17 +248,18 @@ std::vector<const phys::Aircraft*> Planes::blast(glm::vec3 at, float radius, JPH
         const auto& spec=a.spec();
         if (exposed(spec.hullCentre,spec.hullHalf) || exposed(spec.wingCentre,spec.wingHalf)) {
             a.hit(phys::Aircraft::kBlastJ);
+            plane.playerCrash=true;
             damaged.push_back(&a);
         }
     }
     return damaged;
 }
 
-std::optional<glm::dvec3> Planes::takeParkedCrash() {
+std::optional<Planes::Crash> Planes::takeParkedCrash() {
     for (auto& p : planes_) {
         if (p.reported || p.craft.get()==flown() || !p.craft->crashed()) continue;
         p.reported=true;
-        return p.craft->worldPoint(p.craft->spec().hullCentre);
+        return Crash{p.craft->worldPoint(p.craft->spec().hullCentre),p.playerCrash};
     }
     return {};
 }

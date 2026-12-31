@@ -1,5 +1,5 @@
 #include "play.hpp"
-#include "sea.hpp"
+#include "water_surface.hpp"
 
 #include <glm/gtc/constants.hpp>
 
@@ -36,7 +36,7 @@ void Planes::respawn(JPH::BodyID old,gen::Craft type,glm::dvec3 at,float yaw,boo
     lookYaw_=lookPitch_=lookHold_=0.f;
     for (auto& plane:planes_) if (plane.craft->id()==old && plane.craft->craft()==type) {
         plane.craft=std::move(fresh);
-        plane.reported=false;
+        plane.playerCrash=plane.reported=false;
         flown_=int(&plane-planes_.data());
         return;
     }
@@ -106,7 +106,7 @@ bool Play::respawnVehicle() {
         if (gen::armed(last_.craft)) outfit_=People::kPilot;
     } else {
         const glm::dvec2 p(at.x,at.z);
-        const auto water=plan_.island().inlandWaterLevel(p).value_or(sea::height(p,waterTime_.value_or(float(time_))));
+        const auto water=sea::surface(plan_.island(),p,waterTime_.value_or(float(time_)));
         at.y=std::max(double(water),at.y);
         boats_.respawn(last_.berth,last_.boat,last_.seed,at,angle);
     }

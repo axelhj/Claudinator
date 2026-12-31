@@ -57,7 +57,7 @@ public:
             time_ = std::clamp(time_ + input.scrub, first_, last_);
             return false; // allow viewing the last frame and scrubbing back
         }
-        if (paused_) return false;
+        if (paused_ || seconds==0.) return false;
         if (impacts_.empty()) time_ = std::min(last_, time_ + seconds);
         else if (seconds * .25 >= last_ - time_) time_ = last_;
         else {

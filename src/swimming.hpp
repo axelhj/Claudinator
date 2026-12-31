@@ -2,13 +2,12 @@
 
 #include "fx/particles.hpp"
 #include "player.hpp"
-#include "sea.hpp"
-#include "terrain.hpp"
+#include "water_surface.hpp"
 
 namespace phys {
 
 inline std::optional<double> swimSurface(const terrain::Island& land, glm::dvec2 xz, float seconds) {
-    const auto inland = land.inlandWaterLevel(xz);
+    const auto inland = sea::inlandSurface(land,xz,seconds);
     if (!inland && land.shore(xz) >= 0.0) return {};
     const double level = inland ? *inland : sea::height(xz,seconds);
     if (level - land.ground(xz) < 1.1) return {};

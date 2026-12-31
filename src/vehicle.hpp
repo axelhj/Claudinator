@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <span>
 
 namespace phys {
 
@@ -102,11 +103,19 @@ public:
     float bikeSlide() const { return rider_.slide; }
     bool bikeDown() const { return rider_.ridingShape!=nullptr; }
     bool riderFalls() const { return rider_.released; }
+    bool canRemount() const { return !bikeDown() || remountPosition().has_value(); }
     bool remount();
     float bikeWheelspin() const;
     JPH::BodyID id() const { return body_; }
                                                                                   
-    int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const;
+    int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist, float* distance=nullptr) const;
+    struct WheelHit { Vehicle* car; int wheel; float distance; };
+    static std::optional<WheelHit> nearestWheel(std::span<Vehicle* const> cars,glm::vec3 from,glm::vec3 dir,float reach) {
+        std::optional<WheelHit> hit;
+        for (auto* v:cars)
+            if (const int w=v->wheelOnRay(from,dir,reach,&reach);w>=0) hit=WheelHit{v,w,reach};
+        return hit;
+    }
     void puncture(int wheel);
     static constexpr int kSmokeJ = 12500, kIgniteJ = 20000, kBlastJ = 25000;
     int impactJoules() const { return impactJ_; }
@@ -139,6 +148,7 @@ private:
     };
     Pose read() const;
     bool firstFrame_ = true;
+    std::optional<glm::dvec3> remountPosition() const;
     std::optional<float> rollingAngle(float speed,int axle) const;
     float carKeyAuthority(const DriveInput& input,float speed,float dt);
     float bikeGrip(const DriveInput& input, float speed, float dt, float throttle);

@@ -62,22 +62,22 @@ bool Play::shoot(const Camera& camera, bool held) {
 
 bool Play::fire(glm::dvec3 from, glm::vec3 dir, bool held) {
     if (!inventory_.fire(held)) return false;
-    lastWeapon_ = inventory_.selected();
-    ++shots_;
+    const auto weapon=inventory_.selected();
+    shots_.add(weapon,from);
     if (crowd_) crowd_->provoke(from);
-    const auto& spec = weapons::spec(lastWeapon_);
+    const auto& spec = weapons::spec(weapon);
     if (!spec.melee()) offence(from,0,25);
-    if (lastWeapon_==weapons::Id::Flare) {
+    if (weapon==weapons::Id::Flare) {
         flares_.push_back({player_->position()+glm::dvec3(0,1.4,0),
                            glm::dvec3(dir)*weapons::Flare::kLaunch+glm::dvec3(player_->velocity())});
         return true;
     }
-    if (lastWeapon_ == weapons::Id::Rocket) {
+    if (weapon == weapons::Id::Rocket) {
         rockets_.push_back({from, dir, spec.range});
         return true;
     }
-    const bool flame = lastWeapon_ == weapons::Id::Flame;
-    Rng spread(rng::hash(plan_.seed(), shots_, int(lastWeapon_)));
+    const bool flame = weapon == weapons::Id::Flame;
+    Rng spread(rng::hash(plan_.seed(), shotsFired(), int(weapon)));
     for (int i = 0; i < spec.rays; ++i) {
         const glm::vec3 ray = weapons::spreadRay(dir, spec.spread, spread);
         strike(from, flame && i == 0 ? dir : ray, spec, flame, i == 0);
@@ -98,14 +98,13 @@ void Play::strike(glm::dvec3 origin, glm::vec3 dir, const weapons::Spec& spec, b
         std::vector<phys::Vehicle*> vs;
         cars_.vehicles(vs);
         traffic_.vehicles(vs);
-        for (phys::Vehicle* v : vs)
-            if (const int w = v->wheelOnRay(from, dir, tyre ? tyre->distance : range); w >= 0) {
-                const auto centre=glm::vec3(v->visualBody(1.f)*v->wheels()[std::size_t(w)][3]);
-                particles_.impact(glm::dvec3(centre-dir*v->spec().wheelR),dir,fx::Kind::Rubber);
-                if (!v->flat(w)) repair(v->id(),v->precisePosition(),180,police::vehiclePrice(v->spec().model),false);
-                v->puncture(w);
-                return;
-            }
+        if (const auto hit=phys::Vehicle::nearestWheel(vs,from,dir,tyre ? tyre->distance : range)) {
+            auto* car=hit->car;
+            particles_.impact(origin+glm::dvec3(dir)*double(hit->distance),dir,fx::Kind::Rubber);
+            if (!car->flat(hit->wheel)) repair(car->id(),car->precisePosition(),180,police::vehiclePrice(car->spec().model),false);
+            car->puncture(hit->wheel);
+            return;
+        }
         if (tyre) {
             auto& plane=*tyre->aircraft;
             if (!plane.flat(tyre->wheel)) repair(plane.id(),plane.precisePosition(),1800,police::aircraftPrice(plane.craft()),false);
@@ -206,7 +205,7 @@ void Play::resolveStrike(JPH::BodyID id, glm::dvec3 exact, glm::vec3 from, glm::
         }
     } else if (kind==phys::tag::kAircraft && !spec.melee()) {
         const int joules=flame ? 1000 : spec.joules;
-        if (const auto* aircraft=planes_.hit(id,joules)) damageAircraft(*aircraft,double(joules)/phys::Aircraft::kBlastJ);
+        if (const auto* aircraft=planes_.hit(id,joules,true)) damageAircraft(*aircraft,double(joules)/phys::Aircraft::kBlastJ);
         if (!flame) particles_.impact(glm::dvec3(point),dir,fx::Kind::Spark);
     } else if (kind == phys::tag::kCar) {
         if (flame) {

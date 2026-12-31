@@ -8,7 +8,7 @@ glm::dvec3 Play::travelPosition() const {
     if (flying()) return plane()->precisePosition();
     if (boating()) return boat()->precisePosition();
     if (driving()) return car()->precisePosition();
-    if (player_ && !driving() && !riding()) return player_->position();
+    if (player_ && !riding()) return player_->position();
     return focus_;
 }
 

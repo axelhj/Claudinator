@@ -318,7 +318,7 @@ void Vehicle::wheelJoints(const glm::mat4& body, glm::mat4* out) const {
     }
 }
 
-int Vehicle::wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const {
+int Vehicle::wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist, float* distance) const {
     const glm::mat4 b = gen::isBike(spec_.model) ? visualBody(1.f) : body(1.f);
     const std::array<glm::mat4, 4> w = wheels();
     int best = -1;
@@ -326,9 +326,15 @@ int Vehicle::wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const {
     for (int i = 0; i < 4; ++i) {
         const glm::vec3 c(b * w[std::size_t(i)][3]);
         const float t = glm::dot(c - from, dir);
-        if (t < 0.0f || t > bestT) continue;
-        if (glm::distance(from + dir * t, c) < spec_.wheelR) best = i, bestT = t;
+        const auto perpendicular=(c-from)-dir*t;
+        const float chord2=spec_.wheelR*spec_.wheelR-glm::dot(perpendicular,perpendicular);
+        if (chord2<0.f) continue;
+        const float half=std::sqrt(chord2), entry=std::max(0.f,t-half);
+        if (t+half<0.f || entry>bestT || (entry==bestT && best>=0)) continue;
+        best=i;
+        bestT=entry;
     }
+    if (distance && best>=0) *distance=bestT;
     return best;
 }
 

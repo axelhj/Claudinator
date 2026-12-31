@@ -88,6 +88,7 @@ public:
         std::uint64_t id = kNone;
         bool driven = false;                                                      
         glm::vec3 out{0.0f};
+        bool reported = false;
     };
     std::vector<Blast> takeBlasts() { return std::exchange(blasts_, {}); }
 

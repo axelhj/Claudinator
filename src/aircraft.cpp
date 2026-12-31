@@ -362,7 +362,8 @@ void Aircraft::aero() {
 
         const float eff = std::min(speed * speed / (spec_.vTakeoff * spec_.vTakeoff), 1.0f);
         const float rate = maxG(craft_) * kG / speed;
-        const float fast = glm::smoothstep(spec_.vTakeoff * 1.7f, spec_.vMax, speed);
+        const float onset = spec_.vTakeoff * 1.7f;
+        const float fast = glm::smoothstep(onset < spec_.vMax ? onset : spec_.vTakeoff, spec_.vMax, speed);
         rudder_ += (in_.rudder - rudder_) * (1.0f - std::exp(-2.2f * World::kStep));
         const float wantSlip = rudder_ * glm::mix(.34f, .15f, fast) * (1.0f - .28f * std::abs(pitchInput));
         const float yaw = std::clamp(2.3f * (beta - wantSlip), -1.03f * rate, 1.03f * rate);

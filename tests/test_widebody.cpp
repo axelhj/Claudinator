@@ -356,3 +356,23 @@ TEST_CASE("road survey keeps the original approach when a bend can skirt an apro
         CHECK(path.back() == (reverse ? start : gateApproach));
     }
 }
+
+TEST_CASE("a transferred widebody keeps the rear door selected on boarding") {
+    const auto& plan=plan42();
+    const auto& fields=plan.airfields();
+    const auto it=std::find_if(fields.begin(),fields.end(),[](auto& a){return a.widebodyAirport();});
+    REQUIRE(it!=fields.end());
+    const auto stand=gen::widebodyStand(*it);
+    const auto p=stand+it->side*18.-glm::dvec2(-it->side.y,it->side.x)*4.65;
+    const glm::dvec3 feet(p.x,it->height,p.y);
+    phys::World world;
+    Planes old(world,plan),arrived(world,plan);
+    old.update(feet,[](auto){return true;});
+    REQUIRE(old.enter(feet));
+    REQUIRE(old.flown()->craft()==airliner);
+    const glm::dvec3 shift(5600.,0.,-2100.);
+    arrived.crossOcean(old,shift);
+    const auto out=arrived.leave();
+    REQUIRE(out);
+    CHECK(glm::distance(glm::dvec2(out->x-shift.x,out->z-shift.z),p)<.2);
+}

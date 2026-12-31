@@ -28,7 +28,7 @@ void Play::hitByCar(const std::vector<traffic::Obstacle>& moving) {
     const glm::vec3 feet = player_->feet();
     const glm::vec2 me(feet.x, feet.z);
     for (const traffic::Obstacle& c : moving) {
-        if (glm::length(c.vel) < kKnockSpeed) continue;
+        if (!traffic::sameLevel(feet.y,c.y) || glm::length(c.vel) < kKnockSpeed) continue;
         const glm::vec2 d = me - c.pos, r(-c.forward.y, c.forward.x);
         if (std::abs(glm::dot(d, c.forward)) > c.halfLength + 0.35f || std::abs(glm::dot(d, r)) > c.halfWidth + 0.35f)
             continue;
@@ -52,11 +52,13 @@ void Play::knockPlayer(glm::vec3 vel) {
 }
 
 void Play::explosions() {
-    while (const auto at=planes_.takeParkedCrash()) rocketBurst(glm::vec3(*at));
+    while (const auto crash=planes_.takeParkedCrash()) rocketBurst(glm::vec3(crash->at),{},crash->player);
     for (const Cars::Blast& b : cars_.takeBlasts()) {
-        igniteNear(b.at,3.f,true,false,b.driven);
-        particles_.burst(glm::dvec3(b.at));
-        reportBlast(b.at,false);
+        if (!b.reported) {
+            igniteNear(b.at,3.f,true,false,b.driven);
+            particles_.burst(glm::dvec3(b.at));
+            reportBlast(b.at,false);
+        }
         if (!player_) continue;
         if (b.driven) {
             clearBoarding();
@@ -64,10 +66,12 @@ void Play::explosions() {
             ++blownUp_;
         }
         const glm::vec3 away = player_->feet() - b.at;
-        const float d = glm::length(glm::vec2(away.x, away.z));
+        const float d = glm::length(away);
+        if (b.driven) hurtPlayer(1.f);
         if (d > kBlastReach) continue;
-        hurtPlayer(b.driven ? 1.0f : .85f * (1.0f - d / kBlastReach));
-        const glm::vec2 dir = d > 0.01f ? glm::vec2(away.x, away.z) / d : glm::vec2(1.0f, 0.0f);
+        if (!b.driven) hurtPlayer(.85f * (1.f - d / kBlastReach));
+        const glm::vec2 flat(away.x,away.z);
+        const glm::vec2 dir = glm::length(flat) > 0.01f ? glm::normalize(flat) : glm::vec2(1.0f, 0.0f);
         const float push = 4.0f + 8.0f * (1.0f - d / kBlastReach);
         knockPlayer(glm::vec3(dir.x * push, 3.0f + 0.5f * push, dir.y * push));
     }

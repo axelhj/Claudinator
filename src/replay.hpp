@@ -169,13 +169,11 @@ public:
             tape_.sound({f.time,hit.at,hit.heavy ? Kind::Bomb : Kind::Blast});
         }
         blasts_=p.detonations().size();
-        if (p.shotsFired()>shots_) {
-            const auto& spec=weapons::spec(p.lastWeapon());
-            const auto kind=spec.melee() ? Kind::Knock : p.lastWeapon()==weapons::Id::Flame ? Kind::Flame : Kind::Shot;
-            for (int shot=shots_+1;shot<=p.shotsFired();++shot)
-                tape_.sound({f.time,f.subject.at,p.bombReleased(shot) ? Kind::Hatch : kind,spec.soundPitch});
-        }
-        shots_=p.shotsFired();
+        p.shots().read(shots_,[&](const auto& shot) {
+            const auto& spec=weapons::spec(shot.id);
+            const auto kind=spec.melee() ? Kind::Knock : shot.id==weapons::Id::Flame ? Kind::Flame : Kind::Shot;
+            tape_.sound({f.time,shot.at,shot.hatch ? Kind::Hatch : kind,spec.soundPitch});
+        });
         for (auto at:game.battle.gunfire()) tape_.sound({f.time,at,Kind::Shot,.82f});
         tape_.push(std::move(f),p.airHits());
     }

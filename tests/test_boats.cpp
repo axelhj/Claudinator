@@ -299,3 +299,20 @@ TEST_CASE("the mainsail and boom rotate about the mast while the jib stays on th
     const glm::vec4 end(0,2,-2.33f,1);
     CHECK((pose*end).x < (body*end).x - 1.f);
 }
+
+TEST_CASE("a rowboat in a low pond holds the inland waterline through changing swell") {
+    terrain::Island land(42);
+    terrain::Pond pond;
+    pond.half={60.,50.};
+    pond.surface=1.f;
+    pond.depth=4.f;
+    land.setPonds({pond});
+    phys::World world;
+    phys::Boat boat(world,gen::BoatKind::Rowboat,{0.,1.,0.},0.f);
+    for (int i=0;i<360;++i) {
+        boat.step({},i*phys::World::kStep,&land);
+        world.step();
+        boat.afterStep();
+    }
+    CHECK(boat.position().y==doctest::Approx(1.).epsilon(.01));
+}

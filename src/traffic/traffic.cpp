@@ -270,7 +270,7 @@ std::optional<Traffic::Taken> Traffic::takeCar(glm::vec3 feet, float reach) {
         const glm::vec3 local = glm::transpose(glm::mat3(b)) * (feet - glm::vec3(b[3]));
         const glm::vec3 h = gen::carHalfExtents(c.model);
         const float g = glm::length(glm::max(glm::abs(glm::vec2(local.x, local.z)) - glm::vec2(h.x, h.z), glm::vec2(0.0f)));
-        if (std::abs(local.y) < 2.5f && g < best) best = g, pick = int(i);
+        if (std::abs(local.y) < 2.5f && g < best && c.vehicle->canRemount()) best = g, pick = int(i);
     }
     if (pick < 0) return std::nullopt;
     Car& c = cars_[std::size_t(pick)];

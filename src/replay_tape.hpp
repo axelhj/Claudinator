@@ -105,6 +105,7 @@ struct Sample {
         out.subject=subject();
         // Keep the original frame untouched. First person cabins hide
         // roofs, riders and windscreens that an exterior camera needs.
+        for (auto& plane:out.planes) plane.cockpit=false;
         for (auto& car:out.cars) car.cockpit=false;
         for (auto& boat:out.boats) boat.cockpit=false;
         for (auto& train:out.trains) train.cockpit=false;
@@ -122,7 +123,6 @@ struct Sample {
         };
         for (std::size_t i=0;i<out.planes.size();++i) {
             auto& d=out.planes[i];
-            d.cockpit=false;
             if (i<b.planes.size() && d.craft==b.planes[i].craft && move(d.origin,b.planes[i].origin,625.))
                 pose(d,b.planes[i]);
         }

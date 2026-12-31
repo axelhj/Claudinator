@@ -152,7 +152,7 @@ public:
     const weapons::Inventory& inventory() const { return inventory_; }
     void inheritInventory(const Play& from);
     void weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing, bool external=false) const;
-    weapons::Id lastWeapon() const { return lastWeapon_; }
+    weapons::Id lastWeapon() const { return shots_.count() ? shots_.last().id : weapons::Id::Pistol; }
     bool shootNearest();
     void knockPlayer(glm::vec3 vel);
     bool down() const { return doll_ != nullptr || getUp_ > 0.0f || health_ <= 0.0f; }
@@ -161,8 +161,9 @@ public:
     int deaths() const { return deaths_; }
     void hurtPlayer(float damage);
     bool hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage, weapons::Id weapon = weapons::Id::Pistol);
-    int shotsFired() const { return shots_; }
-    bool bombReleased(int shot) const { return shot>0 && shot==hatchShot_; }
+    int shotsFired() const { return shots_.count(); }
+    bool bombReleased(int shot) const { return shots_.bomb(shot); }
+    const auto& shots() const { return shots_; }
     std::vector<weapons::Fired> takeHostileShots() { return std::exchange(hostileShots_, {}); }
     void vehicles(std::vector<VehicleDraw>& out) const;
     void setTrafficDensity(int percent) { traffic_.setDensity(percent); }
@@ -266,7 +267,7 @@ private:
     void drawAirWeapons(std::vector<weapons::Draw>& out) const;
     void updateWeapons(float dt);
     void updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt);
-    void rocketBurst(glm::vec3 at,JPH::BodyID direct={});
+    void rocketBurst(glm::vec3 at,JPH::BodyID direct={},bool player=true);
     void incendiaryBurst(glm::dvec3 at);
     enum class Explosion { Normal, Heavy, FighterBomb };
     void blastWave(glm::dvec3 centre,Explosion kind=Explosion::Normal,bool player=true);
@@ -362,8 +363,7 @@ private:
     bool upFront_ = false;
     float health_ = 1.0f, deathAge_ = 0.0f, fadeIn_ = 0.0f;
     int deaths_ = 0;
-    int shots_ = 0, hatchShot_ = 0;
-    weapons::Id lastWeapon_ = weapons::Id::Pistol;
+    play_state::ShotLog shots_;
     weapons::Inventory inventory_;
     weapons::Supply supplies_ = weapons::supplies(plan_);
     std::optional<weapons::Starter> starter_;

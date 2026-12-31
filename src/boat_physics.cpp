@@ -1,7 +1,6 @@
 #include "boat_physics.hpp"
 
-#include "sea.hpp"
-#include "terrain.hpp"
+#include "water_surface.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -124,10 +123,7 @@ void Boat::step(const DriveInput& input, float seconds, const terrain::Island* l
             const glm::vec3 arm = current_.rot * glm::vec3(x * size.beam, -rest, z * size.length);
             const glm::dvec3 p = current_.pos + glm::dvec3(arm);
             const glm::dvec2 at(p.x, p.z);
-            float surface = sea::height(at, seconds);
-            if (land)
-                if (const auto inland = land->inlandWaterLevel(at))
-                    surface = glm::mix(surface, float(*inland), glm::smoothstep(0.0f, 1.5f, float(*inland)));
+            const float surface=land ? float(sea::surface(*land,at,seconds)) : sea::height(at,seconds);
             const float depth = surface - float(p.y);
             if (depth <= 0.0f) continue;
             const float dy = (v + glm::cross(w, arm)).y;

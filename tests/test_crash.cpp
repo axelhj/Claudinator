@@ -100,3 +100,44 @@ TEST_CASE("a punctured car at rest keeps a stable hub and body under the parking
         }
     }
 }
+
+#include "cars.hpp"
+
+TEST_CASE("a road tyre blocks the ray at its front surface regardless of car order") {
+    phys::World world;
+    const auto spec=gen::carSpec(gen::Model::Sedan);
+    phys::Vehicle near(world,spec,{0,0,0},0.f),far(world,spec,{-4,0,0},0.f);
+    const auto hub=glm::vec3(near.body(1.f)*near.wheels()[0][3]);
+    const auto eye=hub+glm::vec3(5,0,0);
+    const glm::vec3 dir(-1,0,0);
+    const auto entry=5.f-spec.wheelR;
+    CHECK(near.wheelOnRay(eye,dir,entry-.01f)==-1);
+    CHECK(near.wheelOnRay(eye,dir,entry+.01f)==0);
+    std::array<phys::Vehicle*,2> cars{&far,&near};
+    for (int i=0;i<2;++i) {
+        const auto hit=phys::Vehicle::nearestWheel(cars,eye,dir,12.f);
+        REQUIRE(hit);
+        CHECK(hit->car==&near);
+        CHECK(hit->distance==doctest::Approx(entry));
+        std::swap(cars[0],cars[1]);
+    }
+}
+
+TEST_CASE("obstacles report abandoned car motion and identify the driver across levels") {
+    phys::World world;
+    Cars cars(world);
+    const auto model=gen::Model::Sedan;
+    const auto spec=gen::carSpec(model);
+    for (int i=0;i<2;++i) {
+        auto body=std::make_unique<phys::Vehicle>(world,spec,glm::dvec3(0,8*i,0),0.f);
+        world.bodies().SetLinearVelocity(body->id(),JPH::Vec3(0,0,6.f+i));
+        cars.adopt(std::move(body),model,{},i==1);
+    }
+    std::vector<traffic::Obstacle> out;
+    cars.obstacles(out);
+    REQUIRE(out.size()==2);
+    CHECK_FALSE(out[0].playerDriven);
+    CHECK(out[0].vel.y==6.f);
+    CHECK(out[1].playerDriven);
+    CHECK(out[1].vel.y==7.f);
+}

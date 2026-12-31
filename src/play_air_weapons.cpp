@@ -127,9 +127,7 @@ bool Play::fireAircraft(weapons::AirWeapon weapon) {
     airShots_.push_back({round, aircraft->id()});
     offence(at,0,ordnance ? 250 : 25);
     if (round.powered()) leftRail_ = !leftRail_;
-    lastWeapon_ = ordnance ? weapons::Id::Rocket : weapons::Id::Machine;
-    ++shots_;
-    if (drop) hatchShot_=shots_;
+    shots_.add(ordnance ? weapons::Id::Rocket : weapons::Id::Machine,at,drop);
     return true;
 }
 

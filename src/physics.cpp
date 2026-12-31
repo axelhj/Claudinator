@@ -77,8 +77,7 @@ public:
         if (a > b) std::swap(a, b);
         using namespace layers;
         if (b == kHedge) return a == kMoving || a == kLimb;
-        if (b == kPeople) return a == kPlayer;                                                  
-        if (a == kPeople) return b == kPlayer;
+        if (a == kPeople || b == kPeople) return b == kPlayer;
         if (a == kStatic && b == kStatic) return false;
         if (a == kWheel || b == kWheel) return a != kLimb && b != kLimb && a != kPlayer && b != kPlayer;
         if (a == kPlayer || b == kPlayer) return a != kPlayer || b != kPlayer;
@@ -141,8 +140,9 @@ struct World::Crashes final : public JPH::ContactListener {
             }
             return;
         }
-        const bool hardA = carA || b.IsStatic(), hardB = carB || a.IsStatic();               
-        if (!(carA && hardA) && !(carB && hardB)) return;
+        const bool hardA = carA || a.IsStatic() || ka == tag::kAircraft;
+        const bool hardB = carB || b.IsStatic() || kb == tag::kAircraft;
+        if (!(carA && hardB) && !(carB && hardA)) return;
         const JPH::Vec3 n = m.mWorldSpaceNormal;
         if ((a.IsStatic() || b.IsStatic()) && std::abs(n.GetY()) > 0.6f) return;                        
         const float speed = (a.GetLinearVelocity() - b.GetLinearVelocity()).Dot(n);

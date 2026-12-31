@@ -58,16 +58,14 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
         quiet(m);
         return;
     }
-    for (; shots_ < play.shotsFired(); ++shots_) {
-        const auto id = play.lastWeapon();
-        const glm::vec3 at = play.focus() + glm::vec3(0.0f, 1.4f, 0.0f);
-        if (play.bombReleased(shots_+1))
+    play.shots().read(shots_,[&](const auto& shot) {
+        const auto& [id,at,hatch]=shot;
+        if (hatch)
             m.play(std::make_unique<audio::BombHatch>(seed()),audio::BombHatch::kPlaybackGain);
         else if (weapons::spec(id).melee()) m.play(std::make_unique<audio::Knock>(seed()), at, .5f, 12.0f);
         else if (id == weapons::Id::Flame) m.play(std::make_unique<audio::FlameJet>(seed()), at, .8f, 85.0f);
         else m.play(std::make_unique<audio::Gunshot>(seed(), weapons::spec(id).soundPitch), at, 1.0f, 600.0f);
-    }
-    shots_ = play.shotsFired();
+    });
     for (auto at:game.battle.gunfire())
         if (glm::distance(at,camera.precisePosition())<600.)
             m.play(std::make_unique<audio::Gunshot>(seed(),.82f),at,1.f,600.f);

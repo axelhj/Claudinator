@@ -30,7 +30,7 @@ public:
     void tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences=nullptr,bool defer=false);
     bool busy() const;
     bool finish(Scene& scene,phys::Fences* fences=nullptr);
-    void capture(saves::Snapshot& snapshot,const Scene& scene);
+    void capture(saves::Snapshot& snapshot,Scene& scene);
     void saved(bool success);
     Report report() const;
     std::vector<grid::CellCoord> activeCells() const;
@@ -67,6 +67,8 @@ private:
         Ref before;
         std::shared_ptr<Page> after;
         std::vector<Ember> spots;
+        std::vector<Building> ignitions{};
+        std::vector<saves::BurningPanel> panels{};
         bool changed=false;
     };
     struct Batch {
@@ -95,6 +97,7 @@ private:
         Batch run();
         bool advance(const Key& key,const Ref& page,bool detailed);
         bool trees(Step& step,double now,bool detailed);
+        void cookoff(Step& step,glm::dvec3 at,double when);
         bool yieldPage() const;
         Roots stand(unsigned region,grid::CellCoord c,const town::Plan* source);
     };

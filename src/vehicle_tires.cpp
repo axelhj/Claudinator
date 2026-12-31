@@ -178,14 +178,20 @@ void Vehicle::bikeFall() {
     }
 }
 
-bool Vehicle::remount() {
-    if (!bikeDown()) return true;
-    if (glm::length(velocity())>2.f) return false;
+std::optional<glm::dvec3> Vehicle::remountPosition() const {
+    if (glm::length(velocity())>2.f) return {};
     auto p=precisePosition();
     const float ground=world_.groundBelow(p.x,p.z,float(p.y+1.),float(p.y-2.));
-    if (ground<=p.y-1.99) return false;
+    if (ground<=p.y-1.99) return {};
     p.y=ground+.10;
-    teleport(p);
+    return p;
+}
+
+bool Vehicle::remount() {
+    if (!bikeDown()) return true;
+    const auto p=remountPosition();
+    if (!p) return false;
+    teleport(*p);
     return true;
 }
 

@@ -52,9 +52,10 @@ public:
     };
     std::optional<WheelHit> wheelOnRay(glm::vec3 from, glm::vec3 dir, float distance) const;
                                                                                     
-    const phys::Aircraft* hit(JPH::BodyID body, int joules);
+    const phys::Aircraft* hit(JPH::BodyID body, int joules, bool player=false);
     std::vector<const phys::Aircraft*> blast(glm::vec3 at, float radius, JPH::BodyID direct);
-    std::optional<glm::dvec3> takeParkedCrash();
+    struct Crash { glm::dvec3 at; bool player; };
+    std::optional<Crash> takeParkedCrash();
     std::optional<glm::dvec3> takeCrash();
     void fires(std::vector<fx::Source>& out) const;                    
     void draws(float alpha, std::vector<AircraftDraw>& out, bool cockpit = false) const;
@@ -73,6 +74,7 @@ private:
     struct Plane {
         std::unique_ptr<phys::Aircraft> craft;
         glm::dvec3 home{0.};
+        bool playerCrash = false;
         bool reported = false;              
     };
     phys::World& world_;

@@ -59,7 +59,7 @@ void Play::bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapo
     if (vehicle->impactJoules()>=phys::Vehicle::kIgniteJ) cars_.ignite(vehicle->id(),traffic_);
 }
 
-void Play::rocketBurst(glm::vec3 at,JPH::BodyID direct) {
+void Play::rocketBurst(glm::vec3 at,JPH::BodyID direct,bool player) {
     // Resolve the struck body before waking the surrounding parked cars.
     // Promotion from a parking slot replaces its Jolt body and ID.
     if (!direct.IsInvalid()) {
@@ -71,8 +71,8 @@ void Play::rocketBurst(glm::vec3 at,JPH::BodyID direct) {
     // Neighbours catch fire on the ordinary fuse. Only a crater removes
     // the parking slots from the generated scene permanently.
     cars_.wakeInBlast(at,kBlastReach,false);
-    igniteNear(at,5.5f,true);
-    blastWave(at);
+    igniteNear(at,5.5f,true,false,player);
+    blastWave(at,Explosion::Normal,player);
 }
 
 void Play::strikePad(const town::Precinct& site,int pad,double fraction) {

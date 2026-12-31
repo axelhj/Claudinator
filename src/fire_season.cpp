@@ -1,5 +1,6 @@
 #include "fire_history.hpp"
 #include "forest_fire.hpp"
+#include "tree_fire.hpp"
 #include "gen/colliders.hpp"
 #include "gen/vegetation.hpp"
 #include "plan.hpp"
@@ -72,6 +73,12 @@ bool History::Work::advance(const Key& key,const Ref& page,bool detailed) {
         fx::Particles unused;
         std::vector<fx::Source> out;
         sim.update(to-p.time,{1.e10,0.,0.},unused,out);
+        for (auto at:sim.takeBottleBlasts()) {
+            double when=to;
+            for (const auto& b:page->houses)
+                if (b.bottleDelay && b.world(b.bottle)==at) when=std::min(when,b.start+b.bottleDelay);
+            cookoff(step,at,when);
+        }
         sim.now_+=60.;
         sim.land({},nullptr);
         step.changed=!sim.saveDirty_.empty();
@@ -82,6 +89,49 @@ bool History::Work::advance(const Key& key,const Ref& page,bool detailed) {
     p.time=to;
     result.steps.push_back(std::move(step));
     return true;
+}
+
+// Reconstruct only durable ignitions. The original page must still win
+// the merge before any neighbour receives heat from a bottle.
+void History::Work::cookoff(Step& step,glm::dvec3 at,double when) {
+    constexpr float radius=4.f;
+    const auto id=step.key.first;
+    const auto here=grid::cellAt(at.x,at.z);
+    const auto* source=sourceFor(id,here);
+    Scene heat;
+    heat.now_=when;
+    const TreeFlame flame{{},radius,0.};
+    for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+        const grid::CellCoord c{here.x+i,here.z+j};
+        const auto o=grid::cellOrigin(c);
+        const auto q=glm::dvec2(at.x,at.z)-o;
+        if (glm::distance(q,glm::clamp(q,glm::dvec2(0.),glm::dvec2(grid::kCellSize)))>radius+8.) continue;
+        if (const auto grove=stand(id,c,source)) for (const auto& t:*grove) {
+            const Tree tree{c,t};
+            if (flame.contact(at-tree.at(),t)) step.spots.push_back({tree,when});
+        }
+        if (!source || !source->bounds().contains(c)) continue;
+        const auto fuel=gen::cellColliders(*source,c);
+        for (const auto& b:fuel.buildings) if (!b.fuel && at.y>=b.footing-radius)
+            heat.impact(b,c,{at.x,at.z},radius,false,radius,at.y);
+        unsigned index=0;
+        for (const auto* group:{&fuel.panels,&fuel.hedges}) for (const auto& f:*group) {
+            const glm::vec2 along(f.b.x-f.a.x,f.b.z-f.a.z);
+            const float length=glm::length(along);
+            if (length<.2f) continue;
+            const auto slot=index++;
+            if (!gen::flammable(f.style)) continue;
+            const auto mid=f.midpoint();
+            const auto centre=glm::dvec3(o.x+mid.x,(f.a.y+f.b.y+f.height)*.5+(f.solid ? -.2 : .04),o.y+mid.y);
+            const auto delta=glm::vec2(q)-mid;
+            const auto axis=along/length;
+            const glm::vec3 local(glm::dot(delta,axis),at.y-centre.y,glm::dot(delta,glm::vec2(-axis.y,axis.x)));
+            const glm::vec3 half(length*.5f,f.height*.5f+(f.solid?.2f:0.f),f.width*.5f);
+            if (glm::distance(local,glm::clamp(local,-half,half))<=radius)
+                step.panels.push_back({c,slot,mid,centre,float(now[id]-when),f.solid ? 12.f : 18.f});
+        }
+    }
+    for (auto& b:heat.buildings_) step.ignitions.push_back(std::move(b));
 }
 
 // The front may reach a neighbouring stand via several new ignitions
@@ -204,7 +254,7 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
                     if (!next) return false;
                     occupied.insert(key);
                     if (c==here) embers.push_back(*next);
-                    else if (to-next->start<next->remaining()) step.spots.push_back(*next);
+                    else step.spots.push_back(*next);
                     return true;
                 });
             }
