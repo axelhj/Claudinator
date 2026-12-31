@@ -21,9 +21,9 @@ vec4 plume() {
     if (last<=first) discard;
 
     float age=vInfo.y;
-    bool smoke=vInfo.x==0., surge=vInfo.x==12. && vInfo.z>1.5;
+    bool smoke=vInfo.x==0., tyre=vInfo.x==18., surge=vInfo.x==12. && vInfo.z>1.5;
     float opacity=vInfo.z;
-    if (vInfo.x==18.) opacity*=.55*(1.-smoothstep(.06,1.,age));
+    if (tyre) opacity*=.39*smoothstep(0.,.025,age)*(1.-smoothstep(.09,1.,age));
     else if (smoke) opacity=.88*smoothstep(0.,.08,age)*(1.-age);
     else if (surge) opacity=3.84*(opacity-1.51)*(1.-smoothstep(.42,1.,age))*smoothstep(0.,.013,age);
     else if (vInfo.x==12.) opacity*=.94*(1.-smoothstep(.16,1.,age))*smoothstep(0.,.033,age);
@@ -50,7 +50,8 @@ vec4 plume() {
         float detail=0.;
         if (steps>2) detail=textureLod(uBillows,.83*(q.zy+vec2(-.82,.33)*q.x)+.14*curl,mip+1.).a-.5;
         float shell=1.-dot(p,p);
-        float density=smoothstep(.04,.55,shell-.26+.92*curl+.52*detail)*smoothstep(0.,.23,shell);
+        float density=tyre ? smoothstep(.0,.92,shell+.32*curl+.12*detail)*smoothstep(0.,.22,shell)
+                           : smoothstep(.04,.55,shell-.26+.92*curl+.52*detail)*smoothstep(0.,.23,shell);
         float a=1.-exp(-density*opacity*dt*span);
         float lit=clamp(.42+.64*dot(p,sun)+.53*curl+.23*detail,0.,1.);
         light+=transmission*a*lit;
@@ -60,7 +61,7 @@ vec4 plume() {
     if (alpha<.001) discard;
     light=light/alpha*(1.-.72*uWeather.z);
     vec3 colour;
-    if (vInfo.x==18.) colour=vec3(.69,.72,.76)*(.53+.94*light);
+    if (tyre) colour=vec3(.31,.33,.36)*(.65+.74*light);
     else if (smoke) colour=vec3(.025+.4*vInfo.z*vInfo.z)*(.53+1.48*light);
     else if (vInfo.x==5.) colour=vec3(1.,.98,.96)*(.013+.032*age+.094*light*light);
     else {

@@ -16,9 +16,9 @@ void Particles::skid(glm::dvec3 from,glm::dvec3 to,glm::vec3 normal,float width,
 
 void Particles::tyreSmoke(glm::dvec3 at,glm::vec3 velocity,float strength) {
     if (p_.size()>=kMax/2) return;
-    const glm::vec3 wake(rng_.uniform(-.45f,.45f),rng_.uniform(.56f,1.14f),rng_.uniform(-.45f,.45f));
-    p_.push_back({.pos=at+glm::dvec3(0,.14,0),.vel=.11f*velocity+wake,
-                  .life=rng_.uniform(1.35f,2.1f),.size=.54f+.44f*strength,.grow=2.5f,
+    const glm::vec3 wake(rng_.uniform(-.14f,.14f),rng_.uniform(.36f,.51f),rng_.uniform(-.14f,.14f));
+    p_.push_back({.pos=at+glm::dvec3(0,.08,0),.vel=.11f*velocity+wake,
+                  .life=rng_.uniform(1.15f,1.45f),.size=.27f+.22f*strength,.grow=1.25f,
                   .shade=strength,.kind=Kind::TyreSmoke,.phase=rng_.uniform(0.f,6.28f)});
 }
 
@@ -69,16 +69,22 @@ void phys::Vehicle::tyreEffects(fx::Particles& effects,glm::vec3 linear) {
         if (!trace.active || gap>2.5f || std::abs(glm::dot(normal,span))>.17f) {
             // The drivetrain can briefly overshoot for a tick as the
             // throttle shuts. Only sustained slip should leave a trace.
-            trace={position,0.f,true};
+            trace={.last=position,.previous=position,.active=true};
             continue;
         } else if (gap>.38f) {
             effects.skid(trace.last,position,normal,2.f*spec_.wheelHalfWidth,intensity);
             trace.last=position;
         }
-        trace.smoke+=World::kStep*intensity*std::clamp(glm::length(velocity)*1.25f,12.f,38.f);
-        if (trace.smoke>=1.f) {
-            effects.tyreSmoke(position,velocity,intensity);
+        // Overlap small volumes along the contact path, including between
+        // physics ticks. Keep a low rate for stationary wheelspin.
+        const float distance=float(glm::distance(position,trace.previous));
+        const float count=std::clamp(distance/.22f,.2f,3.f)*std::sqrt(intensity);
+        trace.smoke+=count;
+        while (trace.smoke>=1.f) {
             trace.smoke-=1.f;
+            const auto at=glm::mix(position,trace.previous,double(trace.smoke/count));
+            effects.tyreSmoke(at,velocity,intensity);
         }
+        trace.previous=position;
     }
 }

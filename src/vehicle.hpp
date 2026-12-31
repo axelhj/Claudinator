@@ -166,7 +166,7 @@ private:
     Pose prev_, cur_;
     void configureTireFriction();
     struct TyreTrace {
-        glm::dvec3 last{};
+        glm::dvec3 last{},previous{};
         float smoke=0.f;
         bool active=false;
     };
