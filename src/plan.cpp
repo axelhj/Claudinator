@@ -127,8 +127,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     reserveParking(plots_, island_, &rail_, &roads_);
     for (std::uint32_t i = 0; i < plots_.size(); ++i)
         plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
-    for (auto& plot : plots_)
-        if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
     if (survey) survey->advance(Survey::Phase::Water);
     stops_=serviceSites(*this);
     if (frame.desert()) desert::survey(*this,island_); else streams::survey(*this,island_,sites_->expressRoutes);

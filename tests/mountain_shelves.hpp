@@ -133,14 +133,14 @@ TEST_CASE("mountain roads: a long aerial crossing turns into the flank instead o
         return grade;
     };
     const auto before=frozen(original);
-    const auto gaps=ridge::longSpans(ridge::supports(land,original,before,0));
+    const auto gaps=ridge::longSpans(ridge::supports(land,original,before));
     REQUIRE(gaps.size()==1);
     const auto shifted=ridge::embed(land,original,before,gaps);
     REQUIRE(shifted.size()>100);
     CHECK(shifted.front()==original.front());
     CHECK(shifted.back()==original.back());
     const auto after=frozen(shifted);
-    const auto spans=ridge::supports(land,shifted,after,0);
+    const auto spans=ridge::supports(land,shifted,after);
     REQUIRE(spans.size()==2);
     CHECK(ridge::longSpans(spans).empty());
     CHECK(spans[1].s0-spans[0].s1>20.);

@@ -1,4 +1,5 @@
 #include "parking_sites.hpp"
+#include "planning_batch.hpp"
 
 #include "railway.hpp"
 #include "plan.hpp"
@@ -93,17 +94,23 @@ void removeRoadConflicts(std::vector<Plot>& plots, const Plan& plan) {
         double margin = 0;
         std::vector<std::size_t> indices;
     };
-    std::unordered_map<std::uint64_t, Batch> batches;
+    std::unordered_map<std::uint64_t, std::size_t> cells;
+    std::vector<Batch> batches;
     for (std::size_t i = 0; i < plots.size(); ++i) {
         const auto& p = plots[i];
         const auto cell = grid::cellAt(p.centre.x,p.centre.y);
-        auto& batch = batches[grid::key(cell)];
+        const auto [it,added]=cells.try_emplace(grid::key(cell),batches.size());
+        if (added) batches.emplace_back();
+        auto& batch=batches[it->second];
         batch.cell = cell;
         batch.margin = std::max(batch.margin, glm::length(p.size*.5 + kPlotGap) + kHighwayWidth);
         batch.indices.push_back(i);
     }
-    std::vector<bool> blocked(plots.size());
-    for (const auto& [key, batch] : batches) {
+    // Neighbouring lots share one road query. Workers write independent
+    // bytes, then compact the original lots in their seeded order.
+    std::vector<std::uint8_t> blocked(plots.size());
+    planBatch<24,4>(batches.size(),[&](std::size_t index) {
+        const auto& batch=batches[index];
         const auto roads = plan.roadsNear(batch.cell, batch.margin);
         for (const auto i : batch.indices) {
             const auto& p = plots[i];
@@ -111,7 +118,7 @@ void removeRoadConflicts(std::vector<Plot>& plots, const Plan& plan) {
                 return !footprintClearOfRoad(p.centre, p.front, p.size*.5 + kPlotGap, *ref.road);
             });
         }
-    }
+    });
     std::size_t count = 0;
     for (std::size_t i = 0; i < plots.size(); ++i)
         if (!blocked[i]) plots[count++] = plots[i];

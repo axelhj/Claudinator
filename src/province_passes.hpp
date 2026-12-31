@@ -1,6 +1,7 @@
 #pragma once
 
 #include "province.hpp"
+#include "planning_batch.hpp"
 #include "ridge_routes.hpp"
 
 #include <map>
@@ -58,7 +59,13 @@ inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access,
             }
         }
     }
-    for (auto& [key,choices]:candidates) {
+    // Centres stay 19.5 km from a border. At most 7 km of half-span,
+    // 8.6 km of width and 2.45 km of clearance fit entirely on one side.
+    std::vector<decltype(candidates)::iterator> areas;
+    for (auto it=candidates.begin();it!=candidates.end();++it) areas.push_back(it);
+    std::vector<std::optional<Pass>> passes(areas.size());
+    planBatch<1,1>(areas.size(),[&](std::size_t i) {
+        auto& [key,choices]=*areas[i];
         const Railway* reserve=nullptr;
         for (const auto& r:reservations) if (!r.empty() &&
             province::cell(r.pts.front())==province::Key(key.first,key.second)) reserve=&r;
@@ -70,9 +77,11 @@ inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access,
             const auto& site=candidate.site;
             if (!usable(plan,site.a,reserve) || !usable(plan,site.b,reserve)) continue;
             tried.push_back(candidate.peak);
-            if (build(plan,net,access,site,196.,candidate.gain,reserve)) break;
+            passes[i]=propose(plan,site,196.,candidate.gain,reserve);
+            if (passes[i]) break;
         }
-    }
+    });
+    for (auto& pass:passes) if (pass) pass->publish(net,access);
 }
 
 }

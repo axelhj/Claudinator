@@ -276,7 +276,7 @@ TEST_CASE("mountain roads: a short ravine and a shelf over a cliff both carry a 
         line.emplace_back(k*4.,0.);
         survey.profile.grade.push_back(120.f);
     }
-    const auto spans=town::mountain::ridge::supports(land,line,survey,0);
+    const auto spans=town::mountain::ridge::supports(land,line,survey);
     REQUIRE(spans.size()==2);
     CHECK(spans[0].s0==72.);
     CHECK(spans[0].s1==96.);

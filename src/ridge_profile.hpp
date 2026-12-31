@@ -116,7 +116,7 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
 }
 
 inline std::vector<Viaduct> supports(const terrain::Island& land,const std::vector<Point>& line,
-                                      const Grade& grade,std::size_t road) {
+                                      const Grade& grade) {
     std::vector<Viaduct> decks;
     const auto& arc=grade.arc;
     std::size_t start=0;
@@ -142,7 +142,6 @@ inline std::vector<Viaduct> supports(const terrain::Island& land,const std::vect
         const auto end=i-1;
         if (end>start+1 && peak>7.5 && arc[end]-arc[start]>(peak>12. ? 12. : 38.)) {
             Viaduct deck;
-            deck.road=road;
             deck.crossing=true;
             deck.s0=arc[start]; deck.s1=arc[end];
             deck.h0=grade.profile.baseHeight(deck.s0);

@@ -76,3 +76,39 @@ TEST_CASE("regional planning: a reserved crossing has continuous sloping shoulde
         }
     }
 }
+
+TEST_CASE("highway shoulders interpolate the exact nearest protected corner distance") {
+    terrain::ReliefMask relief;
+    std::vector<glm::ivec2> sites;
+    Rng pattern(15);
+    constexpr double pitch=1024.;
+    for (int i=0;i<60;++i) {
+        const glm::ivec2 cell(pattern.range(-43,44),pattern.range(-39,38));
+        const auto p=(glm::dvec2(cell)+.5)*pitch;
+        relief.protect(p,p);
+        sites.push_back(cell);
+    }
+    relief.shapeShoulders(42);
+    const auto copy=relief;
+    const auto exact=[&](glm::ivec2 corner) {
+        int closest=16;
+        for (const auto cell:sites) {
+            const auto v=corner-cell;
+            const auto d=glm::max(glm::max(-v,v-1),glm::ivec2(0));
+            closest=std::min(closest,d.x*d.x+d.y*d.y);
+        }
+        return double(std::sqrt(float(closest)));
+    };
+    for (int z=-45;z<=45;++z) for (int x=-50;x<=50;++x) {
+        const glm::ivec2 c(x,z);
+        const auto p=glm::dvec2(c)+glm::dvec2(.31,.77);
+        const auto t=glm::fract(p);
+        const double a=glm::mix(exact(c),exact(c+glm::ivec2(1,0)),t.x);
+        const double b=glm::mix(exact(c+glm::ivec2(0,1)),exact(c+glm::ivec2(1,1)),t.x);
+        const double d=glm::mix(a,b,t.y);
+        const double width=3.+noise::gradient(rng::hash(42,0xF017),p/4.);
+        const auto expected=d>=4. ? 1. : glm::smoothstep(0.,width,d);
+        CAPTURE(x); CAPTURE(z);
+        REQUIRE(copy.weight(p*pitch)==expected);
+    }
+}
