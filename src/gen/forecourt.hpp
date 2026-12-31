@@ -10,11 +10,19 @@
 
 namespace gen {
 
-inline bool fitForecourt(Placement& p,const town::Plan& plan,glm::dvec2 origin,float depth) {
+inline bool fitForecourt(Placement& p,const town::Plan& plan,glm::dvec2 origin,float depth,float setback=0.f) {
     Placement candidate=p;
     candidate.fuel=true;
-    candidate.footprint={{-10,depth-22.4f},{10,depth-.4f}};
-    if (!fitPad(plan.island(),origin,candidate,depth) || candidate.base-candidate.footing>=.94f) return false;
+    candidate.footprint={{-10,depth-setback-22.4f},{10,depth-setback-.4f}};
+    if (!fitPad(plan.island(),origin,candidate,depth)) return false;
+    // Each extra metre of driveway can absorb 12 cm of rise. Check
+    // both wheels at the street before accepting a sloping approach.
+    if (candidate.base-candidate.footing>=.94f+.12f*setback) return false;
+    if (setback>0.f) for (double side:{-9.,0.,9.}) {
+        const auto front=glm::dvec2(p.forward);
+        const auto q=origin+glm::dvec2(p.centre)+glm::dvec2(front.y,-front.x)*side+front*(depth+.5);
+        if (std::abs(plan.island().ground(q)-candidate.base)>.18*(setback+.9)) return false;
+    }
     p=candidate;
     return true;
 }
@@ -31,7 +39,10 @@ inline std::optional<Placement> marketStation(const town::Plan& plan,const town:
     p.forward=glm::vec2(lot.front);
     const auto half=glm::vec2(lot.size*.5);
     p.lot={-half,half};
-    if (!fitForecourt(p,plan,origin,half.y)) return {};
+    if (!fitForecourt(p,plan,origin,half.y)) {
+        const auto room=std::min(2.f,2.f*half.y-23.f);
+        if (room<=0.f || !fitForecourt(p,plan,origin,half.y,room)) return {};
+    }
     return p;
 }
 

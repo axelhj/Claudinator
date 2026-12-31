@@ -187,6 +187,12 @@ inline int compactStations(const town::Plan& plan) {
             for (const auto& road:roads.roads)
                 CHECK(town::footprintClearOfRoad(pad,lot.front,half,*road.road));
             CHECK(b.walk.gate.y>b.walk.start.y);
+            CHECK(b.footprint.min.y>-.5*lot.size.y);
+            const auto run=b.walk.gate.y-b.walk.start.y;
+            if (run>1.f) for (double side:{-9.,0.,9.}) {
+                const auto q=lot.centre+lot.front*double(b.walk.gate.y)+lot.right()*side;
+                CHECK(std::abs(plan.island().ground(q)-b.base)<.181*run);
+            }
             auto at=gen::sandwichCounter(b);
             at.z+=.95f;
             const auto world=origin+Point(b.centre+at.x*glm::vec2(b.forward.y,-b.forward.x)+at.z*b.forward);
@@ -332,4 +338,19 @@ TEST_CASE("provinces: tropical markets keep their local shops and fuel counters"
         }
     }
     CHECK(occupied>35);
+
+    std::set<int> halls;
+    for (const auto& p:plan.plots()) if (p.civic) {
+        const auto cell=grid::cellAt(p.centre.x,p.centre.y);
+        for (const auto& b:gen::planCell(plan,cell)) {
+            if (b.plot!=int(&p-plan.plots().data())) continue;
+            CHECK(b.type==gen::BuildingType::Civic);
+            CHECK(b.walk.width>0.f);
+            CHECK(b.walk.gate.y>b.walk.start.y);
+            CHECK(b.entry.start.z+b.entry.count*.3f<p.size.y*.5+.26);
+            CHECK(halls.insert(plan.hoods()[p.hood].town).second);
+        }
+    }
+    for (std::size_t i=0;i<plan.towns().size();++i)
+        if (!plan.towns()[i].village) CHECK(halls.contains(int(i)));
 }

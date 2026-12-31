@@ -103,10 +103,25 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             p.type = BuildingType::Civic;
             p.seed = r.next();
             p.lot = {-glm::vec2(plot.size * 0.5), glm::vec2(plot.size * 0.5)};
-            p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
             p.centre = glm::vec2(plot.centre - origin);
             p.forward = glm::vec2(plot.front);
-            if (fitPad(plan.island(), origin, p)) { planWalk(p, plot, origin); out.push_back(p); }
+            // The portico fills the standard approach. On a downhill
+            // street set the hall further back so the entrance stair can
+            // use the actual lot depth without spilling onto the pavement.
+            const float edge=p.lot.max.y;
+            for (float retreat:{0.f,2.4f,4.8f,6.f}) {
+                if (retreat>0 && (!plan.frame().streaming || edge*2-retreat<19.f)) break;
+                p.lot.max.y=edge-retreat;
+                if (retreat>=4.8f) {
+                    p.lot.max.x=.36f*float(plot.size.x);
+                    p.lot.min.x=-p.lot.max.x;
+                }
+                p.footprint=footprintOf(randomBuilding(p.type,p.seed,p.lot,0));
+                if (!fitPad(plan.island(),origin,p,edge)) continue;
+                planWalk(p,plot,origin);
+                out.push_back(p);
+                break;
+            }
             continue;
         }
         if (plot.flex) {
