@@ -78,7 +78,6 @@ public:
     void setMarkers(std::vector<missions::Marker> m);
     void setParticles(const std::vector<fx::Particle>& p);
 
-    void setPlazaHeight(double y);
     const TreeDetail& treeDetail() const;
     float drawDistanceScale() const;
     void setTreeViewer(glm::dvec3 at);
@@ -124,7 +123,6 @@ public:
     const Stats& stats() const;
 
     bool busy() const;
-    int uploadsQueued() const;
 
 private:
     struct Backend;

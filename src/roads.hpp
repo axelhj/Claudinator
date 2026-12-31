@@ -211,7 +211,6 @@ struct Segment {
 };
 std::vector<Segment> segments(const RoadNet& net);
                                                                                       
-double distanceToMainRoad(const RoadNet& net, glm::dvec2 p);
 
                                                           
 inline bool cropLine(glm::dvec2& a, glm::dvec2& b, glm::dvec2 lo, glm::dvec2 hi) {

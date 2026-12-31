@@ -51,7 +51,6 @@ public:
     phys::DriveInput update(const Sense& in, float dt);
                                                                               
     void chase(std::optional<glm::dvec2> quarry) { quarry_ = quarry; }
-    bool chasing() const { return quarry_.has_value(); }
 
     DriverState state() const { return state_; }
     int lane() const { return lane_; }

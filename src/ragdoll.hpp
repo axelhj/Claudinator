@@ -47,7 +47,6 @@ public:
     void push(int part, glm::vec3 impulse);
     void tumble(glm::vec3 omega);
     float fallSpeed() const;
-    void pushAll(glm::vec3 velocityChange);
 
 private:
     World& world_;

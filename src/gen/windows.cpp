@@ -202,13 +202,6 @@ void trim(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const WindowSpec& s
 
 }              
 
-const char* windowKindName(WindowKind k) {
-    constexpr std::array<const char*, kWindowKinds> kNames{
-        "punched", "sash", "casement", "arched", "ribbon", "curtain wall", "storefront",
-        "roll-up", "dormer", "bay"};
-    return kNames[static_cast<std::size_t>(k)];
-}
-
 std::uint32_t windowId(std::uint64_t seed, Glass g) {
     const auto s = static_cast<std::uint32_t>(rng::mix64(seed)) & 0x0FFFFFFFu;
     return (s | 1u) | (std::uint32_t(g) << 28);

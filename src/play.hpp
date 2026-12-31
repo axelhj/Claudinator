@@ -188,7 +188,6 @@ public:
     void fences(std::vector<phys::FenceDraw>& out, std::vector<phys::FenceHole>& holes) const {
         fences_.draws(focus_, out, holes);
     }
-    std::size_t fencePanels() const { return fences_.count(); }
     const std::vector<fx::Particle>& particles() const { return particles_.all(); }
     auto takeGlassBreaks() { return particles_.takeGlassBreaks(); }
     static constexpr float kBlastReach = 9.0f;                                               

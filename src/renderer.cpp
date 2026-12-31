@@ -391,9 +391,7 @@ const Renderer::Stats& Renderer::stats() const { return backend_->stats; }
 const TreeDetail& Renderer::treeDetail() const { return backend_->trees; }
 float Renderer::drawDistanceScale() const { return backend_->distanceScale; }
 bool Renderer::busy() const { return !backend_->pending.empty(); }
-int Renderer::uploadsQueued() const { return int(backend_->pending.size()); }
 bool Renderer::fadingCells() const { return backend_->nearFading || !backend_->leaving.empty(); }
 void Renderer::setHealthGrade(float health, float fade) { backend_->health = health; backend_->fade = fade; }
 void Renderer::setFacades(const std::vector<fire::FacadeLight>& patches) { backend_->facades=patches; }
 void Renderer::setDaylight(const dayclock::Light& light) { backend_->light = light; }
-void Renderer::setPlazaHeight(double) {}

@@ -26,7 +26,6 @@ enum class WindowKind : std::uint8_t {
     Count
 };
 inline constexpr int kWindowKinds = static_cast<int>(WindowKind::Count);
-const char* windowKindName(WindowKind k);
 
                                                                             
 enum class Glass : std::uint8_t { Home, Office, Shop, Curtain };

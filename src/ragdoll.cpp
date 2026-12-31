@@ -249,10 +249,4 @@ float Ragdoll::fallSpeed() const {
     return speed / kParts;
 }
 
-void Ragdoll::pushAll(glm::vec3 velocityChange) {
-    JPH::BodyInterface& bi = world_.bodies();
-    for (const JPH::BodyID id : ragdoll_->GetBodyIDs())
-        bi.SetLinearVelocity(id, bi.GetLinearVelocity(id) + phys::toJolt(velocityChange));
-}
-
 }                   
