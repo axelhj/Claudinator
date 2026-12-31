@@ -33,6 +33,7 @@ public:
     void capture(saves::Snapshot& snapshot,const Scene& scene);
     void saved(bool success);
     Report report() const;
+    std::vector<grid::CellCoord> activeCells() const;
     static double distance(const town::RegionFrame& current,glm::dvec2 focus,
                            unsigned region,grid::CellCoord cell);
 
@@ -118,6 +119,7 @@ private:
     void sync(Scene& scene,phys::Fences* fences);
     void merge(Batch batch,Scene* scene);
     void distribute(const std::vector<Step>& steps,Scene* scene);
+    bool advanceFront(const town::Plan& plan,const Index& active,double from,double until);
 };
 
 }

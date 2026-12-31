@@ -29,12 +29,6 @@ inline std::unique_ptr<Game> warmGame(RegionCache& regions, town::RegionFrame fr
         [seed=std::uint32_t(frame.worldSeed)] { return People(seed); }).share();
     auto game = showcase == town::Showcase::None ? std::make_unique<Game>(frame, threads, roster, regions, directory)
                                                 : std::make_unique<Game>(frame, threads, showcase, roster);
-    if (!directory.empty()) {
-        game->save=std::make_unique<WorldSave>(directory,game->world.plan(),game->play,game->battle,scope);
-        game->world.applyDamage(game->play.fires().takeUpdates());
-    }
-    if (timeStartup) std::printf("world and gameplay data ready in %.2f s\n",
-                                std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
     glm::dvec2 at;
     double height = 0.0;
     if (point) at=*point;
@@ -55,6 +49,12 @@ inline std::unique_ptr<Game> warmGame(RegionCache& regions, town::RegionFrame fr
         at = {p.x, p.z};
         height = warm ? 0.0 : p.y;
     }
+    if (!directory.empty()) {
+        game->save=std::make_unique<WorldSave>(directory,game->world.plan(),game->play,game->battle,scope,at);
+        game->world.applyDamage(game->play.fires().takeUpdates());
+    }
+    if (timeStartup) std::printf("world and gameplay data ready in %.2f s\n",
+                                std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
     game->world.update(at, 0, warm || point || station || airport, height, {}, drawDistanceScale);
     return game;
 }

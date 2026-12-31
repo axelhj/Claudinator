@@ -60,6 +60,7 @@ void History::merge(Batch batch,Scene* scene) {
             continue;
         }
         auto& next=*step.after;
+        if (step.changed) next.state.modified=true;
         if (scene && key.first==frame_.id) {
             if (step.changed) {
                 const auto& d=next.state.damage;
@@ -105,7 +106,7 @@ void History::distribute(const std::vector<Step>& steps,Scene* scene) {
             }
         }
         const auto& d=p->state.damage;
-        if (d.missing(e.tree.trunk.base) ||
+        if (d.missing(e.tree.trunk.base) || d.scorched(e.tree.trunk.base) ||
             std::any_of(d.trees.begin(),d.trees.end(),[&](auto& t){return t.base==e.tree.trunk.base;}) ||
             std::any_of(p->embers.begin(),p->embers.end(),[&](auto& t){return t.tree.trunk.base==e.tree.trunk.base;})) continue;
         p->embers.push_back(e);
@@ -130,13 +131,26 @@ bool History::recover(const town::RegionFrame& frame,unsigned id,saves::Region& 
     Index burning;
     Stands ahead;
     for (const auto& [key,p]:work.pages_) if (!p->settled()) burning.emplace(key,p);
+    double nextSurvey=now[id];
     while (now[id]<target && !burning.empty()) {
+        const auto start=now[id];
         now[id]=std::min(target,now[id]+kPeriod);
         const auto centre=grid::cellOrigin(burning.begin()->second->state.damage.coord);
         Work pass{std::move(burning),std::move(work.roots_),plan,frame,now,centre,{},r.summer,
                   kMemory-std::min(work.bytes_,kMemory),{},{}};
         pass.ahead=&ahead;
         pass.regions=work.regions_;
+        // Preserve the initial individual ignitions. A large summer
+        // wildfire with hours still to run can cross thousands of cells.
+        if (frame.streaming && r.summer && target-start>=3600. && start>=nextSurvey && pass.pages.size()>=4) {
+            nextSurvey=start+300.;
+            const auto c=pass.pages.begin()->second->state.damage.coord;
+            const auto* area=pass.sourceFor(id,c);
+            if (area && work.advanceFront(*area,pass.pages,start,target)) {
+                work.roots_=std::move(pass.roots);
+                break;
+            }
+        }
         auto batch=pass.run();
         work.roots_=std::move(pass.roots);
         // Only burning cells and the neighbours they ignited can be

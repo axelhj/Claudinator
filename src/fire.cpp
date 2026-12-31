@@ -2,6 +2,7 @@
 #include "demolition_mass.hpp"
 #include "tree_fire.hpp"
 #include "forest_fire.hpp"
+#include "fire_scars.hpp"
 #include "gen/colliders.hpp"
 #include "gen/showroom.hpp"
 #include "gen/forecourt.hpp"
@@ -156,14 +157,6 @@ Cell& Scene::edit(grid::CellCoord c) {
     cell.coord=c;
     return cell;
 }
-std::vector<Snapshot> Scene::takeUpdates() {
-    std::vector<Snapshot> out;
-    out.reserve(dirty_.size());
-    for (auto id:dirty_) out.push_back(std::make_shared<const Cell>(changes_.at(id)));
-    dirty_.clear();
-    queued_.clear();
-    return out;
-}
 void Scene::burnFence(grid::CellCoord cell,glm::vec2 midpoint) {
     if (const auto* old=changes(cell);old && old->burntFence(midpoint)) return;
     edit(cell).burntFences.push_back(midpoint);
@@ -211,6 +204,7 @@ bool Scene::shatter(gen::InteriorPlan& plan,grid::CellCoord c) const {
     return changed || plan.broken.size()!=count;
 }
 void Scene::load(grid::CellCoord c,std::vector<Trunk> trees) {
+    if (const auto* d=changes(c);d && d->burntPatches && !trees.empty()) expandScars(edit(c),trees);
     groves_[grid::key(c)]={std::move(trees),true};
     if (indexed_) touched_.insert(grid::key(c));
 }
@@ -233,7 +227,7 @@ void Scene::light(const Tree& t) { kindle({t,now_}); }
 void Scene::kindle(const Ember& ignition) {
     const auto& t=ignition.tree;
     if (const auto* cell=changes(t.cell)) {
-        if (cell->missing(t.trunk.base)) return;
+        if (cell->missing(t.trunk.base) || cell->scorched(t.trunk.base)) return;
         for (const auto& other:cell->trees) if (t.trunk.base==other.base) return;
     }
     if (litTrees_.size()!=embers_.size()) {
@@ -356,7 +350,7 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
         burnTree(advanced,now_,summer,[&](Transfer pass) { spread(e,pass,ground); },[&] {
             auto& cell=edit(e.tree.cell);
             if (e.tree.trunk.shrub()) cell.uprooted.push_back(e.tree.trunk.base);
-            else cell.trees.push_back(e.tree.trunk);
+            else cell.charTree(e.tree.trunk,e.start+kSnagAge);
             ++revision_;
         });
         embers_[i].next=advanced.next;

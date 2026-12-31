@@ -1,6 +1,8 @@
 #pragma once
 
 #include "province_survey.hpp"
+#include "damage_index_checks.hpp"
+#include "forest_recovery.hpp"
 
 TEST_CASE("world save: offline forest damage catches up once without advancing the player or day clock") {
     Folder folder;
@@ -30,6 +32,8 @@ TEST_CASE("world save: offline forest damage catches up once without advancing t
         CHECK(play.time()==67.);
         REQUIRE(play.fires().changes(cell));
         CHECK(play.fires().changes(cell)->trees.size()==8);
+        CHECK(play.fires().changes(cell)->charredAt==120.+fire::kSnagAge);
+        CHECK(play.fires().seconds()-play.fires().changes(cell)->charredAt>3.*86400.);
         CHECK(play.fires().changes(cell)->burntFence({11,15}));
         CHECK(play.fires().embers().empty());
         save.tick(0.,802.);
@@ -40,6 +44,8 @@ TEST_CASE("world save: offline forest damage catches up once without advancing t
     CHECK_FALSE(after.region.burningNow());
     REQUIRE(after.cells.size()==1);
     CHECK(after.cells[0].damage.trees.size()==8);
+    CHECK(after.cells[0].damage.charredAt==120.+fire::kSnagAge);
+    CHECK(after.region.fireSavedAt>0.);
     CHECK(after.clock.steps==334);
     CHECK(after.clock.seconds==67.);
     CHECK(after.clock.daylight==802.);
@@ -103,17 +109,20 @@ inline void exercise(unsigned count,unsigned trees) {
     Play before(a,nullptr),after(b,nullptr);
     battle::Campaign first(a,{}),second(b,{});
     auto start=Clock::now();
-    WorldSave prior(folder.path,a,before,first);
+    const auto focus=grid::cellOrigin(at)+grid::kCellSize*.5;
+    WorldSave prior(folder.path,a,before,first,saves::Read::World,focus);
     REQUIRE(prior.loaded());
     REQUIRE(first.checkpoint().nextSeed==419);
     auto updates=before.fires().takeUpdates();
-    CHECK(updates.size()==count);
+    const auto loaded=updates.size();
+    CHECK(loaded<=count);
+    CHECK(loaded>=std::min<std::size_t>(count,saves::DamageBudget::minimum/trees));
     updates.clear();
     auto open=duration(start);
     prior.tick(0.,712.);
     before.fires().breakDisplay(at,1);
     start=Clock::now();
-    WorldSave arrival(folder.path,b,after,second,saves::Read::CampaignOnly);
+    WorldSave arrival(folder.path,b,after,second,saves::Read::CampaignOnly,focus);
     CHECK(second.checkpoint().nextSeed==251);
     CHECK_FALSE(after.fires().changes(at));
     auto campaign=duration(start);
@@ -122,13 +131,13 @@ inline void exercise(unsigned count,unsigned trees) {
     REQUIRE(after.fires().changes(at));
     CHECK(after.fires().changes(at)->showroomGlass==2);
     CHECK(after.fires().changes(at)->trees.size()==trees);
-    CHECK(after.fires().takeUpdates().size()==count);
+    CHECK(after.fires().takeUpdates().size()==loaded);
     CHECK(after.policeRecord().history().total==3'200'000);
     CHECK(after.time()==250.);
     CHECK(arrival.daylight()==712.);
     auto handoff=duration(start);
-    if (count>16) MESSAGE(count << " cells, " << count*trees << " trees: " << open
-        << " ms full read and publish, " << campaign << " ms campaign, " << handoff << " ms through live handoff");
+    if (count>16) MESSAGE(loaded << " cells, " << loaded*trees << " trees: " << open
+        << " ms indexed read and publish, " << campaign << " ms campaign, " << handoff << " ms through live handoff");
     arrival.tick(0.,730.);
     REQUIRE(arrival.flush());
     saves::Snapshot check;

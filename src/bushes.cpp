@@ -1,4 +1,5 @@
 #include "bushes.hpp"
+#include "fire_scars.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -34,8 +35,9 @@ void Bushes::add(grid::CellCoord cell, const std::vector<gen::ColliderPost>& bus
 void Bushes::prune(grid::CellCoord cell,const fire::Cell& damage) {
     const auto it=cells_.find(grid::key(cell));
     if (it==cells_.end()) return;
+    const fire::DamagedRoots roots(damage);
     std::erase_if(it->second,[&](const Bush& b) {
-        return damage.missing(b.local) || damage.cut(b.local,1.45f) || damage.bombed(b.local);
+        return roots.missing(b.local) || damage.cut(b.local,1.45f) || damage.bombed(b.local);
     });
 }
 

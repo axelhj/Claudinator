@@ -2,8 +2,11 @@
 
 #include "gen/colliders.hpp"
 #include "physics.hpp"
+#include "fire_scars.hpp"
 #include "patrol_pads.hpp"
 #include <unordered_map>
+
+namespace town { class DrivePaving; }
 
 struct PlayCell {
     grid::CellCoord cell;
@@ -21,14 +24,15 @@ struct PlayCell {
     std::size_t missingTrees=0, bareTrees=0;
 
     void survivingPosts(const fire::Cell& damage, std::vector<gen::ColliderPost>& out) const {
+        const fire::DamagedRoots roots(damage);
         for (auto p : posts) {
-            if (damage.missing(p.base) || damage.cut(p.base,1.45f)) continue;
-            for (const auto& t : damage.trees)
-                if (p.base==t.base) { p.height=t.height+.2f; break; }
+            if (roots.missing(p.base) || damage.cut(p.base,1.45f)) continue;
+            if (const auto* t=roots.snag(p.base)) p.height=t->height+.2f;
             out.push_back(p);
         }
     }
 
+    std::shared_ptr<town::DrivePaving> paving{};
     std::vector<glm::vec3> ground{};
     std::vector<JPH::BodyID> surface{};
     std::unordered_map<std::size_t,std::vector<JPH::BodyID>> rubble{};

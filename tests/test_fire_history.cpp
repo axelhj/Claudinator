@@ -327,6 +327,7 @@ TEST_CASE("fire history: shrubs burn away in unloaded cells and stay gone after 
 
 #include "wildfire_checks.hpp"
 #include "province_fire.hpp"
+#include "fire_front_checks.hpp"
 
 #include "gen/colliders.hpp"
 #include "gen/forest.hpp"
@@ -362,16 +363,21 @@ TEST_CASE("fire history: five hours of offline summer spread in a generated fore
         const auto start=std::chrono::steady_clock::now();
         REQUIRE(fire::History::recover(frame,frame.id,burn,cells,500.+elapsed,&plan));
         const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
-        std::size_t snags=0,shrubs=0;
+        std::size_t snags=0,shrubs=0,patches=0;
         double reach=0.;
         for (const auto& saved:cells) {
+            patches+=std::popcount(saved.damage.burntPatches);
+            for (int i=0;i<64;++i) if ((saved.damage.burntPatches>>i)&1u) {
+                const auto p=grid::cellOrigin(saved.damage.coord)+glm::dvec2(i%8+.5,i/8+.5)*32.;
+                reach=std::max(reach,glm::distance(p,glm::dvec2(first.x,first.z)));
+            }
             snags+=saved.damage.trees.size();
             shrubs+=saved.damage.uprooted.size();
             for (const auto& tree:saved.damage.trees)
                 reach=std::max(reach,glm::distance(fire::Tree{saved.damage.coord,tree}.at(),first));
         }
-        std::printf("Offline %5d s, %.3f s catch-up, %zu cells, %zu active, %zu snags, %zu shrubs, %.1f m reach\n",
-                     elapsed,seconds,cells.size(),burn.embers.size(),snags,shrubs,reach);
+        std::printf("Offline %5d s, %.3f s catch-up, %zu cells, %zu active, %zu snags, %zu shrubs, %zu forest patches, %.1f m reach\n",
+                     elapsed,seconds,cells.size(),burn.embers.size(),snags,shrubs,patches,reach);
         std::fflush(stdout);
         if (!burn.burningNow()) break;
     }

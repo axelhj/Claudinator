@@ -4,6 +4,7 @@
 #pragma once
 
 #include "app_window.hpp"
+#include "save_game.hpp"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -24,10 +25,12 @@ inline void loadingFrame(SDL_Window* window, bool& quit, bool streaming = false,
     }
     beginUiFrame();
     if (overlay) overlay();
-    else {
-        const char* text = streaming ? "Preparing the town .." : "Preparing the town..";
+    const bool advancing=WorldSave::advancing();
+    if (!overlay || advancing) {
+        const char* text=advancing ? "Advancing time..." : streaming ? "Preparing the town .." : "Preparing the town..";
         const ImVec2 size = ImGui::GetIO().DisplaySize, t = ImGui::CalcTextSize(text);
-        ImGui::GetForegroundDrawList()->AddText(ImVec2((size.x - t.x) * 0.5f, (size.y - t.y) * 0.5f), IM_COL32(220, 220, 220, 255), text);
+        const float y=overlay ? size.y*.065f : (size.y-t.y)*.5f;
+        ImGui::GetForegroundDrawList()->AddText(ImVec2((size.x-t.x)*.5f,y),IM_COL32(220,220,220,255),text);
     }
     ImGui::Render();
     presentWindow(window);

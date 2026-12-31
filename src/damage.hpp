@@ -102,6 +102,40 @@ struct Cell {
         return std::find(burntFences.begin(),burntFences.end(),midpoint)!=burntFences.end();
     }
     std::vector<battle::Dugout> excavations{};
+    double charredAt=-1.;
+    std::uint64_t burntPatches=0;
+    static constexpr int pitch=32;
+    static_assert(grid::kCellSize==8*pitch);
+    static unsigned patch(glm::vec3 base) {
+        const auto axis=[](float v){return unsigned(std::clamp(v/pitch,0.f,7.f));};
+        return axis(base.x)+8*axis(base.z);
+    }
+    bool scorched(glm::vec3 base) const {
+        return burntPatches && ((burntPatches>>patch(base))&1u);
+    }
+    bool unloaded=false; // Transient instruction to release a render snapshot.
+    // A single ignition or a compact scar shares a stamp. Split only
+    // when a later fire would otherwise reheat an earlier stump.
+    std::vector<float> charTimes{};
+    double charTime(std::size_t index) const {
+        return charTimes.empty() ? charredAt : charTimes[index];
+    }
+    void noteBurn(double time) {
+        if (charTimes.empty() && !trees.empty() && float(time)!=float(charredAt))
+            charTimes.assign(trees.size(),float(charredAt));
+        charredAt=std::max(charredAt,time);
+    }
+    void charTree(const Trunk& tree,double time) {
+        noteBurn(time);
+        if (!charTimes.empty() || float(time)!=float(charredAt)) charTimes.push_back(float(time));
+        trees.push_back(tree);
+    }
+    void removeSnag(glm::vec3 base) {
+        for (auto i=trees.size();i>0;--i) if (trees[i-1].base==base) {
+            trees.erase(trees.begin()+i-1);
+            if (!charTimes.empty()) charTimes.erase(charTimes.begin()+i-1);
+        }
+    }
     bool cut(glm::vec3 local,float margin=0.f) const {
         if (excavations.empty()) return false;
         const auto o=grid::cellOrigin(coord);

@@ -146,8 +146,8 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/battle_modules.inc" CONTENT "$
 add_library(townlib STATIC
     src/battle_dig.cpp src/play_dugout.cpp src/battle_crew.cpp
     src/battle_contact.cpp src/battle_ground.cpp src/battle_people.cpp src/battle_response.cpp
-    src/fire_history.cpp src/fire_pages.cpp src/fire_season.cpp
-    src/save_store.cpp src/save_codec.cpp src/save_game.cpp src/campaign_state.cpp
+    src/fire_history.cpp src/fire_pages.cpp src/fire_season.cpp src/fire_front.cpp
+    src/save_store.cpp src/save_codec.cpp src/save_game.cpp src/save_cells.cpp src/save_residency.cpp src/campaign_state.cpp
     src/battlefield.cpp src/campaign.cpp src/battle_site.cpp src/battle_host.cpp src/shipping.cpp src/boats.cpp
     src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp src/vehicle_trailer.cpp src/vehicle_steering.cpp src/vehicle_tires.cpp
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp src/traffic/density.cpp

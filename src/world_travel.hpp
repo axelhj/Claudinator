@@ -125,7 +125,8 @@ public:
         auto* dl=ImGui::GetForegroundDrawList();
         const auto size=ImGui::GetIO().DisplaySize;
         const auto phase=survey_ ? survey_->phase() : town::Survey::Phase::Coast;
-        const char* message=landing_ || incoming_.valid() || phase==town::Survey::Phase::Ready ? "Arriving    Esc cancel" :
+        const char* message=WorldSave::advancing() ? "Advancing time...    Esc cancel" :
+            landing_ || incoming_.valid() || phase==town::Survey::Phase::Ready ? "Arriving    Esc cancel" :
             phase<town::Survey::Phase::Villages ? "Surveying coastline and roads    Esc cancel" :
             phase<town::Survey::Phase::Tracks ? "Connecting towns    Esc cancel" :
             phase<town::Survey::Phase::Parks ? "Mapping country lanes    Esc cancel" :

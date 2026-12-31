@@ -1,15 +1,11 @@
-#include "save_data.hpp"
+#include "save_database.hpp"
 #include "mission_store.hpp"
 #include "missions/mission.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
 
-#include <sqlite3.h>
-#include <bit>
 #include <cmath>
 #include <cstdio>
-#include <stdexcept>
-#include <type_traits>
 #include <unordered_set>
 
 namespace saves {
@@ -43,73 +39,9 @@ std::uint64_t fingerprint(const town::Plan& p) {
     return h;
 }
 
-using Integer=sqlite3_int64;
-Integer bits(std::uint64_t v) { return std::bit_cast<Integer>(v); }
-Integer checksum(std::span<const std::uint8_t> data) {
-    std::uint64_t h=0;
-    for (auto v:data) h=rng::hash(h,v);
-    return bits(h);
 }
 
-void check(int result) {
-    if (result!=SQLITE_OK) throw std::runtime_error(sqlite3_errstr(result));
-}
-struct Database {
-    sqlite3* db=nullptr;
-    ~Database() { if (db) sqlite3_close(db); }
-    void exec(const char* sql) { check(sqlite3_exec(db,sql,nullptr,nullptr,nullptr)); }
-    void migrateMissions();
-    void open(const Location& location) {
-        if (location.file.has_parent_path()) std::filesystem::create_directories(location.file.parent_path());
-        auto path=location.file.u8string();
-        check(sqlite3_open_v2(reinterpret_cast<const char*>(path.c_str()),&db,
-                              SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE,nullptr));
-        sqlite3_busy_timeout(db,3000);
-        exec("CREATE TABLE IF NOT EXISTS clock(seed INTEGER PRIMARY KEY,steps INTEGER,sun REAL,seconds REAL);"
-             "CREATE TABLE IF NOT EXISTS missions_progress(seed INTEGER PRIMARY KEY,"
-             "trophy INTEGER NOT NULL,imported INTEGER NOT NULL,"
-             "completed_lo INTEGER NOT NULL,completed_hi INTEGER NOT NULL);"
-             "CREATE TABLE IF NOT EXISTS police(seed INTEGER PRIMARY KEY,data BLOB,checkval INTEGER);"
-             "CREATE TABLE IF NOT EXISTS regions(id INTEGER PRIMARY KEY,layout INTEGER,data BLOB,checkval INTEGER);"
-             "CREATE TABLE IF NOT EXISTS campaigns(region INTEGER,window INTEGER,layout INTEGER,data BLOB,checkval INTEGER,"
-             "PRIMARY KEY(region,window)) WITHOUT ROWID;"
-             "CREATE TABLE IF NOT EXISTS cells(region INTEGER,x INTEGER,z INTEGER,data BLOB,checkval INTEGER,"
-             "PRIMARY KEY(region,x,z)) WITHOUT ROWID;");
-        migrateMissions();
-    }
-};
-
-struct Query {
-    sqlite3_stmt* q=nullptr;
-    Query(Database& db,const char* sql) { check(sqlite3_prepare_v2(db.db,sql,-1,&q,nullptr)); }
-    ~Query() { sqlite3_finalize(q); }
-    void integer(int col,Integer v) { check(sqlite3_bind_int64(q,col,v)); }
-    void real(int col,double v) { check(sqlite3_bind_double(q,col,v)); }
-    Integer integer(int col) const { return sqlite3_column_int64(q,col); }
-    double real(int col) const { return sqlite3_column_double(q,col); }
-    bool next() {
-        const int rc=sqlite3_step(q);
-        if (rc==SQLITE_ROW) return true;
-        if (rc!=SQLITE_DONE) check(rc);
-        return false;
-    }
-    void finish() { next(); check(sqlite3_reset(q)); }
-    void put(int col,const Bytes& data) {
-        check(sqlite3_bind_blob64(q,col,data.data(),data.size(),SQLITE_TRANSIENT));
-        integer(col+1,checksum(data));
-        finish();
-    }
-    template<class T> bool get(int col,T& value) {
-        auto* ptr=static_cast<const std::uint8_t*>(sqlite3_column_blob(q,col));
-        const int length=sqlite3_column_bytes(q,col);
-        // A region can contain several million small ember records. Single
-        // cells keep their existing validation bound.
-        constexpr int maxBlob=std::is_same_v<T,Region> ? (512<<20) : (128<<20);
-        if (!ptr || length<=0 || length>maxBlob) return false;
-        const std::span data(ptr,std::size_t(length));
-        return checksum(data)==integer(col+1) && decode(data,value);
-    }
-};
+namespace sql {
 // Two SQLite integers cover all 75 missions. OR keeps an older travelling
 // window from clearing any completions earned since its snapshot.
 static_assert(missions::kMissions<=128);
@@ -159,6 +91,12 @@ void Database::migrateMissions() {
 
 }
 
+using sql::Database;
+using sql::Query;
+using sql::bits;
+using sql::check;
+using sql::mergeMissions;
+
 Location location(const std::filesystem::path& directory,const town::Plan& plan) {
     auto seed=plan.frame().worldSeed;
     const auto& f=plan.frame();
@@ -202,7 +140,7 @@ bool writeMissions(const std::filesystem::path& file, const MissionRecords& reco
     return false;
 }
 
-Result read(const Location& l,Snapshot& s,Read scope) try {
+Result read(const Location& l,Snapshot& s,Read scope,DamageIndex* index) try {
     s={};
     if (!std::filesystem::exists(l.file)) return Result::Empty;
     Database db;
@@ -238,6 +176,7 @@ Result read(const Location& l,Snapshot& s,Read scope) try {
     if (!region.next() || region.integer(0)!=bits(l.fingerprint)) return Result::GlobalClock;
     if (!region.get(1,s.region)) return Result::Error;
     if (l.window && !campaign()) return Result::Error;
+    if (index) return sql::readIndexed(db,l,s,*index) ? Result::Loaded : Result::Error;
     Query cells(db,"SELECT x,z,data,checkval FROM cells WHERE region=?");
     cells.integer(1,l.region);
     while (cells.next()) {

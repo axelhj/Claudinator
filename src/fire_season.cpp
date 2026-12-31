@@ -190,7 +190,7 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
                     if (!inEnvelope(q,e.tree.trunk.crown,t,mode)) return false;
                     const Tree target{c,t};
                     const auto key=rootKey(target);
-                    if (occupied.contains(key)) return true;
+                    if (occupied.contains(key) || (c==here && page.state.damage.scorched(t.base))) return true;
                     if (!transfers(e.tree,target,mode,land)) return false;
                     const auto next=propagate(e,target,mode);
                     if (!next) return false;
@@ -202,7 +202,7 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
             }
         },[&] {
             if (e.tree.trunk.shrub()) page.state.damage.uprooted.push_back(e.tree.trunk.base);
-            else page.state.damage.trees.push_back(e.tree.trunk);
+            else page.state.damage.charTree(e.tree.trunk,e.start+kSnagAge);
             step.changed=true;
         });
         embers[i].next=e.next;

@@ -292,14 +292,14 @@ bool Scene::scorch(grid::CellCoord cell,const Scorch& mark,bool destructive,std:
         if (dropped && !t.shrub() && dist>blast::FighterBomb::core) {
             if (const auto* old=changes(cell); old && std::any_of(old->trees.begin(),old->trees.end(),
                 [&](const Trunk& snag){return snag.base==t.base;})) continue;
-            edit(cell).trees.push_back(t);
+            edit(cell).charTree(t,now_);
             std::erase_if(embers_,[&](auto& e){return e.tree.cell==cell && e.tree.trunk.base==t.base;});
             ++revision_;
             continue;
         }
         auto& damage=edit(cell);
         damage.uprooted.push_back(t.base);
-        std::erase_if(damage.trees,[&](auto& snag){return snag.base==t.base;});
+        damage.removeSnag(t.base);
         std::erase_if(embers_,[&](auto& e){return e.tree.cell==cell && e.tree.trunk.base==t.base;});
         ++revision_;
     }

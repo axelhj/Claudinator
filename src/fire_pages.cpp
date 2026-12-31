@@ -15,7 +15,7 @@ std::size_t standBytes(const std::vector<Trunk>& stand) { return kEntry+heap(sta
 std::size_t History::Page::bytes() const {
     const auto& d=state.damage;
     auto size=kEntry+sizeof(Page)+heap(houses)+heap(embers)+heap(panels)+heap(state.panels)+heap(state.glass)
-        +heap(d.buildings)+heap(d.trees)+heap(d.uprooted)+heap(d.marks)+heap(d.burntFences)+heap(d.excavations);
+        +heap(d.buildings)+heap(d.trees)+heap(d.charTimes)+heap(d.uprooted)+heap(d.marks)+heap(d.burntFences)+heap(d.excavations);
     for (const auto& w:state.glass) size+=heap(w.panes);
     for (const auto& b:d.buildings) size+=heap(b);
     for (const auto& b:houses) size+=heap(b.view)+heap(b.vents)+heap(b.levels);
@@ -23,6 +23,29 @@ std::size_t History::Page::bytes() const {
 }
 
 History::History(const town::RegionFrame& frame,const town::Plan* plan) : plan_(plan),frame_(frame) {}
+
+std::vector<Snapshot> Scene::takeUpdates() {
+    std::vector<Snapshot> out;
+    out.reserve(dirty_.size());
+    for (auto id:dirty_) {
+        if (const auto it=changes_.find(id);it!=changes_.end()) out.push_back(std::make_shared<const Cell>(it->second));
+        else {
+            auto drop=std::make_shared<Cell>();
+            drop->coord={int(std::uint32_t(id>>32)),int(std::uint32_t(id))};
+            drop->unloaded=true;
+            out.push_back(std::move(drop));
+        }
+    }
+    dirty_.clear();
+    queued_.clear();
+    return out;
+}
+std::vector<grid::CellCoord> History::activeCells() const {
+    std::vector<grid::CellCoord> result;
+    for (const auto& [key,ref]:pages_)
+        if (key.first==frame_.id && !ref->settled()) result.push_back(ref->state.damage.coord);
+    return result;
+}
 
 History::Report History::report() const {
     auto r=stats_;

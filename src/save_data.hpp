@@ -39,6 +39,7 @@ struct Cell {
     fire::Cell damage;
     std::vector<Windows> glass;
     std::vector<Panel> panels;
+    bool modified=false; // A catch-up worker changed the contents of this cell.
 };
 
 struct Stand {
@@ -93,7 +94,9 @@ bool decode(std::span<const std::uint8_t> data,Cell& cell);
 bool decode(std::span<const std::uint8_t> data,Region& state);
 enum class Result { Empty, GlobalClock, Loaded, Error };
 enum class Read { World, CampaignOnly };
-Result read(const Location& location,Snapshot& state,Read scope=Read::World);
+class DamageIndex;
+Result read(const Location& location,Snapshot& state,Read scope=Read::World,DamageIndex* index=nullptr);
+std::optional<std::vector<Cell>> fetch(const Location& location,std::span<const grid::CellCoord> cells);
 std::vector<Patch> otherFires(const Location& location);
 bool write(const Location& location,const Snapshot& state,bool replace);
 

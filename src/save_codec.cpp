@@ -73,7 +73,26 @@ struct Archive {
             (*this)(v.cell,v.seed,v.centre,v.property.size,v.property.premium,v.assessed,v.automatic,v.region);
         else if constexpr (std::is_same_v<T,police::Helicopter>) (*this)(v.pad.site,v.pad.index,v.repair,v.due);
         else if constexpr (std::is_same_v<T,police::Incident>) (*this)(v.call.site,v.call.due,v.last,v.dispatched);
-        else if constexpr (std::is_same_v<T,Cell>) (*this)(v.damage,v.glass,v.panels);
+        else if constexpr (std::is_same_v<T,Cell>) {
+            (*this)(v.damage,v.glass,v.panels);
+            if constexpr (reading) {
+                if (!in.empty()) {
+                    field(v.damage.charredAt);
+                    if (v.damage.charredAt<0.) ok=false;
+                    if (!in.empty()) field(v.damage.burntPatches);
+                    if (!in.empty()) {
+                        field(v.damage.charTimes);
+                        if (v.damage.charTimes.size()!=v.damage.trees.size()) ok=false;
+                        for (const auto time:v.damage.charTimes)
+                            if (time< -1.f || time>float(v.damage.charredAt)) ok=false;
+                    }
+                }
+            } else if (v.damage.charredAt>=0.) {
+                field(v.damage.charredAt);
+                if (v.damage.burntPatches || !v.damage.charTimes.empty()) field(v.damage.burntPatches);
+                if (!v.damage.charTimes.empty()) field(v.damage.charTimes);
+            }
+        }
         else if constexpr (std::is_same_v<T,Windows>) (*this)(v.seed,v.panes);
         else if constexpr (std::is_same_v<T,gen::BrokenPane>) (*this)(v.floor,v.face,v.opening.min,v.opening.max);
         else if constexpr (std::is_same_v<T,Panel>) (*this)(v.index,v.rest,v.linear,v.angular,v.at,v.rotation,v.active);

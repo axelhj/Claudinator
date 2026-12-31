@@ -78,6 +78,7 @@ struct Game {
           play(world.plan(), &people), missions(world.plan(), {}), map(world.plan()) {}
 
     void teleport(glm::dvec2 at, Camera& camera, bool free) {
+        if (save) save->visit(at);
         if (free) {
             const auto eye = camera.precisePosition();
             const auto& land = world.island();
@@ -95,7 +96,9 @@ struct Game {
     int mainStation() const { return world.plan().railway().mainStation(world.plan().towns()); }
     bool arrive(int station, Camera& camera, bool airport=false) {
         const auto target=town::travel::arrival(world.plan(),station,airport);
-        if (!target || !play.spawnAtStation(station,airport)) return false;
+        if (!target) return false;
+        if (save) save->visit({target->at.x,target->at.z});
+        if (!play.spawnAtStation(station,airport)) return false;
         givers.stopTalk();
         camera.place(target->at+glm::dvec3(0,1.65,0));
         camera.yaw=target->yaw();
@@ -347,7 +350,7 @@ inline void feedRenderer(Renderer& r,Game& g,bool playing,const Camera& camera,r
     r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
     r.setHiddenCars(g.play.hiddenCars());
     r.setBends(draw.bends);
-    r.setParticles(draw.particles);
+    r.setParticles(draw.particles, draw.smokeTime);
     draw.particles.resize(g.play.particles().size());
     r.setFences(draw.panels, draw.holes);
     r.setMarkers(playing && g.givers.talking()<0 ? g.missions.markers(g.at(), bool(g.driver())) : std::vector<missions::Marker>{});

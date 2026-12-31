@@ -1,4 +1,6 @@
 #include "world.hpp"
+#include "fire_scars.hpp"
+#include "gen/colliders.hpp"
 #include "region_cache.hpp"
 
 #include "gen/airfield.hpp"
@@ -85,7 +87,7 @@ void World::applyDamage(std::vector<fire::Snapshot> updates) {
         if (!snapshot) continue;
         const auto id = grid::key(snapshot->coord);
         if (far_) updateSkyline(*snapshot);
-        if (damage_.set(id, snapshot)) invalidateCell(id);
+        if (damage_.set(id,snapshot->unloaded ? nullptr : snapshot)) invalidateCell(id);
     }
 }
 
@@ -130,7 +132,11 @@ CellMesh damagedCell(const town::Plan& plan,grid::CellCoord cell,int lod,fire::S
     gen::Instances plants;
     if (plan.showcase()==town::Showcase::None || plan.showcase()==town::Showcase::Farms ||
         plan.showcase()==town::Showcase::Dirt) plants=gen::plantCell(plan,cell,lod);
-    if (damage) gen::burntTrees(vertices,plants,*damage,lod);
+    if (damage && damage->burntPatches) {
+        auto expanded=*damage;
+        fire::expandScars(expanded,gen::fireRoots(plants));
+        gen::burntTrees(vertices,plants,expanded,lod);
+    } else if (damage) gen::burntTrees(vertices,plants,*damage,lod);
     if (damage) for (const auto& d:damage->excavations) {
         gen::cutDugout(vertices,cell,d);
         if (grid::cellAt(d.centre.x,d.centre.z)!=cell) continue;

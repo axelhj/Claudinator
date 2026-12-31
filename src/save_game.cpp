@@ -2,10 +2,17 @@
 #include "campaign.hpp"
 #include "play.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 
 namespace {
+std::atomic<unsigned> advancingCount{};
+struct Advancing {
+    Advancing() { ++advancingCount; }
+    ~Advancing() { --advancingCount; }
+};
+
 double wallSeconds() {
     return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
 }
@@ -18,12 +25,16 @@ double sessionStart() {
 }
 }
 
+bool WorldSave::advancing() { return advancingCount.load(std::memory_order_relaxed)!=0; }
+
 WorldSave::WorldSave(const std::filesystem::path& directory,const town::Plan& plan,Play& play,battle::Campaign& campaign,
-                     saves::Read scope)
+                     saves::Read scope,std::optional<glm::dvec2> focus,saves::DamageBudget budget)
     : play_(play),campaign_(campaign),location_(saves::location(directory,plan)),history_(plan.frame(),&plan) {
     sessionStart();
     saves::Snapshot s;
-    const auto result=saves::read(location_,s,scope);
+    index_.focus=focus.value_or(plan.startCentre());
+    index_.budget=budget;
+    const auto result=saves::read(location_,s,scope,&index_);
     if (result==saves::Result::Empty) return;
     if (result==saves::Result::Error || (result==saves::Result::Loaded && !restore(plan,s))) {
         std::fprintf(stderr,"Unreadable world save for seed %llu, region %u. Saving disabled for this visit.\n",
@@ -71,6 +82,9 @@ void WorldSave::handoff(WorldSave& departing) {
     neighbours_=std::move(departing.neighbours_);
     departing.flush();
     transferDamage(departing.play_,play_);
+    const auto at=index_.focus;
+    index_=std::move(departing.index_);
+    incoming_=std::move(departing.incoming_);
     history_=std::move(departing.history_);
     history_.relocate(play_.plan_);
     recovered_=departing.recovered_;
@@ -79,34 +93,25 @@ void WorldSave::handoff(WorldSave& departing) {
     loaded_=departing.loaded_;
     enabled_=enabled_ && departing.enabled_;
     departing.enabled_=false;
+    visit(at);
 }
 
 bool WorldSave::restore(const town::Plan& plan,saves::Snapshot& s) {
     auto& r=s.region;
-    for (const auto& cell:s.cells) {
-        const auto coord=cell.damage.coord;
-        if (std::abs(double(coord.x))>plan.bounds().halfCells.x+2. ||
-            std::abs(double(coord.z))>plan.bounds().halfCells.y+2.) return false;
-        for (const auto& p:cell.panels) if (std::abs(glm::length(p.rotation)-1.f)>.002f) return false;
-        for (const auto& w:cell.glass) if (w.panes.size()>gen::kMaxBrokenPanes) return false;
-    }
+    if (!valid(plan,s.cells)) return false;
     if (s.hasCampaign && !campaign_.restore(plan,std::move(r.battles))) return false;
     auto& scene=play_.fires_;
     auto& fences=play_.fences_;
-    recovered_=fire::History::recover(plan.frame(),location_.region,r,s.cells,sessionStart(),&plan);
-    scene.now_=r.fireTime;
-    history_.restore(std::move(r.stands));
-    for (auto& cell:s.cells) {
-        const auto id=grid::key(cell.damage.coord);
-        scene.changes_[id]=std::move(cell.damage);
-        if (scene.queued_.insert(id).second) scene.dirty_.push_back(id);
-        for (auto& w:cell.glass) play_.shotPanes_[id][w.seed]=std::move(w.panes);
-        for (const auto& p:cell.panels) {
-            const auto q=p.rotation;
-            fences.fallen_[id].push_back({p.index,p.rest,phys::toJoltPos(p.at),JPH::Quat(q.x,q.y,q.z,q.w),
-                                          phys::toJolt(p.linear),phys::toJolt(p.angular),p.active});
-        }
+    const auto saved=r.fireSavedAt,clock=r.fireTime;
+    if (r.burningNow() && saved>0. && saved<sessionStart()) {
+        Advancing progress;
+        recovered_=fire::History::recover(plan.frame(),location_.region,r,s.cells,sessionStart(),&plan);
     }
+    // Cold ash keeps ageing after the last ignition. Only the fire clock
+    // advances during the absence, even when there is no simulation left.
+    scene.now_=saved>0. ? clock+std::clamp(sessionStart()-saved,0.,7.*86400.) : r.fireTime;
+    history_.restore(std::move(r.stands));
+    install(s.cells);
     for (const auto& b:r.burning)
         fences.burning_.push_back({b.cell,b.index,b.local,b.at,b.age,b.duration});
     for (auto& b:r.fires) {
@@ -137,10 +142,8 @@ saves::Snapshot WorldSave::capture() {
     history_.capture(s,scene);
     const auto now=wallSeconds();
     const auto stamp=[&](saves::Region& region) {
-        if (region.burningNow()) {
-            region.fireSavedAt=now;
-            region.summer=scene.summer;
-        }
+        region.fireSavedAt=now;
+        region.summer=scene.summer;
     };
     stamp(s.region);
     for (auto& patch:s.away) stamp(patch.region);
@@ -148,8 +151,7 @@ saves::Snapshot WorldSave::capture() {
     // Include both sleeping panels streamed out since the previous save
     // and panels whose pose may still be changing near the player.
     auto& dirty=scene.saveDirty_;
-    if (std::exchange(recovered_,false))
-        for (const auto& cell:scene.changes_) dirty.insert(cell.first);
+    recovered_=false;
     dirty.insert(fences.unloadedDamage_.begin(),fences.unloadedDamage_.end());
     fences.unloadedDamage_.clear();
     for (const auto& [id,panels]:fences.cells_)
@@ -176,6 +178,7 @@ saves::Snapshot WorldSave::capture() {
                          bi.GetLinearVelocity(p.body),bi.GetAngularVelocity(p.body),bi.IsActive(p.body)});
             }
     }
+    for (auto& cell:s.cells) index_.loaded(cell);
     inFlight_.assign(dirty.begin(),dirty.end());
     dirty.clear();
     pending_=false;
@@ -211,12 +214,15 @@ void WorldSave::tick(double dt,double sun,bool travelling) {
     }
     if (neighbours_.valid() && neighbours_.wait_for(std::chrono::seconds(0))==std::future_status::ready)
         history_.resume(neighbours_.get());
-    const auto eye=play_.debugEye_.value_or(play_.focus());
+    const auto eye=play_.debugEye_.value_or(play_.player_ && !play_.spawnPending_ ?
+        glm::dvec3(play_.focus()) : glm::dvec3(index_.focus.x,0.,index_.focus.y));
     history_.tick(dt,{eye.x,eye.z},play_.fires_,&play_.fences_,travelling);
+    if (writer_.valid() && writer_.wait_for(std::chrono::seconds(0))==std::future_status::ready) finish();
+    maintain({eye.x,eye.z});
+    if (!enabled_) return;
     elapsed_+=std::max(0.,dt);
     if (elapsed_<30.) return;
-    if (writer_.valid() && writer_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
-    finish();
+    if (writer_.valid()) return;
     elapsed_=std::fmod(elapsed_+30.,60.)-30.;
     autosave();
 }
