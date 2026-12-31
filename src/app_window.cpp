@@ -46,6 +46,7 @@ struct Graphics {
     bool captureRequested = false;
     bool rebuild = false;
     bool uncapped = false;
+    bool allowOverlap = true;
     unsigned renderScale = 0;
     ResolutionScale resolution;
     VkExtent2D requestedExtent{};
@@ -207,6 +208,9 @@ SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
     }
     VkPhysicalDeviceProperties properties{};
     vkGetPhysicalDeviceProperties(graphics->context->physicalDevice(), &properties);
+    // With the Apple integrated GPU, waiting before simulation reduced
+    // both CPU and GPU time on the same downtown route.
+    graphics->allowOverlap=!std::string_view(properties.deviceName).starts_with("Apple M");
     std::printf("Vulkan %u.%u  %s  seed %u\n", VK_API_VERSION_MAJOR(properties.apiVersion),
                 VK_API_VERSION_MINOR(properties.apiVersion), properties.deviceName, unsigned(opt.seed));
     return teardown.window;
@@ -259,7 +263,7 @@ static bool present(SDL_Window* window,bool deferCompletion,bool holdScene) {
         };
         g.rebuild = !g.swapchain->present({{0.05f, 0.06f, 0.08f, 1.0f}}, onscreen, offscreen,
                                          g.captureRequested ? &g.capture : nullptr);
-        pending=deferCompletion && !g.captureRequested && !g.rebuild;
+        pending=deferCompletion && g.allowOverlap && !g.captureRequested && !g.rebuild;
         if (!pending) g.swapchain->finishFrame();
         g.presentationMs[1] = elapsed(started) - g.presentationMs[0];
     }
