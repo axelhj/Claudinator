@@ -5,7 +5,7 @@
 namespace town::esplanade {
 
 inline bool openStrip(const Block& block,const Road& self,const RoadNet& net) {
-    const auto strip=block.strip();
+    const auto strip=block.envelope();
     for (std::size_t id=0;id<net.roads.size();++id) {
         const auto& other=net.roads[id];
         if (&other==&self || !net.near(id,strip.centre,strip.halfLength+32.)) continue;
@@ -28,7 +28,7 @@ inline void clearApproaches(RoadNet& district,const RoadNet& regional) {
         std::vector<bool> keep(road.pts.size(),true);
         bool changed=false;
         for (std::size_t i=1;i<road.pts.size();++i) {
-            const Block block(road.pts[i-1],road.pts[i]);
+            const Block block(road.pts[i-1],road.pts[i],curbside(road));
             if (block.active() && (!openStrip(block,road,district) || !openStrip(block,road,regional))) {
                 keep[i]=false;
                 changed=true;

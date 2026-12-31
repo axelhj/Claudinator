@@ -29,7 +29,7 @@ TEST_CASE("districts: report actual starter city composition") {
               << ", radius " << m.radius << ", centre " << m.centre.x << ' ' << m.centre.y
               << ", start " << home.x << ' ' << home.y << '\n';
     struct Mix {
-        int tiles=0,parcels=0,buildings=0,towers=0,offices=0,lofts=0,apartments=0,homes=0,works=0;
+        int tiles=0,parcels=0,buildings=0,towers=0,offices=0,lofts=0,apartments=0,homes=0,works=0,idle=0;
         void add(const gen::Placement& p) {
             using B=gen::BuildingType;
             ++buildings;
@@ -43,7 +43,7 @@ TEST_CASE("districts: report actual starter city composition") {
         void print(int use) const {
             std::cerr << use << " tiles " << tiles << " plots " << parcels << " built " << buildings
                       << " towers " << towers << " offices " << offices << " lofts " << lofts << " apartments "
-                      << apartments << " homes " << homes << " warehouses " << works << '\n';
+                      << apartments << " homes " << homes << " warehouses " << works << " idle " << idle << '\n';
         }
     };
     constexpr int n=town::kCellsPerLayoutSide;
@@ -59,7 +59,13 @@ TEST_CASE("districts: report actual starter city composition") {
         total.parcels+=int(t->plots.size());
         for (int z=0;z<n;++z) for (int x=0;x<n;++x) {
             const grid::CellCoord cell{d.cell.x*n+x,d.cell.y*n+z};
-            for (const auto& p:gen::planCell(plan,cell)) {
+            const auto sites=gen::planCell(plan,cell);
+            if (d.use==town::District::Industrial) {
+                const auto plots=plan.plotsAt(cell);
+                for (const auto& ref:plots.plots)
+                    if (gen::brownfield::vacant(ref,sites)) ++sample.idle,++total.idle;
+            }
+            for (const auto& p:sites) {
                 if (p.plot>=-1) continue;
                 sample.add(p);
                 total.add(p);

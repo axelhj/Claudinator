@@ -52,6 +52,9 @@ inline std::vector<double> pavementOffsets(const Ctx& c, const town::Road& r, gl
     if (r.kind == RoadKind::Highway) return {-half, -1.5, 1.5, half};
     if (town::esplanade::divided(r)) {
         using namespace town::esplanade;
+        if (curbside(r))
+            return {-half,-11.5,-curbParallel,-8.,-curbEntry,-curbLane,-hedge,-walk,0.,
+                    walk,hedge,curbLane,curbEntry,8.,curbParallel,11.5,half};
         return {-half,-lane,-verge,-7.,-parallelEdge,-benchEdge,-hedge,-walk,0.,
                 walk,hedge,benchEdge,parallelEdge,7.,verge,lane,half};
     }

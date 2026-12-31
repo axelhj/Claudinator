@@ -311,7 +311,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
         if (len <= 1e-9) continue;
         const bool highway = r.kind == RoadKind::Highway;                                
         Strip road{p, (q - p) / len, len, pavementOffsets(c, r, p, q), {}, lift};
-        if (town::esplanade::divided(r)) road.avenue.emplace(p,q);
+        if (town::esplanade::divided(r)) road.avenue.emplace(p,q,town::esplanade::curbside(r));
         if (!i) road.taper.start = widening(near, r, i);
         if (i + 2 == r.pts.size()) road.taper.end = widening(near, r, i + 1);
         road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;

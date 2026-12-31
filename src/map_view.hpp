@@ -339,16 +339,17 @@ private:
     struct LocalRoad {
         glm::dvec2 a, b;
         bool major, dirt;
-        bool pass=false,divided=false;
+        bool pass=false;
+        double lanes=0.;
         template<class Line>
         void draw(double mpp,const Line& line) const {
             const auto colour=pass ? mapkey::kPass : mapkey::roadColour(major,dirt);
-            if (!divided || mpp>=5.) {
+            if (lanes<=0. || mpp>=5.) {
                 line(a,b,mapkey::roadWidth(major),colour);
                 return;
             }
             const auto d=glm::normalize(b-a);
-            const auto offset=glm::dvec2(-d.y,d.x)*town::esplanade::lane;
+            const auto offset=glm::dvec2(-d.y,d.x)*lanes;
             const auto width=std::clamp(float(3.2/mpp),1.f,2.5f);
             for (double side:{-1.,1.}) line(a+side*offset,b+side*offset,width,colour);
         }
@@ -377,7 +378,7 @@ private:
                     const auto a = road.pts[i - 1], b = road.pts[i];
                     if (intersects(a, b, lo, hi))
                         result.segments.push_back({a, b, !road.dirt && road.width>=6. && road.kind != town::RoadKind::Street, road.dirt, town::mountainRoad(road),
-                                                   town::esplanade::divided(road) && glm::distance(a,b)>.1});
+                                                   town::esplanade::divided(road) && glm::distance(a,b)>.1 ? town::esplanade::travel(road) : 0.});
                 }
             }
             for (const auto& track : plan->tracks()) {

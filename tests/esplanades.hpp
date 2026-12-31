@@ -203,17 +203,19 @@ void enterAndMove(const gen::CellColliders& group,const gen::Plant& car,bool par
     world.remove(fixed);
 }
 
+double stripeHeight(const std::vector<Vertex>& mesh,glm::dvec3 centre);
+
 // Only count items inside the block. The test samples the actual
 // streamed collision groups, including the final tree and driveway filters.
 void examine(const town::Plan& plan,const Block& b,std::set<Style>& driven) {
     std::set<std::pair<int,int>> cells;
-    for (double t=-4.;t<b.length+12.;t+=5.) for (double d:{-10.,0.,10.}) {
+    for (double t=-4.;t<b.length+12.;t+=5.) for (double d:{-b.margin(),0.,b.margin()}) {
         const auto p=b.at(t,d);
         const auto cell=grid::cellAt(p.x,p.y);
         cells.emplace(cell.x,cell.z);
     }
-    int cars[2]{},trees[2]{},clipped[2]{},lamps=0;
-    double garden=0.,walkway=0.,paint=0.;
+    int cars[2]{},trees[2]{},clipped[2]{},lamps=0,central=0;
+    double garden=0.,walkway=0.,paint=0.,low=1.,high=-1.;
     for (const auto& [x,z]:cells) {
         const grid::CellCoord cell{x,z};
         const auto origin=grid::cellOrigin(cell);
@@ -221,7 +223,7 @@ void examine(const town::Plan& plan,const Block& b,std::set<Style>& driven) {
             const auto v=origin+Point(p.x,p.z)-b.from;
             return Point(glm::dot(v,b.forward),glm::dot(v,b.right));
         };
-        const auto inside=[&](Point p){return p.x>0. && p.x<b.length && std::abs(p.y)<verge+.01;};
+        const auto inside=[&](Point p){return p.x>0. && p.x<b.length && std::abs(p.y)<b.margin()+.01;};
         const auto group=gen::cellColliders(plan,cell);
         for (const auto& car:group.cars) {
             const auto p=along(car.pos);
@@ -230,6 +232,7 @@ void examine(const town::Plan& plan,const Block& b,std::set<Style>& driven) {
             CAPTURE(p.x);
             CAPTURE(p.y);
             CHECK(row.bay(p.x));
+            CHECK(std::abs(std::abs(p.y)-row.stalls(row.groupAt(p.x)).depth)<.01);
             const auto angle=glm::dot(Point(std::sin(car.yaw),std::cos(car.yaw)),b.forward);
             CHECK(std::abs(std::abs(angle)-std::cos(row.angle()))<.001);
             ++cars[p.y>0.];
@@ -242,14 +245,22 @@ void examine(const town::Plan& plan,const Block& b,std::set<Style>& driven) {
         for (const auto& tree:group.trees) {
             const auto p=along(tree.base);
             if (!inside(p)) continue;
-            CHECK(std::abs(p.y)>hedge);
             CHECK_FALSE(b.paved(b.at(p.x,p.y)));
-            ++trees[p.y>0.];
+            const auto d=std::abs(p.y);
+            if (d<hedge) {
+                ++central;
+                CHECK(b.curb);
+                CHECK(d>walk+.36);
+                CHECK(d<hedge-.36);
+            } else {
+                if (b.curb) CHECK(d>curbEntry+1.);
+                ++trees[p.y>0.];
+            }
         }
         for (const auto& post:group.posts) {
             const auto p=along(post.base);
             if (!inside(p) || std::abs(post.height-4.76*.91)>.001) continue;
-            CHECK(std::abs(std::abs(p.y)-2.74)<.005);
+            CHECK(std::abs(std::abs(p.y)-b.row(1).lamp())<.005);
             CHECK_FALSE(b.paved(b.at(p.x,p.y)));
             ++lamps;
         }
@@ -272,10 +283,13 @@ void examine(const town::Plan& plan,const Block& b,std::set<Style>& driven) {
             if (a.material==std::uint32_t(Material::Ground)) garden+=area;
             if (a.material!=std::uint32_t(Material::TrimPaint)) return;
             paint+=area;
+            const auto lift=stripeHeight(mesh,(a.pos+v.pos+c.pos)/3.f);
+            low=std::min(low,lift);
+            high=std::max(high,lift);
             const auto row=b.row(p.y>0. ? 1 : -1);
             if (!row.bay(p.x)) return;
             const auto stalls=row.stalls(row.groupAt(p.x));
-            const Point normal(std::sin(row.angle()),std::cos(row.angle()));
+            const Point normal((row.curb ? -1. : 1.)*std::sin(row.angle()),std::cos(row.angle()));
             for (const auto& point:{along(a.pos),along(v.pos),along(c.pos)}) {
                 for (int i=0;i<stalls.count;++i) {
                     const auto delta=point-Point(stalls.at(i),p.y>0. ? stalls.depth : -stalls.depth);
@@ -286,9 +300,16 @@ void examine(const town::Plan& plan,const Block& b,std::set<Style>& driven) {
         });
     }
     CHECK(lamps==b.row(1).groups()+1);
+    CHECK(central==(b.curb ? lamps : 0));
     CAPTURE(walkway);
     CAPTURE(garden);
     CAPTURE(paint);
+    if (paint>0.) {
+        CAPTURE(low);
+        CAPTURE(high);
+        CHECK(low>.015);
+        CHECK(high<.045);
+    }
     double pavedArea=b.length*2.*walk;
     for (int side:{-1,1}) if (!b.row(side).parking())
         pavedArea+=b.row(side).groups()*2.*benchHalf*(benchEdge-walk);
@@ -315,46 +336,58 @@ TEST_CASE("esplanades: starting provinces contain walkable gardens and every ori
     const town::Plan plan(town::province::startingArea(town::planet(42).front()));
     std::set<Style> driven;
     for (const std::string name:{"esplanade","esplanade-angled","esplanade-steep","esplanade-parallel",
-                           "esplanade-square","esplanade-double"}) {
+                           "esplanade-square","esplanade-double","esplanade-curb"}) {
         CAPTURE(name);
         const auto scene=views::avenues::find(plan,name);
         REQUIRE(scene.has_value());
         const auto& b=scene->block;
         MESSAGE(name," at ",b.from.x,", ",b.from.y," length ",b.length," facing ",b.forward.x,",",b.forward.y);
         CHECK(b.active());
-        examine(plan,b,driven);
+        if (name=="esplanade-curb") {
+            std::set<Style> outside;
+            CHECK(b.curb);
+            examine(plan,b,outside);
+            CHECK(!outside.empty());
+        } else examine(plan,b,driven);
         checkRoutes(plan,b);
-        if (name=="esplanade") {
-            const auto centre=b.at(b.length*.5,0.);
-            const auto map=town::mapImage(plan,128,64.,centre);
+        if (name=="esplanade" || b.curb) {
+            const auto centre=b.at(b.curb ? b.row(1).tree(1) : b.length*.5,0.);
+            const double half=b.curb ? 20. : 64.;
+            const auto map=town::mapImage(plan,128,half,centre);
             const auto green=[&](double d) {
-                const auto px=town::mapPixel(b.right*d,128,64.);
+                const auto px=town::mapPixel(b.right*d,128,half);
                 const auto index=4*(int(px.x)+128*int(px.y));
                 return map[index+1]>map[index]+30;
             };
-            CHECK(green(6.));
-            CHECK(green(-6.));
+            CHECK(green(b.row(1).treeLine()));
+            CHECK(green(-b.row(-1).treeLine()));
+            if (b.curb) CHECK(green(b.row(1).lamp()));
             CHECK_FALSE(green(0.));
-            CHECK_FALSE(green(lane));
+            CHECK_FALSE(green(b.travel()));
         }
     }
     CHECK(driven.size()==4);
-    int medians=0;
+    int medians=0,inner=0,outer=0;
     for (int i=-1;i<=1;++i) for (int j=-1;j<=1;++j) {
         const auto tile=plan.roadLayout(town::layoutAt(plan.startCentre())+glm::ivec2(i,j));
         if (!tile) continue;
         for (const auto& r:tile->roads) if (divided(r)) {
             for (std::size_t k=1;k<r.pts.size();++k) {
-                const Block b(r.pts[k-1],r.pts[k]);
+                const Block b(r.pts[k-1],r.pts[k],curbside(r));
                 if (!b.active()) continue;
                 REQUIRE(openStrip(b,r,*tile));
                 REQUIRE(openStrip(b,r,plan.roads()));
                 ++medians;
+                const int parking=int(b.row(1).parking())+int(b.row(-1).parking());
+                if (b.curb) outer+=parking;
+                else inner+=parking;
             }
         }
     }
-    MESSAGE("checked ",medians," planted medians");
+    MESSAGE("checked ",medians," medians with ",inner," promenade and ",outer," sidewalk rows");
     CHECK(medians>12);
+    CHECK(inner>0);
+    CHECK(outer>0);
 }
 }
 

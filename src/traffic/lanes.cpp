@@ -105,7 +105,7 @@ glm::dvec2 Lane::dir(double s) const {
 double laneOffset(const town::Road& road) {
     if (road.kind == town::RoadKind::Highway) return town::kHighwayLanes[1];                   
     if (road.slip) return 0.;
-    if (town::esplanade::divided(road)) return town::esplanade::lane;
+    if (town::esplanade::divided(road)) return town::esplanade::travel(road);
     const double quarter = road.width * 0.25;
     if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth) return quarter;                        
     return std::max(std::min(quarter, road.width * 0.5 - 3.2), 1.1);                           
@@ -228,8 +228,8 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
     out.plan = &plan;
     for (const auto& r:roads) if (town::esplanade::divided(r)) {
         for (std::size_t i=1;i<r.pts.size();++i) {
-            const town::esplanade::Block b(r.pts[i-1],r.pts[i]);
-            if (b.active()) out.medians.push_back(b.strip());
+            const town::esplanade::Block b(r.pts[i-1],r.pts[i],town::esplanade::curbside(r));
+            if (b.active()) b.islands([&](auto strip){out.medians.push_back(strip);});
         }
     }
     std::vector<Stretch> edges;

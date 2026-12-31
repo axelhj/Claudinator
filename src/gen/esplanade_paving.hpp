@@ -97,7 +97,8 @@ struct Paving {
         // A garden has small paved seating bays facing the walk. Parallel
         // bays need less depth than angled cars, leaving a wider lawn.
         const double edge=row.parking() ? row.edge() : benchEdge;
-        const double inner=side>0 ? walk : -edge,outer=side>0 ? edge : -walk;
+        const double lawn=row.curb ? hedge : edge;
+        const double inner=side>0 ? walk : -lawn,outer=side>0 ? lawn : -walk;
         double t=0.;
         if (!row.parking()) for (int i=0;i<row.groups();++i) {
             const double seat=row.seat(i,side);
@@ -108,10 +109,22 @@ struct Paving {
         top(t,row.length,inner,outer,true);
         cap(0.,inner,outer,-1.);
         cap(row.length,inner,outer,1.);
-        const double lo=side>0 ? edge : -verge,hi=side>0 ? verge : -edge;
+        if (row.curb) {
+            kerb(0.,row.length,side*hedge,side);
+            if (edge<width*.5) {
+                // In the parallel layout retain a planted buffer against
+                // the existing sidewalk for the unused depth of the bay.
+                const auto a=side>0 ? edge : -width*.5,b=side>0 ? width*.5 : -edge;
+                top(0.,row.length,a,b,true);
+                cap(0.,a,b,-1.);
+                cap(row.length,a,b,1.);
+            }
+        }
+        const auto [lo,hi]=std::minmax({side*edge,side*row.entry()});
+        const int facing=row.curb ? -side : side;
         const auto bed=[&](double a,double b) {
             top(a,b,lo,hi,true);
-            kerb(a,b,verge*side,side);
+            kerb(a,b,row.entry()*side,facing);
             cap(a,lo,hi,-1.);
             cap(b,lo,hi,1.);
         };
@@ -120,12 +133,13 @@ struct Paving {
         for (int i=0;i<row.groups();++i) {
             const double a=row.start(i),b=row.end(i);
             bed(t,a);
-            kerb(a,b,side*edge,side);
+            if (edge<width*.5) kerb(a,b,side*edge,facing);
             t=b;
             if (c.lod || !c.markings || b<start || a>end) continue;
             const auto stalls=row.stalls(i);
             const bool parallel=row.style==Style::Parallel;
-            const double inside=parallel ? stalls.depth-1.42 : stalls.depth-2.57*std::sin(row.angle());
+            const double span=parallel ? 1.42 : 2.57*std::sin(row.angle());
+            const double inside=stalls.depth+(row.curb ? span : -span);
             const double outside=2.*stalls.depth-inside;
             const double shift=parallel ? 0. : side*2.57*std::cos(row.angle());
             for (int j=0;j<=stalls.count;++j) {

@@ -2,6 +2,7 @@
 
 #include "district_corner_plots.hpp"
 #include "gen/cell.hpp"
+#include "gen/brownfield.hpp"
 #include "plan.hpp"
 #include "parcel_view.hpp"
 #include "urban_flyovers.hpp"
@@ -181,6 +182,70 @@ struct Area {
     glm::dvec2 point{},front{};
 };
 
+// Inspect occupied districts rather than aiming at the mathematical
+// centre of a tile. Include an idle loading apron in the factory view.
+inline glm::dvec2 street(const town::Plan& plan,glm::dvec2 centre,town::District use) {
+    constexpr int n=town::kCellsPerLayoutSide;
+    const auto key=town::layoutAt(centre);
+    auto result=centre;
+    double best=0.;
+    for (int z=0;z<n;++z) for (int x=0;x<n;++x) {
+        const grid::CellCoord cell{key.x*n+x,key.y*n+z};
+        const auto origin=grid::cellOrigin(cell);
+        const auto sites=gen::planCell(plan,cell);
+        const auto wanted=[&](const gen::Placement& p) {
+            using B=gen::BuildingType;
+            if (use==town::District::Industrial) return p.type==B::Warehouse || p.type==B::Flex;
+            if (use==town::District::InnerResidential) return p.apartments>0;
+            return p.type==B::Villa || p.type==B::Victorian || p.type==B::RowHouse;
+        };
+        const auto count=std::count_if(sites.begin(),sites.end(),wanted);
+        if (!count) continue;
+        const auto inspect=[&](glm::dvec2 p,double bonus) {
+            const double score=double(count)+bonus-glm::distance(p,centre)*.003;
+            if (score>best) best=score,result=p;
+        };
+        for (const auto& p:sites) if (wanted(p)) inspect(origin+glm::dvec2(p.centre),0.);
+        if (use!=town::District::Industrial) continue;
+        const auto plots=plan.plotsAt(cell);
+        for (const auto& ref:plots.plots)
+            if (gen::brownfield::vacant(ref,sites))
+                inspect(ref.plot->centre,16.+.06*std::min(ref.plot->size.x,ref.plot->size.y));
+    }
+    return result;
+}
+
+inline View wards(View view,const town::Plan& plan,std::string_view name) {
+    using town::District;
+    const auto home=plan.startCentre();
+    const auto& layout=plan.metro();
+    const auto* core=layout.tile(town::layoutAt(home));
+    auto centre=home;
+    const bool overview=name=="district-wards";
+    if (!overview) {
+        const auto use=name=="district-apartments" ? District::InnerResidential :
+                       name=="district-factories" ? District::Industrial : District::Suburb;
+        double score=-1.e9;
+        std::uint64_t tie=0;
+        for (const auto& [key,tile]:layout.districts()) {
+            if (tile.use!=use) continue;
+            const auto p=town::layoutCentre(tile.cell);
+            const double quality=layout.builtCoverage(p)*100.+(core && tile.metro==core->metro ? 80. : 0.)-
+                .002*glm::distance(p,home)-town::slopeAt(plan.island(),p)*100.;
+            if (quality<score || (quality==score && key>=tie)) continue;
+            score=quality;
+            centre=p;
+            tie=key;
+        }
+        if (score>-1.e9) centre=street(plan,centre,use);
+    }
+    const auto inward=glm::distance(centre,home)>100. ? glm::normalize(home-centre) : glm::dvec2(.6,-.8);
+    const bool works=name=="district-factories";
+    const auto eye=centre-inward*(overview ? 1540. : works ? 148. : 206.);
+    const double level=plan.island().ground(centre);
+    return camera(view,plan,eye,level+(overview ? 308. : works ? 72. : 91.),centre,level+6.,65.f);
+}
+
 inline View centre(View view,const town::Plan& plan) {
     const std::string_view kind(view.name);
     const bool heritage=kind=="district-heritage",jungle=kind=="district-jungle" || plan.frame().jungle(),desert=kind=="district-desert";
@@ -288,6 +353,8 @@ inline View districtView(View view,const town::Plan& plan) {
     if (name=="district-court" || name=="district-corner") return districts::court(view,plan,name=="district-court");
     if (name=="district-lake" || name=="district-promenade") return districts::lakeside(view,plan,name=="district-promenade");
     if (name=="district-slope") return districts::hillside(view,plan);
+    if (name=="district-wards" || name=="district-apartments" || name=="district-factories" || name=="district-suburb")
+        return districts::wards(view,plan,name);
     if (name=="district-overpass" || name=="district-underpass")
         return districts::overpass(view,plan,name=="district-underpass");
     return districts::centre(view,plan);

@@ -109,10 +109,11 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         stroke(r.from.position,r.to.position,std::max(.23,width/texel),
                {.19,.53,.69});
     }
-    const auto garden=[&](glm::dvec2 a,glm::dvec2 b) {
-        const esplanade::Block block(a,b);
+    const auto garden=[&](const Road& road,std::size_t i) {
+        const auto a=road.pts[i-1],b=road.pts[i];
+        const esplanade::Block block(a,b,esplanade::curbside(road));
         if (!block.active()) return;
-        const auto start=glm::min(a,b)-esplanade::verge,finish=glm::max(a,b)+esplanade::verge;
+        const auto start=glm::min(a,b)-block.margin(),finish=glm::max(a,b)+block.margin();
         if (!visible(start,finish)) return;
         const glm::ivec2 lo(glm::clamp(glm::floor(mapPixel(start,size)),0.,double(size)));
         const glm::ivec2 hi(glm::clamp(glm::ceil(mapPixel(finish,size)),0.,double(size)));
@@ -132,7 +133,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             const bool avenue=texel<6. && esplanade::divided(road);
             for (std::size_t k = 1; k < road.pts.size(); ++k) {
                 stroke(road.pts[k - 1], road.pts[k], radius, colour);
-                if (avenue) garden(road.pts[k-1],road.pts[k]);
+                if (avenue) garden(road,k);
             }
         }
         if (texel <= 12.0)
@@ -163,7 +164,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             const bool avenue=texel<6. && esplanade::divided(road);
             for (std::size_t i = 1; i < road.pts.size(); ++i) {
                 stroke(road.pts[i - 1], road.pts[i], radius, c);
-                if (avenue) garden(road.pts[i-1],road.pts[i]);
+                if (avenue) garden(road,i);
             }
         }
     if (texel <= 256.0) {
