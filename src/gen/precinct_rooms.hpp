@@ -19,8 +19,9 @@ inline InteriorLayout rooms(const InteriorPlan& plan,int index) {
         const auto side=s*x;
         out.parts.push_back({{side-w,y+low,z-d},{side+w,y+high,z+d},finish,solid});
     };
-    const auto chair=[&](float x,float z,float face) {
+    const auto chair=[&](float x,float z,float face,bool officer=true) {
         part(x,z,.257f,.23f,.34f,.45f,navy,true);
+        out.seats.push_back({{s*x,y+.45f,z},{0,face},officer});
         part(x,z-face*.229f,.257f,.058f,.41f,.93f,navy,true);
         part(x,z,.042f,.042f,0,.37f,dark);
         part(x,z,.215f,.221f,0,.04f,dark);
@@ -49,9 +50,9 @@ inline InteriorLayout rooms(const InteriorPlan& plan,int index) {
         part(cx,z+.421f,span,.016f,.169f,.252f,ivory);
         part(cx,z-.1f,.046f,.044f,1.16f,1.33f,dark);
         part(cx,z-.1f,.38f,.04f,1.312f,1.778f,dark);
-        chair(cx,z-.86f,1.f);
+        chair(cx,z-1.08f,1.f);
         if (headquarters) {
-            for (int i=0;i<4;++i) chair(-2.2f-.73f*i,b.max.y-1.77f,-1.f);
+            for (int i=0;i<4;++i) chair(-2.2f-.73f*i,b.max.y-1.77f,-1.f,false);
             part(-4.f,b.max.y-3.54f,1.6f,.37f,0,.47f,desk,true);
             part(-4.f,b.max.y-3.54f,1.64f,.4f,.47f,.54f,ivory);
         }

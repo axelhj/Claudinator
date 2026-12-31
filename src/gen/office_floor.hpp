@@ -162,6 +162,7 @@ void officeFloor(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
                 const float cx = core.centre().x, z = (a + d) * .5f;
                 box(cx - 1.46f, cx + 1.46f, z - .4f, z + .4f, 0, .32f, style.panel, true);
                 box(cx - 1.5f, cx + 1.5f, z - .42f, z + .42f, .32f, .5f, style.carpet, true);
+                for (float dx : {-.89f,0.f,.89f}) out.seats.push_back({{cx+dx,y+.5f,z+.14f*end},{0,end}});
                 for (float sign : {-1.f, 1.f}) {
                     const float x = cx + sign * 1.95f;
                     box(x - .32f, x + .32f, z - .32f, z + .32f, 0, .63f, white, true);

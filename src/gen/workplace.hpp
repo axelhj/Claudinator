@@ -187,7 +187,9 @@ void publicRooms(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
     constexpr Surface cloth{Material::Cloth, {.12f, .24f, .32f}};
     constexpr Surface dark{Material::TrimPaint, {.075f, .09f, .11f}};
     const auto box = [&](float x, float z, float w, float d, float low, float high, Surface s) {
+        const auto count=out.parts.size();
         add({x - w, y + low, z - d}, {x + w, y + high, z + d}, s);
+        return count!=out.parts.size();
     };
     if (p.hall) {
         const auto& h = *p.hall;
@@ -201,7 +203,9 @@ void publicRooms(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
             box(x, z, .94f, .39f, 0, .79f, oak);
             box(x, z, .31f, .08f, .79f, 1.26f, dark);
             box(x + .59f, z, .18f, .15f, .79f, .91f, stone);
-            box(x, z + (z < b.centre().y ? .74f : -.74f), .22f, .21f, 0, .45f, cloth);
+            const float side=z<b.centre().y ? 1.f : -1.f;
+            const float seat=z+side*.74f;
+            if (box(x,seat,.22f,.21f,0,.45f,cloth)) out.seats.push_back({{x,y+.45f,seat},{0,-side}});
         }
         return;
     }
@@ -213,7 +217,8 @@ void publicRooms(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
     box(mid, front, span, .43f, 0, .98f, oak);
     box(mid, front, span + .07f, .48f, .98f, 1.06f, stone);
     for (float x = mid - span + .6f; x < mid + span; x += 1.25f) {
-        box(x, front - .81f, .27f, .24f, 0, .48f, cloth);
+        if (box(x, front - .81f, .27f, .24f, 0, .48f, cloth))
+            out.seats.push_back({{x,y+.48f,front-.81f},{0,1}});
         box(x, front - 1.03f, .27f, .05f, .48f, 1.07f, cloth);
         box(x, front, .19f, .08f, 1.06f, 1.19f, dark);
     }
@@ -245,7 +250,8 @@ void publicRooms(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
 
             for (float z = front + 3; z < b.max.y - 1.95f; z += 3.65f) {
                 for (float dz : {-.69f, 0.f, .69f}) {
-                    box(x, z + dz, .32f, .31f, .39f, .52f, cloth);
+                    if (box(x, z + dz, .32f, .31f, .39f, .52f, cloth))
+                        out.seats.push_back({{x,y+.52f,z+dz},{-side,0}});
                     box(x + side * .28f, z + dz, .055f, .31f, .52f, .99f, cloth);
                     for (float dx : {-.24f, .24f}) box(x + dx, z + dz, .04f, .22f, 0, .39f, oak);
                 }
@@ -256,7 +262,8 @@ void publicRooms(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
             }
         } else {
             for (float z = front + 2.15f; z < b.max.y - 1.6f; z += 1.52f) {
-                box(x, z, 1.52f, .26f, .37f, .48f, oak);
+                if (box(x, z, 1.52f, .26f, .37f, .48f, oak))
+                    for (float dx : {-.96f,0.f,.96f}) out.seats.push_back({{x+dx,y+.48f,z},{0,-1}});
                 box(x, z + .22f, 1.52f, .055f, .48f, .98f, cloth);
                 for (float dx : {-1.3f, 1.3f}) box(x + dx, z, .07f, .19f, 0, .37f, dark);
             }

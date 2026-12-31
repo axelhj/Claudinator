@@ -87,7 +87,7 @@ struct InteriorGeometry {
 enum class RoomUse { Hall, Living, Kitchen, Bedroom, Sales, Stock, Work, Lobby, Meeting, Chamber, Dispatch, Workshop, Storage, Bathroom };
 struct InteriorRoom { RoomUse use; Footprint bounds; std::uint16_t unit=0; };
 struct Apartment { Footprint bounds; glm::vec2 entry; int rooms; };
-struct InteriorSeat { glm::vec3 at; glm::vec2 facing; };
+struct InteriorSeat { glm::vec3 at; glm::vec2 facing; bool officer=false; };
 struct InteriorPart { glm::vec3 lo, hi; Surface surface; bool solid = true; };
 struct InteriorLayout {
     std::vector<InteriorRoom> rooms;

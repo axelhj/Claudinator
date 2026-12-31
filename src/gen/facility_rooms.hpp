@@ -37,11 +37,14 @@ inline InteriorLayout facilityRooms(const InteriorPlan& p, int index) {
             part(7.31f,z+.22f,.026f,.024f,.93f,1.08f,white);
         }
         part(6.11f,0,.195f,1.89f,.39f,.46f,oak,true);
+        for (float z : {-1.f,0.f,1.f}) layout.seats.push_back({{side*6.11f,y+.46f,z},{side,0}});
         for (float z : {-1.65f,0.f,1.65f}) part(6.11f,z,.151f,.039f,0,.39f,steel);
         if (!index) {
             table(3.43f,.28f,.72f,1.65f);
             for (float x : {2.31f,4.55f}) {
                 part(x,.28f,.18f,1.63f,.38f,.46f,oak,true);
+                for (float z : {-.68f,.28f,1.24f})
+                    layout.seats.push_back({{side*x,y+.46f,z},{x<3.43f ? side : -side,0}});
                 for (float z : {-1.1f,1.6f}) part(x,z,.13f,.051f,0,.38f,steel);
             }
             for (float x : {2.12f,4.74f}) part(x,-2.62f,.052f,.05f,0,2.1f,steel,true);
@@ -87,6 +90,7 @@ inline InteriorLayout facilityRooms(const InteriorPlan& p, int index) {
             }
             part(x,z+.17f,.27f,.096f,.81f,.835f,black);
             part(x,z+.85f,.28f,.23f,.36f,.47f,blue,true);
+            layout.seats.push_back({{side*x,y+.47f,z+.85f},{0,-1}});
             part(x,z+.85f,.06f,.06f,0,.36f,steel);
             part(x,z+1.07f,.28f,.04f,.39f,1.f,blue);
         }

@@ -89,8 +89,10 @@ inline void officeLobby(InteriorLayout& out, const InteriorPlan& p, Footprint b,
                     const float u = edge + sign * .44f;
                     used.push_back({{u - 1.54f, mid - 2.6f}, {u + 1.54f, mid + 2.6f}});
                     box(u, mid, .39f, 1.91f, 0, .34f, walnut, true);
-                    for (int j = -2; j <= 2; ++j)
+                    for (int j = -2; j <= 2; ++j) {
                         box(u, mid + j * .76f, .4f, .37f, .34f, .49f, cloth, true);
+                        out.seats.push_back({{u+sign*.09f,y+.49f,mid+j*.76f},{sign,0}});
+                    }
                     box(edge + sign * .125f, mid, .082f, 1.9f, .49f, .95f, cloth, true);
                 }
             }
@@ -221,8 +223,10 @@ inline void officeLobby(InteriorLayout& out, const InteriorPlan& p, Footprint b,
             if (!reserve(x, z, .72f, 2.35f)) continue;
             box(x, z, .42f, 1.42f, 0, .28f, dark, true);
             box(x + sign * .36f, z, .105f, 1.42f, .28f, .98f, cloth, true);
-            for (int i = -1; i <= 1; ++i)
+            for (int i = -1; i <= 1; ++i) {
                 box(x - sign * .09f, z + i * .93f, .36f, .45f, .28f, .49f, cloth, true);
+                out.seats.push_back({{x-sign*.11f,y+.49f,z+i*.93f},{-sign,0}});
+            }
             box(x, z - 1.96f, .29f, .29f, 0, .58f, stone, true);
             box(x, z - 1.96f, .37f, .37f, .58f, 1.27f, leaves);
             box(x, z - 1.96f, .22f, .22f, 1.27f, 1.61f, leaves);

@@ -45,7 +45,7 @@ struct Fixture {
             box(s*(h-.326f),.283f,.164f,.088f,.44f,.749f,{Material::Cloth,paper.tint});
             for (float z:{.11f,.685f}) box(s*(h-.12f),z,.041f,.041f,0,.098f,oak);
         }
-        seat(0,.445f,.442f);
+        seat((h-.158f)*.5f,.507f,.442f);
     }
     void singleBed(Surface fabric) const {
         box(0,.115f,.51f,.115f,0,.97f,oak,true);
