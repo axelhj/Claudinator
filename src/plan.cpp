@@ -78,8 +78,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     if (frame.streaming) buildProvinces(survey);
     else buildReference(frame,survey);
     if (survey) survey->advance(Survey::Phase::Tracks);
-    auto tracks = std::async(std::launch::async, [this,survey] { return buildTracks(*this,survey); });
-    tracks_ = tracks.get();
+    tracks_=buildTracks(*this,survey);
     if (survey) survey->check();
     sites_->index(tracks_);
     for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));

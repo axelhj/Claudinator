@@ -1,5 +1,7 @@
 #pragma once
 
+#include "planning_batch.hpp"
+
 #include <glm/glm.hpp>
 
 #include <algorithm>
@@ -161,8 +163,12 @@ public:
 
     template<class Elevation>
     void sample(Elevation height) {
-        for (int i=0;i<nx_*nz_;++i)
+        // Each sample has one writer. Preserve the original linear order
+        // for the subsequent deterministic route search.
+        planBatch<768>(terrain_.size(),[&](std::size_t index) {
+            const int i=int(index);
             if (terrain_[i]>=0. || i==origin_ || i==finish_) terrain_[i]=height(at(i));
+        });
     }
 
     template<class Evaluate>
@@ -170,7 +176,10 @@ public:
         // Keep the approaches on opposite sides of the target ridge.
         // Otherwise both fronts may choose the same gully for the ascent.
         const int seam=rescue ? -1 : (origin_%nx_+finish_%nx_)/2;
-        const auto from=climb(origin_,a,seam),to=climb(finish_,b,seam);
+        const auto policy=terrain_.size()>=1600 ? std::launch::async : std::launch::deferred;
+        auto outgoing=std::async(policy,[&] { return climb(origin_,a,seam); });
+        const auto to=climb(finish_,b,seam);
+        const auto from=outgoing.get();
         std::vector<Join> ranked;
         const double floor=std::max(a.height,b.height);
         for (int k=0;k<int(terrain_.size());++k) {
