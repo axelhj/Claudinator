@@ -57,6 +57,14 @@ struct Frame {
     std::vector<glm::mat4> joints;
     std::vector<weapons::AirHit> contacts;
 
+    // A lift teleports all the way to its destination. Retain the last
+    // view of the old landing and the first pose on the new one. An
+    // ordinary step across a storey boundary stays continuous.
+    bool cutTo(const Frame& next) const {
+        return !subject.follows(next.subject) || (subject.inside && room.floor!=next.room.floor &&
+                                                  std::abs(subject.at.y-next.subject.at.y)>1.6);
+    }
+
     std::size_t bytes() const {
         const auto count=[](const auto&... a){ return ((a.capacity()*sizeof(a[0])) + ...); };
         return sizeof(*this)+count(cars,planes,trains,boats,weapons,tables,military,hidden,wake,bends.bushes,bends.vehicles,
@@ -87,7 +95,7 @@ struct Sample {
     const Frame& b;
     double mix, time;
 
-    Subject subject() const { return a.subject.interpolate(b.subject,mix,b.time-a.time); }
+    Subject subject() const { return a.cutTo(b) ? a.subject : a.subject.interpolate(b.subject,mix,b.time-a.time); }
     double water() const { return glm::mix(a.water,b.water,mix); }
 
     // Discrete state (a wreck, a new blast, a missing vehicle) belongs to
@@ -100,6 +108,7 @@ struct Sample {
         for (auto& car:out.cars) car.cockpit=false;
         for (auto& boat:out.boats) boat.cockpit=false;
         for (auto& train:out.trains) train.cockpit=false;
+        if (a.cutTo(b)) return;
         const double elapsed=time-a.time;
         const float amount=float(mix);
         out.motion.interpolate(b.motion,amount,b.time-a.time);
@@ -171,6 +180,28 @@ struct Sample {
                 if (d.visual==weapons::airVisual(hit.weapon)) { move(d.at,hit.at,1300.); break; }
         }
         for (auto& p:out.particles) {
+            if (p.kind==fx::Kind::Signal) {
+                // A fresh light is emitted at the projectile each frame.
+                // Its phase is flight time, so it remains identifiable
+                // when smoke, impacts or a second flare reorder the list.
+                const double dt=b.time-a.time;
+                double best=90.*dt+.1;
+                const fx::Particle* signal=nullptr;
+                for (const auto& next:b.particles) {
+                    if (next.kind!=fx::Kind::Signal || std::abs(next.phase-p.phase-dt)>.001) continue;
+                    const double gap=glm::distance(p.pos,next.pos);
+                    if (gap>=best) continue;
+                    signal=&next;
+                    best=gap;
+                    if (best==0.) break;
+                }
+                if (signal) {
+                    p.pos=glm::mix(p.pos,signal->pos,mix);
+                    p.phase=glm::mix(p.phase,signal->phase,amount);
+                    p.shade=glm::mix(p.shade,signal->shade,amount);
+                }
+                continue;
+            }
             p.pos+=glm::dvec3(p.vel)*elapsed;
             p.age=std::min(p.life,p.age+float(elapsed));
         }
@@ -209,7 +240,7 @@ public:
         frame.contacts.assign(hits.begin(),hits.end());
         // Retain both sides of a boarding or doorway cut, plus the
         // newest live sample between regular 24 Hz recording ticks.
-        const bool changed=!empty() && !frames_.back().subject.follows(frame.subject);
+        const bool changed=!empty() && frames_.back().cutTo(frame);
         if (tail_ && !changed) evict(frames_.size()-1);
         tail_=!empty() && t<next_ && hits.empty() && !changed;
         if (t>=next_ || empty()) next_=(std::floor(t/step)+1.)*step;
@@ -221,7 +252,7 @@ public:
             double gap=1e30;
             for (std::size_t i=1;i+1<size();++i) {
                 const auto& f=frames_[i];
-                const bool cut=!f.subject.follows(frames_[i+1].subject) || !f.subject.follows(frames_[i-1].subject);
+                const bool cut=f.cutTo(frames_[i+1]) || f.cutTo(frames_[i-1]);
                 const double span=frames_[i+1].time-frames_[i-1].time+(f.contacts.empty() && !cut ? 0. : 100.);
                 if (span<gap) { gap=span; best=i; }
             }

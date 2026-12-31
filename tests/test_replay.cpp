@@ -222,3 +222,75 @@ TEST_CASE("replay interpolates wheel, body and character rotations without shrin
     CHECK(out.cars[0].joints[0]==a.cars[0].joints[0]);
     CHECK(out.joints==a.joints);
 }
+
+TEST_CASE("replay follows a flare between snapshots without jumping to another signal") {
+    auto a=pose(37.),b=pose(37.05);
+    const glm::dvec3 p(2824567.09,12.,-4750006.25);
+    fx::Particles before,after;
+    before.signal(p,1.f,.9f);
+    before.signal(p+glm::dvec3(.5,0.,0.),4.f,.6f);
+    after.signal(p+glm::dvec3(.5,1.4,0.),4.05f,.7f);
+    after.trail(p,{3,0,1},.14f);
+    after.signal(p+glm::dvec3(0.,2.8,0.),1.05f,.8f);
+    a.particles=before.all();
+    b.particles=after.all();
+    replay::Frame out;
+    replay::Sample{a,b,.5,37.025}.interpolate(out);
+    REQUIRE(out.particles.size()==2);
+    CHECK(out.particles[0].pos.x==p.x);
+    CHECK(out.particles[0].pos.y==doctest::Approx(p.y+1.4));
+    CHECK(out.particles[0].shade==doctest::Approx(.85));
+    CHECK(out.particles[1].pos.y==doctest::Approx(p.y+.7));
+    CHECK(out.particles[1].phase==doctest::Approx(4.025));
+    CHECK(out.particles[1].age==0.f);
+    CHECK(a.particles.front().pos==p);
+    b.particles.back().pos.x+=50.;
+    replay::Sample{a,b,.5,37.025}.interpolate(out);
+    CHECK(out.particles.front().pos==p);
+
+    // Impacts can give separate afterglows the same time of expiry.
+    for (auto& f:a.particles) f.phase=24.f;
+    for (auto& f:b.particles) f.phase=24.05f;
+    b.particles.front().pos=a.particles.back().pos;
+    b.particles.back().pos=p;
+    replay::Sample{a,b,.5,37.025}.interpolate(out);
+    CHECK(out.particles.front().pos==p);
+    CHECK(out.particles.back().pos==a.particles.back().pos);
+}
+
+TEST_CASE("replay cuts cleanly across a lift, including the body and residents, and follows stairs smoothly") {
+    const auto landing=[](double t,int floor,double y) {
+        auto f=pose(t);
+        f.room.floor=floor;
+        f.subject.inside=true;
+        f.subject.at={-6133227.5,y,3401995.3};
+        f.playerShown=true;
+        f.variants={0,6};
+        f.feet={f.subject.at,f.subject.at+glm::dvec3(3.,0.,1.)};
+        return f;
+    };
+    replay::Tape tape;
+    tape.push(landing(11.,0,107.8));
+    tape.push(landing(11.007,0,107.8));
+    tape.push(landing(11.023,1,111.1));
+    tape.push(landing(11.032,1,111.1));
+    tape.push(landing(11.071,1,111.1));
+    auto before=tape.sample(11.022);
+    CHECK(before.a.time==11.007);
+    CHECK(before.b.time==11.023);
+    CHECK(before.subject().at.y==107.8);
+    replay::Frame shown;
+    before.interpolate(shown);
+    CHECK(shown.room.floor==0);
+    REQUIRE(shown.feet.size()==2);
+    CHECK(shown.feet[0].y==107.8);
+    CHECK(shown.feet[1].y==107.8);
+    tape.sample(11.023).interpolate(shown);
+    CHECK(shown.room.floor==1);
+    CHECK(shown.feet[0].y==111.1);
+    CHECK(shown.feet[1].y==111.1);
+    const auto low=landing(17.,1,114.3),high=landing(17.06,2,114.5);
+    replay::Sample{low,high,.5,17.03}.interpolate(shown);
+    CHECK(shown.subject.at.y==doctest::Approx(114.4));
+    CHECK(shown.feet[0].y==doctest::Approx(114.4));
+}
