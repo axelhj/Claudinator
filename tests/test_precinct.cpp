@@ -8,6 +8,7 @@
 
 #include <doctest.h>
 #include <set>
+#include <cstdlib>
 
 namespace {
 
@@ -50,12 +51,72 @@ void checkDistricts(const town::Plan& plan) {
     CHECK(small*2>towns);
 }
 
+void checkOffices(const town::Plan& plan,int limit) {
+    std::vector<std::pair<double,std::uint64_t>> sites;
+    for (const auto& [key,tile]:plan.metro().districts()) {
+        using D=town::District;
+        if (tile.use!=D::InnerResidential && tile.use!=D::Downtown && tile.use!=D::Midtown) continue;
+        sites.emplace_back(glm::distance(town::layoutCentre(tile.cell),plan.startCentre()),key);
+    }
+    std::sort(sites.begin(),sites.end());
+    int total=0,local=0,fixed=0;
+    std::set<std::uint64_t> seen;
+    for (const auto& item:sites) {
+        const auto coord=plan.metro().districts().at(item.second).cell;
+        const auto tile=plan.layout(coord);
+        if (!tile || tile->plots.empty()) continue;
+        CAPTURE(coord.x); CAPTURE(coord.y);
+        ++total;
+        int stations=0,localOffices=0;
+        constexpr int side=town::kCellsPerLayoutSide;
+        for (int x=0;x<side;++x) for (int z=0;z<side;++z) {
+            const grid::CellCoord cell{coord.x*side+x,coord.y*side+z};
+            const auto offices=town::precinctsIn(plan,cell,tile.get());
+            for (const auto& station:offices) {
+                CAPTURE(station.seed);
+                ++stations;
+                const bool reserved=std::any_of(plan.precincts().begin(),plan.precincts().end(),[&](const auto& other) {
+                    return station.seed==other.seed;
+                });
+                localOffices+=!reserved;
+                CHECK(seen.insert(station.seed).second);
+                CHECK((reserved || !station.headquarters));
+                CHECK(town::layoutAt(station.centre)==coord);
+                if (station.headquarters) ++fixed;
+                else ++local;
+                const auto buildings=gen::planCell(plan,cell);
+                const auto actual=std::count_if(buildings.begin(),buildings.end(),[&](const auto& b) {
+                    return b.seed==station.seed && gen::policeFacility(b.facility);
+                });
+                CHECK(actual==1);
+            }
+        }
+        // A 2 km layout cell may contain the centres of two separate
+        // towns. A district office must not duplicate a reserved station.
+        CHECK((stations<=1 || localOffices==0));
+        if (total>=limit) break;
+    }
+    MESSAGE("districts sampled "<<total<<" local offices "<<local<<" headquarters "<<fixed);
+    if (total>=25) CHECK((local+fixed)*2>total);
+}
+
 }
 
 TEST_CASE("police coverage follows city centres and smaller market towns") {
     checkDistricts(plan42());
     const town::Plan streamed(town::province::startingWindow(town::planet(42)[0]));
     checkDistricts(streamed);
+    checkOffices(plan42(),4);
+    if (const auto* n=std::getenv("TOWN_PRECINCT_STRESS")) {
+        const auto count=std::clamp(std::atoi(n),12,100);
+        checkOffices(plan42(),count);
+        for (const auto seed:{42,7,29032,86119}) for (unsigned region:{0u,1u}) {
+            CAPTURE(seed); CAPTURE(region);
+            const town::Plan plan(town::province::startingWindow(town::planet(seed)[region]));
+            checkDistricts(plan);
+            checkOffices(plan,count);
+        }
+    }
 }
 
 TEST_CASE("police stations reserve their lot, a public entrance and unobstructed roof pads") {
