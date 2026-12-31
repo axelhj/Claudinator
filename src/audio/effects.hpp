@@ -44,6 +44,7 @@ private:
 
 class BombHatch final : public OneShot {
 public:
+    static constexpr float kPlaybackGain = .5f;
     explicit BombHatch(std::uint64_t seed) : OneShot(seed,.36f) {}
 private:
     LowPass metal_;

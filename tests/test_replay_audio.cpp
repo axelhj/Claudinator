@@ -105,6 +105,20 @@ TEST_CASE("replay delayed reports survive seeks inside a wave and never leak int
     CHECK(live.voices()==1);
 }
 
+TEST_CASE("replay plays the bomb hatch closure at half gain") {
+    replay::Audio route;
+    audio::Mixer live,reference;
+    const std::array events{Sound{1.,{4,0,0},Kind::Hatch}};
+    route.update(events,1.,{});
+    reference.play(std::make_unique<audio::BombHatch>(rng::hash(0x501D,1)),events[0].at,.5f,100.f,18.f);
+
+    std::vector<float> actual(audio::kRate),expected(audio::kRate);
+    route.render(live,actual.data(),audio::kRate/2);
+    reference.render(expected.data(),audio::kRate/2);
+    REQUIRE(power(expected,1)>0.);
+    CHECK(actual==expected);
+}
+
 TEST_CASE("replay plays one hatch closure per release and keeps the later blast separate") {
     replay::Audio route;
     audio::Mixer live;
