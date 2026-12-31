@@ -4,6 +4,7 @@
 #include "gen/vegetation.hpp"
 #include "plan.hpp"
 #include "planning_batch.hpp"
+#include "province_survey.hpp"
 
 #if defined(__APPLE__)
 #include <pthread/qos.h>
@@ -89,11 +90,13 @@ bool History::Work::advance(const Key& key,const Ref& page,bool detailed) {
 void History::Work::warmStands() {
     if (!plan || pages.size()<2 || room<(32u<<20)) return;
     std::map<Key,grid::CellCoord> pending;
+    const town::Plan* source=nullptr;
     const auto id=frame.id;
     for (const auto& [key,ref]:pages) {
         if (key.first!=id || ref->embers.empty() || now[id]<=ref->time) continue;
         const auto here=ref->state.damage.coord;
-        if (distance(frame,focus,id,here)>kDetail) continue;
+        if (!source) source=sourceFor(id,here);
+        if (!source || !town::province::covers(source->frame(),grid::cellOrigin(here)+grid::kCellSize*.5,grid::kCellSize)) continue;
         glm::vec2 lo(grid::kCellSize),hi(0.f);
         for (const auto& e:ref->embers) {
             const auto p=e.tree.trunk.base;
@@ -115,24 +118,39 @@ void History::Work::warmStands() {
     if (cells.size()<2) return;
     std::vector<Roots> stands(cells.size());
     town::planBatch<1,1>(cells.size(),[&](std::size_t i) {
-        stands[i]=std::make_shared<std::vector<Trunk>>(gen::fireRoots(gen::plantCell(*plan,cells[i],1)));
+        stands[i]=std::make_shared<std::vector<Trunk>>(gen::fireRoots(gen::plantCell(*source,cells[i],1)));
     });
     for (std::size_t i=0;i<cells.size();++i)
         ahead->emplace(Key{id,grid::key(cells[i])},std::move(stands[i]));
 }
 
-History::Roots History::Work::stand(unsigned region,grid::CellCoord c,bool generate) {
+// The chart-wide damage index outlives the detailed tiles around the
+// player. Resolve the land at the fire, including bordering road networks,
+// before using its height, water or planted roots. One worker owns the cache.
+const town::Plan* History::Work::sourceFor(unsigned id,grid::CellCoord cell) {
+    if (!plan || id!=frame.id || !plan->bounds().contains(cell)) return nullptr;
+    const auto point=grid::cellOrigin(cell)+grid::kCellSize*.5;
+    if (town::province::covers(frame,point,grid::kCellSize)) return plan;
+    for (auto& saved:*regions) {
+        if (town::province::covers(saved->frame(),point,grid::kCellSize)) return saved.get();
+    }
+    auto area=std::make_shared<const town::Plan>(town::province::around(frame,point));
+    if (regions->size()>=3) regions->erase(regions->begin());
+    return regions->emplace_back(std::move(area)).get();
+}
+
+History::Roots History::Work::stand(unsigned region,grid::CellCoord c,const town::Plan* source) {
     const Key key{region,grid::key(c)};
     if (const auto it=roots.find(key);it!=roots.end()) return it->second;
     if (const auto it=result.generated.find(key);it!=result.generated.end()) return it->second;
-    if (!generate || !plan || region!=frame.id || !plan->bounds().contains(c) ||
+    if (!source || !source->bounds().contains(c) ||
         room<4096 || Clock::now()+100ms>=end) return {};
     Roots stand;
     if (ahead) {
         auto slot=ahead->extract(key);
         if (slot) stand=std::move(slot.mapped());
     }
-    if (!stand) stand=std::make_shared<std::vector<Trunk>>(gen::fireRoots(gen::plantCell(*plan,c,1)));
+    if (!stand) stand=std::make_shared<std::vector<Trunk>>(gen::fireRoots(gen::plantCell(*source,c,1)));
     const auto cost=128+stand->capacity()*sizeof(Trunk);
     if (cost>room) return {};
     room-=cost;
@@ -144,7 +162,8 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
     auto& page=*step.after;
     const auto id=step.key.first;
     const auto here=page.state.damage.coord;
-    const auto* land=plan && frame.id==id ? &plan->island() : nullptr;
+    const auto* source=sourceFor(id,here);
+    const auto* land=source ? &source->island() : nullptr;
     auto& embers=page.embers;
     std::unordered_set<std::uint64_t> occupied;
     occupied.reserve(embers.size()+page.state.damage.trees.size()+page.state.damage.uprooted.size());
@@ -162,7 +181,7 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
             auto lo=grid::cellAt(root.x-reach,root.z-reach),hi=grid::cellAt(root.x+reach,root.z+reach);
             for (int j=lo.z;j<=hi.z;++j) for (int x=lo.x;x<=hi.x;++x) {
                 const grid::CellCoord c{x,j};
-                const auto trees=stand(id,c,detailed || c==here);
+                const auto trees=stand(id,c,detailed || ahead || c==here ? source : nullptr);
                 if (!trees) continue;
                 const auto q=glm::dvec2(root.x,root.z)-grid::cellOrigin(c);
                 neighbours[{id,grid::key(c)}].each(*trees,q,reach,double(result.steps.size()),[&](const Trunk& t) {

@@ -53,6 +53,7 @@ private:
     static Group index(saves::Region& region,std::vector<saves::Cell>& cells);
     using Index=std::map<Key,Ref>;
     using Stands=std::map<Key,Roots>;
+    using Regions=std::vector<std::shared_ptr<const town::Plan>>;
     struct Remote {
         double clock{};
         std::uint64_t layout{};
@@ -86,11 +87,13 @@ private:
         Batch result;
         std::map<Key,Neighbours> neighbours{};
         Stands* ahead=nullptr;
+        std::shared_ptr<Regions> regions{};
+        const town::Plan* sourceFor(unsigned id,grid::CellCoord cell);
         void warmStands();
         Batch run();
         bool advance(const Key& key,const Ref& page,bool detailed);
         bool trees(Step& step,double now,bool detailed);
-        Roots stand(unsigned region,grid::CellCoord c,bool generate);
+        Roots stand(unsigned region,grid::CellCoord c,const town::Plan* source);
     };
 
     const town::Plan* plan_;
@@ -103,6 +106,7 @@ private:
     double elapsed_=0.,sync_=0.;
     Key cursor_{};
     Report stats_{};
+    std::shared_ptr<Regions> regions_=std::make_shared<Regions>();
     std::future<Batch> running_;
 
     void set(Key key,Ref page);

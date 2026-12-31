@@ -326,6 +326,7 @@ TEST_CASE("fire history: shrubs burn away in unloaded cells and stay gone after 
 }
 
 #include "wildfire_checks.hpp"
+#include "province_fire.hpp"
 
 #include "gen/colliders.hpp"
 #include "gen/forest.hpp"

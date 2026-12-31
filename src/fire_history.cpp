@@ -30,6 +30,7 @@ void History::tick(double dt,glm::dvec2 focus,Scene& scene,phys::Fences* fences)
     for (unsigned i=0;i<now.size();++i) now[i]=remote_[i].clock;
     now[frame_.id]=scene.seconds();
     Work task{pages_,roots_,plan_,frame_,now,focus_,cursor_,scene.summer,kMemory-std::min(bytes_,kMemory),{},{}};
+    task.regions=regions_;
     running_=std::async(std::launch::async,[task=std::move(task)]() mutable {return task.run();});
 }
 
@@ -129,6 +130,7 @@ bool History::recover(const town::RegionFrame& frame,unsigned id,saves::Region& 
         Work pass{std::move(burning),std::move(work.roots_),plan,frame,now,centre,{},r.summer,
                   kMemory-std::min(work.bytes_,kMemory),{},{}};
         pass.ahead=&ahead;
+        pass.regions=work.regions_;
         auto batch=pass.run();
         work.roots_=std::move(pass.roots);
         // Only burning cells and the neighbours they ignited can be
