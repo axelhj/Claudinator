@@ -300,11 +300,9 @@ inline bool collectCharacters(Game& game, bool playing, bool watch, std::vector<
     return shown;
 }
 
-inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camera, float seconds, float dt,
-                         replay::Frame& draw) {
+inline void gatherScene(Game& g,bool playing,const Camera& camera,float seconds,float dt,replay::Frame& draw) {
     g.world.applyDamage(g.play.fires().takeUpdates());
     fire::facadeLights(draw.facades,g.play.fires(),camera.precisePosition());
-    r.setFacades(draw.facades);
     g.play.vehicles(draw.cars);
     if (playing) g.play.planes(draw.planes);
     else g.play.spectatorPlanes(camera.precisePosition(),draw.planes);
@@ -313,8 +311,6 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     g.play.boats(camera.precisePosition(), seconds, draw.boats);
     g.play.weaponDraws(camera, draw.weapons, playing);
     g.battle.incoming(draw.weapons,camera.precisePosition());
-    r.setVehicles(draw.cars, draw.planes, draw.trains, draw.boats, draw.weapons, g.play.weaponTables(), camera.precisePosition());
-    r.setMilitary(g.battle.hardware(),camera.precisePosition());
     draw.wake=g.play.wake();
     if (playing && g.play.swimming()) {
         auto& wake=draw.wake;
@@ -324,26 +320,33 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
         wake.push_back({{swimmer.x,swimmer.z},{std::sin(yaw),-std::cos(yaw)},seconds,
                         -glm::smoothstep(.45f,phys::Player::kFastSwimSpeed,g.play.speed())});
     }
-    r.setBoatWake(draw.wake);
     const auto* room=playing ? g.play.interior() : nullptr;
     float visible=room ? 1.f : 0.f;
     const int floor=room ? g.play.interiorFloor() : -1;
     if (playing && !room) room=g.play.lobby(camera.precisePosition(),dt,visible);
     draw.room.capture(room,floor,visible);
-    r.setInterior(room,floor,visible);
-    r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
-    r.setHiddenCars(g.play.hiddenCars());
     if (playing) draw.bends=g.play.bends();
-    r.setBends(draw.bends);
     draw.particles=g.play.particles();
     draw.smoke=g.play.smokeSources();
     draw.smokeTime=g.play.fires().seconds();
     smoke::append(draw.particles,draw.smoke,camera.precisePosition(),draw.smokeTime);
+    if (playing) g.play.fences(draw.panels, draw.holes);
+}
+
+inline void feedRenderer(Renderer& r,Game& g,bool playing,const Camera& camera,replay::Frame& draw) {
+    r.setFacades(draw.facades);
+    r.setVehicles(draw.cars, draw.planes, draw.trains, draw.boats, draw.weapons, g.play.weaponTables(), camera.precisePosition());
+    r.setMilitary(g.battle.hardware(),camera.precisePosition());
+    r.setBoatWake(draw.wake);
+    r.setInterior(draw.room.plan.get(),draw.room.floor,draw.room.visibility);
+    r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
+    r.setHiddenCars(g.play.hiddenCars());
+    r.setBends(draw.bends);
     r.setParticles(draw.particles);
     draw.particles.resize(g.play.particles().size());
-    if (playing) g.play.fences(draw.panels, draw.holes);
     r.setFences(draw.panels, draw.holes);
     r.setMarkers(playing && g.givers.talking()<0 ? g.missions.markers(g.at(), bool(g.driver())) : std::vector<missions::Marker>{});
+    r.setCharacters(draw.variants,draw.feet,draw.joints,camera.precisePosition());
 }
 
 inline double toggleDayNightOrFlip(Play& play, bool playing, double clock) {

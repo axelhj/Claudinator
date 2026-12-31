@@ -95,7 +95,7 @@ inline View battleView(View view,const Game& game,Game* stage=nullptr) {
 }
 }
 
-inline void drawCharacters(Game& game,Renderer& renderer,const Camera& camera,const Options& opt,
+inline void gatherCharacters(Game& game,const Options& opt,
                            const views::View& view,float yaw,bool playing,float now,replay::Frame& draw) {
     auto& joints=draw.joints;
     auto& feet=draw.feet;
@@ -104,5 +104,4 @@ inline void drawCharacters(Game& game,Renderer& renderer,const Camera& camera,co
     if (opt.lineup)
         lineup(game.people,{view.target.x,game.world.island().ground({view.target.x,view.target.z}),view.target.z},
                yaw,opt.shot.empty() ? now : 0.f,variants,feet,joints,opt.view.starts_with("player-face"));
-    renderer.setCharacters(variants,feet,joints,camera.precisePosition());
 }

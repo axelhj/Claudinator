@@ -110,3 +110,13 @@ inline void reportFrames(const Options& opt,const Renderer& renderer,FrameTimeRe
         gameplay.print(opt.profileView ? "settled view" : opt.play ? "gameplay second half" : "view second half");
     }
 }
+
+inline bool prepareBenchmark(std::optional<StreetBenchmark>& street,const Options& opt,
+                             const town::Plan& plan,glm::vec3 target,Camera& camera) {
+    if (opt.streetBenchmark) {
+        street.emplace(plan, glm::dvec2(target.x, target.z));
+        if (!street->valid()) { std::fprintf(stderr, "no suitable downtown benchmark road\n"); return false; }
+        street->pose(camera);
+    }
+    return true;
+}

@@ -10,7 +10,7 @@
 #include "options.hpp"
 #include "overlay.hpp"
 #include "play.hpp"
-#include "renderer.hpp"
+#include "frame_submission.hpp"
 #include "sounds.hpp"
 #include "speaker.hpp"
 #include "street_capture.hpp"
@@ -51,11 +51,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     bool loggedFar = false;
     const auto initialStreaming = std::chrono::steady_clock::now();
     std::optional<StreetBenchmark> street;
-    if (opt.streetBenchmark) {
-        street.emplace(game->world.plan(), glm::dvec2(view->target.x, view->target.z));
-        if (!street->valid()) { std::fprintf(stderr, "no suitable downtown benchmark road\n"); return false; }
-        street->pose(camera);
-    }
+    if (!prepareBenchmark(street,opt,game->world.plan(),view->target,camera)) return false;
     Speaker speaker(opt.shot.empty() && !opt.flyover && !street && opt.frames < 0);
     double dayClock = game->initialClock(double(opt.time),opt.overrideTime);
     weather::Current climate;
@@ -86,14 +82,13 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     if(opt.roadDemo) toggleDemo();
     FrameStats stats;
     bool running=!quitAsked, shotOk=true, captured=false, rightHeld=false, aimOn=false, showCoordinates=false;
-    long settled = 0, shotFrom = 0; float acted=0.f,rode=0.f;
-    Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
+    long settled = 0, shotFrom = 0; float acted=0.f,rode=0.f; Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     FlyoverReport report; FrameTimeReport gameplay; float previousWorkMs = 0.0f;
-    FadeCapture fadeCapture;
+    FadeCapture fadeCapture; FrameSubmission submission(renderer);
     auto path = flyoverPath(game->world.plan(), view->name, opt.descent);
     if (opt.fastFlyover) path.speed = 8000.0f;
     for (long frame = 0; running && frame != opt.frames; frame += sceneVisible) {
-        const auto workStarted = std::chrono::steady_clock::now();
+        submission.begin();
         World& world = game->world;
         Play& play = game->play;
         play.setTrafficDensity(menu.trafficPercent);
@@ -113,6 +108,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             switch (event.type) {
                 case SDL_EVENT_QUIT: running = false; break;
                 case SDL_EVENT_KEY_DOWN:
+                    submission.finish();
                     if (playing && game->shop.key(play,event.key.key,event.key.repeat)) break;
                     if (tickets.open()) { if (!event.key.repeat) destination = tickets.key(event.key.key); break; }
                     if (playing && game->lift.key(play, event.key.key)) break;
@@ -203,6 +199,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             }
             if (auto next=travel.poll(*game,camera,playing,ocean,regions,startGame,*view,tickets,renderer.drawDistanceScale())) {
                 replay.reset(world);
+                submission.finish();
                 travel.switchLandscape(renderer,next->world.plan());
                 game=std::move(next);
                 sceneVisible=showImmediately || bool(ocean.trip);
@@ -224,6 +221,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const float dt = ImGui::GetIO().DeltaTime;
         const double now = double(SDL_GetTicks()) / 1000.0;
         if (replay.active()) {
+            submission.finish();
             replay.render(window,renderer,world,speaker,camera,dt,now,opt.lodTint);
             if (!replay.active() && (opt.review || opt.act=="fly-replay") && !opt.shot.empty()) return replay.verify(play);
             continue;
@@ -233,14 +231,14 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (sceneVisible) stats.add(dt * 1000.0f);
         if (opt.profileView && settled==30) gameplay=FrameTimeReport{};
         if ((opt.profileView && settled>=30) || (opt.frames > 0 && frame >= opt.frames / 2 && sceneVisible))
-            gameplay.add(dt * 1000, renderer.stats(), world.stats(), previousWorkMs, presentationTiming());
+            gameplay.add(dt * 1000, renderer.stats(), world.stats(), previousWorkMs, submission.timing());
         if (street) street->advance(dt, sceneVisible && play.settled() && world.idle() && !renderer.busy(),
-                                    renderer, world, play, previousWorkMs, presentationTiming());
+                                    renderer, world, play, previousWorkMs, submission.timing());
         if (fly == Fly::Warmup) {
             path.pose(camera, 0.0f);
             if (world.idle() && !renderer.busy()) fly = Fly::Flying;
         } else if (fly == Fly::Flying) {
-            if (report.advance(path, camera, dt, renderer.stats(), world.stats(), opt.descent, previousWorkMs, presentationTiming())) {
+            if (report.advance(path, camera, dt, renderer.stats(), world.stats(), opt.descent, previousWorkMs, submission.timing())) {
                 report.print();
                 fly = Fly::Done;
                 shotFrom = frame + 1;
@@ -272,10 +270,12 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         game->battle.update(play,camera.precisePosition(),active ? dt : 0.f,playing);
         replay::Frame draws;
         const bool recording=replay.prepare(*game,playing && sceneVisible,draws);
-        feedRenderer(renderer,*game,playing,camera,float(waterTime),dt,draws);
-        drawCharacters(*game,renderer,camera,opt,*view,viewCamera.yaw,playing,float(sceneTime),draws);
+        gatherScene(*game,playing,camera,float(waterTime),dt,draws);
+        gatherCharacters(*game,opt,*view,viewCamera.yaw,playing,float(sceneTime),draws);
+        submission.finish();
+        feedRenderer(renderer,*game,playing,camera,draws);
         const bool loadingInitialFrame = !sceneVisible;
-        if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt);
+        if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + submission.timing()[0], dt);
         renderer.setTreeViewer(playing && (play.onFoot() || play.driving()) ? glm::dvec3(play.focus()) : camera.precisePosition());
         streamWorld(world, renderer, camera, !sceneVisible);
         if (!sceneVisible) {
@@ -360,7 +360,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         int w = 0, h = 0; SDL_GetWindowSizeInPixels(window, &w, &h);
         renderer.setDaylight(light);
         renderer.draw(camera, w, h, opt.lodTint, now, waterTime);
-        previousWorkMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - workStarted).count();
+        previousWorkMs=submission.work();
         const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);
         const bool streetDone = street && street->done();
         const bool mapReady = mapScript.ready(*game, opt) || shotTimeout;
@@ -370,8 +370,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (opt.profileView && shotTimeout && !takeShot) { std::fprintf(stderr,"view did not settle\n"); return false; }
         if (takeShot && (opt.review || opt.act=="fly-replay" || failedAirTrip(opt,world.plan(),play,travelled,region.id))) return false;
         if (takeShot || (opt.captureFades && fly == Fly::Flying)) requestFrameCapture();
-        presentWindow(window);
-        renderer.collectGpuTimes();
+        submission.submit(window,playing && active && !menu.open && !mapLoading);
         if (opt.captureFades && fly == Fly::Flying) {
             if (opt.view == "beach" || opt.view == "warehouse-seam" || opt.view == "clouds-in") fadeCapture.sampleRoute(report.flown / path.length(), w, h, camera);
             else if (report.flown > .70f * path.length()) fadeCapture.sample(now, w, h, renderer);
@@ -393,6 +392,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (!showImmediately && world.idle() && !renderer.busy()) boot.streamingIdle(launched);
         if (streetDone) { street->print(w, h); break; }
     }
+    submission.finish();
     reportFrames(opt,renderer,gameplay);
     return shotOk && (!street || street->done());
 }

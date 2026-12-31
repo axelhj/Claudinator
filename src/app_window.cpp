@@ -214,7 +214,10 @@ void startUi(SDL_Window* window) {
 
 void beginUiFrame() { graphics->ui->newFrame(); }
 
-void presentWindow(SDL_Window* window) {
+void finishWindowFrame() { graphics->swapchain->finishFrame(); }
+
+bool presentWindow(SDL_Window* window,bool deferCompletion) {
+    bool pending=false;
     auto& g = *graphics;
     g.capture.clear();
     g.presentationMs = {};
@@ -249,7 +252,8 @@ void presentWindow(SDL_Window* window) {
         };
         g.rebuild = !g.swapchain->present({{0.05f, 0.06f, 0.08f, 1.0f}}, onscreen, offscreen,
                                          g.captureRequested ? &g.capture : nullptr);
-        g.swapchain->finishFrame();
+        pending=deferCompletion && !g.captureRequested && !g.rebuild;
+        if (!pending) g.swapchain->finishFrame();
         g.presentationMs[1] = elapsed(started) - g.presentationMs[0];
     }
     g.captureRequested = false;
@@ -259,6 +263,7 @@ void presentWindow(SDL_Window* window) {
     g.drawOverlay = {};
     g.prepareOverlay = {};
     g.timeOutput = {};
+    return pending;
 }
 
 std::array<float, 2> presentationTiming() { return graphics->presentationMs; }
