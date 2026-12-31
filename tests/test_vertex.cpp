@@ -31,6 +31,20 @@ TEST_CASE("small floats: exact for 0 and 1, ~1.5 % steps, clamped") {
     }
 }
 
+TEST_CASE("small floats round every halfway value up, including exponent boundaries") {
+    for (int bits:{5,6}) {
+        const auto largest=(31u<<bits)-1;
+        for (auto i=0u;i<largest;++i) {
+            const auto lo=pack::unSmallFloat(i,bits), hi=pack::unSmallFloat(i+1,bits);
+            const auto mid=(lo+hi)*.5f;
+            CHECK(pack::smallFloat(std::nextafter(mid,lo),bits)==i);
+            CHECK(pack::smallFloat(mid,bits)==i+1);
+            CHECK(pack::smallFloat(std::nextafter(mid,hi),bits)==i+1);
+        }
+        CHECK(pack::smallFloat(65536.f,bits)==largest);
+    }
+}
+
 TEST_CASE("oct normals: within 0.1 degree, zero -> +z") {
     for (float a = 0.1f; a < 6.3f; a += 0.37f)
         for (float b = -1.5f; b < 1.6f; b += 0.29f) {

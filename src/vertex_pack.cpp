@@ -7,6 +7,7 @@
 #include <bit>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 namespace pack {
 
@@ -19,18 +20,13 @@ std::uint32_t smallFloat(float v, int mantissa) {
     if (!(v > 0.0f)) return 0;             
     const std::uint32_t one = 1u << mantissa;
     const std::uint32_t largest = (30u << mantissa) | (one - 1);
-    int e = 0;
-    const float m = std::frexp(v, &e);                             
-    int exponent = e - 1 + 15;                                             
-    if (exponent <= 0)                                                                          
-        return std::uint32_t(std::lround(std::ldexp(v, 14 + mantissa)));
-    std::uint32_t frac = std::uint32_t(std::lround((2.0f * m - 1.0f) * float(one)));
-    if (frac == one) {
-        frac = 0;
-        ++exponent;
-    }
-    if (exponent >= 31) return largest;
-    return std::uint32_t(exponent) << mantissa | frac;
+    if (v<0x1p-14f) return std::uint32_t(std::lround(std::ldexp(v,14+mantissa)));
+    // Normal R11G11B10 values use five exponent bits. Re-bias the
+    // binary32 exponent, then round half up, carrying into the exponent.
+    static_assert(std::numeric_limits<float>::is_iec559);
+    const auto shift=23-mantissa;
+    const auto biased=std::bit_cast<std::uint32_t>(v)-((127u-15u)<<23);
+    return std::min(largest,(biased+(1u<<(shift-1)))>>shift);
 }
 
 float unSmallFloat(std::uint32_t bits, int mantissa) {
@@ -63,11 +59,13 @@ glm::vec3 unOctNormal(std::uint32_t bits) {
     return glm::normalize(n);
 }
 
+static std::uint32_t tint(glm::vec3 color) {
+    return smallFloat(color.r,6) | smallFloat(color.g,6)<<11 | smallFloat(color.b,5)<<22;
+}
+
 PackedVertex vertex(const Vertex& v) {
     return {v.pos, v.uv, octNormal(v.normal) | std::min(v.material, 255u) << 24,
-            smallFloat(v.color.r, 6) | smallFloat(v.color.g, 6) << 11 |
-                smallFloat(v.color.b, 5) << 22,
-            v.windowId};
+            tint(v.color), v.windowId};
 }
 
 Vertex unpack(const PackedVertex& p) {
@@ -93,19 +91,18 @@ Mesh indexed(const std::vector<Vertex>& triangles) {
     constexpr std::uint32_t kEmpty = 0xffffffffu;
     const std::size_t size = std::bit_ceil(std::max<std::size_t>(16, triangles.size() * 2));
     std::vector<std::uint32_t> table(size, kEmpty);
-    // A flat triangle has one normal and tint. The next triangle of a
-    // quad often shares both. Only reuse the encoded attributes when
-    // their input bytes match, never a position, UV or window number.
+    // A flat quad shares normal and tint. Smooth surfaces often share
+    // just the tint, so reuse each encoding independently on a byte match.
     PackedVertex p{};
     const Vertex* last=nullptr;
     for (const Vertex& v : triangles) {
-        if (last && last->material==v.material &&
-            !std::memcmp(&v.normal,&last->normal,sizeof(v.normal)) &&
-            !std::memcmp(&v.color,&last->color,sizeof(v.color))) {
-            p.pos=v.pos;
-            p.uv=v.uv;
-            p.windowId=v.windowId;
-        } else p=vertex(v);
+        p.pos=v.pos;
+        p.uv=v.uv;
+        p.windowId=v.windowId;
+        if (!last || last->material!=v.material || std::memcmp(&v.normal,&last->normal,sizeof(v.normal)))
+            p.normalMaterial=octNormal(v.normal) | std::min(v.material,255u)<<24;
+        if (!last || std::memcmp(&v.color,&last->color,sizeof(v.color)))
+            p.color=tint(v.color);
         last=&v;
         std::uint64_t words[4];
         std::memcpy(words, &p, sizeof(p));
