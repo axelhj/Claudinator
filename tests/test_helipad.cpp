@@ -1,5 +1,6 @@
 #include "play.hpp"
 #include "gen/airfield.hpp"
+#include "province_survey.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
@@ -64,9 +65,7 @@ bool settle(Play& play, Camera& camera, bool flight=false) {
     return false;
 }
 
-TEST_CASE("aircraft stands: debug flight does not drop a parked fleet outside the collider ring" *
-          doctest::test_suite("full")) {
-    const auto& plan=plan42();
+void revisit(const town::Plan& plan) {
     const auto airport=std::find_if(plan.airfields().begin(),plan.airfields().end(),[](const auto& a) {
         return a.widebodyAirport();
     });
@@ -107,6 +106,29 @@ TEST_CASE("aircraft stands: debug flight does not drop a parked fleet outside th
     MESSAGE(burnt(after)<<" of "<<after.size()<<" aircraft burnt on return");
     CHECK(after.size()==before.size());
     CHECK(burnt(after)==0);
+}
+
+TEST_CASE("aircraft stands: debug flight does not drop a parked fleet outside the collider ring" *
+          doctest::test_suite("full")) {
+    revisit(plan42());
+}
+
+TEST_CASE("aircraft stands: sparse regional arrivals keep the whole apron at distant coordinates" *
+          doctest::test_suite("full")) {
+    using namespace town::province;
+    // Replicate an airport ticket. Only detail the provinces that the
+    // normal arrival would request around a distant widebody airport.
+    const auto home=startingWindow(town::planet(42).front());
+    std::vector<town::Airfield> fields;
+    windowSurvey(terrainBase(home),home,fields);
+    auto field=std::find_if(fields.begin(),fields.end(),[](const auto& a) {
+        return a.widebodyAirport() && glm::length(a.centre)>1.e6;
+    });
+    REQUIRE(field!=fields.end());
+    MESSAGE("Regional arrival at "<<field->centre.x<<", "<<field->centre.y);
+    const auto frame=around(home,field->centre);
+    REQUIRE(frame.neighbours!=15);
+    revisit(town::Plan(frame));
 }
 
 TEST_CASE("aircraft stands: a parked rooftop helicopter survives unloading its supporting roof") {
