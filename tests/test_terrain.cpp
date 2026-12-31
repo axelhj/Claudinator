@@ -7,6 +7,7 @@
 #include "terrain_relief.hpp"
 #include "terrain_outer.hpp"
 #include "valley_approaches.hpp"
+#include "urban_relief.hpp"
 
 #include <doctest.h>
 

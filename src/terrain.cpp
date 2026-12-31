@@ -1,7 +1,7 @@
 #include "terrain.hpp"
 #include "terrain_outer.hpp"
+#include "city_contours.hpp"
 #include "continental_headlands.hpp"
-#include "grid.hpp"
 #include "noise.hpp"
 #include "rng.hpp"
 #include "shore_detail.hpp"
@@ -157,7 +157,6 @@ double Island::shore(glm::dvec2 xz) const {
     const double mainland = std::max(core, outerShore(xz));
     return islets_.near(xz) ? std::max(mainland,islets_.shore(xz)) : mainland;
 }
-double Island::groundBeforeRoadCuts(glm::dvec2 xz) const { return sampleGround(xz, false); }
 double Island::sampleGround(glm::dvec2 xz, bool roadCuts) const {
     if (groundProfile_) return groundProfile_(seed_, xz);
     const double r = planetary_ ? 1.e9 : glm::length(xz - grid::kTownCentre);
@@ -310,8 +309,11 @@ Sample Island::sampleBase(glm::dvec2 xz) const {
     if (groundProfile_) return {groundProfile_(seed_, xz), shore(xz), {0.0, 1.0, 0.0}};
     const bool remote = regional_ || glm::dot(xz, xz) >= outer::kCore * outer::kCore;
     double coast = remote ? outerShore(xz) : -1e9;
-    if (remote && (connectedWorld_ || coast > -12000.0))
-        return outer::sample(seed_, xz, coast, seaFloor(coast, .042), coast > 0.0 ? reliefMask_.weight(xz) : 0.0,regional_);
+    if (remote && (connectedWorld_ || coast > -12000.0)) {
+        auto s=outer::sample(seed_,xz,coast,seaFloor(coast,.042),coast>0. ? reliefMask_.weight(xz) : 0.,regional_);
+        if (hills_) s.height+=hills_->rise(xz,coast,s.height);
+        return s;
+    }
     Shared shared{.xz = xz};
     const auto get = [&](double shore, bool home, double minWidth) {
         if (shore < kFarSea || (!home && shore < 0.0)) {                                                   

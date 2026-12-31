@@ -1,4 +1,5 @@
 #include "province_survey.hpp"
+#include "city_contours.hpp"
 #include "province_coast.hpp"
 #include "province_routes.hpp"
 #include "province_towns.hpp"
@@ -14,6 +15,7 @@ namespace town {
 
 void Plan::buildProvinces(Survey* survey) {
     auto areas=province::windowSurvey(island_,frame_,airfields_,survey ? survey->continent.get() : nullptr);
+    island_.setCityContours(std::make_shared<const terrain::CityContours>(areas,airfields_));
     for (const auto& field:airfields_) {
         island_.level(field.pad());
         if (field.widebodyAirport()) island_.level(field.crossPad());
