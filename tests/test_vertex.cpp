@@ -1,3 +1,6 @@
+#include <string>
+#include <unordered_map>
+#include "mesh.hpp"
 #include "gen/cell.hpp"
 #include "gen/grass.hpp"
 #include "gen/grass_style.hpp"
@@ -152,4 +155,43 @@ TEST_CASE("grass close to the camera has seven times the strands with bounded st
         MESSAGE("grass projected area factor " << area/baseline);
         CHECK(area < 3.1f*baseline);
     }
+}
+
+TEST_CASE("packed mesh construction preserves the order of first use and every source index") {
+    const auto compare=[](const std::vector<Vertex>& src) {
+        const auto mesh=pack::indexed(src);
+        REQUIRE(mesh.indices.size()==src.size());
+        std::vector<PackedVertex> seen;
+        std::unordered_map<std::string,std::uint32_t> ids;
+        for (std::size_t k=0;k<src.size();++k) {
+            const auto v=pack::vertex(src[k]);
+            const std::string bytes(reinterpret_cast<const char*>(&v),sizeof(v));
+            const auto [it,first]=ids.emplace(bytes,std::uint32_t(seen.size()));
+            if (first) seen.push_back(v);
+            REQUIRE(mesh.indices[k]==it->second);
+        }
+        REQUIRE(mesh.vertices.size()==seen.size());
+        if (!seen.empty()) CHECK(std::memcmp(mesh.vertices.data(),seen.data(),seen.size()*sizeof(PackedVertex))==0);
+    };
+    compare({});
+    std::vector<Vertex> source;
+    MeshBuilder mesh(source);
+    for (int i=0;i<127;++i) {
+        mesh.surface={Material::Concrete,{1.14f,.5f,.219f}};
+        mesh.windowId=i%5;
+        mesh.box({float(i%7),2.f,float(i%3)},{1.f,.5f,.9f});
+    }
+    compare(source);
+    for (std::size_t i=0;i<source.size();++i) {
+        auto& v=source[i];
+        if (i%2) v.windowId^=0xbaa17;
+        if (i%3) v.color+=glm::vec3(.001f,.002f,.003f);
+        if (i%5) v.normal=-v.normal;
+        if (i%7) v.material+=65535;
+        if (i%11) v.uv.x=-0.f;
+        if (i%13) v.pos.x=-0.f;
+    }
+    source.pop_back();
+    compare(source);
+    compare(gen::plantMesh(gen::Model(0),0));
 }

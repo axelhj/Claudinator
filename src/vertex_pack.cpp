@@ -87,16 +87,30 @@ std::vector<PackedVertex> vertices(const std::vector<Vertex>& v) {
 Mesh indexed(const std::vector<Vertex>& triangles) {
     Mesh m;
     m.indices.reserve(triangles.size());
+    // Four corners per pair of triangles for the common flat quad.
+    m.vertices.reserve(triangles.size()/3*2);
                                                                                          
     constexpr std::uint32_t kEmpty = 0xffffffffu;
     const std::size_t size = std::bit_ceil(std::max<std::size_t>(16, triangles.size() * 2));
     std::vector<std::uint32_t> table(size, kEmpty);
+    // A flat triangle has one normal and tint. The next triangle of a
+    // quad often shares both. Only reuse the encoded attributes when
+    // their input bytes match, never a position, UV or window number.
+    PackedVertex p{};
+    const Vertex* last=nullptr;
     for (const Vertex& v : triangles) {
-        const PackedVertex p = vertex(v);
-        std::uint32_t words[8];
+        if (last && last->material==v.material &&
+            !std::memcmp(&v.normal,&last->normal,sizeof(v.normal)) &&
+            !std::memcmp(&v.color,&last->color,sizeof(v.color))) {
+            p.pos=v.pos;
+            p.uv=v.uv;
+            p.windowId=v.windowId;
+        } else p=vertex(v);
+        last=&v;
+        std::uint64_t words[4];
         std::memcpy(words, &p, sizeof(p));
         std::uint64_t h = 0x9e3779b97f4a7c15ull;
-        for (std::uint32_t w : words) h = (h ^ w) * 0xff51afd7ed558ccdull, h ^= h >> 32;
+        for (std::uint64_t w : words) h = (h ^ w) * 0xff51afd7ed558ccdull, h ^= h >> 32;
         std::size_t slot = h & (size - 1);
         while (table[slot] != kEmpty &&
                std::memcmp(&m.vertices[table[slot]], &p, sizeof(p)) != 0)
