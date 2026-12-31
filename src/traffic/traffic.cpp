@@ -289,8 +289,8 @@ void Traffic::drive(float dt) {
     for (Car& c : cars_) c.vehicle->drive(c.input, dt);
 }
 
-void Traffic::afterStep() {
-    for (Car& c : cars_) c.vehicle->afterStep();
+void Traffic::afterStep(fx::Particles* effects) {
+    for (Car& c : cars_) c.vehicle->afterStep(effects);
 }
 
 const Traffic::Car* Traffic::chaseCandidate(glm::vec3 from) const {

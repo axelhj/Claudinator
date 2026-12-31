@@ -74,7 +74,7 @@ public:
     Patrols(const Patrols&)=delete;
     Patrols& operator=(const Patrols&)=delete;
     void update(glm::dvec3 player,std::span<const traffic::Obstacle> traffic,float dt);
-    void afterStep();
+    void afterStep(fx::Particles* effects = nullptr);
     void obstacles(std::vector<traffic::Obstacle>& out) const;
     void vehicles(std::vector<VehicleDraw>& out) const;
     void aircraft(std::vector<AircraftDraw>& out) const;

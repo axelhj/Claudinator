@@ -25,6 +25,15 @@ void main() {
     vUv = corners[vertexIndex % 6];
     vVolume=vec4(a.xyz,aHeight);
     vSlabU=vSlabV=vec3(0);
+    if (vInfo.x==17.) {
+        vec3 span=aBounds.xyz;
+        vec3 across=normalize(vec3(span.z,0.,-span.x));
+        across*=sqrt(max(0.,1.-vInfo.w*vInfo.w));
+        across.y=vInfo.w;
+        vWorldPos=a.xyz+vUv.x*vRadius*across+vUv.y*(.5*span+.018*normalize(span));
+        gl_Position=uViewProj*vec4(vWorldPos,1.);
+        return;
+    }
     if (aHeight>0.) {
         vec2 ndc=mix(aBounds.xy,aBounds.zw,.5*vUv+.5);
         // Depth is clipped to the actual volume interval in the fragment.

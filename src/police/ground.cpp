@@ -243,9 +243,9 @@ void Patrols::drive(Patrol& u,std::span<const traffic::Obstacle> traffic,float d
     car.drive(input,dt);
 }
 
-void Patrols::afterStep() {
+void Patrols::afterStep(fx::Particles* effects) {
     for (auto& u:units_) if (u.car) {
-        u.car->afterStep();
+        u.car->afterStep(effects);
         u.at=u.car->precisePosition();
     }
 }

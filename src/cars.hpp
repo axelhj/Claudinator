@@ -67,7 +67,7 @@ public:
     const phys::Vehicle* driven() const { return driving() ? driven_[std::size_t(driving_)].vehicle.get() : nullptr; }
 
     void drive(const phys::DriveInput& in, float dt);                           
-    void afterStep();                                                    
+    void afterStep(fx::Particles* effects = nullptr);
                                                                                                  
     void update(glm::vec3 focus);
 

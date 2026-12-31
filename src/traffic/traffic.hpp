@@ -79,7 +79,7 @@ public:
                                                                                              
     std::optional<Taken> takeCar(glm::vec3 feet, float reach);
     std::optional<Taken> takeForFire(JPH::BodyID id);
-    void afterStep();
+    void afterStep(fx::Particles* effects = nullptr);
     void fires(std::vector<fx::Source>& out) const;
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;

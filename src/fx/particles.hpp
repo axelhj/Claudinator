@@ -14,7 +14,7 @@
 
 namespace fx {
 
-enum class Kind : std::uint8_t { Smoke, Fire, Blood, Glass, Jet, Plume, Blast, Chip, Spark, Splinter, Rubber, Slab, Dust, Powder, Sawdust, Signal, Trail };
+enum class Kind : std::uint8_t { Smoke, Fire, Blood, Glass, Jet, Plume, Blast, Chip, Spark, Splinter, Rubber, Slab, Dust, Powder, Sawdust, Signal, Trail, Skid, TyreSmoke };
 
 struct Particle {
     glm::dvec3 pos{0.0};
@@ -63,6 +63,8 @@ public:
     void impact(glm::dvec3 at, glm::vec3 dir, Kind material);
     void signal(glm::dvec3 at,float age,float intensity);
     void trail(glm::dvec3 at,glm::vec3 wind,float stretch);
+    void skid(glm::dvec3 from,glm::dvec3 to,glm::vec3 normal,float width,float strength);
+    void tyreSmoke(glm::dvec3 at,glm::vec3 velocity,float strength);
     void flameJet(glm::dvec3 at, glm::vec3 dir, float reach);
     void stream(glm::dvec3 at, glm::vec3 dir, float reach);
     const std::vector<Particle>& all() const { return p_; }

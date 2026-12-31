@@ -203,7 +203,7 @@ struct Sample {
                 }
                 continue;
             }
-            p.pos+=glm::dvec3(p.vel)*elapsed;
+            if (p.kind!=fx::Kind::Skid) p.pos+=glm::dvec3(p.vel)*elapsed;
             p.age=std::min(p.life,p.age+float(elapsed));
         }
         out.smokeTime=glm::mix(a.smokeTime,b.smokeTime,mix);

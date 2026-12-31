@@ -20,6 +20,8 @@
 #include <array>
 #include <span>
 
+namespace fx { class Particles; }
+
 namespace phys {
 
 enum class BikePitch { Neutral, Lift, Lower };
@@ -76,7 +78,7 @@ public:
     Vehicle& operator=(const Vehicle&) = delete;
 
     void drive(const DriveInput& in, float dt);                                
-    void afterStep();                                                     
+    void afterStep(fx::Particles* effects = nullptr);
 
                                                                                           
                                                                              
@@ -163,6 +165,13 @@ private:
     JPH::Ref<JPH::VehicleConstraint> constraint_;
     Pose prev_, cur_;
     void configureTireFriction();
+    struct TyreTrace {
+        glm::dvec3 last{};
+        float smoke=0.f;
+        bool active=false;
+    };
+    std::array<TyreTrace,4> traces_{};
+    void tyreEffects(fx::Particles& effects,glm::vec3 velocity);
     void setGrip(int wheel, float scale, bool surfaceChanged = false);
     void setLongitudinalGrip(int wheel);
     void trip();

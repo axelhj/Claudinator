@@ -12,6 +12,7 @@ inline float volumeHeight(const Particle& p) {
     const float r=.5f*p.size;
     switch (p.kind) {
     case Kind::Plume: case Kind::Smoke: return r;
+    case Kind::TyreSmoke: return .74f*r;
     case Kind::Powder: return .94f*r;
     case Kind::Sawdust: return .68f*r;
     case Kind::Dust:

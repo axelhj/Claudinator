@@ -1,6 +1,7 @@
 #pragma once
 #include "gen/car_study.hpp"
 #include "wheelie_stage.hpp"
+#include "skid_stage.hpp"
 #include "car_camera.hpp"
 #include "gen/motorcycle_pose.hpp"
 #include "study_capture.hpp"
@@ -234,6 +235,7 @@ inline bool riders(SDL_Window* window, const std::string& path, const char* shad
         }
     }
     platform(lab,std::move(street),false,true);
+    if (!skidStudy(lab,centre,view)) return false;
     std::vector<VehicleDraw> flow;
     const auto actor=[&](M model, float x, float z, glm::vec3 color, float bank=0.f) {
         auto& d=flow.emplace_back();

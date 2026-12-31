@@ -63,6 +63,17 @@ vec4 fallingSlab() {
 }
 
 void main() {
+    if (vInfo.x==17.) {
+        float x=abs(vUv.x);
+        float edge=1.-smoothstep(.72,1.,x);
+        float tread=1.-.24*(1.-smoothstep(.028,.095,abs(x-.41)));
+        float grain=periodicNoise((vWorldPos.xz+mod(uCameraPos.xz,16.))*12.,ivec2(192),87);
+        float fade=1.-smoothstep(.59,1.,vInfo.y);
+        float a=(.65+.26*grain)*edge*tread*fade*vInfo.z;
+        a*=1.-smoothstep(45.,85.,length(vWorldPos));
+        fragColor=vec4(nightLight(vec3(.004,.004,.006))*a,a);
+        return;
+    }
     if (vInfo.x==15.) {
         float r2=dot(vUv,vUv);
         float halo=max(0.,1.-r2);

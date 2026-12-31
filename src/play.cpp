@@ -265,9 +265,9 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             world_.step();
             ++steps_;
             forces_.runOver(car ? car->id() : JPH::BodyID());
-            cars_.afterStep();
-            traffic_.afterStep();
-            patrols_.afterStep();
+            cars_.afterStep(&particles_);
+            traffic_.afterStep(&particles_);
+            patrols_.afterStep(&particles_);
             planes_.afterStep(&fires_);
             boats_.afterStep(water);
             if (boat) player_->teleport(boat->precisePosition());

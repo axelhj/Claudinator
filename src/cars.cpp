@@ -298,8 +298,8 @@ float Cars::damage(std::uint64_t id) const {
     return 1.0f;
 }
 
-void Cars::afterStep() {
-    for (Driven& d : driven_) d.vehicle->afterStep();
+void Cars::afterStep(fx::Particles* effects) {
+    for (Driven& d : driven_) d.vehicle->afterStep(effects);
 }
 
 void Cars::update(glm::vec3 focus) {

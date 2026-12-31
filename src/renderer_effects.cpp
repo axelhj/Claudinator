@@ -102,6 +102,7 @@ void Renderer::Backend::updateEffects(const Camera& camera, double seconds, cons
         if (p.size<=0.f) continue;
         const auto centre=p.pos-eye;
         EffectVertex instance{{glm::vec3(centre),p.size},{float(p.kind),p.fade(),p.shade,p.phase}};
+        if (p.kind==fx::Kind::Skid) instance.bounds={p.vel,0.f};
         instance.height=fx::volumeHeight(p);
         if (instance.height>0.f) {
             const auto rect=view.bounds(centre,{.5*p.size,instance.height,.5*p.size});

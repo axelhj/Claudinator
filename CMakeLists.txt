@@ -156,7 +156,7 @@ add_library(townlib STATIC
     src/fire_history.cpp src/fire_pages.cpp src/fire_season.cpp src/fire_front.cpp
     src/save_store.cpp src/save_codec.cpp src/save_game.cpp src/save_cells.cpp src/save_residency.cpp src/campaign_state.cpp
     src/battlefield.cpp src/campaign.cpp src/battle_site.cpp src/battle_host.cpp src/shipping.cpp src/boats.cpp
-    src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp src/vehicle_trailer.cpp src/vehicle_steering.cpp src/vehicle_tires.cpp
+    src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp src/vehicle_trailer.cpp src/vehicle_steering.cpp src/vehicle_tires.cpp src/tyre_effects.cpp
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp src/traffic/density.cpp
     src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/crowd/hostility.cpp src/play.cpp
     src/police/patrols.cpp src/police/ground.cpp src/police/officer.cpp src/police/flight.cpp src/police/draw.cpp src/police/impact.cpp
@@ -204,7 +204,7 @@ town_options(town_vulkan_shaders)
 enable_testing()
 set(TOWN_TEST_FILES tests/test_police.cpp tests/test_patrols.cpp tests/test_dispatch.cpp tests/test_flare.cpp tests/test_replay.cpp tests/test_replay_damage.cpp tests/test_replay_camera.cpp tests/test_replay_audio.cpp
     tests/test_air_brakes.cpp tests/test_dugout.cpp tests/test_dugout_cut.cpp tests/test_dugout_mesh.cpp tests/test_battle_crew.cpp tests/test_flight_warning.cpp
-    tests/test_widebody.cpp tests/test_cargo_ports.cpp tests/test_cabins.cpp tests/test_vehicle_surfaces.cpp
+    tests/test_widebody.cpp tests/test_cargo_ports.cpp tests/test_cabins.cpp tests/test_vehicle_surfaces.cpp tests/test_tyre_effects.cpp
     tests/test_saetta_corner.cpp tests/test_crosstown.cpp tests/test_rural_paving.cpp tests/test_dirt_surface.cpp tests/test_bike_bumps.cpp tests/test_bike_weave.cpp
     tests/test_craters.cpp tests/test_demolition_mass.cpp tests/test_fire_panels.cpp tests/test_blast_facade.cpp tests/test_ruin_stages.cpp
     tests/test_flight_hold.cpp tests/test_winter_contact.cpp tests/test_fire_history.cpp tests/test_save_game.cpp tests/test_ground_floor.cpp tests/test_continental.cpp tests/test_airport_carts.cpp tests/test_world_travel.cpp tests/test_tree_strike.cpp tests/test_road_cover.cpp tests/test_swimming.cpp tests/test_parachute.cpp tests/test_air_water_pose.cpp

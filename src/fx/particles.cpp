@@ -319,6 +319,14 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
     for (Particle& p : p_) {
         if (p.anchored) continue;
         p.age += dt;
+        if (p.kind==Kind::Skid) continue;
+        if (p.kind==Kind::TyreSmoke) {
+            const float drag=1.f-std::exp(-2.2f*dt);
+            p.vel=glm::mix(p.vel,.48f*w+glm::vec3(0,.64f,0),drag);
+            p.pos+=glm::dvec3(p.vel*dt);
+            p.size+=p.grow*dt/(1.f+.85f*p.age);
+            continue;
+        }
         if (p.kind==Kind::Trail) {
             p.pos+=glm::dvec3(p.vel*dt);
             p.size+=p.grow*dt;

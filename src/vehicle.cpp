@@ -244,9 +244,9 @@ float Vehicle::rpm() const {
     return static_cast<const JPH::WheeledVehicleController*>(constraint_->GetController())->GetEngine().GetCurrentRPM();
 }
 
-void Vehicle::afterStep() {
+void Vehicle::afterStep(fx::Particles* effects) {
     firstFrame_ = false;
-    if (trailer_) trailer_->afterStep();
+    if (trailer_) trailer_->afterStep(effects);
     prev_ = cur_;
     cur_ = read();
     if (gen::isBike(spec_.model)) {
@@ -258,6 +258,7 @@ void Vehicle::afterStep() {
     const glm::vec3 v = velocity();
     const glm::vec3 horizontal(v.x, 0, v.z);
     const float roadSpeed = glm::length(horizontal);
+    if (effects) tyreEffects(*effects,v);
     if (roadSpeed > .1f) {
         const float resistance = std::min(resistanceForce(spec_, roadSpeed, wheelsOnGround() > 0), spec_.mass * roadSpeed / World::kStep);
         world_.bodies().AddForce(body_, toJolt(-horizontal * (resistance / roadSpeed)));
@@ -377,6 +378,7 @@ void Vehicle::teleport(glm::dvec3 at) {
     steeringGrip_ = {};
     roadKeys_.reset();
     skidKeys_={};
+    traces_={};
     prev_ = cur_ = read();
 }
 
