@@ -201,12 +201,13 @@ public:
     bool checkCapture(const Options& opt,const Play& play,float acted,float rode) {
         if (opt.shot.empty()) return true;
         if (opt.act=="fly-replay") return checkStrike(play,opt.shot,acted);
-        if (!opt.review || acted<3.f || tape_.last()-tape_.first()<1.6) return true;
-        if (opt.act=="train" && rode<3.f) return true;
+        if (!opt.review || tape_.last()-tape_.first()<1.6) return true;
+        if (opt.act=="train" ? rode<3.f : acted<3.f) return true;
         if (opt.act=="boat" && !play.boating()) return true;
         if (opt.act=="enter" && !play.insideBuilding()) return true;
         if (opt.act.starts_with("fly") && !play.flying()) return true;
         if (opt.act=="parachute" && play.descent().elapsed<5.f) return true;
+        if ((opt.act=="freefall" || opt.act=="tuck") && play.descent().elapsed<2.f) return true;
         if (!start()) return false;
         capture_=opt.shot;
         strike_=tape_.last()-1.05;

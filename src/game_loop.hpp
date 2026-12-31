@@ -39,7 +39,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     const float drawDistanceScale = opt.shortDrawDistance ? 0.5f : 1.0f;
     RegionCache regions;
     const auto startGame=gameLauncher(opt,drawDistanceScale,showImmediately,regions);
-    const bool ticketAct=opt.act=="tickets" || opt.act=="travel" || opt.act=="travel-home";
+    const bool ticketAct=opt.act=="tickets" || opt.act=="travel" || opt.act=="travel-home" || (opt.review && opt.act=="train");
     views::TravelSurvey survey(opt);
     if (survey.active()) view=survey.current();
     auto pending=startGame(region,*view,ticketAct,ticketAct && opt.view=="air-tickets");
@@ -56,7 +56,6 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (!street->valid()) { std::fprintf(stderr, "no suitable downtown benchmark road\n"); return false; }
         street->pose(camera);
     }
-    const Camera viewCamera = camera;
     Speaker speaker(opt.shot.empty() && !opt.flyover && !street && opt.frames < 0);
     double dayClock = game->initialClock(double(opt.time),opt.overrideTime);
     weather::Current climate;
@@ -66,6 +65,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     MapScript mapScript; WorldTravel travel;
     bool mapLoading = false, sceneVisible = showImmediately, playing = opt.play, travelled = false;
     startScene(*game,camera,opt,street,ticketAct);
+    const Camera viewCamera = camera;
     replay::Playback replay;
     std::optional<RoadDemo> demo;
     ControlNotice notice;
