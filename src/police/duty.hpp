@@ -22,6 +22,7 @@ struct Duty {
         save.maintenance=hangar.maintenance(save.clock);
         save.smoke=smoke.pending();
         save.closed=dispatch.closed();
+        save.began=dispatch.began();
         return save;
     }
 
@@ -29,7 +30,7 @@ struct Duty {
         claims.restore(std::move(save.costs));
         hangar.restore(std::move(save.maintenance));
         smoke.restore(std::move(save.smoke));
-        dispatch.restore(save.closed);
+        dispatch.restore(save.closed,save.began);
         record.restore(std::move(save));
     }
 

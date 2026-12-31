@@ -149,15 +149,12 @@ TEST_CASE("police: sight beyond 100 metres and unwitnessed incidents cannot star
     CHECK_FALSE(d.observe(r,{},100.01,false,true));
     CHECK_FALSE(d.observe(r,{},50.,false,false));
     CHECK(d.observe(r,{},100.,false,true));
-    d.end();
     CHECK(d.tracking());
     d.begin(r);
     CHECK(d.observe(r,{600.,0.},1000.,true,false));
     CHECK_FALSE(d.observe(r,{600.,0.},75.,false,true));
-    d.end();
     d.begin(r);
     CHECK_FALSE(d.observe(r,{600.,0.},1000.1,true,true));
-    d.end();
     CHECK_FALSE(d.tracking());
 }
 
@@ -167,17 +164,14 @@ TEST_CASE("police: incoming units cannot restart the pursuit timer for the same 
     r.offence({},kSwatLimit,kSwatLimit,0,true);
     d.begin(r);
     REQUIRE(d.observe(r,{},10.,false,true));
-    d.end();
     r.advance(590.);
     d.begin(r);
     CHECK(d.observe(r,{},150.,true,true));
     CHECK(d.observe(r,{},90.,false,true));
-    d.end();
     r.advance(10.);
     d.begin(r);
     CHECK_FALSE(d.observe(r,{},10.,true,true));
     CHECK_FALSE(d.observe(r,{},10.,false,true));
-    d.end();
     CHECK_FALSE(d.tracking());
     r.advance(1.);
     r.offence({},100,100,0,true);
@@ -308,4 +302,39 @@ TEST_CASE("police: saving between impacts keeps the assessment, smoke call and d
     auto partial=saves::encode(before.snapshot());
     partial.pop_back();
     CHECK_FALSE(saves::decode(partial,saved));
+}
+
+TEST_CASE("police: losing the quarry and reloading cannot reset the search deadline") {
+    Duty duty;
+    auto& d=duty.dispatch;
+    auto& r=duty.record;
+    r.advance(32.);
+    r.offence({},kSwatLimit,kSwatLimit,0,true);
+    d.begin(r);
+    REQUIRE(d.observe(r,{},10.,false,true));
+    r.advance(250.);
+    d.begin(r);
+    REQUIRE_FALSE(d.observe(r,{},1010.,true,true));
+    CHECK_FALSE(d.tracking());
+    Checkpoint save;
+    REQUIRE(saves::decode(saves::encode(duty.snapshot()),save));
+    CHECK(save.began==32.);
+    duty.restore(std::move(save));
+    r.advance(349.);
+    d.begin(r);
+    CHECK_FALSE(d.tracking());
+    CHECK(d.observe(r,{},50.,false,true));
+    r.advance(1.);
+    d.begin(r);
+    CHECK_FALSE(d.observe(r,{},40.,true,true));
+    CHECK_FALSE(d.searching(r,{}));
+    CHECK(d.closed()==632.);
+    r.advance(2.);
+    r.offence({},100,100,0,true);
+    d.begin(r);
+    CHECK(d.observe(r,{},15.,false,true));
+    CHECK(d.began()==634.);
+    auto bad=duty.snapshot();
+    bad.began+=10.;
+    CHECK_FALSE(saves::decode(saves::encode(bad),save));
 }

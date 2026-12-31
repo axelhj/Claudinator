@@ -58,7 +58,7 @@ struct Checkpoint : History {
     std::vector<Claim> costs;
     std::vector<Helicopter> maintenance;
     std::vector<Incident> smoke;
-    double closed=-1.;
+    double closed=-1.,began=-1.;
 };
 
 }

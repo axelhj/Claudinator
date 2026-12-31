@@ -174,7 +174,6 @@ void Patrols::update(glm::dvec3 player,std::span<const traffic::Obstacle> traffi
         if (!u.officers.empty() && u.active()) follow(u,traffic,dt);
         if (p_.health_<=0.f) break;
     }
-    dispatch.end();
     if (p_.health_<=0.f) {
         clear();
         return;

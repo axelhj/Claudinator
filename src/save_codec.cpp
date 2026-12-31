@@ -63,8 +63,11 @@ struct Archive {
             (*this)(v.total,v.spawn,v.clock,v.pending,v.active);
             if constexpr (reading) {
                 if (!in.empty()) (*this)(v.costs,v.maintenance,v.smoke,v.closed);
-            } else if (!v.costs.empty() || !v.maintenance.empty() || !v.smoke.empty() || v.closed>=0.)
+                if (!in.empty()) (*this)(v.began);
+            } else if (!v.costs.empty() || !v.maintenance.empty() || !v.smoke.empty() || v.closed>=0. || v.began>=0.) {
                 (*this)(v.costs,v.maintenance,v.smoke,v.closed);
+                if (v.began>=0.) (*this)(v.began);
+            }
         }
         else if constexpr (std::is_same_v<T,police::Claim>)
             (*this)(v.cell,v.seed,v.centre,v.property.size,v.property.premium,v.assessed,v.automatic,v.region);
@@ -183,7 +186,7 @@ Bytes encode(const police::Checkpoint& v) { return pack(v); }
 bool decode(std::span<const std::uint8_t> data,police::Checkpoint& v) {
     police::Checkpoint loaded;
     if (!unpack(data,loaded) || !valid(loaded) || loaded.smoke.size()>96 ||
-        loaded.closed>loaded.clock || loaded.closed< -1.) return false;
+        loaded.closed>loaded.clock || loaded.closed< -1. || loaded.began>loaded.clock || loaded.began< -1.) return false;
     for (const auto& c:loaded.costs) {
         const auto size=c.property.size;
         if (size.x<=0 || size.y<=0 || size.x>10000 || size.y>10000 ||

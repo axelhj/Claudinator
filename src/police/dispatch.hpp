@@ -37,7 +37,7 @@ public:
         const double now=r.history().clock;
         if (!r.wanted().level) closed_=began_=-1.;
         else if (began_>=0. && now-began_>=kChaseLimit) {
-            closed_=now;
+            closed_=began_+kChaseLimit;
             began_=-1.;
         }
     }
@@ -50,8 +50,12 @@ public:
     }
     bool tracking() const { return tracking_; }
     double closed() const { return closed_; }
-    void restore(double closed) { *this={}; closed_=closed; }
-    void end() { if (!tracking_) began_=-1.; }
+    double began() const { return began_; }
+    void restore(double closed,double began=-1.) {
+        tracking_=false;
+        closed_=closed;
+        began_=began;
+    }
 };
 
 // Group the many smoke particles of one fire by neighbourhood. A call
