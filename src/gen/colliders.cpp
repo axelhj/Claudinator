@@ -128,6 +128,7 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
 
 bool plantPost(Model m, float& radius, float& height) {
     if (m <= Model::LiveOakB || (m >= Model::PineA && m <= Model::PineC)) radius = 0.3f, height = 3.0f;
+    else if (m == Model::Ficus) radius = .46f, height = 3.0f;
     else if (m == Model::GrandHardwood || m == Model::GrandPine) radius = .72f, height = 7.f;
     else if (m >= Model::PalmA && m <= Model::PalmC) radius = 0.2f, height = 4.0f;
     else if (m >= Model::BushA && m <= Model::AzaleaB) radius = 0.55f, height = 0.9f;
