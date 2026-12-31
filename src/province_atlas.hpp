@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stop_token>
 
 namespace town::province {
 
@@ -72,14 +73,23 @@ struct AtlasSheet {
         return fit==view.full(size) && stride==spacing(view.mpp) &&
             glm::all(glm::lessThanEqual(glm::abs(view.centre-centre)+view.mpp*.5*size,half));
     }
-    static AtlasSheet make(const RegionFrame& from,atlas::Camera view,Point size,
-                           std::shared_ptr<const Continent> continent={},std::shared_ptr<Cache> cache={}) {
-        if (!cache) cache=std::make_shared<Cache>(1);
+    bool relevant(const atlas::Camera& view,Point size) const {
+        return fit==view.full(size) && stride==spacing(view.mpp) &&
+            glm::all(glm::lessThan(glm::abs(view.centre-centre),half+view.mpp*.5*size));
+    }
+    static AtlasSheet viewport(atlas::Camera view,Point size) {
         AtlasSheet sheet;
         sheet.centre=view.centre;
         sheet.fit=view.full(size);
         sheet.half=size*view.mpp*(sheet.fit ? .51 : .64);
         sheet.stride=spacing(view.mpp);
+        return sheet;
+    }
+    static AtlasSheet make(const RegionFrame& from,atlas::Camera view,Point size,
+                           std::shared_ptr<const Continent> continent={},std::shared_ptr<Cache> cache={},
+                           std::stop_token stop={}) {
+        if (!cache) cache=std::make_shared<Cache>(1);
+        auto sheet=viewport(view,size);
         const auto frames=planet(from.worldSeed);
         const auto first=Key(glm::floor((sheet.centre-sheet.half)/kChartSpan+.5));
         const auto last=Key(glm::floor((sheet.centre+sheet.half)/kChartSpan+.5));
@@ -87,15 +97,17 @@ struct AtlasSheet {
             const Point offset=Point(x,z)*kChartSpan;
             if (sheet.fit && !atlas::onSheet(from.origin+offset)) continue;
             const auto& f=frames[locate(from,offset).region];
-            sheet.chart(f,offset,*cache,continent && continent->matches(f) ? continent.get() : nullptr);
+            if (stop.stop_requested()) return {};
+            sheet.chart(f,offset,*cache,continent && continent->matches(f) ? continent.get() : nullptr,stop);
         }
+        if (stop.stop_requested()) return {};
         std::stable_sort(sheet.symbols.begin(),sheet.symbols.end(),[](auto a,auto b){return a.rank<b.rank;});
         std::stable_sort(sheet.cities.begin(),sheet.cities.end(),[](auto a,auto b){return a.population>b.population;});
         return sheet;
     }
 
 private:
-    void chart(const RegionFrame& frame,Point offset,Cache& cache,const Continent* continent) {
+    void chart(const RegionFrame& frame,Point offset,Cache& cache,const Continent* continent,std::stop_token stop) {
         const auto land=terrainBase(frame);
         const auto local=centre-offset;
         const auto first=cell(local-half),last=cell(local+half);
@@ -107,6 +119,7 @@ private:
                 Point gate{};
                 const int trials=std::min(5,stride*stride);
                 for (int i=0;i<trials;++i) {
+                    if (stop.stop_requested()) return;
                     const Key k=Key(x,z)+sample(i);
                     if (k.x>radius || k.y>radius) continue;
                     if (stride>1 && land.shore(province::centre(k)) < -120000.) continue;

@@ -92,6 +92,7 @@ public:
 
     void toggle(Point player,double height=2500.) {
         open_=!open_;
+        if (!open_) chart_.cancelSurvey();
         pinClick_=false;
         lookingAt_=town::kRegionCount;
         if (open_) {
@@ -138,6 +139,7 @@ public:
         drawing_=local && fits ? surface(*local,.5*size*camera_.mpp) : nullptr;
         if (!local) lookingAt_=town::kRegionCount;
         if (drawing_) {
+            chart_.cancelSurvey();
             const bool here=drawing_==&home_;
             const auto offset=camera_.centre-local->local;
             focus_=local->local;
@@ -164,6 +166,7 @@ public:
                 trip_.reset();
             }
             open_=false;
+            chart_.cancelSurvey();
         }
     }
 

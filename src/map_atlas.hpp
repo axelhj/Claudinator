@@ -24,18 +24,26 @@ class MapAtlas {
     bool ready_=false;
     using Sheet=town::province::AtlasSheet;
     std::future<Sheet> locating_;
+    Sheet requested_;
+    std::stop_source stop_{std::nostopstate};
     std::shared_ptr<Sheet::Cache> markers_;
     std::shared_ptr<const town::province::Continent> continent_;
     std::optional<Sheet> air_;
 
     void settlements(const Frame& f,const town::atlas::Camera& view,Point size,ImDrawList* dl) {
-        if (locating_.valid() && locating_.wait_for(std::chrono::seconds(0))==std::future_status::ready)
-            air_=locating_.get();
+        if (locating_.valid()) {
+            if (locating_.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
+                auto result=locating_.get();
+                if (!stop_.stop_requested()) air_=std::move(result);
+            } else if (!requested_.relevant(view,size)) cancelSurvey();
+        }
         if (!air_ || !air_->covers(view,size)) {
             ready_=false;
             if (!locating_.valid()) {
                 if (!markers_) markers_=std::make_shared<Sheet::Cache>();
-                locating_=std::async(std::launch::async,Sheet::make,f,view,size,continent_,markers_);
+                requested_=Sheet::viewport(view,size);
+                stop_=std::stop_source{};
+                locating_=std::async(std::launch::async,Sheet::make,f,view,size,continent_,markers_,stop_.get_token());
             }
             // Keep overlapping places visible while the next level loads.
             if (!air_) return;
@@ -155,6 +163,8 @@ class MapAtlas {
     }
 
 public:
+    ~MapAtlas() { cancelSurvey(); }
+    void cancelSurvey() { if (locating_.valid()) stop_.request_stop(); }
     bool ready() const { return ready_; }
 
     void prefetch(const Frame& frame,std::shared_ptr<const town::province::Continent> continent={}) {

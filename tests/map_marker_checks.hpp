@@ -36,3 +36,22 @@ TEST_CASE("map marker reuse across ocean wrap, chart changes, zoom levels and ne
     CHECK(towns>0);
     CHECK(airports>0);
 }
+
+TEST_CASE("map marker surveys cancel on a different scale or a disjoint pan") {
+    using namespace town;
+    using namespace town::province;
+    const auto frame=planet(42)[0];
+    const Point at(5723190.,-9715410.),size(1280.,720.);
+    const atlas::Camera view{at,14700.};
+    const auto sheet=AtlasSheet::viewport(view,size);
+    CHECK(sheet.covers(view,size));
+    CHECK(sheet.relevant({at+Point(7000000.,0.),13000.},size));
+    CHECK_FALSE(sheet.relevant({at+Point(25000000.,0.),13000.},size));
+    CHECK_FALSE(sheet.relevant({at,6200.},size));
+    std::stop_source stop;
+    stop.request_stop();
+    const auto stopped=AtlasSheet::make(frame,view,size,{},{},stop.get_token());
+    CHECK(stopped.cities.empty());
+    CHECK(stopped.symbols.empty());
+    CHECK_FALSE(stopped.covers(view,size));
+}
