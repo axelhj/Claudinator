@@ -320,8 +320,8 @@ TEST_CASE("full throttle in a sustained asphalt bend keeps rear grip through ups
             }
             CHECK(peak==0.f);
             CHECK_FALSE(bike.bikeDown());
-            CHECK(g>.91f);
-            CHECK(g<1.07f);
+            CHECK(g>.77f);
+            CHECK(g<.83f);
         }
     }
 }
@@ -358,15 +358,16 @@ TEST_CASE("only timely countersteering catches the same rear brake skid") {
     }
 }
 
-TEST_CASE("the asphalt cornering reserve does not protect a powered turn on loose ground") {
+TEST_CASE("a powered turn spends sixty percent of the lower grip on loose ground") {
     for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike}) {
         phys::World world;
         steering_test::runway(world);
         phys::Vehicle bike(world,gen::carSpec(model,gen::kScarlet),{0,.25,0},0.f);
         steering_test::accelerate(world,bike,27.f);
         vehicle_test::run(world,bike,{.throttle=1.f,.steer=1.f,.keys=true,.asphalt=false},2.5f);
-        CHECK(bike.bikeSlide()>.7f);
-        CHECK(bike.bikeDown());
+        CHECK(bike.bikeSlide()==0.f);
+        CHECK_FALSE(bike.bikeDown());
+        CHECK(std::tan(bike.renderSway().y)==doctest::Approx(.504f).epsilon(.01));
     }
 }
 

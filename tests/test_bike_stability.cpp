@@ -54,8 +54,8 @@ TEST_CASE("high-speed bike settles small disturbances but still falls on rear lo
     }
     REQUIRE_FALSE(bike.bikeDown());
     CHECK(bike.bikeSlide()==0.f);
-    CHECK(steady>.93f);
-    CHECK(steady<1.07f);
+    CHECK(steady>.77f);
+    CHECK(steady<.83f);
 
     for (int tick=0;tick<120 && !bike.riderFalls();++tick)
         steering_test::step(world,bike,{.steer=1.f,.handbrake=true,.keys=true});
@@ -111,7 +111,7 @@ TEST_CASE("high-speed bike reaches grip promptly and accelerates gently at stead
             steering_test::step(world,bike,{.throttle=1.f,.steer=side,.keys=true});
             const auto right=glm::vec3(bike.body(1.f)[0]);
             const float g=-side*glm::dot(bike.velocity()-v,right)/(9.81f*phys::World::kStep);
-            if (!response && g>.9f) response=tick*phys::World::kStep;
+            if (!response && g>.72f) response=tick*phys::World::kStep;
             if (tick==60) {
                 offset=side*(start.x-bike.position().x);
                 speed=bike.forwardSpeed()*3.6f;
@@ -122,14 +122,14 @@ TEST_CASE("high-speed bike reaches grip promptly and accelerates gently at stead
             }
             spin=std::max(spin,bike.bikeWheelspin());
         }
-        MESSAGE(test.kmh," km/h, time to 0.9 g ",response," s, offset and speed after 1 s ",
+        MESSAGE(test.kmh," km/h, time to 0.72 g ",response," s, offset and speed after 1 s ",
                 offset," m and ",speed," km/h, steady ",steady," g, load ",load,", peak spin ",spin);
         const bool sport=test.model==gen::Model::SuperBike;
         CHECK(response>.2f);
         CHECK(response<(sport ? .5f : .65f));
-        CHECK(offset>(sport ? 3.1f : 2.6f));
-        CHECK(steady>(sport ? 1.02f : .96f));
-        CHECK(steady<1.08f);
+        CHECK(offset>(sport ? 2.4f : 2.0f));
+        CHECK(steady>.77f);
+        CHECK(steady<.83f);
         CHECK(std::abs(steady-side*std::tan(bike.renderSway().y))<.03f);
         CHECK(load>.03f);
         CHECK(load<.92f);
@@ -140,10 +140,10 @@ TEST_CASE("high-speed bike reaches grip promptly and accelerates gently at stead
         MESSAGE("gain in the next 2 s ",gain," km/h");
         CHECK(gain>.1f);
         if (sport && test.kmh<300) {
-            CHECK(gain>(test.kmh<150 ? 11.f : 6.f));
-            CHECK(gain<(test.kmh<150 ? 16.f : 10.f));
-        } else CHECK(gain<5.f);
-        if (test.kmh==300) CHECK(std::abs(bike.forwardSpeed()*3.6f-test.kmh)<2.f);
+            CHECK(gain>(test.kmh<150 ? 17.f : 13.f));
+            CHECK(gain<(test.kmh<150 ? 24.f : 19.f));
+        } else CHECK(gain<7.f);
+        if (test.kmh==300) CHECK(std::abs(bike.forwardSpeed()*3.6f-test.kmh)<3.f);
         for (int tick=0;tick<30;++tick)
             steering_test::step(world,bike,{.steer=side,.keys=true});
         CHECK(bike.load()==0.f);
@@ -189,13 +189,13 @@ TEST_CASE("reversing a committed turn crosses upright quickly and keeps equal co
         // Exactly 0.4 s, including the case where the player releases A
         // a few frames before pressing D.
         for (int i=0;i<24;++i) step(side);
-        CHECK(side*bike.renderSway().y>.6f);
+        CHECK(side*bike.renderSway().y>.48f);
         for (int i=0;i<gap;++i) step(0.f);
         int reversed=0;
         float first=0,second=0;
         for (int i=1;i<=60;++i) {
             const float g=step(-side);
-            if (!reversed && g<-.9f) reversed=i;
+            if (!reversed && g<-.72f) reversed=i;
             if (i>45) first-=g/15.f;
         }
         for (int i=1;i<=60;++i) {
@@ -204,8 +204,8 @@ TEST_CASE("reversing a committed turn crosses upright quickly and keeps equal co
         }
         CHECK(reversed>=4);
         CHECK(reversed<=15);
-        CHECK(first>.93f);
-        CHECK(first<1.08f);
+        CHECK(first>.77f);
+        CHECK(first<.83f);
         CHECK(std::abs(first-second)<.04f);
         CHECK(bike.bikeSlide()==0.f);
         CHECK_FALSE(bike.bikeDown());

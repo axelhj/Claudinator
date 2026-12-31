@@ -1,4 +1,5 @@
 #include "steering_scenarios.hpp"
+#include "bike_corner.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -81,4 +82,70 @@ TEST_CASE("repeated committed steering reversals on rolling pavement do not buil
     corner(sport,{82.f,.015f,300.f,24});
     corner(gen::carSpec(gen::Model::CafeBike),{42.f,.03f,300.f,55,-.035f});
     corner(gen::carSpec(gen::Model::CafeBike,gen::kCrimson),{55.f,.03f,300.f,32,.035f});
+}
+
+namespace {
+float mountainStop(gen::Model model,float grade,float side,bool brakeFirst) {
+    CAPTURE(model); CAPTURE(grade); CAPTURE(side); CAPTURE(brakeFirst);
+    phys::World world;
+    gen::CellColliders floor;
+    floor.cell={};
+    const auto at=[&](float x,float z) { return glm::vec3(x,z*grade,z); };
+    const auto a=at(-100,-50),b=at(-100,600),c=at(100,600),d=at(100,-50);
+    floor.triangles={a,b,d,d,b,c};
+    world.addStatic(floor);
+    const auto slope=JPH::Quat::sRotation(JPH::Vec3::sAxisX(),-std::atan(grade));
+    phys::Vehicle bike(world,gen::carSpec(model,gen::kScarlet),{0,.25,0},slope);
+    const auto step=[&](float gas,float steer) {
+        steering_test::step(world,bike,{.throttle=gas,.steer=steer,.keys=true});
+    };
+    for (int i=0;i<60;++i) step(0,0);
+    constexpr float speed=100.f/3.6f;
+    for (int i=0;i<900 && bike.forwardSpeed()<speed;++i) step(1,0);
+    REQUIRE(bike.forwardSpeed()>=speed);
+    if (!brakeFirst) for (int i=0;i<36;++i) step(0,side);
+    const auto start=bike.position();
+    float slide=0,slip=0,turn=0;
+    for (int i=0;i<240 && bike.forwardSpeed()>.1f && !bike.bikeDown();++i) {
+        const auto v=bike.velocity();
+        step(-1,brakeFirst && i<12 ? 0.f : side);
+        // The lean should ease over several frames, then reach the
+        // braking line within half a second on even the heavier bikes.
+        if (side && !brakeFirst) {
+            const float bank=side*std::tan(bike.renderSway().y);
+            if (i==2) {
+                CHECK(bank>.8f);
+                CHECK(bank<1.23f);
+            }
+            if (i==29) CHECK(std::abs(bank-.4f*phys::kBikeAsphalt)<.05f);
+        }
+        const auto across=glm::vec3(bike.body(1.f)[0]);
+        if (i>=42 && i<54) turn-=side*glm::dot(bike.velocity()-v,across)/(12*9.81f*phys::World::kStep);
+        if (bike.forwardSpeed()>8.f)
+            slip=std::max(slip,std::abs(std::atan2(glm::dot(bike.velocity(),across),bike.forwardSpeed())));
+        slide=std::max(slide,bike.bikeSlide());
+    }
+    const float distance=glm::distance(bike.position(),start);
+    MESSAGE("grade ",grade," side ",side," brake first ",brakeFirst," distance ",distance," slide ",slide," slip ",slip," turn ",turn);
+    CHECK_FALSE(bike.bikeDown());
+    CHECK(slide==0.f);
+    CHECK(slip<.08f);
+    CHECK(std::abs(bike.forwardSpeed())<.2f);
+    if (side) {
+        CHECK(turn>.40f);
+        CHECK(turn<.65f);
+        CHECK(distance<55.f);
+    }
+    return distance;
+}
+}
+
+TEST_CASE("mountain braking keeps both tyres tracking in either order of braking and steering") {
+    for (auto model:{gen::Model::SuperBike,gen::Model::CafeBike,gen::Model::CruiserBike}) {
+        const float flat=mountainStop(model,0,0,true);
+        CHECK(mountainStop(model,.10f,0,true)<flat-.5f);
+        CHECK(mountainStop(model,-.10f,0,true)>flat+.5f);
+        for (float side:{-1.f,1.f}) for (bool brakeFirst:{false,true})
+            mountainStop(model,-.10f,side,brakeFirst);
+    }
 }

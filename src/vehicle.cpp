@@ -196,8 +196,8 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         if (in.asphalt && speed>3.f) brake *= bikeBrakePressure(speed,rider_.lean,braking_);
         steerBike(in, speed, dt);
         // Both axles may still touch a crest while one entire side
-        // unloads. Apply the same roll damping at mountain-road speeds.
-        const float fast=serviceBrake_ ? 0.f : glm::smoothstep(13.f,21.f,speed);
+        // unloads. Keep damping roll relative to the road while braking.
+        const float fast=glm::smoothstep(13.f,21.f,speed);
         balanceBike(in, speed, dt, forward);
         if ((rider_.bumpTime>0.f || fast>0.f) && !rider_.liftTime && speed>9.f &&
             !in.handbrake && in.asphalt && !flat_[0] && !flat_[2] && !rider_.slide && wheelsOnGround())
@@ -206,10 +206,8 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         auto drive=in;
         if (rider_.lifted && rider_.liftTime && !rider_.stoppie) drive.throttle=forward;
         forward = bikeGrip(drive, speed, dt, forward);
-        if (serviceBrake_ && in.keys && !in.handbrake && !frontBrake && !rider_.liftTime && speed>4.f) {
+        if (serviceBrake_ && in.keys && !in.handbrake && !frontBrake && !rider_.liftTime && speed>4.f)
             rider_.driveLimit=bikeCornerBrake(in,spec_,speed,steer_);
-            brake=std::min(brake,rider_.driveLimit/(2.f*(kBikeFrontBrake+kBikeRearBrake)));
-        }
         forward = bikeClutch(*c, spec_, drive, speed, forward, steer_, serviceBrake_);
     } else {
         steerCar(in,speed,dt);

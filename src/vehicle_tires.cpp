@@ -304,22 +304,31 @@ float Vehicle::bikeGrip(const DriveInput& in, float speed, float dt, float throt
         const float limit=std::lerp(launch,rearPeak,fast);
         rider_.driveLimit=throttle>0.f ? std::lerp(rearPeak,limit,corner) : limit;
     }
-    if (throttle <= 0.f) return throttle;
+    const float rearLoad=.5f*spec_.mass*9.81f;
+    const float drag=resistanceForce(spec_,speed,true);
+    if (in.keys && !rider_.liftTime && !rider_.slide) {
+        // Budget acceleration after overcoming rolling and air resistance.
+        // On release the clutch can also brake the rear wheel. Leave room
+        // for the tighter coasting line while it catches up to road speed.
+        const float cruise=throttle>0.f ? std::min(drag/rearLoad,rearPeak) : 0.f;
+        const float spare=std::lerp(cruise,rearPeak,force.drive);
+        rider_.driveLimit=std::lerp(rider_.driveLimit,spare,glm::smoothstep(4.f,9.f,speed));
+    }
+    if (throttle<=0.f) return throttle;
     const float straight = spec_.model==gen::Model::SuperBike ? 1.68f : 1.16f;
     const float banked=std::lerp(.34f,.2f,fast);
     float budget=in.asphalt ? std::lerp(straight,banked,corner)
                             : std::lerp(.8f*driveGrip_,.38f,corner);
-    budget=std::min(budget,force.drive*rearPeak/lateral);
+    budget=std::min(budget,rider_.driveLimit/lateral);
     const float running=in.asphalt ? glm::smoothstep(8.f,18.f,speed) : 0.f;
     if (running>0.f && corner>0.f) {
         const auto& engine=static_cast<const JPH::WheeledVehicleController*>(constraint_->GetController())->GetEngine();
         const float omega=rpm()*(glm::two_pi<float>()/60.f);
         const float watts=std::max(1.f,spec_.torqueNm*engine.mNormalizedTorque.GetValue(rpm()/spec_.maxRpm)*omega);
-        const float losses=resistanceForce(spec_,speed,true)*speed+engine.mInertia*engine.mAngularDamping*omega*omega;
+        const float losses=drag*speed+engine.mInertia*engine.mAngularDamping*omega*omega;
         const float demand=losses+kBikeDriveReserve*std::max(0.f,watts-losses);
         const float relief=running*corner;
-        const float rearLoad=.5f*spec_.mass*9.81f;
-        const float traction=rearLoad*std::min(rider_.driveLimit,rearPeak*force.drive*.95f);
+        const float traction=rearLoad*rider_.driveLimit*.95f;
         const float drive=std::min(demand/speed,traction);
         const float settle=glm::smoothstep(.15f,.9f,std::abs(rider_.rate))*glm::smoothstep(.68f,.84f,losses/watts);
         throttle=std::min(throttle,std::lerp(1.f,std::min(1.f,drive*speed/watts)*(1.f-.42f*settle),relief));

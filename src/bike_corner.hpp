@@ -6,7 +6,7 @@ namespace phys {
 
 inline constexpr float kBikeGrip=1.20f;
 inline constexpr float kBikeAsphalt=1.11f*kBikeGrip, kBikeLoose=.70f*kBikeGrip;
-inline constexpr float kBikeDriveReserve=.20f;
+inline constexpr float kBikeDriveReserve=.40f, kBikeBrakeReserve=.60f;
 inline constexpr float kBikeFrontBrake=.80f, kBikeRearBrake=.22f;
 
 inline float bikeSteerGain(const DriveInput& in,gen::Model model,float speed) {
@@ -18,7 +18,7 @@ struct BikeCorner {
     float maximum; // lateral g for the full steering range at this speed
     float taper;   // how far into the reduced-power half of that range
     float request; // taper at the requested lock before the bars respond
-    float drive;   // share of longitudinal grip left on the friction ellipse
+    float drive;   // remaining share of longitudinal grip
 };
 
 inline BikeCorner poweredCorner(const DriveInput& in,const gen::CarSpec& spec,float speed,float turn,float surface) {
@@ -33,30 +33,37 @@ inline BikeCorner poweredCorner(const DriveInput& in,const gen::CarSpec& spec,fl
                               : lock*roadSteeringLimit(v,wheelbase);
     const float available=(1.f-kBikeDriveReserve)*surface;
     const float maximum=std::min(available,v2*std::tan(angle)/(9.81f*wheelbase));
-    const auto taper=[&](float g) { return glm::smoothstep(.5f,1.f,g/std::max(.001f,maximum)); };
+    const float fine=std::min(.5f*gain,.75f*maximum);
+    const auto taper=[&](float g) { return glm::smoothstep(fine,std::max(.001f,maximum),g); };
     const float demand=v2*std::tan(angle*std::abs(in.steer))/(9.81f*wheelbase);
-    const float side=std::min(turn,maximum)/surface;
-    return {maximum,taper(turn),taper(demand),std::sqrt(std::max(0.f,1.f-side*side))};
+    const float side=std::clamp(turn/surface,0.f,1.f);
+    return {maximum,taper(turn),taper(demand),1.f-side};
 }
 
 
 inline float bikeCornerInput(const DriveInput& in,float input,float range,float bank,bool braking,float release=1.f) {
     const float surface=in.asphalt ? kBikeAsphalt : kBikeLoose;
-    const float powered=std::min(range,(1.f-kBikeDriveReserve)*surface);
-    const float rolling=std::min((in.asphalt ? .95f : .94f)*surface,range/(1.f-kBikeDriveReserve));
-    const float free=braking ? 0.f : 1.f-std::clamp(in.throttle,0.f,1.f);
-    const float use=glm::smoothstep(.5f,1.f,std::abs(input)/powered);
-    const float base=std::min(std::abs(input),powered);
-    return std::lerp(input,std::copysign(base+(rolling-powered)*free*use*release,input),bank);
+    const float rolling=std::min((in.asphalt ? .95f : .94f)*surface,1.25f*range);
+    const float demand=std::abs(input);
+    const float powered=(1.f-kBikeDriveReserve)*surface;
+    const float fine=.5f*std::min(range,rolling);
+    const float use=std::clamp((demand-fine)/(range-fine),0.f,1.f);
+    const float coast=std::min(rolling,demand+(rolling-range)*glm::smoothstep(0.f,1.f,use)*release);
+    const float effort=std::clamp(in.throttle,0.f,1.f);
+    const float drive=demand+(powered-range)*use;
+    const float side=braking ? std::min(demand,(1.f-kBikeBrakeReserve)*surface)
+                             : std::lerp(coast,drive,effort);
+    return std::lerp(input,std::copysign(side,input),bank);
 }
 
 inline float bikeCornerBrake(const DriveInput& in,const gen::CarSpec& spec,float speed,float steer) {
     const float side=speed*speed*std::abs(std::tan(steer*Vehicle::kMaxSteer))/(9.81f*spec.wheelbase);
     const float surface=in.asphalt ? kBikeAsphalt : kBikeLoose;
-    const auto force=poweredCorner(in,spec,speed,side,surface);
-    const float demand=std::lerp(force.drive,kBikeDriveReserve,force.taper);
+    // Follow the actual bars as the rider stands the bike up. Applying
+    // the final brake share immediately would overload a fully banked tyre.
+    const float remaining=std::max(0.f,surface-side);
     const float bank=glm::smoothstep(15.f/3.6f,30.f/3.6f,speed);
-    return std::lerp(2.f*kBikeGrip,demand*surface,bank*glm::smoothstep(.01f,.30f,side));
+    return std::lerp(2.f*kBikeGrip,remaining,bank*glm::smoothstep(.01f,.30f,side));
 }
 
 }

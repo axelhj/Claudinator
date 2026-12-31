@@ -53,7 +53,7 @@ struct Result {
     float min=1.e3f,max=0.f;
 };
 
-inline Result drive(const town::Plan& plan,phys::World& world,const Sample& c,gen::Model model) {
+inline Result drive(const town::Plan& plan,phys::World& world,const Sample& c,gen::Model model,bool descend=false) {
     const Route path(plan.roads().roads[c.road]);
     const auto lane=[&](double d) {return path.at(c.start+c.sign*d,1.58*c.sign);};
     const auto a=lane(0.),f=glm::normalize(lane(3.)-a);
@@ -99,7 +99,8 @@ inline Result drive(const town::Plan& plan,phys::World& world,const Sample& c,ge
         stats.max=std::max(speed,stats.max);
         if (error>3.5 || slip>.7 || car.bikeDown()) break;
         const float input=std::abs(steer)>.18f ? std::copysign(1.f,steer) : 0.f;
-        car.drive({.throttle=speed<25.f ? 1.f : 0.f,.steer=input,.keys=true,.asphalt=paved},step);
+        const bool brake=descend && (j<12 || speed>25.5f);
+        car.drive({.throttle=brake ? -1.f : speed<25.f ? 1.f : 0.f,.steer=input,.keys=true,.asphalt=paved},step);
         world.step();
         car.afterStep();
     }
@@ -144,6 +145,27 @@ inline void survey(const town::Plan& plan,int limit,bool extensive=false,bool br
 
 TEST_CASE("mountain grip: sedan and superbike climb through summer crests at 90 km/h") {
     uphill::survey(plan42(),12);
+}
+
+TEST_CASE("mountain braking on generated descents stays on the paved lane" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    auto slopes=uphill::approaches(plan,false);
+    REQUIRE(!slopes.empty());
+    slopes.resize(std::min(slopes.size(),std::size_t(6)));
+    for (auto slope:slopes) {
+        slope.start+=160.*slope.sign;
+        slope.sign=-slope.sign;
+        const uphill::Route path(plan.roads().roads[slope.road]);
+        const auto mid=path.at(slope.start+slope.sign*80.);
+        phys::World world;
+        uphill::cells(mid,106.,[&](grid::CellCoord cell){world.addStatic(gen::cellColliders(plan,cell));});
+        const auto stats=uphill::drive(plan,world,slope,gen::Model::SuperBike,true);
+        CAPTURE(slope.road); CAPTURE(slope.grade); CAPTURE(stats.drift);
+        CHECK(stats.loose==0);
+        CHECK(stats.progress>=155.);
+        CHECK(stats.slip<.10);
+        CHECK(stats.drift<2.);
+    }
 }
 
 TEST_CASE("mountain grip: high alpine routes at 90 km/h" * doctest::test_suite("benchmark")) {

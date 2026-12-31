@@ -234,13 +234,12 @@ TEST_CASE("powered motorcycle turns meter drive relative to model, speed and roa
         CAPTURE(paved);
         const auto max=at(0.f).maximum;
         CHECK(max>0.f);
-        CHECK(max<=.80f*grip+.0001f);
-        if (keys && speed>10.f) CHECK(max==doctest::Approx(!paved ? .672f :
-            model==gen::Model::SuperBike && speed>=36.f ? 1.05f : 1.f));
+        CHECK(max<=.60f*grip+.0001f);
+        if (keys && speed>10.f) CHECK(max==doctest::Approx(.6f*grip));
         CHECK(at(max*.50f).taper==0.f);
-        CHECK(at(max*.75f).taper==doctest::Approx(.5f));
+        CHECK(at(max*.75f).taper<1.f);
         CHECK(at(max).taper==1.f);
-        CHECK(at(max).drive>=.20f);
+        CHECK(at(max).drive+max/grip==doctest::Approx(1.f));
         CHECK(at(max).request==doctest::Approx(1.f));
         CHECK(at(max).drive<=at(max*.5f).drive);
     }
@@ -271,13 +270,21 @@ TEST_CASE("a superbike can use straight line power through half lock and still p
         CAPTURE(side);
         const auto run=[&](float steering) { return bankedDrive(spec,kmh/3.6f,steering*side,true); };
         const auto straight=run(0),half=run(.5f),threeQuarter=run(.75f),full=run(1.f);
-        CHECK(half.x>.99f);
-        CHECK(half.y>straight.y-.8f);
+        // In the lower gear the engine can exhaust the remaining grip
+        // even at half lock. Keep full power when both requests fit.
+        if (kmh==200.f) {
+            CHECK(half.x>.99f);
+            CHECK(half.y>straight.y-.8f);
+        } else {
+            CHECK(half.x>.75f);
+            CHECK(half.x<.95f);
+            CHECK(half.y>.75f*straight.y);
+        }
         CHECK(threeQuarter.x<half.x-.10f);
         CHECK(threeQuarter.x>full.x+.10f);
         MESSAGE(kmh," km/h: straight gain ",straight.y,", full lock ",full.y);
-        CHECK(full.y>.12f*straight.y);
-        CHECK(full.y<.33f*straight.y);
+        CHECK(full.y>.32f*straight.y);
+        CHECK(full.y<.48f*straight.y);
         CHECK(full.y<threeQuarter.y);
     }
 }
@@ -292,19 +299,26 @@ TEST_CASE("an upshift on gravel at half of available lock leaves enough grip to 
 
 TEST_CASE("rolling off progressively spends the drive reserve above half lock on either surface") {
     for (bool paved:{true,false}) for (float sign:{1.f,-1.f}) {
-        const float maximum=paved ? 1.05f : .8f*phys::kBikeLoose;
+        const float grip=paved ? phys::kBikeAsphalt : phys::kBikeLoose;
         const auto turn=[&](float steer,float gas,bool brake=false) {
             const phys::DriveInput in{.throttle=gas,.steer=sign*steer,.keys=true,.asphalt=paved};
-            return sign*phys::bikeCornerInput(in,in.steer,1.05f,1.f,brake);
+            return sign*phys::bikeCornerInput(in,in.steer,1.f,1.f,brake);
         };
-        CHECK(turn(.5f*maximum,0.f)==turn(.5f*maximum,1.f));
-        const float on=turn(maximum,1.f),off=turn(maximum,0.f);
-        CHECK(on==doctest::Approx(maximum));
+        CHECK(turn(.25f,0.f)==turn(.25f,1.f));
+        const float on=turn(1.f,1.f),off=turn(1.f,0.f);
+        CHECK(on==doctest::Approx(.60f*grip));
         CHECK(off>on*1.17f);
-        CHECK(off<(paved ? phys::kBikeAsphalt : phys::kBikeLoose));
-        CHECK(turn(maximum,.5f)==doctest::Approx(.5f*(on+off)));
-        CHECK(turn(maximum,0.f,true)==doctest::Approx(on));
-        CHECK(turn(.75f*maximum,0.f)==doctest::Approx(.75f*maximum+.5f*(off-on)));
+        CHECK(off<grip);
+        CHECK(turn(1.f,.5f)==doctest::Approx(.5f*(on+off)));
+        const float braking=turn(1.f,0.f,true);
+        CHECK(braking==doctest::Approx(.40f*grip));
+        CHECK(turn(.75f,0.f)>turn(.75f,1.f));
+        const auto spec=gen::carSpec(gen::Model::CafeBike);
+        for (float lateral:{braking,on,off}) {
+            const float bars=std::atan(lateral*9.81f*spec.wheelbase/400.f)/phys::Vehicle::kMaxSteer;
+            const float brake=phys::bikeCornerBrake({.asphalt=paved},spec,20.f,sign*bars);
+            CHECK(brake+lateral==doctest::Approx(grip));
+        }
     }
 }
 
@@ -337,16 +351,16 @@ TEST_CASE("throttle and service brakes ease a held bend and give the line back o
         CAPTURE(open); CAPTURE(partial); CAPTURE(closed); CAPTURE(braking); CAPTURE(loss); CAPTURE(released);
         CHECK(std::abs(again-open)<.045f);
         CHECK(std::abs(coast-closed)<.045f);
-        CHECK(std::abs(braking-open)<.045f);
         CHECK(std::abs(released-closed)<.045f);
-        CHECK(loss>1.3f);
+        CHECK(loss>4.f);
         if (steer==1.f) {
             CHECK(partial>open+.07f);
             CHECK(closed>partial+.07f);
-            CHECK(loss<4.f);
+            CHECK(std::abs(braking-.4f*phys::kBikeAsphalt)<.035f);
+            CHECK(loss<6.f);
         } else {
             CHECK(std::abs(closed-open)<.04f);
-            CHECK(loss>4.f);
+            CHECK(std::abs(braking-open)<.045f);
         }
     }
 }
@@ -375,7 +389,7 @@ TEST_CASE("a sustained keyboard turn keeps drive and tightens promptly on thrott
         for (int i=0;i<6;++i) coasting+=step(0.f)/6.f;
         CAPTURE(gain); CAPTURE(powered); CAPTURE(coasting);
         CHECK(gain>.22f);
-        CHECK(powered>.9f);
+        CHECK(std::abs(powered-.6f*phys::kBikeAsphalt)<.04f);
         CHECK(coasting>1.17f*powered);
         CHECK(coasting<1.32f);
     }
