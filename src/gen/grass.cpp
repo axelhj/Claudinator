@@ -95,7 +95,12 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
 
     // Include neighbouring yards crossing a cell seam. Bin once so each
     // tuft checks only buildings and paths that could reach it.
-    struct Yard { const Placement* placement; bool mown; const town::ParcelRing<float>* paving; };
+    struct Yard {
+        const Placement* placement;
+        Footprint bounds;
+        bool mown;
+        const town::ParcelRing<float>* paving;
+    };
     constexpr int bins = 16;
     constexpr float width = float(grid::kCellSize / bins);
     std::vector<CropField> localFields;
@@ -120,12 +125,13 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     paved.reserve(buildings.size());
     for (const auto& b : buildings) {
         const auto half = glm::max(glm::abs(b.lot.min),glm::abs(b.lot.max));
-        const auto foot = glm::max(glm::abs(b.footprint.min),glm::abs(b.footprint.max));
+        const auto bounds=b.grounds().inset(-.3f);
+        const auto foot=glm::max(glm::abs(bounds.min),glm::abs(bounds.max));
         const float reach = glm::length(glm::max(half,foot)) + std::max(b.walk.verge,b.drive.verge) + 5.f;
         const glm::ivec2 lo(glm::max(glm::floor((b.centre-reach)/width),glm::vec2(0)));
         const glm::ivec2 hi(glm::min(glm::floor((b.centre+reach)/width),glm::vec2(bins-1)));
         const auto ring=parcel::pavingRing(b);
-        const Yard yard{&b,b.mownLawn(),ring.count ? &paved.emplace_back(ring) : nullptr};
+        const Yard yard{&b,bounds,b.mownLawn(),ring.count ? &paved.emplace_back(ring) : nullptr};
         for (int j=lo.y; j<=hi.y; ++j) for (int i=lo.x; i<=hi.x; ++i)
             yards[std::size_t(j*bins+i)].push_back(yard);
     }
@@ -188,8 +194,9 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                     const glm::vec2 offset(glm::dot(d,b.walk.right()), glm::dot(d,b.walk.front));
                     lawn |= glm::all(glm::lessThan(glm::abs(offset), b.lawnHalf()));
                 }
-                inside = (b.patio.present() && b.patio.distance(l) < .25f) || b.walk.covers(d,.20f) || b.drive.covers(d,.53f) || (glm::all(glm::greaterThan(l, b.footprint.min - 0.3f)) &&
-                                    glm::all(glm::lessThan(l, b.footprint.max + 0.3f)));
+                inside=(b.patio.present() && b.patio.distance(l)<.25f) ||
+                       b.walk.covers(d,.20f) || b.drive.covers(d,.53f) ||
+                       (glm::all(glm::greaterThan(l,yard.bounds.min)) && glm::all(glm::lessThan(l,yard.bounds.max)));
                 if (inside) break;
             }
             if (inside) continue;

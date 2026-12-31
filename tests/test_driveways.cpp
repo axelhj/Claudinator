@@ -1,6 +1,7 @@
 #include "cars.hpp"
 #include "gen/front_walk.hpp"
 #include "gen/carport.hpp"
+#include "gen/grass.hpp"
 #include "mesh_checks.hpp"
 #include "shared_plan.hpp"
 
@@ -244,4 +245,31 @@ TEST_CASE("commercial and apartment carports fit the parcel with independent ped
     CHECK(flats>0);
     CHECK(offices>0);
     CHECK(ramps>0);
+}
+
+TEST_CASE("grass clears covered stalls and excavated carport lanes") {
+    const auto& plan=plan42();
+    const auto cell=grid::cellAt(-1610.,-804.);
+    std::vector<gen::Plant> field;
+    gen::addGrass(field,plan,cell,{},{});
+    REQUIRE_FALSE(field.empty());
+    const auto start=field[field.size()/2].pos;
+    gen::Placement building;
+    building.centre={start.x-9.f,start.z};
+    building.lot={{-12,-15},{12,15}};
+    building.footprint={{-6.6f,-14},{6.6f,14}};
+    for (auto style:{gen::Carport::Street,gen::Carport::Underground}) {
+        building.carport=style;
+        std::vector<gen::Plant> grass;
+        gen::addGrass(grass,plan,cell,{},{building});
+        const auto bounds=building.grounds();
+        int intrusions=0;
+        for (const auto& p:grass) {
+            const auto local=glm::vec2(p.pos.x,p.pos.z)-building.centre;
+            if (glm::all(glm::greaterThan(local,bounds.min)) && glm::all(glm::lessThan(local,bounds.max)))
+                ++intrusions;
+        }
+        CHECK(intrusions==0);
+        CHECK(grass.size()<field.size());
+    }
 }
