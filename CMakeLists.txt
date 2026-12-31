@@ -14,6 +14,12 @@ set(CMAKE_LINKER_TYPE LLD)
 
 if(APPLE)
     set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Target architecture")
+    # An explicit SDK keeps Apple Clang from adding -L/usr/local/lib at link time.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_OSX_SYSROOT)
+        execute_process(COMMAND xcrun --show-sdk-path OUTPUT_VARIABLE town_sdk
+                        OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+        add_link_options(-isysroot "${town_sdk}")
+    endif()
 endif()
 
 
