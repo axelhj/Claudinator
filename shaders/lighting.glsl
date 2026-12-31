@@ -1,8 +1,4 @@
-float distributionGGX(float NdotH, float a) {
-    float a2 = a * a;
-    float d = NdotH * NdotH * (a2 - 1.0) + 1.0;
-    return a2 / (PI * d * d);
-}
+#include "specular_filter.glsl"
 
                                                                
 float visibilitySmith(float NdotL, float NdotV, float a) {
@@ -12,8 +8,16 @@ float visibilitySmith(float NdotL, float NdotV, float a) {
     return 0.5 / max(sv + sl, 1e-5);
 }
 
+// Ground reflections on a glossy panel lose light under the chassis.
+// Soften this horizon for the base coat and retain the clear coat's edge.
+vec3 panelReflection(vec3 radiance, float y, float blur) {
+    float sky = smoothstep(-.065-blur, .12+blur, y);
+    vec3 pavement = vec3(.43,.39,.355) * (.78+.22*smoothstep(-.75,0.,y));
+    return radiance * mix(pavement, vec3(1.), sky);
+}
+
 vec3 fresnelSchlick(float cosTheta, vec3 f0) {
-    return f0 + (1.0 - f0) * pow(1.0 - cosTheta, 5.0);
+    return f0 + (1.0 - f0) * pow(max(0., 1. - cosTheta), 5.);
 }
 
                                                                                           

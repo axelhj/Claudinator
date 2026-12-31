@@ -269,9 +269,12 @@ Surface material(int id, vec2 p) {
         s.ao = 0.6 + 0.4 * furrow;
     } else if (id == CAR_PAINT) {
                                                  
-        s.albedo = vec3(0.85);
-        s.roughness = 0.16;
-        s.height = 0.00005 * noise(p, 128, 310);
+        // The fine flakes disappear in the mip chain long before the
+        // clear coat's reflection does. Keep both finishes on one atlas.
+        float flake = noise(p, 488, 311), peel = noise(p, 128, 310);
+        s.albedo = vec3(.85 + .066*(flake-.5));
+        s.roughness = .16 + .044*(peel-.5) - .035*(flake-.5);
+        s.height = .000038*peel + .000009*flake;
     } else if (id == RUBBER) {
         s.albedo = vec3(0.035) * (0.9 + 0.2 * noise(p, 64, 320));
         s.roughness = 0.85;

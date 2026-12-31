@@ -279,7 +279,7 @@ void shadeMain() {
     bool paint = vMaterial == kCarPaintMaterial;
     if (paint) {
         bool metallicFinish = vWindowId == 0x4D455441u;
-        roughness = metallicFinish ? .225 : .42;
+        roughness = (metallicFinish ? .235 : .36) + (roughness - .16);
         metallic = metallicFinish ? .81 : .12;
     }
     if (leaf && vWindowId==0x46494300u) roughness=.24;
@@ -310,7 +310,8 @@ void shadeMain() {
         roughness = max(roughness, .89);
         f0 *= .34;
     }
-    float a = roughness * roughness;
+    float footprint = specularFootprint(dFdx(n),dFdy(n));
+    float a = specularAlpha(roughness,footprint);
     vec3 diffuseColor = base * (1.0 - metallic);
     bool canopy = leaf && canopyLeaf(vWindowId);
     float NdotV = canopy ? max(.24, abs(dot(n, v))) : max(dot(n, v), 1e-4);
@@ -335,13 +336,15 @@ void shadeMain() {
     bool glass = vMaterial == kGlassMaterial || vMaterial == kCarGlassMaterial;
     float sheenRough = glass ? 0.3 : vMaterial == kCorrugatedMaterial ? 0.55 : skin ? 0.28 : 0.0;
     if (sheenRough > 0.0) {
-        float aS = sheenRough * sheenRough;
+        float aS = specularAlpha(sheenRough,footprint);
         vec3 sheen = F * distributionGGX(NdotH, aS) * visibilitySmith(NdotL, NdotV, aS);
         color += (glass ? 0.5 : skin ? 0.12 : 0.35) * sheen * kSunColor * kSunIlluminance * NdotL * shadow;
     }
     vec3 r = reflect(-v, n);
     vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;
     vec3 envF = envBRDF(f0, roughness, NdotV) * (canopy ? .18 : 1.);
+    if (paint || (vMaterial==kCarGlassMaterial && vWindowId<=1u))
+        envSpec = panelReflection(envSpec,r.y,roughness*.35);
     if (road && uWeather.y > .001) {
         float film = uWeather.y * (1. - smoothstep(.12, .39, roughness));
         envSpec = mix(envSpec, vec3(.38,.43,.48), film * smoothstep(-.07,.2,r.y));
@@ -360,12 +363,13 @@ void shadeMain() {
         color += occlusion * 0.25 * pow(1.0 - NdotV, 3.0) * diffuseColor *
                  (skyIrradiance(n) + kSunColor * kSunIlluminance * NdotL * shadow / PI);
     if (paint) {
-        const float kCoat = 0.05, aCoat = kCoat * kCoat;
+        const float kCoat = .07;
+        float aCoat = specularAlpha(kCoat,footprint);
         float coatF = envBRDF(vec3(0.04), kCoat, NdotV).x;
         float sunF = fresnelSchlick(max(dot(v, h), 0.0), vec3(0.04)).x;
         float coatSpec = sunF * distributionGGX(NdotH, aCoat) * visibilitySmith(NdotL, NdotV, aCoat);
         color = color * (1.0 - coatF) + coatSpec * kSunColor * kSunIlluminance * NdotL * shadow +
-                occlusion * coatF * textureLod(uEnvMap, r, kCoat * kEnvMaxLod).rgb;
+                occlusion * coatF * panelReflection(textureLod(uEnvMap,r,kCoat*kEnvMaxLod).rgb,r.y,.01);
     }
     vec3 glow = emissive * (1.0 - envF) * (1.0 + uDaylight.z);
     if (uShowroom.w!=0.) glow += displayLighting(vWorldPos,n,paint ? reflect(-v,geomN) : r,base,roughness,metallic,paint);

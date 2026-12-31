@@ -6,6 +6,8 @@
 #include <doctest.h>
 #include <SPIRV/spirv.hpp11>
 
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -201,4 +203,44 @@ TEST_CASE("coastal reflections fade equally from sea and land with no pass overh
     }
     Camera camera;
     CHECK(coastReflectionWeight(camera,0)==0.f);
+}
+
+namespace sun_glint {
+using glm::dot;
+using glm::vec3;
+using std::min;
+using std::sqrt;
+constexpr float PI = 3.14159265f;
+#include "../shaders/specular_filter.glsl"
+}
+
+TEST_CASE("glossy surfaces keep reflected energy as a highlight shrinks below a pixel") {
+    using namespace sun_glint;
+    const auto smooth = specularFootprint(vec3(0), vec3(0));
+    const auto textured = specularFootprint(vec3(.24f,0,0), vec3(0,.15f,0));
+    const auto edge = specularFootprint(vec3(2,0,0), vec3(0,2,0));
+    CHECK(smooth > 0.f);
+    CHECK(smooth < textured);
+    CHECK(textured < edge);
+    CHECK(edge < .05f);
+    for (float finish : {0.f, .07f, .16f, .4f, .93f}) {
+        float previous = 1.e7f;
+        for (auto footprint : {smooth, textured, edge}) {
+            float a = specularAlpha(finish, footprint);
+            float peak = distributionGGX(1.f,a);
+            CHECK(peak > 0.f);
+            CHECK(peak < previous);
+            CHECK(distributionGGX(1.00001f,a) == peak);
+            previous = peak;
+            // Integrate D(h) * cos(theta) over the hemisphere. Sampling
+            // sin²(theta)=x³ concentrates bins around the clear coat's peak.
+            double integral = 0.;
+            constexpr int samples = 2048;
+            for (int i=0; i<samples; ++i) {
+                double x = (i+.5)/samples;
+                integral += PI * distributionGGX(float(std::sqrt(1. - x*x*x)),a) * 3.*x*x / samples;
+            }
+            CHECK(std::abs(integral - 1.) < .005);
+        }
+    }
 }
