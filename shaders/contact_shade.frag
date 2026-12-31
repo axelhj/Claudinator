@@ -13,8 +13,12 @@ float contactPair(ivec2 pixel, float centre, float metres, float pixels, ivec2 o
     vec2 taps = vec2(texelFetch(uDepth, lo, 0).r, texelFetch(uDepth, hi, 0).r);
     vec2 delta = taps - centre;
     vec2 separation = metres * abs(delta) / max(taps + uViewProj[2][2], vec2(1e-6));
-    float near = 1. - smoothstep(.18, .72, max(separation.x, separation.y));
-    vec2 slope = delta * (pixels / length(vec2(offset)));
+    // A close pair crossing a silhouette can have a large depth
+    // jump. Keep the wide support on the outer taps but shrink the
+    // inner range to avoid drawing a second outline behind people.
+    float radius=length(vec2(offset));
+    float near=1.-smoothstep(.054,.29+.019*radius,max(separation.x,separation.y));
+    vec2 slope=delta*(pixels/radius);
     vec2 angle = slope * inversesqrt(1. + slope * slope);
     // A flat slope sampled in the fallback D16 attachment can differ by one
     // depth unit after rounding. Keep that error out of the angular estimate.
@@ -31,8 +35,10 @@ void main() {
     if (metres >= 50.) discard;
     float focal = .5 * abs(uViewProj[1][1]) * float(uSceneSize.y);
     float pixels = focal * inv;
+    // Stagger the projected distances on both axes to soften visible
+    // bands where the taps cross a straight wall or furniture edge.
     const ivec2 taps[8] = ivec2[8](ivec2(1,0), ivec2(0,1), ivec2(2,2), ivec2(-2,2),
-                                  ivec2(4,1), ivec2(-1,4), ivec2(5,-4), ivec2(4,5));
+                                  ivec2(4,1), ivec2(-1,4), ivec2(6,-3), ivec2(3,6));
     float shade = 0.;
     for (int i = 0; i < 8; ++i) shade += contactPair(pixel, d, metres, pixels, taps[i]);
     shade *= .065;
@@ -41,7 +47,7 @@ void main() {
     // a camera movement would otherwise round a sample to a new pixel.
     float close = 1. - smoothstep(.007, .021, metres / focal);
     if (close > 0.) {
-        const ivec2 outer[4] = ivec2[4](ivec2(9,-2), ivec2(2,9), ivec2(10,13), ivec2(-13,10));
+        const ivec2 outer[4] = ivec2[4](ivec2(8,-5), ivec2(5,8), ivec2(11,14), ivec2(-14,11));
         float broad = 0.;
         for (int i = 0; i < 4; ++i) broad += contactPair(pixel, d, metres, pixels, outer[i]);
         shade += .072 * close * broad;

@@ -1,7 +1,7 @@
 #pragma once
 
 namespace {
-void checkContactShade(const vk::Context& context, const ShaderLoader& load, float scale) {
+void checkContactShade(const vk::Context& context, const ShaderLoader& load, float scale, bool silhouette=false) {
     constexpr VkExtent2D extent{64, 40}, active{57, 35};
     constexpr std::array format{VK_FORMAT_R32_SFLOAT}, colour{VK_FORMAT_R16G16B16A16_SFLOAT};
     constexpr auto count = extent.width * extent.height;
@@ -9,6 +9,7 @@ void checkContactShade(const vk::Context& context, const ShaderLoader& load, flo
     for (unsigned i = 0; i < count; ++i) {
         const int x = int(i % extent.width);
         float d = x < 46 ? .05f + .001f * float(std::max(0, x - 18)) : .02f;
+        if (silhouette) d=.1f/(x<23 ? 2.50f : 2.85f);
         if (unsigned(x) >= active.width || i / extent.width >= active.height) d = .021f;
         depth[i] = std::round(d * 65535.f) / 65535.f;
     }
@@ -42,6 +43,12 @@ void checkContactShade(const vk::Context& context, const ShaderLoader& load, flo
     });
     std::memcpy(output.data(), readback->view().data(), sizeof(output));
     const auto shade = [&](int x, int y) { return glm::unpackHalf4x16(output[y * extent.width + x]).a; };
+    if (silhouette) {
+        if (!(shade(22,19)<.001f && shade(23,19)>.04f && shade(23,19)<.24f &&
+              shade(32,19)<.11f && shade(38,19)<.001f))
+            throw std::runtime_error("Contact shading left a dark halo behind a nearby silhouette");
+        return;
+    }
     if (!(shade(18, 19) > .1f && shade(18, 19) < (scale > 1.f ? .72f : .5f) &&
           shade(31, 19) < .001f && shade(46, 19) < .001f && shade(56, 34) < .001f))
         throw std::runtime_error("Contact shading missed a join or leaked across a gap, plane or viewport edge");
@@ -52,5 +59,6 @@ void checkContactShade(const vk::Context& context, const ShaderLoader& load, flo
 void checkContactShade(const vk::Context& context, const ShaderLoader& load) {
     checkContactShade(context, load, 1.f);
     checkContactShade(context, load, 13.f);
+    checkContactShade(context, load, 13.f, true);
 }
 }
