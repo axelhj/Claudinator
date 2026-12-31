@@ -1,6 +1,8 @@
 #include "boats.hpp"
+#include "gen/cell.hpp"
 #include "river_boats.hpp"
 #include "shared_plan.hpp"
+#include "province_survey.hpp"
 #include "mesh.hpp"
 #include "boat_physics.hpp"
 #include "sea.hpp"
@@ -142,6 +144,42 @@ TEST_CASE("ocean rings stay on world nodes during motion and render-origin cross
             }
         }
     }
+}
+
+static void checkRiverCottages(const town::Plan& plan) {
+    int houses=0,clusters=0;
+    for (const auto& site:plan.riverSites()) {
+        const auto centre=site.meadow();
+        const auto front=site.front;
+        const auto near=grid::cellAt(centre.x,centre.y);
+        int n=0;
+        for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+            const grid::CellCoord cell{near.x+i,near.z+j};
+            for (const auto& p:gen::planCell(plan,cell)) if (p.riverside) {
+                ++n;
+                const auto at=grid::cellOrigin(cell)+glm::dvec2(p.centre);
+                const auto water=plan.island().watershed().sample(at);
+                REQUIRE(water);
+                CHECK(water->signedBankDistance>=28.99);
+                CHECK(p.footing>water->surface);
+                CHECK_FALSE(plan.farmland(at));
+                CHECK(glm::dot(front,glm::dvec2(p.forward))>.97);
+                CHECK(p.model().villa.facade.floors<=2);
+            }
+        }
+        clusters+=n>=3;
+        houses+=n;
+    }
+    MESSAGE(houses," cottages in ",clusters," clusters");
+    CHECK(clusters>=2);
+}
+
+TEST_CASE("river village cottages face the channel on dry pads reserved from crops") {
+    checkRiverCottages(plan42());
+}
+
+TEST_CASE("river village cottages also occupy streamed tributaries" * doctest::test_suite("full")) {
+    checkRiverCottages(town::Plan(town::province::startingWindow(town::planet(42).front())));
 }
 
 TEST_CASE("broad river traffic, moorings and villages use the actual river course") {

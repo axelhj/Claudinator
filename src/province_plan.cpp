@@ -56,4 +56,37 @@ void Plan::buildProvinces(Survey* survey) {
         roadAccess_.push_back(access.contains(network.root(i)));
 }
 
+void Plan::planRiverSites() {
+    if (island_.desert() || island_.jungle()) return;
+    const auto add=[&](glm::dvec2 centre,glm::dvec2 front) {
+        const auto hit=island_.watershed().sample(centre);
+        if (!hit || hit->depth<=0.) return;
+        const RiverSite site{centre-front*hit->halfWidth,front};
+        const auto cell=layoutAt(site.meadow());
+        if (riverByTile_.emplace(grid::pack(cell.x,cell.y),riverSites_.size()).second)
+            riverSites_.push_back(site);
+    };
+    for (const auto& t:towns_) if (t.riverCentre)
+        add(*t.riverCentre,glm::normalize(*t.riverCentre-t.centre));
+
+    // Streamed tributaries are surveyed after the road network, away from
+    // town centres. Seed occasional hamlets on their wide, sheltered bends.
+    if (!frame_.streaming) return;
+    for (const auto& r:island_.watershed().reaches()) {
+        if (r.from.halfWidth<14. || r.id%53) continue;
+        const auto d=r.to.position-r.from.position;
+        if (glm::length(d)<60.) continue;
+        auto front=glm::normalize(glm::dvec2(d.y,-d.x));
+        if (r.id&1) front=-front;
+        const auto centre=(r.from.position+r.to.position)*.5;
+        const auto meadow=centre-front*(r.from.halfWidth+60.);
+        const auto cell=layoutAt(meadow);
+        const auto shift=glm::abs(meadow-layoutCentre(cell));
+        if (std::max(shift.x,shift.y)>kLayoutSize*.5-172. || villageAt(cell)>=0 ||
+            metro_.district(meadow)!=District::Rural || island_.ground(meadow)<r.from.surface+.8 ||
+            slopeAt(island_,meadow)>.18 || onAirfield(meadow,210.) || nearRail(meadow,170.)) continue;
+        add(centre,front);
+    }
+}
+
 }

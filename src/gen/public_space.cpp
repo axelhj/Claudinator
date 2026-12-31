@@ -1,4 +1,5 @@
 #include "gen/public_space.hpp"
+#include "gen/port_court.hpp"
 #include "gen/market_detail.hpp"
 #include "gen/boutiques.hpp"
 #include "gen/interior.hpp"
@@ -246,8 +247,32 @@ void arena(MeshBuilder& m,glm::vec2 half,float y,int lod) {
 
 }
 
+// Squares already contribute their triangles to the collision surface.
+struct PlazaScene {
+    MeshBuilder& mesh;
+    int lod;
+    void volume(glm::vec3,glm::vec3) const {}
+    void part(glm::vec3,const auto& build) const {
+        MeshBuilder m(mesh.vertices());
+        build(m);
+    }
+};
+
+std::optional<float> plazaFloor(const terrain::Island& land,const town::Plot& p) {
+    if (p.site!=Site::Plaza || p.size.x<60. || p.size.y<46. || p.seed%3==0) return {};
+    double lo=1e9,hi=-1e9;
+    for (int j=-5;j<=5;++j) for (int i=-6;i<=6;++i) {
+        const double y=land.ground(onPlot(p,{4.4*i,4.*j}));
+        hi=std::max(hi,y);
+        lo=std::min(lo,y);
+        if (hi-lo>1.1) return {};
+    }
+    return float(hi+.23);
+}
+
 void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot& p,glm::dvec2 origin,int lod) {
     const auto first=m.size();
+    const auto court=plazaFloor(land,p);
     const glm::vec2 half(p.size*.5);
     const auto height=[&](float x,float z) {
         return float(land.ground(onPlot(p,{x,z})))+.16f;
@@ -256,7 +281,7 @@ void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot&
     float high=-1e9f;
     const auto at=[&](int i,int j) {
         const float x=half.x*(2.f*i/nx-1),z=half.y*(2.f*j/nz-1);
-        const float y=height(x,z);
+        const float y=court && i && i<nx && j && j<nz ? *court : height(x,z);
         high=std::max(high,y);
         return glm::vec3(x,y,z);
     };
@@ -268,9 +293,19 @@ void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot&
         m.surface=border ? Surface{Material::FloorTile,{.91f,.62f,.39f}} :
             Surface{Material::Paving,{.99f,.94f,.81f}};
         const auto uv=[](glm::vec3 q){return glm::vec2(q.x,q.z);};
+        if (court && !border) m.windowId=0x53510002u;
         m.quad(a,b,c,d,uv(a),uv(b),uv(c),uv(d));
+        m.windowId=0;
     }
-    if (p.site==Site::Arena) arena(m,half,high+.05f,lod);
+    if (court) {
+        const PlazaScene plaza{m,lod};
+        port::hall(plaza,{{0,*court,-12.5f}},7,12,10.7f,p.seed);
+        for (float x:{-18.f,18.f}) for (float z:{1.f,9.f}) {
+            port::block(plaza,{}, {x,*court+.24f,z},{.53f,.24f,2.1f},port::granite);
+            port::block(plaza,{}, {x,*court+.55f,z},{.66f,.07f,2.2f},port::limestone);
+        }
+    }
+    else if (p.site==Site::Arena) arena(m,half,high+.05f,lod);
     else if (p.site==Site::Mall) {
         const float floor=high+.06f;
         shoppingCentre(m,p,floor,lod);

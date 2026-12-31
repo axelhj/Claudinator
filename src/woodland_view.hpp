@@ -66,6 +66,22 @@ inline View woodland(View v,const town::Plan& plan) {
         if (land.ground(centre)<4.) continue;
         plants.clear();
         gen::addForest(plants,plan,c,0);
+        if (name=="wood-ficus") {
+            for (const auto& tree:plants) {
+                if (tree.model!=gen::Model::Ficus || tree.scale<.88f) continue;
+                const auto root=grid::cellOrigin(c)+glm::dvec2(tree.pos.x,tree.pos.z);
+                for (auto facing:{glm::dvec2(.8,.6),glm::dvec2(-.8,.6),glm::dvec2(.6,-.8)}) {
+                    const auto eye=root+facing*9.;
+                    if (land.ground(eye)<3. || std::abs(land.ground(eye)-tree.pos.y)>1.) continue;
+                    if (std::any_of(plants.begin(),plants.end(),[&](const auto& p) {
+                        if (&p==&tree || !gen::hasImpostor(p.model)) return false;
+                        const auto at=grid::cellOrigin(c)+glm::dvec2(p.pos.x,p.pos.z);
+                        return town::segmentDistance(at,eye,root)<2.7;
+                    })) continue;
+                    return {v.name,{eye.x,1.8,eye.y},{root.x,4.2,root.y},74.f};
+                }
+            }
+        }
         for (int j=-2;j<=2;++j) for (int i=-2;i<=2;++i) {
             const glm::dvec2 eye=centre+glm::dvec2(i,j)*28.;
             const auto local=eye-grid::cellOrigin(c);

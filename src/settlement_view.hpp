@@ -8,6 +8,7 @@
 #include "gen/vegetation.hpp"
 #include "gen/interior.hpp"
 #include "office_view.hpp"
+#include "gen/public_space.hpp"
 namespace views {
 inline View settlementView(View v, const town::Plan& plan) {
     const std::string_view name=v.name;
@@ -50,6 +51,23 @@ inline View settlementView(View v, const town::Plan& plan) {
                 return frame(t.centre+glm::dvec2(235.,316.),t.centre,114.f,6.f);
             }
         }
+    }
+    if (name=="costa-court") {
+        for (const auto& city:plan.metro().metros()) {
+            if (town::mediterraneanSun(plan,city.centre)<.5f) continue;
+            const auto search=[&](glm::dvec2 at)->std::optional<View> {
+                const auto tile=plan.layout(town::layoutAt(at));
+                if (!tile) return {};
+                for (const auto& plot:tile->plots) if (gen::plazaFloor(land,plot)) {
+                    const auto p=plot.centre,f=plot.front,r=plot.right();
+                    return frame(p+f*18.-r*6.,p-f*9.,2.8f,5.f);
+                }
+                return {};
+            };
+            if (auto q=search(city.centre)) return *q;
+            for (auto centre:city.centres) if (auto q=search(centre)) return *q;
+        }
+        return v;
     }
     if (name.starts_with("costa")) {
         for (const auto& city : plan.metro().metros()) {

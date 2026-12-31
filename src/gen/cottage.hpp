@@ -46,6 +46,15 @@ inline VillaParams lakeHouse(std::uint64_t seed) {
     return p;
 }
 
+inline void riverFinish(VillaParams& p) {
+    Rng r(rng::hash(p.seed,0xB44C));
+    const auto white=glm::vec3(.94f,.91f,.83f)*r.uniform(.82f,1.04f);
+    p.facade.wall=p.facade.groundWall={Material::Concrete,white};
+    p.roof={Material::Shingles,r.chance(.62f) ? glm::vec3(.64f,.32f,.19f) : glm::vec3(.27f,.30f,.32f)};
+    p.facade.floors=r.chance(.6f) ? 2 : 1;
+    p.pitch=r.uniform(.59f,.88f);
+}
+
 inline constexpr float kGalleryDepth = 1.85f, kGalleryTop = .04f, kGalleryEave = 2.45f;
 inline constexpr float kGalleryGap = 1.13f, kGalleryRail = .94f;
 
@@ -73,8 +82,9 @@ inline void cottageDetails(MeshBuilder& m, const VillaParams& p, float H, float 
     m.surface = {Material::Concrete,{.29f,.26f,.23f}};
     m.box(chimney+glm::vec3(0,.84f,0),{.44f,.055f,.38f});
     m.surface = p.roof;
-    m.beam({-half.x,H-.15f,half.y},{half.x,H-.15f,half.y},
-           {0,kGalleryEave-H+.15f,kGalleryDepth+.24f},{0,.09f,0});
+    const float top=p.facade.groundHeight-.15f;
+    m.beam({-half.x,top,half.y},{half.x,top,half.y},
+           {0,kGalleryEave-top,kGalleryDepth+.24f},{0,.09f,0});
     const auto boxes = cottageBoxes(p);
     for (std::size_t i=0; i<boxes.size(); ++i) {
         auto b = boxes[i];

@@ -88,7 +88,7 @@ struct Placement {
     Patio patio{};
     bool mediterranean=false, avenue=false;
     std::uint8_t rowFloors=0, apartments=0;
-    bool cottage = false, desert = false;
+    bool cottage = false, desert = false, riverside = false;
     Facility facility = Facility::None;
     StoneHouse stone = StoneHouse::None;
     std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.

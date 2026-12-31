@@ -19,7 +19,7 @@ struct Town;
 class MetroLayout;
 class Plan;
 
-enum class HarbourKind { Terminal, Marina, Cargo };
+enum class HarbourKind { Terminal, Marina, Cargo, Iberian };
 inline constexpr std::array<float, 4> kMarinaPiers{-52.0f, -19.0f, 17.0f, 52.0f};
 inline constexpr int kMarinaBerthRows = 4;
 constexpr float marinaFinger(int row) { return 29.5f + float(row) * 13.5f; }
@@ -30,7 +30,8 @@ struct Harbour {
     double halfWidth, yardDepth, deck;
     bool roadAccess = false;
 
-    bool terminal() const { return kind != HarbourKind::Marina; }
+    bool iberian() const { return kind == HarbourKind::Iberian; }
+    bool terminal() const { return kind == HarbourKind::Terminal || cargo(); }
     bool cargo() const { return kind == HarbourKind::Cargo; }
     glm::dvec2 along() const { return {sea.y, -sea.x}; }
     glm::dvec2 at(double u, double v) const { return shore + u * along() + v * sea; }

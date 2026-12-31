@@ -1,5 +1,6 @@
 #pragma once
 #include "air_travel.hpp"
+#include "province.hpp"
 #include "desert_view.hpp"
 #include "desert_village_view.hpp"
 #include "local_rail_view.hpp"
@@ -7,6 +8,20 @@
 namespace views {
 inline std::optional<View> transportView(View v,const town::Plan& plan) {
     const std::string_view name=v.name;
+    if (name=="stone-quay" || name.starts_with("iberian")) {
+        for (bool local:{true,false}) for (const auto& h:plan.harbours()) {
+            if (name=="stone-quay" ? h.terminal() : !h.iberian()) continue;
+            if (local && plan.frame().streaming && town::province::cell(h.shore)!=plan.frame().province) continue;
+            const auto at=[&](double x,double y,double z) {
+                const auto p=h.at(x,z);
+                return glm::vec3(p.x,h.deck+y-plan.island().ground(p),p.y);
+            };
+            if (name=="stone-quay") return View{v.name,at(-40.,1.4,17.),at(-7.,.34,6.),v.fov};
+            if (name=="iberian-court") return View{v.name,at(39.,2.15,-112.),at(43.,6.7,-159.),v.fov};
+            if (name=="iberian-hall") return View{v.name,at(18.,1.74,-174.),at(56.,3.92,-176.),v.fov};
+            return View{v.name,at(172.,150.,139.),at(0.,2.,-110.),v.fov};
+        }
+    }
     if (name=="port-yard" || name=="port-marina") for(const auto& h:plan.harbours()) {
         const bool marina=name=="port-marina";
         if(marina ? h.terminal() : !h.cargo()) continue;

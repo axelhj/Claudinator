@@ -135,6 +135,25 @@ inline View mountainView(View view, const terrain::Island& land) {
 }
 inline View riverView(View view, const town::Plan& plan) {
     const auto& land = plan.island();
+    if (std::string_view(view.name)=="river-village") {
+        int best=0;
+        for (const auto& site:plan.riverSites()) {
+            const auto goal=site.meadow();
+            const auto eye=site.bank+site.front*19.;
+            const auto water=land.watershed().sample(eye);
+            if (!water || water->depth<=0.) continue;
+            const auto around=grid::cellAt(goal.x,goal.y);
+            int count=0;
+            for (int z=-1;z<=1;++z) for (int x=-1;x<=1;++x)
+                for (const auto& house:gen::planCell(plan,{around.x+x,around.z+z})) count+=house.riverside;
+            if (count<=best) continue;
+            best=count;
+            view.pos={eye.x,water->surface+8.-land.ground(eye),eye.y};
+            view.target={goal.x,3.8,goal.y};
+            if (count>=12) break;
+        }
+        if (best) return view;
+    }
     if (std::string_view(view.name) == "river-crossing") {
         for (const auto& bridge : plan.roads().viaducts) {
             if (!bridge.river || bridge.pylons.empty()) continue;

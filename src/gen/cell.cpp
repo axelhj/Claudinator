@@ -10,6 +10,7 @@
 #include "gen/blast_facade.hpp"
 #include "gen/cottage_sites.hpp"
 #include "gen/parcel_sites.hpp"
+#include "gen/port_houses.hpp"
 #include "gen/mews_plan.hpp"
 #include "gen/mews_glass.hpp"
 #include "gen/mews_detail.hpp"
@@ -46,7 +47,6 @@
 #include "rng.hpp"
 #include <algorithm>
 #include <cmath>
-#include <array>
 namespace gen {
 bool lowDowntown(const town::Plan& plan, glm::dvec2 p) {
     const double out = glm::length(p - grid::kTownCentre);
@@ -290,6 +290,8 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         out.push_back(p);
     }
     islandCottages(plan.island(),cell,fitPad,out);
+    riverCottages(plan,cell,plots,fitPad,out);
+    portHouses(plan,cell,out);
     if (lakeBorderCell(plan,cell))
         if (auto house = lakeCottage(plan,cell,plots,fitPad)) out.push_back(*house);
     if (plots.tile) mews::assign(out,plan,cell,*plots.tile,roads);

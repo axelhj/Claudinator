@@ -18,6 +18,7 @@
 
 #include <glm/glm.hpp>
 
+#include <optional>
 #include <vector>
 
 namespace town {
@@ -54,6 +55,7 @@ struct Town {
                                                                                               
     bool bridged = false;
     glm::dvec2 bridgeA{0.0}, bridgeB{0.0};
+    std::optional<glm::dvec2> riverCentre{};
     std::vector<glm::dvec2> route;                                                                           
 };
 

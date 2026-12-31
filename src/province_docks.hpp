@@ -1,6 +1,7 @@
 #pragma once
 
 #include "province_coast.hpp"
+#include "iberian.hpp"
 #include "province_path.hpp"
 #include "rng.hpp"
 
@@ -44,6 +45,11 @@ void littoral(const Plan& plan,const Sketch& s,terrain::Island& land,RoadNet& ne
             auto place=sample(*p,i<18 ? type : i<28 ? HarbourKind::Terminal : HarbourKind::Marina);
             if (!place) continue;
             auto& h=*place;
+            if (iberian::suitable(plan,h)) {
+                h.kind=HarbourKind::Iberian;
+                h.halfWidth=108.;
+                h.yardDepth=239.;
+            }
             const auto approach=h.at(0.,-h.yardDepth-140.);
             if (glm::dot(t.anchor-approach,h.sea)>0. || !search.dry(approach,h.gate(),9.,30.)) continue;
             const auto path=search.route(t.anchor,approach,16.);
@@ -63,6 +69,7 @@ void littoral(const Plan& plan,const Sketch& s,terrain::Island& land,RoadNet& ne
             link.continental=true;
             h.roadAccess=true;
             levelHarbour(land,h);
+            if (h.iberian()) iberian::streets(h,net);
             ports.push_back(h);
             if (++added==4) return;
             break;

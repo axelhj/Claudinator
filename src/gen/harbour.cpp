@@ -3,6 +3,7 @@
 #include "gen/boat.hpp"
 #include "gen/cargo_port.hpp"
 #include "gen/marina_yard.hpp"
+#include "gen/port_court.hpp"
 #include "mesh.hpp"
 #include "rng.hpp"
 
@@ -215,7 +216,7 @@ void cargoTerminal(const Scene& s,std::uint64_t seed) {
 
 void marina(const Scene& s, std::uint64_t seed) {
     const float y = float(s.harbour.deck);
-    s.box({0,y-.14f,3.0f},{79.f,.14f,5.4f},pontoon::boards);
+    port::quayWall(s,y);
     s.box({0,y-.21f,-33.075f},{79.f,.21f,30.675f},kConcrete);
     bollards(s,7.7f,y,15,10.f);
     char letter='A';
@@ -336,6 +337,7 @@ void harbourScene(std::vector<Vertex>* mesh, CellColliders* collision, const tow
         if (h.cargo()) cargoTerminal(scene,plan.seed());
         else if (h.terminal()) terminal(scene, plan.seed());
         else marina(scene, plan.seed());
+        if (h.iberian()) port::court(scene,float(h.deck),plan.seed());
     }
 }
 

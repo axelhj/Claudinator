@@ -7,8 +7,11 @@
 #include "regional_style.hpp"
 #include "gen/city_ground.hpp"
 
+#include <optional>
+
 namespace gen {
 
+std::optional<float> plazaFloor(const terrain::Island& land,const town::Plot& p);
 void marketStall(MeshBuilder& m,float x,float y,float z,int index,int lod);
 void outdoorCafe(MeshBuilder& m,float x,float y,float z,int lod);
 void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot& p,glm::dvec2 origin,int lod);
@@ -32,9 +35,10 @@ void plantPublicSpace(Context& c,const town::Plot& p) {
                 if (c.bushes) plant(Model::BushB,u+1,v+1,1.3f);
             }
     } else if (p.site==Site::Paseo || p.site==Site::Plaza) {
+        const bool hall=plazaFloor(c.plan.island(),p).has_value();
         const double edge=p.site==Site::Paseo?4.6:h.y-3.;
         for (double z : {-edge,edge}) for (double x=-h.x+4.;x<=h.x-3.;x+=9.) {
-            if (std::abs(x)<3.) continue;
+            if (std::abs(x)<3. || (hall && z<0.)) continue;
             const bool paseo=p.site==Site::Paseo;
             if(paseo && std::abs(x)<6.) continue;
             const bool palms=paseo && (town::mediterraneanSun(c.plan,p.centre)>.5f || c.plan.island().shore(p.centre)<1550.);

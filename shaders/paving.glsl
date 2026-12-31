@@ -146,3 +146,28 @@ void paving(vec2 uv, vec3 geomN, vec3 worldPos, inout vec3 base, inout float rou
         base = mix(base, base * 0.45, spot);
     }
 }
+
+// Stagger each course independently. The same stone key drives relief,
+// mineral colour and mortar wear on the quay and the inner hall walls.
+void masonry(vec2 uv,vec3 normal,inout vec3 base,inout float roughness,inout float ao,inout vec3 n) {
+    vec2 px=max(fwidth(uv),vec2(.0001));
+    float row=floor(uv.y/.43);
+    uint seed=windowHash(uint(int(row)+1536));
+    vec2 span=vec2(.72+.62*windowRand(seed,0u),.43);
+    vec2 grid=uv/span+vec2(windowRand(seed,1u),0.);
+    uint key=windowHash(seed^uint(int(floor(grid.x))+1536)*0x4ab1da1du);
+    vec2 f=fract(grid)-.5;
+    vec2 dist=(.5-abs(f))*span;
+    float edge=min(dist.x,dist.y);
+    float width=dist.x<dist.y ? px.x : px.y;
+    float detail=1.-smoothstep(.055,.48,width);
+    float joint=(1.-smoothstep(.003-width,.014+width,edge))*detail;
+    float bevel=(1.-smoothstep(.009-width,.041+width,edge))*detail;
+    float tone=mix(.76,1.18,windowRand(key,0u));
+    vec3 stone=mix(vec3(.79,.88,.93),vec3(1.10,1.04,.91),windowRand(key,2u));
+    base*=mix(vec3(1.),tone*stone,detail)*(1.-.52*joint-.13*bevel);
+    ao*=1.-.42*joint;
+    roughness=.89;
+    vec2 outward=sign(f)*vec2(dist.x<dist.y,dist.x>=dist.y);
+    n=normalize(n+cotangentFrame(normal,vWorldPos,uv)*vec3(outward*.36*(bevel-joint),0.));
+}

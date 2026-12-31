@@ -141,6 +141,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
     if (!frame.streaming) regional::survey(*this,localRail_,island_);
     if (!frame.desert()) waterfronts_.survey(*this);
     if (frame.planetary && !frame.desert()) island_.setSmallLakes(std::make_shared<terrain::SmallLakes>(*this,sites_->expressRoutes));
+    planRiverSites();
     if (survey) survey->advance(Survey::Phase::Ready);
 }
 

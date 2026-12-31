@@ -149,6 +149,7 @@ BuildingParams Placement::model() const {
     BuildingParams b;
     b.type = BuildingType::Villa;
     b.villa = lakeHouse(seed);
+    if (riverside) riverFinish(b.villa);
     return b;
 }
 

@@ -6,10 +6,25 @@
 #include "gen/front_walk.hpp"
 #include "mesh.hpp"
 #include "shared_plan.hpp"
+#include "province_survey.hpp"
 #include "sea.hpp"
 #include "shipping.hpp"
 
 #include <doctest.h>
+
+#include "port_court.hpp"
+
+TEST_CASE("Iberian ports keep their courts inland with walkable arched halls" * doctest::test_suite("full")) {
+    const town::Plan plan(town::province::window(town::planet(42).front(),{3,3}));
+    int villages=0;
+    for (const auto& h:plan.harbours()) {
+        if (!h.iberian()) continue;
+        ++villages;
+        CHECK(h.yardDepth>215.);
+        checkPortCourt(plan,h);
+    }
+    CHECK(villages>0);
+}
 
 TEST_CASE("harbours put road gates inland and berth the boats in navigable water") {
     const auto& plan = plan42();

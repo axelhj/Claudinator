@@ -235,6 +235,7 @@ inline void addRiverVillages(const Plan& plan, RoadNet& net, std::vector<Neighbo
             if (best >= 12500.) continue;
             if (++attempts > 210) return;
             if (connectVillageSite(plan,net,hoods,towns,anchor,p,VillageSite::River,&mask)) {
+                if (!land.desert() && !land.jungle()) towns.back().riverCentre=r.from.position;
                 if (++added >= 16) return;
                 break;
             }

@@ -82,6 +82,11 @@ struct Outpost {
 
 class Survey;
 class RoadRuns;
+struct RiverSite {
+    glm::dvec2 bank,front;
+    glm::dvec2 meadow() const { return bank-front*60.; }
+};
+
 struct PlanSites;
 class Plan {
 public:
@@ -180,8 +185,14 @@ public:
     grid::Zone zoneAt(glm::dvec2 p) const;
                                                                                          
                                
+    const auto& riverSites() const { return riverSites_; }
+    const RiverSite* riverSite(glm::ivec2 cell) const {
+        const auto it=riverByTile_.find(grid::pack(cell.x,cell.y));
+        return it==riverByTile_.end() ? nullptr : &riverSites_[it->second];
+    }
     bool farmland(glm::dvec2 p, bool steep = true) const {
         if (waterReserved(p, 14.0)) return false;
+        if (const auto* site=riverSite(layoutAt(p)); site && glm::distance(p,site->meadow())<165.) return false;
         const Region r = steep ? region(p) : hoodAt(island_, hoods_, p);
         return r.hood < 0 && metro_.district(p) == District::Rural && !r.green && land(p).cultivation > 0.5 && !onAirfield(p, 20.0) && !onHarbour(p, 20.0) && !nearRail(p, 15.0);
     }
@@ -220,6 +231,9 @@ private:
     std::vector<ShowroomSite> showrooms_;
     std::unordered_map<std::uint64_t,std::size_t> showroomIndex_;
     void planShowrooms();
+    void planRiverSites();
+    std::vector<RiverSite> riverSites_;
+    std::unordered_map<std::uint64_t,std::size_t> riverByTile_;
     std::unordered_map<std::uint64_t, int> villageIndex_;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> plotIndex_;
     std::unordered_set<std::uint64_t> farmsteads_;

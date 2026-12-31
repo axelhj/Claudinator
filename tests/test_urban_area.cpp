@@ -77,3 +77,28 @@ TEST_CASE("the home town has a covered shopping arcade with an open entrance") {
     CHECK(roof>0);
     CHECK(signs>=36);
 }
+
+TEST_CASE("a broad inland plaza can carry a stone hall independently of a quay") {
+    terrain::Island flat(42);
+    flat.setGroundProfile([](std::uint64_t,glm::dvec2) { return 50.; });
+    town::Plot p;
+    p.site=town::PublicSite::Plaza;
+    p.seed=47;
+    p.size={62,48};
+    p.front={.6,.8};
+    REQUIRE(gen::plazaFloor(flat,p));
+    for (int lod=0;lod<3;++lod) {
+        std::vector<Vertex> v;
+        MeshBuilder m(v);
+        gen::addPublicSpace(m,flat,p,p.centre,lod);
+        int blocks=0,pavers=0;
+        for (const auto& vert:v) {
+            blocks+=vert.windowId==0x53480000u && vert.pos.y>56.f;
+            pavers+=vert.windowId==0x53510002u;
+        }
+        CHECK(blocks>100);
+        CHECK(pavers>100);
+    }
+    flat.setGroundProfile([](std::uint64_t,glm::dvec2 at) { return 50.+.2*at.x; });
+    CHECK_FALSE(gen::plazaFloor(flat,p));
+}
