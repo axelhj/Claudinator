@@ -57,6 +57,8 @@ struct Archive {
             if constexpr (requires { v.z; }) field(v.z);
             if constexpr (requires { v.w; }) field(v.w);
         } else if constexpr (std::is_same_v<T,grid::CellCoord>) (*this)(v.x,v.z);
+        else if constexpr (std::is_same_v<T,police::Report>) (*this)(v.centre,v.filed,v.score);
+        else if constexpr (std::is_same_v<T,police::History>) (*this)(v.total,v.spawn,v.clock,v.pending,v.active);
         else if constexpr (std::is_same_v<T,Cell>) (*this)(v.damage,v.glass,v.panels);
         else if constexpr (std::is_same_v<T,Windows>) (*this)(v.seed,v.panes);
         else if constexpr (std::is_same_v<T,gen::BrokenPane>) (*this)(v.floor,v.face,v.opening.min,v.opening.max);
@@ -143,6 +145,23 @@ template<class T> bool unpack(std::span<const std::uint8_t> data,T& value) {
     value=std::move(loaded);
     return true;
 }
+}
+
+Bytes encode(const police::History& v) { return pack(v); }
+bool decode(std::span<const std::uint8_t> data,police::History& v) {
+    police::History loaded;
+    if (!unpack(data,loaded) || loaded.clock<0. || loaded.spawn>loaded.total) return false;
+    const auto ordered=[](const auto& events,double after,double until) {
+        for (const auto& e:events) {
+            if (!e.score || e.filed<after || e.filed>until || e.filed<0.) return false;
+            after=e.filed;
+        }
+        return true;
+    };
+    if (!ordered(loaded.active,loaded.clock-police::kExpiry,loaded.clock) ||
+        !ordered(loaded.pending,loaded.clock,loaded.clock+police::kReportingDelay)) return false;
+    v=std::move(loaded);
+    return true;
 }
 
 Bytes encode(const Cell& v) { return pack(v); }

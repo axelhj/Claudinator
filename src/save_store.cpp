@@ -69,6 +69,7 @@ struct Database {
              "CREATE TABLE IF NOT EXISTS missions_progress(seed INTEGER PRIMARY KEY,"
              "trophy INTEGER NOT NULL,imported INTEGER NOT NULL,"
              "completed_lo INTEGER NOT NULL,completed_hi INTEGER NOT NULL);"
+             "CREATE TABLE IF NOT EXISTS police(seed INTEGER PRIMARY KEY,data BLOB,checkval INTEGER);"
              "CREATE TABLE IF NOT EXISTS regions(id INTEGER PRIMARY KEY,layout INTEGER,data BLOB,checkval INTEGER);"
              "CREATE TABLE IF NOT EXISTS campaigns(region INTEGER,window INTEGER,layout INTEGER,data BLOB,checkval INTEGER,"
              "PRIMARY KEY(region,window)) WITHOUT ROWID;"
@@ -210,6 +211,9 @@ Result read(const Location& l,Snapshot& s) try {
     s.clock={std::uint64_t(time.integer(0)),time.real(1),time.real(2)};
     if (!std::isfinite(s.clock.daylight) || !std::isfinite(s.clock.seconds) ||
         s.clock.seconds<0 || s.clock.daylight<0) return Result::Error;
+    Query record(db,"SELECT data,checkval FROM police WHERE seed=?");
+    record.integer(1,bits(l.seed));
+    if (record.next() && !record.get(0,s.record)) return Result::Error;
     Query region(db,"SELECT layout,data,checkval FROM regions WHERE id=?");
     region.integer(1,l.region);
     if (!region.next() || region.integer(0)!=bits(l.fingerprint)) return Result::GlobalClock;
@@ -297,6 +301,9 @@ bool write(const Location& l,const Snapshot& s,bool replace) try {
     time.real(3,s.clock.daylight);
     time.real(4,s.clock.seconds);
     time.finish();
+    Query record(db,"INSERT OR REPLACE INTO police VALUES(?,?,?)");
+    record.integer(1,bits(l.seed));
+    record.put(2,encode(s.record));
     Query region(db,"INSERT OR REPLACE INTO regions VALUES(?,?,?,?)");
     region.integer(1,l.region);
     region.integer(2,bits(l.fingerprint));

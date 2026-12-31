@@ -71,11 +71,18 @@ TEST_CASE("world save: incremental damage is isolated by seed and region with a 
     REQUIRE(saves::write(home,s,false));
     s.cells[0].damage.coord={-1,99};
     s.clock.daylight=4765.8;
+    s.record.total=7'100'000'000;
+    s.record.spawn=100;
+    s.record.pending.push_back({{4,5},180.,100,123});
     REQUIRE(saves::write(away,s,true));
     saves::Snapshot restored;
     REQUIRE(saves::read(home,restored)==saves::Result::Loaded);
     CHECK(restored.clock.steps==74881);
     CHECK(restored.clock.daylight==4765.8);
+    CHECK(restored.record.total==7'100'000'000);
+    CHECK(restored.record.spawn==100);
+    REQUIRE(restored.record.pending.size()==1);
+    CHECK(restored.record.pending.front().witness==0);
     REQUIRE(restored.cells.size()==2);
     CHECK(restored.cells[0].damage.showroomGlass==2);
     CHECK(restored.cells[1].damage.showroomGlass==1);
@@ -86,6 +93,7 @@ TEST_CASE("world save: incremental damage is isolated by seed and region with a 
     CHECK(none.cells.empty());
     ++home.fingerprint;
     CHECK(saves::read(home,none)==saves::Result::GlobalClock);
+    CHECK(none.record.total==7'100'000'000);
     CHECK(none.cells.empty());
     REQUIRE(saves::write(home,none,true));
     REQUIRE(saves::read(home,none)==saves::Result::Loaded);

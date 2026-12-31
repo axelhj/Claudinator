@@ -30,8 +30,7 @@ struct Heap {
         nz=std::clamp(int(size.y*.5f),2,n/2)*2;
         step=size/glm::vec2(nx,nz);
         const float floors=float(std::clamp(s.damage.floors,1,12));
-        const float roof=.35f+.013f*std::min(size.x,size.y);
-        const float peak=s.first() ? roof : s.rubble() ? roof+.54f+.59f*floors : roof+.15f+.23f*floors;
+        const float peak=heapPeak(size,floors,s.damage.stage);
         const float spread=s.first() ? 1.f : 1.f+.09f*std::min(floors-1.f,5.f);
         Rng r(rng::hash(s.p.seed,0xF411));
         for (int z=0;z<=nz;++z) for (int x=0;x<=nx;++x) {
