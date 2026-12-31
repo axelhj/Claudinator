@@ -2,6 +2,7 @@
 
 #include "gen/cell.hpp"
 #include "gen/interior.hpp"
+#include "gen/occupants.hpp"
 #include "views.hpp"
 
 #include <algorithm>
@@ -67,6 +68,10 @@ inline std::optional<View> housingView(View v,const town::Plan& plan) {
                 if (parking && (b.carport!=gen::Carport::Underground || gen::policeFacility(b.facility))) continue;
                 const auto p=gen::interiorPlan(b,grid::cellOrigin(cell));
                 if (!p) continue;
+                if (name=="apartment-unit") {
+                    const auto residents=gen::occupants(*p,0);
+                    if (std::none_of(residents.begin(),residents.end(),[](auto& a){return a.seated();})) continue;
+                }
                 if (parking) {
                     const auto entry=p->world({b.drive.start.x,0.f,b.drive.start.y});
                     return from(entry,p->front,{-1.15,1.81,3.8},{0,.75,-2.});
@@ -104,6 +109,19 @@ inline bool showDwelling(Camera& camera,const gen::InteriorPlan& p,std::string_v
     }
     if (name=="apartment-unit" && p.residentialBlock) {
         const auto layout=gen::interiorLayout(p,0);
+        for (const auto& actor:gen::occupants(p,0)) {
+            if (!actor.seated()) continue;
+            const auto at=actor.route.front();
+            for (const auto& room:layout.rooms) {
+                if (!room.unit || glm::clamp(at,room.bounds.min,room.bounds.max)!=at) continue;
+                const auto area=room.bounds.inset(.31f);
+                const auto side=glm::vec2(-actor.facing.y,actor.facing.x);
+                const auto eye=glm::clamp(at+2.36f*actor.facing+side*1.04f,area.min,area.max);
+                camera.place(p.world({eye.x,p.door.y+1.48f,eye.y}));
+                camera.lookAt(p.world({at.x,p.door.y+1.04f,at.y}));
+                return true;
+            }
+        }
         const auto room=std::find_if(layout.rooms.begin(),layout.rooms.end(),[](auto& r){
             return r.use==gen::RoomUse::Living;
         });

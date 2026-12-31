@@ -29,7 +29,7 @@ inline Placement block(std::uint64_t seed,glm::vec2 size,StreetLevel street) {
 
 inline void sectioning() {
     std::set<int> roomCounts;
-    int homes=0,large=0;
+    int homes=0,large=0,along=0;
     for (int seed=0;seed<256;++seed) {
         const auto choice=rng::hash(seed,0xAFE);
         const glm::vec2 size(9.26f+(choice%250)*.1f,8.56f+(choice/250%163)*.1f);
@@ -54,6 +54,11 @@ inline void sectioning() {
                 CAPTURE(s.rooms); CAPTURE(s.entry);
                 ++homes;
                 if (s.rooms>=5) ++large;
+                if (s.longitudinal) {
+                    ++along;
+                    CHECK(s.rooms>=4);
+                    CHECK(s.bounds.size().y>s.bounds.size().x);
+                }
                 roomCounts.insert(s.rooms);
                 current.emplace_back(s.entry,s.rooms);
                 const apartments::Rooms cut(s,rng::hash(seed,i));
@@ -61,6 +66,8 @@ inline void sectioning() {
                 CHECK(s.bounds.size().x>=3.3f);
                 CHECK(s.bounds.size().y>=3.82f);
                 const auto& living=cut.rooms.front().bounds;
+                CHECK(s.inner()>=living.min.x-.01f);
+                CHECK(s.inner()<=living.max.x+.01f);
                 CHECK(s.entry>living.min.y+.71f);
                 CHECK(s.entry<living.max.y-.71f);
                 for (std::size_t j=0;j<cut.rooms.size();++j) {
@@ -78,7 +85,9 @@ inline void sectioning() {
             CHECK(shops==(i || street==StreetLevel::Housing ? 0 : street==StreetLevel::Shops ? 2 : 1));
         }
     }
-    MESSAGE(homes<<" apartments, "<<large<<" family apartments");
+    MESSAGE(homes<<" apartments, "<<large<<" family apartments, "<<along<<" along the facade");
+    CHECK(along>80);
+    CHECK(large>600);
     CHECK(roomCounts.size()==7);
 }
 

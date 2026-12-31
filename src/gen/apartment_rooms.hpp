@@ -33,9 +33,24 @@ struct Rooms {
         return glm::all(glm::lessThan(a.min,b.max)) && glm::all(glm::lessThan(b.min,a.max));
     }
 
-    // Work in metres from the hall, with the glazed side always at
-    // maximum u, so either side of the hall can take the same plan.
-    Rooms(const Suite& suite,std::uint64_t seed) {
+    Rooms(Suite suite,std::uint64_t seed) {
+        if (suite.longitudinal) {
+            suite.side=suite.entry<suite.bounds.centre().y ? 1.f : -1.f;
+            const auto transpose=[](glm::vec2& v){std::swap(v.x,v.y);};
+            transpose(suite.bounds.min);
+            transpose(suite.bounds.max);
+            cut(suite,seed);
+            for (auto& room:rooms) {
+                transpose(room.bounds.min);
+                transpose(room.bounds.max);
+            }
+            for (auto& wall:walls) wall.alongZ=!wall.alongZ;
+        } else cut(suite,seed);
+    }
+
+    // Work in metres from the public hall, rotated when the plan
+    // follows the length of the facade instead.
+    void cut(const Suite& suite,std::uint64_t seed) {
         const auto size=suite.bounds.size();
         const float width=size.x,depth=size.y,z=suite.bounds.min.y;
         const auto x=[&](float u){return suite.inner()+suite.side*u;};
@@ -59,7 +74,7 @@ struct Rooms {
         Rng r(seed);
         bool flip=r.chance(.5f);
         if (width<6.16f) {
-            const float length=std::min(depth*.345f,3.8f);
+            const float length=std::clamp(depth*.345f,2.69f,3.8f);
             if (suite.rooms==2 && suite.entry-z<length+.868f) flip=false;
             if (suite.rooms==2 && z+depth-suite.entry<length+.868f) flip=true;
             const float rear=suite.rooms==3 || flip ? length : 0.f;
