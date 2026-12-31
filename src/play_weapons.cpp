@@ -142,6 +142,10 @@ fx::Kind Play::hitMaterial(JPH::BodyID id, glm::dvec3 point) const {
 }
 
 void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool canBreach) {
+    if (patrols_.hit(id,flame ? 1. : double(spec.joules)/phys::Vehicle::kIgniteJ,dir*2.f,true)) {
+        particles_.impact(point,dir,fx::Kind::Spark);
+        return;
+    }
     if (!spec.melee() && strikeParked(id,flame ? .04 : double(spec.joules)/phys::Aircraft::kBlastJ)) {
         particles_.impact(point,dir,fx::Kind::Spark);
         return;
@@ -236,6 +240,7 @@ void Play::blastWave(glm::dvec3 centre,Explosion kind,bool player) {
         cars_.wakeInBlast(centre,radius);
         fences_.blast(at,radius);
     }
+    patrols_.blast(centre,radius,player);
     if (crowd_) crowd_->blast(at, radius,player);
     std::vector<phys::Vehicle*> vs;
     cars_.vehicles(vs);
@@ -291,6 +296,7 @@ void Play::updateWeapons(float dt) {
 
 void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing, bool external) const {
     const auto eye = camera.precisePosition();
+    if (playing) patrols_.weapons(out);
     if (playing && crowd_) crowd_->weaponsDraws(out);
     for (const auto& p : supplies_.pickups) {
         if (p.taken || (!playing && !p.tableYaw) || glm::distance(eye, p.at) >= 100.0) continue;

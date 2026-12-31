@@ -22,6 +22,7 @@ bool Play::patrolParked(const town::Precinct& site,int pad) const {
 }
 
 void Play::patrolAircraft(glm::dvec3 eye,std::vector<AircraftDraw>& out) const {
+    patrols_.aircraft(out);
     town::parkedPatrols(plan_,eye,out,[this](const auto& site,int pad) { return patrolParked(site,pad); });
 }
 

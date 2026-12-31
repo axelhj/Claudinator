@@ -52,6 +52,7 @@ public:
     void setDensity(int percent);
     int target(grid::CellCoord cell) const;
     bool ready() const { return lanes_ != nullptr; }
+    const auto& graph() const { return lanes_; }
 
                                                                                           
                                                      

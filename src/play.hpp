@@ -28,7 +28,7 @@
 #include "air_round.hpp"
 #include "air_buildings.hpp"
 #include "play_state.hpp"
-#include "police/duty.hpp"
+#include "police/patrols.hpp"
 #include <glm/glm.hpp>
 #include <cstdint>
 #include <future>
@@ -116,6 +116,8 @@ public:
     const auto& policeBlips() const { return duty_.blips; }
     const auto& policeRecord() const { return duty_.record; }
     bool pursued() const { return duty_.dispatch.tracking(); }
+    int patrolCount() const { return patrols_.size(); }
+    void stagePatrol(int level) { patrols_.scenario(level); }
     bool flipCar() { return cars_.flip(); }                                               
     void cameraKey(CarCamera::View v);
     void setCarView(CarCamera::View v) { carCam_.select(v); }
@@ -194,6 +196,7 @@ public:
     friend class battle::Contact;
     friend class battle::Field;
     friend class WorldSave;
+    friend class police::Patrols;
 private:
     using Cell = PlayCell;
     using ActiveInterior = play_state::ActiveInterior;
@@ -312,6 +315,7 @@ private:
     using GraphWindow = play_state::GraphWindow;
     std::future<GraphWindow> graphPending_;
     std::optional<glm::ivec2> graphAt_;
+    police::Patrols patrols_{*this};
     std::optional<crowd::Crowd> crowd_;                             
     phys::DriveInput drive_;
     FollowCamera follow_;

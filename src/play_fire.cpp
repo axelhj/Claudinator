@@ -318,6 +318,7 @@ void Play::updateFires(float dt,bool spectator) {
     }
     if (!spectator && heat)
         for (const auto& source:sources) if (source.fire>.52f) forces_.heat(source.at,1.9f);
+    if (!spectator) patrols_.smoke(sources);
     if (!spectator) updateFireDamage(sources,dt);
     particles_.update(sources,kWind,dt);
     if (!spectator) updateFlares(dt);

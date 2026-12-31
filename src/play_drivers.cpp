@@ -4,6 +4,7 @@
 void Play::walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const {
     if (!people_) return;
     if (crowd_) crowd_->draws(variants, feet, joints);
+    patrols_.people(variants,feet,joints);
     std::vector<traffic::Traffic::Seat> seats;
     traffic_.seats(world_.alpha(), seats,true);
     for (const auto& seat : seats) {
@@ -53,6 +54,7 @@ void Play::vehicles(std::vector<VehicleDraw>& out) const {
         out[start + std::size_t(cars_.drivingIndex())].rider = true;
     if (board_) out[start + std::size_t(cars_.drivingIndex())].doors[0] = board_->door();
     if (const auto* assault = carAssault()) out[start + std::size_t(cars_.drivingIndex())].doors[0] = assault->door;
+    patrols_.vehicles(out);
     const auto first=out.size();
     traffic_.draws(world_.alpha(), out);
     if (people_) for (auto i=first;i<out.size();++i)

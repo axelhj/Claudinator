@@ -209,12 +209,15 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         std::vector<traffic::Obstacle> others;
         cars_.obstacles(others);
         if (!car && !plane && !boat) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f, focus.y});
+        patrols_.obstacles(others);
         if (crowd_) crowd_->obstacles(others);                                        
         const auto isLoaded = [this](glm::dvec2 p) { return loaded(p); };
         traffic_.setHostileChase(health_ > 0.0f); traffic_.update(focus, isLoaded, others, dt, true);
         std::vector<traffic::Obstacle> moving;
         cars_.obstacles(moving);
         traffic_.obstacles(moving);
+        patrols_.update(position,moving,dt);
+        patrols_.obstacles(moving);
         if (!car && !plane && !boat && riding_ < 0 && !down() && !descent_.active()) {
             hitByCar(moving);
             if (const auto v = trains_.hit(player_->feet() + glm::vec3(0.0f, 0.9f, 0.0f), 0.3f)) {            
@@ -242,6 +245,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             forces_.runOver(car ? car->id() : JPH::BodyID());
             cars_.afterStep();
             traffic_.afterStep();
+            patrols_.afterStep();
             planes_.afterStep(&fires_);
             boats_.afterStep(water);
             if (boat) player_->teleport(boat->precisePosition());

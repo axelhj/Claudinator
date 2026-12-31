@@ -41,6 +41,7 @@ void Play::crashCosts() {
         const auto fraction=(crash.speed-4.f)/Cars::kWreck;
         damageCar(*driver,fraction);
         const auto other=driver->id()==crash.a ? crash.b : crash.a;
+        if (patrols_.hit(other,fraction,{},true)) continue;
         if (!other.IsInvalid() && (world_.userData(other)&phys::tag::kKind)==phys::tag::kCar)
             if (auto* target=carTarget(other)) damageCar(*target,fraction);
     }
@@ -48,6 +49,7 @@ void Play::crashCosts() {
 
 void Play::bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapons::Spec& spec,bool player) {
     if (!spec.joules) return;
+    if (patrols_.hit(id,double(spec.joules)/phys::Vehicle::kIgniteJ,dir,player)) return;
     auto* vehicle=carTarget(id);
     if (!vehicle) return;
     vehicle->bulletHit(spec.joules);

@@ -36,6 +36,7 @@ namespace tag {
 inline constexpr std::uint64_t kCar = 1ull << 56, kPerson = 2ull << 56, kLimb = 3ull << 56;
 inline constexpr std::uint64_t kAircraft = 4ull << 56, kPost = 7ull << 56;
 inline constexpr std::uint64_t kMilitary = 5ull << 56, kFence = 6ull << 56;
+inline constexpr std::uint64_t kPatrol = 1ull << 54;
 inline constexpr std::uint64_t kFootTroop = 1ull << 55; // qualifier above the 32-bit unit key
 inline constexpr std::uint64_t kKind = 0xFFull << 56;
 }                  
