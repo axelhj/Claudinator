@@ -1,4 +1,7 @@
 #include "province_towns.hpp"
+#include "planning_batch.hpp"
+
+#include <memory>
 
 #include "plan.hpp"
 #include "province_blocks.hpp"
@@ -75,7 +78,13 @@ struct Network {
         return false;
     }
 
-    bool market(Settlement& s) {
+    struct Market {
+        Centre survey;
+        Point at;
+        std::vector<Plot> frontages;
+    };
+
+    std::unique_ptr<Market> prepare(const Settlement& s) const {
         constexpr Point offsets[]={{0.,0.},{0.,230.},{180.,-75.},{-225.,-120.},{35.,-265.},
             {425.,245.},{-470.,240.},{235.,-407.},{-445.,-351.},{0.,750.},{0.,-750.}};
         for (const Point offset:offsets) {
@@ -86,34 +95,38 @@ struct Network {
             auto frontages=buildPlots(plan.island(),survey.hoods,survey.links,false,survey.mergedLots);
             if (std::none_of(frontages.begin(),frontages.end(),[](const auto& p){return p.square;})) continue;
             survey.workplaces.allocate(frontages,plan,survey.links);
-            auto& t=assign(s,at,survey.gate);
-            t.city=s.population>=60000;
-            t.hoods=int(survey.hoods.size())-1;
-            const int shift=t.firstHood-1;
-            for (std::size_t k=1;k<survey.hoods.size();++k) {
-                auto& h=survey.hoods[k];
-                h.town=s.town;
-                hoods.push_back(h);
-            }
-            for (auto& r:survey.links.roads) {
-                if (r.hood>0) r.hood+=shift;
-                r.continental=true;
-                r.town=s.town;
-                net.roads.push_back(std::move(r));
-            }
-            for (auto sq:survey.links.squares) {
-                sq.hood+=shift;
-                net.squares.push_back(sq);
-            }
-            for (auto& p:frontages) {
-                if (p.hood<1) continue;
-                p.hood+=shift;
-                p.seed=rng::hash(s.id,p.seed);
-                plots.push_back(p);
-            }
-            return true;
+            return std::make_unique<Market>(Market{std::move(survey),at,std::move(frontages)});
         }
-        return false;
+        return {};
+    }
+
+    void publish(Settlement& s,Market& market) {
+        auto& survey=market.survey;
+        auto& t=assign(s,market.at,survey.gate);
+        t.city=s.population>=60000;
+        t.hoods=int(survey.hoods.size())-1;
+        const int shift=t.firstHood-1;
+        for (std::size_t k=1;k<survey.hoods.size();++k) {
+            auto& h=survey.hoods[k];
+            h.town=s.town;
+            hoods.push_back(h);
+        }
+        for (auto& r:survey.links.roads) {
+            if (r.hood>0) r.hood+=shift;
+            r.continental=true;
+            r.town=s.town;
+            net.roads.push_back(std::move(r));
+        }
+        for (auto sq:survey.links.squares) {
+            sq.hood+=shift;
+            net.squares.push_back(sq);
+        }
+        for (auto& p:market.frontages) {
+            if (p.hood<1) continue;
+            p.hood+=shift;
+            p.seed=rng::hash(s.id,p.seed);
+            plots.push_back(p);
+        }
     }
 };
 
@@ -139,10 +152,16 @@ void buildTowns(const Plan& plan,std::span<Sketch> regions,MetroLayout& metro,Ro
         return p.centre.x!=q.centre.x ? p.centre.x<q.centre.x : p.centre.y<q.centre.y;
     });
     Network network{plan,net,hoods,towns,plots};
-    for (const auto& entry:sites) {
-        auto& s=*entry.place;
-        if (s.population>=3000) network.market(s);
-        else network.village(s);
+    // Plot allocation only reads a settlement and the regional terrain.
+    // Assign global town and neighbourhood IDs in population order after
+    // all parallel work, so skipped markets consume no IDs.
+    const auto count=std::count_if(sites.begin(),sites.end(),[](auto p){return p.place->population>=3000;});
+    std::vector<std::unique_ptr<Network::Market>> markets(count);
+    planBatch<2,1>(markets.size(),[&](std::size_t i) { markets[i]=network.prepare(*sites[i].place); });
+    for (std::size_t i=0;i<sites.size();++i) {
+        auto& s=*sites[i].place;
+        if (i>=markets.size()) network.village(s);
+        else if (markets[i]) network.publish(s,*markets[i]);
     }
     ProvinceDistricts districts{plan,metro};
     for (const auto& [area,s]:sites) districts.add(*s,area->settlements);

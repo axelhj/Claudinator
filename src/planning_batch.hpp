@@ -13,14 +13,15 @@ namespace town {
 
 
 
-template<std::size_t jobsPerWorker=128,class Work>
+template<std::size_t jobsPerWorker=128,std::size_t chunk=16,class Work>
 void planBatch(std::size_t count, Work work) {
+    static_assert(jobsPerWorker>0 && chunk>0);
     std::atomic_size_t next = 0;
     const auto run = [&] {
         for (;;) {
-            const auto begin = next.fetch_add(16, std::memory_order_relaxed);
+            const auto begin = next.fetch_add(chunk, std::memory_order_relaxed);
             if (begin >= count) break;
-            for (auto i = begin; i < std::min(count, begin + 16); ++i) work(i);
+            for (auto i = begin; i < std::min(count, begin + chunk); ++i) work(i);
         }
     };
     const auto workers = std::min<std::size_t>({4, std::thread::hardware_concurrency(), 1 + count/jobsPerWorker});

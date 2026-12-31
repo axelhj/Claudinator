@@ -2,6 +2,7 @@
 
 #include "intercity.hpp"
 #include "province_corridor.hpp"
+#include "planning_batch.hpp"
 #include "rng.hpp"
 
 #include <numeric>
@@ -220,11 +221,16 @@ void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vec
 }
 
 void buildRoutes(const Plan& plan,std::span<const Sketch> sketches,terrain::Island& land,RoadNet& net) {
-    for (const auto& area:sketches) {
+    // Survey each province independently. Publish in map order because
+    // road IDs determine junction layers, signs and traffic seeds.
+    std::vector<RoadNet> parts(sketches.size());
+    planBatch<1,1>(parts.size(),[&](std::size_t i) {
+        const auto& area=sketches[i];
         const Survey survey(land,area,plan.airfields());
-        auto nodes=terminals(area,survey,plan.airfields(),net);
-        connect(survey,area,net,nodes);
-    }
+        auto nodes=terminals(area,survey,plan.airfields(),parts[i]);
+        connect(survey,area,parts[i],nodes);
+    });
+    for (auto& part:parts) for (auto& road:part.roads) net.roads.push_back(std::move(road));
 }
 
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "plan.hpp"
+#include "planning_batch.hpp"
 
 namespace town::regional {
 
@@ -92,29 +93,41 @@ inline void grade(const Plan& plan,LocalRail& net,terrain::Island& land,
                 r.bridge[j]=std::max(r.bridge[j],std::uint8_t(bridge));
             }
         };
-        for (std::size_t i=0;i<n;++i) {
+        // A later line may cross an earlier one, so keep line order.
+        // Within a line the terrain and reservation probes are independent.
+        // Apply their overlapping vertical clearances in sample order.
+        struct Clearance { double water=-1.e6,rail=-1.e6; };
+        std::vector<Clearance> levels(n);
+        r.ground.resize(n);
+        planBatch<1600,128>(n,[&](std::size_t i) {
             const auto p=r.pts[i];
             const auto h=land.ground(p);
-            r.ground.push_back(float(h));
+            r.ground[i]=float(h);
             g[i]=h+.48;
-            if (h<1.) raise(i,2,7.,1);
-            if (const auto water=land.inlandWaterLevel(p)) raise(i,2,*water+5.,1);
+            auto& at=levels[i];
+            if (h<1.) at.water=7.;
+            if (const auto water=land.inlandWaterLevel(p)) at.water=std::max(at.water,*water+5.);
             const auto over=[&](const Railway& other,double reach) {
-                if (const auto s=other.arcNear(p,reach); s>=0.) raise(i,2,other.heightAt(s)+10.5,2);
+                if (const auto s=other.arcNear(p,reach); s>=0.) at.rail=std::max(at.rail,other.heightAt(s)+10.5);
             };
             const double clearance=line.regional()?r.step*.5+std::abs(line.mainOffset[i]):0.;
             over(plan.railway(),14.+clearance);
-            for (const auto& line:reservations) over(line,14.+clearance);
+            for (const auto& reserve:reservations) over(reserve,14.+clearance);
             for (const auto l:net.in(grid::cellAt(p.x,p.y))) if (l<id) over(net.lines[l].route,11.+clearance);
+        });
+        for (std::size_t i=0;i<n;++i) {
+            if (levels[i].water>-1.e6) raise(i,2,levels[i].water,1);
+            if (levels[i].rail>-1.e6) raise(i,2,levels[i].rail,2);
         }
         // Clearance on a viaduct is a lower bound. On a minor level
         // road try a flush crossing only when both approaches permit it.
         const auto envelope=[&](auto& h,double sign) {
+            if (h.empty()) return;
             for (int pass=0;pass<2;++pass) {
-                for (std::size_t i=0;i<n;++i)
-                    h[i]=sign*std::max(sign*h[i],sign*h[ix(i,-1)]-drop);
-                for (std::size_t i=n;i-->0;)
-                    h[i]=sign*std::max(sign*h[i],sign*h[r.next(i)]-drop);
+                auto prior=h.back();
+                for (auto& level:h) prior=level=sign*std::max(sign*level,sign*prior-drop);
+                prior=h.front();
+                for (std::size_t i=n;i-->0;) prior=h[i]=sign*std::max(sign*h[i],sign*prior-drop);
             }
         };
         const auto stations=[&](auto& h) {
