@@ -129,7 +129,56 @@ static std::uint32_t paneId(const FacadeSpec& s, int face, int floor, int bay, G
     return (windowId(rng::hash(s.seed, face, floor, bay), glass) & ~0x0FF00000u) | (circuit(s, floor) << 20);
 }
 
+// Even a glazed building has a masonry service wall across a narrow
+// passage. Shallow vents stay within the apron of either foundation.
+static void serviceWall(MeshBuilder& m,const Wall& wall,const FacadeSpec& s,int face,int lod) {
+    const auto& frame=wall.frame;
+    const float w=wall.width,h=facadeHeight(s);
+    const auto seed=rng::hash(s.seed,face,0xA117);
+    const bool warm=(seed%3)!=0;
+    const auto masonry=[&](Surface finish,float tone) {
+        if (finish.material==Material::Glass || finish.material==Material::Aluminum)
+            finish=warm ? Surface{Material::Brick,{.88f,.92f,.89f}}
+                        : Surface{Material::Concrete,{.76f,.75f,.72f}};
+        finish.tint*=tone;
+        return finish;
+    };
+    m.surface=masonry(s.groundWall,.81f);
+    m.face(frame,{{0,0},{w,s.groundHeight}});
+    if (h>s.groundHeight) {
+        m.surface=masonry(s.wall,.93f);
+        m.face(frame,{{0,s.groundHeight},{w,h}});
+    }
+    if (lod>=2 || w<3.) return;
+    m.surface={Material::Concrete,{.47f,.456f,.422f}};
+    m.block(frame,{{.01f,.025f},{w-.01f,.36f}},0,.034f,kNoBack);
+    if (lod) return;
+    const auto run=repeatAlong(w,10.f);
+    const float tray=s.groundHeight-.29f;
+    // Keep service pipes below seven centimetres deep. The smallest
+    // permitted gap still leaves space for the matching wall opposite.
+    for (int i=0;i<run.count;++i) {
+        const float pipe=run.centre(i)+((seed&1) ? -.18f : .18f)*run.step;
+        const float l=pipe-.052f,r=pipe+.052f;
+        m.surface={Material::Aluminum,(seed&2) ? glm::vec3(.2f,.21f,.206f) : glm::vec3(.39f,.27f,.194f)};
+        m.block(frame,{{l,.078f},{r,h-.12f}},0,.058f,kFront|kLeft|kRight);
+        m.block(frame,{{l-.018f,.06f},{r+.018f,.20f}},0,.068f,kNoBack);
+        m.surface={Material::Aluminum,{.494f,.47f,.436f}};
+        for (float y=.51f;y<h-.24f;y+=std::max(1.6f,.5f*s.floorHeight))
+            m.block(frame,{{pipe-.108f,y},{pipe+.108f,y+.046f}},0,.07f,kNoBack);
+    }
+    m.surface={Material::Aluminum,{.275f,.28f,.258f}};
+    m.block(frame,{{.15f,tray-.04f},{w-.15f,tray+.06f}},0,.035f,kNoBack);
+    const float x=w*.5f;
+    m.surface={Material::Aluminum,{.132f,.129f,.115f}};
+    m.block(frame,{{x-.362f,.58f},{x+.362f,1.08f}},0,.017f,kNoBack);
+    m.surface={Material::Aluminum,{.39f,.394f,.378f}};
+    for (float y=.62f;y<1.064f;y+=.074f)
+        m.block(frame,{{x-.326f,y},{x+.326f,y+.029f}},.016f,.047f,kFront|kTop|kBottom);
+}
+
 void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face, int lod) {
+    if (face>0 && (s.alleyWalls & (1u<<face))) return serviceWall(m,wall,s,face,lod);
     const Frame& f = wall.frame;
     const float w = wall.width, H = facadeHeight(s), gh = s.groundHeight;
     const float c = std::min(s.corner, w * 0.25f);

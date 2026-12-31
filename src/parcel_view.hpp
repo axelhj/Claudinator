@@ -2,6 +2,7 @@
 
 #include "gen/armoury.hpp"
 #include "gen/cell.hpp"
+#include "gen/backlane.hpp"
 #include "gen/parcel_canvas.hpp"
 #include "gen/parcel_bend.hpp"
 #include "gen/mews.hpp"
@@ -108,7 +109,55 @@ inline std::optional<ParcelView> winding(const town::Plan& plan,bool aerial,bool
     return view;
 }
 
+inline std::optional<ParcelView> gap(const town::Plan& plan,bool edge,bool aerial) {
+    using namespace gen::backlane;
+    std::optional<ParcelView> view;
+    double best=-1e9;
+    constexpr int n=town::kCellsPerLayoutSide;
+    int seen=0;
+    for (const auto& city:plan.metro().metros()) {
+        const auto tile=plan.layout(town::layoutAt(city.centre));
+        if (!tile) continue;
+        for (int z=0;z<n;++z) for (int x=0;x<n;++x) {
+            const grid::CellCoord cell{tile->cell.x*n+x,tile->cell.y*n+z};
+            const auto o=grid::cellOrigin(cell);
+            const auto sites=gen::planCell(plan,cell);
+            if (sites.empty()) continue;
+            const auto compare=[&](grid::CellCoord other,const auto& near) {
+                for (const auto& a:sites) {
+                    if (!urban(a)) continue;
+                    const Site first(a,o);
+                    for (const auto& b:near) {
+                        if (a.seed==b.seed || !urban(b)) continue;
+                        const Site second(b,grid::cellOrigin(other));
+                        between(first,second,[&](const Gap& lane) {
+                            if (std::min(lane.width0,lane.width1)<1.07) return;
+                            const double score=lane.length-4.*std::abs(lane.width(.5)-2.15)-2.*std::abs(a.base-b.base);
+                            if (score<=best) return;
+                            const auto eye=lane.at(.065,.48),aim=lane.at(.84,.55);
+                            const auto mid=lane.at(.5,.5);
+                            const double ground=plan.island().ground(eye);
+                            if (aerial) view=ParcelView{mid-(aim-eye)*.28,mid,ground+53.,ground,54.f};
+                            else view=ParcelView{eye,aim,ground+1.66,plan.island().ground(aim)+1.98,76.f};
+                            best=score;
+                        });
+                    }
+                }
+            };
+            if (!edge) compare(cell,sites);
+            else for (const auto d:{grid::CellCoord{1,0},grid::CellCoord{0,1}}) {
+                const grid::CellCoord other{cell.x+d.x,cell.z+d.z};
+                compare(other,gen::planCell(plan,other));
+            }
+        }
+        if (best>15. || (++seen>3 && view)) break;
+    }
+    return view;
+}
+
 inline std::optional<ParcelView> parcel(const town::Plan& plan,std::string_view name) {
+    if (name=="district-gap" || name=="district-edge" || name=="district-gap-air")
+        return gap(plan,name=="district-edge",name=="district-gap-air");
     if (name=="district-wynd" || name=="district-crook" || name=="district-pinch")
         return winding(plan,name=="district-wynd",name=="district-pinch");
     if (name=="district-mews") return plan.frame().jungle() ? std::nullopt : mews(plan);

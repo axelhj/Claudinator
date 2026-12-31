@@ -4,6 +4,7 @@
 #include "gen/grass_corridors.hpp"
 #include "gen/parcel_ground.hpp"
 #include "gen/mews.hpp"
+#include "gen/backlane.hpp"
 #include "gen/meadow.hpp"
 #include "gen/rural.hpp"
 #include "gen/field_mesh.hpp"
@@ -52,7 +53,9 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     constexpr float tuft = 1.08f;
     const auto lanes = farmLanesNear(plan,cell,buildings);
     const auto passages=mews::paths(buildings);
+    const auto gaps=backlane::paths(buildings);
     const auto onLane = [&](glm::dvec2 q, float room) {
+        for (const auto& gap:gaps) if (gap.covers(q,room)) return true;
         for (const auto& path:passages) if (path.covers(glm::vec2(q),room)) return true;
         return std::any_of(lanes.begin(),lanes.end(),[&](const auto& lane) { return lane.covers(q,room); });
     };
@@ -74,6 +77,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                                                                       
     std::vector<std::uint8_t> mask(kBlocks * kBlocks, 1);
     const GrassCorridors corridors(origin,roads,plan.airfields(),mask);
+    const auto strips=town::abandoned::sites(plan);
     const CityGround city(plan, cell);
     const auto* trail = plan.metroPark(town::layoutAt(origin + grid::kCellSize * .5));
     constexpr double reach=GrassCorridors::reach;
@@ -81,6 +85,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         for (int i = 0; i < kBlocks; ++i) {
             const glm::dvec2 p = origin + (glm::dvec2(i, j) + 0.5) * block;
             std::uint8_t& m = mask[std::size_t(j * kBlocks + i)];
+            for (const auto& a:strips) if (a.paved(p,reach)) m=0;
             if (m && (city.pavedSquare(p,reach+.5) || city.paved(p)>.5f || corridors.paved(p) ||
                       plan.onHarbour(p,reach) || plan.nearRail(p,reach+6.))) m=0;
             if (m == 0 || plan.waterReserved(p)) { m = 0; continue; }

@@ -39,6 +39,7 @@ struct FacadeSpec {
     std::uint64_t seed = 0;               
     bool frenchBalconies = false, windowGardens = true;
     StreetLevel street=StreetLevel::Housing;
+    std::uint8_t alleyWalls=0; // Plain service faces in very narrow gaps.
 };
 
 float facadeHeight(const FacadeSpec& s);

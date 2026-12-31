@@ -1,8 +1,4 @@
 #include "gen/parcel_house.hpp"
-                                                                                            
-                                                                                               
-                                                                                             
-                                                                                      
 #include "gen/building.hpp"
 #include "gen/apartment_facade.hpp"
 #include "gen/row_house.hpp"
@@ -109,51 +105,58 @@ LocalBox placed(const VillaParams& p, glm::vec3 lo, glm::vec3 hi) {
 }              
 
 BuildingParams Placement::model() const {
-    if (policeFacility(facility)) return station::model(*this);
-    if (facility != Facility::None) return facilityModel(*this);
-    if (apartments) return gen::apartments::model(*this);
-    if (type==BuildingType::RowHouse && row.floors) return gen::row::model(*this);
-    if (desert) return gen::desert::house(*this);
-    if (rowFloors && type==BuildingType::Loft) {
-        auto b = stone != StoneHouse::None ? gen::stone::house(*this)
-                                          : randomBuilding(type,seed,lot,0,mediterranean,avenue);
-        auto& office=b.office;
-        office.facade.floors=rowFloors;
-        office.facade.detailFloors=4;
-        if (outline.angular()) {
-            parcel::shopHouse(office,lot,outline);
+    const auto generate=[&]() -> BuildingParams {
+        if (policeFacility(facility)) return station::model(*this);
+        if (facility != Facility::None) return facilityModel(*this);
+        if (apartments) return gen::apartments::model(*this);
+        if (type==BuildingType::RowHouse && row.floors) return gen::row::model(*this);
+        if (desert) return gen::desert::house(*this);
+        if (rowFloors && type==BuildingType::Loft) {
+            auto b = stone != StoneHouse::None ? gen::stone::house(*this)
+                                              : randomBuilding(type,seed,lot,0,mediterranean,avenue);
+            auto& office=b.office;
+            office.facade.floors=rowFloors;
+            office.facade.detailFloors=4;
+            if (outline.angular()) {
+                parcel::shopHouse(office,lot,outline);
+                return b;
+            }
+            if (cornerShop) {
+                // Centre the door on the street angle. An even pane count
+                // would shift the actual doorway to the right of the bisector.
+                auto& f=office.facade;
+                f.door=true;
+                f.groundOwn=true;
+                f.ground=defaultWindow(WindowKind::Storefront);
+                f.corner=.72f;
+                const float span=lot.size().x-.08f-2.f*f.corner;
+                const float pane=span/3.f-.6f-2.f*f.doorSpec.frame;
+                f.bay=span/(pane>2.36f ? 5.f : 3.f);
+                office.shops=true;
+                office.parapet=1.25f;
+            }
+            if (stone==StoneHouse::None) {
+                // A shallow shop-house has a continuous street wall. Keep the
+                // shop threshold in line with its neighbours' stoops.
+                office.box=lot.inset(.04f);
+                office.box.max.y-=.86f;
+                office.waterTank=false;
+                office.hvac=0;
+            }
             return b;
         }
-        if (cornerShop) {
-            // Centre the door on the street angle. An even pane count
-            // would shift the actual doorway to the right of the bisector.
-            auto& f=office.facade;
-            f.door=true;
-            f.groundOwn=true;
-            f.ground=defaultWindow(WindowKind::Storefront);
-            f.corner=.72f;
-            const float span=lot.size().x-.08f-2.f*f.corner;
-            const float pane=span/3.f-.6f-2.f*f.doorSpec.frame;
-            f.bay=span/(pane>2.36f ? 5.f : 3.f);
-            office.shops=true;
-            office.parapet=1.25f;
-        }
-        if (stone==StoneHouse::None) {
-            // A shallow shop-house has a continuous street wall. Keep the
-            // shop threshold in line with its neighbours' stoops.
-            office.box=lot.inset(.04f);
-            office.box.max.y-=.86f;
-            office.waterTank=false;
-            office.hvac=0;
-        }
+        if (stone != StoneHouse::None) return gen::stone::house(*this);
+        if (!cottage) return randomBuilding(type, seed, lot, 0, mediterranean, avenue);
+        BuildingParams b;
+        b.type = BuildingType::Villa;
+        b.villa = lakeHouse(seed);
+        if (riverside) riverFinish(b.villa);
         return b;
-    }
-    if (stone != StoneHouse::None) return gen::stone::house(*this);
-    if (!cottage) return randomBuilding(type, seed, lot, 0, mediterranean, avenue);
-    BuildingParams b;
-    b.type = BuildingType::Villa;
-    b.villa = lakeHouse(seed);
-    if (riverside) riverFinish(b.villa);
+    };
+    auto b=generate();
+    b.office.facade.alleyWalls=alleyWalls;
+    auto& tower=b.highRise;
+    (tower.podium ? tower.podiumFacade : tower.tower).alleyWalls=alleyWalls;
     return b;
 }
 

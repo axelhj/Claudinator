@@ -1,6 +1,7 @@
 #include "gen/apartment_blocks.hpp"
 #include "gen/building_mix.hpp"
 #include "gen/cell.hpp"
+#include "gen/backlane.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/cottage_sites.hpp"
 #include "gen/facility.hpp"
@@ -284,13 +285,44 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
     if (plots.tile) mews::assign(out,plan,cell,*plots.tile,roads);
     return out;
 }
-std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
-    constexpr int side = town::kCellsPerLayoutSide;
-    const auto tile = plan.layout({grid::floorDiv(cell.x, side), grid::floorDiv(cell.z, side)});
-    if (!tile) return buildPlacements(plan, cell);
-    auto& entry = tile->buildings->cells[std::size_t(grid::floorMod(cell.z, side) * side + grid::floorMod(cell.x, side))];
-    std::call_once(entry.ready, [&] { entry.buildings = buildPlacements(plan, cell); });
+static auto sourceTile(const town::Plan& plan,grid::CellCoord cell) {
+    constexpr int n=town::kCellsPerLayoutSide;
+    return plan.layout({grid::floorDiv(cell.x,n),grid::floorDiv(cell.z,n)});
+}
+
+static auto& block(const town::LayoutTile& tile,grid::CellCoord cell) {
+    constexpr int n=town::kCellsPerLayoutSide;
+    return tile.buildings->cells[std::size_t(grid::floorMod(cell.z,n)*n+grid::floorMod(cell.x,n))];
+}
+
+// A mask can consult an adjacent cell's finished footprints without
+// recursing into its own mask. Never mutate the shared placements.
+static std::vector<Placement> footprints(const town::Plan& plan,grid::CellCoord cell,
+                                         const std::shared_ptr<const town::LayoutTile>& tile) {
+    if (!tile) return buildPlacements(plan,cell);
+    auto& entry=block(*tile,cell);
+    std::call_once(entry.ready,[&] { entry.buildings=buildPlacements(plan,cell); });
     return entry.buildings;
+}
+
+std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
+    const auto tile=sourceTile(plan,cell);
+    auto out=footprints(plan,cell,tile);
+    if (out.empty() || plan.showcase()!=town::Showcase::None) return out;
+    const auto survey=[&] {
+        return backlane::screens(cell,out,[&](grid::CellCoord other) {
+            return footprints(plan,other,sourceTile(plan,other));
+        });
+    };
+    const auto apply=[&](const auto& masks) {
+        for (std::size_t i=0;i<masks.size();++i) out[i].alleyWalls=masks[i];
+    };
+    if (tile) {
+        auto& entry=block(*tile,cell);
+        std::call_once(entry.alleyReady,[&] { entry.alleyWalls=survey(); });
+        apply(entry.alleyWalls);
+    } else apply(survey());
+    return out;
 }
 
 }

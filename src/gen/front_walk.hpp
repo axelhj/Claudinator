@@ -1,8 +1,10 @@
 #pragma once
 #include "gen/cell.hpp"
 #include "gen/driveway_surface.hpp"
+#include "gen/garden.hpp"
 #include "gen/historic_paving.hpp"
 #include "gen/parcel_paving.hpp"
+#include "gen/backlane_paving.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/rural.hpp"
 #include "gen/works.hpp"
@@ -250,6 +252,7 @@ inline stone::StairAprons addFrontWalks(std::vector<Vertex>& out, const town::Pl
     const auto origin = grid::cellOrigin(cell);
     std::optional<town::RoadView> local;
     std::optional<stone::HistoricPaving> oldTown;
+    std::vector<backlane::Site> neighbours;
     for (int z = -1; z <= 1; ++z) for (int x = -1; x <= 1; ++x) {
         const grid::CellCoord other{cell.x+x,cell.z+z};
         const auto shift = grid::cellOrigin(other) - origin;
@@ -285,6 +288,8 @@ inline stone::StairAprons addFrontWalks(std::vector<Vertex>& out, const town::Pl
                     });
             }
             if (!nearWalk(c) || p.dealership()) continue;
+            if (plan.showcase()==town::Showcase::None && backlane::urban(p))
+                neighbours.emplace_back(p,grid::cellOrigin(other));
             if (p.outline.angular()) {
                 const parcel::Paving paving{out,surface,c,p.walk.right(),p.forward,lod};
                 paving.draw(p,i+1<sites.size() ? &sites[i+1] : nullptr);
@@ -294,12 +299,15 @@ inline stone::StairAprons addFrontWalks(std::vector<Vertex>& out, const town::Pl
                 if (!oldTown) oldTown.emplace(plan.island(),origin,lod,plan.roads(),*roads);
                 if (oldTown->draw(out,surface,c,p,&aprons)) continue;
             }
-            drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f,
-                     p.worksParking() ? Material::Asphalt : Material::Concrete,0.,p.cornerShop);
+            const auto court=garden::plan(p);
+            drawWalk(out,surface,c,court ? court.paving(p) : p.walk,p.seed,lod,plan.island(),origin,
+                     p.fuel ? p.base : 0.f,p.worksParking() ? Material::Asphalt : Material::Concrete,0.,
+                     p.cornerShop || bool(court));
             if (p.worksParking() && !lod) paintBays(out,surface,c,p);
             if (p.drive.width>0) drawDrive(out,surface,c,p,lod,plan.island(),origin);
         }
     }
+    if (neighbours.size()>1) backlane::paving(out,surface,origin,neighbours,lod);
     return aprons;
 }
 }

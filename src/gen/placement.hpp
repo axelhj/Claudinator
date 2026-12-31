@@ -104,6 +104,7 @@ struct Placement {
     std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.
     bool cornerShop = false; // Cut-back entrance facing the two adjacent pavements.
     town::Outline outline{};
+    std::uint8_t alleyWalls=0; // Footprint face bits, separate from shared walls.
     BuildingParams model() const;
     bool mownLawn() const { return !cottage && !desert && type == BuildingType::Villa && rng::hash(seed, 0x7A4F) % 4 == 0; }
     glm::vec2 lawnHalf() const { return lot.size() * .5f - 1.25f; }

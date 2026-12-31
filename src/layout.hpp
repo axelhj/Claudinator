@@ -29,8 +29,9 @@ struct LayoutPlacements {
     std::once_flag plotsReady,officeReady;
     std::optional<Precinct> office;
     struct Entry {
-        std::once_flag ready;
+        std::once_flag ready,alleyReady;
         std::vector<gen::Placement> buildings;
+        std::vector<std::uint8_t> alleyWalls;
     };
     std::array<Entry, kCellsPerLayoutSide * kCellsPerLayoutSide> cells;
 };

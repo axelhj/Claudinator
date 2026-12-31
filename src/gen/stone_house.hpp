@@ -341,7 +341,7 @@ inline void draw(MeshBuilder& m, const OfficeParams& p, int lod) {
     for (int face : {1,3}) {
         if (p.partyWalls & (1u << face)) continue;
         endTrim(m,walls[face],f,rise,lod,p.historic);
-        lintels(m,walls[face],f,lod,false,p.historic);
+        if (!(f.alleyWalls&(1u<<face))) lintels(m,walls[face],f,lod,false,p.historic);
     }
     lantern(m,front,f,lod);
     if (p.historic && p.shops) historic::shop(m,p,front,lod);

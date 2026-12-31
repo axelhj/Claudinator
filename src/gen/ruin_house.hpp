@@ -274,7 +274,7 @@ struct Face {
                 const float hw=std::min(maxWidth,entrance ? (s.house.wideDoor ? 1.7f:.77f):pane.width*.5f);
                 const float low=entrance ? bottom:std::max(bottom+.2f,y+pane.sill+(level?0.f:s.house.foundation));
                 const float high=std::min(top,low+(entrance ? (s.house.wideDoor?3.5f:2.33f):pane.height));
-                if (low>=top-.2f || hw<.26f || (s.p.partyWalls&(1u<<face))) {
+                if (low>=top-.2f || hw<.26f || ((s.p.partyWalls|s.p.alleyWalls)&(1u<<face))) {
                     piece(wallMaterial,x0,x1,bottom,top);
                     if (top==roof) splitTop(x0,x1,top,fine);
                     continue;

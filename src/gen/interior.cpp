@@ -47,7 +47,7 @@ bool InteriorPlan::breakWindow(glm::dvec3 hit) {
     const auto& floor = floors[std::size_t(level)];
     const auto walls=parcel::walls(floor.bounds,outline,floor.base);
     for (int face=0;face<walls.count;++face) {
-        if (partyWalls & (1u << face)) continue;
+        if ((partyWalls|floor.facade.alleyWalls) & (1u << face)) continue;
         if (hall && (hall->officeFace == -1 || hall->officeFace == face)) continue;
         const Wall& wall = walls[std::size_t(face)];
         const auto d = at - wall.frame.origin;
@@ -250,6 +250,11 @@ static InteriorGeometry assemble(const InteriorPlan& p, int detail, bool render)
                                 wrecked ? blast::charred : wall,collision,!collision);
                 });
             };
+            if (f.facade.alleyWalls & (1u << face)) {
+                part(0.f,side.width,y0,y1,true);
+                if (render) part(0.f,side.width,y0,y1,false);
+                continue;
+            }
             const float edge = std::min(f.facade.corner, side.width * .25f);
             const Repeat bays = repeatAlong(side.width - 2.0f * edge, f.facade.bay);
             std::vector<Rect> exits;
