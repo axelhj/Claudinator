@@ -14,7 +14,9 @@ class MapView {
     MapSurface home_;
     MapAtlas chart_;
     town::atlas::Camera camera_,bookmark_;
+    town::atlas::Pin pin_;
     std::shared_ptr<const WorldContent> source_;
+    std::optional<town::RegionFrame> requested_;
     std::unique_ptr<MapSurface> away_;
     struct Retired {
         std::shared_ptr<const WorldContent> source;
@@ -49,16 +51,19 @@ class MapView {
         if (!regions_) return nullptr;
         if (source_ && town::atlas::coversView(source_->plan().frame(),passage,half)) return away_.get();
         auto frame=town::planet(frame_.worldSeed)[id];
-        if (frame_.streaming) {
-            frame=town::province::around(frame,passage.local);
-            if (!town::atlas::coversView(frame,passage,half)) frame=town::province::window(frame,key);
-        }
+        if (frame_.streaming) frame=town::atlas::viewportFrame(frame,passage.local,half);
         auto source=regions_->find(frame);
+        // The user may zoom in while a wider survey finishes. A map
+        // can use the completed work without changing the travel key.
+        if (!source && requested_ && (requested_->province!=frame.province || requested_->neighbours!=frame.neighbours)
+                    && town::atlas::coversView(*requested_,passage,half))
+            source=regions_->find(*requested_);
         if (!source) {
-            if (streetScale() && Clock::now()-since_>=std::chrono::milliseconds(420))
-                regions_->prefetch(frame);
+            if (streetScale() && Clock::now()-since_>=std::chrono::milliseconds(420) && regions_->prefetch(frame))
+                requested_=frame;
             return nullptr;
         }
+        requested_.reset();
         if (away_ && !away_->idle()) {
             away_->releaseImages();
             retired_.push_back({std::move(source_),std::move(away_)});
@@ -72,6 +77,7 @@ public:
     explicit MapView(const town::Plan& plan,RegionCache* regions=nullptr)
         : frame_(plan.frame()),regions_(regions),home_(plan) {}
     bool open() const { return open_; }
+    void inheritPin(const MapView& previous) { pin_=previous.pin_; }
     double scale() const { return camera_.mpp; }
     town::Passage atlasPoint(Point screen) const {
         const auto size=ImGui::GetIO().DisplaySize;
@@ -121,6 +127,12 @@ public:
         }
         camera_.zoom(frame_,size,over ? pos-size*.5 : Point(0),io.MouseWheel);
 
+        if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
+            const auto drag=ImGui::GetMouseDragDelta(ImGuiMouseButton_Left,4.f);
+            if (pinClick_ && over && drag.x==0.f && drag.y==0.f)
+                pin_.toggle(frame_,camera_,size,pos-size*.5);
+            pinClick_=false;
+        }
         const auto local=camera_.detail(frame_,size);
         const bool fits=!frame_.streaming || std::max(size.x,size.y)*(.5*camera_.mpp)<town::province::span;
         drawing_=local && fits ? surface(*local,.5*size*camera_.mpp) : nullptr;
@@ -133,15 +145,19 @@ public:
                 return chart_.preview(frame_,{centre+offset,mpp},size,dl);
             };
             std::optional<Point> point;
-            if (here) point=home_.draw(focus_,camera_.mpp,pinClick_,player-offset,facing,blips,units,sites,{police,offset},preview);
-            else point=away_->draw(focus_,camera_.mpp,pinClick_,player-offset,facing,{},{},{},{police,offset},preview);
+            const auto mark=pin_.local(local->region);
+            // Another mask of the current region still uses the active
+            // simulation's player, missions and front markers.
+            if (local->region==frame_.id)
+                point=drawing_->draw(focus_,camera_.mpp,mark,player,facing,blips,units,sites,{police},preview);
+            else point=drawing_->draw(focus_,camera_.mpp,mark,player-offset,facing,{},{},{},{police,offset},preview);
             camera_.centre=offset+focus_;
             if (here) bookmark_=camera_;
             if (point) trip_=town::Passage{local->region,*point};
         } else {
-            trip_=chart_.draw(frame_,camera_,player,facing,size,over,local && fits && streetScale(),{police});
+            const auto mark=pin_.at(frame_,camera_.centre,camera_.full(size));
+            trip_=chart_.draw(frame_,camera_,player,facing,size,over,local && fits && streetScale(),{police},mark);
         }
-        if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) pinClick_=false;
         if (trip_) {
             if (town::province::localDestination(frame_,*trip_)) {
                 teleport_=trip_->local;
@@ -154,6 +170,6 @@ public:
     void mini(ImDrawList* dl,ImVec2 c,float r,Point player,float yaw,double range,
               const std::vector<battle::MapUnit>& units,std::span<const Point> police) {
         collect();
-        home_.mini(dl,c,r,player,yaw,range,units,{police});
+        home_.mini(dl,c,r,player,yaw,range,units,{police},pin_.at(frame_,player));
     }
 };

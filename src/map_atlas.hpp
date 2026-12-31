@@ -96,7 +96,7 @@ class MapAtlas {
         const auto px=glm::clamp(float(size.y*.021),13.f,19.f);
         const auto baseline=float(size.y)-px-22.f;
         const char* message=findingStreets ? "Drawing streets" :
-            "Wheel zoom    Drag pan    Right click travel    G local    M close";
+            "Wheel zoom   Drag pan   Left pin   Right travel   G local   M close";
         const float width=ImGui::GetFont()->CalcTextSizeA(px,1.e6f,0.f,message).x;
         constexpr auto back=IM_COL32(9,24,36,207);
         constexpr auto ink=IM_COL32(232,243,246,255);
@@ -165,7 +165,8 @@ public:
     }
 
     std::optional<town::Passage> draw(const Frame& frame,const town::atlas::Camera& camera,
-                    Point player,glm::vec2 facing,Point size,bool overMap,bool findingStreets,town::MapPatrol police) {
+                    Point player,glm::vec2 facing,Point size,bool overMap,bool findingStreets,town::MapPatrol police,
+                    std::optional<Point> pin) {
         auto frames=town::planet(frame.worldSeed);
         if (frame.streaming) for (auto& f:frames) f.streaming=true;
         request(frames);
@@ -217,11 +218,16 @@ public:
             else for (int y=-2;y<=2;++y) for (int x=-3;x<=3;++x) icon(middle+Point(x,y)*town::kChartSpan);
         }
         for (const auto at:police.units) {
-            const auto p=screen(at);
+            const auto p=screen(town::atlas::nearest(at,camera.centre,fit));
             if (glm::all(glm::greaterThanEqual(p,Point(0))) && glm::all(glm::lessThan(p,size)))
                 mapkey::police(dl,xy(p));
         }
-        const auto playerAt=screen(player);
+        if (pin) {
+            const auto p=screen(*pin);
+            if (glm::all(glm::greaterThanEqual(p,Point(0))) && glm::all(glm::lessThan(p,size)))
+                hud::drawPin(dl,xy(p),1.f,mapkey::kPin);
+        }
+        const auto playerAt=screen(town::atlas::nearest(player,camera.centre,fit));
         if (glm::all(glm::greaterThanEqual(playerAt,Point(0))) && glm::all(glm::lessThan(playerAt,size)))
             hud::arrow(dl,xy(playerAt),facing,11.f,IM_COL32_WHITE);
         legend(dl,size,camera.mpp,findingStreets,frame.streaming);

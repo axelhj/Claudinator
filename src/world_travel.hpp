@@ -199,6 +199,7 @@ public:
             else WorldSave::transferDamage(game.play,next->play);
             next->world.applyDamage(next->play.fires().takeUpdates());
         } else if (game.save) game.save->flush();
+        next->map.inheritPin(game.map);
         next->missions.inheritProgress(game.missions);
         game.missions.quit();
         camera=pose;

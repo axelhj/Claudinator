@@ -10,6 +10,7 @@
 #include <cstdio>
 
 namespace mapkey {
+inline constexpr ImU32 kPin = IM_COL32(198, 104, 255, 255);
 inline constexpr ImU32 kWidebodyAirport = IM_COL32(232, 44, 49, 255);
 inline constexpr ImU32 kLargeAirport = IM_COL32(255, 227, 33, 255);
 inline constexpr ImU32 kAirport = IM_COL32(96, 188, 255, 255);

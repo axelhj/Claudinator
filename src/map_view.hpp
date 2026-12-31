@@ -38,7 +38,7 @@ public:
     // Local geometry and icons use metres in one simulation frame. The
     // world map owns the camera so revealing a neighbouring chart cannot
     // reset zoom, move the cursor, or change games.
-    std::optional<glm::dvec2> draw(glm::dvec2& centre,double& mpp,bool pinClick,
+    std::optional<glm::dvec2> draw(glm::dvec2& centre,double& mpp,std::optional<glm::dvec2> pin,
               glm::dvec2 player,glm::vec2 facing,const std::vector<missions::Blip>& blips,
               const std::vector<battle::MapUnit>& units,const std::vector<battle::Site>& sites,town::MapPatrol police,
               const auto& preview) {
@@ -86,15 +86,6 @@ public:
             }
             return destination;
         }
-        if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
-            const ImVec2 drag = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, kPinDragThreshold);
-            if (pinClick && overMap && drag.x == 0.0f && drag.y == 0.0f) {
-                const auto at = world(io.MousePos);
-                if (pin_ && glm::distance(at, *pin_) <= 8.0 * mpp) pin_.reset();
-                else pin_ = at;
-            }
-        }
-
         const glm::dvec2 viewHalf = mid * mpp;
         ImDrawList* dl = ImGui::GetForegroundDrawList();
         dl->AddRectFilled({0, 0}, size, IM_COL32(12, 34, 78, 255));
@@ -216,7 +207,7 @@ public:
         }
         for (auto at:police.units)
             if (const auto p=screen(at-police.origin);visible(p)) mapkey::police(dl,p);
-        if (pin_) hud::drawPin(dl, screen(*pin_), 1.0f, kPinColour);
+        if (pin && visible(screen(*pin))) hud::drawPin(dl, screen(*pin), 1.0f, mapkey::kPin);
         const float f = glm::length(facing);
         if (visible(screen(player))) hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
 
@@ -230,7 +221,7 @@ public:
     }
 
     void mini(ImDrawList* dl, ImVec2 c, float r, glm::dvec2 player, float yaw, double range,
-              const std::vector<battle::MapUnit>& units,town::MapPatrol police) {
+              const std::vector<battle::MapUnit>& units,town::MapPatrol police,std::optional<glm::dvec2> pin) {
         glm::dvec2 origin;
         double half;
         const MapTileImage* image = tiles_.minimap(plan_, player, range, origin, half);
@@ -312,16 +303,16 @@ public:
             mapkey::unit(dl,screen(unit.at),unit.kind,unit.side,range/r);
         for (auto at:police.units)
             mapkey::police(dl,screen(town::MapPatrol::bearing(player,at,edge)),4.4f);
-        if (pin_) {
-            const auto delta = *pin_ - player;
+        if (pin) {
+            const auto delta = *pin - player;
             const double distance = glm::length(delta);
             if (distance <= edge) {
-                hud::drawPin(dl, screen(*pin_), 0.8f, kPinColour);
+                hud::drawPin(dl, screen(*pin), 0.8f, mapkey::kPin);
             } else {
                 const auto bearing = delta / distance;
                 const glm::vec2 direction(glm::dot(bearing, right), -glm::dot(bearing, fwd));
                 const ImVec2 rim(c.x + direction.x * (r - 10.0f), c.y + direction.y * (r - 10.0f));
-                hud::arrow(dl, rim, direction, 7.0f, kPinColour);
+                hud::arrow(dl, rim, direction, 7.0f, mapkey::kPin);
             }
         }
     }
@@ -331,10 +322,6 @@ private:
     town::MapFuel fuel_;
     const town::Plan& plan_;
     std::size_t nextFront_=0;
-    std::optional<glm::dvec2> pin_;
-    static constexpr float kPinDragThreshold = 4.0f;
-    static constexpr ImU32 kPinColour = IM_COL32(198, 104, 255, 255);
-
     static constexpr double kLandmarkRange = 100000.0;
     static constexpr double kStreetRange = 880.0;
     static constexpr double kMapStreetHalf = 3000.0;

@@ -19,6 +19,52 @@ inline bool coversView(const RegionFrame& frame,const Passage& focus,glm::dvec2 
            glm::all(glm::lessThan(focus.local+half,province::upper(frame)));
 }
 
+// Include the tiles visible on screen, keeping the normal landing
+// margin for travel near a seam. A wide viewport can span both
+// neighbours on just one axis without loading the other six tiles.
+inline RegionFrame viewportFrame(RegionFrame frame,glm::dvec2 focus,glm::dvec2 half) {
+    auto area=province::around(frame,focus);
+    const auto offset=focus-province::centre(area.province);
+    constexpr double edge=.5*province::span;
+    if (offset.x-half.x<=-edge) area.neighbours|=1;
+    if (offset.x+half.x>= edge) area.neighbours|=2;
+    if (offset.y-half.y<=-edge) area.neighbours|=4;
+    if (offset.y+half.y>= edge) area.neighbours|=8;
+    return area;
+}
+
+// A close map may pan across an ocean seam. Show player and marker
+// in the nearest visible copy, retaining absolute positions on the
+// flat overview where each chart appears only once.
+inline glm::dvec2 nearest(glm::dvec2 point,glm::dvec2 centre,bool sheet) {
+    constexpr double period=kChartSide*kChartSpan;
+    return sheet ? point : point+glm::round((centre-point)/period)*period;
+}
+
+// Keep the navigation pin with the map camera. A survey tile, street
+// map or province can retire while the player is still following it.
+class Pin {
+    using Point=glm::dvec2;
+    std::optional<Passage> mark_;
+public:
+    std::optional<Point> local(unsigned region) const {
+        if (!mark_ || mark_->region!=region) return {};
+        return mark_->local;
+    }
+    std::optional<Point> at(const RegionFrame& frame,Point centre,bool sheet=false) const {
+        if (!mark_) return {};
+        const auto p=mark_->local+Point(chartIndex(mark_->region)-chartIndex(frame.id))*kChartSpan;
+        return nearest(p,centre,sheet);
+    }
+    void toggle(const RegionFrame& frame,const Camera& view,Point size,Point cursor) {
+        const auto hit=view.pick(frame,size,cursor);
+        if (!hit) return;
+        const auto previous=at(frame,view.centre,view.full(size));
+        if (previous && glm::distance(*previous,view.at(cursor))<=8.*view.mpp) mark_.reset();
+        else mark_=hit;
+    }
+};
+
 // The 160 texel grid divides a chart exactly at every zoom, including
 // the two cells either side of an ocean boundary. Positions are always
 // in the unwrapped space of the active view, never float world metres.

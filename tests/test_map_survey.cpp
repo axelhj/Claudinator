@@ -266,3 +266,66 @@ TEST_CASE("map footprints use rotated placed walls and agree at adjoining city t
         error=std::max(error,glm::distance(a[y*96+x+48],b[y*96+x]));
     CHECK(error<1.e-5);
 }
+
+TEST_CASE("map requests only the province neighbours visible from a landing") {
+    using namespace town;
+    const auto frame=province::window(planet(42)[2],{-11,7});
+    const auto origin=province::centre(frame.province);
+    using Point=glm::dvec2;
+    // Touch each edge exactly. Corners need both neighbours, and a
+    // centred view of a single road must retain the travel margin.
+    const auto offset=[](int pair){return pair==1 ? -.25 : pair==2 ? .25 : 0.;};
+    const auto extent=[](int pair){return pair==3 ? .5 : .25;};
+    for (int mask=0;mask<=15;++mask) {
+        const int x=mask&3,y=mask>>2;
+        const auto half=Point(extent(x),extent(y))*province::span;
+        const auto p=origin+Point(offset(x),offset(y))*province::span;
+        const auto view=atlas::viewportFrame(frame,p,half);
+        CAPTURE(mask);
+        CHECK(view.neighbours==mask);
+        CHECK(atlas::coversView(view,locate(frame,p),half));
+        CHECK(atlas::coversView(frame,locate(frame,p),half));
+        CHECK(view.province==frame.province);
+    }
+    for (double x:{-.5,.5}) for (double y:{-.5,.5}) {
+        const auto p=origin+Point(x,y)*province::span;
+        const auto view=atlas::viewportFrame(frame,p,Point(1.));
+        CHECK(atlas::coversView(view,locate(frame,p),Point(1.)));
+        CHECK(view.neighbours==province::around(frame,p).neighbours);
+        CHECK(province::covers(view,p,31999.));
+    }
+    const auto seam=origin+Point(province::span*.5-16000.,0.);
+    CHECK(atlas::viewportFrame(frame,seam,Point(1.)).neighbours==2);
+}
+
+TEST_CASE("map pin follows a landmark between the world sheet, local tiles and the minimap") {
+    using namespace town;
+    using Point=glm::dvec2;
+    const auto frame=province::window(planet(42)[0],{0,0});
+    const Point size(1440.,900.);
+    atlas::Camera view{{-kChartSpan*.5-20.25,-kChartSpan*.5-80.},.75};
+    atlas::Pin pin;
+    CHECK_FALSE(pin.at(frame,view.centre));
+    const auto coast=view.at({-.25,.5});
+    const auto local=locate(frame,coast);
+    CHECK(local.region==8);
+    pin.toggle(frame,view,size,{-.25,.5});
+    CHECK(pin.local(8)==local.local);
+    CHECK_FALSE(pin.local(0));
+    CHECK(pin.at(frame,Point(0))==coast);
+    CHECK(pin.at(planet(42)[8],local.local)==local.local);
+
+    const auto turn=Point(kChartSide*kChartSpan,-kChartSide*kChartSpan);
+    const auto pilot=Point(1253489.75,-8360242.25);
+    CHECK(atlas::nearest(pilot,pilot+turn,false)==pilot+turn);
+    CHECK(atlas::nearest(pilot,pilot+turn,true)==pilot);
+
+    view.fit(frame,size);
+    const auto mark=pin.at(frame,view.centre,true);
+    REQUIRE(mark);
+    CHECK(*mark==coast+Point(kChartSide*kChartSpan));
+    pin.toggle(frame,view,size,-size*.5);
+    CHECK(pin.at(frame,view.centre,true)==mark);
+    pin.toggle(frame,view,size,view.screen(*mark)-Point(4.,1.));
+    CHECK_FALSE(pin.at(frame,view.centre));
+}
