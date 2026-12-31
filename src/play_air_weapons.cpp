@@ -133,12 +133,6 @@ bool Play::fireAircraft(weapons::AirWeapon weapon) {
 }
 
 void Play::updateAirWeapons(float dt) {
-    airHits_.clear();
-    // Keep the fraction of a frame past a release deadline for the
-    // next trigger poll. Discard it on idle frames so a pause in fire
-    // never builds up a backlog.
-    missileCooldown_=missileCooldown_>1.e-6f ? std::max(-.1f,missileCooldown_-dt) : 0.f;
-    cannonCooldown_ = std::max(0.f, cannonCooldown_ - dt);
     if (airShots_.empty()) return;
     const auto& island = plan_.island();
     const auto clearance = [&](glm::dvec3 p) {

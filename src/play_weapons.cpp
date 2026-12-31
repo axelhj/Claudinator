@@ -261,7 +261,10 @@ void Play::blastWave(glm::dvec3 centre,Explosion kind,bool player) {
 }
 
 void Play::updateWeapons(float dt) {
-    updateAirWeapons(dt);
+    airHits_.clear();
+    // Carry a missed release deadline for one trigger poll, never across idle frames.
+    missileCooldown_=missileCooldown_>1.e-6f ? std::max(-.1f,missileCooldown_-dt) : 0.f;
+    cannonCooldown_ = std::max(0.f, cannonCooldown_ - dt);
     inventory_.update(dt, trigger_ && onFoot() && aiming_);
     barrelAngle_ = std::fmod(barrelAngle_ + dt * inventory_.spin() * 45.0f, 6.2831853f);
     if (onFoot())

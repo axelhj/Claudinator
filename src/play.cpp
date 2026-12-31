@@ -245,6 +245,9 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             updateCrowd(focus, aim, moving, dt);
         }
         const int steps = world_.due(dt);
+        // Long frames can discard physics ticks. Advance air rounds by the
+        // time their launching aircraft will actually travel this frame.
+        if (steps) updateAirWeapons(steps * phys::World::kStep);
         auto carInput = boarding() ? phys::DriveInput{.handbrake = true, .brake = true} : drive_;
         if (car) {
             const auto p=car->precisePosition();

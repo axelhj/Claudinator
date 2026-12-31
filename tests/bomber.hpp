@@ -187,4 +187,27 @@ TEST_CASE("bomber: board the stored plane and hold release for five bombs a seco
     CHECK(play.shotsFired()==25);
     REQUIRE(play.plane());
     CHECK_FALSE(play.plane()->crashed());
+
+    // At 10 Hz the aircraft can only take four physics ticks per frame.
+    // Every new bomb must follow its own free fall for that same interval.
+    std::vector<weapons::AirRound> falling;
+    for (int frame=0;frame<40;++frame) {
+        REQUIRE(play.plane());
+        if (play.firePayload()) {
+            const auto* a=play.plane();
+            falling.push_back(weapons::AirRound::launch(a->worldPoint({0,.35f,0}),
+                a->forward(),a->velocity(),weapons::AirWeapon::Bomb));
+        }
+        play.update({},{},.1f,camera);
+        std::vector<weapons::Draw> draws;
+        play.weaponDraws(camera,draws,true);
+        CAPTURE(frame);
+        for (auto& bomb:falling) {
+            for (int i=0;i<6;++i) bomb.advance(1./90.);
+            REQUIRE(std::any_of(draws.begin(),draws.end(),[&](const auto& d) {
+                return d.visual==weapons::Visual::Bomb && glm::distance(d.at,bomb.position)<.001;
+            }));
+        }
+    }
+    CHECK(falling.size()==20);
 }
