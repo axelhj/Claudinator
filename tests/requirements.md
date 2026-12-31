@@ -182,6 +182,14 @@ Run `ctest --preset release-full` or `ctest --preset debug-full`. The `requireme
 
 ## Buildings, police and replay
 
+- [ ] Seven office silhouettes have fitted ground and upper wings, matching collision and clear lifts.
+
+  `tower designs: seven office silhouettes have fitted bays, working cores and matching physics`
+
+- [ ] The seven roof designs leave stair exits clear at all three distances.
+
+  `tower crowns keep a stair opening, a clear exit and a distinct silhouette at each detail level`
+
 - [ ] Apartments vary between floors and have one to seven rooms.
 
   `apartment suites vary across floors from studios to seven-room plans`
