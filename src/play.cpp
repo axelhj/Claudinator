@@ -89,6 +89,7 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
             it->second.ground.swap(c.triangles); rebuildGround(it->second);
             it->second.bodies = world_.addStatic(c, &it->second.buildingBodies);
             it->second.buildings = std::move(c.buildings);
+            it->second.pads.bind(plan_,it->second.buildings);
             it->second.loaded = true;
             bushes_.add(c.cell,c.bushes);
             loadCombustibles(it->second,c);
@@ -121,11 +122,14 @@ void Play::streamColliders(glm::dvec2 at, bool debug) {
         world_.remove(entry.second.surface);
         world_.remove(entry.second.bodies);
         world_.remove(entry.second.postBodies);
+        entry.second.pads.clear(world_);
         cars_.dropCell(c);
         fences_.remove(c);
         bushes_.remove(c);
         return true;
     });
+    for (auto& [id,cell]:cells_)
+        cell.pads.update(world_,[this](const auto& site,int pad){ return patrolParked(site,pad); });
 }
 
 void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Camera& camera) {

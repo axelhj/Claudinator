@@ -2,6 +2,7 @@
 
 #include "gen/colliders.hpp"
 #include "physics.hpp"
+#include "patrol_pads.hpp"
 #include <unordered_map>
 
 struct PlayCell {
@@ -10,6 +11,7 @@ struct PlayCell {
     std::vector<JPH::BodyID> bodies;
     std::vector<std::vector<JPH::BodyID>> buildingBodies;
     std::vector<gen::Placement> buildings;
+    town::PatrolPads pads{};
     std::vector<std::vector<JPH::BodyID>> extras{};
     std::vector<gen::ColliderPost> posts{};
     std::vector<JPH::BodyID> postBodies{};

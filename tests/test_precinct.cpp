@@ -1,6 +1,7 @@
 #include "gen/cell.hpp"
 #include "gen/police_station.hpp"
 #include "precinct_flight.hpp"
+#include "patrol_pads.hpp"
 #include "province_survey.hpp"
 #include "shared_plan.hpp"
 #include "mesh_checks.hpp"
@@ -125,4 +126,34 @@ TEST_CASE("police stations reserve their lot, a public entrance and unobstructed
     }
     CHECK(large>0);
     CHECK(small>0);
+}
+
+TEST_CASE("station chopper colliders leave each pad independently and return after patrol") {
+    const auto& plan=plan42();
+    const auto hq=std::find_if(plan.precincts().begin(),plan.precincts().end(),[](const auto& s) {
+        return s.headquarters;
+    });
+    REQUIRE(hq!=plan.precincts().end());
+    town::PatrolPads pads;
+    pads.bind(plan,gen::planCell(plan,hq->cell()));
+    REQUIRE(pads.site==&*hq);
+    phys::World world;
+    for (int mask:{3,2,2,0,1,3}) {
+        pads.update(world,[&](const auto&,int pad){return mask&(1<<pad);});
+        world.step();
+        for (int i=0;i<2;++i) {
+            const bool parked=mask&(1<<i);
+            CHECK(!pads.bodies[i].empty()==parked);
+            for (auto id:pads.bodies[i]) CHECK(pads.index(id)==i);
+            const auto pad=hq->pad(i);
+            const auto top=world.groundBelow(pad.x,pad.z,pad.y+3,pad.y);
+            CHECK((top>pad.y+2)==parked);
+        }
+    }
+    pads.clear(world);
+    world.step();
+    for (int i=0;i<2;++i) {
+        const auto pad=hq->pad(i);
+        CHECK(world.groundBelow(pad.x,pad.z,pad.y+3,pad.y)<pad.y+.01);
+    }
 }
