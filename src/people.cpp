@@ -1,4 +1,5 @@
 #include "people.hpp"
+#include "police/uniform.hpp"
 
 #include "anim/field_kit.hpp"
 #include "gen/motorcycle.hpp"
@@ -90,13 +91,17 @@ People::People(std::uint64_t seed) {
         if (look.bottom==anim::Bottom::Skirt) look.bottom=anim::Bottom::Jeans;
         looks_.push_back(look);
     }
+    for (int i=0;i<4;++i) looks_.push_back(police::uniform(seed,i));
     for (int i=kPilot;i<int(looks_.size());++i) {
         const auto& look=looks_[i];
         auto& rig=rigs_.emplace_back(anim::humanRig(look.build));
         const auto make=[&](bool detail) {
             if (i==kPilot) return military::kit::dressed(look,3,detail);
             auto mesh=anim::humanMesh(look,detail ? kCloseDetail : 1);
-            if (i>=kRiding) helmet(mesh,look,i-kRiding);
+            if (i>=kOfficer) {
+                police::equipment(mesh,i-kOfficer,detail);
+                if (i==kMotorOfficer) helmet(mesh,look,0);
+            } else if (i>=kRiding) helmet(mesh,look,i-kRiding);
             return mesh;
         };
         rig.vertices=make(false);

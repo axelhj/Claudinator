@@ -1,3 +1,5 @@
+#include "police/uniform.hpp"
+#include "police/livery.hpp"
 #include "anim/field_kit.hpp"
 #include "military_people.hpp"
 #include "military_colors.hpp"
@@ -77,6 +79,50 @@ TEST_CASE("military uniforms stay outside civilian pools and grip equipment on b
                     const auto posed = joints[n+hand] * glm::vec4(palm,1);
                     CHECK(glm::distance(held,posed) < .001f);
                 }
+            }
+        }
+    }
+}
+
+TEST_CASE("police: officers have distinct duty clothing and protected equipment at both distances") {
+    const People people(42);
+    REQUIRE(People::kOfficer>=People::kRiding+People::kRiders);
+    REQUIRE(people.rigs().size()==People::kSwat+1);
+    for (int id=People::kOfficer;id<=People::kSwat;++id) {
+        const auto& rig=people.rig(id);
+        const auto& close=people.close()[id];
+        CHECK(close.size()>rig.vertices.size());
+        for (const auto* mesh:{&close,&rig.vertices}) {
+            bool badge=false,valid=true;
+            for (const auto& v:*mesh) {
+                badge|=v.joints.x==anim::bone::Chest && v.color==police::kTrim;
+                valid&=std::abs(glm::length(v.normal)-1.f)<.001f && glm::length(v.pos)<2.05f;
+            }
+            CHECK(badge);
+            CHECK(valid);
+        }
+    }
+}
+
+TEST_CASE("police: patrol markings project onto body and doors and strobes stay above the roof") {
+    using namespace police::livery;
+    for (auto model:{gen::Model::Sedan,gen::Model::Van,gen::Model::CruiserBike}) {
+        auto parts=gen::carParts(model,true);
+        const auto count=parts.body.size();
+        const auto doors=parts.doors[0].size();
+        equip(parts,model);
+        CHECK(parts.body.size()>count);
+        if (!gen::isBike(model)) {
+            CHECK(parts.doors[0].size()>doors);
+            CHECK(parts.doors[1].size()>doors);
+        }
+        for (int i=0;i<2;++i) {
+            const auto bar=flash(model,i);
+            REQUIRE_FALSE(bar.empty());
+            for (auto& v:bar) {
+                CHECK(v.material==unsigned(Material::Lamp));
+                CHECK(v.color==(i ? red : blue));
+                CHECK(v.pos.y>barCentre(model).y-.06f);
             }
         }
     }

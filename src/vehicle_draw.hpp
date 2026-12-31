@@ -32,6 +32,8 @@ struct VehicleDraw {
     bool rider = false;
     glm::vec2 riderShift{0.f};
     float speedKph = 0.f;
+    bool patrol=false;
+    int flash=-1;
 };
 
 inline glm::mat4 sprungBody(const glm::mat4& body, glm::vec2 sway) {

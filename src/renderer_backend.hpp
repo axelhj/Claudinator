@@ -213,9 +213,9 @@ struct Renderer::Backend {
         Part body, wheel, steering;
         std::array<Part,2> doors;
         Part rear, fork, axle, needle, rider, torso, hands;
-        std::array<Part,2> upper, lower;
+        std::array<Part,2> upper, lower, flash;
     };
-    std::map<std::tuple<gen::Model, bool, bool, bool>, CarModel> carModels;
+    std::map<std::tuple<gen::Model, bool, bool, bool, bool>, CarModel> carModels;
     std::map<std::pair<gen::Craft, bool>, std::vector<std::unique_ptr<vk::PackedMesh>>> aircraftModels;
     std::array<std::unique_ptr<vk::PackedMesh>, 6> trainModels;
     std::map<std::tuple<gen::BoatKind, std::uint64_t, bool, bool>, std::unique_ptr<vk::PackedMesh>> boatModels;

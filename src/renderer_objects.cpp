@@ -4,6 +4,7 @@
 #include "gen/aircraft.hpp"
 #include "gen/boat.hpp"
 #include "gen/car.hpp"
+#include "police/livery.hpp"
 #include "gen/motorcycle.hpp"
 #include "gen/fence.hpp"
 #include "gen/formula.hpp"
@@ -42,7 +43,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         const double distance = glm::distance(car.origin, eye);
         const bool cabin = !bike && !car.burnt && distance < gen::kPlantNear;
         const bool closeBike = bike && !car.burnt && (car.cockpit || distance < gen::kBikeDetailRange);
-        auto [it, created] = b.carModels.try_emplace({car.model, cabin || closeBike, car.burnt, car.cockpit});
+        auto [it, created] = b.carModels.try_emplace({car.model, cabin || closeBike, car.burnt, car.cockpit, car.patrol});
         auto& meshes = it->second;
         if (created) {
             auto uploadPart = [&](std::vector<Vertex> vertices) {
@@ -58,10 +59,15 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                 }
                 return upload(vertices);
             };
+            if (car.patrol && !car.burnt)
+                for (int i=0;i<2;++i) meshes.flash[i]=uploadPart(police::livery::flash(car.model,i));
             meshes.wheel = uploadPart(closeBike ? gen::bike::wheel(car.model,false,true) : gen::carWheel(car.model));
             if (bike) {
                 gen::study::BikeFront front;
-                meshes.body=uploadPart(gen::bike::mesh(car.model,false,closeBike,&front));
+                gen::CarParts parts;
+                parts.body=gen::bike::mesh(car.model,false,closeBike,&front);
+                if (car.patrol) police::livery::equip(parts,car.model);
+                meshes.body=uploadPart(std::move(parts.body));
                 meshes.steering=uploadPart(std::move(front.bars));
                 meshes.fork=uploadPart(std::move(front.fork));
                 meshes.axle=uploadPart(std::move(front.axle));
@@ -79,6 +85,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                 }
             } else {
                 auto parts = gen::carParts(car.model,cabin,car.cockpit);
+                if (car.patrol) police::livery::equip(parts,car.model);
                 meshes.body = uploadPart(std::move(parts.body));
                 for (int side = 0; side < 2; ++side) meshes.doors[side] = uploadPart(std::move(parts.doors[side]));
                 meshes.steering = uploadPart(std::move(parts.steering));
@@ -97,6 +104,8 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         const glm::vec3 paint = car.burnt ? glm::vec3(1.0f) : car.paint;
         const auto first = b.actors.size();
         add(meshes.body, car.origin, body, paint, true, car.cockpit);
+        if (car.patrol && car.flash>=0 && !car.burnt)
+            add(meshes.flash[car.flash%2],car.origin,body,glm::vec3(3.2f));
         if (bike) {
             const auto bars=body*front.bars;
             add(meshes.steering,car.origin,bars,paint,true);
