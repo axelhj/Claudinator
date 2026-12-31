@@ -19,6 +19,7 @@ inline constexpr double half=1.96,joint=2.91;
 struct Walk {
     Point from,to;
     std::uint64_t id;
+    bool sidewalk=false;
 };
 
 struct Park {

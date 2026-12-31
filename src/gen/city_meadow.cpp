@@ -9,6 +9,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <optional>
 
 namespace gen::greenway {
 namespace {
@@ -37,11 +38,17 @@ class Sites {
     static constexpr int step=4,pad=64,n=(int(grid::kCellSize)+pad*2)/step;
     const town::Plan& plan;
     Point low;
-    std::array<unsigned char,n*n> blocked{};
+    // 0 is unsurveyed, 1 reserved, 2 walkable. A higher number is
+    // reserved exclusively for a single street's sidewalk approach.
+    using Mark=std::uint16_t;
+    struct Street { Point a,b; double edge; Mark id; };
+    std::vector<Street> streets;
+    std::array<Mark,n*n> blocked{};
+    std::array<bool,n*n> footOnly{};
     std::size_t marks=0;
 
     static glm::ivec2 bin(Point p) { return glm::ivec2(glm::floor(p/double(step))); }
-    void reserve(Point c,Point along,Point halfSpan) {
+    void reserve(Point c,Point along,Point halfSpan,Mark label=1,double verge=0.) {
         halfSpan+=Point(2.84);
         const Point side{-along.y,along.x};
         const auto reach=glm::abs(along)*halfSpan.x+glm::abs(side)*halfSpan.y;
@@ -49,29 +56,45 @@ class Sites {
         const auto hi=glm::min(bin(c+reach-low),glm::ivec2(n-1));
         for (int j=lo.y;j<=hi.y;++j) for (int i=lo.x;i<=hi.x;++i) {
             auto& flag=blocked[j*n+i];
-            if (flag) continue;
+            if (flag==1 || flag==label) continue;
             const auto d=low+(Point(i,j)+.5)*double(step)-c;
-            if (std::abs(glm::dot(d,along))>halfSpan.x || std::abs(glm::dot(d,side))>halfSpan.y) continue;
-            flag=1;
-            ++marks;
+            const auto across=halfSpan.x-std::abs(glm::dot(d,along));
+            const auto depth=halfSpan.y-std::abs(glm::dot(d,side));
+            if (across<0. || depth<0.) continue;
+            // Keep a full crown's clearance from lot boundaries. A short
+            // walk can pass through that outer margin without a hedge.
+            if (std::min(across,depth)<verge) {
+                footOnly[j*n+i]=true;
+                continue;
+            }
+            if (!flag) ++marks;
+            flag=flag ? 1 : label;
         }
     }
 
-    void mark(Point a,Point b,double width) {
+    void mark(Point a,Point b,double width,Mark street=1) {
         const auto min=glm::min(a,b)-width-3.,max=glm::max(a,b)+width+3.;
         if (min.x>low.x+n*step || min.y>low.y+n*step || max.x<low.x || max.y<low.y) return;
         const double len=glm::length(a-b);
-        if (len>.01) reserve((a+b)*.5,(b-a)/len,{len*.5+width,width});
+        if (len<=.01) return;
+        reserve((a+b)*.5,(b-a)/len,{len*.5+width,width},street);
+        if (street>2 && len>6.) streets.push_back({a,b,width-5.,street});
     }
 
 public:
     Sites(const town::Plan& source,grid::CellCoord cell)
         : plan(source),low(grid::cellOrigin(cell)-double(pad)) {
         const auto roads=plan.roadsNear(cell,pad+36.);
+        Mark next=3;
         for (const auto& ref:roads.roads) {
             const auto& road=*ref.road;
-            const auto room=road.halfCorridor()+(road.layer || road.highwayRoute() ? 14. : 5.);
-            for (std::size_t k=1;k<road.pts.size();++k) mark(road.pts[k-1],road.pts[k],room);
+            const auto room=road.halfCorridor()+(road.highwayRoute() ? 14. : 5.);
+            const bool curb=road.sidewalk>=2. && !road.grade && !road.highwayRoute() &&
+                            !road.dirt && !road.slip && next<65535;
+            const Mark label=curb ? next++ : 1;
+            for (std::size_t k=1;k<road.pts.size();++k) mark(road.pts[k-1],road.pts[k],room,label);
+            if (road.deadEnd && !road.pts.empty())
+                reserve(road.pts.back(),{1.,0.},Point(road.halfCorridor()+7.5));
         }
         for (const town::Track& track:plan.tracksIn(low-14.,low+double(n*step+14)))
             for (std::size_t k=1;k<track.pts.size();++k) mark(track.pts[k-1],track.pts[k],9.);
@@ -79,7 +102,7 @@ public:
             const auto lots=plan.plotsAt({cell.x+x,cell.z+z});
             for (const auto& ref:lots.plots) {
                 const auto& plot=*ref.plot;
-                reserve(plot.centre,plot.right(),.5*plot.size+6.);
+                reserve(plot.centre,plot.right(),.5*plot.size+6.,1,2.95);
             }
         }
         for (const auto& p:plan.precincts()) reserve(p.centre,p.front,{62.,62.});
@@ -88,11 +111,12 @@ public:
 
     bool full() const { return marks==blocked.size(); }
 
-    bool open(Point p) {
+    bool open(Point p,Mark access=0) {
         const auto b=bin(p-low);
         if (b.x<0 || b.y<0 || b.x>=n || b.y>=n) return false;
+        if (!access && footOnly[b.y*n+b.x]) return false;
         auto& tag=blocked[b.y*n+b.x];
-        if (tag) return tag==2;
+        if (tag) return tag==2 || (access>2 && tag==access);
         const auto q=low+(Point(b)+.5)*double(step);
         const auto& land=plan.island();
         tag=1;
@@ -108,18 +132,54 @@ public:
         return true;
     }
 
-    bool passage(Point a,Point b) {
+    bool passage(Point a,Point b,Mark access=0) {
         const auto length=glm::distance(a,b);
         const int steps=int(std::ceil(length/3.));
         double last=plan.island().ground(a);
         for (int i=1;i<=steps;++i) {
             const auto p=glm::mix(a,b,double(i)/steps);
-            if (!open(p)) return false;
+            if (!open(p,access)) return false;
+            if (access && (plan.waterReserved(p,5.) || plan.onAirfield(p,5.) || plan.nearRail(p,8.)))
+                return false;
             const double h=plan.island().ground(p);
             if (std::abs(h-last)>.12*length/steps) return false;
             last=h;
         }
         return true;
+    }
+
+    // Close only through setbacks belonging to one street. Junctions,
+    // neighbouring lots and industrial entrances stay reserved.
+    std::optional<Point> sidewalk(Point p) {
+        const auto halfCell=grid::kCellSize*.5;
+        const auto mid=low+double(pad)+halfCell;
+        std::optional<Point> best;
+        double reach=66.;
+        for (const auto& street:streets) {
+            const auto v=street.b-street.a;
+            const auto length=glm::length(v);
+            const auto t=glm::dot(p-street.a,v)/length;
+            if (t<2.1 || t>length-2.1) continue;
+            const auto out=p-(street.a+v*(t/length));
+            const auto d=glm::length(out),run=d-street.edge+.21;
+            if (run<6. || run>=reach) continue;
+            const auto end=p-out*(run/d);
+            if (glm::any(glm::greaterThan(glm::abs(end-mid),Point(halfCell-4.)))) continue;
+            // The same street may curve into its own setback. Keep the
+            // lip of a path on the outer sidewalk and off the carriageway.
+            const auto intrusion=[&](const auto& other) {
+                return other.id==street.id && town::segmentDistance(end,other.a,other.b)<other.edge-.33;
+            };
+            if (std::any_of(streets.begin(),streets.end(),intrusion)) continue;
+            const auto& land=plan.island();
+            if (!passage(p,end,street.id)) continue;
+            const auto shift=[&](Point q) { return town::roadHeight(land,q)+.15-land.ground(q); };
+            const auto side=v*(half/length);
+            if (std::max(shift(end-side),shift(end+side))>.56) continue;
+            reach=run;
+            best=end;
+        }
+        return best;
     }
 };
 
@@ -128,7 +188,7 @@ bool covers(const Walk& w,Point p,double margin) {
     if (glm::any(glm::greaterThan(p,glm::max(w.from,w.to)+radius)) ||
         glm::any(glm::lessThan(p,glm::min(w.from,w.to)-radius))) return false;
     const auto a=p-w.from,b=p-w.to;
-    return glm::dot(a,a)<=radius*radius || glm::dot(b,b)<=radius*radius ||
+    return glm::dot(a,a)<=radius*radius || (!w.sidewalk && glm::dot(b,b)<=radius*radius) ||
            town::segmentDistance(p,w.from,w.to)<=half+margin;
 }
 
@@ -156,6 +216,26 @@ void links(Park& park,Sites& sites,grid::CellCoord cell,std::uint64_t seed) {
             if (!sites.open(b) || !sites.passage(a,b)) continue;
             park.paths.push_back({a,b,id});
         }
+    }
+}
+
+void entrances(Park& park,Sites& sites,grid::CellCoord cell,std::uint64_t seed) {
+    if (park.paths.empty()) return;
+    for (int j=0;j<side;++j) for (int i=0;i<side;++i) {
+        const int x=cell.x*side+i,z=cell.z*side+j;
+        const auto a=junction(seed,x,z);
+        const auto touches=[&](const auto& w){ return w.from==a || w.to==a; };
+        if (std::none_of(park.paths.begin(),park.paths.end(),touches)) continue;
+        const auto end=sites.sidewalk(a);
+        if (!end) continue;
+        const auto out=glm::normalize(*end-a);
+        const auto close=[&](const auto& w) {
+            if (w.sidewalk && glm::distance(w.to,*end)<26.) return true;
+            if (!touches(w)) return false;
+            return glm::dot(glm::normalize((w.from==a ? w.to : w.from)-a),out)>.72;
+        };
+        if (!std::any_of(park.paths.begin(),park.paths.end(),close))
+            park.paths.push_back({a,*end,rng::hash(seed,0xF365,x,z),true});
     }
 }
 
@@ -198,6 +278,7 @@ struct Bed {
         Sites sites(plan,cell);
         if (sites.full()) return;
         links(park,sites,cell,plan.seed());
+        entrances(park,sites,cell,plan.seed());
         crowns(park,sites,plan,cell,plants);
     }
 
@@ -236,9 +317,10 @@ void Park::clear(std::vector<Plant>& plants) const {
     if (paths.empty()) return;
     // Avoid testing every grass blade against an entire network.
     // The local graph has at most 5 x 6 links in either direction.
-    static_assert(side*(side+1)*2<=64);
+    // Also allow one short sidewalk connection per interior node.
+    static_assert(side*(side+1)*2+side*side<=128);
     constexpr int bins=16;
-    std::array<std::uint64_t,bins*bins> masks{};
+    std::array<std::array<std::uint64_t,2>,bins*bins> masks{};
     const auto bin=[&](Point p) {
         return glm::clamp(glm::ivec2(p*(bins/grid::kCellSize)),glm::ivec2{0},glm::ivec2{bins-1});
     };
@@ -246,7 +328,7 @@ void Park::clear(std::vector<Plant>& plants) const {
         const auto& w=paths[k];
         const auto lo=bin(glm::min(w.from,w.to)-origin-5.5),hi=bin(glm::max(w.from,w.to)-origin+5.5);
         for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x)
-            masks[z*bins+x]|=std::uint64_t(1)<<k;
+            masks[z*bins+x][k/64]|=std::uint64_t(1)<<(k%64);
     }
     std::erase_if(plants,[&](const auto& t) {
         const bool tree=hasImpostor(t.model);
@@ -254,10 +336,10 @@ void Park::clear(std::vector<Plant>& plants) const {
         const Point p(t.pos.x,t.pos.z);
         const auto b=bin(p);
         const auto margin=tree ? 2.45 : shrub(t.model) ? 1.27 : .28;
-        for (auto mask=masks[b.y*bins+b.x];mask;mask&=mask-1) {
-            const auto& w=paths[std::countr_zero(mask)];
-            if (covers(w,origin+p,margin)) return true;
-        }
+        const auto& bits=masks[b.y*bins+b.x];
+        for (int index=0;index<2;++index)
+            for (auto mask=bits[index];mask;mask&=mask-1)
+                if (covers(paths[index*64+std::countr_zero(mask)],origin+p,margin)) return true;
         return false;
     });
 }

@@ -146,10 +146,14 @@ inline void driveWall(std::vector<Vertex>& out, const drape::Sample& a, const dr
     out.insert(out.end(),{l,leftBase,rightBase,l,rightBase,r});
 }
 
+FrontWalk carportApproach(FrontWalk w,glm::dvec2 base,const town::RoadView& streets);
+double carportHeight(const FrontWalk& w,const terrain::Island& land,glm::dvec2 world,
+                     float along,double ground,float slab,int lod);
+
 inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 centre,
                      const FrontWalk& w, std::uint64_t seed, int lod,
                      const terrain::Island& land, glm::dvec2 origin, float slab = 0.f,
-                     Material drive = Material::Concrete, double lift = 0., bool forecourt = false) {
+                     Material drive = Material::Concrete, double lift = 0., bool forecourt = false, bool carport = false) {
     if (w.width <= 0) return;
     const bool farm=w.verge==0;
     const bool walk = !w.truck;
@@ -175,7 +179,8 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
             const auto paving = [&](glm::dvec2 p,double ground,glm::vec3 n) {
                 const auto d = glm::vec2(p-centre);
                 const float along = glm::dot(d,w.front);
-                const double h = walkHeight(w,land,origin+p,along,ground,slab,lod)+lift+extra;
+                const auto height=carport ? carportHeight : walkHeight;
+                const double h=height(w,land,origin+p,along,ground,slab,lod)+lift+extra;
                 const float across=glm::dot(d,w.right());
                 glm::vec2 uv(across,along);
                 std::uint32_t pattern=0;
@@ -217,8 +222,11 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
 }
 
 inline void drawDrive(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 centre,
-                      const Placement& p, int lod, const terrain::Island& land, glm::dvec2 origin) {
-    drawWalk(out,surface,centre,p.drive,p.seed,lod,land,origin,driveSlab(p),p.driveSurface());
+                      const Placement& p, int lod, const terrain::Island& land, glm::dvec2 origin,
+                      const town::RoadView* streets) {
+    const auto w=streets && p.carport!=Carport::None ? carportApproach(p.drive,centre+origin,*streets) : p.drive;
+    drawWalk(out,surface,centre,w,p.seed,lod,land,origin,driveSlab(p),p.driveSurface(),
+             0.,false,p.carport!=Carport::None);
 }
 
 inline bool nearWalk(glm::dvec2 p) {
@@ -228,11 +236,13 @@ inline bool nearWalk(glm::dvec2 p) {
 inline void addGarageRamps(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell,
                            const TerrainSurface& surface, const std::vector<Placement>& buildings) {
     const auto origin = grid::cellOrigin(cell);
+    std::optional<town::RoadView> roads;
     const auto ramps = [&](glm::dvec2 shift,const std::vector<Placement>& houses) {
         for (const auto& p : houses) {
             const auto c = shift+glm::dvec2(p.centre);
-            if (p.garage && nearWalk(c))
-                drawDrive(out,surface,c,p,0,plan.island(),origin);
+            if (!p.garage || !nearWalk(c)) continue;
+            if (!roads && p.carport!=Carport::None) roads.emplace(plan.roadsNear(cell,kPaveReach));
+            drawDrive(out,surface,c,p,0,plan.island(),origin,roads ? &*roads : nullptr);
         }
     };
     ramps({},buildings);
@@ -309,7 +319,8 @@ inline stone::StairAprons addFrontWalks(std::vector<Vertex>& out, const town::Pl
                      p.fuel ? p.base : 0.f,p.worksParking() ? Material::Asphalt : Material::Concrete,0.,
                      p.cornerShop || bool(court));
             if (p.worksParking() && !lod) paintBays(out,surface,c,p);
-            if (p.drive.width>0) drawDrive(out,surface,c,p,lod,plan.island(),origin);
+            if (p.carport!=Carport::None && !roads) roads=&local.emplace(plan.roadsNear(cell,kPaveReach));
+            if (p.drive.width>0) drawDrive(out,surface,c,p,lod,plan.island(),origin,roads);
         }
     }
     if (neighbours.size()>1) backlane::paving(out,surface,origin,neighbours,lod);

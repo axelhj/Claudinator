@@ -21,7 +21,8 @@ void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) 
             glm::any(glm::lessThan(glm::max(a,b),Point(-6.)))) continue;
         const double lift=level+.001*double(w.id%5);
         const auto band=[&](double l,double r,double setback,Material material,glm::vec3 tint) {
-            const auto v0=a+axis*setback,v1=b-axis*setback;
+            const auto v0=a+axis*setback;
+            const auto v1=b-axis*(w.sidewalk ? std::max(0.,setback*.15) : setback);
             drape::polygon(out,terrain,{v0+side*l,v1+side*l,v1+side*r,v0+side*r},lift,
                 [&](Point p,double h,glm::vec3 n) {
                     const auto d=p-a;
@@ -40,6 +41,7 @@ void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) 
     // Small stone discs join the branches without visible corner holes.
     std::vector<Point> joints;
     for (const auto& w:paths) for (const auto q:{w.from,w.to}) {
+        if (w.sidewalk && q==w.to) continue;
         const auto p=q-origin;
         if (glm::any(glm::greaterThan(glm::abs(p-grid::kCellSize*.5),Point(grid::kCellSize*.5+3.)))) continue;
         if (std::find(joints.begin(),joints.end(),p)!=joints.end()) continue;
@@ -62,7 +64,7 @@ void Park::borders(MeshBuilder& m,const town::Plan& plan,int lod,
     const auto& land=plan.island();
     const auto ground=[&](glm::vec2 q){ return float(land.ground(origin+Point(q))); };
     for (const auto& w:paths) {
-        if (w.id%4==0) continue;
+        if (w.sidewalk || w.id%4==0) continue;
         const auto p=(w.from+w.to)*.5;
         const auto d=glm::normalize(w.to-w.from);
         const Point side=Point(-d.y,d.x)*(w.id&64 ? 3.64 : -3.64);
@@ -71,7 +73,10 @@ void Park::borders(MeshBuilder& m,const town::Plan& plan,int lod,
         Rng rng(w.id);
         const double length=std::min(glm::distance(w.from,w.to)*.195,double(rng.uniform(6.f,12.f)));
         const auto a=p+side-d*length,b=p+side+d*length;
-        if (paved(a,1.31) || paved(b,1.31) || plan.waterReserved(a,1.) || plan.waterReserved(b,1.)) continue;
+        if (plan.waterReserved(a,1.) || plan.waterReserved(b,1.)) continue;
+        bool clear=true;
+        for (int k=0;k<=6 && clear;++k) clear=!paved(glm::mix(a,b,k/6.),1.31);
+        if (!clear) continue;
         FenceSpec leaves{FenceStyle::Hedge};
         leaves.seed=rng.next();
         leaves.height=rng.uniform(.72f,1.26f);

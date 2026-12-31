@@ -69,11 +69,13 @@ struct Traverse {
         return false;
     }
 
-    bool enter(glm::vec3 door,const Placement& b) {
-        const auto path=std::min(b.walk.gate.y-.25f,door.z+std::max(2.15f,b.entry.count*.3f+.87f));
+    bool enter(glm::vec3 door,const Placement& b,bool fromGate=false) {
+        const auto path=fromGate ? b.walk.gate.y-.18f : std::min(b.walk.gate.y-.25f,door.z+std::max(2.15f,b.entry.count*.3f+.87f));
         const auto start=plan.world({door.x,door.y,path});
         // Like Play::spawn, sample either side of an exact triangle seam.
-        const float top=float(start.y+1.),bottom=float(start.y-4.);
+        // The street may be several metres uphill from a deep front court.
+        const auto rise=fromGate ? std::max(1.f,.31f*(path-door.z)+.38f) : 1.f;
+        const float top=float(start.y+rise),bottom=float(start.y-std::max(4.f,rise));
         float h=world.groundBelow(start.x,start.z,top,bottom);
         if (h==bottom)
             for (const auto offset:{glm::dvec2(.04,0),{-.04,0},{0,.04},{0,-.04}})
@@ -82,7 +84,8 @@ struct Traverse {
         actor.teleport({start.x,h+.057,start.z});
         settle();
         bool unlock=false;
-        for (int i=0;i<670;++i) {
+        const int steps=fromGate ? std::max(670,int((path-door.z+3.f)*72.f)) : 670;
+        for (int i=0;i<steps;++i) {
             const auto p=local();
             if (p.z<door.z-1.f) return unlock;
             const auto d=p-door;

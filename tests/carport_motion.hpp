@@ -2,6 +2,7 @@
 
 #include "cars.hpp"
 #include "gen/carport.hpp"
+#include "gen/parking_pose.hpp"
 #include "gen/cell.hpp"
 #include "mesh_checks.hpp"
 #include "province_survey.hpp"
@@ -74,7 +75,20 @@ inline void exercise(const town::Plan& plan,grid::CellCoord cell,const gen::Plac
         const auto start=leaving ? stall : gate;
         const auto target=leaving ? gate : stall;
         const auto model=leaving ? gen::Model::Sedan : gen::Model::Hatchback;
-        phys::Vehicle car(world,gen::carSpec(model),start+glm::dvec3(0,.15,0),float(std::atan2(dir.x,dir.y)));
+        // A vehicle arriving on a steep driveway is already sitting
+        // on its tyres. A level spawn there can put its front bumper
+        // through the driveway and wedge it against the ground.
+        const auto yaw=float(std::atan2(dir.x,dir.y));
+        gen::Plant pose{model,{},yaw};
+        gen::seatParkedCar(pose,[&](double x,double z) {
+            const auto v=glm::dvec2(start.x,start.z)+dir*z+glm::dvec2(dir.y,-dir.x)*x;
+            return world.groundBelow(v.x,v.y,start.y+1.5,start.y-1.6);
+        });
+        const auto rotation=JPH::Quat::sRotation(JPH::Vec3::sAxisY(),yaw) *
+                            JPH::Quat::sRotation(JPH::Vec3::sAxisX(),pose.pitch) *
+                            JPH::Quat::sRotation(JPH::Vec3::sAxisZ(),pose.roll);
+        REQUIRE(std::abs(pose.pos.y-start.y)<.48);
+        phys::Vehicle car(world,gen::carSpec(model),{start.x,pose.pos.y+.15,start.z},rotation);
         double progress=0;
         const double route=lane.parkingCentre()+approach;
         for (int tick=0;tick<1500 && progress<route-.06;++tick) {

@@ -15,6 +15,7 @@
 #include "gen/foundation.hpp"
 #include "gen/hillside.hpp"
 #include "gen/front_walk.hpp"
+#include "gen/greenway_kerbs.hpp"
 #include "gen/armoury.hpp"
 #include "gen/carport.hpp"
 #include "gen/distant_building.hpp"
@@ -48,6 +49,49 @@
 #include <cmath>
 
 namespace gen {
+// Curving streets can put a corner stall farther from the sidewalk than
+// the plot centre. Extend the paved apron just over the real outside edge.
+FrontWalk carportApproach(FrontWalk w,glm::dvec2 base,const town::RoadView& streets) {
+    const auto gate=base+glm::dvec2(w.at(1.f)),dir=glm::dvec2(w.front);
+    double best=w.verge+2.8;
+    for (const auto& ref:streets.roads) {
+        const auto& road=*ref.road;
+        // Road::layer only separates overlapping street paint by
+        // millimetres. An ordinary sidewalk can have any layer.
+        if (road.sidewalk<1. || road.grade || road.highwayRoute()) continue;
+        for (std::size_t k=1;k<road.pts.size();++k) {
+            const auto a=road.pts[k-1],v=road.pts[k]-a;
+            const auto length=glm::length(v);
+            if (length<.1) continue;
+            const auto across=glm::dot(v,dir)/length;
+            if (std::abs(across)>.35) continue;
+            const double t=glm::dot(gate-a,v)/(length*length);
+            if (t*length< -w.mouth || (t-1.)*length>w.mouth) continue;
+            const auto d=a+v*t-gate;
+            const auto distance=glm::length(d);
+            if (distance<.1 || glm::dot(d,dir)<.90*distance) continue;
+            const auto reach=(distance-road.halfCorridor())*distance/glm::dot(d,dir);
+            const auto corner=std::abs(across)*w.mouth*distance/glm::dot(d,dir);
+            best=std::min(best,reach+std::min(road.sidewalk-.22,.18+corner));
+        }
+    }
+    if (best<w.verge+2.8) w.verge=std::max(w.verge,float(best));
+    return w;
+}
+
+// A carport apron bridges from its level sill directly
+// to the kerb. Following the cut terrain here can leave a
+// wheel-deep trough between two independently raised slabs.
+double carportHeight(const FrontWalk& w,const terrain::Island& land,glm::dvec2 world,
+                     float along,double ground,float slab,int lod) {
+    const auto depth=w.gate.y-w.start.y;
+    if (w.verge<=0.f) return walkHeight(w,land,world,along,ground,slab,lod);
+    const double remaining=w.gate.y+w.verge-along;
+    const auto end=world+glm::dvec2(w.front)*remaining;
+    const auto kerb=town::roadHeight(land,end)+.162+(lod ? .25 : 0.);
+    return glm::mix(kerb,double(slab),std::clamp(remaining/(depth+w.verge),0.,1.));
+}
+
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod, const fire::Cell* damage,
                                  std::vector<cull::Building>* blocks, std::vector<glm::vec4>* lamps,
                                  std::vector<armoury::Site>* counters) {
@@ -66,6 +110,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     const auto aprons=addFrontWalks(v, plan, cell, lod, surface, &city.roads());
     const auto paths=greenway::survey(plan,cell);
     paths.mesh(v,surface,lod);
+    greenway::approaches(v,plan.island(),surface,paths,lod);
     addTrails(v, plan, cell, lod, surface);
     addBoardwalks(v,plan,cell,lod,surface);
     addTracks(v, plan, cell, lod, surface);

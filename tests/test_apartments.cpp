@@ -3,6 +3,7 @@
 #include "gen/interior.hpp"
 #include "gen/row_house.hpp"
 #include "apartment_motion.hpp"
+#include "sloped_entries.hpp"
 #include "mesh_checks.hpp"
 #include "vertex_pack.hpp"
 #include "shared_plan.hpp"

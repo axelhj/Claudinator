@@ -5,6 +5,7 @@
 #include "gen/showroom.hpp"
 #include "gen/works.hpp"
 #include "gen/front_walk.hpp"
+#include "gen/greenway_kerbs.hpp"
 
 #include "gen/square.hpp"
 #include "gen/trails.hpp"
@@ -221,6 +222,7 @@ std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord c
     addSquares(v, plan, cell, 0, true);
     addRailway(v, plan, cell, 0, true);
     addGarageRamps(v,plan,cell,surface,buildings);
+    greenway::approaches(v,plan.island(),surface,greenway::survey(plan,cell),0);
     for (const auto& p:buildings) if (armoury::fits(p)) armoury::cut(v,p);
     for (const auto& p:buildings)
         if (p.carport==Carport::Underground) carport::Lane(p).cut(v);
@@ -263,6 +265,15 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
             const auto b = p.entry.step(i);
             c.extras.emplace_back(&p-buildings.data(),c.boxes.size());
             c.boxes.push_back(placeBox(p,b.min,b.max));
+            // Tall exterior flights can trap the capsule between two
+            // consecutive risers. Ease each nosing by half a rise over
+            // the front third of the next tread. Keep the next lip
+            // within the player's 35 cm step clearance.
+            if (p.entry.count>=8 && p.entry.rise>.17f && 1.5f*p.entry.rise<.345f && i+1<p.entry.count) {
+                c.extras.emplace_back(&p-buildings.data(),c.boxes.size());
+                c.boxes.push_back(placeBox(p,{b.min.x,b.min.y,b.max.z},
+                                             {b.max.x,b.max.y-p.entry.rise*.5f,b.max.z+.11f}));
+            }
         }
     for (const auto& p : buildings) if (p.patio.present())
         for (const auto& b : patioBoxes(p)) {

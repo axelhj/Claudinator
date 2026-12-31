@@ -3,6 +3,7 @@
 #include "gen/front_walk.hpp"
 #include "gen/carport.hpp"
 #include "gen/grass.hpp"
+#include "gen/parking.hpp"
 #include "mesh_checks.hpp"
 #include "shared_plan.hpp"
 
@@ -97,7 +98,43 @@ TEST_CASE("a dirt driveway on a slope follows the terrain triangles under all fo
 
 TEST_CASE("the downhill end of a neighbour's garage drive supports the wheels across a cell boundary") {
     const auto& plan=plan42();
-    const glm::dvec2 tyre(-18813.64838,16892.86375);
+    // Search the original hillside for a real raised tyre across the
+    // boundary. Street and parcel patterns move the exact parking spot.
+    const auto findTyre=[&]() -> std::optional<glm::dvec2> {
+        const auto hill=grid::cellAt(-18813.64838,16892.86375);
+        for (int ring=0;ring<=13;++ring) for (int z=-ring;z<=ring;++z) for (int x=-ring;x<=ring;++x) {
+            if (std::max(std::abs(x),std::abs(z))!=ring) continue;
+            const grid::CellCoord owner{hill.x+x,hill.z+z};
+            const auto o=grid::cellOrigin(owner);
+            auto buildings=gen::planCell(plan,owner);
+            const auto across=[&](const auto& b) {
+                if (!b.garage || b.carport!=gen::Carport::None) return false;
+                for (auto v:{b.drive.at(0.f),b.drive.at(1.f)}) {
+                    const auto p=o+glm::dvec2(b.centre+v);
+                    if (grid::cellAt(p.x,p.y)!=owner) return true;
+                }
+                return false;
+            };
+            if (std::none_of(buildings.begin(),buildings.end(),across)) continue;
+            for (const auto& car:gen::parkCars(plan,owner,buildings)) {
+                const auto centre=glm::vec2(car.pos.x,car.pos.z);
+                const auto owns=[&](const auto& b) { return across(b) && b.drive.covers(centre-b.centre,0.f); };
+                if (std::none_of(buildings.begin(),buildings.end(),owns)) continue;
+                const auto spec=gen::carSpec(car.model);
+                const glm::dvec2 axis(std::sin(car.yaw),std::cos(car.yaw));
+                for (double d:{-.5*spec.wheelbase,.5*spec.wheelbase}) for (double a:{-spec.track,spec.track}) {
+                    const auto q=o+glm::dvec2(centre)+d*axis+a*glm::dvec2(axis.y,-axis.x);
+                    const auto h=car.pos.y-d*std::tan(car.pitch)+a*std::tan(car.roll)/std::cos(car.pitch);
+                    if (grid::cellAt(q.x,q.y)!=owner && h-plan.island().ground(q)>.59) return q;
+                }
+            }
+        }
+        return {};
+    };
+    const auto selected=findTyre();
+    REQUIRE(selected.has_value());
+    const auto tyre=*selected;
+    CAPTURE(tyre.x); CAPTURE(tyre.y);
     const auto cell=grid::cellAt(tyre.x,tyre.y);
     const auto p=tyre-grid::cellOrigin(cell);
     const auto local=gen::planCell(plan,cell);

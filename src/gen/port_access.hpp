@@ -53,6 +53,10 @@ inline void fit(Placement& p,const terrain::Island& land,glm::dvec2 origin) {
     const auto right=glm::vec2(p.forward.y,-p.forward.x);
     const auto start=p.centre+right*(p.footprint.max.x+half)+p.forward*p.footprint.max.y;
     const float approach=p.walk.gate.y-p.footprint.max.y;
+    // A shifted annex and an off-centre lobby can almost touch on a
+    // narrow frontage. Keep the pedestrian paving clear of the lane.
+    const auto limit=p.footprint.max.x+.06f;
+    if (std::max(p.walk.start.x,p.walk.gate.x)+.98f>limit) return;
     const auto ground=[&](float x,float z) {
         return float(land.ground(origin+glm::dvec2(start+right*x-p.forward*z)));
     };
@@ -73,6 +77,8 @@ inline void fit(Placement& p,const terrain::Island& land,glm::dvec2 origin) {
             low=std::min(low,h-.34f);
         }
     }
+    p.walk.width=std::min(p.walk.width,limit-p.walk.start.x);
+    p.walk.mouth=std::min(p.walk.mouth,limit-p.walk.gate.x);
     p.footing=low;
     p.carport=basement ? Carport::Underground : Carport::Street;
     connect(p);
