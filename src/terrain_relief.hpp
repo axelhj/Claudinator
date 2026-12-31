@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace terrain {
@@ -21,7 +22,39 @@ public:
             for (int x = first.x; x <= last.x; ++x) protected_.insert(grid::pack(x, z));
     }
 
+    // Cache the distance at shared corners once per surveyed window.
+    // The interpolated shoulders cross cell borders without a step.
+    void shapeShoulders(std::uint64_t seed) {
+        seed_=rng::hash(seed,0xF017);
+        constexpr int radius=4;
+        for (auto id:protected_) {
+            const int x=int(std::uint32_t(id>>32)),z=int(std::uint32_t(id));
+            for (int j=-radius;j<=radius;++j) for (int i=-radius;i<=radius;++i) {
+                const auto distance=[](int a,int b) {
+                    const float u=float(std::max({-a,a-1,0})),v=float(std::max({-b,b-1,0}));
+                    return std::sqrt(u*u+v*v);
+                };
+                const glm::vec4 d(distance(i,j),distance(i+1,j),distance(i,j+1),distance(i+1,j+1));
+                auto& item=slopes_.try_emplace(grid::pack(x+i,z+j),float(radius)).first->second;
+                item=glm::min(item,d);
+            }
+        }
+        protected_.clear();
+    }
+
     double weight(glm::dvec2 p) const {
+        if (!slopes_.empty()) {
+            const auto q=p/kPitch;
+            const auto cell=glm::ivec2(glm::floor(q));
+            const auto it=slopes_.find(grid::pack(cell.x,cell.y));
+            if (it==slopes_.end()) return 1.;
+            const auto t=glm::fract(q);
+            const auto h=glm::dvec4(it->second);
+            const double d=glm::mix(glm::mix(h.x,h.y,t.x),glm::mix(h.z,h.w,t.x),t.y);
+            if (d<=0. || d>=4.) return d<=0. ? 0. : 1.;
+            const auto width=3.+noise::gradient(seed_,q/4.);
+            return glm::smoothstep(0.,width,d);
+        }
         if (protected_.empty()) return 0.0;
         const glm::ivec2 centre(glm::floor(p / kPitch));
         if (protected_.contains(grid::pack(centre.x, centre.y))) return 0.0;
@@ -41,6 +74,8 @@ public:
 private:
     static constexpr double kPitch = 1024.0;
     std::unordered_set<std::uint64_t> protected_;
+    std::unordered_map<std::uint64_t,glm::vec4> slopes_;
+    std::uint64_t seed_=0;
 };
 
                                                                             

@@ -394,3 +394,5 @@ TEST_CASE("regional planning keeps basins, streams and roadside services on an e
     }
 }
 }
+
+#include "valley_relief.hpp"

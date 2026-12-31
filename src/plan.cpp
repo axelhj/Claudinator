@@ -106,6 +106,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan, S
             protect(line.route.pts[k],200.);
     for (const auto& r : island_.watershed().reaches())
         protectSegment(r.from.position, r.to.position, 1.6*std::max(r.from.halfWidth,r.to.halfWidth) + 230.);
+    if (frame.streaming) relief.shapeShoulders(island_.seed());
     island_.setReliefMask(std::move(relief));
     mountain::add(*this, roads_, roadAccess_,sites_->expressRoutes);
     runs_=std::make_shared<RoadRuns>(roads_);

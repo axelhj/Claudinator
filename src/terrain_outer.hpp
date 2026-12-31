@@ -286,6 +286,22 @@ inline double plateLevel(std::uint64_t seed, glm::dvec2 at, double coast, double
     return inland * high * (470.+105.*basin+43.*shelf);
 }
 
+// Survey the long folds before routing. Only the crags and gullies
+// above these slopes need to yield to roads, fields and towns.
+inline double highlands(std::uint64_t seed,glm::dvec2 at,double coast) {
+    if (coast<=3800. || glm::dot(at,at)<=240000.*240000.) return 0.;
+    const auto salt=rng::hash(seed,0xA7BE);
+    const glm::dvec2 p(.6*at.x+.8*at.y,-.8*at.x+.6*at.y);
+    const double belt=glm::smoothstep(.085,.51,noise::gradient(salt,p/glm::dvec2(180000.,78000.)));
+    if (belt<=0.) return 0.;
+    const double fold=noise::gradient(salt+1,p/glm::dvec2(41500.,26000.));
+    const auto uv=glm::dvec2(p.x,p.y+6600.*fold)/glm::dvec2(20500.,7100.);
+    const double spine=noise::gradient(rng::hash(salt+2,0),uv);
+    const double uplift=noise::gradient(rng::hash(rng::hash(seed,0xA717)+1,0),at/29000.);
+    const double mass=880.+375.*uplift+125.*(1.-spine*spine);
+    return belt*mass*glm::smoothstep(240000.,635000.,glm::length(p))*glm::smoothstep(3800.,20500.,coast);
+}
+
 inline double ranges(std::uint64_t seed, glm::dvec2 at, double upland, double ribs) {
     if (glm::dot(at,at) <= 240000.*240000.) return 0.;
     const auto salt = rng::hash(seed,0xA7BE);
@@ -330,7 +346,7 @@ inline double headland(std::uint64_t seed,glm::dvec2 p,double coast) {
     return belt*foothill*slope*(1.-glm::smoothstep(1340.,4600.,coast));
 }
 
-inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double seabed, double relief) {
+inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double seabed, double relief,bool regional=false) {
     Sample s;
     s.shore = coast;
     s.weight[0] = 1.0;
@@ -344,6 +360,8 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
         s.height = plateau + 9.0 * glm::smoothstep(0.0, 580.0, coast) +
                    height * glm::smoothstep(40.0, 2300.0, coast);
         s.weight = {1.0 - high, high * (1.0 - high), high * high};
+        const double foothills=regional ? highlands(seed,at,coast) : 0.;
+        s.height+=foothills;
         if (relief > 0.0) {
             const auto salt = rng::hash(seed, 0xA717);
             const double hills = glm::smoothstep(-.6, .6, noise::fbm(salt, at / 4300.0, 3));
@@ -360,7 +378,7 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
             const double rangesRise = ranges(seed,at,upland,ribs)*glm::smoothstep(3800.,17800.,coast);
             const double peaks = 485. * crest + cliffs * (90. + 160. * std::max(0., ribs - .35) - 48.*gullies);
             const double cape=headland(seed,at,coast)*relief;
-            s.height += cape + inland * (rangesRise + 95.0 * hills + peaks * (1. - .48 * dry) * std::exp(1.55 * region));
+            s.height += cape + inland * (std::max(0.,rangesRise-foothills) + 95.0 * hills + peaks * (1. - .48 * dry) * std::exp(1.55 * region));
             const double rock=std::max(glm::smoothstep(12.,165.,cape),
                                        std::max(crest,glm::smoothstep(390.,1350.,rangesRise))*inland);
             s.weight = {s.weight[0] * (1.0 - rock), s.weight[1] * (1.0 - rock),

@@ -311,7 +311,7 @@ Sample Island::sampleBase(glm::dvec2 xz) const {
     const bool remote = regional_ || glm::dot(xz, xz) >= outer::kCore * outer::kCore;
     double coast = remote ? outerShore(xz) : -1e9;
     if (remote && (connectedWorld_ || coast > -12000.0))
-        return outer::sample(seed_, xz, coast, seaFloor(coast, .042), coast > 0.0 ? reliefMask_.weight(xz) : 0.0);
+        return outer::sample(seed_, xz, coast, seaFloor(coast, .042), coast > 0.0 ? reliefMask_.weight(xz) : 0.0,regional_);
     Shared shared{.xz = xz};
     const auto get = [&](double shore, bool home, double minWidth) {
         if (shore < kFarSea || (!home && shore < 0.0)) {                                                   
