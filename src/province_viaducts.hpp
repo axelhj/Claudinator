@@ -4,8 +4,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 namespace town::province {
+
+// Keep the full-width survey at an existing overpass and ease back
+// to the long-distance profile over the last 72 m of each approach.
+inline constexpr double approachReach=96.;
 
 class Girders {
     const Road& road_;
@@ -14,8 +19,10 @@ class Girders {
     std::size_t index_;
     std::vector<Viaduct>& spans_;
     std::vector<double> arcs_;
+    std::span<const Viaduct> reserved_;
 
     double clearance(double s) const {
+        for (const auto& v:reserved_) if (s>=v.s0-approachReach && s<=v.s1+approachReach) return 0.;
         const auto i=std::size_t(std::upper_bound(arcs_.begin(),arcs_.end(),s)-arcs_.begin());
         if (!i || i>=arcs_.size()) return 0.;
         const auto a=road_.pts[i-1],axis=glm::normalize(road_.pts[i]-a);
@@ -67,8 +74,8 @@ class Girders {
 
 public:
     Girders(const RoadNet& net,const terrain::Island& land,const RoadProfile& profile,
-            std::size_t index,std::vector<Viaduct>& spans)
-        : road_(net.roads[index]),land_(land),surface_(profile),index_(index),spans_(spans) {}
+            std::size_t index,std::vector<Viaduct>& spans,std::span<const Viaduct> reserved)
+        : road_(net.roads[index]),land_(land),surface_(profile),index_(index),spans_(spans),reserved_(reserved) {}
 
     void survey(const auto& levels,const std::vector<std::size_t>& anchors) {
         for (std::size_t i=1;i<anchors.size();++i) {

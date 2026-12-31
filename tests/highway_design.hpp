@@ -104,3 +104,51 @@ TEST_CASE("a regional route can turn between successive mountain spurs without a
         CHECK(bend<.06);
     }
 }
+
+TEST_CASE("a city flyover preserves the graded valley crossings farther along the same motorway") {
+    using namespace town;
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t,glm::dvec2 p) {
+        const double axis=std::min(std::abs(p.x-2048.),std::abs(p.x-10240.));
+        return 200.-std::clamp((360.-axis)*.65,0.,128.);
+    });
+    RoadNet net;
+    auto& trunk=net.roads.emplace_back();
+    trunk.kind=RoadKind::Highway;
+    trunk.continental=true;
+    trunk.town=-1;
+    trunk.width=kHighwayWidth;
+    for (int i=0;i<=96;++i) trunk.pts.emplace_back(128.*i,0.);
+    Viaduct city;
+    city.road=0;
+    city.crossing=true;
+    city.s0=5888.; city.a0=6016.;
+    city.a1=6272.; city.s1=6400.;
+    city.ramp=128.;
+    city.h0=city.h1=200.;
+    city.rise=10.;
+    city.piers={6060.,6228.};
+    city.under={6144.};
+    net.viaducts.push_back(city);
+    gradeRoads(net,land);
+    province::surveyLevels(net);
+    const auto& g=trunk.profile().grade;
+    REQUIRE(g.size()==3073);
+    CHECK(trunk.gradeAt(6144.)>=210.);
+    double outer=0.,ramp=0.;
+    for (std::size_t k=1;k<g.size();++k) {
+        const double slope=std::abs(g[k]-g[k-1])/kGradeStep;
+        if (std::abs(k*kGradeStep-6144.)>600.) outer=std::max(outer,slope);
+        else ramp=std::max(ramp,slope);
+    }
+    CHECK(outer<.0661);
+    CHECK(ramp<.1201);
+    REQUIRE(net.viaducts.size()==3);
+    for (double s:{2048.,6144.,10240.}) {
+        const auto owns=[&](const auto& deck){return deck.over(s);};
+        REQUIRE(std::count_if(net.viaducts.begin(),net.viaducts.end(),owns)==1);
+        const auto& deck=*std::find_if(net.viaducts.begin(),net.viaducts.end(),owns);
+        CHECK(deck.piers.size()>=2);
+        CHECK(town::spanInCell(trunk,deck,grid::cellAt(s,0.)));
+    }
+}

@@ -24,7 +24,8 @@ struct Level {
 };
 
 inline RoadProfile profile(const RoadNet& net,std::size_t index,const terrain::Island& land,
-                           const auto& junctions,std::vector<Viaduct>& decks) {
+                           const auto& junctions,std::vector<Viaduct>& decks,
+                           std::span<const Viaduct> reserved={}) {
     const auto& road=net.roads[index];
     constexpr double stride=32.;
     const double limit=road.kind==RoadKind::Highway ? .066 : .084;
@@ -46,8 +47,12 @@ inline RoadProfile profile(const RoadNet& net,std::size_t index,const terrain::I
             }
             arc+=length;
         }
-        if (join==junctions.end() || join->vertex!=k) continue;
-        ++join;
+        // The flyover installer inserts both feet as vertices. Pin the
+        // incoming and outgoing grades there before surveying the valleys.
+        if (join!=junctions.end() && join->vertex==k) ++join;
+        else if (std::none_of(reserved.begin(),reserved.end(),[&](const auto& v) {
+            return std::abs(arc-v.s0)<.0001 || std::abs(arc-v.s1)<.0001;
+        })) continue;
         if (!levels.empty() && !levels.back().anchor && levels.back().s>arc-3.) levels.pop_back();
         if (!levels.empty() && arc-levels.back().s<1.e-6) continue;
         anchors.push_back(levels.size());
@@ -106,7 +111,7 @@ inline RoadProfile profile(const RoadNet& net,std::size_t index,const terrain::I
         const auto a=levels[i];
         out.pins.emplace_back(a.s,a.h-out.baseHeight(a.s));
     }
-    Girders(net,land,out,index,decks).survey(levels,anchors);
+    Girders(net,land,out,index,decks,reserved).survey(levels,anchors);
     return out;
 }
 
