@@ -88,6 +88,34 @@ class Follow {
     double yaw_=0.,pitch_=0.;
     float fov_=glm::radians(60.f);
     double height_=0.;
+
+    // Inside a lift or against a wall, reducing the usual shoulder arm
+    // can put the lens almost inside the recorded character. Search a
+    // short arc for the closest unobstructed view before applying any
+    // camera input. Only the recorded walls, never the live ones, count.
+    template<class Clip>
+    static glm::dvec3 indoor(glm::dvec3 target,glm::dvec3 desired,Clip& clip) {
+        const auto room=[&](glm::dvec3 point) {
+            const auto v=clip(target,point)-target;
+            return std::hypot(v.x,v.z);
+        };
+        const double initial=room(desired);
+        if (initial>=1.34) return desired;
+        const auto arm=desired-target;
+        const auto swing=[&](double angle) {
+            const double c=std::cos(angle),s=std::sin(angle);
+            return target+glm::dvec3(c*arm.x+s*arm.z,arm.y,c*arm.z-s*arm.x);
+        };
+        double reach=initial,best=0.;
+        for (int step=1;step<=8 && reach<1.48;++step) {
+            const double a=glm::pi<double>()*step/8.;
+            for (double angle:{a,-a}) {
+                const double d=room(swing(angle));
+                if (d>reach+.04) { best=angle; reach=d; }
+            }
+        }
+        return swing(best*(1.-glm::smoothstep(.72,1.34,initial)));
+    }
 public:
     double height() const { return height_; }
 
@@ -105,13 +133,14 @@ public:
         const auto target=subject.at+glm::dvec3(0.,frame.aim,0.);
         auto desired=subject.at-frame.behind*forward+frame.side*right+glm::dvec3(0.,frame.up,0.);
         if (manual_) desired=subject.at;
+        else if (subject.inside) desired=indoor(target,desired,clip);
         if (std::isfinite(input.wheel))
             fov_=std::clamp(fov_*std::pow(.88f,input.wheel),glm::radians(12.f),glm::radians(90.f));
         const auto control=[](float x){ return std::isfinite(x) ? std::clamp(double(x),-1.,1.) : 0.; };
         const glm::dvec3 axes(control(input.right),control(input.up),control(input.forward));
         const double step=std::isfinite(dt) ? std::clamp(double(dt),0.,.125) : 0.;
         const double speed=step*frame.travel/std::max(1.,glm::length(axes));
-        const double yaw=manual_ ? yaw_ : heading-std::atan2(frame.side,frame.behind);
+        const double yaw=manual_ ? yaw_ : std::atan2(target.x-desired.x,desired.z-target.z);
         delta_+=speed*glm::dvec3(axes.x*std::cos(yaw)+axes.z*std::sin(yaw),axes.y,
                                  axes.x*std::sin(yaw)-axes.z*std::cos(yaw));
         const auto eye=clip(target,desired+delta_);

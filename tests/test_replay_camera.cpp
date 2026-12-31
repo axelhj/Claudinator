@@ -289,3 +289,32 @@ TEST_CASE("replay resets the camera arm after leaving a vehicle or entering a ro
         rig.place(camera,subject,travel,.2f,clear);
     }
 }
+
+TEST_CASE("replay finds room to see the player in a lift and honours the manual camera") {
+    replay::Follow rig;
+    replay::Subject subject{{8091288.,15.,-2000090.},{0.f,0.f,-1.f},replay::Mode::Walk,1.,true};
+    const auto centre=subject.at;
+    const gen::ColliderBox wall{{0.f,1.f,.72f},{3.f,2.f,.12f},{0.f,1.f}};
+    const auto clip=[&](auto focus,auto eye) {
+        return focus+(eye-focus)*replay::beforeBox(wall,focus-centre,eye-focus,1.);
+    };
+    Camera camera;
+    rig.place(camera,subject,{},.01f,clip);
+    const auto first=camera.precisePosition();
+    CHECK(first.z<centre.z+.421);
+    CHECK(glm::distance(horizontal(centre),horizontal(first))>1.45);
+    subject.at.z-=4.;
+    rig.place(camera,subject,{},.06f,clip);
+    CHECK(camera.precisePosition().z-subject.at.z==doctest::Approx(1.8));
+    subject.at=centre;
+    rig.place(camera,subject,{},0.f,clip);
+    CHECK(camera.precisePosition()==first);
+    replay::Controls control;
+    control.mouse={45.f,15.f};
+    rig.place(camera,subject,control,.05f,clip);
+    const auto aim=camera.forward();
+    subject.forward=-subject.forward;
+    rig.place(camera,subject,{},.05f,clip);
+    CHECK(glm::distance(camera.precisePosition(),first)<.00001);
+    CHECK(glm::distance(camera.forward(),aim)<.00001f);
+}
