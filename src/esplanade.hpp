@@ -1,0 +1,106 @@
+#pragma once
+
+#include "roads.hpp"
+#include "rng.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace town::esplanade {
+
+using Point=glm::dvec2;
+
+// One 4.2 m traffic lane in each direction. The middle accommodates a
+// 3 m walk, planting strips and two 6.35 m gardens or rows of bays.
+inline constexpr double width=26., walk=1.5, hedge=2.45, verge=8.8;
+inline constexpr double lane=(width*.5+verge)*.5;
+inline constexpr double setback=16.;
+inline bool divided(const Road& r) {
+    return r.kind==RoadKind::Collector && r.sidewalk>=2.5 && r.width>=width &&
+           !r.grade && !r.dirt && !r.slip;
+}
+
+enum class Style { Garden, Parallel, Angled, Steep, Perpendicular };
+
+struct Stalls {
+    double first,pitch,depth;
+    int count;
+    double at(int i) const { return first+pitch*i; }
+};
+
+struct Row {
+    Style style;
+    double length;
+    bool parking() const { return style!=Style::Garden; }
+    double angle() const {
+        switch (style) {
+        case Style::Angled: return std::numbers::pi/4.;
+        case Style::Steep: return std::numbers::pi/3.;
+        case Style::Perpendicular: return std::numbers::pi/2.;
+        default: return 0.;
+        }
+    }
+
+    // Break parking up with a raised tree island between each group.
+    int groups() const { return std::max(1,int(std::round((length-4.)/21.))); }
+    double pitch() const { return (length-4.)/groups(); }
+    double tree(int i) const { return 2.+pitch()*i; }
+    double start(int i) const { return tree(i)+1.55; }
+    double end(int i) const { return tree(i+1)-1.55; }
+    Stalls stalls(int group) const {
+        const double a=angle();
+        const double step=a>0. ? 2.92/std::sin(a) : 6.45;
+        // Project both the length and beam of the longest allowed car
+        // onto the kerb, leaving room before the next tree island.
+        const double guard=2.7*std::cos(a)+1.08*std::sin(a)+.38;
+        const double space=end(group)-start(group)-2.*guard;
+        const int n=std::max(0,1+int(std::floor(space/step)));
+        const double first=.5*(end(group)+start(group)-(n-1)*step);
+        return {first,step,a>0. ? (hedge+verge)*.5 : hedge+1.74,n};
+    }
+    bool bay(double t) const {
+        if (!parking()) return false;
+        const int i=std::clamp(int((t-2.)/pitch()),0,groups()-1);
+        return t>=start(i) && t<=end(i);
+    }
+};
+
+struct Block {
+    Point from,forward,right;
+    double length;
+    std::uint64_t seed;
+
+    Block(Point a,Point b) {
+        length=glm::distance(a,b);
+        forward=length>0. ? (b-a)/length : Point(1.,0.);
+        right={-forward.y,forward.x};
+        from=a+forward*setback;
+        length-=2.*setback;
+        seed=rng::hash(0xE591A,std::llround(a.x),std::llround(a.y),std::llround(b.x),std::llround(b.y));
+    }
+    bool active() const { return length>=18.; }
+    Point at(double t,double d) const { return from+forward*t+right*d; }
+    Row row(int side) const {
+        const auto choice=seed%10;
+        if (choice<4 || (choice<7 && side==((seed>>9)&1 ? -1 : 1)))
+            return {Style::Garden,length};
+        return {Style(1+rng::hash(seed,side,0xC4A)%4),length};
+    }
+    bool paved(Point point) const {
+        const auto delta=point-from;
+        const double t=glm::dot(delta,forward),d=glm::dot(delta,right);
+        if (t<0. || t>length || std::abs(d)<=walk || std::abs(d)>=verge) return true;
+        return std::abs(d)>hedge && row(d>0. ? 1 : -1).bay(t);
+    }
+};
+
+inline bool paved(const Road& road,Point point) {
+    if (!divided(road)) return true;
+    for (std::size_t i=1;i<road.pts.size();++i) {
+        const Block block(road.pts[i-1],road.pts[i]);
+        if (block.active() && !block.paved(point)) return false;
+    }
+    return true;
+}
+}
