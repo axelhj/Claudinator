@@ -31,9 +31,31 @@ glm::dvec2 nearestOf(const std::vector<glm::dvec2>& pts, glm::dvec2 p) {
                                                           
 template <class Skip>
 bool nodeOne(Road& a, Road& b, const Skip& skip) {
+    // Long regional routes can share a large bounding box but only
+    // meet at a single gate. Reject disjoint runs of segments without
+    // changing the order of the surviving crossing and snap tests.
+    constexpr std::size_t run=16;
+    std::vector<RoadNet::Box> boxes;
+    if (a.pts.size()>8 && b.pts.size()>2*run) {
+        boxes.resize((b.pts.size()-2)/run+1);
+        for (std::size_t k=1;k<b.pts.size();++k) {
+            auto& box=boxes[(k-1)/run];
+            if ((k-1)%run==0) box.lo=box.hi=b.pts[k-1];
+            box.lo=glm::min(box.lo,b.pts[k]);
+            box.hi=glm::max(box.hi,b.pts[k]);
+        }
+    }
     for (std::size_t ka = 1; ka < a.pts.size(); ++ka) {
         const glm::dvec2 a0 = a.pts[ka - 1], a1 = a.pts[ka];
+        const auto lo=glm::min(a0,a1)-1.e-6,hi=glm::max(a0,a1)+1.e-6;
         for (std::size_t kb = 1; kb < b.pts.size(); ++kb) {
+            if (!boxes.empty() && (kb-1)%run==0) {
+                const auto& box=boxes[(kb-1)/run];
+                if (lo.x>box.hi.x || lo.y>box.hi.y || hi.x<box.lo.x || hi.y<box.lo.y) {
+                    kb+=run-1;
+                    continue;
+                }
+            }
             const glm::dvec2 b0 = b.pts[kb - 1], b1 = b.pts[kb];
             const auto x = segmentCross(a0, a1, b0, b1);
             if (!x) continue;

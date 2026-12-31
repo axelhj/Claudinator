@@ -1,6 +1,7 @@
 #pragma once
 
 #include "province_tracks.hpp"
+#include "planning_batch.hpp"
 
 namespace town::province::rail {
 
@@ -259,6 +260,14 @@ inline void service(const Plan& plan,LocalRail& net,const Section& route) {
 }
 
 inline void throughServices(const Plan& plan,const std::vector<Zone>& zones,LocalRail& net) {
+    // Survey each direction against its own tile. The serial stitching
+    // below determines which services continue across a loaded seam.
+    std::vector<std::array<Section,2>> sections(zones.size());
+    planBatch<2,1>(2*zones.size(),[&](std::size_t k) {
+        const auto axis=k%2;
+        const auto direction=axis ? Point(0.,1.) : Point(1.,0.);
+        sections[k/2][axis]=surveyLine(plan,zones[k/2],direction);
+    });
     for (Key direction:{Key(1,0),Key(0,1)}) {
         const Key across(direction.y,direction.x);
         for (int row=-1;row<=1;++row) {
@@ -266,7 +275,8 @@ inline void throughServices(const Plan& plan,const std::vector<Zone>& zones,Loca
             for (int along=-1;along<=1;++along) {
                 const auto key=plan.frame().province+direction*along+across*row;
                 const auto zone=std::find_if(zones.begin(),zones.end(),[&](const auto& z){return z.area.key==key;});
-                const auto piece=zone==zones.end() ? Section{} : surveyLine(plan,*zone,Point(direction));
+                const auto piece=zone==zones.end() ? Section{}
+                    : std::move(sections[std::size_t(zone-zones.begin())][direction.y]);
                 if (!line.spine.empty() && (!line.leaves || !piece.enters ||
                        line.spine.back().point!=piece.spine.front().point)) {
                     service(plan,net,line);

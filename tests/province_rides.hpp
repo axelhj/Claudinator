@@ -10,6 +10,8 @@
 #include "trains.hpp"
 
 #include <doctest.h>
+#include <chrono>
+#include <cstdlib>
 
 namespace province_ride {
 using Point=glm::dvec2;
@@ -283,4 +285,56 @@ TEST_CASE("province: an express reservation keeps a scenic pass in place on arri
         for (std::size_t k=1;k<road.pts.size();++k)
             distance=std::min(distance,town::segmentDistance(target,road.pts[k-1],road.pts[k]));
     CHECK(distance<.5);
+}
+
+TEST_CASE("province: landings at a tile centre, side and corner agree on roads and serve graded trains"
+          * doctest::test_suite("full")) {
+    using namespace province_ride;
+    const auto frame=pv::startingWindow(town::planet(42)[0]);
+    const auto centre=pv::centre(frame.province);
+    std::vector<Point> reference;
+    const bool every=std::getenv("TOWN_WINDOW_RIDES")!=nullptr;
+    for (Key delta:{Key(0,0),Key(1,0),Key(1,1),Key(-1,0),Key(0,1),Key(0,-1),
+                   Key(-1,1),Key(-1,-1),Key(1,-1)}) {
+        const auto f=pv::around(frame,centre+Point(delta)*(.5*pv::span-21000.));
+        const auto extent=pv::last(f)-pv::first(f)+1;
+        const int tiles=extent.x*extent.y;
+        CAPTURE(delta.x); CAPTURE(delta.y); CAPTURE(tiles);
+        REQUIRE(tiles==(1+std::abs(delta.x))*(1+std::abs(delta.y)));
+        const auto begin=std::chrono::steady_clock::now();
+        const town::Plan plan(f);
+        const auto ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
+        const auto& rail=plan.localRail();
+        MESSAGE("Landing tiles "<<tiles<<", roads "<<plan.roads().roads.size()
+                <<", plots "<<plan.plots().size()<<", local rail services "<<rail.lines.size()
+                <<", planning time "<<ms<<" ms");
+        auto sample=roadSample(plan,frame.province);
+        REQUIRE_FALSE(sample.empty());
+        if (reference.empty()) reference=std::move(sample);
+        else {
+            CHECK(sample.size()==reference.size());
+            CHECK(bool(sample==reference));
+        }
+        REQUIRE_FALSE(plan.railway().empty());
+        REQUIRE_FALSE(rail.lines.empty());
+        town::RoadComponents network(plan.roads());
+        for (const auto& line:rail.lines) {
+            const auto& r=line.route;
+            REQUIRE(line.regional());
+            REQUIRE(r.stations.size()>=2);
+            REQUIRE(r.height.size()==r.pts.size());
+            REQUIRE(r.ground.size()==r.pts.size());
+            REQUIRE(r.bridge.size()==r.pts.size());
+            double pitch=0.;
+            for (std::size_t k=0;k<r.pts.size();++k)
+                pitch=std::max(pitch,std::abs(r.height[k]-r.height[r.next(k)])/r.step);
+            CHECK(pitch<.047);
+            for (std::size_t i=0;i<r.stations.size();++i) {
+                const auto& stop=rail.stations[line.firstStation+i];
+                REQUIRE(stop.walk.road>=0);
+                CHECK(network.rootAt(stop.walk.to)==network.root(stop.walk.road));
+            }
+        }
+        if (!every && tiles==4) break;
+    }
 }

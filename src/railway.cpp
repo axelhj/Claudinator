@@ -305,7 +305,9 @@ void gradeRailway(Railway& rail,const terrain::Island& island,const RoadNet& roa
     std::vector<double> base(n, -1e9), g(n);
     std::vector<std::uint8_t> forced(n, 0), overRoad(n, 0);
     rail.ground.resize(n);
+    RoadNet::Box bounds;
     for (std::size_t i = 0; i < n; ++i) {
+        bounds.lo=glm::min(bounds.lo,rail.pts[i]); bounds.hi=glm::max(bounds.hi,rail.pts[i]);
         const double h = island.ground(rail.pts[i]);
         rail.ground[i] = float(h);
         if (h < 1.0) base[i] = 7.0, forced[i] = 1;
@@ -316,6 +318,8 @@ void gradeRailway(Railway& rail,const terrain::Island& island,const RoadNet& roa
         const Road& road = roads.roads[r];
         for (std::size_t k = 1; k < road.pts.size(); ++k) {
             const glm::dvec2 a = road.pts[k - 1], b = road.pts[k];
+            if (glm::any(glm::greaterThan(glm::min(a,b),bounds.hi+1.e-6)) ||
+                glm::any(glm::lessThan(glm::max(a,b),bounds.lo-1.e-6))) continue;
             std::vector<std::uint32_t> near;                                                               
             const int steps = int(std::ceil(glm::length(b - a) / 100.0));
             for (int q = 0; q <= steps; ++q) {
@@ -348,10 +352,8 @@ void gradeRailway(Railway& rail,const terrain::Island& island,const RoadNet& roa
             for (std::size_t i = n; i-- > 0;) v[i] = sign * std::max(sign * v[i], sign * v[rail.next(i)] - drop);
         }
     };
-
     std::vector<double> target(rail.ground.begin(), rail.ground.end());
     for (double& h : target) h = std::max(h, 0.0) + kRailBank;
-
     blur(target, 5, 2);
     std::vector<double> fwd = target, back = target;
     for (int round = 0; round < 2; ++round) {
