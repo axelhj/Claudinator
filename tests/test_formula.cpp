@@ -308,6 +308,20 @@ TEST_CASE("Formula driver boards at the hangar, grips the yoke and leaves in the
         const auto target=glm::vec3(wheel*glm::vec4((i ? -1.f : 1.f)*gen::steeringRim(model),0,-.02f,1));
         CHECK(glm::distance(hand,target)<.07f);
     }
+    {
+        Play next(plan,&people);
+        next.crossOcean(play,{});
+        REQUIRE(next.driving());
+        REQUIRE(next.outfit()==play.outfit());
+        glm::dvec3 driver;
+        std::vector<glm::mat4> transferred;
+        REQUIRE(next.body(driver,transferred));
+        const auto* raceCar=next.car();
+        const auto seat=SeatFrame(*raceCar,next.world().alpha()).at(gen::carCabin(model).seat);
+        CHECK(glm::distance(driver,seat)<.001);
+        next.setCarView(CarCamera::View::FirstPerson);
+        CHECK_FALSE(next.body(driver,transferred));
+    }
     play.setCarView(CarCamera::View::FirstPerson);
     CHECK_FALSE(play.cameraInCabin());
     play.setDrive({.brake=true});

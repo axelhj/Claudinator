@@ -18,8 +18,10 @@ void Play::crossOcean(const Play& old,glm::dvec3 shift) {
     player_->face(old.yaw());
     if (old.flying()) planes_.crossOcean(old.planes_,shift);
     else if (old.boating()) boats_.crossOcean(old.boats_,shift);
-    else if (old.driving()) cars_.transferDriver(old.cars_,pos);
-    else player_->teleport(pos,old.player_->velocity());
+    else if (old.driving()) {
+        cars_.transferDriver(old.cars_,pos);
+        board_=boarding::Sequence::seated(cars_.drivenModel());
+    } else player_->teleport(pos,old.player_->velocity());
     health_=old.health_; outfit_=old.outfit_; time_=old.time_; waterTime_=old.waterTime_;
     descent_=old.descent_; drive_=old.drive_; settledSteps_=old.settledSteps_;
     if (old.riding() && shift==glm::dvec3(0.)) riding_=trains_.resume(old.trains_.rider(old.riding_),time_);

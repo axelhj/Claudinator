@@ -1,6 +1,8 @@
 #pragma once
 
 #include "game.hpp"
+#include "gen/car.hpp"
+#include "seat_frame.hpp"
 #include "options.hpp"
 
 #include <chrono>
@@ -235,7 +237,7 @@ struct MapScript {
         return true;
     }
 
-    bool verify(const Game& game, const Options& opt) const {
+    bool verify(Game& game, const Options& opt) const {
         if (opt.act=="shop") return game.shop.open() && game.play.inArmoury(true);
         if (opt.act=="fly-hold") {
             const auto* aircraft=game.play.plane();
@@ -264,6 +266,17 @@ struct MapScript {
                 f.province==town::province::startingWindow(f).province && game.play.atAirTicket() && game.play.health()==1.f;
         }
         if (opt.act=="atlas-travel" || opt.act=="atlas-local") {
+            if (opt.mission>=0) {
+                if (!game.play.driving()) return false;
+                const auto* car=game.play.car();
+                const auto frame=SeatFrame(*car,game.play.world().alpha());
+                glm::dvec3 driver;
+                std::vector<glm::mat4> joints;
+                if (!game.play.body(driver,joints)) return false;
+                const auto gap=glm::distance(frame.at(gen::carCabin(car->spec().model).seat),driver);
+                std::printf("Transferred driver seat error %.6f m\n",gap);
+                if (gap>=.001) return false;
+            }
             const auto p=game.play.travelPosition();
             const auto error=glm::distance(glm::dvec2(p.x,p.z),expected);
             std::printf("World chart %u, click %.2f %.2f, arrived %.2f %.2f, error %.3f m\n",

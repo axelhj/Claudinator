@@ -170,6 +170,9 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         plane = planes_.flown();
         boat = boats_.driven();
         clearBoarding();
+        // Map travel keeps the vehicle. Its seated sequence owns the
+        // skinned driver's transform, including first-person suppression.
+        if (car) board_=boarding::Sequence::seated(cars_.drivenModel());
         riding_ = -1;
         carCam_.roadside.reset();
         doll_.reset();

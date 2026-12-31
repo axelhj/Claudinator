@@ -1,4 +1,6 @@
 #include "play.hpp"
+#include "gen/car.hpp"
+#include "seat_frame.hpp"
 #include "shared_plan.hpp"
 #include "province_survey.hpp"
 #include "air_travel.hpp"
@@ -168,6 +170,54 @@ TEST_CASE("map teleport: a driver arrives in the same car facing the same way") 
     CHECK(std::cos(next.car()->heading()-heading)>.999f);
     CHECK(next.carDamage(next.carId())==play.carDamage(play.carId()));
     CHECK(glm::length(next.car()->velocity())<1.f);
+}
+
+TEST_CASE("map teleport: a visible driver stays seated while driving away and after a handoff") {
+    const auto frame=town::province::startingWindow(town::planet(42)[0]);
+    const town::Plan plan(frame);
+    REQUIRE(plan.airfields().size()>=2);
+    People people(42);
+    Play play(plan,&people);
+    Camera camera;
+    play.spawn(plan.airfields().front().gate(),0.f);
+    REQUIRE(settleAfterTravel(play,camera));
+    play.seatDriver(false);
+    REQUIRE(play.driving());
+    const auto checkPose=[&](Play& p) {
+        REQUIRE(p.driving());
+        CHECK_FALSE(p.boarding());
+        const auto* car=p.car();
+        const auto local=gen::carCabin(car->spec().model).seat;
+        const auto expected=SeatFrame(*car,p.world().alpha()).at(local);
+        glm::dvec3 feet;
+        std::vector<glm::mat4> joints;
+        REQUIRE(p.body(feet,joints));
+        CHECK(glm::distance(feet,expected)<.001);
+        CHECK(joints.size()==people.rig(0).joints.size()+1);
+    };
+    checkPose(play);
+    const auto target=plan.airfields().back().gate();
+    play.teleport(target,camera);
+    REQUIRE(settleAfterTravel(play,camera));
+    checkPose(play);
+    play.setDrive({.throttle=1.f});
+    for (int i=0;i<100;++i) play.update({},{},1.f/60.f,camera);
+    checkPose(play);
+    Play next(plan,&people);
+    next.crossOcean(play,{});
+    checkPose(next);
+    next.teleport(plan.airfields().front().gate(),camera);
+    REQUIRE(settleAfterTravel(next,camera));
+    checkPose(next);
+    next.cameraKey(CarCamera::View::FirstPerson);
+    std::vector<glm::mat4> joints;
+    glm::dvec3 feet;
+    CHECK_FALSE(next.body(feet,joints));
+    next.cameraKey(CarCamera::View::Behind);
+    checkPose(next);
+    REQUIRE(next.toggleCar());
+    for (int i=0;i<300 && next.boarding();++i) next.update({},{},1.f/60.f,camera);
+    CHECK(next.onFoot());
 }
 
 TEST_CASE("camera keys preserve independent walking and vehicle choices across boarding and travel") {
