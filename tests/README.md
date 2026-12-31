@@ -37,9 +37,11 @@ terrain, use `town::startRegion(seed, id)` to select the same area as normal pla
 Run `ctest --preset release-full -R '^(requirements|urban_relief)$'` to verify registration
 and inspect actual city grades on every continent. The fast preset checks seams, runway
 plates and the distinction between reference and streamed fixtures. The requirements audit
-compares the registered test names against the full suite's source filters. If adding a test-backed item before the visual review, put the
-exact case name on its own indented line in backticks. A name check alone
-cannot establish that the test exercises the right behaviour.
+checks every non-benchmark case runs exactly once and every name in
+[required_cases.txt](required_cases.txt) remains registered. Keep one exact case name per
+line there when retiring a tested prompt. For test-backed items before the visual review,
+put the exact case name on its own indented line in backticks. A name check alone cannot
+establish that the test exercises the right behaviour.
 
 ## Regional travel
 

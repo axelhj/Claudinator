@@ -2,7 +2,7 @@
 
 Use these prompts to review appearance, behaviour and performance in the running game.
 
-Run `ctest --preset release-full` or `ctest --preset debug-full`. The `requirements` check verifies that each named test is in the full run and that every non-benchmark case is selected exactly once. Rebuild first. Run `ctest --preset release-full -R '^(requirements|urban_relief)$'` to focus on city relief and test registration.
+Run `ctest --preset release-full` or `ctest --preset debug-full`. The `requirements` check verifies that each [required test](required_cases.txt) is in the full run and that every non-benchmark case is selected exactly once. Rebuild first. Run `ctest --preset release-full -R '^(requirements|urban_relief)$'` to focus on city relief and test registration.
 
 ## Visual and performance review
 

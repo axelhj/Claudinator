@@ -1,0 +1,68 @@
+districts: fifteen percent of polygon courts use independent corner positions
+continental plains: reserved city stays low through the normal detailed survey
+urban boulevards keep both sides of the actual streamed starter centre clear
+continental plains: no more than five broad plains or two plain cities on any continent
+planted fronts: ordinary apartment and office approaches share the same planting density
+planted fronts: shop entrances and loading lanes remain free
+sloped entrances: a hatchback clears the uphill desert precinct driveway from the sidewalk
+continental surveying preserves airports, town rings and road and rail seams
+urban relief: a formerly level city has rolling streets
+urban relief: everyday streets cross varied ground across the continents
+urban relief: settlement contours keep runway plates and tile edges unchanged
+urban relief: test fixtures distinguish reference worlds and streamed provinces
+districts: starter city reserves its core for towers, housing belts and working outskirts
+districts: entire cities can specialise or omit individual business and industrial quarters
+districts: merged lots span former streets and one in five blocks has angled sides
+regional planning combines lots and gives one in five market blocks angled sides
+greenways: gravel paths and hardwood groves fill open Midtown seams
+districts: adjacent cells agree on the pavement, drains and walls of a narrow passage
+esplanades: starting provinces contain walkable gardens and every orientation of parking
+esplanades: outside rows put trees at the sidewalk and open their bays toward traffic
+Iberian ports keep their courts inland with walkable arched halls
+a broad inland plaza can carry a stone hall independently of a quay
+quarry: a delivery van can drive down to the working floor and back
+rainforest: the elevated canopy continues across distant mountain forest tiles
+road survey excludes the whole crossing runway and short clips of a rotated airport pad
+bushes: low plants share vehicle footprints, including reversing across a cell seam
+a superbike can use straight line power through half lock and still pull at full lock
+aircrew can fire both weapons without spending infantry ammunition
+road meshes: joined bends, width changes and exposed banks at elevated junctions
+mountain roads: alpine contours save tall piers for ravines
+mountain grip: steep bridge entries, decks and exits in summer at 90 km/h
+rolling off progressively spends the drive reserve above half lock on either surface
+paved city ground has road grip on sidewalks, frontage and plazas but grass remains loose
+a bike left inside an office lobby can be mounted and dismounted with F
+hedges: compression springs back without multiplying forces across joins
+pressing F2 recalls the last vehicle and immediately seats the player at the current position
+continental chart: keep the shared road and rail gates at each map scale
+continental chart: lazy scenic markers land on the same road in a new window
+map teleport: loading settles only the passenger while simulation clocks stand still
+aircraft stands: sparse regional arrivals keep the whole apron at distant coordinates
+abandoned: isolated runway with a weathered timber hangar and a clear taxi path
+bomber: board the stored plane and hold release for five bombs a second
+audio: bomb hatch seats then latches once and falls quiet
+tower designs: seven office silhouettes have fitted bays, working cores and matching physics
+tower crowns keep a stair opening, a clear exit and a distinct silhouette at each detail level
+apartment suites vary across floors from studios to seven-room plans
+one, two and three storeys are common and taller row houses are rare
+preview residents are animated and keep their positions when the door opens
+a hatchback and sedan can reach the street and return to apartment, office and police stalls
+police: witnesses report after three minutes only if still able to call
+police: seven billion saturates the perimeter at ten thousand kilometres
+police: incoming units cannot restart the pursuit timer for the same crime
+police: escalation deploys motorcycles, vans and airborne helicopters
+police: an unwitnessed fire calls a cruiser without blaming the player
+replay frames every transport mode relative to its recorded body at planetary coordinates
+plumes: clipped screen bounds cover every visible point, even when flying through dust
+fire front: two wave origins merge deterministically without extending deadlines
+damage budget adapts to measured object throughput
+damage index: nearest cells survive and sleeping damage returns without loss
+pistol shots from a remote office lobby break the aimed panes from the inside
+RPG: direct rockets detonate parked, driven and traffic cars at contact
+plumes: a flamethrower hit on passing traffic burns before one audible blast
+afterglow: cooling smoke ends before the body paint turns to carbon
+a block-wide dust cloud requires at least seven floors failing in one building on one tick
+flare: winter, selected snow and a receding snowfall all prevent ignition
+fire history: shrubs burn away in unloaded cells and stay gone after a save round trip
+fire history: five hours across multiple saved stands on an unloaded continent
+world save: offline forest damage catches up once without advancing the player or day clock
