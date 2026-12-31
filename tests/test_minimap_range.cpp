@@ -126,6 +126,25 @@ TEST_CASE("world atlas: a click beside or over a continent centre retains its lo
     }
 }
 
+TEST_CASE("the streamed atlas preserves the shoreline and mountain shading across all climates") {
+    using namespace town::atlas;
+    for (auto frame:town::planet(42)) {
+        frame.streaming=true;
+        const auto land=surveyLand(frame);
+        int dry=0,wet=0;
+        for (int j=0;j<48;++j) for (int i=0;i<48;++i) {
+            const auto p=(glm::dvec2(i,j)+.5-24.)*(town::kChartSpan/48.);
+            const auto placed=overviewPoint(land,p);
+            REQUIRE(placed.shore==land.shore(p));
+            if (placed.shore<=0.) { ++wet; continue; }
+            ++dry;
+            REQUIRE(glm::smoothstep(80.,1600.,placed.height)==glm::smoothstep(80.,1600.,land.ground(p)));
+        }
+        CHECK(dry>0);
+        CHECK(wet>0);
+    }
+}
+
 TEST_CASE("world atlas samples land and water independently of the active simulation") {
     using namespace town::atlas;
     const auto frames=town::planet(42);

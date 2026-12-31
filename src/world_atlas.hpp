@@ -99,6 +99,17 @@ inline terrain::Island surveyLand(const RegionFrame& f) {
     return land;
 }
 
+// A streamed overview has no roads, lakes, pads or plaza. The small
+// shore terraces end below 50 m, below the first 80 m shading band.
+// Read the shoreline and elevation in one terrain evaluation.
+inline terrain::Sample overviewPoint(const terrain::Island& land,glm::dvec2 p) {
+    if (land.regional()) return land.sample(p);
+    terrain::Sample point;
+    point.shore=land.shore(p);
+    if (point.shore>0.) point.height=land.ground(p);
+    return point;
+}
+
 // A partial survey needs only the cells under the cursor. In particular
 // zooming across a coast never builds a road network or instantiates a game.
 inline void paint(std::vector<std::uint8_t>& rgba,int stride,glm::ivec2 origin,int side,
@@ -107,14 +118,15 @@ inline void paint(std::vector<std::uint8_t>& rgba,int stride,glm::ivec2 origin,i
     for (int y=0;y<side;++y) for (int x=0;x<side;++x) {
         const auto p=centre+(glm::dvec2(x,y)+.5-side*.5)*pitch;
         if (glm::any(glm::greaterThan(glm::abs(p),f.bounds.half()))) continue;
-        const double coast=land.shore(p);
+        const auto point=overviewPoint(land,p);
+        const double coast=point.shore;
         const auto at=4*((origin.y+y)*stride+origin.x+x);
         glm::dvec3 color;
         if (coast<=0.) {
             const double shelf=1.-glm::smoothstep(0.,2.8*pitch,-coast);
             color=glm::mix(glm::dvec3(19,53,78),glm::dvec3(38,114,141),shelf);
         } else {
-            const double ridge=glm::smoothstep(80.,1600.,land.ground(p));
+            const double ridge=glm::smoothstep(80.,1600.,point.height);
             const auto plain=f.desert() ? glm::dvec3(219,161,93) :
                              f.jungle() ? glm::dvec3(38,128,79) : glm::dvec3(87,158,124);
             const auto high=f.desert() ? glm::dvec3(139,80,54) :
