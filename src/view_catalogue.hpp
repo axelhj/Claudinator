@@ -87,7 +87,7 @@ constexpr View kViews[] = {
     {"battle-motor",{},{}},
     {"fire-dust-bay",{},{}},
     {"fire-dust-floor",{},{}},
-    {"fire-dust-block",{},{}},
+    {"fire-dust-block",{},{}}, {"fire-dust-seven",{},{}},
     {"fire-dust",{},{}},
     {"fire-street",{},{}},
     {"fire-wall",{},{}},

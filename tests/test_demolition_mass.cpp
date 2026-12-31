@@ -91,7 +91,44 @@ TEST_CASE("demolition dust tracks landed tonnes with fixed fill cost and grows o
     CHECK(cloud.all().empty());
 }
 
-TEST_CASE("demolition dust waits for the falling floor and survives visual shard eviction") {
+TEST_CASE("a roof and a surviving ground floor do not count as lost storeys") {
+    fire::Building block{};
+    block.front={0,1};
+    block.levels.push_back({{{-7,-6},{7,6}},0.f,3.f});
+    using S=fire::Stage;
+    const auto major=[&](int floors,S before,S after) {
+        block.view.floors=floors;
+        block.view.stage=after;
+        fx::Particles particles;
+        block.collapseDust(particles,before);
+        particles.update({},{},.05f);
+        CHECK(massOf(particles)>0.f);
+        return std::any_of(particles.all().begin(),particles.all().end(),
+                           [](const auto& q) { return fx::rubble::broad(q) && q.majorCollapse; });
+    };
+    CHECK_FALSE(major(12,S::Ignition,S::Collapsed));
+    CHECK_FALSE(major(7,S::Collapsed,S::Shell));
+    CHECK(major(8,S::Collapsed,S::Shell));
+    CHECK(major(7,S::Ignition,S::Rubble));
+    CHECK_FALSE(major(12,S::Shell,S::Rubble));
+}
+
+TEST_CASE("a shower of loose wall fragments stays near the building") {
+    fx::Particles p(391);
+    const glm::dvec3 centre(18721.,38.,-6951.);
+    for (const auto side : {glm::vec3(1,0,0),{-1,0,0},{0,0,1},{0,0,-1}})
+        p.wallDebris(centre+glm::dvec3(side*9.f)+glm::dvec3(0,43,0),side,18.f,2.4f,centre.y);
+    for (int i=0;i<140;++i) p.update({},{},.05f);
+    CHECK(massOf(p,true)>65.f);
+    for (const auto& q:p.all()) if (fx::rubble::broad(q)) {
+        CHECK_FALSE(q.majorCollapse);
+        CHECK(glm::distance(centre,q.pos)+.5*q.size<25.);
+    }
+    p.update({},{},7.f);
+    CHECK(p.all().empty());
+}
+
+gen::Placement towerPlacement() {
     gen::Placement tower;
     tower.type=gen::BuildingType::HighRise;
     tower.lot={{-16,-15},{16,15}};
@@ -101,6 +138,53 @@ TEST_CASE("demolition dust waits for the falling floor and survives visual shard
     tower.footing=29.f;
     tower.seed=43;
     tower.footprint=gen::footprintOf(tower.model());
+    return tower;
+}
+
+TEST_CASE("a block-wide dust cloud requires at least seven floors failing in one building on one tick") {
+    const auto tower=towerPlacement();
+    const grid::CellCoord cell{-37,49};
+    const auto plan=*gen::interiorPlan(tower,grid::cellOrigin(cell));
+    REQUIRE(plan.floors.size()==35);
+    const auto ground=plan.world({0,0,0});
+    for (const auto& [floors,split]:{std::pair{6,false},{7,true},{7,false},{8,false}}) {
+        CAPTURE(floors);
+        CAPTURE(split);
+        fire::Scene scene;
+        fx::Particles particles;
+        std::vector<fx::Source> out;
+        for (int j=0;j<floors;++j) {
+            const auto& f=plan.floors[18+j];
+            const auto at=plan.world({f.bounds.centre().x,f.base+1.6f,f.bounds.max.y});
+            for (int i=0;i<fire::kSlabFailureHits;++i)
+                scene.impact(tower,cell,{at.x,at.z},5.5f,true,5.5f,at.y,fire::Payload::Missile);
+            if (split) scene.update(.01,ground,particles,out);
+            const auto* damage=scene.state(cell,tower.seed);
+            REQUIRE(damage);
+            REQUIRE(fire::slabGone(damage->breaches,f.base));
+        }
+        scene.update(.05,ground,particles,out);
+        particles.clear();
+        const bool major=floors>=7 && !split;
+        for (int i=0;i<150;++i) {
+            scene.update(.05,ground,particles,out);
+            particles.update({},{},.05f);
+        }
+        CHECK(massOf(particles,true)>500.f);
+        double extent=0.;
+        for (const auto& q:particles.all()) if (fx::rubble::broad(q)) {
+            CHECK(q.majorCollapse==major);
+            extent=std::max(extent,glm::distance(q.pos,ground)+.5*q.size);
+        }
+        if (major) CHECK(extent>85.);
+        else CHECK(extent<35.);
+        particles.update({},{},10.f);
+        CHECK((massOf(particles,true)>0.f)==major);
+    }
+}
+
+TEST_CASE("demolition dust waits for the falling floor and survives visual shard eviction") {
+    const auto tower=towerPlacement();
     const grid::CellCoord cell{-37,49};
     auto plan=*gen::interiorPlan(tower,grid::cellOrigin(cell));
     REQUIRE(plan.floors.size()==35);

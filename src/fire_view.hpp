@@ -144,7 +144,8 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
             if (street || name=="fire-deck") {
                 const auto& base=context->floors.front().bounds;
                 const float front=base.max.y;
-                v.pos=pose({base.centre().x-12.f,5.4f,front+20.f});
+                const float offset=name=="fire-dust" ? 4.f : -12.f;
+                v.pos=pose({base.centre().x+offset,5.4f,front+20.f});
                 v.target=pose({base.centre().x,1.9f,front+.7f});
                 v.fov=52.f;
                 if (study) {
@@ -165,9 +166,11 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
                             stage->play.fires().impact(p,cell,{hit.x,hit.z},6.f,true,6.f,hit.y,fire::Payload::Missile);
                     };
                     salvo(24,name=="fire-street" || name=="fire-dust-bay" ? 1 : 4);
-                    if (name=="fire-wall" || name=="fire-dust" || name=="fire-dust-block") {
+                    const bool seven=name=="fire-dust-seven";
+                    if (name=="fire-wall" || name=="fire-dust" || name=="fire-dust-block" || seven) {
                         salvo(17,4);
                         salvo(7,4);
+                        if (seven) for (int level:{21,14,11,4}) salvo(level,4);
                     }
                     if (name=="fire-dust" || study) {
                         stage->play.stageFire(2.85,at);

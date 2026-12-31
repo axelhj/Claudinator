@@ -48,6 +48,11 @@ void panelDebris(const Building& b,fx::Particles& particles,std::span<const Brea
 void Building::collapseDust(fx::Particles& particles,Stage before) const {
     const float mass=debris::fallen(*this,view.stage)-debris::fallen(*this,before);
     if (mass<=0.f) return;
+    const auto lost=[&](Stage stage) {
+        if (stage==Stage::Rubble) return view.floors;
+        return stage==Stage::Shell ? std::max(0,view.floors-1) : 0;
+    };
+    const int floors=lost(view.stage)-lost(before);
     const auto& box=levels.front().bounds;
     const float perimeter=gen::parcel::perimeter(box,outline);
     const float strength=std::clamp(.33f+.19f*std::cbrt(mass*3.f),.51f,2.1f);
@@ -55,7 +60,8 @@ void Building::collapseDust(fx::Particles& particles,Stage before) const {
         const auto normal=glm::vec3(world(f.out)-origin);
         const int n=std::clamp(int(std::ceil(width/3.f)),2,9);
         for (int i=0;i<n;++i)
-            particles.dust(world(f.at((i+.5f)*width/n,0,.14f)),normal,strength,mass*(width/perimeter)/n,timber);
+            particles.dust(world(f.at((i+.5f)*width/n,0,.14f)),normal,strength,
+                           mass*(width/perimeter)/n,timber,floors);
     }
 }
 

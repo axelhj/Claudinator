@@ -176,18 +176,18 @@ void Particles::wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float 
 
 // A fast sideways surge loses momentum before the fine dust settles.
 // Keep the cloud close to the impact height, even in a strong crosswind.
-void Particles::deckDust(glm::dvec3 at,float tonnes,float radius) {
+void Particles::deckDust(glm::dvec3 at,float tonnes,float radius,int floors) {
     if (tonnes<=0.f) return;
     constexpr int sites=10;
     const float strength=std::clamp(.65f+.19f*std::sqrt(tonnes),.8f,2.1f);
     for (int i=0;i<sites;++i) {
         const float a=i*.62831853f;
         const glm::vec3 out(std::cos(a),0,std::sin(a));
-        dust(at+glm::dvec3(out*radius),out,strength,tonnes/sites);
+        dust(at+glm::dvec3(out*radius),out,strength,tonnes/sites,false,floors);
     }
 }
 
-void Particles::dust(glm::dvec3 at,glm::vec3 outward,float strength,float tonnes,bool timber) {
+void Particles::dust(glm::dvec3 at,glm::vec3 outward,float strength,float tonnes,bool timber,int floors) {
     strength=std::clamp(strength,.38f,2.1f);
     const int count=2+int(2.6f*strength);
     if (tonnes<0) tonnes=2.f*strength*strength;
@@ -204,6 +204,7 @@ void Particles::dust(glm::dvec3 at,glm::vec3 outward,float strength,float tonnes
         } else {
             p_.push_back({start,vel,0.f,rng_.uniform(4.6f,7.3f),rng_.uniform(1.18f,2.1f)*strength,
                           rng_.uniform(1.1f,2.4f)*strength,rng_.uniform(.68f,1.16f),Kind::Dust,angle,at.y,tonnes/count});
+            p_.back().majorCollapse=floors>=7;
         }
     }
 }

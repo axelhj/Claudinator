@@ -129,9 +129,10 @@ private:
         grid::CellCoord cell;
         std::uint64_t seed;
         std::size_t index;
-        double lands;
+        double lands,failedAt;
         glm::dvec3 impact{},centre{};
         float wall=0,deck=0,radius=0;
+        int floors=1;
     };
     std::vector<Falling> falling_;
     void drop(const Building& b,Structure& s,std::size_t index,double when);

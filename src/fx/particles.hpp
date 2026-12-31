@@ -27,7 +27,7 @@ struct Particle {
     double surface = 0.; // Ceiling for indoor smoke, floor for broken panes.
     float tonnes = 0.f;
     std::uint8_t cloud = 0;
-    bool anchored=false;
+    bool anchored=false,majorCollapse=false;
     float fade() const { return age / life; }           
 };
 
@@ -53,8 +53,8 @@ public:
     void splash(glm::dvec3 at, bool entry);
     void shatter(glm::dvec3 at, glm::vec3 dir);
     void cladding(glm::dvec3 centre,glm::vec3 normal,bool sound,double ground);
-    void dust(glm::dvec3 at,glm::vec3 outward,float strength,float tonnes=-1.f,bool timber=false);
-    void deckDust(glm::dvec3 at,float tonnes,float radius);
+    void dust(glm::dvec3 at,glm::vec3 outward,float strength,float tonnes=-1.f,bool timber=false,int floors=0);
+    void deckDust(glm::dvec3 at,float tonnes,float radius,int floors=1);
     void wallDebris(glm::dvec3 centre,glm::vec3 normal,float width,float height,double ground,
                     float tonnesPerArea=.432f);
     void shatterPane(glm::dvec3 centre, glm::dvec3 right, glm::vec2 half,

@@ -335,11 +335,10 @@ TEST_CASE("only a fresh collapse throws up house dust, with denser clouds for mo
     CHECK(std::any_of(particles.all().begin(),particles.all().end(),rubble::broad));
 }
 
-TEST_CASE("masonry dust from a falling deck covers the block and gradually settles") {
+TEST_CASE("masonry dust from seven simultaneous floors covers the block and gradually settles") {
     Particles p(391);
     const glm::dvec3 centre(18721.,38.,-6951.);
-    for (const auto side : {glm::vec3(1,0,0),{-1,0,0},{0,0,1},{0,0,-1}})
-        p.wallDebris(centre+glm::dvec3(side*9.f)+glm::dvec3(0,43,0),side,18.f,2.4f,centre.y);
+    for (int i=0;i<7;++i) p.deckDust(centre,10.5f,9.f,7);
     for (int i=0;i<180;++i) p.update({},{},.05f);
     int covered=0;
     for (int z=-40;z<=40;z+=10) for (int x=-40;x<=40;x+=10) {

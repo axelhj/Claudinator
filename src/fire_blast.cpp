@@ -198,7 +198,7 @@ void Scene::drop(const Building& b,Structure& s,std::size_t index,double when) {
     auto& cut=s.breaches[index];
     const double lands=when+std::sqrt(std::max(0.f,cut.hit.y)*2./9.81);
     cut.airborne=lands>now_;
-    Falling event{b.cell,s.seed,index,lands};
+    Falling event{b.cell,s.seed,index,lands,when};
     for (const auto& f:b.levels) if (f.base==cut.bottom && f.top==cut.top) {
         const auto centre=f.bounds.centre(),size=f.bounds.size();
         event.impact=b.world({cut.hit.x,0.f,cut.hit.z});
@@ -207,6 +207,12 @@ void Scene::drop(const Building& b,Structure& s,std::size_t index,double when) {
         event.deck=debris::deck(f,s.breaches,index,b.outline);
         event.radius=std::clamp(.39f*std::min(size.x,size.y),2.6f,16.f);
         break;
+    }
+    // Count failures at the same simulation instant. Decks land at different times.
+    if (event.deck>0.f) for (auto& earlier:falling_) {
+        if (earlier.failedAt!=when || earlier.seed!=s.seed || earlier.cell!=b.cell || earlier.deck<=0.f) continue;
+        ++earlier.floors;
+        ++event.floors;
     }
     falling_.push_back(event);
 }
@@ -220,7 +226,7 @@ void Scene::land(glm::dvec3 focus,fx::Particles* particles) {
             if (particles && glm::distance(event.impact,focus)<900.) {
                 if (event.wall>.01f)
                     particles->dust(event.impact,{},.52f+.28f*std::sqrt(event.wall),event.wall);
-                if (event.deck>.01f) particles->deckDust(event.centre,event.deck,event.radius);
+                if (event.deck>.01f) particles->deckDust(event.centre,event.deck,event.radius,event.floors);
             }
             ++revision_;
             break;

@@ -16,18 +16,22 @@ struct Profile {
     float range,density,life;
 };
 
-inline Profile profile(float tonnes) {
+inline constexpr float kLocalRange=.21f;
+inline Profile profile(float tonnes,bool major) {
     const float relative=std::max(.01f,tonnes/kReferenceTonnes);
     const float scale=std::clamp(std::cbrt(relative),.47f,2.85f);
     const float column=relative/(scale*scale);
-    return {scale,std::clamp(column,.53f,4.2f),
-            std::clamp(std::pow(relative,.24f),.68f,2.65f)};
+    const float life=std::pow(relative,.24f);
+    if (!major) return {kLocalRange*std::min(scale,1.8f),.18f*std::clamp(column,.53f,1.8f),
+                        .37f*std::clamp(life,.68f,1.32f)};
+    return {scale,std::clamp(column,.53f,4.2f),std::clamp(life,.68f,2.65f)};
 }
 
 struct Bank {
     glm::dvec3 centre{};
     float tonnes=0,age=0;
     int count=0;
+    bool major=false;
 };
 
 inline void raise(std::vector<Particle>& particles) {
@@ -41,6 +45,7 @@ inline void raise(std::vector<Particle>& particles) {
             bank.centre+=glm::dvec3(p.pos.x,p.surface,p.pos.z);
             bank.tonnes+=p.tonnes;
             bank.age+=p.fade();
+            bank.major|=p.majorCollapse;
             ++bank.count;
         } else if (p.age==0.f && p.tonnes>0.f && count<int(sites.size())) {
             int i=0;
@@ -62,6 +67,7 @@ inline void raise(std::vector<Particle>& particles) {
         glm::dvec3 centre{};
         double span=0.;
         float mass=0.f;
+        bool major=false;
         int n=0;
         for (std::size_t j=particles.size();j--;) {
             const auto& p=particles[j];
@@ -69,6 +75,7 @@ inline void raise(std::vector<Particle>& particles) {
             span=std::max(span,glm::distance(p.pos,sites[k]));
             centre+=glm::dvec3(p.pos.x,p.surface,p.pos.z)*double(p.tonnes);
             mass+=p.tonnes;
+            major|=p.majorCollapse;
             if (n<kLobes) picked[n++]=j;
         }
         if (!n || mass<=0.f) continue;
@@ -96,12 +103,14 @@ inline void raise(std::vector<Particle>& particles) {
             const float prior=bank.tonnes*(1.f-settled);
             const float total=prior+mass;
             const float fresh=mass/total;
-            const auto target=profile(total);
-            const auto from=profile(bank.tonnes);
+            const auto from=profile(bank.tonnes,bank.major);
+            bank.major|=major;
+            const auto target=profile(total,bank.major);
+            const float kick=fresh*1.7f*(bank.major ? 1.f : kLocalRange);
             for (auto& p:particles) if (p.cloud==id && broad(p)) {
                 const auto away=glm::vec3(p.pos-bank.centre)*glm::vec3(1,0,1);
                 const float range=std::max(.9f,glm::length(away));
-                p.vel+=away/range*(std::max(0.f,target.range-from.range)*14.f+fresh*1.7f);
+                p.vel+=away/range*(std::max(0.f,target.range-from.range)*14.f+kick);
                 p.grow*=target.range/from.range;
                 p.shade=1.51f+(p.shade-1.51f)*(target.density/from.density);
                 p.life*=target.life/from.life;
@@ -109,13 +118,14 @@ inline void raise(std::vector<Particle>& particles) {
                 // remaining life instead of restarting the initial fade.
                 if (p.fade()>.37f) p.age=glm::mix(p.age,.37f*p.life,fresh);
                 p.tonnes=total/bank.count;
+                p.majorCollapse=bank.major;
             }
             bank.tonnes=total;
             bank.age=std::min(bank.age,.42f);
             continue;
         }
         const float turn=particles[picked[0]].phase;
-        const auto target=profile(mass);
+        const auto target=profile(mass,major);
         Rng rng(rng::hash(0xD057,int(centre.x),int(centre.z),int(turn*1000.f)));
         for (int i=0;i<kLobes;++i) {
             const float a=turn+i*2.399963f+rng.uniform(-.07f,.07f);
@@ -125,11 +135,11 @@ inline void raise(std::vector<Particle>& particles) {
             const auto start=centre+glm::dvec3(out*(r*3.5f))+glm::dvec3(0,.36,0);
             const Particle next{start,v,0.f,rng.uniform(16.f,23.f)*target.life,3.6f,
                                 rng.uniform(22.f,31.f)*target.range,1.51f+rng.uniform(.49f,.95f)*target.density,
-                                Kind::Dust,rng.uniform(0.f,6.28f),centre.y,mass/kLobes,id};
+                                Kind::Dust,rng.uniform(0.f,6.28f),centre.y,mass/kLobes,id,false,major};
             if (i<n) particles[picked[i]]=next;
             else particles.push_back(next);
         }
-        bank={centre,mass,0.f,kLobes};
+        bank={centre,mass,0.f,kLobes,major};
     }
 }
 
