@@ -13,7 +13,7 @@ const float PI = 3.14159265;
 
                                                                           
 const float kTurbidity = 3.0;
-const float kSkyScale = 0.055;                                                       
+const float kSkyScale = 0.063;
 const vec3 kGroundAlbedo = vec3(0.14, 0.14, 0.11);                                      
 
 const float kFogDensity = 1.9e-4;
@@ -65,9 +65,13 @@ vec3 skyRadiance(vec3 dir) {
                             -0.4986, 0.0415, 1.0570);
     vec3 rgb = max(toRgb * XYZ, vec3(0.0));
                                                                            
-    float haze = 1.0 - smoothstep(0.0, 0.3, cosTheta);
-    vec3 clearSky = mix(rgb, vec3(Y), 0.60 * haze);
-    vec3 slate = mix(vec3(.82, .88, .97), vec3(.30, .36, .44), sqrt(cosTheta));
+    // Scatter warm light toward a low sun. Keep the opposite horizon
+    // cool so distant terrain and the sky converge to the same colour.
+    float haze = 1.0 - smoothstep(0.0, .32, cosTheta);
+    float amber = (1. - smoothstep(.095, .49, altitude)) * max(0., cosGamma);
+    vec3 horizon = mix(vec3(.76, .98, 1.19), vec3(1.23, .95, .74), amber);
+    vec3 clearSky = mix(rgb * vec3(.90, 1., 1.07), horizon * Y, .46 * haze);
+    vec3 slate = mix(vec3(.90, .95, 1.04), vec3(.30, .39, .53), sqrt(cosTheta));
     return mix(clearSky, slate, uWeather.z);
 }
 
