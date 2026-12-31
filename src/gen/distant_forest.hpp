@@ -107,17 +107,22 @@ void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
         const auto y=floor(centre);
         if (!y || *y>=terrain::kAlpineGrassLimit) continue;
         const float stature=jungle ? 1.f : upland::stature(*y);
-        float radius=jungle ? random.uniform(4.5f,7.4f) : random.uniform(2.85f,5.75f);
+        float radius=jungle ? random.uniform(9.5f,13.4f) : random.uniform(2.85f,5.75f);
         const float canopy=jungle ? jungleHeight(random.uniform()) : 0.f;
-        if (jungle) radius+=.26f*std::max(0.f,canopy-23.f);
+        // Include the transparent margins in the side-view atlas. One
+        // tropical card covers a group of four nearby planting sites.
+        if (jungle) radius+=.36f*std::max(0.f,canopy-23.f);
         const auto extent=glm::vec2(std::cos(angle),std::sin(angle))*stature*radius;
         const auto a=centre-extent,b=centre+extent;
         const auto reach=jungle ? glm::vec2(radius) : glm::abs(extent);
         const auto lo=centre-reach,hi=centre+reach;
         if (std::min(lo.x,lo.y)<.1f || std::max(hi.x,hi.y)>=size-.1f || !clearings.open(lo,hi)) continue;
-        const auto ya=floor(a),yb=floor(b);
+        // The tropical card rotates around a single trunk. Check the
+        // slope at the roots independently of the crown overhang.
+        const auto foothold=jungle ? extent*(5.f/radius) : extent;
+        const auto ya=floor(centre-foothold),yb=floor(centre+foothold);
         if (!ya || !yb || std::min(*ya,*yb)<3.8f || std::max(*ya,*yb)>=terrain::kAlpineGrassLimit ||
-            std::abs(*ya-*yb)>glm::length(extent)*.95f) continue;
+            std::abs(*ya-*yb)>glm::length(foothold)*.95f) continue;
         const float mid=(*ya+*yb)*.5f;
         if (mid-*y>1.3f || *y-mid>3.5f) continue;
         const float pine=jungle ? 0.f : glm::clamp(.15f+.72f*glm::smoothstep(65.f,177.f,mid)+random.uniform(-.24f,.24f),.03f,.96f);

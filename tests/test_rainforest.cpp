@@ -46,14 +46,22 @@ TEST_CASE("rainforest: the elevated canopy continues across distant mountain for
     CHECK(far.size()<=6*treeline::kCandidates*treeline::kCandidates);
     int conifers=0,shortCrowns=0;
     int high=0;
+    double widths=0.;
     for (std::size_t i=0;i<far.size();i+=6) {
         const auto h=std::abs(far[i].uv.y);
+        const auto width=glm::length(far[i].pos-far[i+1].pos);
+        widths+=width;
         if (h>42.f) {
             ++high;
-            REQUIRE(glm::length(far[i].pos-far[i+1].pos)>18.8f);
+            REQUIRE(width>32.f);
         }
         REQUIRE(h<=54.601f);
     }
+    // The alpha border in the atlas leaves a fraction of each card empty.
+    // Cover a 16 m patch on average without extra cards or new roots.
+    const double mean=widths/double(far.size()/6);
+    CHECK(mean>24.);
+    CHECK(mean<31.);
     CHECK(high>int(far.size()/6)*.10);
     CHECK(high<int(far.size()/6)*.21);
     for (const auto& v:far) {
