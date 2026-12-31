@@ -1,4 +1,5 @@
 #include "gen/apartment_blocks.hpp"
+#include "gen/apartment_prints.hpp"
 #include "gen/interior.hpp"
 #include "gen/row_house.hpp"
 #include "apartment_motion.hpp"
@@ -285,4 +286,40 @@ TEST_CASE("placed apartment entrances lead to every floor via stairs and lift la
 
 TEST_CASE("occupied row house landings stay accessible on every floor" * doctest::test_suite("full")) {
     apartments_test::navigation(true);
+}
+
+TEST_CASE("apartment wall prints leave doorways open and use interior walls") {
+    using namespace gen;
+    int total=0,prints=0;
+    for (int seed=0;seed<25;++seed) {
+        Placement wing;
+        wing.seed=seed;
+        wing.type=BuildingType::Loft;
+        wing.apartments=4;
+        wing.lot={{-12,-12},{12,8}};
+        const auto plan=interiorPlan(wing,{0,0});
+        REQUIRE(plan);
+        const auto layout=interiorLayout(*plan,1);
+        std::vector<Vertex> mesh;
+        MeshBuilder m(mesh);
+        const auto base=plan->floors[1].base;
+        const int mounted=apartments::prints(m,layout,base,seed);
+        if (!mounted) continue;
+        mesh_checks::checkValid(mesh);
+        CHECK(mesh.size()<=std::size_t(mounted)*225);
+        const auto onWall=[&](const Vertex& v) {
+            for (const auto& unit:layout.units) {
+                const auto point=glm::vec2(v.pos.x,v.pos.z);
+                if (point!=glm::clamp(point,unit.bounds.min,unit.bounds.max)) continue;
+                return std::abs(point.x-unit.entry.x)<.15f && std::abs(point.y-unit.entry.y)>.68f &&
+                       v.pos.y>base+1.3f && v.pos.y<base+2.36f;
+            }
+            return false;
+        };
+        CHECK(std::all_of(mesh.begin(),mesh.end(),onWall));
+        total+=int(layout.units.size());
+        prints+=mounted;
+    }
+    CHECK(prints>40);
+    CHECK(prints<=total);
 }

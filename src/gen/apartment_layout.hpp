@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/apartment_furniture.hpp"
+#include "gen/apartment_prints.hpp"
 #include "gen/service_letters.hpp"
 
 #include <string>
@@ -51,7 +52,10 @@ struct Builder {
             span(left,right,.059f,top,ceiling-base,paper,true);
             for (float end:{left,right}) span(end-.039f,end+.039f,.088f,.012f,top,oak);
             span(left-.04f,right+.04f,.088f,top-.041f,top+.035f,oak);
-            if (corridor) span(entry-.286f,entry+.286f,.083f,top+.094f,top+.367f,color);
+            if (corridor) {
+                const auto n=p.normal()*(p.at<floor.core.x ? 1.f : -1.f);
+                box(p.point(entry-.286f)+n*.058f,p.point(entry+.286f)+n*.083f,top+.094f,top+.367f,color);
+            }
             a=right;
         }
         run(a,p.b);
@@ -186,6 +190,7 @@ inline void numbers(MeshBuilder& m,const InteriorPlan& p,const InteriorLayout& l
         const Frame front{{u.entry.x,y,u.entry.y},{0,0,-sign},{0,1,0},{sign,0,0}};
         lettering::text(m,front,0,2.42f,.09f,std::to_string(100*(index+1)+i+1),.181f,false);
     }
+    prints(m,layout,y,rng::hash(p.seed,index,0xCC57));
 }
 
 }
