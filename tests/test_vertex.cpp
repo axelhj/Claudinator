@@ -7,6 +7,8 @@
 #include "gen/plants.hpp"
 #include "plan.hpp"
 #include "vertex_pack.hpp"
+#include "tree_atlas.hpp"
+#include "tree_batch.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
@@ -14,6 +16,7 @@
 #include <cmath>
 #include <cstring>
 #include <set>
+#include <map>
 
 TEST_CASE("small floats: exact for 0 and 1, ~1.5 % steps, clamped") {
     for (int m : {6, 5}) {
@@ -194,4 +197,91 @@ TEST_CASE("packed mesh construction preserves the order of first use and every s
     source.pop_back();
     compare(source);
     compare(gen::plantMesh(gen::Model(0),0));
+}
+
+TEST_CASE("leaf draws split only at the opaque boundary, preserving grass and billboard slices") {
+    using namespace tree_batch;
+    const auto check=[](unsigned first,unsigned count,unsigned opaque,unsigned translucent,
+                        unsigned ordinary,unsigned foliage) {
+        Draw draw{gen::Model::PineA,0,1,80.f,first,count};
+        unsigned next=first;
+        foliageParts(draw,opaque,translucent,[&](Draw part,bool leaves) {
+            REQUIRE(part.first==next);
+            REQUIRE(part.indices>0);
+            CHECK(part.indices==(leaves ? foliage : ordinary));
+            CHECK(part.sameUniforms(draw));
+            CHECK(part.model==draw.model);
+            next+=part.indices;
+        });
+        CHECK(next==first+count);
+    };
+    check(0,39,12,39,12,27);
+    check(0,39,39,39,39,0);
+    check(0,39,0,39,0,39);
+    check(6,6,0,126,0,6);
+    check(0,6,0,0,6,0);
+    check(6,6,0,0,6,0);
+    check(0,42,12,39,42,0);
+}
+
+TEST_CASE("atlas batches preserve all eight packed corners, trapezoid UVs and palm anchors") {
+    using namespace gen;
+    for (TreeLook look:{TreeLook{},TreeLook{TreeAge::Young,TreeSeason::Winter},TreeLook{TreeAge::Old,TreeSeason::Autumn}}) {
+        for (int i=0;i<kFirstBush;++i) {
+            const auto distant=pack::indexedCell(plantMesh(Model(i),2,look));
+            const auto frame=tree_batch::atlasFrame(distant);
+            const auto near=pack::indexedCell(plantMesh(Model(i),1,look));
+            REQUIRE(near.indices==distant.indices);
+            for (const auto* mesh:{&near,&distant}) {
+                CAPTURE(i);
+                REQUIRE(mesh->vertices.size()==8);
+                for (auto k=0;k<8;++k) {
+                    const auto v=pack::unpack(mesh->vertices[k]);
+                    const bool top=k>=4,right=k%4==1 || k%4==2,high=bool(k&2),mid=mesh==&near;
+                    const float w=mid || top ? frame.top.x : high ? frame.profile.y : -frame.profile.x;
+                    CHECK(v.pos.x==(right ? w : -w));
+                    CHECK(v.pos.y==(top ? frame.top.y : high ? frame.profile.w : frame.profile.z));
+                    CHECK(v.pos.z==(top ? high ? -w : w : 0.f));
+                    CHECK(v.uv.x==(mid || top ? float(right) : frame.sides[k]));
+                    CHECK(v.uv.y==float(high));
+                    CHECK(v.windowId==unsigned(2*i+int(top)));
+                    CHECK(v.color==(top ? glm::vec3(1) : glm::vec3(frame.anchor)));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("atlas lookup spans missing species, multiple chunks and trailing non-tree instances") {
+    using M=gen::Model;
+    const auto plants=gen::packPlants({
+        {M::Ficus,{5,0,0}},{M::PineA,{2,0,0}},{M::PineA,{99,0,0}},{M::PineA,{11,0,0}},
+        {M::BushB,{2,0,0}},{M::PalmA,{3,0,0}},{M::BroadleafB,{3,0,0}}});
+    const auto ends=tree_batch::atlasEnds(plants.groups);
+    REQUIRE(ends.back()==6u);
+    for (const auto& g:plants.groups) if(gen::hasImpostor(g.model)) {
+        for (auto i=g.first;i<g.first+g.count;++i) {
+            int m=0;
+            for (int step:{8,4,2,1}) if (i>=ends.at(m+step-1)) m+=step;
+            CHECK(m==int(g.model));
+        }
+    }
+}
+
+TEST_CASE("opaque plant cells visit nearby bounds first and alpha retains stream order") {
+    struct Stand {
+        glm::dvec3 origin{};
+        struct { glm::vec3 min{},max{10.f}; } bounds;
+    };
+    std::map<int,Stand> stands;
+    stands[1].origin={400.,0.,0.};
+    stands[2].origin={1.,0.,0.};
+    stands[3].origin={-50.,0.,0.};
+    const auto visit=[&](bool alpha) {
+        std::vector<int> order;
+        tree_batch::ordered(stands,{2,0,0},alpha,[&](const auto& cell){ order.push_back(cell.first); });
+        return order;
+    };
+    CHECK((visit(false)==std::vector<int>{2,3,1}));
+    CHECK((visit(true)==std::vector<int>{1,2,3}));
 }

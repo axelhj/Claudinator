@@ -290,7 +290,8 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2, float aboveGro
                 plantBounds.max=glm::max(plantBounds.max,mark.pos+mark.scale);
             }
             b.plants.insert_or_assign(key, Backend::PlantDraw{{pos.x, 0.0, pos.y}, plantBounds,
-                item.plants.groups, std::move(roots), std::move(instances), lod, firstScorch, item.plants.scorches});
+                item.plants.groups, std::move(roots), std::move(instances), lod, firstScorch, item.plants.scorches,
+                tree_batch::atlasEnds(item.plants.groups)});
         } else {
             b.plants.erase(key);
         }
@@ -312,6 +313,7 @@ void Renderer::Backend::loadPlant(gen::Model model, int detail) {
     };
     add(tree_batch::kCloseMesh,close);
     add(tree_batch::kInsideMesh,inside);
+    if (detail==2 && gen::hasImpostor(model)) atlasFrames[int(model)]=tree_batch::atlasFrame(mesh);
     plantModel(model,detail) = {
         vk::PackedMesh::create(appGraphicsContext(), mesh), cull::bounds(mesh.vertices)};
 }

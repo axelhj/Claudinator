@@ -1,4 +1,5 @@
 #include "renderer_backend.hpp"
+#include "plant_shader.hpp"
 
 #include "app_window.hpp"
 #include "vulkan_context.hpp"
@@ -86,11 +87,7 @@ void Renderer::Backend::initAlpha(const ShaderLoader& load, const ShaderSource& 
                                std::span<const VkVertexInputAttributeDescription> attributes,
                                std::span<const VkVertexInputAttributeDescription> plantAttributes) {
     const ShaderLoader alphaLoad = [&](const std::string& name) -> std::optional<std::string> {
-        if (name=="atlas.frag" || name=="atlas_alpha.frag") {
-            std::string source="#version 460 core\n#define PBR_TREE_ATLAS\n#define PBR_VULKAN_CASCADES\n";
-            if(name=="atlas_alpha.frag") source+="#define PBR_ALPHA_TARGET\n";
-            return source+"#include \"pbr.frag\"\n";
-        }
+        if (auto source=plantShader(name)) return source;
         if (name == "pbr_alpha.frag") {
             std::string source = "#version 460 core\n#define PBR_ALPHA_TARGET\n#define PBR_VULKAN_CASCADES\n";
             return source + "#include \"pbr.frag\"\n";
@@ -111,15 +108,23 @@ void Renderer::Backend::initAlpha(const ShaderLoader& load, const ShaderSource& 
         mesh.vertex, mesh.fragment, std::span(&vk::kPackedBinding, 1), attributes, true, nullptr, vk::Blend::opaque, 2});
     alphaPlant = vk::GraphicsPipeline::create(shadowDevice, {pass, bindings->layout(),
         plant.vertex, plant.fragment, plantBindings, plantAttributes, true, nullptr, vk::Blend::opaque, 2});
-    for(bool alpha:{false,true}) {
-        const auto src=expandIncludes(alpha ? "atlas_alpha.frag" : "atlas.frag",alphaLoad,log);
+    const auto leaves=expandIncludes("leaf.vert",alphaLoad,log);
+    if (!leaves) throw std::runtime_error(log);
+    const auto vegetation=[&](const ShaderSource& v,const char* name,bool alpha) {
+        const auto src=expandIncludes(name,alphaLoad,log);
         if(!src) throw std::runtime_error(log);
-        const auto atlas=vk::compileProgram(instanced,*src,log);
-        if(!atlas) throw std::runtime_error(log);
-        (alpha ? atlasAlpha : atlasOpaque)=vk::GraphicsPipeline::create(shadowDevice,{
-            alpha ? pass : scene,bindings->layout(),atlas.vertex,atlas.fragment,
+        const auto pair=vk::compileProgram(v,*src,log);
+        if(!pair) throw std::runtime_error(log);
+        return vk::GraphicsPipeline::create(shadowDevice,{
+            alpha ? pass : scene,bindings->layout(),pair.vertex,pair.fragment,
             plantBindings,plantAttributes,true,nullptr,vk::Blend::opaque,alpha ? 2u : 1u});
-    }
+    };
+    const auto atlas=expandIncludes("atlas.vert",alphaLoad,log);
+    if (!atlas) throw std::runtime_error(log);
+    atlasOpaque=vegetation(*atlas,"atlas.frag",false);
+    atlasAlpha=vegetation(*atlas,"atlas_alpha.frag",true);
+    leafOpaque=vegetation(*leaves,"leaf.frag",false);
+    leafAlpha=vegetation(*leaves,"leaf_alpha.frag",true);
     const auto roots = expandIncludes("tree_footprint.frag", load, log);
     if (!roots) throw std::runtime_error(log);
     const auto footprint = vk::compileProgram(instanced, *roots, log);

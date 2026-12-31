@@ -58,7 +58,13 @@ void main() {
     vTerrainDelta = 0.;
     vTransitionId = 0u;
     vWindowId = aWindowId;
+#ifdef PBR_TREE_ATLAS
+    const uint aMaterial = 18u;
+#elif defined(PBR_LEAVES)
+    const uint aMaterial = 16u;
+#else
     uint aMaterial = aNormalMaterial >> 24;
+#endif
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     if (aMaterial == 2u && (aWindowId >> 24u) == 0x56u && uLobbyWindow.zw != vec2(0.)) {
         float id = float(aWindowId & 0xffffffu);
@@ -68,6 +74,24 @@ void main() {
         }
     }
     vUv = quarryFlow(aUv,aMaterial,aWindowId,uCloudTime);
+#ifdef PBR_TREE_ATLAS
+    // See tree_atlas.hpp. Every template uses the same side and top
+    // indices. Recover this instance's original frame before rotation.
+    float root=float(gl_InstanceIndex);
+    int m=root>=uAtlasFrames[7*4+3].w ? 8 : 0;
+    if (root>=uAtlasFrames[(m+3)*4+3].w) m+=4;
+    if (root>=uAtlasFrames[(m+1)*4+3].w) m+=2;
+    if (root>=uAtlasFrames[m*4+3].w) ++m;
+    vec4 profile=uAtlasFrames[m*4], uv=uAtlasFrames[m*4+1], top=uAtlasFrames[m*4+2];
+    bool right=aUv.x>.5, high=aUv.y>.5;
+    vWindowId=uint(2*m)|(aWindowId&1u);
+    if ((aWindowId&1u)==0u) {
+        float width=uMidTree ? top.x : high ? profile.y : -profile.x;
+        pos=vec3(right ? width : -width,high ? profile.w : profile.z,0.);
+        vUv.x=uMidTree ? float(right) : high ? (right ? uv.z : uv.w) : right ? uv.y : uv.x;
+        color=uAtlasFrames[m*4+3].xyz;
+    } else pos=vec3(right ? top.x : -top.x,top.y,high ? -top.x : top.x);
+#endif
     if (aMaterial==16u && aWindowId==kForestCrowns) {
         if ((uDebugOff & (kNoDistantForest|64u))!=0u) {
             gl_Position=vec4(2.,0.,0.,1.);
@@ -129,6 +153,7 @@ void main() {
                 return;
             }
         }
+        #if !defined(PBR_LEAVES) && !defined(PBR_TREE_ATLAS)
         if (uFadeMode == 6 || uFadeMode == 7) {
             bool scorch = uFadeMode == 7;
             vWorldPos = iPosYaw.xyz + uOffset;
@@ -181,6 +206,7 @@ void main() {
                 return;
             }
         }
+        #endif
         vec3 lodDelta = uEye - iPosYaw.xyz - uOffset;
         if (uTransitionSide < 0) {
             lodDelta += uTreeViewer.xyz;
@@ -236,7 +262,7 @@ void main() {
             // intersect and switches atlas slices as a car drives past.
             vec2 facing = -uCameraForward.zx;
             axis = dot(facing,facing) > 1e-10 ? normalize(facing) : vec2(1.,0.);
-            vWindowId |= treeView(atan(axis.y,axis.x) - iPosYaw.w,aColor);
+            vWindowId |= treeView(atan(axis.y,axis.x) - iPosYaw.w,color);
             color = vec3(1);
         } else axis = vec2(cos(iPosYaw.w), sin(iPosYaw.w));
         if (grassCard) vWindowId ^= (floatBitsToUint(iPosYaw.w) * 0x9E3779B1u) & 0x0FFFFF00u;
@@ -249,6 +275,7 @@ void main() {
             pos.xz*=iTintScale.z;
             normal.y*=iTintScale.z;
         }
+        #if !defined(PBR_LEAVES) && !defined(PBR_TREE_ATLAS)
         if (uParkedCar) {
             float packedTilt = scale*16777216.;
             vec2 angle = (vec2(mod(packedTilt,4096.),floor(packedTilt/4096.))-2048.)/2048.;
@@ -260,6 +287,7 @@ void main() {
             normal.yz = pitch * normal.yz;
             scale = 1.0;
         }
+        #endif
         float rise=0.;
         if (grassCard) {
             vec2 band = aPos.z == 0. && uPlantVisibility.y > 0. ? uPlantVisibility : vec2(32.,49.);

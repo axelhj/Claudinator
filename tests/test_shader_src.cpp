@@ -1,5 +1,6 @@
 #include "coast_reflection.hpp"
 #include "shader_src.hpp"
+#include "plant_shader.hpp"
 #include "vulkan_shader.hpp"
 #include "vulkan_draw.hpp"
 
@@ -144,6 +145,8 @@ TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
     struct Files { const char* vertex; const char* fragment; };
     constexpr Files programs[] = {
         {"pbr.vert", "pbr.frag"}, {"pbr.vert", "tree_footprint.frag"},
+        {"leaf.vert", "leaf.frag"}, {"leaf.vert", "leaf_alpha.frag"},
+        {"atlas.vert", "atlas.frag"}, {"atlas.vert", "atlas_alpha.frag"},
         {"fullscreen.vert", "alpha_composite.frag"},
         {"fullscreen.vert", "contact_shade.frag"},
         {"fullscreen.vert", "sky.frag"}, {"fullscreen.vert", "clouds.frag"},
@@ -156,6 +159,7 @@ TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
         {"fullscreen.vert", "bake_sky.frag"}, {"pbr.vert", "bake_impostor.frag"}
     };
     const ShaderLoader load = [](const std::string& name) -> std::optional<std::string> {
+        if (auto source=plantShader(name)) return source;
         if (name == "ocean_coast.frag")
             return "#version 460 core\n#define COAST_REFLECTIONS\n#include \"ocean.frag\"\n";
         if (name == "ocean_single.frag")
@@ -166,7 +170,7 @@ TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
         CAPTURE(files.vertex);
         CAPTURE(files.fragment);
         std::string log;
-        const auto vertex = expandIncludes(files.vertex, loadProjectShader, log);
+        const auto vertex = expandIncludes(files.vertex, load, log);
         REQUIRE_MESSAGE(vertex, log);
         const auto fragment = expandIncludes(files.fragment, load, log);
         REQUIRE_MESSAGE(fragment, log);
@@ -180,6 +184,9 @@ TEST_CASE("scene draws upload all active arrays and omit unused ocean uniforms")
     MESSAGE("default scene draw ",vk::sceneDrawBytes(u)," bytes of ",sizeof(u));
     CHECK(vk::sceneDrawBytes(u) < sizeof(u)/2);
     CHECK(vk::sceneDrawBytes(u)<=offsetof(vk::DrawUniforms,uTrackAt));
+    u.uAtlasBatch=true;
+    CHECK(vk::sceneDrawBytes(u)>=offsetof(vk::DrawUniforms,uAtlasFrames)+sizeof(u.uAtlasFrames));
+    u.uAtlasBatch=false;
     u.uTrackCount=1;
     CHECK(vk::sceneDrawBytes(u)>=offsetof(vk::DrawUniforms,uTrackBox)+sizeof(u.uTrackBox));
     u.uHiddenSlotCount=1;

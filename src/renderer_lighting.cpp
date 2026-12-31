@@ -23,8 +23,8 @@ Renderer::Backend::~Backend() {
     skinShadowPipeline.reset();
     contacts.reset();
     alphaComposite.reset();
-    atlasOpaque.reset();
-    atlasAlpha.reset();
+    leafOpaque.reset(); leafAlpha.reset();
+    atlasOpaque.reset(); atlasAlpha.reset();
     alphaRoots.reset();
     alphaPlant.reset();
     alphaMesh.reset();

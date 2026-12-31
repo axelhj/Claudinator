@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer.hpp"
+#include "tree_atlas.hpp"
 #include "vehicle_shadows.hpp"
 #include "showrooms.hpp"
 #include "gen/military.hpp"
@@ -49,6 +50,7 @@ struct Renderer::Backend {
         std::unique_ptr<vk::UploadBuffer> instances;
         int lod;
         std::uint32_t firstScorch=0, scorches=0;
+        tree_batch::AtlasEnds atlasEnds{};
     };
     void drawVegetation(VkCommandBuffer commands, const cull::Frustum& frustum, glm::vec3 eye,
                         glm::dvec3 origin, vk::DrawUniforms& uniforms, int phase, const std::function<void()>& begin);
@@ -129,7 +131,7 @@ struct Renderer::Backend {
     static constexpr int kCabinGlassPhase = 3;
     std::array<std::unique_ptr<vk::BakeTarget>, kCabinGlassPhase + 1> alphaTargets;
     std::array<bool, kCabinGlassPhase + 1> alphaNeedsClear{};
-    std::unique_ptr<vk::GraphicsPipeline> atlasOpaque, atlasAlpha;
+    std::unique_ptr<vk::GraphicsPipeline> atlasOpaque, atlasAlpha, leafOpaque, leafAlpha;
     std::unique_ptr<vk::GraphicsPipeline> alphaMesh, alphaPlant, alphaRoots, alphaComposite, contacts;
     VkDescriptorSetLayout alphaLayout = VK_NULL_HANDLE;
     VkDescriptorPool alphaPool = VK_NULL_HANDLE;
@@ -201,6 +203,7 @@ struct Renderer::Backend {
         if (item.lod>it->second.lod) return -2.f;
         return shadow::terrainMorph(now,*item.fadeStart,kFadeSeconds,outgoing,shadowSamples,delta);
     }
+    tree_batch::AtlasFrames atlasFrames{};
     std::map<std::uint64_t, PlantDraw> plants, leavingPlants;
     struct PlantModel {
         std::unique_ptr<vk::PackedMesh> mesh;

@@ -70,13 +70,14 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
         boundPipeline=pipeline.get();
     };
     const auto drawSet = [&](const auto& batches, const auto& geometry, bool outgoing) {
-        for (const auto& [key, plant] : batches) {
+        tree_batch::ordered(batches,origin+glm::dvec3(eye),alpha,[&](const auto& item) {
+            const auto& [key,plant]=item;
             const auto offsetToEye = glm::vec3(plant.origin - origin);
             const auto bounds = plant.bounds.offset(offsetToEye);
-            if (!cull::visible(frustum, {bounds.min - 4.f, bounds.max + 4.f})) continue;
+            if (!cull::visible(frustum, {bounds.min - 4.f, bounds.max + 4.f})) return;
             const bool groups = tree_batch::needsGroups(phase,eye,bounds.min,bounds.max,far+band,
                 gen::kTreeCanopyStart*vegetationScale,gen::kTreeCanopyEnd*vegetationScale);
-            if (!groups && phase!=2) continue;
+            if (!groups && phase!=2) return;
             const auto& cell = geometry.at(key);
             const float incoming = cell.fadeStart ? float(std::clamp((now - *cell.fadeStart) / kFadeSeconds, 0.0, 1.0)) : 1.0f;
             const float visibility = outgoing ? 1.0f - incoming : incoming;
@@ -141,7 +142,22 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 roots(regular,grandBare,7.7f,.26f);
                 roots(regular+grandBare,count-regular-grandBare,7.7f,1.f);
             }
-            if (!groups) continue;
+            if (!groups) return;
+            const auto submit=[&](tree_batch::Draw draw,std::uint32_t start,std::uint32_t count) {
+                const auto& mesh=*plantModel(draw.model,draw.lod).mesh;
+                const bool tree=gen::hasImpostor(draw.model);
+                begin();
+                tree_batch::foliageParts(draw,mesh.opaqueCount(),mesh.translucentOffset(),[&](auto part,bool leaves) {
+                    if (leaves) use(alpha ? leafAlpha : leafOpaque);
+                    else if (tree && draw.lod>0) use(alpha ? atlasAlpha : atlasOpaque);
+                    else use(alpha ? alphaPlant : plantPipeline);
+                    if (tree) ++stats.treeDraws;
+                    stats.plantLoad.add(pass,PlantLoad::layer(draw.model,draw.lod),part.indices,count);
+                    mesh.draw(commands,part.first,part.indices,count,start);
+                });
+            };
+            if (!plant.groups.empty() && gen::hasImpostor(plant.groups.front().model))
+                tree_batch::atlasTable(uniforms.uAtlasFrames,atlasFrames,plant.atlasEnds);
             tree_batch::Batch batch;
             std::optional<tree_batch::Draw> bound;
             const auto emit = [&](tree_batch::Draw draw, std::uint32_t start, std::uint32_t count) {
@@ -159,16 +175,12 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                         uniforms.uFadeRange={fade.full,fade.end};
                         uniforms.uTreeViewer.w=plantModel(draw.model,0).bounds.max.y;
                     }
+                    uniforms.uAtlasBatch=draw.lod>0;
                     bindings->bindScene(commands,uniforms);
+                    uniforms.uAtlasBatch=false;
                     bound = draw;
                 }
-                begin();
-                if(draw.lod>0) use(alpha ? atlasAlpha : atlasOpaque);
-                else use(alpha ? alphaPlant : plantPipeline);
-                ++stats.treeDraws;
-                const auto& mesh = *plantModel(draw.model,draw.lod).mesh;
-                stats.plantLoad.add(pass,PlantLoad::layer(draw.model,draw.lod),draw.indices,count);
-                mesh.draw(commands,draw.first,draw.indices,count,start);
+                submit(draw,start,count);
             };
             // Shrubs and grass share per-cell bindings. Keep the individual culling
             // and transition tests, then join only consecutive equal draws.
@@ -189,11 +201,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     bindings->bindScene(commands,uniforms);
                     foliageMode=draw.mode;
                 }
-                begin();
-                use(alpha ? alphaPlant : plantPipeline);
-                const auto& mesh=*plantModel(draw.model,draw.lod).mesh;
-                stats.plantLoad.add(pass,PlantLoad::layer(draw.model,draw.lod),draw.indices,count);
-                mesh.draw(commands,draw.first,draw.indices,count,start);
+                submit(draw,start,count);
             };
             for (const auto& group : plant.groups) {
                 const bool tree = gen::hasImpostor(group.model);
@@ -232,7 +240,6 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 if (gen::isGrass(group.model) && !crop)
                     uniforms.uPlantVisibility = glm::vec2(32.f,gen::kGrassFar);
                 parkedSlots(uniforms,group,plant.origin,origin,hiddenCars);
-
                 glm::vec2 bendMargin(0.0f);
                 if (tracks && gen::flexible(group.model)) bendMargin={1.6f,1.6f};
                 if (shrub) {
@@ -273,8 +280,6 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                                 glm::abs(localEye - modelBounds.max))) < gen::kTreeCanopyStart * vegetationScale) return;
                         }
                     }
-
-
                     auto first = alpha && mode == 0 && uniforms.uCellOpacity >= .999f ? mesh.translucentOffset() : 0u;
                     auto count = mesh.count() - first;
                     if (atlas) {
@@ -303,7 +308,9 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                             }
                             return;
                         }
-                        batch.append({group.model,lod,mode,mode ? edge : 0.f,first,count},group.first,group.count,emit);
+                        const auto batchModel=atlas && treeLook.season!=gen::TreeSeason::Autumn
+                            ? plant.groups.front().model : group.model;
+                        batch.append({batchModel,lod,mode,mode ? edge : 0.f,first,count},group.first,group.count,emit);
                     } else if (shrub || blades || herbs) {
                         if (blades && !lod) {
                             first=bladesAt.first;
@@ -383,7 +390,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             }
             batch.flush(emit);
             foliage.flush(emitFoliage);
-        }
+        });
     };
     if (stageQuery && !alpha) vkCmdBeginQuery(commands, stageQuery, 0, stagePipeline ? 0 : VK_QUERY_CONTROL_PRECISE_BIT);
     drawSet(plants, cells, false);

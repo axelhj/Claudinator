@@ -19,6 +19,8 @@ layout(location = 3) in vec3 vColor;
 layout(location = 9) in float vPineCover;
 #ifdef PBR_TREE_ATLAS
 const uint vMaterial = kImpostorMaterial;
+#elif defined(PBR_LEAVES)
+const uint vMaterial = kLeavesMaterial;
 #else
 layout(location = 4) flat in uint vMaterial;
 #endif
@@ -392,7 +394,4 @@ void shadeMain() {
     float transmission = (vMaterial == kGlassMaterial || streetPane() || (vWindowId >> 31) != 0u || (vMaterial == kGroundMaterial && uFarMask.z >= 2)) ? exp(-length(fogRay) / 180000.0) : 1.0 - fog;
     oColor = vec4(nightLight(lit) + transmission * (glow + headlightGlow(geomN, base)), 1.0);
 }
-void main() {
-    shadeMain();
-    alphaOutput();
-}
+void main() { shadeMain(); alphaOutput(); }

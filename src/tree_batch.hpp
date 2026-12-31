@@ -1,7 +1,34 @@
 #pragma once
 #include "gen/plants.hpp"
+#include <algorithm>
 
 namespace tree_batch {
+// Nearby opaque cutouts can reject most of a distant canopy. Leave the
+// alpha phases in submission order, including their projected shadows.
+template<class Batches,class Visit>
+void ordered(const Batches& cells,glm::dvec3 eye,bool alpha,const Visit& visit) {
+    if (alpha || cells.size()<2) {
+        for (const auto& cell:cells) visit(cell);
+        return;
+    }
+    struct Item {
+        float distance;
+        const typename Batches::value_type* cell;
+    };
+    std::vector<Item> order;
+    order.reserve(cells.size());
+    for (const auto& cell:cells) {
+        const auto local=glm::vec3(eye-cell.second.origin);
+        const auto& bounds=cell.second.bounds;
+        const auto d=local-glm::clamp(local,bounds.min,bounds.max);
+        order.push_back({glm::dot(d,d),&cell});
+    }
+    std::sort(order.begin(),order.end(),[](const auto& a,const auto& b) {
+        return a.distance==b.distance ? a.cell->first<b.cell->first : a.distance<b.distance;
+    });
+    for (const auto& item:order) visit(*item.cell);
+}
+
 inline constexpr int kCloseMesh = -1, kInsideMesh = -2;
 struct Band {
     float full, end;
@@ -54,10 +81,30 @@ struct Draw {
     bool operator==(const Draw&) const = default;
     bool sameUniforms(const Draw& other) const {
         if (lod<0 || other.lod<0) return lod==other.lod && model==other.model && mode==other.mode;
-        return (lod==1)==(other.lod==1)
+        return lod==other.lod
             && mode==other.mode && edge==other.edge;
     }
 };
+
+// indexedCell puts leaves between the opaque and translucent ranges.
+// Grass can draw only a slice of this block. Keep impostors and other
+// blended materials on their own pipeline even in the opaque pass.
+template<class Emit>
+void foliageParts(Draw draw, std::uint32_t opaque, std::uint32_t translucent, const Emit& emit) {
+    const auto end=draw.first+draw.indices;
+    if (end<=opaque || end>translucent) {
+        emit(draw,false);
+        return;
+    }
+    if (draw.first<opaque) {
+        auto wood=draw;
+        wood.indices=opaque-draw.first;
+        emit(wood,false);
+        draw.first=opaque;
+        draw.indices=end-opaque;
+    }
+    emit(draw,true);
+}
 
 struct Batch {
     Draw draw;
