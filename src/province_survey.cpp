@@ -22,8 +22,9 @@ std::uint64_t identity(const terrain::Island& land,Key k) {
     return rng::hash(land.seed(),0xC417,k.x,k.y);
 }
 
-terrain::outer::headlands::Shore coast(const terrain::Island& land,Point p) {
-    if (!land.regional()) return {land.shore(p),true};
+using terrain::outer::headlands::Shore;
+Shore coast(const terrain::Island& land,Point p) {
+    if (!land.regional()) return {land.shore(p),Shore::Established};
     return terrain::outer::headlands::sample(land.seed(),p,-land.beachDir());
 }
 
@@ -39,13 +40,13 @@ std::optional<Outlet> boundary(const terrain::Island& land,Key a,Key direction) 
     const bool rail=(row%2)==0 || r.uniform()<.22f;
     Point selected{};
     double best=1.e10;
-    bool established=false;
+    auto priority=Shore::Offshore;
     const double bias=r.uniform(-.24f,.24f)*span;
     for (int i=0;i<15;++i) {
         const double offset=(i-7+r.uniform(-.34f,.34f))*span*.048;
         const Point p=edge+tangent*offset;
         const auto shore=coast(land,p);
-        if (shore.distance<1500. || (established && !shore.established)) continue;
+        if (shore.distance<1500. || shore.priority<priority) continue;
         const double h=land.ground(p);
         if (h<2.) continue;
         double score=h*.15+std::abs(offset-bias)*.003;
@@ -56,10 +57,10 @@ std::optional<Outlet> boundary(const terrain::Island& land,Key a,Key direction) 
             if (level<1. || land.reservesWater(q,24.)) { dry=false; break; }
             score+=std::abs(level-h)*std::min(1.,500./std::abs(d));
         }
-        if (dry && (score<best || established!=shore.established)) {
+        if (dry && (score<best || priority<shore.priority)) {
             best=score;
             selected=p;
-            established=shore.established;
+            priority=shore.priority;
         }
     }
     if (best>=1.e10) return {};
@@ -175,20 +176,24 @@ Sketch survey(const terrain::Island& land,Key k,bool connections) {
     // Existing towns and road crossings retain their rank within a
     // province shared by an established coast and a new headland.
     struct Candidate { Point at; double score,shore; std::uint64_t id; };
-    std::vector<Candidate> suitable,remote;
+    std::vector<Candidate> suitable;
+    auto priority=Shore::Offshore;
     for (int i=0;i<64;++i) {
         const auto id=rng::hash(out.id,0xF311,i);
         Rng r(id);
         const auto p=c+Point{i%8-3.5+r.uniform(-.22f,.22f),i/8-3.5+r.uniform(-.22f,.22f)}*30300.;
         if (wilderness(land,p)) continue;
         const auto shore=coast(land,p);
-        if (shore.distance<350. || (!shore.established && !suitable.empty())) continue;
+        if (shore.distance<350. || shore.priority<priority) continue;
         const double grade=suitability(land,p,shore.distance,180);
         if (grade<0.) continue;
-        auto& sites=shore.established ? suitable : remote;
-        sites.push_back({p,grade+.33*r.uniform(),shore.distance,id});
+        if (priority<shore.priority) {
+            suitable.clear();
+            priority=shore.priority;
+        }
+        suitable.push_back({p,grade+.33*r.uniform(),shore.distance,id});
     }
-    if (suitable.empty() && !remote.empty() && !coast(land,c).established) suitable=std::move(remote);
+    if (!suitable.empty() && priority<Shore::Established && priority<coast(land,c).priority) suitable.clear();
     std::sort(suitable.begin(),suitable.end(),[](auto a,auto b){return a.score!=b.score?a.score>b.score:a.id<b.id;});
     Rng r(rng::hash(out.id,0xCA93));
     int cities=r.uniform()<(land.jungle()?.31f:.46f)*(1.27-out.wilderness) ? 1 : 0;

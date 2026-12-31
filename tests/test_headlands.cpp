@@ -1,4 +1,4 @@
-#include "continental_shelves.hpp"
+#include "continental_headlands.hpp"
 #include "province_survey.hpp"
 #include "province_atlas.hpp"
 #include "plan.hpp"
@@ -51,6 +51,37 @@ TEST_CASE("headlands: settled shores and atlas heights agree on every chart") {
     }
 }
 
+TEST_CASE("headlands: offshore islands keep open water on the chart edges and leave mainland heads intact") {
+    using namespace terrain::outer::headlands;
+    int islands=0,capes=0;
+    for (auto seed:{42,50,197}) for (const auto& frame:town::planet(seed)) {
+        const auto sim=town::province::terrainBase(frame);
+        const Outline outline(sim.seed());
+        for (double side:{-1.,1.}) for (int i=-128;i<=128;++i) {
+            for (const auto q:{Point(side,i/128.),Point(i/128.,side)}) {
+                CHECK(sim.shore(q*town::kChartSpan*.5)<0.);
+                const auto at=q*(.94*town::kChartSpan*.5);
+                const auto p=at/(town::kChartSpan*.5);
+                const double first=settled(sim.seed(),at,-sim.beachDir(),120000.);
+                if (first>=-12000.) continue;
+                const double mainland=extend(outline,at,p,std::max(std::abs(p.x),std::abs(p.y)),first);
+                const double now=sim.shore(at);
+                if (mainland>0.) {
+                    CHECK(now==mainland);
+                    ++capes;
+                } else if (now>0.) {
+                    CHECK(mainland< -31000.);
+                    ++islands;
+                }
+            }
+        }
+    }
+    CAPTURE(islands);
+    CAPTURE(capes);
+    CHECK(islands>100);
+    CHECK(capes>100);
+}
+
 TEST_CASE("headlands: successive map surveys agree on both sides of each chart seam") {
     using Cell=town::atlas::SurveyCell;
     constexpr int n=Cell::width;
@@ -98,12 +129,30 @@ struct Profile {
     double difference(const Profile& b) const {
         return double((outline^b.outline).count())/double(outline.count()+b.outline.count());
     }
+
+    // Compare 2,480 km sectors to distinguish broad changes in outline
+    // from simply adding tiny islands and noise along the waterline.
+    double broadDifference(const Profile& b) const {
+        constexpr int block=8;
+        double squared=0.;
+        for (int j=0;j<n;j+=block) for (int i=0;i<n;i+=block) {
+            int change=0;
+            for (int y=0;y<block;++y) for (int x=0;x<block;++x) {
+                const int id=(j+y)*n+i+x;
+                change+=int(outline[id])-int(b.outline[id]);
+            }
+            const double area=double(change)/(block*block);
+            squared+=area*area;
+        }
+        return std::sqrt(squared)/(n/block);
+    }
 };
 
 TEST_CASE("headlands: ocean crossings shorten and large outlines vary independently of rotation") {
     double oldGap=0.,gap=0.,oldDifference=0.,difference=0.;
     int oldArea=0,area=0,closer=0,compared=0,changed=0,pairs=0,crossings=0,improved=0;
     int oldShortest=0,shortest=0;
+    double oldBroad=0.,broad=0.;
     for (auto seed:{42,50,197}) {
         std::array<Profile,town::kRegionCount> before,after;
         const auto frames=town::planet(seed);
@@ -129,6 +178,8 @@ TEST_CASE("headlands: ocean crossings shorten and large outlines vary independen
             for (unsigned j=0;j<f.id;++j) {
                 oldDifference+=before[f.id].difference(before[j]);
                 difference+=after[f.id].difference(after[j]);
+                oldBroad+=before[f.id].broadDifference(before[j]);
+                broad+=after[f.id].broadDifference(after[j]);
                 ++pairs;
             }
             for (int k:{0,2}) {
@@ -167,6 +218,7 @@ TEST_CASE("headlands: ocean crossings shorten and large outlines vary independen
             " km, improved on "<<improved<<" of "<<crossings<<" crossings");
     MESSAGE("Land "<<oldArea<<" to "<<area<<" cells, grew on "<<changed<<" charts");
     MESSAGE("Mean normalized outline difference "<<oldDifference/pairs<<" to "<<difference/pairs);
+    MESSAGE("Broad differences in regional land fraction "<<oldBroad/pairs<<" to "<<broad/pairs);
     CHECK(compared>1800);
     CHECK(changed>=24);
     CHECK(gap<oldGap*.9);
@@ -174,6 +226,7 @@ TEST_CASE("headlands: ocean crossings shorten and large outlines vary independen
     CHECK(shortest<oldShortest);
     CHECK(improved>crossings/4);
     CHECK(difference>oldDifference);
+    CHECK(broad>oldBroad);
 }
 
 TEST_CASE("headlands: preserve the established starting coast for each climate") {
@@ -214,6 +267,21 @@ TEST_CASE("headlands: settlements retain their shore across newly flanked strait
     CAPTURE(mixed);
     CHECK(mixed>=8);
     CHECK(settled>=20);
+}
+
+TEST_CASE("headlands: the large city on the south cape keeps its province and airport") {
+    using namespace town::province;
+    const auto frame=town::planet(42).front();
+    const auto land=terrainBase(frame);
+    auto sketch=survey(land,{22,-37},false);
+    const auto match=std::find_if(sketch.settlements.begin(),sketch.settlements.end(),[](auto& t){return t.population==1237343;});
+    REQUIRE(match!=sketch.settlements.end());
+    const auto& city=*match;
+    CHECK(glm::distance(city.centre,Point(5723190.,-9715410.))<12.);
+    CHECK(established(land,city.centre)<0.);
+    std::vector<town::Airfield> fields;
+    surveyFields(land,sketch,fields);
+    CHECK(std::any_of(fields.begin(),fields.end(),[](auto& a){return !a.military;}));
 }
 
 TEST_CASE("headlands: roads and charted airports serve cities in the former ocean" * doctest::test_suite("full")) {
