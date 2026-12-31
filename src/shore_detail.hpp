@@ -7,6 +7,14 @@
 
 namespace terrain::shore_detail {
 
+// A stream's rounded berm must end at the lake. Inside the shoreline
+// the channel can deepen the basin but cannot build a dam across it.
+inline double channelBed(glm::dvec2 p,double h,const Watershed& rivers,const Ponds* lakes) {
+    const auto basin=lakes ? lakes->shapeGround(p,h) : h;
+    const auto channel=rivers.shapeGround(p,basin);
+    return lakes && channel>basin && lakes->at(p) ? basin : channel;
+}
+
 inline double terraces(std::uint64_t seed, glm::dvec2 p, double height, double weight) {
     if (weight <= 0.0) return height;
     const double grain = noise::fbm(rng::hash(seed, 0x112), p / 56.0, 3);

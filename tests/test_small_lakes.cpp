@@ -1,10 +1,34 @@
 #include "gen/lake_surface.hpp"
+#include "province_survey.hpp"
 #include "shared_plan.hpp"
 #include "gen/meadow.hpp"
 
 #include <doctest.h>
 #include <future>
 #include <set>
+
+TEST_CASE("regional tributary mouths remain open all the way into the receiving lake") {
+    const town::Plan plan(town::province::startingWindow(town::planet(50)[0]));
+    const auto& land=plan.island();
+    int mouths=0,samples=0,dry=0;
+    for (const auto& reach:land.watershed().reaches()) {
+        const auto end=reach.to.position;
+        const auto* lake=land.ponds().at(end,.01);
+        if (!lake || lake->half.x<490. || std::abs(lake->bank(end))>.01) continue;
+        ++mouths;
+        const auto axis=glm::normalize(lake->centre-end);
+        for (int i=1;i<=55;++i) {
+            const auto p=end+axis*double(i);
+            if (lake->bank(p)>-.5) continue;
+            ++samples;
+            dry+=land.ground(p)>=lake->surface;
+        }
+    }
+    CAPTURE(mouths); CAPTURE(samples); CAPTURE(dry);
+    REQUIRE(mouths>25);
+    CHECK(samples>1000);
+    CHECK(dry==0);
+}
 
 TEST_CASE("small lakes: a wet lowland survey includes tiny ponds and broader basins without a global list") {
     const auto& plan=planOf(town::planet(42).front());
