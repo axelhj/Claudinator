@@ -75,6 +75,32 @@ TEST_CASE("flare: winter, selected snow and a receding snowfall all prevent igni
     }
 }
 
+TEST_CASE("flare: an entire snow front and the last melting flakes block fire under shelter too") {
+    using namespace weather;
+    using S=gen::TreeSeason;
+    Current sky;
+    dayclock::Light light{};
+    auto tick=[&](S season,Mode mode,double seconds) {
+        const auto target=forecast(season,mode,42,seconds);
+        sky.update(light,target,.1f,4.f,true,false,mode);
+        CHECK(light.precipitationDensity==0.f);
+        return flareIgnition(season,mode,sky.sky.w);
+    };
+    float peak=0.f;
+    for (int i=0;i<1200;++i) {
+        REQUIRE_FALSE(tick(S::Winter,Mode::Auto,i*.1));
+        peak=std::max(peak,sky.sky.w);
+    }
+    CHECK(peak>.5f);
+    CHECK_FALSE(tick(S::Summer,Mode::Snow,0.));
+    CHECK_FALSE(tick(S::Summer,Mode::Rain,.1));
+    CHECK(sky.sky.w>0.f);
+    for (int i=0;i<80;++i) tick(S::Summer,Mode::Rain,i*.1);
+    CHECK(tick(S::Summer,Mode::Rain,9.));
+    CHECK(sky.sky.y>.99f);
+    CHECK_FALSE(tick(S::Winter,Mode::Sunshine,10.));
+}
+
 TEST_CASE("flare: signal lights respect facade and street light budgets after a camera rebase") {
     fire::FacadeBlock block;
     fx::Particles fx;
@@ -131,7 +157,13 @@ TEST_CASE("flare: tree and house contact is seasonal without an explosion" * doc
             const auto start=play.travelPosition()+glm::dvec3(0,1.4,0);
             const auto root=start+.62*glm::normalize(target-start)-glm::dvec3(origin.x,1.4,origin.y);
             play.fires().load(cell,{{glm::vec3(root),.14f,3.8f}});
-            for (bool dry:{false,true}) {
+            using S=gen::TreeSeason;
+            using M=weather::Mode;
+            for (const auto& [season,mode]:{std::pair{S::Summer,M::Snow},std::pair{S::Winter,M::Rain},
+                                           std::pair{S::Summer,M::Rain}}) {
+                const auto sky=weather::forecast(season,mode,42,825.);
+                const bool dry=weather::flareIgnition(season,mode,sky.w);
+                CHECK(dry==(mode==M::Rain && season!=S::Winter));
                 play.allowFlareIgnition(dry);
                 camera.place(start);
                 camera.lookAt(target);
