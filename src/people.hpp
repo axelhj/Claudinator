@@ -20,7 +20,7 @@ public:
     static constexpr int kPilot=kVariants+kGivers+military::kit::kLooks;
     static constexpr int kJacket=kPilot+1, kLeather=kPilot+2, kRiding=kPilot+3;
     static constexpr int kRiders=8;
-    static constexpr int kOfficer=kRiding+kRiders, kMotorOfficer=kOfficer+2, kSwat=kOfficer+3;
+    static constexpr int kOfficer=kRiding+kRiders, kMotorOfficer=kOfficer+2, kScram=kOfficer+3;
     static constexpr int rider(int id) { return kRiding+int(unsigned(id)%kRiders); }
 
     explicit People(std::uint64_t seed);

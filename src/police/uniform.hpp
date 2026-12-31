@@ -2,6 +2,7 @@
 
 #include "anim/human_mesh.hpp"
 #include "anim/skin_builder.hpp"
+#include "gen/service_letters.hpp"
 #include "rng.hpp"
 
 namespace police {
@@ -52,8 +53,21 @@ inline void equipment(std::vector<anim::SkinVertex>& out,int role,bool close) {
             {{0,1.44f,0},.172f,.116f,chest}},
            {1,0,0},{0,0,1},close ? 24 : 12,[&](vec3,float){return tactical ? webbing : panel;},true,true,3.3f);
     box({0,1.344f,.13f},{.133f,.043f,.009f},webbing,chest);
-    for (int i=0;i<8;++i)
-        box({-.105f+.03f*i,1.343f,.14f},{.0125f,.016f,.002f},i%2 ? reflector : badge,chest);
+    if (tactical && close) {
+        const auto mark=[&](float x,float y) {
+            return SkinVertex{{x,1.344f+y,.14f},{0,0,1},{x,y},reflector.color,
+                              chest.joints,chest.weights,reflector.material};
+        };
+        gen::lettering::strokes("SCRAM",.008f,.009f,[&](float l,float r,float lo,float hi) {
+            b.tri(mark(l,lo),mark(r,lo),mark(r,hi));
+            b.tri(mark(l,lo),mark(r,hi),mark(l,hi));
+        });
+    } else if (tactical) {
+        box({0,1.344f,.14f},{.114f,.021f,.002f},reflector,chest);
+    } else {
+        for (int i=0;i<8;++i)
+            box({-.105f+.03f*i,1.343f,.14f},{.0125f,.016f,.002f},i%2 ? reflector : badge,chest);
+    }
     box({-.079f,1.359f,-.144f},{.025f,.028f,.005f},badge,chest);
     box({.077f,1.353f,-.145f},{.031f,.049f,.016f},webbing,chest);
     if (close) {

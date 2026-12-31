@@ -12,7 +12,7 @@
 namespace police {
 
 using Dollars=std::uint64_t;
-inline constexpr Dollars kSmallLimit=10'000'000,kSwatLimit=100'000'000,kMaxPerimeterLoss=7'000'000'000;
+inline constexpr Dollars kSmallLimit=10'000'000,kScramLimit=100'000'000,kMaxPerimeterLoss=7'000'000'000;
 inline constexpr double kReportingDelay=180.,kExpiry=1200.,kSpot=100.,kLose=1000.,kChaseLimit=600.;
 
 inline double perimeter(double amount) {
@@ -20,7 +20,7 @@ inline double perimeter(double amount) {
 }
 
 inline int severity(double amount) {
-    return amount<=0. ? 0 : amount<=kSmallLimit ? 1 : amount<kSwatLimit ? 2 : 3;
+    return amount<=0. ? 0 : amount<=kSmallLimit ? 1 : amount<kScramLimit ? 2 : 3;
 }
 
 struct Report {

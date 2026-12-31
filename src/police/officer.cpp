@@ -25,7 +25,7 @@ Officer::Officer(phys::World& w,const anim::Rig& rig,int variant,glm::dvec3 at,f
                                       JPH::Quat::sIdentity(),JPH::EMotionType::Kinematic,phys::layers::kPeople);
     settings.mUserData=phys::tag::kPerson | phys::tag::kPatrol | std::uint32_t(id);
     body=world.bodies().CreateAndAddBody(settings,JPH::EActivation::DontActivate);
-    weapon=look==People::kSwat ? weapons::Id::Compact : weapons::Id::Pistol;
+    weapon=look==People::kScram ? weapons::Id::Compact : weapons::Id::Pistol;
     nextShot=.8f+float(rng::hash(id,0xF5)%90)*.01f;
     animator.update({},.15f);
 }
@@ -178,14 +178,14 @@ void Patrols::follow(Patrol& unit,std::span<const traffic::Obstacle> traffic,flo
         if (!o.aiming || blocked || o.nextShot>0.f ||
             std::abs(FollowCamera::wrap(std::atan2(ray.x,-ray.z)-o.yaw))>.32f) continue;
         const auto muzzle=glm::vec3(o.feet)+glm::vec3(0,1.35f,0)+ray*.48f;
-        const bool swat=unit.kind==Unit::Van;
+        const bool scram=unit.kind==Unit::Van;
         Rng random(rng::hash(unit.id,++shots_));
-        o.nextShot=random.uniform(.8f,1.5f)*(swat ? .55f : 1.f);
+        o.nextShot=random.uniform(.8f,1.5f)*(scram ? .55f : 1.f);
         o.kick=weapons::spec(o.weapon).recoil;
-        const float spread=swat ? .046f : .054f;
+        const float spread=scram ? .046f : .054f;
         const auto dir=weapons::spreadRay(ray,spread,random);
         if (p_.hostileShots_.size()<32) p_.hostileShots_.push_back({o.weapon,muzzle,dir});
-        p_.hitByShot(muzzle,dir,55.f,swat ? .084f : .135f,o.weapon);
+        p_.hitByShot(muzzle,dir,55.f,scram ? .084f : .135f,o.weapon);
     }
     if (seated) {
         unit.door=std::min(1.f,unit.door+dt*2.7f);

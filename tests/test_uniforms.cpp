@@ -87,8 +87,8 @@ TEST_CASE("military uniforms stay outside civilian pools and grip equipment on b
 TEST_CASE("police: officers have distinct duty clothing and protected equipment at both distances") {
     const People people(42);
     REQUIRE(People::kOfficer>=People::kRiding+People::kRiders);
-    REQUIRE(people.rigs().size()==People::kSwat+1);
-    for (int id=People::kOfficer;id<=People::kSwat;++id) {
+    REQUIRE(people.rigs().size()==People::kScram+1);
+    for (int id=People::kOfficer;id<=People::kScram;++id) {
         const auto& rig=people.rig(id);
         const auto& close=people.close()[id];
         CHECK(close.size()>rig.vertices.size());
@@ -125,5 +125,31 @@ TEST_CASE("police: patrol markings project onto body and doors and strobes stay 
                 CHECK(v.pos.y>barCentre(model).y-.06f);
             }
         }
+    }
+}
+
+TEST_CASE("police: SCRAM lettering on the tactical van and close vest") {
+    const auto van=police::livery::markings(true);
+    std::vector<anim::SkinVertex> vest;
+    police::equipment(vest,People::kScram-People::kOfficer,true);
+    constexpr std::string_view word="SCRAM";
+    for (int i=0;i<5;++i) for (int y=0;y<7;++y) for (int x=0;x<5;++x) {
+        CAPTURE(i); CAPTURE(y); CAPTURE(x);
+        const bool ink=(gen::lettering::glyph(word[i])[y] & (16u>>x))!=0;
+        const int col=i*6+x-14,row=3-y;
+        const float u=col*.041f,v=.91f+row*.034f;
+        const auto painted=std::any_of(van.begin(),van.end(),[&](const auto& patch) {
+            return patch.tint==police::livery::white && patch.x0<u && u<patch.x1 && patch.y0<v && v<patch.y1;
+        });
+        CHECK(painted==ink);
+        bool stitched=false;
+        for (std::size_t k=0;k+5<vest.size();k+=6) {
+            const auto& a=vest[k];
+            const auto& c=vest[k+2];
+            if (a.pos.z!=.14f || a.normal.z!=1.f || a.joints.x!=anim::bone::Chest) continue;
+            const float s=col*.008f,t=1.344f+row*.009f;
+            stitched|=a.pos.x<s && s<c.pos.x && a.pos.y<t && t<c.pos.y;
+        }
+        CHECK(stitched==ink);
     }
 }

@@ -38,7 +38,7 @@ void Patrols::scenario(int level) {
     clear();
     scripted_=true;
     const auto at=p_.plan_.frame().toWorld(flat(p_.travelPosition()));
-    const auto score=level==1 ? kSmallLimit : level==2 ? kSwatLimit/2 : kSwatLimit*2;
+    const auto score=level==1 ? kSmallLimit : level==2 ? kScramLimit/2 : kScramLimit*2;
     p_.duty_.record.offence(at,0,score,0,true);
 }
 

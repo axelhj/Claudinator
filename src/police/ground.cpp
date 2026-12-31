@@ -19,7 +19,7 @@ gen::Model Patrol::model() const {
 }
 
 int Patrol::uniform() const {
-    if (kind==Unit::Van) return People::kSwat;
+    if (kind==Unit::Van) return People::kScram;
     if (kind==Unit::Motorcycle) return People::kMotorOfficer;
     return People::kOfficer+int(id%2);
 }

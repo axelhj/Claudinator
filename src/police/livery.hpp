@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gen/car.hpp"
-#include "mesh.hpp"
+#include "gen/service_letters.hpp"
 
 #include <algorithm>
 #include <array>
@@ -79,13 +79,10 @@ inline std::vector<Patch> markings(bool van) {
             out.push_back({u-.06f,u+.06f,bottom,bottom+.121f,band});
         }
     }
-    // Five rows of three-bit lettering.
-    constexpr int text[][5]={{7,5,7,4,4},{7,5,5,5,7},{4,4,4,4,7},{7,2,2,2,7},{7,4,4,4,7},{7,4,7,4,7}};
-    for (int ch=0;ch<6;++ch) for (int y=0;y<5;++y) for (int x=0;x<3;++x) {
-        if (!(text[ch][y]&(4>>x))) continue;
-        const float u=(ch*4+x-11)*.047f,v=h+float(2-y)*.043f;
-        out.push_back({u-.0235f,u+.0235f,v-.0215f,v+.0215f,van ? white : navy});
-    }
+    gen::lettering::strokes(van ? "SCRAM" : "POLICE",van ? .041f : .033f,.034f,
+        [&](float l,float r,float b,float t) {
+            out.push_back({l,r,h+b,h+t,van ? white : navy});
+        });
     return out;
 }
 

@@ -52,9 +52,7 @@ constexpr std::array<unsigned,7> glyph(char c) {
     }
 }
 
-inline void text(MeshBuilder& m,const Frame& f,float x,float y,float depth,
-                 std::string_view word,float h,bool mirror) {
-    const float sy=h/7, sx=sy*.82f;
+inline void strokes(std::string_view word,float sx,float sy,const auto& rect) {
     float start=-.5f*(6.f*float(word.size())-1.f);
     for (char c : word) {
         const auto mask=glyph(c);
@@ -66,13 +64,19 @@ inline void text(MeshBuilder& m,const Frame& f,float x,float y,float depth,
                 const int from=k++;
                 while (k<5 && (mask[j] & (16u>>k))) ++k;
                 const float l=(start+float(from))*sx, r=(start+float(k))*sx;
-                m.face(f,{{x+(mirror ? -r : l),y+(3.5f-end)*sy},
-                          {x+(mirror ? -l : r),y+(3.5f-j)*sy}},depth);
+                rect(l,r,(3.5f-end)*sy,(3.5f-j)*sy);
             }
             j=end;
         }
         start+=6.f;
     }
+}
+
+inline void text(MeshBuilder& m,const Frame& f,float x,float y,float depth,
+                 std::string_view word,float h,bool mirror) {
+    strokes(word,h/7*.82f,h/7,[&](float l,float r,float b,float t) {
+        m.face(f,{{x+(mirror ? -r : l),y+b},{x+(mirror ? -l : r),y+t}},depth);
+    });
 }
 
 }

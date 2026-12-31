@@ -45,9 +45,9 @@ TEST_CASE("police: an automatic report bypasses delay, small burst reports aggre
     r.incapacitated(2);
     r.advance(180.);
     CHECK(r.wanted().level==2);
-    r.offence({22,13},kSwatLimit,kSwatLimit,0,true);
+    r.offence({22,13},kScramLimit,kScramLimit,0,true);
     CHECK(r.wanted().level==3);
-    CHECK(r.history().spawn==kSwatLimit+kSmallLimit+9000);
+    CHECK(r.history().spawn==kScramLimit+kSmallLimit+9000);
     r.advance(1199.);
     CHECK(r.wanted().level==1);
     r.offence({},0,50,0,false);
@@ -55,7 +55,7 @@ TEST_CASE("police: an automatic report bypasses delay, small burst reports aggre
     CHECK(r.wanted().level==0);
     CHECK(r.history().spawn==0);
     r.advance(1200.);
-    CHECK(r.history().total==kSwatLimit+kSmallLimit+9000);
+    CHECK(r.history().total==kScramLimit+kSmallLimit+9000);
     CHECK(r.wanted().level==0);
     CHECK(r.history().pending.empty());
 }
@@ -68,8 +68,8 @@ TEST_CASE("police: seven billion saturates the perimeter at ten thousand kilomet
     CHECK(severity(0)==0);
     CHECK(severity(kSmallLimit)==1);
     CHECK(severity(kSmallLimit+1)==2);
-    CHECK(severity(kSwatLimit-1)==2);
-    CHECK(severity(kSwatLimit)==3);
+    CHECK(severity(kScramLimit-1)==2);
+    CHECK(severity(kScramLimit)==3);
     Record r;
     r.offence({},10,10,0,false);
     r.advance(180.+1200.);
@@ -163,7 +163,7 @@ TEST_CASE("police: sight beyond 100 metres and unwitnessed incidents cannot star
 TEST_CASE("police: incoming units cannot restart the pursuit timer for the same crime") {
     Record r;
     Dispatch d;
-    r.offence({},kSwatLimit,kSwatLimit,0,true);
+    r.offence({},kScramLimit,kScramLimit,0,true);
     d.begin(r);
     REQUIRE(d.observe(r,{},10.,false,true));
     r.advance(590.);
@@ -240,7 +240,7 @@ TEST_CASE("police: vehicle repair is capped per body even if a puncture precedes
     CHECK(repairs.add(1,price,price)==price-180);
     CHECK(repairs.add(1,100,price)==0);
     CHECK(repairs.add(2,price,price)==price);
-    CHECK(aircraftPrice(gen::Craft::Widebody)>=kSwatLimit);
+    CHECK(aircraftPrice(gen::Craft::Widebody)>=kScramLimit);
     CHECK(aircraftPrice(gen::Craft::Fighter)>kSmallLimit);
 }
 
@@ -311,7 +311,7 @@ TEST_CASE("police: losing the quarry and reloading cannot reset the search deadl
     auto& d=duty.dispatch;
     auto& r=duty.record;
     r.advance(32.);
-    r.offence({},kSwatLimit,kSwatLimit,0,true);
+    r.offence({},kScramLimit,kScramLimit,0,true);
     d.begin(r);
     REQUIRE(d.observe(r,{},10.,false,true));
     r.advance(250.);
