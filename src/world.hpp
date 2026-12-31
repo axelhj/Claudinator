@@ -122,6 +122,7 @@ public:
     bool idle() const { return idle_; }
     void recordDamageAt(double time);
     void showDamageAt(double time);
+    fire::Snapshot damage(grid::CellCoord c) const;
     void endDamageReplay();
     void clearDamageHistory();
     void applyDamage(std::vector<fire::Snapshot> updates);
@@ -142,7 +143,6 @@ private:
     world::DamageHistory<fire::Snapshot, CellMesh> damage_{24u << 20};
     void invalidateCell(std::uint64_t id, bool replay = false);
     void invalidateSkyline(std::uint64_t id);
-    fire::Snapshot damage(grid::CellCoord c) const;
     world::DamageHistory<std::shared_ptr<const world::Ruins>, FarMesh> skyline_{8u << 20};
     std::shared_ptr<const world::Ruins> ruinsFor(const world::FarTile& tile) const;
     void updateSkyline(const fire::Cell& cell);

@@ -285,16 +285,18 @@ private:
 
                                                                                             
                                   
-inline void collectCharacters(Game& game, bool playing, bool watch, std::vector<int>& variants,
+inline bool collectCharacters(Game& game, bool playing, bool watch, std::vector<int>& variants,
                               std::vector<glm::dvec3>& positions, std::vector<glm::mat4>& joints) {
     glm::dvec3 feet;
-    if (playing && !watch && game.givers.talking() < 0 && game.play.body(feet, joints)) {
+    const bool shown=playing && !watch && game.givers.talking()<0 && game.play.body(feet,joints);
+    if (shown) {
         positions.push_back(feet);
         variants.push_back(game.play.outfit());
     }
     game.play.walkers(variants, positions, joints);
     game.battle.drawPeople(game.people,variants,positions,joints);
     if (playing) game.givers.draws(variants, positions, joints);
+    return shown;
 }
 
 inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camera, float seconds, float dt,
@@ -312,23 +314,26 @@ inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camer
     g.battle.incoming(draw.weapons,camera.precisePosition());
     r.setVehicles(draw.cars, draw.planes, draw.trains, draw.boats, draw.weapons, g.play.weaponTables(), camera.precisePosition());
     r.setMilitary(g.battle.hardware(),camera.precisePosition());
+    draw.wake=g.play.wake();
     if (playing && g.play.swimming()) {
-        auto wake=g.play.wake();
+        auto& wake=draw.wake;
         const auto swimmer=g.play.drawnFeet();
         if (wake.size()>=kWakeSamples) wake.erase(wake.begin());
         const float yaw=g.play.yaw();
         wake.push_back({{swimmer.x,swimmer.z},{std::sin(yaw),-std::cos(yaw)},seconds,
                         -glm::smoothstep(.45f,phys::Player::kFastSwimSpeed,g.play.speed())});
-        r.setBoatWake(wake);
-    } else r.setBoatWake(g.play.wake());
-    float visible=0.f;
-    if (playing && !g.play.interior()) {
-        auto lobby=g.play.lobby(camera.precisePosition(), dt, visible);
-        r.setInterior(lobby,-1,visible);
-    } else r.setInterior(playing ? g.play.interior() : nullptr, g.play.interiorFloor());
+    }
+    r.setBoatWake(draw.wake);
+    const auto* room=playing ? g.play.interior() : nullptr;
+    float visible=room ? 1.f : 0.f;
+    const int floor=room ? g.play.interiorFloor() : -1;
+    if (playing && !room) room=g.play.lobby(camera.precisePosition(),dt,visible);
+    draw.room.capture(room,floor,visible);
+    r.setInterior(room,floor,visible);
     r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
     r.setHiddenCars(g.play.hiddenCars());
-    r.setBends(playing ? g.play.bends() : phys::PlantBends{});
+    if (playing) draw.bends=g.play.bends();
+    r.setBends(draw.bends);
     draw.particles=g.play.particles();
     draw.smoke=g.play.smokeSources();
     draw.smokeTime=g.play.fires().seconds();

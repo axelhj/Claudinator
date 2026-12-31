@@ -100,7 +100,7 @@ inline void drawCharacters(Game& game,Renderer& renderer,const Camera& camera,co
     auto& joints=draw.joints;
     auto& feet=draw.feet;
     auto& variants=draw.variants;
-    collectCharacters(game,playing,opt.act=="watch",variants,feet,joints);
+    draw.playerShown=collectCharacters(game,playing,opt.act=="watch",variants,feet,joints);
     if (opt.lineup)
         lineup(game.people,{view.target.x,game.world.island().ground({view.target.x,view.target.z}),view.target.z},
                yaw,opt.shot.empty() ? now : 0.f,variants,feet,joints,opt.view.starts_with("player-face"));

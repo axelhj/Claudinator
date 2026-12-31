@@ -58,7 +58,7 @@ struct Options {
     long frames = -1;                          
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
     bool streetBenchmark = false, descent = false, fastFlyover = false, captureFades = false, watersheds = false;
-    bool referenceWorld=false;
+    bool referenceWorld=false, review=false;
     bool roadDemo=false, profileView=false, checkStreetCull=false;
     bool help = false, shortDrawDistance = false, headless = false;
     int mission = -1;                              
@@ -79,6 +79,7 @@ inline constexpr const char* kUsage =
     "  --headless --shot PATH  render directly to an image without opening a desktop window\n"
     "  --check-street-cull --headless --shot PATH  compare full and culled pixels at one fixed view\n"
     "  --profile-view --shot PATH  measure 180 settled frames at the selected fixed view\n"
+    "  --review --play --shot PATH  inspect a short replay of the selected action\n"
     "  --road-demo  tour the road network from the selected view (F9 to toggle, +/- for speed)\n"
     "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter  --weather auto|clear|rain|snow|sunshine|scattered|overcast\n"
     "  --seed N  --region N  --reference-world  --view NAME  --shot PATH  --hill-stage DIRECTORY  --transition-stage DIRECTORY  --vehicle-stage DIRECTORY  --garage-stage DIRECTORY  --building-stage DIRECTORY  --tree-stage DIRECTORY [--tree-study portraits|roadside|seasons|shadows|distance|forest|close|grass]  --frames N  --map PATH  --lod-tint\n"
@@ -157,6 +158,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             }
             o.province=key;
         }
+        else if (a == "--review") o.review=true;
         else if (a == "--reference-world") o.referenceWorld=true;
         else if (a == "--short-draw-distance") o.shortDrawDistance = true;
         else if (a == "--street-benchmark") o.streetBenchmark = true;
@@ -243,6 +245,8 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
     }
     if (o.province && (!o.headless || o.referenceWorld || o.showcase!=town::Showcase::None))
         return bad("requires a regional --headless capture","--province");
+    if (o.review && (!o.play || o.shot.empty() || o.streetBenchmark || o.flyover || o.roadDemo || o.lineup))
+        return bad("requires --play and --shot","--review");
     if (o.headless && (o.shot.empty() || !o.map.empty() || !o.treeStage.empty() || !o.hillStage.empty()))
         return bad("requires a game --shot", "--headless");
     if (o.showcase != town::Showcase::None &&

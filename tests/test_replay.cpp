@@ -9,9 +9,9 @@ replay::Frame pose(double t) {
     replay::Frame f;
     f.time=t;
     f.water=t+50.;
-    f.aircraft={230.*t,300.,-20.};
+    f.subject.at={230.*t,300.,-20.};
     f.planes.emplace_back();
-    f.planes.back().origin=f.aircraft;
+    f.planes.back().origin=f.subject.at;
     f.planes.back().cockpit=true;
     return f;
 }
@@ -30,8 +30,8 @@ TEST_CASE("replay retains the most recent 15 seconds at low and high frame rates
         CHECK(tape.first()==138.);
         CHECK(tape.last()==153.);
         CHECK(tape.sounds().front().time==138.);
-        CHECK(tape.sample(152.971).aircraft().x==doctest::Approx(152.971*230.));
-        CHECK(tape.sample(-100.).aircraft().x==doctest::Approx(138.*230.));
+        CHECK(tape.sample(152.971).subject().at.x==doctest::Approx(152.971*230.));
+        CHECK(tape.sample(-100.).subject().at.x==doctest::Approx(138.*230.));
         CHECK(tape.sample(251.).water()==203.);
         CHECK(tape.bytes()<replay::Tape::budget);
     }
@@ -105,4 +105,120 @@ TEST_CASE("replay brings the final visible projectile to contact before showing 
     tape.sample(10.05).interpolate(out);
     CHECK(out.weapons.empty());
     CHECK(out.particles.size()==1);
+}
+
+TEST_CASE("replay keeps the old subject until boarding, then shows an external driver") {
+    replay::Tape tape;
+    auto first=pose(7.);
+    first.subject={{7956201.,1.,-5.},{0,0,-1},replay::Mode::Walk};
+    first.wake.push_back({{2.,9.},{0.,-1.},17.f,-.62f});
+    first.bends.bushes.emplace_back();
+    first.cars.emplace_back().cockpit=true;
+    first.boats.emplace_back().cockpit=true;
+    first.trains.emplace_back().cockpit=true;
+    tape.push(std::move(first));
+    auto next=pose(7.05);
+    next.subject={{7956204.,2.,-8.},{1,0,0},replay::Mode::Car,4.2};
+    tape.push(std::move(next));
+    replay::Frame shown;
+    tape.sample(7.049).interpolate(shown);
+    CHECK(shown.subject.mode==replay::Mode::Walk);
+    CHECK(shown.subject.at.x==7956201.);
+    REQUIRE(shown.wake.size()==1);
+    CHECK(shown.wake[0].seconds==17.f);
+    CHECK(shown.bends.bushes.size()==1);
+    CHECK_FALSE(shown.boats.front().cockpit);
+    CHECK_FALSE(shown.cars.front().cockpit);
+    CHECK_FALSE(shown.trains.front().cockpit);
+    CHECK(tape.sample(7.).a.boats.front().cockpit);
+    CHECK(tape.sample(7.).a.cars.front().cockpit);
+    CHECK(tape.sample(7.).a.trains.front().cockpit);
+    tape.sample(7.05).interpolate(shown);
+    CHECK(shown.subject.mode==replay::Mode::Car);
+    CHECK(shown.subject.at.x==7956204.);
+    CHECK(shown.subject.size==4.2);
+    CHECK(shown.wake.empty());
+}
+
+TEST_CASE("replay preserves the earlier room and glass even after leaving the building") {
+    replay::Room room;
+    gen::InteriorPlan plan{};
+    plan.seed=12;
+    plan.origin={-5401.,20.,32222.4};
+    plan.floors.resize(3);
+    room.capture(&plan,0,.37f);
+    const auto first=room;
+    room.capture(&plan,1,1.f);
+    CHECK(room.plan==first.plan);
+    CHECK(first.floor==0);
+    CHECK(room.floor==1);
+    CHECK(first.visibility==.37f);
+    plan.broken.emplace_back();
+    room.capture(&plan,1,1.f);
+    REQUIRE(room.plan!=first.plan);
+    CHECK(first.plan->broken.empty());
+    CHECK(room.plan->broken.size()==1);
+    room.capture(nullptr,-1,0.f);
+    CHECK_FALSE(room.plan);
+    CHECK(first.plan->floors.size()==3);
+}
+
+TEST_CASE("replay follows the short arc across north and cuts over a teleport") {
+    replay::Subject s{{3921.,6.,584.},{-.01,0,1},replay::Mode::Bike};
+    auto next=s;
+    next.forward.x=.01f;
+    next.at.x+=4.;
+    const auto mid=s.interpolate(next,.5,.1);
+    CHECK(mid.at.x==3923.);
+    CHECK(std::abs(mid.forward.x)<.001f);
+    CHECK(mid.forward.z>.999f);
+    next.at.x+=600.;
+    CHECK(s.interpolate(next,.8,.1).at==s.at);
+}
+
+TEST_CASE("replay preserves sub-tick vehicle changes and resumes regular sampling") {
+    replay::Tape tape;
+    tape.push(pose(9.));
+    tape.push(pose(9.012));
+    auto mounted=pose(9.015);
+    mounted.subject.mode=replay::Mode::Bike;
+    tape.push(std::move(mounted));
+    tape.push(pose(9.021));
+    tape.push(pose(9.029));
+    tape.push(pose(9.048));
+    CHECK(tape.sample(9.014).subject().mode==replay::Mode::Walk);
+    CHECK(tape.sample(9.014).a.time==9.012);
+    CHECK(tape.sample(9.015).subject().mode==replay::Mode::Bike);
+    CHECK(tape.sample(9.020).subject().mode==replay::Mode::Bike);
+    CHECK(tape.sample(9.021).subject().mode==replay::Mode::Walk);
+    CHECK(tape.size()==5);
+}
+
+TEST_CASE("replay interpolates wheel, body and character rotations without shrinkage or changing flat tyres") {
+    replay::Frame a,b,out;
+    a.time=1.;
+    b.time=1.125;
+    const auto turn=glm::rotate(glm::mat4(1),glm::half_pi<float>(),glm::vec3(0,1,0));
+    for (auto* f:{&a,&b}) {
+        auto& car=f->cars.emplace_back();
+        car.joints.fill(f==&a ? glm::mat4(1) : turn);
+        car.doors[0]=f==&a ? 0.f : 1.f;
+        f->feet.emplace_back(3.,4.,5.);
+        f->variants.push_back(1);
+        f->joints={car.joints[0]};
+    }
+    setFlat(a.cars[0].joints[1],.2f,.25f);
+    setFlat(b.cars[0].joints[1],.1f,.35f);
+    replay::Sample{a,b,.5,1.0625}.interpolate(out);
+    CHECK(out.cars[0].doors[0]==.5f);
+    CHECK(out.cars[0].joints[1][0].w==.2f);
+    CHECK(out.cars[0].joints[1][1].w==.25f);
+    CHECK(out.cars[0].joints[0][0].x==doctest::Approx(std::sqrt(.5)));
+    CHECK(out.cars[0].joints[0]==out.joints[0]);
+    CHECK(glm::determinant(glm::mat3(out.joints[0]))==doctest::Approx(1.));
+    b.variants[0]=15;
+    b.cars[0].origin={5000.,0.,0.};
+    replay::Sample{a,b,.5,1.0625}.interpolate(out);
+    CHECK(out.cars[0].joints[0]==a.cars[0].joints[0]);
+    CHECK(out.joints==a.joints);
 }

@@ -10,7 +10,7 @@ namespace replay {
 // Keep the correction constant for the entire replay, even during seeks.
 inline glm::vec3 strikeHeading(const town::Plan& plan,const Tape& tape,const Impact& hit,double clearance) {
     const auto at=tape.sample(hit.time);
-    const auto after=tape.sample(hit.time+.27).aircraft()-at.aircraft();
+    const auto after=tape.sample(hit.time+.27).subject().at-at.subject().at;
     const glm::dvec2 travel(after.x,after.z);
     const auto& land=plan.island();
     const glm::dvec2 centre(hit.at.x,hit.at.z);
@@ -56,7 +56,7 @@ inline glm::vec3 strikeHeading(const town::Plan& plan,const Tape& tape,const Imp
     };
 
     double best=1.e30;
-    auto choice=at.a.forward;
+    auto choice=at.subject().forward;
     const double heading=std::atan2(choice.z,choice.x);
     for (int i=-12;i<12;++i) {
         const double angle=heading+i*glm::radians(15.);

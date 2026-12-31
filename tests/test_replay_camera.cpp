@@ -1,3 +1,4 @@
+#include "replay_clearance.hpp"
 #include "replay_camera.hpp"
 
 #include <doctest.h>
@@ -218,5 +219,73 @@ TEST_CASE("replay smooths mountain ridges without bobbing, clipping, or lag afte
         seek(d,10.f);
         CHECK(place(0.).y==doctest::Approx(above));
         CHECK(place(0.).y==doctest::Approx(above));
+    }
+}
+
+TEST_CASE("replay frames every transport mode relative to its recorded body at planetary coordinates") {
+    using namespace replay;
+    const auto clear=[](auto,auto eye){return eye;};
+    const glm::dvec3 centre(4372893.35,3300.,-1837245.75);
+    for (auto mode:{Mode::Walk,Mode::Swim,Mode::Bike,Mode::Car,Mode::Boat,Mode::Train,Mode::Fall,
+                   Mode::Canopy,Mode::Helicopter,Mode::Plane}) {
+        CAPTURE(label(mode));
+        Subject subject{centre,{.8f,0.f,.6f},mode,mode==Mode::Plane ? 22. : 5.};
+        const auto frame=framing(subject);
+        Follow rig;
+        Camera camera;
+        rig.place(camera,subject,{},0.f,clear);
+        const auto eye=camera.precisePosition();
+        const auto target=centre+glm::dvec3(0,frame.aim,0);
+        CHECK(glm::dot(glm::normalize(target-eye),glm::dvec3(camera.forward()))>.99999);
+        CHECK(eye.y==doctest::Approx(centre.y+frame.up));
+        CHECK(glm::distance(horizontal(eye),horizontal(centre))==doctest::Approx(std::hypot(frame.side,frame.behind)));
+        subject.at+=glm::dvec3(884.,-2500.,7.);
+        rig.place(camera,subject,{},.01f,clear);
+        CHECK(glm::distance(camera.precisePosition()-subject.at,eye-centre)<1.e-6);
+        subject.at=centre;
+        rig.place(camera,subject,{},.04f,clear);
+        CHECK(camera.precisePosition()==eye);
+        Controls controls;
+        controls.up=1.f;
+        controls.wheel=2.f;
+        controls.mouse={42.f,-12.f};
+        rig.place(camera,subject,controls,.1f,clear);
+        CHECK(camera.precisePosition().y>eye.y);
+        CHECK(camera.fovY<glm::radians(60.f));
+        const auto aim=camera.forward();
+        subject.forward=-subject.forward;
+        rig.place(camera,subject,{},.08f,clear);
+        CHECK(glm::distance(camera.forward(),aim)<1.e-5f);
+    }
+}
+
+TEST_CASE("replay camera arms stop at rotated walls but can move away from them") {
+    const gen::ColliderBox wall{{12.f,5.f,34.f},{5.f,2.f,.18f},{.6f,.8f}};
+    const glm::dvec3 dir(.6,0.,.8),start=glm::dvec3(wall.centre)-dir*2.;
+    CHECK(replay::beforeBox(wall,start,dir*4.,1.)==doctest::Approx(.41));
+    CHECK(replay::beforeBox(wall,start,-dir*4.,1.)==1.);
+    CHECK(replay::beforeBox(wall,start+glm::dvec3(0.,3.,0.),dir*4.,1.)==1.);
+    CHECK(replay::beforeBox(wall,start,dir*4.,.23)==.23);
+    CHECK(replay::beforeBox(wall,start,{},1.)==1.);
+}
+
+TEST_CASE("replay resets the camera arm after leaving a vehicle or entering a room") {
+    const auto clear=[](auto,auto eye){return eye;};
+    replay::Follow rig;
+    replay::Controls travel;
+    travel.mouse={130.f,-160.f};
+    travel.forward=1.f;
+    Camera camera;
+    replay::Subject subject{{17.,7.,6.},{0.f,0.f,1.f},replay::Mode::Train};
+    for (int i=0;i<60;++i) rig.place(camera,subject,travel,1.f/60,clear);
+    subject.mode=replay::Mode::Walk;
+    for (bool inside:{false,true}) {
+        subject.inside=inside;
+        rig.place(camera,subject,{},.01f,clear);
+        const auto frame=replay::framing(subject);
+        CHECK(camera.precisePosition().y==doctest::Approx(subject.at.y+frame.up));
+        CHECK(camera.precisePosition().z==doctest::Approx(subject.at.z-frame.behind));
+        CHECK(camera.precisePosition().x==doctest::Approx(subject.at.x-frame.side));
+        rig.place(camera,subject,travel,.2f,clear);
     }
 }

@@ -4,15 +4,20 @@
 #include "game_session.hpp"
 #include "replay_camera.hpp"
 #include "replay_sight.hpp"
+#include "replay_clearance.hpp"
+#include "replay_subject.hpp"
 #include "speaker.hpp"
 
 #include <imgui.h>
 
 namespace replay {
 
-class FlightReplay {
+class Playback {
     Tape tape_;
-    bool helicopter_=false;
+    Follow follow_;
+    Clearance clearance_;
+    Mode mode_=Mode::Walk;
+    bool tracking_=true;
     Director director_;
     Camera camera_;
     Controls input_;
@@ -24,6 +29,7 @@ class FlightReplay {
     bool active_=false, leaving_=false, warming_=false, chooseView_=false;
     double frozen_=0., waiting_=0.;
     glm::vec3 heading_{};
+    Subject frozenSubject_{};
     std::string capture_;
     bool captured_=false;
     double strike_=0.;
@@ -59,8 +65,8 @@ class FlightReplay {
         list->AddRectFilled({x,top},{x+w,bottom},IM_COL32(8,15,23,206),8);
         char line[128];
         const char* status=warming_ ? "Loading" : director_.paused() ? "Paused" : "Playing";
-        std::snprintf(line,sizeof line,"FLIGHT REPLAY     %s    %.2fx      -%.1f s     %.0f m",status,
-                      director_.speed(),tape_.last()-director_.time(),director_.height());
+        std::snprintf(line,sizeof line,"%s REPLAY     %s    %.2fx      -%.1f s     %.1f m",label(mode_),status,
+                      director_.speed(),tape_.last()-director_.time(),tracking_ ? follow_.height() : director_.height());
         list->AddText({x+14,top+8},white,line);
         const auto mark=[&](double time) {
             return x+14+(w-28)*float((time-tape_.first())/(tape_.last()-tape_.first()));
@@ -81,15 +87,15 @@ class FlightReplay {
         r.setMilitary(draw_.military,eye);
         r.setHiddenCars(draw_.hidden);
         r.setFences(draw_.panels,draw_.holes);
-        r.setBoatWake({});
+        r.setBoatWake(draw_.wake);
         r.setMarkers({});
-        r.setInterior(nullptr,-1,0.f);
+        r.setInterior(draw_.room.plan.get(),draw_.room.floor,draw_.room.visibility);
         r.setHealthGrade(1.f,0.f);
-        r.setBends({});
+        r.setBends(draw_.bends);
         smoke::append(draw_.particles,draw_.smoke,eye,draw_.smokeTime);
         r.setParticles(draw_.particles);
         draw_.light.precipitationNear=.85f;
-        draw_.light.precipitationDensity=1.f;
+        if (!draw_.subject.inside) draw_.light.precipitationDensity=1.f;
         r.setFacades(draw_.facades);
         r.setDaylight(draw_.light);
     }
@@ -102,31 +108,56 @@ public:
         tape_=Tape{};
         cell_.reset();
         draw_=Frame{};
+        clearance_={};
         shots_=0;
         blasts_=0;
     }
 
-    bool prepare(Game& g,bool playing) {
+    bool prepare(Game& g,bool playing,Frame& frame) {
         auto& p=g.play;
-        if (!playing || !p.flying() || !gen::armed(p.plane()->craft())) {
+        if (!playing || !p.spawned()) {
             if (!tape_.empty()) reset(g.world);
             shots_=p.shotsFired();
             blasts_=p.detonations().size();
             return false;
         }
-        if (!tape_.empty() && p.time()<=tape_.last()) return false;
+        if (!tape_.empty()) {
+            frame.room=tape_.sample(tape_.last()).a.room;
+            if (p.time()<=tape_.last()) return false;
+        }
         g.world.recordDamageAt(p.time());
         return true;
     }
 
-    void record(Game& game,Frame&& f,dayclock::Light light,double water) {
+    void record(Game& game,Frame&& f,const Camera& camera,dayclock::Light light,double water) {
         const auto& p=game.play;
         f.time=p.time();
         f.light=light;
         f.water=water;
-        helicopter_=p.plane()->heli();
-        f.aircraft=p.plane()->precisePosition();
-        f.forward=p.plane()->forward();
+        f.subject=frozenSubject_=subjectOf(p);
+        if (!f.playerShown && !p.flying() && !p.riding()) {
+            // Recover only the player data that the live view culled.
+            std::vector<glm::mat4> joints;
+            glm::dvec3 feet;
+            if (p.body(feet,joints,true)) {
+                f.playerShown=true;
+                f.feet.insert(f.feet.begin(),feet);
+                f.variants.insert(f.variants.begin(),p.outfit());
+                f.joints.insert(f.joints.begin(),joints.begin(),joints.end());
+                if (p.firstPerson() || p.onFoot()) {
+                    f.weapons.clear();
+                    p.weaponDraws(camera,f.weapons,true,true);
+                    game.battle.incoming(f.weapons,camera.precisePosition());
+                }
+            }
+        }
+        // Match the exact physics interpolation of the visible pose.
+        // On foot this also follows a ragdoll or boarding animation.
+        const float alpha=game.play.world().alpha();
+        if (p.flying()) f.subject.at=p.plane()->precisePosition(alpha);
+        else if (p.driving()) f.subject.at=p.car()->precisePosition(alpha);
+        else if (p.boating()) f.subject.at=p.boat()->precisePosition(alpha);
+        else if (f.playerShown && !p.swimming()) f.subject.at=f.feet.front();
         f.military=game.battle.hardware();
         f.tables=p.weaponTables();
         f.hidden=p.hiddenCars();
@@ -135,8 +166,11 @@ public:
             tape_.sound({f.time,hit.at,hit.heavy ? Kind::Bomb : Kind::Blast});
         }
         blasts_=p.detonations().size();
-        if (p.shotsFired()>shots_)
-            tape_.sound({f.time,f.aircraft,Kind::Shot,weapons::spec(p.lastWeapon()).soundPitch});
+        if (p.shotsFired()>shots_) {
+            const auto& spec=weapons::spec(p.lastWeapon());
+            const auto kind=spec.melee() ? Kind::Knock : p.lastWeapon()==weapons::Id::Flame ? Kind::Flame : Kind::Shot;
+            tape_.sound({f.time,f.subject.at,kind,spec.soundPitch});
+        }
         shots_=p.shotsFired();
         for (auto at:game.battle.gunfire()) tape_.sound({f.time,at,Kind::Shot,.82f});
         tape_.push(std::move(f),p.airHits());
@@ -144,17 +178,36 @@ public:
 
     bool start() {
         if (tape_.last()<=tape_.first()) return false;
-        director_.start(tape_.first(),tape_.last(),tape_.slowTimes(),helicopter_);
         const auto* hit=tape_.focus(tape_.last());
-        const auto anchor=tape_.sample(hit ? hit->time : tape_.first());
-        if (hit) director_.anchor(anchor.aircraft(),hit->at);
-        heading_=anchor.a.forward;
+        const auto anchor=tape_.sample(hit ? hit->time : tape_.first()).subject();
+        director_.start(tape_.first(),tape_.last(),tape_.slowTimes(),anchor.mode==Mode::Helicopter);
+        if (hit) director_.anchor(anchor.at,hit->at);
+        heading_=anchor.forward;
+        follow_={};
         camera_={};
         input_={};
+        capture_.clear();
+        captured_=false;
         active_=warming_=true;
         chooseView_=hit!=nullptr;
         leaving_=false;
         waiting_=0.;
+        return true;
+    }
+
+    bool checkCapture(const Options& opt,const Play& play,float acted,float rode) {
+        if (opt.shot.empty()) return true;
+        if (opt.act=="fly-replay") return checkStrike(play,opt.shot,acted);
+        if (!opt.review || acted<3.f || tape_.last()-tape_.first()<1.6) return true;
+        if (opt.act=="train" && rode<3.f) return true;
+        if (opt.act=="boat" && !play.boating()) return true;
+        if (opt.act=="enter" && !play.insideBuilding()) return true;
+        if (opt.act.starts_with("fly") && !play.flying()) return true;
+        if (opt.act=="parachute" && play.descent().elapsed<5.f) return true;
+        if (!start()) return false;
+        capture_=opt.shot;
+        strike_=tape_.last()-1.05;
+        input_.scrub=float(tape_.last()-1.5-tape_.first());
         return true;
     }
 
@@ -174,8 +227,9 @@ public:
 
     bool verify(const Play& play) const {
         const auto& last=tape_.sample(tape_.last()).a;
-        const bool same=play.time()==last.time && play.flying() &&
-            play.plane()->precisePosition()==last.aircraft && play.detonations().size()==blasts_;
+        const auto live=subjectOf(play);
+        const bool same=play.time()==last.time && live.mode==frozenSubject_.mode &&
+            live.at==frozenSubject_.at && play.detonations().size()==blasts_;
         std::printf("Replay %.2fs, %zu frames, %.2f MiB, live state %s\n",last.time-tape_.first(),
                     tape_.size(),double(tape_.bytes())/1048576.,same ? "preserved" : "changed");
         return same && captured_;
@@ -209,6 +263,7 @@ public:
         input_.right=(keys[SDL_SCANCODE_RIGHT] || keys[SDL_SCANCODE_D])-(keys[SDL_SCANCODE_LEFT] || keys[SDL_SCANCODE_A]);
         input_.up=keys[SDL_SCANCODE_E]-keys[SDL_SCANCODE_Q];
         if (input_.scrub) { warming_=true; waiting_=0.; }
+        const auto motion=input_;
         if (!leaving_ && director_.advance(warming_ ? 0.f : dt,input_)) {
             leaving_=true;
             waiting_=0.;
@@ -230,7 +285,13 @@ public:
         const auto s=tape_.sample(t);
         const auto* hit=tape_.focus(t);
         const auto target=hit ? std::optional(hit->at+glm::dvec3(0,3,0)) : std::nullopt;
-        director_.place(camera_,s.aircraft(),heading_,target,world.island(),
+        const auto subject=s.subject();
+        mode_=subject.mode;
+        tracking_=!hit || !aircraft(mode_);
+        if (tracking_) follow_.place(camera_,subject,motion,dt,[&](auto focus,auto eye) {
+            return clearance_.clip(world,subject,s.a.room,focus,eye);
+        });
+        else director_.place(camera_,subject.at,heading_,target,world.island(),
             [&](auto p,double y){return surface(world.plan(),p,y);});
         const auto eye=camera_.precisePosition();
         r.setTreeViewer(eye);
@@ -244,7 +305,7 @@ public:
         int w,h;
         SDL_GetWindowSizeInPixels(window,&w,&h);
         r.draw(camera_,w,h,tint,now,s.water());
-        const bool capture=!capture_.empty() && !captured_ && t>=strike_+.25;
+        const bool capture=!warming_ && !capture_.empty() && !captured_ && t>=strike_+.25;
         if (capture) requestFrameCapture();
         presentWindow(window);
         if (capture) captured_=captureScene(capture_,w,h,long(tape_.size()),world,r,nullptr);

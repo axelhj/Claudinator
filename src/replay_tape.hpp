@@ -6,6 +6,9 @@
 #include "fence_draw.hpp"
 #include "military_draw.hpp"
 #include "replay_audio.hpp"
+#include "replay_follow.hpp"
+#include "replay_room.hpp"
+#include "bushes.hpp"
 #include "smoke.hpp"
 #include "vehicle_draw.hpp"
 #include "weapons.hpp"
@@ -29,8 +32,11 @@ struct Impact {
 
 struct Frame {
     double time = 0., water = 0., smokeTime = 0.;
-    glm::dvec3 aircraft{};
-    glm::vec3 forward{0,0,-1};
+    Subject subject;
+    Room room;
+    phys::PlantBends bends;
+    std::vector<BoatWake> wake;
+    bool playerShown=false;
     dayclock::Light light{};
     std::vector<VehicleDraw> cars;
     std::vector<AircraftDraw> planes;
@@ -52,49 +58,98 @@ struct Frame {
 
     std::size_t bytes() const {
         const auto count=[](const auto&... a){ return ((a.capacity()*sizeof(a[0])) + ...); };
-        return sizeof(*this)+count(cars,planes,trains,boats,weapons,tables,military,hidden,
+        return sizeof(*this)+count(cars,planes,trains,boats,weapons,tables,military,hidden,wake,bends.bushes,bends.vehicles,
                                    particles,smoke,panels,holes,facades,variants,feet,joints,contacts);
     }
 };
+
+// Interpolate rigid rotations on the shortest arc. Scaled meshes
+// (e.g. retracting landing gear) need their scale preserved. The last
+// row carries tyre deformation in some wheel joints, keep it discrete.
+inline void blendPose(glm::mat4& a,const glm::mat4& b,float mix) {
+    if (mix<=0.f || a==b || a[3].w!=b[3].w) return;
+    const auto linear=[&](int i) {
+        const auto v=glm::mix(glm::vec3(a[i]),glm::vec3(b[i]),mix);
+        a[i]=glm::vec4(v,a[i].w);
+    };
+    linear(3);
+    const glm::mat3 u(a),v(b);
+    if (u==v) return;
+    if (std::abs(glm::determinant(u)-1.f)<.001f && std::abs(glm::determinant(v)-1.f)<.001f) {
+        const auto m=glm::mat3_cast(glm::slerp(glm::quat_cast(u),glm::quat_cast(v),mix));
+        for (int i=0;i<3;++i) a[i]=glm::vec4(m[i],a[i].w);
+    } else for (int i=0;i<3;++i) linear(i);
+}
 
 struct Sample {
     const Frame& a;
     const Frame& b;
     double mix, time;
 
-    glm::dvec3 aircraft() const { return glm::mix(a.aircraft,b.aircraft,mix); }
+    Subject subject() const { return a.subject.interpolate(b.subject,mix,b.time-a.time); }
     double water() const { return glm::mix(a.water,b.water,mix); }
 
     // Discrete state (a wreck, a new blast, a missing vehicle) belongs to
     // the earlier sample until contact. Never blend across a despawn.
     void interpolate(Frame& out) const {
         out=a;
+        out.subject=subject();
+        // Keep the original frame untouched. First person cabins hide
+        // roofs, riders and windscreens that an exterior camera needs.
+        for (auto& car:out.cars) car.cockpit=false;
+        for (auto& boat:out.boats) boat.cockpit=false;
+        for (auto& train:out.trains) train.cockpit=false;
         const double elapsed=time-a.time;
+        const float amount=float(mix);
         const auto move=[&](auto& p,const auto& q,double speed) {
-            if (glm::distance(p,q) <= speed*(b.time-a.time)+.25) p=glm::mix(p,q,mix);
+            if (glm::distance(p,q)>speed*(b.time-a.time)+.25) return false;
+            p=glm::mix(p,q,mix);
+            return glm::distance(p,out.subject.at)<160.;
+        };
+        const auto pose=[&](auto& d,const auto& next) {
+            for (std::size_t j=0;j<d.joints.size();++j) blendPose(d.joints[j],next.joints[j],amount);
         };
         for (std::size_t i=0;i<out.planes.size();++i) {
             auto& d=out.planes[i];
             d.cockpit=false;
-            if (i<b.planes.size() && d.craft==b.planes[i].craft)
-                move(d.origin,b.planes[i].origin,625.);
+            if (i<b.planes.size() && d.craft==b.planes[i].craft && move(d.origin,b.planes[i].origin,625.))
+                pose(d,b.planes[i]);
         }
         for (std::size_t i=0;i<std::min(out.cars.size(),b.cars.size());++i) {
             auto& d=out.cars[i];
-            if (d.model==b.cars[i].model && d.paint==b.cars[i].paint)
-                move(d.origin,b.cars[i].origin,125.);
+            const auto& next=b.cars[i];
+            if (d.model==next.model && d.paint==next.paint && move(d.origin,next.origin,125.)) {
+                pose(d,next);
+                d.sway=glm::mix(d.sway,next.sway,amount);
+                d.steer=glm::mix(d.steer,next.steer,amount);
+                d.riderShift=glm::mix(d.riderShift,next.riderShift,amount);
+                for (std::size_t j=0;j<d.doors.size();++j) d.doors[j]=glm::mix(d.doors[j],next.doors[j],amount);
+            }
         }
         for (std::size_t i=0;i<std::min(out.military.size(),b.military.size());++i) {
             auto& d=out.military[i];
             if (d.kind==b.military[i].kind && d.key==b.military[i].key)
                 move(d.at,b.military[i].at,275.);
         }
-        for (std::size_t i=0;i<std::min(out.boats.size(),b.boats.size());++i)
-            if (out.boats[i].seed==b.boats[i].seed) move(out.boats[i].origin,b.boats[i].origin,50.);
-        for (std::size_t i=0;i<std::min(out.trains.size(),b.trains.size());++i)
-            move(out.trains[i].origin,b.trains[i].origin,130.);
-        for (std::size_t i=0;i<std::min({out.feet.size(),b.feet.size(),out.variants.size(),b.variants.size()});++i)
-            if (out.variants[i]==b.variants[i]) move(out.feet[i],b.feet[i],120.);
+        for (std::size_t i=0;i<std::min(out.boats.size(),b.boats.size());++i) {
+            auto& d=out.boats[i];
+            const auto& next=b.boats[i];
+            if (d.seed==next.seed && d.kind==next.kind && move(d.origin,next.origin,50.)) {
+                blendPose(d.rotation,next.rotation,amount);
+                d.sailAngle=glm::mix(d.sailAngle,next.sailAngle,amount);
+            }
+        }
+        for (std::size_t i=0;i<std::min(out.trains.size(),b.trains.size());++i) {
+            auto& d=out.trains[i];
+            if (d.local==b.trains[i].local && move(d.origin,b.trains[i].origin,130.)) pose(d,b.trains[i]);
+        }
+        const auto stride=out.feet.empty() ? 0u : out.joints.size()/out.feet.size();
+        const bool sameRig=stride*out.feet.size()==out.joints.size() && stride*b.feet.size()==b.joints.size();
+        for (std::size_t i=0;i<std::min({out.feet.size(),b.feet.size(),out.variants.size(),b.variants.size()});++i) {
+            if (out.variants[i]!=b.variants[i] || (i==0 && out.playerShown!=b.playerShown)) continue;
+            if (move(out.feet[i],b.feet[i],120.) && sameRig)
+                for (auto j=i*stride;j<(i+1)*stride;++j) blendPose(out.joints[j],b.joints[j],amount);
+        }
         for (std::size_t i=0;i<std::min({out.holes.size(),b.holes.size(),out.panels.size(),b.panels.size()});++i) {
             if (out.holes[i].a!=b.holes[i].a || out.holes[i].b!=b.holes[i].b) continue;
             auto& panel=out.panels[i];
@@ -150,9 +205,11 @@ public:
         if (!empty() && t<=last()) return;
         for (const auto& hit:hits) impacts_.push_back({t,hit.at,hit.weapon});
         frame.contacts.assign(hits.begin(),hits.end());
-        // Keep the newest live sample even between 24 Hz recording ticks.
-        if (tail_) evict(frames_.size()-1);
-        tail_=!empty() && t<next_ && hits.empty();
+        // Retain both sides of a boarding or doorway cut, plus the
+        // newest live sample between regular 24 Hz recording ticks.
+        const bool changed=!empty() && !frames_.back().subject.follows(frame.subject);
+        if (tail_ && !changed) evict(frames_.size()-1);
+        tail_=!empty() && t<next_ && hits.empty() && !changed;
         if (t>=next_ || empty()) next_=(std::floor(t/step)+1.)*step;
         frames_.push_back(std::move(frame));
         bytes_+=frames_.back().bytes();
@@ -161,7 +218,9 @@ public:
             std::size_t best=1;
             double gap=1e30;
             for (std::size_t i=1;i+1<size();++i) {
-                const double span=frames_[i+1].time-frames_[i-1].time+(frames_[i].contacts.empty() ? 0. : 100.);
+                const auto& f=frames_[i];
+                const bool cut=!f.subject.follows(frames_[i+1].subject) || !f.subject.follows(frames_[i-1].subject);
+                const double span=frames_[i+1].time-frames_[i-1].time+(f.contacts.empty() && !cut ? 0. : 100.);
                 if (span<gap) { gap=span; best=i; }
             }
             evict(best);

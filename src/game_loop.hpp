@@ -3,7 +3,7 @@
 #include "camera.hpp"
 #include "road_demo.hpp"
 #include "game_actions.hpp"
-#include "flight_replay.hpp"
+#include "replay.hpp"
 #include "travel_survey.hpp"
 #include "input.hpp"
 #include "boot_menu.hpp"
@@ -66,7 +66,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     MapScript mapScript; WorldTravel travel;
     bool mapLoading = false, sceneVisible = showImmediately, playing = opt.play, travelled = false;
     startScene(*game,camera,opt,street,ticketAct);
-    replay::FlightReplay replay;
+    replay::Playback replay;
     std::optional<RoadDemo> demo;
     ControlNotice notice;
     Camera savedCamera;
@@ -104,7 +104,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event);
-            if (replay.event(event,sceneVisible && playing && play.flying() && !menu.open &&
+            if (replay.event(event,sceneVisible && playing && !menu.open &&
                              !panelOpen() && !game->map.open() && !game->lift.open())) {
                 rightHeld=false;
                 continue;
@@ -225,8 +225,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const double now = double(SDL_GetTicks()) / 1000.0;
         if (replay.active()) {
             replay.render(window,renderer,world,speaker,camera,dt,now,opt.lodTint);
-            if (!replay.active() && opt.act=="fly-replay" && !opt.shot.empty())
-                return replay.verify(play);
+            if (!replay.active() && (opt.review || opt.act=="fly-replay") && !opt.shot.empty()) return replay.verify(play);
             continue;
         }
         const double sceneTime=replay.sceneTime(now), waterTime=opt.shot.empty() || street ? sceneTime : 0.0;
@@ -272,7 +271,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (active && (fly==Fly::Flying || (demo && savedPlay))) play.spectatorFires(camera.precisePosition(),dt);
         game->battle.update(play,camera.precisePosition(),active ? dt : 0.f,playing);
         replay::Frame draws;
-        const bool recording=replay.prepare(*game,playing);
+        const bool recording=replay.prepare(*game,playing && sceneVisible,draws);
         drawCharacters(*game,renderer,camera,opt,*view,viewCamera.yaw,playing,float(sceneTime),draws);
         feedRenderer(renderer,*game,playing,camera,float(waterTime),dt,draws);
         const bool loadingInitialFrame = !sceneVisible;
@@ -308,8 +307,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         auto light = town::regionalLight(world.plan(), camera.precisePosition(), dayClock);
         const bool cabin = playing && play.cameraInCabin();
         climate.update(light, weather::forecast(opt.treeLook.season, opt.weatherMode, game->seed, dayClock, world.plan().island().desert(),world.plan().island().jungle()), dt, camera.pos.y, playing && (play.insideBuilding() || play.sheltered(camera.pos.y) || town::travel::sheltered(world.plan(),camera.precisePosition())), cabin, opt.weatherMode);
-        if (recording) replay.record(*game,std::move(draws),light,sceneTime);
-        if (opt.act=="fly-replay" && !opt.shot.empty() && !replay.checkStrike(play,opt.shot,acted)) return false;
+        if (recording) replay.record(*game,std::move(draws),camera,light,waterTime);
+        if (!replay.checkCapture(opt,play,acted,rode)) return false;
         speaker.pause(menu.open || panelOpen());
         speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, dayclock::isNight(dayClock), light.weather.y * weather::audibility(light), active, m); });
         speaker.pump(dt);
@@ -367,9 +366,9 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const bool mapReady = mapScript.ready(*game, opt) || shotTimeout;
         const bool waiting=travel.waiting() && !game->map.open() && !panelOpen() && !menu.open;
         const bool takeShot = !opt.shot.empty() && !waiting && mapReady && (street ? streetDone : demo ? frame>=100 :
-            opt.profileView ? settled>=210 : captureAction(opt,play,settled>=kShotSettleFrames) || shotTimeout);
+            opt.profileView ? settled>=210 : (!opt.review && captureAction(opt,play,settled>=kShotSettleFrames)) || shotTimeout);
         if (opt.profileView && shotTimeout && !takeShot) { std::fprintf(stderr,"view did not settle\n"); return false; }
-        if (takeShot && (opt.act=="fly-replay" || failedAirTrip(opt,world.plan(),play,travelled,region.id))) return false;
+        if (takeShot && (opt.review || opt.act=="fly-replay" || failedAirTrip(opt,world.plan(),play,travelled,region.id))) return false;
         if (takeShot || (opt.captureFades && fly == Fly::Flying)) requestFrameCapture();
         presentWindow(window);
         renderer.collectGpuTimes();
