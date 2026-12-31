@@ -23,7 +23,7 @@ inline std::unique_ptr<Game> warmGame(RegionCache& regions, town::RegionFrame fr
     const auto started = std::chrono::steady_clock::now();
     const auto buildPeople = [seed = std::uint32_t(frame.worldSeed)] { return People(seed); };
     auto game = showcase == town::Showcase::None ? std::make_unique<Game>(frame, threads,
-        std::async(std::launch::async, buildPeople), regions) : std::make_unique<Game>(frame, threads, showcase);
+        std::async(std::launch::async, buildPeople), regions, directory) : std::make_unique<Game>(frame, threads, showcase);
     if (!directory.empty()) {
         game->save=std::make_unique<WorldSave>(directory,game->world.plan(),game->play,game->battle);
         game->world.applyDamage(game->play.fires().takeUpdates());

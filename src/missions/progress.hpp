@@ -1,35 +1,30 @@
-                                                                                                
-                                                                                                
-                                                                       
 #pragma once
+
+#include "mission_store.hpp"
 
 #include <cstdint>
 #include <filesystem>
-#include <map>
-#include <set>
 
 namespace missions {
 
 class Progress {
 public:
-    explicit Progress(std::filesystem::path file);                          
+    explicit Progress(std::filesystem::path file, std::uint64_t seed = 0,
+                      const std::filesystem::path& legacy = {});
 
     bool passed(std::uint64_t seed, int id) const;
-    void pass(std::uint64_t seed, int id);          
+    void pass(std::uint64_t seed, int id);
     int count(std::uint64_t seed) const;
-                               
+
     float percent(std::uint64_t seed) const;
     bool trophy(std::uint64_t seed) const;
-    void award(std::uint64_t seed);          
+    void award(std::uint64_t seed);
     bool save() const;
+    void inherit(std::uint64_t seed, const Progress& previous);
 
 private:
-    struct Seed {
-        std::set<int> ids;
-        bool trophy = false;
-    };
     std::filesystem::path file_;
-    std::map<std::uint64_t, Seed> seeds_;
+    saves::MissionRecords seeds_;
 };
 
-}                       
+}

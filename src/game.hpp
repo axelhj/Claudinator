@@ -56,8 +56,11 @@ struct Game {
         } else interact();
         return false;
     }
-    Game(const town::RegionFrame& frame, int threads, std::future<People> characters, RegionCache& regions)
-        : seed(std::uint32_t(frame.worldSeed)), world(regions.get(frame),threads), people(characters.get()), play(world.plan(), &people), missions(world.plan(), progressFile()),
+    Game(const town::RegionFrame& frame, int threads, std::future<People> characters, RegionCache& regions,
+         const std::filesystem::path& directory)
+        : seed(std::uint32_t(frame.worldSeed)), world(regions.get(frame),threads), people(characters.get()), play(world.plan(), &people),
+          missions(world.plan(), directory.empty() ? std::filesystem::path{} : saves::location(directory, world.plan()).file,
+                   directory.empty() ? std::filesystem::path{} : legacyMissions()),
           map(world.plan(),&regions) {}
 
     void toggleMap(glm::dvec2 at, bool free) {
@@ -94,7 +97,7 @@ struct Game {
         return true;
     }
 
-    static std::filesystem::path progressFile() {
+    static std::filesystem::path legacyMissions() {
         const char* base = SDL_GetBasePath();
         return std::filesystem::path(base ? base : "") / "missions.txt";
     }

@@ -4,6 +4,9 @@
 #include "missions/givers.hpp"
 #include "plan.hpp"
 #include "shared_plan.hpp"
+#include "save_data.hpp"
+#include <fstream>
+#include <chrono>
 
 #include <doctest.h>
 
@@ -24,7 +27,7 @@ Status statusAt(glm::dvec2 p) {
 }              
 
 TEST_CASE("missions: givers stand at the offered starts near the player, in their series' look") {
-    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_givers_test.txt";
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_givers_test.sqlite3";
     std::filesystem::remove(file);
     const town::Plan& plan = plan42();
     const People people(42);
@@ -84,7 +87,7 @@ TEST_CASE("missions: givers stand at the offered starts near the player, in thei
 }
 
 TEST_CASE("missions: the next fare is offered to any driver, taxis still collect it automatically") {
-    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_fares_test.txt";
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_fares_test.sqlite3";
     std::filesystem::remove(file);
     const town::Plan& plan = plan42();
     const People people(plan.seed());
@@ -125,7 +128,7 @@ TEST_CASE("missions: the trophy cup's profile rises from its plinth to a wide ri
 }
 
 TEST_CASE("missions: passing all 75 awards the trophy once, kept in the progress file") {
-    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_trophy_test.txt";
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_trophy_test.sqlite3";
     std::filesystem::remove(file);
     const town::Plan& plan = plan42();
     {
@@ -148,4 +151,54 @@ TEST_CASE("missions: passing all 75 awards the trophy once, kept in the progress
     CHECK(again.progress().trophy(plan.island().seed()));
     CHECK(again.trophyAge() < 0.0f);
     std::filesystem::remove(file);
+}
+
+TEST_CASE("missions: import once per world without replacing its damaged cells or clock") {
+    const auto dir = std::filesystem::temp_directory_path() /
+        ("town-progress-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    REQUIRE(std::filesystem::create_directory(dir));
+    const auto legacy = dir / "missions.txt";
+    const auto first = dir / "seed-42-regional.sqlite3";
+    const auto second = dir / "seed-50-regional.sqlite3";
+    const std::string text = "42: 2 2 bad 75 4 trophy\n50: 13 74\n";
+    std::ofstream(legacy, std::ios::binary) << text;
+    const saves::Location where{first,42,99,3};
+    saves::Snapshot state;
+    state.clock = {371,9.5,26};
+    state.cells.emplace_back().damage.coord = {-18,25};
+    state.cells.back().damage.showroomGlass = 3;
+    REQUIRE(saves::write(where,state,true));
+    Progress oldWindow(first);
+    Progress player(first,42,legacy);
+    CHECK(player.count(42) == 2);
+    CHECK(player.trophy(42));
+    CHECK(player.count(50) == 0);
+    CHECK(std::filesystem::file_size(legacy) == text.size());
+    player.pass(42,5);
+    oldWindow.pass(42,7);
+    oldWindow.inherit(42,player);
+    CHECK(oldWindow.passed(42,5));
+    CHECK(oldWindow.passed(42,7));
+    CHECK(oldWindow.trophy(42));
+    REQUIRE(saves::read(where,state) == saves::Result::Loaded);
+    REQUIRE(state.cells.size() == 1);
+    CHECK(state.cells[0].damage.showroomGlass == 3);
+    CHECK(state.clock.steps == 371);
+    REQUIRE(saves::write(where,state,true));
+    std::ofstream(legacy,std::ios::app) << "42: 11\n";
+    Progress restored(first,42,legacy);
+    CHECK(restored.trophy(42));
+    CHECK(restored.count(42) == 4);
+    CHECK(restored.passed(42,7));
+    CHECK(restored.passed(42,5));
+    CHECK_FALSE(restored.passed(42,11));
+    Progress other(second,50,legacy);
+    CHECK(other.count(50) == 2);
+    CHECK_FALSE(other.trophy(50));
+    CHECK(other.count(42) == 0);
+    CHECK(Progress(second).passed(50,74));
+    CHECK(saves::read({second,50,99,3},state) == saves::Result::Empty);
+    CHECK(Progress({},42,legacy).count(42) == 0);
+    for (const auto& file : {first,second,legacy}) std::filesystem::remove(file);
+    std::filesystem::remove(dir);
 }

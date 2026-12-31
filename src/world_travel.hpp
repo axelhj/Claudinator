@@ -171,6 +171,7 @@ public:
             else WorldSave::transferDamage(game.play,next->play);
             next->world.applyDamage(next->play.fires().takeUpdates());
         } else if (game.save) game.save->flush();
+        next->missions.inheritProgress(game.missions);
         game.missions.quit();
         camera=pose;
         std::printf("Destination %u prepared while live in %.2f s\n",frame.id+1,

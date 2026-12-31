@@ -251,7 +251,7 @@ TEST_CASE("missions: 5 x 15 per seed, deterministic, on connected roads, round t
 #include <fstream>
 
 TEST_CASE("missions: progress is kept per seed in a file, with the percentage and the trophy") {
-    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_missions_test.txt";
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_missions_test.sqlite3";
     std::filesystem::remove(file);
     {
         Progress p(file);                
@@ -276,8 +276,11 @@ TEST_CASE("missions: progress is kept per seed in a file, with the percentage an
         p.award(7);
     }
     {
-        std::ofstream(file, std::ios::app) << "garbage line\n9: 1 x 999 2\n";
-        Progress p(file);
+        auto legacy = file;
+        legacy.replace_extension(".txt");
+        std::ofstream(legacy) << "garbage line\n9: 1 x 999 2\n";
+        Progress p(file, 9, legacy);
+        std::filesystem::remove(legacy);
         CHECK(p.trophy(7));
         CHECK_FALSE(p.trophy(42));
         CHECK(p.count(9) == 2);                              
@@ -288,7 +291,7 @@ TEST_CASE("missions: progress is kept per seed in a file, with the percentage an
 #include "missions/director.hpp"
 
 TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") {
-    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_director_test.txt";
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_director_test.sqlite3";
     std::filesystem::remove(file);
     const town::Plan& plan = plan42();
     Director d(plan, file);

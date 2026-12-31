@@ -45,7 +45,8 @@ public:
     static constexpr double kBeaconRange = 800.0;                                            
     static constexpr double kFareReach = 10.0;                                        
 
-    Director(const town::Plan& plan, std::filesystem::path progressFile);
+    Director(const town::Plan& plan, std::filesystem::path progressFile,
+             const std::filesystem::path& legacy = {});
 
                                                                                               
     bool start(int id, Seat vehicle);
@@ -67,6 +68,7 @@ public:
     const std::vector<Mission>& missions() const { return missions_; }
     const Run* run() const { return run_ ? &*run_ : nullptr; }
     const Progress& progress() const { return progress_; }
+    void inheritProgress(const Director& from) { progress_.inherit(seed_, from.progress_); }
     float percent() const { return progress_.percent(seed_); }
 
 private:

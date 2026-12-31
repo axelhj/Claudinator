@@ -1,4 +1,6 @@
 #include "save_data.hpp"
+#include "mission_store.hpp"
+#include "missions/mission.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
 
@@ -61,12 +63,16 @@ struct Database {
     ~Database() { if (db) sqlite3_close(db); }
     void exec(const char* sql) { check(sqlite3_exec(db,sql,nullptr,nullptr,nullptr)); }
     void open(const Location& location) {
-        std::filesystem::create_directories(location.file.parent_path());
+        if (location.file.has_parent_path()) std::filesystem::create_directories(location.file.parent_path());
         auto path=location.file.u8string();
         check(sqlite3_open_v2(reinterpret_cast<const char*>(path.c_str()),&db,
                               SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE,nullptr));
         sqlite3_busy_timeout(db,3000);
         exec("CREATE TABLE IF NOT EXISTS clock(seed INTEGER PRIMARY KEY,steps INTEGER,sun REAL,seconds REAL);"
+             "CREATE TABLE IF NOT EXISTS missions_completed(seed INTEGER NOT NULL,mission_id INTEGER NOT NULL,"
+             "PRIMARY KEY(seed,mission_id)) WITHOUT ROWID;"
+             "CREATE TABLE IF NOT EXISTS mission_progress(seed INTEGER PRIMARY KEY,trophy INTEGER NOT NULL,"
+             "imported INTEGER NOT NULL);"
              "CREATE TABLE IF NOT EXISTS regions(id INTEGER PRIMARY KEY,layout INTEGER,data BLOB,checkval INTEGER);"
              "CREATE TABLE IF NOT EXISTS campaigns(region INTEGER,window INTEGER,layout INTEGER,data BLOB,checkval INTEGER,"
              "PRIMARY KEY(region,window)) WITHOUT ROWID;"
@@ -115,6 +121,58 @@ Location location(const std::filesystem::path& directory,const town::Plan& plan)
     Location location{directory/file,seed,fingerprint(plan),f.id};
     if (f.streaming) location.window=grid::pack(f.province.x,f.province.y);
     return location;
+}
+
+bool readMissions(const std::filesystem::path& file, MissionRecords& records) try {
+    if (!std::filesystem::exists(file)) return true;
+    Database db;
+    db.open(Location{file});
+    db.exec("BEGIN");
+    Query status(db,"SELECT seed,trophy,imported FROM mission_progress");
+    while (status.next()) {
+        auto& record=records[std::uint64_t(status.integer(0))];
+        record.trophy=status.integer(1)!=0;
+        record.imported=status.integer(2)!=0;
+    }
+    Query done(db,"SELECT seed,mission_id FROM missions_completed");
+    while (done.next()) {
+        auto id=done.integer(1);
+        if (id>=0 && id<missions::kMissions)
+            records[std::uint64_t(done.integer(0))].ids.insert(int(id));
+    }
+    db.exec("COMMIT");
+    return true;
+} catch (const std::exception& e) {
+    std::fprintf(stderr,"Mission progress read failed: %s\n",e.what());
+    return false;
+}
+
+// Completion is permanent. A second window can finish loading while the
+// outgoing one still holds an older snapshot, so only ever merge these rows.
+bool writeMissions(const std::filesystem::path& file, const MissionRecords& records) try {
+    Database db;
+    db.open(Location{file});
+    db.exec("BEGIN IMMEDIATE");
+    Query done(db,"INSERT OR IGNORE INTO missions_completed(seed,mission_id) VALUES(?,?)");
+    Query status(db,"INSERT INTO mission_progress(seed,trophy,imported) VALUES(?,?,?) "
+                    "ON CONFLICT(seed) DO UPDATE SET trophy=max(trophy,excluded.trophy),"
+                    "imported=max(imported,excluded.imported)");
+    for (const auto& [seed,record]:records) {
+        done.integer(1,bits(seed));
+        for (int id:record.ids) {
+            done.integer(2,id);
+            done.finish();
+        }
+        status.integer(1,bits(seed));
+        status.integer(2,record.trophy);
+        status.integer(3,record.imported);
+        status.finish();
+    }
+    db.exec("COMMIT");
+    return true;
+} catch (const std::exception& e) {
+    std::fprintf(stderr,"Mission progress write failed: %s\n",e.what());
+    return false;
 }
 
 Result read(const Location& l,Snapshot& s) try {

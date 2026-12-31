@@ -81,7 +81,7 @@ distant fires once a minute during play. The game saves after 30 seconds, then o
 on region changes and on normal exit. Each seed has its own SQLite file under
 `worlds/seed-<number>-regional.sqlite3` in the SDL preferences folder for Claudinator/town. The earlier layout keeps its separate `seed-<number>.sqlite3` file.
 Regions share the simulation step and time of day. A changed layout fingerprint clears that region's history on the next save. Player position and passing traffic start fresh.
-Completed missions and trophies are tracked separately by seed in `missions.txt` in the SDL application base directory. Replacing the app can leave this file behind.
+The same database stores completed mission IDs in `missions_completed` and trophies in `mission_progress`. Each seed imports its entries once from `missions.txt` in the SDL application base directory, leaving that file intact.
 
 ## Fences
 

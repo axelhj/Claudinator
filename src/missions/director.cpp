@@ -7,9 +7,10 @@
 
 namespace missions {
 
-Director::Director(const town::Plan& plan, std::filesystem::path progressFile)
+Director::Director(const town::Plan& plan, std::filesystem::path progressFile,
+                   const std::filesystem::path& legacy)
     : plan_(plan), seed_(plan.frame().worldSeed), missions_(generateMissions(plan)),
-      progress_(std::move(progressFile)) {}
+      progress_(std::move(progressFile), seed_, legacy) {}
 
 glm::dvec3 Director::ground(glm::dvec2 p, bool sidewalk) const {
     // Match the near street surface even where a graded road flattens
