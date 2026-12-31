@@ -5,6 +5,7 @@
 #include "game_stream.hpp"
 #include "province_crossing.hpp"
 #include "site_views.hpp"
+#include "housing_view.hpp"
 #include "battle_view.hpp"
 #include "showroom_view.hpp"
 #include "gen/airfield.hpp"
@@ -79,6 +80,7 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 }
 inline views::View regionalView(const Game& game, const views::View& view, Game* stage=nullptr) {
     const std::string_view name = view.name;
+    if (const auto scene=views::housingView(view,game.world.plan())) return *scene;
     if (const auto scene=views::surveySiteView(view,game.world.plan())) return *scene;
     const auto absolute=[&](glm::dvec2 p,double altitude) {
         return glm::vec3(p.x,altitude-game.world.island().ground(p),p.y);
@@ -356,6 +358,7 @@ inline void scriptedWalk(const Options& opt, Camera& camera, phys::PlayerInput& 
 inline void scriptedInteriorView(const Options& opt, const Play& play, Camera& camera, float acted) {
     if (opt.act != "enter" || acted < 1.6f || !play.interior() || !play.insideBuilding()) return;
     const auto& p = *play.interior();
+    if (views::showDwelling(camera,p,opt.view)) return;
     if (views::workplaceView(opt.view)) return views::showWorkplace(camera, p);
     if (views::officeView(opt.view) && p.shaft) return views::showOffice(camera, p, opt.view);
     if (opt.view=="grand-hall" && p.stairs) {

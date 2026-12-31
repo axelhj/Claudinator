@@ -1,0 +1,96 @@
+#pragma once
+
+#include "gen/cell.hpp"
+#include "gen/interior.hpp"
+#include "views.hpp"
+
+#include <algorithm>
+#include <optional>
+
+namespace views {
+
+inline std::optional<View> housingView(View v,const town::Plan& plan) {
+    const std::string_view name=v.name;
+    const auto relative=[&](glm::dvec3 p) {
+        return glm::vec3(p.x,p.y-plan.island().ground({p.x,p.z}),p.z);
+    };
+    const auto from=[&](glm::dvec3 origin,glm::dvec2 front,glm::dvec3 eye,glm::dvec3 target) {
+        const auto point=[&](glm::dvec3 offset) {
+            const auto p=glm::dvec2(front.y,-front.x)*offset.x+front*offset.z;
+            return relative(origin+glm::dvec3(p.x,offset.y,p.y));
+        };
+        return View{v.name,point(eye),point(target),v.fov};
+    };
+    if (name.starts_with("police-") || name=="city-mast") {
+        const town::Precinct* selected=nullptr;
+        double best=1.e20;
+        for (const auto& p:plan.precincts()) {
+            if (p.headquarters==(name=="police-office")) continue;
+            const auto distance=glm::distance(p.centre,plan.startCentre());
+            const double priority=name=="police-garage" && !p.underground ? 1.e9 : 0.;
+            if (distance+priority>=best) continue;
+            best=distance+priority;
+            selected=&p;
+        }
+        if (!selected) return v;
+        const auto& p=*selected;
+        if (name=="police-garage") return from(p.garage(),p.front,{-.62,1.81,5.7},{0,1.47,-1.});
+        if (name=="police-roof") return from((p.pad(0)+p.pad(1))*.5,p.front,{12.,9.,14.},{0,.8,-1.});
+        if (name=="city-mast") return from(p.door(),p.front,{-126.,121.,191.},{0,85.,-12.});
+        if (name=="police-desk") return from(p.door(),p.front,{0,1.65,1.35},{0,1.65,-1.5});
+        if (name=="police-office") return from(p.door(),p.front,{8.,3.2,12.},{2.,3.6,0});
+        return from(p.door(),p.front,{9.,6.2,19.},{1.,7.8,0});
+    }
+    const bool row=name=="row-houses" || name=="row-door";
+    const bool parking=name=="basement-parking";
+    const bool flats=name=="apartment-hall";
+    if (!row && !parking && !flats) return {};
+    std::vector<std::pair<double,std::uint64_t>> sites;
+    for (const auto& [key,tile]:plan.metro().districts()) {
+        if (row && tile.use!=town::District::InnerResidential && tile.use!=town::District::Suburb) continue;
+        if (!row && tile.use!=town::District::InnerResidential && tile.use!=town::District::Downtown) continue;
+        sites.emplace_back(glm::distance(town::layoutCentre(tile.cell),plan.startCentre()),key);
+    }
+    std::sort(sites.begin(),sites.end());
+    constexpr int n=town::kCellsPerLayoutSide;
+    if (sites.size()>32) sites.resize(32);
+    for (const auto& item:sites) {
+        const auto tile=plan.metro().districts().at(item.second).cell;
+        for (int z=0;z<n;++z) for (int x=0;x<n;++x) {
+            const grid::CellCoord cell{tile.x*n+x,tile.y*n+z};
+            for (const auto& b:gen::planCell(plan,cell)) {
+                if (b.entry.count>0) continue;
+                if (row && (b.type!=gen::BuildingType::RowHouse || b.row.floors<2 || !(b.partyWalls&2))) continue;
+                if (flats && (!b.apartments || b.footprint.size().x<13.f || b.footprint.size().y<15.f)) continue;
+                if (parking && (b.carport!=gen::Carport::Underground || gen::policeFacility(b.facility))) continue;
+                const auto p=gen::interiorPlan(b,grid::cellOrigin(cell));
+                if (!p) continue;
+                if (parking) {
+                    const auto entry=p->world({b.drive.start.x,0.f,b.drive.start.y});
+                    return from(entry,p->front,{-1.15,1.81,3.8},{0,.75,-2.});
+                }
+                const auto door=p->world(p->door);
+                if (name=="row-houses") return from(door,p->front,{-5.,3.44,12.},{5.,3.72,0});
+                return from(door,p->front,{0,1.65,1.35},{0,1.65,-1.5});
+            }
+        }
+    }
+    return v;
+}
+
+inline bool showDwelling(Camera& camera,const gen::InteriorPlan& p,std::string_view name) {
+    if (name=="police-desk" && p.stairs) {
+        const float side=p.stairs->centre().x<0 ? 1.f : -1.f;
+        camera.place(p.world(p.door+glm::vec3(-.72f*side,1.71f,-.79f)));
+        camera.lookAt(p.world(p.door+glm::vec3(3.2f*side,1.37f,-3.04f)));
+        return true;
+    }
+    if (name=="apartment-hall" || name=="row-door") {
+        camera.place(p.world(p.door+glm::vec3(-.35f,1.61f,-.72f)));
+        camera.lookAt(p.world(p.door+glm::vec3(.39f,1.42f,-5.f)));
+        return true;
+    }
+    return false;
+}
+
+}
