@@ -66,7 +66,8 @@ bool Patrols::garage(Patrol& u,std::span<const traffic::Obstacle> traffic) {
     if (best>=limit) return false;
     const auto right=glm::dvec2(-forward.y,forward.x);
     const auto entry=flat(mouth);
-    for (double hand:{1.,-1.}) {
+    const double toward=u.leaveAt && glm::dot(u.goal-entry,right)<-4. ? -1. : 1.;
+    for (double hand:{toward,-toward}) {
         const auto direction=right*hand;
         double s=0.;
         const auto lane=u.lanes->nearest(entry+forward*5.,direction,27.,s);
