@@ -326,3 +326,53 @@ TEST_CASE("fire history: shrubs burn away in unloaded cells and stay gone after 
 }
 
 #include "wildfire_checks.hpp"
+
+#include "gen/colliders.hpp"
+#include "gen/forest.hpp"
+#include "gen/vegetation.hpp"
+#include "province_survey.hpp"
+#include <cstdio>
+
+TEST_CASE("fire history: five hours of offline summer spread in a generated forest" * doctest::test_suite("benchmark")) {
+    const auto frame=town::province::startingArea(charts[town::kJungleRegion]);
+    const town::Plan plan(frame);
+    saves::Region burn;
+    burn.fireTime=60.;
+    burn.fireSavedAt=500.;
+    burn.summer=true;
+    const auto origin=plan.startCentre();
+    for (int i=0;i<80 && burn.embers.empty();++i) {
+        const auto p=origin+glm::dvec2(12350.+i*317.,-8260.-i*129.);
+        if (gen::canopyAt(plan,p).density<.8f) continue;
+        const auto cell=grid::cellAt(p.x,p.y);
+        auto fuel=gen::fireRoots(gen::plantCell(plan,cell,1));
+        if (fuel.size()<380) continue;
+        for (const auto& t:fuel) {
+            if (t.shrub() || t.crown<2.f || glm::length(glm::vec2(t.base.x,t.base.z)-128.f)>18.) continue;
+            burn.embers.push_back({{cell,t},burn.fireTime});
+        }
+        if (!burn.embers.empty()) std::printf("Summer forest at %d,%d, %zu roots, %zu initially burning\n",
+                                              cell.x,cell.z,fuel.size(),burn.embers.size());
+    }
+    REQUIRE_FALSE(burn.embers.empty());
+    const auto first=burn.embers.front().tree.at();
+    std::vector<saves::Cell> cells;
+    for (int elapsed:{180,1800,3600,10800,18000}) {
+        const auto start=std::chrono::steady_clock::now();
+        REQUIRE(fire::History::recover(frame,frame.id,burn,cells,500.+elapsed,&plan));
+        const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+        std::size_t snags=0,shrubs=0;
+        double reach=0.;
+        for (const auto& saved:cells) {
+            snags+=saved.damage.trees.size();
+            shrubs+=saved.damage.uprooted.size();
+            for (const auto& tree:saved.damage.trees)
+                reach=std::max(reach,glm::distance(fire::Tree{saved.damage.coord,tree}.at(),first));
+        }
+        std::printf("Offline %5d s, %.3f s catch-up, %zu cells, %zu active, %zu snags, %zu shrubs, %.1f m reach\n",
+                     elapsed,seconds,cells.size(),burn.embers.size(),snags,shrubs,reach);
+        std::fflush(stdout);
+        if (!burn.burningNow()) break;
+    }
+    CHECK_FALSE(burn.burningNow());
+}

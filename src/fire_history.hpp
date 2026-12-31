@@ -85,7 +85,9 @@ private:
         Clock::time_point end{};
         Batch result;
         std::map<Key,Neighbours> neighbours{};
-        Batch run(bool catchUp=false);
+        Stands* ahead=nullptr;
+        void warmStands();
+        Batch run();
         bool advance(const Key& key,const Ref& page,bool detailed);
         bool trees(Step& step,double now,bool detailed);
         Roots stand(unsigned region,grid::CellCoord c,bool generate);

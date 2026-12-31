@@ -3,6 +3,7 @@
 #include "gen/colliders.hpp"
 #include "gen/vegetation.hpp"
 #include "plan.hpp"
+#include "planning_batch.hpp"
 
 #if defined(__APPLE__)
 #include <pthread/qos.h>
@@ -21,12 +22,13 @@ double History::distance(const town::RegionFrame& current,glm::dvec2 focus,
     return glm::length(delta);
 }
 
-History::Batch History::Work::run(bool catchUp) {
+History::Batch History::Work::run() {
 #if defined(__APPLE__)
-    if (!catchUp) pthread_set_qos_class_self_np(QOS_CLASS_UTILITY,0);
+    if (!ahead) pthread_set_qos_class_self_np(QOS_CLASS_UTILITY,0);
 #endif
     const auto start=Clock::now();
-    end=catchUp ? Clock::time_point::max() : start+1750ms;
+    end=ahead ? Clock::time_point::max() : start+1750ms;
+    if (ahead) warmStands();
     auto it=pages.lower_bound(cursor);
     auto& stats=result.stats;
     for (auto count=pages.size();count;--count) {
@@ -81,13 +83,56 @@ bool History::Work::advance(const Key& key,const Ref& page,bool detailed) {
     return true;
 }
 
+// The front may reach a neighbouring stand via several new ignitions
+// within a minute. Prepare nearby cells together, then publish only stands
+// requested by the normal simulation, in its original order.
+void History::Work::warmStands() {
+    if (!plan || pages.size()<2 || room<(32u<<20)) return;
+    std::map<Key,grid::CellCoord> pending;
+    const auto id=frame.id;
+    for (const auto& [key,ref]:pages) {
+        if (key.first!=id || ref->embers.empty() || now[id]<=ref->time) continue;
+        const auto here=ref->state.damage.coord;
+        if (distance(frame,focus,id,here)>kDetail) continue;
+        glm::vec2 lo(grid::kCellSize),hi(0.f);
+        for (const auto& e:ref->embers) {
+            const auto p=e.tree.trunk.base;
+            lo=glm::min(lo,glm::vec2(p.x,p.z));
+            hi=glm::max(hi,glm::vec2(p.x,p.z));
+        }
+        constexpr float radius=40.f;
+        for (int j=lo.y<radius ? -1 : 0;j<=int(hi.y+radius>=grid::kCellSize);++j)
+            for (int i=lo.x<radius ? -1 : 0;i<=int(hi.x+radius>=grid::kCellSize);++i) {
+                const grid::CellCoord c{here.x+i,here.z+j};
+                const Key k{id,grid::key(c)};
+                if (plan->bounds().contains(c) && !roots.contains(k)) pending.emplace(k,c);
+            }
+        if (pending.size()>=128) break;
+    }
+    std::erase_if(*ahead,[&](const auto& e){return !pending.contains(e.first);});
+    std::vector<grid::CellCoord> cells;
+    for (auto& [k,c]:pending) if (!ahead->contains(k)) cells.push_back(c);
+    if (cells.size()<2) return;
+    std::vector<Roots> stands(cells.size());
+    town::planBatch<1,1>(cells.size(),[&](std::size_t i) {
+        stands[i]=std::make_shared<std::vector<Trunk>>(gen::fireRoots(gen::plantCell(*plan,cells[i],1)));
+    });
+    for (std::size_t i=0;i<cells.size();++i)
+        ahead->emplace(Key{id,grid::key(cells[i])},std::move(stands[i]));
+}
+
 History::Roots History::Work::stand(unsigned region,grid::CellCoord c,bool generate) {
     const Key key{region,grid::key(c)};
     if (const auto it=roots.find(key);it!=roots.end()) return it->second;
     if (const auto it=result.generated.find(key);it!=result.generated.end()) return it->second;
     if (!generate || !plan || region!=frame.id || !plan->bounds().contains(c) ||
         room<4096 || Clock::now()+100ms>=end) return {};
-    auto stand=std::make_shared<std::vector<Trunk>>(gen::fireRoots(gen::plantCell(*plan,c,1)));
+    Roots stand;
+    if (ahead) {
+        auto slot=ahead->extract(key);
+        if (slot) stand=std::move(slot.mapped());
+    }
+    if (!stand) stand=std::make_shared<std::vector<Trunk>>(gen::fireRoots(gen::plantCell(*plan,c,1)));
     const auto cost=128+stand->capacity()*sizeof(Trunk);
     if (cost>room) return {};
     room-=cost;
@@ -102,6 +147,7 @@ bool History::Work::trees(Step& step,double to,bool detailed) {
     const auto* land=plan && frame.id==id ? &plan->island() : nullptr;
     auto& embers=page.embers;
     std::unordered_set<std::uint64_t> occupied;
+    occupied.reserve(embers.size()+page.state.damage.trees.size()+page.state.damage.uprooted.size());
     for (const auto& e:embers) occupied.insert(rootKey(e.tree));
     for (const auto& snag:page.state.damage.trees) occupied.insert(rootKey({here,snag}));
     const auto keyFor=[&](glm::vec3 base){return rootKey({here,{base,0,0}});};

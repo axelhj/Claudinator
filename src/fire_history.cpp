@@ -121,13 +121,16 @@ bool History::recover(const town::RegionFrame& frame,unsigned id,saves::Region& 
     std::array<double,town::kRegionCount> now{};
     now[id]=r.fireTime;
     Index burning;
+    Stands ahead;
     for (const auto& [key,p]:work.pages_) if (!p->settled()) burning.emplace(key,p);
     while (now[id]<target && !burning.empty()) {
         now[id]=std::min(target,now[id]+kPeriod);
         const auto centre=grid::cellOrigin(burning.begin()->second->state.damage.coord);
-        Work pass{std::move(burning),work.roots_,plan,frame,now,centre,{},r.summer,
+        Work pass{std::move(burning),std::move(work.roots_),plan,frame,now,centre,{},r.summer,
                   kMemory-std::min(work.bytes_,kMemory),{},{}};
-        auto batch=pass.run(true);
+        pass.ahead=&ahead;
+        auto batch=pass.run();
+        work.roots_=std::move(pass.roots);
         // Only burning cells and the neighbours they ignited can be
         // active next minute. Do not rescan every saved damage record.
         burning.clear();
