@@ -46,6 +46,18 @@ public:
     Crowd(const People& variants, phys::World& world, std::uint64_t seed) : variants_(variants), world_(world), seed_(seed) {}
                                                                                                 
                                                                                               
+    using Injury=std::function<void(std::uint64_t,glm::dvec3,bool)>;
+    void onInjury(Injury handler) { injury_=std::move(handler); }
+    std::uint64_t witness(glm::dvec3 at,double range) const {
+        std::uint64_t id=0;
+        for (const Person& p:people_) {
+            if (p.incapacitated || p.doll || p.burning>0 || p.walker.down()) continue;
+            const auto pos=p.walker.precisePosition();
+            const auto distance=glm::distance(at,glm::dvec3(pos.x,p.y+1.6f,pos.y));
+            if (distance<range) range=distance,id=p.id;
+        }
+        return id;
+    }
     void setBusy(std::function<float(glm::dvec2)> busy) { busy_ = std::move(busy); }
     static int target(float busy) { return std::clamp(int(std::lround(float(kWalkers) * busy)), 1, kWalkers); }
     ~Crowd();
@@ -62,15 +74,15 @@ public:
                   const SpawnView* view, int budget);
                                                                                             
                                                                                     
-    bool hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse, bool bullet = false);
+    bool hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse, bool bullet = false,bool player=false);
     void provoke(glm::vec3 at);
     std::vector<weapons::Fired> takeShots() { return std::exchange(shots_, {}); }
     void weaponsDraws(std::vector<weapons::Draw>& out) const;
     int hostiles() const;
     float takeMeleeDamage() { return std::exchange(meleeDamage_, 0.0f); }
     const std::optional<CarInteraction>& carInteraction() const { return carInteraction_; }
-    void ignite(JPH::BodyID id, glm::vec3 source);
-    void blast(glm::vec3 at, float radius);
+    void ignite(JPH::BodyID id, glm::vec3 source,bool player=false);
+    void blast(glm::vec3 at, float radius,bool player=false);
     void fires(std::vector<fx::Source>& out) const;
                                                                                          
     void throwRider(int variant,const glm::mat4& bike,std::vector<glm::mat4> nodes,glm::vec3 velocity);
@@ -113,7 +125,12 @@ private:
     float meleeDamage_ = 0;
     std::optional<CarInteraction> carInteraction_;
     std::optional<std::uint64_t> assaultOwner_;
-    void fall(Person& p);
+    Injury injury_;
+    void reportInjury(const Person& p,bool player) const {
+        const auto pos=p.walker.precisePosition();
+        if (injury_) injury_(p.id,{pos.x,p.y,pos.y},player);
+    }
+    void fall(Person& p,bool player=false);
     void rise(Person& p);
     void remove(Person& p);
 

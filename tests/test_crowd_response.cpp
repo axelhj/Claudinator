@@ -97,10 +97,24 @@ TEST_CASE("crowd creates the car-impact ragdoll at contact in the same update") 
     people.stepOut({5, 0, 1}, 0, 1);
     REQUIRE(people.count() == 1);
     const auto at = people.walker(0).pos();
-    std::vector<traffic::Obstacle> cars{{at, {0, 1}, {0, 45}, 2, 1, 0}};
+    const auto witness=people.witness({at.x,0,at.y},10.);
+    REQUIRE(witness!=0);
+    bool player=false;
+    SUBCASE("a civilian is driving") {}
+    SUBCASE("the player is driving") { player=true; }
+    int events=0;
+    people.onInjury([&](auto id,auto where,bool attributed) {
+        ++events;
+        CHECK(id==witness);
+        CHECK(glm::distance(glm::vec2(where.x,where.z),at)<.01f);
+        CHECK(attributed==player);
+    });
+    std::vector<traffic::Obstacle> cars{{at, {0, 1}, {0, 45}, 2, 1, 0, player}};
     people.update({50, 0, 50}, {}, {}, [](glm::dvec2) { return true; }, cars, .1f, true);
     CHECK(people.ragdolls() == 1);
     CHECK(people.walker(0).pos() == at);
+    CHECK(people.witness({at.x,0,at.y},10.)==0);
+    CHECK(events==1);
     std::vector<int> looks;
     std::vector<glm::dvec3> feet;
     std::vector<glm::mat4> joints;

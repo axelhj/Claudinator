@@ -323,7 +323,10 @@ void Cars::obstacles(std::vector<traffic::Obstacle>& out) const {
     if (const phys::Vehicle* car = driven()) {                         
         const glm::vec3 vel = car->velocity();
         for (traffic::Obstacle& o : out)
-            if (glm::distance(o.pos, glm::vec2(car->position().x, car->position().z)) < 0.01f) o.vel = {vel.x, vel.z};
+            if (glm::distance(o.pos, glm::vec2(car->position().x, car->position().z)) < 0.01f) {
+                o.vel = {vel.x, vel.z};
+                o.playerDriven = true;
+            }
     }
 }
 

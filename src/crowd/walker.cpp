@@ -264,15 +264,15 @@ void Walker::walk(const Threats& t, float dt) {
     if (glm::length(vel_) > 0.1f) yaw_ = yawOf(vel_);
 }
 
-bool Walker::impact(const Threats& t) {
-    if (state_ == WalkerState::Down) return false;
+const traffic::Obstacle* Walker::impact(const Threats& t) {
+    if (state_ == WalkerState::Down) return nullptr;
     if (const auto* car = hitBy(t)) {
         enter(WalkerState::Down);
         knocked_ = true;
         vel_ = car->vel * .8f;
-        return true;
+        return car;
     }
-    return false;
+    return nullptr;
 }
 
 void Walker::update(const Threats& t, float dt) {

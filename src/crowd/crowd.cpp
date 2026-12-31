@@ -113,7 +113,8 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
         t.y = y;
         Clearance path(world_, kRadius, kTall, y, p.grounded);
         t.obstructed = [&](glm::dvec2 from, glm::dvec2 to) { return path.obstructed(from, to); };
-        if (p.walker.state() == WalkerState::Down || p.walker.impact(t)) {
+        const auto* car=p.walker.impact(t);
+        if (p.walker.state() == WalkerState::Down) {
             if (p.walker.knockedThisFrame() && glm::length(p.blow) == 0) {
                 const auto velocity = p.walker.velocity();
                 const float speed = glm::length(velocity);
@@ -122,7 +123,7 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
                 p.blowAt = glm::vec3(p.walker.pos().x, p.y + .9f, p.walker.pos().y) - dir * .2f;
             }
             p.carResponse.cancel();
-            fall(p);
+            fall(p,car && car->playerDriven);
             continue;
         }
         updateHostility(p, t, player, dt, chase, target);
@@ -159,7 +160,8 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
 }
 
                                                                                        
-void Crowd::fall(Person& p) {
+void Crowd::fall(Person& p,bool player) {
+    reportInjury(p,player);
     const anim::Rig& rig = variants_.rig(p.variant);
     std::vector<glm::mat4> nodes = anim::globals(rig, p.animator.pose());
     const glm::mat4 at = standing(p.walker.pos(), p.y, p.walker.yaw());
@@ -191,9 +193,10 @@ void Crowd::rise(Person& p) {
     bi.AddBody(p.body, JPH::EActivation::DontActivate);
 }
 
-void Crowd::ignite(JPH::BodyID id, glm::vec3 source) {
+void Crowd::ignite(JPH::BodyID id, glm::vec3 source,bool player) {
     for (Person& p : people_)
         if (p.body == id || (p.doll && p.doll->part(id) >= 0)) {
+            if (!p.burning && !p.incapacitated) reportInjury(p,player);
             p.burning = 4.0f;
             p.burnDamage += 0.085f;
             p.hostility = 0.0f;
@@ -202,10 +205,10 @@ void Crowd::ignite(JPH::BodyID id, glm::vec3 source) {
         }
 }
 
-void Crowd::blast(glm::vec3 at, float radius) {
+void Crowd::blast(glm::vec3 at, float radius,bool player) {
     for (Person& p : people_) {
         const glm::vec3 d = glm::vec3(p.walker.pos().x, p.y + .8f, p.walker.pos().y) - at;
-        if (glm::length(d) < radius) hit(p.body, at + d, 20.0f * d / radius + glm::vec3(0, 18, 0));
+        if (glm::length(d) < radius) hit(p.body, at + d, 20.0f * d / radius + glm::vec3(0, 18, 0),false,player);
     }
 }
 
@@ -216,7 +219,7 @@ void Crowd::fires(std::vector<fx::Source>& out) const {
                            {}, .35f, .9f});
 }
 
-bool Crowd::hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse, bool bullet) {
+bool Crowd::hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse, bool bullet,bool player) {
     for (Person& p : people_) {
         if (p.doll) {
             const int part = p.doll->part(id);
@@ -232,7 +235,7 @@ bool Crowd::hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse, bool bullet)
         p.walker.knock(glm::vec2(impulse.x, impulse.z) * 0.02f);
         p.blow = impulse, p.blowAt = point;
         p.carResponse.cancel();
-        fall(p);
+        fall(p,player);
         return true;
     }
     return false;
