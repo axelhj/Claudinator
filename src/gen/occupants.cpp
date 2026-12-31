@@ -77,6 +77,17 @@ struct Residents {
         if (!n) sit(false);
     }
 
+    void hallway(Footprint hall) {
+        // Stay to one side of the common passage. A visitor following
+        // the centreline from the door to the lift can pass either way.
+        const auto side=plan.stairs->centre().x<plan.door.x ? 1.f : -1.f;
+        const float x=hall.centre().x+.596f*side;
+        const float rear=hall.min.y+.95f,front=hall.max.y-(level ? 1.f : 2.12f);
+        glm::vec2 a{x,rear},b{x,front};
+        if (random.chance(.5f)) std::swap(a,b);
+        people.push_back({id(),false,0,glm::normalize(b-a),{a,b}});
+    }
+
     void populate() {
         const auto& f=plan.floors[level];
         const auto floor=parcel::core(f.bounds,plan.outline).inset(.618f);
@@ -88,8 +99,10 @@ struct Residents {
             for (const auto& room:layout.rooms) {
                 if (room.unit) continue;
                 if (room.use==RoomUse::Sales) group(room.bounds.inset(.438f),1);
-                if (room.use==RoomUse::Hall || room.use==RoomUse::Lobby)
-                    group(room.bounds.inset(.424f),1);
+                if (room.use==RoomUse::Hall || room.use==RoomUse::Lobby) {
+                    if (std::abs(room.bounds.centre().x-plan.door.x)<.09f) hallway(room.bounds);
+                    else group(room.bounds.inset(.424f),1);
+                }
             }
             if (!people.empty()) return;
         }

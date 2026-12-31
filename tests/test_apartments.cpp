@@ -1,7 +1,7 @@
 #include "gen/apartment_blocks.hpp"
 #include "gen/interior.hpp"
 #include "gen/row_house.hpp"
-#include "apartment_checks.hpp"
+#include "apartment_motion.hpp"
 #include "mesh_checks.hpp"
 #include "vertex_pack.hpp"
 #include "shared_plan.hpp"
@@ -277,4 +277,8 @@ TEST_CASE("apartment stairs are reachable from the lift and return to the next h
 
 TEST_CASE("street-level shops have individual walkable and rendered door openings") {
     apartments_test::shopDoors();
+}
+
+TEST_CASE("placed apartment entrances lead to every floor via stairs and lift landings" * doctest::test_suite("full")) {
+    apartments_test::navigation();
 }
