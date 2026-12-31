@@ -8,7 +8,7 @@ struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
     {"formula-survey",{},{}}, {"formula-red",{},{}}, {"formula-green",{},{}}, {"formula-blue",{},{}}, {"formula-seat",{},{}},
-    {"greenway-survey",{},{}}, {"greenway-gap",{},{},63.f}, {"greenway-ride",{},{},72.f}, {"greenway-canopy",{},{},64.f},
+    {"greenway-survey",{},{}}, {"greenway-gap",{},{},63.f}, {"greenway-junction",{},{},64.f}, {"greenway-ride",{},{},72.f}, {"greenway-canopy",{},{},64.f},
     {"abandoned-survey",{},{}}, {"abandoned-hangar",{},{},62.f}, {"abandoned-strip",{},{},63.f}, {"abandoned-bay",{},{},74.f}, {"abandoned-wing",{},{},68.f},
     {"bearing-survey",{},{}}, {"bearing-joint",{},{}}, {"bearing-road",{},{}}, {"ridge-highway",{},{}}, {"ridge-pier",{},{}}, {"ridge-shoulder",{},{}},
     {"ridge-survey",{},{}}, {"ridge-summit",{},{}}, {"ridge-viaduct",{},{}}, {"ridge-cut",{},{}},
@@ -24,7 +24,7 @@ constexpr View kViews[] = {
     {"district-pinch",{},{}}, {"district-seven",{},{}}, {"district-gap",{},{}}, {"district-edge",{},{}}, {"district-gap-air",{},{}},
     {"district-wards",{},{}}, {"district-apartments",{},{}}, {"district-factories",{},{}}, {"district-suburb",{},{}},
     {"district-wynd",{},{}}, {"district-crook",{},{}}, {"district-borough",{},{}}, {"district-borough-corner",{},{}},
-    {"district-corner",{},{}}, {"district-shade",{},{}}, {"district-mews",{},{}}, {"district-court",{},{}}, {"district-promenade",{},{}},
+    {"district-corner",{},{}}, {"district-shade",{},{}}, {"district-mews",{},{}}, {"district-court",{},{}}, {"district-free",{},{}}, {"district-promenade",{},{}},
     {"strait-channel",{-20035,332,-21636},{-21084,72,-21012},52.f},
     {"strait-deck",{-21086.7f,78.25f,-21316},{-21084.7f,81,-21222},72.f},
     {"strait-south",{-21192,116,-23437},{-21088.6f,61,-23285},65.f},
@@ -62,7 +62,7 @@ constexpr View kViews[] = {
     {"district-survey",{},{}}, {"transit-survey",{},{}}, {"evening-survey",{},{}}, {"dune-survey",{},{}},
     {"apartments",{},{},68.f}, {"apartment-roofs",{},{},54.f}, {"apartment-entry",{},{},69.f},
     {"apartment-hall",{},{},74.f}, {"apartment-unit",{},{},72.f}, {"apartment-shop",{},{},70.f},
-    {"planted-survey",{},{}}, {"planted-lobby",{},{},68.f}, {"planted-shop",{},{},68.f}, {"planted-office",{},{},68.f}, {"apartment-lift",{},{},70.f}, {"apartment-retail",{},{},65.f},
+    {"planted-survey",{},{}}, {"planted-lobby",{},{},68.f}, {"planted-slope",{},{},68.f}, {"planted-shop",{},{},68.f}, {"planted-office",{},{},68.f}, {"apartment-lift",{},{},70.f}, {"apartment-retail",{},{},65.f},
     {"row-houses",{},{},65.f}, {"row-door",{},{},74.f}, {"basement-parking",{},{},72.f},
     {"police-hq",{},{},68.f}, {"police-roof",{},{},59.f}, {"police-garage",{},{},72.f},
     {"police-office",{},{},68.f}, {"police-desk",{},{},75.f}, {"city-mast",{},{},61.f},

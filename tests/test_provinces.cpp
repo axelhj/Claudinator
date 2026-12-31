@@ -21,7 +21,7 @@
 namespace {
 using namespace town::province;
 
-TEST_CASE("regional planning combines lots and splits one in five market blocks into triangles") {
+TEST_CASE("regional planning combines lots and gives one in five market blocks angled sides") {
     checkProvinceCentres();
 }
 

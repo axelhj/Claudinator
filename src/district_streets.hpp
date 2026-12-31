@@ -90,6 +90,7 @@ struct Lattice {
     struct Link {
         int start, end, owner;
         std::optional<glm::dvec2> turn;
+        bool scattered=false;
     };
     std::vector<Link> links;
     std::vector<Plot> mergedLots;
@@ -112,6 +113,7 @@ struct Lattice {
 
         // Only remove dividers between two enclosed blocks. Their perimeter
         // still connects both endpoints, even at the edge of a hillside.
+        int pending=0;
         const int merges=(count+8)/16, bends=(count-merges+10)/20;
         for (bool bend:{false,true}) {
             int left=bend ? bends : merges;
@@ -129,13 +131,30 @@ struct Lattice {
                     const glm::dvec2 side(-axis.y,axis.x);
                     if (bend) {
                         const auto offset=std::min(24.,glm::distance(a,b)*.19);
-                        const auto p=(a+b)*.5+side*(random.chance(.5f) ? offset : -offset);
-                        if (g.borough && std::min(glm::distance(p,a),glm::distance(p,b))<=70.) continue;
-                        if (!survey.clear(p)) continue;
-                        const Station elbow{p,survey.plan.island().ground(p),survey.owner(p,group)};
-                        if (!survey.route(nodes[next],elbow,group,style.verge()) ||
-                            !survey.route(elbow,nodes[end],group,style.verge())) continue;
-                        links.push_back({next,end,edge,p});
+                        auto p=(a+b)*.5+side*(random.chance(.5f) ? offset : -offset);
+                        const double minimum=g.borough ? 70. : 42.;
+                        const auto clear=[&](glm::dvec2 at) {
+                            if (std::min(glm::distance(at,a),glm::distance(at,b))<=minimum || !survey.clear(at)) return false;
+                            const Station elbow{at,survey.plan.island().ground(at),survey.owner(at,group)};
+                            return survey.route(nodes[next],elbow,group,style.verge()) &&
+                                   survey.route(elbow,nodes[end],group,style.verge());
+                        };
+                        if (!clear(p)) continue;
+                        const auto seed=rng::hash(g.seed,0xA177,next,end);
+                        bool scattered=false;
+                        pending+=freeCorners(seed);
+                        if (pending) {
+                            Rng draw(seed);
+                            const auto span=std::min(glm::distance(nodes[k].p,a),glm::distance(nodes[next+(next-k)].p,a));
+                            const auto extent=std::min(span*.31,offset*1.6);
+                            for (int attempt=0;attempt<32 && !scattered;++attempt) {
+                                const double run=draw.uniform(.32f,.68f);
+                                const double shift=draw.uniform(10.5f,float(std::max(extent,10.6)));
+                                const auto at=glm::mix(a,b,run)+side*(draw.chance(.5f) ? shift : -shift);
+                                if (clear(at)) { p=at; scattered=true; --pending; }
+                            }
+                        }
+                        links.push_back({next,end,edge,p,scattered});
                     } else {
                         const bool reverse=random.chance(.5f);
                         const int anchor=reverse ? end : next;
@@ -174,7 +193,14 @@ struct Lattice {
                 if (!diagonalFits(a.p,b.p,nodes[k+int(!reverse)].p,nodes[k+width+int(reverse)].p)) continue;
                 const int owner=survey.route(a,b,group,style.verge());
                 if (!owner) continue;
-                links.push_back({start,end,owner,{}});
+                const auto p=freeDivider(rng::hash(g.seed,0xA178,start,end),a.p,b.p,
+                    nodes[k+int(!reverse)].p,nodes[k+width+int(reverse)].p,g.borough ? 70. : 42.,pending,
+                    [&](auto at) {
+                        if (!survey.clear(at)) return false;
+                        const Station elbow{at,survey.plan.island().ground(at),survey.owner(at,group)};
+                        return survey.route(a,elbow,group,style.verge()) && survey.route(elbow,b,group,style.verge());
+                    });
+                links.push_back({start,end,owner,p,p.has_value()});
                 junction[start]=junction[end]=true;
                 --left;
                 break;

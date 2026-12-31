@@ -10,7 +10,7 @@ inline void checkProvinceCentres() {
     using namespace town;
     using namespace town::province;
     const Plan plan(planet(42).front(),Showcase::Industry);
-    int polygons=0,faces=0,combined=0,occupied=0;
+    int polygons=0,faces=0,combined=0,occupied=0,free=0;
     for (unsigned id=1;id<=18;++id) {
         CAPTURE(id);
         const int n=2+int(id%3);
@@ -35,13 +35,20 @@ inline void checkProvinceCentres() {
             const auto& road=city.links.roads[k];
             REQUIRE(road.pts.size()>=2);
             for (auto p:road.pts) points.emplace(p.x,p.y);
+            // A two-leg divider still creates just two adjacent faces.
+            const auto across=glm::abs(road.pts.front()-road.pts.back());
+            const bool diagonal=std::min(across.x,across.y)>10.;
+            if (diagonal) {
+                CHECK(road.kind==RoadKind::Street);
+                CHECK(road.pts.size()<=3);
+                free+=road.pts.size()==3;
+                ++diagonals;
+            }
             for (std::size_t i=1;i<road.pts.size();++i) {
                 ++edges;
                 const auto delta=glm::abs(road.pts[i]-road.pts[i-1]);
-                if (std::min(delta.x,delta.y)>10.) {
-                    CHECK(road.kind==RoadKind::Street);
-                    ++diagonals;
-                } else {
+                if (diagonal) CHECK(glm::length(delta)>=28.);
+                else {
                     shortest=std::min(shortest,glm::length(delta));
                     longest=std::max(longest,glm::length(delta));
                 }
@@ -68,9 +75,32 @@ inline void checkProvinceCentres() {
             }
         }
     }
-    MESSAGE(polygons," triangles in ",faces," market blocks, ",occupied," of ",combined," merged lots placed");
+    MESSAGE(polygons," polygonal faces in ",faces," market blocks, ",occupied," of ",combined," merged lots placed");
+    MESSAGE(free," scattered dividers of ",polygons/2);
+    CHECK(free>0);
     CHECK(polygons>.18*faces);
     CHECK(polygons<.22*faces);
     CHECK(combined>=18);
     CHECK(occupied>combined/2);
+
+    int samples=0,irregular=0;
+    for (unsigned id=300;id<600;++id) {
+        const Settlement town{id,{120.,-230.},410000,{}};
+        Centre city(plan,town);
+        Centre::Block grid;
+        REQUIRE(city.grid(grid,town.centre,Quarter::Market,4,1,0));
+        for (const auto& road:grid.streets) {
+            const auto span=glm::abs(road.pts.front()-road.pts.back());
+            if (std::min(span.x,span.y)<=10.) continue;
+            ++samples;
+            if (road.pts.size()!=3) continue;
+            ++irregular;
+            CHECK(segmentDistance(road.pts[1],road.pts[0],road.pts[2])>1.);
+            for (int i:{0,2}) CHECK(glm::distance(road.pts[i],road.pts[1])>=28.);
+        }
+    }
+    MESSAGE(irregular," scattered dividers of ",samples," across 300 market grids");
+    CHECK(samples>1400);
+    CHECK(irregular>.12*samples);
+    CHECK(irregular<.18*samples);
 }

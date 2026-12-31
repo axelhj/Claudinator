@@ -1,6 +1,7 @@
 #pragma once
 
 #include "neighbourhood.hpp"
+#include "free_corners.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -17,6 +18,7 @@ struct Polygon {
         glm::dvec2 corner,gate;
     };
     int count;
+    bool scattered=false;
     std::array<Side,5> outer{},inner{};
 
     static std::uint64_t seed(const Neighbourhood& h,std::uint64_t landSeed) {
@@ -29,9 +31,14 @@ struct Polygon {
         const double squeeze=r.uniform(.87f,.98f);
         const double scale=count==3 ? r.uniform(.37f,.41f) : r.uniform(.46f,.53f);
         const double turn=2.*std::numbers::pi/count;
+        std::array<glm::dvec2,5> points{};
+        scattered=freeCorners(seed(h,landSeed)) && scatteredCourt(points,count,r);
         for (int i=0;i<count;++i) {
-            const double a=turn*(i+r.uniform(-.061f,.061f));
-            const auto corner=h.centre+h.centreReach*(u*std::cos(a)+v*(squeeze*std::sin(a)));
+            if (!scattered) {
+                const double a=turn*(i+r.uniform(-.061f,.061f));
+                points[i]={std::cos(a),squeeze*std::sin(a)};
+            }
+            const auto corner=h.centre+h.centreReach*(u*points[i].x+v*points[i].y);
             outer[i].corner=corner;
             inner[i].corner=glm::mix(h.centre,corner,scale);
         }

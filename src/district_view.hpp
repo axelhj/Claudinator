@@ -128,6 +128,7 @@ inline View hillside(View view,const town::Plan& plan) {
 
 inline View court(View view,const town::Plan& plan,bool aerial) {
     double best=0.;
+    const bool free=std::string_view(view.name)=="district-free";
     for (const auto& city:plan.metro().metros()) {
         const auto tile=plan.layout(town::layoutAt(city.centre));
         if (!tile) continue;
@@ -135,6 +136,7 @@ inline View court(View view,const town::Plan& plan,bool aerial) {
             const auto& h=tile->hoods[owner];
             if (!h.polygonSides) continue;
             const town::blocks::Polygon ring(h,plan.island().seed());
+            if (free && !ring.scattered) continue;
             int shops=0,homes=0;
             for (std::size_t k=0;k<tile->plots.size();++k) {
                 const auto& lot=tile->plots[k];
@@ -350,7 +352,8 @@ inline View districtView(View view,const town::Plan& plan) {
     const std::string_view name(view.name);
     if (const auto p=districts::parcel(plan,name))
         return districts::camera(view,plan,p->from,p->height,p->to,p->aim,p->fov);
-    if (name=="district-court" || name=="district-corner") return districts::court(view,plan,name=="district-court");
+    if (name=="district-court" || name=="district-free" || name=="district-corner")
+        return districts::court(view,plan,name!="district-corner");
     if (name=="district-lake" || name=="district-promenade") return districts::lakeside(view,plan,name=="district-promenade");
     if (name=="district-slope") return districts::hillside(view,plan);
     if (name=="district-wards" || name=="district-apartments" || name=="district-factories" || name=="district-suburb")

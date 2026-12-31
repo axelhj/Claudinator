@@ -7,6 +7,42 @@
 
 #include <array>
 
+TEST_CASE("districts: fifteen percent of polygon courts use independent corner positions") {
+    using namespace town;
+    using namespace town::blocks;
+    int total=0;
+    for (int n:{3,4,5}) {
+        int count=0;
+        for (int k=0;k<2000;++k) {
+            Neighbourhood hood;
+            hood.polygonSides=std::uint8_t(n);
+            hood.centre={700.*k,-830.*n};
+            hood.centreReach=204.;
+            const Polygon ring(hood,42);
+            if (!ring.scattered) continue;
+            const Polygon again(hood,42);
+            double low=1e6,high=0.;
+            for (int i=0;i<n;++i) {
+                const auto& side=ring.outer[i];
+                CHECK(side.corner==again.outer[i].corner);
+                CHECK(side.gate==again.outer[i].gate);
+                const auto radius=glm::distance(side.corner,hood.centre);
+                CHECK(radius<=hood.centreReach+.001);
+                low=std::min(low,radius);
+                high=std::max(high,radius);
+            }
+            CHECK(high-low>.001);
+            ++count;
+        }
+        MESSAGE(n," sides, ",count," irregular courts of 2000");
+        CHECK(count>220);
+        CHECK(count<380);
+        total+=count;
+    }
+    CHECK(total>825);
+    CHECK(total<975);
+}
+
 TEST_CASE("districts: convex three through five sided streets share their corners, courts and mitres") {
     using namespace town;
     using namespace town::blocks;

@@ -110,7 +110,8 @@ struct Centre {
             }
         }
 
-        // Every diagonal adds one bounded face and two triangular blocks.
+        // Each divider adds one bounded face and splits the block in two.
+        int pending=0;
         int wanted=(count-int(cuts.size())+int(r.below(9)))/9;
         for (const Cell c:cells) {
             if (!wanted) break;
@@ -122,7 +123,12 @@ struct Centre {
                 const auto from=point(a),to=point(z);
                 if (!blocks::diagonalFits(from,to,point({a.x,z.y}),point({z.x,a.y})) || !planStreet(from,to)) continue;
                 const auto& side=b.streets.front();
-                b.streets.push_back({RoadKind::Street,side.width,side.sidewalk,side.hood,false,{from,to}});
+                const auto p=blocks::freeDivider(rng::hash(seed,0xA178,c.x,c.y),from,to,
+                    point({a.x,z.y}),point({z.x,a.y}),28.,pending,
+                    [&](Point at){return planStreet(from,at) && planStreet(at,to);});
+                Road cross{RoadKind::Street,side.width,side.sidewalk,side.hood,false,{from,to}};
+                if (p) cross.pts.insert(cross.pts.begin()+1,*p);
+                b.streets.push_back(std::move(cross));
                 busy[a.y][a.x]=busy[z.y][z.x]=true;
                 --wanted;
                 break;

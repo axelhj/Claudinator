@@ -12,7 +12,7 @@ void checkDistrictBlocks() {
         h.density=1.;
     }
     const blocks::Survey survey{plan,setback,nullptr,{},hoods};
-    int polygons=0,faces=0,merged=0,placed=0,bends=0,diagonals=0;
+    int polygons=0,faces=0,merged=0,placed=0,bends=0,diagonals=0,free=0;
     for (unsigned seed:{11,29,75,127}) {
         const blocks::Group group{.slots=0xffff,.centre={1024.,1024.},.angle=.14,.seed=seed};
         const auto style=blocks::section(District::Downtown,group);
@@ -43,11 +43,15 @@ void checkDistrictBlocks() {
         }
         CHECK(longest>1.5*shortest);
         for (const auto& link:grid.links) {
+            if (link.scattered) ++free;
             if (link.turn) {
                 ++vertices;
                 ++bends;
                 const auto a=grid.nodes[link.start].p,b=grid.nodes[link.end].p;
-                CHECK(segmentDistance(*link.turn,a,b)>10.);
+                CHECK(glm::distance(a,*link.turn)>=42.);
+                CHECK(glm::distance(b,*link.turn)>=42.);
+                if (link.scattered) CHECK(segmentDistance(*link.turn,a,b)>1.);
+                else CHECK(segmentDistance(*link.turn,a,b)>10.);
             } else ++diagonals;
             polygons+=2;
         }
@@ -65,10 +69,32 @@ void checkDistrictBlocks() {
     }
     const double share=double(polygons)/faces;
     MESSAGE(polygons," polygon blocks of ",faces,", ",merged," merged, ",placed," broad lots");
+    MESSAGE(free," scattered dividers of ",polygons/2);
+    CHECK(free>0);
     CHECK(share>.18);
     CHECK(share<.22);
     CHECK(merged>20);
     CHECK(placed>merged/2);
     CHECK(bends>0);
     CHECK(diagonals>0);
+
+    int samples=0,irregular=0;
+    for (unsigned seed=300;seed<492;++seed) {
+        const blocks::Group group{.slots=0xffff,.centre={1024.,1024.},.angle=.14,.seed=seed};
+        const auto style=blocks::section(District::Downtown,group);
+        const blocks::Lattice grid(group,survey,style,1);
+        for (const auto& link:grid.links) {
+            ++samples;
+            irregular+=link.scattered;
+            if (!link.scattered) continue;
+            REQUIRE(link.turn);
+            const auto a=grid.nodes[link.start].p,b=grid.nodes[link.end].p;
+            CHECK(segmentDistance(*link.turn,a,b)>1.);
+            CHECK(std::min(glm::distance(*link.turn,a),glm::distance(*link.turn,b))>=42.);
+        }
+    }
+    MESSAGE(irregular," scattered dividers of ",samples," across 192 city grids");
+    CHECK(samples>6400);
+    CHECK(irregular>.135*samples);
+    CHECK(irregular<.165*samples);
 }
