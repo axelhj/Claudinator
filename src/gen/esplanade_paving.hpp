@@ -94,7 +94,21 @@ struct Paving {
     }
 
     void parkRow(Row row,int side) const {
-        const double lo=side>0 ? hedge : -verge,hi=side>0 ? verge : -hedge;
+        // A garden has small paved seating bays facing the walk. Parallel
+        // bays need less depth than angled cars, leaving a wider lawn.
+        const double edge=row.parking() ? row.edge() : benchEdge;
+        const double inner=side>0 ? walk : -edge,outer=side>0 ? edge : -walk;
+        double t=0.;
+        if (!row.parking()) for (int i=0;i<row.groups();++i) {
+            const double seat=row.seat(i,side);
+            top(t,seat-benchHalf,inner,outer,true);
+            top(seat-benchHalf,seat+benchHalf,inner,outer,false);
+            t=seat+benchHalf;
+        }
+        top(t,row.length,inner,outer,true);
+        cap(0.,inner,outer,-1.);
+        cap(row.length,inner,outer,1.);
+        const double lo=side>0 ? edge : -verge,hi=side>0 ? verge : -edge;
         const auto bed=[&](double a,double b) {
             top(a,b,lo,hi,true);
             kerb(a,b,verge*side,side);
@@ -102,11 +116,11 @@ struct Paving {
             cap(b,lo,hi,1.);
         };
         if (!row.parking()) { bed(0.,row.length); return; }
-        double t=0.;
+        t=0.;
         for (int i=0;i<row.groups();++i) {
             const double a=row.start(i),b=row.end(i);
             bed(t,a);
-            kerb(a,b,side*hedge,side);
+            kerb(a,b,side*edge,side);
             t=b;
             if (c.lod || !c.markings || b<start || a>end) continue;
             const auto stalls=row.stalls(i);
@@ -116,10 +130,14 @@ struct Paving {
             const double shift=parallel ? 0. : side*2.57*std::cos(row.angle());
             for (int j=0;j<=stalls.count;++j) {
                 const double centre=stalls.at(j)-.5*stalls.pitch;
-                const auto point=[&](double sign,double depth) {
-                    return Point(std::clamp(centre+sign*shift,a+.12,b-.12),depth*side);
+                const auto point=[&](double sign) {
+                    // Clip the end lines against tree islands without
+                    // turning them across the corners of parked cars.
+                    const auto t=std::clamp(centre+sign*shift,a+.12,b-.12);
+                    const auto fraction=std::abs(shift)>.001 ? (t-centre)/shift : sign;
+                    return Point(t,side*(stalls.depth+fraction*(inside-stalls.depth)));
                 };
-                stroke(point(1.,inside),point(-1.,outside),.11);
+                stroke(point(1.),point(-1.),.11);
             }
             if (parallel) stroke({a,side*outside},{b,side*outside},.11);
         }
@@ -128,12 +146,9 @@ struct Paving {
     void promenade() const {
         const double length=block.length;
         top(0.,length,-walk,walk,false);
-        for (int s:{1,-1}) {
-            top(0.,length,s>0 ? walk : -hedge,s>0 ? hedge : -walk,true);
-            parkRow(block.row(s),s);
-        }
-        cap(0.,-hedge,hedge,-1.);
-        cap(length,-hedge,hedge,1.);
+        for (int s:{1,-1}) parkRow(block.row(s),s);
+        cap(0.,-walk,walk,-1.);
+        cap(length,-walk,walk,1.);
         if (c.lod || !c.markings) return;
         for (const double t:{-1.6,length+1.6}) {
             if (t-1.4>end || t+1.4<start) continue;

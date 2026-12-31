@@ -5,6 +5,7 @@
 #include "map_shortcut.hpp"
 #include "map_fuel.hpp"
 #include "map_legend.hpp"
+#include "esplanade.hpp"
 #include "rural_surface.hpp"
 #include "missions/director.hpp"
 
@@ -100,7 +101,9 @@ public:
             for (int pass = 0; pass < 2; ++pass)
                 for (const LocalRoad& road : localRoads_.segments)
                     if (road.major == bool(pass) && intersects(road.a, road.b, lo, hi))
-                        dl->AddLine(screen(road.a), screen(road.b), road.pass ? mapkey::kPass : mapkey::roadColour(road.major, road.dirt), mapkey::roadWidth(road.major));
+                        road.draw(mpp,[&](auto a,auto b,float width,ImU32 colour){
+                            dl->AddLine(screen(a),screen(b),colour,width);
+                        });
         }
 
         if (places.passes.selected && mpp<14.) {
@@ -271,7 +274,7 @@ public:
             for (int pass = 0; pass < 2; ++pass)
                 for (const LocalRoad& road : localRoads_.segments)
                     if (road.major == bool(pass))
-                        line(road.a, road.b, mapkey::roadWidth(road.major), road.pass ? mapkey::kPass : mapkey::roadColour(road.major, road.dirt));
+                        road.draw(range/r,line);
         auto& index=index_.poll();
         if (range<=kStreetRange)
             index.places.quarries.haulRoads(player,range,[&](auto a,auto b){line(a,b,1.8f,mapkey::kGravel);});
@@ -332,7 +335,19 @@ private:
     struct LocalRoad {
         glm::dvec2 a, b;
         bool major, dirt;
-        bool pass=false;
+        bool pass=false,divided=false;
+        template<class Line>
+        void draw(double mpp,const Line& line) const {
+            const auto colour=pass ? mapkey::kPass : mapkey::roadColour(major,dirt);
+            if (!divided || mpp>=5.) {
+                line(a,b,mapkey::roadWidth(major),colour);
+                return;
+            }
+            const auto d=glm::normalize(b-a);
+            const auto offset=glm::dvec2(-d.y,d.x)*town::esplanade::lane;
+            const auto width=std::clamp(float(3.2/mpp),1.f,2.5f);
+            for (double side:{-1.,1.}) line(a+side*offset,b+side*offset,width,colour);
+        }
     };
     struct LocalRoads {
         glm::dvec2 lo{1e9}, hi{-1e9};
@@ -357,7 +372,8 @@ private:
                 for (std::size_t i = 1; i < road.pts.size(); ++i) {
                     const auto a = road.pts[i - 1], b = road.pts[i];
                     if (intersects(a, b, lo, hi))
-                        result.segments.push_back({a, b, !road.dirt && road.width>=6. && road.kind != town::RoadKind::Street, road.dirt, town::mountainRoad(road)});
+                        result.segments.push_back({a, b, !road.dirt && road.width>=6. && road.kind != town::RoadKind::Street, road.dirt, town::mountainRoad(road),
+                                                   town::esplanade::divided(road) && glm::distance(a,b)>.1});
                 }
             }
             for (const auto& track : plan->tracks()) {

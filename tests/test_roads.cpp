@@ -396,3 +396,4 @@ TEST_CASE("a tight sidewalk junction closes its outside banks with upward faces"
     }
     CHECK(banks == 8);
 }
+#include "esplanades.hpp"

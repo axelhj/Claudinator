@@ -15,6 +15,7 @@ using Point=glm::dvec2;
 // 3 m walk, planting strips and two 6.35 m gardens or rows of bays.
 inline constexpr double width=26., walk=1.5, hedge=2.45, verge=8.8;
 inline constexpr double lane=(width*.5+verge)*.5;
+inline constexpr double benchEdge=4.2, benchHalf=1.58, parallelEdge=5.52;
 inline constexpr double setback=16.;
 inline bool divided(const Road& r) {
     return r.kind==RoadKind::Collector && r.sidewalk>=2.5 && r.width>=width &&
@@ -33,6 +34,7 @@ struct Row {
     Style style;
     double length;
     bool parking() const { return style!=Style::Garden; }
+    double edge() const { return style==Style::Parallel ? parallelEdge : hedge; }
     double angle() const {
         switch (style) {
         case Style::Angled: return std::numbers::pi/4.;
@@ -48,6 +50,11 @@ struct Row {
     double tree(int i) const { return 2.+pitch()*i; }
     double start(int i) const { return tree(i)+1.55; }
     double end(int i) const { return tree(i+1)-1.55; }
+    double seat(int group,int side) const { return tree(group)+pitch()*(side>0 ? .25 : .75); }
+    int groupAt(double t) const { return std::clamp(int((t-2.)/pitch()),0,groups()-1); }
+    bool recess(double t,int side) const {
+        return !parking() && std::abs(t-seat(groupAt(t),side))<benchHalf;
+    }
     Stalls stalls(int group) const {
         const double a=angle();
         const double step=a>0. ? 2.92/std::sin(a) : 6.45;
@@ -57,11 +64,11 @@ struct Row {
         const double space=end(group)-start(group)-2.*guard;
         const int n=std::max(0,1+int(std::floor(space/step)));
         const double first=.5*(end(group)+start(group)-(n-1)*step);
-        return {first,step,a>0. ? (hedge+verge)*.5 : hedge+1.74,n};
+        return {first,step,(edge()+verge)*.5,n};
     }
     bool bay(double t) const {
         if (!parking()) return false;
-        const int i=std::clamp(int((t-2.)/pitch()),0,groups()-1);
+        const int i=groupAt(t);
         return t>=start(i) && t<=end(i);
     }
 };
@@ -91,7 +98,10 @@ struct Block {
         const auto delta=point-from;
         const double t=glm::dot(delta,forward),d=glm::dot(delta,right);
         if (t<0. || t>length || std::abs(d)<=walk || std::abs(d)>=verge) return true;
-        return std::abs(d)>hedge && row(d>0. ? 1 : -1).bay(t);
+        const int side=d>0. ? 1 : -1;
+        const auto bed=row(side);
+        if (!bed.parking()) return std::abs(d)<benchEdge && bed.recess(t,side);
+        return std::abs(d)>bed.edge() && bed.bay(t);
     }
 };
 

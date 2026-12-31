@@ -7,6 +7,7 @@
 #include "site_views.hpp"
 #include "housing_view.hpp"
 #include "quarry_view.hpp"
+#include "esplanade_view.hpp"
 #include "battle_view.hpp"
 #include "showroom_view.hpp"
 #include "gen/airfield.hpp"
@@ -81,6 +82,7 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 }
 inline views::View regionalView(const Game& game, const views::View& view, Game* stage=nullptr) {
     const std::string_view name = view.name;
+    if (name.starts_with("esplanade")) return views::esplanadeView(view,game.world.plan());
     if (name.starts_with("quarry")) return views::quarryView(view,game.world.plan());
     if (const auto scene=views::housingView(view,game.world.plan())) return *scene;
     if (const auto scene=views::surveySiteView(view,game.world.plan())) return *scene;

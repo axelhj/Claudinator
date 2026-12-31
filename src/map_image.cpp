@@ -1,4 +1,5 @@
 #include "map_image.hpp"
+#include "esplanade.hpp"
 #include "map_relief.hpp"
 #include "map_footprints.hpp"
 #include "mountain_grade.hpp"
@@ -126,6 +127,16 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         stroke(r.from.position,r.to.position,std::max(.23,width/texel),
                [](glm::dvec2) { return glm::dvec3(.19,.53,.69); });
     }
+    const auto garden=[&](glm::dvec2 a,glm::dvec2 b) {
+        const esplanade::Block block(a,b);
+        if (!block.active()) return;
+        const auto start=glm::min(a,b)-esplanade::verge,finish=glm::max(a,b)+esplanade::verge;
+        if (!visible(start,finish)) return;
+        const glm::ivec2 lo(glm::clamp(glm::floor(mapPixel(start,size)),0.,double(size)));
+        const glm::ivec2 hi(glm::clamp(glm::ceil(mapPixel(finish,size)),0.,double(size)));
+        for (int y=lo.y;y<hi.y;++y) for (int x=lo.x;x<hi.x;++x)
+            if (!block.paved(mapWorld({x+.5,y+.5},size))) blend(x,y,{.32,.62,.34},1.);
+    };
     const glm::dvec3 gravel(0.94, 0.72, 0.44);
     if (texel <= 72.0 && half <= 8500.0) {
         const auto low = origin - half - 2.0 * texel, high = origin + half + 2.0 * texel;
@@ -136,8 +147,11 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             if (road.kind == RoadKind::Highway || (road.deadEnd && texel > 24.0)) continue;
             const auto colour = road.dirt ? gravel : glm::dvec3(0.89, 0.87, 0.80);
             const double radius = std::max(road.dirt ? 0.26 : 0.36, road.width * 0.5 / texel);
-            for (std::size_t k = 1; k < road.pts.size(); ++k)
+            const bool avenue=texel<6. && esplanade::divided(road);
+            for (std::size_t k = 1; k < road.pts.size(); ++k) {
                 stroke(road.pts[k - 1], road.pts[k], radius, [&](glm::dvec2) { return colour; });
+                if (avenue) garden(road.pts[k-1],road.pts[k]);
+            }
         }
         if (texel <= 12.0)
             for (const auto& track : plan.tracks()) {
@@ -164,8 +178,11 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             const double radius = std::max(0.5, road.width * 0.5 / texel) + (street || texel > 256.0 ? 0.0 : 0.5);
             const glm::dvec3 c = mountainRoad(road) ? glm::dvec3(.79,.56,1.) : road.dirt ? gravel : texel > 256.0 ? glm::dvec3(0.79, 0.76, 0.65)
                                                : street ? glm::dvec3(0.86, 0.85, 0.82) : glm::dvec3(0.98);
-            for (std::size_t i = 1; i < road.pts.size(); ++i)
+            const bool avenue=texel<6. && esplanade::divided(road);
+            for (std::size_t i = 1; i < road.pts.size(); ++i) {
                 stroke(road.pts[i - 1], road.pts[i], radius, [&](glm::dvec2) { return c; });
+                if (avenue) garden(road.pts[i-1],road.pts[i]);
+            }
         }
     if (texel <= 256.0) {
         for (const auto& [key, district] : plan.metro().districts()) {

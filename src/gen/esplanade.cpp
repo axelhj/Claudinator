@@ -101,7 +101,7 @@ void plant(PlantSite& c,const town::RoadView& view) {
             c.out.push_back({Model::Lantern,{float(d.x),float(y),float(d.y)},
                              float(std::atan2(face.x,face.y)),.91f,{1.f,1.f,1.f}});
         }
-        const int n=row.parking() ? row.groups() : std::max(1,int((b.length-4.)/11.));
+        const int n=row.groups()*(row.parking() ? 1 : 2);
         for (int i=0;i<=n;++i) {
             Rng r(rng::hash(b.seed,0xD17,side,i));
             const double t=2.+(b.length-4.)*i/n;
@@ -110,12 +110,10 @@ void plant(PlantSite& c,const town::RoadView& view) {
                 c.put(species,point,r,.89f);
                 c.out.back().pos.y=float(street.height(point)+kKerbHeight);
             }
-            if (!c.bushes || row.parking() || i==n || i%2!=0) continue;
-            bool clear=true;
-            for (int j=0;j<=row.groups();++j)
-                if (lit(j) && std::abs(lamp(j)-t-4.2)<1.5) clear=false;
-            if (!clear) continue;
-            const auto seat=b.at(t+4.2,side*3.48);
+        }
+        if (row.parking() || !c.bushes) return;
+        for (int group=0;group<row.groups();++group) {
+            const auto seat=b.at(row.seat(group,side),side*3.48);
             if (c.owns(seat)) c.bench(seat,b.right*double(-side),street.height(seat)+kKerbHeight);
         }
     });
@@ -135,11 +133,20 @@ void hedges(MeshBuilder& m,const town::Plan& plan,const town::RoadView& view,
         spec.color={.89f,1.04f,.83f};
         const auto ground=[&](glm::vec2 p){return float(street.height(origin+Point(p))+kKerbHeight);};
         const double offset=side*(walk+hedge)*.5;
-        for (int i=0;i<row.groups();++i) {
-            const double a=row.tree(i)+1.2,z=row.tree(i+1)-1.2;
-            if (grid::cellAt(b.at((a+z)*.5,offset).x,b.at((a+z)*.5,offset).y)!=cell) continue;
+        const auto run=[&](double a,double z) {
+            const auto middle=b.at((a+z)*.5,offset);
+            if (grid::cellAt(middle.x,middle.y)!=cell) return;
             fenceRun(m,{glm::vec2(b.at(a,offset)-origin),glm::vec2(b.at(z,offset)-origin)},
                      spec,ground,lod,panels,damage);
+        };
+        for (int i=0;i<row.groups();++i) {
+            const double a=row.tree(i)+1.2,z=row.tree(i+1)-1.2;
+            if (row.parking()) run(a,z);
+            else {
+                const double centre=row.seat(i,side);
+                run(a,centre-benchHalf);
+                run(centre+benchHalf,z);
+            }
         }
     });
 }

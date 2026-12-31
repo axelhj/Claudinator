@@ -52,7 +52,8 @@ inline std::vector<double> pavementOffsets(const Ctx& c, const town::Road& r, gl
     if (r.kind == RoadKind::Highway) return {-half, -1.5, 1.5, half};
     if (town::esplanade::divided(r)) {
         using namespace town::esplanade;
-        return {-half,-lane,-verge,-6.7,-4.58,-hedge,-walk,0.,walk,hedge,4.58,6.7,verge,lane,half};
+        return {-half,-lane,-verge,-7.,-parallelEdge,-benchEdge,-hedge,-walk,0.,
+                walk,hedge,benchEdge,parallelEdge,7.,verge,lane,half};
     }
     if (r.grade || !c.surface || !c.surface->nearby(
             town::closestOnSegment(c.origin + grid::kCellSize * .5, p, q), glm::distance(p, q) + 24.))

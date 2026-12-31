@@ -21,6 +21,7 @@ inline void openScriptedMap(Game& game, const Options& opt, float acted) {
         return game.map.toggle((lo+hi)*.5+glm::dvec2(0.,span*.044),span);
     }
     if (opt.view.starts_with("battle-") && game.battle.site()) return game.map.toggle(game.battle.site()->centre,1500.);
+    if (opt.view.starts_with("esplanade")) return game.map.toggle(game.at(),365.);
     if (opt.view.starts_with("gun-")) return game.map.toggle(game.at(),490.);
     if (opt.view == "fuel") return game.map.toggle(game.at(),900.);
     if (opt.view == "port-terminal") return game.map.toggle(game.at(),3200.);
