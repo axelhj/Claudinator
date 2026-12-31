@@ -1,5 +1,7 @@
 #include "play.hpp"
 #include "stream_fixture.hpp"
+#include "vehicle_test.hpp"
+#include "police/garage.hpp"
 
 #include <doctest.h>
 #include <algorithm>
@@ -76,4 +78,110 @@ TEST_CASE("police: escalation deploys motorcycles, vans and airborne helicopters
         }));
         CHECK(p.patrolCount()<=police::groundLimit(level)+police::airLimit(level));
     }
+}
+
+TEST_CASE("police: arriving cruisers turn from either street lane into a narrow garage") {
+    for (double width:{7.,9.,14.,21.}) for (double side:{-1.,1.}) {
+        const police::Garage bay{{0,0},{0,1},{side,0},width,3.3};
+        for (double s=-12.;s<=bay.turnLength()+width;s+=.2)
+            REQUIRE(bay.station(bay.point(s))==doctest::Approx(s).epsilon(.0001));
+        phys::World w;
+        vehicle_test::floor(w);
+        const auto start=bay.point(-18.);
+        const auto spec=gen::carSpec(gen::Model::Sedan);
+        phys::Vehicle cruiser(w,spec,{start.x,.08,start.y},float(side*1.570796327));
+        const auto point=[&] {
+            auto p=cruiser.precisePosition();
+            return glm::dvec2(p.x,p.z);
+        };
+        double widest=0.;
+        for (int tick=0;tick<900;++tick) {
+            const auto body=cruiser.body(1);
+            const glm::dvec2 forward=glm::normalize(glm::dvec2(body[2].x,body[2].z));
+            const auto p=point();
+            for (double end:{-1.,1.}) {
+                const auto edge=bay.local(p+end*spec.half.z*forward);
+                if (edge.y<.1) widest=std::max(widest,std::abs(edge.x)+spec.half.x);
+            }
+            cruiser.drive(bay.guide(p,forward,cruiser.forwardSpeed(),spec.wheelbase,true),phys::World::kStep);
+            w.step();
+            cruiser.afterStep();
+        }
+        CAPTURE(width); CAPTURE(side); CAPTURE(widest); CAPTURE(point().x); CAPTURE(point().y);
+        CHECK(bay.parked(point()));
+        CHECK(widest<town::Precinct::laneWidth*.5f-.1f);
+        CHECK(std::abs(cruiser.forwardSpeed())<.2f);
+    }
+}
+
+TEST_CASE("police: garage departures join the traffic lane facing forward") {
+    for (double width:{7.,9.,14.,21.}) for (double side:{-1.,1.}) {
+        const police::Garage bay{{0,0},{0,1},{side,0},width,3.8};
+        phys::World w;
+        vehicle_test::floor(w);
+        const auto spec=gen::carSpec(gen::Model::Sedan);
+        phys::Vehicle cruiser(w,spec,{0,.08,-bay.depth},0.f);
+        double widest=0.;
+        bool entered=false;
+        for (int tick=0;tick<800;++tick) {
+            const auto body=cruiser.body(1);
+            const glm::dvec2 forward=glm::normalize(glm::dvec2(body[2].x,body[2].z));
+            auto pos=cruiser.precisePosition();
+            const glm::dvec2 at(pos.x,pos.z);
+            for (double end:{-1.,1.}) {
+                const auto edge=bay.local(at+end*spec.half.z*forward);
+                if (edge.y<.1) widest=std::max(widest,std::abs(edge.x)+spec.half.x);
+            }
+            if (bay.cleared(at)) {
+                CAPTURE(width); CAPTURE(side); CAPTURE(pos.z);
+                CHECK(glm::dot(forward,bay.along)<-.91);
+                CHECK(std::abs(pos.z-width)<1.25);
+                entered=true;
+                break;
+            }
+            cruiser.drive(bay.guide(at,forward,cruiser.forwardSpeed(),spec.wheelbase,false),phys::World::kStep);
+            w.step();
+            cruiser.afterStep();
+        }
+        CAPTURE(width); CAPTURE(side); CAPTURE(widest);
+        CHECK(entered);
+        CHECK(widest<town::Precinct::laneWidth*.5f-.1f);
+    }
+}
+
+TEST_CASE("police: hitting a parked station helicopter is billed and reported immediately" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    auto site=std::find_if(plan.precincts().begin(),plan.precincts().end(),[](const auto& s) {
+        return s.headquarters;
+    });
+    REQUIRE(site!=plan.precincts().end());
+    Play p(plan,Street::people());
+    Camera camera;
+    const auto target=site->pad(0);
+    const auto side=site->right();
+    const auto pad=glm::dvec2(target.x,target.z);
+    p.spawn(pad+side*3.3,0.f);
+    auto step=[&] { p.update({},{},1.f/60.f,camera); };
+    stream_test::until([&] { step(); return p.settled(); });
+    REQUIRE(std::abs(p.travelPosition().y-target.y)<.5);
+    REQUIRE(p.patrolParked(*site,0));
+    REQUIRE(p.patrolParked(*site,1));
+    camera.place(p.travelPosition()+glm::dvec3(0,1.4,0));
+    camera.lookAt(target+glm::dvec3(0,1.4,0));
+    p.setAiming(true);
+    REQUIRE(p.shoot(camera));
+    auto& record=p.policeRecord();
+    REQUIRE(record.wanted().level==1);
+    CHECK(record.history().total>0);
+    CHECK(record.history().total==record.history().spawn);
+    CHECK(record.history().total<police::aircraftPrice(gen::Craft::PoliceHeli));
+    CHECK(record.history().active.front().centre==plan.frame().toWorld(pad));
+    CHECK(p.patrolParked(*site,0));
+    for (int i=0;i<600 && !p.patrolCount();++i) step();
+    CHECK(p.patrolCount()==1);
+    const auto total=record.history().total;
+    p.hurtPlayer(1.f);
+    CHECK(!p.pursued());
+    CHECK(record.history().total==total);
+    CHECK(record.history().spawn==0);
 }

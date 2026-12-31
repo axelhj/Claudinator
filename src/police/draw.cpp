@@ -69,7 +69,7 @@ void Patrols::people(std::vector<int>& looks,std::vector<glm::dvec3>& feet,std::
             joints.insert(joints.end(),one.begin(),one.end());
             joints.push_back(glm::mat4(0.f));
         }
-        if (u.car && u.active() && u.officers.empty() && glm::distance(u.at,player_)<=Play::kDriversShown) {
+        if (u.car && !(u.returning && u.atStation) && u.active() && u.officers.empty() && glm::distance(u.at,player_)<=Play::kDriversShown) {
             const SeatFrame frame(*u.car,alpha);
             const int id=u.uniform();
             looks.push_back(id);

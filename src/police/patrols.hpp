@@ -3,6 +3,7 @@
 #include "anim/animator.hpp"
 #include "police/duty.hpp"
 #include "police/signals.hpp"
+#include "police/garage.hpp"
 #include "ragdoll.hpp"
 #include "traffic/driver.hpp"
 #include "traffic/obstacle.hpp"
@@ -49,6 +50,7 @@ struct Patrol {
     std::unique_ptr<traffic::Driver> driver;
     std::vector<std::unique_ptr<Officer>> officers;
     Pad pad{};
+    Garage depot;
     JPH::BodyID aircraft;
     float rotor=0.f,door=0.f;
     double damage=0.;

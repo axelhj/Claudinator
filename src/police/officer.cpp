@@ -95,7 +95,7 @@ void Patrols::walkOut(Patrol& unit,glm::dvec3 feet) {
     const int look=unit.uniform();
     for (int i=0;i<count;++i) {
         auto at=feet;
-        if (unit.car) at+=side*((i%2 ? 1. : -1.)*(unit.kind==Unit::Motorcycle ? .77 : 1.51))+along*(i<2 ? .4 : -1.2);
+        if (unit.car) at+=side*((i%2 ? -1. : 1.)*(unit.kind==Unit::Motorcycle ? .77 : 1.65))+along*(i<2 ? -.38 : -1.6);
         at.y=p_.world_.groundBelow(at.x,at.z,float(feet.y)+1.2f,float(feet.y)-1.4f);
         if (std::abs(at.y-feet.y)>1.15) continue;
         crowd::Clearance clear(p_.world_,.24f,1.7f,float(at.y),true);

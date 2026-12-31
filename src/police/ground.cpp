@@ -1,7 +1,7 @@
 #include "police/patrols.hpp"
 #include "police/livery.hpp"
 #include "play.hpp"
-#include "gen/port_access.hpp"
+#include "gen/carport.hpp"
 
 namespace police {
 namespace {
@@ -49,25 +49,55 @@ bool Patrols::garage(Patrol& u,std::span<const traffic::Obstacle> traffic) {
                                 +f*double(plot.footprint.max.y);
             const auto d=glm::distance(entrance,flat(player_));
             if (d>=best || !empty(entrance,traffic,3.8)) continue;
-            const bool basement=plot.carport==gen::Carport::Underground;
-            const auto bay=basement ? plot.footprint.size().y-.5*gen::carport::bay-.24 : .5*gen::carport::bay;
+            const gen::carport::Lane drive(plot);
+            const auto bay=double(drive.parkingCentre());
+            if (std::any_of(units_.begin(),units_.end(),[&](const auto& other) {
+                return other.motor() && glm::distance(flat(other.at),entrance)<bay+6.;
+            })) continue;
             if (!empty(entrance-f*bay,traffic,3.8)) continue;
             best=d;
             forward=f;
             depth=bay;
-            drop=basement ? gen::carport::drop : 0.;
+            drop=drive.underground ? gen::carport::drop : 0.;
             mouth={entrance.x,plot.base+gen::carport::sill,entrance.y};
         }
     }
     if (best>=235.) return false;
-    double s=0.;
-    const auto lane=u.lanes->nearest(flat(mouth)+forward*9.,{},45.,s);
-    if (lane<0) return false;
-    const auto start=mouth-glm::dvec3(depth*forward.x,drop-.08,depth*forward.y);
-    u.home=mouth;
-    u.atStation=true;
-    placeCar(u,lane,s,start,forward);
-    return true;
+    const auto right=glm::dvec2(-forward.y,forward.x);
+    const auto entry=flat(mouth);
+    for (double hand:{1.,-1.}) {
+        const auto direction=right*hand;
+        double s=0.;
+        const auto lane=u.lanes->nearest(entry+forward*5.,direction,27.,s);
+        if (lane<0) continue;
+        const auto& road=u.lanes->lanes[lane];
+        if (road.link || road.crossing || glm::dot(direction,road.dir(s))<.96) continue;
+        const auto contact=road.point(s)-entry;
+        const auto distance=glm::dot(contact,forward);
+        if (std::abs(glm::dot(contact,direction))>1. || distance<6.9 || distance>28.) continue;
+        u.home=mouth;
+        u.depot={entry,forward,-direction,distance,depth};
+        // A quiet shift change can bring the previous cruiser in from
+        // the street. An emergency always sends a vehicle out.
+        if (!u.leaveAt && u.id%3==0 && u.kind==Unit::Cruiser && s>27.) {
+            const auto back=std::min(s-3.,65.);
+            const auto q=road.point(s-back);
+            const auto floor=u.lanes->height(lane,q).value_or(p_.plan_.island().ground(q));
+            const auto y=p_.world_.groundBelow(q.x,q.y,float(floor+3.),float(floor-4.));
+            if (p_.loaded(q) && glm::distance(q,entry+forward*distance-direction*back)<.7 &&
+                glm::distance(q,flat(player_))>20. && std::abs(y-floor)<2. && empty(q,traffic,5.)) {
+                u.depot.along=direction;
+                u.returning=true;
+                placeCar(u,lane,s-back,{q.x,y+.08,q.y},direction);
+                return true;
+            }
+        }
+        const auto start=mouth-glm::dvec3(depth*forward.x,drop-.08,depth*forward.y);
+        u.atStation=true;
+        placeCar(u,lane,s,start,forward);
+        return true;
+    }
+    return false;
 }
 
 bool Patrols::land(Patrol& u,std::span<const traffic::Obstacle> traffic,bool search) {
@@ -157,10 +187,14 @@ void Patrols::drive(Patrol& u,std::span<const traffic::Obstacle> traffic,float d
         car.drive(halt,dt);
         return;
     }
+    if (u.returning) {
+        if (u.depot.parked(at)) u.atStation=true;
+        car.drive(u.atStation ? halt : u.depot.guide(at,u.heading,s.speed,car.spec().wheelbase,true),dt);
+        return;
+    }
     if (u.atStation) {
-        const auto progress=glm::dot(at-flat(u.home),u.heading);
-        if (progress<3.) {
-            car.drive({.throttle=s.speed<6.f ? .76f : .11f},dt);
+        if (!u.depot.cleared(at)) {
+            car.drive(u.depot.guide(at,u.heading,s.speed,car.spec().wheelbase,false),dt);
             return;
         }
         u.atStation=false;
