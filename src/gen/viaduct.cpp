@@ -32,6 +32,7 @@ constexpr double kSlab = 0.6;
 constexpr double kMedianGap = 15.0;                                                
 constexpr double kPoleEvery = 48.0, kPoleHeight = 10.0, kArm = 2.4;
 constexpr double kGirders[4] = {-9.5, -3.5, 3.5, 9.5};
+constexpr double kBeamCentre=(kGirders[2]+kGirders[3])*.5;
 
                                                     
 using Profile = std::vector<glm::dvec2>;
@@ -41,41 +42,7 @@ const Profile kParapet{{-0.42, -0.05}, {0.0, -0.05}, {0.0, 1.0}, {-0.25, 1.0}, {
 const Profile kParapetLow{{-0.3, -0.05}, {0.0, -0.05}, {0.0, 1.0}, {-0.3, 1.0}};
 
                                                                                         
-struct Station {
-    double s;
-    glm::dvec2 c, n;
-    double room[2]{18.,18.};
-    glm::dvec2 along() const { return glm::normalize(glm::dvec2(n.y, -n.x)); }
-};
-
-std::vector<Station> stations(const town::Road& r, const town::Viaduct& v) {
-    std::vector<Station> out;
-    const double from = v.localSpan() ? v.s0 - kRoadPiece : 0.;
-    const double to = v.localSpan() ? v.s1 + kRoadPiece : std::numeric_limits<double>::infinity();
-    double arc = 0.;
-    for (std::size_t i = 0; i + 1 < r.pts.size() && arc < to; ++i) {
-        const auto d = r.pts[i + 1] - r.pts[i];
-        const double len = glm::length(d);
-        if (len > 1e-9 && arc + len >= from) {
-            const auto sides = roadparts::roadSides(r, i, len);
-            const auto add = [&](double t) {
-                if (arc + t >= from && arc + t <= to)
-                    out.push_back({arc + t, r.pts[i] + d * (t / len), sides.at(t)});
-            };
-            if (out.empty()) add(0.);
-            double start = 0.;
-            for (double next = kRoadPiece; start < len - 1e-6; next += kRoadPiece) {
-                const double stop = std::min(len, next);
-                while (start < stop - 1e-6) {
-                    start = roadparts::deckCut(v, arc, start, stop);
-                    add(start);
-                }
-            }
-        }
-        arc += len;
-    }
-    return out;
-}
+#include "gen/viaduct_stations.hpp"
 
 #include "gen/ridge_finish.hpp"
 #include "gen/ridge_pier.hpp"
@@ -88,7 +55,7 @@ struct Builder {
     int lod;
     double halfWidth;
     MeshBuilder m;
-    bool city=false,ridge=false;
+    bool city=false,ridge=false,valley=false,solid=false;
 
     glm::vec3 local(glm::dvec2 p, double y) const { return {float(p.x - origin.x), float(y), float(p.y - origin.y)}; }
     double top(const Station& q, double off) const {
@@ -171,10 +138,14 @@ struct Builder {
         m.surface=kSoffit;
         const auto under=[&](const Station& q,double u,double d) { return local(q.c+q.n*u,top(q,u)-d); };
         quad(under(a,-hw,da),under(a,hw,da),under(b,hw,db),under(b,-hw,db),{0,-1,0});
-        if (town::engineeredPass(plan.roads().roads[v.road])) {
+        if (valley || town::engineeredPass(plan.roads().roads[v.road])) {
             const auto seat=[&](const Station& q,glm::dvec2 end) {
                 m.surface=kWall;
-                quad(under(q,-hw,0.),under(q,hw,0.),under(q,hw,kSlab),under(q,-hw,kSlab),flat(end));
+                // The cheek seals the slab visually. Its top edge is
+                // coplanar with the road seam. A grazing vertical wheel
+                // ray can report the ray origin against that face.
+                if (!valley || !solid)
+                    quad(under(q,-hw,0.),under(q,hw,0.),under(q,hw,kSlab),under(q,-hw,kSlab),flat(end));
                 ridgeAbutment(*this,q,end);
                 m.surface=kSoffit;
             };
@@ -196,6 +167,17 @@ struct Builder {
     void pier(const town::Road& r, double s) {
         const Station q = stationAt(r, s);
         if (!owns(q.c)) return;
+        if (valley) {
+            // Each carriageway has its own tapered shaft and two seats,
+            // directly below the four longitudinal beams.
+            const auto axis=glm::normalize(q.n);
+            for (double offset:{-kBeamCentre,kBeamCentre}) {
+                auto centre=q;
+                centre.c+=axis*offset;
+                ridgePier(*this,centre,true);
+            }
+            return;
+        }
         if (town::engineeredPass(r)) {
             ridgePier(*this,q);
             return;
@@ -319,20 +301,25 @@ static void buildViaducts(std::vector<Vertex>& out,const town::Plan& plan,grid::
         if (!town::spanInCell(r,v,cell)) continue;
         auto st = stations(r, v);
         if (st.empty()) continue;
+        const LocalChainage local(st,cell);
+        if (local.first>local.last) continue;
+        const bool valley=valleyDeck(r,v);
         const double len = st.back().s, hw = r.width * 0.5;
         // The steep pass already has a rock seat at either end. Carry
         // the deck the full distance instead of dropping a curtain of
         // retaining wall all the way down into the gorge.
-        const auto opening=town::engineeredPass(r) ? glm::dvec2(v.s0,v.s1) : roadOpening(v,st);
+        const auto opening=valley || town::engineeredPass(r) ? glm::dvec2(v.s0,v.s1) : roadOpening(v,st);
         bool limited=false;
         RampSample last;
         const auto start=out.size();
         Builder b{plan, v, cell, grid::cellOrigin(cell), lod, hw, MeshBuilder(out)};
-        b.ridge=!collision && lod<2 && town::engineeredPass(r);
-        b.city=v.crossing && !town::engineeredPass(r) && town::flyovers::business(plan.metro().district(st[st.size()/2].c));
+        b.valley=valley;
+        b.solid=collision;
+        b.ridge=!collision && lod<2 && (valley || town::engineeredPass(r));
+        b.city=v.crossing && !valley && !town::engineeredPass(r) && town::flyovers::business(plan.metro().district(st[st.size()/2].c));
         const auto median = [&](double s) {
             if ((v.localSpan() && (r.kind != town::RoadKind::Highway || !v.over(s))) ||
-                s < kMedianGap || s > len - kMedianGap) return false;
+                (!valley && (s < kMedianGap || s > len - kMedianGap))) return false;
             return std::none_of(v.junctions.begin(), v.junctions.end(), [&](double j) { return std::abs(j - s) < kMedianGap; });
         };
         for (std::size_t k = 1; k < st.size(); ++k) {
@@ -363,10 +350,10 @@ static void buildViaducts(std::vector<Vertex>& out,const town::Plan& plan,grid::
                 if (!v.over(e.s + 0.5)) b.cap(p, side * hw, e, dir);
             }
         }
-        for (const double s : v.piers) b.pier(r, s);
-        for (const double s : v.pylons) b.pylon(r, s);
+        ridgeSupports(b,r,local);
+        for (const double s : v.pylons) if (local.contains(s)) b.pylon(r,s);
         if (lod < 2)
-            for (double s = kPoleEvery * 0.5; s < len - kMedianGap; s += kPoleEvery)
+            for (double s=local.pole();s<=local.last && s<(valley ? v.s1 : len-kMedianGap);s+=kPoleEvery)
                 if (median(s)) b.pole(Builder::stationAt(r, s));
         if (b.ridge) ridgeTint(b,start);
     }

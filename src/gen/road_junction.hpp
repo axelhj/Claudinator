@@ -10,22 +10,36 @@ namespace gen::roadparts {
 
 inline void roadSpans(Ctx& c,const town::RoadNet& net,std::uint64_t id) {
     c.spans.clear();
-    if (c.lod && id<net.roads.size())
-        for (const auto& v:net.viaducts) if (v.road==id) c.spans.emplace_back(v.s0,v.s1);
+    if (id<net.roads.size()) for (const auto& v:net.viaducts) if (v.road==id) c.spans.push_back(&v);
+}
+
+// A long motorway chord may cross several separate gullies. Clip the
+// pavement to every support interval and omit fill only over the decks.
+inline const town::Viaduct* deckBetween(const Ctx& c,double first,double last) {
+    for (const auto* v:c.spans) if (v->s0<last && v->s1>first) return v;
+    return nullptr;
+}
+
+inline double spanCut(const Ctx& c,double arc,double a,double b) {
+    for (const auto* v:c.spans) if (v->s1>arc+a && v->s0<arc+b) b=deckCut(*v,arc,a,b);
+    return b;
 }
 
 inline double stripLift(const Ctx& c,double s) {
     double gap=24.;
-    for (const auto& span:c.spans) gap=std::min(gap,std::max(span.x-s,s-span.y));
+    for (const auto& span:c.spans) gap=std::min(gap,std::max(span->s0-s,s-span->s1));
     return c.lodLift()*glm::smoothstep(0.,24.,gap);
 }
 inline double stripHeight(const Ctx& c, const town::Road* graded, const town::Viaduct* deck,
                           const std::vector<JunctionGrade>* joins, double s, glm::dvec2 p, double lift) {
-    const double extra=c.spans.empty() ? c.lodLift() : stripLift(c,s);
+    const double extra=!c.lod || c.spans.empty() ? c.lodLift() : stripLift(c,s);
     if (!graded && !deck) {
         if (joins && std::any_of(joins->begin(),joins->end(),[&](const auto& j){return j.pass && j.weight(s)>0.;}))
             return junctionHeight(*joins,s,p,roadHeight(c.island,p)+lift+extra,c,extra);
         return c.street(p,lift)+(extra-c.lodLift());
+    }
+    if (deck && !graded && !deck->over(s) && c.spans.size()>1) {
+        if (const auto* next=deckBetween(c,s,s)) deck=next;
     }
     const double g = graded ? graded->gradeAt(s) : roadHeight(c.island, p);
     const double base = (deck && !graded ? deck->top(s, g) : g) + lift;

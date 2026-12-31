@@ -1,6 +1,7 @@
 #include "mountain_grade.hpp"
 #include "motorway.hpp"
 #include "province_grade.hpp"
+#include "planning_batch.hpp"
 
 #include "grid.hpp"
 
@@ -82,17 +83,25 @@ static void indexSpans(const Road& road) {
 
 void province::surveyLevels(RoadNet& net) {
     stableLayers(net);
+    std::vector<std::size_t> jobs;
     for (std::size_t i=0;i<net.roads.size();++i) {
         const auto& road=net.roads[i];
         if (!road.continental || road.sidewalk>0. || !road.grade || road.pts.size()<2) continue;
-        auto& grade=*road.grade;
-        if (!grade.spans.empty() || !grade.terrain) continue;
-        std::call_once(grade.ready,[&] {
-            const auto start=net.viaducts.size();
-            grade.data=profile(net,i,*grade.terrain,grade.junctions);
-            if (net.viaducts.size()>start) indexSpans(road);
-        });
+        if (road.grade->spans.empty() && road.grade->terrain) jobs.push_back(i);
     }
+    // A survey owns its road's profile and a private list of decks.
+    // Append in original road order only after all workers are done.
+    std::vector<std::vector<Viaduct>> decks(jobs.size());
+    planBatch<8,1>(jobs.size(),[&](std::size_t k) {
+        const auto i=jobs[k];
+        const auto& road=net.roads[i];
+        auto& grade=*road.grade;
+        std::call_once(grade.ready,[&] {
+            grade.data=profile(net,i,*grade.terrain,grade.junctions,decks[k]);
+            if (!decks[k].empty()) indexSpans(road);
+        });
+    });
+    for (auto& route:decks) for (auto& v:route) net.viaducts.push_back(std::move(v));
 }
 
 bool mountainRoad(const Road& road) { return road.grade && road.grade->joins; }

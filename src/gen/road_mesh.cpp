@@ -87,7 +87,8 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
         c.clearance->add(top(0,0,t0,h0),top(0,0,t1,h1),top(n-2,n-1,t1,h1),top(n-2,n-1,t0,h0));
     emitMarkings(c, s, t0, t1, h0, h1, lines);
     if (c.lod == 2) return;
-    const bool raised = s.deck && s.deck->over(s.s + (t0 + t1) * 0.5);
+    const double arc=s.s+.5*(t0+t1);
+    const bool raised=s.deck && deckBetween(c,arc,arc);
     for (std::size_t k = 0; k < n; ++k) {
         const bool walkL = k > 0 && s.bands[k - 1] == Band::Walk;
         const bool walkR = k + 1 < n && s.bands[k] == Band::Walk;
@@ -197,7 +198,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
                 t1 = std::min(t1, t0 + (s.graded ? kRoadPiece : 2.));
             if (s.soil) t1=std::min(t1,t0+(c.lod ? 8. : 2.));
             t1 = s.taper.next(t0, t1, s.len);
-            if (s.deck) t1 = deckCut(*s.deck, s.s, t0, t1);
+            if (s.deck) t1=spanCut(c,s.s,t0,t1);
             std::vector<double> h1 = section(t1);
             emitSection(c, s, t0, t1, h0, h1, lines);
             t0 = t1, h0 = std::move(h1);
@@ -296,7 +297,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
         const auto cuts = terminalTrim(terminals, r, p);
         const bool trimmed = cuts.x > 0. || cuts.y > 0.;
         if (!trimmed && c.owns(p)) {
-            const auto* deck = near.deckOf(&r, at, at);
+            const auto* deck=deckBetween(c,at,at);
             if (!i || i + 1 == r.pts.size()) {
                 const auto cap = deck ? EndCap::None : roadEnd(c, near, r, i);
                 if (cap != EndCap::None) disc(c, p, hw, lift - .01, r, at, joins, cap == EndCap::Loose);
@@ -319,7 +320,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
         if (i + 2 == r.pts.size()) road.taper.end = widening(near, r, i + 1);
         road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};                                 
-        road.deck = near.deckOf(&r, segStart + 1e-6, at - 1e-6), road.s = segStart;
+        road.deck=deckBetween(c,segStart+1.e-6,at-1.e-6), road.s=segStart;
         if (soil && !road.deck && !highway) {
             road.soil=&*soil;
             road.offsets=soil->offsets();

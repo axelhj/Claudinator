@@ -1,13 +1,21 @@
 #pragma once
 
+struct PierFork {
+    glm::dvec2 at;
+    double level;
+    bool arm;
+};
+
 template<class Builder>
-void ridgePier(Builder& b,const Station& q) {
+void ridgePier(Builder& b,const Station& q,bool twin=false,const PierFork* fork=nullptr) {
     const auto along=q.along(),side=glm::normalize(q.n);
-    const double soffit=b.top(q,0.)-kDeckDepth,height=soffit-b.ground(q.c);
+    const bool arm=fork && fork->arm,stem=fork && !arm;
+    const double soffit=stem ? fork->level : b.top(q,0.)-kDeckDepth;
+    const double height=soffit-(arm ? fork->level : b.ground(q.c));
     if (height<.06) return;
     TerrainProbe terrain(b.plan.island());
     const auto seat=[&](glm::dvec2 p){return std::min(b.ground(p),terrain.height(p));};
-    const double head=b.halfWidth-.24;
+    const double head=b.halfWidth-.24-(twin ? kBeamCentre : 0.);
     if (height<5.) {
         double base=seat(q.c);
         for (double x:{-1.08,1.08}) for (double z:{-.72,.72})
@@ -30,10 +38,16 @@ void ridgePier(Builder& b,const Station& q) {
             return octagon[i];
         }
     };
+    const double crownY=soffit-(b.lod==2 ? -.02 : .26);
+    const double capitalY=stem ? soffit : crownY-std::min(4.2,1.68+.021*height);
+    const auto centre=[&](double y) {
+        if (!arm) return q.c;
+        return glm::mix(fork->at,q.c,std::clamp((y-fork->level)/(capitalY-fork->level),0.,1.));
+    };
     const int count=b.lod==2 ? 4 : 8;
     const auto xy=[&](const Ring& ring,int i) {
         const auto corner=ring.corner(i,count);
-        return q.c+along*corner.x+side*corner.y;
+        return centre(ring.y)+along*corner.x+side*corner.y;
     };
     const auto course=[&](Ring bottom,Ring top,double recess0=0.,double recess1=0.) {
         const auto base=[&](glm::dvec2 p) { return b.local(p,bottom.y); };
@@ -44,27 +58,29 @@ void ridgePier(Builder& b,const Station& q) {
             const auto next=base(v);
             if ((recess0 || recess1) && (i&1))
                 ridgePanel(b,p,v,u,w,bottom.y,top.y,recess0,recess1);
-            else b.quad(prev,next,b.local(w,top.y),b.local(u,top.y),Builder::flat((p+v)*.5-q.c));
+            else b.quad(prev,next,b.local(w,top.y),b.local(u,top.y),Builder::flat((p+v)*.5-centre(bottom.y)));
             p=v; u=w; prev=next;
         }
     };
-    const double crownY=soffit-(b.lod==2 ? -.02 : .26);
-    const double depth=std::clamp(.79+.007*height,.86,1.66);
-    const double neck=std::min(head*.64,1.+.005*height);
-    const double toe=std::min(2.5,height*.019);
-    const Ring pad{0.,depth+toe+.83,neck+toe+.83};
-    double foot=seat(q.c);
-    for (int i=0;i<count;++i) foot=std::min(foot,seat(xy(pad,i)));
-    const double baseY=foot+std::min(1.74,.61+.012*height);
-    const Ring base{baseY,depth+toe,neck+toe};
-    const Ring capital{crownY-std::min(4.2,1.68+.021*height),depth,neck};
+    const double depth=std::clamp(.79+.007*height,.86,1.66)*(stem ? 1.35 : 1.);
+    const double neck=std::min(head*(twin ? .58 : .64),1.+.005*height)*(stem ? 1.29 : 1.);
+    const double toe=arm ? 0. : std::min(2.5,height*.019);
+    Ring base{arm ? fork->level : 0.,depth+toe,neck+toe};
+    const Ring capital{capitalY,depth,neck};
 
-    const bool hillside=b.ridge && seat(q.c)>baseY;
-    const Ring foundation{hillside ? foot-.15 : baseY-.39,pad.depth,pad.width};
-    b.m.surface=kSoffit;
-    course({foot-1.55,pad.depth,pad.width},foundation);
-    b.m.surface=kWall;
-    course(foundation,base);
+    if (!arm) {
+        const Ring pad{0.,base.depth+.83,base.width+.83};
+        const auto middle=seat(q.c);
+        double foot=middle;
+        for (int i=0;i<count;++i) foot=std::min(foot,seat(xy(pad,i)));
+        base.y=foot+std::min(1.74,.61+.012*height);
+        const bool hillside=b.ridge && middle>base.y;
+        const Ring foundation{hillside ? foot-.15 : base.y-.39,pad.depth,pad.width};
+        b.m.surface=kSoffit;
+        course({foot-1.55,pad.depth,pad.width},foundation);
+        b.m.surface=kWall;
+        course(foundation,base);
+    }
     const int sections=b.lod==0 ? std::clamp(int(height/19.),1,9) : 1;
     const auto section=[&](double t) {
         return Ring{glm::mix(base.y,capital.y,t),glm::mix(base.depth,depth,t),glm::mix(base.width,neck,t)};
@@ -96,6 +112,11 @@ void ridgePier(Builder& b,const Station& q) {
         }
     }
 
+    if (stem) {
+        b.m.surface=kWall;
+        b.box(q.c,along,side,2.54,neck+.28,soffit-.94,soffit+.1,true);
+        return;
+    }
     const double thickness=std::clamp(.52+height*.004,.58,.98);
     b.m.surface=kWall;
     const Ring top{crownY-thickness+.04,depth+.19,head-.12};
@@ -111,7 +132,7 @@ void ridgePier(Builder& b,const Station& q) {
     b.m.surface=kSoffit;
     b.box(q.c,along,side,depth+.32,head+.04,crownY-.22,crownY-.12,true);
     for (double sign:{-1.,1.}) {
-        const auto p=q.c+side*(sign*b.halfWidth*.51);
+        const auto p=q.c+side*(sign*(twin ? kGirders[3]-kBeamCentre : b.halfWidth*.51));
         if (b.ridge) {
             b.m.surface={Material::Aluminum,{.31f,.345f,.38f}};
             b.box(p,along,side,.75,.585,crownY-.008,crownY+.053,false);
@@ -120,6 +141,47 @@ void ridgePier(Builder& b,const Station& q) {
         b.box(p,along,side,.63,.52,crownY-.01,crownY+.17,false);
         b.m.surface=kPole;
         b.box(p,along,side,.72,.56,crownY+.16,soffit+.09,true);
+    }
+}
+
+// Two adjacent support lines share a shaft over a deep valley. Each
+// arm ends at the original surveyed station, keeping the girder spans
+// unchanged. The cell containing the centre owns the entire fork.
+template<class Builder>
+bool pairedPiers(Builder& b,const town::Road& r,double first,double last) {
+    const auto a=Builder::stationAt(r,first),d=Builder::stationAt(r,last);
+    auto mid=Builder::stationAt(r,.5*(first+last));
+    const auto low=std::min(b.top(a,0.),b.top(d,0.))-kDeckDepth;
+    const auto height=low-std::max({b.ground(mid.c),b.ground(a.c),b.ground(d.c)});
+    if (height<42. || glm::dot(a.n,d.n)<.985 || last-first<22.) return false;
+    if (!b.owns(mid.c)) return true;
+    const auto y=low-std::clamp(.28*height,19.,31.);
+    const auto axis=mid.along();
+    for (double offset:{-kBeamCentre,kBeamCentre}) {
+        auto q=mid;
+        q.c+=mid.n*offset;
+        const PierFork stem{q.c,y,false};
+        ridgePier(b,q,true,&stem);
+        for (const auto& tip:{a,d}) {
+            auto end=tip;
+            end.c+=tip.n*offset;
+            const PierFork arm{q.c+axis*(tip.s<mid.s ? -1.08 : 1.08),y,true};
+            ridgePier(b,end,true,&arm);
+        }
+    }
+    return true;
+}
+
+template<class Builder>
+void ridgeSupports(Builder& b,const town::Road& r,const LocalChainage& local) {
+    const auto& piers=b.v.piers;
+    for (std::size_t i=0;i<piers.size();++i) {
+        const auto s=piers[i];
+        if (b.valley && i%2 && i+2<piers.size()) {
+            const auto t=piers[i+1];
+            if (t<local.first || s>local.last || pairedPiers(b,r,s,t)) { ++i; continue; }
+        }
+        if (local.contains(s)) b.pier(r,s);
     }
 }
 

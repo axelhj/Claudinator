@@ -45,33 +45,42 @@ inline void followValleys(const Survey& survey,std::vector<Point>& path,bool hig
         if (length<6400. || glm::distance(path[first],path[last])<length*.92) continue;
         const auto normal=side(glm::normalize(path[last]-path[first]));
         const auto amplitude=std::min(8400.,length*.185);
-        const auto position=[&](std::size_t k,double strength) {
+        // A single arc can avoid one spur but hit a spur extending from
+        // the other side. If the best arc still needs major earthworks,
+        // try reverse curves with matching tangents at each end.
+        struct Bend { double strength; bool reverse=false; };
+        const auto position=[&](std::size_t k,Bend bend) {
             if (k==first || k==last) return path[k];
-            const auto v=std::sin((arc[k]-arc[first])/length*3.141592653589793);
-            return path[k]+normal*(strength*amplitude*v*v);
+            const auto angle=(arc[k]-arc[first])/length*3.141592653589793;
+            const auto v=std::sin(angle);
+            const auto shift=bend.strength*amplitude*v*v;
+            return path[k]+normal*(bend.reverse ? shift*.64*std::sin(2.*angle) : shift);
         };
-        double best=1.e30,choice=0.;
-        for (double strength:{0.,-.46,.46,-1.,1.}) {
+        double best=1.e30,peak=1.e30;
+        Bend choice{};
+        constexpr Bend bends[]={{0.},{-.46},{.46},{-1.},{1.},{-.46,true},{.46,true},{-1.,true},{1.,true}};
+        for (auto bend:bends) {
+            if (bend.reverse && !choice.reverse && peak<60.) break;
             Exposure risk(ground[first]);
             bool clear=true;
             auto p=path[first];
             for (auto k=first+1;k<=last;++k) {
-                const auto q=position(k,strength);
-                if (strength && !survey.inside(q)) { clear=false; break; }
-                risk.step(glm::distance(p,q),strength ? survey.height(q) : ground[k],limit);
-                if (risk.score()>best) { clear=false; break; }
+                const auto q=position(k,bend);
+                if (bend.strength && !survey.inside(q)) { clear=false; break; }
+                risk.step(glm::distance(p,q),bend.strength ? survey.height(q) : ground[k],limit);
+                if (risk.score()+glm::distance(q,path[last])>best) { clear=false; break; }
                 p=q;
             }
             if (!clear || risk.score()>=best) continue;
-            if (strength) for (auto k=first+1;k<=last;++k)
-                if (!survey.dry(position(k-1,strength),position(k,strength),highway ? 14. : 9.,145.)) {
+            if (bend.strength) for (auto k=first+1;k<=last;++k)
+                if (!survey.dry(position(k-1,bend),position(k,bend),highway ? 14. : 9.,145.)) {
                     clear=false;
                     break;
                 }
-            if (clear) choice=strength,best=risk.score();
+            if (clear) { choice=bend; best=risk.score(); peak=risk.peak; }
             if (clear && risk.peak<8.) break;
         }
-        if (choice) for (auto k=first+1;k<last;++k) path[k]=position(k,choice);
+        if (choice.strength) for (auto k=first+1;k<last;++k) path[k]=position(k,choice);
     }
 }
 

@@ -7,6 +7,7 @@
 #include "mountain_grade.hpp"
 #include "mountain_routes.hpp"
 #include "highway_valleys.hpp"
+#include "highway_design.hpp"
 #include "shared_plan.hpp"
 #include "terrain_outer.hpp"
 #include "weapons.hpp"

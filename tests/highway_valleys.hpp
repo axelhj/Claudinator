@@ -2,8 +2,8 @@
 
 #include "mountain_handoffs.hpp"
 #include "province_survey.hpp"
-#include "province_grade.hpp"
 #include "road_mesh_samples.hpp"
+#include "mesh_checks.hpp"
 
 #include <doctest.h>
 #include <cstdlib>
@@ -31,8 +31,9 @@ struct Survey {
             const auto v=path.at(s);
             const auto gap=path.height(s)-land.groundBeforeRoadCuts(v);
             deepest=std::max(deepest,-gap);
-            if (std::none_of(decks.begin(),decks.end(),[&](const auto* d){return d->over(s);}))
+            if (std::none_of(decks.begin(),decks.end(),[&](const auto* d){return d->over(s);})) {
                 fill=std::max(fill,gap);
+            }
         }
         for (const auto* deck:decks) {
             if (!deck->crossing || deck->ramp>5. || deck->river) continue;
@@ -81,7 +82,84 @@ struct Survey {
     }
 };
 
+inline void shafts(const town::Plan& plan,const town::Viaduct& deck) {
+    const auto& road=plan.roads().roads[deck.road];
+    const auto& land=plan.island();
+    const Route path(road);
+    double height=0.,s=0.;
+    for (double at:deck.piers) {
+        const double drop=path.height(at)-land.ground(path.at(at));
+        if (drop>height) { height=drop; s=at; }
+    }
+    CAPTURE(deck.road); CAPTURE(height); CAPTURE(s);
+    REQUIRE(height>12.);
+    const auto p=path.at(s);
+
+    const auto i=std::size_t(std::lower_bound(path.arc.begin(),path.arc.end(),s)-path.arc.begin());
+    REQUIRE(i>0);
+    REQUIRE(i<path.arc.size());
+    const auto along=glm::normalize(road.pts[i]-road.pts[i-1]);
+    const P side(-along.y,along.x);
+    std::vector<glm::vec3> collision;
+    for (int lod:{-1,0,1,2}) {
+        CAPTURE(lod);
+        std::vector<Vertex> mesh;
+        // A fork can belong to the neighbouring cell, up to 15 m
+        // from the bearing line. Collect all possible owners.
+        cells(p,17.,[&](grid::CellCoord cell) {
+            std::vector<Vertex> part;
+            if (lod<0) gen::addViaductColliders(part,plan,cell);
+            else gen::addViaducts(part,plan,cell,lod);
+            if (part.empty()) return;
+            mesh_checks::checkValid(part,.3f);
+            const auto o=grid::cellOrigin(cell)-p;
+            for (auto v:part) {
+                v.pos+=glm::vec3(o.x,0.f,o.y);
+                mesh.push_back(v);
+            }
+        });
+        std::vector<glm::vec3> bearings;
+        for (const auto& v:mesh) if (v.material==std::uint32_t(Material::Rubber)) bearings.push_back(v.pos);
+        if (lod<0) collision=bearings;
+        else if (lod<2) CHECK(bool(bearings==collision));
+        else CHECK(bearings.empty());
+        if (lod<2) for (double beam:{-9.5,-3.5,3.5,9.5}) {
+            CAPTURE(beam);
+            int seats=0;
+            const auto upper=path.height(s)-town::kDeckDepth;
+            for (auto v:bearings) {
+                const auto d=P(v.x,v.z)-side*beam;
+                if (std::abs(glm::dot(d,along))>.7 || std::abs(glm::dot(d,side))>.56) continue;
+                CHECK(v.y>upper-.31);
+                CHECK(v.y<upper);
+                ++seats;
+            }
+            CHECK(seats>=12);
+        }
+        gen::TerrainProbe terrain(land);
+        for (double offset:{-6.5,6.5}) {
+            const auto near=[&](P v) {
+                return std::abs(glm::dot(v,along))<21. && std::abs(glm::dot(v,side)-offset)<6.4;
+            };
+            double foot=1.e7;
+            for (const auto& v:mesh)
+                if (near(P(v.pos.x,v.pos.z))) foot=std::min(foot,double(v.pos.y));
+            std::set<std::pair<float,float>> corners;
+            for (auto& v:mesh) {
+                const auto q=P(v.pos.x,v.pos.z);
+                if (std::abs(v.pos.y-foot)>.01 || !near(q)) continue;
+                const auto at=p+q;
+                CHECK(land.ground(at)>foot);
+                CHECK(terrain.height(at)>foot);
+                corners.emplace(v.pos.x,v.pos.z);
+            }
+            CHECK(corners.size()>=(lod==2 ? 4u : 8u));
+        }
+    }
+}
+
 inline void bearings(const town::Plan& plan,const town::Viaduct& deck) {
+    shafts(plan,deck);
     const Route path(plan.roads().roads[deck.road]);
     road_mesh_test::RoadMeshes roads{plan,true,{}};
     for (double station:{deck.s0,deck.s1}) {
@@ -159,40 +237,5 @@ TEST_CASE("streaming highways cross valleys on supported decks with four continu
         viaduct_test::Survey survey{plan};
         survey.inspect();
         if (survey.best) viaduct_test::bearings(plan,*survey.best);
-    }
-}
-
-TEST_CASE("highway and arterial vertical curves respect the approach grade even at a sudden ravine") {
-    using namespace town;
-    terrain::Island land(42);
-    land.setGroundProfile([](std::uint64_t,glm::dvec2 p) {
-        return 200.+std::min(0.,std::abs(p.x-1024.)-224.)*.76;
-    });
-    for (auto kind:{RoadKind::Highway,RoadKind::Arterial}) {
-        RoadNet net;
-        auto& road=net.roads.emplace_back();
-        road.kind=kind;
-        road.width=kind==RoadKind::Highway ? kHighwayWidth : kArterialWidth;
-        road.pts={{0.,0.},{512.,0.},{1024.,0.},{1536.,0.},{2048.,0.}};
-        struct Pin { std::size_t vertex; };
-        const Pin a{0},b{4};
-        const auto profile=province::profile(net,0,land,std::array{a,b});
-        const auto& g=profile.grade;
-        REQUIRE(g.size()==513);
-        const auto limit=kind==RoadKind::Highway ? .066 : .084;
-        double worst=0.,jump=0.;
-        for (std::size_t i=1;i<g.size();++i) {
-            worst=std::max(worst,std::abs(g[i]-g[i-1])/kGradeStep);
-            if (i>=2) jump=std::max(jump,std::abs(g[i]-2.*g[i-1]+g[i-2])/kGradeStep);
-        }
-        CAPTURE(limit);
-        CHECK(worst<limit+.00001);
-        CHECK(jump<.022);
-        REQUIRE(net.viaducts.size()==1);
-        const auto& deck=net.viaducts[0];
-        CHECK(deck.over(1024.));
-        CHECK(deck.s1-deck.s0>190.);
-        CHECK(profile.baseHeight(1024.)>105.);
-        CHECK(profile.baseHeight(1024.)<185.);
     }
 }

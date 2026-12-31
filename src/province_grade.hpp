@@ -23,7 +23,8 @@ struct Level {
     }
 };
 
-inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island& land,const auto& junctions) {
+inline RoadProfile profile(const RoadNet& net,std::size_t index,const terrain::Island& land,
+                           const auto& junctions,std::vector<Viaduct>& decks) {
     const auto& road=net.roads[index];
     constexpr double stride=32.;
     const double limit=road.kind==RoadKind::Highway ? .066 : .084;
@@ -105,7 +106,7 @@ inline RoadProfile profile(RoadNet& net,std::size_t index,const terrain::Island&
         const auto a=levels[i];
         out.pins.emplace_back(a.s,a.h-out.baseHeight(a.s));
     }
-    Girders(net,land,out,index,net.viaducts).survey(levels,anchors);
+    Girders(net,land,out,index,decks).survey(levels,anchors);
     return out;
 }
 
