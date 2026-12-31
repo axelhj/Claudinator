@@ -51,12 +51,15 @@ void Fences::add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panel
         p.spec.a += offset, p.spec.b += offset;
                                                                                       
         p.rest = (p.spec.a + p.spec.b) * 0.5f + glm::vec3(0.0f, 0.5f * f.height + (hedge ? -.2f : .04f), 0.0f);
-        const float yaw = std::atan2(-(p.spec.b.z - p.spec.a.z), p.spec.b.x - p.spec.a.x);
+        const float yaw = std::atan2(-(f.b.z - f.a.z), f.b.x - f.a.x);
         JPH::BodyCreationSettings s(new JPH::BoxShape(JPH::Vec3(0.5f * len, f.height*.5f+(hedge?.2f:0.f), hedge ? .5f*f.width : .04f), 0.02f),
                                     toJoltPos(glm::dvec3(p.rest)), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
                                     hedge ? JPH::EMotionType::Static : JPH::EMotionType::Dynamic,
-                                    hedge ? layers::kStatic : layers::kMoving);
+                                    hedge ? layers::kHedge : layers::kMoving);
         if (hedge) {
+            s.mIsSensor=true;
+            const auto mid=glm::dvec3((f.a+f.b)*.5f);
+            s.mPosition=toJoltPos({o.x+mid.x,p.rest.y,o.y+mid.z});
             p.body = bi.CreateAndAddBody(s,JPH::EActivation::DontActivate);
             out.push_back(p);
             continue;

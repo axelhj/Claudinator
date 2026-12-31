@@ -1,4 +1,7 @@
 #include "player.hpp"
+#include "hedge_contact.hpp"
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
 
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
@@ -88,6 +91,15 @@ void Player::step(const PlayerInput& in, float dt, std::optional<double> surface
     const glm::vec3 target(move.x * speed, 0.0f, move.y * speed);
     const float accel = swimming_ ? 4.5f : grounded ? kAccel : kAirAccel;
     wish_ += (target - wish_) * (1.0f - std::exp(-accel * dt));
+    JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> hits;
+    world_.system().GetNarrowPhaseQuery().CollideShape(
+        character_->GetShape(),JPH::Vec3::sReplicate(1.f),character_->GetCenterOfMassTransform(),
+        {},toJoltPos(previous_),hits,JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(0)),
+        JPH::SpecifiedObjectLayerFilter(layers::kHedge));
+    HedgeContact contact;
+    for (const auto& hit:hits.mHits)
+        contact.press(-toGlm(hit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero())),hit.mPenetrationDepth,wish_,true);
+    wish_+=contact.acceleration*dt;
 
                                                                                         
     if (in.face || glm::length(target) > 0.1f) {

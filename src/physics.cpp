@@ -1,4 +1,5 @@
 #include "physics.hpp"
+#include "hedge_contact.hpp"
 
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Physics/Body/BodyFilter.h>
@@ -54,7 +55,7 @@ class BroadPhaseLayers final : public JPH::BroadPhaseLayerInterface {
 public:
     JPH::uint GetNumBroadPhaseLayers() const override { return 2; }
     JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer layer) const override {
-        return JPH::BroadPhaseLayer(layer == layers::kStatic ? 0 : 1);
+        return JPH::BroadPhaseLayer(layer == layers::kStatic || layer == layers::kHedge ? 0 : 1);
     }
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
     const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer layer) const override {
@@ -67,7 +68,7 @@ public:
 class ObjectVsBroadPhase final : public JPH::ObjectVsBroadPhaseLayerFilter {
 public:
     bool ShouldCollide(JPH::ObjectLayer a, JPH::BroadPhaseLayer b) const override {
-        return a != layers::kStatic || b.GetValue() != 0;
+        return (a != layers::kStatic && a != layers::kHedge) || b.GetValue() != 0;
     }
 };
 class ObjectPairs final : public JPH::ObjectLayerPairFilter {
@@ -75,6 +76,7 @@ public:
     bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override {
         if (a > b) std::swap(a, b);
         using namespace layers;
+        if (b == kHedge) return a == kMoving || a == kLimb;
         if (b == kPeople) return a == kPlayer;                                                  
         if (a == kPeople) return b == kPlayer;
         if (a == kStatic && b == kStatic) return false;
@@ -88,8 +90,28 @@ public:
 
                                                                         
 struct World::Crashes final : public JPH::ContactListener {
+    struct Press { JPH::BodyID id; HedgeContact contact; };
+    std::vector<Press> presses;
+
+    bool hedge(const JPH::Body& a,const JPH::Body& b,const JPH::ContactManifold& m) {
+        const bool first=a.GetObjectLayer()==layers::kHedge;
+        if (!first && b.GetObjectLayer()!=layers::kHedge) return false;
+        const auto& body=first ? b : a;
+        if (!body.IsDynamic() || (body.GetUserData()&tag::kKind)==tag::kFence) return true;
+        const auto n=toGlm(m.mWorldSpaceNormal)*(first ? 1.f : -1.f);
+        std::lock_guard lock(mutex);
+        auto it=std::find_if(presses.begin(),presses.end(),[&](const auto& p){return p.id==body.GetID();});
+        if (it==presses.end()) it=presses.insert(it,{body.GetID(),{}});
+        it->contact.press(n,m.mPenetrationDepth,toGlm(body.GetLinearVelocity()));
+        return true;
+    }
+
+    void OnContactPersisted(const JPH::Body& a,const JPH::Body& b,const JPH::ContactManifold& m,
+                            JPH::ContactSettings&) override { hedge(a,b,m); }
+
     void OnContactAdded(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& m,
                         JPH::ContactSettings& settings) override {
+        if (hedge(a,b,m)) return;
         const std::uint64_t ka = a.GetUserData() & tag::kKind, kb = b.GetUserData() & tag::kKind;
         // A strike far out on a wing can go almost entirely into yaw.
         // Measure the closing speed at the contact before Jolt resolves it.
@@ -206,6 +228,10 @@ float World::postStrike(JPH::BodyID id) const {
 void World::step() {
     crashes_->strikes.clear();
     system_->Update(kStep, 1, temp_.get(), jobs_.get());
+    for (const auto& p:crashes_->presses)
+        if (p.contact.acceleration!=glm::vec3(0.f))
+            bodies().AddLinearVelocity(p.id,toJolt(kStep*p.contact.acceleration));
+    crashes_->presses.clear();
 }
 
 std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c, std::vector<std::vector<JPH::BodyID>>* buildings) {

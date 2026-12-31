@@ -28,7 +28,7 @@ namespace layers {
                                                                                                 
                                                                                              
                      
-inline constexpr JPH::ObjectLayer kStatic = 0, kMoving = 1, kPeople = 2, kWheel = 3, kLimb = 4, kPlayer = 5, kCount = 6;
+inline constexpr JPH::ObjectLayer kStatic = 0, kMoving = 1, kPeople = 2, kWheel = 3, kLimb = 4, kPlayer = 5, kHedge = 6, kCount = 7;
 }
 
                                                                       

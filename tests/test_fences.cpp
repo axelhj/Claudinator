@@ -1,4 +1,5 @@
 #include "battle_contact.hpp"
+#include "hedge_contact.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/airfield.hpp"
 #include "fences.hpp"
@@ -26,6 +27,8 @@ void floor(phys::World& w) {
 }
 
 }              
+
+#include "soft_hedge.hpp"
 
 TEST_CASE("fences: panels stand asleep, a car knocks them over and drives on") {
     phys::World w;
