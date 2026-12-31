@@ -210,6 +210,11 @@ void History::saved(bool success) {
         if (!std::exchange(r.writing,false)) continue;
         if (!success) { r.dirty=true; continue; }
         if (r.dirty) continue;
+        if (frame_.streaming) {
+            auto it=pages_.lower_bound({i,0});
+            for (;it!=pages_.end() && it->first.first==i && it->second->embers.empty();++it) {}
+            if (it!=pages_.end() && it->first.first==i) continue;
+        }
         // A settled foreign record can be dropped after the transaction.
         // Keep the neighbouring burnt trees while the same front is live.
         for (auto it=pages_.lower_bound({i,0});it!=pages_.end() && it->first.first==i;) {

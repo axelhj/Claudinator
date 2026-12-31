@@ -88,10 +88,10 @@ bool History::Work::advance(const Key& key,const Ref& page,bool detailed) {
 // within a minute. Prepare nearby cells together, then publish only stands
 // requested by the normal simulation, in its original order.
 void History::Work::warmStands() {
-    if (!plan || pages.size()<2 || room<(32u<<20)) return;
+    if ((!plan && !frame.streaming) || pages.size()<2 || room<(32u<<20)) return;
     std::map<Key,grid::CellCoord> pending;
     const town::Plan* source=nullptr;
-    const auto id=frame.id;
+    const auto id=pages.begin()->first.first;
     for (const auto& [key,ref]:pages) {
         if (key.first!=id || ref->embers.empty() || now[id]<=ref->time) continue;
         const auto here=ref->state.damage.coord;
@@ -108,7 +108,7 @@ void History::Work::warmStands() {
             for (int i=lo.x<radius ? -1 : 0;i<=int(hi.x+radius>=grid::kCellSize);++i) {
                 const grid::CellCoord c{here.x+i,here.z+j};
                 const Key k{id,grid::key(c)};
-                if (plan->bounds().contains(c) && !roots.contains(k)) pending.emplace(k,c);
+                if (source->bounds().contains(c) && !roots.contains(k)) pending.emplace(k,c);
             }
         if (pending.size()>=128) break;
     }
@@ -128,13 +128,15 @@ void History::Work::warmStands() {
 // player. Resolve the land at the fire, including bordering road networks,
 // before using its height, water or planted roots. One worker owns the cache.
 const town::Plan* History::Work::sourceFor(unsigned id,grid::CellCoord cell) {
-    if (!plan || id!=frame.id || !plan->bounds().contains(cell)) return nullptr;
+    if (id>=town::kRegionCount || !frame.bounds.contains(cell)) return nullptr;
+    if (!frame.streaming) return plan && id==frame.id ? plan : nullptr;
     const auto point=grid::cellOrigin(cell)+grid::kCellSize*.5;
-    if (town::province::covers(frame,point,grid::kCellSize)) return plan;
+    if (plan && id==frame.id && town::province::covers(frame,point,grid::kCellSize)) return plan;
     for (auto& saved:*regions) {
-        if (town::province::covers(saved->frame(),point,grid::kCellSize)) return saved.get();
+        if (id==saved->frame().id && town::province::covers(saved->frame(),point,grid::kCellSize)) return saved.get();
     }
-    auto area=std::make_shared<const town::Plan>(town::province::around(frame,point));
+    const auto chart=id==frame.id ? frame : town::planet(frame.worldSeed)[id];
+    auto area=std::make_shared<const town::Plan>(town::province::around(chart,point));
     if (regions->size()>=3) regions->erase(regions->begin());
     return regions->emplace_back(std::move(area)).get();
 }

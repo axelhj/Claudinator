@@ -281,6 +281,28 @@ std::vector<Patch> otherFires(const Location& l) try {
         for (auto& e:r.embers) get(e.tree.cell);
         for (auto& f:r.burning) get(f.cell);
         for (auto& stand:r.stands) get(stand.cell);
+        // A newly generated stand may contain damage older than the fire.
+        // Query the chart index in 16 km blocks, covering even a continuous
+        // five-hour chain of 24 m crown transfers at 27 s per generation.
+        if (l.window && !r.embers.empty()) {
+            constexpr int side=64;
+            static_assert(side*grid::kCellSize>24.*(1.+fire::kWildfireLife/27.));
+            Query nearby(db,"SELECT x,z FROM cells WHERE region=? AND x>=? AND x<? AND z>=? AND z<?");
+            std::unordered_set<std::uint64_t> blocks;
+            for (const auto& e:r.embers) {
+                const auto c=e.tree.cell;
+                if (std::abs(double(c.x))>town::kChartHalfCells || std::abs(double(c.z))>town::kChartHalfCells) continue;
+                const auto x=grid::floorDiv(c.x,side),z=grid::floorDiv(c.z,side);
+                if (!blocks.insert(grid::pack(x,z)).second) continue;
+                nearby.integer(1,p.id);
+                nearby.integer(2,(x-1)*side);
+                nearby.integer(3,(x+2)*side);
+                nearby.integer(4,(z-1)*side);
+                nearby.integer(5,(z+2)*side);
+                while (nearby.next()) get({int(nearby.integer(0)),int(nearby.integer(1))});
+                check(sqlite3_reset(nearby.q));
+            }
+        }
         if (valid) result.push_back(std::move(p));
     }
     return result;
