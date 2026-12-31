@@ -10,8 +10,9 @@ inline View ridgePassView(View v,const town::Plan& plan) {
     const auto& net=plan.roads();
     const auto& land=plan.island();
     const std::string_view name=v.name;
-    const bool bearing=name=="bearing-joint",driver=name=="bearing-road";
-    const bool pier=name=="ridge-viaduct" || bearing || driver,rock=name=="ridge-cut";
+    const bool highway=name=="ridge-highway" || name=="ridge-pier";
+    const bool bearing=name=="bearing-joint" || name=="ridge-pier",driver=name=="bearing-road";
+    const bool pier=highway || name=="ridge-viaduct" || bearing || driver,rock=name=="ridge-cut";
     const auto point=[&](Point p,double h) {
         const auto q=Point(glm::vec2(p));
         return glm::vec3(q.x,h-land.ground(q),q.y);
@@ -34,19 +35,32 @@ inline View ridgePassView(View v,const town::Plan& plan) {
     for (std::size_t id=0;id<net.roads.size();++id) {
         const auto& r=net.roads[id];
         const auto& path=r.pts;
-        if (!town::engineeredPass(r) || path.size()<80) continue;
+        if (highway) {
+            if (r.kind!=town::RoadKind::Highway || !r.continental || !r.grade || r.town>=0 || path.size()<2) continue;
+        } else if (!town::engineeredPass(r) || path.size()<80) continue;
         std::vector<double> arc{0.};
         arc.reserve(path.size());
         for (std::size_t k=1;k<path.size();++k) arc.push_back(arc.back()+glm::distance(path[k],path[k-1]));
         if (pier) {
             for (const auto& deck:net.viaducts) {
                 if (deck.road!=id || deck.piers.empty()) continue;
-                const double s=deck.piers[deck.piers.size()/2];
+                if (highway && (!deck.crossing || deck.river || !deck.under.empty())) continue;
+                auto s=deck.piers[deck.piers.size()/2];
+                if (highway) {
+                    double rise=0.;
+                    for (auto station:deck.piers) {
+                        const auto end=std::size_t(std::lower_bound(arc.begin(),arc.end(),station)-arc.begin());
+                        if (!end || end>=arc.size()) continue;
+                        const auto at=glm::mix(path[end-1],path[end],(station-arc[end-1])/(arc[end]-arc[end-1]));
+                        const auto drop=r.gradeAt(station)-land.ground(at);
+                        if (drop>rise) { rise=drop; s=station; };
+                    }
+                }
                 const auto k=std::size_t(std::lower_bound(arc.begin(),arc.end(),s)-arc.begin());
                 const auto d=glm::normalize(path[k]-path[k-1]),side=Point(-d.y,d.x);
                 const auto p=path[k-1]+d*(s-arc[k-1]);
                 const auto h=r.gradeAt(s),drop=h-land.ground(p),len=deck.a1-deck.a0;
-                const auto reach=glm::clamp(.65*len,85.,245.);
+                const auto reach=highway ? glm::clamp(.4*len,110.,390.) : glm::clamp(.65*len,85.,245.);
                 const double score=drop+.086*std::min(len,365.)+h*.015;
                 if (driver) {
                     if (deck.s1-deck.s0<55.) continue;
@@ -64,9 +78,10 @@ inline View ridgePassView(View v,const town::Plan& plan) {
                     continue;
                 }
                 for (double sign:{-1.,1.}) for (double dir:{-1.,1.}) {
-                    const auto offset=side*sign+d*(dir*.51);
+                    const auto offset=side*sign+d*(dir*(highway ? 1.08 : .51));
                     if (bearing) {
-                        aim(score,p+offset*23.,h-8.3,p,h-3.1,55.f);
+                        if (highway) aim(score,p+offset*34.,h-.57*drop,p,h-.23*drop,59.f);
+                        else aim(score,p+offset*23.,h-8.3,p,h-3.1,55.f);
                         continue;
                     }
                     const auto eye=p+reach*offset;

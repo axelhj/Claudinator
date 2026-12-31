@@ -9,6 +9,7 @@ inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}
 constexpr View kViews[] = {
     {"formula-survey",{},{}}, {"formula-red",{},{}}, {"formula-green",{},{}}, {"formula-blue",{},{}}, {"formula-seat",{},{}},
     {"bearing-survey",{},{}}, {"bearing-joint",{},{}}, {"bearing-road",{},{}},
+    {"ridge-highway",{},{}}, {"ridge-pier",{},{}},
     {"ridge-survey",{},{}}, {"ridge-summit",{},{}}, {"ridge-viaduct",{},{}}, {"ridge-cut",{},{}},
     {"wood-shadows",{},{}}, {"wood-near",{},{}}, {"wood-fade",{},{}}, {"wood-disc",{},{}}, {"wood-outer",{},{}}, {"wood-beyond",{},{}},
     {"wood-survey",{},{}}, {"wood-floor",{},{}}, {"wood-crown",{},{}}, {"wood-ficus",{},{}}, {"wood-detail",{},{}},

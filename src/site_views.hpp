@@ -22,6 +22,7 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
     if (name.starts_with("express-")) return expressView(view,plan);
     if (name.starts_with("gun-")) return armouryView(view,plan);
     if (name.starts_with("formula-")) return formulaView(view,plan);
+    if (name=="ridge-highway" || name=="ridge-pier") return ridgePassView(view,plan);
     if (name=="bearing-road" || name=="bearing-joint") return ridgePassView(view,plan);
     if (name=="ridge-summit" || name=="ridge-viaduct" || name=="ridge-cut") return ridgePassView(view,plan);
     if (name.starts_with("wood-")) return woodland(view,plan);
