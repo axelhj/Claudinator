@@ -9,6 +9,7 @@
 #include <glm/glm.hpp>
 
 #include <array>
+#include <cstddef>
 #include <limits>
 #include <vector>
 
@@ -24,10 +25,24 @@ struct Aabb {
                                                             
 template <class V>
 Aabb bounds(const std::vector<V>& vertices) {
-    Aabb b;
-    for (const V& v : vertices) {
-        b.min = glm::min(b.min, v.pos);
-        b.max = glm::max(b.max, v.pos);
+    // Large replacement meshes finish uploading on the render thread.
+    // Four independent reductions let the CPU overlap consecutive min/max pairs.
+    std::array<Aabb, 4> lanes{};
+    std::size_t i = 0;
+    for (; i + lanes.size() <= vertices.size(); i += lanes.size()) {
+        for (std::size_t j = 0; j < lanes.size(); ++j) {
+            lanes[j].min = glm::min(lanes[j].min, vertices[i+j].pos);
+            lanes[j].max = glm::max(lanes[j].max, vertices[i+j].pos);
+        }
+    }
+    auto b = lanes.front();
+    for (std::size_t j = 1; j < lanes.size(); ++j) {
+        b.min = glm::min(b.min, lanes[j].min);
+        b.max = glm::max(b.max, lanes[j].max);
+    }
+    for (; i < vertices.size(); ++i) {
+        b.min = glm::min(b.min, vertices[i].pos);
+        b.max = glm::max(b.max, vertices[i].pos);
     }
     return b;
 }

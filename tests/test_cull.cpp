@@ -32,6 +32,22 @@ TEST_CASE("bounds of vertices") {
     CHECK(!b.empty());
 }
 
+TEST_CASE("packed mesh bounds keep extremes in every group and remainder") {
+    std::vector<PackedVertex> vertices;
+    cull::Aabb reference;
+    CHECK(cull::bounds(vertices).empty());
+    for (int i=0;i<73;++i) {
+        auto& v=vertices.emplace_back();
+        v.pos={float(i-50),float(30-i),float((i*37)%59-20)};
+        reference.min=glm::min(reference.min,v.pos);
+        reference.max=glm::max(reference.max,v.pos);
+        const auto box=cull::bounds(vertices);
+        CAPTURE(i);
+        CHECK(box.min==reference.min);
+        CHECK(box.max==reference.max);
+    }
+}
+
 TEST_CASE("perspective frustum keeps boxes in front and drops the rest") {
     const cull::Frustum f = cull::frustum(kViewProj);
     CHECK(cull::visible(f, box({0, 0, -10}, 1)));                        
