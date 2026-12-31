@@ -205,8 +205,8 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         b.size = {int(size.width), int(size.height)};
         b.prepareCloudTargets();
         b.prepareAlphaTargets();
-        if (b.gpuQueries) vkCmdResetQueryPool(commands, b.gpuQueries, 0, 2 * Renderer::kGpuSections);
-        b.queriesReady = true;
+        b.queriesReady=b.gpuQueries && b.timing.record();
+        if (b.queriesReady) vkCmdResetQueryPool(commands, b.gpuQueries, 0, 2 * Renderer::kGpuSections);
         if (refresh) {
             b.drawShadows(commands, cascades, view, refresh);
             b.cachedCascades = cascades;

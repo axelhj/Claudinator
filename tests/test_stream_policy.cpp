@@ -169,3 +169,33 @@ TEST_CASE("obsolete completed meshes cannot repopulate evicted cells") {
     });
     CHECK((world.stats().resident == std::array<int, gen::kLodCount>{}));
 }
+
+TEST_CASE("adaptive GPU timing samples both busy and ordinary frames without counting missing queries as free") {
+    GpuSamples samples;
+    for (int i=0;i<16;++i) {
+        REQUIRE(samples.record());
+        CHECK(samples.budget(7.f)==7.f);
+        CHECK(samples.budget(0.f)==0.f);
+    }
+    GpuSamples sparse;
+    sparse.sparseDevice=true;
+    for (int i=0;i<16;++i) REQUIRE(sparse.record());
+    REQUIRE(sparse.budget(0.f)==0.f);
+    int last=-1,observed=0;
+    float expected=0.f;
+    int phases[8]{};
+    for (int i=0;i<19*8;++i) {
+        const auto timed=sparse.record();
+        if (timed) {
+            if (last>=0) CHECK(i-last>=4);
+            ++observed;
+            ++phases[i%8];
+            last=i;
+            expected=8.f+(i%8);
+        }
+        CHECK(i-last<6);
+        CHECK(sparse.budget(timed ? expected : 0.f)==expected);
+    }
+    CHECK(observed==32);
+    for (int n:phases) CHECK(n==4);
+}

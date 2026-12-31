@@ -51,6 +51,7 @@ void Renderer::Backend::initShadow() {
     if (const auto bits = families.at(context.queueFamily()).timestampValidBits) {
         VkPhysicalDeviceProperties properties{};
         vkGetPhysicalDeviceProperties(context.physicalDevice(), &properties);
+        timing.sparseDevice=std::string_view(properties.deviceName).starts_with("Apple M");
         timestampMs = properties.limits.timestampPeriod * 1.0e-6f;
         timestampMask = bits == 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << bits) - 1;
         VkQueryPoolCreateInfo info{};
@@ -130,15 +131,14 @@ void Renderer::Backend::writeTexture(std::uint32_t binding, VkSampler sampler, V
     write.pImageInfo = &image;
     vkUpdateDescriptorSets(shadowDevice, 1, &write, 0, nullptr);
 }
-
 void Renderer::Backend::timestamp(VkCommandBuffer commands, Renderer::GpuSection section, bool end) const {
-    if (gpuQueries)
+    if (queriesReady)
         vkCmdWriteTimestamp(commands, end ? VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                             gpuQueries, 2 * section + unsigned(end));
 }
 
 void Renderer::Backend::collectGpuTimes() {
-    if (!queriesReady || !gpuQueries) return;
+    if (!queriesReady) { stats.gpuMs.fill(0.f); return; }
     std::array<std::array<std::uint64_t, 2>, 2 * Renderer::kGpuSections> result{};
     const auto status = vkGetQueryPoolResults(shadowDevice, gpuQueries, 0,
         std::uint32_t(result.size()), sizeof(result), result.data(), sizeof(result[0]),

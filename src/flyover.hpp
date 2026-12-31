@@ -203,6 +203,8 @@ struct FrameTimeReport {
         if (cpu[0] > 0.0)
             std::printf("         CPU update %.2f ms, command recording %.2f ms, submit/present/wait %.2f ms avg\n",
                         cpu[0] / n, cpu[1] / n, cpu[2] / n);
+        if (!gpu.back().empty() && gpu.back().size()!=ms.size())
+            std::printf("         GPU section timings sampled on %zu frames\n",gpu.back().size());
         for (int k = 0; k <= Renderer::kGpuSections; ++k) {
             std::vector<float>& v = gpu[std::size_t(k)];
             if (v.empty()) continue;

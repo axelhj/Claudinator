@@ -58,3 +58,34 @@ public:
 private:
     float average_ = 10, scale_ = 1;
 };
+
+// Driver timestamps can interrupt tile rendering. On devices where that
+// is costly, vary the spacing so updates at 30 and 8 Hz get sampled too.
+// Captures start with timing enabled and never reuse a stale measurement.
+class GpuSamples {
+public:
+    bool sparseDevice=false;
+
+    bool record() {
+        if (!adaptive_ || !sparseDevice) return true;
+        constexpr int interval[]{4,5,6,4};
+        if (wait_) {
+            --wait_;
+            return false;
+        }
+        wait_=interval[next_]-1;
+        next_=(next_+1)%4;
+        return true;
+    }
+
+    float budget(float measured) {
+        adaptive_=true;
+        if (!sparseDevice) return measured;
+        if (measured>0.f && std::isfinite(measured)) last_=measured;
+        return last_;
+    }
+private:
+    bool adaptive_=false;
+    int wait_=0,next_=0;
+    float last_=0.f;
+};

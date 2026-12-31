@@ -87,6 +87,7 @@ void Renderer::updateTreeDetail(float cpuMs, float seconds) {
     auto& b = *backend_;
     float gpuMs = 0.0f;
     for (float pass : b.stats.gpuMs) gpuMs += pass;
+    gpuMs=b.timing.budget(gpuMs);
     b.trees.sample(std::min(cpuMs + gpuMs, 250.0f), std::min(seconds, .25f));
 
     tuneSceneResolution(seconds, gpuMs > 0 ? cpuMs + gpuMs : 0.f);

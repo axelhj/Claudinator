@@ -21,6 +21,7 @@
 #include <map>
 #include <optional>
 #include <tuple>
+#include <string_view>
 
 struct MeshDraw {
     glm::dvec3 origin;
@@ -178,6 +179,7 @@ struct Renderer::Backend {
     float timestampMs = 0.0f;
     std::uint64_t timestampMask = 0;
     bool queriesReady = false;
+    GpuSamples timing;
 
     std::unique_ptr<vk::GraphicsPipeline> pipeline, groundBackupPipeline;
     std::map<std::uint64_t, MeshDraw> cells, leaving, far;
