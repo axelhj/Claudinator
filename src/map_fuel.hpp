@@ -92,6 +92,7 @@ class MapFuel {
 public:
     const auto& gunshops() const { return gunshops_; }
     bool ready() const { return queue_.empty() && !pending_.valid(); }
+    bool idle() const { return !pending_.valid() || pending_.wait_for(std::chrono::seconds(0))==std::future_status::ready; }
     const auto& visible(const Plan& plan,glm::dvec2 centre,glm::dvec2 half) {
         if (pending_.valid()) {
             if (pending_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return points_;

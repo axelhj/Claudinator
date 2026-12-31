@@ -2,6 +2,7 @@
 #include "hud.hpp"
 #include "battle_site.hpp"
 #include "map_tiles.hpp"
+#include "map_shortcut.hpp"
 #include "map_fuel.hpp"
 #include "map_legend.hpp"
 #include "rural_surface.hpp"
@@ -19,22 +20,17 @@
 
 class MapSurface {
 public:
-    explicit MapSurface(const town::Plan& plan)
-        : plan_(plan),
-          highways_(town::mapHighways(plan)) {
-        for (std::size_t i = 0; i < highways_.size(); i += kBatch) {
-            town::RoadNet::Box bounds;
-            for (auto k = i; k < std::min(i + kBatch, highways_.size()); ++k) {
-                bounds.lo = glm::min(bounds.lo, glm::min(highways_[k].a, highways_[k].b));
-                bounds.hi = glm::max(bounds.hi, glm::max(highways_[k].a, highways_[k].b));
-            }
-            highwayBounds_.push_back(bounds);
-        }
+    explicit MapSurface(const town::Plan& plan):plan_(plan),index_(plan) {}
+
+    void releaseImages() { tiles_.releaseImages(); }
+    bool idle() const {
+        return index_.idle() && tiles_.idle() && fuel_.idle() &&
+            (!roadsPending_.valid() || roadsPending_.wait_for(std::chrono::seconds(0))==std::future_status::ready);
     }
     bool captureReady(glm::dvec2 centre,double mpp) const {
         const ImVec2 size = ImGui::GetIO().DisplaySize;
         const glm::dvec2 half = glm::dvec2(size.x, size.y) * (.5 * mpp);
-        return tiles_.ready() && (std::max(half.x, half.y) > kMapStreetHalf ||
+        return index_.ready() && tiles_.ready() && (std::max(half.x, half.y) > kMapStreetHalf ||
                (fuel_.ready() && glm::all(glm::greaterThanEqual(centre - half, localRoads_.lo)) &&
                 glm::all(glm::lessThanEqual(centre + half, localRoads_.hi))));
     }
@@ -44,8 +40,8 @@ public:
     // reset zoom, move the cursor, or change games.
     std::optional<glm::dvec2> draw(glm::dvec2& centre,double& mpp,bool pinClick,
               glm::dvec2 player,glm::vec2 facing,const std::vector<missions::Blip>& blips,
-              const std::vector<battle::MapUnit>& units,const std::vector<battle::Site>& sites,town::MapPatrol police) {
-        if (!places_) places_.emplace(plan_);
+              const std::vector<battle::MapUnit>& units,const std::vector<battle::Site>& sites,town::MapPatrol police,
+              const auto& preview) {
         ImGuiIO& io = ImGui::GetIO();
         const ImVec2 size = io.DisplaySize;
         const glm::dvec2 mid(size.x * 0.5, size.y * 0.5);
@@ -56,32 +52,10 @@ public:
                              io.MousePos.y >= 0.0f && io.MousePos.y < size.y;
         const auto& harbours = plan_.harbours();
         const auto& airfields = plan_.airfields();
-        auto& places = *places_;
-        const float height = std::max(1.0f, size.y);
-        const auto frame=[&](glm::dvec2 p,double metres){centre=p; mpp=metres/height;};
-        if (ImGui::IsKeyPressed(ImGuiKey_P,false)) {
-            if (const auto* pass=places.passes.cycle(player,io.KeyShift))
-                frame(pass->at,std::max(620.,2.55*pass->radius));
-        }
-        if (places.showrooms && ImGui::IsKeyPressed(ImGuiKey_S,false))
-            frame(plan_.showrooms()[places.nextShowroom++%places.showrooms].gate(),480.);
-        if (!harbours.empty() && ImGui::IsKeyPressed(ImGuiKey_H,false))
-            frame(harbours[places.nextHarbour++%harbours.size()].gate(),1600.);
-        if (!places.railStops.empty() && ImGui::IsKeyPressed(ImGuiKey_R,false))
-            frame(places.railStops[places.nextRail++%places.railStops.size()],400.);
-        if (!places.oases.empty() && ImGui::IsKeyPressed(ImGuiKey_O,false))
-            frame(places.oases[places.nextOasis++%places.oases.size()],620.);
-        const bool jetAirport = ImGui::IsKeyPressed(ImGuiKey_J, false);
-        if (jetAirport || ImGui::IsKeyPressed(ImGuiKey_A, false)) {
-            if (const auto id = places.cycleAirfield(io.KeyShift, jetAirport)) {
-                const auto& field = airfields[*id];
-                centre = field.gate();
-                mpp = std::max(1600.0, field.length * 1.15) / height;
-            }
-        }
-        if (ImGui::IsKeyPressed(ImGuiKey_C, false)) {
-            if (const auto city=places.cycleCity(io.KeyShift)) frame(city->centre,city->radius*(io.KeyShift ? 5.2 : 2.2));
-        }
+        const float height=std::max(1.f,size.y);
+        shortcuts_.apply(plan_,index_,player,centre,mpp,height);
+        auto& index=index_.poll();
+        auto& places=index.places;
         if (!sites.empty() && ImGui::IsKeyPressed(ImGuiKey_B,false)) {
             centre=sites[nextFront_%sites.size()].centre;
             nextFront_=(nextFront_+1)%sites.size();
@@ -123,7 +97,8 @@ public:
         const glm::dvec2 viewHalf = mid * mpp;
         ImDrawList* dl = ImGui::GetForegroundDrawList();
         dl->AddRectFilled({0, 0}, size, IM_COL32(12, 34, 78, 255));
-        tiles_.draw(plan_, dl, screen, centre, viewHalf, mpp);
+        const bool underlay=!tiles_.ready() && preview(dl,centre,mpp);
+        tiles_.draw(plan_,dl,screen,centre,viewHalf,mpp,underlay);
         if (std::max(viewHalf.x, viewHalf.y) <= kMapStreetHalf) {
             updateRoads(centre, viewHalf);
             const glm::dvec2 lo = centre - viewHalf, hi = centre + viewHalf;
@@ -142,14 +117,14 @@ public:
         }
         const float wide = mpp > 250.0 ? 1.7f : 2.5f;
         for (int pass = 0; pass < 2; ++pass)
-            for (const town::MapLine& l : highways_) {
+            index.visit(centre-viewHalf-50.*mpp,centre+viewHalf+50.*mpp,[&](const town::MapLine& l) {
                 const ImVec2 a = screen(l.a), b = screen(l.b);
-                if (std::max(a.x, b.x) < -50.0f || std::min(a.x, b.x) > size.x + 50.0f || std::max(a.y, b.y) < -50.0f || std::min(a.y, b.y) > size.y + 50.0f) continue;
+                if (std::max(a.x, b.x) < -50.0f || std::min(a.x, b.x) > size.x + 50.0f || std::max(a.y, b.y) < -50.0f || std::min(a.y, b.y) > size.y + 50.0f) return;
                 const float w = std::max(wide, float(l.width / mpp)) + (pass == 0 ? wide * 0.8f : 0.0f);
                 const ImU32 c = pass == 0 ? IM_COL32(40, 20, 0, 150) : l.deck ? mapkey::kBridge : l.urban ? mapkey::kUrbanHighway : mapkey::kHighway;
                 dl->AddLine(a, b, c, w);
                 if (w > 3.0f) dl->AddCircleFilled(b, w * 0.5f, c);
-            }
+            });
         for (const auto& field : airfields) {
             const auto strip=[&](glm::dvec2 p,glm::dvec2 q,double metres) {
                 const float width=std::max(2.f,float(metres/mpp));
@@ -173,7 +148,7 @@ public:
             dl->AddCircleFilled(p, marker.radius + 1.3f, IM_COL32(32, 38, 37, 235));
             dl->AddCircleFilled(p, marker.radius, mapkey::kVillage);
         }
-        if (!tiles_.overviewReady() && !tiles_.ready())
+        if (!underlay && !tiles_.overviewReady() && !tiles_.ready())
             dl->AddText({float(mid.x) - 40.0f, float(mid.y)}, IM_COL32(255, 255, 255, 230), "drawing the map...");
         for (const missions::Blip& b : blips) {
             if (b.airbase || (!b.objective && glm::distance(b.at, player) > kLandmarkRange)) continue;
@@ -199,12 +174,18 @@ public:
             const auto p = screen(airfields[i].gate());
             if (visible(p) && !town::largeAirport(airfields[i])) mapkey::triangle(dl, p, mapkey::kAirport);
         }
+        if (mpp<=140.) {
+            for (auto at:places.railStops) if (const auto p=screen(at);visible(p)) mapkey::station(dl,p);
+            for (auto at:places.oases) if (const auto p=screen(at);visible(p)) mapkey::oasis(dl,p);
+        }
+        const town::MapPlaces::City* cityUnder=nullptr;
         for (const auto& city : places.cities) {
             const auto p = screen(city.centre);
             if (!visible(p)) continue;
             const float radius = city.radius >= 12000.0 ? 5.0f : 3.5f;
             dl->AddCircleFilled(p, radius + 1.5f, IM_COL32(23, 27, 35, 245));
             dl->AddCircleFilled(p, radius, mapkey::kCity);
+            if (overMap && std::hypot(p.x-io.MousePos.x,p.y-io.MousePos.y)<radius+2.f) cityUnder=&city;
         }
         for (const auto& shop:plan_.showrooms()) {
             const auto p=screen(shop.gate());
@@ -215,12 +196,6 @@ public:
             const auto p=screen(unit.at);
             if (visible(p)) mapkey::unit(dl,p,unit.kind,unit.side,mpp);
         }
-        for (auto at:police.units)
-            if (const auto p=screen(at-police.origin);visible(p)) mapkey::police(dl,p);
-        if (pin_) hud::drawPin(dl, screen(*pin_), 1.0f, kPinColour);
-        const float f = glm::length(facing);
-        if (visible(screen(player))) hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
-
         for (auto at:fuel_.gunshops())
             if (visible(screen(at))) mapkey::gunshop(dl,screen(at),mpp>16. ? 3.2f : 5.5f);
         for (const auto i : places.bases) {
@@ -232,10 +207,17 @@ public:
             const auto p = screen(airfields[*it].gate());
             if (visible(p)) mapkey::triangle(dl, p, mapkey::airportColour(airfields[*it]), mapkey::kJetRadius);
         }
+        for (auto at:police.units)
+            if (const auto p=screen(at-police.origin);visible(p)) mapkey::police(dl,p);
+        if (pin_) hud::drawPin(dl, screen(*pin_), 1.0f, kPinColour);
+        const float f = glm::length(facing);
+        if (visible(screen(player))) hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
+
         mapkey::draw(dl, size, mpp, places, !harbours.empty(),!sites.empty(),!police.units.empty());
         const auto* label=passHere;
         if (!label && places.passes.selected && mpp<14.) label=&places.passes.all[*places.passes.selected];
         if (hover) mapkey::showroomLabel(dl, screen(hover->gate()), shopRadius, hover->kind);
+        else if (cityUnder) mapkey::cityLabel(dl,*cityUnder);
         else if (label && visible(screen(label->at))) mapkey::passLabel(dl,screen(label->at),screen(player),*label);
         return {};
     }
@@ -292,15 +274,11 @@ public:
                 for (const LocalRoad& road : localRoads_.segments)
                     if (road.major == bool(pass))
                         line(road.a, road.b, mapkey::roadWidth(road.major), road.pass ? mapkey::kPass : mapkey::roadColour(road.major, road.dirt));
-        for (std::size_t i = 0; i < highwayBounds_.size(); ++i) {
-            const auto& box = highwayBounds_[i];
-            if (!intersects(box.lo, box.hi, player - range, player + range)) continue;
-            for (auto k = i * kBatch; k < std::min((i + 1) * kBatch, highways_.size()); ++k) {
-                const auto& l = highways_[k];
-                line(l.a, l.b, std::clamp(float(l.width * r / range), 2.1f, 4.0f),
-                     l.deck ? mapkey::kBridge : l.urban ? mapkey::kUrbanHighway : mapkey::kHighway);
-            }
-        }
+        auto& index=index_.poll();
+        index.visit(player-range,player+range,[&](const auto& l){
+            line(l.a,l.b,std::clamp(float(l.width*r/range),2.1f,4.f),
+                 l.deck ? mapkey::kBridge : l.urban ? mapkey::kUrbanHighway : mapkey::kHighway);
+        });
 
         hud::arrow(dl, c, {0.0f, -1.0f}, 12.0f, IM_COL32(15, 20, 26, 255));
         hud::arrow(dl, c, {0.0f, -1.0f}, 9.0f, IM_COL32(255, 255, 255, 255));
@@ -312,6 +290,8 @@ public:
         };
         for (const auto& harbour : plan_.harbours()) mark(harbour.gate(), mapkey::kHarbour);
         const double edge = range * (1.0 - 8.0 / r);
+        for (auto at:index.places.railStops) if (glm::distance(at,player)<edge) mapkey::station(dl,screen(at),4.f);
+        for (auto at:index.places.oases) if (glm::distance(at,player)<edge) mapkey::oasis(dl,screen(at),4.f);
         for (const auto& shop:plan_.showrooms())
             if (glm::distance(shop.gate(),player)<edge) mapkey::triangle(dl, screen(shop.gate()), mapkey::kShowroom, 6.5f);
         for (auto at:fuel_.gunshops()) if (glm::distance(at,player)<edge) mapkey::gunshop(dl,screen(at));
@@ -392,8 +372,6 @@ private:
         });
     }
 
-    std::optional<town::MapPlaces> places_;
-    static constexpr std::size_t kBatch = 64;
-    std::vector<town::RoadNet::Box> highwayBounds_;
-    std::vector<town::MapLine> highways_;
+    town::PendingMapIndex index_;
+    MapShortcut shortcuts_;
 };

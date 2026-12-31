@@ -96,6 +96,7 @@ struct MapScript {
                 io.AddKeyEvent(ImGuiKey_G,false);
                 const town::atlas::Projection map(town::planet(game.seed),{io.DisplaySize.x,io.DisplaySize.y});
                 target=map.centre[destination];
+                if (opt.act=="atlas-coast") target=glm::round(target);
                 if (opt.act=="atlas-rescue") {
                     target=glm::round(target+glm::dvec2(map.radius*.95));
                     expected=game.map.atlasPoint(target).local;
@@ -123,7 +124,8 @@ struct MapScript {
             case Step::Click:
                 if (opt.act=="atlas-coast") {
                     io.AddMousePosEvent(float(target.x),float(target.y));
-                    io.AddMouseWheelEvent(0,7);
+                    const auto steps=std::ceil(std::log(9600./game.map.scale())/std::log(.8));
+                    io.AddMouseWheelEvent(0,float(std::max(1.,steps)));
                 }
                 else io.AddMouseButtonEvent(ImGuiMouseButton_Right,true);
                 step=Step::Arrive;
@@ -240,6 +242,7 @@ struct MapScript {
     }
 
     bool ready(const Game& game, const Options& opt) {
+        if (opt.act=="patrol-map") return game.map.captureReady() && !game.play.policeBlips().empty();
         if (opt.act=="atlas-rescue") return step==Step::Done;
         if (opt.act.starts_with("atlas")) return step==Step::Done && (opt.act=="atlas-travel" || opt.act=="atlas-local" || game.map.captureReady());
         if (opt.act == "map-travel") return step == Step::Done;
@@ -254,6 +257,10 @@ struct MapScript {
     }
 
     bool verify(const Game& game, const Options& opt) const {
+        if (opt.act=="patrol-map") {
+            std::printf("Patrol map, %zu active contacts\n",game.play.policeBlips().size());
+            return game.map.captureReady() && !game.play.policeBlips().empty();
+        }
         if (opt.act=="shop") return game.shop.open() && game.play.inArmoury(true);
         if (opt.act=="fly-hold") {
             const auto* aircraft=game.play.plane();

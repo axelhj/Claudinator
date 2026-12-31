@@ -16,6 +16,11 @@ class MapView {
     town::atlas::Camera camera_,bookmark_;
     std::shared_ptr<const WorldContent> source_;
     std::unique_ptr<MapSurface> away_;
+    struct Retired {
+        std::shared_ptr<const WorldContent> source;
+        std::unique_ptr<MapSurface> map;
+    };
+    std::vector<Retired> retired_;
     MapSurface* drawing_=nullptr;
     std::optional<town::Passage> trip_;
     std::optional<Point> teleport_;
@@ -25,7 +30,14 @@ class MapView {
     Clock::time_point since_{};
     Point focus_{};
 
-    MapSurface* surface(const town::Passage& passage) {
+    void collect() {
+        // Retiring a surface must not join its pending async work on a
+        // pan. The plan stays alive until every reader has finished.
+        std::erase_if(retired_,[](const auto& entry){return entry.map->idle();});
+    }
+    bool streetScale() const { return camera_.mpp<(frame_.streaming ? 420. : 160.); }
+
+    MapSurface* surface(const town::Passage& passage,Point half) {
         const unsigned id=passage.region;
         const auto key=town::province::cell(passage.local);
         if (lookingAt_!=id || (frame_.streaming && key!=surveyCell_)) {
@@ -33,16 +45,20 @@ class MapView {
             lookingAt_=id;
             since_=Clock::now();
         }
-        if (town::province::localDestination(frame_,passage)) return &home_;
+        if (town::atlas::coversView(frame_,passage,half)) return &home_;
         if (!regions_) return nullptr;
-        if (source_ && town::province::localDestination(source_->plan().frame(),passage)) return away_.get();
+        if (source_ && town::atlas::coversView(source_->plan().frame(),passage,half)) return away_.get();
         auto frame=town::planet(frame_.worldSeed)[id];
         if (frame_.streaming) frame=town::province::window(frame,key);
         auto source=regions_->find(frame);
         if (!source) {
-            if (camera_.mpp<160. && Clock::now()-since_>=std::chrono::milliseconds(600))
+            if (streetScale() && Clock::now()-since_>=std::chrono::milliseconds(420))
                 regions_->prefetch(frame);
             return nullptr;
+        }
+        if (away_ && !away_->idle()) {
+            away_->releaseImages();
+            retired_.push_back({std::move(source_),std::move(away_)});
         }
         away_=std::make_unique<MapSurface>(source->plan());
         source_=std::move(source);
@@ -70,6 +86,7 @@ public:
         pinClick_=false;
         lookingAt_=town::kRegionCount;
         if (open_) {
+            chart_.prefetch(frame_);
             camera_.centre=player;
             if (camera_.mpp==0. || !drawing_)
                 camera_.mpp=height/std::max(1.f,ImGui::GetIO().DisplaySize.y);
@@ -83,6 +100,7 @@ public:
               const std::vector<battle::MapUnit>& units,const std::vector<battle::Site>& sites,
               std::span<const Point> police) {
         if (!open_) return;
+        collect();
         const auto& io=ImGui::GetIO();
         const Point size(std::max(1.f,io.DisplaySize.x),std::max(1.f,io.DisplaySize.y));
         const Point pos(io.MousePos.x,io.MousePos.y);
@@ -102,20 +120,23 @@ public:
 
         const auto local=camera_.detail(frame_,size);
         const bool fits=!frame_.streaming || std::max(size.x,size.y)*(.5*camera_.mpp)<town::province::span;
-        drawing_=local && fits ? surface(*local) : nullptr;
+        drawing_=local && fits ? surface(*local,.5*size*camera_.mpp) : nullptr;
         if (!local) lookingAt_=town::kRegionCount;
         if (drawing_) {
             const bool here=drawing_==&home_;
             const auto offset=camera_.centre-local->local;
             focus_=local->local;
+            const auto preview=[&](ImDrawList* dl,Point centre,double mpp) {
+                return chart_.preview(frame_,{centre+offset,mpp},size,dl);
+            };
             std::optional<Point> point;
-            if (here) point=home_.draw(focus_,camera_.mpp,pinClick_,player-offset,facing,blips,units,sites,{police,offset});
-            else point=away_->draw(focus_,camera_.mpp,pinClick_,player-offset,facing,{},{},{},{police,offset});
+            if (here) point=home_.draw(focus_,camera_.mpp,pinClick_,player-offset,facing,blips,units,sites,{police,offset},preview);
+            else point=away_->draw(focus_,camera_.mpp,pinClick_,player-offset,facing,{},{},{},{police,offset},preview);
             camera_.centre=offset+focus_;
             if (here) bookmark_=camera_;
             if (point) trip_=town::Passage{local->region,*point};
         } else {
-            trip_=chart_.draw(frame_,camera_,player,facing,size,over,local && camera_.mpp<160.,{police});
+            trip_=chart_.draw(frame_,camera_,player,facing,size,over,local && fits && streetScale(),{police});
         }
         if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) pinClick_=false;
         if (trip_) {
@@ -129,6 +150,7 @@ public:
 
     void mini(ImDrawList* dl,ImVec2 c,float r,Point player,float yaw,double range,
               const std::vector<battle::MapUnit>& units,std::span<const Point> police) {
+        collect();
         home_.mini(dl,c,r,player,yaw,range,units,{police});
     }
 };

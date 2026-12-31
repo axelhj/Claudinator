@@ -47,7 +47,22 @@ class MapTiles {
 public:
     const auto& villages() const { return villages_; }
     bool ready() const { return ready_; }
+    bool idle() const {
+        const auto done=[](const Image& image) {
+            return !image.pending.valid() || image.pending.wait_for(std::chrono::seconds(0))==std::future_status::ready;
+        };
+        return done(overview_) && done(mini_) &&
+               std::all_of(jobs_.begin(),jobs_.end(),[&](const auto& job){return done(job.image);});
+    }
     bool overviewReady() const { return bool(overview_.texture); }
+    // A retired surface can keep CPU work in flight without retaining any
+    // of its Vulkan descriptors. Jobs write only to their own pixel data.
+    void releaseImages() {
+        cache_.clear();
+        overview_.texture.reset();
+        mini_.texture.reset();
+        miniImage_.reset();
+    }
 
     void requestOverview(const town::Plan& plan) {
         if (!overview_.texture && !overview_.pending.valid())
@@ -59,7 +74,7 @@ public:
 
     template<class Screen>
     void draw(const town::Plan& plan, ImDrawList* dl, Screen screen, glm::dvec2 centre,
-              glm::dvec2 viewHalf, double metresPerPixel) {
+              glm::dvec2 viewHalf, double metresPerPixel, bool underlay) {
         requestOverview(plan);
         const double half = plan.bounds().mapHalf();
         const auto lo = glm::max(centre - viewHalf, glm::dvec2(-half));
@@ -72,7 +87,7 @@ public:
             dl->AddImage(image->id(), screen(a), screen(b), {float(u.x), float(u.y)}, {float(v.x), float(v.y)});
         };
         const auto drawOverview = [&](glm::dvec2 a, glm::dvec2 b) {
-            drawImage(overview_.texture.get(), a, b, glm::dvec2(-half), half * 2.0);
+            if (!underlay) drawImage(overview_.texture.get(), a, b, glm::dvec2(-half), half * 2.0);
         };
 
         villages_.clear();
@@ -90,6 +105,9 @@ public:
             const auto range = town::mapTileRange(lo, hi, level);
             const double span = town::mapTileSpan(level);
             std::vector<town::MapTileKey> missing;
+            // Fill the view with parents before refining it, using a second
+            // preview level only for large viewports.
+            const int preview=level+(range.count()>28 ? 2 : 1);
             for (int y = range.first.y; y <= range.last.y; ++y)
                 for (int x = range.first.x; x <= range.last.x; ++x) {
                     const town::MapTileKey key{level, x, y};
@@ -101,7 +119,7 @@ public:
                         const auto tileKey = town::mapTileAt(mid, fallback);
                         const auto it = cache_.find(tileKey);
                         if (it == cache_.end()) {
-                            if (fallback == level) missing.push_back(tileKey);
+                            if (fallback<=preview) missing.push_back(tileKey);
                             continue;
                         }
                         it->second.used = frame_;
@@ -117,23 +135,11 @@ public:
                     if (!drawn) drawOverview(a, b);
                 }
             ready_ = missing.empty();
-            std::sort(missing.begin(), missing.end(), [&](auto a, auto b) {
-                return glm::distance(town::mapTileCorner(a) + span * 0.5, centre) <
-                       glm::distance(town::mapTileCorner(b) + span * 0.5, centre);
-            });
-
-            for (std::size_t i = 0; i < jobs_.size(); ++i) {
-                auto& job = jobs_[i];
+            town::prioritizeMapTiles(missing,centre);
+            for (auto& job:jobs_) {
                 if (job.image.pending.valid()) continue;
-                if (i == 0 && level + 1 < town::kMapTileLevels && !missing.empty()) {
-                    for (auto key : missing) {
-                        const auto parent = town::mapTileAt(town::mapTileCorner(key) + span * 0.5, level + 1);
-                        if (start(plan, job, parent)) break;
-                    }
-                }
-                if (!job.image.pending.valid())
-                    for (auto key : missing)
-                        if (start(plan, job, key)) break;
+                for (auto key:missing)
+                    if (start(plan,job,key)) break;
             }
         }
         while (cache_.size() > kCacheLimit) {

@@ -17,7 +17,8 @@ struct AtlasSheet {
     int stride=1;
     bool fit=false;
     std::vector<Symbol> symbols;
-    std::vector<Point> cities;
+    struct Town { Point position; int population; };
+    std::vector<Town> cities;
 
     static int spacing(double mpp) {
         int step=1;
@@ -44,6 +45,7 @@ struct AtlasSheet {
             sheet.chart(f,offset);
         }
         std::stable_sort(sheet.symbols.begin(),sheet.symbols.end(),[](auto a,auto b){return a.rank<b.rank;});
+        std::stable_sort(sheet.cities.begin(),sheet.cities.end(),[](auto a,auto b){return a.population>b.population;});
         return sheet;
     }
 
@@ -64,7 +66,7 @@ private:
                     if (stride>1 && land.shore(province::centre(k)) < -120000.) continue;
                     auto sketch=survey(land,k,false);
                     if (stride==1) for (const auto& place:sketch.settlements)
-                        if (place.population>=60000) cities.push_back(offset+place.centre);
+                        cities.push_back({offset+place.centre,place.population});
                     std::vector<Airfield> fields;
                     surveyFields(land,sketch,fields);
                     for (const auto& f:fields) {

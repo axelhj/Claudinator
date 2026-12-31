@@ -88,10 +88,7 @@ inline constexpr int pixels=256, columns=kChartSide, sheet=columns*pixels;
 static_assert(kRegionCount<=columns*columns);
 inline glm::ivec2 cell(unsigned id) { return chartIndex(id); }
 
-// A partial survey needs only the cells under the cursor. In particular
-// zooming across a coast never builds a road network or instantiates a game.
-inline void paint(std::vector<std::uint8_t>& rgba,int stride,glm::ivec2 origin,int side,
-                  const RegionFrame& f,glm::dvec2 centre,double pitch) {
+inline terrain::Island surveyLand(const RegionFrame& f) {
     terrain::Island land(f.terrainSeed,f.coreBounds(),
                          f.population>=3000000 ? 48000. : terrain::kMainlandRadius,f.home());
     if (f.streaming) land.setRegional();
@@ -99,6 +96,14 @@ inline void paint(std::vector<std::uint8_t>& rgba,int stride,glm::ivec2 origin,i
     if (f.desert()) land.setDesert();
     if (f.jungle()) land.setJungle();
     if (f.planetary || f.home() || f.desert()) land.extendMainland();
+    return land;
+}
+
+// A partial survey needs only the cells under the cursor. In particular
+// zooming across a coast never builds a road network or instantiates a game.
+inline void paint(std::vector<std::uint8_t>& rgba,int stride,glm::ivec2 origin,int side,
+                  const RegionFrame& f,glm::dvec2 centre,double pitch) {
+    const auto land=surveyLand(f);
     for (int y=0;y<side;++y) for (int x=0;x<side;++x) {
         const auto p=centre+(glm::dvec2(x,y)+.5-side*.5)*pitch;
         if (glm::any(glm::greaterThan(glm::abs(p),f.bounds.half()))) continue;

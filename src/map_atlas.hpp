@@ -1,6 +1,7 @@
 #pragma once
 
-#include "map_tiles.hpp"
+#include "map_survey_view.hpp"
+#include "map_symbol_limits.hpp"
 #include "map_places.hpp"
 #include "map_legend.hpp"
 #include "province_atlas.hpp"
@@ -11,60 +12,131 @@
 #include <future>
 #include <utility>
 
-// A low-resolution sheet underlies the seamless view. A single finer
-// patch follows the cursor when visiting a coast without a local plan.
+// A low-resolution sheet remains visible while mountain relief and
+// settlement surveys stream independently in the current viewport.
 class MapAtlas {
     using Point=glm::dvec2;
     using Frame=town::RegionFrame;
     using Image=std::vector<std::uint8_t>;
-    struct Patch {
-        static constexpr int side=384;
-        unsigned region=0;
-        Point centre{};
-        double radius=0.;
-        bool covers(unsigned id,Point focus,double r) const {
-            return region==id && radius>=r && radius<r*3. &&
-                   glm::all(glm::lessThanEqual(glm::abs(focus-centre)+r,Point(radius)));
-        }
-        Image sample(const Frame& f) const {
-            Image data(4*side*side);
-            town::atlas::paint(data,side,{},side,f,centre,2.*radius/side);
-            return data;
-        }
-    };
-    Patch patch_,next_;
-    std::future<Image> pending_,refining_;
-    std::unique_ptr<MapTileImage> texture_,detail_;
+    MapSurveyView terrain_;
+    std::future<Image> pending_;
+    std::unique_ptr<MapTileImage> texture_;
     bool ready_=false;
     using Sheet=town::province::AtlasSheet;
     std::future<Sheet> locating_;
     std::optional<Sheet> air_;
 
-    void airports(const Frame& f,const town::atlas::Camera& view,Point size,ImDrawList* dl) {
+    void settlements(const Frame& f,const town::atlas::Camera& view,Point size,ImDrawList* dl) {
         if (locating_.valid() && locating_.wait_for(std::chrono::seconds(0))==std::future_status::ready)
             air_=locating_.get();
         if (!air_ || !air_->covers(view,size)) {
             ready_=false;
             if (!locating_.valid()) locating_=std::async(std::launch::async,Sheet::make,f,view,size);
-            if (!air_ || air_->stride!=Sheet::spacing(view.mpp)) return;
+            // Keep overlapping places visible while the next level loads.
+            if (!air_) return;
         }
         const auto screen=[&](Point p){return size*.5+view.screen(p);};
-        const auto visible=[&](Point p){return p.x>=0. && p.y>=0. && p.x<=size.x && p.y<=size.y;};
-        if (view.mpp<2900.) for (auto town:air_->cities) {
-            const auto p=screen(town);
-            if (visible(p)) dl->AddCircleFilled(xy(p),2.3f,mapkey::kVillage);
+        town::atlas::SymbolLayout layout(size,view.mpp);
+        const double radius=std::clamp(4100./view.mpp,4.6,9.5);
+        const auto mouse=ImGui::GetIO().MousePos;
+        char info[96]{};
+        const auto hover=[&](Point at,double r) {return glm::distance(at,Point(mouse.x,mouse.y))<r+2.;};
+        const auto fields=[&](unsigned rank) {
+            const bool large=rank>1;
+            if (!large && view.mpp>2900.) return;
+            for (auto it=air_->symbols.rbegin();it!=air_->symbols.rend();++it) {
+                const auto& a=*it;
+                if (a.rank!=rank) continue;
+                const auto p=screen(a.position);
+                const double r=large ? radius : radius*.73;
+                if (!layout.reserve(p,r)) continue;
+                const auto colour=a.rank==3 ? mapkey::kWidebodyAirport : large ? mapkey::kLargeAirport : mapkey::kAirport;
+                const auto mark=[&](double d,ImU32 fill) {
+                    dl->AddTriangleFilled(xy(p+Point(0.,-d)),xy(p+Point(.86*d,.58*d)),xy(p+Point(-.86*d,.58*d)),fill);
+                };
+                mark(r+1.6,IM_COL32(6,23,37,220));
+                mark(r,colour);
+                if (hover(p,r)) std::snprintf(info,sizeof info,"%s",a.rank==3 ? "Widebody airport" :
+                                                large ? "Jet airport" : "Airstrip");
+            }
+        };
+        const auto towns=[&](bool major) {
+            for (auto city:air_->cities) {
+                if (city.population<950000 && major) break;
+                if (city.population>=950000 && !major) continue;
+                const double r=town::atlas::SymbolLayout::radius(city.population,view.mpp);
+                if (!r) break;
+                const auto p=screen(city.position);
+                if (!layout.reserve(p,r)) continue;
+                const bool metro=city.population>=60000;
+                dl->AddCircleFilled(xy(p),float(r)+1.4f,IM_COL32(14,32,38,235));
+                dl->AddCircleFilled(xy(p),float(r),metro ? mapkey::kCity : mapkey::kVillage);
+                if (hover(p,r)) std::snprintf(info,sizeof info,"%s   Population %d",
+                    metro ? "City" : city.population>=3000 ? "Town" : "Village",city.population);
+            }
+        };
+        // At continental scale a large city and its airport can fall on
+        // the same pixel. Share the space with a single order of priority.
+        towns(true);
+        fields(3);
+        towns(false);
+        fields(2);
+        fields(1);
+        if (info[0]) {
+            const auto extent=ImGui::CalcTextSize(info);
+            const float x=std::max(2.f,std::min(mouse.x+14.f,float(size.x)-extent.x-20.f));
+            const float y=std::max(2.f,mouse.y-extent.y-16.f);
+            dl->AddRectFilled({x,y},{x+extent.x+16.f,y+extent.y+10.f},IM_COL32(10,22,32,224),4.f);
+            dl->AddText({x+8.f,y+5.f},IM_COL32_WHITE,info);
         }
-        const float radius=std::clamp(float(4100./view.mpp),4.6f,9.5f);
-        for (const auto& a:air_->symbols) {
-            const auto p=screen(a.position);
-            if (!visible(p)) continue;
-            const auto colour=a.rank==3 ? mapkey::kWidebodyAirport : a.rank==2 ? mapkey::kLargeAirport : mapkey::kAirport;
-            const auto mark=[&](double r,ImU32 fill) {
-                dl->AddTriangleFilled(xy(p+Point(0.,-r)),xy(p+Point(.86*r,.58*r)),xy(p+Point(-.86*r,.58*r)),fill);
+    }
+
+    static void legend(ImDrawList* dl,Point size,double mpp,bool findingStreets,bool surveyed) {
+        const auto px=glm::clamp(float(size.y*.021),13.f,19.f);
+        const auto baseline=float(size.y)-px-22.f;
+        const char* message=findingStreets ? "Drawing streets" :
+            "Wheel zoom    Drag pan    Right click travel    G local    M close";
+        const float width=ImGui::GetFont()->CalcTextSizeA(px,1.e6f,0.f,message).x;
+        constexpr auto back=IM_COL32(9,24,36,207);
+        constexpr auto ink=IM_COL32(232,243,246,255);
+        dl->AddRectFilled({13.f,baseline-7.f},{31.f+width,baseline+px+7.f},back,5.f);
+        dl->AddText(ImGui::GetFont(),px,{22.f,baseline},ink,message);
+        const double desired=mpp*8.*px;
+        const double power=std::pow(10.,std::floor(std::log10(desired)));
+        const double metres=power*(desired>=power*5. ? 5. : desired>=power*2. ? 2. : 1.);
+        const auto length=float(metres/mpp);
+        char scale[40];
+        std::snprintf(scale,sizeof scale,metres>=1000. ? "%.0f km" : "%.0f m",metres>=1000. ? metres/1000. : metres);
+        const auto label=ImGui::GetFont()->CalcTextSizeA(px,1.e6f,0.f,scale).x;
+        const float right=float(size.x)-22.f,left=right-length-label-11.f;
+        if (left<width+52.f) return;
+        dl->AddRectFilled({left-9.f,baseline-7.f},{right+9.f,baseline+px+7.f},back,5.f);
+        const float y=baseline+.68f*px;
+        dl->AddLine({left,y},{left+length,y},ink,2.f);
+        for (float x:{left,left+length}) dl->AddLine({x,y-6.f},{x,y},ink,2.f);
+        dl->AddText(ImGui::GetFont(),px,{right-label,baseline},ink,scale);
+        if (!surveyed) return;
+        const auto symbols=[&](bool draw) {
+            float x=53.f+width;
+            const auto key=[&](ImU32 colour,const char* text,bool airport=true) {
+                if (draw) {
+                    const float r=px*.32f,cy=baseline+.55f*px;
+                    if (airport) dl->AddTriangleFilled({x,cy-r},{x-r,cy+.6f*r},{x+r,cy+.6f*r},colour);
+                    else dl->AddCircleFilled({x,cy},r*.77f,colour);
+                    dl->AddText(ImGui::GetFont(),px,{x+.68f*px,baseline},ink,text);
+                }
+                x+=ImGui::GetFont()->CalcTextSizeA(px,1.e6f,0.f,text).x+1.9f*px;
             };
-            const float size=radius*(a.rank==1?.73f:1.f);
-            mark(size+1.6f,IM_COL32(6,23,37,220));
-            mark(size,colour);
+            key(mapkey::kWidebodyAirport,"Widebody");
+            key(mapkey::kLargeAirport,"Jet airport");
+            if (mpp<=2900.) key(mapkey::kAirport,"Airstrip");
+            if (mpp<=9200.) key(mapkey::kCity,"City",false);
+            if (mpp<=1600.) key(mapkey::kVillage,"Town",false);
+            return x-.6f*px;
+        };
+        if (const float end=symbols(false);end<left-18.f) {
+            dl->AddRectFilled({39.f+width,baseline-7.f},{end,baseline+px+7.f},back,5.f);
+            symbols(true);
         }
     }
 
@@ -75,19 +147,21 @@ class MapAtlas {
         if (pending_.wait_for(std::chrono::seconds(0))==std::future_status::ready)
             texture_=uploadMapTile(pending_.get(),town::atlas::sheet);
     }
-    void refine(const Frame& f,Point centre,double radius) {
-        if (refining_.valid() && refining_.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
-            detail_=uploadMapTile(refining_.get(),Patch::side);
-            patch_=next_;
-        }
-        ready_=detail_ && patch_.covers(f.id,centre,radius);
-        if (ready_ || refining_.valid()) return;
-        next_={f.id,centre,radius*1.35};
-        refining_=std::async(std::launch::async,&Patch::sample,next_,f);
-    }
 
 public:
     bool ready() const { return ready_; }
+
+    void prefetch(const Frame& frame) {
+        if (texture_ || pending_.valid()) return;
+        auto frames=town::planet(frame.worldSeed);
+        if (frame.streaming) for (auto& f:frames) f.streaming=true;
+        pending_=std::async(std::launch::async,town::atlas::coastlines,std::move(frames));
+    }
+
+    bool preview(const Frame& frame,const town::atlas::Camera& view,Point size,ImDrawList* dl) {
+        return terrain_.draw(frame,view,size,dl,true);
+    }
+
     std::optional<town::Passage> draw(const Frame& frame,const town::atlas::Camera& camera,
                     Point player,glm::vec2 facing,Point size,bool overMap,bool findingStreets,town::MapPatrol police) {
         auto frames=town::planet(frame.worldSeed);
@@ -99,7 +173,6 @@ public:
         const auto mouse=ImGui::GetIO().MousePos;
         const Point cursor=Point(mouse.x,mouse.y)-size*.5;
         const auto focus=town::locate(frame,camera.centre);
-        const auto radius=.5*camera.mpp*std::max(size.x,size.y);
         const double half=.5*town::kChartSpan;
         const bool fit=camera.full(size);
         const auto middle=camera.centre-focus.local;
@@ -126,21 +199,7 @@ public:
                 tile(town::locate(frame,p).region,p);
             }
         }
-        if (radius<half*.65 && glm::all(glm::lessThan(glm::abs(focus.local)+radius,Point(half)))) {
-            refine(frames[focus.region],focus.local,radius);
-            if (detail_ && patch_.region==focus.region && patch_.radius<radius*8.) {
-                const auto at=middle+patch_.centre;
-                dl->AddImage(detail_->id(),xy(screen(at-patch_.radius)),xy(screen(at+patch_.radius)));
-            }
-        }
-        for (const auto at:police.units) {
-            const auto p=screen(at);
-            if (glm::all(glm::greaterThanEqual(p,Point(0))) && glm::all(glm::lessThan(p,size)))
-                mapkey::police(dl,xy(p));
-        }
-        const auto playerAt=screen(player);
-        if (glm::all(glm::greaterThanEqual(playerAt,Point(0))) && glm::all(glm::lessThan(playerAt,size)))
-            hud::arrow(dl,xy(playerAt),facing,11.f,IM_COL32_WHITE);
+        if (!terrain_.draw(frame,camera,size,dl)) ready_=false;
         const auto icon=[&](Point at) {
             const auto a=screen(at);
             if (a.x<0 || a.y<0 || a.x>size.x || a.y>size.y) return;
@@ -150,17 +209,20 @@ public:
             tri(6.7,IM_COL32(18,30,43,228));
             tri(4.7,IM_COL32(255,227,33,255));
         };
-        if (frame.streaming) airports(frame,camera,size,dl);
+        if (frame.streaming) settlements(frame,camera,size,dl);
         else if (hubs) {
             if (fit) for (const auto& f:frames) icon(f.origin-frame.origin);
             else for (int y=-2;y<=2;++y) for (int x=-3;x<=3;++x) icon(middle+Point(x,y)*town::kChartSpan);
         }
-        const auto px=glm::clamp(float(size.y*.021),13.f,19.f);
-        const char* message=findingStreets ? "Drawing streets" :
-            "Wheel zoom    Drag pan    Right click travel    G local    M close";
-        const auto pos=ImVec2(22.f,float(size.y)-px-22.f);
-        dl->AddText(ImGui::GetFont(),px,{pos.x+1,pos.y+1},IM_COL32(8,21,35,255),message);
-        dl->AddText(ImGui::GetFont(),px,pos,IM_COL32(225,237,239,255),message);
+        for (const auto at:police.units) {
+            const auto p=screen(at);
+            if (glm::all(glm::greaterThanEqual(p,Point(0))) && glm::all(glm::lessThan(p,size)))
+                mapkey::police(dl,xy(p));
+        }
+        const auto playerAt=screen(player);
+        if (glm::all(glm::greaterThanEqual(playerAt,Point(0))) && glm::all(glm::lessThan(playerAt,size)))
+            hud::arrow(dl,xy(playerAt),facing,11.f,IM_COL32_WHITE);
+        legend(dl,size,camera.mpp,findingStreets,frame.streaming);
         if (clicked) {
             auto hit=camera.pick(frame,size,cursor);
             if (hit) hit->local=town::mapDestination(hit->local,frames[hit->region].bounds);

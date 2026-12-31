@@ -145,6 +145,31 @@ inline void passLabel(ImDrawList* dl,ImVec2 p,ImVec2 player,const town::MapPass&
     dl->AddText({x,y},IM_COL32(250,237,255,255),title);
 }
 
+inline void station(ImDrawList* dl,ImVec2 p,float r=5.f) {
+    dl->AddRectFilled({p.x-r-1.f,p.y-r-1.f},{p.x+r+1.f,p.y+r+1.f},IM_COL32(13,28,44,240),2.f);
+    dl->AddRectFilled({p.x-r,p.y-r},{p.x+r,p.y+r},IM_COL32(218,236,237,255),1.f);
+    for (float dx:{-.35f*r,.35f*r})
+        dl->AddLine({p.x+dx,p.y-.7f*r},{p.x+dx,p.y+.7f*r},IM_COL32(13,38,53,255),1.6f);
+}
+
+inline void oasis(ImDrawList* dl,ImVec2 p,float r=4.8f) {
+    dl->AddCircleFilled(p,r+1.6f,IM_COL32(23,66,34,245),16);
+    dl->AddCircleFilled(p,r,IM_COL32(127,214,119,255),16);
+    dl->AddCircleFilled(p,r*.60f,IM_COL32(36,139,226,255),16);
+}
+
+inline void cityLabel(ImDrawList* dl,const town::MapPlaces::City& city) {
+    if (city.population<=0) return;
+    char text[64];
+    std::snprintf(text,sizeof text,"City   Population %d",city.population);
+    const auto mouse=ImGui::GetIO().MousePos;
+    const auto size=ImGui::CalcTextSize(text);
+    const float x=std::max(2.f,std::min(mouse.x+14.f,ImGui::GetIO().DisplaySize.x-size.x-20.f));
+    const float y=std::max(2.f,mouse.y-size.y-16.f);
+    dl->AddRectFilled({x,y},{x+size.x+16.f,y+size.y+10.f},IM_COL32(10,22,32,224),4.f);
+    dl->AddText({x+8.f,y+5.f},IM_COL32_WHITE,text);
+}
+
 inline void police(ImDrawList* dl,ImVec2 p,float r=5.1f) {
     const bool lit=town::MapPatrol::bright(ImGui::GetTime());
     const int alpha=lit ? 255 : 118;
@@ -157,8 +182,8 @@ inline void police(ImDrawList* dl,ImVec2 p,float r=5.1f) {
 inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces& places, bool harbours,
                  bool battle, bool pursued) {
     auto* font = ImGui::GetFont();
-    const float px = std::min(ImGui::GetFontSize() * 0.8f, size.x / 34.0f);
-    const float row = px * 1.4f, left = 1.45f * px, top = size.y - row * 3.0f - px;
+    float px=std::min(ImGui::GetFontSize()*.8f,size.x/34.f);
+    float row=px*1.4f,left=1.45f*px,top=size.y-row*3.f-px;
     const double target = mpp * px * 9.0;
     const double decade = std::pow(10.0, std::floor(std::log10(target)));
     const double metres = decade * (target >= 5.0 * decade ? 5.0 : target >= 2.0 * decade ? 2.0 : 1.0);
@@ -212,6 +237,15 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
         const auto village = symbol();
         if (paint) dl->AddCircleFilled(village, px * 0.19f, kVillage);
         text("Village");
+        const auto station=symbol();
+        if (paint) {
+            dl->AddCircleFilled(station,3.8f,IM_COL32(218,227,233,255),12);
+            fuel(dl,station);
+        }
+        text("Fuel");
+        const auto store=symbol();
+        if (paint) gunshop(dl,store,.31f*px);
+        text("Gunshop");
         float width = x;
         x = left;
         y += row;
@@ -235,15 +269,6 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
         const auto taxi = symbol();
         if (paint) dl->AddCircle(taxi, px * 0.32f, hud::colourOf(missions::seriesColour(missions::Series::Taxi)), 0, 2.0f);
         text("Taxi");
-        const auto station=symbol();
-        if (paint) {
-            dl->AddCircleFilled(station,3.8f,IM_COL32(218,227,233,255),12);
-            fuel(dl,station);
-        }
-        text("Fuel");
-        const auto store=symbol();
-        if (paint) gunshop(dl,store,.31f*px);
-        text("Gunshop");
         if (battle) {
             const auto p=symbol();
             if (paint) battlefield(dl,p,.54f*px);
@@ -269,8 +294,16 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
             if (paint) triangle(dl, {p.x, p.y + 2}, kShowroom, px * .54f);
             text("Showroom S");
         }
-        if (!places.railStops.empty()) text("Local rail R");
-        if (!places.oases.empty()) text("Oasis O");
+        if (!places.railStops.empty()) {
+            const auto p=symbol();
+            if (paint) mapkey::station(dl,p,px*.33f);
+            text("Local rail R");
+        }
+        if (!places.oases.empty()) {
+            const auto p=symbol();
+            if (paint) oasis(dl,p,px*.33f);
+            text("Oasis O");
+        }
         text("G world   M close   Left pin   Right travel   Drag pan   Wheel zoom", IM_COL32(199, 205, 215, 255));
         const float bar = float(metres / mpp);
         if (paint) dl->AddLine({x, y}, {x + bar, y}, IM_COL32_WHITE, 2.0f);
@@ -278,7 +311,17 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
         text(scale);
         return std::max(width, x);
     };
-    const float right = layout(false);
+    // Local airports and active pursuit both change the legend.
+    // Fit its widest row with these actual labels and the chosen scale.
+    float right=layout(false);
+    if (right>size.x) {
+        const float bar=float(metres/mpp);
+        px*=std::max(.1f,(size.x-bar)/(right-bar));
+        row=px*1.4f;
+        left=1.45f*px;
+        top=size.y-row*3.f-px;
+        right=layout(false);
+    }
     dl->AddRectFilled({left - px * 0.65f, top - px * 0.3f}, {right - px * 0.35f, size.y - px * 0.7f},
                       IM_COL32(12, 18, 26, 220), 5.0f);
     layout(true);

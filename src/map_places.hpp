@@ -15,6 +15,7 @@ struct MapPlaces {
     struct City {
         glm::dvec2 centre;
         double radius;
+        int population=0;
     };
     std::vector<std::size_t> airports, bases, largeAirports;
     std::vector<glm::dvec2> railStops,oases;
@@ -27,6 +28,7 @@ struct MapPlaces {
     std::size_t nextAirport = 0, nextBase = 0, nextCity = 0, nextOverseas = 0, nextHarbour = 0;
 
     MapPasses passes;
+    MapPlaces()=default;
     explicit MapPlaces(const Plan& plan) : passes(plan) {
         showrooms=plan.showrooms().size();
         for (const auto& stop:plan.localRail().stations) {
@@ -50,11 +52,11 @@ struct MapPlaces {
         });
         airports.insert(airports.begin(), largeAirports.begin(), largeAirports.end());
         for (const auto& metro : plan.metro().metros())
-            cities.push_back({metro.centre, metro.radius});
+            cities.push_back({metro.centre, metro.radius, metro.population});
         for (const auto& place : plan.towns()) {
             if (!place.city) continue;
             const auto nearby = [&](const City& c) { return glm::distance(c.centre, place.centre) < 500.0; };
-            if (std::none_of(cities.begin(), cities.end(), nearby)) cities.push_back({place.centre, 1800.0});
+            if (std::none_of(cities.begin(), cities.end(), nearby)) cities.push_back({place.centre, 1800.0, place.population});
         }
         const auto& land = plan.island();
         if (plan.frame().home())

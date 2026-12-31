@@ -17,6 +17,7 @@ struct MapPass {
 
 class MapPasses {
 public:
+    MapPasses()=default;
     explicit MapPasses(const Plan& plan) {
         const auto& roads=plan.roads().roads;
         for (std::size_t i=0;i<roads.size();++i) {

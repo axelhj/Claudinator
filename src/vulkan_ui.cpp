@@ -60,7 +60,9 @@ void Ui::initialize(SDL_Window* window, const Context& context, const Swapchain&
     info.Device = device_;
     info.QueueFamily = context.queueFamily();
     info.Queue = context.queue();
-    info.DescriptorPoolSize = 256;
+    // The map may hold 160 home, 160 remote and 192 atlas textures
+    // simultaneously, plus new uploads, overviews, minimap and fonts.
+    info.DescriptorPoolSize = 1024;
     info.MinImageCount = 2;
     info.ImageCount = swapchain.imageCount();
     info.PipelineInfoMain.RenderPass = swapchain.renderPass();

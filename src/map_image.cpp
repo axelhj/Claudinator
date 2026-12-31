@@ -1,4 +1,6 @@
 #include "map_image.hpp"
+#include "map_relief.hpp"
+#include "map_footprints.hpp"
 #include "mountain_grade.hpp"
 #include "rural_surface.hpp"
 
@@ -16,12 +18,7 @@ glm::dvec2 mapWorld(glm::dvec2 px, int size, double half) { return px * (2.0 * h
 std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm::dvec2 origin) {
     const auto mapPixel = [&](glm::dvec2 p, int n) { return town::mapPixel(p - origin, n, half); };
     const auto mapWorld = [&](glm::dvec2 px, int n) { return origin + town::mapWorld(px, n, half); };
-    const std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size, false, half, origin);
-    std::vector<std::uint8_t> out(std::size_t(size) * std::size_t(size) * 4);
-    for (std::size_t i = 0; i < std::size_t(size) * std::size_t(size); ++i) {
-        for (int k = 0; k < 3; ++k) out[i * 4 + std::size_t(k)] = std::uint8_t(rgb[i * 3 + std::size_t(k)] * 0.85);
-        out[i * 4 + 3] = 255;
-    }
+    auto out=mapRelief(plan.island(),size,half,origin);
     const auto blend = [&](int x, int y, glm::dvec3 c, double a) {
         if (x < 0 || y < 0 || x >= size || y >= size) return;
         std::uint8_t* v = &out[(std::size_t(y) * std::size_t(size) + std::size_t(x)) * 4];
@@ -84,6 +81,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     }
                                                                                          
     const double texel = 2.0 * half / size;
+    if (texel<=1. && half<=256.) mapFootprints(plan,size,texel,origin,blend);
                                                                           
     for (const Airfield& a : plan.airfields()) {
         const double reach = a.length * 0.5 + a.apronTo() + texel;
