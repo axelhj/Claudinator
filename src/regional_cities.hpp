@@ -1,5 +1,6 @@
                                                                                
 #pragma once
+#include "airfield_clearance.hpp"
 #include "continental_villages.hpp"
 #include "district_hills.hpp"
 #include "metro.hpp"
@@ -10,6 +11,12 @@
 #include <algorithm>
 
 namespace town {
+inline bool regionalRoadClear(const std::vector<Airfield>& fields, const std::vector<glm::dvec2>& path) {
+    return path.size() >= 2 && std::none_of(fields.begin(), fields.end(), [&](const Airfield& field) {
+        return crossesAirfield(field, path, kHighwayWidth*.5 + 8.);
+    });
+}
+
 inline MetroLayout connectedMetro(RoadNet& net, const terrain::Island& land,
                                   const std::vector<Town>& towns, grid::Bounds bounds,
                                   const std::vector<Airfield>& fields, int population, glm::dvec2 preferred) {
@@ -36,7 +43,7 @@ inline MetroLayout connectedMetro(RoadNet& net, const terrain::Island& land,
         if (glm::distance(anchor, centre) >= 100.) {
             path = routeOverLand(land, anchor, centre, [](glm::dvec2) { return 0.0; },
                                  kMetroHighwayGrade, kHighwayWind);
-            if (path.empty()) continue;
+            if (!regionalRoadClear(fields, path)) continue;
         }
 
 
@@ -126,7 +133,7 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
             if (glm::distance(junctions[j], city.centre) > 60000.0) break;
             auto path = routeOverLand(land, junctions[j], city.centre,
                                      [](glm::dvec2) { return 0.0; }, kMetroHighwayGrade, kHighwayWind);
-            if (path.empty()) continue;
+            if (!regionalRoadClear(fields, path)) continue;
             RoadNet::Box box{path.front(), path.front()};
             for (const auto p : path) box.lo = glm::min(box.lo, p), box.hi = glm::max(box.hi, p);
             net.lo = glm::min(net.lo, box.lo), net.hi = glm::max(net.hi, box.hi);
@@ -185,7 +192,7 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
         if (glm::distance(anchor, centre) > 1e-6) {
             spur = routeOverLand(land, anchor, centre, [](glm::dvec2) { return 0.0; },
                                  mainland ? kRouteMaxSlope : kMetroHighwayGrade, mainland ? kCountryWind : kHighwayWind);
-            if (spur.empty() || (mainland && !continentalPathClear(*mainland, spur))) continue;
+            if (!regionalRoadClear(fields, spur) || (mainland && !continentalPathClear(*mainland, spur))) continue;
         }
         const auto before = layout.metros().size();
         layout.append(std::move(city));
@@ -222,7 +229,10 @@ inline void addMarketRoads(const Plan& plan, RoadNet& net, const Airfield& field
         for (int i=1; i<=196; ++i) {
             const double t=double(i)/196.;
             const auto p=start+axis*(i*200.)+side*(bend*std::sin(5.*t)*t);
-            if (!continentalRoadClear(plan,p,55.)) break;
+            if (!continentalRoadClear(plan,p,55.) ||
+                std::any_of(plan.airfields().begin(), plan.airfields().end(), [&](const Airfield& site) {
+                    return crossesAirfield(site,road.back(),p,16.);
+                })) break;
             const double h=land.ground(p);
             if (std::abs(h-height)>18.) break;
             road.push_back(p);

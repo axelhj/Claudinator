@@ -3,6 +3,7 @@
 #include "gen/terrain_mesh.hpp"
 #include "mesh_checks.hpp"
 #include "planes.hpp"
+#include "province_path.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
@@ -248,4 +249,83 @@ TEST_CASE("widebody runways and taxiways have connected pavement and level grass
         CHECK(grass>10);
     }
     CHECK(hubs>=1);
+}
+
+TEST_CASE("road survey excludes the whole crossing runway and short clips of a rotated airport pad") {
+    town::Airfield field;
+    field.length = town::kHubLength;
+    field.width = town::kHubWidth;
+    field.along = {.6, .8};
+    field.side = {-.8, .6};
+    field.centre = {1400., -3500.};
+    const std::vector<town::Airfield> fields{field};
+    town::province::Sketch area{};
+    area.airfields.push_back(0);
+    terrain::Island land(42);
+    const town::province::Survey survey(land, area, fields);
+    for (double v : {-1640., -1200., 1200., 1640.}) {
+        const auto a = field.at(-900., v), b = field.at(-200., v);
+        CHECK_FALSE(survey.dry(a, b, 14., 145.));
+        CHECK(town::crossesAirfield(field, b, a, 14.));
+    }
+    const double end = field.length*.5 + town::kPadEnd;
+    const auto p = field.at(end-30., field.padFront()-32.);
+    const auto q = field.at(end+30., field.padFront()+28.);
+    CHECK_FALSE(town::crossesAirfield(field, p, q, 0.));
+    CHECK(town::crossesAirfield(field, p, q, 4.));
+    CHECK_FALSE(town::crossesAirfield(field, field.at(-340., -950.), field.at(1800., -950.), 14.));
+    CHECK_FALSE(town::crossesAirfield(field, field.accessEnd(), field.at(town::kGateU, field.apronTo()+40.), 16.));
+    CHECK(town::crossesAirfield(field, field.accessEnd(), field.gate(), 16.));
+}
+
+TEST_CASE("road survey keeps the generated road network off airport pads except for gate access") {
+    for (const auto* plan : {&plan42(), &planOf(town::planet(42).front())}) {
+        const auto& net = plan->roads();
+        REQUIRE_FALSE(plan->airfields().empty());
+        int entries = 0, local = 0;
+        for (const auto& field : plan->airfields()) {
+            INFO("airport at " << field.centre.x << ", " << field.centre.y << " length " << field.length);
+            bool connected = false;
+            const double reach = field.length*.5+300.;
+            const auto view = plan->roadsNear(field.centre-reach, field.centre+reach);
+            for (const auto& [road, id] : view.roads) {
+                if (id >= net.roads.size()) ++local;
+                const auto& path = road->pts;
+                if (path.size() < 2) continue;
+                const bool gate = glm::distance(path.front(), field.gate()) < .01 ||
+                                  glm::distance(path.back(), field.gate()) < .01;
+                for (std::size_t k = 1; k < path.size(); ++k) {
+                    if (!town::crossesAirfield(field, path[k-1], path[k], road->halfCorridor())) continue;
+                    const auto a = field.local(path[k-1]), b = field.local(path[k]);
+                    INFO("road " << id << " segment " << k << " from " << a.x << ", " << a.y
+                         << " to " << b.x << ", " << b.y << " width " << road->width);
+                    const bool access = gate && std::min(a.y,b.y) > field.apronTo()-6.1 &&
+                        std::max(std::abs(a.x-town::kGateU),std::abs(b.x-town::kGateU)) < 20.;
+                    CHECK(access);
+                    connected |= access;
+                    ++entries;
+                }
+            }
+            CHECK(connected);
+        }
+        CHECK(local > 0);
+        MESSAGE("Inspected roads around " << plan->airfields().size() << " airports, including "
+                << local << " local streets, " << entries << " segments entering a pad");
+    }
+}
+
+TEST_CASE("road survey keeps the original approach when a bend can skirt an apron corner") {
+    town::Airfield field;
+    field.centre = {-16376., -50983.};
+    const auto gateApproach = field.at(town::kGateU, field.apronTo()+40.);
+    const auto start = field.at(-1653., -128.);
+    for (bool reverse : {false,true}) {
+        std::vector<glm::dvec2> path{start, field.at(-251.,247.), gateApproach};
+        if (reverse) std::reverse(path.begin(), path.end());
+        REQUIRE(town::crossesAirfield(field, path, 16.));
+        town::skirtApronCorner(field, path);
+        CHECK_FALSE(town::crossesAirfield(field, path, 16.));
+        CHECK(path.front() == (reverse ? gateApproach : start));
+        CHECK(path.back() == (reverse ? start : gateApproach));
+    }
 }

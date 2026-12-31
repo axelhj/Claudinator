@@ -3,7 +3,7 @@
 #include "junction.hpp"
 #include "roads.hpp"
 
-#include "airfields.hpp"
+#include "airfield_clearance.hpp"
 
 #include "rng.hpp"
 #include "route.hpp"
@@ -237,13 +237,9 @@ bool linkIsolatedTowns(RoadNet& net, const terrain::Island& land, const std::vec
         for (const auto& b : targets) {
             auto path = routeOverLand(land, a.point, b.point, [&](glm::dvec2 p) { return reserved(p) ? 1e6 : 0.0; });
             if (path.size() < 2) continue;
-            bool clear = true;
-            for (std::size_t k = 1; k < path.size() && clear; ++k) {
-                const int steps = std::max(1, int(std::ceil(glm::distance(path[k - 1], path[k]) / 30.0)));
-                for (int j = 0; j <= steps && clear; ++j)
-                    clear = !reserved(glm::mix(path[k - 1], path[k], double(j) / steps));
-            }
-            if (!clear) continue;
+            if (std::any_of(airfields.begin(), airfields.end(), [&](const Airfield& field) {
+                return crossesAirfield(field, path, 32.);
+            })) continue;
             auto& points = net.roads[b.road].pts;
             if (b.segment && b.point != points[b.segment - 1] && b.point != points[b.segment])
                 points.insert(points.begin() + std::ptrdiff_t(b.segment), b.point);
@@ -295,13 +291,16 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
         const auto clear = [&](const std::vector<glm::dvec2>& path, double slope) {
             for (std::size_t i = 1; i < path.size(); ++i) {
                 const auto p = path[i - 1], q = path[i];
+                // Only the final straight spur from behind to the gate may enter the pad.
+                for (const auto& field : airfields)
+                    if (crossesAirfield(field, p, q, &field == &a ? 16. : 32.)) return false;
                 const int parts = std::max(1, int(std::ceil(glm::distance(p, q) / 8.0)));
                 const double length = glm::distance(p, q) / parts;
                 double last = roadHeight(land, p);
                 for (int k = 1; k <= parts; ++k) {
                     const auto at = glm::mix(p, q, double(k) / parts);
                     const double h = roadHeight(land, at);
-                    if (penalty(at) > 0.0 || land.shore(at) < 0.0 ||
+                    if (land.shore(at) < 0.0 ||
                         (length > .01 && std::abs(h - last) > slope * length)) return false;
                     last = h;
                 }
@@ -317,7 +316,10 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
                 const bool snapFirst = glm::distance(j.at, first) < kSnap, snapLast = glm::distance(j.at, last) < kSnap;
                 const auto at = snapFirst ? first : snapLast ? last : j.at;
                 std::vector<glm::dvec2> path{at, behind};
-                if (!clear(path, slope)) path = routeOverLand(land, at, behind, penalty, .10);
+                if (!clear(path, slope)) {
+                    path = routeOverLand(land, at, behind, penalty, .10);
+                    skirtApronCorner(a, path);
+                }
                 if ((path.size() < 2 || !clear(path, slope)) && slope > 0.12) {
                     const auto axis = behind - at;
                     const double length = glm::length(axis);

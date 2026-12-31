@@ -2,6 +2,7 @@
 #include "gen/sidewalk_fill.hpp"
 #include "road_mesh_samples.hpp"
 #include "road_bend_checks.hpp"
+#include "road_join_checks.hpp"
 #include <doctest.h>
 #include <cmath>
 #include <map>
@@ -384,4 +385,8 @@ TEST_CASE("river bridges stay dry across shallow crossings and short approaches"
         town::addRiverBridges(net,land);
         CHECK(net.viaducts.size()==1);
     }
+}
+
+TEST_CASE("road meshes: joined bends, width changes and exposed banks at elevated junctions") {
+    road_mesh_test::checkRoadJoins();
 }

@@ -21,7 +21,7 @@
 #include <numbers>
 namespace town {
 namespace {
-void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::size_t targetBegin,
+void connectStreet(RoadNet& net, const Plan& plan, const StreetSetback& setback, std::size_t collector, std::size_t targetBegin,
                    std::size_t targetEnd, int town, bool seam = false) {
     const auto& land = plan.island();
     const auto& road = net.roads[collector];
@@ -48,7 +48,7 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
                 if (std::abs(glm::dot(glm::normalize(d), link)) > 0.91) continue;
                 const auto* park = plan.metroPark(layoutAt((q + from) * .5));
                 if (park && segmentDistance(park->centre, from, q) < 52.) continue;
-                if (crossesInterchange(plan.roads(),from,q)) continue;
+                if (!setback.clearOfAirfields(from,q,20.) || crossesInterchange(plan.roads(),from,q)) continue;
                 a = from, b = q, best = gap, target = j, segment = k;
             }
         }
@@ -249,7 +249,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 if (zone == grid::Zone::Downtown) hood.centreReach = pitch * 0.41;
                 hoods.push_back(hood);
             }
-        const StreetSetback setback(plan.roads(),(lo+hi)*.5,kLayoutSize,basin);
+        const StreetSetback setback(plan,(lo+hi)*.5,kLayoutSize,basin);
         auto joined=district ? blocks::design(plan,out,metro.metros()[district->metro],salt,setback,park)
                                    : std::vector<std::vector<Road>>{};
         for (int i = 1; i < int(hoods.size()); ++i) {
@@ -268,7 +268,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 net.roads.push_back(std::move(road));
             }
             if (first<net.roads.size() && !hoods[i].districtGroup && !hoods[i].polygonSides)
-                connectStreet(net,plan,first,0,first,town);
+                connectStreet(net,plan,setback,first,0,first,town);
             if (square && (!basin || (glm::distance(square->centre,basin->centre)>basin->reach()+glm::length(square->size)*.5 &&
                                      glm::distance(square->civic,basin->centre)>basin->reach()+glm::length(square->civicSize)*.5)))
                 net.squares.push_back(*square);
@@ -277,7 +277,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         const bool shared=std::any_of(hoods.begin(),hoods.end(),[](const auto& h){return h.districtGroup || h.polygonSides;});
         for (std::size_t i = first; i < seamEnd; ++i)
             if (!shared || !blocks::meetsNeighbourhood(net,i,seamEnd,localEnd))
-                connectStreet(net,plan,i,seamEnd,localEnd,town,true);
+                connectStreet(net,plan,setback,i,seamEnd,localEnd,town,true);
         if (!district && (use == District::Suburb || use == District::Upscale)) {
             if (!connectOutlyingStreets(net, plan, cell, first)) {
                 net.roads.resize(first);

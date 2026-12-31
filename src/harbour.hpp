@@ -52,6 +52,7 @@ void addPortCities(terrain::Island& land, grid::Bounds bounds, const std::vector
                    const std::vector<Town>& towns, std::vector<Airfield>& fields, std::vector<Harbour>& ports,
                    MetroLayout& metro, RoadNet& net);
 void addCargoHarbours(const Plan& plan, terrain::Island& land, RoadNet& net, std::vector<Harbour>& ports);
-void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour>& harbours);
+void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour>& harbours,
+                  const std::vector<Airfield>& fields);
 
 }                   

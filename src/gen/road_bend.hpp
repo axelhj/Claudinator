@@ -35,9 +35,10 @@ void outerBend(Ctx& c, glm::dvec2 node, glm::dvec2 from, glm::dvec2 to, double w
         const auto va = c.local(a, ya), vb = c.local(b, yb);
         if (sweep > 0.) c.m.tri(centre, vb, va, uv(node), uv(b), uv(a));
         else c.m.tri(centre, va, vb, uv(node), uv(a), uv(b));
-        if (!raised && c.lod < 2 && (!lines || !c.hideLine || !c.hideLine((a + b) * .5))) {
+        if (!raised && c.lod < 2) {
+            const bool mouth = lines && c.hideLine && c.hideLine((a + b) * .5);
             const auto n = glm::normalize(u + v);
-            roadEdge(c, a, b, ya, yb, {float(n.x), 0.f, float(n.y)}, true, false, false,
+            roadEdge(c, a, b, ya, yb, {float(n.x), 0.f, float(n.y)}, true, false, mouth,
                      graded, false, false, u, v);
         }
         if (c.markings && lines) for (const auto& line : *lines) {
@@ -59,8 +60,11 @@ void outerBend(Ctx& c, glm::dvec2 node, glm::dvec2 from, glm::dvec2 to, double w
 inline void bendPavement(Ctx& c, const town::Road& r, std::size_t i, double arc, double lift,
                          const std::vector<JunctionGrade>& joins, const std::vector<Line>& lines,
                          const town::Viaduct* deck = nullptr) {
-    if (!i || i + 1 == r.pts.size() || r.sidewalk > 0.) return;
-    const auto p = r.pts[i], a = p - r.pts[i - 1], b = r.pts[i + 1] - p;
+    if (!i || i + 1 == r.pts.size() || (r.sidewalk > 0. && c.lod < 2)) return;
+    auto next = i + 1;
+    while (next < r.pts.size() && r.pts[next] == r.pts[i]) ++next;
+    if (next == r.pts.size()) return;
+    const auto p = r.pts[i], a = p - r.pts[i - 1], b = r.pts[next] - p;
     const double cross = a.x * b.y - a.y * b.x;
     const double sign = cross > 0. ? -1. : 1.;
     if (glm::length(a) < 1e-9 || glm::length(b) < 1e-9) return;
@@ -75,7 +79,7 @@ inline void bendPavement(Ctx& c, const town::Road& r, std::size_t i, double arc,
     }
     if (glm::distance(from, to) < 1e-7) return;
     glm::dvec2 tip{};
-    if (glm::dot(a, b) >= 0.) {
+    if (glm::dot(a, b) >= -.25 * glm::length(a) * glm::length(b)) {
         const auto n = glm::dvec2(-a.y, a.x) / glm::length(a);
         tip = sign * (from + to) / glm::dot(from + to, n);
     }
@@ -127,7 +131,7 @@ inline void disc(Ctx& c, glm::dvec2 p, double r, double lift, const town::Road& 
             const auto v = at(rings, k), w = at(rings, k + 1);
             const auto a = c.origin + glm::dvec2(v.x, v.z), b = c.origin + glm::dvec2(w.x, w.z);
             const auto mid = .5 * (a + b);
-            if (.5 * (v.y + w.y) < c.island.ground(mid) + kSkirtDepth || (c.hideLine && c.hideLine(mid))) continue;
+            if (.5 * (v.y + w.y) < c.island.ground(mid) + kSkirtDepth) continue;
             const auto n = glm::normalize(mid - p);
             roadEdge(c, a, b, v.y, w.y, {float(n.x), 0.f, float(n.y)}, false, false, true, false, false, false);
         }
@@ -172,43 +176,107 @@ inline bool highwayCovers(const Near& near, const town::Road& r, glm::dvec2 node
 
 enum class EndCap { None, Junction, Loose };
 
-inline EndCap roadEnd(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
-    if (i && near.hasBulb(&r)) return EndCap::None;
-    const auto node = r.pts[i];
-    if (highwayCovers(near, r, node)) return EndCap::None;
+struct EndConnection {
     const town::Road* mate = nullptr;
-    bool paired = !r.dirt && r.sidewalk <= 0., owner = false;
+    bool paired = false, owner = false;
+    glm::dvec2 a{}, b{};
+    double half = 0., otherHalf = 0.;
+};
+
+inline EndConnection connection(const Near& near, const town::Road& r, std::size_t i) {
+    EndConnection join;
+    const auto node = r.pts[i];
+    join.paired = !r.dirt;
     for (const auto* other : near.roads) {
-        if (other == &r) { owner = !mate; continue; }
+        if (other == &r) { join.owner = !join.mate; continue; }
         for (std::size_t j = 1; j < other->pts.size(); ++j) {
             if (town::segmentDistance(node, other->pts[j - 1], other->pts[j]) >= .01) continue;
             if (near.raisedAt(other, node)) break;
             const bool terminal = node == other->pts.front() || node == other->pts.back();
-            paired &= !mate && terminal && !other->dirt && other->sidewalk <= 0.;
-            mate = other;
+            join.paired &= !join.mate && terminal && !other->dirt && (r.sidewalk <= 0. || other->sidewalk <= 0.);
+            join.mate = other;
             break;
         }
     }
-    if (!mate) return EndCap::Loose;
-    if (!paired) return r.grade ? EndCap::None : EndCap::Junction;
-    if (!owner) return EndCap::None;
+    if (!join.paired || !join.mate) return join;
     const auto axis = [&](const town::Road& road) {
         const auto& pts = road.pts;
         return (node == pts.front() ? pts[1] : pts[pts.size() - 2]) - node;
     };
-    const auto a = axis(r), b = axis(*mate);
-    if (glm::length(a) < 1e-9 || glm::length(b) < 1e-9) return EndCap::None;
+    join.a = axis(r);
+    join.b = axis(*join.mate);
+    if (glm::length(join.a) < 1e-9 || glm::length(join.b) < 1e-9) {
+        join.paired = false;
+        return join;
+    }
+    join.a = glm::normalize(join.a);
+    join.b = glm::normalize(join.b);
+    join.half = r.width * .5;
+    join.otherHalf = join.mate->width * .5;
+    // On a through alignment, spread the narrower approach to the full
+    // mouth. A radial fan alone has zero area at a straight width change.
+    if (glm::dot(join.a, join.b) < -.5 && r.sidewalk <= 0. && join.mate->sidewalk <= 0.)
+        join.half = join.otherHalf = std::max(join.half, join.otherHalf);
+    return join;
+}
+
+struct Taper {
+    double start = 0., end = 0.;
+    static constexpr double length = 2.*kRoadPiece;
+    double next(double t, double stop, double len) const {
+        if (start && t < length) stop = std::min(stop, length);
+        if (end && t < len-length) stop = std::min(stop, len-length);
+        return stop;
+    }
+    double offset(double t, double s, double len, double half) const {
+        if (!(start || end)) return s;
+        const double run = std::min(length, len);
+        const double extra = start * std::max(0., 1.-t/run) + end * std::max(0., 1.-(len-t)/run);
+        return s + extra * std::clamp(s/half, -1., 1.);
+    }
+};
+
+inline double widening(const Near& near, const town::Road& r, std::size_t i) {
+    if (r.dirt || r.sidewalk > 0.) return 0.;
+    const auto node = r.pts[i];
+    for (const auto* other : near.roads) {
+        if (other->width <= r.width || (other->pts.front() != node && other->pts.back() != node)) continue;
+        const auto join = connection(near, r, i);
+        if (join.mate && join.paired && !near.raisedAt(&r, node)) return join.half - r.width * .5;
+        break;
+    }
+    return 0.;
+}
+
+inline EndCap roadEnd(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
+    if (i && near.hasBulb(&r)) return EndCap::None;
+    const auto node = r.pts[i];
+    if (highwayCovers(near, r, node)) return EndCap::None;
+    const auto [mate, paired, owner, a, b, half, otherHalf] = connection(near, r, i);
+    if (!mate) return EndCap::Loose;
+    if (!paired) return r.grade ? EndCap::None : EndCap::Junction;
+    if (!owner) return EndCap::None;
     const double sign = a.x * b.y > a.y * b.x ? -1. : 1.;
-    const auto start = sign * glm::normalize(glm::dvec2(-a.y, a.x));
-    const auto end = sign * glm::normalize(glm::dvec2(b.y, -b.x));
+    const auto start = sign * glm::dvec2(-a.y, a.x);
+    const auto end = sign * glm::dvec2(b.y, -b.x);
+    glm::dvec2 tip{};
+    const double cosine = glm::dot(start, end);
+    if (cosine >= -.25 && cosine < 1. - 1e-8) {
+        // Intersection of the two outer edge lines at their actual widths.
+        const double u = half - cosine * otherHalf, v = otherHalf - cosine * half;
+        if (u > 0. && v > 0.)
+            tip = (start * u + end * v) / ((1. - cosine*cosine) * .5 * (half + otherHalf));
+    }
     const auto top = [&](const town::Road& road, glm::dvec2 q) {
         const double lift = liftOf(road.kind) + town::kLayerLift * road.layer;
         if (!road.grade) return c.street(q, lift);
         return road.gradeAt(town::arcLength(road, node)) + lift + (road.highwayRoute() ? 0. : c.lodLift());
     };
-    outerBend(c, node, start, end, r.width * .5, mate->width * .5, r.grade || mate->grade,
-              [&](glm::dvec2 q, double f) { return glm::mix(top(r, q), top(*mate, q), f); });
+    outerBend(c, node, start, end, half, otherHalf, r.grade || mate->grade,
+              [&](glm::dvec2 q, double f) { return glm::mix(top(r, q), top(*mate, q), f); }, 0., nullptr, tip);
     return EndCap::None;
 }
+
+void addPolyline(Ctx&, const Near&, const town::Road&, const std::vector<TerminalJunction>&);
 
 }

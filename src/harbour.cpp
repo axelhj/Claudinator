@@ -1,7 +1,7 @@
 #include "harbour.hpp"
 #include "province_docks.hpp"
 
-#include "airfields.hpp"
+#include "airfield_clearance.hpp"
 #include "metro.hpp"
 #include "continental_villages.hpp"
 #include "neighbourhood.hpp"
@@ -158,8 +158,12 @@ void addPortCities(terrain::Island& land, grid::Bounds bounds, const std::vector
             const auto route = [&](glm::dvec2 to) {
                 return routeOverLand(land,citySite,to,[&](glm::dvec2 q){return a.covers(q,75.) ? 1.e6 : 0.;},.14);
             };
+            if (std::any_of(net.roads.begin(), net.roads.end(), [&](const Road& road) {
+                return crossesAirfield(a, road.pts, road.halfCorridor()+8.);
+            })) continue;
             auto dock=route(h->gate()), terminal=route(a.accessEnd());
-            if (dock.size()<2 || terminal.size()<2) continue;
+            if (dock.size()<2 || terminal.size()<2 || crossesAirfield(a,dock,32.) ||
+                crossesAirfield(a,terminal,32.)) continue;
             fields.push_back(a);
             auto city=buildMetros(land,towns,bounds,fields,i ? 620000 : 810000,citySite);
             if (city.metros().empty() || city.metros().front().centre!=citySite) {
@@ -301,7 +305,11 @@ void addCargoHarbours(const Plan& plan,terrain::Island& land,RoadNet& net,std::v
     }
 }
 
-void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour>& harbours) {
+void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour>& harbours,
+                  const std::vector<Airfield>& fields) {
+    const auto reserved = [&](glm::dvec2 p) {
+        return std::any_of(fields.begin(), fields.end(), [&](const auto& f) { return f.covers(p, 32.); });
+    };
     struct Join { double distance; std::size_t road, segment; glm::dvec2 p; };
     for (Harbour& h : harbours) {
         const glm::dvec2 gate = h.gate();
@@ -313,7 +321,7 @@ void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour
             for (std::size_t k = 1; k < r.pts.size(); ++k) {
                 const auto p = closestOnSegment(gate, r.pts[k - 1], r.pts[k]);
                 const double distance = glm::distance(p, gate);
-                if (distance < best.distance && distance > 12.0 && !h.covers(p))
+                if (distance < best.distance && distance > 12.0 && !h.covers(p) && !reserved(p))
                     best = {distance, i, k, p};
             }
             if (best.segment) joins.push_back(best);
@@ -321,13 +329,17 @@ void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour
         std::stable_sort(joins.begin(), joins.end(), [](const Join& a, const Join& b) { return a.distance < b.distance; });
         for (std::size_t i = 0; i < std::min(std::size_t(12), joins.size()); ++i) {
             const Join& join = joins[i];
-            auto path = routeOverLand(land, gate, join.p, [](glm::dvec2) { return 0.0; });
+            auto path = routeOverLand(land, gate, join.p, [&](glm::dvec2 p) { return reserved(p) ? 1.e6 : 0.; });
             if (path.size() < 2) continue;
             auto& target = net.roads[join.road].pts;
             const auto a = target[join.segment - 1], b = target[join.segment];
             if (glm::distance(join.p, a) < 1.0) path.back() = a;
             else if (glm::distance(join.p, b) < 1.0) path.back() = b;
-            else target.insert(target.begin() + std::ptrdiff_t(join.segment), join.p);
+            if (std::any_of(fields.begin(), fields.end(), [&](const auto& field) {
+                return crossesAirfield(field, path, 20.);
+            })) continue;
+            if (path.back() != a && path.back() != b)
+                target.insert(target.begin() + std::ptrdiff_t(join.segment), join.p);
             Road road{RoadKind::Arterial, kCountryWidth, 0.0, -1, false, std::move(path)};
             road.town = -1;
             net.roads.push_back(std::move(road));

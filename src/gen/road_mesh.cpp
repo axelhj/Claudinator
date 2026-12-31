@@ -13,9 +13,8 @@
 #include <optional>
 #include <cmath>
 namespace gen {
+namespace roadparts {
 namespace {
-using town::RoadKind;
-using namespace roadparts;
 enum class Band : std::uint8_t { None, Road, Walk };
 struct Strip {
     glm::dvec2 o, a;
@@ -38,9 +37,11 @@ struct Strip {
     RoadSides sides{};
     glm::dvec2 bank0{1e9}, bank1{1e9};
     const dirt::Profile* soil=nullptr;
+    Taper taper{};
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
-        if (median > 0. || deck) return o + a * t + sides.at(t) * s;
+        const double offset = taper.offset(t, s, len, offsets.back());
+        if (median > 0. || deck) return o + a * t + sides.at(t) * offset;
         if (bank[0] && bank[1]) {
             // The outside rounds off. The inside lines still need to meet,
             // without projecting one stripe across the opposite carriageway.
@@ -54,7 +55,7 @@ struct Strip {
             t += shift * s;
         } else if (t <= 1e-9) t += mitre[0] * s;
         else if (t >= len - 1e-9) t += mitre[1] * s;
-        return o + a * t + b() * s;
+        return o + a * t + b() * offset;
     }
 };
 void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector<double>& h0,
@@ -106,10 +107,10 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
             const double sign = k == 0 ? -1.0 : 1.0;
             const auto across = [&](double t) { return !walk && c.hideLine && c.hideLine(s.at(t, off)); };
             const auto emitEdge = [&](double a, double b, bool mouth) {
-                if (mouth && s.graded) return;
                 const double ya = glm::mix(h0[k], h1[k], (a - t0) / (t1 - t0));
                 const double yb = glm::mix(h0[k], h1[k], (b - t0) / (t1 - t0));
-                const auto pa = s.at(a, off), pb = s.at(b, off);
+                const auto pa = glm::mix(p0, p1, (a - t0) / (t1 - t0));
+                const auto pb = glm::mix(p0, p1, (b - t0) / (t1 - t0));
                 const int edge = k == 0 ? 0 : 1;
                 const auto limit = [&](double t) { return glm::mix(s.bank0[edge], s.bank1[edge], t / s.len); };
                 roadEdge(c, pa, pb, ya + kerb, yb + kerb, side * float(sign), s.bank[edge],
@@ -195,6 +196,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
             if (c.surface && c.surface->nearby(s.at((t0 + t1) * .5, 0.), 26. + (t1 - t0) * .5))
                 t1 = std::min(t1, t0 + (s.graded ? kRoadPiece : 2.));
             if (s.soil) t1=std::min(t1,t0+(c.lod ? 8. : 2.));
+            t1 = s.taper.next(t0, t1, s.len);
             if (s.deck) t1 = deckCut(*s.deck, s.s, t0, t1);
             std::vector<double> h1 = section(t1);
             emitSection(c, s, t0, t1, h0, h1, lines);
@@ -253,6 +255,7 @@ void bulbWalk(Ctx& c, const town::Road& r) {
         emitStrip(c, w);
     }
 }
+}
 void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vector<TerminalJunction>& terminals) {
     const double hw = r.width * 0.5;
     const double lift = liftOf(r.kind) + town::kLayerLift * r.layer;
@@ -269,7 +272,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
         lines.push_back({-hw + 0.4, &kWhite, 1.0, 1.0, &near, &r});
         lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0, &near, &r});
     }
-    c.hideLine = [&](glm::dvec2 p) { return near.blocked(p, &r, 0.0); };
+    c.hideLine = [&](glm::dvec2 p) { return near.blocked(p, &r, 0., 0., bool(r.grade)); };
     const std::uint64_t h = rng::hash(c.island.seed(), 0x41535048, std::llround(r.pts.front().x), std::llround(r.pts.front().y),
                                       std::llround(r.pts.back().x), std::llround(r.pts.back().y));
     const float age = float(h & 0xffff) / 65535.0f, warm = float((h >> 16) & 0xffff) / 65535.0f;
@@ -312,6 +315,8 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
         if (len <= 1e-9) continue;
         const bool highway = r.kind == RoadKind::Highway;                                
         Strip road{p, (q - p) / len, len, pavementOffsets(c, r, p, q), {}, lift};
+        if (!i) road.taper.start = widening(near, r, i);
+        if (i + 2 == r.pts.size()) road.taper.end = widening(near, r, i + 1);
         road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};                                 
         road.deck = near.deckOf(&r, segStart + 1e-6, at - 1e-6), road.s = segStart;
@@ -341,6 +346,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
     c.asphalt = kAsphalt;
 }
 }              
+using namespace roadparts;
 double roadHeight(const terrain::Island& island, glm::dvec2 p) { return town::roadHeight(island, p); }
 double deckHeight(const terrain::Island& island, const town::Viaduct& v, double s, glm::dvec2 p) {
     return v.top(s, roadHeight(island, p)) + liftOf(RoadKind::Highway);

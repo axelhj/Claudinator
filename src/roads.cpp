@@ -1,6 +1,6 @@
 #include "roads.hpp"
 
-#include "airfields.hpp"
+#include "airfield_clearance.hpp"
 #include "street_layouts.hpp"
 #include "road_finalize.hpp"
 #include "route.hpp"
@@ -192,12 +192,8 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
                const std::vector<std::vector<glm::dvec2>>& verts, const std::vector<Town>& towns,
                const std::vector<Airfield>& airfields) {
     const auto clearsAirfields = [&](glm::dvec2 a, glm::dvec2 b) {
-        const int steps = std::max(1, int(std::ceil(glm::distance(a, b) / 35.0)));
-        for (const Airfield& field : airfields) {
-            if (segmentDistance(field.centre, a, b) > field.length * .5 + 300) continue;
-            for (int j = 0; j <= steps; ++j)
-                if (field.covers(glm::mix(a, b, double(j) / steps), 32.0)) return false;
-        }
+        for (const Airfield& field : airfields)
+            if (crossesAirfield(field, a, b, 32.)) return false;
         return true;
     };
     std::vector<std::vector<glm::dvec2>> at(towns.size());                              
@@ -367,7 +363,7 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     linkTowns(net, island, hoods, verts, towns, airfields);
     bridgeStrait(net, island, towns);
     linkAirfields(net, island, airfields);
-    if (harbours) linkHarbours(net, island, *harbours);
+    if (harbours) linkHarbours(net, island, *harbours, airfields);
     nodeCrossings(net);
     if (linkIsolatedTowns(net, island, towns, airfields)) nodeCrossings(net);
     net.bounds.assign(net.roads.size(), {});

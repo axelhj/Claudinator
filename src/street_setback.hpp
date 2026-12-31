@@ -1,4 +1,5 @@
 #pragma once
+#include "airfield_clearance.hpp"
 #include "parking_sites.hpp"
 #include "plan.hpp"
 #include "roads.hpp"
@@ -129,7 +130,13 @@ struct StreetSetback {
     struct Route { const Road* road; RoadNet::Box bounds; };
     std::vector<Route> highways;
     std::vector<BridgeReservation> arterialDecks;
+    std::vector<const Airfield*> fields;
     const terrain::Pond* lake;
+    StreetSetback(const Plan& plan, glm::dvec2 centre, double reach, const terrain::Pond* basin=nullptr)
+        : StreetSetback(plan.roads(),centre,reach,basin) {
+        for (const auto& field : plan.airfields())
+            if (field.covers(centre,reach+40.)) fields.push_back(&field);
+    }
     StreetSetback(const RoadNet& net, glm::dvec2 centre, double reach,const terrain::Pond* basin=nullptr) : lake(basin) {
         for (const auto& deck:net.viaducts) {
             if (!deck.crossing || net.roads[deck.road].kind!=RoadKind::Arterial || !net.near(deck.road,centre,reach)) continue;
@@ -147,7 +154,13 @@ struct StreetSetback {
                 highways.push_back({&road,{box.lo-margin,box.hi+margin}});
             }
     }
+    bool clearOfAirfields(glm::dvec2 a,glm::dvec2 b,double margin) const {
+        return std::none_of(fields.begin(),fields.end(),[&](const auto* field) {
+            return crossesAirfield(*field,a,b,margin);
+        });
+    }
     bool clear(glm::dvec2 a,glm::dvec2 b,double corridor,const MetroPark* park) const {
+        if (!clearOfAirfields(a,b,corridor+8.)) return false;
         if (park && segmentDistance(park->centre,a,b)<=std::min(park->radius.y*.64,112.)) return false;
         if (lake && segmentDistance(lake->centre,a,b)<=lake->reach()+corridor+6.) return false;
         // Surface streets can meet a local arterial except where it
@@ -172,7 +185,7 @@ struct StreetSetback {
         return true;
     }
     void trim(Road& street, const MetroPark* park = nullptr) const {
-        if (highways.empty() && arterialDecks.empty() && !park && !lake) return;
+        if (fields.empty() && highways.empty() && arterialDecks.empty() && !park && !lake) return;
         auto& pts=street.pts;
         std::size_t start=0, first=0, end=0;
         double run=0, longest=0;

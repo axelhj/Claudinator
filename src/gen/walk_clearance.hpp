@@ -138,7 +138,10 @@ struct WalkClearance {
         std::vector<const StripFace*> cuts;
         for(auto k=first;k<count;k+=3) {
             const auto mat=Material(v[k].material);
-            if(mat==Material::Ground || (!onlyBanks && (mat==Material::Kerb || mat==Material::Paving))) {
+            // The proximity mask rounds off road ends. Clip vertical skirts
+            // against actual carriageways, retaining the exposed parts.
+            const bool skirt=mat==Material::Asphalt && std::abs(v[k].normal.y)<.001f;
+            if(mat==Material::Ground || (!onlyBanks && (mat==Material::Kerb || mat==Material::Paving || skirt))) {
                 const auto a=v[k].pos,b=v[k+1].pos,c=v[k+2].pos;
                 const auto lo=flat(glm::min(a,glm::min(b,c))),hi=flat(glm::max(a,glm::max(b,c)));
                 const float top=std::max({a.y,b.y,c.y});

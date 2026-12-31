@@ -234,7 +234,7 @@ public:
             mouths[JunctionKey(a)].add(b-a);
             mouths[JunctionKey(b)].add(a-b);
         }
-        const StreetSetback setback(plan.roads(),centre,kLayoutSize,districtBasin(plan,tile.cell));
+        const StreetSetback setback(plan,centre,kLayoutSize,districtBasin(plan,tile.cell));
         const auto* park=plan.metroPark(tile.cell);
         bool opened;
         do {

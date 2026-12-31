@@ -47,7 +47,7 @@ inline LayoutTile villageTile(const Plan& plan, LayoutTile out, int index) {
     auto& net = out.streets;
     const auto first = net.roads.size();
     const auto salt = rng::hash(plan.seed(), 0xC711A6E, out.cell.x, out.cell.y);
-    const StreetSetback setback(plan.roads(), hood.centre, 900.);
+    const StreetSetback setback(plan, hood.centre, 900.);
     glm::dvec2 goal = hood.centre;
     auto streets = hood.seaside ? beachBlocks(hood,salt) : buildStreets(plan.island(),out.hoods,1,square,salt);
     for (auto& road : streets) {
@@ -56,11 +56,17 @@ inline LayoutTile villageTile(const Plan& plan, LayoutTile out, int index) {
         if (road.pts.size() < 2) continue;
         road.town = hood.town;
         for (auto p : road.pts)
-            if (glm::distance(p, entry) < glm::distance(goal, entry) || goal == hood.centre) goal = p;
+            if ((glm::distance(p, entry) < glm::distance(goal, entry) || goal == hood.centre) &&
+                setback.clearOfAirfields(entry,p,13.)) goal = p;
         net.roads.push_back(std::move(road));
+    }
+    if (!setback.clearOfAirfields(entry,goal,13.)) {
+        net.roads.resize(first);
+        return out;
     }
     if (glm::distance(entry, goal) > .01)
         net.roads.push_back({RoadKind::Collector, 7., 1.5, 1, false, {entry, goal}, 0, hood.town});
+    if (net.roads.size() == first) return out;
     retainConnectedRoads(net, first, net.roads.size() - 1);
     if (square) net.squares.push_back(*square);
     return out;

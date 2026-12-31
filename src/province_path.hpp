@@ -1,5 +1,6 @@
 #pragma once
 
+#include "airfield_clearance.hpp"
 #include "plan.hpp"
 #include "province.hpp"
 
@@ -23,16 +24,8 @@ class Survey {
     static constexpr double step=span/size;
 
     bool clearOfSites(Point a,Point b,double margin) const {
-        for (auto k:area_.airfields) {
-            const auto& f=fields_[k];
-            const auto u=f.local(a),v=f.local(b);
-            const auto lo=glm::min(u,v),hi=glm::max(u,v);
-            const double reach=f.length*.5+kPadEnd+margin;
-            if (lo.x>reach || hi.x<-reach || lo.y>std::max(f.apronTo()+kPadBack,
-                    f.widebodyAirport()?hub::halfLength:0.)+margin || hi.y<f.padFront()-margin) continue;
-            const int n=std::max(1,int(std::ceil(glm::distance(a,b)/85.)));
-            for (int i=0;i<=n;++i) if (f.covers(glm::mix(a,b,double(i)/n),margin)) return false;
-        }
+        for (auto k:area_.airfields)
+            if (crossesAirfield(fields_[k],a,b,margin)) return false;
         for (const auto& t:area_.settlements) {
             if (t.town<0) continue;
             // The public street can finish just inside the exclusion
