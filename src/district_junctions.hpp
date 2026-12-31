@@ -7,8 +7,11 @@
 namespace town {
 
 inline bool atGrade(const RoadNet& net, std::size_t id, glm::dvec2 p) {
-    for (const auto& deck : net.viaducts)
-        if (deck.road == id && deck.over(arcLength(net.roads[id], p))) return false;
+    double arc=-1.;
+    for (const auto& deck:net.viaducts) if (deck.road==id) {
+        if (arc<0.) arc=arcLength(net.roads[id],p);
+        if (deck.over(arc)) return false;
+    }
     return true;
 }
 
