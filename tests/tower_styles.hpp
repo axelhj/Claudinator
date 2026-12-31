@@ -105,8 +105,9 @@ TEST_CASE("tower designs: seven office silhouettes have fitted bays, working cor
             float peak=0.f;
             for (const auto& v:vertices) {
                 peak=std::max(peak,v.pos.y);
-                if (v.pos.y<=p.tower.groundHeight+.1f) continue;
-                if (std::abs(v.pos.x)>18.01f || std::abs(v.pos.z)>20.01f) inside=false;
+                // Allow the same ground-floor canopy overhang as the lot test.
+                const float extra=v.pos.y<=p.tower.groundHeight+.1f ? .5f : .01f;
+                if (std::abs(v.pos.x)>18.f+extra || std::abs(v.pos.z)>20.f+extra) inside=false;
             }
             CHECK(inside);
             CHECK(peak>plan->floors.back().top+5.f);

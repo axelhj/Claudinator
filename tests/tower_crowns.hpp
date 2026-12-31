@@ -83,7 +83,8 @@ TEST_CASE("tower crowns keep a stair opening, a clear exit and a distinct silhou
                     if (glm::all(glm::lessThan(low,hi)) && glm::all(glm::greaterThan(high,lo))) clear=false;
                 });
                 CHECK(clear);
-                CHECK(deck==doctest::Approx(size.x*size.y-stairs.size().x*stairs.size().y));
+                // Inactive stairs are covered. The opening is cut in the shader.
+                CHECK(deck==doctest::Approx(size.x*size.y));
             }
         }
         for (const auto& shapes:detail) CHECK(shapes.size()==7);

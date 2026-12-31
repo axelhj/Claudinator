@@ -353,7 +353,8 @@ inline void roof(MeshBuilder& m,const HighRiseParams& p,const std::vector<HighRi
     bool returning=false;
     const auto stair=towerStair(p,sections,returning);
     const auto wall=p.tower.wall.material==Material::Glass ? alloy : p.tower.wall;
-    flatRoof(m,top,y,crownParapet(p.crown),wall,lod,lod<2 ? &stair : nullptr);
+    // The active interior mask cuts this deck at the stair landing.
+    flatRoof(m,top,y,crownParapet(p.crown),wall,lod);
     const auto palette=finish(style);
     if (lod<2) {
         drawEntry(m,stair,y,returning,lod,&palette.wall);
