@@ -367,6 +367,9 @@ const gen::InteriorPlan* Play::selectLobby(glm::dvec3 eye, float dt, float& visi
             residents_.clear();
             return nullptr;
         }
+        // A tower lobby hides the exterior's temporary room linings.
+        // Include exposed upper storeys even when this is only a preview.
+        fires_.shatter(*lobby_,grid::cellAt(origin.x,origin.y));
         lobbyBlend_ = lobby::advance(lobbyBlend_, target, dt);
     }
     visibility = glm::smoothstep(0.f, 1.f, lobbyBlend_);

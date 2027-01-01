@@ -118,7 +118,7 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
     if (name=="fire-grove" || name=="fire-snag" || name.starts_with("fire-stump")) return groveView(v,plan,stage);
     const bool study=name.starts_with("fire-dust-");
     const bool street=name=="fire-street" || name=="fire-wall" || name=="fire-dust" || study;
-    const bool high=name=="fire-highrise" || name=="fire-highrise-after" || name=="fire-deck" || street;
+    const bool high=name=="fire-vented" || name=="fire-highrise" || name=="fire-highrise-after" || name=="fire-deck" || street;
     const bool industrial=name=="fire-steel";
     const bool breach=name=="fire-glass" || name=="fire-bank" || industrial;
     const bool office=name=="fire-office" || breach || high,failed=name=="fire-char";
@@ -143,7 +143,7 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
             if (!context || context->floors.size()<(industrial ? 1u : office ? 4u : 2u)) continue;
             if (industrial && (!context->hall || context->hall->officeFace>=0)) continue;
             if (high && context->floors.size()<26) continue;
-            const auto& face=context->floors[high ? 24 : office && !industrial ? 1 : 0];
+            const auto& face=context->floors[name=="fire-vented" ? 21 : high ? 24 : office && !industrial ? 1 : 0];
             const auto at=context->world({breach ? face.bounds.centre().x-3.f : face.bounds.min.x+2.6f,face.base+1.6f,face.bounds.max.y});
             const auto burn=fire::ignite(p,cell,at,0.);
             if ((!industrial && !high && burn.vents.size()<4) || (!office && (failed ? burn.catches : !burn.falls))) continue;
@@ -154,6 +154,21 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
             const auto& f=face.bounds;
             v.pos=pose({f.centre().x-6.f,office ? 10.f : 5.2f,f.max.y+(office ? 21.f : 14.f)});
             v.target=pose({f.centre().x,office ? 7.f : 3.2f,f.max.y-2.2f});
+            if (name=="fire-vented") {
+                // Inspect an intact floor after a glass-only fire, with
+                // no active lobby and no structural hits to open walls.
+                const float x=f.centre().x;
+                const auto hit=context->world({x,face.base+1.6f,f.max.y});
+                v.pos=pose({x-3.5f,face.base+5.5f,f.max.y+9.f});
+                v.target=pose({x,face.base+1.2f,f.max.y-1.6f});
+                v.fov=49.f;
+                if (stage && !stage->play.fires().state(cell,p.seed)) {
+                    stage->play.fires().light(p,cell,hit);
+                    stage->play.stageFire(185.,hit);
+                    stage->world.applyDamage(stage->play.fires().takeUpdates());
+                }
+                return v;
+            }
             if (street || name=="fire-deck") {
                 const auto& base=context->floors.front().bounds;
                 const float front=base.max.y;

@@ -1,5 +1,6 @@
 #include "fire.hpp"
 #include "gen/interior.hpp"
+#include "gen/blast_facade.hpp"
 #include "gen/ruins.hpp"
 #include "play.hpp"
 #include "stream_fixture.hpp"
@@ -316,6 +317,25 @@ TEST_CASE("ordinary fire vents glass without removing concrete, dropping a floor
     CHECK(saved.settled()==0);
     for (const auto& b:saved.breaches) CHECK(b.glassOnly);
     CHECK(streetDebris(p,s,plan).triangles.empty());
+    // Outside the active room range, only the streamed mesh is visible.
+    // A fire opening must expose an inward back wall and both slab faces
+    // even if the fire never tore out a structural panel.
+    for (int lod:{0,1,2}) {
+        std::vector<Vertex> shell;
+        MeshBuilder m(shell);
+        gen::blastFacade(m,0,p,saved,lod);
+        const auto id=0x56000000u|unsigned(p.seed);
+        bool floor=false,ceiling=false,back=false;
+        for (const auto& v:shell) if (v.windowId==id) {
+            floor|=v.normal.y>.99f && std::abs(v.pos.y-f.base)<.001f;
+            ceiling|=v.normal.y<-.99f && std::abs(v.pos.y-f.top+gen::blast::slabDepth)<.001f;
+            back|=v.normal.z>.99f && std::abs(v.pos.z-f.bounds.min.y)<.05f &&
+                  v.pos.y>=f.base && v.pos.y<f.top;
+        }
+        CHECK(floor);
+        CHECK(ceiling);
+        CHECK(back);
+    }
     for (int n=0;n<6;++n) scene.light(p,{},at,true,2.45f,fire::Payload::Missile);
     CHECK(fire::slabGone(s.breaches,f.base));
 }

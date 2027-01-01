@@ -180,6 +180,12 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
                     if (p.type==BuildingType::Warehouse) building.warehouse.cladding={Material::Brick,{.72f,.47f,.38f}};
                     if (p.type == BuildingType::Loft) building.office.shops = true;
                 }
+                // Upper tower windows normally sit on a single opaque
+                // backing sheet. At close range use real openings when
+                // a fire has removed glass without cutting the structure.
+                if (!lod && p.type==BuildingType::HighRise && burn &&
+                    std::any_of(burn->breaches.begin(),burn->breaches.end(),[](auto& b){return b.glassOnly;}))
+                    building.highRise.tower.detailFloors=building.highRise.floors;
                 generateBuilding(m, building, lod);
                 if (!lod && building.office.historic) ends.draw(m,plan,cell,placements,p,building.office);
             }

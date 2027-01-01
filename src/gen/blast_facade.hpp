@@ -105,8 +105,11 @@ inline void lining(MeshBuilder& m,Footprint box,float base,float top,const fire:
                    const InteriorPlan* plan=nullptr) {
     const bool floorGone=fire::slabGone(s.breaches,base);
     const bool ceilingGone=fire::slabGone(s.breaches,top);
+    // A missing pane exposes the room even if no structure was lost.
+    // These inward faces and decks stand in for the detailed interior
+    // while it is unloaded. The cutter still removes only glass for vents.
     if (!ceilingGone && std::none_of(s.breaches.begin(),s.breaches.end(),[&](const auto& b) {
-        return !b.glassOnly && b.top>base && b.bottom<top && b.radius>0.f;
+        return b.top>base && b.bottom<top && b.radius>0.f;
     })) return;
     m.windowId=0x56000000u | std::uint32_t(s.seed&0xffffffu);
     m.surface=charred;
