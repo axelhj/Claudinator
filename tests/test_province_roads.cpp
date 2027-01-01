@@ -2,7 +2,10 @@
 #include "gen/metro_skyline.hpp"
 #include "gen/road_mesh.hpp"
 #include "gen/terrain_mesh.hpp"
+#include "gen/upland.hpp"
 #include "junction.hpp"
+#include "map_passes.hpp"
+#include "road_runs.hpp"
 #include "traffic/lanes.hpp"
 #include "start_region.hpp"
 #include "shared_plan.hpp"
@@ -130,6 +133,62 @@ TEST_CASE("regional roads: motorway traffic eases into the avenue lane before th
     CHECK(approaches==2);
 }
 
+// The same mountain-road records drive the atlas markers, the terrain
+// shelves and the lane graph. A high dot alone is not a usable pass.
+void checkPasses(const Plan& plan) {
+    const auto& net=plan.roads();
+    const auto& land=plan.island();
+    const MapPasses markers(plan);
+    JunctionSet publicRoad;
+    const RoadRuns runs(net);
+    for (std::size_t i=0;i<net.roads.size();++i) {
+        const auto& road=net.roads[i];
+        if (road.kind!=RoadKind::Arterial || !plan.roadHasAccess(i)) continue;
+        for (std::size_t k=1;k+1<road.pts.size();++k) publicRoad.emplace(road.pts[k]);
+    }
+    int alpine=0,forest=0;
+    for (const auto& marker:markers.all) {
+        const auto& road=net.roads.at(marker.road);
+        CAPTURE(marker.road);
+        CHECK(plan.roadHasAccess(marker.road));
+        CHECK(publicRoad.contains(JunctionKey(road.pts.front())));
+        CHECK(publicRoad.contains(JunctionKey(road.pts.back())));
+        double trees=0.,length=0.,slope=0.;
+        for (std::size_t k=1;k<road.pts.size();++k) {
+            const auto p=road.pts[k];
+            const auto before=road.pts[k-1];
+            const auto ds=glm::distance(p,before);
+            runs.visit(glm::min(p,before),glm::max(p,before),[&](RoadRuns::Run run) {
+                const auto& line=net.roads[run.road].pts;
+                for (auto j=run.first;j<run.end;++j) {
+                    if (run.road==marker.road && k+1>=j && j+1>=k) continue;
+                    const auto hit=segmentCross(before,p,line[j-1],line[j]);
+                    if (!hit) continue;
+                    CAPTURE(run.road); CAPTURE(j); CAPTURE(k);
+                    const bool atStart=k==1 && hit->x<1.e-6;
+                    const bool atEnd=k+1==road.pts.size() && hit->x>1.-1.e-6;
+                    CHECK((atStart || atEnd));
+                }
+            });
+            slope=std::max(slope,std::abs(road.gradeAt(length+ds)-road.gradeAt(length))/ds);
+            length+=ds;
+            const auto h=land.groundBeforeRoadCuts(p);
+            if (h>430. && h<970.) {
+                const auto habitat=gen::upland::habitat(land,p,h);
+                if (habitat.tundra<.2 && (habitat.pine>.28 || habitat.woods>.82)) trees+=ds;
+            }
+        }
+        CHECK(std::abs(length-marker.metres)<.01);
+        CHECK(slope<.2022);
+        const double gain=marker.high-std::max(road.gradeAt(0.),road.gradeAt(length));
+        alpine+=marker.high>2200. && gain>1000. && length>30000.;
+        forest+=marker.high<1100. && trees>7500. && trees>length*.7;
+    }
+    MESSAGE(alpine," high alpine passes and ",forest," forest passes on ",markers.all.size()," scenic routes");
+    CHECK(alpine>=2);
+    CHECK(forest>=2);
+}
+
 void checkSidewalks(const Plan& plan) {
     for (const auto& road:plan.metro().roads()) {
         if (road.kind!=MetroRoadKind::Arterial || glm::distance(road.a,road.b)<440.) continue;
@@ -241,6 +300,7 @@ TEST_CASE("regional roads: grade separation, loaded atlas geometry and distant s
     }
     CHECK(exact==tile->second->size());
     CHECK(exact>300);
+    checkPasses(plan);
     checkSidewalks(plan);
 }
 }

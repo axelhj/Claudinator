@@ -49,7 +49,7 @@ class Survey {
         return fill<-22. ? 0 : fill<-5. ? 1 : fill<9. ? 2 : fill<29. ? 3 : 4;
     }
 
-    std::vector<Label> climb(int origin,const Mouth& start,int seam) const {
+    std::vector<Label> climb(int origin,const Mouth& start,int seam,double slope) const {
         std::vector<Label> paths(terrain_.size()*bands);
         using Visit=std::pair<float,int>;
         std::priority_queue<Visit,std::vector<Visit>,std::greater<Visit>> queue;
@@ -95,7 +95,7 @@ class Survey {
                     return c*(c+b-a)<0;
                 };
                 const auto run=step.run;
-                const double up=from.level+.10*run,down=from.level-.10*run;
+                const double up=from.level+slope*run,down=from.level-slope*run;
                 if (ground>up+57. || ground<down-119.) continue;
                 const double y=glm::clamp(ground+.18,down,up);
                 const double turn=1.-dot;
@@ -178,9 +178,12 @@ public:
         // Keep the approaches on opposite sides of the target ridge.
         // Otherwise both fronts may choose the same gully for the ascent.
         const int seam=rescue ? -1 : (origin_%nx_+finish_%nx_)/2;
+        // A long alpine approach needs enough freedom to leave a
+        // confined valley. Keep clearance for final curve smoothing.
+        const double slope=gain>=1000. ? .117 : .10;
         const auto policy=terrain_.size()>=1600 ? std::launch::async : std::launch::deferred;
-        auto outgoing=std::async(policy,[&] { return climb(origin_,a,seam); });
-        const auto to=climb(finish_,b,seam);
+        auto outgoing=std::async(policy,[&] { return climb(origin_,a,seam,slope); });
+        const auto to=climb(finish_,b,seam,slope);
         const auto from=outgoing.get();
         std::vector<Join> ranked;
         const double floor=std::max(a.height,b.height);

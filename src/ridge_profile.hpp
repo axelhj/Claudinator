@@ -11,7 +11,35 @@ struct Grade {
     double cut=0.,fill=0.,highest=0.,tallMetres=0.,deepMetres=0.;
 };
 
-inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& line,Point ends,double limit=.178) {
+// A long traverse can drop sharply into a narrow ravine and immediately
+// climb out again. Span the deepest suitable notch on the existing line.
+// Tie both ends to rock and keep the deck flatter than the approaches.
+inline void spanRavine(const std::vector<double>& ground,std::vector<double>& level) {
+    std::size_t start=0,end=0;
+    double best=14.;
+    for (std::size_t i=48;i+144<level.size();i+=3) {
+        if (ground[i]<1250. || std::abs(level[i]-ground[i])>1.) continue;
+        for (std::size_t length:{60,78,96}) {
+            const auto j=i+length;
+            if (std::abs(level[j]-ground[j])>1. ||
+                std::abs(level[i]-level[j])>.075*length*kGradeStep) continue;
+            const auto middle=i+length/2;
+            const double rise=.5*(level[i]+level[j])-ground[middle];
+            if (rise<=best || rise>34.) continue;
+            bool clear=true;
+            for (std::size_t k=i+1;k<j;++k) {
+                const double chord=glm::mix(level[i],level[j],double(k-i)/length);
+                if (level[k]>chord || chord-ground[k]>38.) { clear=false; break; }
+            }
+            if (clear) start=i,end=j,best=rise;
+        }
+    }
+    for (std::size_t k=start+1;k<end;++k)
+        level[k]=glm::mix(level[start],level[end],double(k-start)/(end-start));
+}
+
+inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& line,Point ends,
+                         double limit=.178,bool alpine=false) {
     Grade result;
     auto& arc=result.arc;
     arc.reserve(line.size());
@@ -89,6 +117,8 @@ inline Grade surveyGrade(const terrain::Island& land,const std::vector<Point>& l
     };
     for (int i=1;i<=count;++i) settle(i,i-1);
     for (int i=count-1;i>=0;--i) settle(i,i+1);
+
+    if (alpine) spanRavine(ground,upper);
 
     // A hard clearance clamp after filtering would turn a rock tooth
     // back into a launch ramp. The 68 m excavation budget leaves room

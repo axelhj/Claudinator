@@ -31,7 +31,13 @@ inline std::optional<Pass> propose(const Plan& plan,const Site& site,double pitc
     if (std::abs(a.height-b.height)>.096*glm::distance(a.p,b.p)) return {};
     Survey search(a.p,b.p,site.side,pitch,site.rescue ? site.width : 1250.,site.width,glm::distance(a.p,b.p)<7000.?3270.:1850.);
     Clearance clearance(plan,site,search,pitch);
-    search.sample([&](Point p){return reserved(plan,p,reserve) ? -1. : land.ground(p);});
+    search.sample([&](Point p) {
+        if (reserved(plan,p,reserve)) return -1.;
+        // Wide surveys can step over a narrow rail or stream reserve
+        // between two grid nodes. Keep the final pointwise check too.
+        if (gain>=1000. && (plan.nearRail(p,155.) || plan.waterReserved(p,148.))) return -1.;
+        return land.ground(p);
+    });
     const Point ends(a.height,b.height);
     std::optional<Pass> result;
     int alternatives=0,candidates=0;
@@ -46,7 +52,7 @@ inline std::optional<Pass> propose(const Plan& plan,const Site& site,double pitc
         Grade grade;
         std::vector<Viaduct> decks;
         for (int attempt=0;;++attempt) {
-            grade=surveyGrade(land,line,ends,attempt>=3 ? .202 : .178);
+            grade=surveyGrade(land,line,ends,attempt>=3 ? .202 : .178,gain>=1000.);
             if (grade.cut>73. || grade.fill>163.) return false;
             if (!site.rescue && grade.highest<std::max(a.height,b.height)+gain*.87) return false;
             if (!clearance.clear(plan,line,grade,reserve)) return false;
