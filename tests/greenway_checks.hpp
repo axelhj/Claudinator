@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gen/greenway_kerbs.hpp"
-#include "park_trails.hpp"
+#include "gen/trails.hpp"
 
 namespace {
 void checkFootbridge(const town::Plan& plan,grid::CellCoord cell,bool rail) {
@@ -54,6 +54,31 @@ void checkFootbridge(const town::Plan& plan,grid::CellCoord cell,bool rail) {
 void checkGarden(const town::Plan& plan,glm::dvec2 point) {
     const auto* garden=plan.metroPark(town::layoutAt(point));
     REQUIRE(garden);
+    // A single slab grid must survive changes of cell and mesh resolution,
+    // even millions of metres from the origin. Check sub-millimetre accuracy.
+    const auto axis=garden->along;
+    const glm::dvec2 side(-axis.y,axis.x);
+    std::optional<glm::dvec2> anchor;
+    for (double fraction:{-.29,.29}) for (int lod=0;lod<3;++lod) {
+        const auto p=garden->centre+fraction*garden->radius.x*axis;
+        const auto cell=grid::cellAt(p.x,p.y);
+        std::vector<Vertex> ground,walk;
+        gen::TerrainSurface terrain(ground,gen::terrainQuads(lod),grid::kCellSize);
+        gen::addTerrain(ground,plan.island(),cell,lod,nullptr,&terrain);
+        gen::addTrails(walk,plan,cell,lod,terrain);
+        int slabs=0;
+        double error=0.;
+        for (const auto& v:walk) if (v.material==std::uint32_t(Material::Paving)) {
+            const auto d=grid::cellOrigin(cell)-garden->centre+glm::dvec2(v.pos.x,v.pos.z);
+            const auto offset=glm::dvec2(v.uv)-glm::dvec2(glm::dot(d,side),glm::dot(d,axis));
+            if (!anchor) anchor=offset;
+            error=std::max(error,glm::distance(offset,*anchor));
+            CHECK(v.uv.x>.16f);
+            ++slabs;
+        }
+        CHECK(slabs>0);
+        CHECK(error<.0005);
+    }
     const auto tile=town::layoutAt(point);
     const auto origin=glm::dvec2(tile)*town::kLayoutSize;
     const auto first=grid::cellAt(origin.x,origin.y);

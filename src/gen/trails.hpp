@@ -87,19 +87,24 @@ inline void addTrails(std::vector<Vertex>& out, const town::Plan& plan, grid::Ce
         };
         for (int i = 0; i < 32; ++i) strip(circle(i), circle(i+1), .08);
     }
+    const auto centre = park->centre - origin;
     const auto point = [&](int i) {
         const double a = 2. * std::numbers::pi * i / steps;
-        return park->centre - origin + pathRadius(a) *
+        return centre + pathRadius(a) *
             (park->along * (std::cos(a) * park->radius.x) + side * (std::sin(a) * park->radius.y));
     };
+    // Anchor slabs once per park, before converting to float. World coordinates
+    // lose the joints in remote provinces. Keep u clear of the kerb strip.
+    const double tileOrigin = 1.5 * std::ceil((park->radius.y + 16.) / 1.5) + .75 + .16;
     const auto pave = [&](std::vector<glm::dvec2> polygon, double lift) {
         drape::polygon(out, surface, polygon, lift + (lod == 0 ? .045 : .095),
             [&](glm::dvec2 q, double y, glm::vec3 normal) {
-                return Vertex{{float(q.x), float(y), float(q.y)}, normal, glm::vec2(q + origin),
+                const auto d = q - centre;
+                const glm::vec2 uv(tileOrigin + glm::dot(d, side), glm::dot(d, park->along));
+                return Vertex{{float(q.x), float(y), float(q.y)}, normal, uv,
                     {1.06f, .97f, .82f}, std::uint32_t(Material::Paving), 0};
             });
     };
-    const auto centre = park->centre - origin;
     const auto walk = [&](glm::dvec2 a, glm::dvec2 b, double width, double lift) {
         if (glm::distance(a, b) < .01) return;
         const auto axis = glm::normalize(b - a);
