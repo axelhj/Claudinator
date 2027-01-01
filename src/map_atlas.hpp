@@ -60,7 +60,7 @@ class MapAtlas {
         const auto hover=[&](Point at,double r) {return glm::distance(at,Point(mouse.x,mouse.y))<r+2.;};
         const auto fields=[&](unsigned rank) {
             const bool large=rank>1;
-            if ((!large && view.mpp>2900.) || (rank==4 && view.mpp>9200.)) return;
+            if (!large && view.mpp>2900.) return;
             for (auto it=air_->symbols.rbegin();it!=air_->symbols.rend();++it) {
                 const auto& a=*it;
                 if (a.rank!=rank) continue;
@@ -94,7 +94,7 @@ class MapAtlas {
                 dl->AddCircleFilled(xy(p),float(r)+1.4f,IM_COL32(14,32,38,235));
                 dl->AddCircleFilled(xy(p),float(r),metro ? mapkey::kCity : mapkey::kVillage);
                 if (hover(p,r)) std::snprintf(info,sizeof info,"%s   Population %d",
-                    metro ? "City" : city.population>=3000 ? "Town" : "Village",city.population);
+                    metro ? "City" : city.population>=3000 ? "Town" : "Village",city.display);
             }
         };
         // At continental scale a large city and its airport can fall on
@@ -163,7 +163,7 @@ class MapAtlas {
                 key(mapkey::kHighway,"Road",Road);
                 key(IM_COL32(217,243,250,255),"Rail",Rail);
             }
-            if (mpp<=9200.) key(IM_COL32_BLACK,"Airbase");
+            key(IM_COL32_BLACK,"Airbase");
             key(mapkey::kWidebodyAirport,"Widebody");
             key(mapkey::kLargeAirport,"Jet airport");
             if (mpp<=2900.) key(mapkey::kAirport,"Airstrip");

@@ -1,4 +1,7 @@
 #include "gen/boardwalk.hpp"
+#include "start_region.hpp"
+#include "seafront.hpp"
+#include "map_population.hpp"
 #include "gen/pond_surface.hpp"
 #include <set>
 #include "mesh_checks.hpp"
@@ -251,4 +254,32 @@ TEST_CASE("pond soundings trace the non-linear basin to both sides of each strea
     CHECK(near>72);
     CHECK(mid>72);
     CHECK(deep>72);
+}
+
+TEST_CASE("waterfront: the coastal city has a raised pedestrian deck with two beach ramps") {
+    auto frame=town::startRegion(42,0,town::province::Key(-24,5));
+    frame.neighbours=0;
+    const auto& plan=planOf(frame);
+    const auto& walks=plan.waterfronts();
+    unsigned checked=0;
+    for (unsigned id=0;id<walks.size();++id) if (const auto* w=walks.ocean(id)) {
+        ++checked;
+        CHECK_FALSE(walks.find(plan,id));
+        const auto& land=plan.island();
+        REQUIRE(w->ring.size()>=17);
+        for (unsigned i=0;i<w->ring.size();++i) {
+            const auto pt=w->ring[i].at;
+            const auto height=town::seafrontHeight(land,*w,i);
+            const auto ids=walks.in(grid::cellAt(pt.x,pt.y));
+            CHECK(std::find(ids.begin(),ids.end(),id)!=ids.end());
+            CHECK(land.shore(pt)>0.);
+            if (i==0 || i+1==w->ring.size()) CHECK(height<=land.ground(pt)+.1);
+            if (i>=5 && i+5<w->ring.size()) CHECK(height>land.ground(pt)+.45);
+            if (i) CHECK(std::abs(height-town::seafrontHeight(land,*w,i-1))<1.6f);
+        }
+    }
+    CHECK(checked>0);
+    const auto base=town::province::terrainBase(frame);
+    CHECK(town::province::mapPopulation(base,{},1400000)==3000000);
+    CHECK(town::province::mapPopulation(base,{},4200)==4200);
 }

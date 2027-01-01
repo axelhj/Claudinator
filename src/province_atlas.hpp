@@ -1,6 +1,8 @@
 #pragma once
 
 #include "continent.hpp"
+#include "map_population.hpp"
+#include "rng.hpp"
 #include "world_atlas.hpp"
 
 #include <algorithm>
@@ -18,7 +20,7 @@ struct AtlasSheet {
     int stride=1;
     bool fit=false;
     std::vector<Symbol> symbols;
-    struct Town { Point position; int population; };
+    struct Town { Point position; int population,display=0; };
     std::vector<Town> cities;
 
     // A wide pan can revisit thousands of the same districts. Keep
@@ -125,10 +127,14 @@ private:
                     if (stride>1 && land.shore(province::centre(k)) < -120000.) continue;
                     const auto& marks=cache.surveyCell(land,continent,frame.id,k);
                     if (stride==1) for (const auto& place:marks.cities)
-                        cities.push_back({offset+place.position,place.population});
+                        cities.push_back({offset+place.position,place.population,
+                                          mapPopulation(land,place.position,place.population)});
                     for (const auto& f:marks.fields) {
-                        if (stride==1 || (f.rank==4 && stride<=2)) symbols.push_back({offset+f.position,f.rank});
-                        else if (f.rank<4 && f.rank>best) { best=f.rank; gate=offset+f.position; }
+                        if (stride==1) symbols.push_back({offset+f.position,f.rank});
+                        else if (f.rank>best && (f.rank!=4 || (rng::hash(land.seed(),0x41B,k.x,k.y)%3==0))) {
+                            best=f.rank;
+                            gate=offset+f.position;
+                        }
                     }
                     if (best>=2) break;
                 }

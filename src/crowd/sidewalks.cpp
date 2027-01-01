@@ -2,19 +2,13 @@
 #include "esplanade.hpp"
 #include "crowd/service_walks.hpp"
 #include "crowd/mews.hpp"
-
 #include "gen/square.hpp"
 #include "regional_style.hpp"
 #include <set>
-
 #include <algorithm>
 #include <cmath>
-
 namespace crowd {
-
 namespace {
-
-                                                          
 bool crosses(glm::dvec2 a, glm::dvec2 b, glm::dvec2 c, glm::dvec2 d) {
     const auto side = [](glm::dvec2 p, glm::dvec2 q, glm::dvec2 r) {
         const glm::dvec2 u = q - p, v = r - p;
@@ -23,20 +17,17 @@ bool crosses(glm::dvec2 a, glm::dvec2 b, glm::dvec2 c, glm::dvec2 d) {
     const double d1 = side(a, b, c), d2 = side(a, b, d), d3 = side(c, d, a), d4 = side(c, d, b);
     return ((d1 > 0) != (d2 > 0)) && ((d3 > 0) != (d4 > 0));
 }
-
 double distanceToSegment(glm::dvec2 p, glm::dvec2 a, glm::dvec2 b) {
     const glm::dvec2 ab = b - a;
     const double t = glm::dot(ab, ab) > 0.0 ? std::clamp(glm::dot(p - a, ab) / glm::dot(ab, ab), 0.0, 1.0) : 0.0;
     return glm::length(a + ab * t - p);
 }
-
 void index(traffic::Lanes& out, int id) {
     for (const glm::dvec2& q : out.lanes[std::size_t(id)].pts) {
         std::vector<int>& list = out.byCell[grid::key(grid::cellAt(q.x, q.y))];
         if (list.empty() || list.back() != id) list.push_back(id);
     }
 }
-
 int addLink(traffic::Lanes& out, glm::dvec2 a, glm::dvec2 b, int to) {
     traffic::Lane link;
     link.link = true;
@@ -48,9 +39,6 @@ int addLink(traffic::Lanes& out, glm::dvec2 a, glm::dvec2 b, int to) {
     out.lanes.push_back(std::move(link));
     return int(out.lanes.size()) - 1;
 }
-
-                                                                                              
-                                                                                             
 int split(traffic::Lanes& out,int li,double s) {
     traffic::Lane& a = out.lanes[std::size_t(li)];
     const glm::dvec2 e = a.point(s);
@@ -71,12 +59,10 @@ int split(traffic::Lanes& out,int li,double s) {
     index(out,id);
     return id;
 }
-
 void connect(traffic::Lanes& out,int a,int b) {
     const auto link=addLink(out,out.lanes[a].pts.back(),out.lanes[b].pts.front(),b);
     out.lanes[a].next.push_back(link);
 }
-
 void waterfrontLoops(const town::Plan& plan,traffic::Lanes& out,const town::RoadView& view) {
     const auto& walks=plan.waterfronts();
     std::set<unsigned> active;
@@ -99,6 +85,24 @@ void waterfrontLoops(const town::Plan& plan,traffic::Lanes& out,const town::Road
         return id;
     };
     for (const auto id:active) {
+        if (const auto* coast=walks.ocean(id)) {
+            const auto& ring=coast->ring;
+            std::vector<int> loop;
+            for (const int step:{1,-1}) {
+                const int a=5,b=int(ring.size())-6;
+                for (int i=step==1 ? a : b;i!=(step==1 ? b : a);i+=step) {
+                    const auto p=ring[i].edge(step*.49);
+                    const auto q=ring[i+step].edge(step*.49);
+                    loop.push_back(lane({p,q},coast->height,coast->width-.8));
+                    out.waterfront.push_back(loop.back());
+                }
+            }
+            for (unsigned i=0;i<loop.size();++i) {
+                const int next=loop[(i+1)%loop.size()];
+                out.lanes[loop[i]].next.push_back(next);
+            }
+            continue;
+        }
         const auto* site=walks.find(plan,id);
         if (!site) continue;
         const auto& ring=site->ring;
@@ -152,12 +156,10 @@ void waterfrontLoops(const town::Plan& plan,traffic::Lanes& out,const town::Road
         }
     }
 }
-
 void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadView* view,
                  std::vector<std::shared_ptr<const town::LayoutTile>>& districts) {
     std::vector<town::Plot> squares;
     for (const auto& plot : plan.plots()) if (plot.square || plot.site==town::PublicSite::Paseo) squares.push_back(plot);
-
     if (view) {
         std::set<std::pair<int,int>> seen;
         for (const auto& ref : view->roads) {
@@ -178,7 +180,7 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadVie
     for (const auto& plot : squares) {
         const gen::SquareLayout l = gen::squareLayout(plot);
         const glm::dvec2 entry = gen::onPlot(plot, l.loops[0].front());
-        std::vector<std::pair<int, double>> at;                                              
+        std::vector<std::pair<int, double>> at;
         const grid::CellCoord c = grid::cellAt(entry.x, entry.y);
         for (int dz = -1; dz <= 1; ++dz)
             for (int dx = -1; dx <= 1; ++dx) {
@@ -194,8 +196,7 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadVie
                 }
             }
         if (at.empty()) continue;
-                                                                                        
-        std::vector<int> onward;                     
+        std::vector<int> onward;
         std::vector<glm::dvec2> splits;
         for (const auto& [li, s] : at) {
             splits.push_back(out.lanes[li].point(s));
@@ -228,13 +229,11 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadVie
         }
     }
 }
-
-}              
-
+}
 float footfall(const town::Plan& plan, glm::dvec2 p) {
     const town::Region r = plan.region(p);
     constexpr std::array<float, std::size_t(town::District::Count)> density{
-        0.03f, 1.0f, 0.82f, 0.78f, 0.64f, 0.22f, 0.12f, 0.15f, 0.11f, 0.25f};
+        0.03f, 1.0f, 0.82f, 0.78f, 0.64f, 0.32f, 0.2f, 0.15f, 0.11f, 0.25f, 0.04f};
     float f = density[std::size_t(plan.metro().district(p))];
     if (r.hood >= 0 && !r.green) {
         if (town::cityAt(plan.hoods(), r, p)) f = 1.0f;
@@ -245,14 +244,18 @@ float footfall(const town::Plan& plan, glm::dvec2 p) {
                 default: f = 0.2f; break;
             }
     }
-    const grid::CellCoord c = grid::cellAt(p.x, p.y);
-    for (int dz = -1; dz <= 1; ++dz)
-        for (int dx = -1; dx <= 1; ++dx)
-            for (const std::uint32_t i : plan.plotsIn({c.x + dx, c.z + dz}))
-                if (plan.plots()[i].square && glm::length(plan.plots()[i].centre - p) < 70.0) return f + 0.5f;
+    const auto low=grid::cellAt(p.x-70.,p.y-70.),high=grid::cellAt(p.x+70.,p.y+70.);
+    for (int z=low.z;z<=high.z;++z) for (int x=low.x;x<=high.x;++x) {
+        if (plan.frame().streaming && f>.05f) {
+            const auto view=plan.plotsAt({x,z});
+            for (const auto& ref:view.plots)
+                if ((ref.plot->square || ref.plot->site==town::PublicSite::Paseo) &&
+                    glm::distance(ref.plot->centre,p)<70.) return f+.5f;
+        } else for (const auto i:plan.plotsIn({x,z}))
+            if (plan.plots()[i].square && glm::distance(plan.plots()[i].centre,p)<70.) return f+.5f;
+    }
     return f;
 }
-
 traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view) {
     using traffic::Lane;
     const traffic::GraphRoads graph(plan, view);
@@ -261,8 +264,6 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
     out.plan = &plan;
     std::vector<traffic::Stretch> edges;
     traffic::stretches(roads, out.nodes, edges);
-
-                                                                           
     std::vector<std::vector<std::size_t>> at(out.nodes.size());
     for (std::size_t e = 0; e < edges.size(); ++e)
         for (const int n : {edges[e].n0, edges[e].n1}) at[std::size_t(n)].push_back(e);
@@ -275,7 +276,6 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
             if (e != self) t = std::max(t, roads[edges[e].road].width * 0.5 + roads[edges[e].road].sidewalk * 0.5);
         return t;
     };
-                                                                                         
     const auto mouth = [&](std::size_t e, int n, glm::dvec2& a, glm::dvec2& b) {
         const traffic::Stretch& s = edges[e];
         const town::Road& r = roads[s.road];
@@ -284,7 +284,6 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
         const glm::dvec2 next = r.pts[fromStart ? s.i0 + 1 : s.i1 - 1];
         b = a + glm::normalize(next - a) * std::min(15.0, glm::length(next - a));
     };
-
     struct Way {
         std::size_t edge;
         int side, from, to;
@@ -326,20 +325,19 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
             }
         }
     }
-
     for (std::size_t n = 0; n < out.nodes.size(); ++n) {
         const glm::dvec2 centre = out.nodes[n].pos;
         for (const int a : arriving[n])
             for (const int b : leaving[n]) {
                 const Way &wa = ways[std::size_t(a)], &wb = ways[std::size_t(b)];
-                if (wa.edge == wb.edge && wa.side == wb.side) continue;                      
+                if (wa.edge == wb.edge && wa.side == wb.side) continue;
                 const glm::dvec2 p0 = out.lanes[std::size_t(a)].pts.back(), p1 = out.lanes[std::size_t(b)].pts.front();
-                const bool overOwn = wa.edge == wb.edge;                                
+                const bool overOwn = wa.edge == wb.edge;
                 if (!overOwn) {
                     // Enter and leave the median at the painted crossing.
                     if (!wa.side || !wb.side) continue;
                     const double narrow = std::min(roads[edges[wa.edge].road].width, roads[edges[wb.edge].road].width) * 0.5;
-                    if (distanceToSegment(centre, p0, p1) < 0.9 * narrow) continue;                       
+                    if (distanceToSegment(centre, p0, p1) < 0.9 * narrow) continue;
                     if (glm::length(p1 - p0) > 30.0) continue;
                 }
                 bool crossing = overOwn;
@@ -393,5 +391,4 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
     }
     return out;
 }
-
-}                    
+}

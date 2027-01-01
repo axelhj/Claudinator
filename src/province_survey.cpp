@@ -1,5 +1,7 @@
 #include "province_survey.hpp"
 #include "city_mix.hpp"
+#include "city_siting.hpp"
+#include "geography.hpp"
 #include "campaign_bases.hpp"
 #include "continental_headlands.hpp"
 #include "continent.hpp"
@@ -124,7 +126,8 @@ terrain::Island terrainBase(const RegionFrame& frame) {
 
 double wildShare(const terrain::Island& land,Key k) {
     Rng climate(rng::hash(identity(land,k),0x7423));
-    const double share=climate.uniform(.10f,.90f);
+    const auto profile=terrain::geography::at(land.seed(),centre(k));
+    const double share=glm::clamp(climate.uniform(.10f,.90f)+.46*(profile.wild-1.),.04,.93);
     return land.desert() ? .48+.53*share : land.jungle() ? .38+.62*share : share;
 }
 
@@ -177,8 +180,6 @@ Sketch survey(const terrain::Island& land,Key k,bool connections) {
     Sketch out{k,identity(land,k),wildShare(land,k),{},{},{}};
     const auto c=centre(k);
     if (std::max(std::abs(c.x),std::abs(c.y))>kChartSpan*.5) return out;
-    if (connections) for (const Key d:sides)
-        if (const auto link=boundary(land,k,d)) out.outlets.push_back(*link);
 
     // Existing towns and road crossings retain their rank within a
     // province shared by an established coast and a new headland.
@@ -201,9 +202,14 @@ Sketch survey(const terrain::Island& land,Key k,bool connections) {
         suitable.push_back({p,grade+.33*r.uniform(),shore.distance,id});
     }
     if (!suitable.empty() && priority<Shore::Established && priority<coast(land,c).priority) suitable.clear();
-    std::sort(suitable.begin(),suitable.end(),[](auto a,auto b){return a.score!=b.score?a.score>b.score:a.id<b.id;});
     Rng r(rng::hash(out.id,0xCA93));
-    int cities=r.uniform()<(land.jungle()?.31f:.46f)*(1.27-out.wilderness) ? 1 : 0;
+    const double cityWeight=terrain::geography::at(land.seed(),c).cities;
+    int cities=r.uniform()<(land.jungle()?.31f:.46f)*(1.27-out.wilderness)*cityWeight ? 1 : 0;
+    if (connections || (cities && !suitable.empty())) for (const Key d:sides)
+        if (const auto link=boundary(land,k,d)) out.outlets.push_back(*link);
+    if (cities) rankCapital(land,suitable,out);
+    else std::sort(suitable.begin(),suitable.end(),[](auto a,auto b){return a.score!=b.score?a.score>b.score:a.id<b.id;});
+    if (!connections) out.outlets.clear();
     int markets=std::min(3,int(suitable.size()/9)+(r.uniform()>.42f?1:0));
     const auto count=std::min(suitable.size(),std::size_t(2.+25.*(1.-out.wilderness)));
     for (auto v:suitable) {

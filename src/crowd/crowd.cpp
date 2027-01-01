@@ -1,14 +1,10 @@
 #include "crowd/crowd.hpp"
 #include "crowd/clearance.hpp"
-
 #include "spawn_view.hpp"
-
 #include "rng.hpp"
-
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
-
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
@@ -283,7 +279,9 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         if(d<near) near=d,shop=id;
     }
     for (int tries = 0; tries < 6; ++tries) {
-        const grid::CellCoord cell{centre.x + r.range(-1, 1), centre.z + r.range(-1, 1)};
+        // Bias early attempts toward cells in the reachable disc.
+        const auto cell=tries<4 ? grid::cellAt(here.x+r.uniform(-kSpawnFar,kSpawnFar),here.y+r.uniform(-kSpawnFar,kSpawnFar)) :
+            grid::CellCoord{centre.x+r.range(-1,1),centre.z+r.range(-1,1)};
         const auto it = walks_->byCell.find(grid::key(cell));
         const bool strolling=shop>=0 && tries<3 && r.chance(.77f);
         if (!strolling && (it == walks_->byCell.end() || it->second.empty())) continue;

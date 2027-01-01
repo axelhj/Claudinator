@@ -1,4 +1,5 @@
 #pragma once
+#include "map_population.hpp"
 
 #include "plan.hpp"
 #include "map_passes.hpp"
@@ -79,6 +80,10 @@ struct MapPlaces {
             if (!place.city) continue;
             const auto nearby = [&](const City& c) { return glm::distance(c.centre, place.centre) < 500.0; };
             if (std::none_of(cities.begin(), cities.end(), nearby)) cities.push_back({place.centre, 1800.0, place.population});
+        }
+        if (plan.frame().streaming) {
+            const auto base=province::terrainBase(plan.frame());
+            for (auto& city:cities) city.population=province::mapPopulation(base,city.centre,city.population);
         }
         const auto& land = plan.island();
         if (plan.frame().home())

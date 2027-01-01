@@ -38,6 +38,7 @@ class Waterfronts {
     std::unordered_map<std::uint64_t,std::vector<unsigned>> index_;
 public:
     void survey(const Plan& plan);
+    const Waterfront* ocean(unsigned id) const;
     unsigned size() const { return unsigned(sites_.size()); }
     const Waterfront* find(const Plan& plan,unsigned id) const;
     std::span<const unsigned> in(grid::CellCoord cell) const {

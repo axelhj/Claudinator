@@ -1,4 +1,5 @@
 #include "gen/boardwalk.hpp"
+#include "seafront.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/public_space.hpp"
 #include "gen/service_letters.hpp"
@@ -178,6 +179,31 @@ void waterside(MeshBuilder& m,const Walk& w,const Walk::Station& a,const Walk::S
     m.beam(start+up*.98f-side,end+up*.98f-side,side*2.f,up*.072f);
 }
 
+void oceanDeck(MeshBuilder& m,const Walk& w,const terrain::Island& land,grid::CellCoord cell,int lod,bool collision) {
+    const auto origin=grid::cellOrigin(cell);
+    for (unsigned j=1;j<w.ring.size();++j) {
+        const auto& a=w.ring[j-1];
+        const auto& b=w.ring[j];
+        const Point mid=.5*(a.at+b.at);
+        if (grid::cellAt(mid.x,mid.y)!=cell) continue;
+        const float h=town::seafrontHeight(land,w,j-1),k=town::seafrontHeight(land,w,j);
+        const V p=at(a.edge(-w.width)-origin,h),q=at(b.edge(-w.width)-origin,k);
+        const V u=at(a.edge(w.width)-origin,h),v=at(b.edge(w.width)-origin,k);
+        const float t=float(j)*9.f,s=t-9.f,d=float(2.*w.width);
+        m.surface=w.width<2. ? oak : Surface{Material::Paving,{1.14f,1.08f,1.f}};
+        m.quad(p,q,v,u,{0,s},{0,t},{d,t},{d,s});
+        m.surface=stone;
+        const auto drop=up*std::max(h+1.f,k+1.f);
+        m.quad(p-drop,q-drop,q,p,{s,0},{t,0},{t,4},{s,4});
+        m.quad(v-drop,u-drop,u,v,{t,0},{s,0},{s,4},{t,4});
+        waterside(m,w,a,b,p,q,u,v,lod,collision,true,true);
+        waterside(m,w,a,b,u,v,p,q,lod,collision,true,false);
+        if (collision || lod>1 || j<6 || j+5>=w.ring.size()) continue;
+        if (j%4==2) lamp(m,at(a.edge(w.width-.32)-origin,h));
+        if (w.width>2. && j%6==1) bench(m,at(a.edge(w.width-.68)-origin,h),-glm::vec2(a.outward),lod);
+    }
+}
+
 void deck(MeshBuilder& m,const Walk& w,const terrain::Pond& lake,grid::CellCoord cell,int lod,bool collision) {
     const auto origin=grid::cellOrigin(cell);
     const auto owns=[&](Point p){return grid::cellAt(p.x,p.y)==cell;};
@@ -246,6 +272,10 @@ void addBoardwalks(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoo
     const auto& paths=plan.waterfronts();
     MeshBuilder m(out);
     for (const unsigned id:paths.in(cell)) {
+        if (const auto* coast=paths.ocean(id)) {
+            oceanDeck(m,*coast,plan.island(),cell,lod,collision);
+            continue;
+        }
         const auto* walk=paths.find(plan,id);
         if (!walk) continue;
         const auto& site=*walk;
@@ -258,6 +288,15 @@ void addBoardwalks(std::vector<Vertex>& out,const town::Plan& plan,grid::CellCoo
 void clearBoardwalks(std::vector<Plant>& plants,const town::Plan& plan,grid::CellCoord cell) {
     const auto& paths=plan.waterfronts();
     for (const unsigned id:paths.in(cell)) {
+        if (const auto* coast=paths.ocean(id)) {
+            std::erase_if(plants,[&](const Plant& t){
+                const auto p=grid::cellOrigin(cell)+Point(t.pos.x,t.pos.z);
+                for (unsigned j=1;j<coast->ring.size();++j)
+                    if (town::segmentDistance(p,coast->ring[j-1].at,coast->ring[j].at)<coast->width+4.) return true;
+                return false;
+            });
+            continue;
+        }
         const auto* walk=paths.find(plan,id);
         if (!walk) continue;
         const auto& site=*walk;

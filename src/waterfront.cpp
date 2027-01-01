@@ -1,4 +1,5 @@
 #include "waterfront.hpp"
+#include "seafront.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
 
@@ -218,7 +219,13 @@ struct Waterfronts::Record {
     std::optional<Waterfront> walk;
 };
 
+const Waterfront* Waterfronts::ocean(unsigned id) const {
+    const auto& r=*sites_[id];
+    return r.pond==~0u ? &*r.walk : nullptr;
+}
+
 const Waterfront* Waterfronts::find(const Plan& plan,unsigned id) const {
+    if (ocean(id)) return nullptr;
     Record& entry=*sites_[id];
     std::call_once(entry.ready,[&]{
         const auto& lake=plan.island().ponds().all()[entry.pond];
@@ -251,6 +258,22 @@ void Waterfronts::survey(const Plan& plan) {
         for (int z=lo.z;z<=hi.z;++z) for (int x=lo.x;x<=hi.x;++x)
             index_[grid::key({x,z})].push_back(index);
         sites_.push_back(std::make_shared<Record>(id));
+    }
+    if (plan.frame().streaming) for (const auto& city:plan.metro().metros()) {
+        auto deck=beachWalk(plan,city);
+        if (!deck) continue;
+        const auto id=unsigned(sites_.size());
+        for (const auto& station:deck->ring) {
+            const Point low=station.at-16.,high=station.at+16.;
+            const auto lo=grid::cellAt(low.x,low.y),hi=grid::cellAt(high.x,high.y);
+            for (int z=lo.z;z<=hi.z;++z) for (int x=lo.x;x<=hi.x;++x) {
+                auto& ids=index_[grid::key({x,z})];
+                if (ids.empty() || ids.back()!=id) ids.push_back(id);
+            }
+        }
+        auto record=std::make_shared<Record>(~0u);
+        record->walk=std::move(deck);
+        sites_.push_back(std::move(record));
     }
 }
 }
