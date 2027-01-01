@@ -108,6 +108,19 @@ TEST_CASE("regional roads: grade separation, loaded atlas geometry and distant s
         if (r.slip) ++ramps;
         if (r.kind!=RoadKind::Highway) continue;
         express+=r.crosstown;
+        if (r.crosstown && r.pts.front()!=r.pts.back())
+            for (auto p:{r.pts.front(),r.pts.back()}) {
+                const auto& metro=plan.metro();
+                const auto& ids=metro.roadsIn(layoutAt(p));
+                const auto tied=std::any_of(ids.begin(),ids.end(),[&](auto id) {
+                    const auto& street=metro.roads()[id];
+                    return segmentDistance(p,street.a,street.b)<.01;
+                });
+                const auto transition=std::any_of(net.roads.begin(),net.roads.end(),[&](auto& other) {
+                    return other.kind==RoadKind::Arterial && (other.pts.front()==p || other.pts.back()==p);
+                });
+                CHECK((tied || transition));
+            }
         for (std::size_t k=1;k+1<r.pts.size();++k) through.emplace(r.pts[k]);
     }
     for (const auto& r:net.roads) if (!r.slip && r.kind!=RoadKind::Highway)

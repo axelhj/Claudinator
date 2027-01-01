@@ -104,6 +104,17 @@ struct ProvinceDistricts {
             if (!open[i%n]) { ++i; continue; }
             std::vector<Point> points{at(i)};
             do { points.push_back(at(++i)); } while (i<start+n && open[i%n]);
+            // Where a river, airfield or hillside interrupts the loop,
+            // return the last blocks to the district network. Ordinary
+            // streets can meet the avenue clear of the motorway setback.
+            if (points.front()!=points.back()) {
+                const auto end=[&](Point& tip,Point next) {
+                    const auto split=glm::mix(tip,next,std::min(.28,480./glm::distance(tip,next)));
+                    if (road(tip,split,index,MetroRoadKind::Arterial)) tip=split;
+                };
+                end(points.front(),points[1]);
+                end(points.back(),points[points.size()-2]);
+            }
             corridor(std::move(points),true);
         }
         for (std::size_t i=0;i<n;i+=3)
