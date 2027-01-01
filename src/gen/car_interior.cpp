@@ -2,6 +2,7 @@
 #include "gen/steering_loop.hpp"
 #include "gen/airport_carts.hpp"
 #include "gen/formula.hpp"
+#include "gen/wheel_loader.hpp"
 #include "gen/motorcycle.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -232,6 +233,7 @@ namespace gen {
 using namespace car_detail;
 
 glm::vec3 carEye(Model model) {
+    if (model==Model::WheelLoader) return loader::cabin.seat+glm::vec3(0,.84f,.04f);
     if (isFormula(model)) return formula::eye;
     if (isCart(model)) return cart::cabin(model).seat+glm::vec3(0,.84f,.035f);
     if (isBike(model)) return bike::eye(model);
@@ -243,6 +245,7 @@ glm::vec3 carEye(Model model) {
     return {c.seatX - .055f, std::min(sight, ceiling), z};
 }
 CarCabin carCabin(Model model) {
+    if (model==Model::WheelLoader) return loader::cabin;
     if (isFormula(model)) return formula::cockpit;
     if (isCart(model)) return cart::cabin(model);
     if (isBike(model)) return {bike::saddle(model), {.43f,0,.3f}, -.4f, 1.1f};
@@ -256,6 +259,7 @@ CarCabin carCabin(Model model) {
     return {{c.seatX, c.seatTop, z}, {sectionAt(s, d.to).halfWidth, 0.f, d.to}, d.from, roof - c.seatTop - .065f, c.floor};
 }
 glm::mat4 carSteeringFrame(Model model, float steer) {
+    if (model==Model::WheelLoader) return loader::steering(steer);
     if (isFormula(model)) return formula::steering(steer);
     if (isCart(model)) return cart::steering(model,steer);
     const glm::mat4 f = glm::rotate(glm::translate(glm::mat4(1.0f), cabinOf(shapeOf(model)).wheel), kWheelTilt, glm::vec3(1, 0, 0));

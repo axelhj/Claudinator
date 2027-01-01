@@ -110,7 +110,7 @@ add_library(town_generation STATIC
     src/harbour.cpp src/gen/interior.cpp src/gen/interior_plan.cpp src/gen/interior_layout.cpp src/gen/occupants.cpp src/gen/colliders.cpp src/gen/craters.cpp src/gen/ruins.cpp src/gen/rubble_wall.cpp src/gen/car.cpp
     src/gen/car_body.cpp src/gen/car_interior.cpp src/gen/parking.cpp src/gen/parking_lots.cpp src/gen/signs.cpp
     src/abandoned.cpp src/gen/abandoned.cpp src/gen/city_meadow.cpp
-    src/gen/airfield.cpp src/gen/airport_carts.cpp src/gen/formula.cpp src/gen/harbour.cpp src/gen/boat.cpp src/gen/aircraft.cpp src/gen/shapes.cpp
+    src/gen/airfield.cpp src/gen/airport_carts.cpp src/gen/wheel_loader.cpp src/gen/formula.cpp src/gen/harbour.cpp src/gen/boat.cpp src/gen/aircraft.cpp src/gen/shapes.cpp
     src/gen/shopfront.cpp src/gen/showroom.cpp src/gen/train.cpp src/gen/news.cpp src/gen/police_station.cpp src/gen/railway.cpp src/gen/cell.cpp src/gen/cell_plan.cpp src/gen/distant_building.cpp
     src/gen/city_ground.cpp src/gen/metro_skyline.cpp src/gen/square.cpp src/gen/public_space.cpp src/gen/fence.cpp src/gen/yard.cpp src/gen/patio.cpp
     src/gen/rural.cpp src/gen/road_mesh.cpp src/gen/esplanade.cpp src/gen/junction_layout.cpp src/gen/road_corner.cpp src/gen/terrain_mesh.cpp src/gen/field_mesh.cpp
@@ -210,7 +210,7 @@ set(TOWN_TEST_FILES tests/test_police.cpp tests/test_patrols.cpp tests/test_disp
     tests/test_widebody.cpp tests/test_cargo_ports.cpp tests/test_cabins.cpp tests/test_vehicle_surfaces.cpp tests/test_tyre_effects.cpp
     tests/test_saetta_corner.cpp tests/test_crosstown.cpp tests/test_rural_paving.cpp tests/test_province_roads.cpp tests/test_dirt_surface.cpp tests/test_bike_bumps.cpp tests/test_bike_weave.cpp
     tests/test_craters.cpp tests/test_demolition_mass.cpp tests/test_fire_panels.cpp tests/test_blast_facade.cpp tests/test_ruin_stages.cpp
-    tests/test_flight_hold.cpp tests/test_winter_contact.cpp tests/test_fire_history.cpp tests/test_save_game.cpp tests/test_ground_floor.cpp tests/test_continental.cpp tests/test_airport_carts.cpp tests/test_world_travel.cpp tests/test_tree_strike.cpp tests/test_road_cover.cpp tests/test_swimming.cpp tests/test_parachute.cpp tests/test_air_water_pose.cpp
+    tests/test_flight_hold.cpp tests/test_winter_contact.cpp tests/test_fire_history.cpp tests/test_save_game.cpp tests/test_ground_floor.cpp tests/test_continental.cpp tests/test_airport_carts.cpp tests/test_wheel_loader.cpp tests/test_world_travel.cpp tests/test_tree_strike.cpp tests/test_road_cover.cpp tests/test_swimming.cpp tests/test_parachute.cpp tests/test_air_water_pose.cpp
     tests/test_bikes.cpp tests/test_bike_launch.cpp tests/test_bike_models.cpp tests/test_bike_stability.cpp tests/test_showrooms.cpp tests/test_distant_audio.cpp tests/test_smoke.cpp tests/test_plumes.cpp
     tests/test_turbine.cpp tests/test_battle_contact.cpp tests/test_battle.cpp tests/test_battle_damage.cpp tests/test_hardware.cpp tests/test_uniforms.cpp tests/test_camera.cpp tests/test_shader_src.cpp
     tests/test_shadow.cpp tests/test_daylight.cpp tests/test_sh.cpp tests/test_rng.cpp
@@ -227,7 +227,7 @@ target_compile_definitions(town_tests PRIVATE TOWN_SHADER_DIR="${CMAKE_CURRENT_S
 town_options(town_tests)
 set(TOWN_PLAN_core map map_survey urban_area map_highways waterfront wild towns railway trains neighbourhood roads)
 set(TOWN_PLAN_geometry abandoned city_meadow apartments precinct quarry helipad cell cell_detail crops terrain_mesh road_mesh road_cover parking driveways plants tree_lod highway motorway)
-set(TOWN_PLAN_gameplay dispatch patrols residents armoury flare formula traffic_sampling camera urban_frontage saetta_corner crosstown rural_paving dirt_surface bike_bumps bike_weave craters fire_panels blast_facade ruin_stages save_game ground_floor continental airport_carts tree_strike parachute widebody cargo_ports showrooms air_brakes dugout battle_crew battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft beach_planes rotor traffic crowd fences missions mission_play audio vertex)
+set(TOWN_PLAN_gameplay dispatch patrols residents armoury flare formula traffic_sampling camera urban_frontage saetta_corner crosstown rural_paving dirt_surface bike_bumps bike_weave craters fire_panels blast_facade ruin_stages save_game ground_floor continental airport_carts wheel_loader tree_strike parachute widebody cargo_ports showrooms air_brakes dugout battle_crew battle_contact battle battle_damage plumes teleport harbour boats bushes physics play workplace weapons air_weapons fire cars boarding aircraft beach_planes rotor traffic crowd fences missions mission_play audio vertex)
 set(TOWN_PLAN_regions world_travel replay_damage regions provinces headlands far world stream_policy watershed)
 # Capture the actual full-suite filters for the requirements audit.
 function(town_full name labels filter)

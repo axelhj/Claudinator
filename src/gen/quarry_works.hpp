@@ -64,7 +64,6 @@ struct Works {
     }
 
     void pile(V at,float radius,float height,bool sand,std::uint64_t seed);
-    void loader(V at);
     void conveyor(V a,V b,int supports);
     void flow(V a,V b,bool sand,float pileHeight);
     void hopper(V centre,float lower,float upper,float height);
@@ -112,56 +111,6 @@ inline void Works::pile(V at,float radius,float height,bool sand,std::uint64_t s
         const float r=variation.uniform(.19f,.56f);
         m.surface={Material::Rock,V(.53f,.54f,.55f)*variation.uniform(.63f,1.1f)};
         m.cone(p-up*(.51f*r),r,r,5);
-    }
-}
-
-inline void Works::loader(V at) {
-    box(ochre,at+V(0,1.17f,-.2f),{1.32f,.48f,2.38f});
-    box(gunmetal,at+V(0,1.78f,-1.62f),{1.22f,.33f,.92f});
-    box(smoked,at+V(0,2.47f,.07f),{.94f,.87f,.82f});
-    box(ochre,at+V(0,3.39f,.07f),{1.07f,.11f,.99f});
-    for (float side:{-1.f,1.f}) {
-        for (float z:{-1.6f,1.48f}) {
-            const auto centre=at+V(1.28f*side,.88f,z);
-            const auto start=m.size();
-            drum(belt,{0,-.37f,0},.92f,.74f);
-            if (detail()) drum(ochre,{0,-.4f,0},.51f,.80f);
-            for (auto k=start;k<m.size();++k) {
-                auto& v=m.vertices()[k];
-                const auto axis=[](V p){return V(p.y,p.x,-p.z);};
-                v.pos=axis(v.pos)+centre;
-                v.normal=axis(v.normal);
-            }
-        }
-        const V root=at+V(.76f*side,1.79f,.84f);
-        bar(ochre,root,root+V(0,-1.08f,2.55f),.135f,.26f);
-        if (!detail()) continue;
-        bar(steel,root+V(0,-.6f,.2f),root+V(0,-.7f,1.97f),.067f,.067f);
-        for (float z:{-.76f,.9f}) box(ochre,at+V(.94f*side,2.49f,z),{.064f,.84f,.064f});
-        box(ivory,at+V(.85f*side,3.24f,.916f),{.15f,.08f,.04f});
-        box(gunmetal,at+V(1.74f*side,.44f,3.67f),{.075f,.4f,.64f});
-        box(oxide,at+V(side,1.35f,-2.61f),{.18f,.095f,.07f});
-        box(steel,at+V(1.35f*side,.68f,.08f),{.22f,.054f,.52f});
-        if (!close()) continue;
-        for (float z:{-1.6f,1.48f}) {
-            const auto hub=at+V(1.28f*side,.88f,z);
-            for (int i=0;i<16;++i) {
-                const auto a=i*std::numbers::pi_v<float>/8.f;
-                const V radial(0,std::cos(a),std::sin(a));
-                const auto p=hub+.91f*radial;
-                bar(belt,p-V(.35f,0,0),p+V(.35f,0,0),.058f,.047f);
-            }
-            box(steel,hub+V(.43f*side,0,0),{.074f,.17f,.17f});
-        }
-    }
-    box(gunmetal,at+V(0,.66f,3.12f),{1.8f,.59f,.145f});
-    box(steel,at+V(0,.12f,3.69f),{1.8f,.075f,.72f});
-    if (detail()) {
-        for (int i=0;i<5;++i)
-            box(steel,at+V(0,1.58f+.102f*i,-2.55f),{.92f,.017f,.03f});
-        drum(gunmetal,at+V(.85f,2.1f,-1.25f),.143f,1.11f);
-        drum(oxide,at+V(0,3.5f,0),.13f,.19f);
-        for (int i=-4;i<=4;++i) box(gunmetal,at+V(.38f*i,.09f,4.41f),{.086f,.068f,.19f});
     }
 }
 
@@ -328,13 +277,11 @@ inline void Works::plant(std::uint64_t seed) {
     silo({57,0,10});
     box(steel,{53,16.7f,7.24f},{4.54f,.12f,.67f});
     handrail({48.55f,16.8f,6.57f},{57.45f,16.8f,6.57f});
-    loader({43.f,0,-11.f});
 }
 
 inline void Works::stock(std::uint64_t seed) {
     pile({13.f,0,11.f},11.4f,7.f,false,seed+3);
     pile({-2.f,0,21.f},8.25f,4.77f,true,seed+4);
-    loader({-13.f,0,9.f});
 }
 
 }

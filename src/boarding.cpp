@@ -38,7 +38,7 @@ Sequence::Sequence(gen::Model m) {
         pulled_={-1.10f,0,seat_.z};
         return;
     }
-    stand_ = {c.hinge.x + 0.5f, 0.0f, c.doorBack - 0.15f};                                                
+    stand_ = {c.hinge.x + (m==gen::Model::WheelLoader ? 1.f : .5f), 0.0f, c.doorBack - 0.15f};
     pulled_ = {c.hinge.x + 1.0f, 0.0f, c.seat.z};
 }
 

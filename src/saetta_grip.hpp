@@ -18,7 +18,7 @@ inline float roadDownforce(const gen::CarSpec& spec,float speed) {
 }
 
 inline bool roadCar(gen::Model model) {
-    return gen::isCar(model) && !gen::isBike(model) && !gen::isCart(model) && model!=gen::Model::Semi;
+    return gen::isCar(model) && !gen::isBike(model) && !gen::isCart(model) && model!=gen::Model::Semi && model!=gen::Model::WheelLoader;
 }
 
 inline float saettaBrakeGrip(float speed,float steer) {

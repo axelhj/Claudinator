@@ -2,8 +2,6 @@
 #include "bike_clutch.hpp"
 #include "bike_corner.hpp"
 #include "bike_suspension.hpp"
-#include "cart_drive.hpp"
-#include "saetta_grip.hpp"
 #include "road_drivetrain.hpp"
 #include "vehicle_draw.hpp"
 
@@ -59,13 +57,14 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     const bool trailer = spec.model==gen::Model::FreightTrailer;
     const bool bike = gen::isBike(spec.model), formula=gen::isFormula(spec.model);
     const bool cart=gen::isCart(spec.model), kart=spec.model==gen::Model::GoKart;
+    const bool loader=spec.model==gen::Model::WheelLoader;
     const auto placed = carCollisionShape(spec, spec.wheelR);
     const float comZ=formula ? -.26f : 0.f;
     const auto withCom = [&](float com) {
         return JPH::RefConst<JPH::Shape>(
             JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, com, comZ) - placed->GetCenterOfMass(), placed).Create().Get());
     };
-    JPH::BodyCreationSettings body(withCom(formula ? .255f : bike ? .19f : kart ? .21f : cart ? .36f : kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
+    JPH::BodyCreationSettings body(withCom(formula ? .255f : bike ? .19f : kart ? .21f : cart ? .36f : loader ? 1.18f : kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
                                    rotation,
                                    JPH::EMotionType::Dynamic, layers::kMoving);
     const float lower = spec.wheelR, upper = gen::carInertiaHeight(spec.model);
@@ -96,12 +95,13 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
             w->mInertia = .32f;
             w->mAngularDamping = .01f;
         }
+        if (loader) w->mInertia=75.f;
         if (cart) cartWheel(*w,kart);
         if (formula) formulaWheel(*w);
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
         const float braking = formula ? (i<2 ? 1.37f : 1.03f) : bike ? (i<2 ? kBikeFrontBrake : kBikeRearBrake) : .55f;
         w->mMaxBrakeTorque = spec.mass * 9.81f * spec.wheelR * braking;
-        w->mMaxHandBrakeTorque = i < 2 ? 0.0f : 4000.0f;
+        w->mMaxHandBrakeTorque = i < 2 ? 0.0f : loader ? 28000.f : 4000.0f;
         setLongitudinalGrip(i);
         vehicle.mWheels.push_back(w);
         grip_[std::size_t(i)] = 0.0f;

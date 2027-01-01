@@ -31,6 +31,7 @@ inline void driveAxles(auto& axles,const gen::CarSpec& spec,bool burnout) {
         if (bike) diff.mDifferentialRatio = bikeFinalDrive(spec.model);
         if (cart) diff.mDifferentialRatio = cartDriveRatio(spec);
         if (formula) diff.mDifferentialRatio = kFormulaDrive;
+        if (spec.model==gen::Model::WheelLoader) diff.mDifferentialRatio=19.2f;
         diff.mLeftWheel = 2*d;
         diff.mRightWheel = 2*d+1;
         diff.mEngineTorqueRatio = (burnout || bike || cart || formula) ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
@@ -87,6 +88,18 @@ inline float formulaThrottle(JPH::WheeledVehicleController& c,const gen::CarSpec
 
 inline void roadTransmission(JPH::WheeledVehicleControllerSettings* controller,const gen::CarSpec& spec) {
     if (gen::isFormula(spec.model)) return formulaTransmission(*controller);
+    if (spec.model==gen::Model::WheelLoader) {
+        // Four low ranges and reduction hubs on both axles. Full engine
+        // speed in the transport gear gives 42 km/h on the 1.8 m tyres.
+        controller->mEngine.mMinRPM=720.f;
+        controller->mEngine.mInertia=1.28f;
+        auto& box=controller->mTransmission;
+        box.mGearRatios={3.85f,2.38f,1.52f,1.f};
+        box.mReverseGearRatios={-3.1f};
+        box.mShiftUpRPM=2160.f;
+        box.mShiftDownRPM=1080.f;
+        box.mSwitchTime=.15f;
+    }
     if (gen::isSaetta(spec.model)) {
         auto& curve = controller->mEngine.mNormalizedTorque;
         curve.Clear();

@@ -9,6 +9,7 @@
 #include "gen/motorcycle.hpp"
 #include "gen/fence.hpp"
 #include "gen/formula.hpp"
+#include "gen/wheel_loader.hpp"
 #include "gen/train.hpp"
 #include "gen/weapon.hpp"
 #include "armoury_stock.hpp"
@@ -91,8 +92,10 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         if (!freight && !gen::isFormula(car.model) && !car.burnt && distance < 125.0) {
             const auto half = gen::carHalfExtents(car.model);
             const auto lamp = bike && car.model!=gen::Model::SuperBike ? body*front.bars : body;
-            const glm::dvec3 lamps(lamp * glm::vec4(0.0f, bike ? .94f : half.y * .83f, bike ? .65f : half.z - .05f, 1.0f));
-            b.headlights.push_back({car.origin + lamps, glm::vec3(lamp[2]), bike ? 0.f : half.x * .72f, distance});
+            const auto lens=car.model==gen::Model::WheelLoader ? gen::loader::workLamp :
+                bike ? glm::vec3(0,.94f,.65f) : glm::vec3(half.x*.72f,half.y*.83f,half.z-.05f);
+            const glm::dvec3 lamps(lamp*glm::vec4(0,lens.y,lens.z,1));
+            b.headlights.push_back({car.origin+lamps,glm::vec3(lamp[2]),lens.x,distance});
         }
         const auto paint = car.burnt ? gen::cinders::paint(car.paint,car.burnAge) : car.paint;
         const auto first = b.actors.size();

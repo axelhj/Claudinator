@@ -12,6 +12,7 @@
 #include "gen/carport.hpp"
 #include "gen/airport_carts.hpp"
 #include "gen/formula_stand.hpp"
+#include "gen/wheel_loader.hpp"
 #include "gen/showroom.hpp"
 #include "gen/parking_lots.hpp"
 #include "parking_sites.hpp"
@@ -271,6 +272,7 @@ std::vector<Plant> parkCars(const town::Plan& plan, grid::CellCoord cell,
     kerbside(out, plan, cell, buildings);
     std::vector<Plant> clear;
     clear.reserve(out.size());
+    if (const auto* q=plan.island().quarryNear(cell)) loader::park(clear,*q,cell);
     for (const auto& field:plan.airfields()) {
         cart::park(clear,field,cell);
         formula::park(clear,field,cell,plan.seed());

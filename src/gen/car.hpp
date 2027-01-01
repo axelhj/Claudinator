@@ -25,7 +25,7 @@ inline bool isCart(Model m) { return m==Model::GoKart || m==Model::GolfCart; }
 inline bool isFormula(Model m) { return m>=Model::FormulaRed && m<=Model::FormulaBlue; }
 inline bool openSeat(Model m) { return isCart(m) || isFormula(m); }
 inline bool isSaetta(Model m) { return m==Model::Saetta || m==Model::SaettaSport; }
-inline bool isCar(Model m) { return (m >= Model::Sedan && m <= Model::Saetta) || m == Model::Semi || m == Model::Roadster || m == Model::SaettaSport || isBike(m) || openSeat(m); }
+inline bool isCar(Model m) { return (m >= Model::Sedan && m <= Model::Saetta) || m == Model::Semi || m == Model::WheelLoader || m == Model::Roadster || m == Model::SaettaSport || isBike(m) || openSeat(m); }
 inline constexpr glm::vec3 kTaxiPaint{0.9f, 0.55f, 0.02f};           
 std::vector<Vertex> carMesh(Model m, int lod);
                                                                                       
