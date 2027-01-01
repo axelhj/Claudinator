@@ -10,6 +10,21 @@
 #include <doctest.h>
 #include <algorithm>
 
+TEST_CASE("rain and winter amplify open sea motion for both boats and swimmers") {
+    const glm::dvec2 at(-3215500.5,1243500.);
+    const auto calm=sea::swellScale({});
+    CHECK(calm==1.f);
+    for (auto sky:{glm::vec4(0,1,.95f,0),glm::vec4(1,0,.4f,0),glm::vec4(1,0,.95f,1)}) {
+        const auto scale=sea::swellScale(sky);
+        CHECK(scale>1.3f);
+        for (int i=0;i<24;++i) {
+            const sea::Waves waves(float(i),scale);
+            const auto pose=sea::boatAt(gen::BoatKind::Motor,33,at,{0.,1.},waves);
+            CHECK(pose.origin.y==doctest::Approx(sea::height(at,float(i))*scale));
+        }
+    }
+}
+
 namespace {
 
 void simulate(phys::World& world, phys::Boat& boat, const phys::DriveInput& in, float& clock, int steps) {

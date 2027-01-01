@@ -69,7 +69,7 @@ public:
     World& operator=(const World&) = delete;
 
                                                                          
-    void relocate(JPH::BodyID body, glm::dvec3 at, float yaw, glm::vec3 velocity = {});
+    void relocate(JPH::BodyID body, glm::dvec3 at, float yaw, glm::vec3 velocity = {}, float pitch = 0.f);
     int due(float dt);
                                                                                          
     float alpha() const { return clock_ / kStep; }

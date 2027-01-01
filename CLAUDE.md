@@ -45,7 +45,7 @@ cmake --preset release && cmake --build --preset release   # build/release/town.
 ctest --preset debug                                       # doctest (town_tests.exe)
 ./build/debug/town.exe --view top --lod-tint --shot out.png   # LOD rings from above (red 0, green 1, blue 2)
 ./build/debug/town.exe --frames 120                        # smoke run
-./build/release/town.exe --view car-rear --time 825 --shot out.png  # at night (day 0-750 s, dusk through dawn 750-900)
+./build/release/town.exe --view car-rear --time 2475 --shot out.png  # at night (day 0-2250 s, night 2250-2700)
 ./build/debug/town.exe --no-menu                           # straight into the town (no start menu)
 ./build/debug/town.exe --view garden --play --shot out.png # third person (waits for the player to stand)
 ./build/debug/town.exe --view garden --play --act aim --shot out.png  # or --act run / drive

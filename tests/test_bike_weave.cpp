@@ -172,3 +172,41 @@ TEST_CASE("a red cafe sport crosses a flat triangle seam under alternating power
     }
     CHECK(bike.position().z>510.f);
 }
+
+namespace {
+float carStop(gen::Model model,float grade,float side) {
+    phys::World world;
+    gen::CellColliders floor;
+    floor.cell={};
+    const auto at=[&](float x,float z) { return glm::vec3(x,z*grade,z); };
+    const auto a=at(-400,-100),b=at(-400,2000),c=at(400,2000),d=at(400,-100);
+    floor.triangles={a,b,d,d,b,c};
+    world.addStatic(floor);
+    const auto slope=JPH::Quat::sRotation(JPH::Vec3::sAxisX(),-std::atan(grade));
+    phys::Vehicle car(world,gen::carSpec(model),{0,.25,0},slope);
+    steering_test::accelerate(world,car,100.f/3.6f);
+    const auto start=car.position();
+    float drift=0.f;
+    for (int i=0;i<400 && car.forwardSpeed()>.2f;++i) {
+        steering_test::step(world,car,{.throttle=-1.f,.steer=side,.keys=true});
+        const auto across=glm::vec3(car.body(1.f)[0]);
+        if (car.forwardSpeed()>8.f)
+            drift=std::max(drift,std::abs(std::atan2(glm::dot(car.velocity(),across),car.forwardSpeed())));
+    }
+    const auto distance=glm::distance(car.position(),start);
+    CAPTURE(model); CAPTURE(grade); CAPTURE(side); CAPTURE(distance);
+    CHECK(std::abs(car.forwardSpeed())<.3f);
+    CHECK(car.body(1.f)[1].y>.85f);
+    CHECK(drift<.15f);
+    if (side) CHECK(-side*(car.position().x-start.x)>1.f);
+    return distance;
+}
+}
+TEST_CASE("road cars brake and turn in both directions on slopes") {
+    for (auto model:{gen::Model::Sedan,gen::Model::Taxi}) {
+        const auto level=carStop(model,0,0);
+        CHECK(carStop(model,.1f,0)<level-.5f);
+        CHECK(carStop(model,-.1f,0)>level+.5f);
+        for (auto grade:{-.1f,0.f,.1f}) for (auto side:{-1.f,1.f}) carStop(model,grade,side);
+    }
+}

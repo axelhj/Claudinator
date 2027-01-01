@@ -4,6 +4,7 @@
 #include "gen/boat.hpp"
 #include "vehicle.hpp"
 #include "vehicle_draw.hpp"
+#include "sea.hpp"
 
 #include <glm/gtc/quaternion.hpp>
 
@@ -18,7 +19,7 @@ public:
     Boat(const Boat&) = delete;
     Boat& operator=(const Boat&) = delete;
 
-    void step(const DriveInput& input, float seconds, const terrain::Island* land = nullptr);
+    void step(const DriveInput& input, sea::Waves waves, const terrain::Island* land = nullptr);
     void afterStep();
     glm::vec3 position() const { return glm::vec3(current_.pos); }
     glm::dvec3 precisePosition(float alpha = 1.0f) const { return glm::mix(previous_.pos, current_.pos, double(alpha)); }

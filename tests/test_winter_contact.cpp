@@ -11,7 +11,7 @@ TEST_CASE("weather presets clear the last shower and animate gaps in both sky an
     CHECK(weather::nextMode(M::Clear)==M::Rain);
     weather::Current weatherNow;
     auto frame=[&](M mode) {
-        auto light=dayclock::at(375.);
+        auto light=dayclock::at(dayclock::kMidday);
         weatherNow.update(light,weather::forecast(gen::TreeSeason::Winter,mode,12,100.),.1f,0.f,false,false,mode);
         CHECK(light.uniforms()[11]==light.cloudBreaks);
         return light;

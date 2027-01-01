@@ -8,7 +8,7 @@ namespace building_lab {
 inline bool facadeStudy(SDL_Window* window,const std::string& path,const char* shaders) {
     StudyCapture lab;
     if (!lab.init(window,path,shaders)) return false;
-    lab.renderer.setDaylight(dayclock::at(375.));
+    lab.renderer.setDaylight(dayclock::at(dayclock::kMidday));
     for (const bool tower:{true,false}) {
         gen::Placement p;
         p.type=tower ? gen::BuildingType::HighRise : gen::BuildingType::Victorian;

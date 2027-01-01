@@ -48,14 +48,24 @@ inline double wavePhase(glm::vec4 wave, glm::dvec2 at, float seconds, int index)
     return glm::dot(glm::dvec2(wave), at) - double(wave.z) * seconds + .73 * index;
 }
 
-inline float height(glm::dvec2 p, float seconds) {
+// Shared by floating bodies, swimmers and the ocean vertex shader.
+inline float swellScale(glm::vec4 weather) {
+    return 1.f+.42f*weather.x+.60f*weather.y+.24f*weather.w;
+}
+
+struct Waves {
+    float seconds, scale;
+    Waves(float time, float amplitude=1.f) : seconds(time),scale(amplitude) {}
+};
+
+inline float height(glm::dvec2 p, Waves wavesAt) {
     float h = 0.0f;
     const auto& waves = swellTerms();
     for (int i = 0; i < kSwellCount; ++i) {
         const auto w = waves[i];
-        h += w.w * float(std::sin(wavePhase(w, p, seconds, i)));
+        h += w.w * float(std::sin(wavePhase(w, p, wavesAt.seconds, i)));
     }
-    return h;
+    return h*wavesAt.scale;
 }
 
 }                  

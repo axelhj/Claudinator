@@ -72,6 +72,7 @@ void Play::spawn(glm::dvec2 xz, float yaw) {
     spawnAt_ = xz;
     spawnYaw_ = yaw;
     spawnFloor_.reset();
+    recovery_={};
 }
 
 bool Play::loaded(glm::dvec2 at) const {
@@ -155,7 +156,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
                         : car ? car->precisePosition() : player_ ? player_->position() : glm::dvec3(0.0);
     const glm::dvec2 at = player_ && !spawnPending_ ? glm::dvec2(position.x, position.z) : spawnAt_;
     if (!placing) residents_.update(dt,position);
-    const float water = waterTime_.value_or(float(time_));
+    const auto water = waterTime_.value_or(float(time_));
     boats_.stream(at, water);
     streamColliders(at);
     if (spawnPending_) updateGraphs(at);
@@ -253,6 +254,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             const auto p=car->precisePosition();
             const auto it=cells_.find(key(grid::cellAt(p.x,p.z)));
             auto cache=it==cells_.end() ? nullptr : &it->second.paving;
+            if (driving() && !insideBuilding()) recovery_.update(plan_,*car,time_);
             carInput.asphalt=insideBuilding() || town::pavedForDriving(plan_,p,cache,
                 carInput.burnout ? &carInput.bareGround : nullptr);
         }
@@ -270,7 +272,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             traffic_.afterStep(&particles_);
             patrols_.afterStep(&particles_);
             planes_.afterStep(&fires_);
-            boats_.afterStep(water);
+            boats_.afterStep(water.seconds);
             if (boat) player_->teleport(boat->precisePosition());
             settledSteps_ = car || plane || boat || riding_ >= 0 || player_->onGround() || swimming() || descent_.active() ? settledSteps_ + 1 : 0;
         }
@@ -376,7 +378,7 @@ glm::vec3 Play::airVelocity() const {
 }
 
 void Play::boats(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const {
-    boats_.draws(eye, world_.alpha(), seconds, out, carCam_.view == CarCamera::View::FirstPerson);
+    boats_.draws(eye, world_.alpha(), waterTime_.value_or(seconds), out, carCam_.view == CarCamera::View::FirstPerson);
 }
 
 const Trains& Play::trains() const { return trains_; }

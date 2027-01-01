@@ -65,9 +65,10 @@ void Vehicle::resume(const Vehicle& old) {
     if (trailer_ && old.trailer_) trailer_->resume(*old.trailer_);
 }
 
-void Vehicle::alignTrailer(glm::dvec3 at,double yaw) {
-    const auto rear = at-forward(yaw)*(fifthWheel+kingpin);
-    world_.relocate(trailer_->body_,rear,float(yaw));
+void Vehicle::alignTrailer(glm::dvec3 at,float yaw,float pitch) {
+    const auto axis=forward(yaw)*std::cos(double(pitch))-glm::dvec3(0,std::sin(pitch),0);
+    const auto rear=at-axis*(fifthWheel+kingpin);
+    world_.relocate(trailer_->body_,rear,yaw,{},pitch);
     for (JPH::uint i=0;i<4;++i) trailer_->constraint_->GetWheel(i)->SetAngularVelocity(0.f);
     trailer_->prev_=trailer_->cur_=trailer_->read();
     trailer_->traces_={};

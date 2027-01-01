@@ -40,6 +40,7 @@ inline void controls() {
     control("Arrows","Lean on a motorcycle");
     control("I","Right an overturned car");
     control("F2","Respawn in your last vehicle here");
+    control("F3","Return your current vehicle to the last safe stretch of road");
 
     heading("Aircraft");
     control("W / S","Power or helicopter collective");
@@ -51,7 +52,7 @@ inline void controls() {
     control("Right mouse / X","Launch a missile from a fighter or attack helicopter.");
     control("C","Drop bombs from a fighter or bomber. Hold C for repeated drops in the bomber. "
                 "In an attack helicopter, fire incendiary missiles.");
-    control("F","Eject from a fighter or jump from a sport jet. Press again to deploy your parachute.");
+    control("F","Eject or jump. Press again to deploy your parachute (unavailable on airliners).");
 
     heading("Map and travel");
     control("M / G","Map / toggle world view");

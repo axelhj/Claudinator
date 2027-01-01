@@ -42,12 +42,12 @@ Boats::Boats(phys::World& world, const town::Plan& plan) : world_(world), plan_(
     }
 }
 
-bool Boats::enter(glm::dvec3 feet, float seconds) {
+bool Boats::enter(glm::dvec3 feet, sea::Waves waves) {
     if (driven_) return false;
     Slot* best = nullptr;
     double reach = 4.65;
     for (Slot& s : slots_) {
-        const auto p = s.body ? s.body->precisePosition() : glm::dvec3(s.at.x, s.grounded ? s.grounded->origin.y : surface(plan_.island(),s.at,seconds), s.at.y);
+        const auto p = s.body ? s.body->precisePosition() : glm::dvec3(s.at.x, s.grounded ? s.grounded->origin.y : surface(plan_.island(),s.at,waves), s.at.y);
         const double distance = glm::distance(glm::dvec2(p.x, p.z), glm::dvec2(feet.x, feet.z));
         if (distance < reach && std::abs(feet.y - (p.y + gen::boatSize(s.kind).deck)) < 1.65f &&
             (!s.body || glm::length(s.body->velocity()) < 2.0f)) {
@@ -58,7 +58,7 @@ bool Boats::enter(glm::dvec3 feet, float seconds) {
     if (!best) return false;
     if (!best->body) {
         const auto p = best->at;
-        const float y = best->grounded ? float(best->grounded->origin.y) : surface(plan_.island(),p,seconds);
+        const float y = best->grounded ? float(best->grounded->origin.y) : surface(plan_.island(),p,waves);
         best->body = std::make_unique<phys::Boat>(world_, best->kind,
             glm::dvec3(p.x, y, p.y), float(std::atan2(best->heading.x, best->heading.y)));
     }
@@ -78,9 +78,9 @@ void Boats::crossOcean(const Boats& old,glm::dvec3 shift) {
     }
 }
 
-bool Boats::hijack(float seconds) {
+bool Boats::hijack(sea::Waves waves) {
     if (!driven_) return false;
-    const auto transfer = shipping_.takeMotor(driven_->precisePosition(), driven_->velocity(), seconds);
+    const auto transfer = shipping_.takeMotor(driven_->precisePosition(), driven_->velocity(), waves);
     if (!transfer) return false;
     const BoatDraw& pose = transfer->pose;
     const glm::dvec2 heading(pose.rotation[2].x, pose.rotation[2].z);
@@ -113,12 +113,12 @@ std::optional<glm::dvec3> Boats::leave() {
     return exit;
 }
 
-void Boats::stream(glm::dvec2 focus, float seconds) {
+void Boats::stream(glm::dvec2 focus, sea::Waves waves) {
     for (Slot& s : slots_) {
         if (!s.body) {
             if (s.moored && glm::distance(s.at, focus) < 110.0)
                 s.body = std::make_unique<phys::Boat>(world_, s.kind,
-                    glm::dvec3(s.at.x, surface(plan_.island(),s.at,seconds), s.at.y), float(std::atan2(s.heading.x, s.heading.y)));
+                    glm::dvec3(s.at.x, surface(plan_.island(),s.at,waves), s.at.y), float(std::atan2(s.heading.x, s.heading.y)));
             continue;
         }
         if (s.body.get() == driven_) continue;
@@ -132,7 +132,7 @@ void Boats::stream(glm::dvec2 focus, float seconds) {
         if (glm::dot(forward, forward) > 1e-6) s.heading = glm::normalize(forward);
         const float draft = gen::boatSize(s.kind).draft * 0.79f;
         s.grounded.reset();
-        if (plan_.island().ground(at) + draft >= surface(plan_.island(),at,seconds) - 0.04f) {
+        if (plan_.island().ground(at) + draft >= surface(plan_.island(),at,waves) - 0.04f) {
             const auto body = s.body->body(1.0f);
             s.grounded = BoatDraw{s.kind, s.seed, p, glm::mat4(glm::mat3(body)), s.body->sailAngle()};
         }
@@ -140,11 +140,11 @@ void Boats::stream(glm::dvec2 focus, float seconds) {
     }
 }
 
-void Boats::step(const phys::DriveInput& in, float seconds) {
+void Boats::step(const phys::DriveInput& in, sea::Waves waves) {
     for (const Slot& s : slots_) {
         if (!s.body) continue;
         if (s.moored) s.body->moor(s.at, s.heading);
-        s.body->step(s.body.get() == driven_ ? in : phys::DriveInput{.brake = true}, seconds, &plan_.island());
+        s.body->step(s.body.get() == driven_ ? in : phys::DriveInput{.brake = true}, waves, &plan_.island());
     }
 }
 
@@ -166,23 +166,23 @@ void Boats::afterStep(float seconds) {
     wake_.push_back({stern, along, seconds, glm::clamp(speed / 10.0f, 0.0f, 1.0f)});
 }
 
-void Boats::draws(glm::dvec3 eye, float alpha, float seconds, std::vector<BoatDraw>& out, bool cockpit) const {
-    shipping_.draws(eye, seconds, out);
+void Boats::draws(glm::dvec3 eye, float alpha, sea::Waves waves, std::vector<BoatDraw>& out, bool cockpit) const {
+    shipping_.draws(eye, waves, out);
     for (const auto& route : river_) {
         if (glm::distance(glm::dvec2(eye.x,eye.z),route.path.front()) > 1650.) continue;
-        const double arc = route.phase + seconds * route.speed;
+        const double arc = route.phase + waves.seconds * route.speed;
         const auto p = route.at(arc);
         const auto dir = glm::normalize(route.at(arc+1.)-route.at(arc-1.));
-        if (const auto level = inlandSurface(plan_.island(),p,seconds))
+        if (const auto level = inlandSurface(plan_.island(),p,waves))
             out.push_back(inlandPose(route.kind,route.seed,p,dir,*level,true));
     }
     for (const Slot& s : slots_) {
         if (!s.body) {
             if (glm::distance(glm::dvec2(eye.x, eye.z), s.at) < 1400.0) {
                 if (s.grounded) out.push_back(*s.grounded);
-                else if (const auto level = inlandSurface(plan_.island(),s.at,seconds))
+                else if (const auto level = inlandSurface(plan_.island(),s.at,waves))
                     out.push_back(inlandPose(s.kind,s.seed,s.at,s.heading,*level,false));
-                else out.push_back(boatAt(s.kind,s.seed,s.at,s.heading,seconds));
+                else out.push_back(boatAt(s.kind,s.seed,s.at,s.heading,waves));
             }
             continue;
         }

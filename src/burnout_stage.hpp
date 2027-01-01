@@ -10,7 +10,7 @@ namespace vehicle_lab {
 inline bool burnoutStudy(SDL_Window* window,const std::string& path,const char* shaders,std::uint64_t seed) {
     StudyCapture lab;
     if (!lab.init(window,path,shaders)) return false;
-    auto light=dayclock::at(814.);
+    auto light=dayclock::at(2440.);
     light.skyglow=1.f;
     light.weather={0,.68f,.32f,0};
     lab.renderer.setDaylight(light);

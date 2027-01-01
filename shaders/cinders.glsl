@@ -5,7 +5,7 @@ vec3 shadeCinders(vec3 normal,inout vec3 base,inout float roughness,inout float 
     uint kind=(vWindowId>>16u)&3u;
     float age=vPineCover;
     float heatLife=float(vWindowId&255u);
-    float ashLife=float((vWindowId>>8u)&255u)*30.;
+    float ashLife=float((vWindowId>>8u)&255u)*90.;
     bool wood=kind==0u, steel=kind==1u, glass=kind==2u;
     float up=smoothstep(.02,.85,normal.y);
     float rain=max(uWeather.y,.75*uWeather.w);

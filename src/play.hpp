@@ -28,6 +28,7 @@
 #include "air_round.hpp"
 #include "air_buildings.hpp"
 #include "play_state.hpp"
+#include "road_recovery.hpp"
 #include "police/patrols.hpp"
 #include "residents.hpp"
 #include <glm/glm.hpp>
@@ -92,13 +93,14 @@ public:
     bool boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints, bool external=false) const;
     bool hijackBoat();
     bool respawnVehicle();
+    bool recoverVehicle();
     const phys::Boat* boat() const { return boats_.driven(); }
     bool boarding() const { return board_ && !board_->seated(); }
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
     bool driving() const { return cars_.driving() && !boarding(); }
     bool flying() const { return planes_.flying(); }
     bool boating() const { return boats_.driven() != nullptr; }
-    void setWaterTime(float seconds) { waterTime_ = seconds; }
+    void setWaterTime(sea::Waves waves) { waterTime_=waves; }
     void boats(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const;
     const auto& wake() const { return boats_.wake(); }
     int riddenTrain() const { return riding_; }
@@ -314,10 +316,11 @@ private:
         std::size_t berth=~std::size_t{};
         std::uint64_t seed{};
     } last_;
+    RoadRecovery recovery_;
     Cars cars_{world_};                                      
     Planes planes_{world_, plan_};
     sea::Boats boats_{world_, plan_};
-    std::optional<float> waterTime_;
+    std::optional<sea::Waves> waterTime_;
     Trains trains_{plan_.railway(),&plan_.localRail()};
     std::uint64_t steps_=0;
     double time_ = 0.0;

@@ -62,17 +62,17 @@ BoatRoute route(const town::Plan& plan, const town::Harbour& h, gen::BoatKind ki
 
 }              
 
-BoatDraw boatAt(gen::BoatKind kind, std::uint64_t seed, glm::dvec2 p, glm::dvec2 forward, float seconds) {
+BoatDraw boatAt(gen::BoatKind kind, std::uint64_t seed, glm::dvec2 p, glm::dvec2 forward, sea::Waves waves) {
     const auto size = gen::boatSize(kind);
     const glm::dvec2 right(forward.y, -forward.x);
     const auto lift = [&](glm::dvec2 dir, float distance) {
         const glm::dvec2 delta = dir * double(distance);
-        return (height(p + delta, seconds) - height(p - delta, seconds)) / (2.0f * distance);
+        return (height(p + delta, waves) - height(p - delta, waves)) / (2.0f * distance);
     };
     const glm::vec3 f = glm::normalize(glm::vec3(float(forward.x), lift(forward, size.length * 0.44f), float(forward.y)));
     const glm::vec3 r(float(right.x), lift(right, size.beam * 0.43f), float(right.y));
     const auto up = glm::normalize(glm::cross(f, r));
-    return {kind, seed, {p.x, height(p, seconds), p.y},
+    return {kind, seed, {p.x, height(p, waves), p.y},
             {glm::vec4(glm::cross(up, f), 0.0f), glm::vec4(up, 0.0f), glm::vec4(f, 0.0f), {0, 0, 0, 1}}};
 }
 
@@ -82,9 +82,9 @@ glm::dvec2 BoatRoute::at(double distance) const {
     return glm::mix(path[i], path[i + 1], (s - arc[i]) / (arc[i + 1] - arc[i]));
 }
 
-BoatDraw BoatRoute::pose(float seconds) const {
-    const double s = phase + double(seconds) * speed;
-    return boatAt(kind, seed, at(s), glm::normalize(at(s + 2.0) - at(s - 2.0)), seconds);
+BoatDraw BoatRoute::pose(sea::Waves waves) const {
+    const double s = phase + double(waves.seconds) * speed;
+    return boatAt(kind, seed, at(s), glm::normalize(at(s + 2.0) - at(s - 2.0)), waves);
 }
 
 Shipping::Shipping(const town::Plan& plan) {
@@ -122,13 +122,13 @@ Shipping::Shipping(const town::Plan& plan) {
     }
 }
 
-std::optional<MotorTransfer> Shipping::takeMotor(glm::dvec3 from, glm::vec3 velocity, float seconds) {
+std::optional<MotorTransfer> Shipping::takeMotor(glm::dvec3 from, glm::vec3 velocity, sea::Waves waves) {
     auto nearest = routes_.end();
     std::optional<MotorTransfer> transfer;
     double reach = 6.0;
     for (auto it = routes_.begin(); it != routes_.end(); ++it) {
         if (it->kind != gen::BoatKind::Motor) continue;
-        const BoatDraw pose = it->pose(seconds);
+        const BoatDraw pose = it->pose(waves);
         const auto speed = glm::vec3(pose.rotation[2]) * float(it->speed);
         const double distance = glm::distance(pose.origin, from);
         if (distance > reach || std::abs(pose.origin.y - from.y) > 1.0 ||
@@ -141,9 +141,9 @@ std::optional<MotorTransfer> Shipping::takeMotor(glm::dvec3 from, glm::vec3 velo
     return transfer;
 }
 
-void Shipping::draws(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const {
+void Shipping::draws(glm::dvec3 eye, sea::Waves waves, std::vector<BoatDraw>& out) const {
     for (const auto& r : routes_) {
-        const auto pose = r.pose(seconds);
+        const auto pose = r.pose(waves);
         const double range = r.kind == gen::BoatKind::Freighter ? 6500.0 : 1600.0;
         if (glm::distance(pose.origin, eye) < range) out.push_back(pose);
     }

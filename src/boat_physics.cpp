@@ -103,7 +103,7 @@ void Boat::afterStep() {
     current_ = read();
 }
 
-void Boat::step(const DriveInput& input, float seconds, const terrain::Island* land) {
+void Boat::step(const DriveInput& input, sea::Waves waves, const terrain::Island* land) {
     auto& bi = world_.bodies();
     const float weight = mass(kind_) * 9.81f;
     const auto size = gen::boatSize(kind_);
@@ -123,7 +123,7 @@ void Boat::step(const DriveInput& input, float seconds, const terrain::Island* l
             const glm::vec3 arm = current_.rot * glm::vec3(x * size.beam, -rest, z * size.length);
             const glm::dvec3 p = current_.pos + glm::dvec3(arm);
             const glm::dvec2 at(p.x, p.z);
-            const float surface=land ? float(sea::surface(*land,at,seconds)) : sea::height(at,seconds);
+            const float surface=land ? float(sea::surface(*land,at,waves)) : sea::height(at,waves);
             const float depth = surface - float(p.y);
             if (depth <= 0.0f) continue;
             const float dy = (v + glm::cross(w, arm)).y;
@@ -145,7 +145,7 @@ void Boat::step(const DriveInput& input, float seconds, const terrain::Island* l
     if (kind_ == gen::BoatKind::Fishing) thrust *= .52f;
     if (kind_ == gen::BoatKind::Transport) thrust *= .34f;
     if (kind_ == gen::BoatKind::Rowboat)
-        thrust = 1.75f * std::clamp(input.throttle, -.6f, 1.f) * std::max(0.f, std::sin(seconds * 3.8f));
+        thrust = 1.75f * std::clamp(input.throttle, -.6f, 1.f) * std::max(0.f, std::sin(waves.seconds * 3.8f));
     if (kind_ == gen::BoatKind::Sail) {
         constexpr glm::vec3 wind(5.5f, 0.0f, 3.2f);
         const glm::vec3 windDir = glm::normalize(wind), apparent = wind - glm::vec3(v.x, 0.0f, v.z);

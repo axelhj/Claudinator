@@ -20,6 +20,10 @@ void Play::crossOcean(const Play& old,glm::dvec3 shift) {
     else if (old.boating()) boats_.crossOcean(old.boats_,shift);
     else if (old.driving()) {
         cars_.transferDriver(old.cars_,pos);
+        if (shift==glm::dvec3(0.) && old.recovery_.matches(*old.car())) {
+            recovery_=old.recovery_;
+            recovery_.rebind(*car());
+        }
         board_=boarding::Sequence::seated(cars_.drivenModel());
     } else player_->teleport(pos,old.player_->velocity());
     rememberVehicle();
@@ -189,6 +193,14 @@ glm::dvec3 Play::moveToDestination(glm::dvec3 feet) {
         feet.y = std::max(feet.y, ground) + std::max(plane->heli() ? 50.0f : 220.0f, plane->altitude());
         plane->teleport(feet);
     } else if (auto* car = cars_.driven()) {
+        if (const auto saved=recovery_.pending) {
+            // Use the recorded deck even if another road crosses overhead.
+            feet=saved->position+glm::dvec3(0,.085,0);
+            car->teleport(feet,saved->forward);
+            recovery_.pending.reset();
+            carCam_.select(carCam_.view);
+            return feet;
+        }
         const auto half = car->spec().half;
         const auto rot = glm::mat3(car->body(1.0f));
         for (const double side : {-1.0, 1.0})

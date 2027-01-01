@@ -132,7 +132,7 @@ public:
     void bulletHit(int joules) { impactJ_ = std::min(kBlastJ, impactJ_ + joules); }
                                                                                               
                                                         
-    void teleport(glm::dvec3 at);
+    void teleport(glm::dvec3 at, std::optional<glm::vec3> forward = {});
     void resume(const Vehicle& old);
     bool flip();
     static constexpr float kUpset = 0.5f;                           
@@ -164,7 +164,7 @@ private:
     float bikeGrip(const DriveInput& input, float speed, float dt, float throttle);
 
     void hitch(glm::dvec3 at, float yaw);
-    void alignTrailer(glm::dvec3 at, double yaw);
+    void alignTrailer(glm::dvec3 at, float yaw, float pitch);
     std::unique_ptr<Vehicle> trailer_;
     JPH::Ref<JPH::Constraint> hitch_;
     World& world_;

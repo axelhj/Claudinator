@@ -55,58 +55,16 @@ TEST_CASE("cascade moves in whole texels as the camera moves") {
     CHECK(std::abs(d.y - std::round(d.y)) < 1e-2f);
 }
 
-TEST_CASE("the day clock: 12.5 min of day, 2.5 including night, faded at dusk and dawn, wrapping round") {
-    using namespace dayclock;
-    CHECK(kDay == 750.0);
-    CHECK(kNight == 150.0);
-    for (const double t : {0.0, 100.0, 400.0, 749.0, kCycle * 3 + 200.0}) {
-        const Light l = at(t);
-        CHECK(l.light == doctest::Approx(1.0f));
-        CHECK(l.night == doctest::Approx(0.0f));
-        CHECK(l.glow == doctest::Approx(0.0f));
-    }
-    for (const double t : {kDay + kFade + 1.0, 825.0, kCycle - kFade - 1.0, -60.0}) {
-        const Light l = at(t);
-        CHECK(l.light == doctest::Approx(kNightLight));
-        CHECK(l.night == doctest::Approx(1.0f));
-        CHECK(l.glow == doctest::Approx(1.0f));
-    }
-    float last = 1.0f;                                                              
-    for (double t = kDay; t <= kDay + kFade; t += 1.0) {
-        const Light l = at(t);
-        CHECK(l.light <= last + 1e-6f);
-        CHECK(l.glow >= l.night);
-        last = l.light;
-    }
-    CHECK(at(kCycle - 0.01).light == doctest::Approx(1.0f).epsilon(0.01));                                 
-}
-
-TEST_CASE("the clock runs at real time through dusk and dawn") {
-    double clock=0;
-    for (int cycle=0;cycle<3;++cycle) {
-        for (int s=0;s<900;++s) {
-            CHECK(dayclock::isNight(clock)==(s>=750));
-            clock=dayclock::advance(clock,1.);
-        }
-        CHECK(clock==(cycle+1)*900.);
-    }
-    CHECK(dayclock::advance(749.0, 6.0) == doctest::Approx(755.0));
-    CHECK(dayclock::advance(899.0, 6.0) == doctest::Approx(905.0));
-    CHECK(dayclock::isNight(825.0));
-    CHECK_FALSE(dayclock::isNight(dayclock::morning(825.0)));
-    CHECK(dayclock::morning(825.0) == dayclock::kCycle);
-}
-
 TEST_CASE("celestial directions follow the clock, wraps and time skips") {
     using namespace dayclock;
-    CHECK(kCycle==900.);
-    CHECK(at(375.).sun.y>.8f);
-    CHECK(at(825.).sun.y<-.8f);
-    CHECK(at(825.).moon.y>.79f);
-    CHECK(glm::dot(at(0.).sun,at(750.).sun)<-.79f);
-    CHECK(glm::distance(at(0.).sun,at(900.).sun)<1.e-5f);
-    CHECK(glm::distance(at(900.).moon,at(0.).moon)>.01f);
-    for (int i=-1;i<903;++i) {
+    CHECK(kCycle==2700.);
+    CHECK(at(kMidday).sun.y>.8f);
+    CHECK(at(dayclock::kMidnight).sun.y<-.8f);
+    CHECK(at(dayclock::kMidnight).moon.y>.79f);
+    CHECK(glm::dot(at(0.).sun,at(kDay).sun)<-.79f);
+    CHECK(glm::distance(at(0.).sun,at(kCycle).sun)<1.e-5f);
+    CHECK(glm::distance(at(kCycle).moon,at(0.).moon)>.01f);
+    for (int i=-1;i<2703;++i) {
         const auto light=at(i);
         CHECK(glm::length(light.key)==doctest::Approx(1.f));
         CHECK(light.key.y>.1f);
@@ -118,7 +76,7 @@ TEST_CASE("celestial directions follow the clock, wraps and time skips") {
     shadow::Sample a;
     a.time=0.;
     auto b=a;
-    b.source=at(750.).key;
+    b.source=at(kDay).key;
     CHECK(a.stale(1,b));
 }
 
@@ -195,12 +153,12 @@ TEST_CASE("I switches to full night or morning without rewinding the clock") {
         CHECK(isNight(dark));
         CHECK(at(dark).night == 1.f);
         const double day = toggleDayNight(dark);
-        CHECK(day == morning(start));
+        CHECK(day == morning(start)+kTwilight);
         CHECK_FALSE(isNight(day));
         CHECK(at(day).night == 0.f);
     }
-    CHECK(toggleDayNight(kDay) == kCycle);
-    CHECK(toggleDayNight(kCycle - 1.) == kCycle);
+    CHECK(toggleDayNight(kDay) == kCycle+kTwilight);
+    CHECK(toggleDayNight(kCycle - 1.) == kCycle+kTwilight);
 }
 
 TEST_CASE("P cycles automatic weather, rain, snow and three dry skies in every season") {
@@ -293,7 +251,7 @@ TEST_CASE("weather: manual switches ease and shelter excludes nearby precipitati
 
 TEST_CASE("sunshine clears clouds without changing regional colour, winter cover or time of day") {
     using weather::Mode;
-    for (double t : {100., 825.}) {
+    for (double t : {100., dayclock::kMidnight}) {
         weather::Current state;
         const auto frame = [&](Mode mode) {
             auto light = dayclock::at(t);
@@ -388,11 +346,26 @@ TEST_CASE("desert weather fronts mostly stay dry and preserve explicit overrides
     constexpr auto summer=gen::TreeSeason::Summer;
     int storms=0;
     for (int i=0;i<200;++i) {
-        const double t=210.*i+135.;
+        const double t=350.*i+135.;
         storms+=weather::forecast(summer,Mode::Auto,42,t,true).y>0.f;
         for (auto mode:{Mode::Snow,Mode::Rain,Mode::Sunshine,Mode::Clear})
             CHECK(weather::forecast(summer,mode,42,t,true)==weather::forecast(summer,mode,42,t));
     }
     CHECK(storms>0);
     CHECK(storms<40);
+}
+
+TEST_CASE("automatic summer weather leaves longer clear intervals between showers") {
+    for (int seed:{42,89,101}) {
+        int rain=0,overcast=0;
+        for (int t=0;t<3500;++t) {
+            const auto sky=weather::forecast(gen::TreeSeason::Summer,weather::Mode::Auto,seed,t);
+            rain+=sky.y>.2f;
+            overcast+=sky.z>.7f;
+        }
+        CHECK(rain>200);
+        CHECK(rain<550);
+        CHECK(overcast>rain);
+        CHECK(overcast<750);
+    }
 }

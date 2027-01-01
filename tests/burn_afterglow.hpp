@@ -42,8 +42,8 @@ TEST_CASE("afterglow: split stems retain their footprint, identity and fire cloc
         CHECK(((id>>16)&3)==unsigned(Kind::Wood));
         CHECK((id&255u)>60);
         CHECK((id&255u)<=194);
-        CHECK(((id>>8)&255u)*30>=2*dayclock::kCycle);
-        CHECK(((id>>8)&255u)*30<=4*dayclock::kCycle);
+        CHECK(((id>>8)&255u)*gen::cinders::kAshSeconds>=2*dayclock::kCycle);
+        CHECK(((id>>8)&255u)*gen::cinders::kAshSeconds<=4*dayclock::kCycle);
         const auto minmax=std::minmax_element(near.begin(),near.end(),[](auto& a,auto& b){return a.pos.y<b.pos.y;});
         CHECK(minmax.first->pos.y<t.base.y);
         CHECK(minmax.second->pos.y>t.base.y+t.height*.9f);
@@ -197,8 +197,8 @@ TEST_CASE("afterglow: a wreck retains its silhouette with dark glazing and longe
         const auto part=(id>>16)&3;
         ++surfaces[part];
         pulses[part]=id&255u;
-        REQUIRE(((id>>8)&255u)*30>=2*dayclock::kCycle);
-        REQUIRE(((id>>8)&255u)*30<=4*dayclock::kCycle);
+        REQUIRE(((id>>8)&255u)*gen::cinders::kAshSeconds>=2*dayclock::kCycle);
+        REQUIRE(((id>>8)&255u)*gen::cinders::kAshSeconds<=4*dayclock::kCycle);
     }
     CHECK(panels>0);
     CHECK(surfaces[unsigned(Kind::Wood)]==0);

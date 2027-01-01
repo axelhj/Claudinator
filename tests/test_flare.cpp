@@ -161,7 +161,7 @@ TEST_CASE("flare: tree and house contact is seasonal without an explosion" * doc
             using M=weather::Mode;
             for (const auto& [season,mode]:{std::pair{S::Summer,M::Snow},std::pair{S::Winter,M::Rain},
                                            std::pair{S::Summer,M::Rain}}) {
-                const auto sky=weather::forecast(season,mode,42,825.);
+                const auto sky=weather::forecast(season,mode,42,dayclock::kMidnight);
                 const bool dry=weather::flareIgnition(season,mode,sky.w);
                 CHECK(dry==(mode==M::Rain && season!=S::Winter));
                 play.allowFlareIgnition(dry);

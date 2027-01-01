@@ -1,5 +1,6 @@
 #include "play.hpp"
 #include "water_surface.hpp"
+#include "road_surface.hpp"
 
 #include <glm/gtc/constants.hpp>
 
@@ -79,6 +80,52 @@ void Play::rememberVehicle() {
 bool Play::hijackBoat() {
     if (!boats_.hijack(waterTime_.value_or(float(time_)))) return false;
     rememberVehicle();
+    return true;
+}
+
+bool RoadRecovery::matches(const phys::Vehicle& car) const { return body_==car.id().GetIndexAndSequenceNumber(); }
+
+void RoadRecovery::rebind(const phys::Vehicle& car) { body_=car.id().GetIndexAndSequenceNumber(); }
+
+void RoadRecovery::update(const town::Plan& plan,const phys::Vehicle& car,double time) {
+    if (!matches(car)) {
+        *this={};
+        rebind(car);
+    }
+    if (time<next_) return;
+    next_=time+.095;
+    const auto at=car.precisePosition();
+    const auto body=glm::mat3(car.body(1.f));
+    const glm::dvec2 p(at.x,at.z);
+    const auto onRoad=[&] {
+        if (car.bikeDown() || car.wheelsOnGround()<2 || body[1].y<.85f || std::abs(body[2].y)>.42f) return false;
+        if (std::abs(glm::dot(car.velocity(),body[0]))>2.f+.14f*std::abs(car.forwardSpeed())) return false;
+        for (const auto& ref:plan.roadsNear(grid::cellAt(p.x,p.y),12).roads) {
+            const auto& road=*ref.road;
+            for (std::size_t k=1;k<road.pts.size();++k) {
+                if (town::segmentDistance(p,road.pts[k-1],road.pts[k])>.5*road.width-.35) continue;
+                const auto& net=plan.roads();
+                const bool permanent=ref.seedId<net.roads.size() && &net.roads[ref.seedId]==&road;
+                const double y=permanent ? town::surfaceHeight(plan.island(),net,int(ref.seedId),p) :
+                    road.grade ? road.gradeAt(town::arcLength(road,p)) : town::roadHeight(plan.island(),p);
+                if (std::abs(y-at.y)<1.4) return true;
+            }
+        }
+        return plan.trackDistance(p,town::kTrackHalf)<town::kTrackHalf-.35 &&
+               std::abs(at.y-plan.island().ground(p))<1.4;
+    };
+    if (onRoad()) observe(time,Pose{at,body[2]});
+    else observe(time,std::nullopt);
+}
+
+bool Play::recoverVehicle() {
+    if (!driving() || spawnPending_ || !recovery_.safe || !recovery_.matches(*car())) return false;
+    const auto saved=*recovery_.safe;
+    spawn({saved.position.x,saved.position.z},std::atan2(saved.forward.x,-saved.forward.z));
+    recovery_.pending=saved;
+    mapArrival_=arrival_=true;
+    drive_={};
+    aiming_=false;
     return true;
 }
 

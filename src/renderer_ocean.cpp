@@ -91,8 +91,10 @@ void Renderer::Backend::drawOcean(VkCommandBuffer commands, const glm::mat4& vie
     const auto rings = sea::oceanGrid(origin, {eye.x,eye.z});
     for (std::size_t i=0; i<rings.size(); ++i) uniforms.uOceanRing[i].value = rings[i];
     const auto& swell = sea::swellTerms();
+    const float amplitude=sea::swellScale(light.weather);
     for (std::size_t i = 0; i < swell.size(); ++i) {
         uniforms.uSwell[i].value = swell[i];
+        uniforms.uSwell[i].value.w*=amplitude;
         uniforms.uSwellPhase[i].value = float(std::remainder(
             sea::wavePhase(swell[i], origin, seconds, int(i)), 2.0 * std::numbers::pi));
     }

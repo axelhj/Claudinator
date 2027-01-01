@@ -2,6 +2,7 @@
 #pragma once
 
 #include "vehicle_draw.hpp"
+#include "sea.hpp"
 
 #include <optional>
 #include <vector>
@@ -10,7 +11,7 @@ namespace town { class Plan; }
 
 namespace sea {
 
-BoatDraw boatAt(gen::BoatKind kind, std::uint64_t seed, glm::dvec2 position, glm::dvec2 direction, float seconds);
+BoatDraw boatAt(gen::BoatKind kind, std::uint64_t seed, glm::dvec2 position, glm::dvec2 direction, sea::Waves waves);
 
 struct BoatRoute {
     gen::BoatKind kind;
@@ -20,7 +21,7 @@ struct BoatRoute {
     std::vector<double> arc;
 
     glm::dvec2 at(double distance) const;
-    BoatDraw pose(float seconds) const;
+    BoatDraw pose(sea::Waves waves) const;
 };
 
 struct MotorTransfer {
@@ -32,8 +33,8 @@ class Shipping {
 public:
     explicit Shipping(const town::Plan& plan);
     const auto& routes() const { return routes_; }
-    std::optional<MotorTransfer> takeMotor(glm::dvec3 from, glm::vec3 velocity, float seconds);
-    void draws(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const;
+    std::optional<MotorTransfer> takeMotor(glm::dvec3 from, glm::vec3 velocity, sea::Waves waves);
+    void draws(glm::dvec3 eye, sea::Waves waves, std::vector<BoatDraw>& out) const;
 
 private:
     std::vector<BoatRoute> routes_;

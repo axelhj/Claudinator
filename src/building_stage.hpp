@@ -39,9 +39,9 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
             if (!lod && !lab.capture(detail, entrance, lab.now)) return false;
             if (!lod && (e.type == T::Loft || e.type == T::Villa ||
                          e.type == T::Victorian || e.type == T::Office)) {
-                lab.renderer.setDaylight(dayclock::at(dayclock::kDay + 60.));
+                lab.renderer.setDaylight(dayclock::at(dayclock::kMidnight));
                 if (!lab.capture(detail, entrance + "-night", lab.now)) return false;
-                lab.renderer.setDaylight(dayclock::at(0.));
+                lab.renderer.setDaylight(dayclock::at(dayclock::kTwilight));
             }
             if (e.type != T::HighRise && e.type != T::Office) continue;
             if (lod) {
@@ -79,9 +79,9 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
                 lab.renderer.setInterior(&*plan, -1, glm::smoothstep(0.f, 1.f, blend));
                 if (!lab.capture(detail, entrance + "-" + std::to_string(frame), lab.now + 10./60.)) return false;
             }
-            lab.renderer.setDaylight(dayclock::at(dayclock::kDay + 60.));
+            lab.renderer.setDaylight(dayclock::at(dayclock::kMidnight));
             if (!lab.capture(detail, entrance + "-night", lab.now)) return false;
-            lab.renderer.setDaylight(dayclock::at(0.));
+            lab.renderer.setDaylight(dayclock::at(dayclock::kTwilight));
             lab.renderer.setInterior(nullptr, 0);
         }
     }

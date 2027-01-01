@@ -44,10 +44,10 @@ inline bool burnStudy(SDL_Window* window,const std::string& path,const char* sha
         return lab.capture(view({4.3f,2.77f,4.92f},{0,.73f,0},33),"wreck-"+name,lab.now+1.) &&
                lab.capture(stem,"stem-"+name,lab.now+1.);
     };
-    if (!frame("fresh",8,360) || !frame("night",8,825) || !frame("damp",8,360,true) ||
-        !frame("cool",85,360) || !frame("four-min",240,360) || !frame("seven-min",420,360) ||
-        !frame("black",480,360) || !frame("ash",dayclock::kCycle,360) ||
-        !frame("fading",2*dayclock::kCycle,360) || !frame("cold",4*dayclock::kCycle,360)) return false;
+    if (!frame("fresh",8,dayclock::kMidday) || !frame("night",8,dayclock::kMidnight) || !frame("damp",8,dayclock::kMidday,true) ||
+        !frame("cool",85,dayclock::kMidday) || !frame("four-min",240,dayclock::kMidday) || !frame("seven-min",420,dayclock::kMidday) ||
+        !frame("black",480,dayclock::kMidday) || !frame("ash",dayclock::kCycle,dayclock::kMidday) ||
+        !frame("fading",2*dayclock::kCycle,dayclock::kMidday) || !frame("cold",4*dayclock::kCycle,dayclock::kMidday)) return false;
 
     // Frame both instance meshes at a comparable apparent size.
     for (int lod=1;lod<=2;++lod) {
@@ -60,7 +60,7 @@ inline bool burnStudy(SDL_Window* window,const std::string& path,const char* sha
         m.surface={Material::Concrete,{.58f,.61f,.63f}};
         m.box(centre-glm::vec3(0,.085f,0),{105,.085f,105},kTop);
         lab.renderer.uploadCell({0,0},lod,pack::indexedCell(ground),std::move(plants),false,false,true);
-        if (!frame(lod==1 ? "mid" : "far",8,360)) return false;
+        if (!frame(lod==1 ? "mid" : "far",8,dayclock::kMidday)) return false;
     }
     return true;
 }

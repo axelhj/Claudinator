@@ -87,7 +87,7 @@ inline void present(StudyCapture& lab,std::vector<Vertex> model,int count=1) {
 inline bool towers(SDL_Window* window,const std::string& path,const char* shaders,std::uint64_t seed) {
     StudyCapture lab;
     if (!lab.init(window,path,shaders)) return false;
-    auto light=dayclock::at(195.);
+    auto light=dayclock::at(680.);
     light.sunshine=1.f;
     lab.renderer.setDaylight(light);
     std::vector<Vertex> group;

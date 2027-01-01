@@ -63,7 +63,7 @@ struct Options {
     bool help = false, shortDrawDistance = false, headless = false;
     int mission = -1;                              
     bool overrideTime = false;
-    long time = 60;                                                                               
+    long time = 360;
     unsigned renderScale = 0; // Automatic unless --render-scale fixes a percentage.
     gen::TreeLook treeLook{};
     weather::Mode weatherMode = weather::Mode::Auto;

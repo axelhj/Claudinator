@@ -9,15 +9,16 @@ namespace gen::cinders {
 
 // Shared with cinders.glsl. Rubber provides a matte, opaque base without
 // scheduling glass, lamps or window lights on the remains. Only tagged
-// surfaces use this treatment. The low bytes count 30 s ash intervals
+// surfaces use this treatment. The low bytes count 90 s ash intervals
 // and 1 s ember intervals respectively.
 enum class Kind : unsigned { Wood, Steel, Glass, Tyre };
+constexpr unsigned kAshSeconds=90;
 constexpr unsigned kMask=0xfffc0000u,kTag=0x53440000u;
 constexpr unsigned tag(Kind kind,unsigned heat,unsigned tenthsOfDay) {
-    const auto ash=unsigned(dayclock::kCycle*tenthsOfDay/300.);
+    const auto ash=unsigned(dayclock::kCycle*tenthsOfDay/(10*kAshSeconds));
     return kTag | unsigned(kind)<<16 | ash<<8 | heat;
 }
-static_assert(unsigned(Material::Rubber)==20 && dayclock::kCycle*4/30<256);
+static_assert(unsigned(Material::Rubber)==20 && dayclock::kCycle*4/kAshSeconds<256);
 
 constexpr unsigned kTyreSeconds=165;
 constexpr float kBlackSeconds=480.f;

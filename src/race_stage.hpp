@@ -163,7 +163,7 @@ inline bool streetRace(SDL_Window* window,Renderer& renderer,Game& game,const Op
     }
     for (bool burnout:{false,true}) {
         if (burnout) {
-            auto light=dayclock::at(768.);
+            auto light=dayclock::at(dayclock::kDay+27.);
             light.weather={0,.72f,.28f,0};
             light.skyglow=1.f;
             renderer.setDaylight(light);

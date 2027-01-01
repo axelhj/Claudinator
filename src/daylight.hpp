@@ -10,7 +10,10 @@
 
 namespace dayclock {
 
-inline constexpr double kDay = 750.0, kNight = 150.0, kFade = 30.0;
+// Sunrise and sunset straddle the horizon crossing, preserving the
+// daylight interval even when their combined length exceeds the night.
+inline constexpr double kDay=2250., kNight=450., kFade=270., kTwilight=kFade*.5;
+inline constexpr double kMidday=.5*kDay, kMidnight=kDay+.5*kNight;
 inline constexpr double kCycle = kDay + kNight;
 
 inline double morning(double seconds) {
@@ -22,7 +25,7 @@ inline bool isNight(double seconds) {
 }
 
 inline double toggleDayNight(double seconds) {
-    return isNight(seconds) ? morning(seconds) : morning(seconds) - kNight + kFade;
+    return isNight(seconds) ? morning(seconds)+kTwilight : morning(seconds)-.5*kNight;
 }
 
 inline double advance(double seconds, double dt) {
@@ -49,15 +52,18 @@ struct Light {
 inline Light at(double seconds) {
     constexpr double pi=std::numbers::pi;
     const double u=seconds-kCycle*std::floor(seconds/kCycle);
-    const double dusk=glm::smoothstep(kDay,kDay+kFade,u);
-    const double dawn=glm::smoothstep(kCycle-kFade,kCycle,u);
+    const double phase=u<kTwilight ? u+kCycle : u;
+    const double dusk=glm::smoothstep(kDay-kTwilight,kDay+kTwilight,phase);
+    const double dawn=glm::smoothstep(kCycle-kTwilight,kCycle+kTwilight,phase);
     Light l;
     l.night=float(dusk*(1.-dawn));
     l.light=glm::mix(1.f,kNightLight,l.night);
     l.glow=std::min(l.night*1.6f,1.f);
 
-    constexpr double edge=1.27, rate=2.*edge/kDay;
-    const double t=glm::clamp((u-kDay)/kNight,0.,1.);
+    // Keep the sun moving at its daytime speed through both transitions.
+    // Only the part of its orbit well below the horizon is compressed.
+    constexpr double edge=pi*.5, rate=pi/kDay;
+    const double t=glm::clamp((u-kDay-kTwilight)/(kNight-kFade),0.,1.);
     const double angle=rate*u-edge+(2.*pi-rate*kCycle)*t*t*(3.-2.*t);
     l.angle=float(angle);
     // Keep the solar and lunar ephemerides on the short day. Accumulate

@@ -6,10 +6,10 @@
 
 namespace phys {
 
-inline std::optional<double> swimSurface(const terrain::Island& land, glm::dvec2 xz, float seconds) {
-    const auto inland = sea::inlandSurface(land,xz,seconds);
+inline std::optional<double> swimSurface(const terrain::Island& land, glm::dvec2 xz, sea::Waves waves) {
+    const auto inland = sea::inlandSurface(land,xz,waves);
     if (!inland && land.shore(xz) >= 0.0) return {};
-    const double level = inland ? *inland : sea::height(xz,seconds);
+    const double level = inland ? *inland : sea::height(xz,waves);
     if (level - land.ground(xz) < 1.1) return {};
     return level;
 }

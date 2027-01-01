@@ -1,5 +1,47 @@
 #pragma once
 
+TEST_CASE("F3 keeps a one-second margin and ignores short bounces onto the road") {
+    RoadRecovery history;
+    const auto sample=[](double t) {
+        return RoadRecovery::Pose{{-3800000.+t*40.,62.,3175100.},{1,0,0}};
+    };
+    for (int i=0;i<=20;++i) history.observe(.1*i,sample(.1*i));
+    REQUIRE(history.safe);
+    CHECK(history.safe->position==sample(1.).position);
+    history.observe(2.1,std::nullopt);
+    history.observe(3.,sample(3.));
+    history.observe(3.25,std::nullopt);
+    CHECK(history.safe->position==sample(1.).position);
+    for (int i=0;i<=12;++i) history.observe(4.+.1*i,sample(4.+.1*i));
+    CHECK(history.safe->position==sample(4.2).position);
+}
+
+TEST_CASE("F3 returns a seated driver to the same road, body and heading") {
+    const auto& plan=plan42();
+    Play play(plan,nullptr);
+    Camera camera;
+    REQUIRE_FALSE(play.recoverVehicle());
+    const auto& road=plan.roads().roads.front();
+    REQUIRE(road.pts.size()>=2);
+    const auto at=.5*(road.pts[0]+road.pts[1]);
+    const auto d=road.pts[1]-road.pts[0];
+    play.spawn(at,float(std::atan2(d.x,-d.y)));
+    REQUIRE(settleAfterTravel(play,camera));
+    play.seatDriver(true);
+    REQUIRE(play.driving());
+    const auto car=play.car();
+    const auto heading=car->heading();
+    for (int i=0;i<120;++i) play.update({},{},1.f/60.f,camera);
+    REQUIRE(play.recoverVehicle());
+    REQUIRE(settleAfterTravel(play,camera));
+    REQUIRE(play.driving());
+    CHECK(play.car()==car);
+    const auto p=play.travelPosition();
+    CHECK(glm::distance(glm::dvec2(p.x,p.z),at)<.75);
+    CHECK(std::cos(car->heading()-heading)>.999f);
+    CHECK(glm::length(car->velocity())<1.f);
+}
+
 TEST_CASE("pressing F2 recalls the last vehicle and immediately seats the player at the current position") {
     const auto& plan=plan42();
     Play play(plan,nullptr);

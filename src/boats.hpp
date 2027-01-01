@@ -15,8 +15,8 @@ class Boats {
 public:
     Boats(phys::World& world, const town::Plan& plan);
 
-    bool enter(glm::dvec3 feet, float seconds);
-    bool hijack(float seconds);
+    bool enter(glm::dvec3 feet, sea::Waves waves);
+    bool hijack(sea::Waves waves);
     std::optional<glm::dvec3> leave();
     std::size_t drivenSlot() const;
     std::uint64_t seedAt(std::size_t i) const { return slots_[i].seed; }
@@ -25,10 +25,10 @@ public:
     void abandon() { driven_ = nullptr; }
     phys::Boat* driven() { return driven_; }
     const phys::Boat* driven() const { return driven_; }
-    void stream(glm::dvec2 focus, float seconds);
-    void step(const phys::DriveInput& in, float seconds);
+    void stream(glm::dvec2 focus, sea::Waves waves);
+    void step(const phys::DriveInput& in, sea::Waves waves);
     void afterStep(float seconds);
-    void draws(glm::dvec3 eye, float alpha, float seconds, std::vector<BoatDraw>& out, bool cockpit = false) const;
+    void draws(glm::dvec3 eye, float alpha, sea::Waves waves, std::vector<BoatDraw>& out, bool cockpit = false) const;
     const auto& wake() const { return wake_; }
 
 private:

@@ -362,15 +362,16 @@ void Vehicle::trip() {
     }
 }
 
-void Vehicle::teleport(glm::dvec3 at) {
+void Vehicle::teleport(glm::dvec3 at, std::optional<glm::vec3> forward) {
     if (bikeDown()) {
         world_.bodies().SetShape(body_,rider_.ridingShape,false,JPH::EActivation::Activate);
         world_.system().AddConstraint(constraint_);
         world_.system().AddStepListener(constraint_);
     }
-    const auto f = cur_.rot * glm::vec3(0, 0, 1);
-    world_.relocate(body_, at, std::atan2(f.x, f.z));
-    if (trailer_) alignTrailer(at,std::atan2(f.x,f.z));
+    const auto f=forward.value_or(cur_.rot*glm::vec3(0,0,1));
+    const float yaw=std::atan2(f.x,f.z), pitch=forward ? -std::asin(f.y) : 0.f;
+    world_.relocate(body_,at,yaw,{},pitch);
+    if (trailer_) alignTrailer(at,yaw,pitch);
     for (JPH::uint i = 0; i < 4; ++i) constraint_->GetWheel(i)->SetAngularVelocity(0.0f);
     steer_ = load_ = braking_ = held_ = tripped_ = launchLeft_ = 0.0f;
     rider_ = {};
@@ -378,8 +379,7 @@ void Vehicle::teleport(glm::dvec3 at) {
     steeringGrip_ = {};
     roadKeys_.reset();
     skidKeys_={};
-    traces_={};
-    tyreHeat_={};
+    traces_={}; tyreHeat_={};
     setBurnout(false);
     prev_ = cur_ = read();
 }

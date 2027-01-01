@@ -87,10 +87,10 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     if (opt.fastFlyover) path.speed = 8000.0f;
     for (long frame = 0; running && frame != opt.frames; frame += sceneVisible) {
         submission.begin();
-        World& world = game->world;
-        Play& play = game->play;
+        World& world = game->world; Play& play = game->play;
         play.setTrafficDensity(menu.trafficPercent);
         play.fires().summer=opt.treeLook.season==gen::TreeSeason::Summer;
+        play.fires().winter=opt.treeLook.season==gen::TreeSeason::Winter;
         play.world().ice={world.plan().seed(),weather::icyRoads(opt.treeLook.season,opt.weatherMode)};
         glm::vec2 mouseDelta{0.0f};
         std::optional<TicketDestination> destination;
@@ -134,12 +134,12 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     if (event.key.key == SDLK_O && !event.key.repeat) renderer.setSeason(opt.treeLook.nextSeason());
                     if (event.key.key == SDLK_P && !event.key.repeat) notice.show(cycleWeather(opt.weatherMode));
                     if (event.key.key == SDLK_F2 && playing && !event.key.repeat && play.respawnVehicle()) rightHeld=aimOn=false;
+                    if (event.key.key == SDLK_F3 && playing && !event.key.repeat && play.recoverVehicle()) rightHeld=aimOn=false;
                     if (event.key.key == SDLK_E && playing && !event.key.repeat) play.toggleHolster();
                     if (event.key.key == SDLK_F && playing && !game->map.open() && !event.key.repeat &&
                         game->useKey(tickets,(event.key.mod & SDL_KMOD_SHIFT)!=0)) captured=rightHeld=false;
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
-                    if (event.key.key == SDLK_I && !event.key.repeat)
-                        dayClock = toggleDayNightOrFlip(play, playing, dayClock);
+                    if (event.key.key == SDLK_I && !event.key.repeat) dayClock = toggleDayNightOrFlip(play, playing, dayClock);
                     if (event.key.key == SDLK_Q && playing && !event.key.repeat) play.toggleGear();
                     if (event.key.key==SDLK_H && !event.key.repeat && playing && play.flying())
                         notice.show(holdMessage(play));
@@ -229,7 +229,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             continue;
         }
         const double sceneTime=replay.sceneTime(now), waterTime=opt.shot.empty() || street ? sceneTime : 0.0;
-        play.setWaterTime(float(waterTime));
+        climate.advance(weather::forecast(opt.treeLook.season,opt.weatherMode,game->seed,dayClock,world.plan().island().desert(),world.plan().island().jungle()),dt,opt.weatherMode);
+        play.setWaterTime({float(waterTime),sea::swellScale(climate.sky)});
         if (sceneVisible && dt>0.f) stats.add(dt * 1000.0f);
         if (opt.profileView && !advanceProfile(opt,settled,gameplay,play,camera,world.plan())) return false;
         if ((opt.profileView && settled>=30) || (opt.frames > 0 && frame >= opt.frames / 2 && sceneVisible))
@@ -304,8 +305,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);
         if (game->save && active) game->save->tick(dt,dayClock,travel.waiting());
         auto light = town::regionalLight(world.plan(), camera.precisePosition(), dayClock);
-        const bool cabin = playing && play.cameraInCabin();
-        climate.update(light, weather::forecast(opt.treeLook.season, opt.weatherMode, game->seed, dayClock, world.plan().island().desert(),world.plan().island().jungle()), dt, camera.pos.y, playing && (play.insideBuilding() || play.sheltered(camera.pos.y) || town::travel::sheltered(world.plan(),camera.precisePosition())), cabin, opt.weatherMode);
+        climate.apply(light,camera.pos.y,playing && (play.insideBuilding() || play.sheltered(camera.pos.y) || town::travel::sheltered(world.plan(),camera.precisePosition())),playing && play.cameraInCabin());
         speaker.pause(menu.open || panelOpen());
         speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, dayclock::isNight(dayClock), light.weather.y * weather::audibility(light), active, m); });
         if (recording) replay.record(*game,std::move(draws),camera,light,waterTime,sounds);

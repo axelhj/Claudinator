@@ -43,12 +43,12 @@ inline bool skyStudy(SDL_Window* window, const std::string& path, const char* sh
     };
     const auto sunset=dayclock::kWest+glm::vec3(0,.47,0);
     const auto dawn=-dayclock::kWest+glm::vec3(0,.47,0);
-    const auto moon=dayclock::at(825.).moon*glm::vec3(1,.43,1);
-    return frame(60.,"morning",dawn) && frame(375.,"noon",dayclock::kNoon) &&
-           frame(746.,"evening",sunset) && frame(765.,"sunset",sunset) &&
-           frame(779.,"dusk",sunset) && frame(799.,"moonrise",dawn) &&
-           frame(825.,"night",moon) && frame(825.,"city",moon,1.f) &&
-           frame(825.,"storm",moon,0.f,true) && frame(855.,"moonset",sunset) &&
-           frame(887.,"sunrise",dawn) && frame(899.,"daybreak",dawn);
+    const auto moon=dayclock::at(dayclock::kMidnight).moon*glm::vec3(1,.43,1);
+    return frame(360.,"morning",dawn) && frame(dayclock::kMidday,"noon",dayclock::kNoon) &&
+           frame(2100.,"evening",sunset) && frame(dayclock::kDay,"sunset",sunset) &&
+           frame(2360.,"dusk",sunset) && frame(2410.,"moonrise",dawn) &&
+           frame(dayclock::kMidnight,"night",moon) && frame(dayclock::kMidnight,"city",moon,1.f) &&
+           frame(dayclock::kMidnight,"storm",moon,0.f,true) && frame(2540.,"moonset",sunset) &&
+           frame(dayclock::kCycle,"sunrise",dawn) && frame(dayclock::kTwilight,"daybreak",dawn);
 }
 }
