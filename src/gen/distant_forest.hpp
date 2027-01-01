@@ -86,9 +86,10 @@ inline glm::ivec2 rootSquare(std::uint64_t seed,glm::ivec2 patch,bool wide) {
 
 template<class Sample,class Floor>
 void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
-         const Clearings& clearings,const Sample& sample,const Floor& floor,bool jungle=false) {
+         const Clearings& clearings,const Sample& sample,const Floor& floor,bool jungle=false,bool regional=false) {
     constexpr int n=kCandidates;
     const bool wide=size>2048.f;
+    const auto weights=terrain::geography::at(seed,(glm::dvec2(tile)+.5)*double(size));
     const auto base=tile*(int(size)/ForestSample::pitch);
     for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
         const auto patch=tile*n+glm::ivec2(i,j);
@@ -125,7 +126,8 @@ void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
             std::abs(*ya-*yb)>glm::length(foothold)*.95f) continue;
         const float mid=(*ya+*yb)*.5f;
         if (mid-*y>1.3f || *y-mid>3.5f) continue;
-        const float pine=jungle ? 0.f : glm::clamp(.15f+.72f*glm::smoothstep(65.f,177.f,mid)+random.uniform(-.24f,.24f),.03f,.96f);
+        float pine=jungle ? 0.f : glm::clamp(.15f+.72f*glm::smoothstep(65.f,177.f,mid)+random.uniform(-.24f,.24f),.03f,.96f);
+        if (!jungle && regional) pine=terrain::geography::conifers(pine,mid,weights.pines);
         const float height=jungle ? canopy : random.uniform(8.7f,17.5f)+pine*3.f;
         const auto stand=glm::vec3(pine,random.uniform(),random.uniform());
         if (jungle) strip(out,a,*y,b,*y,height,stand,radius);

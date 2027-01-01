@@ -1,8 +1,28 @@
 #pragma once
 
 #include "terrain_massif.hpp"
+#include "mountain_belts.hpp"
+#include "geography.hpp"
 
 namespace gen::upland {
+
+struct Habitat {
+    double treeline,tundra,pine,woods=1.;
+    double cover(double density) const { return std::min(.94,woods*density); }
+
+    double canopy(double grade,double grove) const {
+        return treeline*glm::smoothstep(.2,.62,pine)*(1.-glm::smoothstep(.48,.8,grade))*(.62+.23*grove);
+    }
+};
+
+inline Habitat habitat(const auto& land,glm::dvec2 p,double h) {
+    if (!land.regional())
+        return {1.-(land.jungle() ? glm::smoothstep(850.,1150.,h) : glm::smoothstep(540.,810.,h)),0.,0.};
+    const auto woods=terrain::geography::at(land.seed(),p).woods;
+    if (h<=80.) return {1.,0.,0.,woods};
+    const auto fields=terrain::belts::sample(land.seed(),p,land.shore(p),0.,0.);
+    return {1.-glm::smoothstep(972.,1150.,h),fields.cold*glm::smoothstep(80.,275.,h),fields.pine,woods};
+}
 
 // Keep an open belt of stunted trees above the continuous forest. Reuse
 // its groves, rain and clearings at every LOD, including the horizon tint.

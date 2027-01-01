@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/plants.hpp"
+#include "geography.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
 
@@ -36,16 +37,29 @@ inline Model leafyTree(Rng& r) {
                           : Model(int(Model::BroadleafA) + int(r.below(3)));
 }
 
-inline Model urbanTree(Rng& r, bool conifers, bool coastal) {
+inline Model regionalTree(Rng& r,const town::Plan& plan,glm::dvec2 p,double height,float pine) {
+    if (plan.island().regional()) {
+        const auto climate=terrain::geography::at(plan.seed(),p);
+        pine=terrain::geography::conifers(pine,float(height),climate.pines);
+        if (height<220. && r.chance(float(.14*climate.palms*(1.-glm::smoothstep(34.,220.,height)))))
+            return Model(int(Model::PalmA)+int(r.below(3)));
+    }
+    return r.chance(pine) ? Model(int(Model::PineA)+int(r.below(3))) : leafyTree(r);
+}
+
+inline Model urbanTree(Rng& r, bool conifers, bool coastal,float pine=1.f,float palm=1.f) {
     const float u = r.uniform();
-    if (u < (conifers ? .69f : .024f)) return Model(int(Model::PineA) + int(r.below(3)));
-    if (u > (conifers ? .96f : coastal ? .49f : .72f)) return Model(int(Model::PalmA) + int(r.below(3)));
+    if (u < std::min(.90f,(conifers ? .69f : .024f)*pine)) return Model(int(Model::PineA) + int(r.below(3)));
+    if (u > 1.f-std::min(.80f,(conifers ? .04f : coastal ? .51f : .28f)*palm)) return Model(int(Model::PalmA) + int(r.below(3)));
     return leafyTree(r);
 }
 
 inline Model townTree(Rng& r, const town::Plan& plan, glm::dvec2 p) {
-    if (plan.island().jungle()) return r.chance(.43f) ? Model(int(Model::PalmA)+int(r.below(3))) : leafyTree(r);
-    return urbanTree(r, pineTown(plan, p), plan.island().shore(p) < 380.);
+    const auto place=terrain::geography::at(plan.seed(),p);
+    const float palm=plan.island().regional() ? float(place.palms) : 1.f;
+    const float pine=plan.island().regional() ? float(place.pines) : 1.f;
+    if (plan.island().jungle()) return r.chance(.43f*palm) ? Model(int(Model::PalmA)+int(r.below(3))) : leafyTree(r);
+    return urbanTree(r,pineTown(plan,p),plan.island().shore(p)<380.,pine,palm);
 }
 
 inline Model matureTree(Model m) {

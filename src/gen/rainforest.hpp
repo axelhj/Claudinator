@@ -24,7 +24,8 @@ inline glm::vec3 floorTint(std::uint64_t seed,glm::dvec2 p) {
 
 inline Model canopy(const town::Plan& plan,glm::dvec2 p,double height,Rng& r) {
     const bool wet=height<24. || plan.island().shore(p)<640.;
-    if (r.chance(wet ? .47f : .22f)) return Model(int(Model::PalmA)+int(r.below(3)));
+    const float palms=plan.island().regional() ? float(terrain::geography::at(plan.seed(),p).palms) : 1.f;
+    if (r.chance((wet ? .47f : .22f)*palms)) return Model(int(Model::PalmA)+int(r.below(3)));
     return r.chance(.62f) ? Model::Ficus : leafyTree(r);
 }
 

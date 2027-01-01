@@ -328,16 +328,20 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         float pine = clamp(vPineCover / forest,0.,1.);
         forestFloor(t,pos.xz,frame,dx,dy,stand,pine,lush,n5,n1,n0);
     }
-    if (h > 1150.0) {
+    if (h > 900.0) {
         float shelter = 0.5 - 0.5 * dot(geomN.xz, vec2(0.55, -0.83));
         float rolls = groundNoise(pos.xz, ivec2(3, -4), 1200, vec2(0), noiseSpan / 240.0);
         float wind = groundNoise(pos.xz, ivec2(-24, 7), 16250, vec2(20.0, 6.0), noiseSpan / 650.0);
-        float snowline = 1640.0 + 300.0 * (wind - shelter) + 115.0 * (rolls - 0.5);
+        float snowline = 1640.0 + 445.0 * (wind - shelter) + 195.0 * (rolls - 0.5);
         float steepness = 1.0 - geomN.y;
         float hold = 0.08 + 0.21 * shelter + 0.15 * rolls;
         float ledge = .37*(t.n.y-geomN.y)*(1.-smoothstep(18.,68.,noiseSpan));
         float retain = 1.0 - smoothstep(hold, hold + 0.22, steepness-ledge);
-        float snow = smoothstep(snowline - 160.0, snowline + 140.0, h) * retain;
+        // Snow lingers below the treeline in sheltered hollows. Above
+        // the permanent ice line even exposed cliff faces retain frost.
+        float frost = smoothstep(1880.0, 2350.0, h);
+        retain = mix(retain, 0.26 + 0.74 * retain, frost);
+        float snow = smoothstep(snowline - 235.0, snowline + 140.0, h) * retain;
         float ice = smoothstep(0.51, 0.73, rolls) * smoothstep(0.4, 0.67, shelter);
         ice *= 1.0 - smoothstep(0.07, 0.28, steepness);
         vec3 snowTone = vec3(0.73, 0.79, 0.83) * (0.90 + 0.19 * n3);

@@ -49,7 +49,7 @@ Model forestTree(const town::Plan& plan,glm::dvec2 p,TreeSite site,Rng& r) {
     const float upland = glm::smoothstep(65.f, 245.f, float(height));
     const bool wild = reserve == town::ReserveUse::Woodland || mountain > .45 || height > 90.;
     const float pine = wild ? .73f + .23f * upland - .36f * damp : .13f * (1.f - damp);
-    return r.chance(pine) ? pick(r, Model::PineA, 3) : leafyTree(r);
+    return regionalTree(r,plan,p,height,pine);
 }
 
 struct Stand {
@@ -107,8 +107,9 @@ static ForestCover forestAt(const town::Plan& plan,glm::dvec2 p,TreeSite* site=n
     const double rise = plan.lake() ? h - plan.lake()->surface : 0.;
     const double bank = std::max(upland * glm::smoothstep(1.5, 6., rise) * (1. - glm::smoothstep(23., 70., rise)),
                                  river ? double(riverMoisture(*river, h)) : 0.);
-    const double treeline = 1.0 - (island.jungle() ? glm::smoothstep(850.,1150.,h) : glm::smoothstep(540.,810.,h));
     if (h >= terrain::kAlpineGrassLimit) return {};
+    const auto habitat=upland::habitat(island,p,h);
+    const double treeline=habitat.treeline;
     const auto grade=town::grade::measure(island,p);
     // Deep road cuts remove the soil beneath the original stand.
     if (h>150. && grade.height-h>3.) return {};
@@ -128,7 +129,7 @@ static ForestCover forestAt(const town::Plan& plan,glm::dvec2 p,TreeSite* site=n
     const float stream = river && r.hood < 0 ? streamBank(*river) : 0.f;
     const auto natural = [&](double canopy) -> ForestCover {
         const float opening = meadow.opening * (1.f - stream);
-        const float trees = float(canopy) * (1.f - .956f * opening);
+        const float trees = float(canopy*(1.-habitat.tundra)) * (1.f - .956f * opening);
         return {std::max(trees, float(.032 * meadow.shore * treeline)), opening, stream};
     };
     if ((bank > .04 || stream > 0.f) && r.hood < 0) {
@@ -170,13 +171,12 @@ static ForestCover forestAt(const town::Plan& plan,glm::dvec2 p,TreeSite* site=n
     const double lowland=treeline*(1.-.91*glm::smoothstep(.15,.55,-rain))*
         std::max(0.85 * grove, r.edge < town::kGreenbelt && !pasture ? 0.0 : wild);
     const double pines=rural && !farmed && h>475. ? gen::upland::stands(h,grade.slope,n,rain,gap) : 0.;
-    return natural(std::max({shoreGrove,lowland,pines}));
+    const double wooded=rural && !farmed ? habitat.canopy(grade.slope,n) : 0.;
+    return natural(std::max({shoreGrove,habitat.cover(lowland),habitat.cover(pines),wooded}));
 }
-
 float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     return forestAt(plan, p).density;
 }
-
 ForestCover canopyAt(const town::Plan& plan, glm::dvec2 p) {
     const auto district = plan.metro().district(p);
     auto cover = forestAt(plan, p);
