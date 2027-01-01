@@ -27,11 +27,14 @@ struct Quarry {
     Point centre, inward;
     double radius, depth, top, shoulder;
     int benches;
+    bool hillside=false;
 
     Point right() const { return {inward.y,-inward.x}; }
     Point local(Point p) const { return {glm::dot(p-centre,right()),glm::dot(p-centre,inward)}; }
     Point world(Point q) const { return centre+right()*q.x+inward*q.y; }
-    double floor() const { return top-depth; }
+    // A hillside working opens at yard level. Its depth measures the
+    // straight wall up to the cap, not a descent below the entrance.
+    double floor() const { return hillside ? top : top-depth; }
     double reach() const { return radius+110.; }
     double setback() const { return radius+92.; }
     static constexpr double turn=28., sweep=4.98;

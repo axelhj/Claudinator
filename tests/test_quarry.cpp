@@ -4,6 +4,7 @@
 #include "gen/far_terrain.hpp"
 #include "gen/forest.hpp"
 #include "gen/grass.hpp"
+#include "gen/parking.hpp"
 #include "gen/quarry_mesh.hpp"
 #include "gen/quarry_works.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -90,7 +91,27 @@ TEST_CASE("quarry: terraced excavation and drivable switch from the road to the 
     }
 }
 
-TEST_CASE("quarry: jaw crusher, sorting belts, grain piles and loader keep their silhouettes") {
+TEST_CASE("quarry: a straight wedge in a flat crown opens directly onto the haul road") {
+    terrain::Island island(42);
+    island.setGroundProfile([](std::uint64_t,Point) {return 112.;});
+    const Site q{42,{2543615.,-2027007.},{.6,.8},145.,31.,112.,4.,4,true};
+    island.setQuarries(std::make_shared<const terrain::Quarries>(std::vector<Site>{q}));
+    for (double x:{-.26,0.,.26}) {
+        const auto at=[&](double z) { return q.world(Point(x,z)*q.radius); };
+        CHECK(island.ground(at(-.64))==q.top);
+        CHECK(island.ground(at(.35))==q.top);
+        CHECK(q.surface(at(.39),112.).face==1.f);
+        CHECK(island.ground(at(.44))==q.top+q.depth);
+        CHECK(island.ground(at(.63))==q.top+q.depth);
+    }
+    for (double t:{0.,.25,.5,.75,1.}) {
+        CHECK(q.local(q.ramp(t)).x==doctest::Approx(-q.turn));
+        CHECK(island.ground(q.ramp(t))==q.top);
+    }
+    drive(island,q);
+}
+
+TEST_CASE("quarry: jaw crusher, sorting belts and grain piles keep their silhouettes") {
     std::size_t previous=0;
     for (int lod:{0,1,2}) {
         std::vector<Vertex> mesh;
@@ -216,6 +237,10 @@ TEST_CASE("quarry: regional survey selects clear roadside sites" * doctest::test
     const auto home=town::province::startingWindow(town::planet(42).front());
     const town::Plan plan(home);
     survey(plan);
+    const auto sites=plan.island().quarries()->all();
+    const auto hills=std::count_if(sites.begin(),sites.end(),[](auto& q){return q.hillside;});
+    CHECK(hills>=int(sites.size())/10);
+    CHECK(hills*3<int(sites.size()));
 
     // Re-enter the starting area with its normal sparse survey. A cut
     // must keep its position and every bench as neighbours stream out.
@@ -235,6 +260,7 @@ TEST_CASE("quarry: regional survey selects clear roadside sites" * doctest::test
         CHECK(it->centre==q.centre);
         CHECK(it->inward==q.inward);
         CHECK(it->radius==q.radius);
+        CHECK(it->hillside==q.hillside);
         CHECK(it->floor()==q.floor());
         for (int i=0;i<36;++i) {
             const auto p=q.ramp(double(i)/36.);
@@ -251,6 +277,14 @@ TEST_CASE("quarry: real terrain, distant cover and collision retain the industri
     const auto pad=q.world({35.,-q.radius-37.});
     const auto yard=grid::cellAt(pad.x,pad.y);
     const auto pit=grid::cellAt(q.centre.x,q.centre.y);
+    for (const auto at:{q.world({-13.,9.}),q.world({78.,-q.radius-48.})}) {
+        const auto cell=grid::cellAt(at.x,at.y);
+        const auto cars=gen::parkCars(plan,cell,{});
+        CHECK(std::any_of(cars.begin(),cars.end(),[&](auto& car){
+            return car.model==gen::Model::WheelLoader &&
+                glm::distance(grid::cellOrigin(cell)+Point(car.pos.x,car.pos.z),at)<.01;
+        }));
+    }
     for (const auto cell:{pit,yard}) {
         const auto origin=grid::cellOrigin(cell);
         std::vector<gen::Plant> plants;

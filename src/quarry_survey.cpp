@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <optional>
 #include <tuple>
 
@@ -20,6 +21,7 @@ struct Gate {
     std::size_t road;
     Point point, along;
     double arc;
+    bool extra;
 };
 
 // Anchor the survey to subdivisions of the world grid. Road numbering
@@ -40,20 +42,23 @@ std::vector<Gate> candidates(const Plan& plan) {
             const auto a=r.pts[k-1],b=r.pts[k];
             const double length=glm::length(b-a);
             arc+=length;
-            if (length<8.) continue;
+            if (length<7.5) continue;
             const auto p=(a+b)*.5;
             if (f.streaming && (glm::any(glm::lessThan(p,lo)) || glm::any(glm::greaterThanEqual(p,hi)))) continue;
             const auto rank=rng::hash(plan.seed(),0x9417,int(std::floor(4.*p.x)),int(std::floor(4.*p.y)));
-            if (double(rank%1024)>length*(f.streaming ? 1.7 : 6.)) continue;
+            // The sparse sample still picks the original sectors. Survey
+            // additional gates only to find a suitable shelf in those areas.
+            const double sample=double(rank%1024)/length;
+            if (sample>20.) continue;
             const auto tile=glm::ivec2(glm::floor(p/pitch));
             const auto within=glm::abs(p-(Point(tile)+.5)*pitch);
             if (std::max(within.x,within.y)>pitch*.5-1950.) continue;
             if (glm::distance(p,r.pts.front())<80. || glm::distance(p,r.pts.back())<80.) continue;
-            gates.push_back({grid::pack(tile.x,tile.y),rank,i,p,(b-a)/length,arc-length*.5});
+            gates.push_back({grid::pack(tile.x,tile.y),rank,i,p,(b-a)/length,arc-length*.5,sample>(f.streaming ? 1.7 : 6.)});
         }
     }
     std::sort(gates.begin(),gates.end(),[](const auto& a,const auto& b) {
-        return std::tie(a.sector,a.rank)<std::tie(b.sector,b.rank);
+        return std::tie(a.sector,a.extra,a.rank)<std::tie(b.sector,b.extra,b.rank);
     });
     return gates;
 }
@@ -128,8 +133,11 @@ bool rockBed(const Plan& plan,const Quarry& q) {
         const auto p=q.world(Point(i,j)*(.5*q.radius));
         if (q.clearOf(p,.38*q.radius)) continue;
         const double h=land.groundBeforeRoadCuts(p);
-        if (h<q.floor()+7. || std::abs(h-q.top)>(j< -1 ? 7. : .115*q.radius) ||
-            plan.waterReserved(p,62.) || plan.land(p).cultivation>.48) return false;
+        if (j< -1 && std::abs(h-q.top)>7.) return false;
+        if (q.hillside) {
+            if (h<q.top-5. || h>q.top+47.) return false;
+        } else if (h<q.floor()+7. || (j>=-1 && std::abs(h-q.top)>.115*q.radius)) return false;
+        if (plan.waterReserved(p,62.) || plan.land(p).cultivation>.48) return false;
     }
     return true;
 }
@@ -152,7 +160,24 @@ bool entrance(const Island& land,const Quarry& q) {
     return true;
 }
 
-std::optional<Quarry> choose(const Plan& plan,const Gate& gate,std::span<const town::Railway> express) {
+// The gate must be at the foot of a natural rise with a broad, nearly
+// level shelf behind it. Save the shelf as the crown of the working.
+bool shelf(const Island& land,Quarry& q) {
+    const auto at=[&](double x,double z) {
+        return land.groundBeforeRoadCuts(q.world(Point(x,z)*q.radius))-q.top;
+    };
+    const auto h=at(0.,0.);
+    if (h<8. || h>38.) return false;
+    const auto crown=at(0.,.59);
+    if (crown<9. || crown>41.) return false;
+    for (double x:{-.35,0.,.35}) for (double z:{.35,.76})
+        if (std::abs(at(x,z)-crown)>5.5) return false;
+    q.depth=std::max(17.,crown);
+    return true;
+}
+
+std::optional<Quarry> choose(const Plan& plan,const Gate& gate,std::span<const town::Railway> express,
+                             bool hillside=false) {
     const auto& land=plan.island();
     const auto& net=plan.roads();
     const auto& road=net.roads[gate.road];
@@ -167,10 +192,10 @@ std::optional<Quarry> choose(const Plan& plan,const Gate& gate,std::span<const t
     for (const auto side:{axis,-axis}) {
         const double radius=roll.uniform(122.f,168.f);
         const double depth=std::min(y-9.,radius*roll.uniform(.17f,.228f));
-        Quarry q{roll.next(),{},side,radius,depth,y,road.halfCorridor(),roll.range(3,5)};
+        Quarry q{roll.next(),{},side,radius,depth,y,road.halfCorridor(),roll.range(3,5),hillside};
         q.centre=gate.point+q.inward*q.setback()+q.right()*q.turn;
-        if (std::abs(land.groundBeforeRoadCuts(q.centre)-y)>11. ||
-            std::abs(land.groundBeforeRoadCuts(gate.point+side*22.)-y)>1.5) continue;
+        if (hillside ? !shelf(land,q) : std::abs(land.groundBeforeRoadCuts(q.centre)-y)>11.) continue;
+        if (std::abs(land.groundBeforeRoadCuts(gate.point+side*22.)-y)>1.5) continue;
         if (!rural(plan,q) || !rockBed(plan,q) || !clearOfRail(plan,q,express)) continue;
         const double grade=road.grade ? road.gradeAt(gate.arc) : town::roadHeight(land,gate.point);
         if (std::abs(grade-y)>.62) continue;
@@ -184,17 +209,46 @@ std::optional<Quarry> choose(const Plan& plan,const Gate& gate,std::span<const t
 
 std::shared_ptr<const Quarries> surveyQuarries(const town::Plan& plan,std::span<const town::Railway> express) {
     const auto proposals=candidates(plan);
-    std::vector<Quarry> sites;
+    struct Sector {
+        std::size_t first,end;
+        std::optional<Quarry> site;
+    };
+    std::map<std::uint64_t,std::vector<Sector>> districts;
     for (std::size_t first=0;first<proposals.size();) {
         auto end=first+1;
         while (end<proposals.size() && proposals[end].sector==proposals[first].sector) ++end;
+        const auto key=town::province::cell(proposals[first].point);
+        auto& sector=districts[grid::pack(key.x,key.y)].emplace_back(Sector{first,end,{}});
         for (auto i=first;i<std::min(end,first+(plan.frame().streaming ? 32 : 128));++i) {
-            if (auto q=choose(plan,proposals[i],express)) {
-                sites.push_back(*q);
-                break;
-            }
+            if (proposals[i].extra) break;
+            sector.site=choose(plan,proposals[i],express);
+            if (sector.site) break;
         }
         first=end;
+    }
+
+    // Work province by province so a neighbouring window cannot change
+    // a site's shape. Keep the original sectors where the grades allow it.
+    std::vector<Quarry> sites;
+    for (auto& [key,areas]:districts) {
+        const auto count=std::count_if(areas.begin(),areas.end(),[](auto& a){return bool(a.site);});
+        // Stable stochastic rounding keeps the overall share at one in
+        // five even in provinces containing just one or two workings.
+        const auto fraction=rng::hash(plan.seed(),0x9419,key)%5;
+        auto wanted=(count+int(fraction))/5;
+        const auto start=rng::hash(plan.seed(),0x9418,key)%areas.size();
+        for (bool existing:{true,false}) for (std::size_t i=0;wanted && i<areas.size();++i) {
+            auto& area=areas[(i+start)%areas.size()];
+            if (bool(area.site)!=existing) continue;
+            for (auto k=area.first;k<std::min(area.end,area.first+1024);++k) {
+                if (auto q=choose(plan,proposals[k],express,true)) {
+                    area.site=*q;
+                    --wanted;
+                    break;
+                }
+            }
+        }
+        for (const auto& area:areas) if (area.site) sites.push_back(*area.site);
     }
     return sites.empty() ? nullptr : std::make_shared<const Quarries>(std::move(sites));
 }

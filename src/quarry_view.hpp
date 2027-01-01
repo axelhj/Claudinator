@@ -14,16 +14,20 @@ inline View quarryView(View view,const town::Plan& plan) {
     const auto& land=plan.island();
     if (!land.quarries() || land.quarries()->all().empty()) return view;
     const auto sites=land.quarries()->all();
+    const std::string_view name=view.name;
     const auto distance=[&](const auto& q) { return glm::distance(q.gate(),plan.startCentre()); };
     const auto& q=*std::min_element(sites.begin(),sites.end(),[&](const auto& a,const auto& b) {
+        if (name=="quarry-wedge" && a.hillside!=b.hillside) return a.hillside;
         return distance(a)<distance(b);
     });
     const auto point=[&](Point p,double h) {
         return glm::vec3(p.x,h-land.ground(p),p.y);
     };
-    const std::string_view name=view.name;
     const Point pad(35.,-q.radius-37.);
-    if (name=="quarry-yard") {
+    if (name=="quarry-wedge") {
+        view.pos=point(q.world(Point(-.66,-1.85)*q.radius),q.top+.85*q.radius);
+        view.target=point(q.world({0.,-.13*q.radius}),q.top+q.depth*.28);
+    } else if (name=="quarry-yard") {
         view.pos=point(q.world(pad+Point(56.,-38.)),q.top+15.2);
         view.target=point(q.world(pad+Point(17.,0.)),q.top+6.6);
     } else if (name=="quarry-floor") {

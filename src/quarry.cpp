@@ -12,16 +12,19 @@ namespace terrain {
 using Point=glm::dvec2;
 
 Point Quarry::bend(double fraction) const {
+    if (hillside) return world({-turn,-rim()-turn*(1.-fraction)});
     const double a=fraction*std::numbers::pi*.5;
     return world({-turn*std::cos(a),-rim()-turn+turn*std::sin(a)});
 }
 
 Point Quarry::ramp(double fraction) const {
+    if (hillside) return world({-turn,glm::mix(-rim(),.11*radius,fraction)});
     const double angle=sweep*fraction;
     return world(Point(std::sin(angle),-std::cos(angle))*glm::mix(rim(),toe(),fraction));
 }
 
 double Quarry::rampHeight(double fraction) const {
+    if (hillside) return floor();
     // Drop in proportion to arc length as the curve tightens, so that
     // the final bend down to the working floor stays comfortable.
     return top-depth*fraction*(rim()+glm::mix(rim(),toe(),fraction))/(rim()+toe());
@@ -41,9 +44,30 @@ bool Quarry::clearOf(Point p,double margin) const {
     return std::abs(q.x+turn)>17.+margin || q.y< -setback()-margin || q.y> -rim();
 }
 
+// Grade a flat crown into the existing rise behind the road. Two
+// converging straight cuts meet a third straight face across the back.
+// At the front, the floor runs out onto the apron without a pit rim.
+static QuarrySurface hillsideCut(const Quarry& site,Point p,double natural) {
+    const double r=site.radius;
+    const double extent=1.-glm::smoothstep(.72*r,r+10.,glm::length(p));
+    const double cap=extent*glm::smoothstep(-.84*r,-.17*r,p.y);
+    const double inside=std::min(.39*r-p.y,.49*r-.34*p.y-std::abs(p.x));
+    const double cut=extent*glm::smoothstep(-4.,3.,inside);
+    const double face=cap*(1.-glm::smoothstep(3.,7.,std::abs(inside)));
+    const double apron=1.-glm::smoothstep(0.,11.,yardDistance(p,r));
+    const double lane=glm::length(p-Point(-site.turn,std::clamp(p.y,-site.setback(),.11*r)));
+    const double entry=glm::smoothstep(site.shoulder,site.shoulder+14.,p.y+site.setback());
+    const double haul=(1.-glm::smoothstep(10.,17.,lane))*entry;
+    const double hill=glm::mix(natural,site.top+site.depth,cap);
+    const double h=glm::mix(hill,site.floor(),std::max({cut,apron,haul}));
+    const auto track=(1.-glm::smoothstep(5.,9.,lane))*entry;
+    return {h,float(std::max({cut,apron,haul,face})),float(track),float(face)};
+}
+
 QuarrySurface Quarry::surface(Point p,double natural) const {
     if (clearOf(p)) return {natural};
     const auto q=local(p);
+    if (hillside) return hillsideCut(*this,q,natural);
     const double distance=glm::length(q);
     const double broken=distance+6.*noise::gradient(seed,q/47.)+2.6*noise::gradient(seed+1,q/19.);
     const double step=std::clamp((.946-broken/radius)*benches/.626,0.,double(benches));

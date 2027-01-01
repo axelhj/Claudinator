@@ -128,7 +128,7 @@ void addQuarry(std::vector<Vertex>& out,const Site& q,Point origin,const Terrain
     };
     group(q.world({35.,-q.radius-37.}),q.top,[&](auto& yard){yard.plant(q.seed);});
     group(q.centre,q.floor(),[&](auto& pit){pit.stock(q.seed);});
-    if (lod<2) {
+    if (lod<2 && !q.hillside) {
         // Mark the drop on the inside of the sweeping bend. Use the same
         // radius-independent grade as the haul road and own each post once.
         const int n=int(std::round(q.sweep*(q.rim()+q.toe())/42.));
