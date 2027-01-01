@@ -16,6 +16,25 @@ namespace views {
 
 inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
     const std::string_view name=view.name;
+    if (name=="alpine-crest" || name=="alpine-village" || name=="coastal-route") {
+        const bool crest=name=="alpine-crest",village=name=="alpine-village";
+        const glm::dvec2 at=crest ? glm::dvec2(-3891919.,4276612.) :
+                             village ? glm::dvec2(1983624.9,-475692.5) : glm::dvec2(-1154299.24,-781401.62);
+        const auto eye=at+glm::dvec2(0.,crest ? -10200. : village ? -1700. : -540.);
+        view.pos={eye.x,(crest ? 10100. : village ? 2600. : 450.)+plan.island().ground(at)-plan.island().ground(eye),eye.y};
+        view.target={at.x,crest ? 500.f : 0.f,at.y};
+        return view;
+    }
+    if (name=="coastal-walk") {
+        const auto& walks=plan.waterfronts();
+        for (unsigned id=0;id<walks.size();++id) if (const auto* walk=walks.ocean(id)) {
+            const auto& s=walk->ring[walk->ring.size()/2];
+            const auto eye=s.edge(-68.)+glm::dvec2(s.outward.y,-s.outward.x)*85.;
+            view.pos={eye.x,49.-plan.island().ground(eye),eye.y};
+            view.target={s.at.x,walk->height-plan.island().ground(s.at),s.at.y};
+            return view;
+        }
+    }
     if (name.starts_with("valley-") || name.starts_with("strait-")) {
         for (auto v:{&view.pos,&view.target}) v->y-=float(plan.island().ground({v->x,v->z}));
         return view;

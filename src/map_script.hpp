@@ -21,6 +21,8 @@ inline void openScriptedMap(Game& game, const Options& opt, float acted) {
         return game.map.toggle((lo+hi)*.5+glm::dvec2(0.,span*.044),span);
     }
     if (opt.view.starts_with("battle-") && game.battle.site()) return game.map.toggle(game.battle.site()->centre,1500.);
+    if (opt.view=="alpine-crest") return game.map.toggle({-3891919.,4276612.},168000.);
+    if (opt.view=="alpine-village") return game.map.toggle({1983624.9,-475692.5},66000.);
     if (opt.view.starts_with("abandoned-")) return game.map.toggle(game.at(),950.);
     if (opt.view.starts_with("esplanade")) return game.map.toggle(game.at(),365.);
     if (opt.view.starts_with("gun-")) return game.map.toggle(game.at(),490.);

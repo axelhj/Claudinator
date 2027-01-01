@@ -276,6 +276,20 @@ TEST_CASE("battle: the default streamed game has opposing bases and active nearb
     Play play(plan,nullptr);
     battle::Field field(plan,sites.front(),nullptr,0.);
     const auto at=sites.front().centre;
-    field.update(play,{at.x,plan.island().ground(at)+5.,at.y},.1f);
-    CHECK_FALSE(field.hardware().empty());
+    const glm::dvec3 eye(at.x,plan.island().ground(at)+5.,at.y);
+    bool people=false,hardware=false,fire=false,incoming=false;
+    for (int step=0;step<710;++step) {
+        field.update(play,eye,.1f);
+        people|=!field.soldiers().empty();
+        hardware|=!field.hardware().empty();
+        fire|=!field.gunfire().empty();
+        std::vector<weapons::Draw> rounds;
+        field.incoming(rounds,eye);
+        incoming|=!rounds.empty();
+    }
+    CHECK(people);
+    CHECK(hardware);
+    CHECK(fire);
+    CHECK(incoming);
+    CHECK_FALSE(play.detonations().empty());
 }
