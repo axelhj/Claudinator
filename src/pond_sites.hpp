@@ -2,6 +2,7 @@
 #include "province.hpp"
 
 #include "plan.hpp"
+#include "park_trails.hpp"
 #include "planning_batch.hpp"
 #include "survey.hpp"
 #include "mountain_grade.hpp"
@@ -246,22 +247,36 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Cleara
     for (const auto& lake:urbanLakes) spacing.plant(lake.centre);
     std::vector<terrain::Pond> ponds;
 
-    std::vector<std::optional<terrain::Pond>> sites(plan.parks().size());
+    // Keep each park independent of worker order. Try the largest basin
+    // first, then look for smaller ponds in other clearings off the paths.
+    std::vector<std::vector<terrain::Pond>> sites(plan.parks().size());
     planBatch<64>(sites.size(),[&](std::size_t index) {
         if (survey && survey->cancelled()) return;
         const auto& park=plan.parks()[index];
+        if (!park.promenade.empty()) return;
         const double radius=std::min(park.radius.x,park.radius.y);
-        if (radius<310. || !park.promenade.empty()) return;
         const auto tile=layoutAt(park.centre);
-        Rng rng(rng::hash(plan.seed(),0xCA11, tile.x,tile.y));
+        Rng rng(rng::hash(plan.seed(),0xCA11,tile.x,tile.y));
         const auto side=glm::dvec2(-park.along.y,park.along.x);
-        for (int j=0;j<4;++j) {
-            auto lake=make(rng,park.along,std::min(radius*.092,double(rng.uniform(29,61))),true);
-            lake.centre=park.centre+park.along*(park.radius.x*(j%2 ? .215 : -.215))
-                       +side*(park.radius.y*(j<2 ? .215 : -.215));
-            const auto p=lake.centre;
+        const int start=rng.below(4);
+        const std::size_t target=radius<310. ? rng.range(1,2) : rng.range(1,3);
+        auto& group=sites[index];
+        for (int j=0;j<16 && group.size()<target;++j) {
+            const int quadrant=(start+j)%4;
+            const double x=rng.uniform(.17f,.26f)*(quadrant&1 ? 1. : -1.);
+            const double z=rng.uniform(.22f,.31f)*(quadrant&2 ? 1. : -1.);
+            const double scale=group.empty() ? .20 : .13;
+            const double major=std::min(124.,radius*scale)*rng.uniform(.82f,1.08f)*(1.-.17*(j/4));
+            if (major<13.) continue;
+            auto lake=make(rng,park.along,major,true);
+            lake.blend=std::clamp(major*.2,8.,24.);
+            const auto p=park.centre+park.along*(park.radius.x*x)+side*(park.radius.y*z);
+            lake.centre=p;
             const double r=lake.reach();
-            if (park.onPitch(p,r+8.) || !mask.clear(p,r) || !excavate(plan,lake)) continue;
+            if (park.onPitch(p,r+8.) || gen::onTrail(&park,p,r+5.) ||
+                std::any_of(group.begin(),group.end(),[&](const auto& other) {
+                    return glm::distance(p,other.centre)<r+other.reach()+18.;
+                }) || !mask.clear(p,r) || !excavate(plan,lake)) continue;
             const auto roads=plan.roadsNear(p-r-36.,p+r+36.);
             bool clear=true;
             for (const auto& ref:roads.roads) {
@@ -269,14 +284,43 @@ inline std::vector<terrain::Pond> placePonds(const Plan& plan,pond_sites::Cleara
                 for (std::size_t k=1;k<pts.size();++k)
                     if (segmentDistance(p,pts[k-1],pts[k])<r+ref.road->halfCorridor()+9.) clear=false;
             }
-            if (!clear) continue;
-            sites[index]=lake;
+            if (clear) group.push_back(lake);
+        }
+    });
+    // Greenways in the gaps between Midtown blocks have no MetroPark.
+    // Survey a sample of those districts, keeping the whole bank inside
+    // the same layout and clear of local plots and streets.
+    std::vector<std::uint64_t> districts;
+    for (const auto& [key,tile]:plan.metro().districts())
+        if (tile.use==District::Midtown && !plan.metroPark(tile.cell) &&
+            rng::hash(plan.seed(),0xCA1A,key)%3==0) districts.push_back(key);
+    std::sort(districts.begin(),districts.end());
+    const auto base=sites.size();
+    sites.resize(base+districts.size());
+    planBatch<8,1>(districts.size(),[&](std::size_t index) {
+        const auto key=districts[index];
+        const auto centre=layoutCentre(plan.metro().districts().at(key).cell);
+        Rng rng(rng::hash(plan.seed(),0xCA1A,key));
+        const int start=rng.below(256);
+        // Stride coprime to 256 visits each clearing once. Progressively
+        // smaller basins leave a chance for tightly built neighbourhoods.
+        for (int i=0;i<256;++i) {
+            if (survey && survey->cancelled()) return;
+            const int j=(start+i*117)%256;
+            const auto p=centre+glm::dvec2(j%16-7.5,j/16-7.5)*117.;
+            const double major=rng.uniform(65,105)*(1.-i*.003);
+            auto lake=make(rng,{1.,0.},major,true);
+            lake.centre=p;
+            lake.blend=std::max(11.,major*.2);
+            const double r=lake.reach()+14.;
+            if (!mask.clear(p,r) || !excavate(plan,lake) || !availableGap(plan,p,r)) continue;
+            sites[base+index].push_back(lake);
             break;
         }
     });
-    for (const auto& site:sites) if (site) {
-        ponds.push_back(*site);
-        spacing.plant(site->centre);
+    for (const auto& group:sites) for (const auto& lake:group) {
+        ponds.push_back(lake);
+        spacing.plant(lake.centre);
     }
 
     const auto& roads=plan.roads().roads;
