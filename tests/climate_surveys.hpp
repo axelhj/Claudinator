@@ -73,7 +73,12 @@ TEST_CASE("continental geography: five regions vary terrain, tree mix and cultiv
 
 TEST_CASE("regional drainage: frequent small brooks feed narrow sources and indexed water tiles" *
           doctest::test_suite("full")) {
-    const auto& plan=planOf(town::startRegion(42));
+    // Stage 119 had 435 sources in these four provinces. The starter
+    // city and its default streaming window can move as settlements do.
+    auto frame=town::startRegion(42);
+    frame.province={-15,15};
+    frame.neighbours=6;
+    const town::Plan plan(frame);
     const auto& water=plan.island().watershed();
     int springs=0,woodland=0,major=0;
     glm::dvec2 last(1.e20);
@@ -92,8 +97,9 @@ TEST_CASE("regional drainage: frequent small brooks feed narrow sources and inde
     }
     REQUIRE(woodland>40);
     CHECK(major>100);
-    CHECK(springs>woodland*25);
-    CHECK(springs<woodland*100);
+    MESSAGE("Seed 42 sources ",springs,", previous 435, including ",woodland," woodland streams");
+    CHECK(springs>435*40);
+    CHECK(springs<435*60);
     CHECK(downhill);
     const auto p=reaches[reaches.size()/2].from.position;
     std::vector<std::size_t> nearby;
