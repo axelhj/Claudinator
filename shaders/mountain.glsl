@@ -211,3 +211,30 @@ void mountainSurface(inout TerrainSurface t,vec2 local,float h,vec3 normal,
     if (style==0u) amount *= 1.-.22*smoothstep(130.,330.,distanceToEye);
     if (amount>.001) nearStone(t,vec3(local.x,h,local.y),normal,span,amount,rubble,style,distanceToEye);
 }
+
+// Wind strips the upwind faces and deposits snow below the lee ridges.
+// Rock can remain visible above the permanent ice line. Patches of blue
+// ice collect in sheltered, gently inclined channels below the divide.
+void alpineCover(inout TerrainSurface t,vec3 pos,vec3 normal,float span,float grain) {
+    if (pos.y<=900.) return;
+    float lee=.5-.5*dot(normal.xz,vec2(.55,-.83));
+    float rolls=groundNoise(pos.xz,ivec2(3,-4),1200,vec2(0),span/240.);
+    float wind=groundNoise(pos.xz,ivec2(-24,7),16250,vec2(20.,6.),span/650.);
+    float basin=groundNoise(pos.xz,ivec2(7,3),4270,vec2(0),span/850.);
+    float line=1640.+580.*(wind-lee)+250.*(rolls-.5)+310.*(basin-.5);
+    float cover=smoothstep(line-180.,line+180.,pos.y)*smoothstep(900.,1170.,pos.y);
+    float slope=1.-normal.y;
+    float ledge=.27*(t.n.y-normal.y)*(1.-smoothstep(18.,68.,span));
+    float hold=.013+.095*lee+.048*rolls+.032*(grain-wind);
+    float retain=1.-smoothstep(hold,hold+.155,slope-ledge);
+    float frost=smoothstep(1810.,2360.,pos.y);
+    float snow=cover*mix(retain,.07+.93*retain,frost);
+    float glacier=smoothstep(.47,.78,.70*basin+.30*rolls)*smoothstep(.32,.68,lee);
+    glacier*=1.-smoothstep(.044,.17,slope);
+    vec3 rock=t.albedo*vec3(.69,.75,.86)*(.80+.34*basin);
+    vec3 powder=vec3(.72,.79,.84)*(.88+.21*grain);
+    vec3 ice=vec3(.25,.43,.52)*(.88+.22*rolls);
+    t.albedo=mix(mix(t.albedo,rock,frost),mix(powder,ice,glacier),snow);
+    t.roughness=mix(t.roughness,mix(.8,.32,glacier),snow);
+    t.n=normalize(mix(t.n,normal,snow*.62));
+}

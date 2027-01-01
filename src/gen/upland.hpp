@@ -7,11 +7,13 @@
 namespace gen::upland {
 
 struct Habitat {
-    double treeline,tundra,pine,woods=1.;
+    double treeline,tundra,pine,woods=1.,slopeForest=0.;
     double cover(double density) const { return std::min(.94,woods*density); }
 
     double canopy(double grade,double grove) const {
-        return treeline*glm::smoothstep(.2,.62,pine)*(1.-glm::smoothstep(.48,.8,grade))*(.62+.23*grove);
+        const double cones=glm::smoothstep(.2,.62,pine)*(.62+.23*grove);
+        const double flanks=slopeForest*glm::smoothstep(-.61,.12,grove)*(.54+.21*grove);
+        return treeline*std::max(cones,flanks)*(1.-glm::smoothstep(.48,.8,grade));
     }
 };
 
@@ -21,7 +23,10 @@ inline Habitat habitat(const auto& land,glm::dvec2 p,double h) {
     const auto woods=terrain::geography::at(land.seed(),p).woods;
     if (h<=80.) return {1.,0.,0.,woods};
     const auto fields=terrain::belts::sample(land.seed(),p,land.shore(p),0.,0.);
-    return {1.-glm::smoothstep(972.,1150.,h),fields.cold*glm::smoothstep(80.,275.,h),fields.pine,woods};
+    // Give sheltered passes a continuous stand beside the road. Keep
+    // isolated cones wooded even in the more open highland provinces.
+    const double flanks=glm::smoothstep(.58,1.14,woods)*glm::smoothstep(320.,510.,h);
+    return {1.-glm::smoothstep(972.,1150.,h),fields.cold*glm::smoothstep(80.,275.,h),fields.pine,woods,flanks};
 }
 
 // Keep an open belt of stunted trees above the continuous forest. Reuse

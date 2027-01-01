@@ -86,6 +86,49 @@ struct Shape {
     }
 };
 
+// A high chain is cut across its axis by glacial valleys. The hanging
+// side valleys narrow at the divide. Their heads meet at uneven saddles
+// while the outer flanks descend to broad, sometimes forested floors.
+// All major cuts are in the initial survey, so a road can follow them.
+inline double alpineRise(const Chain& c,Point q,Point local,double base,double rise,double detail) {
+    const auto salt=c.salt;
+    const double giant=glm::smoothstep(3600.,6400.,c.summit);
+    const double scale=glm::mix(.61,1.,giant);
+    // Mix long knife edges, broken summits and smoother glaciated domes.
+    const double rugged=double((salt>>7)&255)/255.;
+    const double pitch=scale*(16800.+36.*double((salt>>16)&255));
+    const auto p=q/scale;
+    const double u=q.x+.16*q.y+scale*2170.*noise::gradient(salt+5,p/10400.);
+    const double v=q.y+.19*(local.y-q.y)+scale*2360.*noise::gradient(salt+6,p/11500.);
+    const int cell=int(std::floor(u/pitch));
+    Rng valley(rng::hash(salt,0xF10D,cell));
+    const double axis=valley.uniform(.415f,.585f);
+    const double opening=valley.uniform(.30f,.40f);
+    const double throat=valley.uniform(.48f,.78f);
+    const double side=valley.uniform(-.45f,.45f);
+    const double mouth=glm::smoothstep(.04,.67,std::abs(v/pitch+side));
+    // The slot and its slope both vanish before the next drainage cell.
+    const double bank=std::abs(u/pitch-cell-axis)/(opening*(.83+.17*mouth));
+    const double slot=1.-glm::smoothstep(.04+.16*mouth,1.,bank);
+    const double bed=slot*glm::mix(throat,.995,mouth);
+    const double face=1.-std::exp(-std::abs(v)/(scale*(v>0. ? 6650. : 10800.)));
+    const double divide=std::abs(noise::gradient(salt+7,Point(u,v)/Point(10700.,6100.)/scale));
+    const double hanging=glm::smoothstep(.12,.83,divide)*(.11+.18*rugged);
+    const double cut=face*(.26+.19*rugged)+hanging;
+    double notch=glm::mix(cut,1.,bed);
+    if (detail>0.) {
+        const auto shelf=Point(u+.23*v,v-.38*u)/scale;
+        const double ledge=std::abs(noise::gradient(salt+3,shelf/Point(5200.,2180.)));
+        const double spur=std::abs(noise::gradient(salt+4,Point(u,v)/Point(1740.,3600.)/scale));
+        notch+=detail*(1.-notch)*(.08+.07*rugged)*(ledge+.54*spur);
+    }
+    // Vary the bed along its length. Approach the lowlands without a
+    // step or an uphill lip across the outlet of a descending valley.
+    const double foot=835.+85.*noise::gradient(salt+8,q/20500.)+125.*slot*(1.-mouth);
+    const double available=std::clamp(base+rise-foot,0.,rise);
+    return rise-notch*available*available/(available+135.);
+}
+
 inline Shape sample(std::uint64_t seed,Point at,double coast,double base,double detail) {
     if (coast<=3200. || glm::dot(at,at)<=240000.*240000.) return {};
     const auto p=rotate(at);
@@ -107,13 +150,9 @@ inline Shape sample(std::uint64_t seed,Point at,double coast,double base,double 
         const double flank=1.-glm::smoothstep(0.,1.,distance);
         const double fold=std::abs(noise::gradient(c.salt+1,local/Point(26300.,10900.)));
         const double rib=std::abs(noise::gradient(c.salt+2,q/Point(9100.,15700.)));
-        double crest=1.-.24*fold-.13*rib;
-        if (detail>0.) {
-            const auto ledge=noise::gradient(c.salt+3,local/Point(4520.,1650.));
-            const auto spur=noise::gradient(c.salt+4,q/Point(1030.,2510.));
-            crest-=detail*(.087*std::abs(ledge)+.053*std::abs(spur));
-        }
-        const double rise=scale*flank*crest*std::max(250.,c.summit-base);
+        const double crest=1.-.24*fold-.13*rib;
+        double rise=scale*flank*crest*std::max(250.,c.summit-base);
+        if (base+rise>750.) rise=alpineRise(c,q,local,base,rise,detail);
         best.merge({rise,c.tundra ? scale*glm::smoothstep(.015,.22,flank) : 0.,0.,flank*scale});
     }
 

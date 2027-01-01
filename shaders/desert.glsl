@@ -76,11 +76,7 @@ TerrainSurface desertSurface(vec3 pos,vec3 normal,vec2 world,float span,float pa
         t.occlusion=mix(t.occlusion,slab.occlusion,city);
         t.n=normalize(mix(t.n,slab.n,city));
     }
-    // Dry lowlands do not preclude permanent snow on a high summit.
-    float frost=smoothstep(1530.,1920.,pos.y+180.*(broad-.5));
-    float shelter=smoothstep(.52,.98,normal.y);
-    float cover=max(frost*(.26+.74*shelter),uWeather.x*shelter);
-    t.albedo=mix(t.albedo,vec3(.72,.74,.77),(1.-city)*cover);
-    t.roughness=mix(t.roughness,.72,frost*(1.-city));
+    alpineCover(t,pos,normal,span,broad);
+    t.albedo=mix(t.albedo,vec3(.72,.74,.77),uWeather.x*(1.-city)*smoothstep(.52,.98,normal.y));
     return t;
 }

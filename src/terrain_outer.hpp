@@ -369,7 +369,7 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
             const double rangesRise = regional ? foothills : ranges(seed,at,upland,ribs)*glm::smoothstep(3800.,17800.,coast);
             const double peaks = 485. * crest + cliffs * (90. + 160. * std::max(0., ribs - .35) - 48.*gullies);
             const double cape=headland(seed,at,coast,regional)*relief;
-            const double mountain=regional ? .15+.62*chain.crags : 1.;
+            const double mountain=regional ? .15+.21*chain.crags : 1.;
             const double roughness=peaks*(1.-.48*dry)*std::exp(1.55*region);
             double rise=cape+inland*(rangesRise-foothills+95.*hills+mountain*roughness*(1.-chain.pine));
             // Compress only the last ledges of the highest peaks. A hard

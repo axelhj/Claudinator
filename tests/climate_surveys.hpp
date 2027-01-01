@@ -1,6 +1,7 @@
 #pragma once
 
 #include "geography.hpp"
+#include "gen/upland.hpp"
 #include "terrain_outer.hpp"
 #include "wild.hpp"
 
@@ -47,6 +48,54 @@ TEST_CASE("regional relief: broad chains, alpine belts and wooded cones share th
         const Point n(.006,.008);
         REQUIRE(std::abs(surveyed(at+n,1.)-surveyed(at-n,1.))<.2);
     }
+}
+
+TEST_CASE("regional relief: glacial valleys, exposed walls and scattered peaks survive both surveys") {
+    using namespace terrain::belts;
+    const Point summit(-3891919.,4276612.);
+    for (double detail:{0.,1.}) {
+        int count=0,valley=0,wall=0,peaks=0;
+        const auto height=[&](Point p){return terrain::outer::sample(42,p,120000.,0.,detail,true).height;};
+        for (int j=-30;j<=30;++j) for (int i=-30;i<=30;++i) {
+            const auto p=summit+Point(i,j)*500.;
+            const double h=height(p);
+            const auto slope=std::hypot(h-height(p+Point(105.,0.)),h-height(p+Point(0.,105.)))/105.;
+            ++count;
+            valley+=h<1150.;
+            wall+=slope>.8;
+            peaks+=h>6350.;
+        }
+        CHECK(valley>count/50);
+        CHECK(wall>count/10);
+        CHECK(peaks>count/50);
+        CHECK(peaks<count/4);
+        // No spur or hanging valley may reach the coastal exclusion strip.
+        CHECK(sample(42,summit,3200.,0.,detail).rise==0.);
+    }
+    const auto cell=glm::ivec2(glm::floor(rotate(summit)/pitch));
+    const auto chain=Chain::draw(42,cell);
+    // Cross multiple glacial divides. Randomisation of the adjoining
+    // troughs must not introduce a vertical seam at the intervening ridge.
+    double sharpest=0.;
+    for (int i=-36000;i<=36000;i+=2) {
+        const Point p(i,3520.);
+        const auto next=p+Point(2.,0.);
+        sharpest=std::max(sharpest,std::abs(alpineRise(chain,p,p,200.,6400.,1.)-
+                                             alpineRise(chain,next,next,200.,6400.,1.)));
+    }
+    CHECK(sharpest<9.);
+}
+
+TEST_CASE("regional relief: woodland passes retain canopy between the isolated cones") {
+    const auto land=town::province::terrainBase(town::planet(42)[0]);
+    const glm::dvec2 p(-3925910.,3877160.);
+    auto site=gen::upland::habitat(land,p,735.);
+    REQUIRE(site.pine>.9);
+    CHECK(site.canopy(.18,0.)>.55);
+    site.pine=0.;
+    CHECK(site.canopy(.18,0.)>.4);
+    CHECK(site.canopy(.81,.3)==0.);
+    CHECK(gen::upland::habitat(land,p,1160.).canopy(.18,.3)==0.);
 }
 
 TEST_CASE("continental geography: five regions vary terrain, tree mix and cultivated land") {
