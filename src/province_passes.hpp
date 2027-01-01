@@ -72,7 +72,9 @@ inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access,
         std::stable_sort(choices.begin(),choices.end(),[](auto& a,auto& b) { return a.score>b.score; });
         std::vector<Point> tried;
         for (const auto& candidate:choices) {
-            if (tried.size()>=4) break;
+            // Curving approaches can put the first few otherwise usable
+            // summits on the wrong side of an exit or an existing road.
+            if (tried.size()>=9) break;
             if (std::any_of(tried.begin(),tried.end(),[&](Point p){return glm::distance(p,candidate.peak)<3800.;})) continue;
             const auto& site=candidate.site;
             if (!usable(plan,site.a,reserve) || !usable(plan,site.b,reserve)) continue;

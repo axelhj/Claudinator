@@ -8,6 +8,7 @@
 #include "plan.hpp"
 #include "province_survey.hpp"
 #include "country_bends.hpp"
+#include "province_curves.hpp"
 #include "road_seams.hpp"
 #include "route.hpp"
 #include "rural_surface.hpp"
@@ -104,6 +105,9 @@ struct Corridor {
         const double sway = rng.uniform(-.10f,.10f)*length;
         const double phase = rng.uniform(-3.14f,3.14f);
         const CountryBends turns(length,rng,through);
+        const auto seed=rng::hash(plan.seed(),0xC119,int(a.x),int(a.y),int(b.x),int(b.y));
+        const auto style=through && length>600. ? province::alignment(seed,false) : province::Alignment::Original;
+        const province::Course course(seed,style,false,length,1.);
         const int steps=std::max(9,int(std::ceil(length/12.)));
         std::vector<Point> road;
         for (const double sideScale : {1.,-.82,.48}) {
@@ -112,7 +116,9 @@ struct Corridor {
                 const double t=double(i)/steps;
                 const double envelope=std::sin(std::numbers::pi*t);
                 const double at=t*length;
-                const double bend=.66*sway*envelope*envelope+turns.offset(at);
+                const double bend=style==province::Alignment::Original ? .66*sway*envelope*envelope+turns.offset(at) :
+                    style==province::Alignment::Straight ? 0. :
+                    .82*sway*envelope*envelope+course.at(at)+.68*turns.offset(at);
                 road.push_back(glm::mix(a,b,t)+side*(sideScale*bend));
             }
             road.push_back(b);

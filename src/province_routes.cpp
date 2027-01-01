@@ -2,6 +2,7 @@
 
 #include "intercity.hpp"
 #include "province_corridor.hpp"
+#include "province_curves.hpp"
 #include "planning_batch.hpp"
 #include "rng.hpp"
 
@@ -83,21 +84,45 @@ void chord(std::vector<Point>& line,Point end,bool fast,std::uint64_t seed,doubl
     line.push_back(end);
 }
 
-std::vector<Point> smooth(const std::vector<Point>& path,bool fast,std::uint64_t seed,double strength) {
+void sweep(std::vector<Point>& line,Point end,bool fast,std::uint64_t seed,double strength,Alignment style) {
+    if (style==Alignment::Original) return chord(line,end,fast,seed,strength);
+    const auto a=line.back();
+    const double distance=glm::distance(a,end);
+    if (distance<.001) return;
+    if (style==Alignment::Hairpin && strength==1. && distance>9500.) {
+        Rng rng(rng::hash(seed,0x119D));
+        const double centre=rng.uniform(.31f,.69f),half=rng.uniform(720,1260)/distance;
+        const auto from=glm::mix(a,end,centre-half),to=glm::mix(a,end,centre+half);
+        sweep(line,from,false,seed,strength,Alignment::Winding);
+        const double angle=rng.uniform(65,75)*(std::numbers::pi/180.);
+        reversal(line,to,rng.chance(.5f) ? angle : -angle);
+        return sweep(line,end,false,seed+1,strength,Alignment::Winding);
+    }
+    const auto normal=side((end-a)/distance);
+    const Course course(seed,style,fast,distance,strength);
+    const int steps=std::max(1,int(std::ceil(distance/(fast ? 72. : 36.))));
+    for (int k=1;k<steps;++k) {
+        const double t=double(k)/steps;
+        line.push_back(glm::mix(a,end,t)+normal*course.at(t*distance));
+    }
+    line.push_back(end);
+}
+
+std::vector<Point> smooth(const std::vector<Point>& path,bool fast,std::uint64_t seed,double strength,Alignment style) {
     std::vector<Point> out{path.front()};
     for (std::size_t k=1;k+1<path.size();++k) {
         const auto p=path[k],a=path[k-1],b=path[k+1];
-        const double radius=std::min({(fast ? 1800. : 900.)*strength,
+        const double radius=std::min({(fast ? 1800. : 900.)*std::abs(strength),
                                       glm::distance(p,a)*.29,glm::distance(p,b)*.29});
         if (radius<1.) { chord(out,p,fast,seed+k,0.); continue; }
         const auto from=p+glm::normalize(a-p)*radius,to=p+glm::normalize(b-p)*radius;
-        chord(out,from,fast,seed+k,strength);
+        sweep(out,from,fast,seed+k,strength,style);
         for (int j=1;j<=16;++j) {
             const double t=double(j)/16.;
             out.push_back(glm::mix(glm::mix(from,p,t),glm::mix(p,to,t),t));
         }
     }
-    chord(out,path.back(),fast,seed,strength);
+    sweep(out,path.back(),fast,seed,strength,style);
     return out;
 }
 
@@ -166,6 +191,7 @@ public:
 
 void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vector<Terminal>& stops) {
     Branches branches(survey,net,int(stops.size()));
+    AlignmentSeries series;
     linkRoutes(stops,[&](int i,int j,bool fast) {
         const auto a=branches.exit(i,stops[i],stops[j].at);
         const auto b=branches.exit(j,stops[j],a.at);
@@ -185,8 +211,13 @@ void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vec
         extend(b,via[via.size()-2],false);
         const bool major=a.edge || b.edge || (a.population>8000 && b.population>8000);
         const auto seed=rng::hash(area.id,i,j,0x5550);
-        for (double strength:{1.,.22,0.}) {
-            auto line=smooth(via,fast,seed,strength);
+        constexpr double original[]{1.,.22,0.};
+        constexpr double varied[]{1.,-.86,.60,-.45,.22,0.};
+        const auto style=series.next(seed,fast);
+        const auto choices=style==Alignment::Original ?
+            std::span<const double>(original) : std::span<const double>(varied);
+        for (double strength:choices) {
+            auto line=smooth(via,fast,seed,strength,style);
             bool clear=true;
             for (std::size_t k=1;k<line.size();++k) {
                 if (survey.dry(line[k-1],line[k],fast ? 14. : 9.,145.)) continue;
@@ -198,6 +229,7 @@ void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vec
             const double width=fast ? kHighwayWidth : major ? kIntercityArterialWidth :
                                (6.2+.22*double(seed%9));
             append(net,std::move(line),width,fast);
+            series.accept(style);
             branches.mark(i,a,false);
             branches.mark(j,b,true);
             return true;

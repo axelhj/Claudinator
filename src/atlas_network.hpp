@@ -2,9 +2,12 @@
 
 #include "continent.hpp"
 #include "province_links.hpp"
+#include "province_curves.hpp"
 #include "world_atlas.hpp"
 
+#include <map>
 #include <stop_token>
+#include <tuple>
 
 namespace town::atlas {
 
@@ -18,6 +21,8 @@ struct Network {
         Kind kind;
         bool main;
         bool trunk=true;
+        std::uint64_t course=0;
+        province::Alignment shape=province::Alignment::Original;
     };
     struct Area {
         unsigned chart;
@@ -29,6 +34,8 @@ struct Network {
         std::vector<Link> lines;
         double score=0.;
     };
+    using Tile=std::tuple<unsigned,int,int>;
+    using Loaded=std::map<Tile,std::shared_ptr<const std::vector<Link>>>;
     Point centre{},half{};
     std::vector<Link> lines;
     std::vector<Area> areas;
@@ -53,12 +60,16 @@ struct Network {
                 if (land.shore(glm::mix(a,b,double(i)/n))<0.) return false;
             return true;
         };
+        province::AlignmentSeries series;
         province::linkRoutes(stops,[&](int i,int j,bool fast) {
             const auto& a=stops[i];
             const auto& b=stops[j];
             if (!dry(a.at,b.at)) return false;
             const bool main=a.edge || b.edge || (a.population>8000 && b.population>8000);
-            cell.lines.push_back({a.at,b.at,fast ? Highway : Road,main});
+            const auto seed=rng::hash(area.id,i,j,0x5550);
+            const auto shape=series.next(seed,fast);
+            series.accept(shape);
+            cell.lines.push_back({a.at,b.at,fast ? Highway : Road,main,true,seed,shape});
             if (!fast && glm::distance(a.at,b.at)>11500.) {
                 const auto p=(a.at+b.at)*.5;
                 const auto d=glm::normalize(b.at-a.at);
@@ -131,7 +142,7 @@ struct Network {
         return result;
     }
     static Network make(RegionFrame from,Camera view,Point size,std::shared_ptr<Cache> cache,
-                        std::shared_ptr<const Continent> continent={},std::stop_token stop={}) {
+                        std::shared_ptr<const Continent> continent={},std::stop_token stop={},Loaded loaded={}) {
         auto result=viewport(view,size);
         const auto frames=planet(from.worldSeed);
         const auto lo=view.centre-result.half,hi=view.centre+result.half;
@@ -146,9 +157,37 @@ struct Network {
             for (int j=a.y;j<=b.y;++j) for (int i=a.x;i<=b.x;++i) {
                 if (stop.stop_requested()) return {};
                 const auto& data=cache->get(land,frame.id,{i,j},local);
-                for (auto line:data.lines) {
+                const auto known=loaded.find({frame.id,i,j});
+                if (known!=loaded.end()) for (auto line:*known->second) {
                     line.a+=offset;
                     line.b+=offset;
+                    if (glm::any(glm::lessThan(glm::max(line.a,line.b),lo)) ||
+                        glm::any(glm::greaterThan(glm::min(line.a,line.b),hi))) continue;
+                    result.lines.push_back(line);
+                }
+                for (auto line:data.lines) {
+                    if (line.kind!=Rail && known!=loaded.end()) continue;
+                    line.a+=offset;
+                    line.b+=offset;
+                    const double length=glm::distance(line.a,line.b);
+                    // At intermediate scales, trace the same broad sweeps
+                    // between gates while waiting for the surveyed pavement.
+                    const bool fast=line.kind==Highway;
+                    const auto style=line.shape;
+                    if (line.kind!=Rail && view.mpp<2900. && length>8000. &&
+                        style!=province::Alignment::Original && style!=province::Alignment::Straight) {
+                        const int count=int(std::ceil(length/std::max(1200.,view.mpp*3.)));
+                        const province::Course shape(line.course,style,fast,length,1.);
+                        const auto a=line.a,b=line.b,d=(b-a)/length;
+                        const Point normal(-d.y,d.x);
+                        for (int k=1;k<count;++k) {
+                            const double t=double(k)/count;
+                            const auto p=glm::mix(a,b,t)+normal*shape.at(length*t);
+                            if (province::cell(p-offset)!=Key(i,j)) continue;
+                            result.lines.push_back({line.a,p,line.kind,line.main});
+                            line.a=p;
+                        }
+                    }
                     result.lines.push_back(line);
                 }
                 if (data.score>0.) result.areas.push_back({frame.id,{i,j},offset,data.score});

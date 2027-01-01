@@ -1,6 +1,7 @@
 #pragma once
 
 #include "atlas_passes.hpp"
+#include "atlas_roads.hpp"
 #include "map_legend.hpp"
 #include "map_symbol_limits.hpp"
 
@@ -16,6 +17,7 @@ class MapNetwork {
     std::stop_source stop_{std::nostopstate};
     std::optional<Net> network_;
     Net query_;
+    Net::Loaded loaded_;
     Survey passes_;
     std::vector<Pass> marks_;
     Camera painted_{};
@@ -62,7 +64,12 @@ public:
         passes_.cancel();
         marks_.clear();
     }
-    void include(const town::Plan& plan) { passes_.include(plan); }
+    void include(const town::Plan& plan) {
+        passes_.include(plan);
+        town::atlas::includeRoads(loaded_,plan);
+        if (pending_.valid()) stop_.request_stop();
+        network_.reset();
+    }
 
     bool draw(const Frame& f,Camera view,Point size,ImDrawList* dl,
               const std::shared_ptr<const town::province::Continent>& continent,bool settled) {
@@ -80,7 +87,7 @@ public:
             if (!cache_) cache_=std::make_shared<Net::Cache>();
             query_=Net::viewport(view,size);
             stop_=std::stop_source{};
-            pending_=std::async(std::launch::async,Net::make,f,view,size,cache_,continent,stop_.get_token());
+            pending_=std::async(std::launch::async,Net::make,f,view,size,cache_,continent,stop_.get_token(),loaded_);
         }
         if (network_) lines(view,size,dl);
         if (!current || !settled) return false;
