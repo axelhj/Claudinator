@@ -101,14 +101,17 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     }
     // Major routes are drawn over the preview as crisp vectors. Avoid
     // the coarse raster's minimum stroke width bleeding across the map.
-    if (detail==MapDetail::Preview && texel>4.) return out;
     MapStroke stroke(out,size,half,origin);
-    if (texel<=40.) for (const auto& r:plan.island().watershed().reaches()) {
-        if (r.kind!=terrain::Watercourse::Stream) continue;
-        const double width=.5*(r.from.halfWidth+r.to.halfWidth);
-        stroke(r.from.position,r.to.position,std::max(.23,width/texel),
-               {.19,.53,.69});
+    if (texel<=95.) {
+        const double radius=half+1.5*texel;
+        plan.island().watershed().visit(origin-radius,origin+radius,[&](std::size_t,const auto& r) {
+            if (r.kind!=terrain::Watercourse::Stream) return;
+            if (texel>40. && glm::distance(r.from.position,r.to.position)<100.) return;
+            const double width=.5*(r.from.halfWidth+r.to.halfWidth);
+            stroke(r.from.position,r.to.position,std::max(.23,width/texel),{.19,.53,.69});
+        });
     }
+    if (detail==MapDetail::Preview && texel>4.) return out;
     const auto garden=[&](const Road& road,std::size_t i) {
         const auto a=road.pts[i-1],b=road.pts[i];
         const esplanade::Block block(a,b,esplanade::curbside(road));
@@ -235,7 +238,7 @@ std::vector<VillageMarker> villageMarkers(const Plan& plan, glm::dvec2 lo, glm::
             const auto p = tile->hoods.front().centre;
             if (glm::any(glm::lessThan(p, lo)) || glm::any(glm::greaterThanEqual(p, hi))) continue;
             const auto lots = tile->plots.size();
-            marks.push_back({p, lots < 15 ? 2.0f : lots < 32 ? 2.7f : 3.5f});
+            marks.push_back({p, lots < 15 ? 2.0f : lots < 32 ? 2.7f : 3.5f,plan.countryPad({x,z}).has_value()});
         }
     return marks;
 }

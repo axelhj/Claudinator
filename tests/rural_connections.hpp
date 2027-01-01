@@ -43,6 +43,12 @@ TEST_CASE("country roads: streamed villages have a drivable exit or an occupied 
             CAPTURE(at.x);
             CAPTURE(at.y);
             CHECK(exit!=0);
+            if (exit==2) {
+                CHECK(tile->plots.size()<15);
+                const auto own=plan.countryPad(town::layoutAt(at));
+                REQUIRE(own);
+                CHECK(own->entry==at);
+            }
             roads+=exit==1;
             pads+=exit==2;
         }

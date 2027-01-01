@@ -116,6 +116,7 @@ TEST_CASE("remote rescue pad has a collision deck and a usable helicopter" * doc
     REQUIRE(village);
     REQUIRE_FALSE(village->hoods.empty());
     CHECK(village->hoods.front().centre==pad->entry);
+    CHECK(village->plots.size()<15);
     CHECK_FALSE(plan.countryRoads(pad->entry-.1,pad->entry+.1).roads.empty());
     for (const auto& lot:village->plots) CHECK_FALSE(pad->covers(lot.centre));
     const auto p=pad->centre;

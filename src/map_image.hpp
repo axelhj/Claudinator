@@ -22,6 +22,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half = kMa
 struct VillageMarker {
     glm::dvec2 at;
     float radius;
+    bool helicopter=false;
 };
 std::vector<VillageMarker> villageMarkers(const Plan& plan, glm::dvec2 lo, glm::dvec2 hi);
 

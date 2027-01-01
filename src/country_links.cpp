@@ -60,14 +60,14 @@ std::shared_ptr<const LayoutTile> CountryRoads::village(const Plan& plan, glm::i
 }
 
 bool CountryPad::candidate(std::uint64_t seed,glm::ivec2 cell) {
-    return Rng(rng::hash(seed,0xC017,cell.x,cell.y)).chance(.74f);
+    return Rng(rng::hash(seed,0xC017,cell.x,cell.y)).chance(.085f);
 }
 
 std::optional<CountryPad> CountryRoads::pad(const Plan& plan,glm::ivec2 cell) const {
     if (!CountryPad::candidate(plan.seed(),cell) || plan.showcase()!=Showcase::None) return {};
     const auto tile=get(plan,cell);
     settle(plan,cell,*tile);
-    if (!tile->landing) return {};
+    if (!tile->landing || connected(plan,cell)) return {};
     // Resolve nearby landing sites by seeded priority, along actual
     // roads. A nearby airport across a ridge cannot replace a usable pad.
     const auto rank=[&](glm::ivec2 p) { return rng::hash(plan.seed(),0xCE1A,p.x,p.y); };
@@ -95,7 +95,8 @@ bool CountryRoads::connected(const Plan& plan, glm::ivec2 cell) const {
     // A route has to reach a physical gate. Bound by hops, not by
     // visited nodes: every junction along the winning route must be
     // able to prove the same connection when streamed independently.
-    constexpr int hops=12,side=2*hops+1;
+    // Reserve the fourteenth hop for the last public road connector.
+    constexpr int hops=13,side=2*hops+1;
     struct Step {
         glm::ivec2 cell;
         int parent,depth;
@@ -114,6 +115,28 @@ bool CountryRoads::connected(const Plan& plan, glm::ivec2 cell) const {
         while (value>0 ? old<=0 || value<old : old<=0 && value<old)
             if (tile.outlet.compare_exchange_weak(old,value,std::memory_order_relaxed)) break;
     };
+    // A tile surrounded entirely by wilderness cannot reach a
+    // permanent junction within the search radius. Avoid planning
+    // hundreds of speculative lanes per empty map tile.
+    auto root=get(plan,cell);
+    if (!root->outlet.load(std::memory_order_relaxed)) {
+        const auto centre=layoutCentre(cell);
+        const auto& net=plan.roads();
+        const double radius=(hops+.5)*kLayoutSize;
+        bool possible=false;
+        for (std::size_t k=0;k<net.roads.size() && !possible;++k) {
+            if (!net.near(k,centre,radius) || !plan.roadHasAccess(k)) continue;
+            const auto& r=net.roads[k];
+            if (r.hood>=0 || r.kind==RoadKind::Highway || r.slip) continue;
+            possible=std::any_of(r.pts.begin(),r.pts.end(),[&](Point p){
+                return glm::all(glm::lessThanEqual(glm::abs(p-centre),Point(radius)));
+            });
+        }
+        if (!possible) {
+            cache(*root,-hops-1);
+            return false;
+        }
+    }
     for (int n=0;n<count;++n) {
         auto& step=queue[n];
         auto& tile=*(step.survey=get(plan,step.cell));
@@ -123,7 +146,7 @@ bool CountryRoads::connected(const Plan& plan, glm::ivec2 cell) const {
         int distance=known>0 && known<=radius+1 ? known : 0;
         if (!distance) {
             links(plan,step.cell,tile);
-            if (tile.access || pad(plan,step.cell)) distance=1;
+            if (tile.access) distance=1;
         }
         if (distance) {
             for (int i=n;i>=0;i=queue[i].parent) cache(*queue[i].survey,distance++);
@@ -150,7 +173,7 @@ bool CountryRoads::leadsSomewhere(const Plan& plan, glm::ivec2 cell, glm::ivec2 
         const auto here = queue[n];
         auto tile = get(plan, here);
         settle(plan, here, *tile);
-        if (tile->access || tile->homes) return true;
+        if (tile->access || (tile->homes && (connected(plan,here) || pad(plan,here)))) return true;
         for (const auto next : tile->neighbours) {
             if (next == previous) {
                 if (n != 0) return true;
@@ -169,7 +192,9 @@ void CountryRoads::check(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
     std::call_once(tile.routed, [&] { route(plan, cell, tile); });
     std::call_once(tile.checked, [&] {
         settle(plan, cell, tile);
-        tile.connected = connected(plan, cell);
+        // Ground access propagates along the road graph. A rescue
+        // helicopter serves only its own tiny hamlet.
+        tile.connected = tile.homes && (connected(plan,cell) || pad(plan,cell));
         auto& streets = tile.published.roads;
         bool keepSpur = false;
         for (const auto& road : tile.routes.roads) {
@@ -179,9 +204,11 @@ void CountryRoads::check(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
                 continue;
             }
             const auto next = layoutAt(road.pts.back());
-            const bool from = tile.connected && (next == cell || leadsSomewhere(plan, cell, next));
-            const bool to = next == cell ? tile.connected :
-                connected(plan, next) && leadsSomewhere(plan, next, cell);
+            // The housing search has a finite horizon. Do not cut
+            // through roads at that radius: a lane can run across
+            // uninhabited fields and connect two distant districts.
+            const bool from = next==cell || leadsSomewhere(plan, cell, next);
+            const bool to = next==cell || leadsSomewhere(plan, next, cell);
             if (!from && !to) continue;
             if (from && to) {
                 streets.push_back(road);
@@ -193,7 +220,7 @@ void CountryRoads::check(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
             const auto end = from ? cell : next;
             const auto stop = get(plan, end);
             settle(plan, end, *stop);
-            if (!stop->homes) continue;
+            if (!stop->homes || (!connected(plan,end) && !pad(plan,end))) continue;
             auto access = road;
             if (!from) std::reverse(access.pts.begin(), access.pts.end());
             auto& line = access.pts;
