@@ -1,4 +1,5 @@
 #include "junction.hpp"
+#include "motorway.hpp"
 #include "esplanade.hpp"
 #include "district_junctions.hpp"
 #include "traffic/lanes.hpp"
@@ -221,6 +222,46 @@ int GraphRoads::baseIndex(std::size_t road) const {
     return view_ ? original_[road] : int(road);
 }
 
+// Move traffic into the single lane along the same curve as the paint.
+// Otherwise a two-metre junction link has to absorb a full lane change.
+static void mergeLanes(std::vector<glm::dvec2>& path,const std::vector<glm::dvec2>& centre,
+                       const town::Road& road,const town::Road* first,const town::Road* last) {
+    if (path.size()!=centre.size() || path.size()<2) return;
+    const auto shift=[&](const town::Road* other,glm::dvec2 p,glm::dvec2 q) {
+        if (!other || (p!=road.pts.front() && p!=road.pts.back())) return 0.;
+        const auto& pts=other->pts;
+        if (p!=pts.front() && p!=pts.back()) return 0.;
+        const auto v=(p==pts.front() ? pts[1] : pts[pts.size()-2])-p;
+        if (glm::length(v)<1.e-6 || !town::motorwayMerge(road,*other,glm::dot(glm::normalize(v),glm::normalize(p-q)))) return 0.;
+        return laneOffset(*other)/laneOffset(road)-1.;
+    };
+    const auto a=shift(first,centre[0],centre[1]),b=shift(last,centre.back(),centre[centre.size()-2]);
+    if (!a && !b) return;
+    double length=0.,arc=0.;
+    for (std::size_t i=1;i<path.size();++i) length+=glm::distance(centre[i-1],centre[i]);
+    // A crossing can split a long road into short traffic stretches.
+    // Finish shifting before the next junction, without cutting the
+    // normal run in half when only one end of this stretch merges.
+    double whole=0.;
+    for (std::size_t i=1;i<road.pts.size();++i) whole+=glm::distance(road.pts[i-1],road.pts[i]);
+    const double run=std::min({town::kMergeRun,whole*.5,length*(a && b ? .5 : 1.)});
+    std::vector<glm::dvec2> curve;
+    for (std::size_t i=1;i<path.size();++i) {
+        const double len=glm::distance(centre[i-1],centre[i]);
+        for (double t=0.;t<len;) {
+            const double s=arc+t;
+            const double w=a*town::mergeWeight(s,run)+b*town::mergeWeight(length-s,run);
+            curve.push_back(glm::mix(glm::mix(centre[i-1],centre[i],t/len),glm::mix(path[i-1],path[i],t/len),1.+w));
+            if (s<run && a) t+=8.;
+            else if (b && arc+len>length-run) t=std::max(t+8.,length-run-arc);
+            else break;
+        }
+        arc+=len;
+    }
+    curve.push_back(glm::mix(centre.back(),path.back(),1.+b));
+    path=std::move(curve);
+}
+
 Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
     const GraphRoads graph(plan, view);
     const auto& roads = graph.roads();
@@ -234,11 +275,13 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
     }
     std::vector<Stretch> edges;
     stretches(roads, out.nodes, edges);
+    std::vector<const town::Road*> feeders(out.nodes.size());
     for (const Stretch& e : edges) {
         const double clear = roads[e.road].width * 0.5 + 2.0;
         for (const int id : {e.n0,e.n1}) {
             auto& n=out.nodes[id];
             if (n.degree==1) continue;
+            if (n.degree==2 && roads[e.road].kind==town::RoadKind::Arterial) feeders[id]=&roads[e.road];
             // Keep space for the offset lanes to meet a narrower road
             // at a bend where the avenue ends.
             const double radius=n.degree==2 && !town::esplanade::divided(roads[e.road]) ? 1. : clear;
@@ -276,7 +319,10 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
             if (!forward) std::reverse(p.begin(), p.end());
             const int from = forward ? e.n0 : e.n1, to = forward ? e.n1 : e.n0;
             Lane l;
-            l.pts = trimLine(offsetLine(p, laneOffset(r)), out.nodes[std::size_t(from)].radius, out.nodes[std::size_t(to)].radius);
+            auto path=offsetLine(p,laneOffset(r));
+            if (r.kind==town::RoadKind::Highway && (feeders[from] || feeders[to]))
+                mergeLanes(path,p,r,feeders[from],feeders[to]);
+            l.pts = trimLine(path, out.nodes[std::size_t(from)].radius, out.nodes[std::size_t(to)].radius);
             measure(l);
             l.node = to;
             l.speed = r.intercity ? 22.0f : speedOf(r.kind);

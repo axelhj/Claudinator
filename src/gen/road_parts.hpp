@@ -156,6 +156,7 @@ struct Ctx {
     std::vector<std::size_t>* crests=nullptr;
     const town::Railway* rail=nullptr;
     std::vector<const town::Viaduct*> spans{};
+    const town::Plan* plan=nullptr;
     double street(glm::dvec2 p, double lift = 0.) const {
         const double base = roadHeight(island, p);
         return surface ? surface->height(p, base, lift, lodLift()) : base + lift + lodLift();

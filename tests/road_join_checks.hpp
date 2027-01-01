@@ -124,6 +124,52 @@ inline void checkRoadJoins() {
         }
     }
 
+    SUBCASE("a motorway drops a lane over several chords and closes both banks at the avenue") {
+        for (double sidewalk : {0.,2.5}) for (bool reverse : {false,true}) for (int lod : {0,1,2}) {
+            CAPTURE(sidewalk);
+            CAPTURE(reverse);
+            CAPTURE(lod);
+            std::vector<town::Road> roads{
+                {arterial,15.,sidewalk,-1,false,{{64.,128.},node}},
+                {town::RoadKind::Highway,24.,0.,-1,false,{node,{160.,128.},{184.,128.},{240.,128.},{400.,128.}}}
+            };
+            if (reverse) {
+                for (auto& road:roads) std::reverse(road.pts.begin(),road.pts.end());
+                std::reverse(roads.begin(),roads.end());
+            }
+            const auto mesh=generate(std::move(roads),lod);
+            const double half=7.5+sidewalk;
+            for (double hand:{-1.,1.}) {
+                CAPTURE(hand);
+                CHECK(covers(mesh,{-1.,hand*7.4}));
+                CHECK_FALSE(covers(mesh,{-1.,hand*7.6}));
+                if (sidewalk>0.) CHECK(covers(mesh,{-1.,hand*9.8},Material::Paving));
+                const auto edge=[&](double along,double width) {
+                    CAPTURE(along);
+                    CHECK(covers(mesh,{along,hand*(width-.05)}));
+                    CHECK_FALSE(covers(mesh,{along,hand*(width+.05)}));
+                };
+                edge(.1,half);
+                edge(56.,.5*(half+12.));
+                edge(112.,12.);
+                if (lod==2) continue;
+                // The sloped bank and vertical road skirt leave a triangle
+                // visible from the narrow road. Check its winding as well.
+                bool closed=false;
+                for (std::size_t k=0;k<mesh.size();k+=3) {
+                    if (mesh[k].material!=unsigned(Material::Ground)) continue;
+                    const auto a=mesh[k].pos,b=mesh[k+1].pos,c=mesh[k+2].pos;
+                    if (a.x!=node.x || b.x!=node.x || c.x!=node.x || glm::cross(b-a,c-a).x>=0.f) continue;
+                    const auto z=[&](glm::vec3 p) { return hand*(p.z-node.y); };
+                    if (std::abs(std::min({z(a),z(b),z(c)})-half)<.01 &&
+                        std::max({z(a),z(b),z(c)})>half+1.5 &&
+                        std::min({a.y,b.y,c.y})<4.f && std::max({a.y,b.y,c.y})>20.f) closed=true;
+                }
+                CHECK(closed);
+            }
+        }
+    }
+
     SUBCASE("a wide branch leaves the opposite embankment closed and its own mouth clear") {
         const auto mesh = generate({{arterial, 8., 0., -1, false, {{64., 128.}, node, {192., 128.}}},
                                     {arterial, 16., 0., -1, false, {node, {128., 192.}}}}, 0);

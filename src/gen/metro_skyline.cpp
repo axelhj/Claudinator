@@ -1,7 +1,7 @@
 #include "gen/metro_skyline.hpp"
 
 #include "gen/terrain_drape.hpp"
-#include "gen/road_parts.hpp"
+#include "gen/motorway_merge.hpp"
 #include "mesh.hpp"
 
 #include <algorithm>
@@ -20,7 +20,7 @@ std::uint32_t roadPaint(town::RoadKind kind, double width, bool exterior) {
 void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 a, glm::dvec2 b,
                 double width, bool highway, std::uint32_t paint, double arc, double mitreStart = 0.0,
                 double mitreEnd = 0.0, Material material = Material::Asphalt, double lift = 0.0,
-                double sidewalk = 0.0) {
+                double sidewalk = 0.0, const roadparts::MotorwayMerge* merge=nullptr) {
     // At distance use one continuous paving base. The higher asphalt
     // ribbons cover the inside and cut out every crossing, including
     // where two streets belong to different terrain tiles.
@@ -32,7 +32,6 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
     const double length = glm::distance(a, b);
     if (length < 0.01) return;
     const glm::dvec2 along = (b - a) / length, across(-along.y, along.x);
-    const glm::dvec2 side = across * (0.5 * width);
     const int steps = int(std::ceil(length / (surface.step * 2.0)));
     const glm::vec3 tone = material == Material::DirtTrack ? glm::vec3(1.0f, 0.92f, 0.80f)
         : glm::vec3(highway ? 0.66f : 0.79f);
@@ -41,12 +40,13 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
         const glm::dvec2 q = glm::mix(a, b, double(k + 1) / steps);
         const double startMitre = k == 0 && a == start ? mitreStart : 0.0;
         const double endMitre = k + 1 == steps && b == end ? mitreEnd : 0.0;
-        const auto startShift = along * (0.5 * width * startMitre);
-        const auto endShift = along * (0.5 * width * endMitre);
         const double pieceLength = length / steps;
         const double pieceArc = arc + glm::dot(p - start, along);
-        drape::polygon(out, surface, {p - side - startShift, p + side + startShift,
-                                     q + side + endShift, q - side - endShift},
+        const auto side=[&](double s,double m) {
+            return (across+along*m)*(merge ? merge->offset(s,.5*width) : .5*width);
+        };
+        const auto u=side(pieceArc,startMitre),v=side(pieceArc+pieceLength,endMitre);
+        drape::polygon(out, surface, {p-u,p+u,q+v,q-v},
                        lift > 0.0 ? lift : highway ? 0.45 : 0.3, [&](glm::dvec2 at, double y, glm::vec3 normal) {
             const double x = glm::dot(at - p, across);
 
@@ -84,6 +84,7 @@ void addRoadBed(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
     for (const auto& ref : view.roads) {
         const auto& r = *ref.road;
         const double half = r.width * 0.5;
+        const auto merge=roadparts::motorwayEnds(origin,&plan,r);
         std::vector<std::pair<double,double>> spans;
         if (ref.seedId < net.roads.size()) {
             for (const auto& deck : net.viaducts)
@@ -109,7 +110,7 @@ void addRoadBed(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
                 roadRibbon(out, surface, p, q, r.width, r.highwayRoute(), 0, from,
                            from == start ? roadparts::halfTurn(r, k - 1) : 0.,
                            to == arc ? -roadparts::halfTurn(r, k) : 0.,
-                           r.dirt ? Material::DirtTrack : Material::Asphalt, .075);
+                           r.dirt ? Material::DirtTrack : Material::Asphalt, .075,0.,merge.run ? &merge : nullptr);
             };
             double from = start;
             for (const auto& [lo,hi] : spans) {

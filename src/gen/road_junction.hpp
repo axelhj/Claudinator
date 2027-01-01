@@ -130,14 +130,15 @@ inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
     roadparts::bank(c, a, b, ya, yb, qa, qb, graded);
 
     const auto start=c.m.size();
-    if (closeA) {
-        const auto top=c.bankUv(a,ya,graded);
-        c.m.tri(c.local(a,ya),footA,c.local(a,lowA),top,c.bankUv(qa,footA.y+sink,graded),top);
-    }
-    if (closeB) {
-        const auto top=c.bankUv(b,yb,graded);
-        c.m.tri(c.local(b,yb),c.local(b,lowB),footB,top,top,c.bankUv(qb,footB.y+sink,graded));
-    }
+    const auto cap=[&](glm::dvec2 p,double y,double low,glm::dvec2 q,glm::vec3 foot,glm::dvec2 facing) {
+        const auto top=c.bankUv(p,y,graded),toe=c.bankUv(q,foot.y+sink,graded);
+        const auto crest=c.local(p,y),base=c.local(p,low);
+        if (glm::dot(glm::cross(foot-crest,base-crest),glm::vec3(facing.x,0.,facing.y))>=0.f)
+            c.m.tri(crest,foot,base,top,toe,top);
+        else c.m.tri(crest,base,foot,top,top,toe);
+    };
+    if (closeA) cap(a,ya,lowA,qa,footA,a-b);
+    if (closeB) cap(b,yb,lowB,qb,footB,b-a);
     if (c.crests) for (auto k=start;k<c.m.size();k+=3) c.crests->push_back(k);
 }
 

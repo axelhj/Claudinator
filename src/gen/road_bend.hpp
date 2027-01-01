@@ -59,7 +59,7 @@ void outerBend(Ctx& c, glm::dvec2 node, glm::dvec2 from, glm::dvec2 to, double w
 
 inline void bendPavement(Ctx& c, const town::Road& r, std::size_t i, double arc, double lift,
                          const std::vector<JunctionGrade>& joins, const std::vector<Line>& lines,
-                         const town::Viaduct* deck = nullptr) {
+                         const town::Viaduct* deck = nullptr, double half = 0.) {
     if (!i || i + 1 == r.pts.size() || (r.sidewalk > 0. && c.lod < 2)) return;
     auto next = i + 1;
     while (next < r.pts.size() && r.pts[next] == r.pts[i]) ++next;
@@ -86,7 +86,8 @@ inline void bendPavement(Ctx& c, const town::Road& r, std::size_t i, double arc,
     const auto height = [&](glm::dvec2 q, double) {
         return stripHeight(c, r.grade ? &r : nullptr, deck, &joins, arc, q, lift);
     };
-    outerBend(c, p, sign * from, sign * to, r.width * .5, r.width * .5,
+    if (!half) half=r.width*.5;
+    outerBend(c, p, sign * from, sign * to, half, half,
               bool(r.grade), height, arc, &lines, tip, deck != nullptr);
 }
 
@@ -215,7 +216,12 @@ inline EndConnection connection(const Near& near, const town::Road& r, std::size
     join.otherHalf = join.mate->width * .5;
     // On a through alignment, spread the narrower approach to the full
     // mouth. A radial fan alone has zero area at a straight width change.
-    if (glm::dot(join.a, join.b) < -.5 && r.sidewalk <= 0. && join.mate->sidewalk <= 0.)
+    const double alignment=-glm::dot(join.a,join.b);
+    if (town::motorwayMerge(r,*join.mate,alignment))
+        join.half=join.otherHalf=join.mate->halfCorridor();
+    else if (town::motorwayMerge(*join.mate,r,alignment))
+        join.half=join.otherHalf=r.halfCorridor();
+    else if (alignment > .5 && r.sidewalk <= 0. && join.mate->sidewalk <= 0.)
         join.half = join.otherHalf = std::max(join.half, join.otherHalf);
     return join;
 }

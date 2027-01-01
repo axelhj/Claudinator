@@ -5,6 +5,7 @@
 #include "junction.hpp"
 #include "traffic/lanes.hpp"
 #include "start_region.hpp"
+#include "shared_plan.hpp"
 #include "urban_flyovers.hpp"
 
 #include <doctest.h>
@@ -63,6 +64,34 @@ TEST_CASE("regional roads: preserve three alignments in ten, sweeping highways a
     }
     CHECK(hi-lo>149.);
     CHECK(hi-lo<=150.);
+}
+
+TEST_CASE("regional roads: motorway traffic eases into the avenue lane before the link") {
+    const std::vector<Road> roads{
+        {RoadKind::Arterial,15.,2.5,-1,false,{{-64.,0.},{0.,0.}}},
+        {RoadKind::Highway,24.,0.,-1,false,{{0.,0.},{48.,0.},{320.,0.}}},
+        {RoadKind::Arterial,15.,0.,-1,false,{{320.,0.},{384.,0.}}}
+    };
+    RoadView view;
+    for (const auto& road:roads) view.roads.push_back({&road,0});
+    const auto graph=traffic::buildLanes(plan42(),&view);
+    int approaches=0;
+    for (const auto& lane:graph.lanes) if (lane.motorway) {
+        ++approaches;
+        REQUIRE(lane.length()>316.);
+        const auto sign=lane.dir(0.).x>0. ? 1. : -1.;
+        for (double distance:{0.,55.,116.}) {
+            const double expected=distance==0. ? 3.75 : distance==55. ? 5.25 : 6.75;
+            for (double s:{distance,lane.length()-distance}) {
+                CAPTURE(s);
+                CHECK(std::abs(sign*lane.point(s).y-expected)<.04);
+            }
+        }
+        REQUIRE(lane.next.size()==1);
+        const auto& link=graph.lanes[lane.next.front()];
+        for (const auto& p:link.pts) CHECK(std::abs(sign*p.y-3.75)<.04);
+    }
+    CHECK(approaches==2);
 }
 
 void checkSidewalks(const Plan& plan) {

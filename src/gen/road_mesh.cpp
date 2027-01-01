@@ -2,7 +2,7 @@
 #include "gen/esplanade.hpp"
 #include "gen/dirt_surface.hpp"
 #include "mountain_grade.hpp"
-#include "gen/road_bend.hpp"
+#include "gen/motorway_merge.hpp"
 #include "gen/pass_guard.hpp"
 #include "gen/sidewalk_fill.hpp"
 #include "gen/junction_layout.hpp"
@@ -10,8 +10,6 @@
 #include "rng.hpp"
 #include <algorithm>
 #include <array>
-#include <functional>
-#include <optional>
 #include <cmath>
 namespace gen {
 namespace roadparts {
@@ -39,10 +37,11 @@ struct Strip {
     glm::dvec2 bank0{1e9}, bank1{1e9};
     const dirt::Profile* soil=nullptr;
     Taper taper{};
+    const MotorwayMerge* merge=nullptr;
     std::optional<avenue::Block> avenue{};
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
-        const double offset = taper.offset(t, s, len, offsets.back());
+        const double offset = merge ? merge->offset(this->s+t,s) : taper.offset(t,s,len,offsets.back());
         if (median > 0. || deck) return o + a * t + sides.at(t) * offset;
         if (bank[0] && bank[1]) {
             // The outside rounds off. The inside lines still need to meet,
@@ -87,7 +86,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
     if (s.soil) c.m.windowId=0;
     if(c.clearance && s.bands.front()==Band::Road)
         c.clearance->add(top(0,0,t0,h0),top(0,0,t1,h1),top(n-2,n-1,t1,h1),top(n-2,n-1,t0,h0));
-    emitMarkings(c, s, t0, t1, h0, h1, lines);
+    emitMarkings(c,s,t0,t1,h0,h1,lines,s.merge && s.merge->weight(s.s+.5*(t0+t1))>.22);
     if (s.avenue) avenue::section(c,*s.avenue,t0,t1,s.offsets,h0,h1);
     if (c.lod == 2) return;
     const double arc=s.s+.5*(t0+t1);
@@ -116,9 +115,14 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
                 const auto pa = glm::mix(p0, p1, (a - t0) / (t1 - t0));
                 const auto pb = glm::mix(p0, p1, (b - t0) / (t1 - t0));
                 const int edge = k == 0 ? 0 : 1;
-                const auto limit = [&](double t) { return glm::mix(s.bank0[edge], s.bank1[edge], t / s.len); };
+                const auto limit = [&](double t) {
+                    const double run=glm::mix(s.bank0[edge],s.bank1[edge],t/s.len);
+                    return s.merge ? s.merge->bankLimit(s.s+t,run) : run;
+                };
                 roadEdge(c, pa, pb, ya + kerb, yb + kerb, side * float(sign), s.bank[edge],
-                         walk, mouth, s.graded != nullptr, a > t0, b < t1,
+                         walk, mouth, s.graded != nullptr,
+                         a>t0 || (s.merge && s.merge->start.half && s.s+a<1e-6),
+                         b<t1 || (s.merge && s.merge->end.half && s.s+b>s.merge->length-1e-6),
                          s.at(a, off + sign) - pa, s.at(b, off + sign) - pb,
                          limit(a), limit(b));
             };
@@ -257,17 +261,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
     const double lift = liftOf(r.kind) + town::kLayerLift * r.layer;
     const double reach = c.lod ? r.halfCorridor() + 12.0 : kJoinSamples;
     const glm::dvec2 mn = c.origin - reach, mx = c.origin + grid::kCellSize + reach;
-    std::vector<Line> lines;
-    if (r.kind == RoadKind::Highway) {                                                      
-        for (const double s : {-1.0, 1.0})
-            for (const Line& l : {Line{1.5, &kYellow, 1.0, 1.0}, Line{5.0, &kWhite, 3.0, 12.0}, Line{8.5, &kWhite, 1.0, 1.0}})
-                lines.push_back({s * l.offset, l.surface, l.dash, l.period});
-    } else if (r.kind == RoadKind::Ring) lines = {{-0.2, &kYellow, 1.0, 1.0}, {0.2, &kYellow, 1.0, 1.0}};
-    else if (r.width >= 11.0 && !town::esplanade::divided(r)) lines = {{0.0, &kYellow, 3.0, 9.0}};
-    if (r.hood < 0 && r.kind != RoadKind::Highway && r.width >= 6.) {
-        lines.push_back({-hw + 0.4, &kWhite, 1.0, 1.0, &near, &r});
-        lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0, &near, &r});
-    }
+    auto lines=roadLines(r,near);
     c.hideLine = [&](glm::dvec2 p) { return near.blocked(p, &r, 0., 0., bool(r.grade)); };
     const std::uint64_t h = rng::hash(c.island.seed(), 0x41535048, std::llround(r.pts.front().x), std::llround(r.pts.front().y),
                                       std::llround(r.pts.back().x), std::llround(r.pts.back().y));
@@ -285,6 +279,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
         lines.clear();
     }
     const auto joins = junctionGrades(c, near, r);
+    const auto merge=motorwayEnds(c.origin,c.plan,r,&near);
     const double shift = double((h >> 32) % 4096);
     double at = 0.0;                         
     for (std::size_t i = 0; i < r.pts.size(); ++i) {
@@ -298,7 +293,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
                 if (cap != EndCap::None) disc(c, p, hw, lift - .01, r, at, joins, cap == EndCap::Loose);
             } else if (!deck && r.sidewalk > 0. && !r.grade && c.lod < 2) {
                 if (!highwayCovers(near, r, p)) disc(c, p, hw, lift - .01, r, at, joins);
-            } else bendPavement(c, r, i, at, lift, joins, lines, deck);
+            } else bendPavement(c,r,i,at,lift,joins,lines,deck,merge.offset(at,hw));
         }
         if (i + 1 == r.pts.size()) continue;
         const glm::dvec2 q = r.pts[i + 1];
@@ -314,6 +309,10 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
         if (town::esplanade::divided(r)) road.avenue.emplace(p,q,town::esplanade::curbside(r));
         if (!i) road.taper.start = widening(near, r, i);
         if (i + 2 == r.pts.size()) road.taper.end = widening(near, r, i + 1);
+        if (merge.weight(segStart) || merge.weight(at)) {
+            road.merge=&merge;
+            road.offsets={-hw,-8.5,-1.5,1.5,8.5,hw};
+        }
         road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};                                 
         road.deck=deckBetween(c,segStart+1.e-6,at-1.e-6), road.s=segStart;
@@ -350,6 +349,7 @@ double deckHeight(const terrain::Island& island, const town::Viaduct& v, double 
 }
 void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool markings) {
     Ctx c{plan.island(), cell, grid::cellOrigin(cell), lod, MeshBuilder(out)};
+    c.plan=&plan;
     const CityGround city(plan, cell);
     const auto first=out.size();
     WalkClearance clearance;

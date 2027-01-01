@@ -7,6 +7,19 @@
 
 namespace town {
 
+// Only straight, two-arm continuations can lose a lane here. Junctions,
+// slip roads and divided avenues keep their own mouths and markings.
+inline bool motorwayMerge(const Road& highway,const Road& street,double alignment) {
+    return highway.kind==RoadKind::Highway && !highway.slip && highway.width==kHighwayWidth &&
+           highway.sidewalk==0. && street.kind==RoadKind::Arterial && !street.slip && !street.dirt &&
+           street.width>=6. && street.halfCorridor()<highway.width*.5 && alignment>.94;
+}
+inline constexpr double kMergeRun=112.;
+inline double mergeWeight(double distance,double run) {
+    return 1.-glm::smoothstep(0.,run,distance);
+}
+
+
 // An airport road cutting across the last few metres of a highway can
 // cross its feeder too. Use the existing junction instead of three pins
 // inside one patch of pavement. Keep both ends of the airport route.

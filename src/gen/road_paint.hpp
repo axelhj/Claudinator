@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/road_parts.hpp"
+#include "../esplanade.hpp"
 
 #include <algorithm>
 #include <array>
@@ -62,9 +63,26 @@ struct Line {
     const Near* near=nullptr;
     const town::Road* road=nullptr;
 };
+inline std::vector<Line> roadLines(const town::Road& r,const Near& near) {
+    const double hw=r.width*.5;
+    std::vector<Line> lines;
+    if (r.kind == RoadKind::Highway) {
+        for (const double s : {-1.0, 1.0})
+            for (const Line& l : {Line{1.5, &kYellow, 1.0, 1.0}, Line{5.0, &kWhite, 3.0, 12.0}, Line{8.5, &kWhite, 1.0, 1.0}})
+                lines.push_back({s * l.offset, l.surface, l.dash, l.period});
+    } else if (r.kind == RoadKind::Ring) lines = {{-0.2, &kYellow, 1.0, 1.0}, {0.2, &kYellow, 1.0, 1.0}};
+    else if (r.width >= 11.0 && !town::esplanade::divided(r)) lines = {{0.0, &kYellow, 3.0, 9.0}};
+    if (r.hood < 0 && r.kind != RoadKind::Highway && r.width >= 6.) {
+        lines.push_back({-hw + 0.4, &kWhite, 1.0, 1.0, &near, &r});
+        lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0, &near, &r});
+    }
+    return lines;
+}
+
 template<class Strip>
 void emitMarkings(Ctx& c, const Strip& s, double t0, double t1, const std::vector<double>& h0,
-                  const std::vector<double>& h1, const std::vector<Line>& lines) {
+                  const std::vector<double>& h1, const std::vector<Line>& lines,
+                  bool merging=false) {
     const std::size_t n = s.offsets.size();
     const glm::vec3 up(0, 1, 0);
     if (!c.markings || lines.empty()) return;
@@ -75,6 +93,7 @@ void emitMarkings(Ctx& c, const Strip& s, double t0, double t1, const std::vecto
         return glm::mix(h[k], h[k + 1], std::clamp(f, 0.0, 1.0)) + kMarkLift;
     };
     for (const Line& l : lines) {
+        if (merging && l.dash<l.period) continue;
         c.m.surface = *l.surface;
         const double first = std::floor((s.s + t0) / l.period) * l.period - s.s;
         const double l0 = l.offset - kLineWidth * .5, l1 = l.offset + kLineWidth * .5;
