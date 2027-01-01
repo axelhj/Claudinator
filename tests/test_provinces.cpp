@@ -191,7 +191,7 @@ TEST_CASE("regional planning uses the same real airfields for the large map and 
     const auto towns=windowSurvey(terrainBase(f),f.province,fields);
     REQUIRE(towns.size()==9);
     REQUIRE(!towns[4].airfields.empty());
-    for (int i:towns[4].airfields) if (!fields[i].military)
+    for (int i:towns[4].airfields)
         CHECK(std::any_of(sheet.symbols.begin(),sheet.symbols.end(),[&](auto& m){return m.position==fields[i].gate();}));
     CHECK_FALSE(leaving(f,position+Point(span*.5+500.,0.)));
     CHECK(localDestination(f,town::locate(f,position+Point(span,0.))));

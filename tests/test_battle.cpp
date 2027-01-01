@@ -4,6 +4,7 @@
 #include "battle_site.hpp"
 #include "gen/cell.hpp"
 #include "shared_plan.hpp"
+#include "start_region.hpp"
 
 #include <doctest.h>
 #include <algorithm>
@@ -259,4 +260,22 @@ TEST_CASE("a finished engagement retires cleanly and launches a fresh seed in an
     CHECK(std::any_of(mini.begin(),mini.end(),[&](const auto& u){return u.inRange(fresh.centre,1500.);}));
     campaign.update(play,{fresh.centre.x,0.,fresh.centre.y},.05f,false);
     CHECK_FALSE(campaign.first().soldiers().empty());
+}
+
+TEST_CASE("battle: the default streamed game has opposing bases and active nearby fronts") {
+    const auto& plan=planOf(town::startRegion(42));
+    const auto start=plan.startCentre();
+    CHECK(std::count_if(plan.airfields().begin(),plan.airfields().end(),[&](const auto& a){
+        return a.military && glm::distance(start,a.centre)<30000.;
+    })>=2);
+    const auto sites=battle::locateAll(plan);
+    REQUIRE(sites.size()==5);
+    REQUIRE(std::any_of(sites.begin(),sites.end(),[&](const auto& s){
+        return glm::distance(start,s.centre)<42000.;
+    }));
+    Play play(plan,nullptr);
+    battle::Field field(plan,sites.front(),nullptr,0.);
+    const auto at=sites.front().centre;
+    field.update(play,{at.x,plan.island().ground(at)+5.,at.y},.1f);
+    CHECK_FALSE(field.hardware().empty());
 }

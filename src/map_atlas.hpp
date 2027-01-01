@@ -32,6 +32,7 @@ class MapAtlas {
     std::shared_ptr<const town::province::Continent> continent_;
     std::optional<Sheet> air_;
     town::MapAbandonedFields abandoned_;
+    std::vector<Point> barracks_;
 
     void settlements(const Frame& f,const town::atlas::Camera& view,Point size,ImDrawList* dl) {
         if (locating_.valid()) {
@@ -59,13 +60,18 @@ class MapAtlas {
         const auto hover=[&](Point at,double r) {return glm::distance(at,Point(mouse.x,mouse.y))<r+2.;};
         const auto fields=[&](unsigned rank) {
             const bool large=rank>1;
-            if (!large && view.mpp>2900.) return;
+            if ((!large && view.mpp>2900.) || (rank==4 && view.mpp>9200.)) return;
             for (auto it=air_->symbols.rbegin();it!=air_->symbols.rend();++it) {
                 const auto& a=*it;
                 if (a.rank!=rank) continue;
                 const auto p=screen(a.position);
                 const double r=large ? radius : radius*.73;
                 if (!layout.reserve(p,r)) continue;
+                if (rank==4) {
+                    hud::militaryMarker(dl,xy(p),float(r));
+                    if (hover(p,r)) std::snprintf(info,sizeof info,"Military airbase");
+                    continue;
+                }
                 const auto colour=a.rank==3 ? mapkey::kWidebodyAirport : large ? mapkey::kLargeAirport : mapkey::kAirport;
                 const auto mark=[&](double d,ImU32 fill) {
                     dl->AddTriangleFilled(xy(p+Point(0.,-d)),xy(p+Point(.86*d,.58*d)),xy(p+Point(-.86*d,.58*d)),fill);
@@ -94,6 +100,7 @@ class MapAtlas {
         // At continental scale a large city and its airport can fall on
         // the same pixel. Share the space with a single order of priority.
         network_.mark(f,view,size,dl,layout);
+        fields(4);
         towns(true);
         fields(3);
         towns(false);
@@ -156,6 +163,7 @@ class MapAtlas {
                 key(mapkey::kHighway,"Road",Road);
                 key(IM_COL32(217,243,250,255),"Rail",Rail);
             }
+            if (mpp<=9200.) key(IM_COL32_BLACK,"Airbase");
             key(mapkey::kWidebodyAirport,"Widebody");
             key(mapkey::kLargeAirport,"Jet airport");
             if (mpp<=2900.) key(mapkey::kAirport,"Airstrip");
@@ -192,6 +200,10 @@ public:
 
     void include(const Frame& here,const town::Plan& plan) {
         network_.include(plan);
+        for (const auto& post:plan.outposts()) {
+            const auto at=post.centre+(plan.frame().origin-here.origin);
+            if (std::find(barracks_.begin(),barracks_.end(),at)==barracks_.end()) barracks_.push_back(at);
+        }
         abandoned_.include(town::abandoned::sites(plan),plan.frame().origin-here.origin);
     }
 
@@ -209,7 +221,7 @@ public:
 
     std::optional<town::Passage> draw(const Frame& frame,const town::atlas::Camera& camera,
                     Point player,glm::vec2 facing,Point size,bool overMap,bool findingStreets,town::MapPatrol police,
-                    std::optional<Point> pin) {
+                    std::optional<Point> pin,std::span<const battle::Site> sites) {
         auto frames=town::planet(frame.worldSeed);
         if (frame.streaming) for (auto& f:frames) f.streaming=true;
         request(frames);
@@ -267,6 +279,19 @@ public:
             const auto p=screen(town::atlas::nearest(at,camera.centre,fit));
             if (glm::all(glm::greaterThanEqual(p,Point(0))) && glm::all(glm::lessThan(p,size)))
                 mapkey::abandonedField(dl,xy(p));
+        }
+        if (camera.mpp<=2900.) for (const auto at:barracks_) {
+            const auto p=screen(town::atlas::nearest(at,camera.centre,fit));
+            if (glm::all(glm::greaterThanEqual(p,Point(0))) && glm::all(glm::lessThan(p,size)))
+                mapkey::barracks(dl,xy(p));
+        }
+        for (const auto& site:sites) {
+            const auto p=screen(town::atlas::nearest(site.centre,camera.centre,fit));
+            if (glm::any(glm::lessThan(p,Point(0))) || glm::any(glm::greaterThanEqual(p,size))) continue;
+            const float radius=fit ? 5.f : 9.f;
+            mapkey::battlefield(dl,xy(p),radius);
+            if (clicked && glm::distance(p,Point(mouse.x,mouse.y))<=radius+1.)
+                return town::Passage{frame.id,site.approach};
         }
         for (const auto at:police.units) {
             const auto p=screen(town::atlas::nearest(at,camera.centre,fit));

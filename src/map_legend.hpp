@@ -108,6 +108,10 @@ inline void abandonedField(ImDrawList* dl,ImVec2 p,float radius=2.15f) {
     dl->AddCircleFilled(p,radius+.95f,IM_COL32(45,24,10,244),16);
     dl->AddCircleFilled(p,radius,IM_COL32(255,132,15,255),16);
 }
+inline void barracks(ImDrawList* dl,ImVec2 p,float radius=2.15f) {
+    dl->AddCircleFilled(p,radius+.95f,IM_COL32(228,231,214,220),16);
+    dl->AddCircleFilled(p,radius,IM_COL32(0,0,0,255),16);
+}
 inline void fuel(ImDrawList* dl,ImVec2 p) {
     dl->AddCircleFilled(p,2.f,IM_COL32(0,0,0,255),10);
 }
@@ -221,7 +225,7 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
         if (!places.bases.empty()) {
             const auto p = symbol();
             if (paint) hud::militaryMarker(dl, {p.x, p.y + 2}, px * .54f);
-            text("Miljet Shift+A");
+            text("Airbase Shift+A");
         }
         if (!places.airports.empty()) {
             const auto p = symbol();
@@ -242,6 +246,11 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
             const auto p=symbol();
             if (paint) abandonedField(dl,p,px*.21f);
             text("Abandoned strip");
+        }
+        if (!places.barracks.empty()) {
+            const auto p=symbol();
+            if (paint) barracks(dl,p,px*.21f);
+            text("Barracks");
         }
         if (harbours) {
             const auto p = symbol();

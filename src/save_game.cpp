@@ -99,6 +99,21 @@ void WorldSave::handoff(WorldSave& departing) {
 bool WorldSave::restore(const town::Plan& plan,saves::Snapshot& s) {
     auto& r=s.region;
     if (!valid(plan,s.cells)) return false;
+    // Older streamed saves could contain an empty campaign. Rebind by
+    // actual apron coordinates when a new survey reorders airport IDs.
+    // If geography changed, retain the newly generated fronts and keep
+    // the rest of the save, including mission progress and fire damage.
+    if (s.hasCampaign && plan.frame().streaming) {
+        s.hasCampaign=r.battles.fronts.size()==campaign_.sites().size();
+        const auto& fields=plan.airfields();
+        for (auto& front:r.battles.fronts) for (int i=0;i<2;++i) {
+            const auto f=std::find_if(fields.begin(),fields.end(),[&](const auto& a){
+                return a.military && glm::distance(a.at(0.,a.apronFrom()+24.),front.site.aprons[i])<.01;
+            });
+            if (f==fields.end()) s.hasCampaign=false;
+            else front.site.fields[i]=int(f-fields.begin());
+        }
+    }
     if (s.hasCampaign && !campaign_.restore(plan,std::move(r.battles))) return false;
     auto& scene=play_.fires_;
     auto& fences=play_.fences_;

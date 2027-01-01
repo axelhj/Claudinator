@@ -33,11 +33,30 @@ std::map<std::uint64_t,District> districts(const town::Plan& plan) {
     // detailed building plan. Avoid the starting neighbourhood.
     std::map<std::uint64_t,District> districts;
     for (const auto& plot:plan.plots()) {
-        if (plot.park || plot.square || plot.news || glm::length(plot.centre)<3500.) continue;
+        if (plot.park || plot.square || plot.news || (plan.frame().streaming ? glm::distance(plot.centre,plan.startCentre())<650. : glm::length(plot.centre)<3500.)) continue;
         const auto c=grid::cellAt(plot.centre.x,plot.centre.y);
         auto& d=districts[grid::key(c)];
         d.cell=c;
         ++d.count;
+    }
+    // Most suburban streets and houses only exist on demand. Sample
+    // cells in the starting city's residential belt, then verify the
+    // selected streets against the same geometry used in play.
+    if (plan.frame().streaming) {
+        for (const auto& [key,tile]:plan.metro().districts()) {
+            using D=town::District;
+            if (tile.use!=D::Suburb && tile.use!=D::Upscale && tile.use!=D::InnerResidential) continue;
+            const auto at=town::layoutCentre(tile.cell);
+            const auto distance=glm::distance(at,plan.startCentre());
+            if (distance<1800. || distance>13700.) continue;
+            const auto k=rng::hash(plan.seed(),key);
+            const Point offset{double(k%9)*128.-512.,double((k/9)%9)*128.-512.};
+            const auto p=at+offset;
+            const auto c=grid::cellAt(p.x,p.y);
+            auto& d=districts[grid::key(c)];
+            d.cell=c;
+            d.count=std::max(d.count,10);
+        }
     }
     return districts;
 }
@@ -80,7 +99,8 @@ bool anchor(const town::Plan& plan,District& d) {
 }
 
 std::vector<Site> locateAll(const town::Plan& plan) {
-    if (!plan.frame().home() || plan.showcase()!=town::Showcase::None) return {};
+    if ((!plan.frame().home() && !plan.frame().streaming) || plan.showcase()!=town::Showcase::None) return {};
+    const Point origin=plan.frame().streaming ? plan.startCentre() : Point(0.);
     std::vector<int> strips;
     const auto& fields=plan.airfields();
     for (int i=0;i<int(fields.size());++i)
@@ -88,7 +108,7 @@ std::vector<Site> locateAll(const town::Plan& plan) {
     if (strips.size()<2) return {};
     std::vector<District> choices;
     for (auto& [key,d]:districts(plan)) {
-        if (d.count<8) continue;
+        if (d.count<(plan.frame().streaming ? 1 : 8)) continue;
         const auto at=grid::cellOrigin(d.cell)+grid::kCellSize*.5;
         auto& site=d.site;
         double penalty=1e12;
@@ -97,7 +117,8 @@ std::vector<Site> locateAll(const town::Plan& plan) {
             const auto v=fields[a].centre-at,w=fields[b].centre-at;
             const double da=glm::length(v),db=glm::length(w);
             const auto firstNew=strips[strips.size()-2];
-            const double cost=(int(a<firstNew)+int(b<firstNew))*15000.+
+            const double cost=(plan.frame().streaming ? .65*glm::distance(at,origin) :
+                              (int(a<firstNew)+int(b<firstNew))*15000.)+
                               std::max(da,db)+.3*std::min(da,db)+
                               5000.*(1.+glm::dot(v,w)/(da*db));
             if (cost<penalty) {
@@ -126,11 +147,11 @@ std::vector<Site> locateAll(const town::Plan& plan) {
             double gap=1e10, bearing=2.;
             for (const auto& other:fronts) {
                 gap=std::min(gap,glm::distance(p,other.centre));
-                bearing=std::min(bearing,1.-glm::dot(glm::normalize(p),glm::normalize(other.centre)));
+                bearing=std::min(bearing,1.-glm::dot(glm::normalize(p-origin),glm::normalize(other.centre-origin)));
             }
             if (gap<spacing+350.) continue;
             const double score=candidate.score+std::min(12000.,gap)*.004+85.*bearing
-                              -std::max(0.,glm::length(p)-20000.)*.01;
+                              -std::max(0.,glm::distance(p,origin)-20000.)*.01;
             if (score>high) { high=score; best=&candidate; }
         }
         if (!best) break;

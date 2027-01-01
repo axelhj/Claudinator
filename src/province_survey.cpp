@@ -1,5 +1,6 @@
 #include "province_survey.hpp"
 #include "city_mix.hpp"
+#include "campaign_bases.hpp"
 #include "continental_headlands.hpp"
 #include "continent.hpp"
 #include "continental_plains.hpp"
@@ -224,7 +225,7 @@ Sketch survey(const terrain::Island& land,Key k,bool connections) {
     return out;
 }
 
-void surveyFields(const terrain::Island& land,Sketch& s,std::vector<Airfield>& fields) {
+static void regularFields(const terrain::Island& land,Sketch& s,std::vector<Airfield>& fields) {
     if (s.settlements.empty()) return;
     const auto n=s.settlements.size();
     const auto biggest=std::max_element(s.settlements.begin(),s.settlements.end(),
@@ -239,10 +240,10 @@ void surveyFields(const terrain::Island& land,Sketch& s,std::vector<Airfield>& f
     for (int i=0;i<count;++i) {
         Rng r(rng::hash(s.id,0x410B,i));
         const auto& hub=i?s.settlements[i*n/count]:*biggest;
-        const bool military=i==count-1 && i>0 && r.uniform()<.43f;
+        const bool military=i==count-1 && i>0 && r.uniform()<(remote ? .43f : .46f);
         if (remote) {
             if (i>0 && !military) continue;
-            const float odds=military ? .135f : city ? (land.jungle()?.76f:.63f) :
+            const float odds=military ? (land.desert() ? .19f : .135f) : city ? (land.jungle()?.76f:.63f) :
                              market ? (land.jungle()?.09f:.076f) : .009f;
             if (!Rng(rng::hash(s.id,0xF13D,i)).chance(odds)) continue;
         }
@@ -279,6 +280,43 @@ void surveyFields(const terrain::Island& land,Sketch& s,std::vector<Airfield>& f
             break;
         }
     }
+}
+
+static Key findStart(const terrain::Island& land) {
+    Rng rng(rng::hash(land.seed(),0xDEF7));
+    for (int i=0;i<480;++i) {
+        constexpr int edge=int(kChartSpan/(span*2.))-3;
+        const Key key{rng.range(-edge,edge),rng.range(-edge,edge)};
+        // Preserve the established home search sequence. A new cape
+        // may support cities but cannot displace an existing start.
+        if (terrain::outer::headlands::settled(land.seed(),centre(key),-land.beachDir())<50000.) continue;
+        auto s=survey(land,key,false);
+        if (std::none_of(s.settlements.begin(),s.settlements.end(),[](auto& t){return t.population>=60000;})) continue;
+        std::vector<Airfield> fields;
+        regularFields(land,s,fields);
+        if (std::none_of(fields.begin(),fields.end(),[](auto& a){return !a.military;})) continue;
+        if (campaignBases(land,s,fields,runway)) return key;
+    }
+    return {};
+}
+
+
+// Atlas queries, overlapping district windows and live play must agree.
+// Cache the search per worker, never the active player's coordinates.
+static Key startKey(const terrain::Island& land) {
+    struct Choice { std::uint64_t seed; bool dry,wet; Key key; };
+    thread_local std::vector<Choice> choices;
+    for (auto& c:choices)
+        if (c.seed==land.seed() && c.dry==land.desert() && c.wet==land.jungle()) return c.key;
+    if (choices.size()>=18) choices.clear();
+    return choices.emplace_back(Choice{land.seed(),land.desert(),land.jungle(),findStart(land)}).key;
+}
+
+RegionFrame startingWindow(RegionFrame f) { return window(f,startKey(terrainBase(f))); }
+
+void surveyFields(const terrain::Island& land,Sketch& s,std::vector<Airfield>& fields) {
+    regularFields(land,s,fields);
+    if (!s.settlements.empty() && s.key==startKey(land)) campaignBases(land,s,fields,runway);
 }
 
 std::vector<Sketch> windowSurvey(const terrain::Island& land,const RegionFrame& frame,std::vector<Airfield>& fields,
@@ -325,25 +363,6 @@ Continent::Continent(RegionFrame frame): frame_(frame),
         }
     }
 }) {}
-
-RegionFrame startingWindow(RegionFrame f) {
-    const auto land=terrainBase(f);
-    Rng rng(rng::hash(f.terrainSeed,0xDEF7));
-    for (int i=0;i<480;++i) {
-        constexpr int edge=int(kChartSpan/(span*2.))-3;
-        const Key key{rng.range(-edge,edge),rng.range(-edge,edge)};
-        // Preserve the established home search sequence. A new cape
-        // may support cities but cannot displace an existing start.
-        if (terrain::outer::headlands::settled(land.seed(),centre(key),-land.beachDir())<50000.) continue;
-        auto s=survey(land,key,false);
-        if (std::none_of(s.settlements.begin(),s.settlements.end(),[](auto& t){return t.population>=60000;})) continue;
-        std::vector<Airfield> fields;
-        surveyFields(land,s,fields);
-        if (std::none_of(fields.begin(),fields.end(),[](auto& a){return !a.military;})) continue;
-        return window(f,key);
-    }
-    return window(f,{0,0});
-}
 
 RegionFrame startingArea(RegionFrame f) {
     f=startingWindow(f);

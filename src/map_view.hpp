@@ -18,7 +18,6 @@
 #include <optional>
 #include <utility>
 #include <vector>
-
 class MapSurface {
 public:
     explicit MapSurface(const town::Plan& plan):plan_(plan),index_(plan) {}
@@ -36,9 +35,7 @@ public:
                 glm::all(glm::lessThanEqual(centre + half, localRoads_.hi))));
     }
 
-    // Local geometry and icons use metres in one simulation frame. The
-    // world map owns the camera so revealing a neighbouring chart cannot
-    // reset zoom, move the cursor, or change games.
+    // The world map owns the camera across neighbouring charts.
     std::optional<glm::dvec2> draw(glm::dvec2& centre,double& mpp,std::optional<glm::dvec2> pin,
               glm::dvec2 player,glm::vec2 facing,const std::vector<missions::Blip>& blips,
               const std::vector<battle::MapUnit>& units,const std::vector<battle::Site>& sites,town::MapPatrol police,
@@ -57,11 +54,6 @@ public:
         shortcuts_.apply(plan_,index_,player,centre,mpp,height);
         auto& index=index_.poll();
         auto& places=index.places;
-        if (!sites.empty() && ImGui::IsKeyPressed(ImGuiKey_B,false)) {
-            centre=sites[nextFront_%sites.size()].centre;
-            nextFront_=(nextFront_+1)%sites.size();
-            mpp=1500./height;
-        }
         const auto visible = [&](ImVec2 p) {
             return p.x >= 0 && p.y >= 0 && p.x <= size.x && p.y <= size.y;
         };
@@ -143,8 +135,14 @@ public:
             }
         for (const auto& marker : tiles_.villages()) {
             const auto p = screen(marker.at);
-            dl->AddCircleFilled(p, marker.radius + 1.3f, IM_COL32(32, 38, 37, 235));
-            dl->AddCircleFilled(p, marker.radius, mapkey::kVillage);
+            const auto ink=IM_COL32(32,38,37,235);
+            const float radius=marker.helicopter ? 5.5f : marker.radius;
+            dl->AddCircleFilled(p,radius+1.3f,ink);
+            dl->AddCircleFilled(p,radius,mapkey::kVillage);
+            if (marker.helicopter) {
+                for (float dx:{-2.f,2.f}) dl->AddLine({p.x+dx,p.y-3.f},{p.x+dx,p.y+3.f},ink,1.5f);
+                dl->AddLine({p.x-2.f,p.y},{p.x+2.f,p.y},ink,1.5f);
+            }
         }
         if (!underlay && !tiles_.overviewReady() && !tiles_.ready())
             dl->AddText({float(mid.x) - 40.0f, float(mid.y)}, IM_COL32(255, 255, 255, 230), "drawing the map...");
@@ -208,6 +206,7 @@ public:
             const auto p = screen(airfields[*it].gate());
             if (visible(p)) mapkey::triangle(dl, p, mapkey::airportColour(airfields[*it]), mapkey::kJetRadius);
         }
+        for (auto at:places.barracks) if (const auto p=screen(at);visible(p)) mapkey::barracks(dl,p);
         for (auto at:places.abandonedFields.dots)
             if (const auto p=screen(at);visible(p)) mapkey::abandonedField(dl,p);
         for (auto at:police.units)
@@ -285,6 +284,8 @@ public:
                  l.deck ? mapkey::kBridge : l.urban ? mapkey::kUrbanHighway : mapkey::kHighway);
         });
 
+        for (auto at:index.places.barracks)
+            if (glm::distance(at,player)<=range*(1.-4./r)) mapkey::barracks(dl,screen(at),1.85f);
         for (auto at:index.places.abandonedFields.dots)
             if (glm::distance(at,player)<=range*(1.-4./r)) mapkey::abandonedField(dl,screen(at),1.85f);
         hud::arrow(dl, c, {0.0f, -1.0f}, 12.0f, IM_COL32(15, 20, 26, 255));
@@ -328,7 +329,6 @@ private:
     MapTiles tiles_;
     town::MapFuel fuel_;
     const town::Plan& plan_;
-    std::size_t nextFront_=0;
     static constexpr double kLandmarkRange = 100000.0;
     static constexpr double kStreetRange = 880.0;
     static constexpr double kMapStreetHalf = 3000.0;

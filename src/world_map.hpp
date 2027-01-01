@@ -12,6 +12,7 @@ class MapView {
     const town::RegionFrame frame_;
     RegionCache* regions_;
     MapSurface home_;
+    std::size_t nextFront_=0;
     MapAtlas chart_;
     town::atlas::Camera camera_,bookmark_;
     town::atlas::Pin pin_;
@@ -144,6 +145,15 @@ public:
                 pin_.toggle(frame_,camera_,size,chart_.snap(camera_,pos-size*.5));
             pinClick_=false;
         }
+        if (!sites.empty() && ImGui::IsKeyPressed(ImGuiKey_B,false)) {
+            camera_.centre=sites[nextFront_%sites.size()].centre;
+            nextFront_=(nextFront_+1)%sites.size();
+            camera_.mpp=1500./size.y;
+        }
+        // Even from the planetary sheet let the local shortcut handler
+        // cycle the actual playable airfields, including deferred indices.
+        if (!drawing_ && io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_A,false))
+            camera_={player,2000./size.y};
         const auto local=camera_.detail(frame_,size);
         const bool fits=!frame_.streaming || std::max(size.x,size.y)*(.5*camera_.mpp)<town::province::span;
         drawing_=local && fits ? surface(*local,.5*size*camera_.mpp) : nullptr;
@@ -168,7 +178,7 @@ public:
             if (point) trip_=town::Passage{local->region,*point};
         } else {
             const auto mark=pin_.at(frame_,camera_.centre,camera_.full(size));
-            trip_=chart_.draw(frame_,camera_,player,facing,size,over,local && fits && streetScale(),{police},mark);
+            trip_=chart_.draw(frame_,camera_,player,facing,size,over,local && fits && streetScale(),{police},mark,sites);
         }
         if (trip_) {
             if (town::province::localDestination(frame_,*trip_)) {

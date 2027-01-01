@@ -43,10 +43,12 @@ struct MapPlaces {
     MapPasses passes;
     MapQuarries quarries;
     MapAbandonedFields abandonedFields;
+    std::vector<glm::dvec2> barracks;
     MapPlaces()=default;
     explicit MapPlaces(const Plan& plan) : passes(plan) {
         quarries.load(plan.island().quarries());
         abandonedFields.include(abandoned::sites(plan));
+        for (const auto& post:plan.outposts()) barracks.push_back(post.centre);
         showrooms=plan.showrooms().size();
         for (const auto& stop:plan.localRail().stations) {
             const auto& p=stop.platform;
@@ -63,6 +65,9 @@ struct MapPlaces {
                 else hasLargeAirport = true;
             } else airports.push_back(i);
         }
+        if (plan.frame().streaming) std::stable_sort(bases.begin(),bases.end(),[&](auto i,auto j) {
+            return glm::distance(plan.startCentre(),fields[i].gate())<glm::distance(plan.startCentre(),fields[j].gate());
+        });
         std::stable_sort(largeAirports.begin(), largeAirports.end(), [&](auto i, auto j) {
             const auto focus=plan.frame().streaming ? plan.startCentre() : glm::dvec2(0.);
             return glm::distance(focus,fields[i].gate()) < glm::distance(focus,fields[j].gate());

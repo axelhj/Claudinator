@@ -262,9 +262,8 @@ struct MapScript {
                     step = Step::Select;
                     return;
                 }
-                for (const auto& field : game.world.plan().airfields()) {
-                    if (!field.military) continue;
-                    target = field.gate();
+                if (const auto bases=town::MapPlaces(game.world.plan()).bases; !bases.empty()) {
+                    target = game.world.plan().airfields()[bases.front()].gate();
                     game.map.toggle(game.at());
                     io.AddKeyEvent(ImGuiMod_Shift, true);
                     io.AddKeyEvent(ImGuiKey_A, true);

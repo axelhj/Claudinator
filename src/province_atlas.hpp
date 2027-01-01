@@ -12,7 +12,7 @@ namespace town::province {
 struct AtlasSheet {
     struct Symbol {
         Point position;
-        unsigned rank; // strip, jet, widebody
+        unsigned rank; // 1 strip, 2 jet, 3 widebody, 4 military
     };
     Point centre{}, half{};
     int stride=1;
@@ -58,8 +58,8 @@ struct AtlasSheet {
             out.fields.reserve(data.fields.size());
             for (const auto& place:data.area.settlements)
                 out.cities.push_back({place.centre,place.population});
-            for (const auto& f:data.fields) if (!f.military)
-                out.fields.push_back({f.gate(),f.widebodyAirport()?3u:largeAirport(f)?2u:1u});
+            for (const auto& f:data.fields)
+                out.fields.push_back({f.gate(),f.military?4u:f.widebodyAirport()?3u:largeAirport(f)?2u:1u});
             return out;
         }
     };
@@ -127,8 +127,8 @@ private:
                     if (stride==1) for (const auto& place:marks.cities)
                         cities.push_back({offset+place.position,place.population});
                     for (const auto& f:marks.fields) {
-                        if (stride==1) symbols.push_back({offset+f.position,f.rank});
-                        else if (f.rank>best) { best=f.rank; gate=offset+f.position; }
+                        if (stride==1 || (f.rank==4 && stride<=2)) symbols.push_back({offset+f.position,f.rank});
+                        else if (f.rank<4 && f.rank>best) { best=f.rank; gate=offset+f.position; }
                     }
                     if (best>=2) break;
                 }
