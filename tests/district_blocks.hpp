@@ -12,6 +12,7 @@ void checkDistrictBlocks() {
         h.density=1.;
     }
     const blocks::Survey survey{plan,setback,nullptr,{},hoods};
+    int neighbours=0,local=0;
     int polygons=0,faces=0,merged=0,placed=0,bends=0,diagonals=0,free=0;
     for (unsigned seed:{11,29,75,127}) {
         const blocks::Group group{.slots=0xffff,.centre={1024.,1024.},.angle=.14,.seed=seed};
@@ -37,6 +38,12 @@ void checkDistrictBlocks() {
                 (k>=std::size_t(grid.width) && grid.nodes[k-grid.width].down)) ++vertices;
             if (a.across) {
                 const double width=glm::distance(a.p,grid.nodes[k+1].p);
+                if (k%grid.width && grid.nodes[k-1].across) {
+                    const auto prev=glm::distance(a.p,grid.nodes[k-1].p);
+                    const double ratio=std::max(prev,width)/std::min(prev,width);
+                    ++neighbours;
+                    if (ratio>=1.33 && ratio<=1.41) ++local;
+                }
                 shortest=std::min(shortest,width);
                 longest=std::max(longest,width);
             }
@@ -69,6 +76,7 @@ void checkDistrictBlocks() {
     }
     const double share=double(polygons)/faces;
     MESSAGE(polygons," polygon blocks of ",faces,", ",merged," merged, ",placed," broad lots");
+    CHECK(local>.025*neighbours);
     MESSAGE(free," scattered dividers of ",polygons/2);
     CHECK(free>0);
     CHECK(share>.18);
@@ -95,6 +103,6 @@ void checkDistrictBlocks() {
     }
     MESSAGE(irregular," scattered dividers of ",samples," across 192 city grids");
     CHECK(samples>6400);
-    CHECK(irregular>.135*samples);
-    CHECK(irregular<.165*samples);
+    CHECK(irregular>.37*samples);
+    CHECK(irregular<.43*samples);
 }

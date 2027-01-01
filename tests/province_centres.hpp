@@ -37,7 +37,8 @@ inline void checkProvinceCentres() {
             for (auto p:road.pts) points.emplace(p.x,p.y);
             // A two-leg divider still creates just two adjacent faces.
             const auto across=glm::abs(road.pts.front()-road.pts.back());
-            const bool diagonal=std::min(across.x,across.y)>10.;
+            // Endpoints of the same row can each move by 9.4 m.
+            const bool diagonal=std::min(across.x,across.y)>20.;
             if (diagonal) {
                 CHECK(road.kind==RoadKind::Street);
                 CHECK(road.pts.size()<=3);
@@ -91,7 +92,7 @@ inline void checkProvinceCentres() {
         REQUIRE(city.grid(grid,town.centre,Quarter::Market,4,1,0));
         for (const auto& road:grid.streets) {
             const auto span=glm::abs(road.pts.front()-road.pts.back());
-            if (std::min(span.x,span.y)<=10.) continue;
+            if (std::min(span.x,span.y)<=20.) continue;
             ++samples;
             if (road.pts.size()!=3) continue;
             ++irregular;
@@ -101,6 +102,6 @@ inline void checkProvinceCentres() {
     }
     MESSAGE(irregular," scattered dividers of ",samples," across 300 market grids");
     CHECK(samples>1400);
-    CHECK(irregular>.12*samples);
-    CHECK(irregular<.18*samples);
+    CHECK(irregular>.35*samples);
+    CHECK(irregular<.45*samples);
 }

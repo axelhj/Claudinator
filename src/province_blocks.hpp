@@ -184,11 +184,14 @@ struct Centre {
         }
         Point node[9][9];
         double far=0.;
-        const float bow=garden ? 12.f : old ? 5.f : 3.4f;
+        const float bow=garden ? 12.f : old ? 5.f : 4.8f;
         for (int y=0;y<depth;++y) for (int x=0;x<width;++x) {
             const bool middle=x==n || (market && x==n-1);
-            const Point offset{middle || y==n ? 0. : r.uniform(-bow,bow),
-                               middle || y==n ? 0. : r.uniform(-bow,bow)};
+            // Vary the shared boundary locally, leaving the market and
+            // the four gates in their surveyed positions.
+            const float drift=offsets.chance(.45f) ? std::min(9.4f,span/6.f) : bow;
+            const Point offset{middle || y==n ? 0. : r.uniform(-drift,drift),
+                               middle || y==n ? 0. : r.uniform(-drift,drift)};
             node[y][x]=at+Point(xs[x],ys[y])+offset;
             far=std::max(far,glm::distance(node[y][x],at));
         }

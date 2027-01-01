@@ -217,6 +217,17 @@ struct Lattice {
         return result;
     }
 
+    // Shift one intersection at a time. Moving the shared end of two
+    // equal spans by a sixth makes the longer one 1.4 times its neighbour.
+    // Keep room for approaches, especially in the tight historic grid.
+    static double displace(const std::vector<double>& lines,int i,Rng& rng) {
+        if (!i || i+1==int(lines.size()) || !rng.chance(.62f)) return 0.;
+        const double a=lines[i]-lines[i-1],b=lines[i+1]-lines[i];
+        const double room=std::min({(a+b)/12.,(a-43.)*.5,(b-43.)*.5});
+        if (room<=0.) return 0.;
+        return (rng.chance(.5f) ? 1. : -1.)*room*rng.uniform(.36f,1.f);
+    }
+
     Lattice(const Group& g,const Survey& survey,const Section style,int group) {
         Rng r(rng::hash(g.seed,0xF479));
         const auto u=glm::dvec2(std::cos(g.angle),std::sin(g.angle)),v=glm::dvec2(-u.y,u.x);
@@ -245,6 +256,7 @@ struct Lattice {
         const double shift=g.historic ? 12. : r.uniform(8.f,33.f);
         const double period=g.historic ? 142. : r.uniform(240.f,426.f);
         const int kink=g.borough ? 4+int(r.below(9)) : 0;
+        Rng corners(rng::hash(g.seed,0xC076));
         nodes.resize(width*height);
         for (int j=0;j<height;++j) for (int i=0;i<width;++i) {
             double dx=shift*std::sin(y[j]/period+wave),dz=shift*std::cos(x[i]/period-wave);
@@ -253,6 +265,10 @@ struct Lattice {
                 dz+=bend*(j<4 ? -29. : 17.);
                 dx+=std::max(0.,1.-std::abs(j-3)*.5)*(i<5 ? 29. : -13.);
             }
+            // Through collectors keep their alignment. Side streets need
+            // not share the same displacement along an entire row.
+            if (!collector(i,width)) dx+=displace(x,i,corners);
+            if (!collector(j,height)) dz+=displace(y,j,corners);
             auto& current=nodes[j*width+i];
             current.p=g.centre+(x[i]+dx)*u+(y[j]+dz)*v;
             current.owner=survey.owner(current.p,group);

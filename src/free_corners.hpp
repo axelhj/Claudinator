@@ -12,7 +12,7 @@
 namespace town::blocks {
 
 inline bool freeCorners(std::uint64_t seed) {
-    return Rng(rng::hash(seed,0xF35D)).chance(.15f);
+    return Rng(rng::hash(seed,0xF35D)).chance(.40f);
 }
 
 // Draw points in the disc without assigning them sectors. Sorting the

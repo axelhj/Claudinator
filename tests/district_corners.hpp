@@ -7,7 +7,7 @@
 
 #include <array>
 
-TEST_CASE("districts: fifteen percent of polygon courts use independent corner positions") {
+TEST_CASE("districts: forty percent of polygon courts use independent corner positions") {
     using namespace town;
     using namespace town::blocks;
     int total=0;
@@ -35,12 +35,12 @@ TEST_CASE("districts: fifteen percent of polygon courts use independent corner p
             ++count;
         }
         MESSAGE(n," sides, ",count," irregular courts of 2000");
-        CHECK(count>220);
-        CHECK(count<380);
+        CHECK(count>680);
+        CHECK(count<920);
         total+=count;
     }
-    CHECK(total>825);
-    CHECK(total<975);
+    CHECK(total>2260);
+    CHECK(total<2540);
 }
 
 TEST_CASE("districts: convex three through five sided streets share their corners, courts and mitres") {
