@@ -302,6 +302,7 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
     CHECK(joints>0);
     checkFootbridge(plan,{-14957,14966},true);
     checkFootbridge(plan,{-14954,14954},false);
+    checkFootbridge(plan,{-14974,14955},false,true);
     checkGarden(plan,{-3824667.5,3832802.});
     REQUIRE(main);
     const auto w=*main;

@@ -2,11 +2,11 @@
 
 #include "gen/city_meadow.hpp"
 #include "gen/terrain_drape.hpp"
-#include "plan.hpp"
+#include "park_trails.hpp"
 
 namespace gen::greenway {
 
-void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) const {
+void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod,const town::MetroPark* garden) const {
     // All lengths and texture coordinates are based on the original
     // endpoints. Cross-cell paths agree even when the owner is offscreen.
     // dirtFinish uses the cool tint to select crushed stone. A zero lane
@@ -76,8 +76,11 @@ void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) 
             const auto angle=k*.5235987755982989;
             ring.push_back(p+Point(std::cos(angle),std::sin(angle))*joint);
         }
+        const bool tiled=garden && (glm::distance(q,parkGate(*garden,true))<.01 ||
+                                    glm::distance(q,parkGate(*garden,false))<.01);
         drape::polygon(out,terrain,ring,level+.016,[&](Point v,double h,glm::vec3 n) {
-            return Vertex{{float(v.x),float(h),float(v.y)},n,glm::vec2(v-p),
+            const auto uv=tiled ? parkPaving(*garden,v+(origin-garden->centre)) : glm::vec2(v-p);
+            return Vertex{{float(v.x),float(h),float(v.y)},n,uv,
                           {.751f,.672f,.528f},std::uint32_t(Material::Paving),0};
         });
     }

@@ -12,6 +12,9 @@ namespace gen::greenway {
 inline void approaches(std::vector<Vertex>& out,const terrain::Island& land,
                        const TerrainSurface& terrain,const Park& park,int lod,bool collision=false) {
     if (park.bridge) park.bridge->mesh(out,park.origin,lod,collision);
+    for (const auto& b:park.crossings)
+        if (grid::cellOrigin(grid::cellAt(b.centre.x,b.centre.y))==park.origin)
+            b.mesh(out,park.origin,lod,collision);
     if (lod>=2) return;
     for (const auto& w:park.paths) {
         if (!w.sidewalk) continue;

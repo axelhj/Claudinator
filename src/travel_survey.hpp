@@ -39,6 +39,7 @@ public:
         if (opt.view=="apron-survey") names={"apron-fighter","apron-wing","apron-jet","apron-nose","apron-side","apron-wide"};
         if (opt.view=="formula-survey") names={"formula-red","formula-green","formula-blue","formula-seat"};
         if (opt.view=="bearing-survey") names={"bearing-joint","bearing-road"};
+        if (opt.view=="greenway-motorway") names={"greenway-motorway","greenway-landing"};
         if (opt.view=="bank-join") names={"bank-join","bank-end"};
         if (opt.view=="greenway-tiles") names={"greenway-path","greenway-angle"};
         if (opt.view=="greenway-survey") names={"greenway-gap","greenway-canopy","greenway-ride","greenway-junction","greenway-parking","greenway-ponds"};

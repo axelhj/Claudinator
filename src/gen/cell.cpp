@@ -109,9 +109,9 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     if (plan.showcase() == town::Showcase::None) addFields(v, plan, cell, lod, surface);
     const auto aprons=addFrontWalks(v, plan, cell, lod, surface, &city.roads());
     const auto paths=greenway::survey(plan,cell);
-    paths.mesh(v,surface,lod);
+    paths.mesh(v,surface,lod,plan.metroPark(town::layoutAt(paths.origin+grid::kCellSize*.5)));
     greenway::approaches(v,plan.island(),surface,paths,lod);
-    addTrails(v, plan, cell, lod, surface);
+    addTrails(v, plan, cell, lod, surface,paths);
     addBoardwalks(v,plan,cell,lod,surface);
     addTracks(v, plan, cell, lod, surface);
     addRoadBed(v, plan, cell, surface, city.roads());

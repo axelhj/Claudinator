@@ -2,6 +2,7 @@
 
 #include "gen/city_meadow.hpp"
 #include "gen/road_parts.hpp"
+#include "gen/terrain_mesh.hpp"
 #include "park_trails.hpp"
 #include "plan_sites.hpp"
 
@@ -11,6 +12,54 @@ namespace gen::greenway {
 // Survey the district once and clip the same walks in every cell.
 struct Gates {
     std::vector<Walk> paths;
+    std::vector<Footbridge> crossings;
+
+    // The tiled walks are planned separately from the gravel entrances.
+    // Survey the actual intersections before selecting stand-alone bridges.
+    void crossMotorways(const town::Plan& plan,const town::MetroPark& park,const roadparts::Near& near,
+                        Point a,Point b) {
+        const auto& land=plan.island();
+        if (glm::distance(a,b)<60.) return;
+        const auto axis=glm::normalize(b-a);
+        TerrainProbe terrain(land);
+        for (const auto* road:near.roads) {
+            if (road->kind!=town::RoadKind::Highway || road->slip) continue;
+            for (std::size_t k=1;k<road->pts.size();++k) {
+                const auto c=road->pts[k-1],d=road->pts[k];
+                const auto hit=town::segmentCross(a,b,c,d);
+                if (!hit) continue;
+                const auto p=glm::mix(a,b,hit->x);
+                const double sine=std::abs(glm::dot(glm::normalize(d-c),Point(-axis.y,axis.x)));
+                if (sine<.55 || near.raisedAt(road,p)) continue;
+                const double span=(road->halfCorridor()+3.)/sine;
+                // Stop both the deck and its railings before the loop.
+                // Keep a level tiled landing even on the shorter arm.
+                const double left=std::min(span+25.,glm::distance(a,p)-3.6);
+                const double right=std::min(span+25.,glm::distance(b,p)-3.6);
+                if (std::min(left,right)<span+12. || glm::distance(park.centre,p)<std::max(left,right)+15.) continue;
+                const double height=road->grade ? road->gradeAt(town::arcLength(*road,p)) : town::roadHeight(land,p);
+                const double deck=height+6.7;
+                const auto fits=[&](double sign,double reach) {
+                    const auto step=sign*axis;
+                    const double ground=terrain.height(p+step*reach);
+                    if (deck-ground<3. || deck-ground>.57*(reach-span)) return false;
+                    for (double t=0.;t<reach;t+=1.) {
+                        const auto q=p+step*t;
+                        if (plan.waterReserved(q,3.) || plan.nearRail(q,4.) || park.onPitch(q,3.)) return false;
+                        if (t>=span && terrain.height(q)>glm::mix(deck,ground,(t-span)/(reach-span))+.06) return false;
+                        if (t>=span && near.blocked(q,road,2.)) return false;
+                    }
+                    return true;
+                };
+                if (!fits(-1.,left) || !fits(1.,right)) continue;
+                if (std::any_of(crossings.begin(),crossings.end(),[&](const auto& other) {
+                    return glm::distance(other.centre,p)<std::max(left,right)+other.extent()+3.;
+                })) continue;
+                crossings.push_back({p,axis,span,left,right,deck,terrain.height(p-axis*left)+.055,
+                    terrain.height(p+axis*right)+.055,land.ground(p-axis*span),land.ground(p+axis*span),false});
+            }
+        }
+    }
 
     Gates(const town::Plan& plan,const town::MetroPark& park,glm::ivec2 tile) {
         const auto mid=town::layoutCentre(tile);
@@ -22,6 +71,12 @@ struct Gates {
         near.net=&plan.roads();
         for (const auto& ref:roads.roads) near.roads.push_back(ref.road);
         near.collectBulbs();
+        crossMotorways(plan,park,near,parkGate(park,false),parkGate(park,true));
+        const auto [south,north]=parkCrossWalk(park);
+        crossMotorways(plan,park,near,south,north);
+        std::sort(crossings.begin(),crossings.end(),[](const auto& a,const auto& b) {
+            return glm::dot(a.centre,a.axis)<glm::dot(b.centre,b.axis);
+        });
 
         struct Option { Point from,to; double length; int quadrant; };
         std::vector<Option> options;
@@ -116,6 +171,8 @@ struct Gates {
                 cache->parkGates.emplace(key,gates);
             }
         }
+        for (const auto& b:gates->crossings)
+            if (glm::distance(b.centre,mid)<grid::kCellSize*.71+b.extent()+8.) out.crossings.push_back(b);
         for (const auto& w:gates->paths)
             if (town::segmentDistance(mid,w.from,w.to)<grid::kCellSize*.71+6.) out.paths.push_back(w);
     }

@@ -49,6 +49,18 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
             view.target=point(at,0.);
             return view;
         }
+        if (name=="greenway-landing") {
+            const glm::dvec2 at(-3833218.5,3828652.2);
+            view.pos=point(at+glm::dvec2(4.,-5.),14.);
+            view.target=point(at+glm::dvec2(2.,0.),0.);
+            return view;
+        }
+        if (name=="greenway-motorway") {
+            const glm::dvec2 at(-3833187.97,3828656.82);
+            view.pos=point(at+glm::dvec2(-10.,46.),23.);
+            view.target=point(at,3.);
+            return view;
+        }
         if (name=="greenway-road" || name=="greenway-rail") {
             const bool rail=name=="greenway-rail";
             const auto cell=rail ? grid::CellCoord{-14957,14966} : grid::CellCoord{-14954,14954};
@@ -56,7 +68,7 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
             if (!park.bridge) return view;
             const auto& b=*park.bridge;
             const glm::dvec2 side(-b.axis.y,b.axis.x);
-            const auto eye=b.centre+side*(b.reach*1.14)-b.axis*(b.reach*.67);
+            const auto eye=b.centre+side*(b.extent()*1.14)-b.axis*(b.extent()*.67);
             view.pos=point(eye,b.deck+12.-plan.island().ground(eye));
             view.target=point(b.centre,b.deck-2.-plan.island().ground(b.centre));
             return view;

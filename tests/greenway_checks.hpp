@@ -4,10 +4,11 @@
 #include "gen/trails.hpp"
 
 namespace {
-void checkFootbridge(const town::Plan& plan,grid::CellCoord cell,bool rail) {
+void checkFootbridge(const town::Plan& plan,grid::CellCoord cell,bool rail,bool tiled=false) {
     const auto park=gen::greenway::survey(plan,cell);
-    REQUIRE(park.bridge);
-    const auto& b=*park.bridge;
+    if (tiled) REQUIRE(park.crossings.size()==1);
+    else REQUIRE(park.bridge);
+    const auto& b=tiled ? park.crossings.front() : *park.bridge;
     REQUIRE(b.rail==rail);
     if (rail) CHECK(plan.nearRail(b.centre,.1));
     else {
@@ -23,7 +24,29 @@ void checkFootbridge(const town::Plan& plan,grid::CellCoord cell,bool rail) {
         }
         CHECK(crossed);
     }
+    if (tiled) {
+        const auto foot=b.centre+b.axis*b.rightReach;
+        REQUIRE(std::any_of(park.paths.begin(),park.paths.end(),[&](const auto& w) {
+            return w.sidewalk && glm::distance(w.from,foot)>3.5 && glm::distance(w.from,foot)<4. && glm::distance(w.to,foot)>100.;
+        }));
+    }
     for (int lod=0;lod<3;++lod) {
+        if (tiled) {
+            std::vector<Vertex> ground,path;
+            gen::TerrainSurface terrain(ground,gen::terrainQuads(lod),grid::kCellSize);
+            gen::addTerrain(ground,plan.island(),cell,lod,nullptr,&terrain);
+            gen::addTrails(path,plan,cell,lod,terrain,park);
+            bool before=false,after=false;
+            for (const auto& v:path) if (v.material==std::uint32_t(Material::Paving)) {
+                const auto p=park.origin+glm::dvec2(v.pos.x,v.pos.z)-b.centre;
+                const auto x=glm::dot(p,b.axis);
+                CHECK(std::abs(x)>b.reach(x)-.10);
+                before|=std::abs(x+b.leftReach)<.1;
+                after|=std::abs(x-b.rightReach)<.1;
+            }
+            CHECK(before);
+            CHECK(after);
+        }
         std::vector<Vertex> deck;
         b.mesh(deck,park.origin,lod,false);
         mesh_checks::checkValid(deck);
@@ -33,17 +56,35 @@ void checkFootbridge(const town::Plan& plan,grid::CellCoord cell,bool rail) {
     // Follow the full length, including both ramp transitions. The same
     // support height must be found in the streamed world as in the mesh.
     for (double offset:{-.77,0.,.77}) for (int k=-64;k<=64;++k) {
-        const double x=k*b.reach/64.;
+        const double x=k*b.reach(k)/64.;
         const auto p=b.centre+x*b.axis+offset*glm::dvec2(-b.axis.y,b.axis.x);
-        const double t=std::max(0.,(std::abs(x)-b.span)/(b.reach-b.span));
+        const double t=std::max(0.,(std::abs(x)-b.span)/(b.reach(x)-b.span));
         const double h=glm::mix(b.deck,x<0. ? b.left : b.right,t);
         CAPTURE(x); CAPTURE(offset);
         CHECK(grid::cellAt(p.x,p.y)==cell);
         CHECK(std::abs(world.groundBelow(p.x,p.y,h+1.6,h-1.)-h)<.18);
         if (k<64) {
-            const float stride=float(b.reach/64.);
+            const float stride=float(b.reach(k)/64.);
             const auto run=world.sphereCast({p.x,h+1.18,p.y},{b.axis.x,0.f,b.axis.y},stride,.41f);
             CHECK(run>=stride-.01f);
+        }
+    }
+    if (tiled) {
+        // Follow the curved dirt path across the landing, including
+        // both edges of the walk beside the ends of the railings.
+        const auto* garden=plan.metroPark(town::layoutAt(b.centre));
+        REQUIRE(garden);
+        gen::TerrainProbe terrain(plan.island());
+        const glm::dvec2 side(-garden->along.y,garden->along.x);
+        for (double offset:{-1.1,0.,1.1}) for (int k=-24;k<=24;++k) {
+            const double angle=k*.001;
+            const auto v=garden->along*(garden->radius.x*std::cos(angle))+side*(garden->radius.y*std::sin(angle));
+            const auto q=garden->centre+v*gen::pathRadius(angle)+offset*garden->along;
+            CHECK_FALSE(b.contains(q,.5));
+            const auto h=terrain.height(q);
+            CHECK(std::abs(world.groundBelow(q.x,q.y,h+1.6,h-1.)-h)<.08);
+            const auto clear=world.sphereCast({q.x,h+1.,q.y},{side.x,0.f,side.y},.4f,.42f);
+            CHECK(clear>=.39f);
         }
     }
     const auto p=b.centre;
@@ -65,7 +106,7 @@ void checkGarden(const town::Plan& plan,glm::dvec2 point) {
         std::vector<Vertex> ground,walk;
         gen::TerrainSurface terrain(ground,gen::terrainQuads(lod),grid::kCellSize);
         gen::addTerrain(ground,plan.island(),cell,lod,nullptr,&terrain);
-        gen::addTrails(walk,plan,cell,lod,terrain);
+        gen::addTrails(walk,plan,cell,lod,terrain,gen::greenway::survey(plan,cell));
         int slabs=0;
         double error=0.;
         for (const auto& v:walk) if (v.material==std::uint32_t(Material::Paving)) {

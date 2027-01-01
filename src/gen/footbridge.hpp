@@ -10,7 +10,8 @@ namespace gen::greenway {
 // Piers stand outside the whole road corridor, including the sidewalks.
 inline bool Footbridge::contains(Point p,double margin) const {
     const auto d=p-centre;
-    return std::abs(glm::dot(d,axis))<=reach+margin &&
+    const double x=glm::dot(d,axis);
+    return std::abs(x)<=reach(x)+margin &&
            std::abs(glm::dot(d,Point(-axis.y,axis.x)))<=1.85+margin;
 }
 
@@ -46,8 +47,9 @@ inline void Footbridge::mesh(std::vector<Vertex>& out,Point origin,int lod,bool 
     };
     panel(point(-span,deck),point(span,deck));
     for (double sign:{-1.,1.}) {
+        const double run=reach(sign);
         const auto top=point(span*sign,deck);
-        const auto foot=point(reach*sign,sign<0. ? left : right);
+        const auto foot=point(run*sign,sign<0. ? left : right);
         panel(top,foot);
         m.surface=concrete;
         const auto bottom=point(span*sign,(sign<0. ? leftPier : rightPier)-1.);
@@ -56,7 +58,7 @@ inline void Footbridge::mesh(std::vector<Vertex>& out,Point origin,int lod,bool 
         m.beam(bottom-corner,top-corner-up*.42f,tangent*.84f,side*2.34f);
         if (!collision && !lod) {
             // Narrow anti-slip strips show the direction and pitch of the ramp.
-            const int count=int((reach-span)/.55);
+            const int count=int((run-span)/.55);
             m.surface={Material::TrimPaint,{.63f,.59f,.51f}};
             for (int i=1;i<count;++i) {
                 const auto p=glm::mix(foot,top,float(i)/count)+up*.012f;
@@ -67,6 +69,7 @@ inline void Footbridge::mesh(std::vector<Vertex>& out,Point origin,int lod,bool 
 }
 
 inline void addFootbridge(Park& park,const town::Plan& plan,grid::CellCoord cell) {
+    if (!park.crossings.empty()) return;
     const auto seed=rng::hash(plan.seed(),0xF369,cell.x,cell.z);
     const bool rail=seed%4==0 && (!plan.railway().segmentsIn(cell).empty() || !plan.localRail().in(cell).empty());
     const bool street=(seed>>8)%5==0;
@@ -117,7 +120,7 @@ inline void addFootbridge(Park& park,const town::Plan& plan,grid::CellCoord cell
                 if (t>=span && land.ground(q)>glm::mix(deck,bottom,(t-span)/(reach-span))+.06) return false;
             }
         }
-        park.bridge=Footbridge{p,axis,span,reach,deck,land.ground(a)+.045,land.ground(b)+.045,
+        park.bridge=Footbridge{p,axis,span,reach,reach,deck,land.ground(a)+.045,land.ground(b)+.045,
                                land.ground(p-axis*span),land.ground(p+axis*span),!road};
         return true;
     };

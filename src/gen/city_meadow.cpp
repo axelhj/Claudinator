@@ -350,12 +350,13 @@ Park survey(const town::Plan& plan,grid::CellCoord cell,std::vector<Plant>* plan
 
 bool Park::paved(Point point,double margin) const {
     if (driveway(point,margin) || (bridge && bridge->contains(point,margin))) return true;
+    for (const auto& b:crossings) if (b.contains(point,margin)) return true;
     for (const auto& w:paths) if (covers(w,point,margin)) return true;
     return false;
 }
 
 void Park::clear(std::vector<Plant>& plants) const {
-    if (paths.empty() && !bridge) return;
+    if (paths.empty() && !bridge && crossings.empty()) return;
     // Avoid testing every grass blade against an entire network.
     constexpr int bins=16;
     std::array<std::array<std::uint64_t,2>,bins*bins> masks{};
@@ -376,6 +377,7 @@ void Park::clear(std::vector<Plant>& plants) const {
         const auto margin=tree ? 2.45 : shrub(t.model) ? 1.27 : 1.24;
         if (paths.size()>128) return paved(origin+p,margin);
         if (bridge && bridge->contains(origin+p,margin)) return true;
+        for (const auto& span:crossings) if (span.contains(origin+p,margin)) return true;
         if (!tree && driveway(origin+p,margin)) return true;
         const auto& bits=masks[b.y*bins+b.x];
         for (int index=0;index<2;++index)

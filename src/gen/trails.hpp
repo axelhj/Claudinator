@@ -1,5 +1,6 @@
 #pragma once
 #include "gen/terrain_drape.hpp"
+#include "gen/city_meadow.hpp"
 #include "park_trails.hpp"
 #include "mesh.hpp"
 
@@ -49,7 +50,7 @@ inline void addMonument(std::vector<Vertex>& out, const town::Plan& plan, grid::
 }
 
 inline void addTrails(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
-                      const TerrainSurface& surface) {
+                      const TerrainSurface& surface,const greenway::Park& paths) {
     const auto origin = grid::cellOrigin(cell);
     const auto* park = plan.metroPark(town::layoutAt(origin + grid::kCellSize * .5));
     if (!park) return;
@@ -93,14 +94,10 @@ inline void addTrails(std::vector<Vertex>& out, const town::Plan& plan, grid::Ce
         return centre + pathRadius(a) *
             (park->along * (std::cos(a) * park->radius.x) + side * (std::sin(a) * park->radius.y));
     };
-    // Anchor slabs once per park, before converting to float. World coordinates
-    // lose the joints in remote provinces. Keep u clear of the kerb strip.
-    const double tileOrigin = 1.5 * std::ceil((park->radius.y + 16.) / 1.5) + .75 + .16;
     const auto pave = [&](std::vector<glm::dvec2> polygon, double lift) {
         drape::polygon(out, surface, polygon, lift + (lod == 0 ? .045 : .095),
             [&](glm::dvec2 q, double y, glm::vec3 normal) {
-                const auto d = q - centre;
-                const glm::vec2 uv(tileOrigin + glm::dot(d, side), glm::dot(d, park->along));
+                const auto uv = parkPaving(*park,q-centre);
                 return Vertex{{float(q.x), float(y), float(q.y)}, normal, uv,
                     {1.06f, .97f, .82f}, std::uint32_t(Material::Paving), 0};
             });
@@ -109,19 +106,23 @@ inline void addTrails(std::vector<Vertex>& out, const town::Plan& plan, grid::Ce
         if (glm::distance(a, b) < .01) return;
         const auto axis = glm::normalize(b - a);
         const auto n = glm::dvec2(-axis.y, axis.x) * width;
-        pave({a - n, b - n, b + n, a + n}, lift);
+        const auto strip=[&](glm::dvec2 x,glm::dvec2 z) {
+            if (glm::distance(x,z)>.01) pave({x-n,z-n,z+n,x+n},lift);
+        };
+        // Leave the entire motorway clear of ground-level paving. Continue
+        // the same slab grid from the foot of the opposite ramp.
+        for (const auto& bridge:paths.crossings) {
+            const auto p=bridge.centre-origin;
+            if (town::segmentDistance(p,a,b)>.01 || glm::dot(bridge.axis,axis)<.999) continue;
+            strip(a,p-axis*(bridge.leftReach-.08));
+            a=p+axis*(bridge.rightReach-.08);
+        }
+        strip(a,b);
     };
     const auto& path = park->promenade;
     walk(parkGate(*park, false) - origin, parkGate(*park, true) - origin, 2.22, .008);
-    const auto north = centre + side * (park->radius.y * pathRadius(std::numbers::pi * .5));
-    auto south = centre - side * (park->radius.y * pathRadius(-std::numbers::pi * .5));
-    if (!path.empty()) {
-        const auto nearest = std::min_element(path.begin(), path.end(), [&](auto a, auto b) {
-            return std::abs(glm::dot(a - park->centre, park->along)) < std::abs(glm::dot(b - park->centre, park->along));
-        });
-        south = *nearest - origin;
-    }
-    walk(south, north, 1.94, .017);
+    const auto [south,north]=parkCrossWalk(*park);
+    walk(south-origin,north-origin,1.94,.017);
     for (std::size_t i = 1; i < path.size(); ++i) {
         const auto a = path[i - 1] - origin, b = path[i] - origin;
         const auto offset = [&](std::size_t k) {
@@ -149,7 +150,7 @@ inline void addTrails(std::vector<Vertex>& out, const town::Plan& plan, grid::Ce
         const glm::dvec2 a(-1.65 * n.y, 1.65 * n.x), b(-1.65 * m.y, 1.65 * m.x);
         drape::polygon(out, surface, {p-a, next-b, next+b, p+a}, lod == 0 ? .032 : .09,
             [&](glm::dvec2 q, double y, glm::vec3 normal) {
-                return Vertex{{float(q.x), float(y), float(q.y)}, normal, glm::vec2(q + origin),
+                return Vertex{{float(q.x), float(y), float(q.y)}, normal, glm::vec2(q - centre),
                     {.79f,.67f,.46f}, std::uint32_t(Material::DirtTrack), 0};
             });
         p = next;

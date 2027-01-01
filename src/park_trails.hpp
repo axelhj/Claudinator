@@ -13,6 +13,27 @@ inline glm::dvec2 parkGate(const town::MetroPark& park, bool positive) {
     return park.centre + park.along * ((positive ? extent : -extent) * park.radius.x);
 }
 
+// Tiled walks and their stone landings share a park-local slab grid.
+// World floats lose the joints in remote provinces. Centre the middle
+// slab on the axis and keep u clear of the shader's 16 cm kerb strip.
+inline glm::vec2 parkPaving(const town::MetroPark& park,glm::dvec2 d) {
+    const double base=1.5*std::ceil((park.radius.y+16.)/1.5)+.75+.16;
+    const glm::dvec2 side(-park.along.y,park.along.x);
+    return {base+glm::dot(d,side),glm::dot(d,park.along)};
+}
+
+inline std::pair<glm::dvec2,glm::dvec2> parkCrossWalk(const town::MetroPark& park) {
+    const glm::dvec2 side(-park.along.y,park.along.x);
+    const auto offset=side*park.radius.y;
+    auto south=park.centre-offset*pathRadius(-std::numbers::pi*.5);
+    const auto& path=park.promenade;
+    if (!path.empty()) {
+        const auto distance=[&](auto p) { return std::abs(glm::dot(p-park.centre,park.along)); };
+        south=*std::min_element(path.begin(),path.end(),[&](auto a,auto b){return distance(a)<distance(b);});
+    }
+    return {south,park.centre+offset*pathRadius(std::numbers::pi*.5)};
+}
+
 inline bool onTrail(const town::MetroPark* park, glm::dvec2 p, double room) {
     if (!park) return false;
     const auto d = p - park->centre;
