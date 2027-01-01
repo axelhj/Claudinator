@@ -128,6 +128,30 @@ void addQuarry(std::vector<Vertex>& out,const Site& q,Point origin,const Terrain
     };
     group(q.world({35.,-q.radius-37.}),q.top,[&](auto& yard){yard.plant(q.seed);});
     group(q.centre,q.floor(),[&](auto& pit){pit.stock(q.seed);});
+    // A long working face needs more stock space. Run short banks
+    // of aggregate parallel to the cuts, leaving the loader, haul
+    // lane and turning space on the floor clear. Each heap has one
+    // owner for rendering and collision, even across a cell boundary.
+    if (q.largeWedge()) {
+        Rng supply(rng::hash(q.seed,0x941b));
+        const int count=int(q.radius/92.);
+        for (int face:{-1,0,1}) {
+            const double start=supply.uniform(-.34f,-.08f);
+            const bool sand=face==1;
+            for (int i=0;i<count;++i) {
+                const double t=double(i)/count;
+                const double inset=supply.uniform(.096f,.14f);
+                const double z=start+.42*t;
+                const auto p=face==0 ? Point(-.21+.4*t,.39-inset) :
+                    Point(face*(.49-.34*z-inset),z);
+                const float radius=supply.uniform(12.f,23.f);
+                const auto seed=supply.next();
+                group(q.world(p*q.radius),q.floor(),[&](auto& works){
+                    works.pile({0,0,0},radius,radius*(sand ? .56f : .65f),sand,seed);
+                });
+            }
+        }
+    }
     if (lod<2 && !q.hillside) {
         // Mark the drop on the inside of the sweeping bend. Use the same
         // radius-independent grade as the haul road and own each post once.

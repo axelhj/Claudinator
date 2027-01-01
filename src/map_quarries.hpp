@@ -51,6 +51,7 @@ public:
             if (glm::distance(centre,q.centre)>range+q.reach()) continue;
             auto p=q.gate();
             const auto segment=[&](glm::dvec2 end) { draw(p,end); p=end; };
+            if (q.largeWedge()) segment(glm::mix(p,q.bend(0.),.5));
             for (int i=0;i<8;++i) segment(q.bend(double(i)/8));
             for (int i=0;i<=64;++i) segment(q.ramp(double(i)/64));
         }

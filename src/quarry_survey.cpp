@@ -63,12 +63,30 @@ std::vector<Gate> candidates(const Plan& plan) {
     return gates;
 }
 
+// The small pond field is generated on demand. A large working takes
+// precedence over those proposals, but never over surveyed water. Check
+// the whole footprint against channels, including streams whose narrow
+// sampling band does not reach the centre of the cut.
+bool wet(const Island& land,const Quarry& q,double r) {
+    const auto c=q.centre;
+    if (!q.largeWedge()) return land.reservesWater(c,r);
+    if (land.nearRiver(c,r) || land.ponds().at(c,r)) return true;
+    bool channel=false;
+    land.watershed().visit(c-r,c+r,[&](std::size_t,const RiverReach& reach) {
+        const auto& a=reach.from;
+        const auto& b=reach.to;
+        if (town::segmentDistance(c,a.position,b.position)<r+std::max(a.halfWidth,b.halfWidth))
+            channel=true;
+    });
+    return channel;
+}
+
 bool rural(const Plan& plan,const Quarry& q) {
     const auto c=q.centre;
     const auto& land=plan.island();
     const double r=q.reach()+50.;
     if (land.massif().reserves(c,r) || land.shore(c)<r+50. || plan.onAirfield(c,r+100.) ||
-        plan.onHarbour(c,r+80.) || plan.waterReserved(c,r) || plan.nearRail(c,r+48.)) return false;
+        plan.onHarbour(c,r+80.) || wet(land,q,r) || plan.nearRail(c,r+48.)) return false;
     if (const auto& lake=plan.lake();lake && glm::all(glm::greaterThan(c+r,lake->lo)) &&
         glm::all(glm::lessThan(c-r,lake->hi))) return false;
     const auto lo=town::layoutAt(c-r),hi=town::layoutAt(c+r);
@@ -125,19 +143,35 @@ bool clearance(const Plan& plan,const Quarry& q,const town::Road& access) {
     return true;
 }
 
+// Grow the two horizontal dimensions together. The working face can
+// get taller with the size of the hill, but only on a gentler scale.
+double crownScale(double radius) {
+    return std::sqrt(std::max(1.,radius/Quarry::compactRadius));
+}
+
 bool rockBed(const Plan& plan,const Quarry& q) {
     const auto& land=plan.island();
+    const bool wide=q.largeWedge();
+    const double scale=crownScale(q.radius);
+    if (wide) {
+        // The machinery yard remains at the road, even when the rock
+        // face recedes hundreds of metres into the hillside.
+        for (double x:{-29.,35.,99.}) for (double z:{-60.,-37.,-14.}) {
+            const auto p=q.world({x,z-q.radius});
+            if (std::abs(land.groundBeforeRoadCuts(p)-q.top)>7.) return false;
+        }
+    }
     // The full excavation must remain above water and below its old
     // surface. Limit the amount of fill that could be needed on the yard.
     for (int j=-3;j<=2;++j) for (int i=-2;i<=2;++i) {
         const auto p=q.world(Point(i,j)*(.5*q.radius));
-        if (q.clearOf(p,.38*q.radius)) continue;
+        if (wide ? q.clearOf(p) : q.clearOf(p,.38*q.radius)) continue;
         const double h=land.groundBeforeRoadCuts(p);
-        if (j< -1 && std::abs(h-q.top)>7.) return false;
+        if (!wide && j< -1 && std::abs(h-q.top)>7.) return false;
         if (q.hillside) {
-            if (h<q.top-5. || h>q.top+47.) return false;
+            if (h<q.top-5.*scale || h>q.top+47.*scale) return false;
         } else if (h<q.floor()+7. || (j>=-1 && std::abs(h-q.top)>.115*q.radius)) return false;
-        if (plan.waterReserved(p,62.) || plan.land(p).cultivation>.48) return false;
+        if ((!wide && plan.waterReserved(p,62.)) || plan.land(p).cultivation>.48) return false;
     }
     return true;
 }
@@ -166,18 +200,19 @@ bool shelf(const Island& land,Quarry& q) {
     const auto at=[&](double x,double z) {
         return land.groundBeforeRoadCuts(q.world(Point(x,z)*q.radius))-q.top;
     };
+    const auto scale=crownScale(q.radius);
     const auto h=at(0.,0.);
-    if (h<8. || h>38.) return false;
+    if (h<8. || h>38.*scale) return false;
     const auto crown=at(0.,.59);
-    if (crown<9. || crown>41.) return false;
+    if (crown<9. || crown>41.*scale) return false;
     for (double x:{-.35,0.,.35}) for (double z:{.35,.76})
-        if (std::abs(at(x,z)-crown)>5.5) return false;
-    q.depth=std::max(17.,crown);
+        if (std::abs(at(x,z)-crown)>5.5*scale) return false;
+    q.depth=std::max(17.*scale,crown);
     return true;
 }
 
 std::optional<Quarry> choose(const Plan& plan,const Gate& gate,std::span<const town::Railway> express,
-                             bool hillside=false) {
+                             bool hillside=false,double targetRadius=0.) {
     const auto& land=plan.island();
     const auto& net=plan.roads();
     const auto& road=net.roads[gate.road];
@@ -190,10 +225,17 @@ std::optional<Quarry> choose(const Plan& plan,const Gate& gate,std::span<const t
     Rng roll(gate.rank);
     const auto axis=Point(-gate.along.y,gate.along.x)*(roll.chance(.5f) ? 1. : -1.);
     for (const auto side:{axis,-axis}) {
-        const double radius=roll.uniform(122.f,168.f);
+        const double radius=std::max(targetRadius,double(roll.uniform(122.f,Quarry::compactRadius)));
         const double depth=std::min(y-9.,radius*roll.uniform(.17f,.228f));
         Quarry q{roll.next(),{},side,radius,depth,y,road.halfCorridor(),roll.range(3,5),hillside};
         q.centre=gate.point+q.inward*q.setback()+q.right()*q.turn;
+        if (q.largeWedge()) {
+            // Keep the entire cell lookup halo inside this sector. The
+            // kilometre index never has to resolve two competing cuts.
+            constexpr double pitch=town::province::span/4.;
+            const auto within=glm::abs(q.centre-(glm::floor(gate.point/pitch)+.5)*pitch);
+            if (std::max(within.x,within.y)+q.reach()+grid::kCellSize>=pitch*.5) continue;
+        }
         if (hillside ? !shelf(land,q) : std::abs(land.groundBeforeRoadCuts(q.centre)-y)>11.) continue;
         if (std::abs(land.groundBeforeRoadCuts(gate.point+side*22.)-y)>1.5) continue;
         if (!rural(plan,q) || !rockBed(plan,q) || !clearOfRail(plan,q,express)) continue;
@@ -201,6 +243,30 @@ std::optional<Quarry> choose(const Plan& plan,const Gate& gate,std::span<const t
         if (std::abs(grade-y)>.62) continue;
         q.top=grade-.18;
         if (clearance(plan,q,road) && entrance(land,q)) return q;
+    }
+    return {};
+}
+
+// Select the same sectors as the compact survey. A larger cut may need
+// a different entrance on the same road network, but its area is always
+// measured against the original cut. No spiral pit gets resized.
+std::optional<Quarry> hillsideSite(const Plan& plan,std::span<const Gate> gates,
+                                   std::span<const town::Railway> express) {
+    for (std::size_t i=0;i<gates.size();++i) {
+        const auto small=choose(plan,gates[i],express,true);
+        if (!small) continue;
+        Rng size(rng::hash(plan.seed(),0x941A,gates[i].sector));
+        if (size.chance(.10f)) return small;
+        // Try the same entrance first, then other shelves. If necessary
+        // try the bottom of the range before keeping a compact working.
+        for (double area:{double(size.uniform(10.f,30.f)),10.}) {
+            const double radius=small->radius*std::sqrt(area);
+            for (std::size_t n=0;n<gates.size();++n) {
+                const auto& gate=gates[(i+n)%gates.size()];
+                if (auto q=choose(plan,gate,express,true,radius)) return q;
+            }
+        }
+        return small;
     }
     return {};
 }
@@ -240,12 +306,10 @@ std::shared_ptr<const Quarries> surveyQuarries(const town::Plan& plan,std::span<
         for (bool existing:{true,false}) for (std::size_t i=0;wanted && i<areas.size();++i) {
             auto& area=areas[(i+start)%areas.size()];
             if (bool(area.site)!=existing) continue;
-            for (auto k=area.first;k<std::min(area.end,area.first+1024);++k) {
-                if (auto q=choose(plan,proposals[k],express,true)) {
-                    area.site=*q;
-                    --wanted;
-                    break;
-                }
+            const auto gates=std::span(proposals).subspan(area.first,std::min<std::size_t>(1024,area.end-area.first));
+            if (auto q=hillsideSite(plan,gates,express)) {
+                area.site=q;
+                --wanted;
             }
         }
         for (const auto& area:areas) if (area.site) sites.push_back(*area.site);

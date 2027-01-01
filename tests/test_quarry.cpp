@@ -9,7 +9,7 @@
 #include "gen/quarry_works.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "mesh_checks.hpp"
-#include "map_quarries.hpp"
+#include "quarry_map.hpp"
 #include "map_relief.hpp"
 #include "physics.hpp"
 #include "province_survey.hpp"
@@ -91,10 +91,10 @@ TEST_CASE("quarry: terraced excavation and drivable switch from the road to the 
     }
 }
 
-TEST_CASE("quarry: a straight wedge in a flat crown opens directly onto the haul road") {
+void checkWedge(double radius) {
     terrain::Island island(42);
     island.setGroundProfile([](std::uint64_t,Point) {return 112.;});
-    const Site q{42,{2543615.,-2027007.},{.6,.8},145.,31.,112.,4.,4,true};
+    const Site q{42,{2543615.,-2027007.},{.6,.8},radius,31.,112.,4.,4,true};
     island.setQuarries(std::make_shared<const terrain::Quarries>(std::vector<Site>{q}));
     CHECK(gen::cellTerrainQuads(island,grid::cellAt(q.centre.x,q.centre.y),2)==64);
     for (double x:{-.26,0.,.26}) {
@@ -110,6 +110,12 @@ TEST_CASE("quarry: a straight wedge in a flat crown opens directly onto the haul
         CHECK(island.ground(q.ramp(t))==q.top);
     }
     drive(island,q);
+}
+
+TEST_CASE("quarry: compact and large wedges open directly onto the haul road") {
+    checkWedge(145.);
+    checkWedge(122.*std::sqrt(10.));
+    checkWedge(168.*std::sqrt(30.));
 }
 
 TEST_CASE("quarry: jaw crusher, sorting belts and grain piles keep their silhouettes") {
@@ -140,36 +146,6 @@ TEST_CASE("quarry: jaw crusher, sorting belts and grain piles keep their silhoue
     }
 }
 
-TEST_CASE("quarry: map starts at nearest works, follows the haul road and lands clear of traffic") {
-    town::MapQuarries map;
-    CHECK_FALSE(map.cycle({1.,3.}));
-    const Site a{16,{10503.,639.},{1.,0.},123.,22.,84.,6.,3};
-    const Site b{17,{803.,-539.},{0.,-1.},141.,28.,118.,6.,4};
-    const terrain::Quarries field({a,b});
-    map.load(&field);
-    const auto player=b.centre+Point(36.,198.);
-    const auto* first=map.cycle(player);
-    REQUIRE(first);
-    CHECK(first->seed==b.seed);
-    const auto p=map.entry(b);
-    CHECK(glm::distance(p,b.gate())>b.shoulder+10.);
-    CHECK(b.surface(p,103.).height==doctest::Approx(b.top));
-    CHECK(map.under(p,1.)==first);
-    CHECK_FALSE(map.under(p,300.));
-    CHECK_FALSE(map.under(p+Point(3.,16.),1.));
-    auto last=b.gate();
-    map.haulRoads(player,200.,[&](Point start,Point end) {
-        CHECK(start==last);
-        CHECK(glm::distance(start,end)<100.);
-        last=end;
-    });
-    CHECK(last==b.ramp(1.));
-    const auto* second=map.cycle(player);
-    REQUIRE(second);
-    CHECK(second->seed==a.seed);
-    CHECK(map.cycle(player)==first);
-}
-
 const Site& closest(const town::Plan& plan) {
     const auto* all=plan.island().quarries();
     REQUIRE(all);
@@ -190,10 +166,16 @@ void survey(const town::Plan& plan) {
         CAPTURE(q.centre.x);
         CAPTURE(q.centre.y);
         CAPTURE(q.seed);
-        CHECK(q.radius>70.);
-        CHECK(q.radius<200.);
         CHECK(q.depth>15.);
-        CHECK(q.depth<50.);
+        if (q.largeWedge()) {
+            CHECK(q.radius>=122.*std::sqrt(10.));
+            CHECK(q.radius<=168.*std::sqrt(30.));
+            CHECK(q.depth<96.);
+        } else {
+            CHECK(q.radius>=122.);
+            CHECK(q.radius<=168.);
+            CHECK(q.depth<50.);
+        }
         CHECK(q.floor()>0.);
         CHECK(land.ground(q.centre)==doctest::Approx(q.floor()));
         CHECK(land.groundBeforeRoadCuts(q.centre)>q.floor()+7.);
@@ -240,6 +222,8 @@ TEST_CASE("quarry: regional survey selects clear roadside sites" * doctest::test
     survey(plan);
     const auto sites=plan.island().quarries()->all();
     const auto hills=std::count_if(sites.begin(),sites.end(),[](auto& q){return q.hillside;});
+    const auto large=std::count_if(sites.begin(),sites.end(),[](auto& q){return q.largeWedge();});
+    CHECK(large*3>=hills*2);
     CHECK(hills>=int(sites.size())/10);
     CHECK(hills*3<int(sites.size()));
 

@@ -35,6 +35,8 @@ struct Quarry {
     // A hillside working opens at yard level. Its depth measures the
     // straight wall up to the cap, not a descent below the entrance.
     double floor() const { return hillside ? top : top-depth; }
+    static constexpr double compactRadius=168.;
+    bool largeWedge() const { return hillside && radius>compactRadius; }
     double reach() const { return radius+110.; }
     double setback() const { return radius+92.; }
     static constexpr double turn=28., sweep=4.98;

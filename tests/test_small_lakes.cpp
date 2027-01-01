@@ -1,4 +1,5 @@
 #include "gen/lake_surface.hpp"
+#include "quarry.hpp"
 #include "province_survey.hpp"
 #include "shared_plan.hpp"
 #include "gen/meadow.hpp"
@@ -81,6 +82,27 @@ TEST_CASE("small lakes: a wet lowland survey includes tiny ponds and broader bas
     CHECK(wet>coast/2);
     CHECK(unique.size()>20);
     CHECK(land.ponds().all().size()==before);
+}
+
+TEST_CASE("small lakes: a large hillside working excludes cached and new pond proposals") {
+    auto land=planOf(town::planet(42).front()).island();
+    const auto* field=land.ponds().field();
+    REQUIRE(field);
+    std::optional<terrain::Pond> pool;
+    for (int i=1;i<200 && !pool;++i) {
+        const auto origin=glm::dvec2(i*8192.,i*2048.);
+        field->visit(land,origin,1024.,[&](const auto& lake){pool=lake;});
+    }
+    REQUIRE(pool);
+    const auto p=pool->centre;
+    REQUIRE(land.smallLake(p));
+    const terrain::Quarry q{1,p,{0.,1.},610.,36.,pool->surface,4.,4,true};
+    land.setQuarries(std::make_shared<const terrain::Quarries>(std::vector{q}));
+    CHECK_FALSE(land.smallLake(p));
+    CHECK_FALSE(land.smallLake(p,q.reach()));
+    CHECK_FALSE(std::async(std::launch::async,[&]{return land.smallLake(p);}).get());
+    land.setQuarries(nullptr);
+    CHECK(land.smallLake(p));
 }
 
 TEST_CASE("small lakes: a repeated visit on another worker gives identical water and mesh") {

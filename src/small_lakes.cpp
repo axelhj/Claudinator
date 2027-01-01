@@ -149,6 +149,14 @@ const Pond* SmallLakes::query(const Island& land,glm::ivec2 tile,Point p,double 
         }
         site.state=Site::Ready;
     }
+    // A site may already be cached when the quarry survey finishes.
+    // Apply this exclusion to warm and cold queries alike, including
+    // drawing, physics and the water reservation used by road planners.
+    if (const auto* sites=land.quarries()) {
+        const auto* q=sites->near(lake.centre);
+        if (q && q->largeWedge() &&
+            glm::distance(lake.centre,q->centre)<q->reach()+50.+lake.reach()) return nullptr;
+    }
     return &lake;
 }
 

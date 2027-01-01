@@ -1,6 +1,7 @@
 #pragma once
 
 #include "plan.hpp"
+#include "province.hpp"
 #include "quarry.hpp"
 #include "view_catalogue.hpp"
 
@@ -15,9 +16,14 @@ inline View quarryView(View view,const town::Plan& plan) {
     if (!land.quarries() || land.quarries()->all().empty()) return view;
     const auto sites=land.quarries()->all();
     const std::string_view name=view.name;
-    const auto distance=[&](const auto& q) { return glm::distance(q.gate(),plan.startCentre()); };
+    const auto origin=name=="quarry-wedge" && plan.frame().streaming ?
+        town::province::centre(plan.frame().province) : plan.startCentre();
+    const auto distance=[&](const auto& q) { return glm::distance(q.gate(),origin); };
     const auto& q=*std::min_element(sites.begin(),sites.end(),[&](const auto& a,const auto& b) {
-        if (name=="quarry-wedge" && a.hillside!=b.hillside) return a.hillside;
+        if (name=="quarry-wedge") {
+            if (a.largeWedge()!=b.largeWedge()) return a.largeWedge();
+            if (a.hillside!=b.hillside) return a.hillside;
+        }
         return distance(a)<distance(b);
     });
     const auto point=[&](Point p,double h) {
