@@ -112,6 +112,9 @@ inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
                      glm::vec3 outward, bool bank, bool walk, bool mouth, bool graded,
                      bool closeA, bool closeB, glm::dvec2 toeA = {}, glm::dvec2 toeB = {},
                      double limitA = 1e9, double limitB = 1e9) {
+    // A branch occupies the entire opening. A vertical skirt here
+    // would leave a collision wall running across the junction.
+    if (bank && mouth && !walk) return;
     c.m.surface = walk ? kKerb : mouth ? kAsphalt : kRoadEdge;
     const double lowA = std::min(ya - kSkirtDepth, c.island.ground(a) - 0.22);
     const double lowB = std::min(yb - kSkirtDepth, c.island.ground(b) - 0.22);

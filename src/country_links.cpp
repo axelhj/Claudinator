@@ -174,7 +174,10 @@ bool CountryRoads::leadsSomewhere(const Plan& plan, glm::ivec2 cell, glm::ivec2 
         const auto here = queue[n];
         auto tile = get(plan, here);
         settle(plan, here, *tile);
-        if (tile->access || (tile->homes && (connected(plan,here) || pad(plan,here)))) return true;
+        // A farm, a lakeside access or a junction between several
+        // valley roads remains a destination without a village.
+        if (tile->access || tile->junction.settled || tile->neighbours.size()>=3 ||
+            (tile->homes && (connected(plan,here) || pad(plan,here)))) return true;
         for (const auto next : tile->neighbours) {
             if (next == previous) {
                 if (n != 0) return true;
