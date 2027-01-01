@@ -96,6 +96,7 @@ TEST_CASE("quarry: a straight wedge in a flat crown opens directly onto the haul
     island.setGroundProfile([](std::uint64_t,Point) {return 112.;});
     const Site q{42,{2543615.,-2027007.},{.6,.8},145.,31.,112.,4.,4,true};
     island.setQuarries(std::make_shared<const terrain::Quarries>(std::vector<Site>{q}));
+    CHECK(gen::cellTerrainQuads(island,grid::cellAt(q.centre.x,q.centre.y),2)==64);
     for (double x:{-.26,0.,.26}) {
         const auto at=[&](double z) { return q.world(Point(x,z)*q.radius); };
         CHECK(island.ground(at(-.64))==q.top);

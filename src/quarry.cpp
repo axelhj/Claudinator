@@ -52,8 +52,8 @@ static QuarrySurface hillsideCut(const Quarry& site,Point p,double natural) {
     const double extent=1.-glm::smoothstep(.72*r,r+10.,glm::length(p));
     const double cap=extent*glm::smoothstep(-.84*r,-.17*r,p.y);
     const double inside=std::min(.39*r-p.y,.49*r-.34*p.y-std::abs(p.x));
-    const double cut=extent*glm::smoothstep(-4.,3.,inside);
-    const double face=cap*(1.-glm::smoothstep(3.,7.,std::abs(inside)));
+    const double cut=extent*glm::smoothstep(-6.,5.,inside);
+    const double face=cap*(1.-glm::smoothstep(5.,9.,std::abs(inside)));
     const double apron=1.-glm::smoothstep(0.,11.,yardDistance(p,r));
     const double lane=glm::length(p-Point(-site.turn,std::clamp(p.y,-site.setback(),.11*r)));
     const double entry=glm::smoothstep(site.shoulder,site.shoulder+14.,p.y+site.setback());

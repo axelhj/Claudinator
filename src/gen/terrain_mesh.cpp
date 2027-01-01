@@ -3,6 +3,7 @@
 #include "gen/city_ground.hpp"
 #include "gen/bench_gravel.hpp"
 #include "mountain_grade.hpp"
+#include "quarry.hpp"
 
 #include <algorithm>
 #include <array>
@@ -64,7 +65,11 @@ float skirtDepth(int lod) { return kSkirt[std::size_t(std::clamp(lod, 0, 2))]; }
 
 static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int lod, int pondLod) {
     const auto origin = grid::cellOrigin(cell);
-    if (island.quarryNear(cell)) return lod<=1 ? 64 : 32;
+    if (const auto* q=island.quarryNear(cell)) {
+        // Keep at least two terrain intervals on the near-vertical
+        // wedge face. At eight metre spacing its lip becomes sawtoothed.
+        return lod<=1 || q->hillside ? 64 : 32;
+    }
     const auto& water = island.watershed();
     const double size = grid::kCellSize;
     const auto nearby = water.reachesNear(origin + size * 0.5);
