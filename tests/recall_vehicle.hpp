@@ -114,6 +114,11 @@ TEST_CASE("pressing F2 recalls the last vehicle and immediately seats the player
         CHECK(play.plane()->craft()==kind);
         CHECK(std::abs(play.travelPosition().y-height)<.05);
         CHECK(play.plane()->altitude()>30.f);
+        REQUIRE(play.toggleCar());
+        REQUIRE(play.descent().active());
+        REQUIRE(play.toggleCar());
+        for (int i=0;i<100;++i) play.update({},{},1.f/60.f,camera);
+        CHECK(play.descent().suspended());
     }
     SUBCASE("a motorboat uses its own berth") {
         const auto& ports=plan.harbours();

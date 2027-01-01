@@ -9,9 +9,17 @@ void Play::eject(const phys::Aircraft& plane,glm::dvec3 door) {
     const bool fighter=plane.craft()==gen::Craft::Fighter;
     const auto axes=glm::mat3(plane.body(1.f));
     const auto out=glm::dot(glm::vec3(door-plane.precisePosition()),axes[0])<0.f ? -axes[0] : axes[0];
-    const auto feet=fighter ? plane.worldPoint(plane.spec().eye+glm::vec3(0,1.35f,0))
-                            : door+glm::dvec3(axes[1]*(plane.heli() ? .85f : 2.05f)+out*.45f);
-    const auto kick=fighter ? axes[1]*12.f : out*6.f+axes[1]*(plane.heli() ? 0.f : 3.5f);
+    // High-wing prop planes need the entire capsule below the wing.
+    // On the bomber leave behind the propeller discs on the boarded side.
+    const auto& spec=plane.spec();
+    const bool prop=gen::propPlane(plane.craft());
+    const float top=plane.heli() ? spec.prop.y : spec.wingCentre.y-spec.wingHalf.y;
+    const float step=prop || plane.heli() ? top-phys::Player::kHeight-.15f : 2.05f;
+    if (plane.craft()==gen::Craft::Bomber)
+        door+=glm::dvec3(axes[2]*(spec.wingCentre.z-spec.wingHalf.z-.6f-spec.door.z));
+    const auto feet=fighter ? plane.worldPoint(spec.eye+glm::vec3(0,1.35f,0))
+                            : door+glm::dvec3(axes[1]*step+out*.45f);
+    const auto kick=fighter ? axes[1]*12.f : out*6.f+axes[1]*(prop || plane.heli() ? -1.f : 3.5f);
     const auto velocity=plane.velocity()+kick;
     descent_.begin(velocity,plane.forward());
     player_->teleport(feet,velocity);
