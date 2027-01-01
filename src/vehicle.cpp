@@ -163,10 +163,11 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     rider_.pushing=false;
     if (bikeDown()) return;
     const float speed = forwardSpeed();
-    if (trailer_) trailer_->drive({.handbrake=in.handbrake,.brake=in.brake || in.throttle*speed<-.2f,
-                                   .asphalt=in.asphalt,.brakePressure=in.brakePressure},dt);
     const bool surfaceChanged = std::exchange(paved_, in.asphalt) != in.asphalt;
-    if ((in.burnout || burnout_) && driveBurnout(in,dt)) return;
+    const bool spinning=(in.burnout || burnout_ || launchLeft_>0.f) && driveBurnout(in,dt,surfaceChanged);
+    if (trailer_) trailer_->drive({.handbrake=in.handbrake,.brake=in.brake || (!spinning && in.throttle*speed<-.2f),
+                                   .asphalt=in.asphalt,.brakePressure=in.brakePressure},dt);
+    if (spinning) return;
     float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = in.brake ? 1.f : std::clamp(in.brakePressure,0.f,1.f);
     const bool roadStop=in.asphalt && !in.handbrake && (brake>=.99f || std::abs(forward)>=.99f) && roadCar(spec_.model);
     const bool bike=gen::isBike(spec_.model);
@@ -211,8 +212,7 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         if (gen::isFormula(spec_.model) && in.asphalt && !serviceBrake_ && !in.handbrake)
             forward=formulaThrottle(*c,spec_,speed,forward);
     }
-    // With both pedals released after a burnout, the open clutch leaves
-    // no road load to bring the free-revving engine back to idle.
+    // The open clutch leaves no road load to return to idle after both pedals are released.
     if (forward==0.f && c->GetTransmission().GetCurrentGear()==0 && std::abs(speed)<3.5f) {
         auto& engine=c->GetEngine();
         engine.SetCurrentRPM(std::max(engine.mMinRPM,engine.GetCurrentRPM()-1.6f*spec_.maxRpm*dt));
@@ -372,7 +372,7 @@ void Vehicle::teleport(glm::dvec3 at) {
     world_.relocate(body_, at, std::atan2(f.x, f.z));
     if (trailer_) alignTrailer(at,std::atan2(f.x,f.z));
     for (JPH::uint i = 0; i < 4; ++i) constraint_->GetWheel(i)->SetAngularVelocity(0.0f);
-    steer_ = load_ = braking_ = held_ = tripped_ = 0.0f;
+    steer_ = load_ = braking_ = held_ = tripped_ = launchLeft_ = 0.0f;
     rider_ = {};
     steeringAuthority_ = {};
     steeringGrip_ = {};

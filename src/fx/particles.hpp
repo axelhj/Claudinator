@@ -29,6 +29,8 @@ struct Particle {
     std::uint8_t cloud = 0;
     bool anchored=false,majorCollapse=false;
     float lift = 0.f;
+    // Tyre volumes carry 8-bit heat above the random [0,2pi) noise phase.
+    float tyreHeat() const { return float(int(phase*.125f))/255.f; }
     float fade() const { return age / life; }           
 };
 
@@ -65,7 +67,8 @@ public:
     void signal(glm::dvec3 at,float age,float intensity);
     void trail(glm::dvec3 at,glm::vec3 wind,float stretch);
     void skid(glm::dvec3 from,glm::dvec3 to,glm::vec3 normal,float width,float strength);
-    void tyreSmoke(glm::dvec3 at,glm::vec3 velocity,float strength,float heat=0.f);
+    void tyreSmoke(glm::dvec3 at,glm::vec3 velocity,float strength,float heat=0.f,
+                   glm::vec3 forward={0,0,1},bool dirt=false);
     void flameJet(glm::dvec3 at, glm::vec3 dir, float reach);
     void stream(glm::dvec3 at, glm::vec3 dir, float reach);
     const std::vector<Particle>& all() const { return p_; }

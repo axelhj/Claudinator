@@ -23,7 +23,8 @@ vec4 plume() {
 
     float age=vInfo.y;
     bool smoke=vInfo.x==0., tyre=vInfo.x==18., surge=vInfo.x==12. && vInfo.z>1.5;
-    float opacity=vInfo.z;
+    bool tyreDust=vInfo.x==12. && vInfo.w<0.;
+    float opacity=vInfo.z*(tyreDust ? .18 : 1.);
     if (tyre) opacity*=.39*smoothstep(0.,.025,age)*(1.-smoothstep(.09,1.,age));
     else if (smoke) opacity=.88*smoothstep(0.,.08,age)*(1.-age);
     else if (surge) opacity=3.84*(opacity-1.51)*(1.-smoothstep(.42,1.,age))*smoothstep(0.,.013,age);
@@ -40,10 +41,13 @@ vec4 plume() {
     int steps=int(ceil(intervals));
     float dt=(last-first)/intervals;
     float mip=clamp(log2(max(pixel*145.,1.)),0.,7.);
-    vec3 drift=vec3(vInfo.w*.19,-age*(surge ? 1.6 : .81),vInfo.w*.37);
+    // Keep temperature independent from opacity and the noise phase.
+    float heat=tyre ? floor(vInfo.w*.125)/255. : 0.;
+    float phase=tyre ? mod(vInfo.w,8.) : vInfo.w;
+    vec3 drift=vec3(phase*.19,-age*(surge ? 1.6 : .81),phase*.37);
     vec3 sun=normalize(kSunDir/radii);
     float light=0.,transmission=1.,soot=0.;
-    float fresh=tyre ? 1.-smoothstep(.12,.67,age) : 0.;
+    float fresh=smoothstep(.04,.64,heat)*(1.-smoothstep(.12,.67,age));
     for (int i=0;i<steps && transmission>.03;++i) {
         float span=min(1.,intervals-float(i));
         vec3 p=closest+local*(first+(float(i)+.5*span)*dt);
@@ -76,6 +80,7 @@ vec4 plume() {
     else {
         colour=(vInfo.x==13. ? vec3(.39,.381,.36) : vec3(.39,.335,.268))*(.49+.83*light);
         if (vInfo.x==14.) colour*=vec3(.86,.64,.41);
+        if (tyreDust) colour*=vec3(1.25,.78,.42);
     }
     float storm=max(uWeather.y,uWeather.w);
     float veil=storm*(1.-smoothstep(1200.,3300.,uCameraPos.y+vVolume.y*.5));

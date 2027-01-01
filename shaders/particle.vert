@@ -29,7 +29,8 @@ void main() {
     vSlabU=vSlabV=vec3(0);
     // Evaluate the local light once per corner, outside the volume march.
     vSmokeLight=vec3(0.);
-    if (vInfo.x==18. && uDaylight.z>.005) {
+    bool tyreDust=vInfo.x==12. && vInfo.w<0.;
+    if ((vInfo.x==18. || tyreDust) && uDaylight.z>.005) {
         float cutoff=max(9.,uFacadeCount.z);
         for (int i=0;i<int(uFacadeCount.y);++i) {
             vec4 lamp=uFacades[191-i];

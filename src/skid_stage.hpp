@@ -10,13 +10,14 @@ namespace vehicle_lab {
 // Run a handbrake turn on the riders street. Physics, contact traces and
 // the volume renderer are the ones used during interactive driving.
 template<class Shot>
-bool skidSeries(glm::vec3 centre,bool burnout,const Shot& photograph) {
+bool skidSeries(glm::vec3 centre,bool burnout,const Shot& photograph,bool compareSurfaces=false) {
     phys::World world;
     gen::CellColliders block;
     block.cell={0,0};
     block.triangles={{0,12,0},{0,12,256},{256,12,0},{256,12,0},{0,12,256},{256,12,256}};
     world.addStatic(block);
-    for (const auto model:{gen::Model::Saetta,gen::Model::SuperBike}) {
+    for (const auto model:{gen::Model::Saetta,gen::Model::SuperBike,gen::Model::FormulaRed}) {
+        if (gen::isFormula(model) && !compareSurfaces) continue;
         const bool bike=gen::isBike(model);
         const auto spec=gen::carSpec(model);
         phys::Vehicle car(world,spec,centre+(burnout ? glm::vec3(0,.2f,0) : glm::vec3(bike ? 1.6f : 3.2f,.2f,-20.f)),0.f);
@@ -42,6 +43,19 @@ bool skidSeries(glm::vec3 centre,bool burnout,const Shot& photograph) {
             d.speedKph=glm::length(car.velocity())*3.6f;
             return photograph(d,effects.all(),name,offset,focus,fov);
         };
+        if (gen::isFormula(model)) {
+            for (const bool dirt:{false,true}) {
+                if (dirt) {
+                    effects.clear();
+                    car.teleport(centre+glm::vec3(0,.2f,60.f));
+                    for (int i=0;i<60;++i) step({.asphalt=false});
+                }
+                for (int i=0;i<480;++i) step({.keys=true,.asphalt=!dirt,.burnout=true,.bareGround=dirt},true);
+                if (!car.burningOut() || !shot(dirt ? "burnout-formula-dirt" : "burnout-formula-asphalt",
+                    {-11.f,2.6f,1.5f},{0,2.7f,-3.f},43)) return false;
+            }
+            continue;
+        }
         if (burnout) {
             const auto start=car.position();
             const auto forward=glm::vec3(car.body(1.f)[2]);
@@ -116,7 +130,7 @@ bool skidStudy(StudyCapture& lab,glm::vec3 centre,View view,bool burnout=false) 
         lab.renderer.setVehicles({d},{},{},{},{},{},d.origin+glm::dvec3(offset));
         lab.renderer.setParticles(particles,lab.now);
         return lab.capture(view(p+offset,p+focus,fov),name,lab.now);
-    });
+    },burnout);
     lab.renderer.setParticles({},lab.now);
     return success;
 }

@@ -14,15 +14,30 @@ void Particles::skid(glm::dvec3 from,glm::dvec3 to,glm::vec3 normal,float width,
                   .size=width,.shade=strength,.kind=Kind::Skid,.phase=side.y});
 }
 
-void Particles::tyreSmoke(glm::dvec3 at,glm::vec3 velocity,float strength,float heat) {
+void Particles::tyreSmoke(glm::dvec3 at,glm::vec3 velocity,float strength,float heat,glm::vec3 forward,bool dirt) {
     if (p_.size()>=kMax/2) return;
+    const float flow=glm::smoothstep(.15f,.95f,heat);
     const float spread=.14f+.74f*heat;
-    const glm::vec3 wake(rng_.uniform(-spread,spread),rng_.uniform(.36f,.51f),rng_.uniform(-spread,spread));
+    // Eject smoke behind the tread even when the chassis is stationary.
+    // Cool wisps should barely follow the vehicle or the prevailing wind.
+    glm::vec3 wake(rng_.uniform(-spread,spread),0,rng_.uniform(-spread,spread));
+    wake+=.006f*velocity-1.5f*spread*flow*forward;
     const float lift=heat*rng_.uniform(.73f,1.08f);
-    p_.push_back({.pos=at+glm::dvec3(0,.08,0),.vel=.11f*velocity+wake+glm::vec3(0,lift,0),
+    const float rise=1.f+.30f*flow;
+    wake.y=(rng_.uniform(.36f,.51f)+lift)*rise;
+    const float phase=rng_.uniform(0.f,6.28f);
+    if (dirt) {
+        // Negative phase selects brown soil in the dust shader. Zero mass
+        // keeps these small puffs out of building collapse dust banks.
+        p_.push_back({.pos=at+glm::dvec3(0,.14,0),.vel=wake-forward,
+                      .life=rng_.uniform(1.45f,1.85f)+heat,.size=.51f,.grow=1.74f+heat,
+                      .shade=.63f*strength,.kind=Kind::Dust,.phase=-1.f-phase,.surface=at.y});
+        return;
+    }
+    p_.push_back({.pos=at+glm::dvec3(0,.08,0),.vel=wake,
                   .life=rng_.uniform(1.15f,1.45f)+2.5f*heat,.size=.27f+.22f*strength,
                   .grow=1.25f+1.5f*heat,.shade=strength,.kind=Kind::TyreSmoke,
-                  .phase=rng_.uniform(0.f,6.28f),.surface=at.y+7.,.lift=lift});
+                  .phase=phase+8.f*std::round(255.f*heat),.surface=at.y+7.,.lift=(.32f+lift)*rise});
 }
 
 } // namespace fx
@@ -32,7 +47,7 @@ void phys::Vehicle::tyreEffects(fx::Particles* effects,glm::vec3 linear) {
     // or effect stream goes away. A trace only spans consecutive samples.
     for (auto& heat:tyreHeat_) heat=std::max(0.f,heat-World::kStep*.135f);
     const bool freight=spec_.model==gen::Model::Semi || spec_.model==gen::Model::FreightTrailer;
-    if (!paved_ || world_.ice.winter || !world_.bodies().IsActive(body_)) {
+    if ((!paved_ && !(burnout_ && bareGround_)) || world_.ice.winter || !world_.bodies().IsActive(body_)) {
         traces_={};
         return;
     }
@@ -82,7 +97,7 @@ void phys::Vehicle::tyreEffects(fx::Particles* effects,glm::vec3 linear) {
         const float rate=glm::smoothstep(1.15f,6.f,sliding)*(.81f+.38f*std::min(sliding/24.f,1.f)
                          +1.4f*glm::smoothstep(32.f,57.f,sliding));
         auto& temperature=tyreHeat_[i];
-        temperature=std::min(4.f,temperature+World::kStep*rate*(freight?1.55f:1.f));
+        if (paved_) temperature=std::min(4.f,temperature+World::kStep*rate*(freight?1.55f:1.f));
         if (!effects || intensity<.04f || (burnout_ && i<2) || (braking && temperature<1.21f)) {
             trace={};
             continue;
@@ -103,7 +118,8 @@ void phys::Vehicle::tyreEffects(fx::Particles* effects,glm::vec3 linear) {
             trace.last=trace.previous=position;
             continue;
         }
-        if (gap>(burnout_ ? .12f : .38f)) {
+        if (!paved_) trace.last=position;
+        else if (gap>(burnout_ ? .12f : .38f)) {
             effects->skid(trace.last,position,normal,2.f*spec_.wheelHalfWidth,intensity);
             trace.last=position;
             trace.patch=4.f;
@@ -126,15 +142,17 @@ void phys::Vehicle::tyreEffects(fx::Particles* effects,glm::vec3 linear) {
             strength=intensity*hot*(.24f+(freight?.69f:.29f)*extra);
             density=hot*(.21f+(freight?.68f:.26f)*extra);
         } else if (!burnout_) heat=std::min(heat,.22f);
+        else if (gen::isFormula(spec_.model)) density+=2.f*glm::smoothstep(.25f,1.f,heat);
         // Overlap small volumes along the contact path, including between
         // physics ticks. Keep a low rate for stationary wheelspin.
         const float distance=float(glm::distance(position,trace.previous));
         const float count=std::clamp(distance/.22f,burnout_ ? .36f : .2f,3.f)*std::sqrt(intensity);
-        trace.smoke+=count*density;
+        const float emitted=count*density;
+        trace.smoke+=emitted;
         while (trace.smoke>=1.f) {
             trace.smoke-=1.f;
-            const auto at=glm::mix(position,trace.previous,double(trace.smoke/count));
-            effects->tyreSmoke(at,velocity,strength,heat);
+            const auto at=glm::mix(position,trace.previous,double(trace.smoke/emitted));
+            effects->tyreSmoke(at,velocity,strength,heat,cur_.rot*glm::vec3(0,0,1),!paved_);
         }
         trace.previous=position;
     }

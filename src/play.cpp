@@ -253,7 +253,8 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             const auto p=car->precisePosition();
             const auto it=cells_.find(key(grid::cellAt(p.x,p.z)));
             auto cache=it==cells_.end() ? nullptr : &it->second.paving;
-            carInput.asphalt=insideBuilding() || town::pavedForDriving(plan_,p,cache);
+            carInput.asphalt=insideBuilding() || town::pavedForDriving(plan_,p,cache,
+                carInput.burnout ? &carInput.bareGround : nullptr);
         }
         traffic_.drive(dt);
         planes_.fly(dt);

@@ -42,6 +42,7 @@ struct DriveInput {
     float leanSide = 0.f; // Positive towards the rider's left (local +X).
     bool burnout = false;
     float brakePressure = 0.f; // Proportional pedal for traffic, independent of reverse.
+    bool bareGround = false; // Loose soil, excluding walkways, decks and water.
 };
 
                                                                                        
@@ -189,8 +190,10 @@ private:
     int trips_ = 0, impactJ_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
     bool serviceBrake_ = false, paved_ = true, burnout_ = false;
+    bool bareGround_ = false;
+    float launchLeft_ = 0.f;
     void setBurnout(bool active);
-    bool driveBurnout(const DriveInput& input,float dt);
+    bool driveBurnout(const DriveInput& input,float dt,bool surfaceChanged);
     SkidKeys skidKeys_;
     float driveGrip_ = 1.f;
     struct Riding {

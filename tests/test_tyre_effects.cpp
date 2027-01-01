@@ -90,6 +90,22 @@ TEST_CASE("tyres: smoke starts below half a metre and stays close to the road") 
     CHECK(effects.all().empty());
 }
 
+TEST_CASE("tyres: hot smoke moves behind the wheel, cool smoke barely drifts") {
+    fx::Particles effects;
+    effects.tyreSmoke({},{0,0,45},1.f,0.f);
+    effects.tyreSmoke({},{},1.f,1.f,{1,0,0});
+    effects.tyreSmoke({},{},1.f,1.f,{-1,0,0});
+    for (int i=0;i<60;++i) effects.update({},{0,8},phys::World::kStep);
+    REQUIRE(effects.all().size()==3);
+    const auto& p=effects.all();
+    CHECK(p[0].tyreHeat()==0.f);
+    CHECK(glm::length(glm::dvec2(p[0].pos.x,p[0].pos.z))<.32);
+    CHECK(p[1].tyreHeat()==1.f);
+    CHECK(p[1].pos.y>1.41);
+    CHECK(p[1].pos.x<-.23);
+    CHECK(p[2].pos.x>.23);
+}
+
 TEST_CASE("tyres: hot smoke builds with power and time, cools on release and tops out at seven metres") {
     const auto plume=[](gen::Model model) {
         phys::World world;
@@ -195,9 +211,37 @@ TEST_CASE("tyres: standing burnouts keep spinning in first gear with steering an
     }
 }
 
-TEST_CASE("tyres: both pedals require a grounded slow start, releasing either gives normal control") {
-    for (auto type:{gen::Model::Saetta,gen::Model::SuperBike}) {
-        for (int action:{0,1,2}) {
+TEST_CASE("tyres: hot Formula burnouts triple the plume, loose earth throws only soil") {
+    for (bool paved:{true,false}) {
+        phys::World world;
+        vehicle_test::floor(world);
+        phys::Vehicle car(world,gen::carSpec(gen::Model::FormulaRed),{0,.3,0},0.f);
+        vehicle_test::run(world,car,{},1.f);
+        fx::Particles effects;
+        int early=0,hot=0;
+        for (int i=0;i<420;++i) {
+            car.drive({.keys=true,.asphalt=paved,.burnout=true,.bareGround=!paved},phys::World::kStep);
+            world.step();
+            car.afterStep(&effects);
+            for (const auto& p:effects.all()) {
+                if (!paved) REQUIRE(p.kind==Kind::Dust);
+                if (p.kind==Kind::Skid) continue;
+                if (paved) REQUIRE(p.kind==Kind::TyreSmoke);
+                else CHECK(p.phase<0.f);
+                early+=i<60;
+                hot+=i>=360;
+            }
+            effects.clear();
+        }
+        REQUIRE(early>35);
+        CHECK(hot==doctest::Approx(3*early).epsilon(.06));
+    }
+}
+
+TEST_CASE("tyres: burnouts require a grounded slow start and launch until timeout or throttle lift") {
+    using M=gen::Model;
+    for (auto type:{M::Sedan,M::Saetta,M::FormulaRed,M::SuperBike,M::CafeBike}) {
+        for (int action:{0,1,2,3}) {
             CAPTURE(int(type));
             CAPTURE(action);
             phys::World world;
@@ -217,9 +261,20 @@ TEST_CASE("tyres: both pedals require a grounded slow start, releasing either gi
             world.bodies().SetLinearVelocity(car.id(),JPH::Vec3(0,0,.8f));
             vehicle_test::run(world,car,chord,2.f);
             REQUIRE(car.burningOut());
-            if (action==0) { // release brake
-                vehicle_test::run(world,car,{.throttle=1.f,.keys=true},3.f);
-                CHECK(car.forwardSpeed()>6.f);
+            if (action==0 || action==3) { // Release brake while rolling backwards.
+                world.bodies().SetLinearVelocity(car.id(),JPH::Vec3(.6f,0,-.8f));
+                constexpr auto dt=phys::World::kStep;
+                const phys::DriveInput gas{.throttle=.4f,.keys=true};
+                for (int i=0;i<(action ? 30 : 180);++i) {
+                    vehicle_test::run(world,car,gas,dt);
+                    REQUIRE(car.load()==1.f);
+                }
+                CHECK(car.grip(2)>.5f);
+                if (action) vehicle_test::run(world,car,{},dt);
+                else CHECK(car.forwardSpeed()>6.f);
+                vehicle_test::run(world,car,gas,dt);
+                CHECK(car.load()<.6f);
+                vehicle_test::run(world,car,{},.15f); // Let the last drive impulse leave the bike grip budget.
             } else if (action==1) { // release gas
                 vehicle_test::run(world,car,{.throttle=-1.f,.keys=true},1.f);
                 CHECK(car.forwardSpeed()<.5f);

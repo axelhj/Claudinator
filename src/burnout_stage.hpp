@@ -18,6 +18,9 @@ inline bool burnoutStudy(SDL_Window* window,const std::string& path,const char* 
     MeshBuilder m(street);
     m.surface={Material::Asphalt};
     m.box({0,-.08f,0},{9,.08f,120},kTop);
+    // A dirt patch farther down the test strip for the matching Formula shots.
+    m.surface={Material::DirtTrack,{1.f,.92f,.8f}};
+    m.box({0,.006f,60.f},{8.5f,.007f,18.f},kTop);
     std::vector<glm::vec4> lamps;
     for (float side:{-1.f,1.f}) {
         m.surface={Material::Paving};

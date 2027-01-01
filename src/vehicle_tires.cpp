@@ -42,6 +42,17 @@ void Vehicle::configureTireFriction() {
             lateral=.035f*ice;
             return;
         }
+        if (launchLeft_>0.f && !flat_[wheel]) {
+            // Hold peak drive traction irrespective of the sign or size of
+            // wheel slip. Keep the lateral slip curve so the car can drift.
+            const bool bike=gen::isBike(spec_.model);
+            const float mu=ground.GetFriction();
+            const float peak=bike ? bikeDrivePeak(spec_.model) : gen::isFormula(spec_.model) ? 4.7f : kDryGrip;
+            const float scale=ice*(paved_ ? 1.f : kLooseScale)*(bike ? kBikeGrip : 1.f);
+            longitudinal=scale*std::sqrt(peak*mu);
+            lateral=scale*std::sqrt(lateral*mu*(bike ? grip_[wheel] : 1.f));
+            return;
+        }
         if (gen::isBike(spec_.model) && !flat_[wheel]) {
             const float surface=ground.GetFriction();
             longitudinal=kBikeGrip*std::sqrt(longitudinal*surface)*(paved_ ? 1.f : kLooseScale);
@@ -170,6 +181,7 @@ void Vehicle::bikeFall() {
 
     auto& bi=world_.bodies();
     rider_.skidSpeed=glm::length(travel);
+    launchLeft_=0.f;
     setBurnout(false);
     rider_.ridingShape=bi.GetShape(body_);
     world_.system().RemoveStepListener(constraint_);

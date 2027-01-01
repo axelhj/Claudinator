@@ -324,7 +324,9 @@ TEST_CASE("farm access ramps reach higher carriageways with the same pavement fo
             REQUIRE(triangles.size()>=ground.size()+trackMesh.size());
             CHECK(std::equal(trackMesh.begin(),trackMesh.end(),triangles.begin()+ground.size(),
                              [](const Vertex& v,glm::vec3 p){return v.pos==p;}));
-            CHECK(town::pavedForDriving(plan,{grip.x,plan.island().ground(grip),grip.y})!=dirt);
+            bool bare=!dirt;
+            CHECK(town::pavedForDriving(plan,{grip.x,plan.island().ground(grip),grip.y},nullptr,&bare)!=dirt);
+            CHECK(bare==dirt);
         }
         checked[dirt]=true;
     }
@@ -338,7 +340,6 @@ TEST_CASE("farm access ramps reach higher carriageways with the same pavement fo
     CHECK(remoteDirt>remote*.38);
     CHECK(remoteDirt<remote*.62);
 }
-
 }
 
 #include "city_grip.hpp"
