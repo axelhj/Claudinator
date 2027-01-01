@@ -161,7 +161,7 @@ struct Ctx {
         const double base = roadHeight(island, p);
         return surface ? surface->height(p, base, lift, lodLift()) : base + lift + lodLift();
     }
-    double step() const { return kRoadPiece * double(1 << lod); }
+    double step() const { return lod==0 ? 4. : lod==1 ? 12. : 24.; }
     glm::vec2 bankUv(glm::dvec2 p,double level,bool graded) const {
         return {graded ? benchGravel(island,p,level) : 0.f,city ? city->paved(p) : 0.f};
     }

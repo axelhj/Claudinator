@@ -247,7 +247,8 @@ TEST_CASE("mountain roads: the outside guard follows the steep bank and opens fo
             top=std::max(top,v.pos.y);
         }
         CHECK_FALSE(misplaced);
-        CHECK(top>120.8f);
+        CHECK(top>120.4f);
+        if (!visible || lod) CHECK(top==doctest::Approx(120.+gen::roadparts::liftOf(pass.kind)+.4025));
         CHECK((top>121.1f)==(visible && !lod));
     }
     near.roads={&pass};

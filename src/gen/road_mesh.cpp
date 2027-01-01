@@ -88,7 +88,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
         c.clearance->add(top(0,0,t0,h0),top(0,0,t1,h1),top(n-2,n-1,t1,h1),top(n-2,n-1,t0,h0));
     emitMarkings(c,s,t0,t1,h0,h1,lines,s.merge && s.merge->weight(s.s+.5*(t0+t1))>.22);
     if (s.avenue) avenue::section(c,*s.avenue,t0,t1,s.offsets,h0,h1);
-    if (c.lod == 2) return;
+    if (c.lod == 2 && !s.graded) return;
     const double arc=s.s+.5*(t0+t1);
     const bool raised=s.deck && deckBetween(c,arc,arc);
     for (std::size_t k = 0; k < n; ++k) {

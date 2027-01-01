@@ -47,7 +47,7 @@ struct PassEdge {
             part(.05,1.14,.135f,.105f,{Material::TrimPaint,{.93f,.92f,.86f}});
             part(.89,.22,.141f,.112f,{Material::TrimPaint,{.056f,.062f,.068f}});
             part(.955,.087,.148f,.115f,{Material::Aluminum,{1.f,.55f,.08f}});
-        } else part(.05,.695,.105f,.088f,{Material::Aluminum,{.38f,.4f,.42f}});
+        } else part(.05,.3225,.105f,.088f,{Material::Aluminum,{.38f,.4f,.42f}});
     }
 };
 
@@ -56,7 +56,7 @@ inline void guardRail(Ctx& c,const PassEdge& a,const PassEdge& b) {
     const auto normal=glm::normalize(a.n+b.n);
     const auto face=[&](double x,double y,double u,double v,double side,double up,bool taper) {
         const auto at=[&](const PassEdge& section,double d,double h) {
-            return section.at(c,d,taper ? .09+(h-.09)*section.rise : h);
+            return section.at(c,d,taper ? .045+(.5*h-.045)*section.rise : h);
         };
         c.quad(at(a,x,y),at(b,x,y),at(b,u,v),at(a,u,v),
                {0,0},{1,0},{1,1},{0,1},{normal.x*side,up,normal.y*side});

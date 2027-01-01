@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/embankment.hpp"
+#include "gen/terrain_mesh.hpp"
 #include "../esplanade.hpp"
 #include "gen/junction_grade.hpp"
 
@@ -128,6 +129,24 @@ inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
     const double sink = 0.08 + c.lodLift();
     const auto footA = c.local(qa, c.island.ground(qa) - sink), footB = c.local(qb, c.island.ground(qb) - sink);
     roadparts::bank(c, a, b, ya, yb, qa, qb, graded);
+
+    // Where a pass follows a convex ledge, a straight bank toe can
+    // bridge a hollow. Close down to the actual triangulated ground as
+    // well as the continuous surface, retaining the smooth bank normals.
+    const auto length=glm::distance(qa,qb);
+    if (graded && length>.01 && c.markings) {
+        TerrainProbe terrain(c.island);
+        const int steps=std::max(2,int(std::ceil(length/3.)));
+        double low=std::min(footA.y,footB.y);
+        for (int i=0;i<=steps;++i) {
+            const auto q=glm::mix(qa,qb,double(i)/steps);
+            low=std::min({low,c.island.ground(q),terrain.height(q)});
+        }
+        low-=.6+1.5*c.lod;
+        const auto ua=c.bankUv(qa,footA.y+sink,true),ub=c.bankUv(qb,footB.y+sink,true);
+        const glm::dvec2 flare=glm::dvec2(outward.x,outward.z)*.18;
+        c.quad(footA,footB,c.local(qb+flare,low),c.local(qa+flare,low),ua,ub,ub,ua,{0,1,0});
+    }
 
     const auto start=c.m.size();
     const auto cap=[&](glm::dvec2 p,double y,double low,glm::dvec2 q,glm::vec3 foot,glm::dvec2 facing) {

@@ -1,4 +1,5 @@
 #pragma once
+#include "rng.hpp"
 
 #include "ridge_search.hpp"
 #include "terrain.hpp"
@@ -125,7 +126,10 @@ inline void followSlope(const terrain::Island& land,std::vector<Traverse>& path)
 // outwards as the apex moves in. Redistribute samples along the curve
 // so closely spaced knots retain their share of the turn.
 inline void widen(std::vector<Traverse>& path) {
-    constexpr double stride=11.5,radius=56.;
+    // Keep the ordinary climb broad. A few switchback routes can
+    // follow a 29 m radius contour through a tight turn in 80 metres.
+    constexpr double stride=11.5;
+    const double radius=rng::hash(0x120D,int(path.front().p.x),int(path.front().p.y))%7 ? 56. : 29.;
     for (int pass=0;pass<16;++pass) {
         if (pass%3==0) path=sample(path,stride);
         auto shifted=path;
@@ -157,7 +161,7 @@ inline void widen(std::vector<Traverse>& path) {
 }
 
 inline std::vector<Point> roadway(const std::vector<Traverse>& path) {
-    constexpr double stride=4.65;
+    constexpr double stride=3.45;
     auto smooth=sample(path,stride);
     const auto minimumCosine=[&] {
         double lowest=1.;

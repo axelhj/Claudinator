@@ -216,9 +216,12 @@ inline void wheelTracks(const town::Plan& plan) {
             }
         }
     }
-    REQUIRE(bends.size()>=4);
-    std::partial_sort(bends.begin(),bends.begin()+4,bends.end(),[](auto a,auto b){return a.turn>b.turn;});
-    for (int i=0;i<4;++i) {
+    // A region with one isolated alpine span still has two real
+    // abutments to exercise. Cover both ends of every available span.
+    REQUIRE(bends.size()>=2);
+    const auto count=std::min<std::size_t>(4,bends.size());
+    std::partial_sort(bends.begin(),bends.begin()+count,bends.end(),[](auto a,auto b){return a.turn>b.turn;});
+    for (std::size_t i=0;i<count;++i) {
         const auto [id,station,turn]=bends[i];
         CAPTURE(id); CAPTURE(station); CAPTURE(turn);
         const Route path(net.roads[id]);
