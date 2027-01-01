@@ -5,7 +5,8 @@
 #include "gen/terrain_mesh.hpp"
 #include "gen/track_approach.hpp"
 #include "road_surface.hpp"
-#include "road_bends.hpp"
+#include "country_bends.hpp"
+#include "junction.hpp"
 #include "mountain_grade.hpp"
 #include "rural_surface.hpp"
 #include "shared_plan.hpp"
@@ -341,3 +342,57 @@ TEST_CASE("farm access ramps reach higher carriageways with the same pavement fo
 }
 
 #include "city_grip.hpp"
+
+TEST_CASE("country roads: a third of long runs get three to seven sweeping turns per kilometre") {
+    int selected=0,tight=0;
+    for (int seed=0;seed<240;++seed) {
+        const town::CountryBends road(3000.,Rng(seed),true),ordinary(3000.,Rng(seed),false);
+        if (road.offset(100.)==ordinary.offset(100.)) continue;
+        ++selected;
+        CHECK(road.offset(0.)==0.);
+        CHECK(road.offset(3000.)==0.);
+        int turns=0;
+        for (int x=5;x<3000;x+=5) {
+            const auto a=road.offset(x)-road.offset(x-5),b=road.offset(x+5)-road.offset(x);
+            turns+=a*b<0.;
+            tight+=std::abs(a-b)>25./105.;
+            REQUIRE(std::abs(a-b)<25./40.);
+        }
+        CHECK(turns>=9);
+        CHECK(turns<=21);
+    }
+    CHECK(selected>60);
+    CHECK(selected<105);
+    CHECK(tight>0);
+}
+
+TEST_CASE("country roads: published rural junctions include at most four arms including access and village streets") {
+    const auto& plan=plan42();
+    const auto& land=plan.island();
+    int junctions=0;
+    for (double offset:{215000.,-550000.}) {
+        const auto centre=land.mainCentre()-land.beachDir()*offset;
+        const auto view=plan.countryRoads(centre-14010.,centre+14010.);
+        town::JunctionMap<town::JunctionSet> arms;
+        for (const auto& ref:view.roads) for (auto p:{ref.road->pts.front(),ref.road->pts.back()})
+            if (glm::all(glm::lessThan(glm::abs(p-centre),glm::dvec2(14000.)))) arms.try_emplace(town::JunctionKey(p));
+        const auto count=[&](const town::Road& road) {
+            const auto& line=road.pts;
+            for (std::size_t k=0;k<line.size();++k) {
+                auto p=arms.find(town::JunctionKey(line[k]));
+                if (p==arms.end()) continue;
+                if (k) p->second.emplace(line[k-1]);
+                if (k+1<line.size()) p->second.emplace(line[k+1]);
+            }
+        };
+        for (const auto& ref:view.roads) count(*ref.road);
+        for (const auto& road:plan.roads().roads) count(road);
+        for (const auto& [key,exits]:arms) {
+            if (exits.size()<3) continue;
+            ++junctions;
+            CAPTURE(key.x); CAPTURE(key.z);
+            CHECK(exits.size()<=4);
+        }
+    }
+    CHECK(junctions>70);
+}

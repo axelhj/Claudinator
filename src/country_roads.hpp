@@ -33,19 +33,9 @@ private:
         glm::dvec2 access{};
         std::size_t road = 0;
     };
-    struct Survey {
-        std::once_flag surveyed, routed, linked, settled, checked;
-        std::atomic<int> outlet{0};
-        std::optional<CountryPad> landing;
-        std::shared_ptr<LayoutTile> homes;
-        std::vector<glm::ivec2> neighbours;
-        bool access = false;
-        RoadNet published;
-        bool connected = false;
-        Junction junction;
-        RoadNet routes;
-        std::uint64_t used = 0;
-    };
+    struct Survey;
+    void propose(const Plan& plan,glm::ivec2 cell,Survey& tile) const;
+    void select(const Plan& plan,glm::ivec2 cell,Survey& tile) const;
     struct Cache {
         std::mutex mutex;
         std::unordered_map<std::uint64_t, std::shared_ptr<Survey>> tiles;

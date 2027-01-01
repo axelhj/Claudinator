@@ -18,20 +18,27 @@ inline std::uint64_t ruralTileKey(const Plan& plan,glm::ivec2 cell) {
 
 template<class Clear>
 void villageStreet(const Plan& plan, LayoutTile& tile, RoadView& links, glm::dvec2 centre,
-                   double radius, Rng& rng, Clear clear) {
+                   double radius, Rng& rng, Clear clear,bool spare) {
     for (const auto& ref : links.roads) {
         const auto& line = ref.road->pts;
         if (ref.road->deadEnd || (line.front() != centre && line.back() != centre)) continue;
+        // On a full crossroads, start the village loop one block down a
+        // through road. Both ends must land on existing road vertices.
+        auto start=centre;
         for (std::size_t i = 1; i < line.size(); ++i) {
             const auto end = line.front() == centre ? line[i] : line[line.size() - i - 1];
+            if (!spare && start==centre) {
+                if (glm::distance(centre,end)>=65.) start=end;
+                continue;
+            }
             if (glm::distance(centre, end) < radius * 0.55) continue;
-            if (layoutAt(end) != tile.cell || glm::distance(centre, end) > radius) break;
-            const auto axis = glm::normalize(end - centre);
+            if (layoutAt(start)!=tile.cell || layoutAt(end)!=tile.cell || glm::distance(centre,end)>radius) break;
+            const auto axis = glm::normalize(end - start);
             const auto side = glm::dvec2(-axis.y, axis.x) * (rng.chance(0.5f) ? -1.0 : 1.0);
             for (double offset : {radius * 0.38, -radius * 0.36}) {
                 const auto bend = side * offset;
-                std::vector<glm::dvec2> path{centre, centre + bend * 0.74, centre + bend + axis * 30.0,
-                    glm::mix(centre, end, 0.52) + bend * 1.09, end + bend - axis * 30.0, end + bend * 0.74, end};
+                std::vector<glm::dvec2> path{start, start + bend * 0.74, start + bend + axis * 30.0,
+                    glm::mix(start, end, 0.52) + bend * 1.09, end + bend - axis * 30.0, end + bend * 0.74, end};
                 if (!clear(path)) continue;
                 bool blocked = false;
                 for (std::size_t k = 1; k < path.size(); ++k) {
@@ -111,7 +118,7 @@ inline void countryLots(const Plan& plan, LayoutTile& tile, const RoadView& link
         const auto& line = road.pts;
         Rng rng(rng::hash(ref.seedId, 0xCAB1));
         if (village) {
-            if (road.deadEnd || (line.front() != centre && line.back() != centre)) continue;
+            if (road.deadEnd || (road.kind!=RoadKind::Street && line.front()!=centre && line.back()!=centre)) continue;
 
 
             const bool reverse = line.back() == centre;

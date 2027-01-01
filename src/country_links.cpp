@@ -1,4 +1,4 @@
-#include "country_roads.hpp"
+#include "country_survey.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
 
@@ -7,6 +7,49 @@
 
 namespace town {
 using Point = glm::dvec2;
+
+// All owners offer their terrain-checked routes before either end chooses.
+// Only inspect immutable offers here. A neighbour can be filtering its own
+// road geometry on another streaming thread.
+void CountryRoads::select(const Plan& plan,glm::ivec2 cell,Survey& tile) const {
+    std::call_once(tile.selected,[&] {
+        const auto& j=tile.junction;
+        std::vector<Point> directions;
+        if (j.existing && j.access==j.at) directions=permanentApproaches(plan.roads(),j.at);
+        struct Arm { glm::ivec2 other; Point dir; double cost; };
+        std::vector<Arm> arms;
+        for (const auto offset:{glm::ivec2(0,0),{-1,0},{0,-1},{-1,-1},{1,-1}}) {
+            const auto owner=cell+offset;
+            const auto adjacent=owner==cell ? nullptr : get(plan,owner);
+            auto& source=adjacent ? *adjacent : tile;
+            std::call_once(source.proposed,[&] { propose(plan,owner,source); });
+            for (const auto& offer:source.offers) {
+                if (owner==cell) arms.push_back({offer.next,offer.from,offer.cost});
+                else if (offer.next==cell) arms.push_back({owner,offer.to,offer.cost});
+            }
+        }
+        if (j.existing && j.at!=j.access && !tile.routes.roads.empty()) {
+            const auto& line=tile.routes.roads.front().pts;
+            if (line.front()==j.access) directions.push_back(glm::normalize(line[line.size()-2]-j.at));
+        }
+        // Favour shorter links and well-separated approaches. Count both
+        // sides of an existing through road before filling the four places.
+        while (!arms.empty() && directions.size()<4) {
+            const auto cost=[&](const Arm& arm) {
+                double nearest=-1.;
+                for (auto d:directions) nearest=std::max(nearest,glm::dot(d,arm.dir));
+                return arm.cost*(1.+.45*nearest+2.*glm::smoothstep(.65,.97,nearest));
+            };
+            const auto pick=std::min_element(arms.begin(),arms.end(),[&](const auto& a,const auto& b) {
+                return cost(a)<cost(b);
+            });
+            tile.accepted.push_back(pick->other);
+            directions.push_back(pick->dir);
+            arms.erase(pick);
+        }
+        tile.spare=directions.size()<4;
+    });
+}
 
 std::shared_ptr<const LayoutTile> CountryRoads::village(const Plan& plan, glm::ivec2 cell) const {
     const auto tile = get(plan, cell);
