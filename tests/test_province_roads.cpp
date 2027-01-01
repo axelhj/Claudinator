@@ -1,0 +1,159 @@
+#include "atlas_roads.hpp"
+#include "gen/metro_skyline.hpp"
+#include "gen/road_mesh.hpp"
+#include "gen/terrain_mesh.hpp"
+#include "junction.hpp"
+#include "traffic/lanes.hpp"
+#include "start_region.hpp"
+#include "urban_flyovers.hpp"
+
+#include <doctest.h>
+#include <algorithm>
+#include <numbers>
+
+namespace {
+using namespace town;
+using namespace town::province;
+
+TEST_CASE("regional roads: preserve three alignments in ten, sweeping highways and rare reversals") {
+    AlignmentSeries series;
+    int hairpins=0,straight=0;
+    for (int batch=0;batch<100;++batch) {
+        int original=0;
+        for (int i=0;i<10;++i) {
+            const auto seed=rng::hash(42,batch,i);
+            const auto choice=series.next(seed,false);
+            CHECK(choice==series.next(seed,false));
+            CHECK(series.next(seed,true)!=Alignment::Hairpin);
+            series.accept(choice);
+            original+=choice==Alignment::Original;
+            hairpins+=choice==Alignment::Hairpin;
+            straight+=choice==Alignment::Straight;
+        }
+        CHECK(original==3);
+    }
+    CHECK(hairpins>5);
+    CHECK(hairpins<65);
+    CHECK(straight>45);
+    constexpr double run=42000.;
+    for (const bool fast:{false,true}) {
+        const Course level(42,Alignment::Straight,fast,run,1.);
+        const Course curves(42,Alignment::Winding,fast,run,1.);
+        double peak=0.,turn=0.,last=0.;
+        for (double s=0;s<run;s+=50.) {
+            CHECK(level.at(s)==0.);
+            peak=std::max(peak,std::abs(curves.at(s)));
+            const double heading=std::atan((curves.at(s+50.)-curves.at(s))/50.);
+            turn+=std::abs(heading-last);
+            last=heading;
+        }
+        CHECK(peak>620.);
+        if (fast) CHECK(turn<32.);
+        else CHECK(turn>50.);
+    }
+    std::vector<Point> line{{0.,0.}};
+    reversal(line,{2100.,0.},75.*std::numbers::pi/180.);
+    double lo=0.,hi=0.;
+    for (std::size_t i=1;i<line.size();++i) {
+        const auto v=line[i]-line[i-1];
+        REQUIRE(v.x>0.);
+        const double degrees=std::atan2(v.y,v.x)*180./std::numbers::pi;
+        lo=std::min(lo,degrees);
+        hi=std::max(hi,degrees);
+    }
+    CHECK(hi-lo>149.);
+    CHECK(hi-lo<=150.);
+}
+
+void checkSidewalks(const Plan& plan) {
+    for (const auto& road:plan.metro().roads()) {
+        if (road.kind!=MetroRoadKind::Arterial || glm::distance(road.a,road.b)<440.) continue;
+        const auto mid=(road.a+road.b)*.5;
+        const auto cell=grid::cellAt(mid.x,mid.y);
+        const auto origin=grid::cellOrigin(cell);
+        const auto gap=glm::abs(mid-origin-grid::kCellSize*.5);
+        if (std::max(gap.x,gap.y)>grid::kCellSize*.5-55.) continue;
+        const auto side=[&](const std::vector<Vertex>& mesh) {
+            const auto d=glm::normalize(road.b-road.a);
+            int sides=0;
+            for (const auto& v:mesh) if (v.material==std::uint32_t(Material::Paving)) {
+                const auto p=origin+Point(v.pos.x,v.pos.z)-mid;
+                if (std::abs(glm::dot(p,d))>52.) continue;
+                const double x=glm::dot(p,Point(-d.y,d.x));
+                if (std::abs(std::abs(x)-10.)<.08) sides|=x<0 ? 1 : 2;
+            }
+            return sides;
+        };
+        std::vector<Vertex> ground,near,far;
+        gen::addRoads(near,plan,cell,2);
+        gen::TerrainSurface surface(ground,32,grid::kCellSize);
+        gen::addTerrainPatch(ground,plan.island(),origin,grid::kCellSize,32,0.f,0.,nullptr,false,&surface);
+        gen::addFarRoads(far,plan,origin,grid::kCellSize,surface,false);
+        CHECK(side(near)==3);
+        CHECK(side(far)==3);
+        return;
+    }
+    FAIL("no interior section of an urban arterial was sampled");
+}
+
+TEST_CASE("regional roads: grade separation, loaded atlas geometry and distant sidewalk bands" *
+          doctest::test_suite("full")) {
+    using atlas::Network;
+    const auto frame=startingWindow(planet(42)[0]);
+    const Plan plan(frame);
+    const auto& net=plan.roads();
+    int ramps=0,express=0,city=0;
+    JunctionSet through;
+    for (const auto& r:net.roads) {
+        if (r.slip) ++ramps;
+        if (r.kind!=RoadKind::Highway) continue;
+        express+=r.crosstown;
+        for (std::size_t k=1;k+1<r.pts.size();++k) through.emplace(r.pts[k]);
+    }
+    for (const auto& r:net.roads) if (!r.slip && r.kind!=RoadKind::Highway)
+        for (auto p:r.pts) if (through.contains(JunctionKey(p)) && plan.metro().tile(layoutAt(p))) ++city;
+    const auto graph=traffic::buildLanes(plan);
+    std::vector<int> in(net.roads.size()),out(net.roads.size());
+    for (const auto& a:graph.lanes) if (!a.link)
+        for (auto k:a.next) {
+            const auto& b=graph.lanes[graph.lanes[k].next.front()];
+            if (!net.roads[a.road].slip) ++in[b.road];
+            if (!net.roads[b.road].slip) ++out[a.road];
+        }
+    for (std::size_t i=0;i<net.roads.size();++i) if (net.roads[i].slip) {
+        CAPTURE(i);
+        CHECK(in[i]>0);
+        CHECK(out[i]>0);
+    }
+    CHECK(city==0);
+    CHECK(ramps>40);
+    CHECK(express>=2);
+    int spans=0;
+    for (const auto& v:net.viaducts) if (v.crossing) {
+        const interchange::Path line(net.roads.at(v.road));
+        CHECK(v.s0>=-.01);
+        CHECK(v.s1<=line.arc.back()+.01);
+        for (double at:v.under) CHECK(v.clearUnder(at));
+        ++spans;
+    }
+    CHECK(spans>10);
+    Network::Loaded loaded;
+    atlas::includeRoads(loaded,plan);
+    const auto k=frame.province;
+    const auto tile=loaded.find({frame.id,k.x,k.y});
+    REQUIRE(tile!=loaded.end());
+    const atlas::Camera view{centre(k),410.};
+    const auto chart=Network::make(frame,view,{1280,920},std::make_shared<Network::Cache>(),{},{},loaded);
+    std::size_t exact=0;
+    for (const auto& line:chart.lines) {
+        if (line.kind==Network::Rail || cell((line.a+line.b)*.5)!=k) continue;
+        REQUIRE(exact<tile->second->size());
+        const auto& expected=(*tile->second)[exact++];
+        REQUIRE(expected.a==line.a);
+        REQUIRE(expected.b==line.b);
+    }
+    CHECK(exact==tile->second->size());
+    CHECK(exact>300);
+    checkSidewalks(plan);
+}
+}

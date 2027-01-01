@@ -70,7 +70,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
     };
     if (s.soil) c.m.windowId=s.soil->tag();
     for (std::size_t i = 0; i + 1 < n; ++i) {
-        if (s.bands[i] == Band::None || (s.bands[i] == Band::Walk && c.lod == 2)) continue;
+        if (s.bands[i] == Band::None) continue;
         const bool walk = s.bands[i] == Band::Walk;
         c.m.surface = walk ? kWalk : c.asphalt;
         const double mid = (s.offsets[i] + s.offsets[i + 1]) * 0.5;
@@ -174,7 +174,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
         const double runStart = k * kRoadPiece;
         double t0 = std::max(runStart, s.trimStart);
         std::vector<double> h0 = section(t0);
-        if (s.caps && (t0<=s.trimStart+1e-6 ? !s.joined[0] : c.lod==1)) walkEnd(c,s,t0,h0,-s.a);
+        if (c.lod<2 && s.caps && (t0<=s.trimStart+1e-6 ? !s.joined[0] : c.lod==1)) walkEnd(c,s,t0,h0,-s.a);
         while (t0 < runEnd - 1e-6) {
             double t1 = std::min(runStart + (std::floor((t0 - runStart) / c.step()) + 1.0) * c.step(), runEnd);
             if (c.lod > 0) {
@@ -198,7 +198,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
             emitSection(c, s, t0, t1, h0, h1, lines);
             t0 = t1, h0 = std::move(h1);
         }
-        if (s.caps && (t0>=s.len-s.trimEnd-1e-6 ? !s.joined[1] : c.lod==1)) walkEnd(c,s,t0,h0,s.a);
+        if (c.lod<2 && s.caps && (t0>=s.len-s.trimEnd-1e-6 ? !s.joined[1] : c.lod==1)) walkEnd(c,s,t0,h0,s.a);
         k = end;
     }
 }
@@ -211,7 +211,7 @@ void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i, dou
     for (const double s : {-1.0, 1.0}) {
         double last = trim.x;
         const auto fill = [&](double stop) {
-            for (double t=last; t<stop-1e-5; t+=kRoadPiece)
+            for (double t=last; c.lod<2 && t<stop-1e-5; t+=kRoadPiece)
                 fillWalk(c,near,r,p+a*t,a,s,std::min(stop-t,kRoadPiece));
         };
         for (auto [t0, t1] : sidewalkRuns(near, r, i, s)) {
@@ -333,7 +333,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const std::vecto
         if (r.grade) road.graded = &r;
         if (!joins.empty()) road.joins = &joins;
         emitStrip(c, road, lines);
-        if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i, segStart, {road.trimStart, road.trimEnd});
+        if (r.sidewalk > 0.0 && (c.lod < 2 || r.width>=8.)) sidewalks(c, near, r, i, segStart, {road.trimStart, road.trimEnd});
     }
     if (near.hasBulb(&r) && c.owns(r.pts.back())) {
         const bool walk = r.sidewalk > 0.0 && c.lod < 2;

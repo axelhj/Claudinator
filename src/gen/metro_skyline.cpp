@@ -19,7 +19,13 @@ std::uint32_t roadPaint(town::RoadKind kind, double width, bool exterior) {
 
 void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 a, glm::dvec2 b,
                 double width, bool highway, std::uint32_t paint, double arc, double mitreStart = 0.0,
-                double mitreEnd = 0.0, Material material = Material::Asphalt, double lift = 0.0) {
+                double mitreEnd = 0.0, Material material = Material::Asphalt, double lift = 0.0,
+                double sidewalk = 0.0) {
+    // At distance use one continuous paving base. The higher asphalt
+    // ribbons cover the inside and cut out every crossing, including
+    // where two streets belong to different terrain tiles.
+    if (sidewalk>0. && width>=8. && material==Material::Asphalt)
+        roadRibbon(out,surface,a,b,width+2.*sidewalk,false,0,arc,mitreStart,mitreEnd,Material::Paving,.19);
     const auto start = a, end = b;
     const double limit = surface.step * surface.n;
     if (!town::cropLine(a, b, glm::dvec2(-width), glm::dvec2(limit + width))) return;
@@ -131,14 +137,14 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
         if (!smallTile && road.kind == town::RoadKind::Street) continue;
         const bool major = road.highwayRoute() || road.kind == town::RoadKind::Ring;
         const double width = std::max(road.width, surface.step * (major ? .21 : .12));
-        if (!net.near(i, origin + 0.5 * size, 0.5 * size + width)) continue;
+        if (!net.near(i, origin + 0.5 * size, 0.5 * size + width + road.sidewalk)) continue;
         const auto paint = road.dirt ? 0u : roadPaint(road.kind, road.width, road.hood < 0);
         double arc = 0.0;
         for (std::size_t k = 1; k < road.pts.size(); ++k) {
             const auto a = road.pts[k - 1], b = road.pts[k];
             roadRibbon(out, surface, a - origin, b - origin, width, major, paint, arc,
                        roadparts::halfTurn(road, k - 1), -roadparts::halfTurn(road, k),
-                       road.dirt ? Material::DirtTrack : Material::Asphalt);
+                       road.dirt ? Material::DirtTrack : Material::Asphalt,0.,road.sidewalk);
             arc += glm::distance(a, b);
         }
     }
@@ -159,7 +165,8 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
         const double width = std::max(highway ? town::kHighwayWidth : 15.0, surface.step * (highway ? .28 : .13));
         const auto paint = roadPaint(highway ? town::RoadKind::Highway : town::RoadKind::Arterial,
                                      highway ? town::kHighwayWidth : 15.0, true);
-        roadRibbon(out, surface, road.a - origin, road.b - origin, width, highway, paint, 0.0);
+        roadRibbon(out, surface, road.a - origin, road.b - origin, width, highway, paint, 0.,
+                   0.,0.,Material::Asphalt,0.,highway ? 0. : 2.5);
     }
     if (!smallTile) return;
     const auto drawLocal = [&](const town::Road& road) {
@@ -169,7 +176,7 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
             const auto a = road.pts[k - 1], b = road.pts[k];
             roadRibbon(out, surface, a - origin, b - origin, road.width, false, paint, arc,
                        roadparts::halfTurn(road, k - 1), -roadparts::halfTurn(road, k),
-                       road.dirt ? Material::DirtTrack : Material::Asphalt);
+                       road.dirt ? Material::DirtTrack : Material::Asphalt,0.,road.sidewalk);
             arc += glm::distance(a, b);
         }
     };
