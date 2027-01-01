@@ -178,6 +178,8 @@ struct ProvinceDistricts {
         layout.seed_=plan.seed();
         auto& m=layout.metros_.emplace_back(s.town,s.population,s.centre,reach,
             std::vector<Point>{s.centre},urbanAreas(plan.seed(),s.centre,reach));
+        const bool gridCity=!land.jungle() && continuousGrid(s.id,s.population);
+        if (gridCity) m.areas.clear();
         const double phase=s.bypass.industrialBearing;
         const CityMix character(s.id,s.population);
         const auto central=land.jungle() || s.population>=60000 ? District::Downtown : District::InnerResidential;
@@ -202,7 +204,7 @@ struct ProvinceDistricts {
                 const auto grade=slopeAt(land,p);
                 const auto salt=rng::hash(s.id,cell.x,cell.y);
                 const auto sector=std::atan2(d.y,d.x)-phase;
-                if (grade>.175 || land.reservesWater(p,110.) || (out>reach*.68 && salt%14==1)) {
+                if (grade>.175 || land.reservesWater(p,110.) || (!gridCity && out>reach*.68 && salt%14==1)) {
                     const auto reserve=grade>.11 ? ReserveUse::Woodland : land.reservesWater(p,110.)
                         ? ReserveUse::River : ReserveUse::Fields;
                     layout.reserves_.try_emplace(key,reserve);

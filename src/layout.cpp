@@ -76,13 +76,13 @@ std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
         return d && d->use != District::Docks && d->use != District::Airport;
     };
     if (!urban(district)) return roads;
+    if (plan.metro().metros()[district->metro].areas.empty()) return blocks::gridSeams(plan,*district);
     const auto lo = glm::dvec2(cell) * kLayoutSize;
     for (const glm::ivec2 dir : {glm::ivec2{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-        const auto adjacent = cell + dir;
-        const auto* neighbour = plan.metro().tile(adjacent);
+        const auto* neighbour = plan.metro().tile(cell+dir);
         if (!urban(neighbour) || neighbour->metro != district->metro) continue;
         const bool horizontal = dir.x != 0;
-        const auto base = glm::min(cell, adjacent);
+        const auto base = glm::min(cell,cell+dir);
         Rng r(rng::hash(plan.seed(), 0x5E4A, base.x, base.y, int(horizontal)));
         const glm::dvec2 normal(dir);
         const auto begin=roads.size();

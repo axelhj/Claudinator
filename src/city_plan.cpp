@@ -341,6 +341,9 @@ float MetroLayout::builtCoverage(glm::dvec2 p) const {
     const auto* district = tile(layoutAt(p));
     if (!district) return 0;
     const auto& metro = metros_[district->metro];
+    // A continuous city has no separate circles of development. Its
+    // surveyed district boundary and the usual terrain exclusions apply.
+    if (metro.areas.empty()) return 1.f;
     const float cover = urbanCoverage(seed_, metro.areas, p);
     if (cover <= 0) return 0;
     const auto cell = layoutAt(p);

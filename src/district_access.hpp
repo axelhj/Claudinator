@@ -1,6 +1,7 @@
 #pragma once
 
 #include "district_junctions.hpp"
+#include "district_groups.hpp"
 #include "district_links.hpp"
 #include "street_setback.hpp"
 
@@ -42,6 +43,46 @@ inline void hillsideSeam(std::vector<Road>& roads,const Plan& plan,glm::ivec2 ce
             return;
         }
     }
+}
+
+// Both tiles survey the same full block before building their own
+// half. Continue ordinary streets as well as collectors so the grid
+// stays aligned through the streamed layout boundaries.
+inline std::vector<Road> gridSeams(const Plan& plan,const DistrictTile& tile) {
+    const auto& metro=plan.metro();
+    const int town=metro.metros()[tile.metro].town;
+    const auto& land=plan.island();
+    const StreetSetback guard(plan,layoutCentre(tile.cell),kLayoutSize);
+    std::vector<Road> roads;
+    for (glm::ivec2 dir:{glm::ivec2(1,0),{-1,0},{0,1},{0,-1}}) {
+        const auto neighbour=tile.cell+dir;
+        const auto* next=metro.tile(neighbour);
+        if (!next || next->metro!=tile.metro || next->use==District::Docks || next->use==District::Airport) continue;
+        const auto origin=glm::dvec2(glm::max(tile.cell,neighbour))*kLayoutSize;
+        const auto normal=glm::dvec2(glm::abs(dir));
+        const auto tangent=glm::dvec2(normal.y,normal.x);
+        for (int i=0;i<kGridCount;++i) {
+            const auto seam=origin+tangent*((i+.5)*kGridPitch);
+            const auto a=seam-normal*(.5*kGridPitch),b=seam+normal*(.5*kGridPitch);
+            if (!guard.clear(a,b,6.5,plan.metroPark(tile.cell)) ||
+                !guard.clear(a,b,6.5,plan.metroPark(neighbour))) continue;
+            double prior=0.;
+            bool dry=true;
+            for (int k=0;k<=8 && dry;++k) {
+                const auto p=glm::mix(a,b,k/8.);
+                const double h=land.ground(p);
+                dry=land.shore(p)>85. && !plan.onHarbour(p,28.) && !plan.nearRail(p,23.) &&
+                    !plan.waterReserved(p,21.) && (!k || std::abs(h-prior)<=kGridPitch*.125/8.);
+                prior=h;
+            }
+            if (!dry) continue;
+            const auto end=dir.x+dir.y>0 ? a : b;
+            const bool collector=(i-kGridCount/2)%4==0;
+            roads.push_back({collector ? RoadKind::Collector : RoadKind::Street,collector ? 9. : 7.5,
+                             2.,-1,false,{seam,end},0,town});
+        }
+    }
+    return roads;
 }
 
 class Access {

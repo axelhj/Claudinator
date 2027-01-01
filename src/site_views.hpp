@@ -25,12 +25,27 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
         view.target={at.x,crest ? 500.f : 0.f,at.y};
         return view;
     }
-    if (name=="coastal-village" || name=="coastal-town") {
+    if (name=="old-grid") {
+        for (const auto& city:plan.metro().metros()) {
+            if (!city.areas.empty() || town::province::cell(city.centre)!=plan.frame().province) continue;
+            const auto eye=city.centre+glm::dvec2(-1150.,-1630.);
+            view.pos={eye.x,2740.,eye.y};
+            view.target={city.centre.x,0.f,city.centre.y};
+            return view;
+        }
+    }
+    if (name=="coastal-village" || name=="coastal-town" || name=="coastal-city") {
         const auto& walks=plan.waterfronts();
         for (unsigned id=0;id<walks.size();++id) if (const auto* walk=walks.ocean(id);walk && walk->boulevard()) {
             const auto& s=walk->ring[walk->ring.size()/2];
             if (town::province::cell(s.at)!=plan.frame().province) continue;
             const auto axis=glm::dvec2(-s.outward.y,s.outward.x);
+            if (name=="coastal-city") {
+                const auto eye=s.edge(-354.)-axis*380.,focus=s.edge(194.);
+                view.pos={eye.x,254.-plan.island().ground(eye),eye.y};
+                view.target={focus.x,23.-plan.island().ground(focus),focus.y};
+                return view;
+            }
             const bool high=name=="coastal-town";
             const auto eye=s.edge(high ? -118. : -48.)+axis*(high ? -154. : -84.);
             const auto focus=s.edge(high ? 36. : 6.);

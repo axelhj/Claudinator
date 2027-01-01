@@ -21,13 +21,17 @@ inline void openScriptedMap(Game& game, const Options& opt, float acted) {
         return game.map.toggle((lo+hi)*.5+glm::dvec2(0.,span*.044),span);
     }
     if (opt.view.starts_with("battle-") && game.battle.site()) return game.map.toggle(game.battle.site()->centre,1500.);
-    if (opt.view=="coastal-town" || opt.view=="coastal-village") {
+    if (opt.view=="old-grid") for (const auto& c:metros)
+        if (c.areas.empty() && town::province::cell(c.centre)==game.world.plan().frame().province)
+            return game.map.toggle(c.centre,6400.);
+    if (opt.view=="coastal-town" || opt.view=="coastal-village" || opt.view=="coastal-city") {
         const auto& plan=game.world.plan();
         const auto& walks=plan.waterfronts();
         for (unsigned id=0;id<walks.size();++id) if (const auto* walk=walks.ocean(id);walk && walk->boulevard()) {
             const auto& s=walk->ring[walk->ring.size()/2];
             if (town::province::cell(s.at)==plan.frame().province)
-                return game.map.toggle(s.edge(220.),opt.view=="coastal-town" ? 1140. : 620.);
+                return opt.view=="coastal-city" ? game.map.toggle(s.edge(1800.),5900.) :
+                    game.map.toggle(s.edge(220.),opt.view=="coastal-town" ? 1140. : 620.);
         }
     }
     if (opt.view=="valley-ice") return game.map.toggle({-3733600.,4242648.},83000.);

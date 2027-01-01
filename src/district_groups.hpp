@@ -14,9 +14,13 @@ namespace town::blocks {
 inline constexpr int kSide=4;
 inline constexpr double kPitch=kLayoutSize/kSide;
 
+// Shared across all tiles, including the half-block at a tile edge.
+inline constexpr int kGridCount=20;
+inline constexpr double kGridPitch=kLayoutSize/kGridCount;
+
 struct Group {
     unsigned slots=0;
-    bool historic=false,borough=false;
+    bool historic=false,borough=false,uniform=false;
     glm::dvec2 centre{};
     double angle=0.;
     std::uint64_t seed=0;
@@ -38,7 +42,7 @@ struct Groups {
     glm::dvec2 origin;
     unsigned reserved=0;
 
-    Groups(glm::ivec2 cell,std::vector<Neighbourhood>& hoods,District use,bool centre,std::uint64_t salt)
+    Groups(glm::ivec2 cell,std::vector<Neighbourhood>& hoods,District use,bool centre,std::uint64_t salt,bool uniform=false)
         : origin(glm::dvec2(cell)*kLayoutSize) {
         unsigned available=0,old=0;
         for (int i=1;i<int(hoods.size());++i) {
@@ -86,6 +90,18 @@ struct Groups {
             available&=~mask;
             old&=~mask;
         };
+
+        if (uniform) {
+            if (available) {
+                take(available,false);
+                auto& g=groups.back();
+                g.centre=origin+.5*kLayoutSize;
+                g.angle=0.;
+                g.uniform=true;
+                eachSlot(g.slots,[&](int i){hoods[owners[i]].angle=0.;});
+            }
+            return;
+        }
 
         // A whole kilometre-wide historic centre is exceptional. Expand
         // around an existing old street without displacing civic sites.

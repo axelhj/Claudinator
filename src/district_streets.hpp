@@ -239,7 +239,11 @@ struct Lattice {
         });
         auto x=lines(lo.x,hi.x,style.pitchX,r);
         auto y=lines(lo.y,hi.y,style.pitchY,r);
-        if (g.borough) {
+        if (g.uniform) {
+            x.resize(kGridCount);
+            y.resize(kGridCount);
+            for (int i=0;i<kGridCount;++i) x[i]=y[i]=(i+.5)*kGridPitch-.5*kLayoutSize;
+        } else if (g.borough) {
             const double pitch=(.5*kPitch*std::popcount(g.slots)-184.)/16.;
             x.resize(17); y.resize(8);
             for (int i=0;i<17;++i) x[i]=(i-8)*pitch+r.uniform(-4.f,4.f);
@@ -253,7 +257,7 @@ struct Lattice {
         }
         width=int(x.size());height=int(y.size());
         const auto wave=r.uniform(0.f,6.28f);
-        const double shift=g.historic ? 12. : r.uniform(8.f,33.f);
+        const double shift=g.uniform ? 0. : g.historic ? 12. : r.uniform(8.f,33.f);
         const double period=g.historic ? 142. : r.uniform(240.f,426.f);
         const int kink=g.borough ? 4+int(r.below(9)) : 0;
         Rng corners(rng::hash(g.seed,0xC076));
@@ -267,8 +271,8 @@ struct Lattice {
             }
             // Through collectors keep their alignment. Side streets need
             // not share the same displacement along an entire row.
-            if (!collector(i,width)) dx+=displace(x,i,corners);
-            if (!collector(j,height)) dz+=displace(y,j,corners);
+            if (!g.uniform && !collector(i,width)) dx+=displace(x,i,corners);
+            if (!g.uniform && !collector(j,height)) dz+=displace(y,j,corners);
             auto& current=nodes[j*width+i];
             current.p=g.centre+(x[i]+dx)*u+(y[j]+dz)*v;
             current.owner=survey.owner(current.p,group);
@@ -283,7 +287,7 @@ struct Lattice {
             if (j+1<height) here.down=survey.route(here,nodes[index+width],group,style.verge());
         }
         prune();
-        if (!g.largeQuarter()) vary(g,survey,style,group);
+        if (!g.uniform && !g.largeQuarter()) vary(g,survey,style,group);
     }
 
     void prune() {
@@ -339,7 +343,7 @@ inline auto design(const Plan& plan,LayoutTile& tile,const Metro& city,std::uint
     std::vector<std::vector<Road>> roads(hoods.size());
     if (!plan.island().planetary() || plan.island().jungle() || hoods.size()<3) return roads;
     const auto original=hoods;
-    const Groups survey(tile.cell,hoods,tile.use,layoutAt(city.centre)==tile.cell,salt);
+    const Groups survey(tile.cell,hoods,tile.use,layoutAt(city.centre)==tile.cell,salt,city.areas.empty());
     const Survey checks{plan,setback,park,survey.origin,hoods};
     for (const auto& g:survey.groups) {
         const auto style=section(tile.use,g);

@@ -2,6 +2,8 @@
 #include "gen/public_space.hpp"
 #include "shared_plan.hpp"
 #include "urban_area.hpp"
+#include "start_region.hpp"
+#include "city_mix.hpp"
 #include <doctest.h>
 TEST_CASE("urban circles overlap, vary by seed and cross cell borders continuously") {
     const auto areas = town::urbanAreas(42, {3000, 4000}, 5300);
@@ -101,4 +103,59 @@ TEST_CASE("a broad inland plaza can carry a stone hall independently of a quay")
     }
     flat.setGroundProfile([](std::uint64_t,glm::dvec2 at) { return 50.+.2*at.x; });
     CHECK_FALSE(gen::plazaFloor(flat,p));
+}
+
+TEST_CASE("continuous city grids share alignments over twenty kilometres and across tile borders") {
+    auto frame=town::startRegion(42,0,town::province::Key(-37,-28));
+    frame.neighbours=0;
+    const auto& plan=planOf(frame);
+    const auto& metro=plan.metro();
+    const auto& cities=metro.metros();
+    const auto city=std::find_if(cities.begin(),cities.end(),[](auto& c){
+        return c.population>1000000 && c.areas.empty();
+    });
+    REQUIRE(city!=cities.end());
+    const auto centre=town::layoutAt(city->centre);
+    for (int tile:{-5,0,5}) {
+        const auto cell=centre+glm::ivec2(tile,0);
+        CAPTURE(tile);
+        const auto* district=metro.tile(cell);
+        REQUIRE(district);
+        CHECK(cities[district->metro].town==city->town);
+        CHECK(metro.builtCoverage(town::layoutCentre(cell))==1.f);
+        const auto layout=plan.layout(cell);
+        REQUIRE(layout);
+        int streets=0,aligned=0;
+        for (const auto& road:layout->streets.roads) if (road.hood>0) {
+            for (std::size_t i=1;i<road.pts.size();++i) {
+                ++streets;
+                const auto p=road.pts[i];
+                const auto d=glm::abs(p-road.pts[i-1]);
+                const int axis=d.x<d.y ? 0 : 1;
+                const double row=p[axis]/(town::kLayoutSize/20.)-.5;
+                if (d[axis]<.01 && std::abs(row-std::round(row))<1.e-5) ++aligned;
+            }
+        }
+        CHECK(streets>100);
+        CHECK(aligned>.93*streets);
+        const auto across=town::metroSeams(plan,cell+glm::ivec2(1,0));
+        int matches=0;
+        for (const auto& road:town::metroSeams(plan,cell)) {
+            for (const auto& other:across) if (road.pts.front()==other.pts.front()) {
+                ++matches;
+                CHECK(std::abs(road.pts.back().y-other.pts.back().y)<.01);
+                CHECK(glm::distance(road.pts.back(),other.pts.back())==doctest::Approx(town::kLayoutSize/20.));
+            }
+        }
+        CHECK(matches>=12);
+    }
+}
+
+TEST_CASE("continuous city surveys favour older centres while most cities keep their areas") {
+    int historic=0,modern=0;
+    for (int id=0;id<3000;++id) if (town::continuousGrid(id,1200000))
+        ++(id%3==1 ? historic : modern);
+    CHECK(historic>modern);
+    CHECK(historic+modern>300);
+    CHECK(historic+modern<750);
 }

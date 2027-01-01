@@ -17,6 +17,13 @@ inline int urbanPopulation(std::uint64_t id,int catchment) {
     return catchment/(size<4 ? 1 : size<7 ? 2 : 4);
 }
 
+// A minority of cities have one survey grid all the way out to the
+// suburbs. The same historic character as the old market quarters makes
+// this more likely. Keep the decision independent of the loaded window.
+inline bool continuousGrid(std::uint64_t id,int population) {
+    return population>=60000 && rng::hash(id,0xC177)%(id%3==1 ? 3 : 12)==0;
+}
+
 // The survey id survives a change of map window, road clipping and
 // terrain adjustments to the final market location. Draw one character
 // for the entire settlement before assigning any individual districts.

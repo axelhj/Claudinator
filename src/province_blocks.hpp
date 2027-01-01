@@ -1,6 +1,7 @@
 #pragma once
 
 #include "block_division.hpp"
+#include "city_mix.hpp"
 #include "plan.hpp"
 #include "province.hpp"
 #include "province_workplaces.hpp"
@@ -149,6 +150,7 @@ struct Centre {
 
     bool grid(Block& b,Point at,Quarter use,int n,int hood,std::uint64_t id) const {
         const bool market=use==Quarter::Market;
+        const bool regular=!tropical && continuousGrid(site.id,site.population);
         const bool industry=use==Quarter::Foundry;
         const bool campus=use==Quarter::Campus;
         const bool old=use==Quarter::Historic;
@@ -172,7 +174,7 @@ struct Centre {
         const auto seed=rng::hash(site.id,id,0x679A);
         Rng offsets(seed);
         const double minimum=industry || campus || garden ? .85*span : .76*span;
-        for (bool row:{true,false}) {
+        if (!regular) for (bool row:{true,false}) {
             auto& lines=row ? ys : xs;
             for (int k=1;k+1<(row ? depth : width);k+=2) {
                 if (k==n || (market && (k==n-1 || (row && k==n-2)))) continue;
@@ -192,7 +194,7 @@ struct Centre {
             const float drift=offsets.chance(.45f) ? std::min(9.4f,span/6.f) : bow;
             const Point offset{middle || y==n ? 0. : r.uniform(-drift,drift),
                                middle || y==n ? 0. : r.uniform(-drift,drift)};
-            node[y][x]=at+Point(xs[x],ys[y])+offset;
+            node[y][x]=at+Point(xs[x],ys[y])+(regular ? Point(0.) : offset);
             far=std::max(far,glm::distance(node[y][x],at));
         }
 
@@ -214,7 +216,7 @@ struct Centre {
         b.centre=at;
         b.exits={node[n][width-1],node[depth-1][n],node[n][0],node[0][n]};
         b.radius=far*1.08+53.;
-        if (!industry && !campus && n>1) reshape(b,n,rng::hash(seed,n));
+        if (!regular && !industry && !campus && n>1) reshape(b,n,rng::hash(seed,n));
         return true;
     }
 

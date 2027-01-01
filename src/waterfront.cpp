@@ -286,7 +286,7 @@ void Waterfronts::buildCoast(const Plan& plan,terrain::Island& land,RoadNet& net
     }
     for (int i=0;i<int(plan.towns().size());++i) {
         const auto& town=plan.towns()[i];
-        if (town.population<3000 || town.population>=100000 || land.shore(town.centre)>1800.) continue;
+        if (town.population<3000 || land.shore(town.centre)>1800.) continue;
         publish(beach::Survey{plan,land,net,plots,i}.centre(town));
     }
 }

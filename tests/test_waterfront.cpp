@@ -263,7 +263,7 @@ TEST_CASE("waterfront: the coastal city has a raised pedestrian deck with two be
     const auto& plan=planOf(frame);
     const auto& walks=plan.waterfronts();
     unsigned checked=0;
-    for (unsigned id=0;id<walks.size();++id) if (const auto* w=walks.ocean(id)) {
+    for (unsigned id=0;id<walks.size();++id) if (const auto* w=walks.ocean(id);w && !w->boulevard()) {
         ++checked;
         CHECK_FALSE(walks.find(plan,id));
         const auto& land=plan.island();
@@ -349,4 +349,39 @@ TEST_CASE("waterfront: the town road and raised promenade share an accessible be
         }
     }
     REQUIRE(checked>0);
+}
+
+TEST_CASE("waterfront: a major city can put its central streets on the sand and keep an outer walk") {
+    auto frame=town::startRegion(42,0,town::province::Key(-21,-26));
+    frame.neighbours=0;
+    const auto& plan=planOf(frame);
+    const auto& towns=plan.towns();
+    const auto city=std::find_if(towns.begin(),towns.end(),[](auto& t){return t.population>1000000;});
+    REQUIRE(city!=towns.end());
+    const auto& paths=plan.waterfronts();
+    bool central=false,outer=false;
+    for (unsigned id=0;id<paths.size();++id) {
+        const auto* walk=paths.ocean(id);
+        if (!walk) continue;
+        const auto& mid=walk->ring[walk->ring.size()/2];
+        const auto d=glm::distance(mid.at,city->centre);
+        if (!walk->boulevard()) {
+            if (d<13500.) outer=true;
+            continue;
+        }
+        if (d>650.) continue;
+        CHECK(walk->width==7.5);
+        CHECK(std::count_if(plan.plots().begin(),plan.plots().end(),[&](const auto& plot){
+            return glm::distance(mid.at,plot.centre)<530.;
+        })>90);
+        const auto& roads=plan.roads().roads;
+        const auto street=std::find_if(roads.begin(),roads.end(),[&](auto& r){
+            return r.seafront && town::segmentDistance(mid.edge(13.),r.pts.front(),r.pts.back())<.01;
+        });
+        REQUIRE(street!=roads.end());
+        CHECK(plan.roadHasAccess(std::size_t(street-roads.begin())));
+        central=true;
+    }
+    CHECK(central);
+    CHECK(outer);
 }

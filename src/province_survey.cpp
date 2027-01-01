@@ -228,6 +228,7 @@ Sketch survey(const terrain::Island& land,Key k,bool connections) {
         settlement.population=urbanPopulation(v.id,pop);
         settlement.bypass=cityBypass(settlement,land.jungle());
     }
+    beachMarkets(land,out);
     return out;
 }
 
