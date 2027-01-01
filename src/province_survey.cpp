@@ -141,11 +141,15 @@ bool wilderness(const terrain::Island& land,Point p) {
 
 // Lay out the city rings and industrial sector with the continental
 // survey. Offsets follow the market if detailed siting moves its centre.
-static Bypass cityBypass(std::uint64_t id,int population,bool tropical) {
+static Bypass cityBypass(const Settlement& city,bool tropical) {
+    const auto id=city.id;
+    const int population=city.catchment;
     Bypass plan;
     if (population<12500) return plan;
     plan.radius=tropical ? std::clamp(std::sqrt(double(population))*5.2,820.,2020.) :
         std::clamp(std::sqrt(double(population))*CityMix(id,population).scale,1200.,12800.);
+    // Scale after applying the radius cap to preserve the same density.
+    plan.radius*=city.urbanScale();
     const double phase=Rng(rng::hash(id,0xC19)).uniform(0.f,6.283185f);
     plan.industrialBearing=phase;
     if (plan.radius<3800.) return plan;
@@ -214,7 +218,8 @@ Sketch survey(const terrain::Island& land,Key k,bool connections) {
             --markets;
         } else if (local.uniform()>.58f && suitable.size()>12) continue;
         auto& settlement=out.settlements.emplace_back(Settlement{v.id,v.at,pop,v.at});
-        settlement.bypass=cityBypass(v.id,pop,land.jungle());
+        settlement.population=urbanPopulation(v.id,pop);
+        settlement.bypass=cityBypass(settlement,land.jungle());
     }
     return out;
 }
@@ -242,7 +247,7 @@ void surveyFields(const terrain::Island& land,Sketch& s,std::vector<Airfield>& f
             if (!Rng(rng::hash(s.id,0xF13D,i)).chance(odds)) continue;
         }
         const bool large=!i && (city || ((!remote || market) && r.uniform()<.2f));
-        const bool wide=large && (hub.population>440000 || r.uniform()<.45f);
+        const bool wide=large && (hub.catchment>440000 || r.uniform()<.45f);
         Airfield f;
         f.town=-1;
         f.military=military;

@@ -18,10 +18,56 @@ namespace terrain {
 // cannot change the hill under a standing building.
 class CityContours {
     using Point=glm::dvec2;
+    struct Hill {
+        Point summit,inverseWidth;
+        double height,lean;
+    };
+    struct Hills {
+        double pitch=0.;
+        int radius=0;
+        std::vector<Hill> peaks;
+
+        void populate(Rng& random,double reach,bool gentle) {
+            pitch=std::min(.47*reach,double(random.uniform(2400.f,3650.f)));
+            radius=int(std::ceil(reach/pitch));
+            const double amplitude=random.uniform(.81f,1.12f);
+            const float prominence=random.uniform(.055f,.17f);
+            for (int z=-radius;z<=radius;++z) for (int x=-radius;x<=radius;++x) {
+                const Point summit=Point(x,z)+Point{random.uniform(-.17f,.17f),random.uniform(-.17f,.17f)};
+                const double distance=glm::length(summit)*pitch;
+                const bool tall=!gentle && distance>5100. && random.chance(prominence);
+                const float narrow=tall ? .69f : .52f;
+                const Point width{random.uniform(narrow,.82f),random.uniform(narrow,.82f)};
+                // Broader hills can rise higher without making streets impassable.
+                // Keep the square clear and the first ring of hills gentler.
+                const double grade=tall ? random.uniform(.052f,.071f) : random.uniform(.016f,.034f);
+                const double rise=std::min(width.x,width.y)*pitch*grade*amplitude;
+                const double height=x==0 && z==0 ? 0. : distance<4500. ? rise*.66 : rise;
+                peaks.push_back({summit,1./width,height,random.uniform(-.48f,.48f)});
+            }
+        }
+
+        double height(Point local) const {
+            // Jitter plus support is less than one cell, so only four peaks
+            // can contribute. Both height and slope vanish at their edges.
+            const Point p=local/pitch;
+            const auto corner=glm::ivec2(glm::floor(p))+radius;
+            const int stride=2*radius+1;
+            double sum=0.;
+            for (int z=0;z<=1;++z) for (int x=0;x<=1;++x) {
+                const auto& hill=peaks[(corner.y+z)*stride+corner.x+x];
+                const Point d=(p-hill.summit)*hill.inverseWidth;
+                const double k=1.-glm::dot(d,d);
+                if (k>0.) sum+=hill.height*k*k*(1.+d.x*hill.lean);
+            }
+            return sum;
+        }
+    };
     struct Fold {
         Point at,axis;
         double phase,drift,reach,wave,scale;
         std::vector<Pad> runways;
+        Hills hills{};
 
         double height(Point p,double coast,double base) const {
             const Point offset=p-at;
@@ -42,7 +88,8 @@ class CityContours {
             // Keep a gentler grade for the market square and its stairs.
             // Shorter folds break up long avenues in the outer districts.
             const double detail=glm::smoothstep(240.,1400.,r);
-            const double change=strength*wave*(.024*broad+.0088*spur+.0036*crest*detail);
+            double change=strength*wave*(.024*broad+.0088*spur+.0036*crest*detail);
+            if (!hills.peaks.empty()) change+=strength*hills.height({u,v});
             if (change>=0.) return change;
             const double depth=std::max(0.,base-3.);
             return change*depth/(depth-change);
@@ -89,7 +136,9 @@ public:
             if (s.population<3100) continue;
             const auto inner=glm::abs(s.centre-town::province::centre(area.key));
             const double available=town::province::span*.5-std::max(inner.x,inner.y)-1000.;
-            const double reach=std::min(available,std::clamp(s.bypass.radius*1.48,4950.,19400.));
+            // The underlying folds predate the extent of the built districts.
+            const double radius=s.bypass.radius/s.urbanScale();
+            const double reach=std::min(available,std::clamp(radius*1.48,4950.,19400.));
             if (reach<3500.) continue;
             Rng random(rng::hash(s.id,0xF04D));
             const double angle=random.uniform(-3.14f,3.14f);
@@ -98,6 +147,15 @@ public:
             const auto id=folds_.size();
             Fold fold{s.centre,{std::sin(angle),std::cos(angle)},phase,random.uniform(-3.14f,3.14f),
                       reach,wave,random.uniform(.78f,1.24f),{}};
+            // One third retain the original folds. The other two thirds
+            // add local hills, including three in sixty cities with gentler
+            // rolling terrain and no tall summits.
+            const auto kind=rng::hash(s.id,0xAA19)%60;
+            if (s.population>=60000 && kind%3!=0) {
+                const bool gentle=kind<5; // 1, 2 or 4.
+                fold.scale*=gentle ? random.uniform(.31f,.45f) : random.uniform(1.05f,1.14f);
+                fold.hills.populate(random,reach,gentle);
+            }
             for (int field:area.airfields) {
                 const auto& f=fields[field];
                 if (glm::distance(f.centre,s.centre)>reach+f.length+3900.) continue;

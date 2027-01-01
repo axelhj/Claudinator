@@ -3,6 +3,7 @@
 #include <glm/glm.hpp>
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -44,7 +45,10 @@ struct Settlement {
     int population;
     Point anchor;
     int town = -1;
+    int catchment = population; // Regional airport demand before splitting out the urban population.
     Bypass bypass{};
+
+    double urbanScale() const { return std::sqrt(double(population)/catchment); }
 };
 
 struct Outlet {

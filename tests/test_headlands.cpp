@@ -274,9 +274,10 @@ TEST_CASE("headlands: the large city on the south cape keeps its province and ai
     const auto frame=town::planet(42).front();
     const auto land=terrainBase(frame);
     auto sketch=survey(land,{22,-37},false);
-    const auto match=std::find_if(sketch.settlements.begin(),sketch.settlements.end(),[](auto& t){return t.population==1237343;});
+    const auto match=std::find_if(sketch.settlements.begin(),sketch.settlements.end(),[](auto& t){return t.catchment==1237343;});
     REQUIRE(match!=sketch.settlements.end());
     const auto& city=*match;
+    CHECK(city.population==618671);
     CHECK(glm::distance(city.centre,Point(5723190.,-9715410.))<12.);
     CHECK(established(land,city.centre)<0.);
     std::vector<town::Airfield> fields;

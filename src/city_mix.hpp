@@ -8,6 +8,15 @@
 
 namespace town {
 
+// The strongest sites tend to have the largest survey populations because
+// both draws come from the same sequence. Independently retain 40% of
+// the biggest metros and give 30% each half or a quarter of the area.
+inline int urbanPopulation(std::uint64_t id,int catchment) {
+    if (catchment<850000) return catchment;
+    const auto size=rng::hash(id,0xC175)%10;
+    return catchment/(size<4 ? 1 : size<7 ? 2 : 4);
+}
+
 // The survey id survives a change of map window, road clipping and
 // terrain adjustments to the final market location. Draw one character
 // for the entire settlement before assigning any individual districts.

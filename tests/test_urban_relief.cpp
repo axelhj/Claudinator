@@ -1,5 +1,6 @@
 #include "shared_plan.hpp"
 #include "city_contours.hpp"
+#include "city_mix.hpp"
 #include "plan.hpp"
 #include "start_region.hpp"
 #include "layout.hpp"
@@ -43,6 +44,79 @@ inline Sample city(const town::Plan& plan,double radius) {
     sample.report(plan.frame().worldSeed,plan.frame().id,radius);
     return sample;
 }
+}
+
+TEST_CASE("urban relief: city area scales with population while regional airports stay put") {
+    using namespace town;
+    using namespace town::province;
+    int sizes[3]{},airports=0;
+    for (unsigned seed:{42u,7u,197u}) for (const auto& frame:planet(seed)) {
+        const auto land=terrainBase(frame);
+        auto area=survey(land,startingWindow(frame).province,false);
+        auto original=area;
+        for (auto& site:original.settlements) {
+            if (site.catchment<850000) {
+                CHECK(site.population==site.catchment);
+                continue;
+            }
+            const int divisor=site.catchment/site.population;
+            REQUIRE((divisor==1 || divisor==2 || divisor==4));
+            CHECK(site.population==site.catchment/divisor);
+            ++sizes[divisor/2];
+            const double scale=CityMix(site.id,site.catchment).scale;
+            const double radius=std::min(12800.,std::sqrt(double(site.catchment))*scale);
+            const double ratio=site.bypass.radius/radius;
+            CHECK(ratio*ratio==doctest::Approx(1./divisor).epsilon(.00001));
+            site.population=site.catchment;
+        }
+        std::vector<Airfield> before,after;
+        surveyFields(land,original,before);
+        surveyFields(land,area,after);
+        REQUIRE(before.size()==after.size());
+        for (std::size_t i=0;i<before.size();++i) {
+            CHECK(before[i].centre==after[i].centre);
+            CHECK(before[i].length==after[i].length);
+            CHECK(before[i].along==after[i].along);
+            ++airports;
+        }
+    }
+    for (auto count:sizes) CHECK(count>0);
+    CHECK(airports>10);
+}
+
+TEST_CASE("urban relief: legacy folds, gentle rolls and irregular summits coexist") {
+    using namespace town::province;
+    int retained=0,gentle=0,hilly=0,tall=0;
+    for (unsigned id=1;id<=600;++id) {
+        Sketch area{Key{},id,0.,{Settlement{id,{},1200000,{}}},{},{}};
+        auto& site=area.settlements.front();
+        site.bypass.radius=12800.;
+        const terrain::CityContours surface(std::span(&area,1),{});
+        // The same relief survey below city size still gets the original folds.
+        site.population=site.catchment=45000;
+        const terrain::CityContours original(std::span(&area,1),{});
+        double sum=0.,baseline=0.,highest=0.;
+        bool same=true;
+        for (int j=-10;j<=10;++j) for (int i=-10;i<=10;++i) {
+            const auto p=Point(i,j)*850.;
+            const double h=surface.rise(p,10000.,400.),prior=original.rise(p,10000.,400.);
+            same&=h==prior;
+            sum+=h*h;
+            baseline+=prior*prior;
+            highest=std::max(highest,h);
+        }
+        if (same) ++retained;
+        else if (sum<.5*baseline) ++gentle;
+        else if (sum>baseline) ++hilly;
+        tall+=highest>140.;
+    }
+    CHECK(retained>170);
+    CHECK(retained<230);
+    CHECK(gentle>14);
+    CHECK(gentle<46);
+    CHECK(hilly>335);
+    CHECK(tall>120);
+    CHECK(tall<hilly);
 }
 
 TEST_CASE("urban relief: survey developed ground in the starter city" * doctest::test_suite("full")) {
