@@ -58,7 +58,7 @@ struct CrownRange {
 };
 inline float rootRadius(gen::Model model, gen::TreeLook look) {
     const float width=look.young() ? .55f : look.old() ? 1.09f : 1.f;
-    return (model<gen::Model::GrandHardwood ? 3.65f : 7.7f)*width;
+    return (gen::largeTree(model) ? 7.7f : 3.65f)*width;
 }
 
 // Include both the woodland ring and the displaced penumbra from pbr.vert.

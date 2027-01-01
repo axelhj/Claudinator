@@ -52,7 +52,7 @@ using AtlasFrames=std::array<AtlasFrame,gen::kFirstBush>;
 using AtlasEnds=std::array<std::uint32_t,gen::kFirstBush>;
 
 // Model groups form a sorted prefix. Missing species share the preceding
-// limit, so four comparisons select the first exclusive end above a root.
+// limit, so five comparisons select the first exclusive end above a root.
 inline AtlasEnds atlasEnds(std::span<const gen::InstanceGroup> groups) {
     AtlasEnds ends{};
     for (const auto& group:groups) {

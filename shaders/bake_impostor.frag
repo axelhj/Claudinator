@@ -23,7 +23,14 @@ void main() {
     float shade = leaf ? foliageLeaf(vWindowId, vUv) : 1.0;
     if (shade <= 0.0 || foliageAlpha < 0.5) discard;
 
-    vec3 pigment = moss ? vec3(.61) : leaf ? kCanopyPigment : vec3(0.24, 0.18, 0.12);
+    // Carry the leaf material's hue through the atlas. Integrate daylight
+    // into the bake while leaving directional shadowing to the live view.
+    vec3 pigment=vec3(.24,.18,.12);
+    if (leaf) {
+        vec3 leafBase=textureLod(uAlbedo,vec3(vUv/kMaterialTile,float(vMaterial)),4.).rgb;
+        pigment=moss ? vec3(.61) : leafBase*vec3(3.75,3.35,3.8);
+        if ((vWindowId&32u)!=0u) shade=max(shade,1.15);
+    }
     vec3 n = normalize(vNormal);
     vec3 local = uBakeView*n;
     float sky = smoothstep(-.55,.85,n.y);

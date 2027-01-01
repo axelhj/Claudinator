@@ -80,7 +80,9 @@ void main() {
     // See tree_atlas.hpp. Every template uses the same side and top
     // indices. Recover this instance's original frame before rotation.
     float root=float(gl_InstanceIndex);
-    int m=root>=uAtlasFrames[7*4+3].w ? 8 : 0;
+    // The first comparison leaves at most sixteen entries to search.
+    int m=root>=uAtlasFrames[4*4+3].w ? 5 : 0;
+    if (root>=uAtlasFrames[(m+7)*4+3].w) m+=8;
     if (root>=uAtlasFrames[(m+3)*4+3].w) m+=4;
     if (root>=uAtlasFrames[(m+1)*4+3].w) m+=2;
     if (root>=uAtlasFrames[m*4+3].w) ++m;
@@ -100,22 +102,16 @@ void main() {
             return;
         }
         pos.y -= max(0.,aUv.y);
-        if (color.x<.01) {
-            // Tropical strips carry their signed half width. Pivot about
-            // the planted root so a broad crown never disappears edge-on.
-            pos.xz -= vec2(normal.z,-normal.x)*aUv.x;
-            vec2 view=(uEye-uOffset-pos).xz;
-            normal=vec3(view.x,0.,view.y)*inversesqrt(max(.001,dot(view,view)));
-            vUv=step(vec2(0.),aUv);
-            float rise=crownScale(pos+uOffset,0.);
-            pos.xz += vec2(normal.z,-normal.x)*aUv.x;
-            pos.y += max(0.,aUv.y)*rise;
-            if (abs(aUv.y)>28.) color.y=.72+.28*color.y;
-        } else {
-            bool front = dot(normal.xz,(uEye-uOffset-pos).xz)>=0.;
-            vUv.y = front==(aUv.y>0.) ? 1. : 0.;
-            pos.y += vUv.y*abs(aUv.y)*crownScale(pos+uOffset,color.x);
-        }
+        // Pivot each strip about the planted trunk. Its signed half
+        // width is measured on the same mesh that generated the atlas.
+        pos.xz -= vec2(normal.z,-normal.x)*aUv.x;
+        vec2 view=(uEye-uOffset-pos).xz;
+        normal=vec3(view.x,0.,view.y)*inversesqrt(max(.001,dot(view,view)));
+        vUv=step(vec2(0.),aUv);
+        float rise=crownScale(pos+uOffset,color.x);
+        pos.xz += vec2(normal.z,-normal.x)*aUv.x;
+        pos.y += max(0.,aUv.y)*rise;
+        if (color.x<.01 && abs(aUv.y)>28.) color.y=.72+.28*color.y;
     }
     if (aMaterial == 0u && (aWindowId & ~4u) != 0x514d0000u) {
         if ((aWindowId >> 28u) == 6u) {

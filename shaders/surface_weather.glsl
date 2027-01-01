@@ -2,9 +2,9 @@
 
 // Estimate snow caught on boughs from the directional shading already
 // baked into the atlas. Do not recolour the silhouette or the bare trunk.
-vec3 frostedCrown(vec3 colour, vec3 baked) {
+vec3 frostedCrown(vec3 colour, vec3 baked,uint id) {
     float exposure = smoothstep(.025, .24, luma(baked));
-    float height = (vWindowId & 1u) != 0u ? 1. : smoothstep(.14, .74, vUv.y);
+    float height = (id & 1u) != 0u ? 1. : smoothstep(.14, .74, vUv.y);
     float snow = uWeather.x * exposure * (.21 + .58 * height);
     return mix(colour, vec3(.52,.56,.58) * (.41 + .75 * exposure), snow);
 }

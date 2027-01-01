@@ -326,7 +326,7 @@ Instances assemblePlants(const town::Plan& plan,grid::CellCoord cell,int lod,boo
     if (!arid) lotTrees(c.out, plan, cell);
     if (plan.island().jungle()) for (auto& t:c.out) if (isPineModel(t.model)) {
         t.model=t.model==Model::GrandPine ? Model::GrandHardwood :
-            Model(int(Model::PalmA)+int(t.model)-int(Model::PineA));
+            Model(int(Model::PalmA)+(int(t.model)-int(Model::PineA))%3);
         t.tint*=glm::vec3(.86f,1.05f,.91f);
     }
     const Driveways access(plan,cell,nearby);

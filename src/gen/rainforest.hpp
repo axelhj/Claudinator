@@ -26,7 +26,7 @@ inline Model canopy(const town::Plan& plan,glm::dvec2 p,double height,Rng& r) {
     const bool wet=height<24. || plan.island().shore(p)<640.;
     const float palms=plan.island().regional() ? float(terrain::geography::at(plan.seed(),p).palms) : 1.f;
     if (r.chance((wet ? .47f : .22f)*palms)) return Model(int(Model::PalmA)+int(r.below(3)));
-    return r.chance(.62f) ? Model::Ficus : leafyTree(r);
+    return r.chance(.62f) ? Model::Ficus : leafyTree(r,true);
 }
 
 inline glm::vec3 foliage(Rng& r,float tone,float age) {

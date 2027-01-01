@@ -344,7 +344,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
             [&](int x,int z,glm::vec2 f) {
                 const auto l=sample(x,z,f);
                 return gen::treeline::Cover{l.forest,l.paved};
-            },[&](glm::vec2 p){return skylineBase(surface,p);},plan.island().jungle(),plan.island().regional());
+            },[&](glm::vec2 p){return skylineBase(surface,p);},plan.island().jungle(),plan.island().regional(),&plan);
     }
     return out;
 }

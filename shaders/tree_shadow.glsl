@@ -4,7 +4,7 @@ float crownLight(uint id,vec2 uv,vec3 axis,vec3 view) {
         vec2 radial=axis.xz*q.x+vec2(axis.z,-axis.x)*q.y;
         float core=1.-smoothstep(.04,.90,dot(radial,radial));
         uint model=(id>>1u)&127u;
-        bool pine=(model>=8u && model<=10u) || model==12u;
+        bool pine=(model>=8u && model<=10u) || model==12u || (model>=18u && model<=20u);
         float exposure=pine ? mix(.74,.97,uWeather.z) : model>=5u && model<=7u ? 1. : .94;
         return exposure*clamp(.89-.21*core+.33*dot(radial,kSunDir.xz),.49,1.06);
     }
@@ -17,7 +17,7 @@ float crownLight(uint id,vec2 uv,vec3 axis,vec3 view) {
 
 vec3 atlasLight(vec3 albedo,vec3 geomN,vec3 v,float distanceToCamera,float cloud,vec3 tint,uint id) {
     vec3 colour = tint * albedo;
-    if (uWeather.x > .001) colour = frostedCrown(colour, albedo);
+    if (uWeather.x > .001) colour = frostedCrown(colour, albedo,id);
     float sun = mix(1.,kSunIlluminance / 7.,.69);
     float shade = 1.;
     if ((uDebugOff & 1u)==0u && distanceToCamera<160.) {

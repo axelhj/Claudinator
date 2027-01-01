@@ -276,7 +276,7 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
         return bool(out);
     };
     for (int model=0;model<gen::kFirstBush;++model) {
-        const bool grand = model>=int(gen::Model::GrandHardwood);
+        const bool grand = gen::largeTree(gen::Model(model));
         load(model,1,grand);
         const float size = grand ? 32.f : model>=int(gen::Model::PineA) ? 18.f : model>=int(gen::Model::PalmA) ? 14.f : 12.5f;
         for (int lod=0;lod<gen::kPlantLods;++lod)

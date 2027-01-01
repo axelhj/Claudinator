@@ -112,7 +112,7 @@ inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::pat
             load(gen::packPlants({{gen::Model(m),{128,20,128},0.f}}));
             for (int d : {3,4,7,11,20}) {
                 Camera c;
-                const bool tall=m>=int(gen::Model::GrandHardwood);
+                const bool tall=gen::largeTree(gen::Model(m));
                 c.fovY=glm::radians(d==4 ? 39.f : tall && d==20 ? 79.f : 59.f);
                 c.place({128,21.65f,128.f+d});
                 const float crown=tall ? 10.f : m>=int(gen::Model::PalmA) && m<=int(gen::Model::PalmC) ? 8.f : 5.2f;

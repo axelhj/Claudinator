@@ -162,7 +162,7 @@ TEST_CASE("tree ages grow different branches and share their frame across season
                 const auto frame=impostorFrame(mesh);
                 CHECK(frame.bottom<0.f);
                 CHECK(frame.radius>0.f);
-                const bool bare=season==TreeSeason::Winter && (m<=Model::BroadleafC || m==Model::GrandHardwood);
+                const bool bare=season==TreeSeason::Winter && deciduous(m);
                 int leaves=0;
                 bool finite=true,changed=false;
                 for (std::size_t i=0;i<mesh.size();++i) {
@@ -353,7 +353,7 @@ TEST_CASE("personal tree detail preserves the scaffold and only enters the close
             CHECK(detail.size()/3<(grand ? 10000 : 5000));
             CHECK(inside.size()/3<24000);
             CHECK(inside.size()>detail.size());
-            const bool bare=season==TreeSeason::Winter && (Model(m)<=Model::BroadleafC || grand);
+            const bool bare=season==TreeSeason::Winter && deciduous(Model(m));
             for (auto layer : {&detail,&inside}) {
                 REQUIRE(!layer->empty());
                 CHECK(layer->size()%3==0);

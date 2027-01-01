@@ -8,6 +8,7 @@
 #include "gen/plant_parts.hpp"
 #include "gen/square.hpp"
 #include "gen/tree.hpp"
+#include "gen/tree_species.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/woodland_mesh.hpp"
 #include <bit>
@@ -124,6 +125,7 @@ std::vector<Vertex> treeMesh(Model m,TreeLook look,TreeLayers layers) {
         for (auto v:{layers.close,layers.inside}) if (v) *v=treeFinish(std::move(*v),m);
         return treeFinish(std::move(mesh),m);
     };
+    if (m>=Model::SilverBirch && m<=Model::Cypress) return finish(species::build(m,look,layers));
     switch (m) {
         case Model::BroadleafA: return finish(broadleafTree(11,false,look,layers));
         case Model::BroadleafB: return finish(broadleafTree(12,false,look,layers));

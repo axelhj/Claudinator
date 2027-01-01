@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/forest_sample.hpp"
+#include "gen/forest_stand.hpp"
 #include "gen/upland.hpp"
 #include "scene.hpp"
 
@@ -54,9 +55,9 @@ inline void strip(std::vector<Vertex>& out,glm::vec2 a,float ya,glm::vec2 b,floa
         return Vertex{{p.x,y+rise-.48f,p.y},normal,{u,rise>0.f ? lift : -lift},stand,
                       std::uint32_t(Material::Leaves),kCrowns};
     };
-    const auto u=radius>0.f ? radius : 1.f;
-    const auto left=vertex(a,ya,-radius,0),right=vertex(b,yb,u,0);
-    const auto l=vertex(a,ya,-radius,lift),r=vertex(b,yb,u,lift);
+    if (radius<=0.f) radius=glm::length(a-b)*.5f;
+    const auto left=vertex(a,ya,-radius,0),right=vertex(b,yb,radius,0);
+    const auto l=vertex(a,ya,-radius,lift),r=vertex(b,yb,radius,lift);
     out.insert(out.end(),{left,right,r,left,r,l});
 }
 
@@ -84,9 +85,38 @@ inline glm::ivec2 rootSquare(std::uint64_t seed,glm::ivec2 patch,bool wide) {
     return root;
 }
 
+struct Card {
+    float radius, height;
+    glm::vec3 stand;
+};
+
+// A distant root still uses its actual species dimensions, including
+// the margins around its silhouette in the baked side view.
+inline Card temperateCard(const town::Plan* plan,Stands& cache,std::uint64_t seed,glm::ivec2 square,
+                          glm::dvec2 offset,float y,float pines,Rng random) {
+    Stand stand{};
+    if (plan) {
+        const auto p=(glm::dvec2(square)+offset)*double(ForestSample::pitch);
+        stand=standAt(cache,*plan,p);
+    } else {
+        // Outer tiles have no district data. Keep a coherent local stand
+        // without querying the detailed road or soil surveys for every tree.
+        const auto area=glm::ivec2(glm::floor(glm::dvec2(square)/13.));
+        Rng pick(rng::hash(seed,0x57B,area.x,area.y));
+        stand={pick.chance(pines) ? conifer(pick,y<70.f) : leafyTree(pick),pick.uniform()};
+    }
+    auto model=stand.lead;
+    if (!random.chance(.89f)) model=random.chance(pines) ? conifer(random,y<70.f) : leafyTree(random);
+    const auto tree=treeGrowth(model,stand.age,y,false,false,seed,square,random);
+    const auto radius=crownRadius(model),height=1.f/matureScale(model,1.f);
+    const auto scale=std::min({tree.scale,5.75f/radius,y>615.f ? 20.f*upland::stature(y)/height : tree.scale});
+    return {radius*scale,height*scale,{(float(model)+.5f)/kFirstBush,tree.yaw/6.2831853f,tree.tone}};
+}
+
 template<class Sample,class Floor>
 void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
-         const Clearings& clearings,const Sample& sample,const Floor& floor,bool jungle=false,bool regional=false) {
+         const Clearings& clearings,const Sample& sample,const Floor& floor,bool jungle=false,bool regional=false,const town::Plan* plan=nullptr) {
+    Stands cache;
     constexpr int n=kCandidates;
     const bool wide=size>2048.f;
     const auto weights=terrain::geography::at(seed,(glm::dvec2(tile)+.5)*double(size));
@@ -103,19 +133,26 @@ void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
         const auto group=glm::ivec2(glm::floor(glm::dvec2(square)*.5));
         Rng roll(rng::hash(seed,0xF04E,group.x,group.y));
         if (roll.uniform()>std::min(.96f,cover.trees+.14f)) continue;
-        auto& random=candidate.random;
-        const float angle=random.uniform(0.f,3.14159265f);
         const auto y=floor(centre);
         if (!y || *y>=terrain::kAlpineGrassLimit) continue;
-        const float stature=jungle ? 1.f : upland::stature(*y);
-        float radius=jungle ? random.uniform(9.5f,13.4f) : random.uniform(2.85f,5.75f);
-        const float canopy=jungle ? jungleHeight(random.uniform()) : 0.f;
-        // Include the transparent margins in the side-view atlas. One
-        // tropical card covers a group of four nearby planting sites.
-        if (jungle) radius+=.36f*std::max(0.f,canopy-23.f);
-        const auto extent=glm::vec2(std::cos(angle),std::sin(angle))*stature*radius;
+        auto& random=candidate.random;
+        const auto saved=random;
+        const float angle=random.uniform(0.f,3.14159265f);
+        Card card{};
+        if (jungle) {
+            card.radius=random.uniform(9.5f,13.4f);
+            card.height=jungleHeight(random.uniform());
+            card.radius+=.36f*std::max(0.f,card.height-23.f);
+            card.stand={0.f,random.uniform(),random.uniform()};
+        } else {
+            auto pine=glm::clamp(.15f+.72f*glm::smoothstep(65.f,177.f,*y)+random.uniform(-.24f,.24f),.03f,.96f);
+            if (regional) pine=terrain::geography::conifers(pine,*y,weights.pines);
+            card=temperateCard(wide ? nullptr : plan,cache,seed,square,candidate.offset,*y,pine,saved);
+        }
+        const float radius=card.radius;
+        const auto extent=glm::vec2(std::cos(angle),std::sin(angle))*radius;
         const auto a=centre-extent,b=centre+extent;
-        const auto reach=jungle ? glm::vec2(radius) : glm::abs(extent);
+        const auto reach=glm::vec2(radius);
         const auto lo=centre-reach,hi=centre+reach;
         if (std::min(lo.x,lo.y)<.1f || std::max(hi.x,hi.y)>=size-.1f || !clearings.open(lo,hi)) continue;
         // The tropical card rotates around a single trunk. Check the
@@ -126,12 +163,7 @@ void add(std::vector<Vertex>& out,std::uint64_t seed,glm::ivec2 tile,float size,
             std::abs(*ya-*yb)>glm::length(foothold)*.95f) continue;
         const float mid=(*ya+*yb)*.5f;
         if (mid-*y>1.3f || *y-mid>3.5f) continue;
-        float pine=jungle ? 0.f : glm::clamp(.15f+.72f*glm::smoothstep(65.f,177.f,mid)+random.uniform(-.24f,.24f),.03f,.96f);
-        if (!jungle && regional) pine=terrain::geography::conifers(pine,mid,weights.pines);
-        const float height=jungle ? canopy : random.uniform(8.7f,17.5f)+pine*3.f;
-        const auto stand=glm::vec3(pine,random.uniform(),random.uniform());
-        if (jungle) strip(out,a,*y,b,*y,height,stand,radius);
-        else strip(out,a,*ya,b,*yb,height*stature,stand);
+        strip(out,a,jungle ? *y : *ya,b,jungle ? *y : *yb,card.height,card.stand,radius);
     }
 }
 

@@ -21,6 +21,7 @@ enum class Model : std::uint8_t {
     LiveOakA, LiveOakB,
     PalmA, PalmB, PalmC,
     PineA, PineB, PineC, GrandHardwood, GrandPine, Ficus,
+    SilverBirch, RedMaple, Willow, Poplar, BlueSpruce, SilverFir, Cypress,
                                                         
     BushA, BushB, BushC,
     AzaleaA, AzaleaB,
@@ -61,7 +62,16 @@ inline bool cactus(Model m) { return m==Model::Cactus || m==Model::BarrelCactus;
 inline bool shrub(Model m) { return (m >= Model::BushA && m <= Model::PalmettoB) || cactus(m); }
 inline constexpr bool groundDetail(Model m) { return m>=Model::WoodGrass && m<=Model::Bamboo; }
 inline bool smallProp(Model m) { return m >= Model::Mailbox && !cactus(m) && !groundDetail(m); }
-inline bool pine(Model m) { return (m>=Model::PineA && m<=Model::PineC) || m==Model::GrandPine; }
+inline constexpr bool pine(Model m) {
+    return (m>=Model::PineA && m<=Model::PineC) || m==Model::GrandPine ||
+           (m>=Model::BlueSpruce && m<=Model::Cypress);
+}
+inline constexpr bool deciduous(Model m) {
+    return m<=Model::BroadleafC || m==Model::GrandHardwood || (m>=Model::SilverBirch && m<=Model::Poplar);
+}
+inline constexpr bool largeTree(Model m) {
+    return m==Model::GrandHardwood || m==Model::GrandPine || m==Model::Ficus;
+}
 inline bool hasImpostor(Model m) { return int(m) < kFirstBush; }
                                                                                             
                                                                                      

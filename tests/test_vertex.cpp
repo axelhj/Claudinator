@@ -270,12 +270,13 @@ TEST_CASE("atlas lookup spans missing species, multiple chunks and trailing non-
     using M=gen::Model;
     const auto plants=gen::packPlants({
         {M::Ficus,{5,0,0}},{M::PineA,{2,0,0}},{M::PineA,{99,0,0}},{M::PineA,{11,0,0}},
-        {M::BushB,{2,0,0}},{M::PalmA,{3,0,0}},{M::BroadleafB,{3,0,0}}});
+        {M::BushB,{2,0,0}},{M::PalmA,{3,0,0}},{M::BroadleafB,{3,0,0}},
+        {M::Cypress,{5,0,0}},{M::SilverBirch,{2,0,0}},{M::Poplar,{9,0,0}}});
     const auto ends=tree_batch::atlasEnds(plants.groups);
-    REQUIRE(ends.back()==6u);
+    REQUIRE(ends.back()==9u);
     for (const auto& g:plants.groups) if(gen::hasImpostor(g.model)) {
         for (auto i=g.first;i<g.first+g.count;++i) {
-            int m=0;
+            int m=i>=ends[4] ? 5 : 0;
             for (int step:{8,4,2,1}) if (i>=ends.at(m+step-1)) m+=step;
             CHECK(m==int(g.model));
         }

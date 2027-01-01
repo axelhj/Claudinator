@@ -20,7 +20,9 @@ bool impostorKeep(uint id, vec2 uv, out vec4 albedo) {
     vec2 b = uv+vec2((1.-f)*delta,0.);
     float lod=textureQueryLod(uImpostorAlbedo,uv).x;
     float stem = top ? 0. : 1.-smoothstep(.34,.61,uv.y);
-    float threshold=mix(.49,.29,smoothstep(0.,4.,lod));
+    // Preserve fine branches and the outer edge of the canopy as the
+    // same atlas becomes a handful of pixels across at the horizon.
+    float threshold=mix(.49,.22,smoothstep(0.,5.,lod));
     threshold=mix(threshold,.035,stem*smoothstep(2.,5.,lod));
     albedo = textureLod(uImpostorAlbedo,vec3(a,base+(top ? 16. : float(view))),lod);
     if (abs(a.x-.5)>.5) albedo=vec4(0.);

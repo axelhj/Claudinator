@@ -3,6 +3,7 @@
 #include "gen/forest.hpp"
 #include "gen/plant_roads.hpp"
 #include "gen/forest_sample.hpp"
+#include "gen/forest_stand.hpp"
 #include "gen/upland.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "region_grade.hpp"
@@ -52,13 +53,9 @@ Model forestTree(const town::Plan& plan,glm::dvec2 p,TreeSite site,Rng& r) {
     return regionalTree(r,plan,p,height,pine);
 }
 
-struct Stand {
-    Model lead;
-    float age;                     
-};
-constexpr double kStand = 104.0;
+} // namespace
 
-using Stands = std::unordered_map<std::uint64_t, Stand>;
+constexpr double kStand=104.;
 Stand standAt(Stands& stands, const town::Plan& plan, glm::dvec2 p) {
     const glm::ivec2 g(glm::floor(p / kStand));
     double best = 1e18;
@@ -77,8 +74,6 @@ Stand standAt(Stands& stands, const town::Plan& plan, glm::dvec2 p) {
     const Model lead = forestTree(plan,centre,treeSite(plan,centre),r);
     return stands.emplace(key, Stand{lead, r.uniform()}).first->second;
 }
-
-}              
 
 glm::vec3 regionalTint(const town::Plan& plan, glm::dvec2 p) {
     if (plan.island().jungle()) return rainforest::floorTint(plan.seed(),p);
@@ -338,22 +333,13 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             if (!clear(p)) continue;
             const auto h=soil.height;
             Stand st = standAt(stands, plan, p);
-            if (site.stream > 0.f && r.chance(site.stream)) st.lead = leafyTree(r);
+            if (site.stream>0.f && r.chance(site.stream)) st.lead=!jungle && r.chance(.55f) ? Model::Willow : leafyTree(r,jungle);
             Model m = r.chance(.89f) ? st.lead : forestTree(plan,p,soil,r);
             if ((m == Model::LiveOakA || m == Model::LiveOakB) &&
                 !soil.rural && r.chance(.38f))
                 m = pick(r, Model::BroadleafA, 3);
-            const float tone = r.uniform(0.85f, 1.1f);
-            const float yaw = r.uniform(0.0f, 2.0f * kPi);
-            float scale = glm::mix(0.55f, 1.75f, st.age) * r.uniform(0.75f, 1.16f);
-            const auto age = rng::hash(plan.seed(), 0xC208, g.x, g.y);
             const bool garden = park && park->coverage(p) > .6f;
-            if (isPineModel(m)) scale *= 1.f + .18f * glm::smoothstep(60.f, 240.f, float(h));
-            if (!jungle) scale*=upland::stature(float(h));
-            if (!jungle && !isPalmModel(m) && age % 100 < (garden ? 16u : 4u) && h < 570.) {
-                m = matureTree(m);
-                scale = matureScale(m, matureSize(28.f,35.f,float((age >> 12) % 8)/7.f));
-            }
+            auto [tone,yaw,scale]=treeGrowth(m,st.age,float(h),jungle,garden,plan.seed(),g,r);
             const float wet = glm::smoothstep(.15f,.48f,float(terrain::outer::province(plan.seed(),p)));
             glm::vec3 tint(tone * r.uniform(.86f,1.23f),tone*(1.f+.14f*wet),tone * r.uniform(.81f,1.15f));
             if (jungle) rainforest::crown(m,scale,tint,st.age,tone,!garden && soil.rural,r);

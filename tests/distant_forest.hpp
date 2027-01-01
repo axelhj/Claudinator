@@ -157,29 +157,47 @@ TEST_CASE("distant forest: the grassy shelf has live pine roots, tufts and dista
     CHECK(crowns>0);
 }
 
-TEST_CASE("distant forest: backface culling keeps both triangles from either side of a fixed tree") {
+TEST_CASE("distant forest: rotating strips retain their planted axis and face the viewer") {
     std::vector<Vertex> mesh;
     strip(mesh,{37,80},18,{42,88},19,16,glm::vec3(.5f));
     REQUIRE(mesh.size()==6);
-    // Exercise the packed normal used by pbr.vert with a sloped base.
     for (auto& v:mesh) v=pack::unpack(pack::vertex(v));
-    for (const float side:{-1.f,1.f}) {
-        const auto eye=mesh[0].pos+side*5000.f*mesh[0].normal;
-        auto vertex=[&](const Vertex& v) {
-            const bool front=glm::dot(glm::vec2(v.normal.x,v.normal.z),glm::vec2(eye.x-v.pos.x,eye.z-v.pos.z))>=0.f;
-            const bool top=front==(v.uv.y>0.f);
-            auto p=v.pos;
-            p.y-=std::max(0.f,v.uv.y);
-            CHECK(std::abs(p.y-(17.52f+v.uv.x))<.001f);
+    for (auto view:{glm::vec2{0,1},{0,-1},{1,0},{-1,0}}) {
+        const auto vertex=[&](const Vertex& v) {
+            const auto root=glm::vec2(v.pos.x,v.pos.z)-glm::vec2(v.normal.z,-v.normal.x)*v.uv.x;
+            CHECK(glm::distance(root,glm::vec2(39.5f,84.f))<.015f);
+            const auto xz=root+glm::vec2(view.y,-view.x)*v.uv.x;
             CHECK(std::abs(v.uv.y)==16.f);
-            if (top) p.y+=std::abs(v.uv.y);
-            return p;
+            return glm::vec3(xz.x,v.pos.y,xz.y);
         };
         for (int i:{0,3}) {
             const auto a=vertex(mesh[i]),b=vertex(mesh[i+1]),c=vertex(mesh[i+2]);
-            CHECK(glm::dot(glm::cross(b-a,c-a),eye-a)>0.f);
+            CHECK(glm::dot(glm::cross(b-a,c-a),glm::vec3(view.x,0,view.y))>0.f);
         }
     }
+}
+
+TEST_CASE("distant forest: the packed atlas species and proportions match the source mesh") {
+    gen::Stands stands;
+    std::array<bool,gen::kFirstBush> seen{};
+    for (int i=0;i<600;++i) {
+        const glm::ivec2 square{i*23,18};
+        gen::ForestSample site(42,square);
+        const auto card=temperateCard(nullptr,stands,42,square,site.offset,i%2 ? 40.f : 200.f,.55f,site.random);
+        Vertex v{};
+        v.color=card.stand;
+        v.normal={0,0,1};
+        const auto packed=pack::unpack(pack::vertex(v));
+        const int index=int(packed.color.x*gen::kFirstBush);
+        REQUIRE(index>=0);
+        REQUIRE(index<gen::kFirstBush);
+        CHECK(index==int(card.stand.x*gen::kFirstBush));
+        const auto model=gen::Model(index);
+        CHECK(card.radius/card.height==doctest::Approx(gen::crownRadius(model)*gen::matureScale(model,1.f)));
+        seen[index]=true;
+    }
+    for (int i=int(gen::Model::SilverBirch);i<=int(gen::Model::Cypress);++i)
+        if (i!=int(gen::Model::Willow)) CHECK(seen[i]);
 }
 
 TEST_CASE("distant forest: distant roots remain a subset across tile changes") {

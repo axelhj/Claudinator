@@ -30,11 +30,19 @@ inline bool pineTown(const town::Plan& plan, glm::dvec2 p) {
 }
 
 inline bool isPalmModel(Model m) { return m >= Model::PalmA && m <= Model::PalmC; }
-inline bool isPineModel(Model m) { return (m >= Model::PineA && m <= Model::PineC) || m == Model::GrandPine; }
+inline bool isPineModel(Model m) { return pine(m); }
 
-inline Model leafyTree(Rng& r) {
-    return r.chance(.31f) ? Model(int(Model::LiveOakA) + int(r.below(2)))
-                          : Model(int(Model::BroadleafA) + int(r.below(3)));
+inline Model leafyTree(Rng& r,bool tropical=false) {
+    if (r.chance(.31f)) return Model(int(Model::LiveOakA)+int(r.below(2)));
+    constexpr Model trees[]={Model::BroadleafA,Model::BroadleafB,Model::BroadleafC,
+                             Model::SilverBirch,Model::RedMaple,Model::Poplar};
+    return trees[r.below(tropical ? 3 : 6)];
+}
+
+inline Model conifer(Rng& r,bool coastal) {
+    constexpr Model trees[]={Model::PineA,Model::PineB,Model::PineC,Model::BlueSpruce,Model::SilverFir};
+    const auto n=r.below(5);
+    return coastal && n>2 ? Model::Cypress : trees[n];
 }
 
 inline Model regionalTree(Rng& r,const town::Plan& plan,glm::dvec2 p,double height,float pine) {
@@ -44,12 +52,12 @@ inline Model regionalTree(Rng& r,const town::Plan& plan,glm::dvec2 p,double heig
         if (height<220. && r.chance(float(.14*climate.palms*(1.-glm::smoothstep(34.,220.,height)))))
             return Model(int(Model::PalmA)+int(r.below(3)));
     }
-    return r.chance(pine) ? Model(int(Model::PineA)+int(r.below(3))) : leafyTree(r);
+    return r.chance(pine) ? conifer(r,height<70.) : leafyTree(r);
 }
 
 inline Model urbanTree(Rng& r, bool conifers, bool coastal,float pine=1.f,float palm=1.f) {
     const float u = r.uniform();
-    if (u < std::min(.90f,(conifers ? .69f : .024f)*pine)) return Model(int(Model::PineA) + int(r.below(3)));
+    if (u < std::min(.90f,(conifers ? .69f : .024f)*pine)) return conifer(r,coastal);
     if (u > 1.f-std::min(.80f,(conifers ? .04f : coastal ? .51f : .28f)*palm)) return Model(int(Model::PalmA) + int(r.below(3)));
     return leafyTree(r);
 }
@@ -58,7 +66,7 @@ inline Model townTree(Rng& r, const town::Plan& plan, glm::dvec2 p) {
     const auto place=terrain::geography::at(plan.seed(),p);
     const float palm=plan.island().regional() ? float(place.palms) : 1.f;
     const float pine=plan.island().regional() ? float(place.pines) : 1.f;
-    if (plan.island().jungle()) return r.chance(.43f*palm) ? Model(int(Model::PalmA)+int(r.below(3))) : leafyTree(r);
+    if (plan.island().jungle()) return r.chance(.43f*palm) ? Model(int(Model::PalmA)+int(r.below(3))) : leafyTree(r,true);
     return urbanTree(r,pineTown(plan,p),plan.island().shore(p)<380.,pine,palm);
 }
 
