@@ -139,17 +139,16 @@ inline Out rider(Model model, bool cockpit = false, RiderArms* arms = nullptr) {
             mesh[i].normal = frame*mesh[i].normal;
         }
     };
-    const auto seat = saddle(model);
     const auto head = riderHead(model);
     const auto neck = riderNeck(model);
-    const auto hips = seat + glm::vec3(0,.103f,0);
+    const auto hips = riderHips(model,cockpit);
     limb(hips-glm::vec3(0,.035f,0),hips+glm::vec3(0,.07f,.02f),.157f,.15f,jeans,.84f);
     if (arms) target=&arms->torso;
     if (!cockpit) limb(hips+glm::vec3(0,.051f,0),neck,.158f,.21f,jacket,.72f);
     if (!cockpit) limb(neck,head,.105f,.091f,boot);
     for (float s : {-1.f,1.f}) {
         target=&out;
-        const glm::vec3 knee(s*.262f, low ? .693f : .72f, low ? .076f : .094f);
+        const glm::vec3 knee(s*.262f, low ? .693f : .72f, (low ? .076f : .094f) - (cockpit ? .21f : 0.f));
         const glm::vec3 ankle(s*.264f,.447f,low ? -.167f : -.232f);
         limb(hips+glm::vec3(s*.088f,0,0),knee,.111f,.081f,jeans);
         limb(knee,ankle,.083f,.057f,jeans);
@@ -160,11 +159,9 @@ inline Out rider(Model model, bool cockpit = false, RiderArms* arms = nullptr) {
         const auto bind=arm(model,cockpit,s);
         const auto& [shoulder,elbow,grip,cuffScale]=bind;
         const int side=s>0.f;
-        if (!cockpit) {
-            if (arms) target=&arms->upper[side];
-            limb(shoulder,elbow,.089f,.069f,jacket);
-            limb(glm::mix(shoulder,elbow,.25f),glm::mix(shoulder,elbow,.33f),.086f,.085f,stripe);
-        }
+        if (arms) target=&arms->upper[side];
+        limb(shoulder,elbow,.089f,.069f,jacket);
+        limb(glm::mix(shoulder,elbow,.25f),glm::mix(shoulder,elbow,.33f),.086f,.085f,stripe);
         if (arms) target=&arms->lower[side];
         if (!cockpit) {
             limb(elbow,glm::mix(elbow,grip,.84f),.073f,.048f,jacket);

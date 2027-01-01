@@ -44,6 +44,9 @@ inline FrontPose frontPose(Model model, const glm::mat4& body, const glm::mat4& 
 inline glm::vec3 saddle(Model model) {
     return model == Model::CruiserBike ? glm::vec3(0,.71f,-.345f) : glm::vec3(0,.844f,-.27f);
 }
+inline glm::vec3 riderHips(Model model,bool cockpit) {
+    return saddle(model)+glm::vec3(0,.103f,cockpit ? -.30f : 0.f);
+}
 inline glm::vec3 eye(Model model) {
     return model == Model::CruiserBike ? glm::vec3(0,1.55f,-.055f) : glm::vec3(0,1.62f,.104f);
 }
@@ -84,11 +87,10 @@ inline Arm arm(Model model, bool cockpit, float side) {
     const bool low=model==Model::CruiserBike;
     const glm::vec3 grip(side*.374f,low ? 1.234f : 1.05f,low ? .211f : .288f);
     if (cockpit) {
-        // Extend the sleeves behind the visor. Keep the glove and cuff
-        // dimensions fixed at the bars, independent of sleeve length.
-        const glm::vec3 elbow(side*.445f,low ? .92f : .85f,-.89f);
-        const float reach=low ? .386f : .438f;
-        return {{side*.175f,1.34f,-.85f},elbow,grip,reach/glm::distance(elbow,grip)};
+        // Give the normal forearm a little extra reach without stretching the glove.
+        const glm::vec3 elbow(side*.358f,low ? 1.08f : .976f,-.143f);
+        constexpr float stretch=1.12f;
+        return {{side*.193f,1.32f,-.54f},grip+(elbow-grip)*stretch,grip,1.f/stretch};
     }
     const auto shoulder=riderNeck(model)+glm::vec3(side*.175f,-.037f,0);
     return {shoulder,shoulder+glm::vec3(side*.147f,low ? -.186f : -.225f,.074f),grip};
@@ -109,14 +111,15 @@ struct ArmPose { glm::mat4 upper, lower; };
 
 inline ArmPose armPose(const Arm& bind, const glm::mat4& bars, bool cockpit,
                        const glm::mat4& torso=glm::mat4(1)) {
-    const auto shoulder=glm::vec3(torso*glm::vec4(bind.shoulder,1));
+    // Ease the cockpit shoulders with the visor so a tuck stays behind the lens.
+    const auto leaned=glm::vec3(torso*glm::vec4(bind.shoulder,1));
+    const auto shoulder=cockpit ? glm::mix(bind.shoulder,leaned,.48f) : leaned;
     const auto move=shoulder-bind.shoulder;
     const auto wrist=glm::vec3(bars*glm::vec4(bind.wrist(),1));
     const auto delta=wrist-bind.wrist()-move;
     auto elbow=bind.elbow+move+delta*(cockpit ? .25f : .48f);
-    if (cockpit) elbow.z=std::min(elbow.z,bind.elbow.z);
     elbow.x+=std::copysign(.28f*std::max(0.f,-delta.z),bind.elbow.x);
-    return {cockpit ? glm::mat4(1) : sleeve(bind.shoulder,bind.elbow,shoulder,elbow),
+    return {sleeve(bind.shoulder,bind.elbow,shoulder,elbow),
             sleeve(bind.elbow,bind.wrist(),elbow,wrist)};
 }
 

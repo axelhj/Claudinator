@@ -109,6 +109,10 @@ public:
     bool canRemount() const { return !bikeDown() || remountPosition().has_value(); }
     bool remount();
     bool burningOut() const { return burnout_; }
+    bool pushingBike() const {
+        return gen::isBike(spec_.model) && !burnout_ &&
+               (rider_.pushing || (load_==0.f && forwardSpeed()<-.1f));
+    }
     float rearWheelspin() const;
     JPH::BodyID id() const { return body_; }
                                                                                   
@@ -169,7 +173,7 @@ private:
     void configureTireFriction();
     struct TyreTrace {
         glm::dvec3 last{},previous{};
-        float smoke=0.f, patch=0.f;
+        float smoke=0.f, patch=0.f, slipTime=0.f;
         bool active=false;
     };
     std::array<TyreTrace,4> traces_{};
@@ -200,7 +204,7 @@ private:
         float liftTarget = 0.f, bumpTime = 0.f;
         bool lifted = false, landing = false, braked = false;
         BikePitch latched = BikePitch::Neutral;
-        bool stoppie = false, released = false;
+        bool stoppie = false, released = false, pushing = false;
         float fallTime = 0.f, driveLimit = 2.f;
         static constexpr float skidRange = 30.f;
         float skidLeft = skidRange, skidSpeed = 0.f;
@@ -209,6 +213,7 @@ private:
     void steerCar(const DriveInput& input, float speed, float dt);
     void bikeFall();
     void slowFallenBike();
+    void backBike(JPH::WheeledVehicleController& controller,float speed,float effort);
     void steerBike(const DriveInput& input, float speed, float dt);
     void moveRider(const DriveInput& input, float dt);
     void trimWheelie(const DriveInput& input, bool power, float dt, float& throttle);

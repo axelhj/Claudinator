@@ -72,6 +72,8 @@ bool skidSeries(glm::vec3 centre,bool burnout,const Shot& photograph) {
                 !frame("line",{-3.6f,.63f,-4.73f},.84f,40) ||
                 !frame("turn",{-4.43f,1.66f,-3.18f},.63f,42) ||
                 !frame("rush",{-5.26f,1.06f,2.77f},.84f,39)) return false;
+            for (int i=0;i<540;++i) step({.keys=true,.burnout=true},true);
+            if (!shot((std::string(name)+"sustained").c_str(),{-11.f,2.6f,1.5f},{0,2.7f,-3.f},43)) return false;
             continue;
         }
         world.bodies().SetLinearVelocity(car.id(),JPH::Vec3(0,0,26));

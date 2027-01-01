@@ -14,12 +14,15 @@ void Particles::skid(glm::dvec3 from,glm::dvec3 to,glm::vec3 normal,float width,
                   .size=width,.shade=strength,.kind=Kind::Skid,.phase=side.y});
 }
 
-void Particles::tyreSmoke(glm::dvec3 at,glm::vec3 velocity,float strength) {
+void Particles::tyreSmoke(glm::dvec3 at,glm::vec3 velocity,float strength,float heat) {
     if (p_.size()>=kMax/2) return;
-    const glm::vec3 wake(rng_.uniform(-.14f,.14f),rng_.uniform(.36f,.51f),rng_.uniform(-.14f,.14f));
-    p_.push_back({.pos=at+glm::dvec3(0,.08,0),.vel=.11f*velocity+wake,
-                  .life=rng_.uniform(1.15f,1.45f),.size=.27f+.22f*strength,.grow=1.25f,
-                  .shade=strength,.kind=Kind::TyreSmoke,.phase=rng_.uniform(0.f,6.28f)});
+    const float spread=.14f+.74f*heat;
+    const glm::vec3 wake(rng_.uniform(-spread,spread),rng_.uniform(.36f,.51f),rng_.uniform(-spread,spread));
+    const float lift=heat*rng_.uniform(.73f,1.08f);
+    p_.push_back({.pos=at+glm::dvec3(0,.08,0),.vel=.11f*velocity+wake+glm::vec3(0,lift,0),
+                  .life=rng_.uniform(1.15f,1.45f)+2.5f*heat,.size=.27f+.22f*strength,
+                  .grow=1.25f+1.5f*heat,.shade=strength,.kind=Kind::TyreSmoke,
+                  .phase=rng_.uniform(0.f,6.28f),.surface=at.y+7.,.lift=lift});
 }
 
 } // namespace fx
@@ -88,6 +91,12 @@ void phys::Vehicle::tyreEffects(fx::Particles& effects,glm::vec3 linear) {
             effects.skid(position-half,position+half,normal,2.f*spec_.wheelHalfWidth,intensity);
             trace.patch=4.f;
         }
+        // Use total engine output, independent of mass and limiter cuts.
+        // Heat belongs to the contact, so lifting the tyre resets the plume.
+        const float watts=.9f*spec_.torqueNm*spec_.maxRpm*(glm::two_pi<float>()/60.f);
+        const float power=std::sqrt(std::min(1.f,watts/390000.f));
+        trace.slipTime=std::min(5.f,trace.slipTime+World::kStep*intensity);
+        const float heat=glm::smoothstep(.2f,5.f,trace.slipTime)*(.25f+.75f*power);
         // Overlap small volumes along the contact path, including between
         // physics ticks. Keep a low rate for stationary wheelspin.
         const float distance=float(glm::distance(position,trace.previous));
@@ -96,7 +105,7 @@ void phys::Vehicle::tyreEffects(fx::Particles& effects,glm::vec3 linear) {
         while (trace.smoke>=1.f) {
             trace.smoke-=1.f;
             const auto at=glm::mix(position,trace.previous,double(trace.smoke/count));
-            effects.tyreSmoke(at,velocity,intensity);
+            effects.tyreSmoke(at,velocity,intensity*(.72f+.28f*power),heat);
         }
         trace.previous=position;
     }

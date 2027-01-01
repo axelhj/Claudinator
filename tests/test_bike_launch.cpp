@@ -38,6 +38,9 @@ static void clutchLaunch(const gen::CarSpec& spec) {
     step({});
     for (int tick=0;tick<20;++tick) step({.throttle=-1.f,.keys=true});
     CHECK(bike.forwardSpeed()<-.2f);
+    CHECK(bike.pushingBike());
+    CHECK(bike.gear()==0);
+    CHECK(bike.load()==0.f);
 }
 
 TEST_CASE("sport bikes open the throttle immediately and bring the clutch in near 4000 rpm") {

@@ -72,7 +72,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                     if (!car.cockpit) meshes.torso=uploadPart(std::move(arms.torso));
                     meshes.hands=uploadPart(std::move(arms.hands));
                     for (int i=0;i<2;++i) {
-                        if (!car.cockpit) meshes.upper[i]=uploadPart(std::move(arms.upper[i]));
+                        meshes.upper[i]=uploadPart(std::move(arms.upper[i]));
                         meshes.lower[i]=uploadPart(std::move(arms.lower[i]));
                     }
                 }
@@ -120,7 +120,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                 for (int i=0;i<2;++i) {
                     const auto arm=gen::bike::arm(car.model,car.cockpit,i ? 1.f : -1.f);
                     const auto pose=gen::bike::armPose(arm,front.bars,car.cockpit,torso);
-                    if (!car.cockpit) add(meshes.upper[i],car.origin,body*pose.upper);
+                    add(meshes.upper[i],car.origin,body*pose.upper);
                     add(meshes.lower[i],car.origin,body*pose.lower);
                 }
             }

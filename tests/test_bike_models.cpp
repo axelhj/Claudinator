@@ -138,9 +138,30 @@ TEST_CASE("the raked front assembly follows the steered axle through spin, lean 
                 const auto joints=armPose(bind,pose.bars,cockpit);
                 const glm::vec4 wrist(bind.wrist(),1),elbow(bind.elbow,1);
                 CHECK(glm::distance(joints.lower*wrist,pose.bars*wrist)<.0001f);
-                if (!cockpit) CHECK(glm::distance(joints.lower*elbow,joints.upper*elbow)<.0001f);
+                CHECK(glm::distance(joints.lower*elbow,joints.upper*elbow)<.0001f);
             }
         }
+    }
+}
+
+TEST_CASE("riders walk the bike backwards in neutral at walking pace") {
+    for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike}) {
+        CAPTURE(model);
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle bike(world,gen::carSpec(model),{0,.25,0},0.f);
+        steering_test::accelerate(world,bike,0.f);
+        for (int i=0;i<240;++i) steering_test::step(world,bike,{.throttle=-1.f,.keys=true});
+        CHECK(bike.forwardSpeed()<-1.f);
+        CHECK(bike.forwardSpeed()>-1.6f);
+        CHECK(bike.pushingBike());
+        CHECK(bike.load()==0.f);
+        CHECK(bike.gear()==0);
+        for (int i=0;i<120;++i) steering_test::step(world,bike,{.throttle=1.f,.keys=true});
+        CHECK_FALSE(bike.pushingBike());
+        CHECK(bike.forwardSpeed()>2.f);
+        steering_test::step(world,bike,{.throttle=-1.f,.keys=true});
+        CHECK_FALSE(bike.pushingBike());
     }
 }
 
@@ -205,15 +226,21 @@ TEST_CASE("lateral rider weight shifts move independently from steering and ease
     }
 }
 
-TEST_CASE("cockpit sleeves reach behind the visor with both wrists on the moving bars") {
+TEST_CASE("cockpit rider sits behind the tank with articulated sleeves and anchored gloves") {
     using namespace gen::bike;
     for (auto model:{gen::Model::CafeBike,gen::Model::CruiserBike,gen::Model::SuperBike}) {
         RiderArms parts;
-        rider(model,true,&parts);
+        const auto seated=rider(model,true,&parts);
+        const auto hips=riderHips(model,true);
+        CHECK(hips.z==doctest::Approx(saddle(model).z-.30f));
+        CHECK(verticesNear(seated,hips,.17f)>0);
+        CHECK(verticesNear(seated,riderHips(model,false),.09f)==0);
         for (float side:{-1.f,1.f}) {
             const auto bind=arm(model,true,side);
             const float original=model==gen::Model::CruiserBike ? .317f : .359f;
-            CHECK(parts.upper[side>0].empty());
+            CHECK(verticesNear(parts.upper[side>0],bind.elbow,.08f)>0);
+            CHECK(glm::distance(bind.wrist(),bind.elbow)>original);
+            CHECK(glm::distance(bind.wrist(),bind.elbow)<1.2f*original);
             CHECK(verticesNear(parts.lower[side>0],bind.elbow,.08f)>0);
             for (float yaw:{-.52f,0.f,.52f}) for (float lean:{-1.f,0.f,1.f}) {
                 CAPTURE(model); CAPTURE(side); CAPTURE(yaw); CAPTURE(lean);
@@ -227,9 +254,11 @@ TEST_CASE("cockpit sleeves reach behind the visor with both wrists on the moving
                 CarCamera cam;
                 cam.select(CarCamera::View::FirstPerson);
                 cam.update(body,gen::carHalfExtents(model),{},{},.016f,{},gen::carEye(model),true,viewShift(model,shift));
-                CHECK(elbow.z<cam.pos.z);
-                CHECK(bind.shoulder.z<cam.pos.z);
-                CHECK(glm::distance(elbow,wrist)>=2.f*original);
+                CHECK(glm::distance(elbow,pose.upper*glm::vec4(bind.elbow,1))<.0001f);
+                if (lean==0.f) {
+                    CHECK(cam.pos.y==doctest::Approx(1.51f));
+                    CHECK(cam.pos.z==doctest::Approx(-.52f));
+                }
                 CHECK(glm::distance(wrist,bars*glm::vec4(bind.wrist(),1))<.0001f);
             }
         }

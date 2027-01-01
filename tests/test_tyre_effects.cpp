@@ -89,6 +89,47 @@ TEST_CASE("tyres: smoke starts below half a metre and stays close to the road") 
     CHECK(effects.all().empty());
 }
 
+TEST_CASE("tyres: hot smoke builds with power and time, cools on release and tops out at seven metres") {
+    const auto plume=[](gen::Model model) {
+        phys::World world;
+        vehicle_test::floor(world);
+        phys::Vehicle car(world,gen::carSpec(model),{0,.3,0},0.f);
+        vehicle_test::run(world,car,{},1.f);
+        fx::Particles effects;
+        double top=0.,early=0.;
+        constexpr auto dt=phys::World::kStep;
+        const auto step=[&](bool burn) {
+            car.drive({.keys=true,.burnout=burn},dt);
+            world.step();
+            car.afterStep(&effects);
+            effects.update({},{},dt);
+        };
+        for (int i=0;i<600;++i) {
+            step(true);
+            for (const auto& p:effects.all()) if (p.kind==Kind::TyreSmoke)
+                top=std::max(top,p.pos.y+fx::volumeHeight(p));
+            if (i==59) early=top;
+        }
+        CAPTURE(model); CAPTURE(early); CAPTURE(top);
+        CHECK(early<1.4);
+        CHECK(top>early+1.);
+        CHECK(top<7.05);
+        CHECK(effects.all().size()<fx::Particles::kMax/2);
+        for (int i=0;i<300;++i) step(false);
+        for (const auto& p:effects.all()) CHECK(p.kind!=Kind::TyreSmoke);
+        for (int i=0;i<30;++i) step(true);
+        REQUIRE(car.burningOut());
+        for (const auto& p:effects.all()) if (p.kind==Kind::TyreSmoke) CHECK(p.life<1.55f);
+        return top;
+    };
+    const auto small=plume(gen::Model::CruiserBike);
+    const auto sport=plume(gen::Model::SuperBike);
+    const auto car=plume(gen::Model::Saetta);
+    CHECK(sport>small);
+    CHECK(car>sport);
+    CHECK(car>6.5);
+}
+
 TEST_CASE("tyres: standing burnouts keep spinning in first gear with steering and limited forward bite") {
     using M=gen::Model;
     constexpr auto dt=phys::World::kStep;

@@ -70,7 +70,7 @@ struct CarCamera {
                     // Follow the visor, easing head travel at full bank to keep
                     // the downhill grip in frame. Only mouse look tilts the gaze.
                     const float bank=glm::smoothstep(.08f,.68f,std::abs(right.y));
-                    const glm::vec3 visor(0,1.46f-.08f*bank,-.62f);
+                    const glm::vec3 visor(0,1.51f-.08f*bank,-.52f);
                     pos=glm::vec3(body*glm::vec4(visor+riderOffset*(1.f-.5f*bank),1));
                     const auto heading=std::abs(ahead.y)<.999f ? ahead : glm::cross(right,glm::vec3(0,1,0));
                     yaw=std::atan2(heading.x,-heading.z)+lookYaw;

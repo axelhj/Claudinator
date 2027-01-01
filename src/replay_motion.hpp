@@ -67,7 +67,7 @@ public:
         mixer.setGain(voice_,p.gain);
         static_cast<audio::Engine*>(mixer.source(voice_))->set(p.rpm,p.load,p.layout,p.gear);
         if (source_==Source::Car) {
-            if (!tyres_) tyres_=mixer.play(std::make_unique<audio::Squeal>(rng::hash(key,1)),p.at,p.gain,p.reach);
+            if (!tyres_) tyres_=mixer.play(std::make_unique<audio::Squeal>(rng::hash(key,1)),p.at,.9f,p.reach);
             mixer.move(tyres_,p.at);
             static_cast<audio::Squeal*>(mixer.source(tyres_))->set(p.slip);
         }

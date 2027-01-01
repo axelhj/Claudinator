@@ -251,3 +251,14 @@ TEST_CASE("review: police signals pan independently of the player's vehicle and 
     CHECK(m.voices()==0);
     CHECK(channels()==glm::dvec2(0.));
 }
+
+TEST_CASE("replay restores engine sound when a rider stops pushing backwards") {
+    replay::Audio route;
+    audio::Mixer live;
+    replay::Motion bike{replay::Motion::Source::Car,{1.,0.,0.},0.f,250.f,1100.f};
+    route.update({},0.,{},false,bike);
+    CHECK(power(listen(route,live),1)==0.);
+    bike.gain=.9f;
+    route.update({},.15,{},false,bike);
+    CHECK(power(listen(route,live),1)>0.);
+}

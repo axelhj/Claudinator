@@ -202,6 +202,15 @@ bool Vehicle::remount() {
     return true;
 }
 
+void Vehicle::backBike(JPH::WheeledVehicleController& controller,float speed,float effort) {
+    // Walk the bike back in neutral. Ease off the push at walking pace,
+    // leaving gravity and the tyres in control on a slope.
+    rider_.pushing=true;
+    controller.GetTransmission().Set(0,0.f);
+    const float push=1.35f*effort*(1.f-glm::smoothstep(.85f,1.55f,-speed));
+    if (push>0.f) world_.bodies().AddForce(body_,toJolt(cur_.rot*glm::vec3(0,0,-spec_.mass*push)));
+}
+
 float Vehicle::forwardSpeed() const {
     auto front = cur_.rot * glm::vec3(0,0,1);
     if (rider_.liftTime>0 && !rider_.stoppie && !bikeDown()) {

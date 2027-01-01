@@ -1,4 +1,5 @@
 #include "fx/particles.hpp"
+#include "fx/volume.hpp"
 #include "fx/rubble_dust.hpp"
 #include "fx/flame_jet.hpp"
 #include "detonation.hpp"
@@ -322,9 +323,10 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
         if (p.kind==Kind::Skid) continue;
         if (p.kind==Kind::TyreSmoke) {
             const float drag=1.f-std::exp(-2.2f*dt);
-            p.vel=glm::mix(p.vel,.32f*w+glm::vec3(0,.32f,0),drag);
+            p.vel=glm::mix(p.vel,.32f*w+glm::vec3(0,.32f+p.lift,0),drag);
             p.pos+=glm::dvec3(p.vel*dt);
             p.size+=p.grow*dt/(1.f+.85f*p.age);
+            p.pos.y=std::min(p.pos.y,p.surface-volumeHeight(p));
             continue;
         }
         if (p.kind==Kind::Trail) {

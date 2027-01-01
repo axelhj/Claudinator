@@ -160,6 +160,7 @@ float Vehicle::heading() const {
 }
 
 void Vehicle::drive(const DriveInput& in, float dt) {
+    rider_.pushing=false;
     if (bikeDown()) return;
     if (trailer_) trailer_->drive({.handbrake=in.handbrake, .brake=in.brake || in.throttle*forwardSpeed()<-.2f},dt);
     const float speed = forwardSpeed();
@@ -199,6 +200,10 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         if (serviceBrake_ && in.keys && !in.handbrake && !frontBrake && !rider_.liftTime && speed>4.f)
             rider_.driveLimit=bikeCornerBrake(in,spec_,speed,steer_);
         forward = bikeClutch(*c, spec_, drive, speed, forward, steer_, serviceBrake_);
+        if (forward<0.f) {
+            if (!in.handbrake && wheelsOnGround()) backBike(*c,speed,-forward);
+            forward=0.f;
+        }
     } else {
         steerCar(in,speed,dt);
         c->GetTransmission().mClutchStrength = roadStop && serviceBrake_ ? .01f : kClutch;

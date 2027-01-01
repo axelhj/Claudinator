@@ -139,7 +139,9 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
     m.move(squeal_, v->position());
     const float rpm=v->spec().model==gen::Model::GolfCart ?
         std::abs(v->forwardSpeed())*(v->spec().maxRpm*3.6f/32.f) : v->rpm();
-    motion_={replay::Motion::Source::Car,motor,.9f,250.f,rpm,v->load(),0.f,0.f,engineLayout(v->spec()),v->gear()};
+    const float gain=v->pushingBike() ? 0.f : .9f;
+    m.setGain(engine_,gain);
+    motion_={replay::Motion::Source::Car,motor,gain,250.f,rpm,v->load(),0.f,0.f,engineLayout(v->spec()),v->gear()};
     as<audio::Engine>(m, engine_)->set(rpm,motion_.load,motion_.layout,motion_.gear);
                                                             
     const glm::vec2 vel(v->velocity().x, v->velocity().z), fwd = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
@@ -266,6 +268,7 @@ void Sounds::traffic(const Play& play, const std::vector<traffic::Obstacle>& car
         if (!m.playing(s.voice)) s.voice = m.play(std::make_unique<audio::Engine>(seed()), at, 0.55f, kHear * 1.3f);
         m.move(s.voice, at);
         const auto& vehicle = play.traffic().vehicle(i);
+        m.setGain(s.voice,vehicle.pushingBike() ? 0.f : .55f);
         as<audio::Engine>(m, s.voice)->set(vehicle.rpm(), vehicle.load(), engineLayout(vehicle.spec()), vehicle.gear());
         s.at = c.pos;
     }
