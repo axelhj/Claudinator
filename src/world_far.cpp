@@ -207,10 +207,13 @@ int farTerrainQuads(const terrain::Island& land, const FarTile& t) {
             if (range < terrain::Massif::kReach) return kFarQuads * (t.level == 1 && range < 4200. ? 8 : 4);
         }
         if (quarryIn(land,t)) return kFarQuads*4;
-        for (const auto& r : land.watershed().reaches()) {
-            const double margin = r.from.halfWidth + 100.;
-            if (glm::distance(r.from.position, glm::clamp(r.from.position, lo, hi)) <= margin) return kFarQuads * 4;
-        }
+        bool river=false;
+        land.watershed().visit(lo-100.,hi+100.,[&](std::size_t,const auto& r) {
+            if (t.level && r.kind==terrain::Watercourse::Stream && r.from.halfWidth<8.) return;
+            const double margin=r.from.halfWidth+100.;
+            if (glm::distance(r.from.position,glm::clamp(r.from.position,lo,hi))<=margin) river=true;
+        });
+        if (river) return kFarQuads*4;
     }
 
     double low = 1e9, high = -1e9;
@@ -341,7 +344,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
             [&](int x,int z,glm::vec2 f) {
                 const auto l=sample(x,z,f);
                 return gen::treeline::Cover{l.forest,l.paved};
-            },[&](glm::vec2 p){return skylineBase(surface,p);},plan.island().jungle());
+            },[&](glm::vec2 p){return skylineBase(surface,p);},plan.island().jungle(),plan.island().regional());
     }
     return out;
 }

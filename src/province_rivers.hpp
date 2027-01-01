@@ -63,6 +63,31 @@ inline void tributary(const Plan& plan,const pond_sites::Clearances& clearance,P
         path.push_back(next);
     }
     if (path.size()<19) return;
+    // The survey runs upstream and can stop early at an obstacle. Size
+    // the headwater from the actual source, never the intended length.
+    const auto ramp=std::min<std::size_t>(path.size()/2,24);
+    const double spring=r.uniform(1.2f,2.1f);
+    for (std::size_t i=0;i<ramp;++i) {
+        auto& point=path[path.size()-1-i];
+        point.halfWidth=glm::mix(spring,point.halfWidth,glm::smoothstep(0.,double(ramp),double(i)));
+    }
+    // Follow the last valley uphill at a stream's shorter stride. The
+    // brook and river share one surveyed junction and the same water
+    // level, so the receiving channel can never start with a dry gap.
+    const int steps=r.range(8,21);
+    for (int i=1;i<=steps;++i) {
+        const auto& from=path.back();
+        const auto axis=rotate(along,r.uniform(-.37f,.37f));
+        const auto p=from.position+axis*41.;
+        const auto delta=glm::abs(p-tile);
+        if (glm::dot(axis,lake.axis)*sign<.15 || std::max(delta.x,delta.y)>pitch*.5-390. ||
+            !clearance.clear(p,75.) || plan.waterReserved(p,68.) || plan.onAirfield(p,180.) ||
+            plan.onHarbour(p,150.) || !pond_sites::ruralTile(plan,p,78.)) break;
+        const double rise=land.groundBeforeRoadCuts(p)-from.surface-.6;
+        if (rise< -1.6 || rise>5.5) break;
+        path.push_back({p,from.surface+std::max(.03,rise),spring*(1.-.23*i/steps)});
+        along=axis;
+    }
     for (std::size_t k=path.size()-1;k>0;--k)
         basin.reaches.push_back({rng::hash(id,0xF137,k),path[k],path[k-1],terrain::Watercourse::Stream});
 }

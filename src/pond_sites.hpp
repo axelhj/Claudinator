@@ -60,8 +60,9 @@ public:
             add(t.pts.front(),t.pts.front(),80.);
         }
     }
-    void protectStreams(const terrain::Watershed& water) {
-        for (const auto& reach:water.reaches())
+    void protectStreams(const terrain::Watershed& water) { protectStreams(water.reaches()); }
+    void protectStreams(std::span<const terrain::RiverReach> reaches) {
+        for (const auto& reach:reaches)
             add(reach.from.position,reach.to.position,1.6*std::max(reach.from.halfWidth,reach.to.halfWidth)+14.);
     }
     bool clear(glm::dvec2 p,double radius) const {

@@ -162,12 +162,17 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
 
 inline void addRiverSurface(std::vector<Vertex>& out, const terrain::Watershed& water, glm::dvec2 origin, double size,
                             bool fine = false) {
-    const auto reaches = water.reaches();
     if (size <= terrain::Watershed::kLookupPitch) {
         for (const auto i : water.reachesNear(origin + size * 0.5)) river::addReach(out, water, i, origin, size, fine);
         return;
     }
-    for (std::size_t i = 0; i < reaches.size(); ++i) river::addReach(out, water, i, origin, size, fine);
+    water.visit(origin,origin+size,[&](std::size_t i,const terrain::RiverReach& r) {
+        // A two-metre spring has no resolvable bed on the 32 km and
+        // 131 km grids. Keep the wide channels and their narrow sources.
+        if (size>8192. && r.kind==terrain::Watercourse::Stream &&
+            glm::distance(r.from.position,r.to.position)<100.) return;
+        river::addReach(out,water,i,origin,size,fine);
+    });
 }
 
 }                  
