@@ -82,11 +82,11 @@ struct Survey {
                                 std::min(hit->x,1.-hit->x)*length<.3 ||
                                 std::min(hit->y,1.-hit->y)*glm::length(street.a-street.b)<29.) continue;
                             const auto use=metro.district(at);
-                            if (!business(use)) continue;
+                            if (road.kind!=RoadKind::Highway && !business(use)) continue;
                             const double cos=std::abs(glm::dot((b-a)/length,glm::normalize(street.b-street.a)));
                             if (cos>.68) continue;
                             c.rank=(use==District::Industrial || use==District::Commercial ? 3. : 1.)
-                                   +(road.kind==RoadKind::Highway ? .8 : 0.)-cos;
+                                   +(road.kind==RoadKind::Highway ? 4. : 0.)-cos;
                             candidates.push_back(c);
                         }
                     }
@@ -197,7 +197,8 @@ bool install(RoadNet& net,const Plan& plan,Insert insert) {
     std::vector<int> count(metro.metros().size());
     for (const auto& c:survey.candidates) {
         const auto city=metro.roads()[c.street].metro;
-        if (count[city]>=3 || std::any_of(built.begin(),built.end(),[&](Point p){return glm::distance(p,c.at)<930.;})) continue;
+        if (net.roads[c.road].kind!=RoadKind::Highway &&
+            (count[city]>=3 || std::any_of(built.begin(),built.end(),[&](Point p){return glm::distance(p,c.at)<930.;}))) continue;
         const auto& exits=survey.ties[city];
         if (std::none_of(exits.begin(),exits.end(),[&](const auto& other) {
             const double d=glm::distance(c.at,other.at);

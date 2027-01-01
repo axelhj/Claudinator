@@ -1,7 +1,6 @@
 #include "road_components.hpp"
 #include "interchange_paths.hpp"
-#include "urban_flyovers.hpp"
-#include "province_towns.hpp"
+#include "urban_transitions.hpp"
 #include "road_finalize.hpp"
 #include "plan.hpp"
 
@@ -73,7 +72,7 @@ double shallowSpan(const Path& h, double s, const Road& lower) {
 
 bool fitDeck(Viaduct& v, const RoadNet& net, const Path& h, const terrain::Island& land,
              const Plan* plan, const std::vector<double>& fixed) {
-    for (double ramp : {kRampLength,175.,215.,126.,105.}) {
+    for (double ramp : {kRampLength,175.,215.,260.,310.,126.,105.}) {
         v.ramp=ramp;
         v.s0=v.a0-ramp;
         v.s1=v.a1+ramp;
@@ -126,7 +125,8 @@ struct Site {
             }
             const double y=roadHeight(land,p);
             if (k && std::abs(y-previous)>.16*glm::distance(p,pts[k-1])) return false;
-            if (k>=6 && std::abs(y-roadHeight(land,pts[k-6]))>.105*glm::distance(p,pts[k-6])) return false;
+            const double limit=ramp.slip ? .105 : .14;
+            if (k>=6 && std::abs(y-roadHeight(land,pts[k-6]))>limit*glm::distance(p,pts[k-6])) return false;
             previous=y;
         }
         return true;
@@ -163,17 +163,21 @@ Ramps exits(const RoadNet& net, const terrain::Island& land, const Path& h, std:
         }
         return true;
     };
-    if (street.r.kind==RoadKind::Highway && !street.r.crosstown) {
+    if (!x.tee && street.r.kind==RoadKind::Highway && !street.r.crosstown) {
         if (minimum>248. || std::min(before,after)<415. || blocked(net,host,s-415.,s+415.) ||
             blocked(net,x.lower.road,t-320.,t+320.)) return {};
         auto ramps=cloverleaf(h,street,s,t,std::max(211.,minimum));
         if (valid(ramps)) return ramps;
         return {};
     }
-    const bool urban=street.r.crosstown || h.r.crosstown;
-    for (double offset:{92.,66.,46.}) {
+    const bool urban=street.r.crosstown || h.r.crosstown ||
+        (plan && plan->metro().tile(layoutAt(h.at(s))));
+    for (double offset:{92.,66.,46.,119.,144.,165.}) {
         if (!urban && offset>66.) continue;
-        const double run=std::max(offset>66. ? 325. : offset==66. ? 256. : 223.,minimum+(offset>=66.?51.:24.));
+        // An outside bend needs a wider exit mouth to fit the inside
+        // ramps without carrying one back across the main carriageway.
+        const double desired=offset>111. ? 258. : offset>66. ? 325. : offset==66. ? 256. : 223.;
+        const double run=std::max(desired,minimum+(offset>=66.?51.:24.));
         const auto a=std::min(before,run), b=std::min(after,run);
         if (blocked(net,host,s-a,s+b)) continue;
         auto ramps=diamond(h,street,s,t,a,b,offset);
@@ -181,8 +185,6 @@ Ramps exits(const RoadNet& net, const terrain::Island& land, const Path& h, std:
         const double reach=offset/std::abs(glm::dot(right(h.dir(s)),street.dir(t)));
         if (blocked(net,x.lower.road,t-reach,t+reach)) continue;
         if (x.tee) {
-            if (std::any_of(net.viaducts.begin(),net.viaducts.end(),[&](const auto& v){return v.road==x.lower.road;}))
-                continue;
             const auto mouth=ramps.lower[t==0.?0:1];
             Road extension;
             extension.width=street.r.width;
@@ -219,10 +221,13 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
         if (at.size()==2 && std::all_of(at.begin(),at.end(),[&](Node n) {
             const auto& road=net.roads[n.road];
             return (n.vertex && n.vertex+1<road.pts.size()) ||
-                   (road.kind==RoadKind::Arterial && !road.dirt && road.sidewalk==0. && road.pts.size()>1);
+                   ((road.kind==RoadKind::Arterial ||
+                     (road.kind==RoadKind::Highway && plan && plan->frame().streaming)) &&
+                    !road.dirt && road.sidewalk==0. && road.pts.size()>1);
         })) candidates.insert(key);
     if (candidates.empty()) {
-        if (plan && flyovers::install(net,*plan,insert)) gradeRoads(net,land,true);
+        const bool urban=plan && flyovers::install(net,*plan,insert);
+        if ((plan && flyovers::transitions(net,*plan)) || urban) gradeRoads(net,land,true);
         return;
     }
     RoadComponents links(net,&candidates);
@@ -309,9 +314,20 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
             net.viaducts.push_back(std::move(v));
         }
     }
+    std::vector<std::pair<std::size_t,Point>> terminals;
     for (const auto& ext:extensions) {
         auto& pts=net.roads[ext.node.road].pts;
         const auto mouth=ext.road.pts.back();
+        if (net.roads[ext.node.road].kind==RoadKind::Highway)
+            terminals.emplace_back(ext.node.road,ext.road.pts.front());
+        // A terminal can belong to a route already carrying river spans.
+        // Prepending shifts the arc origin for every previously fitted deck.
+        if (!ext.node.vertex) {
+            const double advance=glm::distance(mouth,pts.front());
+            for (auto& deck:net.viaducts) if (deck.road==ext.node.road) {
+                flyovers::moveStationing(deck,advance);
+            }
+        }
         pts.insert(ext.node.vertex==0?pts.begin():pts.end(),mouth);
         if (ext.node.road<net.bounds.size()) {
             auto& box=net.bounds[ext.node.road];
@@ -337,12 +353,9 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
         net.roads.push_back(std::move(slip));
     }
     const bool urban=plan && flyovers::install(net,*plan,insert);
-    if (urban || !slips.empty() || std::any_of(cuts.begin(),cuts.end(),[](const auto& points){return !points.empty();}))
+    const bool avenues=plan && flyovers::transitions(net,*plan,terminals);
+    if (urban || avenues || !slips.empty() || std::any_of(cuts.begin(),cuts.end(),[](const auto& points){return !points.empty();}))
         gradeRoads(net,land,true);
-}
-
-void province::installFlyovers(const Plan& plan,RoadNet& net) {
-    if (flyovers::install(net,plan,insert)) gradeRoads(net,plan.island(),true);
 }
 
 void addInterchanges(RoadNet& net, const terrain::Island& land) { buildInterchanges(net,land,nullptr); }

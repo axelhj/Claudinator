@@ -163,7 +163,7 @@ void buildTowns(const Plan& plan,std::span<Sketch> regions,MetroLayout& metro,Ro
         if (i>=markets.size()) network.village(s);
         else if (markets[i]) network.publish(s,*markets[i]);
     }
-    ProvinceDistricts districts{plan,metro};
+    ProvinceDistricts districts{plan,metro,net};
     for (const auto& [area,s]:sites) districts.add(*s,area->settlements);
 }
 

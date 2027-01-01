@@ -77,9 +77,11 @@ inline void add(const Plan& plan,RoadNet& net) {
     const auto& cities=plan.metro().metros();
     const auto existing=net.roads.size();
     std::vector<Point> built;
-    for (std::size_t city=0;city<cities.size() && built.size()<12;++city) {
+    for (std::size_t city=0;city<cities.size() && (plan.frame().streaming || built.size()<12);++city) {
         const auto& metro=cities[city];
-        const auto salt=rng::hash(plan.seed(),0xC175,city);
+        const auto salt=plan.frame().streaming
+            ? rng::hash(plan.seed(),0xC175,int(metro.centre.x),int(metro.centre.y))
+            : rng::hash(plan.seed(),0xC175,city);
         if (metro.radius<4800. || salt%5==0) continue;
         std::vector<const MetroRoad*> streets;
         for (auto& s:plan.metro().roads()) if (s.metro==city) streets.push_back(&s);

@@ -20,8 +20,9 @@ struct ProvinceDistricts {
 
     const Plan& plan;
     MetroLayout& layout;
+    RoadNet& net;
 
-    bool road(Point a,Point b,std::size_t city,MetroRoadKind kind) {
+    bool road(Point a,Point b,std::size_t city,MetroRoadKind kind,bool publish=true) {
         const double length=glm::distance(a,b);
         const auto& land=plan.island();
         const int steps=std::max(1,int(std::ceil(length/58.)));
@@ -35,6 +36,7 @@ struct ProvinceDistricts {
                 plan.onAirfield(p,42.) || h<2. || (i && std::abs(previous-h)>rise)) return false;
             previous=h;
         }
+        if (!publish) return true;
         const Key lo=layoutAt(glm::min(a,b)),hi=layoutAt(glm::max(a,b));
         const auto id=layout.roads_.size();
         layout.roads_.push_back({a,b,kind,city});
@@ -43,19 +45,69 @@ struct ProvinceDistricts {
         return true;
     }
 
+    void corridor(std::vector<Point> line,bool express) {
+        Road route{express ? RoadKind::Highway : RoadKind::Arterial,express ? kHighwayWidth : 15.,
+                   0.,-1,false,{line.front()},0,-1};
+        route.continental=route.crosstown=true;
+        route.intercity=express;
+        for (std::size_t j=1;j<line.size();++j) {
+            const auto a=line[j-1],b=line[j];
+            const int n=int(std::ceil(glm::distance(a,b)/58.));
+            for (int k=1;k<n;++k) route.pts.push_back(glm::mix(a,b,double(k)/n));
+            route.pts.push_back(b);
+        }
+        net.roads.push_back(std::move(route));
+    }
+
+    // Keep the crossing and the length needed by all four ramps together,
+    // even where a tile boundary runs through the middle of the junction.
+    void radial(const Metro& m,std::size_t index,Point a,bool express) {
+        const auto dir=glm::normalize(a-m.centre);
+        const auto inner=m.centre+dir*1280.,outer=m.centre+dir*(m.radius*.89);
+        const auto kind=MetroRoadKind::Arterial;
+        const bool in=road(inner,a,index,kind,!express);
+        const bool out=road(a,outer,index,kind,!express);
+        if (!express || (!in && !out)) return;
+        std::vector<Point> points;
+        if (in) {
+            const auto p=a-dir*std::min(530.,glm::distance(inner,a)*.7);
+            road(inner,p,index,kind);
+            points.push_back(p);
+        }
+        points.push_back(a);
+        if (out) {
+            const auto p=a+dir*std::min(530.,glm::distance(outer,a)*.7);
+            road(p,outer,index,kind);
+            points.push_back(p);
+        }
+        corridor(std::move(points),false);
+    }
+
     void bypass(const Metro& m,std::size_t index,const province::Bypass& rings) {
         const auto& inner=rings.inner;
         for (std::size_t i=0;i<inner.size();++i)
             road(m.centre+inner[i],m.centre+inner[(i+1)%inner.size()],index,MetroRoadKind::Arterial);
-        const auto& outer=rings.outer;
-        for (std::size_t i=0;i<outer.size();++i) {
-            const Point a=m.centre+outer[i],b=m.centre+outer[(i+1)%outer.size()];
-            const auto kind=m.population>=250000 ? MetroRoadKind::Ring : MetroRoadKind::Arterial;
-            if (!road(a,b,index,kind) || (i%3)) continue;
-            const auto direction=glm::normalize(a-m.centre);
-            road(m.centre+direction*1280.,a,index,MetroRoadKind::Arterial);
-            road(a,m.centre+direction*(m.radius*.89),index,MetroRoadKind::Arterial);
+        const auto n=rings.outer.size();
+        if (!n) return;
+        const auto at=[&](std::size_t i){return m.centre+rings.outer[i%n];};
+        const bool express=m.population>=250000;
+        const auto kind=express ? MetroRoadKind::Ring : MetroRoadKind::Arterial;
+        std::vector<bool> open(n);
+        std::size_t start=1;
+        for (std::size_t i=0;i<n;++i) {
+            open[i]=road(at(i),at(i+1),index,kind,!express);
+            if (!open[i]) start=i+1;
         }
+        // One continuous highway per unbroken arc. The street generator
+        // now sees the entire corridor, ramps and decks before laying lanes.
+        for (std::size_t i=start;express && i<start+n;) {
+            if (!open[i%n]) { ++i; continue; }
+            std::vector<Point> points{at(i)};
+            do { points.push_back(at(++i)); } while (i<start+n && open[i%n]);
+            corridor(std::move(points),true);
+        }
+        for (std::size_t i=0;i<n;i+=3)
+            if (open[i]) radial(m,index,at(i),express && open[(i+n-1)%n]);
     }
 
     void add(const province::Settlement& s,const std::vector<province::Settlement>& neighbours) {

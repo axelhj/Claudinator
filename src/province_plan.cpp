@@ -1,6 +1,7 @@
 #include "province_survey.hpp"
 #include "city_contours.hpp"
 #include "continent.hpp"
+#include "crosstown.hpp"
 #include "province_coast.hpp"
 #include "province_routes.hpp"
 #include "province_towns.hpp"
@@ -41,10 +42,11 @@ void Plan::buildProvinces(Survey* survey) {
     province::buildRoutes(*this,areas,island_,roads_);
     province::buildPorts(*this,areas,island_,roads_,harbours_);
     if (!harbours_.empty()) sites_=std::make_shared<PlanSites>(airfields_,harbours_,800.);
+    crosstown::add(*this,roads_);
     nodeCrossings(roads_,false);
     finalizeRoads(roads_,island_,towns_.size());
     addRiverBridges(roads_,island_);
-    province::installFlyovers(*this,roads_);
+    addInterchanges(roads_,*this);
     province::surveyLevels(roads_);
     if (survey) survey->advance(Survey::Phase::Rail);
     province::buildRail(*this,areas,island_,rail_,localRail_,sites_->expressRoutes);
