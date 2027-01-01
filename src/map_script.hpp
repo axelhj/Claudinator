@@ -21,6 +21,16 @@ inline void openScriptedMap(Game& game, const Options& opt, float acted) {
         return game.map.toggle((lo+hi)*.5+glm::dvec2(0.,span*.044),span);
     }
     if (opt.view.starts_with("battle-") && game.battle.site()) return game.map.toggle(game.battle.site()->centre,1500.);
+    if (opt.view=="coastal-town" || opt.view=="coastal-village") {
+        const auto& plan=game.world.plan();
+        const auto& walks=plan.waterfronts();
+        for (unsigned id=0;id<walks.size();++id) if (const auto* walk=walks.ocean(id);walk && walk->boulevard()) {
+            const auto& s=walk->ring[walk->ring.size()/2];
+            if (town::province::cell(s.at)==plan.frame().province)
+                return game.map.toggle(s.edge(220.),opt.view=="coastal-town" ? 1140. : 620.);
+        }
+    }
+    if (opt.view=="valley-ice") return game.map.toggle({-3733600.,4242648.},83000.);
     if (opt.view=="alpine-crest") return game.map.toggle({-3891919.,4276612.},168000.);
     if (opt.view=="alpine-village") return game.map.toggle({1983624.9,-475692.5},66000.);
     if (opt.view.starts_with("abandoned-")) return game.map.toggle(game.at(),950.);

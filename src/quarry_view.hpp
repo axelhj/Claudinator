@@ -27,6 +27,10 @@ inline View quarryView(View view,const town::Plan& plan) {
     if (name=="quarry-wedge") {
         view.pos=point(q.world(Point(-.66,-1.85)*q.radius),q.top+.85*q.radius);
         view.target=point(q.world({0.,-.13*q.radius}),q.top+q.depth*.28);
+    } else if (name=="quarry-loader") {
+        const Point parked(78.,-q.radius-48.);
+        view.pos=point(q.world(parked+Point(-7.3,8.1)),q.top+3.15);
+        view.target=point(q.world(parked+Point(0.,.6)),q.top+1.63);
     } else if (name=="quarry-yard") {
         view.pos=point(q.world(pad+Point(56.,-38.)),q.top+15.2);
         view.target=point(q.world(pad+Point(17.,0.)),q.top+6.6);

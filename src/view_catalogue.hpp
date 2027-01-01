@@ -1,5 +1,4 @@
 #pragma once
-
 #include <glm/glm.hpp>
 namespace views {
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
@@ -8,7 +7,8 @@ constexpr View kViews[] = {
     {"apron-survey",{},{}}, {"apron-fighter",{},{},36.f}, {"apron-wing",{},{},39.f}, {"apron-wide",{},{},40.f},
     {"apron-jet",{},{},35.f}, {"apron-nose",{},{},33.f}, {"apron-side",{},{},31.f},
     {"formula-survey",{},{}}, {"formula-red",{},{}}, {"formula-green",{},{}}, {"formula-blue",{},{}}, {"formula-seat",{},{}},
-    {"alpine-crest",{},{},62.f}, {"alpine-village",{},{}}, {"coastal-walk",{},{}}, {"coastal-route",{},{}},
+    {"valley-ice",{-3733587,3918,4242648},{-3733797,3724,4242918}}, {"valley-woods",{-4233203,950,4287886},{-4233393,857,4287636},58.f},
+    {"alpine-crest",{},{},62.f}, {"alpine-village",{},{}}, {"coastal-walk",{},{}}, {"coastal-village",{},{},59.f}, {"coastal-town",{},{},59.f}, {"coastal-route",{},{}},
     {"greenway-motorway",{},{},58.f}, {"greenway-landing",{},{}}, {"bank-join",{},{}}, {"bank-end",{},{},54.f},
     {"greenway-tiles",{},{}}, {"greenway-path",{},{},61.f}, {"greenway-angle",{},{},61.f}, {"greenway-rail",{},{},53.f}, {"greenway-road",{},{},53.f},
     {"greenway-survey",{},{}}, {"greenway-parking",{},{}}, {"greenway-ponds",{},{}}, {"greenway-gap",{},{},63.f}, {"greenway-junction",{},{},64.f}, {"greenway-ride",{},{},72.f}, {"greenway-canopy",{},{},64.f},
@@ -319,7 +319,7 @@ constexpr View kViews[] = {
     {"esplanade",{},{},63.f}, {"esplanade-air",{},{},58.f}, {"esplanade-drive",{},{},65.f}, {"esplanade-double",{},{},62.f},
     {"esplanade-angled",{},{},65.f}, {"esplanade-parallel",{},{},65.f}, {"esplanade-square",{},{},65.f}, {"esplanade-steep",{},{},65.f},
     {"esplanade-curb",{},{},63.f}, {"esplanade-curb-air",{},{},58.f},
-    {"quarry",{},{},52.f}, {"quarry-yard",{},{},57.f}, {"quarry-floor",{},{},64.f}, {"quarry-road",{},{},63.f}, {"quarry-air",{},{},19.f}, {"quarry-ramp",{},{},65.f},
+    {"quarry",{},{},52.f}, {"quarry-wedge",{},{},53.f}, {"quarry-loader",{},{},46.f}, {"quarry-yard",{},{},57.f}, {"quarry-floor",{},{},64.f}, {"quarry-road",{},{},63.f}, {"quarry-air",{},{},19.f}, {"quarry-ramp",{},{},65.f},
     {"treeline-survey", {}, {}}, {"treeline-shelf",{}, {},65.f}, {"treeline-slope",{}, {},54.f}, {"treeline-air",{}, {},42.f},
     {"treeline-ridge", {}, {}, 8.f}, {"treeline-overlap", {}, {}, 6.f},
     {"treeline-belt", {}, {}, 15.f}, {"treeline-horizon", {}, {}, 51.f},

@@ -25,13 +25,29 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
         view.target={at.x,crest ? 500.f : 0.f,at.y};
         return view;
     }
+    if (name=="coastal-village" || name=="coastal-town") {
+        const auto& walks=plan.waterfronts();
+        for (unsigned id=0;id<walks.size();++id) if (const auto* walk=walks.ocean(id);walk && walk->boulevard()) {
+            const auto& s=walk->ring[walk->ring.size()/2];
+            if (town::province::cell(s.at)!=plan.frame().province) continue;
+            const auto axis=glm::dvec2(-s.outward.y,s.outward.x);
+            const bool high=name=="coastal-town";
+            const auto eye=s.edge(high ? -118. : -48.)+axis*(high ? -154. : -84.);
+            const auto focus=s.edge(high ? 36. : 6.);
+            view.pos={eye.x,(high ? 77. : 28.)-plan.island().ground(eye),eye.y};
+            view.target={focus.x,walk->height+3.-plan.island().ground(focus),focus.y};
+            return view;
+        }
+    }
     if (name=="coastal-walk") {
         const auto& walks=plan.waterfronts();
         for (unsigned id=0;id<walks.size();++id) if (const auto* walk=walks.ocean(id)) {
             const auto& s=walk->ring[walk->ring.size()/2];
-            const auto eye=s.edge(-68.)+glm::dvec2(s.outward.y,-s.outward.x)*85.;
+            if (walk->boulevard()) continue;
+            const auto eye=s.edge(-88.)+glm::dvec2(s.outward.y,-s.outward.x)*85.;
             view.pos={eye.x,49.-plan.island().ground(eye),eye.y};
-            view.target={s.at.x,walk->height-plan.island().ground(s.at),s.at.y};
+            const auto target=s.edge(24.);
+            view.target={target.x,walk->height-plan.island().ground(target),target.y};
             return view;
         }
     }
