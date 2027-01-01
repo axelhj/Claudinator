@@ -232,17 +232,6 @@ inline Survey overlap(town::RegionFrame frame,Key first,bool inspect) {
         reordered(plan);
         occupied(plan);
         CHECK(compactStations(plan)>=5);
-        deckCameras(plan);
-        int decks=0;
-        for (const auto& deck:plan.roads().viaducts) {
-            const auto c=flyovers::crossing(plan,deck);
-            if (!c) continue;
-            CAPTURE(c->road);
-            CAPTURE(c->arc);
-            checkFlyover(plan,deck,*c);
-            if (!decks++) checkDeckMesh(plan,*c);
-        }
-        CHECK(decks>=2);
     }
     Survey snapshot;
     int villages=0,markets=0;
@@ -304,6 +293,28 @@ inline Survey overlap(town::RegionFrame frame,Key first,bool inspect) {
     return snapshot;
 }
 
+}
+
+// A streaming overlap can contain many interchanges but no permanent
+// arterial crossing in a business district. Exercise these checks in a
+// separate grid city with two such flyovers and their actual traffic.
+TEST_CASE("provinces: business district flyovers preserve clearance and both camera views" *
+          doctest::test_suite("full")) {
+    using namespace town;
+    auto frame=province::window(planet(42).front(),{-37,-28});
+    frame.neighbours=0;
+    const auto& plan=planOf(frame);
+    district_proofs::deckCameras(plan);
+    int decks=0;
+    for (const auto& deck:plan.roads().viaducts) {
+        const auto c=flyovers::crossing(plan,deck);
+        if (!c) continue;
+        CAPTURE(c->road);
+        CAPTURE(c->arc);
+        checkFlyover(plan,deck,*c);
+        if (!decks++) checkDeckMesh(plan,*c);
+    }
+    CHECK(decks>=2);
 }
 
 TEST_CASE("provinces: a moving window retains streets, market halls, estates and dealership stock" *
