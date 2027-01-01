@@ -234,7 +234,7 @@ std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord c
     addSquares(v, plan, cell, 0, true);
     addRailway(v, plan, cell, 0, true);
     addGarageRamps(v,plan,cell,surface,buildings);
-    greenway::approaches(v,plan.island(),surface,greenway::survey(plan,cell),0);
+    greenway::approaches(v,plan.island(),surface,greenway::survey(plan,cell),0,true);
     for (const auto& p:buildings) if (armoury::fits(p)) armoury::cut(v,p);
     for (const auto& p:buildings)
         if (p.carport==Carport::Underground) carport::Lane(p).cut(v);

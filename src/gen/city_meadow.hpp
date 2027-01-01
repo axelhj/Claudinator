@@ -16,7 +16,7 @@ struct TerrainSurface;
 namespace greenway {
 
 using Point=glm::dvec2;
-inline constexpr double half=1.96,joint=2.91;
+inline constexpr double half=1.96,joint=2.91,sidewalkWidth=1.8;
 
 struct Walk {
     Point from,to;
@@ -24,11 +24,23 @@ struct Walk {
     bool sidewalk=false;
 };
 
+struct Footbridge {
+    Point centre,axis;
+    double span,reach,deck,left,right,leftPier,rightPier;
+    bool rail;
+    bool contains(Point p,double margin=0.) const;
+    void mesh(std::vector<Vertex>& out,Point origin,int lod,bool collision) const;
+};
+
 struct Park {
     Point origin;
     std::vector<Walk> paths;
     std::optional<town::Plot> parking{};
 
+    double apron=0.;
+    std::optional<Footbridge> bridge{};
+
+    bool driveway(Point point,double margin=0.) const;
     bool paved(Point point,double margin=0.) const;
     void clear(std::vector<Plant>& plants) const;
     void mesh(std::vector<Vertex>& out,const TerrainSurface&,int lod) const;

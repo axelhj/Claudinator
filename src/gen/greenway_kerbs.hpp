@@ -2,6 +2,7 @@
 
 #include "gen/city_meadow.hpp"
 #include "gen/front_walk.hpp"
+#include "gen/footbridge.hpp"
 
 namespace gen::greenway {
 
@@ -9,7 +10,8 @@ namespace gen::greenway {
 // Carry the last few metres of each path up that step on a small
 // apron. Keep the terrain's crossfall and share the exact Jolt mesh.
 inline void approaches(std::vector<Vertex>& out,const terrain::Island& land,
-                       const TerrainSurface& terrain,const Park& park,int lod) {
+                       const TerrainSurface& terrain,const Park& park,int lod,bool collision=false) {
+    if (park.bridge) park.bridge->mesh(out,park.origin,lod,collision);
     if (lod>=2) return;
     for (const auto& w:park.paths) {
         if (!w.sidewalk) continue;
@@ -17,6 +19,19 @@ inline void approaches(std::vector<Vertex>& out,const terrain::Island& land,
         const Point side{-axis.y,axis.x};
         const auto length=std::min(5.,glm::length(w.to-w.from)-1.);
         const auto b=w.to-park.origin,a=b-axis*length;
+        if (grid::cellAt(w.to.x,w.to.y)==grid::cellAt(park.origin.x,park.origin.y)) {
+            // Fixed steel posts leave room for pedestrians while keeping
+            // the motor entrance confined to the separate asphalt apron.
+            MeshBuilder m(out);
+            for (double offset:{-.72,.72}) {
+                const auto p=w.to-axis*3.2+side*offset;
+                const glm::vec3 base(p.x-park.origin.x,land.ground(p),p.y-park.origin.y);
+                m.surface={Material::Aluminum,{.18f,.23f,.22f}};
+                m.cylinder(base-glm::vec3(0,.15f,0),.104f,1.22f,8);
+                m.surface={Material::TrimPaint,{1.14f,1.09f,.76f}};
+                m.cylinder(base+glm::vec3(0,.89f,0),.11f,.097f,8);
+            }
+        }
         const auto edge=side*half;
         const std::vector<Point> strip{a-edge,b-edge,b+edge,a+edge};
         const auto lift=lod ? .095 : .047;

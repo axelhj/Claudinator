@@ -22,12 +22,18 @@ struct Lot {
     glm::vec2 half;
     float height, low, apron, entryHeight, lip = 0.0f;
 
-    Lot(const town::Plot& p, const town::Plan& plan, grid::CellCoord cell, bool matchRoad)
+    Lot(const town::Plot& p, const town::Plan& plan, grid::CellCoord cell, bool matchRoad, double access = 0.)
         : plot(p), origin(grid::cellOrigin(cell)), half(town::parkingHalf(p)), apron(float(p.size.y * 0.5 + 2.05)) {
         const auto [bottom, top] = town::parkingHeights(plan.island(), p);
         height = float(top) + 0.055f;
         low = float(bottom) - 0.15f;
         entryHeight = float(plan.island().ground(p.centre + p.front * double(apron))) + 0.045f;
+        if (access > 0.) {
+            apron = float(access);
+            lip = apron - 1.10f;
+            entryHeight = float(town::roadHeight(plan.island(), p.centre + p.front * access)) + .025f;
+            return;
+        }
         if (!matchRoad) return;
         const double fence = p.size.y * 0.5;
         const auto start = p.centre + p.front * fence, end = start + p.front * 32.0;
@@ -119,7 +125,7 @@ void eachLot(const town::Plan& plan, grid::CellCoord cell, Fn&& f, bool matchRoa
         if (ref.plot->parking != town::ParkingUse::None) f(Lot(*ref.plot, plan, cell, matchRoad));
     if (local) {
         const auto park = greenway::survey(plan, cell);
-        if (park.parking) f(Lot(*park.parking, plan, cell, false));
+        if (park.parking) f(Lot(*park.parking, plan, cell, false, park.apron));
     }
 }
 

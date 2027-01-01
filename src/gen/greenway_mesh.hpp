@@ -13,6 +13,16 @@ void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) 
     // code retains its aggregate without painting motor traffic ruts.
     constexpr glm::vec3 gravel(1.27f,1.36f,1.51f),stone(.387f,.365f,.328f);
     const double level=lod==0 ? .032 : lod==1 ? .071 : .119;
+    // A bend shares a mitred kerb with its neighbour. Only actual landings
+    // need a cutback. Shortening every piece left a gap every 24 metres.
+    const auto bend=[&](Point q) {
+        int count=0;
+        for (const auto& other:paths) if (other.from==q || other.to==q) {
+            if (other.sidewalk) return false;
+            ++count;
+        }
+        return count==2;
+    };
     for (const auto& w:paths) {
         const auto axis=glm::normalize(w.to-w.from);
         const Point side{-axis.y,axis.x};
@@ -20,10 +30,22 @@ void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) 
         if (glm::any(glm::greaterThan(glm::min(a,b),Point(grid::kCellSize+6.))) ||
             glm::any(glm::lessThan(glm::max(a,b),Point(-6.)))) continue;
         const double lift=level+.001*double(w.id%5);
-        const auto band=[&](double l,double r,double setback,Material material,glm::vec3 tint) {
-            const auto v0=a+axis*setback;
-            const auto v1=b-axis*(w.sidewalk ? std::max(0.,setback*.15) : setback);
-            drape::polygon(out,terrain,{v0+side*l,v1+side*l,v1+side*r,v0+side*r},lift,
+        const auto edge=[&](Point q,bool start,double width) {
+            if (bend(q)) for (const auto& other:paths) {
+                if (&other==&w || (other.from!=q && other.to!=q)) continue;
+                auto d=glm::normalize(other.to-other.from);
+                if (glm::dot(axis,d)<0.) d=-d;
+                return q-origin+(side+Point(-d.y,d.x))*(width/(1.+glm::dot(axis,d)));
+            }
+            const double setback=!start && w.sidewalk ? .1 : 2.08;
+            return q-origin+side*width+axis*(start ? setback : -setback);
+        };
+        const auto band=[&](double l,double r,Material material,glm::vec3 tint) {
+            const auto end=[&](bool start,double width) {
+                if (material==Material::Kerb) return edge(start ? w.from : w.to,start,width);
+                return (start ? a-axis*.52 : w.sidewalk ? b : b+axis*.52)+side*width;
+            };
+            drape::polygon(out,terrain,{end(true,l),end(false,l),end(false,r),end(true,r)},lift,
                 [&](Point p,double h,glm::vec3 n) {
                     const auto d=p-a;
                     return Vertex{{float(p.x),float(h),float(p.y)},n,
@@ -31,10 +53,10 @@ void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) 
                                   tint,std::uint32_t(material),0};
                 });
         };
-        band(-half,half,-.52,Material::DirtTrack,gravel);
+        band(-half,half,Material::DirtTrack,gravel);
         if (lod<2) for (double s:{-1.,1.}) {
             const double start=half*s;
-            band(std::min(start,start+s*.192),std::max(start,start+s*.192),3.7,Material::Kerb,stone);
+            band(std::min(start,start+s*.192),std::max(start,start+s*.192),Material::Kerb,stone);
         }
     }
 
@@ -47,13 +69,7 @@ void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) 
         if (std::find(joints.begin(),joints.end(),p)!=joints.end()) continue;
         // A through bend already overlaps its continuation. Reserve the
         // stone landings for the ends of routes and actual branches.
-        int links=0;
-        bool entrance=false;
-        for (const auto& other:paths) if (other.from==q || other.to==q) {
-            ++links;
-            entrance|=other.sidewalk;
-        }
-        if (links==2 && !entrance) continue;
+        if (bend(q)) continue;
         joints.push_back(p);
         std::vector<Point> ring;
         for (int k=0;k<12;++k) {

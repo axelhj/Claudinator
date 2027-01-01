@@ -11,7 +11,7 @@
 #include <mutex>
 #include <span>
 
-namespace gen::greenway { struct Bed; }
+namespace gen::greenway { struct Bed; struct Gates; }
 
 namespace town {
 
@@ -23,6 +23,7 @@ struct PlanSites final : SiteClearance {
     // same local path survey. Capacity is fixed regardless of distance flown.
     std::mutex greenwayLock;
     std::array<std::shared_ptr<const gen::greenway::Bed>,256> greenways;
+    std::unordered_map<std::uint64_t,std::shared_ptr<const gen::greenway::Gates>> parkGates;
     void placeAbandoned(const Plan& plan,terrain::Island& land,glm::ivec2 home);
     using Point=glm::dvec2;
     using Ids=std::vector<std::uint32_t>;

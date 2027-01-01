@@ -9,7 +9,6 @@
 #include "parking_sites.hpp"
 #include "shared_plan.hpp"
 #include "physics.hpp"
-#include "vehicle.hpp"
 #include "province_survey.hpp"
 #include "road_surface.hpp"
 
@@ -20,6 +19,8 @@
 #include <future>
 #include <set>
 
+#include "greenway_checks.hpp"
+
 namespace {
 void checkParking(const town::Plan& plan,grid::CellCoord cell,const gen::greenway::Park& park) {
     const auto& lot=*park.parking;
@@ -28,10 +29,28 @@ void checkParking(const town::Plan& plan,grid::CellCoord cell,const gen::greenwa
     CHECK(lot.parking==town::ParkingUse::Surface);
     CHECK(park.paved(lot.centre));
     CHECK_FALSE(plan.waterReserved(lot.centre,18.));
-    const auto entry=lot.centre+lot.front*(lot.size.y*.5+2.05);
+    const auto entry=lot.centre+lot.front*park.apron;
+    CHECK(park.driveway(entry));
+    CHECK(park.apron>lot.size.y*.5+2.);
+    bool connected=false;
+    for (const auto& ref:plan.roadsNear(cell).roads) {
+        const auto& road=*ref.road;
+        for (std::size_t k=1;k<road.pts.size();++k) {
+            connected|=town::segmentDistance(entry,road.pts[k-1],road.pts[k])<road.width*.5;
+            if (road.deadEnd && k+1==road.pts.size())
+                connected|=glm::distance(entry,road.pts.back())<gen::roadparts::bulbRadius(road);
+        }
+    }
+    CHECK(connected);
     CHECK(std::any_of(park.paths.begin(),park.paths.end(),[&](const auto& w) {
-        return !w.sidewalk && town::segmentDistance(entry,w.from,w.to)<gen::greenway::half;
+        return w.sidewalk && glm::distance(w.to,entry)<70.;
     }));
+    for (int i=0;i<20;++i) {
+        const auto p=glm::mix(lot.centre,entry,i*.05);
+        CHECK(park.driveway(p));
+        for (const auto& w:park.paths)
+            CHECK(town::segmentDistance(p,w.from,w.to)>gen::greenway::half);
+    }
     for (auto id:plan.waterfronts().in(cell))
         if (const auto* walk=plan.waterfronts().find(plan,id)) CHECK(walk->clearOfGates(lot.centre,22.));
 
@@ -97,6 +116,11 @@ void clearPaving(const town::Plan& plan,const gen::greenway::Walk& gate) {
 void kerb(phys::World& world,gen::TerrainProbe& floor,const gen::greenway::Walk& w) {
     const auto dir=glm::normalize(w.to-w.from);
     const glm::dvec2 side(-dir.y,dir.x);
+    for (double offset:{-.72,.72}) {
+        const auto p=w.to-dir*3.2+side*offset;
+        const auto y=floor.height(p);
+        CHECK(world.groundBelow(p.x,p.y,y+1.6,y-1.)>y+.8);
+    }
     for (double offset:{-1.,0.,1.}) {
         double previous=0.;
         for (int k=-55;k<=4;++k) {
@@ -129,7 +153,7 @@ void sweep(const town::Plan& plan,grid::CellCoord at,const std::vector<gen::gree
         const int steps=int(std::ceil(distance/2.5));
         if (w.sidewalk) kerb(world,floor,w);
         for (double offset:{-1.11,0.,1.11}) for (int k=0;k<steps;++k) {
-            const auto p=glm::mix(w.from,w.to,double(k)/steps)+offset*side;
+            const auto p=glm::mix(w.from,w.to,double(k)/steps)+offset*(w.sidewalk ? 1.29 : 1.)*side;
             const auto h=floor.height(p);
             const auto run=float(distance/steps);
             const auto free=world.sphereCast({p.x,h+.99,p.y},{dir.x,0.f,dir.y},run,.43f);
@@ -234,7 +258,7 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
                         gap=std::min(gap,town::segmentDistance(q,road.pts[k-1],road.pts[k]));
                     if (w.sidewalk) {
                         CHECK(gap>road.width*.5+1.54);
-                        if (t==1. && road.sidewalk>=2.) {
+                        if (t==1. && road.sidewalk>=gen::greenway::sidewalkWidth) {
                             if (gap<=road.halfCorridor()) sidewalk=true;
                             if (road.deadEnd && !road.pts.empty()) {
                                 const auto outer=gen::roadparts::bulbRadius(road)+road.sidewalk;
@@ -276,6 +300,9 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
         kerb(world,floor,*gate);
     }
     CHECK(joints>0);
+    checkFootbridge(plan,{-14957,14966},true);
+    checkFootbridge(plan,{-14954,14954},false);
+    checkGarden(plan,{-3824667.5,3832802.});
     REQUIRE(main);
     const auto w=*main;
     const auto c=grid::cellAt(w.from.x,w.from.y),d=grid::cellAt(w.to.x,w.to.y);
@@ -321,31 +348,9 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
         for (int k=0;k<110;++k) {
             const auto q=glm::mix(w.from,w.to,double(k)/109.)+side*across;
             const auto h=plan.island().ground(q);
-            CHECK(town::pavedForDriving(plan,{q.x,h,q.y},&surface));
+            CHECK_FALSE(town::pavedForDriving(plan,{q.x,h,q.y},&surface));
             CHECK(std::abs(world.groundBelow(q.x,q.y,h+1.5,h-2.)-h)<.18);
         }
-    }
-    world.step();
-    for (auto model:{gen::Model::Hatchback,gen::Model::CafeBike}) {
-        CAPTURE(int(model));
-        const auto h=plan.island().ground(w.from);
-        phys::Vehicle vehicle(world,gen::carSpec(model),{w.from.x,h+.22,w.from.y},
-                               float(std::atan2(direction.x,direction.y)));
-        double progress=0.,drift=0.;
-        for (int tick=0;tick<2000 && progress<longest-.5;++tick) {
-            vehicle.drive({.throttle=vehicle.forwardSpeed()<7.f ? .41f : 0.f,
-                           .brake=vehicle.forwardSpeed()>9.f},phys::World::kStep);
-            world.step();
-            vehicle.afterStep();
-            const auto at=vehicle.precisePosition();
-            const auto delta=glm::dvec2(at.x,at.z)-w.from;
-            progress=glm::dot(delta,direction);
-            drift=std::max(drift,std::abs(glm::dot(delta,side)));
-        }
-        CAPTURE(progress); CAPTURE(longest); CAPTURE(drift);
-        CHECK(progress>=longest-.5);
-        CHECK(drift<gen::greenway::half);
-        CHECK(vehicle.body(1.f)[1].y>.85f);
     }
 }
 

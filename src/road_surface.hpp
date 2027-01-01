@@ -24,8 +24,9 @@ public:
 
     bool matches(const Plan& plan,grid::CellCoord c) const { return &plan==&plan_ && c==cell_; }
 
-    bool paved(glm::dvec2 p) {
-        if (city_.pavedSquare(p) || park_.paved(p)) return true;
+    bool paved(glm::dvec2 p,bool* bareGround=nullptr) {
+        if (city_.pavedSquare(p) || park_.driveway(p)) return true;
+        if (park_.paved(p)) return false;
         const auto origin=grid::cellOrigin(cell_);
         const auto q=(p-origin)/pitch_;
         const glm::ivec2 index(glm::floor(q));
@@ -40,10 +41,13 @@ public:
         const float u=float(q.x-index.x),v=float(q.y-index.y);
         const float blend=u+v<=1.f ? a_+(b_-a_)*u+(d_-a_)*v :
             c_+(d_-c_)*(1.f-u)+(b_-c_)*(1.f-v);
+        if (bareGround) *bareGround=blend<.5f;
         return blend>=.5f;
     }
 };
-inline bool pavedForDriving(const Plan& plan, glm::dvec3 at,std::shared_ptr<DrivePaving>* cache=nullptr) {
+inline bool pavedForDriving(const Plan& plan, glm::dvec3 at,std::shared_ptr<DrivePaving>* cache=nullptr,
+                            bool* bareGround=nullptr) {
+    if (bareGround) *bareGround=false;
     const glm::dvec2 p(at.x, at.z);
     for (const auto& a:abandoned::sites(plan))
         if (std::abs(a.height-at.y)<3. && a.paved(p,.4)) return true;
@@ -78,9 +82,11 @@ inline bool pavedForDriving(const Plan& plan, glm::dvec3 at,std::shared_ptr<Driv
         if (std::abs(glm::dot(delta, lot.right())) <= half.x &&
             std::abs(glm::dot(delta, lot.front)) <= half.y) return true;
     }
-    if (std::abs(plan.island().ground(p)-at.y)>3.) return false;
-    if (!cache) return DrivePaving(plan,cell).paved(p);
+    const double height=plan.island().ground(p);
+    if (std::abs(height-at.y)>3.) return false;
+    if (bareGround && (height<=0. || plan.island().inlandWaterLevel(p))) bareGround=nullptr;
+    if (!cache) return DrivePaving(plan,cell).paved(p,bareGround);
     if (!*cache || !(*cache)->matches(plan,cell)) *cache=std::make_shared<DrivePaving>(plan,cell);
-    return (*cache)->paved(p);
+    return (*cache)->paved(p,bareGround);
 }
 }                   
