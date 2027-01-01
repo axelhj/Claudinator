@@ -154,6 +154,7 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
 
 std::optional<glm::vec3> farCropTint(const town::Plan& plan, glm::dvec2 p) {
     if (plan.island().desert() || !plan.farmland(p)) return std::nullopt;
+    if (plan.frame().streaming && plan.island().shore(p)<205.) return std::nullopt;
     const auto farm = plan.farmAt(p);
     const auto field = farm.fieldOf(p);
     const auto crop = town::cropOf(farm, field);

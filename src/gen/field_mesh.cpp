@@ -152,7 +152,11 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                     if(std::any_of(stops.begin(),stops.end(),[&](const auto* stop){
                         return glm::distance(stop->centre,glm::clamp(stop->centre,pl,ph))<55.;
                     })) continue;
+                    // Even inside the farm belt, leave the sandy foreshore
+                    // clear all the way to the raised pedestrian deck.
+                    const bool beach=plan.frame().streaming && plan.island().shore(centre)<600.;
                     const auto suitable = [&](P2 q) {
+                        if (beach && plan.island().shore(q)<205.) return false;
                         for (const auto& [x,y] : highways)
                             if (town::segmentDistance(q,x,y)<=gap) return false;
                         for (const auto& plot : homes) {

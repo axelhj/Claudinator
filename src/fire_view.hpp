@@ -256,7 +256,9 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
                 }
                 const double elapsed=name=="fire-shell" ? 1.9 : name=="fire-rooms" ? 10. : name=="fire-room" ? 22. : name=="fire-collapse" ? 7201. :
                                      failed ? 185. : 74.;
-                stage->play.stageFire(elapsed,at);
+                // Stage exterior shots from the observer, as in live play.
+                const glm::dvec3 eye(v.pos.x,v.pos.y+plan.island().ground({v.pos.x,v.pos.z}),v.pos.z);
+                stage->play.stageFire(elapsed,eye);
                 stage->world.applyDamage(fires.takeUpdates());
             }
             return v;
