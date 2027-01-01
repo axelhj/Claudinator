@@ -19,7 +19,7 @@ void Plan::buildProvinces(Survey* survey) {
     const auto* chart=survey ? survey->continent.get() : nullptr;
     auto areas=province::windowSurvey(island_,frame_,airfields_,chart);
     const auto contours=[&](const province::Plains& plains) {
-        return std::make_shared<const terrain::CityContours>(areas,airfields_,&plains);
+        return std::make_shared<const terrain::CityContours>(areas,airfields_,&plains,&island_);
     };
     island_.setCityContours(chart && chart->matches(frame_) ? contours(chart->plains()) :
                             contours(province::Plains(island_)));
@@ -43,6 +43,7 @@ void Plan::buildProvinces(Survey* survey) {
     province::buildPorts(*this,areas,island_,roads_,harbours_);
     if (!harbours_.empty()) sites_=std::make_shared<PlanSites>(airfields_,harbours_,800.);
     crosstown::add(*this,roads_);
+    if (!frame_.desert()) waterfronts_.buildCoast(*this,island_,roads_,plots_);
     nodeCrossings(roads_,false);
     finalizeRoads(roads_,island_,towns_.size());
     addRiverBridges(roads_,island_);

@@ -2,6 +2,7 @@
 #include "village_access.hpp"
 #include "parking_sites.hpp"
 #include "province.hpp"
+#include "seafront.hpp"
 
 namespace town {
 inline constexpr double kServiceDrive=18000.; // Thirty minutes at a conservative 36 km/h.
@@ -60,6 +61,25 @@ inline std::vector<RoadStop> serviceSites(const Plan& plan) {
         return stop;
     };
     if (plan.frame().streaming) {
+        // The coastal road has a reserved service frontage. Use the same
+        // four driveway elevations and parking layout as inland stops.
+        const auto& walks=plan.waterfronts();
+        for (unsigned id=0;id<walks.size();++id) {
+            const auto* walk=walks.ocean(id);
+            if (!walk || walk->boulevard()) continue;
+            const auto& mid=walk->ring[walk->ring.size()/2];
+            const auto p=mid.edge(kBeachRoadOffset);
+            for (std::size_t i=0;i<net.roads.size();++i) {
+                if (!net.roads[i].seafront || !net.near(i,p,1.)) continue;
+                const auto& pts=net.roads[i].pts;
+                for (std::size_t j=1;j<pts.size();++j) {
+                    if (segmentDistance(p,pts[j-1],pts[j])>.01) continue;
+                    const auto axis=pts[j]-pts[j-1];
+                    const double sign=glm::dot(glm::dvec2(-axis.y,axis.x),mid.outward)<0. ? 1. : -1.;
+                    if (auto stop=locate({i,j,p,glm::length(axis),0,0},sign)) stops.push_back(*stop);
+                }
+            }
+        }
         for (std::size_t i=0;i<net.roads.size();++i) {
             const auto& r=net.roads[i];
             if (!r.continental || r.slip || r.dirt || r.pts.size()<2) continue;

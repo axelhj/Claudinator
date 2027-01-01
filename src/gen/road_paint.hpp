@@ -71,6 +71,7 @@ inline std::vector<Line> roadLines(const town::Road& r,const Near& near) {
             for (const Line& l : {Line{1.5, &kYellow, 1.0, 1.0}, Line{5.0, &kWhite, 3.0, 12.0}, Line{8.5, &kWhite, 1.0, 1.0}})
                 lines.push_back({s * l.offset, l.surface, l.dash, l.period});
     } else if (r.kind == RoadKind::Ring) lines = {{-0.2, &kYellow, 1.0, 1.0}, {0.2, &kYellow, 1.0, 1.0}};
+    else if (r.seafront) lines = {{0., &kWhite, 3., 9.}};
     else if (r.width >= 11.0 && !town::esplanade::divided(r)) lines = {{0.0, &kYellow, 3.0, 9.0}};
     if (r.hood < 0 && r.kind != RoadKind::Highway && r.width >= 6.) {
         lines.push_back({-hw + 0.4, &kWhite, 1.0, 1.0, &near, &r});

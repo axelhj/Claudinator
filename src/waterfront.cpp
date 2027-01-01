@@ -1,5 +1,6 @@
 #include "waterfront.hpp"
 #include "seafront.hpp"
+#include "beach_streets.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
 
@@ -259,9 +260,13 @@ void Waterfronts::survey(const Plan& plan) {
             index_[grid::key({x,z})].push_back(index);
         sites_.push_back(std::make_shared<Record>(id));
     }
-    if (plan.frame().streaming) for (const auto& city:plan.metro().metros()) {
-        auto deck=beachWalk(plan,city);
-        if (!deck) continue;
+}
+
+// Reserve the street and its frontage before the road graph is noded,
+// graded and indexed. Pond circuits are surveyed later, after drainage.
+void Waterfronts::buildCoast(const Plan& plan,terrain::Island& land,RoadNet& net,std::vector<Plot>& plots) {
+    const auto publish=[&](std::optional<Waterfront> deck) {
+        if (!deck) return;
         const auto id=unsigned(sites_.size());
         for (const auto& station:deck->ring) {
             const Point low=station.at-16.,high=station.at+16.;
@@ -274,6 +279,15 @@ void Waterfronts::survey(const Plan& plan) {
         auto record=std::make_shared<Record>(~0u);
         record->walk=std::move(deck);
         sites_.push_back(std::move(record));
+    };
+    for (const auto& city:plan.metro().metros()) {
+        beach::Survey survey{plan,land,net,plots,city.town};
+        publish(beachWalk(plan,city,[&](Waterfront& walk){return survey.stop(walk);}));
+    }
+    for (int i=0;i<int(plan.towns().size());++i) {
+        const auto& town=plan.towns()[i];
+        if (town.population<3000 || town.population>=100000 || land.shore(town.centre)>1800.) continue;
+        publish(beach::Survey{plan,land,net,plots,i}.centre(town));
     }
 }
 }

@@ -1,5 +1,6 @@
 #include "gen/boardwalk.hpp"
 #include "seafront.hpp"
+#include "gen/beach_front.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/public_space.hpp"
 #include "gen/service_letters.hpp"
@@ -196,9 +197,38 @@ void oceanDeck(MeshBuilder& m,const Walk& w,const terrain::Island& land,grid::Ce
         const auto drop=up*std::max(h+1.f,k+1.f);
         m.quad(p-drop,q-drop,q,p,{s,0},{t,0},{t,4},{s,4});
         m.quad(v-drop,u-drop,u,v,{t,0},{s,0},{s,4},{t,4});
-        waterside(m,w,a,b,p,q,u,v,lod,collision,true,true);
-        waterside(m,w,a,b,u,v,p,q,lod,collision,true,false);
-        if (collision || lod>1 || j<6 || j+5>=w.ring.size()) continue;
+        if (!w.boulevard()) {
+            waterside(m,w,a,b,p,q,u,v,lod,collision,true,true);
+            if (j!=w.ring.size()/2) waterside(m,w,a,b,u,v,p,q,lod,collision,true,false);
+            else {
+                const auto edge=a.edge(town::kBeachRoadOffset-5.4);
+                const V left=at(edge-origin,float(land.ground(edge)+.19));
+                const V right=at(b.edge(town::kBeachRoadOffset-5.4)-origin,left.y);
+                m.surface=oak;
+                m.quad(u,v,right,left,{0,0},{9,0},{9,14},{0,14});
+            }
+        } else {
+            if (j==1) m.quad(u-drop,p-drop,p,u,{0,0},{d,0},{d,h},{0,h});
+            if (j+1==w.ring.size()) m.quad(q-drop,v-drop,v,q,{0,0},{d,0},{d,k},{0,k});
+            seawall::front(m,p,q,u,v,j,unsigned(w.ring.size()),lod,collision);
+            const int pos=int(j)-int(w.ring.size()/2);
+            if (std::abs(pos)<=1) {
+                const auto centre=a.edge(4.25);
+                const auto first=m.size();
+                if (pos==0) kiosk(m,lod,collision,true);
+                else if (collision) m.box({0,.42f,0},{1.31f,.42f,.7f});
+                else outdoorCafe(m,0,0,0,lod);
+                const auto front=-glm::vec2(a.outward);
+                const Frame frame{at(centre-origin,h),{front.y,0,-front.x},up,{front.x,0,front.y}};
+                for (auto k=first;k<m.size();++k) {
+                    auto& t=m.vertices()[k];
+                    t.pos=frame.at(t.pos);
+                    t.normal=frame.right*t.normal.x+up*t.normal.y+frame.out*t.normal.z;
+                }
+                continue;
+            }
+        }
+        if (collision || lod>1 || (!w.boulevard() && (j<6 || j+5>=w.ring.size()))) continue;
         if (j%4==2) lamp(m,at(a.edge(w.width-.32)-origin,h));
         if (w.width>2. && j%6==1) bench(m,at(a.edge(w.width-.68)-origin,h),-glm::vec2(a.outward),lod);
     }
@@ -295,6 +325,7 @@ void clearBoardwalks(std::vector<Plant>& plants,const town::Plan& plan,grid::Cel
                     if (town::segmentDistance(p,coast->ring[j-1].at,coast->ring[j].at)<coast->width+4.) return true;
                 return false;
             });
+            if (coast->boulevard()) seawall::trees(plants,*coast,cell);
             continue;
         }
         const auto* walk=paths.find(plan,id);

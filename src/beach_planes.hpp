@@ -34,6 +34,12 @@ inline bool beachRunClear(const Plan& plan, glm::dvec2 start, glm::dvec2 along) 
             if (edge < .72 || edge > 1.79 || std::abs(edge-h) > .29) return false;
         }
     }
+    // A flat strip of sand may run straight into the steps or seawall.
+    const auto& walks=plan.waterfronts();
+    for (unsigned i=0;i<walks.size();++i) if (const auto* walk=walks.ocean(i)) {
+        const double clear=walk->width+(walk->boulevard() ? 19. : 9.);
+        for (const auto& s:walk->ring) if (segmentDistance(s.at,start,end)<clear) return false;
+    }
     const auto lo = glm::min(start,end)-35., hi = glm::max(start,end)+35.;
     for (const auto& ref : plan.roadsNear(lo,hi).roads) {
         const auto& road = *ref.road;

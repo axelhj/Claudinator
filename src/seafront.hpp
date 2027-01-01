@@ -5,9 +5,15 @@
 
 namespace town {
 
+// Metres inland from the centre of a beach walk. The parking apron
+// includes both driveway tapers from the edge of a 7 m street.
+inline constexpr double kBeachRoadOffset=22.;
+inline constexpr double kBeachStopOffset=kBeachRoadOffset+5.5+29.;
+
 // Trace a dry, gently sloping stretch just above the high-water line.
 // Each footprint uses the same survey in the street mesh and collision.
-inline std::optional<Waterfront> beachWalk(const Plan& plan,const Metro& city) {
+template<class Access>
+inline std::optional<Waterfront> beachWalk(const Plan& plan,const Metro& city,Access access) {
     const auto& land=plan.island();
     const double limit=std::min(city.radius+1100.,13200.);
     if (city.population<100000 || land.shore(city.centre)>limit*1.65) return {};
@@ -33,7 +39,13 @@ inline std::optional<Waterfront> beachWalk(const Plan& plan,const Metro& city) {
         if (glm::length(inland)<.9 || land.ground(lo+inland*10.)>1.98) continue;
         const double distance=78.+half;
         P p=lo+inland*distance;
-        const auto roads=plan.roadsNear(p-550.,p+550.);
+        std::vector<const Road*> roads;
+        for (const auto& road:plan.roads().roads)
+            for (std::size_t k=1;k<road.pts.size();++k) {
+                if (segmentDistance(p,road.pts[k-1],road.pts[k])>570.) continue;
+                roads.push_back(&road);
+                break;
+            }
         Waterfront walk{~0u,2.38f,half,{},{},{}};
         for (int j=0;j<=n;++j) {
             const auto dir=normal(p);
@@ -42,8 +54,8 @@ inline std::optional<Waterfront> beachWalk(const Plan& plan,const Metro& city) {
             const double elevation=land.ground(p);
             if (elevation<.08 || elevation>3.7 || land.ground(p-dir*12.)>2. || land.reservesWater(p,half)) break;
             bool blocked=false;
-            for (const auto& ref:roads.roads) {
-                const auto& road=*ref.road;
+            for (const Road* ref:roads) {
+                const auto& road=*ref;
                 if (road.layer>0) continue;
                 for (std::size_t k=1;k<road.pts.size();++k) {
                     if (segmentDistance(p,road.pts[k-1],road.pts[k])>road.halfCorridor()+half+6.) continue;
@@ -57,7 +69,7 @@ inline std::optional<Waterfront> beachWalk(const Plan& plan,const Metro& city) {
             walk.ring.push_back({p,dir});
             p+=P(-dir.y,dir.x)*9.;
         }
-        if (walk.ring.size()>=17) return walk;
+        if (walk.ring.size()>=17 && access(walk)) return walk;
     }
     return {};
 }
@@ -65,7 +77,7 @@ inline std::optional<Waterfront> beachWalk(const Plan& plan,const Metro& city) {
 inline float seafrontHeight(const terrain::Island& land,const Waterfront& path,unsigned i) {
     const auto& s=path.ring[i];
     const unsigned steps=std::min(i,unsigned(path.ring.size()-1)-i);
-    if (steps>=5) return path.height;
+    if (path.boulevard() || steps>=5) return path.height;
     const double start=std::min(land.ground(s.edge(-path.width)),land.ground(s.edge(path.width)))-.09;
     return float(glm::mix(start,double(path.height),steps*.2));
 }

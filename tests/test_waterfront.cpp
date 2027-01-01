@@ -1,4 +1,5 @@
 #include "gen/boardwalk.hpp"
+#include "gen/stop_clearance.hpp"
 #include "start_region.hpp"
 #include "seafront.hpp"
 #include "map_population.hpp"
@@ -267,6 +268,14 @@ TEST_CASE("waterfront: the coastal city has a raised pedestrian deck with two be
         CHECK_FALSE(walks.find(plan,id));
         const auto& land=plan.island();
         REQUIRE(w->ring.size()>=17);
+        const auto mid=w->ring[w->ring.size()/2];
+        const auto stop=std::find_if(plan.stops().begin(),plan.stops().end(),[&](const auto& s){
+            return glm::distance(mid.at,s.centre)<65.;
+        });
+        REQUIRE(stop!=plan.stops().end());
+        CHECK(plan.roads().roads[stop->road].seafront);
+        CHECK(plan.roadHasAccess(stop->road));
+        CHECK(gen::stopClear(plan,*stop,grid::cellAt(stop->centre.x,stop->centre.y)));
         for (unsigned i=0;i<w->ring.size();++i) {
             const auto pt=w->ring[i].at;
             const auto height=town::seafrontHeight(land,*w,i);
@@ -282,4 +291,62 @@ TEST_CASE("waterfront: the coastal city has a raised pedestrian deck with two be
     const auto base=town::province::terrainBase(frame);
     CHECK(town::province::mapPopulation(base,{},1400000)==3000000);
     CHECK(town::province::mapPopulation(base,{},4200)==4200);
+}
+
+TEST_CASE("waterfront: farm drives respect the reserved beach parking lot") {
+    auto frame=town::startRegion(42,0,town::province::Key(21,13));
+    frame.neighbours=0;
+    const auto& plan=planOf(frame);
+    const auto& walks=plan.waterfronts();
+    unsigned checked=0;
+    for (unsigned id=0;id<walks.size();++id) {
+        const auto* walk=walks.ocean(id);
+        if (!walk || walk->boulevard()) continue;
+        const auto p=walk->ring[walk->ring.size()/2].edge(town::kBeachStopOffset);
+        CHECK(plan.trackDistance(p,60.)>53.);
+        CHECK(std::any_of(plan.stops().begin(),plan.stops().end(),[&](const auto& s){
+            return glm::distance(s.centre,p)<.01 && gen::stopClear(plan,s,grid::cellAt(p.x,p.y));
+        }));
+        ++checked;
+    }
+    REQUIRE(checked>0);
+}
+
+TEST_CASE("waterfront: the town road and raised promenade share an accessible beach frontage") {
+    auto frame=town::startRegion(42,0,town::province::Key(-27,35));
+    frame.neighbours=0;
+    const auto& plan=planOf(frame);
+    const auto& paths=plan.waterfronts();
+    unsigned checked=0;
+    for (unsigned id=0;id<paths.size();++id) {
+        const auto* walk=paths.ocean(id);
+        if (!walk || !walk->boulevard()) continue;
+        ++checked;
+        CHECK(walk->width*2.==15.);
+        const auto& mid=walk->ring[walk->ring.size()/2];
+        const auto& roads=plan.roads().roads;
+        const auto street=std::find_if(roads.begin(),roads.end(),[&](const auto& r) {
+            return r.seafront && town::segmentDistance(mid.edge(13.),r.pts.front(),r.pts.back())<.01;
+        });
+        REQUIRE(street!=roads.end());
+        CHECK(plan.roadHasAccess(std::size_t(street-roads.begin())));
+        CHECK(street->width==7.);
+        CHECK(street->halfCorridor()+walk->width==13.);
+        CHECK(std::count_if(plan.plots().begin(),plan.plots().end(),[&](const auto& plot){
+            return glm::distance(mid.at,plot.centre)<145. && plot.rowFloors;
+        })>=6);
+        for (const auto& s:walk->ring) {
+            CHECK(walk->height-plan.island().ground(s.edge(-walk->width))>2.);
+            CHECK(std::abs(walk->height-plan.island().ground(s.edge(13.)))<.25);
+        }
+        const auto cell=grid::cellAt(mid.at.x,mid.at.y);
+        for (int lod=0;lod<4;++lod) {
+            std::vector<Vertex> mesh;
+            const gen::TerrainSurface empty(mesh,1,grid::kCellSize);
+            gen::addBoardwalks(mesh,plan,cell,lod%3,empty,lod==3);
+            REQUIRE(!mesh.empty());
+            mesh_checks::checkValid(mesh,.86f);
+        }
+    }
+    REQUIRE(checked>0);
 }

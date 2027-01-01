@@ -80,6 +80,28 @@ class CityContours {
         std::vector<Pad> runways;
         Hills hills{};
         std::array<Hill,2> spurs{};
+        std::vector<Hill> headlands{};
+
+        // An arc of wooded hills behind small coastal markets. The
+        // centre, seafront and beach stay low enough for a street grid.
+        void headlandHills(std::uint64_t id,const Island& land) {
+            if (land.shore(at)>1800.) return;
+            const auto slope=[&](Point v){return land.shore(at+v)-land.shore(at-v);};
+            const Point normal{slope({130.,0.}),slope({0.,130.})};
+            if (glm::length(normal)<1.) return;
+            Rng r(rng::hash(id,0xC04D));
+            const double angle=std::atan2(normal.y,normal.x);
+            for (int i=-4;i<=4;++i) {
+                const double a=angle+i*.427+r.uniform(-.135f,.135f);
+                const double range=r.uniform(1030.f,1840.f);
+                const Point p=Point(std::cos(a),std::sin(a))*range;
+                if (land.shore(at+p)<420.) continue;
+                const double radius=std::min(range-540.,double(r.uniform(440.f,870.f)));
+                const double height=radius*r.uniform(.145f,.39f);
+                headlands.push_back({p,1./(Point(1.,r.uniform(.74f,1.f))*radius),
+                    height,r.uniform(-.42f,.42f),r.chance(.18f)});
+            }
+        }
 
         void summits(std::uint64_t id,double radius) {
             if (radius<=0.) return;
@@ -99,7 +121,7 @@ class CityContours {
             const Point offset=p-at;
             const double r=glm::length(offset);
             if (r>=reach) return 0.;
-            double strength=scale*(1.-glm::smoothstep(.59*reach,reach,r))*glm::smoothstep(80.,2900.,coast);
+            double strength=scale*(1.-glm::smoothstep(.59*reach,reach,r));
             for (const auto& pad:runways) {
                 const auto d=p-pad.centre;
                 const Point local(glm::dot(d,pad.axis),d.x*pad.axis.y-d.y*pad.axis.x);
@@ -107,6 +129,10 @@ class CityContours {
                 strength*=glm::smoothstep(pad.blend+120.,pad.blend+2900.,gap);
             }
             if (strength<=0.) return 0.;
+            double headland=0.;
+            for (const auto& hill:headlands) headland=std::max(headland,hill.rise(offset));
+            headland*=strength*glm::smoothstep(165.,610.,coast);
+            strength*=glm::smoothstep(80.,2900.,coast);
             const double u=glm::dot(offset,axis),v=offset.x*axis.y-offset.y*axis.x;
             const double broad=std::sin(u/wave+phase+.64*std::sin(v/(wave*1.3)+drift));
             const double spur=std::sin((.35*u+.94*v)/(.38*wave)+drift+.4*broad);
@@ -117,6 +143,7 @@ class CityContours {
             double change=strength*wave*(.024*broad+.0088*spur+.0036*crest*detail);
             if (!hills.peaks.empty()) change+=strength*hills.height({u,v});
             for (const auto& hill:spurs) change+=strength*hill.rise({u,v});
+            change+=headland;
             if (change>=0.) return change;
             const double depth=std::max(0.,base-3.);
             return change*depth/(depth-change);
@@ -148,7 +175,7 @@ class CityContours {
 
 public:
     CityContours(std::span<const town::province::Sketch> areas,std::span<const town::Airfield> fields,
-                 const town::province::Plains* plains=nullptr) {
+                 const town::province::Plains* plains=nullptr,const Island* land=nullptr) {
         if (plains) for (const auto& site:plains->all()) for (const auto& area:areas) {
             if (site.key!=area.key) continue;
             Lowland basin{site,area.id,{}};
@@ -174,6 +201,7 @@ public:
             const auto id=folds_.size();
             Fold fold{s.centre,{std::sin(angle),std::cos(angle)},phase,random.uniform(-3.14f,3.14f),
                       reach,wave,random.uniform(.78f,1.24f),{}};
+            if (land && !land->desert() && s.population<100000) fold.headlandHills(s.id,*land);
             fold.summits(s.id,std::min(s.bypass.radius,.68*reach));
             // One third retain the original folds. The other two thirds
             // add local hills, including three in sixty cities with gentler

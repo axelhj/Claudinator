@@ -7,6 +7,7 @@
 #include "hood_lookup.hpp"
 #include "road_runs.hpp"
 #include "site_clearance.hpp"
+#include "seafront.hpp"
 #include "survey.hpp"
 #include "rng.hpp"
 #include <numbers>
@@ -269,6 +270,13 @@ std::vector<Track> buildTracks(const Plan& plan,const Survey* survey) {
     island.setRoadCuts(roadCuts(plan.roads(),island));
     const auto& hoods=plan.hoods();
     const auto& roads=plan.roads();
+    // Coastal parking is reserved before farm drives. Reject a crossing
+    // of the footprint even when both ends of a long farm lane lie outside.
+    std::vector<glm::dvec2> parking;
+    const auto& walks=plan.waterfronts();
+    for (unsigned id=0;id<walks.size();++id)
+        if (const auto* walk=walks.ocean(id);walk && !walk->boulevard())
+            parking.push_back(walk->ring[walk->ring.size()/2].edge(kBeachStopOffset));
     const SiteClearance reserved(plan.airfields(),plan.harbours(),40.);
     const auto blocked=[&](glm::dvec2 p) {
         return reserved.blocked(p,40.,30.) || plan.nearRail(p,25.);
@@ -333,6 +341,12 @@ std::vector<Track> buildTracks(const Plan& plan,const Survey* survey) {
                 tr.lo = tr.hi = tr.pts[0];
                 for (const glm::dvec2 p : tr.pts) tr.lo = glm::min(tr.lo, p), tr.hi = glm::max(tr.hi, p);
                 if (!clearOfRamps(roads,tr)) continue;
+                if (std::any_of(parking.begin(),parking.end(),[&](glm::dvec2 p) {
+                    if (glm::distance(p,glm::clamp(p,tr.lo,tr.hi))>54.) return false;
+                    for (std::size_t k=1;k<tr.pts.size();++k)
+                        if (segmentDistance(p,tr.pts[k-1],tr.pts[k])<54.) return true;
+                    return false;
+                })) continue;
                 out[index] = std::move(tr);
                 done = true;
             }
