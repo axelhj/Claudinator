@@ -2,13 +2,13 @@
 
 This project builds the three game ZIPs on an Apple silicon Mac. GitHub hosts the ZIPs you attach to a release. The automatically generated source archives contain the repository.
 
-## Publish the prepared stage-118 files
+## Publish the prepared stage-119 files
 
-1. Open the [new release form](https://github.com/axelhj/Claudinator/releases/new) and choose the existing tag `stage-118`.
-2. Enter **Peace-keeping at speed 3 — Stage 118**. Paste the contents of `.tmp/releases/stage-118-notes.md` into the description.
-3. From the repository root, run `open .tmp/releases/stage-118` in Terminal. Drag the three ZIPs and `SHA256SUMS.txt` from Finder into the release form.
+1. Open the [new release form](https://github.com/axelhj/Claudinator/releases/new) and choose the existing tag `stage-119`.
+2. Enter **Peace-keeping at speed 3 — Stage 119**. Paste the contents of `.tmp/releases/stage-119-notes.md` into the description.
+3. From the repository root, run `open .tmp/releases/stage-119` in Terminal. Drag the three ZIPs and `SHA256SUMS.txt` from Finder into the release form.
 4. Save a draft and check the title, tag, four uploads and platform notes. For a stable release leave **This is a pre-release** unchecked and select **Set as latest release**.
-5. Choose **Publish release**. Check [the release page](https://github.com/axelhj/Claudinator/releases/tag/stage-118) and try the download links. For a permanent blog link use the tagged page. For the newest stable release use [releases/latest](https://github.com/axelhj/Claudinator/releases/latest).
+5. Choose **Publish release**. Check [the release page](https://github.com/axelhj/Claudinator/releases/tag/stage-119) and try the download links. For a permanent blog link use the tagged page. For the newest stable release use [releases/latest](https://github.com/axelhj/Claudinator/releases/latest).
 
 See [GitHub’s instructions for managing releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) for draft, pre-release and immutable release settings.
 
@@ -47,14 +47,15 @@ The first invocation downloads and verifies the compiler archives and dependenci
 | Windows-x64 | LLVM-MinGW x64 executable with the Vulkan loader and shaders. Install a Vulkan-capable GPU driver. |
 | Linux-x64 | Debian 13 x86-64 build for X11 or XWayland. Requires the system Vulkan loader, GPU driver, glibc 2.38+ and libstdc++ with GLIBCXX_3.4.32. |
 
-The Mac test runner uses the same Lua library as the game. Run the tests relevant to the release. For example, these checks cover the stage-118 changes.
+The Mac test runner uses the same Lua library as the game. Run the tests relevant to the release. For example, these checks cover the stage-119 changes.
 
 ```bash
 runner=.tmp/distribution/mac/town_tests
 "$runner" '--source-file=*test_bike*.cpp,*test_tyre_effects.cpp,*test_traffic*.cpp,*test_vehicle*.cpp,*test_steering.cpp,*test_saetta_corner.cpp,*test_motorway.cpp,*test_police.cpp,*test_road_mesh.cpp,*test_beach_planes.cpp' --test-suite-exclude=full,benchmark
+"$runner" '--source-file=*test_province_roads.cpp,*test_urban_relief.cpp,*atlas_network_checks.hpp,*province_rides.hpp,*test_motorway.cpp' --test-suite-exclude=benchmark
 "$runner" '--test-case=country road*,rural paving*,generated road bend*,road bend*,rural road*'
 "$runner" '--test-case=greenways:*,pond*,waterfront:*,metro parks*,abandoned:*,map keeps each abandoned strip*'
-TOWN_MEADOW_SURVEY=1 "$runner" '--test-case=greenways: gravel*'
+TOWN_MEADOW_SURVEY=1 "$runner" '--test-case=greenways:*'
 ```
 
 For a clean rebuild after updating the compiler or dependency pins, move `.tmp/distribution` aside. Leave `.tmp/releases` in place. If a pinned Debian download expires, update its URL and digest together from the Debian package index, then rebuild and retest.
@@ -64,7 +65,7 @@ For a clean rebuild after updating the compiler or dependency pins, move `.tmp/d
 Commit the tested changes first. Check that the tag is unused both locally and on GitHub.
 
 ```bash
-tag=stage-119
+tag=stage-120
 git status --short --branch
 git tag --list "$tag"
 git ls-remote origin "refs/tags/$tag"
