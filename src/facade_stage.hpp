@@ -35,7 +35,7 @@ inline bool facadeStudy(SDL_Window* window,const std::string& path,const char* s
             std::vector<Vertex> vertices;
             MeshBuilder m(vertices);
             const auto* damage=fires.state({},p.seed);
-            if (damage && damage->ruined()) gen::drawRuin(m,p,*damage,0);
+            if (damage && gen::useRemains(p,*damage)) gen::drawRuin(m,p,*damage,0);
             else {
                 gen::generateBuilding(m,p.model(),0);
                 if (damage && !stale) {

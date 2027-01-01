@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/cell.hpp"
+#include "gen/ruins.hpp"
 #include "replay_follow.hpp"
 #include "replay_room.hpp"
 #include "world.hpp"
@@ -52,7 +53,7 @@ class Clearance {
         auto& next=cells_.emplace_back(Buildings{cell,state,{}});
         for (const auto& p:gen::planCell(world.plan(),cell)) {
             const auto* damage=state ? state->find(p.seed) : nullptr;
-            if (damage && damage->ruined()) continue;
+            if (damage && gen::useRemains(p,*damage)) continue;
             const auto solid=gen::buildingBoxes(p);
             next.boxes.insert(next.boxes.end(),solid.begin(),solid.end());
         }

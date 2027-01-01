@@ -1,4 +1,8 @@
 #include "gen/ruins.hpp"
+#include "fire.hpp"
+#include "gen/occupants.hpp"
+#include "play.hpp"
+#include "stream_fixture.hpp"
 #include "mesh_checks.hpp"
 #include "physics.hpp"
 
@@ -201,4 +205,70 @@ TEST_CASE("Jolt rays pass through a burnt door, hit its pier and meet the raised
     REQUIRE(world.castRay(up,{0,-1,0},10.f,hit,point));
     CHECK(point.y>p.base+1.f);
     world.remove(debris);
+}
+
+TEST_CASE("a fully scorched villa keeps brick walls without a furnished interior or roof") {
+    for (unsigned seed=0;seed<100;++seed) {
+        auto p=house(gen::BuildingType::Villa,seed);
+        auto burn=fire::ignite(p,{},glm::dvec3(p.centre.x,p.base+1.,p.centre.y),0.);
+        if (burn.catches) continue;
+        burn.advance(179.);
+        CHECK_FALSE(gen::useRemains(p,burn.view));
+        burn.advance(181.);
+        REQUIRE(burn.view.stage==Stage::Scorched);
+        CHECK_FALSE(burn.view.ruined());
+        REQUIRE(gen::useRemains(p,burn.view));
+        const Remains shell(p,burn.view);
+        CHECK(shell.heightAt(p.model().villa.box.centre())<.2f);
+        for (auto mesh:{&shell.near,&shell.middle,&shell.far}) {
+            CHECK(std::any_of(mesh->begin(),mesh->end(),[](const auto& v) {
+                return v.material==unsigned(Material::Brick) && v.pos.y>1.5f;
+            }));
+        }
+        p.type=gen::BuildingType::Office;
+        CHECK_FALSE(gen::useRemains(p,burn.view));
+        return;
+    }
+    FAIL("No non-collapsing villa seed");
+}
+
+TEST_CASE("fire closes an occupied villa and keeps it empty after streaming" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    for (const auto& plot:plan.plots()) {
+        const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+        for (const auto& b:gen::planCell(plan,cell)) {
+            if (b.type!=gen::BuildingType::Villa) continue;
+            const auto room=gen::interiorPlan(b,grid::cellOrigin(cell));
+            if (!room || gen::occupants(*room,0).empty()) continue;
+            const auto front=room->world(room->door+glm::vec3(0,0,1.25f));
+            const auto hit=room->world(room->door+glm::vec3(0,1.f,0));
+            if (fire::ignite(b,cell,hit,0.,false).catches) continue;
+            const People people(42);
+            Play play(plan,&people);
+            Camera camera;
+            auto advance=[&] { play.update({},{},1.f/60.f,camera); };
+            auto move=[&](double dx) {
+                play.spawn({front.x+dx,front.z},std::atan2(-room->front.x,room->front.y));
+                stream_test::until([&] { advance(); return play.settled(); });
+            };
+            move(0.);
+            REQUIRE(play.toggleInterior());
+            REQUIRE(play.interior());
+            REQUIRE(play.interior()->seed==b.seed);
+            REQUIRE(play.residents().count()>0);
+            play.fires().light(b,cell,hit);
+            play.stageFire(181.,hit);
+            advance();
+            for (int visit=0;visit<2;++visit) {
+                REQUIRE(play.fires().state(cell,b.seed));
+                CHECK(play.fires().state(cell,b.seed)->stage==Stage::Scorched);
+                CHECK_FALSE(play.interior());
+                CHECK(play.residents().count()==0);
+                CHECK_FALSE(play.toggleInterior());
+                if (visit==0) { move(1800.); move(0.); }
+            }
+            return;
+        }
+    }
+    FAIL("No occupied villa that survives the fire");
 }

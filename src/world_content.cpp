@@ -69,7 +69,7 @@ void World::invalidateCell(std::uint64_t id, bool replay) {
     const auto next=damage_.get(id);
     const bool breached=state.dirty && next && std::any_of(next->buildings.begin(),next->buildings.end(),[&](const auto& b) {
         const auto* old=state.version ? state.version->find(b.seed) : nullptr;
-        return (b.ruined() && (!old || old->stage!=b.stage)) ||
+        return (gen::ruinCandidate(b) && (!old || old->stage!=b.stage)) ||
                b.breaches.size()>(old ? old->breaches.size() : 0u);
     });
     state.replaySwap = state.dirty && (replay || breached);
@@ -108,20 +108,20 @@ void World::updateSkyline(const fire::Cell& cell) {
     const auto old = damage(cell.coord);
     const auto changed = [&](const auto& building) {
         const auto* previous = old ? old->find(building.seed) : nullptr;
-        return (building.ruined() && (!previous || previous->stage != building.stage)) ||
+        return (gen::ruinCandidate(building) && (!previous || previous->stage != building.stage)) ||
             (!building.breaches.empty() && (!previous || previous->breaches.size()!=building.breaches.size() ||
                 previous->settled()!=building.settled()));
     };
     const auto removed = [&](const auto& building) {
-        if (!building.ruined() && building.breaches.empty()) return false;
+        if (!gen::ruinCandidate(building) && building.breaches.empty()) return false;
         const auto* current = cell.find(building.seed);
-        return !current || (!current->ruined() && current->breaches.empty());
+        return !current || (!gen::ruinCandidate(*current) && current->breaches.empty());
     };
     if (std::none_of(cell.buildings.begin(), cell.buildings.end(), changed) &&
         (!old || std::none_of(old->buildings.begin(), old->buildings.end(), removed))) return;
     auto destroyed = std::make_shared<fire::Cell>();
     destroyed->coord = cell.coord;
-    for (const auto& b : cell.buildings) if (b.ruined() || !b.breaches.empty()) destroyed->buildings.push_back(b);
+    for (const auto& b : cell.buildings) if (gen::ruinCandidate(b) || !b.breaches.empty()) destroyed->buildings.push_back(b);
     const auto origin = grid::cellOrigin(cell.coord);
     const auto block = town::layoutAt(origin);
     // At level 1 these blocks contain district masses with no individual

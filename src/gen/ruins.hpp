@@ -5,6 +5,15 @@
 
 namespace gen {
 struct InteriorPlan;
+
+// Skyline updates only have the saved fire state. Resolve the building
+// type once the placement is available, including for older saves.
+inline bool ruinCandidate(const fire::Structure& s) {
+    return s.ruined() || (s.house && s.stage==fire::Stage::Scorched && s.bottom<0.f);
+}
+inline bool useRemains(const Placement& p,const fire::Structure& s) {
+    return s.ruined() || (p.type==BuildingType::Villa && ruinCandidate(s));
+}
 inline float heapPeak(glm::vec2 size,float floors,fire::Stage stage) {
     const float roof=.35f+.013f*std::min(size.x,size.y);
     if (stage==fire::Stage::Collapsed) return roof;

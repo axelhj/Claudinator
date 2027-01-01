@@ -104,6 +104,7 @@ struct Site {
     CellColliders* colliders;
     int lod;
     House house{p,damage};
+    bool gutted() const { return damage.stage==fire::Stage::Scorched; }
     bool first() const { return damage.stage==fire::Stage::Collapsed; }
     bool rubble() const { return damage.stage==fire::Stage::Rubble; }
 
@@ -141,7 +142,7 @@ struct Site {
         const auto hit=glm::vec2(damage.hit.x,damage.hit.z)-house.main.centre();
         const float d=face%2 ? hit.x:hit.y;
         const bool positive=std::abs(d)>.1f ? d>0.f : (rng::hash(p.seed,face%2)&1u)!=0;
-        return first() || (!rubble() && positive!=(face<2));
+        return first() || gutted() || (!rubble() && positive!=(face<2));
     }
 };
 
@@ -245,8 +246,8 @@ struct Face {
                 continue;
             }
             const float oldRoof=s.house.height()-r.uniform(.015f,.33f);
-            const float roof=s.first() ? oldRoof:std::min(oldRoof-.18f,f.groundHeight*r.uniform(.69f,1.11f));
-            if (face%2 && i%std::max(1,(n+2)/3)==0)
+            const float roof=(s.first() || s.gutted()) ? oldRoof:std::min(oldRoof-.18f,f.groundHeight*r.uniform(.69f,1.11f));
+            if (!s.gutted() && face%2 && i%std::max(1,(n+2)/3)==0)
                 attach(wall.frame.at(x0+.12f,roof-.09f,-.21f),wall.frame);
             for (int level=0;level<f.floors;++level) {
                 const float y=level==0 ? 0.f:s.house.foundation+f.groundHeight+(level-1)*f.floorHeight;
@@ -264,7 +265,7 @@ struct Face {
                             piece(ash,x-.22f,x+.19f,bottom,bottom+.042f,-end+.03f,-thickness,false);
                     }
                 }
-                auto wallMaterial=level ? f.wall:f.groundWall;
+                auto wallMaterial=s.gutted() ? soot : (level ? f.wall:f.groundWall);
                 if (wallMaterial.material==Material::Glass) wallMaterial.material=Material::Concrete;
                 wallMaterial.tint=glm::mix(wallMaterial.tint,glm::vec3(.44f,.34f,.26f),.38f)
                                   *r.uniform(.19f,.43f)*(s.first()?1.f:.74f);

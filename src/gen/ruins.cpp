@@ -132,12 +132,12 @@ void remnants(const ruins::Site& s) {
         }
     }
     Heap debris(s);
-    debris.core();
+    if (!s.gutted()) debris.core();
     const auto walls=footprintWalls(s.house.main.min,s.house.main.max,0);
     Rng r(rng::hash(s.p.seed,0x24CE));
     for (int face=0;face<4;++face)
         ruins::Face{s,walls[face],face}.build([&](auto a,const auto& frame){debris.rafter(a,frame,r);});
-    debris.fragments();
+    if (!s.gutted()) debris.fragments();
 }
 
 }

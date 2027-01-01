@@ -76,7 +76,7 @@ std::optional<AirBuildings::Hit> AirBuildings::trace(glm::dvec3 start,glm::dvec3
             const auto& p=plot.building;
             if (glm::any(glm::greaterThan(glm::abs(mid-p.centre),plot.reach+span))) continue;
             const auto* state=damage ? damage->find(p.seed) : nullptr;
-            if (state && state->ruined()) {
+            if (state && gen::useRemains(p,*state)) {
                 if (state->stage==fire::Stage::Rubble) continue;
                 gen::CellColliders shell;
                 gen::ruinBoxes(shell,p,*state);
