@@ -29,14 +29,42 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
         view.pos=point(p,h);
         view.target=point(p+glm::dvec2(2.49,-.692)*h,1.8);
         if (name=="greenway-gap") return view;
+        if (name=="greenway-ponds") {
+            double nearest=1.e30;
+            for (const auto& park:plan.parks()) {
+                const auto distance=glm::distance(p,park.centre);
+                if (distance>=nearest) continue;
+                const auto ponds=plan.island().ponds().all();
+                if (std::count_if(ponds.begin(),ponds.end(),[&](const auto& lake) {
+                        return park.coverage(lake.centre)>.5f;
+                    })<2) continue;
+                nearest=distance;
+                const glm::dvec2 side(-park.along.y,park.along.x);
+                view.pos=point(park.centre+side*park.radius.y,park.radius.y*1.12);
+                view.target=point(park.centre,0.);
+            }
+            return view;
+        }
         const auto centre=grid::cellAt(p.x,p.y);
         gen::greenway::Walk best{};
         const bool gate=name=="greenway-junction";
-        const int radius=gate ? 2 : 1;
+        const bool parking=name=="greenway-parking";
+        const int radius=gate || parking ? 2 : 1;
         double score=-1.e6;
         for (int j=-radius;j<=radius;++j) for (int i=-radius;i<=radius;++i) {
             const grid::CellCoord cell{centre.x+i,centre.z+j};
             const auto park=gen::greenway::survey(plan,cell);
+            if (parking) {
+                if (!park.parking) continue;
+                const auto& lot=*park.parking;
+                const auto value=-glm::distance(p,lot.centre);
+                if (value>score) {
+                    score=value;
+                    view.pos=point(lot.centre-lot.front*24.+lot.right()*31.,58.);
+                    view.target=point(lot.centre+lot.front*8.,0.);
+                }
+                continue;
+            }
             for (const auto& w:park.paths) {
                 if (w.sidewalk!=gate || (!gate && w.id%4==0)) continue;
                 const auto q=(w.to+w.from)*.5;
@@ -44,7 +72,7 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
                 if (sq>score) best=w,score=sq;
             }
         }
-        if (score< -1.e5) return view;
+        if (parking || score< -1.e5) return view;
         const auto axis=glm::normalize(best.to-best.from),side=glm::dvec2(-axis.y,axis.x);
         const auto mid=(best.to+best.from)*.5;
         if (gate) {

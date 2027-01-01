@@ -10,7 +10,7 @@ constexpr View kViews[] = {
     {"apron-survey",{},{}}, {"apron-fighter",{},{},36.f}, {"apron-wing",{},{},39.f}, {"apron-wide",{},{},40.f},
     {"apron-jet",{},{},35.f}, {"apron-nose",{},{},33.f}, {"apron-side",{},{},31.f},
     {"formula-survey",{},{}}, {"formula-red",{},{}}, {"formula-green",{},{}}, {"formula-blue",{},{}}, {"formula-seat",{},{}},
-    {"greenway-survey",{},{}}, {"greenway-gap",{},{},63.f}, {"greenway-junction",{},{},64.f}, {"greenway-ride",{},{},72.f}, {"greenway-canopy",{},{},64.f},
+    {"greenway-survey",{},{}}, {"greenway-parking",{},{}}, {"greenway-ponds",{},{}}, {"greenway-gap",{},{},63.f}, {"greenway-junction",{},{},64.f}, {"greenway-ride",{},{},72.f}, {"greenway-canopy",{},{},64.f},
     {"abandoned-survey",{},{}}, {"abandoned-hangar",{},{},62.f}, {"abandoned-strip",{},{},63.f}, {"abandoned-bay",{},{},74.f}, {"abandoned-wing",{},{},68.f},
     {"bearing-survey",{},{}}, {"bearing-joint",{},{}}, {"bearing-road",{},{}}, {"ridge-highway",{},{}}, {"ridge-pier",{},{}}, {"ridge-shoulder",{},{}},
     {"ridge-survey",{},{}}, {"ridge-summit",{},{}}, {"ridge-viaduct",{},{}}, {"ridge-cut",{},{}},

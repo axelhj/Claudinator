@@ -95,6 +95,9 @@ first-person camera and getting back out of the vehicle.
   to inspect the gravel path as it meets the sidewalk. Check for grass
   poking through pavement on either side of the street. The `greenways:*`
   test samples the terrain triangles under nearby grass and rides the path.
+  With the same seed and province, use `--view greenway-parking` to see the
+  gravel approach to a car park and `--view greenway-ponds` for several
+  ponds in one park. Both are included in `--view greenway-survey`.
 
 ## Destruction performance
 

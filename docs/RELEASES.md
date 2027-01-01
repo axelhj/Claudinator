@@ -53,6 +53,8 @@ The Mac test runner uses the same Lua library as the game. Run the tests relevan
 runner=.tmp/distribution/mac/town_tests
 "$runner" '--source-file=*test_bike*.cpp,*test_tyre_effects.cpp,*test_traffic*.cpp,*test_vehicle*.cpp,*test_steering.cpp,*test_saetta_corner.cpp,*test_motorway.cpp,*test_police.cpp,*test_road_mesh.cpp,*test_beach_planes.cpp' --test-suite-exclude=full,benchmark
 "$runner" '--test-case=country road*,rural paving*,generated road bend*,road bend*,rural road*'
+"$runner" '--test-case=greenways:*,pond*,waterfront:*,metro parks*,abandoned:*,map keeps each abandoned strip*'
+TOWN_MEADOW_SURVEY=1 "$runner" '--test-case=greenways: gravel*'
 ```
 
 For a clean rebuild after updating the compiler or dependency pins, move `.tmp/distribution` aside. Leave `.tmp/releases` in place. If a pinned Debian download expires, update its URL and digest together from the Debian package index, then rebuild and retest.
