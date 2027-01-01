@@ -20,6 +20,16 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
         for (auto v:{&view.pos,&view.target}) v->y-=float(plan.island().ground({v->x,v->z}));
         return view;
     }
+    if (name=="bank-join" || name=="bank-end") {
+        const glm::dvec2 node(-3824822.2,3837796.5),along(.889,-.458),side(-along.y,along.x);
+        const bool overhead=name=="bank-join";
+        const auto eye=overhead ? node-along*35.+side*25. : node-along*7.+side*13.4;
+        const auto target=overhead ? node : node+side*11.4;
+        const auto& land=plan.island();
+        view.pos={eye.x,overhead ? 40. : 1.53,eye.y};
+        view.target={target.x,land.ground(node)-land.ground(target),target.y};
+        return view;
+    }
     if (name.starts_with("greenway-")) {
         const glm::dvec2 p(-3826286.8,3833369.);
         const auto point=[&](glm::dvec2 at,double h) {
@@ -29,6 +39,28 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
         view.pos=point(p,h);
         view.target=point(p+glm::dvec2(2.49,-.692)*h,1.8);
         if (name=="greenway-gap") return view;
+        if (name=="greenway-path" || name=="greenway-angle") {
+            const auto* park=plan.metroPark(town::layoutAt({-3824667.5,3832802.}));
+            if (!park) return view;
+            const auto side=glm::dvec2(-park->along.y,park->along.x);
+            const auto at=park->centre+park->along*(park->radius.x*.29);
+            const auto eye=at-park->along*5.+side*(name=="greenway-angle" ? 1.53 : -.5);
+            view.pos=point(eye,2.4);
+            view.target=point(at,0.);
+            return view;
+        }
+        if (name=="greenway-road" || name=="greenway-rail") {
+            const bool rail=name=="greenway-rail";
+            const auto cell=rail ? grid::CellCoord{-14957,14966} : grid::CellCoord{-14954,14954};
+            const auto park=gen::greenway::survey(plan,cell);
+            if (!park.bridge) return view;
+            const auto& b=*park.bridge;
+            const glm::dvec2 side(-b.axis.y,b.axis.x);
+            const auto eye=b.centre+side*(b.reach*1.14)-b.axis*(b.reach*.67);
+            view.pos=point(eye,b.deck+12.-plan.island().ground(eye));
+            view.target=point(b.centre,b.deck-2.-plan.island().ground(b.centre));
+            return view;
+        }
         if (name=="greenway-ponds") {
             double nearest=1.e30;
             for (const auto& park:plan.parks()) {
