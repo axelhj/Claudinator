@@ -23,7 +23,7 @@ void Particles::tyreSmoke(glm::dvec3 at,glm::vec3 velocity,float strength,float 
     glm::vec3 wake(rng_.uniform(-spread,spread),0,rng_.uniform(-spread,spread));
     wake+=.006f*velocity-1.5f*spread*flow*forward;
     const float lift=heat*rng_.uniform(.73f,1.08f);
-    const float rise=1.f+.30f*flow;
+    const float rise=1.f-.30f*flow;
     wake.y=(rng_.uniform(.36f,.51f)+lift)*rise;
     const float phase=rng_.uniform(0.f,6.28f);
     if (dirt) {
@@ -34,8 +34,11 @@ void Particles::tyreSmoke(glm::dvec3 at,glm::vec3 velocity,float strength,float 
                       .shade=.63f*strength,.kind=Kind::Dust,.phase=-1.f-phase,.surface=at.y});
         return;
     }
+    // Give the hottest smoke time to reach the seven-metre ceiling
+    // at its lower rise speed. Cool wisps still disperse quickly.
+    const float life=rng_.uniform(1.15f,1.45f)+2.5f*heat+.91f*flow*flow;
     p_.push_back({.pos=at+glm::dvec3(0,.08,0),.vel=wake,
-                  .life=rng_.uniform(1.15f,1.45f)+2.5f*heat,.size=.27f+.22f*strength,
+                  .life=life,.size=.27f+.22f*strength,
                   .grow=1.25f+1.5f*heat,.shade=strength,.kind=Kind::TyreSmoke,
                   .phase=phase+8.f*std::round(255.f*heat),.surface=at.y+7.,.lift=(.32f+lift)*rise});
 }

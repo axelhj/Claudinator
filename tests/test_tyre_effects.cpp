@@ -100,10 +100,10 @@ TEST_CASE("tyres: hot smoke moves behind the wheel, cool smoke barely drifts") {
     const auto& p=effects.all();
     CHECK(p[0].tyreHeat()==0.f);
     CHECK(glm::length(glm::dvec2(p[0].pos.x,p[0].pos.z))<.32);
-    CHECK(p[1].tyreHeat()==1.f);
-    CHECK(p[1].pos.y>1.41);
-    CHECK(p[1].pos.x<-.23);
-    CHECK(p[2].pos.x>.23);
+    REQUIRE(p[1].tyreHeat()==1.f);
+    CHECK((p[1].lift>=.735f && p[1].lift<=.981f));
+    CHECK((p[1].pos.y>.81 && p[1].pos.y<1.20));
+    CHECK((p[1].pos.x<-.23 && p[2].pos.x>.23));
 }
 
 TEST_CASE("tyres: hot smoke builds with power and time, cools on release and tops out at seven metres") {
