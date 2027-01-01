@@ -27,7 +27,11 @@ void Particles::tyreSmoke(glm::dvec3 at,glm::vec3 velocity,float strength,float 
 
 } // namespace fx
 
-void phys::Vehicle::tyreEffects(fx::Particles& effects,glm::vec3 linear) {
+void phys::Vehicle::tyreEffects(fx::Particles* effects,glm::vec3 linear) {
+    // Heat is local to each tyre. Cool it even when the contact, pedal
+    // or effect stream goes away. A trace only spans consecutive samples.
+    for (auto& heat:tyreHeat_) heat=std::max(0.f,heat-World::kStep*.135f);
+    const bool freight=spec_.model==gen::Model::Semi || spec_.model==gen::Model::FreightTrailer;
     if (!paved_ || world_.ice.winter || !world_.bodies().IsActive(body_)) {
         traces_={};
         return;
@@ -40,7 +44,7 @@ void phys::Vehicle::tyreEffects(fx::Particles& effects,glm::vec3 linear) {
         auto& trace=traces_[i];
         glm::dvec3 position{};
         glm::vec3 normal{},velocity{};
-        float intensity=0.f;
+        float slip=0.f,lock=0.f;
         int contacts=0;
         for (int j=i;j<i+stride;++j) {
             const auto* wheel=constraint_->GetWheel(j);
@@ -54,7 +58,9 @@ void phys::Vehicle::tyreEffects(fx::Particles& effects,glm::vec3 linear) {
             // Keep normal rolling slip and a small cornering angle clear.
             const float longitudinal=std::abs(tread-forward)-.12f*std::abs(forward);
             const float lateral=std::abs(sideways)-.075f*std::abs(forward);
-            intensity=std::max(intensity,glm::smoothstep(1.15f,6.f,std::max(longitudinal,lateral)));
+            slip=std::max({slip,longitudinal,lateral});
+            lock=std::max(lock,.88f*std::abs(forward)-std::abs(tread));
+            if (!effects) continue;
             // A cylinder cast may report either edge of a flat tread. Centre
             // the trail on the wheel, preserving the actual contact plane.
             const auto contact=fromJoltPos(wheel->GetContactPosition());
@@ -65,7 +71,19 @@ void phys::Vehicle::tyreEffects(fx::Particles& effects,glm::vec3 linear) {
             normal+=n;
             ++contacts;
         }
-        if (intensity<.04f || (burnout_ && i<2)) {
+        // The pedal can briefly lock a wheel even on a cold car. Wait for
+        // heat before depositing rubber. Handbrake slides and burnouts
+        // depend on sustained contact slip instead.
+        const float intensity=glm::smoothstep(1.15f,6.f,slip);
+        // A locked tread heats one patch continuously. A rolling tyre
+        // spreads the work over its circumference, even at full throttle.
+        const bool braking=serviceBrake_ && !burnout_;
+        const float sliding=burnout_ ? slip : lock;
+        const float rate=glm::smoothstep(1.15f,6.f,sliding)*(.81f+.38f*std::min(sliding/24.f,1.f)
+                         +1.4f*glm::smoothstep(32.f,57.f,sliding));
+        auto& temperature=tyreHeat_[i];
+        temperature=std::min(4.f,temperature+World::kStep*rate*(freight?1.55f:1.f));
+        if (!effects || intensity<.04f || (burnout_ && i<2) || (braking && temperature<1.21f)) {
             trace={};
             continue;
         }
@@ -80,32 +98,43 @@ void phys::Vehicle::tyreEffects(fx::Particles& effects,glm::vec3 linear) {
             trace={.last=position,.previous=position,.active=true};
             continue;
         }
+        trace.slipTime=braking ? 0.f : std::min(5.f,trace.slipTime+World::kStep*intensity);
+        if (!burnout_ && !braking && trace.slipTime<.10f) {
+            trace.last=trace.previous=position;
+            continue;
+        }
         if (gap>(burnout_ ? .12f : .38f)) {
-            effects.skid(trace.last,position,normal,2.f*spec_.wheelHalfWidth,intensity);
+            effects->skid(trace.last,position,normal,2.f*spec_.wheelHalfWidth,intensity);
             trace.last=position;
             trace.patch=4.f;
         } else if (burnout_ && (trace.patch-=World::kStep)<=0.f) {
             // Refresh a single footprint before it fades, even against a wall.
             const auto across=cur_.rot*glm::vec3(1,0,0);
             const glm::dvec3 half=.10*glm::dvec3(glm::normalize(glm::cross(across,normal)));
-            effects.skid(position-half,position+half,normal,2.f*spec_.wheelHalfWidth,intensity);
+            effects->skid(position-half,position+half,normal,2.f*spec_.wheelHalfWidth,intensity);
             trace.patch=4.f;
         }
         // Use total engine output, independent of mass and limiter cuts.
-        // Heat belongs to the contact, so lifting the tyre resets the plume.
         const float watts=.9f*spec_.torqueNm*spec_.maxRpm*(glm::two_pi<float>()/60.f);
         const float power=std::sqrt(std::min(1.f,watts/390000.f));
-        trace.slipTime=std::min(5.f,trace.slipTime+World::kStep*intensity);
-        const float heat=glm::smoothstep(.2f,5.f,trace.slipTime)*(.25f+.75f*power);
+        float heat=glm::smoothstep(.2f,5.f,trace.slipTime)*(.25f+.75f*power);
+        float strength=intensity*(.72f+.28f*power), density=1.f;
+        if (braking) {
+            const float hot=glm::smoothstep(1.65f,1.87f,temperature);
+            const float extra=glm::smoothstep(1.98f,freight?3.55f:2.55f,temperature);
+            heat=(freight?.87f:.28f)*extra;
+            strength=intensity*hot*(.24f+(freight?.69f:.29f)*extra);
+            density=hot*(.21f+(freight?.68f:.26f)*extra);
+        } else if (!burnout_) heat=std::min(heat,.22f);
         // Overlap small volumes along the contact path, including between
         // physics ticks. Keep a low rate for stationary wheelspin.
         const float distance=float(glm::distance(position,trace.previous));
         const float count=std::clamp(distance/.22f,burnout_ ? .36f : .2f,3.f)*std::sqrt(intensity);
-        trace.smoke+=count;
+        trace.smoke+=count*density;
         while (trace.smoke>=1.f) {
             trace.smoke-=1.f;
             const auto at=glm::mix(position,trace.previous,double(trace.smoke/count));
-            effects.tyreSmoke(at,velocity,intensity*(.72f+.28f*power),heat);
+            effects->tyreSmoke(at,velocity,strength,heat);
         }
         trace.previous=position;
     }

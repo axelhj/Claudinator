@@ -32,7 +32,7 @@ constexpr float kDownforce = 0.2f;
 constexpr float kAirGravity = 1.5f;                                   
 constexpr float kDamping = 0.8f;
 constexpr float kLanded = 0.3f;                                                                   
-}              
+}
 
 JPH::RefConst<JPH::Shape> carCollisionShape(const gen::CarSpec& spec, float bottom) {
     static std::mutex mutex;
@@ -162,12 +162,13 @@ float Vehicle::heading() const {
 void Vehicle::drive(const DriveInput& in, float dt) {
     rider_.pushing=false;
     if (bikeDown()) return;
-    if (trailer_) trailer_->drive({.handbrake=in.handbrake, .brake=in.brake || in.throttle*forwardSpeed()<-.2f},dt);
     const float speed = forwardSpeed();
+    if (trailer_) trailer_->drive({.handbrake=in.handbrake,.brake=in.brake || in.throttle*speed<-.2f,
+                                   .asphalt=in.asphalt,.brakePressure=in.brakePressure},dt);
     const bool surfaceChanged = std::exchange(paved_, in.asphalt) != in.asphalt;
     if ((in.burnout || burnout_) && driveBurnout(in,dt)) return;
-    float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = in.brake ? 1.0f : 0.0f;
-    const bool roadStop=in.asphalt && !in.handbrake && (in.brake || std::abs(forward)>=.99f) && roadCar(spec_.model);
+    float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = in.brake ? 1.f : std::clamp(in.brakePressure,0.f,1.f);
+    const bool roadStop=in.asphalt && !in.handbrake && (brake>=.99f || std::abs(forward)>=.99f) && roadCar(spec_.model);
     const bool bike=gen::isBike(spec_.model);
     const bool stopping=bike && in.throttle<0 && (speed>.1f || serviceBrake_);
     if (stopping || (forward*speed<0.f && std::abs(speed)>(roadStop ? .1f : 1.f))) forward=0.f, brake=1.f;
@@ -237,8 +238,7 @@ void Vehicle::drive(const DriveInput& in, float dt) {
 }
 
 int Vehicle::gear() const {
-    const auto* controller=static_cast<const JPH::WheeledVehicleController*>(constraint_->GetController());
-    return controller->GetTransmission().GetCurrentGear();
+    return static_cast<const JPH::WheeledVehicleController*>(constraint_->GetController())->GetTransmission().GetCurrentGear();
 }
 
 float Vehicle::rpm() const {
@@ -258,9 +258,8 @@ void Vehicle::afterStep(fx::Particles* effects) {
     trip();
     const glm::vec3 v = velocity();
     const glm::vec3 horizontal(v.x, 0, v.z);
-    const float roadSpeed = glm::length(horizontal);
-    if (effects) tyreEffects(*effects,v);
-    if (roadSpeed > .1f) {
+    tyreEffects(effects,v);
+    if (const float roadSpeed=glm::length(horizontal); roadSpeed>.1f) {
         const float resistance = std::min(resistanceForce(spec_, roadSpeed, wheelsOnGround() > 0), spec_.mass * roadSpeed / World::kStep);
         world_.bodies().AddForce(body_, toJolt(-horizontal * (resistance / roadSpeed)));
     }
@@ -380,6 +379,7 @@ void Vehicle::teleport(glm::dvec3 at) {
     roadKeys_.reset();
     skidKeys_={};
     traces_={};
+    tyreHeat_={};
     setBurnout(false);
     prev_ = cur_ = read();
 }

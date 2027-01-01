@@ -46,6 +46,7 @@ void Vehicle::resume(const Vehicle& old) {
     steer_=old.steer_;
     load_=old.load_;
     braking_=old.braking_;
+    tyreHeat_=old.tyreHeat_;
     serviceBrake_=old.serviceBrake_;
     paved_=old.paved_;
     landed_=old.landed_;
@@ -68,5 +69,7 @@ void Vehicle::alignTrailer(glm::dvec3 at,double yaw) {
     world_.relocate(trailer_->body_,rear,float(yaw));
     for (JPH::uint i=0;i<4;++i) trailer_->constraint_->GetWheel(i)->SetAngularVelocity(0.f);
     trailer_->prev_=trailer_->cur_=trailer_->read();
+    trailer_->traces_={};
+    trailer_->tyreHeat_={};
 }
 }

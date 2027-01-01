@@ -41,6 +41,7 @@ struct DriveInput {
     BikePitch pitch = BikePitch::Neutral;
     float leanSide = 0.f; // Positive towards the rider's left (local +X).
     bool burnout = false;
+    float brakePressure = 0.f; // Proportional pedal for traffic, independent of reverse.
 };
 
                                                                                        
@@ -177,7 +178,8 @@ private:
         bool active=false;
     };
     std::array<TyreTrace,4> traces_{};
-    void tyreEffects(fx::Particles& effects,glm::vec3 velocity);
+    std::array<float,4> tyreHeat_{};
+    void tyreEffects(fx::Particles* effects,glm::vec3 velocity);
     void setGrip(int wheel, float scale, bool surfaceChanged = false);
     void setLongitudinalGrip(int wheel);
     void trip();

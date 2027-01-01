@@ -175,7 +175,7 @@ TEST_CASE("driver: follows, yields at a held junction, recovers from a crash") {
     s.gap = 8.0f, s.gapSpeed = 0.0f;
     phys::DriveInput in = d.update(s, 0.1f);
     CHECK(d.state() == traffic::DriverState::Follow);
-    CHECK(in.throttle < 0.0f);           
+    CHECK(in.brakePressure == 1.f);
 
     traffic::Driver y(g, 0, g.lanes[0].length() - 3.0, 2.75f, 1);                      
     s.gap = 1e9f, s.junctionHeld = true, s.speed = 2.0f;

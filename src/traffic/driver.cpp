@@ -139,7 +139,7 @@ phys::DriveInput Driver::steerAt(glm::dvec2 to, float look, const Sense& in, flo
     float turn = std::sin(angle);
     if (pass_.active()) {
         const glm::vec2 dir(lanes_->lanes[lane_].dir(s_));
-        turn -= .85f * glm::dot(in.forward, glm::vec2(dir.y, -dir.x));
+        turn -= 1.05f * glm::dot(in.forward, glm::vec2(dir.y, -dir.x));
     }
     const float delta = std::atan(2.0f * wheelbase_ * turn / look);
     const float limit = in.bike ? phys::roadSteeringLimit(in.speed, wheelbase_)
@@ -147,7 +147,8 @@ phys::DriveInput Driver::steerAt(glm::dvec2 to, float look, const Sense& in, flo
     out.steer = std::clamp(-delta / (phys::Vehicle::kMaxSteer * limit), -1.0f, 1.0f);
     const float err = v - in.speed;
     if (v < 0.3f && in.speed < 0.8f) out.handbrake = true;
-    else out.throttle = std::clamp(err * 0.4f, -1.0f, 1.0f);
+    else if (err<0.f) out.brakePressure=std::clamp((-err-.08f)*.4f,0.f,1.f);
+    else out.throttle=std::min(err*.4f,1.f);
     return out;
 }
 
