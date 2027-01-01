@@ -13,7 +13,15 @@ inline constexpr glm::vec3 workLamp{.796f,3.373f,.986f};
 inline constexpr CarCabin cabin{{0,2.04f,-.21f},{.98f,0,.70f},-.48f,1.21f,1.57f};
 void park(std::vector<Plant>& cars,const terrain::Quarry& site,grid::CellCoord cell);
 glm::mat4 steering(float steer);
-std::array<std::vector<glm::vec3>,3> hull(float bottom);
+// Radians above the road travel setting. The cutting edge just
+// clears flat ground at the low stop and curls back on the way up.
+inline constexpr float lowStop=-.21f,highStop=1.06f;
+enum Link { Boom, Scoop, Barrel, Rod, TiltBarrel, TiltRod, LinkCount };
+using LinkMeshes=std::array<std::vector<Vertex>,LinkCount>;
+using LinkFrames=std::array<glm::mat4,LinkCount>;
+LinkMeshes linkage(bool close);
+LinkFrames pose(float angle);
+std::array<std::vector<glm::vec3>,3> hull(float bottom,float angle=0.f);
 std::vector<Vertex> wheel();
 CarParts parts(bool parked,bool close);
 

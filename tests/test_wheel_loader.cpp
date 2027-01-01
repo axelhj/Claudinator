@@ -77,7 +77,13 @@ TEST_CASE("wheel loader can be taken from its bay, driven, turned, braked and re
     };
     run({},60);
     REQUIRE(car.wheelsOnGround()==4);
-    run({.throttle=1.f},900);
+    run({.throttle=1.f,.bucketLift=1.f},90);
+    std::vector<VehicleDraw> draws;
+    cars.draws(1.f,draws);
+    REQUIRE(draws.size()==1);
+    CHECK(draws.front().liftAngle==doctest::Approx(.54f));
+    run({.throttle=1.f},810);
+    CHECK(car.liftAngle()==draws.front().liftAngle);
     const auto speed=car.forwardSpeed()*3.6f;
     CAPTURE(speed); CAPTURE(car.rpm()); CAPTURE(car.gear());
     CHECK(speed>32.f);
@@ -126,4 +132,76 @@ TEST_CASE("wheel loader climbs a steep gravel ramp from a standing start without
     run({.throttle=1.f},300);
     CHECK(car.position().z>stop+10.f);
     CHECK(car.wheelsOnGround()>=3);
+}
+
+TEST_CASE("wheel loader pins and hydraulic rods stay connected through the bucket arc") {
+    using namespace gen::loader;
+    for (bool close:{false,true})
+        for (const auto& link:linkage(close)) mesh_checks::checkValid(link,.3f);
+    float previous=-1.f;
+    for (int i=0;i<=50;++i) {
+        const auto angle=glm::mix(lowStop,highStop,float(i)/50.f);
+        const auto f=pose(angle);
+        const glm::vec4 pin(0,1.04f,3.04f,1);
+        CHECK(glm::length(f[Boom]*pin-f[Scoop]*pin)<.0001f);
+        const auto ram=[&](Link base,Link rod) {
+            const auto travel=f[rod][3]-f[base][3];
+            const auto distance=glm::length(travel);
+            CHECK(glm::length(travel-f[base][1]*distance)<.0001f);
+            CHECK(f[base][1]==f[rod][1]);
+            return distance;
+        };
+        const auto length=ram(Barrel,Rod),tilt=ram(TiltBarrel,TiltRod);
+        CHECK(length>1.17f);
+        CHECK(length<2.27f);
+        CHECK(tilt>.998f);
+        CHECK(tilt<1.92f);
+        const auto lip=f[Scoop]*glm::vec4(0,.527f,4.569f,1);
+        CHECK(lip.y>previous);
+        CHECK(lip.y>0.f);
+        if (!i) CHECK(lip.y<.12f);
+        previous=lip.y;
+    }
+    CHECK(previous>2.9f);
+}
+
+TEST_CASE("wheel loader bucket stops at both ends, holds position and moves its collision hull") {
+    using namespace gen::loader;
+    phys::World world;
+    gen::CellColliders floor;
+    floor.boxes.push_back({{0,-1,0},{80,1,80}});
+    world.addStatic(floor);
+    phys::Vehicle car(world,spec,{0,.1,0},0.f);
+    const auto run=[&](float axis,int frames) {
+        for (int i=0;i<frames;++i) {
+            car.drive({.brake=true,.bucketLift=axis},phys::World::kStep);
+            world.step();
+            car.afterStep();
+        }
+    };
+    const auto height=[&] {
+        const auto from=glm::dvec3(car.body(1.f)*glm::vec4(0,6,3.41f,1));
+        return 6.f-world.sphereCast(from,-glm::vec3(car.body(1.f)[1]),6.f,.04f,true);
+    };
+    run(0,60);
+    CHECK(car.liftAngle()==0.f);
+    const float travel=height();
+    run(1,60);
+    const float partial=car.liftAngle();
+    CHECK(partial==doctest::Approx(.36f));
+    run(0,50);
+    CHECK(car.liftAngle()==partial);
+    run(1,200);
+    CHECK(car.liftAngle()==highStop);
+    CHECK(height()>travel+1.f);
+    CHECK(car.wheelsOnGround()==4);
+    phys::World other;
+    phys::Vehicle next(other,spec,{0,.1,0},0.f);
+    next.resume(car);
+    CHECK(next.liftAngle()==highStop);
+    run(-1,240);
+    CHECK(car.liftAngle()==lowStop);
+    CHECK(height()<travel-.2f);
+    CHECK(car.wheelsOnGround()==4);
+    CHECK(glm::length(car.velocity())<.2f);
 }

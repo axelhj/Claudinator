@@ -42,8 +42,10 @@ struct VehicleCasters {
         return radius;
     }
     void car(const VehicleDraw& c,const glm::mat4& body,float radius) {
-        if (c.cockpit || c.model==gen::Model::FreightTrailer)
-            current.push_back({c.origin,body,glm::mat4(1),-1-int(c.model),radius,c.cockpit});
+        if (c.cockpit || c.model==gen::Model::FreightTrailer || c.model==gen::Model::WheelLoader) {
+            const auto pose=glm::rotate(glm::mat4(1),c.liftAngle,glm::vec3(1,0,0));
+            current.push_back({c.origin,body,pose,-1-int(c.model),radius,c.cockpit});
+        }
     }
 
     bool moved(int level,const Sample& view,const Cascade& map) const {

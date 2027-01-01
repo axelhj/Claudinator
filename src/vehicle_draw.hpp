@@ -34,6 +34,7 @@ struct VehicleDraw {
     float speedKph = 0.f;
     bool patrol=false;
     int flash=-1;
+    float liftAngle=0.f;
     float burnAge=-1.f; // Seconds since burnout, negative for intact or untracked vehicles.
 };
 

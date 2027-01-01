@@ -42,6 +42,7 @@ struct DriveInput {
     float leanSide = 0.f; // Positive towards the rider's left (local +X).
     bool burnout = false;
     float brakePressure = 0.f; // Proportional pedal for traffic, independent of reverse.
+    float bucketLift = 0.f; // Positive raises the wheel loader arms.
     bool bareGround = false; // Loose soil, excluding walkways, decks and water.
 };
 
@@ -99,6 +100,7 @@ public:
     float rpm() const;                                      
     float load() const { return load_; }                                    
     float steering() const { return steer_; }
+    float liftAngle() const { return liftAngle_; }
     bool wheelie() const { return rider_.liftTime>0.f && !rider_.stoppie; }
     glm::vec2 riderShift(float alpha=1.f) const {
         auto shift=glm::mix(rider_.priorShift,rider_.shift,alpha);
@@ -192,6 +194,8 @@ private:
     bool serviceBrake_ = false, paved_ = true, burnout_ = false;
     bool bareGround_ = false;
     float launchLeft_ = 0.f;
+    float liftAngle_=0.f;
+    void positionBucket(float angle);
     void setBurnout(bool active);
     bool driveBurnout(const DriveInput& input,float dt,bool surfaceChanged);
     SkidKeys skidKeys_;

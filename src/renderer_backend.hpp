@@ -237,6 +237,7 @@ struct Renderer::Backend : RendererShaders {
     struct CarModel {
         using Part = std::unique_ptr<vk::PackedMesh>;
         Part body, wheel, steering;
+        std::vector<Part> loader;
         std::array<Part,2> doors;
         Part rear, fork, axle, needle, rider, torso, hands;
         std::array<Part,2> upper, lower, flash;

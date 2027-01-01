@@ -79,6 +79,8 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                 }
             } else {
                 auto parts = gen::carParts(car.model,cabin,car.cockpit);
+                if (car.model==gen::Model::WheelLoader)
+                    for (auto& link:gen::loader::linkage(cabin)) meshes.loader.push_back(uploadPart(std::move(link)));
                 if (car.patrol) police::livery::equip(parts,car.model);
                 meshes.body = uploadPart(std::move(parts.body));
                 for (int side = 0; side < 2; ++side) meshes.doors[side] = uploadPart(std::move(parts.doors[side]));
@@ -132,6 +134,11 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                 add(meshes.needle,car.origin,glm::rotate(bars*dial(car.model),dialAngle(car.speedKph),ahead));
             }
         } else {
+            if (car.model==gen::Model::WheelLoader) {
+                const auto pose=gen::loader::pose(car.liftAngle);
+                for (std::size_t i=0;i<pose.size();++i)
+                    add(meshes.loader[i],car.origin,body*pose[i],paint,true);
+            }
             if (!freight) {
                 const auto rim = body * gen::carSteeringFrame(car.model, car.steer);
                 add(meshes.steering, car.origin, rim);

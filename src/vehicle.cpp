@@ -4,12 +4,10 @@
 #include "bike_suspension.hpp"
 #include "road_drivetrain.hpp"
 #include "vehicle_draw.hpp"
+#include "vehicle_shape.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
-#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
-#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
-#include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
 
@@ -17,8 +15,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <map>
-#include <mutex>
 #include <utility>
 
 namespace phys {
@@ -33,20 +29,16 @@ constexpr float kLanded = 0.3f;
 }
 
 JPH::RefConst<JPH::Shape> carCollisionShape(const gen::CarSpec& spec, float bottom) {
-    static std::mutex mutex;
-    static std::map<std::pair<gen::Model, float>, JPH::RefConst<JPH::Shape>> cache;
-    const auto key = std::pair(spec.model, bottom);
-    const std::lock_guard lock(mutex);
-    if (const auto it = cache.find(key); it != cache.end()) return it->second;
-    JPH::StaticCompoundShapeSettings parts;
-    for (const auto& vertices : gen::carCollisionHull(spec.model, bottom)) {
-        if (vertices.empty()) continue;
-        JPH::Array<JPH::Vec3> points;
-        for (const auto v : vertices) points.push_back(toJolt(v));
-        auto hull = JPH::ConvexHullShapeSettings(std::move(points), 0.025f).Create();
-        parts.AddShape(JPH::Vec3::sZero(), JPH::Quat::sIdentity(), hull.Get());
-    }
-    return cache.emplace(key, parts.Create().Get()).first->second;
+    return collision::chassis(spec,bottom);
+}
+
+void Vehicle::positionBucket(float angle) {
+    const auto step=[](float a){return int(std::round(200.f*a));};
+    const int prior=step(liftAngle_);
+    liftAngle_=std::clamp(angle,gen::loader::lowStop,gen::loader::highStop);
+    if (step(liftAngle_)==prior) return;
+    auto shape=collision::chassis(spec_,spec_.wheelR,step(liftAngle_));
+    world_.bodies().SetShape(body_,collision::centred(shape,collision::loaderCom),false,JPH::EActivation::Activate);
 }
 
 Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float yaw)
@@ -60,11 +52,8 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     const bool loader=spec.model==gen::Model::WheelLoader;
     const auto placed = carCollisionShape(spec, spec.wheelR);
     const float comZ=formula ? -.26f : 0.f;
-    const auto withCom = [&](float com) {
-        return JPH::RefConst<JPH::Shape>(
-            JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, com, comZ) - placed->GetCenterOfMass(), placed).Create().Get());
-    };
-    JPH::BodyCreationSettings body(withCom(formula ? .255f : bike ? .19f : kart ? .21f : cart ? .36f : loader ? 1.18f : kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
+    const float com=formula ? .255f : bike ? .19f : kart ? .21f : cart ? .36f : loader ? collision::loaderCom : kComHeight;
+    JPH::BodyCreationSettings body(collision::centred(placed,com,comZ), JPH::RVec3(pos.x, pos.y, pos.z),
                                    rotation,
                                    JPH::EMotionType::Dynamic, layers::kMoving);
     const float lower = spec.wheelR, upper = gen::carInertiaHeight(spec.model);
@@ -160,6 +149,8 @@ float Vehicle::heading() const {
 }
 
 void Vehicle::drive(const DriveInput& in, float dt) {
+    if (spec_.model==gen::Model::WheelLoader && in.bucketLift!=0.f)
+        positionBucket(liftAngle_+std::clamp(in.bucketLift,-1.f,1.f)*.36f*dt);
     rider_.pushing=false;
     if (bikeDown()) return;
     const float speed = forwardSpeed();

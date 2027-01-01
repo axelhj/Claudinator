@@ -38,6 +38,7 @@ inline void controls() {
     control("A / D","Steer");
     control("Space","Handbrake or bike rear brake");
     control("Arrows","Lean on a motorcycle");
+    control("Up / Down","Raise / lower the wheel loader bucket");
     control("I","Right an overturned car");
     control("F2","Respawn in your last vehicle here");
     control("F3","Return your current vehicle to the last safe stretch of road");
