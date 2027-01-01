@@ -20,7 +20,7 @@ inline Form form(Model model,TreeSeason season) {
             season==TreeSeason::Autumn ? glm::vec3(1.47f,.36f,.42f) : glm::vec3(.86f,.93f,1.01f),{.83f,.8f,.78f}};
         case Model::Willow: return {103,1.12f,1.21f,.01f,-.14f,{1.14f,1.21f,.75f},{.79f,.84f,.72f}};
         case Model::Poplar: return {104,1.72f,.72f,-.009f,.15f,{.93f,1.01f,.87f},{1.17f,1.24f,1.16f}};
-        case Model::BlueSpruce: return {105,.92f,1.16f,-.018f,-.055f,{.64f,.96f,1.43f},{.88f,.92f,.9f}};
+        case Model::BlueSpruce: return {105,.92f,1.16f,-.018f,-.035f,{.64f,.96f,1.43f},{.88f,.92f,.9f}};
         case Model::SilverFir: return {106,1.28f,1.03f,.006f,.061f,{.75f,.91f,1.12f},{1.02f,1.14f,1.25f}};
         default: return {107,1.12f,.58f,.031f,.19f,{.57f,.73f,.52f},{.81f,.82f,.7f}};
     }
