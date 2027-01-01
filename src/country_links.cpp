@@ -60,7 +60,7 @@ std::shared_ptr<const LayoutTile> CountryRoads::village(const Plan& plan, glm::i
 }
 
 bool CountryPad::candidate(std::uint64_t seed,glm::ivec2 cell) {
-    return Rng(rng::hash(seed,0xC017,cell.x,cell.y)).chance(.085f);
+    return Rng(rng::hash(seed,0xC017,cell.x,cell.y)).chance(.02f);
 }
 
 std::optional<CountryPad> CountryRoads::pad(const Plan& plan,glm::ivec2 cell) const {
@@ -68,13 +68,14 @@ std::optional<CountryPad> CountryRoads::pad(const Plan& plan,glm::ivec2 cell) co
     const auto tile=get(plan,cell);
     settle(plan,cell,*tile);
     if (!tile->landing || connected(plan,cell)) return {};
-    // Resolve nearby landing sites by seeded priority, along actual
-    // roads. A nearby airport across a ridge cannot replace a usable pad.
+    // A long ground route is not an air dependency. Only mark a pad
+    // after proving the whole local component has no road exit. Skip
+    // large networks if that proof would require a wider survey.
     const auto rank=[&](glm::ivec2 p) { return rng::hash(plan.seed(),0xCE1A,p.x,p.y); };
     const auto priority=rank(cell);
-    std::vector<std::pair<glm::ivec2,int>> queue{{cell,0}};
+    std::vector<glm::ivec2> queue{cell};
     for (std::size_t n=0;n<queue.size();++n) {
-        const auto [p,d]=queue[n];
+        const auto p=queue[n];
         auto other=get(plan,p);
         links(plan,p,*other);
         if (other->access) return {};
@@ -82,10 +83,10 @@ std::optional<CountryPad> CountryRoads::pad(const Plan& plan,glm::ivec2 cell) co
             settle(plan,p,*other);
             if (other->landing) return {};
         }
-        if (d>=3) continue;
         for (auto next:other->neighbours) {
-            if (std::any_of(queue.begin(),queue.end(),[&](const auto& q){ return q.first==next; })) continue;
-            queue.emplace_back(next,d+1);
+            if (std::find(queue.begin(),queue.end(),next)!=queue.end()) continue;
+            if (queue.size()>=48) return {};
+            queue.push_back(next);
         }
     }
     return tile->landing;
