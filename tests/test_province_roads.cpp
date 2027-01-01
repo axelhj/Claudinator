@@ -185,6 +185,7 @@ void checkPasses(const Plan& plan) {
         forest+=marker.high<1100. && trees>7500. && trees>length*.7;
     }
     MESSAGE(alpine," high alpine passes and ",forest," forest passes on ",markers.all.size()," scenic routes");
+    CHECK(markers.all.size()>=32);
     CHECK(alpine>=2);
     CHECK(forest>=2);
 }

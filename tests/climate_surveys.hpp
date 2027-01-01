@@ -9,17 +9,34 @@
 
 TEST_CASE("regional relief: broad chains, alpine belts and wooded cones share the road survey") {
     using namespace terrain::belts;
-    int total=0,tundra=0,giant=0,shorter=0;
+    int total=0,tundra=0,giant=0,shorter=0,country=0,distant=0;
     for (int j=-42;j<=42;++j) for (int i=-42;i<=42;++i) {
         const auto chain=Chain::draw(42,{i,j});
         if (!chain.length) continue;
         ++total;
+        if (chain.length>pitch) {
+            ++country;
+            REQUIRE(chain.length<=405000.);
+            REQUIRE(chain.length>=295000.);
+            for (double fraction:{-.86,.86}) {
+                const auto p=chain.centre+chain.axis*(fraction*chain.length);
+                const auto cell=glm::ivec2(glm::floor(p/pitch));
+                if (std::abs(cell.x-i)<2 && std::abs(cell.y-j)<2) continue;
+                ++distant;
+                const auto& survey=Vicinity::around(42,p);
+                CHECK(std::any_of(survey.chains.begin(),survey.chains.begin()+survey.count,
+                                  [&](const Chain& c){return c.salt==chain.salt;}));
+            }
+        }
         tundra+=chain.tundra;
         giant+=chain.summit>6000.;
         shorter+=chain.summit<2000.;
         REQUIRE(chain.summit<=8000.);
         REQUIRE(chain.summit>=1000.);
     }
+    CHECK(country>total*.01);
+    CHECK(country<total*.055);
+    CHECK(distant>0);
     CHECK(giant>total*.12);
     CHECK(giant<total*.17);
     CHECK(tundra>total*.12);

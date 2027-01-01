@@ -14,7 +14,7 @@ namespace terrain::belts {
 
 // The whole chain is surveyed before siting towns or routing roads.
 // Move the lattice off the provincial axes. Each cell has at most one
-// chain, whose ends can meet chains in immediately adjoining cells.
+// chain. Rare long ranges can reach two more cells in either direction.
 inline constexpr double pitch=208000.;
 using Point=glm::dvec2;
 
@@ -24,8 +24,12 @@ struct Chain {
     std::uint64_t salt;
     bool tundra;
 
-    static Chain draw(std::uint64_t seed,glm::ivec2 cell) {
+    static Chain draw(std::uint64_t seed,glm::ivec2 cell,bool distant=false) {
         const auto key=rng::hash(seed,0xA7BE,cell.x,cell.y);
+        // Only one chain in 32 can extend to a second neighbour.
+        // Skip the geography survey for the other distant cells.
+        const bool longRange=(key>>59)==0;
+        if (distant && !longRange) return {};
         Rng random(key);
         const Point middle=(Point(cell)+.5)*pitch;
         const Point at(.6*middle.x-.8*middle.y,.8*middle.x+.6*middle.y);
@@ -35,8 +39,9 @@ struct Chain {
                             kind==6 ? random.uniform(1000,4000) : random.uniform(2050,3980);
         const Point centre=(Point(cell)+Point{random.uniform(.11f,.89f),random.uniform(.11f,.89f)})*pitch;
         const double bearing=random.uniform(0.f,3.141593f);
-        return {centre,{std::sin(bearing),std::cos(bearing)},random.uniform(87000,125000),
-                random.uniform(39000,64500),summit,key,kind==5};
+        const double halfLength=longRange ? random.uniform(295000,405000) : random.uniform(87000,125000);
+        const double halfWidth=longRange ? random.uniform(82000,120000) : random.uniform(39000,64500);
+        return {centre,{std::sin(bearing),std::cos(bearing)},halfLength,halfWidth,summit,key,kind==5};
     }
 };
 
@@ -45,7 +50,7 @@ struct Chain {
 struct Vicinity {
     std::uint64_t seed;
     glm::ivec2 cell;
-    std::array<Chain,9> chains;
+    std::array<Chain,25> chains;
     int count;
     bool ready;
 
@@ -57,8 +62,8 @@ struct Vicinity {
         cache.seed=seed;
         cache.cell=cell;
         cache.count=0;
-        for (int z=-1;z<=1;++z) for (int x=-1;x<=1;++x) {
-            const auto c=Chain::draw(seed,cell+glm::ivec2(x,z));
+        for (int z=-2;z<=2;++z) for (int x=-2;x<=2;++x) {
+            const auto c=Chain::draw(seed,cell+glm::ivec2(x,z),std::abs(z)==2 || std::abs(x)==2);
             if (c.length==0.) continue;
             const auto near=glm::clamp(c.centre,Point(cell)*pitch,Point(cell+1)*pitch);
             if (glm::distance(c.centre,near)<c.length) cache.chains[cache.count++]=c;
@@ -132,7 +137,16 @@ inline double alpineRise(const Chain& c,Point q,Point local,double base,double r
     // step or an uphill lip across the outlet of a descending valley.
     const double foot=835.+85.*noise::gradient(salt+8,q/20500.)+125.*slot*(1.-mouth);
     const double available=std::clamp(base+rise-foot,0.,rise);
-    return rise-notch*available*available/(available+135.);
+    const double height=rise-notch*available*available/(available+135.);
+    // The survey describes folds several kilometres across. Break up
+    // long straight crests with rock seams at hiking and driving scale.
+    // Include these in both surveys so grade, shadow and collision agree.
+    const double rock=glm::smoothstep(1220.,2370.,base+height)*glm::smoothstep(10.,220.,height);
+    if (rock<=0.) return height;
+    const auto strata=Point(q.x+.34*q.y,q.y-.21*q.x);
+    const double striation=noise::gradient(salt+11,strata/Point(110.,52.));
+    const double fissure=std::abs(noise::gradient(salt+12,strata/Point(23.,39.)));
+    return height+rock*(6.*striation+1.85*(fissure-.24));
 }
 
 inline Shape sample(std::uint64_t seed,Point at,double coast,double base,double detail) {

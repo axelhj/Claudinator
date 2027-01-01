@@ -111,12 +111,15 @@ inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access,
         const Railway* reserve=nullptr;
         for (const auto& r:reservations) if (!r.empty() &&
             province::cell(r.pts.front())==province::Key(key.first,key.second)) reserve=&r;
-        const auto climb=[&](std::vector<Ascent>& routes,std::size_t attempts,bool high) {
-            std::stable_sort(routes.begin(),routes.end(),[](auto& a,auto& b) { return a.score>b.score; });
-            std::vector<Point> tried;
+        for (auto* routes:{&choices.alpine,&choices.local,&choices.forest})
+            std::stable_sort(routes->begin(),routes->end(),[](auto& a,auto& b) { return a.score>b.score; });
+        std::vector<Point> highPeaks,lowPeaks;
+        const auto climb=[&](const std::vector<Ascent>& routes,std::size_t attempts,bool high) {
+            auto& tried=high ? highPeaks : lowPeaks;
+            const auto stop=tried.size()+attempts;
             std::optional<Pass> best;
             for (const auto& candidate:routes) {
-                if (tried.size()>=attempts) break;
+                if (tried.size()>=stop) break;
                 const auto& site=candidate.site;
                 const auto mid=(site.a.p+site.b.p)*.5;
                 if (std::any_of(passes[i].begin(),passes[i].end(),[&](const Pass& pass) {
@@ -128,7 +131,13 @@ inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access,
                 if (!usable(plan,site.a,reserve) || !usable(plan,site.b,reserve)) continue;
                 tried.push_back(candidate.peak);
                 auto pass=propose(plan,site,high ? 224. : 196.,candidate.gain,reserve);
-                if ((high || !passes[i].empty()) && pass && pass->burden>1.05) continue;
+                if (!pass || ((high || !passes[i].empty()) && pass->burden>1.05)) continue;
+                // The long alpine excursions can range well beyond the
+                // midpoint exclusion. Keep every accepted cutting clear.
+                if (std::any_of(passes[i].begin(),passes[i].end(),[&](const Pass& other) {
+                    const auto gap=glm::max(pass->bounds.lo-other.bounds.hi,other.bounds.lo-pass->bounds.hi);
+                    return std::max(gap.x,gap.y)<2.*terrain::Cut::kReach;
+                })) continue;
                 if (choose(best,std::move(pass))) break;
             }
             if (best) passes[i].push_back(std::move(*best));
@@ -136,10 +145,16 @@ inline void streamed(const Plan& plan,RoadNet& net,std::vector<bool>& access,
         // Search the alpine shoulder first, then retain independent
         // excursions through lower ridges and the belt of pine forest.
         climb(choices.alpine,6,true);
+        const bool alpine=!passes[i].empty();
         climb(choices.local,9,false);
-        const auto count=passes[i].size();
         climb(choices.forest,4,false);
-        if (count==1 && passes[i].size()==1) climb(choices.local,3,false);
+        // Keep the first set of ascents. Explore other ridges and
+        // woodland saddles in the same province, skipping failed
+        // peaks and the full bounding box of each accepted route.
+        climb(choices.alpine,3,true);
+        climb(choices.forest,4,false);
+        const std::size_t limit=alpine ? 6 : 5;
+        for (int k=0;k<5 && passes[i].size()<limit;++k) climb(choices.local,5,false);
     });
     for (auto& district:passes)
         for (auto& pass:district) pass.publish(net,access);
