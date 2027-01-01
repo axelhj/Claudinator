@@ -23,6 +23,70 @@ struct Exposure {
     double score() const { return cost+peak*94.; }
 };
 
+// On a low coast, ease into a run along the strand. The approaches
+// keep their exact endpoints and bearings. Reject cliffs, submerged
+// bends and headlands too narrow for the entire four-lane road.
+inline bool followBeach(const Survey& survey,std::vector<Point>& path) {
+    if (path.size()<100) return false;
+    std::vector<std::pair<double,std::size_t>> candidates;
+    for (std::size_t k=42;k+42<path.size();k+=14) {
+        const double shore=survey.shore(path[k]);
+        if (shore>80. && shore<14000.) candidates.emplace_back(shore,k);
+    }
+    if (candidates.empty()) return false;
+    std::sort(candidates.begin(),candidates.end());
+    std::vector<double> arc(path.size());
+    for (std::size_t k=1;k<path.size();++k) arc[k]=arc[k-1]+glm::distance(path[k],path[k-1]);
+    const auto normal=[&](Point p) {
+        const auto across=[&](Point d){return survey.shore(p+d)-survey.shore(p-d);};
+        return Point(across({175.,0.}),across({0.,175.}))/350.;
+    };
+    int tries=0;
+    for (auto candidate:candidates) {
+        const auto i=candidate.second;
+        if (++tries>44) break;
+        auto at=path[i];
+        for (int k=0;k<8;++k) {
+            const auto gradient=normal(at);
+            const auto slope=glm::length(gradient);
+            if (slope<.08) break;
+            at-=gradient/slope*std::clamp((survey.shore(at)-160.)/slope,-850.,2700.);
+        }
+        const auto distance=glm::distance(at,path[i]),run=3400.+3.6*distance;
+        if (run+450.>std::min(arc[i],arc.back()-arc[i]) || std::abs(survey.shore(at)-160.)>25. ||
+            survey.height(at)<2. || survey.height(at)>24.) continue;
+        const auto n=normal(at);
+        if (glm::length(n)<.08) continue;
+        const auto dir=glm::normalize(path[i+1]-path[i-1]);
+        auto along=side(glm::normalize(n));
+        if (glm::dot(dir,along)<0.) along=-along;
+        if (glm::dot(dir,along)<.90) continue;
+        const auto start=std::size_t(std::lower_bound(arc.begin(),arc.end(),arc[i]-run)-arc.begin());
+        const auto end=std::size_t(std::lower_bound(arc.begin(),arc.end(),arc[i]+run)-arc.begin());
+        if (start<2 || end>=path.size()) continue;
+        auto q=path[start-1];
+        auto bearing=glm::normalize(q-path[start-2]);
+        std::vector<Point> bend;
+        for (auto k=start;k<=end;++k) {
+            const auto s=arc[k]-arc[i];
+            const auto t=glm::smoothstep(600.,run,std::abs(s));
+            const auto p=glm::mix(at+along*s,path[k],t);
+            const auto length=glm::distance(p,q);
+            if (length<.5 || !survey.dry(q,p,52.,44.) || survey.height(p)<1. ||
+                (std::abs(s)<600. && survey.height(p)>28.)) break;
+            const auto next=(p-q)/length;
+            if (glm::length(next-bearing)>length/410.) break;
+            bearing=next;
+            bend.push_back(p);
+            q=p;
+        }
+        if (bend.size()!=end-start+1) continue;
+        std::copy(bend.begin(),bend.end(),path.begin()+start);
+        return true;
+    }
+    return false;
+}
+
 inline void followValleys(const Survey& survey,std::vector<Point>& path,bool highway) {
     if (path.size()<15) return;
     const auto limit=gradeLimit(highway);

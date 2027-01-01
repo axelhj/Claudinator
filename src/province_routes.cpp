@@ -73,7 +73,7 @@ void chord(std::vector<Point>& line,Point end,bool fast,std::uint64_t seed,doubl
     const double phase=rng.uniform(-3.f,3.f);
     const double wave=fast ? rng.uniform(3600.f,6200.f) : rng.uniform(920.f,1690.f);
     const double height=strength*std::min(length*.024,wave*(fast ? .024 : .033));
-    const int steps=std::max(1,int(std::ceil(length/(fast ? 260. : 122.))));
+    const int steps=std::max(1,int(std::ceil(length/(fast ? 62. : 38.))));
     for (int k=1;k<steps;++k) {
         const double t=double(k)/steps,s=length*t;
         const double ease=glm::smoothstep(0.,std::min(wave,length*.5),std::min(s,length-s));
@@ -100,7 +100,7 @@ void sweep(std::vector<Point>& line,Point end,bool fast,std::uint64_t seed,doubl
     }
     const auto normal=side((end-a)/distance);
     const Course course(seed,style,fast,distance,strength);
-    const int steps=std::max(1,int(std::ceil(distance/(fast ? 72. : 36.))));
+    const int steps=std::max(1,int(std::ceil(distance/(fast ? 44. : 27.))));
     for (int k=1;k<steps;++k) {
         const double t=double(k)/steps;
         line.push_back(glm::mix(a,end,t)+normal*course.at(t*distance));
@@ -112,13 +112,14 @@ std::vector<Point> smooth(const std::vector<Point>& path,bool fast,std::uint64_t
     std::vector<Point> out{path.front()};
     for (std::size_t k=1;k+1<path.size();++k) {
         const auto p=path[k],a=path[k-1],b=path[k+1];
-        const double radius=std::min({(fast ? 1800. : 900.)*std::abs(strength),
+        const double radius=std::min({(fast ? 1800. : 900.)*std::max(.22,std::abs(strength)),
                                       glm::distance(p,a)*.29,glm::distance(p,b)*.29});
         if (radius<1.) { chord(out,p,fast,seed+k,0.); continue; }
         const auto from=p+glm::normalize(a-p)*radius,to=p+glm::normalize(b-p)*radius;
         sweep(out,from,fast,seed+k,strength,style);
-        for (int j=1;j<=16;++j) {
-            const double t=double(j)/16.;
+        const int steps=std::max(20,int(std::ceil(radius/(fast ? 20. : 12.))));
+        for (int j=1;j<=steps;++j) {
+            const double t=double(j)/steps;
             out.push_back(glm::mix(glm::mix(from,p,t),glm::mix(p,to,t),t));
         }
     }
@@ -155,7 +156,7 @@ public:
             const auto p=at(k),prev=at(k-1),next=at(k+1);
             length+=glm::distance(p,prev);
             if (length>35000.) break;
-            if (length<950. || std::min(glm::distance(p,prev),glm::distance(p,next))<30.) continue;
+            if (length<950. || std::min(glm::distance(p,prev),glm::distance(p,next))<21.) continue;
             const auto target=goal-p;
             const auto distance=glm::length(target);
             if (distance<1250. || glm::dot(next-p,p-prev)<.82*glm::distance(next,p)*glm::distance(p,prev)) continue;
@@ -196,7 +197,7 @@ void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vec
         const auto a=branches.exit(i,stops[i],stops[j].at);
         const auto b=branches.exit(j,stops[j],a.at);
         if (glm::distance(a.at,b.at)<1.) return false;
-        auto via=survey.route(a.at,b.at,fast ? 35. : 18.);
+        auto via=survey.route(a.at,b.at,fast ? 35. : 18.,gradeLimit(fast));
         if (via.empty()) return false;
         const auto extend=[&](const Terminal& stop,Point next,bool first) {
             if (!stop.edge) return;
@@ -226,6 +227,7 @@ void connect(const Survey& survey,const Sketch& area,RoadNet& net,const std::vec
             }
             if (!clear) continue;
             followValleys(survey,line,fast);
+            if (fast && (style==Alignment::Winding || style==Alignment::Sweeping)) followBeach(survey,line);
             const double width=fast ? kHighwayWidth : major ? kIntercityArterialWidth :
                                (6.2+.22*double(seed%9));
             append(net,std::move(line),width,fast);

@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <vector>
 
 namespace town::province {
 
@@ -38,37 +39,69 @@ struct AlignmentSeries {
     }
 };
 
-// A long change of bearing survives on a regional chart. Shorter turns
-// ride on that alignment. Slow roads have a larger lateral slope at both
-// scales and reverse direction more frequently.
+// Three chains of tangent-continuous arcs, each with its own sequence
+// of lengths and offsets. Successive bends can turn the same way, fade
+// into a straight or tighten in groups without a repeating wavelength.
 class Course {
-    static constexpr double tau=2.*std::numbers::pi;
-    double phase_,period_,length_,wave_,pitch_,strength_;
-    bool fast_,winding_;
-public:
-    Course(std::uint64_t seed,Alignment style,bool fast,double length,double strength)
-        : length_(length),strength_(strength),fast_(fast),winding_(style!=Alignment::Sweeping) {
-        Rng r(rng::hash(seed,0x119C));
-        phase_=r.uniform(-3.14f,3.14f);
-        period_=fast ? r.uniform(24000,42000) : r.uniform(10500,21200);
-        wave_=fast ? r.uniform(3500,5900) : r.uniform(1250,2200);
-        pitch_=fast ? r.uniform(1750,2800) : r.uniform(360,650);
-        if (style==Alignment::Straight) strength_=0.;
+    struct Knot { double s,y=0.,slope=0.; };
+    using Chain=std::vector<Knot>;
+    std::array<Chain,3> arcs_;
+    double length_,strength_;
+
+    void build(std::uint64_t seed,int band,double span,double ratio) {
+        Rng r(rng::hash(seed,0x120C,band));
+        auto& knots=arcs_[band];
+        span=std::min(span,.4*length_);
+        knots.reserve(std::size_t(length_/span)+4);
+        knots.push_back({0.});
+        double s=0.;
+        while (length_-s>span*1.35) {
+            const double step=std::min(span*r.uniform(.48f,1.56f),length_-s-.55*span);
+            s+=step;
+            knots.push_back({s});
+        }
+        knots.push_back({length_});
+        for (std::size_t i=1;i+1<knots.size();++i) {
+            auto& p=knots[i];
+            const double room=std::min(p.s-knots[i-1].s,knots[i+1].s-p.s);
+            p.y=ratio*room*r.uniform(-1.f,1.f);
+        }
+        // Limit the tangent by both neighbours. Local extrema and the
+        // surveyed approach at either end have a horizontal tangent.
+        for (std::size_t i=1;i+1<knots.size();++i) {
+            const auto& a=knots[i-1];
+            auto& p=knots[i];
+            const auto& b=knots[i+1];
+            const double u=(p.y-a.y)/(p.s-a.s),v=(b.y-p.y)/(b.s-p.s);
+            if (u*v>0.) p.slope=2.*u*v/(u+v);
+        }
     }
 
+    static double offset(const Chain& chain,double s) {
+        if (chain.empty()) return 0.;
+        const auto next=std::lower_bound(chain.begin()+1,chain.end(),s,
+            [](const Knot& p,double at){return p.s<at;});
+        const auto& a=next[-1];
+        const auto& b=*next;
+        const double ds=b.s-a.s,t=(s-a.s)/ds,u=1.-t;
+        return glm::mix(a.y,b.y,t*t*(3.-2.*t))+ds*t*u*(a.slope*u-b.slope*t);
+    }
+
+public:
+    Course(std::uint64_t seed,Alignment style,bool fast,double length,double strength,double mpp=0.)
+        : length_(length),strength_(strength) {
+        if (style==Alignment::Straight || style==Alignment::Original || length<1.) strength_=0.;
+        if (!strength_) return;
+        const double scale=style==Alignment::Sweeping ? .68 : 1.;
+        build(seed,0,fast ? 14600. : 7600.,scale*(fast ? .188 : .258));
+        if (mpp<560.) build(seed,1,fast ? 2460. : 920.,scale*(fast ? .145 : .21));
+        // Fine changes of bearing are visible on local charts and at
+        // driving distance. Avoid constructing these on continental maps.
+        if (mpp<92.) build(seed,2,fast ? 515. : 212.,scale*scale*(fast ? .077 : .198));
+    }
     double at(double s) const {
         if (!strength_ || s<=0. || s>=length_) return 0.;
-        const double edge=std::min(s,length_-s);
-        const auto band=[&](double period,double ratio,double phase) {
-            const double n=std::min(length_,period);
-            const double fade=glm::smoothstep(0.,n*.46,edge);
-            return n*ratio*fade*std::sin(tau*s/period+phase);
-        };
-        const double scale=winding_ ? 1. : .68;
-        const double large=band(period_,fast_ ? .051 : .072,phase_);
-        const double middle=band(wave_,fast_ ? .045 : .062,-phase_+.51);
-        const double fine=band(pitch_,fast_ ? .022 : .042,phase_+.84);
-        return strength_*(scale*(large+middle)+(winding_ ? fine : .25*fine));
+        return strength_*(offset(arcs_[0],s)+offset(arcs_[1],s)+offset(arcs_[2],s));
     }
 };
 

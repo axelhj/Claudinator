@@ -176,8 +176,8 @@ struct Network {
                     const auto style=line.shape;
                     if (line.kind!=Rail && view.mpp<2900. && length>8000. &&
                         style!=province::Alignment::Original && style!=province::Alignment::Straight) {
-                        const int count=int(std::ceil(length/std::max(1200.,view.mpp*3.)));
-                        const province::Course shape(line.course,style,fast,length,1.);
+                        const int count=int(std::ceil(length/std::max(140.,view.mpp*2.)));
+                        const province::Course shape(line.course,style,fast,length,1.,view.mpp);
                         const auto a=line.a,b=line.b,d=(b-a)/length;
                         const Point normal(-d.y,d.x);
                         for (int k=1;k<count;++k) {

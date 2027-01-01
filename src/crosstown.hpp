@@ -33,7 +33,7 @@ inline Arm terminal(const std::vector<const MetroRoad*>& city,Point pivot,Point 
 }
 
 inline bool connects(const Plan& plan,Point pivot,const Arm& arm,std::vector<Point>& points) {
-    int count=int(std::ceil(arm.length/38.));
+    int count=int(std::ceil(arm.length/26.));
     points.push_back(pivot);
     const auto& land=plan.island();
     double previous=land.ground(pivot);

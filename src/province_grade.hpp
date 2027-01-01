@@ -3,6 +3,7 @@
 #include "province_viaducts.hpp"
 #include "province_routes.hpp"
 #include "grid.hpp"
+#include "rng.hpp"
 
 #include <algorithm>
 #include <array>
@@ -22,6 +23,34 @@ struct Level {
         return curvature*d*d;
     }
 };
+
+// Take an occasional shallow saddle on piers, even where following
+// the valley floor would have stayed inside the grade limit. Lift only
+// the interior of a pin-free run. Both ends retain their original grade
+// samples and Girders checks clearance across the entire deck.
+inline void bridgeSaddles(std::vector<Level>& levels,std::size_t first,std::size_t last,
+                          std::uint64_t seed) {
+    constexpr std::size_t half=11; // 352 m each way at survey pitch
+    for (auto k=first+half+4;k+half+4<last;++k) {
+        const auto& bottom=levels[k];
+        if (bottom.h>levels[k-1].h || bottom.h>=levels[k+1].h ||
+            rng::hash(seed,int(bottom.s))%4) continue;
+        const auto& a=levels[k-half];
+        const auto& b=levels[k+half];
+        const auto slope=(b.h-a.h)/(b.s-a.s);
+        if (std::abs(slope)>.035) continue;
+        const auto deck=[&](const Level& p){return a.h+slope*(p.s-a.s);};
+        if (deck(bottom)-bottom.ground<12. || deck(bottom)-bottom.h<9.) continue;
+        bool clear=true;
+        for (auto j=k-half+1;j<k+half;++j) if (levels[j].h>deck(levels[j])) {
+            clear=false;
+            break;
+        }
+        if (!clear) continue;
+        for (auto j=k-half+1;j<k+half;++j) levels[j].h=deck(levels[j]);
+        k+=150; // leave a stretch of ordinary hillside between spans
+    }
+}
 
 inline RoadProfile profile(const RoadNet& net,std::size_t index,const terrain::Island& land,
                            const auto& junctions,std::vector<Viaduct>& decks,
@@ -82,6 +111,8 @@ inline RoadProfile profile(const RoadNet& net,std::size_t index,const terrain::I
             p.h=std::min(std::clamp(h,a.h-lo,a.h+lo),b.h+hi);
             p.h=std::max(p.h,b.h-hi);
         }
+        if (road.continental && road.kind==RoadKind::Highway && !road.crosstown)
+            bridgeSaddles(levels,first,last,rng::hash(0x120E,int(road.pts.front().x),int(road.pts.front().y)));
     }
     for (std::size_t k=1;k+1<levels.size();++k) {
         auto& p=levels[k];

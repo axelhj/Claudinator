@@ -36,23 +36,66 @@ struct ProvinceDistricts {
                 plan.onAirfield(p,42.) || h<2. || (i && std::abs(previous-h)>rise)) return false;
             previous=h;
         }
-        if (!publish) return true;
+        if (publish) publishRoad(a,b,city,kind);
+        return true;
+    }
+
+    void publishRoad(Point a,Point b,std::size_t city,MetroRoadKind kind) {
         const Key lo=layoutAt(glm::min(a,b)),hi=layoutAt(glm::max(a,b));
         const auto id=layout.roads_.size();
         layout.roads_.push_back({a,b,kind,city});
         for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x)
             layout.roadIndex_[grid::pack(x,z)].push_back(id);
-        return true;
     }
 
-    void corridor(std::vector<Point> line,bool express) {
+    // Keep the radial junctions on their surveyed positions. A common
+    // tangent on both sides of each vertex eases long ring-road corners
+    // without cutting across a river, a district boundary or an airfield.
+    std::vector<Point> ringArc(const std::vector<Point>& line,std::size_t city) {
+        const auto n=line.size()-1;
+        const bool closed=line.front()==line.back();
+        std::vector<Point> points;
+        for (std::size_t i=0;i<=n;++i) {
+            const auto p=line[i];
+            if (!closed && (!i || i==n)) {
+                points.push_back(p);
+                continue;
+            }
+            const auto back=p-line[i ? i-1 : n-1],ahead=line[i<n ? i+1 : 1]-p;
+            const auto a=glm::length(back),b=glm::length(ahead);
+            const auto in=back/a,out=ahead/b,through=.5*(in+out);
+            // Change the length of one corner at a time. A cliff by
+            // this exit must not square off the rest of the beltway.
+            const auto before=points.size();
+            for (double reach:{920.,470.,220.,112.,58.}) {
+                const double r=std::min({reach,.44*a,.44*b});
+                const int steps=std::max(5,int(std::ceil(r/26.)));
+                std::vector<Point> bend;
+                for (int j=-steps;j<=steps;++j) {
+                    const double t=double(std::abs(j))/steps,u=1.-t;
+                    const auto axis=j<0 ? in : out;
+                    const auto q=p+(axis+(through-axis)*(u*u))*(j<0 ? -r*t : r*t);
+                    if (j>-steps && !road(bend.back(),q,city,MetroRoadKind::Ring,false)) break;
+                    bend.push_back(q);
+                }
+                if (int(bend.size())!=steps*2+1) continue;
+                points.insert(points.end(),bend.begin()+(i ? 0 : steps),bend.end()-(i<n ? 0 : steps));
+                break;
+            }
+            if (points.size()==before) points.push_back(p);
+        }
+        return points;
+    }
+
+    void corridor(std::vector<Point> line,bool express,std::size_t city) {
+        if (express && line.size()>2) line=ringArc(line,city);
         Road route{express ? RoadKind::Highway : RoadKind::Arterial,express ? kHighwayWidth : 15.,
                    0.,-1,false,{line.front()},0,-1};
         route.continental=route.crosstown=true;
         route.intercity=express;
         for (std::size_t j=1;j<line.size();++j) {
             const auto a=line[j-1],b=line[j];
-            const int n=int(std::ceil(glm::distance(a,b)/58.));
+            const int n=int(std::ceil(glm::distance(a,b)/38.));
             for (int k=1;k<n;++k) route.pts.push_back(glm::mix(a,b,double(k)/n));
             route.pts.push_back(b);
         }
@@ -71,16 +114,16 @@ struct ProvinceDistricts {
         std::vector<Point> points;
         if (in) {
             const auto p=a-dir*std::min(530.,glm::distance(inner,a)*.7);
-            road(inner,p,index,kind);
+            publishRoad(inner,p,index,kind);
             points.push_back(p);
         }
         points.push_back(a);
         if (out) {
             const auto p=a+dir*std::min(530.,glm::distance(outer,a)*.7);
-            road(p,outer,index,kind);
+            publishRoad(p,outer,index,kind);
             points.push_back(p);
         }
-        corridor(std::move(points),false);
+        corridor(std::move(points),false,index);
     }
 
     void bypass(const Metro& m,std::size_t index,const province::Bypass& rings) {
@@ -110,12 +153,16 @@ struct ProvinceDistricts {
             if (points.front()!=points.back()) {
                 const auto end=[&](Point& tip,Point next) {
                     const auto split=glm::mix(tip,next,std::min(.28,480./glm::distance(tip,next)));
-                    if (road(tip,split,index,MetroRoadKind::Arterial)) tip=split;
+                    // This is an exact subset of the already surveyed
+                    // expressway. Keep the shared terminal even if a
+                    // fresh set of sample positions would differ.
+                    publishRoad(tip,split,index,MetroRoadKind::Arterial);
+                    tip=split;
                 };
                 end(points.front(),points[1]);
                 end(points.back(),points[points.size()-2]);
             }
-            corridor(std::move(points),true);
+            corridor(std::move(points),true,index);
         }
         for (std::size_t i=0;i<n;i+=3)
             if (open[i]) radial(m,index,at(i),express && open[(i+n-1)%n]);

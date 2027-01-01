@@ -74,9 +74,12 @@ inline std::vector<RoadStop> serviceSites(const Plan& plan) {
                 const double length=glm::distance(pts[j-1],pts[j]);
                 const auto from=arc;
                 arc+=length;
-                if (length<86. || arc<wanted+42.) continue;
+                // Subdividing a straight frontage must not erase the
+                // service area. The four driveway corners in locate()
+                // are checked against the adjacent chords as well.
+                if (length<26.5 || arc<wanted) continue;
                 const auto axis=glm::normalize(pts[j]-pts[j-1]);
-                const auto p=pts[j-1]+axis*std::clamp(wanted-from,43.,length-43.);
+                const auto p=pts[j-1]+axis*(length>=86. ? std::clamp(wanted-from,43.,length-43.) : .5*length);
                 const auto d=glm::abs(p-province::centre(province::cell(p)));
                 if (std::max(d.x,d.y)>province::span*.5-2100.) continue;
                 const Option o{i,j,p,length,-1,-1};

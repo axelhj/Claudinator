@@ -66,6 +66,42 @@ TEST_CASE("regional roads: preserve three alignments in ten, sweeping highways a
     CHECK(hi-lo<=150.);
 }
 
+TEST_CASE("regional roads: long and short turns vary along one motorway with continuous headings") {
+    const Course path(42,Alignment::Winding,true,90000.,1.);
+    const Course chart(42,Alignment::Winding,true,90000.,1.,62.);
+    double previous=0.,last=0.,brief=1.e6,longest=0.;
+    int reversals=0;
+    for (double s=25.;s<90000.;s+=25.) {
+        const double left=(path.at(s)-path.at(s-25.))/25.;
+        const double right=(path.at(s+25.)-path.at(s))/25.;
+        CHECK(std::abs(std::atan(right)-std::atan(left))<.105);
+        CHECK(chart.at(s)==path.at(s));
+        if ((right-left)*previous<0.) {
+            const double arc=s-last;
+            brief=std::min(brief,arc);
+            longest=std::max(longest,arc);
+            ++reversals;
+            last=s;
+        }
+        previous=right-left;
+    }
+    CHECK(brief<180.);
+    CHECK(longest>680.);
+    CHECK(reversals>65);
+}
+
+TEST_CASE("regional roads: public links reach the far side of a valley without adding five-way junctions") {
+    std::vector<Terminal> stops{{{0.,0.}},{{45000.,0.}},{{45000.,45000.}},{{0.,45000.}}};
+    std::array<int,4> count{};
+    linkRoutes(stops,[&](int a,int b,bool motorway) {
+        CHECK_FALSE(motorway);
+        ++count[a];
+        ++count[b];
+        return true;
+    });
+    for (int arms:count) CHECK(arms==2);
+}
+
 TEST_CASE("regional roads: motorway traffic eases into the avenue lane before the link") {
     const std::vector<Road> roads{
         {RoadKind::Arterial,15.,2.5,-1,false,{{-64.,0.},{0.,0.}}},
@@ -146,7 +182,16 @@ TEST_CASE("regional roads: grade separation, loaded atlas geometry and distant s
                     return segmentDistance(p,street.a,street.b)<.01;
                 });
                 const auto transition=std::any_of(net.roads.begin(),net.roads.end(),[&](auto& other) {
-                    return other.kind==RoadKind::Arterial && (other.pts.front()==p || other.pts.back()==p);
+                    if (&other==&r || (other.pts.front()!=p && other.pts.back()!=p)) return false;
+                    if (other.kind==RoadKind::Arterial) return true;
+                    // A crossing can split a continuous beltway into
+                    // two motorway records. Require a real continuation.
+                    if (other.kind!=RoadKind::Highway || other.slip) return false;
+                    const auto arm=[&](const Road& road) {
+                        const auto& line=road.pts;
+                        return glm::normalize((line.front()==p ? line[1] : line[line.size()-2])-p);
+                    };
+                    return glm::dot(arm(r),arm(other))<-.98;
                 });
                 CHECK((tied || transition));
             }

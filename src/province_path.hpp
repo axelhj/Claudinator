@@ -47,7 +47,27 @@ class Survey {
         return q.y*size+q.x;
     }
 
-    std::vector<Point> detour(Point a,Point b,double margin) const {
+    // Rank mountain corridors before generating their smaller bends.
+    // Carry a grade envelope across the whole chord so one long climb
+    // cannot masquerade as a sequence of easy individual steps.
+    double costOverLand(Point a,Point b,double limit) const {
+        const double length=glm::distance(a,b);
+        if (!limit || !length) return length;
+        const int steps=std::max(1,int(std::ceil(length/540.)));
+        const double ds=length/steps;
+        double low=height(a),high=low,peak=0.,cost=length;
+        for (int k=1;k<=steps;++k) {
+            const double h=height(glm::mix(a,b,double(k)/steps));
+            low=std::max(low-limit*ds,h);
+            high=std::min(high+limit*ds,h);
+            const double gap=std::max(low-h,h-high);
+            peak=std::max(peak,gap);
+            cost+=ds*glm::smoothstep(70.,360.,gap)*10.;
+        }
+        return cost+90.*std::max(peak-120.,0.);
+    }
+
+    std::vector<Point> detour(Point a,Point b,double margin,double limit=0.) const {
         struct Item { double estimate; int at; };
         const auto order=[](Item a,Item b){
             return a.estimate>b.estimate || (a.estimate==b.estimate && a.at>b.at);
@@ -63,8 +83,10 @@ class Survey {
                     const int to=z*size+x;
                     if (closed[to]) continue;
                     const auto q=vertex(to);
-                    const double next=(prior<0 ? 0. : cost[prior])+glm::distance(p,q);
-                    if (next>=cost[to] || !dry(p,q,margin,700.)) continue;
+                    const double previous=prior<0 ? 0. : cost[prior];
+                    if (previous+glm::distance(p,q)>=cost[to] || !dry(p,q,margin,700.)) continue;
+                    const double next=previous+costOverLand(p,q,limit);
+                    if (next>=cost[to]) continue;
                     parent[to]=prior;
                     cost[to]=next;
                     open.push({next+glm::distance(q,b),to});
@@ -82,10 +104,14 @@ class Survey {
                 for (;k>=0;k=parent[k]) via.push_back(vertex(k));
                 via.push_back(a);
                 std::reverse(via.begin(),via.end());
+                std::vector<double> distance(via.size());
+                for (std::size_t i=1;i<via.size();++i)
+                    distance[i]=distance[i-1]+costOverLand(via[i-1],via[i],limit);
                 std::vector<Point> result{a};
                 for (std::size_t i=0;i+1<via.size();) {
                     auto j=via.size()-1;
-                    while (j>i+1 && !dry(via[i],via[j],margin,650.)) --j;
+                    while (j>i+1 && (!dry(via[i],via[j],margin,650.) ||
+                        costOverLand(via[i],via[j],limit)>1.08*(distance[j]-distance[i]))) --j;
                     result.push_back(via[j]);
                     i=j;
                 }
@@ -101,6 +127,7 @@ public:
         :land_(land),area_(area),fields_(fields),min_(centre(area.key)-span*.5),max_(min_+span),core_(core) {}
 
     double height(Point p) const { return land_.ground(p); }
+    double shore(Point p) const { return land_.shore(p); }
 
     bool inside(Point p) const {
         return glm::all(glm::greaterThanEqual(p,min_)) && glm::all(glm::lessThanEqual(p,max_));
@@ -113,9 +140,12 @@ public:
         return true;
     }
 
-    std::vector<Point> route(Point a,Point b,double margin) const {
-        if (dry(a,b,margin,600.)) return {a,b};
-        return detour(a,b,margin);
+    std::vector<Point> route(Point a,Point b,double margin,double limit=0.) const {
+        const bool direct=dry(a,b,margin,600.);
+        if (direct && costOverLand(a,b,limit)<glm::distance(a,b)+18000.) return {a,b};
+        auto path=detour(a,b,margin,limit);
+        if (path.empty() && direct) return {a,b};
+        return path;
     }
 };
 

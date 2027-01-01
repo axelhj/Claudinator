@@ -22,12 +22,12 @@ inline void includeRoads(Network::Loaded& loaded,const Plan& plan) {
         std::size_t start=0;
         for (std::size_t k=1;k<pts.size();++k) {
             const auto from=pts[start];
-            if (k+1<pts.size() && glm::distance(from,pts[k])<490.) {
+            if (k+1<pts.size() && glm::distance(from,pts[k])<330.) {
                 // Bound simplification by sideways error. Never cut
                 // across the apex of a tight bend on a secondary road.
                 bool straight=true;
                 for (auto i=start+1;i<=k && straight;++i)
-                    straight=segmentDistance(pts[i],from,pts[k+1])<7.;
+                    straight=segmentDistance(pts[i],from,pts[k+1])<3.;
                 if (straight) continue;
             }
             if (from!=pts[k]) out.push_back({from,pts[k],high ? Network::Highway : Network::Road,

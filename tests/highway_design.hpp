@@ -5,6 +5,26 @@
 #include "gen/road_junction.hpp"
 #include <doctest.h>
 
+TEST_CASE("a motorway can bridge a shallow saddle without moving a nearby junction") {
+    using namespace town::province;
+    std::vector<Level> levels;
+    for (int j=0;j<=60;++j) {
+        const double gap=std::max(0.,15.-1.55*std::abs(j-30));
+        const double h=150.-gap;
+        levels.push_back({j*32.,h,h,false,h});
+    }
+    std::uint64_t seed=0;
+    while (rng::hash(seed,960)%4) ++seed;
+    auto pinned=levels;
+    bridgeSaddles(pinned,0,30,seed);
+    bridgeSaddles(pinned,30,60,seed);
+    CHECK(pinned[30].h==135.);
+    bridgeSaddles(levels,0,60,seed);
+    CHECK(levels[30].h==150.);
+    CHECK(levels[30].ground==135.);
+    for (std::size_t k=1;k<levels.size();++k) CHECK(std::abs(levels[k].h-levels[k-1].h)<=32.*gradeLimit(true));
+}
+
 TEST_CASE("highway and arterial vertical curves respect the approach grade even at a sudden ravine") {
     using namespace town;
     terrain::Island land(42);
