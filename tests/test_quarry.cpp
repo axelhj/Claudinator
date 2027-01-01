@@ -13,7 +13,7 @@
 #include "map_relief.hpp"
 #include "physics.hpp"
 #include "province_survey.hpp"
-#include "shared_plan.hpp"
+#include "feature_plan.hpp"
 #include "steering_scenarios.hpp"
 
 #include <doctest.h>
@@ -213,7 +213,7 @@ void survey(const town::Plan& plan) {
 }
 
 TEST_CASE("quarry: reference survey selects clear roadside sites" * doctest::test_suite("full")) {
-    survey(plan42());
+    survey(featurePlan42());
 }
 
 TEST_CASE("quarry: regional survey selects clear roadside sites" * doctest::test_suite("full")) {
@@ -257,7 +257,7 @@ TEST_CASE("quarry: regional survey selects clear roadside sites" * doctest::test
 }
 
 TEST_CASE("quarry: real terrain, distant cover and collision retain the industrial yard" * doctest::test_suite("full")) {
-    const auto& plan=plan42();
+    const auto& plan=featurePlan42();
     const auto& q=closest(plan);
     const auto pad=q.world({35.,-q.radius-37.});
     const auto yard=grid::cellAt(pad.x,pad.y);
@@ -314,8 +314,12 @@ TEST_CASE("quarry: real terrain, distant cover and collision retain the industri
         return v.material==std::uint32_t(Material::CorrugatedSteel);
     }));
     phys::World world;
-    const auto colliders=gen::cellColliders(plan,yard);
-    auto body=world.addStatic(colliders);
+    // The equipment is owned by the pad cell. The open part of the
+    // yard can extend into a neighbouring terrain cell.
+    auto body=world.addStatic(gen::cellColliders(plan,yard));
+    const auto lane=pad-q.right()*40.+q.inward*4.;
+    const auto apron=grid::cellAt(lane.x,lane.y);
+    if (apron!=yard) world.addStatic(gen::cellColliders(plan,apron));
     const auto height=[&](Point local) {
         const auto p=pad+q.right()*local.x+q.inward*local.y;
         return world.groundBelow(p.x,p.y,q.top+24.,q.top-4.)-q.top;
@@ -331,7 +335,7 @@ TEST_CASE("quarry: real terrain, distant cover and collision retain the industri
 // actual wheel contacts and a delivery van. Steer to a point ahead on the
 // surveyed centreline and let the powertrain handle the uphill return.
 TEST_CASE("quarry: a delivery van can drive down to the working floor and back" * doctest::test_suite("full")) {
-    const auto& plan=plan42();
+    const auto& plan=featurePlan42();
     const auto& q=closest(plan);
     const auto lo=grid::cellAt(q.centre.x-q.reach(),q.centre.y-q.reach());
     const auto hi=grid::cellAt(q.centre.x+q.reach(),q.centre.y+q.reach());

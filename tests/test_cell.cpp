@@ -11,7 +11,7 @@
 #include "gen/terrain_mesh.hpp"
 
 #include "mesh_checks.hpp"
-#include "shared_plan.hpp"
+#include "feature_plan.hpp"
 
 #include <doctest.h>
 
@@ -131,7 +131,7 @@ TEST_CASE("cell vertex budget per LOD (52-byte vertices)" * doctest::test_suite(
 }
 
 TEST_CASE("downtown ground is paved but the plaza and parks; parks stay unbuilt") {
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     int parks = 0, downtown = 0;
     for (const town::Plot& p : plan.plots()) downtown += p.zone == grid::Zone::Downtown, parks += gen::isPark(p);
     MESSAGE(parks << " parks of " << downtown << " downtown plots");
@@ -151,7 +151,7 @@ TEST_CASE("downtown ground is paved but the plaza and parks; parks stay unbuilt"
 }
 
 TEST_CASE("farm tracks: drawn as dirt in the cells they cross; no crop on them") {
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     REQUIRE(!plan.tracks().empty());
     const town::Track& t = plan.tracks().front();
     const glm::dvec2 mid = (t.pts[t.pts.size() / 2 - 1] + t.pts[t.pts.size() / 2]) * 0.5;
@@ -362,7 +362,7 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
 }
 
 TEST_CASE("front walks meet plot gates and leave room for trucks at industrial buildings") {
-    const auto& plan = plan42();
+    const auto& plan = featurePlan42();
     int homes=0, loading=0;
     for (const auto& plot : plan.plots()) {
         if (plot.zone==grid::Zone::Industrial ? loading>=12 : homes>=36) continue;

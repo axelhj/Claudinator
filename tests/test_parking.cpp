@@ -8,14 +8,14 @@
 #include "planes.hpp"
 #include "parking_sites.hpp"
 #include "physics.hpp"
-#include "shared_plan.hpp"
+#include "feature_plan.hpp"
 #include "vehicle.hpp"
 
 #include <doctest.h>
 #include <set>
 
 TEST_CASE("surface parking reserves real plots and supplies floors, entrances and usable spaces") {
-    const auto& plan = plan42();
+    const auto& plan = featurePlan42();
     int surface = 0, station = 0, checked = 0, cars = 0;
     for (const auto& plot : plan.plots()) {
         surface += plot.parking == town::ParkingUse::Surface;
@@ -52,7 +52,7 @@ TEST_CASE("surface parking reserves real plots and supplies floors, entrances an
 }
 
 TEST_CASE("the garage connects four driveable decks with ramps and parks cars on each") {
-    const auto& plan = plan42();
+    const auto& plan = featurePlan42();
     const auto& plots = plan.plots();
     const auto site = std::find_if(plots.begin(), plots.end(), [](const auto& p) { return p.parking == town::ParkingUse::Garage; });
     REQUIRE(site != plots.end());
@@ -213,7 +213,7 @@ TEST_CASE("parking and rooftop news stations serve multiple neighbourhoods outsi
 }
 
 TEST_CASE("the entire fuel and truck entrance stays open through the kerb lane") {
-    const auto& plan=plan42();
+    const auto& plan=featurePlan42();
     int pumps=0, loading=0;
     for (const auto& plot : plan.plots()) {
         if (plot.zone!=grid::Zone::Industrial && plot.zone!=grid::Zone::Office) continue;
@@ -284,7 +284,7 @@ TEST_CASE("streamed and permanent streets keep clear of residential plots includ
 }
 
 TEST_CASE("home parking has a car-width exit through the generated fence") {
-    const auto& plan = plan42();
+    const auto& plan = featurePlan42();
     std::set<std::pair<int,int>> cells;
     int bays=0, garages=0, tracks=0, tiled=0, asphalt=0, seams=0;
     for (const auto& plot : plan.plots()) {
@@ -371,7 +371,7 @@ TEST_CASE("narrow lots keep the footpath and drive separate or omit the bay") {
 }
 
 TEST_CASE("warehouse forecourts keep a clear gate and cross aisle") {
-    const auto& plan=plan42();
+    const auto& plan=featurePlan42();
     int sites=0,pads=0,huts=0,bays=0;
     for (const auto& plot : plan.plots()) {
         if (plot.zone!=grid::Zone::Industrial) continue;

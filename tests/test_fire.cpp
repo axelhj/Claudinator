@@ -3,6 +3,7 @@
 #include "mesh.hpp"
 #include "play.hpp"
 #include "stream_fixture.hpp"
+#include "feature_plan.hpp"
 
 #include <doctest.h>
 #include <cmath>
@@ -188,8 +189,8 @@ TEST_CASE("fire: hot crowns cross a cell seam, summer embers reach three metres 
 }
 
 TEST_CASE("fire: old queued meshes cannot replace fresh damage at the same detail level" * doctest::test_suite("full")) {
-    const auto& plan=plan42();
-    auto source=std::make_shared<stream_test::Content>(1);
+    const auto& plan=featurePlan42();
+    auto source=std::make_shared<stream_test::Content>(1,&plan);
     World world(source,2,false);
     const glm::dvec2 at(128.);
     auto placements=gen::planCell(plan,{});
@@ -220,7 +221,7 @@ TEST_CASE("fire: old queued meshes cannot replace fresh damage at the same detai
 }
 
 TEST_CASE("fire: a home loses its roof collider on detonation and stays destroyed after streaming" * doctest::test_suite("full")) {
-    const auto& plan=plan42();
+    const auto& plan=featurePlan42();
     for (const auto& plot:plan.plots()) {
         if (plot.zone!=grid::Zone::Residential) continue;
         const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
@@ -302,7 +303,7 @@ TEST_CASE("fire: only garden sheds can cook off and only once, including while s
 }
 
 TEST_CASE("fire: a burning gas shed triggers a single audible blast and permanent rubble") {
-    Play play(plan42(),nullptr);
+    Play play(featurePlan42(),nullptr);
     const grid::CellCoord cell{0,0};
     for (unsigned seed=1;seed<100;++seed) {
         const auto p=placement(gen::BuildingType::Shed,seed);

@@ -3,7 +3,7 @@
 #include "missions/director.hpp"
 #include "missions/givers.hpp"
 #include "plan.hpp"
-#include "shared_plan.hpp"
+#include "feature_plan.hpp"
 #include "save_data.hpp"
 #include <fstream>
 #include <chrono>
@@ -30,7 +30,7 @@ Status statusAt(glm::dvec2 p) {
 TEST_CASE("missions: givers stand at the offered starts near the player, in their series' look") {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_givers_test.sqlite3";
     std::filesystem::remove(file);
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     const People people(42);
     Director d(plan, file);
     Givers g(people);
@@ -90,7 +90,7 @@ TEST_CASE("missions: givers stand at the offered starts near the player, in thei
 TEST_CASE("missions: the next fare is offered to any driver, taxis still collect it automatically") {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_fares_test.sqlite3";
     std::filesystem::remove(file);
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     const People people(plan.seed());
     Director d(plan, file);
     Givers g(people);
@@ -131,7 +131,7 @@ TEST_CASE("missions: the trophy cup's profile rises from its plinth to a wide ri
 TEST_CASE("missions: passing all 75 awards the trophy once, kept in the progress file") {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_trophy_test.sqlite3";
     std::filesystem::remove(file);
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     {
         Director d(plan, file);
         for (const Mission& m : d.missions()) {

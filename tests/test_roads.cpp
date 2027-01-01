@@ -1,6 +1,6 @@
 #include "gen/road_parts.hpp"
 #include "plan.hpp"
-#include "shared_plan.hpp"
+#include "feature_plan.hpp"
 
 #include <doctest.h>
 
@@ -22,7 +22,7 @@ std::pair<long long, long long> key(glm::dvec2 p) {
 }              
 
 TEST_CASE("streets: inside their neighbourhood, not a grid, some cul-de-sacs") {
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     int streets = 0, deadEnds = 0;
     std::set<int> hoods;
     const std::vector<glm::dvec2>& ring = plan.roads().roads[0].pts;
@@ -135,7 +135,7 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
 }
 
 TEST_CASE("roads: no cul-de-sac bulb reaches another road") {
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     const auto& roads = plan.roads().roads;
     int bulbs = 0, urbanBulbs = 0;
     for (const town::Road& r : roads) {
@@ -156,7 +156,7 @@ TEST_CASE("roads: no cul-de-sac bulb reaches another road") {
 }
 
 TEST_CASE("farm tracks: every farmstead has one, from its yard to a road, clear of crop fields") {
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     const int n = int(std::ceil(grid::kWorldHalf / town::kFarmPitch));
     int farmsteads = 0, sites = 0;
     for (int j = -n; j < n; ++j)
@@ -309,7 +309,7 @@ TEST_CASE("plan construction benchmark" * doctest::test_suite("benchmark")) {
 }
 
 TEST_CASE("streets: the other towns' streets wind up hills, few steep stretches") {
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     int segs = 0, steep = 0, hilly = 0;
     for (const town::Road& r : plan.roads().roads) {
         if (r.kind != town::RoadKind::Street || r.hood < 0 || plan.hoods()[std::size_t(r.hood)].town == 0) continue;
@@ -374,7 +374,7 @@ TEST_CASE("an overlapping street suppresses a dead-end bulb") {
 }
 
 TEST_CASE("a tight sidewalk junction closes its outside banks with upward faces") {
-    const auto& island = plan42().island();
+    const auto& island = featurePlan42().island();
     town::RoadNet net;
     net.roads.resize(2);
     net.roads[0].pts = {{30, 90}, {90, 90}, {150, 90}};

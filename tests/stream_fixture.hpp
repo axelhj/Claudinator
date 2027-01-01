@@ -19,8 +19,8 @@ void until(Predicate complete) {
 }
 
 struct Content : WorldContent {
-    explicit Content(int half) : half(half) {}
-    const town::Plan& plan() const override { return plan42(); }
+    explicit Content(int half,const town::Plan* source=nullptr) : half(half),source(source) {}
+    const town::Plan& plan() const override { return source ? *source : plan42(); }
     grid::Bounds bounds() const override { return {glm::ivec2(half)}; }
     bool urban(glm::dvec2) const override { return isUrban; }
     CellMesh makeCell(grid::CellCoord c, int lod) const override {
@@ -33,6 +33,7 @@ struct Content : WorldContent {
     }
     FarMesh makeFar(const world::FarTile& t) const override { return {t, {}}; }
     int half;
+    const town::Plan* source;
     bool isUrban = false, realOrigin = false;
 };
 

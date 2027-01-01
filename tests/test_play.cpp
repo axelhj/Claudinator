@@ -6,8 +6,9 @@
 #include "plan.hpp"
 #include "play.hpp"
 #include "player.hpp"
-#include "shared_plan.hpp"
+#include "feature_plan.hpp"
 #include "shot_windows.hpp"
+#include "play_aircraft.hpp"
 #include <doctest.h>
 
 #include <chrono>
@@ -207,7 +208,7 @@ TEST_CASE("follow camera: aiming moves in over the right shoulder and holds the 
 }
 
 TEST_CASE("play: a new spawn (Tab back from flying) puts the player there, far from the last") {
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     Play play(plan, nullptr);
     Camera camera;
     play.spawn({-1612.0, -823.0}, 0.0f);                                
@@ -240,7 +241,7 @@ TEST_CASE("play: a new spawn (Tab back from flying) puts the player there, far f
 }
 
 TEST_CASE("play: a pending spawn loads its destination while an aircraft is at altitude") {
-    const auto& plan = plan42();
+    const auto& plan = featurePlan42();
     REQUIRE(plan.station().has_value());
     Play play(plan, nullptr);
     Camera camera;
@@ -276,18 +277,15 @@ TEST_CASE("play: a pending spawn loads its destination while an aircraft is at a
         CHECK(glm::distance(glm::dvec2(play.drawnFeet().x, play.drawnFeet().z), destination) < 0.02);
     }
     SUBCASE("bailing out over water outside the region still simulates the fall") {
-        const double edge = plan.bounds().half().x;
-        CHECK(plan.island().ground({edge+100., 0.}) < 0.);
-        bodies.SetPosition(aircraft->id(), JPH::RVec3(edge + 100.0, 20.0, 0.0), JPH::EActivation::Activate);
-        play.update({}, {}, 1.0f / 30.0f, camera);
-        REQUIRE(play.toggleCar());
-        for (int i = 0; i < 300 && play.health() > 0.0f; ++i) play.update({}, {}, 1.0f / 60.0f, camera);
-        CHECK(play.deaths() == 1);
+        SUBCASE("a low jump into water hurts but leaves the pilot swimming")
+            checkWaterBailout(play,camera,plan,20.);
+        SUBCASE("a long fall without pulling the chute is fatal")
+            checkWaterBailout(play,camera,plan,120.);
     }
 }
 
 TEST_CASE("play: shooting a fighter tyre from the apron deflates that wheel") {
-    const auto& plan = plan42();
+    const auto& plan = featurePlan42();
     const auto base = std::find_if(plan.airfields().begin(), plan.airfields().end(),
                                    [](const town::Airfield& field) { return field.military; });
     REQUIRE(base != plan.airfields().end());
@@ -318,7 +316,7 @@ TEST_CASE("play: shooting a fighter tyre from the apron deflates that wheel") {
 }
 
 TEST_CASE("start: the player is put on the sidewalk nearest the plaza, off every carriageway") {
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     for (const glm::dvec2 from : {glm::dvec2(0.0), glm::dvec2(-800.0, -530.0)}) {
         float yaw = 0.5f;
         const glm::dvec2 p = Play::onSidewalk(plan, from, yaw);
@@ -341,7 +339,7 @@ TEST_CASE("exposed rooms retain their floor and furniture outside") {
 }
 
 TEST_CASE("play opens a real building's front door and restores outside collision on exit") {
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     std::optional<gen::InteriorPlan> building;
     double best = 1e9;
     for (const int z : {-1, 0})

@@ -47,15 +47,15 @@ The first invocation downloads and verifies the compiler archives and dependenci
 | Windows-x64 | LLVM-MinGW x64 executable with the Vulkan loader and shaders. Install a Vulkan-capable GPU driver. |
 | Linux-x64 | Debian 13 x86-64 build for X11 or XWayland. Requires the system Vulkan loader, GPU driver, glibc 2.38+ and libstdc++ with GLIBCXX_3.4.32. |
 
-The Mac test runner uses the same Lua library as the game. Run the tests relevant to the release. For example, these checks cover the stage-119 changes.
+The Mac test runner uses the same Lua library as the game. For final verification, pass `--full-world` to case-filtered runs so every test uses its original world extent. Source-file runs already do this. These examples cover the stage-119 changes.
 
 ```bash
 runner=.tmp/distribution/mac/town_tests
 "$runner" '--source-file=*test_bike*.cpp,*test_tyre_effects.cpp,*test_traffic*.cpp,*test_vehicle*.cpp,*test_steering.cpp,*test_saetta_corner.cpp,*test_motorway.cpp,*test_police.cpp,*test_road_mesh.cpp,*test_beach_planes.cpp' --test-suite-exclude=full,benchmark
 "$runner" '--source-file=*test_province_roads.cpp,*test_urban_relief.cpp,*atlas_network_checks.hpp,*province_rides.hpp,*test_motorway.cpp' --test-suite-exclude=benchmark
-"$runner" '--test-case=country road*,rural paving*,generated road bend*,road bend*,rural road*'
-"$runner" '--test-case=greenways:*,pond*,waterfront:*,metro parks*,abandoned:*,map keeps each abandoned strip*'
-TOWN_MEADOW_SURVEY=1 "$runner" '--test-case=greenways:*'
+"$runner" --full-world '--test-case=country road*,rural paving*,generated road bend*,road bend*,rural road*'
+"$runner" --full-world '--test-case=greenways:*,pond*,waterfront:*,metro parks*,abandoned:*,map keeps each abandoned strip*'
+TOWN_MEADOW_SURVEY=1 "$runner" --full-world '--test-case=greenways:*'
 ```
 
 For a clean rebuild after updating the compiler or dependency pins, move `.tmp/distribution` aside. Leave `.tmp/releases` in place. If a pinned Debian download expires, update its URL and digest together from the Debian package index, then rebuild and retest.

@@ -4,7 +4,7 @@
 #include "gen/far_terrain.hpp"
 #include "gen/terrain_drape.hpp"
 #include "gen/terrain_mesh.hpp"
-#include "shared_plan.hpp"
+#include "feature_plan.hpp"
 #include "vertex_pack.hpp"
 
 #include <doctest.h>
@@ -197,7 +197,7 @@ TEST_CASE("terrain mesh: overlays follow the actual terrain triangles on a stitc
 }
 
 TEST_CASE("airfield tarmac covers the same area in each cell at every detail level") {
-    const auto& plan = plan42();
+    const auto& plan = featurePlan42();
     const auto& fields = plan.airfields();
     for (bool military : {false, true}) {
         CAPTURE(military);
@@ -308,7 +308,7 @@ TEST_CASE("terrain mesh: finite, inside its cell, neighbours share their edge he
 }
 
 TEST_CASE("terrain mesh: the deep sea is empty, coarser LODs are smaller") {
-    const town::Plan& plan = plan42();
+    const town::Plan& plan = featurePlan42();
     const terrain::Island& island = plan.island();
     for (int lod = 0; lod < kLodCount; ++lod) {
         CHECK(generateCell(plan, {grid::kMinCell, grid::kMinCell}, lod).empty());
@@ -353,7 +353,7 @@ TEST_CASE("buildings stand on level pads on dry, gentle ground") {
 }
 
 TEST_CASE("forest floor follows the local stands and carries fine slope across cell seams" * doctest::test_suite("full")) {
-    const auto& plan = plan42();
+    const auto& plan = featurePlan42();
     int matched[2]{}, sampled[2]{};
     for (bool upland : {false,true}) {
         const auto centre = upland ? plan.island().mainCentre() : grid::kTownCentre;

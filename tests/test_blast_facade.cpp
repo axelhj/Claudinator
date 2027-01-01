@@ -5,7 +5,7 @@
 #include "gen/showroom.hpp"
 #include "interior_draw.hpp"
 #include "mesh_checks.hpp"
-#include "shared_plan.hpp"
+#include "feature_plan.hpp"
 
 #include <doctest.h>
 #include <algorithm>
@@ -297,7 +297,7 @@ TEST_CASE("damaged showroom walls retain the drive-in entrance") {
 }
 
 TEST_CASE("a steel strike generated in a streamed cell uses the building origin, rotation and slab height") {
-    const auto& plan=plan42();
+    const auto& plan=featurePlan42();
     for (const auto& plot:plan.plots()) {
         const auto c=grid::cellAt(plot.centre.x,plot.centre.y);
         for (const auto& p:gen::planCell(plan,c)) {

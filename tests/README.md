@@ -21,6 +21,30 @@ For targeted checks use `town_tests --source-file=*/tests/test_crops.cpp` or a
 case filter. `--duration --reporters=xml --out=results.xml` records case costs and
 assertion counts. Keep timing logs and captures in ignored scratch space.
 
+## Shorter feature runs
+
+Build only the target you need during iteration. For example, from a configured
+Mac release tree, build and run related tests in one process to share the plan.
+
+```bash
+cmake --build .tmp/distribution/mac --target town_tests
+runner=.tmp/distribution/mac/town_tests
+TOWN_TEST_METRICS=1 "$runner" --duration '--test-case=quarry:*,wheel loader*'
+"$runner" --full-world '--test-case=quarry:*,wheel loader*'
+```
+
+With a named `--test-case=` or `-tc=` filter, local tests using
+`featurePlan42()` share a reference town with 320 cells (81.92 km) on each
+side of the origin. This changes only the bounds passed to the usual generator.
+The town centre stays at the same coordinates. Distant sites can move or drop
+out, so use `plan42()` or an explicit regional frame for geography, capacity
+and world-spanning routes. Use `featurePlan42()` for a new local case only
+after checking the same assertions in both modes.
+
+Use `--full-world` for final case-filtered verification. CTest groups,
+unfiltered runs, source-file filters alone, and `--test-suite=full` already
+use the original world. These modes never change the game or its saves.
+
 Run `ctest --preset release-benchmark` separately without competing tests or
 builds to measure plan construction. Correctness tests have no plan wall-clock
 budget. Measure rendering separately with street benchmarks and flyovers in

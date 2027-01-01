@@ -4,6 +4,7 @@
 #include "gen/ruins.hpp"
 #include "play.hpp"
 #include "stream_fixture.hpp"
+#include "feature_plan.hpp"
 #include "save_data.hpp"
 #include "mesh_checks.hpp"
 
@@ -341,7 +342,7 @@ TEST_CASE("ordinary fire vents glass without removing concrete, dropping a floor
 }
 
 TEST_CASE("fallen tower sections add street collision after landing and after streaming back" * doctest::test_suite("full")) {
-    const auto& town=plan42();
+    const auto& town=featurePlan42();
     for (const auto cell:{grid::CellCoord{0,-2},grid::CellCoord{-1,-2}}) {
         const auto origin=grid::cellOrigin(cell);
         for (const auto& p:gen::planCell(town,cell)) {
