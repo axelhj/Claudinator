@@ -92,7 +92,7 @@ inline void brook(const Plan& plan,const pond_sites::Clearances& mask,glm::ivec2
     const auto seed=rng::hash(plan.seed(),0x4B57,cell.x,cell.y);
     // Not every suitable slope has a spring. The yield is calibrated
     // against the same seed and provinces before the terrain changes.
-    if (!Rng(rng::hash(seed,0x575)).chance(.59f)) return;
+    if (!Rng(rng::hash(seed,0x575)).chance(.554f)) return;
     Rng rng(seed);
     const auto centre=(Point(cell)+.5)*spacing;
     const auto spring=centre+Point{rng.uniform(-.28f,.28f),rng.uniform(-.28f,.28f)}*spacing;
