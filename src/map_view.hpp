@@ -299,7 +299,7 @@ public:
         for (const auto& harbour : plan_.harbours()) mark(harbour.gate(), mapkey::kHarbour);
         const double edge = range * (1.0 - 8.0 / r);
         index.places.quarries.visible(player,edge,[&](auto at) {
-            if (glm::distance(player,at)*r/range>14.) mapkey::quarry(dl,screen(at),4.f);
+            if (glm::distance(player,at)*r/range>14.) mapkey::quarry(dl,screen(at),2.f);
         });
         for (auto at:index.places.railStops) if (glm::distance(at,player)<edge) mapkey::station(dl,screen(at),4.f);
         for (auto at:index.places.oases) if (glm::distance(at,player)<edge) mapkey::oasis(dl,screen(at),4.f);
