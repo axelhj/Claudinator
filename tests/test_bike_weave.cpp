@@ -149,3 +149,26 @@ TEST_CASE("mountain braking keeps both tyres tracking in either order of braking
             mountainStop(model,-.10f,side,brakeFirst);
     }
 }
+
+TEST_CASE("a red cafe sport crosses a flat triangle seam under alternating power, braking and steering") {
+    phys::World world;
+    gen::CellColliders floor;
+    floor.cell={0,0};
+    floor.triangles={{-2500,0,-2000},{-2500,0,3000},{2500,0,-2000},
+                     {2500,0,-2000},{-2500,0,3000},{2500,0,3000}};
+    world.addStatic(floor);
+    phys::Vehicle bike(world,gen::carSpec(gen::Model::CafeBike,gen::kCrimson),{0,.25,0},0.f);
+    for (int i=0;i<60;++i) steering_test::step(world,bike,{});
+    for (int i=0;i<1200 && bike.forwardSpeed()<50.f;++i)
+        steering_test::step(world,bike,{.throttle=1.f,.keys=true});
+    REQUIRE(bike.forwardSpeed()>=50.f);
+    CHECK(bike.position().z<490.f);
+    for (int i=0;i<540;++i) {
+        const float bar=(i/12)%2?-1.f:1.f;
+        steering_test::step(world,bike,{.throttle=i%12<4?-1.f:1.f,.steer=i%12<10?bar:0.f,.keys=true});
+        REQUIRE_FALSE(bike.bikeDown());
+        REQUIRE(std::abs(bike.velocity().y)<.4f);
+        REQUIRE(bike.bikeSlide()==0.f);
+    }
+    CHECK(bike.position().z>510.f);
+}

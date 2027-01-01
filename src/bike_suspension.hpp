@@ -25,8 +25,12 @@ public:
         if (!tyre_.Collide(system,vehicle,wheel,origin,direction,id,ground,shape,position,normal,length))
             return false;
         const bool vertical=std::abs(normal.GetY())<=.01f;
-        if ((!bike_ && !vertical) || normal.GetY()>.999f || !ground->IsStatic() ||
-            body_.GetLinearVelocity().LengthSq()<81.f) return true;
+        // An edge shared by two coplanar triangles can report a cylinder
+        // overlap at zero travel. Confirm the same plane under the axle
+        // before replacing it. A real step has a different support height.
+        const bool overlap=bike_ && length<=.001f && normal.GetY()>.94f;
+        if ((!bike_ && !vertical) || (!overlap && normal.GetY()>.999f) || !ground->IsStatic() ||
+            (!overlap && body_.GetLinearVelocity().LengthSq()<81.f)) return true;
         // A broadside slide into a kerb still needs the actual kerb
         // contact to trip the suspension.
         if (vertical && std::abs(body_.GetRotation().RotateAxisZ().Dot(body_.GetLinearVelocity()))<9.f)
@@ -36,6 +40,18 @@ public:
         JPH::RVec3 point;
         JPH::Vec3 up;
         float reach;
+        if (overlap) {
+            if (road_.Collide(system,vehicle,wheel,origin,direction,id,base,part,point,up,reach)
+                && base->IsStatic() && reach>.08f && normal.Dot(up)>.999f
+                && std::abs(JPH::Vec3(position-point).Dot(up))<.02f) {
+                ground=base;
+                shape=part;
+                position=point;
+                length=reach;
+                normal=up;
+            }
+            return true;
+        }
         const auto sample=[&](JPH::RVec3Arg from,JPH::Vec3& surface) {
             return road_.Collide(system,vehicle,wheel,from,direction,id,base,part,point,surface,reach)
                 && base->IsStatic() && surface.GetY()>.94f && (vertical || std::abs(reach-length)<.175f);
