@@ -4,6 +4,7 @@
 #include "gen/bench_gravel.hpp"
 #include "mountain_grade.hpp"
 #include "quarry.hpp"
+#include "terrain_lod.hpp"
 
 #include <algorithm>
 #include <array>
@@ -80,12 +81,26 @@ static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int l
         return glm::all(glm::greaterThan(glm::max(r.from.position, r.to.position) + reach, origin)) &&
                glm::all(glm::lessThan(glm::min(r.from.position, r.to.position) - reach, origin + size));
     });
-    if (riverBank) return lod <= 1 ? 64 : 32;
     const auto mid=origin+size*.5;
+    // The near grid is shared by the road surface, tyres, grass and
+    // rendering. Keep the 8 m stitched perimeter for every resolution.
+    const double altitude=island.ground(mid);
+    int upland=terrainQuads(lod);
+    if (altitude>325. && lod>=0 && lod<=2) {
+        const terrain::ReliefSurvey patch(island,origin,size,4);
+        // An 8 m sample interval on a smooth slope leaves roughly
+        // (8/64)^2 of the measured displacement. Halve the interval
+        // whenever that estimate exceeds eight centimetres.
+        const int steps=patch.bend>20.48 ? 128 : patch.bend>5.12 ? 64 : 32;
+        // A road cut can request the near grid in every distance band.
+        // Keep its 4 m apron, but reserve the 2 m grid for close ridges.
+        upland=std::min(steps>>lod,pondLod==0 ? 128 : 64);
+    }
+    if (riverBank) return std::max(upland,lod <= 1 ? 64 : 32);
     for (const auto i:island.ponds().near(mid)) {
         const auto& lake=island.ponds().all()[i];
         if (glm::distance(lake.centre,glm::clamp(lake.centre,origin,origin+size))<=lake.reach())
-            return pondLod==0 ? 64 : 32;
+            return std::max(upland,pondLod==0 ? 64 : 32);
     }
 
     if (const auto* fields=island.ponds().field();fields && pondLod<=2) {
@@ -93,12 +108,13 @@ static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int l
         fields->visit(island,origin,size,[&](const auto&){wet=true;});
         // Keep even small ponds visible in the last ring of cells,
         // without coarsening the ground of an adjacent road cut.
-        if (wet) return std::max(terrainQuads(lod),64>>std::clamp(pondLod,0,2));
+        if (wet) return std::max(upland,64>>std::clamp(pondLod,0,2));
     }
     if (island.desert() && island.reliefWeight(mid)>0. && island.shore(mid)>0.)
-        return 64 >> std::clamp(lod,0,2);
+        return std::max(upland,64 >> std::clamp(lod,0,2));
+    if (altitude>325.) return upland;
     if (lod >= 0 && lod <= 2) {
-        double low = island.ground(mid), high = low;
+        double low = altitude, high = low;
         const auto probe = [&](double x, double z) {
             const double y = island.ground(origin + glm::dvec2(x, z) * size);
             low = std::min(low, y);
@@ -155,7 +171,7 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
     const int quads = patchQuads(island, cell, groundLod, lod);
     addTerrainPatch(out, island, grid::cellOrigin(cell), grid::kCellSize, quads, skirtDepth(lod),
                     lod > 0 ? 4.0 : 0.0, city, true, surface, std::max(1, quads / grid::kCellTiles),
-                    lod>=0 && lod<=2 && quads==(64>>lod) && (!city || !city->nearHighway()) &&
+                    lod>=0 && lod<=2 && quads>=(64>>lod) && groundLod==lod && (!city || !city->nearHighway()) &&
                     !island.quarryNear(cell) && island.ground(grid::cellOrigin(cell)+grid::kCellSize*.5)>=160.);
 }
 

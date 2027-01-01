@@ -58,6 +58,15 @@ TEST_CASE("a ridge entering at the middle of a cell edge receives the steep terr
     }
 }
 
+TEST_CASE("terrain mesh: a tilted high plateau keeps the lowland triangle budget") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t, glm::dvec2 p) { return 2110.+.21*p.x-.15*p.y; });
+    for (int lod=0;lod<3;++lod) {
+        CHECK(cellTerrainQuads(land,{0,0},lod)==terrainQuads(lod));
+        CHECK(world::farTerrainQuads(land,{lod,0,0})==world::kFarQuads);
+    }
+}
+
 TEST_CASE("distant coastal ridges follow actual crest heights and stitch to coarse neighbours") {
     const terrain::Island land(42);
     const world::FarTile ridge{0, -2, 1};
@@ -94,27 +103,27 @@ TEST_CASE("distant coastal ridges follow actual crest heights and stitch to coar
     CHECK(edge == edgeHeights(right, 0.f));
 }
 
-TEST_CASE("near steep cells use a smooth 4 metre mesh with the same heights for grass and physics") {
+TEST_CASE("near steep cells refine the crest to 2 metres with the same heights for grass and physics") {
     terrain::Island island(42);
     island.placeMassif();
     const auto summit = island.massif().summit;
     const auto cell = grid::cellAt(summit.x, summit.y);
     const int n = cellTerrainQuads(island, cell, 0);
-    REQUIRE(n == 64);
-    CHECK(cellTerrainQuads(island, cell, 1) == 32);
-    CHECK(cellTerrainQuads(island, cell, 2) == 16);
+    REQUIRE(n == 128);
+    CHECK(cellTerrainQuads(island, cell, 1) == 64);
+    CHECK(cellTerrainQuads(island, cell, 2) == 32);
     CHECK(cellTerrainQuads(island, {0, 0}, 0) == terrainQuads(0));
     std::vector<Vertex> ground;
     TerrainSurface surface(ground, terrainQuads(0), grid::kCellSize);
     addTerrain(ground, island, cell, 0, nullptr, &surface);
     REQUIRE(surface.n == n);
-    REQUIRE(surface.step == 4.);
+    REQUIRE(surface.step == 2.);
     REQUIRE(surface.quadOffsets.size() == std::size_t(n*n + 1));
-    const GroundGrid roots(island, grid::cellOrigin(cell), surface.step, n, 2, 0);
+    const GroundGrid roots(island, grid::cellOrigin(cell), surface.step, n, 4, 0);
     bool match = true;
     for (std::size_t i = 0; i < surface.quadOffsets.back(); ++i) {
         const auto p = ground[i].pos;
-        match &= p.y == float(roots(int(p.x / 4.f), int(p.z / 4.f)));
+        match &= p.y == float(roots(int(p.x / 2.f), int(p.z / 2.f)));
     }
     CHECK(match);
     for (int lod : {0,1}) {
@@ -122,7 +131,7 @@ TEST_CASE("near steep cells use a smooth 4 metre mesh with the same heights for 
         addTerrain(fine,island,cell,lod);
         const int steps=n>>lod;
         const float spacing=grid::kCellSize/steps;
-        const GroundGrid parent(island,grid::cellOrigin(cell),2*spacing,steps/2,1,0);
+        const GroundGrid parent(island,grid::cellOrigin(cell),2*spacing,steps/2,std::max(1,steps/64),0);
         for (std::size_t k=0;k<std::size_t(6*steps*steps);++k) {
             const auto v=fine[k];
             const int i=int(v.pos.x/spacing),j=int(v.pos.z/spacing);

@@ -1,4 +1,5 @@
 #include "gen/far_terrain.hpp"
+#include "terrain_lod.hpp"
 #include "gen/quarry_mesh.hpp"
 
 #include "gen/airfield.hpp"
@@ -217,17 +218,18 @@ int farTerrainQuads(const terrain::Island& land, const FarTile& t) {
         if (river) return kFarQuads*4;
     }
 
-    double low = 1e9, high = -1e9;
-    const int steps = t.level == 0 ? 4 : 8;
-    for (int j = 0; j <= steps; ++j) for (int i = 0; i <= steps; ++i) {
-        const double y = land.ground(lo + glm::dvec2(i, j) * (size / steps));
-        low = std::min(low, y);
-        high = std::max(high, y);
-    }
-    const double relief = high - low;
+    const int steps=t.level==0 ? 4 : 8;
+    const terrain::ReliefSurvey survey(land,lo,size,steps);
+    const double low=survey.low,high=survey.high,relief=high-low;
+    const double bend=survey.bend/(size/steps);
     if (land.desert() && t.level==0 && high>0. && low<920. && relief>6.)
         return (relief>20. ? 4 : 2)*kFarQuads;
-    if (t.level == 2) return high > 350. && relief > 350. ? 2 * kFarQuads : kFarQuads;
+    // Spend triangles on the silhouette. At the outer two ranges
+    // nearly planar slopes can use the coarse grid even above snow.
+    if (t.level == 2) return high>350. && relief>350. && bend>.065 ? 2*kFarQuads : kFarQuads;
+    if (high>450. && bend<.065) return kFarQuads;
+    if (high>450. && !t.level && bend>.52 && relief>size*.15) return 4*kFarQuads;
+    if (high>450. && t.level && bend<.2) return 2*kFarQuads;
     // Keep broad upland plateaus cheap. Reserve the densest grid for
     // ranges that rise abruptly from low ground and tall distant peaks.
     if (relief > size * .15 && (t.level || low < high * .2)) return 4 * kFarQuads;
