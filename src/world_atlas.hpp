@@ -1,5 +1,7 @@
 #pragma once
 
+#include "elevation_colour.hpp"
+
 #include "regions.hpp"
 #include "terrain.hpp"
 
@@ -126,12 +128,8 @@ inline void paint(std::vector<std::uint8_t>& rgba,int stride,glm::ivec2 origin,i
             const double shelf=1.-glm::smoothstep(0.,2.8*pitch,-coast);
             color=glm::mix(glm::dvec3(19,53,78),glm::dvec3(38,114,141),shelf);
         } else {
-            const double ridge=glm::smoothstep(80.,1600.,point.height);
-            const auto plain=f.desert() ? glm::dvec3(219,161,93) :
-                             f.jungle() ? glm::dvec3(38,128,79) : glm::dvec3(87,158,124);
-            const auto high=f.desert() ? glm::dvec3(139,80,54) :
-                            f.jungle() ? glm::dvec3(145,179,111) : glm::dvec3(173,187,154);
-            color=glm::mix(glm::dvec3(233,214,158),glm::mix(plain,high,ridge),glm::smoothstep(0.,pitch*1.1,coast));
+            const auto ink=reliefColour(point.height,f.desert(),f.jungle());
+            color=glm::mix(glm::dvec3(233,214,158),ink,glm::smoothstep(0.,pitch*1.1,coast));
         }
         for (int k=0;k<3;++k) rgba[at+k]=std::uint8_t(color[k]);
         rgba[at+3]=255;

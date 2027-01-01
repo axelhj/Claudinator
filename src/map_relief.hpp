@@ -1,6 +1,7 @@
 #pragma once
 
 #include "terrain.hpp"
+#include "elevation_colour.hpp"
 #include "quarry.hpp"
 
 #include <algorithm>
@@ -42,18 +43,6 @@ inline double reliefContour(double h,double step) {
            (1.-glm::smoothstep(.15,index ? 1.15 : .86,distance));
 }
 
-inline glm::dvec3 reliefColour(double height,bool desert,bool jungle) {
-    const auto base=desert ? glm::dvec3(226,176,107) :
-                    jungle ? glm::dvec3(56,135,94) : glm::dvec3(103,164,119);
-    const auto hills=desert ? glm::dvec3(193,133,81) :
-                     jungle ? glm::dvec3(143,171,101) : glm::dvec3(177,178,132);
-    const auto rock=desert ? glm::dvec3(144,90,64) : glm::dvec3(149,139,130);
-    auto c=glm::mix(base,hills,glm::smoothstep(80.,660.,height));
-    c=glm::mix(c,rock,glm::smoothstep(610.,1510.,height));
-    return glm::mix(c,desert ? glm::dvec3(214,176,144) : glm::dvec3(229,236,237),
-                    glm::smoothstep(1500.,2440.,height));
-}
-
 template<class Source>
 inline std::vector<std::uint8_t> reliefPixels(int size,double half,glm::dvec2 origin,Source source) {
     const double pitch=2.*half/size;
@@ -85,13 +74,13 @@ inline std::vector<std::uint8_t> reliefPixels(int size,double half,glm::dvec2 or
             const double gy=gain*(sw+2.*d+se-nw-2.*u-ne);
             const auto normal=glm::normalize(glm::dvec3(-gx,1.,-gy));
             const double high=.46*p.height+.12*(l+r+u+d)+.015*(nw+ne+sw+se);
-            c=reliefColour(high,p.desert,p.jungle);
+            c=reliefColour(p.height,p.desert,p.jungle);
             if (local>0.) {
                 const double grade=std::hypot(gx,gy);
                 if (!p.desert) {
                     c*=1.-local*.15*p.hills;
                     const double crag=std::max(glm::smoothstep(.45,1.3,grade),.5*p.rock);
-                    c=glm::mix(c,glm::dvec3(145,137,123),local*crag*(1.-glm::smoothstep(1500.,2400.,high)));
+                    c=glm::mix(c,glm::dvec3(156,130,102),local*crag*(1.-glm::smoothstep(970.,1580.,double(p.height))));
                 }
                 if (p.excavation>0.f)
                     c=glm::mix(c,glm::dvec3(187,159,127),local*p.excavation);

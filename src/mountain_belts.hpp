@@ -1,6 +1,7 @@
 #pragma once
 
 #include "noise.hpp"
+#include "geography.hpp"
 #include "rng.hpp"
 
 #include <glm/glm.hpp>
@@ -26,7 +27,9 @@ struct Chain {
     static Chain draw(std::uint64_t seed,glm::ivec2 cell) {
         const auto key=rng::hash(seed,0xA7BE,cell.x,cell.y);
         Rng random(key);
-        if (!random.chance(.62f)) return {};
+        const Point middle=(Point(cell)+.5)*pitch;
+        const Point at(.6*middle.x-.8*middle.y,.8*middle.x+.6*middle.y);
+        if (!random.chance(float(.60*geography::at(seed,at).mountains))) return {};
         const auto kind=random.below(7);
         const double summit=kind==0 ? random.uniform(6400,7950) :
                             kind==6 ? random.uniform(1000,4000) : random.uniform(2050,3980);
@@ -70,6 +73,17 @@ inline Point rotate(Point at) {
 
 struct Shape {
     double rise{},cold{},pine{},crags{};
+
+    // Two ridges can meet on a slope. Keep their upper envelope, but
+    // fade the surface detail across the divide to avoid a vertical seam.
+    void merge(Shape other) {
+        if (other.rise<=0.) return;
+        const double t=glm::smoothstep(.38,.62,other.rise/(rise+other.rise));
+        rise=std::max(rise,other.rise);
+        cold=glm::mix(cold,other.cold,t);
+        pine=glm::mix(pine,other.pine,t);
+        crags=glm::mix(crags,other.crags,t);
+    }
 };
 
 inline Shape sample(std::uint64_t seed,Point at,double coast,double base,double detail) {
@@ -100,20 +114,23 @@ inline Shape sample(std::uint64_t seed,Point at,double coast,double base,double 
             crest-=detail*(.087*std::abs(ledge)+.053*std::abs(spur));
         }
         const double rise=scale*flank*crest*std::max(250.,c.summit-base);
-        if (rise>best.rise) best={rise,c.tundra ? scale*glm::smoothstep(.015,.22,flank) : 0.,0.,flank};
+        best.merge({rise,c.tundra ? scale*glm::smoothstep(.015,.22,flank) : 0.,0.,flank*scale});
     }
 
     // Isolated, wooded cones in the lower ranges. The two intersecting
     // ridges make sharp summits without exposing rock faces.
     const auto salt=rng::hash(seed,0xC08E);
     const double grove=noise::gradient(salt,p/28000.);
-    if (grove>.36 && base<1020.) {
+    if (grove>.22 && base<1045.) {
+        const double start=.36+.20*(1.-geography::at(seed,at).hills);
+        if (grove<=start) return best;
         const double a=noise::gradient(salt+1,p/3900.);
         const double b=noise::gradient(salt+2,p/5400.);
         const double cone=std::max(0.,1.-1.05*std::hypot(a,b));
-        const double pine=scale*glm::smoothstep(.36,.72,grove)*cone;
-        const double rise=pine*(1020.-base);
-        if (rise>best.rise) best={rise,0.,pine,0.};
+        const double pine=scale*glm::smoothstep(start,.72,grove)*cone;
+        const double summit=910.+135.*noise::gradient(salt+3,p/17500.);
+        const double rise=pine*(summit-base);
+        best.merge({rise,0.,pine,0.});
     }
     return best;
 }

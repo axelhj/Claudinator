@@ -144,7 +144,12 @@ TEST_CASE("map regional relief follows the real slope, with brighter northwest e
     CHECK(town::reliefContour(500.,2.)>town::reliefContour(500.,16.));
     CHECK(town::reliefContour(500.,21.)==0.);
     CHECK(town::reliefContour(500.,0.)==0.);
-    CHECK(town::reliefColour(2500.,false,false).b>town::reliefColour(1300.,false,false).b+70.);
+    const auto colour=[](double h){ return town::reliefColour(h,false,false); };
+    CHECK(colour(1850.).b>colour(1300.).b+70.);
+    CHECK(colour(2380.).b<colour(1850.).b-70.);
+    CHECK(colour(3100.).r<colour(1300.).r);
+    CHECK(colour(4900.).r<colour(3100.).r);
+    CHECK(colour(7850.).r<35.);
     CHECK(town::reliefColour(650.,true,false).r>town::reliefColour(650.,false,true).r);
 }
 

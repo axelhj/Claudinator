@@ -3,6 +3,7 @@
 #include "city_mix.hpp"
 #include "plan.hpp"
 #include "start_region.hpp"
+#include "climate_surveys.hpp"
 #include "layout.hpp"
 #include <doctest.h>
 #include <algorithm>

@@ -25,7 +25,7 @@ TEST_CASE("regional planning: continental highways cross the mountain belt" * do
                 const auto p=road.pts[i-1]+last*along;
                 const auto coast=land.shore(p);
                 if (coast<4400.) continue;
-                const auto natural=terrain::outer::sample(land.seed(),p,coast,0.,1.).height;
+                const auto natural=terrain::outer::sample(land.seed(),p,coast,0.,1.,true).height;
                 const auto level=survey.height(p);
                 ++samples;
                 highest=std::max(highest,level);

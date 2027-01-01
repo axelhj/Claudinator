@@ -24,7 +24,9 @@ inline Sample measure(const terrain::Island& land,glm::dvec2 p) {
 
 inline Region classify(const terrain::Island& land,glm::dvec2 p,Region r,const Sample* measured=nullptr) {
     if (r.green) return r;
-    constexpr double maxFieldHeight=160.;
+    // A flat continental shelf can sit several hundred metres above
+    // sea level. The land survey already excludes local mountain relief.
+    const double maxFieldHeight=land.regional() ? 740. : 160.;
     const double height=measured ? measured->height : land.groundBeforeRoadCuts(p);
     if (r.hood<0 && height>maxFieldHeight) r.green=true;
     else if ((measured ? measured->slope : slope(land,p,height))>kMaxBuildSlope) r.green=true;

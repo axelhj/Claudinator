@@ -2,6 +2,7 @@
 
 #include "province_survey.hpp"
 #include "noise.hpp"
+#include "geography.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -42,10 +43,13 @@ inline Plains::Plains(const terrain::Island& land) {
     Rng pick(rng::hash(land.seed(),0x41B97));
     const auto urbanTarget=pick.range(1,cityLimit);
     int urban=0,rural=0;
-    for (int attempt=0;attempt<360 && count_<limit;++attempt) {
+    for (int attempt=0;(attempt<360 || (!urban && attempt<800)) && count_<limit;++attempt) {
         const Key key{pick.range(-29,29),pick.range(-29,29)};
         const auto middle=centre(key);
         if (land.shore(middle)<105000.) continue;
+        // Prefer cropland basins without consuming another regional slot.
+        const auto suitability=terrain::geography::at(land.seed(),middle).plains;
+        if (urban && attempt<180 && Rng(rng::hash(land.seed(),0x41B98,key.x,key.y)).uniform()>suitability*.64) continue;
         if (std::any_of(all().begin(),all().end(),[&](const auto& other) {
             return glm::distance(middle,other.at)<900000.;
         })) continue;

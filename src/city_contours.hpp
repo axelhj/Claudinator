@@ -7,6 +7,7 @@
 #include "rng.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <span>
 #include <unordered_map>
@@ -21,6 +22,16 @@ class CityContours {
     struct Hill {
         Point summit,inverseWidth;
         double height,lean;
+        bool pointed=false;
+
+        double rise(Point p) const {
+            const Point d=(p-summit)*inverseWidth;
+            const double r2=glm::dot(d,d);
+            if (r2>=1.) return 0.;
+            // Rounded street crests and steep-sided spurs share a flat foot.
+            const double k=pointed ? 1.-std::sqrt(r2) : 1.-r2;
+            return height*k*k*(1.+d.x*lean);
+        }
     };
     struct Hills {
         double pitch=0.;
@@ -29,6 +40,8 @@ class CityContours {
 
         void populate(Rng& random,double reach,bool gentle) {
             pitch=std::min(.47*reach,double(random.uniform(2400.f,3650.f)));
+            if (!gentle && random.chance(.38f))
+                pitch=random.chance(.22f) ? random.uniform(365.f,650.f) : random.uniform(950.f,2100.f);
             radius=int(std::ceil(reach/pitch));
             const double amplitude=random.uniform(.81f,1.12f);
             const float prominence=random.uniform(.055f,.17f);
@@ -43,7 +56,7 @@ class CityContours {
                 const double grade=tall ? random.uniform(.052f,.071f) : random.uniform(.016f,.034f);
                 const double rise=std::min(width.x,width.y)*pitch*grade*amplitude;
                 const double height=x==0 && z==0 ? 0. : distance<4500. ? rise*.66 : rise;
-                peaks.push_back({summit,1./width,height,random.uniform(-.48f,.48f)});
+                peaks.push_back({summit,1./width,height,random.uniform(-.48f,.48f),random.chance(.15f)});
             }
         }
 
@@ -56,9 +69,7 @@ class CityContours {
             double sum=0.;
             for (int z=0;z<=1;++z) for (int x=0;x<=1;++x) {
                 const auto& hill=peaks[(corner.y+z)*stride+corner.x+x];
-                const Point d=(p-hill.summit)*hill.inverseWidth;
-                const double k=1.-glm::dot(d,d);
-                if (k>0.) sum+=hill.height*k*k*(1.+d.x*hill.lean);
+                sum+=hill.rise(p);
             }
             return sum;
         }
@@ -68,6 +79,21 @@ class CityContours {
         double phase,drift,reach,wave,scale;
         std::vector<Pad> runways;
         Hills hills{};
+        std::array<Hill,2> spurs{};
+
+        void summits(std::uint64_t id,double radius) {
+            if (radius<=0.) return;
+            Rng random(rng::hash(id,0xF04E));
+            const int count=random.range(1,2);
+            for (int i=0;i<count;++i) {
+                const double angle=random.uniform(-1.25f,1.25f)+i*3.14159265;
+                const double site=radius*random.uniform(.32f,.74f);
+                const double width=std::min(.78*site,random.uniform(.17f,.31f)*radius);
+                const Point axes=Point(1.,random.uniform(1.f,1.46f))*width;
+                spurs[i]={Point(std::cos(angle),std::sin(angle))*site,1./axes,
+                          width*random.uniform(.020f,.038f),random.uniform(-.23f,.23f),random.chance(.3f)};
+            }
+        }
 
         double height(Point p,double coast,double base) const {
             const Point offset=p-at;
@@ -90,6 +116,7 @@ class CityContours {
             const double detail=glm::smoothstep(240.,1400.,r);
             double change=strength*wave*(.024*broad+.0088*spur+.0036*crest*detail);
             if (!hills.peaks.empty()) change+=strength*hills.height({u,v});
+            for (const auto& hill:spurs) change+=strength*hill.rise({u,v});
             if (change>=0.) return change;
             const double depth=std::max(0.,base-3.);
             return change*depth/(depth-change);
@@ -147,6 +174,7 @@ public:
             const auto id=folds_.size();
             Fold fold{s.centre,{std::sin(angle),std::cos(angle)},phase,random.uniform(-3.14f,3.14f),
                       reach,wave,random.uniform(.78f,1.24f),{}};
+            fold.summits(s.id,std::min(s.bypass.radius,.68*reach));
             // One third retain the original folds. The other two thirds
             // add local hills, including three in sixty cities with gentler
             // rolling terrain and no tall summits.
