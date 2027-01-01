@@ -1,6 +1,7 @@
 #include "gen/parking_lots.hpp"
 
 #include "gen/parking.hpp"
+#include "gen/city_meadow.hpp"
 #include "mesh.hpp"
 #include "parking_sites.hpp"
 
@@ -112,10 +113,14 @@ struct Draw {
 };
 
 template <class Fn>
-void eachLot(const town::Plan& plan, grid::CellCoord cell, Fn&& f, bool matchRoad = false) {
+void eachLot(const town::Plan& plan, grid::CellCoord cell, Fn&& f, bool matchRoad = false, bool local = true) {
     const auto plots = plan.plotsAt(cell);
     for (const auto& ref : plots.plots)
         if (ref.plot->parking != town::ParkingUse::None) f(Lot(*ref.plot, plan, cell, matchRoad));
+    if (local) {
+        const auto park = greenway::survey(plan, cell);
+        if (park.parking) f(Lot(*park.parking, plan, cell, false));
+    }
 }
 
 void surface(const Draw& d, int lod) {
@@ -249,7 +254,7 @@ void lotCars(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord ce
                     const auto p = l.local(origin + glm::dvec2(car.pos.x, car.pos.z));
                     return std::abs(p.x) < 5.9f && p.y > l.half.y - 0.1f && p.y < l.apron + 6.0f;
                 });
-            });
+            }, false, dx == 0 && dz == 0);
     eachLot(plan, cell, [&](const Lot& l) {
         Rng r(rng::hash(l.plot.seed, 0x5E71));
         if (l.plot.parking == town::ParkingUse::Garage) {
@@ -282,7 +287,7 @@ void lotTrees(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCoor
                     const glm::vec2 at = l.local(origin + glm::dvec2(p.pos.x, p.pos.z));
                     return std::abs(at.x) <= l.half.x + 0.65f && at.y >= -l.half.y - 0.65f && at.y <= l.apron + 0.65f;
                 });
-            });
+            }, false, dx == 0 && dz == 0);
     eachLot(plan, cell, [&](const Lot& l) {
         if (l.plot.parking == town::ParkingUse::Garage) return;
         for (float side : {-1.0f, 1.0f})

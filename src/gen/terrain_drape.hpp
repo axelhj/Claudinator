@@ -75,8 +75,13 @@ void polygon(std::vector<Vertex>& out, const TerrainSurface& g, const std::vecto
                 visit(first,prev);
                 for (std::size_t p = 2; p < piece.size(); ++p) {
                     const auto next = vertex(piece[p]);
-                    if (flip) out.insert(out.end(), {first.top, next.top, prev.top});
-                    else out.insert(out.end(), {first.top, prev.top, next.top});
+                    // A point exactly on a terrain edge can survive both
+                    // sides of a clip, or round to its neighbour on upload.
+                    const auto a=xz(first.top),b=xz(prev.top),c=xz(next.top);
+                    if (std::abs(cross(b-a,c-a))>=1e-7) {
+                        if (flip) out.insert(out.end(), {first.top, next.top, prev.top});
+                        else out.insert(out.end(), {first.top, prev.top, next.top});
+                    }
                     visit(prev,next);
                     prev = next;
                 }

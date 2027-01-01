@@ -4,6 +4,10 @@
 #include "gen/terrain_mesh.hpp"
 #include "gen/vegetation.hpp"
 #include "mesh_checks.hpp"
+#include "gen/parking_lots.hpp"
+#include "gen/road_parts.hpp"
+#include "parking_sites.hpp"
+#include "shared_plan.hpp"
 #include "physics.hpp"
 #include "vehicle.hpp"
 #include "province_survey.hpp"
@@ -17,6 +21,39 @@
 #include <set>
 
 namespace {
+void checkParking(const town::Plan& plan,grid::CellCoord cell,const gen::greenway::Park& park) {
+    const auto& lot=*park.parking;
+    const auto origin=grid::cellOrigin(cell);
+    const auto local=lot.centre-origin;
+    CHECK(lot.parking==town::ParkingUse::Surface);
+    CHECK(park.paved(lot.centre));
+    CHECK_FALSE(plan.waterReserved(lot.centre,18.));
+    const auto entry=lot.centre+lot.front*(lot.size.y*.5+2.05);
+    CHECK(std::any_of(park.paths.begin(),park.paths.end(),[&](const auto& w) {
+        return !w.sidewalk && town::segmentDistance(entry,w.from,w.to)<gen::greenway::half;
+    }));
+    for (auto id:plan.waterfronts().in(cell))
+        if (const auto* walk=plan.waterfronts().find(plan,id)) CHECK(walk->clearOfGates(lot.centre,22.));
+
+    const auto half=town::parkingHalf(lot);
+    gen::CellColliders physics{};
+    physics.cell=cell;
+    gen::parkingColliders(physics,plan);
+    CHECK(std::any_of(physics.boxes.begin(),physics.boxes.end(),[&](const auto& b) {
+        return glm::length(glm::dvec2(b.centre.x,b.centre.z)-local)<.01 &&
+               glm::length(glm::dvec2(b.half.x,b.half.z)-half)<.01;
+    }));
+    CHECK(std::any_of(physics.triangles.begin(),physics.triangles.end(),[&](const auto& v) {
+        return std::abs(glm::length(origin+glm::dvec2(v.x,v.z)-entry)-3.85)<.01;
+    }));
+    std::vector<gen::Plant> cars;
+    gen::lotCars(cars,plan,cell);
+    CHECK(std::any_of(cars.begin(),cars.end(),[&](const auto& car) {
+        const auto d=glm::dvec2(car.pos.x,car.pos.z)-local;
+        return std::abs(glm::dot(d,lot.right()))<half.x && std::abs(glm::dot(d,lot.front))<half.y;
+    }));
+}
+
 // Inspect the actual triangles sent to the ground shader. A turf
 // patch can share a quad with a sidewalk but never grow through it.
 void clearPaving(const town::Plan& plan,const gen::greenway::Walk& gate) {
@@ -119,7 +156,8 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
     const auto frame=town::province::around(town::planet(42)[0],p);
     const town::Plan plan(frame);
     const auto cell=grid::cellAt(p.x,p.y);
-    int trees=0,joints=0,hedges=0,gates=0;
+    int trees=0,joints=0,hedges=0,gates=0,lots=0;
+    double metres=0.;
     std::set<std::uint64_t> ids;
     std::vector<gen::greenway::Walk> crossing,probe;
     double elapsed=0.,repeat=0.,longest=0.;
@@ -141,6 +179,12 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
         auto twin=gen::greenway::survey(plan,c);
         repeat+=std::chrono::duration<double>(std::chrono::steady_clock::now()-again).count();
         REQUIRE(twin.paths.size()==park.paths.size());
+        REQUIRE(twin.parking.has_value()==park.parking.has_value());
+        if (park.parking) {
+            ++lots;
+            CHECK(twin.parking->centre==park.parking->centre);
+            checkParking(plan,c,park);
+        }
         std::vector<gen::Plant> far;
         gen::greenway::survey(plan,c,&far,2);
         std::size_t cursor=0;
@@ -173,6 +217,7 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
             if (w.sidewalk && !gate) gate=w;
             if (!ids.insert(w.id).second) ++joints;
             else {
+                metres+=length;
                 if (a!=b) crossing.push_back(w);
                 if (survey) probe.push_back(w);
             }
@@ -189,7 +234,13 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
                         gap=std::min(gap,town::segmentDistance(q,road.pts[k-1],road.pts[k]));
                     if (w.sidewalk) {
                         CHECK(gap>road.width*.5+1.54);
-                        if (t==1. && road.sidewalk>=2. && gap<=road.halfCorridor()) sidewalk=true;
+                        if (t==1. && road.sidewalk>=2.) {
+                            if (gap<=road.halfCorridor()) sidewalk=true;
+                            if (road.deadEnd && !road.pts.empty()) {
+                                const auto outer=gen::roadparts::bulbRadius(road)+road.sidewalk;
+                                if (std::abs(glm::distance(q,road.pts.back())-(outer-.21))<.01) sidewalk=true;
+                            }
+                        }
                     } else CHECK(gap>road.halfCorridor()+gen::greenway::half);
                 }
             }
@@ -206,9 +257,14 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
         CHECK(std::any_of(other.paths.begin(),other.paths.end(),same));
     }
     if (survey) sweep(plan,cell,probe);
+    // The old lattice put over 10 km of gravel in this 1.28 km square.
+    CHECK(metres>850.);
+    CHECK(metres<4000.);
+    CHECK(lots>0);
+    CHECK(lots<6);
     CHECK(trees>90);
     CHECK(hedges>0);
-    REQUIRE(gates>0);
+    REQUIRE(gates>=2);
     clearPaving(plan,*gate);
     if (!survey) {
         phys::World world;
@@ -291,4 +347,34 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
         CHECK(drift<gen::greenway::half);
         CHECK(vehicle.body(1.f)[1].y>.85f);
     }
+}
+
+TEST_CASE("greenways: park ponds range from small pools to lakes and share clearings with boardwalks") {
+    const auto& plan=plan42();
+    const auto ponds=plan.island().ponds().all();
+    int small=0,large=0,clusters=0,walks=0;
+    for (const auto& park:plan.parks()) {
+        std::vector<const terrain::Pond*> group;
+        for (const auto& lake:ponds) {
+            if (park.coverage(lake.centre)<.5f) continue;
+            for (const auto* other:group)
+                CHECK(glm::distance(other->centre,lake.centre)>lake.reach()+other->reach());
+            group.push_back(&lake);
+            small+=lake.half.x<30.;
+            large+=lake.half.x>=80.;
+        }
+        if (group.size()<2) continue;
+        ++clusters;
+        for (const auto* lake:group) {
+            const auto c=grid::cellAt(lake->centre.x,lake->centre.y);
+            for (auto id:plan.waterfronts().in(c)) {
+                const auto* walk=plan.waterfronts().find(plan,id);
+                if (walk && &ponds[walk->pond]==lake && !walk->entrances.empty()) ++walks;
+            }
+        }
+    }
+    CHECK(small>20);
+    CHECK(large>10);
+    CHECK(clusters>30);
+    CHECK(walks>0);
 }

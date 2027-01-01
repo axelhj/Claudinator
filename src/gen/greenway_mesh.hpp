@@ -45,6 +45,15 @@ void Park::mesh(std::vector<Vertex>& out,const TerrainSurface& terrain,int lod) 
         const auto p=q-origin;
         if (glm::any(glm::greaterThan(glm::abs(p-grid::kCellSize*.5),Point(grid::kCellSize*.5+3.)))) continue;
         if (std::find(joints.begin(),joints.end(),p)!=joints.end()) continue;
+        // A through bend already overlaps its continuation. Reserve the
+        // stone landings for the ends of routes and actual branches.
+        int links=0;
+        bool entrance=false;
+        for (const auto& other:paths) if (other.from==q || other.to==q) {
+            ++links;
+            entrance|=other.sidewalk;
+        }
+        if (links==2 && !entrance) continue;
         joints.push_back(p);
         std::vector<Point> ring;
         for (int k=0;k<12;++k) {

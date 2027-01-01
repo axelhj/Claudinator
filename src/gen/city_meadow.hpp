@@ -3,7 +3,9 @@
 #include "gen/fence.hpp"
 #include "gen/plants.hpp"
 #include "grid.hpp"
+#include "plots.hpp"
 
+#include <optional>
 #include <vector>
 
 namespace town { class Plan; }
@@ -25,6 +27,7 @@ struct Walk {
 struct Park {
     Point origin;
     std::vector<Walk> paths;
+    std::optional<town::Plot> parking{};
 
     bool paved(Point point,double margin=0.) const;
     void clear(std::vector<Plant>& plants) const;

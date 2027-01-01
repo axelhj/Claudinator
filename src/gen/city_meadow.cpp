@@ -1,5 +1,7 @@
 #include "gen/city_meadow.hpp"
 #include "gen/greenway_mesh.hpp"
+#include "gen/greenway_parking.hpp"
+#include "gen/road_parts.hpp"
 #include "gen/vegetation.hpp"
 #include "plan.hpp"
 #include "plan_sites.hpp"
@@ -41,7 +43,7 @@ class Sites {
     // 0 is unsurveyed, 1 reserved, 2 walkable. A higher number is
     // reserved exclusively for a single street's sidewalk approach.
     using Mark=std::uint16_t;
-    struct Street { Point a,b; double edge; Mark id; };
+    struct Street { Point a,b; double edge; Mark id; bool bulb=false; };
     std::vector<Street> streets;
     std::array<Mark,n*n> blocked{};
     std::array<bool,n*n> footOnly{};
@@ -85,6 +87,10 @@ public:
     Sites(const town::Plan& source,grid::CellCoord cell)
         : plan(source),low(grid::cellOrigin(cell)-double(pad)) {
         const auto roads=plan.roadsNear(cell,pad+36.);
+        roadparts::Near near;
+        near.net=&plan.roads();
+        for (const auto& ref:roads.roads) near.roads.push_back(ref.road);
+        near.collectBulbs();
         Mark next=3;
         for (const auto& ref:roads.roads) {
             const auto& road=*ref.road;
@@ -93,8 +99,12 @@ public:
                             !road.dirt && !road.slip && next<65535;
             const Mark label=curb ? next++ : 1;
             for (std::size_t k=1;k<road.pts.size();++k) mark(road.pts[k-1],road.pts[k],room,label);
-            if (road.deadEnd && !road.pts.empty())
-                reserve(road.pts.back(),{1.,0.},Point(road.halfCorridor()+7.5));
+            if (road.deadEnd && !road.pts.empty()) {
+                const bool bulb=curb && near.hasBulb(&road);
+                reserve(road.pts.back(),{1.,0.},Point(road.halfCorridor()+7.5),bulb ? label : 1);
+                if (bulb) streets.push_back({road.pts[road.pts.size()-2],road.pts.back(),
+                                             roadparts::bulbRadius(road)+road.sidewalk,label,true});
+            }
         }
         for (const town::Track& track:plan.tracksIn(low-14.,low+double(n*step+14)))
             for (std::size_t k=1;k<track.pts.size();++k) mark(track.pts[k-1],track.pts[k],9.);
@@ -158,9 +168,12 @@ public:
         for (const auto& street:streets) {
             const auto v=street.b-street.a;
             const auto length=glm::length(v);
+            if (length<.01) continue;
             const auto t=glm::dot(p-street.a,v)/length;
-            if (t<2.1 || t>length-2.1) continue;
-            const auto out=p-(street.a+v*(t/length));
+            // Meet the outbound half of a turning circle radially, clear
+            // of the two kerbs that join it to the straight sidewalk.
+            if (street.bulb ? t<length : (t<2.1 || t>length-2.1)) continue;
+            const auto out=p-(street.bulb ? street.b : street.a+v*(t/length));
             const auto d=glm::length(out),run=d-street.edge+.21;
             if (run<6. || run>=reach) continue;
             const auto end=p-out*(run/d);
@@ -168,13 +181,15 @@ public:
             // The same street may curve into its own setback. Keep the
             // lip of a path on the outer sidewalk and off the carriageway.
             const auto intrusion=[&](const auto& other) {
-                return other.id==street.id && town::segmentDistance(end,other.a,other.b)<other.edge-.33;
+                if (other.id!=street.id) return false;
+                const auto gap=other.bulb ? glm::distance(end,other.b) : town::segmentDistance(end,other.a,other.b);
+                return gap<other.edge-.33;
             };
             if (std::any_of(streets.begin(),streets.end(),intrusion)) continue;
             const auto& land=plan.island();
             if (!passage(p,end,street.id)) continue;
             const auto shift=[&](Point q) { return town::roadHeight(land,q)+.15-land.ground(q); };
-            const auto side=v*(half/length);
+            const Point side=Point(-out.y,out.x)*(half/d);
             if (std::max(shift(end-side),shift(end+side))>.56) continue;
             reach=run;
             best=end;
@@ -192,50 +207,65 @@ bool covers(const Walk& w,Point p,double margin) {
            town::segmentDistance(p,w.from,w.to)<=half+margin;
 }
 
-constexpr int side=5;
-constexpr double pitch=grid::kCellSize/side;
-
-Point junction(std::uint64_t seed,int x,int z) {
-    Rng rng(rng::hash(seed,0xF361,x,z));
-    return (Point(x,z)+.5)*pitch+Point(rng.uniform(-11.f,11.f),rng.uniform(-11.f,11.f));
-}
-
-void links(Park& park,Sites& sites,grid::CellCoord cell,std::uint64_t seed) {
-    // The overlap on every side includes any segment whose hedge,
-    // crown clearance or paving projects over this cell boundary.
-    for (int j=-1;j<=side;++j) for (int i=-1;i<=side;++i) {
-        if (i==side || j==side || (i<0 && j<0)) continue;
-        const int x=cell.x*side+i,z=cell.z*side+j;
-        const auto a=junction(seed,x,z);
-        if (!sites.open(a)) continue;
-        for (int direction:{0,1}) {
-            if ((!direction && j<0) || (direction && i<0)) continue;
-            const auto id=rng::hash(seed,0xF362,x,z,direction);
-            if (id%6==0) continue;
-            const auto b=junction(seed,x+(direction==0),z+direction);
-            if (!sites.open(b) || !sites.passage(a,b)) continue;
-            park.paths.push_back({a,b,id});
+// A few continuous curves cross the open land. Sample in world space so
+// neighbours agree on both the curve and where an obstacle cuts it short.
+void links(Park& park,Sites& sites,std::uint64_t seed) {
+    constexpr double step=24.,apron=8.;
+    constexpr int span=18;
+    for (int axis:{0,1}) {
+        const double spacing=axis ? 451. : 308.;
+        const double along=park.origin[axis],across=park.origin[1-axis];
+        for (int row=int(std::floor((across-apron)/spacing));row*spacing<across+grid::kCellSize+apron;++row) {
+            const auto route=rng::hash(seed,0xF361,axis,row);
+            // Avoid putting every bend exactly on a terrain triangle seam.
+            const double phase=Rng(route).uniform(.35f,step-.35f);
+            const int first=int(std::floor((along-phase-apron)/step));
+            const int last=int(std::floor((along-phase+grid::kCellSize+apron)/step));
+            const auto offset=[&](int i) {
+                return (row+.5)*spacing+Rng(rng::hash(route,i)).uniform(-123.f,123.f);
+            };
+            const auto node=[&](int i) {
+                const int k=int(std::floor(double(i)/span));
+                const double t=double(i-k*span)/span;
+                const double d=glm::mix(offset(k),offset(k+1),t*t*(3.-2.*t));
+                return axis ? Point(d,i*step+phase) : Point(i*step+phase,d);
+            };
+            const auto clear=[&](Point a,Point b) {
+                return sites.open(a) && sites.open(b) && sites.passage(a,b);
+            };
+            // Include one span on either end to reject isolated fragments.
+            // Two steps and the apron fit in the 64 m survey margin.
+            Point a=node(first-1),b=node(first);
+            bool before=false,open=clear(a,b);
+            for (int i=first;i<=last+1;++i) {
+                const auto c=node(i+1);
+                const bool after=clear(b,c);
+                if (i>first && open && (before || after))
+                    park.paths.push_back({a,b,rng::hash(route,0xF362,i)});
+                a=b; b=c;
+                before=open; open=after;
+            }
         }
     }
 }
 
-void entrances(Park& park,Sites& sites,grid::CellCoord cell,std::uint64_t seed) {
-    if (park.paths.empty()) return;
-    for (int j=0;j<side;++j) for (int i=0;i<side;++i) {
-        const int x=cell.x*side+i,z=cell.z*side+j;
-        const auto a=junction(seed,x,z);
+void entrances(Park& park,Sites& sites,grid::CellCoord cell) {
+    const auto count=park.paths.size();
+    for (std::size_t k=0;k<count;++k) for (int end:{0,1}) {
+        const auto a=end ? park.paths[k].to : park.paths[k].from;
+        if (grid::cellAt(a.x,a.y)!=cell) continue;
         const auto touches=[&](const auto& w){ return w.from==a || w.to==a; };
-        if (std::none_of(park.paths.begin(),park.paths.end(),touches)) continue;
-        const auto end=sites.sidewalk(a);
-        if (!end) continue;
-        const auto out=glm::normalize(*end-a);
+        if (std::any_of(park.paths.begin(),park.paths.begin()+k,touches)) continue;
+        const auto lip=sites.sidewalk(a);
+        if (!lip) continue;
+        const auto out=glm::normalize(*lip-a);
         const auto close=[&](const auto& w) {
-            if (w.sidewalk && glm::distance(w.to,*end)<26.) return true;
+            if (w.sidewalk && glm::distance(w.to,*lip)<64.) return true;
             if (!touches(w)) return false;
             return glm::dot(glm::normalize((w.from==a ? w.to : w.from)-a),out)>.72;
         };
         if (!std::any_of(park.paths.begin(),park.paths.end(),close))
-            park.paths.push_back({a,*end,rng::hash(seed,0xF365,x,z),true});
+            park.paths.push_back({a,*lip,rng::hash(park.paths[k].id,0xF365,end),true});
     }
 }
 
@@ -277,8 +307,9 @@ struct Bed {
     Bed(const town::Plan& plan,grid::CellCoord cell) : park{grid::cellOrigin(cell),{}} {
         Sites sites(plan,cell);
         if (sites.full()) return;
-        links(park,sites,cell,plan.seed());
-        entrances(park,sites,cell,plan.seed());
+        links(park,sites,plan.seed());
+        entrances(park,sites,cell);
+        placeParking(park,sites,plan,cell);
         crowns(park,sites,plan,cell,plants);
     }
 
@@ -309,6 +340,7 @@ Park survey(const town::Plan& plan,grid::CellCoord cell,std::vector<Plant>* plan
 }
 
 bool Park::paved(Point point,double margin) const {
+    if (parking && onLot(*parking,point,margin)) return true;
     for (const auto& w:paths) if (covers(w,point,margin)) return true;
     return false;
 }
@@ -316,15 +348,12 @@ bool Park::paved(Point point,double margin) const {
 void Park::clear(std::vector<Plant>& plants) const {
     if (paths.empty()) return;
     // Avoid testing every grass blade against an entire network.
-    // The local graph has at most 5 x 6 links in either direction.
-    // Also allow one short sidewalk connection per interior node.
-    static_assert(side*(side+1)*2+side*side<=128);
     constexpr int bins=16;
     std::array<std::array<std::uint64_t,2>,bins*bins> masks{};
     const auto bin=[&](Point p) {
         return glm::clamp(glm::ivec2(p*(bins/grid::kCellSize)),glm::ivec2{0},glm::ivec2{bins-1});
     };
-    for (std::size_t k=0;k<paths.size();++k) {
+    for (std::size_t k=0;k<paths.size() && k<128;++k) {
         const auto& w=paths[k];
         const auto lo=bin(glm::min(w.from,w.to)-origin-5.5),hi=bin(glm::max(w.from,w.to)-origin+5.5);
         for (int z=lo.y;z<=hi.y;++z) for (int x=lo.x;x<=hi.x;++x)
@@ -336,6 +365,8 @@ void Park::clear(std::vector<Plant>& plants) const {
         const Point p(t.pos.x,t.pos.z);
         const auto b=bin(p);
         const auto margin=tree ? 2.45 : shrub(t.model) ? 1.27 : 1.24;
+        if (paths.size()>128) return paved(origin+p,margin);
+        if (!tree && parking && onLot(*parking,origin+p,margin)) return true;
         const auto& bits=masks[b.y*bins+b.x];
         for (int index=0;index<2;++index)
             for (auto mask=bits[index];mask;mask&=mask-1)
