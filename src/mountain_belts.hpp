@@ -98,7 +98,13 @@ inline double alpineRise(const Chain& c,Point q,Point local,double base,double r
     const double rugged=double((salt>>7)&255)/255.;
     const double pitch=scale*(16800.+36.*double((salt>>16)&255));
     const auto p=q/scale;
-    const double u=q.x+.16*q.y+scale*2170.*noise::gradient(salt+5,p/10400.);
+    // Tributary glaciers in rugged high ranges diverge along the
+    // flanks. Bending the sampling domain keeps adjoining catchments
+    // continuous and breaks up the repeated parallel spurs on the map.
+    const double fan=giant*glm::smoothstep(.20,.80,rugged)*glm::smoothstep(4000.,24400.,glm::length(q));
+    const double drift=fan>0. ? fan*(13800.*noise::gradient(salt+9,p/23000.)+
+                                          5700.*noise::gradient(salt+10,p/9800.)) : 0.;
+    const double u=q.x+.16*q.y+scale*2170.*noise::gradient(salt+5,p/10400.)+drift;
     const double v=q.y+.19*(local.y-q.y)+scale*2360.*noise::gradient(salt+6,p/11500.);
     const int cell=int(std::floor(u/pitch));
     Rng valley(rng::hash(salt,0xF10D,cell));
