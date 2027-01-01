@@ -207,6 +207,10 @@ TEST_CASE("road cars brake and turn in both directions on slopes") {
         const auto level=carStop(model,0,0);
         CHECK(carStop(model,.1f,0)<level-.5f);
         CHECK(carStop(model,-.1f,0)>level+.5f);
+        const auto steep=carStop(model,-.12f,0);
+        CAPTURE(level); CAPTURE(steep);
+        CHECK(steep>=level*1.08f);
+        CHECK(steep<=level*1.12f);
         for (auto grade:{-.1f,0.f,.1f}) for (auto side:{-1.f,1.f}) carStop(model,grade,side);
     }
 }
