@@ -239,7 +239,7 @@ struct Game {
             hud::damage(play.carDamage(play.carId()));
         if (const auto* a=play.plane()) {
             const float bottom=hud::flight(glm::length(a->velocity())*3.6f,a->altitude(),a->power(),
-                                           a->heli() ? -1.f : a->gear(),a->flightHold());
+                                           a->heli() ? -1.f : a->gear(),a->flightHold(),gen::hasParachute(a->craft()));
             if (play.armedAircraft()) hud::airWeapons(cam,a->forward(),play.cameraInCabin(),a->craft(),bottom);
         }
         if (play.descent().active()) {

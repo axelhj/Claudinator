@@ -62,6 +62,18 @@ TEST_CASE("every flight deck has an opaque back and a clear forward view") {
     }
 }
 
+TEST_CASE("jet side liners reach the aft bulkhead below the edge of the canopy") {
+    for (auto craft:{gen::Craft::Jet,gen::Craft::Widebody}) {
+        const auto eye=gen::craftSpec(craft).eye;
+        const auto cabin=gen::craftBody(craft,true);
+        const bool wide=craft==gen::Craft::Widebody;
+        if (wide) {
+            CHECK(opaqueDistance(cabin,eye,{1.6f,-.1f,-1})<4.5f);
+            CHECK(opaqueDistance(cabin,eye,{1.6f,-.3f,-1})<4.5f);
+        } else CHECK(opaqueDistance(cabin,eye,{1.2f,-.5f,-1})<1.8f);
+    }
+}
+
 TEST_CASE("widebody leaves space behind the pilot and a continuous headliner overhead") {
     constexpr auto craft=gen::Craft::Widebody;
     const auto body=gen::craftBody(craft,true);

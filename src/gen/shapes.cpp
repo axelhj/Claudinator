@@ -92,7 +92,9 @@ void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg, c
                 push(out, p[j], n[j], pane ? canopy->glass : s);
                 if (pane) out.back().windowId = 1u;
             }
-            if (cabin && canopy->cabin && !pane) {
+            // The jet cabins extend behind their aft windows. Cover the
+            // complete opaque shell from inside, including the rear corners.
+            if (canopy && canopy->cabin && !pane && axis.z>canopy->liningFrom && axis.z<canopy->to) {
                 const Surface lining{Material::TrimPaint, s.tint * 0.62f};
                 for (const int j : out_ ? std::initializer_list<int>{0, 2, 1, 0, 3, 2} : std::initializer_list<int>{0, 1, 2, 0, 2, 3})
                     push(out, p[j], -n[j], lining);
@@ -100,11 +102,13 @@ void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg, c
         }
     if (canopy && canopy->cabin) {
         for (const auto& r : rings) {
-            if (r.z != canopy->to) continue;
+            const bool rear = r.z == canopy->liningFrom;
+            if (!rear && r.z != canopy->to) continue;
             const glm::vec3 centre(r.cx,r.cy,r.z);
             const Surface cowl{Material::TrimPaint,s.tint*.47f};
             for (int i=0; i<seg; ++i)
-                tri(out,centre,point(r,i),point(r,i+1),centre+glm::vec3(0,0,1),cowl);
+                tri(out,centre,point(r,i),point(r,i+1),centre+glm::vec3(0,0,rear ? -1 : 1),cowl);
+            if (rear) continue;
             const auto brow = [&](int i) {
                 const auto p = canopy->panel;
                 const float x = std::cos(kTwoPi*float(i)/seg);

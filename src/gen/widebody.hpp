@@ -193,7 +193,7 @@ inline std::vector<Ring> nose(std::vector<Ring> rings,float firewall,Ring tip) {
 
 inline Out body(glm::vec3 eye,bool detailed) {
     Out out;
-    const Canopy canopy{26.4f,30.5f,window,detailed,{1.44f,6.73f,eye.z+.93f}};
+    const Canopy canopy{26.4f,30.5f,window,detailed,{1.44f,6.73f,eye.z+.93f},23.f};
     Out shellMesh;
     tube(shellMesh,nose({{-32.4f,6.69f,.14f,.22f},{-30.5f,6.62f,.72f,.78f},{-26.f,6.1f,2.1f,2.07f},
               {-20.5f,5.63f,3.17f,3.03f},{23.f,5.63f,3.17f,3.03f},{26.4f,5.68f,3.f,2.91f},

@@ -90,7 +90,7 @@ std::optional<Field> survey(const Plan& plan,Point c,double angle) {
     return {};
 }
 
-std::optional<Field> find(const Plan& plan,std::span<const Railway> reserves,province::Key key,std::uint64_t seed) {
+std::optional<Field> find(const Plan& plan,std::span<const Railway> reserves,province::Key key,std::uint64_t seed,int trials) {
     Rng rng(seed);
     const auto& land=plan.island();
     const bool streamed=plan.frame().streaming;
@@ -100,7 +100,7 @@ std::optional<Field> find(const Plan& plan,std::span<const Railway> reserves,pro
     const double separation=streamed ? 1600. : 850.;
     // Interior-only searches avoid shifting the site during a province handoff.
     // Use fixed candidate ordinals. Rejections never consume extra random draws.
-    for (int n=0;n<360;++n) {
+    for (int n=0;n<trials;++n) {
         const auto cell=layoutAt(origin+Point{rng.uniform(-1,1),rng.uniform(-1,1)}*reach);
         const auto c=layoutCentre(cell)+Point{rng.uniform(-90,90),rng.uniform(-90,90)};
         const auto angle=rng.uniform(-3.14f,3.14f);
@@ -123,10 +123,15 @@ void PlanSites::placeAbandoned(const Plan& plan,terrain::Island& land,glm::ivec2
     for (int z=first.y;z<=last.y;++z) for (int x=first.x;x<=last.x;++x) {
         const glm::ivec2 key{x,z};
         const auto seed=rng::hash(plan.seed(),0xA1BB,x,z);
-        if ((!f.home() || key!=home) && seed%5!=0) continue;
-        if (auto site=abandoned::find(plan,expressRoutes,key,seed)) {
-            land.level({site->centre,site->along,{310.,56.},site->height,95.});
-            abandonedFields.push_back(*site);
+        // Preserve the original survey as the first choice. Previously only
+        // one province in five was searched, plus the guaranteed home survey.
+        const int surveys=f.home() && key==home ? 5 : 1;
+        for (int i=0;i<surveys;++i) {
+            const auto candidate=i ? rng::hash(seed,0xA1BC,i) : seed;
+            if (auto site=abandoned::find(plan,expressRoutes,key,candidate,surveys>1 ? 1800 : 360)) {
+                land.level({site->centre,site->along,{310.,56.},site->height,95.});
+                abandonedFields.push_back(*site);
+            }
         }
     }
 }

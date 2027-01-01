@@ -39,6 +39,7 @@ struct Canopy {
     Surface glass;
     bool cabin = false;
     glm::vec3 panel{}; // half width, upper edge, forward edge
+    float liningFrom=from; // ring at or behind the rear bulkhead
 };
 void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg = 14, const Canopy* canopy = nullptr);
                                                                         

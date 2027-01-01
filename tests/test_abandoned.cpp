@@ -24,15 +24,14 @@ using Point=glm::dvec2;
 void inspectFields(const town::Plan& plan) {
     const auto fields=town::abandoned::sites(plan);
     REQUIRE(!fields.empty());
-    std::unordered_set<std::uint64_t> sectors;
     for (const auto& a:fields) {
         const auto p=a.stand();
-        const auto sector=town::province::cell(a.centre);
         CAPTURE(a.centre.x); CAPTURE(a.centre.y);
         if (std::getenv("TOWN_STRIP_SURVEY"))
             std::printf("Abandoned strip %.3f %.3f, stand %.3f %.3f %.3f, yaw %.4f\n",
                         a.centre.x,a.centre.y,p.x,p.y,p.z,a.yaw());
-        CHECK(sectors.insert(grid::pack(sector.x,sector.y)).second);
+        for (const auto& other:fields)
+            if (&other!=&a) CHECK(glm::distance(other.centre,a.centre)>3800.);
         const double halo=plan.frame().streaming ? 1590. : 840.;
         CHECK(plan.roadsNear(a.centre-halo,a.centre+halo).roads.empty());
         CHECK(plan.tracksIn(a.centre-halo,a.centre+halo).empty());
@@ -123,7 +122,7 @@ void exercise(const town::Plan& plan,const Field& a) {
 TEST_CASE("abandoned: isolated runway with a weathered timber hangar and a clear taxi path") {
     const auto& plan=plan42();
     inspectFields(plan);
-    REQUIRE(town::abandoned::sites(plan).size()==1);
+    REQUIRE(town::abandoned::sites(plan).size()==5);
     exercise(plan,town::abandoned::sites(plan).front());
 }
 
@@ -134,7 +133,7 @@ TEST_CASE("abandoned: loading a wider window preserves the dormant strip" * doct
     const town::Plan first(narrow);
     inspectFields(first);
     const auto a=town::abandoned::sites(first);
-    REQUIRE(a.size()==1);
+    REQUIRE(a.size()==5);
     exercise(first,a.front());
     const town::Plan full(frame);
     inspectFields(full);
@@ -143,7 +142,7 @@ TEST_CASE("abandoned: loading a wider window preserves the dormant strip" * doct
     REQUIRE(same!=all.end());
     CHECK(same->stand()==a.front().stand());
     CHECK(same->yaw()==a.front().yaw());
-    CHECK(all.size()<9);
+    CHECK(all.size()>=a.size());
     // Small ponds are fitted lazily per worker. Grading the runway must
     // never turn a previously rejected hillside pond into a new hazard.
     const bool clear=std::async(std::launch::async,[&] {

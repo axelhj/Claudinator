@@ -68,7 +68,7 @@ bool Play::toggleCar(float reach) {
         const auto& plane=*planes_.flown();
         const auto feet = planes_.leave();
         if (feet && !plane.crashed() && !plane.onGround() && plane.altitude()>.8f &&
-            (plane.craft()==gen::Craft::Jet || plane.craft()==gen::Craft::Fighter))
+            gen::hasParachute(plane.craft()))
             eject(plane,*feet);
         else if (feet) player_->teleport(*feet + glm::dvec3(0.0, 0.05, 0.0),plane.velocity());
         return feet.has_value();

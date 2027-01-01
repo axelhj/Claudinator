@@ -21,6 +21,7 @@ inline constexpr float kRotorRadius=5.f, kBomberEngine=3.65f;
 inline constexpr float kWidebodyDoors[] = {20.f, 9.f, -10.f, -18.f};
 constexpr bool propPlane(Craft c) { return c == Craft::Cessna || c == Craft::Ultralight || c == Craft::Bomber; }
 constexpr bool helicopter(Craft c) { return c == Craft::Heli || c == Craft::AttackHeli || c == Craft::PoliceHeli; }
+constexpr bool hasParachute(Craft c) { return c!=Craft::Widebody && c!=Craft::Count; }
 constexpr bool armed(Craft c) { return c == Craft::Fighter || c == Craft::AttackHeli || c == Craft::Bomber; }
 
 struct CraftSpec {

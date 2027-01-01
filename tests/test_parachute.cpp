@@ -303,6 +303,11 @@ void jump(bool military,bool sea,bool cut) {
     }
 }
 
+TEST_CASE("only airliners lack parachutes") {
+    for (int i=0;i<int(gen::Craft::Count);++i)
+        CHECK(gen::hasParachute(gen::Craft(i))==(gen::Craft(i)!=gen::Craft::Widebody));
+}
+
 TEST_CASE("fighter ejection to sea, flare and swim") { jump(true,true,false); }
 TEST_CASE("civilian jet jump and land") { jump(false,false,false); }
 TEST_CASE("high cut over the sea inflicts impact damage") { jump(true,true,true); }

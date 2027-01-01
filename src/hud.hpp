@@ -139,7 +139,7 @@ inline void wanted(const police::Record& record,bool tracking) {
     list->AddText(ImGui::GetFont(),px,{right-width-10.f,baseline},IM_COL32(240,245,250,242),distance);
 }
 
-inline float flight(float kmh, float height, float throttle, float gear, bool hold) {
+inline float flight(float kmh, float height, float throttle, float gear, bool hold, bool parachute) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     char text[160];
@@ -152,6 +152,13 @@ inline float flight(float kmh, float height, float throttle, float gear, bool ho
     const float bottom=a.y+(autopilot ? 5.f : 4.f)*ImGui::GetTextLineHeight()+12.f;
     dl->AddRectFilled(a,{size.x-24.f,bottom},IM_COL32(15,15,20,170));
     dl->AddText({a.x + 8.0f, a.y + 6.0f}, IM_COL32(255, 255, 255, 235), text);
+    const float x=size.x-43.f, y=a.y+6.f+.5f*ImGui::GetTextLineHeight();
+    const auto ink=parachute ? IM_COL32(147,243,210,255) : IM_COL32(230,226,217,225);
+    dl->PathArcTo({x,y},8.f,3.141593f,6.283186f,12);
+    dl->PathFillConvex(ink);
+    for (float dx:{-7.f,0.f,7.f}) dl->AddLine({x+dx,y-1.f},{x,y+6.f},ink,1.3f);
+    dl->AddCircleFilled({x,y+6.f},1.7f,ink);
+    if (!parachute) dl->AddLine({x-9.f,y+8.f},{x+9.f,y-8.f},IM_COL32(255,87,74,255),2.6f);
     if (autopilot) dl->AddText({a.x+8.f,a.y+6.f+4.f*ImGui::GetTextLineHeight()},IM_COL32(126,242,207,255),"H   AUTOPILOT");
     return bottom;
 }

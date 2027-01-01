@@ -8,9 +8,10 @@
 void Play::eject(const phys::Aircraft& plane,glm::dvec3 door) {
     const bool fighter=plane.craft()==gen::Craft::Fighter;
     const auto axes=glm::mat3(plane.body(1.f));
+    const auto out=glm::dot(glm::vec3(door-plane.precisePosition()),axes[0])<0.f ? -axes[0] : axes[0];
     const auto feet=fighter ? plane.worldPoint(plane.spec().eye+glm::vec3(0,1.35f,0))
-                            : door+glm::dvec3(axes[1]*2.05f+axes[0]*.45f);
-    const auto kick=fighter ? axes[1]*12.f : axes[0]*6.f+axes[1]*3.5f;
+                            : door+glm::dvec3(axes[1]*(plane.heli() ? .85f : 2.05f)+out*.45f);
+    const auto kick=fighter ? axes[1]*12.f : out*6.f+axes[1]*(plane.heli() ? 0.f : 3.5f);
     const auto velocity=plane.velocity()+kick;
     descent_.begin(velocity,plane.forward());
     player_->teleport(feet,velocity);
