@@ -40,7 +40,7 @@ inline std::optional<Ember> propagate(const Ember& e,const Tree& target,Transfer
     const auto delay=transferAge(e,pass);
     const auto burn=target.trunk.shrub() ? kBushBurn : kSnagAge;
     if (delay+burn>e.remaining()) return {};
-    return Ember{target,e.start+delay,0,e.inheritedSeconds+delay};
+    return Ember{target,e.start+delay,0,e.inheritedSeconds+delay,{},-10.,e.winter};
 }
 
 // The low two bits are the original saved milestones. Dry-season spotting

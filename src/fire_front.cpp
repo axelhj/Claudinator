@@ -190,7 +190,7 @@ bool History::advanceFront(const town::Plan& plan,const Index& active,double fro
         for (unsigned i=0;i<64;++i) {
             if (!((b.burnt>>i)&1u)) continue;
             const auto a=b.reached[i];
-            if (a.expiry>through && through-a.at<190) {
+            if (a.expiry>through && through-a.at<kEmberLife+104.) {
                 edge|=std::uint64_t(1)<<i;
             } else {
                 d.burntPatches|=std::uint64_t(1)<<i;

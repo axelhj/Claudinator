@@ -8,6 +8,8 @@
 #include <optional>
 #include <unordered_map>
 
+namespace fx { struct Source; }
+namespace fire { class Scene; }
 namespace gen { struct Counter; }
 
 namespace phys::tag {
@@ -38,7 +40,9 @@ public:
         glm::dvec3 at;
         bool officer;
     };
-    std::optional<Injury> hit(JPH::BodyID body);
+    std::optional<Injury> hit(JPH::BodyID body,bool flame=false);
+    std::vector<Injury> expose(const fire::Scene& scene);
+    void fires(std::vector<fx::Source>& out) const;
     std::vector<Injury> blast(glm::dvec3 at,float radius);
 
 private:
@@ -55,7 +59,7 @@ private:
         bool sleeping=false;
         std::uint64_t witness() const { return plan.id | (1ull<<63); }
     };
-    struct Sleep { glm::vec2 at; float yaw; double until; };
+    struct Sleep { glm::vec2 at; float yaw; double until,flames; };
     glm::dvec3 position(glm::vec2 local) const;
     float heading(glm::vec2 dir) const;
     bool prepare(std::uint64_t seed,int level,glm::dvec3 floor,glm::vec2 front,bool active,std::size_t breaches);
@@ -63,7 +67,7 @@ private:
     void remove(Person& person);
     void add(Person& person);
     void move(Person& person,float dt,glm::dvec3 player);
-    Injury sleep(Person& person);
+    Injury sleep(Person& person,bool flame=false);
 
     phys::World& world_;
     const People* people_;

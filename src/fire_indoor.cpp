@@ -65,6 +65,39 @@ void Building::collapseDust(fx::Particles& particles,Stage before) const {
     }
 }
 
+// Firelight behind missing panes is independent of the window material.
+// Include the full extent of thermal openings, even beyond the closest
+// panes selected for the initial shattering effect.
+void exposedRooms(const Building& b,const Structure& damage,std::vector<fx::Source>& out,
+                  glm::dvec3 focus,double now) {
+    const auto limit=out.size()+(b.slot ? 6 : 16);
+    const auto emit=[&](glm::vec3 at,float base,float top) {
+        const float pulse=1.f+.13f*std::sin(float(now)*3.2f+at.x*2.f+at.z);
+        out.push_back({b.world({at.x,base+.52f,at.z}),{},.46f,pulse,b.origin.y+top-.14});
+    };
+    if (b.view.steel && !b.levels.empty()) {
+        const auto mid=b.levels.front().bounds.centre();
+        for (const auto& cut:damage.breaches) {
+            if (!cut.glassOnly || cut.bottom!=b.view.bottom || !b.view.covers(cut.hit)) continue;
+            const auto inner=glm::mix(cut.hit,glm::vec3(mid.x,cut.hit.y,mid.y),.1f);
+            if (glm::distance(b.world(inner),focus)>420.) continue;
+            emit(inner,cut.bottom,cut.top);
+            if (out.size()>=limit) return;
+        }
+    }
+    for (const auto& pane:b.vents) {
+        if (!b.view.covers(pane.centre)) continue;
+        if (b.view.steel && std::any_of(damage.breaches.begin(),damage.breaches.end(),
+            [&](const auto& c){return c.glassOnly && c.covers(pane.centre);})) continue;
+        for (const auto& level:b.levels) {
+            if (pane.centre.y<level.base || pane.centre.y>level.top) continue;
+            emit(pane.centre-pane.normal*.8f,level.base,level.top);
+            break;
+        }
+        if (out.size()>=limit) return;
+    }
+}
+
 void Building::indoorSources(std::vector<fx::Source>& out, glm::dvec3 focus, double now) const {
     const auto d=glm::vec3(focus-origin);
     const glm::vec2 eye(front.y*d.x-front.x*d.z,front.x*d.x+front.y*d.z);

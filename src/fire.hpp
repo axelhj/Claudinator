@@ -1,6 +1,7 @@
 #pragma once
 
 #include "damage.hpp"
+#include "rng.hpp"
 #include "fire_neighbours.hpp"
 #include "fx/particles.hpp"
 #include "gen/interior.hpp"
@@ -56,7 +57,7 @@ struct Tree {
     glm::dvec3 at() const;
 };
 
-inline constexpr double kSnagAge=75., kEmberLife=190., kBushBurn=12.;
+inline constexpr double kSnagAge=75., kEmberLife=540., kBushBurn=12.;
 inline constexpr double kWildfireLife=5.*3600.;
 
 struct Ember {
@@ -65,9 +66,15 @@ struct Ember {
     unsigned next=0, inheritedSeconds=0;
     glm::vec3 contact{};
     double lastJet=-10.;
+    bool winter=false;
 
     double remaining() const { return kWildfireLife-inheritedSeconds; }
-    double lifetime() const { return std::min(remaining(),tree.trunk.shrub() ? kBushBurn : kEmberLife); }
+    double lifetime() const {
+        if (tree.trunk.shrub()) return std::min(remaining(),kBushBurn);
+        const auto p=tree.trunk.base;
+        const auto variation=rng::hash(grid::key(tree.cell),int(p.x*100.f),int(p.z*100.f))%241;
+        return std::min(remaining(),(300.+variation)*(winter ? 1.5 : 1.));
+    }
     bool jetSource(double now,glm::dvec3 focus,std::vector<fx::Source>& out) const {
         const double age=now-lastJet;
         if (age>=7. || now-start>=std::min(kSnagAge,lifetime())) return false;
@@ -88,7 +95,7 @@ class Scene {
     bool indexed_=false;
 
 public:
-    bool summer=true;
+    bool summer=true, winter=false;
     std::uint64_t revision() const { return revision_; }
     double seconds() const { return now_; }
     const Structure* state(grid::CellCoord c,std::uint64_t seed) const;

@@ -195,7 +195,8 @@ void Play::resolveStrike(JPH::BodyID id, glm::dvec3 exact, glm::vec3 from, glm::
         if (!flame) particles_.impact(glm::dvec3(point),dir,hitMaterial(id,glm::dvec3(point)));
         forces_.hit(battle::Key(world_.userData(id)),spec,flame);
     } else if ((kind == phys::tag::kPerson || kind == phys::tag::kLimb) && crowd_) {
-        if (strikeResident(id,true)) {
+        if (const auto hurt=residents_.hit(id,flame)) {
+            residentInjury(*hurt,true);
             if (!spec.melee() && !flame) particles_.impact(glm::dvec3(point),dir,fx::Kind::Blood);
         } else if (flame) crowd_->ignite(id, from,true);
         else {

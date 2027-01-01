@@ -255,7 +255,11 @@ TEST_CASE("fire history: remote SQLite changes survive return, preserving panels
     CHECK_FALSE(cell.damage.trees.empty());
     CHECK(cell.glass.at(0).seed==777);
     CHECK(cell.panels.at(0).index==123);
-    f.pass(300.);
+    f.pass(125.);
+    REQUIRE(saves::write(local,f.checkpoint(),false));
+    f.history.saved(true);
+    CHECK_FALSE(saves::otherFires(local).empty());
+    f.pass(fire::kEmberLife+120.);
     REQUIRE(saves::write(local,f.checkpoint(),false));
     f.history.saved(true);
     CHECK(saves::otherFires(local).empty());

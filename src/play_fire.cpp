@@ -245,9 +245,9 @@ std::vector<smoke::Source> Play::smokeSources() const {
         } else if (age<fire::kSnagAge) {
             const auto height=.68*e.tree.trunk.tip()*std::clamp(age*.09,0.,1.);
             smoke.push_back({e.tree.at()+glm::dvec3(0.,height,0.),.6f,float(age),1.f,float(height)});
-        } else if (fires_.summer && age<e.lifetime()) {
+        } else if (age<e.lifetime()) {
             const float fading=float(1.-glm::smoothstep(e.lifetime()-20.,e.lifetime(),age));
-            smoke.push_back({e.tree.at(),.19f,float(age),fading});
+            smoke.push_back({e.tree.at(),.34f,float(age),fading});
         }
     }
     for (const auto& patch:firePatches_) if (patch.end>now)
@@ -319,6 +319,8 @@ void Play::updateFires(float dt,bool spectator) {
     }
     if (!spectator && heat)
         for (const auto& source:sources) if (source.fire>.52f) forces_.heat(source.at,1.9f);
+    if (heat) for (const auto& injury:residents_.expose(fires_)) residentInjury(injury,false);
+    collect(residents_,.32f);
     if (!spectator) patrols_.smoke(sources);
     if (!spectator) updateFireDamage(sources,dt);
     particles_.update(sources,kWind,dt);

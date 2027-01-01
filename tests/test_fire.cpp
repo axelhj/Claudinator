@@ -395,3 +395,4 @@ TEST_CASE("fire: a vented office keeps a smoky burning interior on its affected 
     f.update(180.,at);
     CHECK(f.out.empty());
 }
+#include "fire_duration.hpp"

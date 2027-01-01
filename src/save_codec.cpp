@@ -159,11 +159,12 @@ struct Archive {
         else if constexpr (std::is_same_v<T,fire::Building::Level>) (*this)(v.bounds.min,v.bounds.max,v.base,v.top);
         else if constexpr (std::is_same_v<T,fire::Ember>) {
             // Old saves only used the three milestone bits. They resume as independent fires.
-            auto state=v.next|(v.inheritedSeconds<<3);
+            auto state=v.next|(v.inheritedSeconds<<3)|(v.winter ? 0x80000000u : 0u);
             (*this)(v.tree.cell,v.tree.trunk,v.start,state);
             if constexpr (reading) {
                 v.next=state&7u;
-                v.inheritedSeconds=state>>3;
+                v.winter=(state>>31)!=0;
+                v.inheritedSeconds=(state&0x7fffffffu)>>3;
                 if (v.inheritedSeconds>=fire::kWildfireLife) ok=false;
             }
         }

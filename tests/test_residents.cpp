@@ -116,7 +116,7 @@ TEST_CASE("resident colliders receive hits and witnesses remain incapacitated on
     REQUIRE(world.castRay(glm::vec3(target)+glm::vec3(0,1,-1),{0,0,1},2.f,body,hit));
     CHECK((world.userData(body)&phys::tag::kResident)!=0);
     CHECK((world.userData(body)&phys::tag::kKind)==phys::tag::kPerson);
-    const auto injury=scene.hit(body);
+    const auto injury=scene.hit(body,true);
     REQUIRE(injury);
     CHECK(injury->id==before);
     CHECK(injury->at==target);
@@ -128,6 +128,15 @@ TEST_CASE("resident colliders receive hits and witnesses remain incapacitated on
     scene.show(plan,0,true);
     scene.show(plan,1,true);
     CHECK(scene.witness(target,2.)!=before);
+    std::vector<fx::Source> flames;
+    scene.fires(flames);
+    REQUIRE(flames.size()==1);
+    CHECK(glm::distance(flames.front().at,target)<2.);
+    CHECK(flames.front().fire>0.f);
+    flames.clear();
+    scene.update(10.f,{});
+    scene.fires(flames);
+    CHECK(flames.empty());
     const auto victims=scene.blast(plan.origin,50.f);
     CHECK(victims.size()+1==entered.feet.size());
     CHECK(scene.witness(target,50.)==0);

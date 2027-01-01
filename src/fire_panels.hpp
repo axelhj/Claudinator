@@ -6,6 +6,7 @@
 
 namespace fire {
 
+void exposedRooms(const Building&,const Structure&,std::vector<fx::Source>&,glm::dvec3,double);
 void panelDebris(const Building&,fx::Particles&,std::span<const Breach>);
 
 inline constexpr double kExteriorBurn=15., kVentAge=60.;

@@ -1,4 +1,5 @@
 #include "residents.hpp"
+#include "fire.hpp"
 
 #include "anim/indoor_pose.hpp"
 #include "gen/shop_attendant.hpp"
@@ -213,19 +214,47 @@ std::uint64_t Residents::witness(glm::dvec3 at,double range) const {
     return id;
 }
 
-Residents::Injury Residents::sleep(Person& p) {
+Residents::Injury Residents::sleep(Person& p,bool flame) {
     remove(p);
     p.sleeping=true;
     // The fall runs backwards. Face away from the middle of the
     // counter so the resting pose fits along the narrow staff aisle.
     const auto yaw=p.plan.clerk ? heading({std::copysign(1.f,p.at.x),0}) : p.yaw;
-    asleep[p.witness()]={p.at,yaw,time_+1200.};
+    asleep[p.witness()]={p.at,yaw,time_+1200.,flame ? time_+9. : 0.};
     return {p.witness(),p.feet,p.plan.officer};
 }
 
-std::optional<Residents::Injury> Residents::hit(JPH::BodyID body) {
-    if (!body.IsInvalid()) for (auto& p:people) if (body==p.body) return sleep(p);
+std::optional<Residents::Injury> Residents::hit(JPH::BodyID body,bool flame) {
+    if (!body.IsInvalid()) for (auto& p:people) if (body==p.body) return sleep(p,flame);
     return std::nullopt;
+}
+
+std::vector<Residents::Injury> Residents::expose(const fire::Scene& scene) {
+    std::vector<Injury> victims;
+    if (people.empty()) return victims;
+    for (const auto& b:scene.active()) {
+        if (b.view.seed!=seed_ || !b.view.burning() || scene.seconds()<b.start) continue;
+        const float reach=.85f+.32f*float(scene.seconds()-b.start);
+        for (auto& p:people) {
+            const auto d=glm::vec3(p.feet-b.origin);
+            const glm::vec3 local(b.front.y*d.x-b.front.x*d.z,d.y+.58f,b.front.x*d.x+b.front.y*d.z);
+            if (!b.view.covers(local) || glm::distance(glm::vec2(local.x,local.z),
+                glm::vec2(b.view.hit.x,b.view.hit.z))>reach) continue;
+            if (!p.sleeping) victims.push_back(sleep(p,true));
+            else if (auto& end=asleep.at(p.witness()).flames;end==0.) end=time_+9.;
+        }
+    }
+    return victims;
+}
+
+void Residents::fires(std::vector<fx::Source>& out) const {
+    for (const auto& p:people) if (p.sleeping) {
+        const double left=asleep.at(p.witness()).flames-time_;
+        if (left<=0.) continue;
+        const float power=float(std::min(1.,left*.5));
+        const auto at=p.feet+glm::dvec3(0.,p.plan.seat+.29+.62*(1.-p.slump),0.);
+        out.push_back({at,{},.46f*power,.83f*power,floor_.y+2.55});
+    }
 }
 
 std::vector<Residents::Injury> Residents::blast(glm::dvec3 at,float radius) {

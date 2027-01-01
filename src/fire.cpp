@@ -223,7 +223,7 @@ void Scene::unload(grid::CellCoord c) {
         else groves_.erase(it);
     }
 }
-void Scene::light(const Tree& t) { kindle({t,now_}); }
+void Scene::light(const Tree& t) { kindle({t,now_,0,0,{},-10.,winter}); }
 void Scene::kindle(const Ember& ignition) {
     const auto& t=ignition.tree;
     if (const auto* cell=changes(t.cell)) {
@@ -329,8 +329,12 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
     }
     for (const auto& b:buildings_) {
         if (!b.view.burning() || b.view.radius<=0.f) continue;
-        if (b.view.steel && slabGone(state(b.cell,b.view.seed)->breaches,b.view.bottom)) continue;
+        const auto& damage=*state(b.cell,b.view.seed);
+        if (b.view.steel && slabGone(damage.breaches,b.view.bottom)) continue;
+        const auto count=out.size();
         b.indoorSources(out,focus,now_);
+        if (count==out.size() && b.view.stage==Stage::Vented && glm::distance(focus,b.world(b.view.hit))<420.)
+            exposedRooms(b,damage,out,focus,now_);
     }
     for (const auto& b:buildings_) {
         if (glm::distance(focus,b.world(b.view.hit))<420.) b.sources(out,now_);
@@ -368,7 +372,10 @@ void Scene::update(double dt,glm::dvec3 focus,fx::Particles& particles,std::vect
                 const double a=e.tree.trunk.base.x+age*.7,r=.65*e.tree.trunk.crown;
                 out.push_back({at+glm::dvec3(r*std::sin(a),h*.82,r*std::cos(a)),{},.68f,.96f});
             }
-        } else if (summer && age<e.lifetime()) {
+        } else if (age<e.lifetime()) {
+            const float heat=float(1.-glm::smoothstep(e.lifetime()-40.,e.lifetime(),age));
+            out.push_back({at+glm::dvec3(0.,.26,0.),{},.4f*heat,.82f*heat});
+            if (!summer || age>195.) continue;
             const double d=std::min(3.,(age-kSnagAge)/35.);
             if (count>128 && glm::distance(at,focus)>40.) continue;
             for (int j=0;j<3;++j) {
