@@ -186,6 +186,8 @@ if(APPLE OR WIN32)
   if(WIN32)
     set_target_properties(vulkan PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
   endif()
+endif()
+if(TARGET Vulkan::Loader)
   add_library(imgui_vulkan STATIC "${imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp")
   target_link_libraries(imgui_vulkan PUBLIC imgui Vulkan::Loader Vulkan::Headers)
   add_library(town_vulkan STATIC
