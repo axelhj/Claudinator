@@ -174,10 +174,7 @@ bool CountryRoads::leadsSomewhere(const Plan& plan, glm::ivec2 cell, glm::ivec2 
         const auto here = queue[n];
         auto tile = get(plan, here);
         settle(plan, here, *tile);
-        // A farm, a lakeside access or a junction between several
-        // valley roads remains a destination without a village.
-        if (tile->access || tile->junction.settled || tile->neighbours.size()>=3 ||
-            (tile->homes && (connected(plan,here) || pad(plan,here)))) return true;
+        if (tile->access || (tile->homes && (connected(plan,here) || pad(plan,here)))) return true;
         for (const auto next : tile->neighbours) {
             if (next == previous) {
                 if (n != 0) return true;
@@ -211,8 +208,17 @@ void CountryRoads::check(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
             // The housing search has a finite horizon. Do not cut
             // through roads at that radius: a lane can run across
             // uninhabited fields and connect two distant districts.
-            const bool from = next==cell || leadsSomewhere(plan, cell, next);
-            const bool to = next==cell || leadsSomewhere(plan, next, cell);
+            // Keep every arm of a genuine rural crossroads together.
+            // Treating isolated farm lots as destinations separately
+            // could publish a single road with no junction at either end.
+            const auto hub=[](const Survey& t) {
+                return t.neighbours.size()>=3 || (t.junction.settled && t.neighbours.size()>=2);
+            };
+            const auto other=get(plan,next);
+            links(plan,next,*other);
+            const bool through=next==cell || hub(tile) || hub(*other);
+            const bool from = through || leadsSomewhere(plan, cell, next);
+            const bool to = through || leadsSomewhere(plan, next, cell);
             if (!from && !to) continue;
             if (from && to) {
                 streets.push_back(road);
