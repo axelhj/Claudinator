@@ -266,6 +266,7 @@ void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot&
                     bool collision,const fire::Cell* damage) {
     const auto first=m.size();
     const auto court=plazaFloor(land,p);
+    const bool countryMarket=p.site==Site::Plaza && p.square;
     const glm::vec2 half(p.size*.5);
     const auto height=[&](float x,float z) {
         return float(land.ground(onPlot(p,{x,z})))+.16f;
@@ -283,7 +284,8 @@ void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot&
         const bool border=i==0 || i==nx-1 || j==0 || j==nz-1 ||
             (p.site==Site::Paseo && i%5==2) || (p.site==Site::Mall && (i%7==3 || j%7==3));
         if (p.site==Site::Garden && std::abs(a.x+d.x)>5 && std::abs(a.z+b.z)>5) continue;
-        m.surface=border ? Surface{Material::FloorTile,{.91f,.62f,.39f}} :
+        m.surface=countryMarket ? Surface{Material::DirtTrack,{1.14f,.93f,.74f}} :
+            border ? Surface{Material::FloorTile,{.91f,.62f,.39f}} :
             Surface{Material::Paving,{.99f,.94f,.81f}};
         const auto uv=[](glm::vec3 q){return glm::vec2(q.x,q.z);};
         if (court && !border) m.windowId=0x53510002u;
@@ -309,7 +311,7 @@ void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot&
     }
     else {
         if (p.site==Site::Plaza) {
-            const bool market=half.x<20 && p.seed%2;
+            const bool market=countryMarket || (half.x<20 && p.seed%2);
             if (!market) fountain(m,height(0,0),lod);
             if (lod<2) for (float sign : {-1.f,1.f}) {
                 if (market || half.x>20) {

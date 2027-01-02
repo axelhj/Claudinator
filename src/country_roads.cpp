@@ -1,6 +1,7 @@
 #include "country_survey.hpp"
 
 #include "country_homes.hpp"
+#include "country_market.hpp"
 #include "country_pad_sites.hpp"
 #include "district_junctions.hpp"
 #include "mountain_grade.hpp"
@@ -386,6 +387,8 @@ void CountryRoads::settle(const Plan& plan, glm::ivec2 cell, Survey& tile) const
         }
         countryLots(plan,*homes,raw,j.at,radius,site ? &*site : nullptr);
         if (homes->plots.size()>=6) {
+            // Without a pad, check() publishes only road-connected settlements.
+            if (!site) planCountryMarket(*homes,plan.island());
             tile.homes=std::move(homes);
             if (tile.homes->plots.size()<15) tile.landing=site;
         }

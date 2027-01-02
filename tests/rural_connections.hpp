@@ -1,5 +1,9 @@
 #pragma once
 
+#include "country_market.hpp"
+#include "gen/cell.hpp"
+#include "gen/interior.hpp"
+#include "gen/public_space.hpp"
 #include "road_components.hpp"
 #include "shared_plan.hpp"
 #include <doctest.h>
@@ -43,6 +47,31 @@ TEST_CASE("country roads: streamed villages have a drivable exit or an occupied 
             CAPTURE(at.x);
             CAPTURE(at.y);
             CHECK(exit!=0);
+            if (town::marketVillage(*tile)) {
+                CHECK(exit==1);
+                const auto* market=town::marketPlot(*tile);
+                REQUIRE(market);
+                int cottages=0;
+                for (const auto& plot:tile->plots) {
+                    if (&plot==market) continue;
+                    const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+                    const auto origin=grid::cellOrigin(cell);
+                    for (const auto& p:gen::planCell(plan,cell)) {
+                        if (glm::distance(origin+Point(p.centre),plot.centre)>.01) continue;
+                        ++cottages;
+                        CHECK(p.cottage);
+                        CHECK_FALSE(p.riverside);
+                        const auto house=gen::interiorPlan(p,origin);
+                        REQUIRE(house);
+                        REQUIRE(house->floors.size()==1);
+                        CHECK_FALSE(house->stairs);
+                        const auto rooms=gen::interiorLayout(*house,0).rooms.size();
+                        CHECK(rooms>=2);
+                        CHECK(rooms<=5);
+                    }
+                }
+                CHECK(cottages>=2);
+            }
             if (exit==2) {
                 CHECK(tile->plots.size()<15);
                 const auto own=plan.countryPad(town::layoutAt(at));
@@ -56,4 +85,53 @@ TEST_CASE("country roads: streamed villages have a drivable exit or an occupied 
     MESSAGE(roads," villages joined to the primary road network, ",pads," with remote air access");
     CHECK(roads>6);
     CHECK(roads>pads);
+}
+
+TEST_CASE("country markets keep the surveyed loop and favour dirt over asphalt") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t,glm::dvec2){return 92.;});
+    int dirt=0,paved=0,unchanged=0;
+    const std::vector<glm::dvec2> route{{-100.,0.},{0.,0.},{100.,0.}};
+    for (int i=0;i<384;++i) {
+        town::LayoutTile tile;
+        tile.cell={i,87};
+        tile.hoods.emplace_back().village=true;
+        auto& street=tile.streets.roads.emplace_back(town::RoadKind::Street,7.,1.35,-1,false,route);
+        for (double x:{-70.,-42.,-14.,14.,42.,70.}) {
+            auto& p=tile.plots.emplace_back();
+            p.size={23.,26.};
+            p.verge=2.8f;
+            p.centre={x,-13.-street.halfCorridor()-p.verge};
+        }
+        town::planCountryMarket(tile,land);
+        CHECK(street.pts==route);
+        if (!town::marketVillage(tile)) {
+            ++unchanged;
+            CHECK_FALSE(town::marketPlot(tile));
+            CHECK(street.sidewalk==1.35);
+            continue;
+        }
+        const auto* market=town::marketPlot(tile);
+        REQUIRE(market);
+        CHECK(street.sidewalk==0.);
+        CHECK(street.width>5.);
+        for (const auto& lot:tile.plots)
+            CHECK(std::abs(lot.centre.y+lot.size.y*.5+lot.verge+street.halfCorridor())<.0001);
+        if (dirt+paved==0) {
+            for (bool collision:{false,true}) {
+                std::vector<Vertex> mesh;
+                MeshBuilder builder(mesh);
+                gen::addPublicSpace(builder,land,*market,{},0,collision);
+                CHECK(std::any_of(mesh.begin(),mesh.end(),[](auto& v){
+                    return v.material==std::uint32_t(Material::DirtTrack);
+                }));
+                CHECK(std::any_of(mesh.begin(),mesh.end(),[](auto& v){return v.pos.y>94.f;}));
+            }
+        }
+        if (street.dirt) ++dirt;
+        else ++paved;
+    }
+    CHECK(unchanged>dirt+paved);
+    CHECK(dirt>2*paved);
+    CHECK(paved>0);
 }

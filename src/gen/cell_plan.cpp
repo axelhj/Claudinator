@@ -20,6 +20,7 @@
 #include "gen/showroom.hpp"
 #include "gen/stone_house.hpp"
 #include "historic_quarter.hpp"
+#include "country_market.hpp"
 #include "parking_sites.hpp"
 #include "noise.hpp"
 #include "rng.hpp"
@@ -73,6 +74,22 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         }
         Rng r(plot.seed);
         if (plot.site!=town::PublicSite::None || plot.square || plot.news || plot.parking != town::ParkingUse::None) continue;
+        if (ref.index< -1 && town::marketVillage(*plots.tile)) {
+            Placement p;
+            p.plot=ref.index;
+            p.type=BuildingType::Villa;
+            p.cottage=true;
+            p.seed=r.next();
+            p.lot={-glm::vec2(plot.size*.5),glm::vec2(plot.size*.5)};
+            p.centre=glm::vec2(plot.centre-origin);
+            p.forward=glm::vec2(plot.front);
+            p.footprint=footprintOf(p.model());
+            if (fitPad(plan.island(),origin,p)) {
+                planWalk(p,plot,origin);
+                out.push_back(p);
+            }
+            continue;
+        }
         if (auto stop=marketStation(plan,ref,origin); stop && !overlapsRoad(*stop)) {
             planWalk(*stop,plot,origin); out.push_back(*stop); continue;
         }
