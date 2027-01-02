@@ -2,6 +2,7 @@
 
 #include "game_session.hpp"
 #include "ticket_menu.hpp"
+#include "loading.hpp"
 
 #include <thread>
 
@@ -74,4 +75,24 @@ inline auto gameLauncher(const Options& opt,float scale,bool immediate,RegionCac
             return warmGame(*cache,frame,threads,pose,station,airport,!immediate,fly,descent,!immediate,showcase,scale,directory,point,roster,scope);
         });
     };
+}
+
+inline bool startGraphics(SDL_Window* window,Renderer& renderer,const Options& opt,float scale,
+                          bool& quit,const std::function<void()>& loading) {
+    const auto init=[&] { return renderer.init(TOWN_SHADER_DIR,{},opt.debugOff,scale,opt.treeLook); };
+    if (opt.headless) {
+        if (!init()) return false;
+    } else {
+        loadingFrame(window,quit,false,graphicsSplash);
+        if (quit) return false;
+        // The worker has the Vulkan queue and scene targets. Keep the
+        // splash on screen and leave any pending resize for the next frame.
+        const bool ready=startupTask(init,[&] {
+            loadingEvents(quit);
+            if (quit && !(SDL_GetWindowFlags(window)&SDL_WINDOW_HIDDEN)) SDL_HideWindow(window);
+        });
+        if (!ready || quit) return false;
+    }
+    loading();
+    return !quit;
 }

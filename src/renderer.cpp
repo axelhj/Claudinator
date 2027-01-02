@@ -5,7 +5,6 @@
 #include "app_window.hpp"
 #include "cull.hpp"
 #include "vulkan_context.hpp"
-#include "vulkan_buffer.hpp"
 #include "vulkan_draw.hpp"
 #include "vulkan_draw_bindings.hpp"
 #include "vulkan_mesh.hpp"
@@ -28,6 +27,7 @@ bool Renderer::init(const std::string& shaderDir, std::function<void()> pump, un
     backend_->distanceScale = backend_->vegetationScale = drawDistanceScale;
     backend_->debugOff = renderFlags;
     backend_->shaderDir = shaderDir;
+    prepareTonemap();
     backend_->initShadow();
     backend_->bindings = vk::DrawBindings::create(appGraphicsContext(), 4096, backend_->shadowLayout);
     backend_->buildShaders(appShaderLoader(shaderDir));

@@ -43,6 +43,7 @@ struct MapTexture {
 };
 
 struct Graphics {
+    const char* base=SDL_GetBasePath();
     std::unique_ptr<vk::Context> context;
     std::unique_ptr<vk::Swapchain> swapchain;
     std::unique_ptr<vk::SceneTarget> scene;
@@ -111,7 +112,6 @@ void resize(SDL_Window* window) {
         g.hasScene=false;
     }
     if (g.tonemap) g.tonemap->resize(*g.scene, *g.swapchain);
-    else g.tonemap = vk::TonemapPass::create(*g.context, *g.scene, *g.swapchain, appShaderLoader(TOWN_SHADER_DIR));
     g.requestedExtent = {unsigned(w), unsigned(h)};
     g.rebuild = false;
 }
@@ -141,10 +141,9 @@ private:
 }
 
 ShaderLoader appShaderLoader(const std::string& directory) {
-    return [directory](const std::string& name) -> std::optional<std::string> {
+    return [directory,base=graphics->base](const std::string& name) -> std::optional<std::string> {
         std::ifstream file;
         auto packaged=[&] {
-            const char* base=SDL_GetBasePath();
             if (!base) return;
             const auto root=utf8Path(base);
             file.open(root / "shaders" / name);
@@ -164,6 +163,13 @@ ShaderLoader appShaderLoader(const std::string& directory) {
         if (!file) return std::nullopt;
         return std::string(std::istreambuf_iterator<char>(file), {});
     };
+}
+
+// The first UI-only frame does not sample the scene. Defer the
+// application shaders until the loading screen is visible.
+void prepareTonemap() {
+    auto& g=*graphics;
+    if (!g.tonemap) g.tonemap=vk::TonemapPass::create(*g.context,*g.scene,*g.swapchain,appShaderLoader(TOWN_SHADER_DIR));
 }
 
 void reloadTonemap(const ShaderLoader& load) {

@@ -1,5 +1,7 @@
 #include "coast_reflection.hpp"
 #include "shader_src.hpp"
+#include "startup_task.hpp"
+#include <thread>
 #include "plant_shader.hpp"
 #include "vulkan_shader.hpp"
 #include "vulkan_draw.hpp"
@@ -284,4 +286,23 @@ TEST_CASE("shader includes respect comments across directive boundaries") {
     CHECK(src->text.find("float x;\n#line 4 0") != std::string::npos);
     CHECK(src->text.find("float x;\n#line 8 0") != std::string::npos);
     CHECK_FALSE(expandIncludes("a", fakeFiles({{"a", "/*"}}), err));
+}
+
+TEST_CASE("graphics startup polls the UI thread throughout a slow compile and propagates errors") {
+    const auto caller=std::this_thread::get_id();
+    std::promise<void> finish;
+    auto ready=finish.get_future();
+    int polls=0;
+    bool mainThread=true;
+    const auto completed=startupTask([&] {
+        return std::this_thread::get_id()!=caller &&
+            ready.wait_for(std::chrono::seconds(3))==std::future_status::ready;
+    },[&] {
+        mainThread=mainThread && std::this_thread::get_id()==caller;
+        if (++polls==3) finish.set_value();
+    });
+    CHECK(completed);
+    CHECK(mainThread);
+    CHECK(polls>=3);
+    CHECK_THROWS_AS(startupTask([] { throw std::runtime_error("compile failed"); },[]{}),std::runtime_error);
 }
