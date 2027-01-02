@@ -4,6 +4,7 @@
 #include "district_backlane.hpp"
 #include "district_composition.hpp"
 #include "district_density_checks.hpp"
+#include "district_home_sizes.hpp"
 #include "gen/cell.hpp"
 #include "historic_quarter.hpp"
 #include "road_components.hpp"
