@@ -146,3 +146,23 @@ TEST_CASE("braking immediately after a paved acceleration stops the car without 
         }
     }
 }
+
+TEST_CASE("road cars tighten their low-speed turning radius with sustained steering") {
+    for (auto model:{gen::Model::Sedan,gen::Model::Suv,gen::Model::Coupe}) {
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle car(world,gen::carSpec(model),{0,.3,0},0.f);
+        steering_test::accelerate(world,car,4.f);
+        for (float input:{.66f,.82f,1.f,-1.f}) {
+            for (int i=0;i<90;++i) {
+                const auto gas=std::clamp(.17f+(4.f-car.forwardSpeed())*.7f,0.f,.45f);
+                steering_test::step(world,car,{.throttle=gas,.steer=input,.keys=true});
+            }
+            const auto wheel=car.wheels()[0];
+            const float tangent=std::abs(wheel[0].z/wheel[0].x);
+            REQUIRE(tangent>.05f);
+            const float before=std::tan(std::abs(car.steering())*phys::Vehicle::kMaxSteer);
+            CHECK(before/tangent==doctest::Approx(.85f).epsilon(.02f));
+        }
+    }
+}

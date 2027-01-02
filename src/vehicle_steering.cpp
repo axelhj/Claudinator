@@ -36,9 +36,22 @@ std::optional<float> Vehicle::rollingAngle(float speed,int axle) const {
     return contacts > 0 ? std::optional<float>(angle / float(contacts)) : std::nullopt;
 }
 
+// R = wheelbase / tan(angle). Keep the original high-speed steering
+// response as cornering becomes limited by available tyre grip.
+static float carRadiusScale(float speed,float held) {
+    const float turn=glm::smoothstep(.10f,.22f,held);
+    return 1.f-.15f*turn*(1.f-glm::smoothstep(10.f,18.f,std::abs(speed)));
+}
+
 float Vehicle::carKeyAuthority(const DriveInput& in,float speed,float dt) {
     const bool slow=std::abs(speed)<(in.asphalt ? 1.f : 10.f/3.6f);
-    const auto angle=!slow && !steeringAuthority_.unlocked ? rollingAngle(speed,0) : std::nullopt;
+    auto angle=!slow && !steeringAuthority_.unlocked ? rollingAngle(speed,0) : std::nullopt;
+    // The grip estimator works in normalised rack coordinates. Undo
+    // the tighter low-speed steering ratio before updating feedback.
+    if (angle && roadCar(spec_.model) && !in.handbrake && !burnout_) {
+        const float scale=carRadiusScale(speed,held_);
+        if (scale<1.f) *angle=std::atan(std::tan(*angle)*scale);
+    }
     if (slow && wheelsOnGround()>0) steeringGrip_={};
     steeringGrip_=estimateSteeringGrip(steeringGrip_,angle,dt);
     const float precision=tapSteering(speed,spec_.wheelbase,kMaxSteer);
@@ -99,6 +112,12 @@ void Vehicle::steerCar(const DriveInput& controls, float speed, float dt) {
         steeringGrip_ = {};
         roadKeys_.reset();
         steer_ += (want * limit - steer_) * response;
+    }
+    if (roadCar(spec_.model)) {
+        const float scale=in.keys && !in.handbrake && !burnout_ ? carRadiusScale(speed,held_) : 1.f;
+        const float lock=scale<1.f && std::abs(steer_)>.0001f
+            ? std::atan(std::tan(kMaxSteer*steer_)/scale)/steer_ : kMaxSteer;
+        for (int i=0;i<2;++i) wheelSettings_[i]->mMaxSteerAngle=lock;
     }
     if (!fastCar(spec_) || !in.asphalt || in.handbrake || speed<=9.f ||
         flat_[0] || flat_[1] || flat_[2] || flat_[3] || wheelsOnGround()<3) return;
