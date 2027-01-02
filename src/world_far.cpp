@@ -338,7 +338,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
                     out.insert(out.end(), buildings.begin(), buildings.end());
                 }
         }
-    if (std::any_of(looks.begin(),looks.end(),[](const Look& s){return s.forest>.12f;})) {
+    if (t.crowns && std::any_of(looks.begin(),looks.end(),[](const Look& s){return s.forest>.12f;})) {
         gen::treeline::Clearings clearings{float(size)};
         clearings.reserve(out,firstFeature);
         if (site) {

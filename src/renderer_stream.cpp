@@ -52,7 +52,7 @@ void Renderer::Backend::prepareStreet(const glm::mat4& vp,glm::vec3 eye,glm::dve
 void Renderer::Backend::drawCell(VkCommandBuffer commands,const MeshDraw& item,const cull::Frustum& frustum,
                                  glm::vec3 offset,glm::vec3 eye,std::uint32_t first,std::uint32_t end,bool opaque) {
     if (item.crowns && first<item.mesh->translucentOffset() &&
-        ((debugOff&(kNoDistantForest|kNoForestView)) || !gen::treeline::inRange(item.bounds,eye-offset))) {
+        ((debugOff&(kNoDistantForest|kNoForestView)) || !gen::treeline::inRange(item.bounds,eye-offset,vegetationScale))) {
         const auto count=gen::treeline::withoutCrowns(first,end,item.mesh->translucentOffset(),item.crowns,
             [&](auto at,auto size){item.mesh->draw(commands,at,size);});
         if (opaque) {
@@ -149,7 +149,7 @@ void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh, boo
     auto& b = *backend_;
     if (const auto it = b.far.find(tile.key()); it != b.far.end()) {
         auto& current = it->second;
-        if (changed) {
+        if (changed || (current.retiring && !current.crowns && gen::treeline::crownCount(mesh))) {
             // Keep the existing coverage and transition state. Swapping the
             // silhouette must not expose the coarser tile underneath.
             current.mesh=vk::PackedMesh::create(appGraphicsContext(),mesh);

@@ -11,8 +11,6 @@ double cellDistance(grid::CellCoord c, glm::dvec2 p) {
     return glm::length(p - glm::clamp(p, mn, mx));
 }
 
-                                                                                
-                                                                                   
 static double flightRangeScale(double aboveGround) {
     return 1.0 - 0.68 * glm::smoothstep(175.0, 550.0, aboveGround);
 }
@@ -31,8 +29,6 @@ int chooseLod(double d, int current, double aboveGround, double terrainError, do
     if (lod > 0 && lod < gen::kLodCount) {
         const double pixels = terrainError * 935.0 / std::max(1.0, d);
         const bool retaining = current != kNone && current < lod;
-                                                                         
-                                                                            
         const double extent = (retaining ? 1.31 : 1.23) * kLodRange[lod - 1] * scale;
         if (d < extent && pixels > (retaining ? 0.9 : 1.4)) --lod;
     }
@@ -73,7 +69,11 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillN
             for (int z = 0; z < 4; ++z)
                 for (int x = 0; x < 4; ++x)
                     self(self, {tile.level - 1, tile.x * 4 + x, tile.z * 4 + z});
-        } else if (tile.level > 0 || fillNear || !covered(tile)) out.push_back(tile);
+        } else if (tile.level > 0 || fillNear || !covered(tile)) {
+            // The shader fades out at 19 km. Leave 2 km for streaming on approach.
+            tile.crowns = tile.level != 1 || d < 21000.;
+            out.push_back(tile);
+        }
     };
     const double size = kFarTile[std::size_t(outer)];
     const glm::ivec2 c(glm::floor(camera / size));
@@ -95,7 +95,6 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillN
 
 }                    
 
-                                                                                       
 using grid::key;
 using world::kNone;
 
@@ -160,11 +159,9 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         if (stage) return current;
         return std::min(current, 1.10 * world::cellDistance(cell, camera + lookAhead));
     };
-                                                                                              
     const bool workersBusy = workers_.busy() > 0;
     Changes out;
 
-                                                                         
     for (auto& [k, s] : cells_) s.target = kNone;
     const grid::CellCoord cc = grid::cellAt(camera.x, camera.y);
     const int reach = static_cast<int>(std::ceil(
@@ -174,7 +171,6 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
             const grid::CellCoord c{x, z};
             if (!source_->bounds().contains(c)) continue;
             const auto it = cells_.find(key(c));
-                                                                                                
             int current = kNone;
             if (it != cells_.end())
                 current = it->second.resident != kNone ? it->second.resident
@@ -193,15 +189,12 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         done_.clear();
     }
 
-                                                                                                
     std::vector<std::pair<double, State*>> outer;
     int outerPending = 0;
     for (auto it = cells_.begin(); it != cells_.end();) {
         State& s = it->second;
         if (s.target == kNone) {
             if (s.requested != kNone) workers_.cancel(key(s.cell)), s.requested = kNone;
-                                                                                               
-                                                                   
             if (s.resident != kNone && far_ && !farCovers(s.cell) &&
                 world::cellDistance(s.cell, camera) < world::kFarRange[0]) {
                 ++it;
@@ -211,7 +204,6 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
             it = cells_.erase(it);
             continue;
         }
-                                                                                                 
         const int next = s.target;
         if (!s.dirty && s.target == s.resident && s.requested != kNone) {
             workers_.cancel(key(s.cell));                                      
@@ -224,7 +216,6 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         outerPending += s.target == 2 && s.requested == 2;
         ++it;
     }
-                                                                                       
     const auto count = std::min(outer.size(), std::size_t(std::max(0, 48 - outerPending)));
     if (count > 0) {
         std::partial_sort(outer.begin(), outer.begin() + std::ptrdiff_t(count), outer.end(), [](const auto& a, const auto& b) {
@@ -233,7 +224,6 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         for (std::size_t i = 0; i < count; ++i) request(*outer[i].second, 2);
     }
 
-                                                                                   
     std::erase_if(ready_, [this](const CellMesh& m) {
         const auto it = cells_.find(key(m.cell));
         return it == cells_.end() || it->second.requested != m.lod || damage(m.cell)!=m.damage ||
@@ -264,7 +254,6 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     }
     ready_.erase(ready_.begin(), ready_.begin() + std::ptrdiff_t(n));
 
-                                  
     stats_ = {};
     bool settled = !workersBusy && ready_.empty();
     bool farReady = true;
@@ -298,8 +287,6 @@ bool World::farCovers(grid::CellCoord c) const {
     return false;
 }
 
-                                                                                              
-                                                                                 
 bool World::farNeeded(const world::FarTile& t, const CellCoverage& covered) const {
     const double size = world::kFarTile[std::size_t(t.level)];
     const int n = int(size / grid::kCellSize);
@@ -328,7 +315,10 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
     for (const world::FarTile& t : far_ ? world::farTiles(camera, source_->bounds(), fillNear, height,
             stage ? kStartupDetail : world::kFarRange[0] * drawDistanceScale, stage, drawDistanceScale) : std::vector<world::FarTile>{}) {
         FarState& s = farTiles_[t.key()];
+        // Promote a resident tile once. Turning away keeps its existing mesh.
+        const bool keep = (s.resident || s.requested) && s.tile.crowns;
         s.tile = t;
+        s.tile.crowns |= keep;
     }
     {
         std::lock_guard lock(doneMutex_);
@@ -336,12 +326,14 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
         std::erase_if(farDone_, [&](FarMesh& m) {
             const auto it = farTiles_.find(m.tile.key());
             if (it == farTiles_.end() || it->second.tile.level < 0 ||
-                (it->second.resident && !it->second.dirty) || m.ruins!=ruinsFor(m.tile)) return true;
+                it->second.ready() || m.ruins!=ruinsFor(m.tile)) return true;
             const std::size_t size = m.mesh.bytes();
             if (budget == 0 || (bytes > 0 && bytes + size > budget)) return false;
             bytes += size;
-            m.changed = it->second.dirty || skyline_.overridden(m.tile.key());
-            if (m.changed || m.ruins) skyline_.remember(m.tile.key(), m.tile.level, m.ruins, m);
+            m.changed = it->second.resident || skyline_.overridden(m.tile.key());
+            if (m.tile.crowns && (it->second.dirty || m.ruins || skyline_.overridden(m.tile.key())))
+                skyline_.remember(m.tile.key(), m.tile.level, m.ruins, m);
+            it->second.hasCrowns = m.tile.crowns;
             it->second.version = m.ruins;
             it->second.resident = true, it->second.requested = false;
             it->second.bytes = size;
@@ -365,7 +357,7 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
             it = farTiles_.erase(it);
             continue;
         }
-        if ((!s.resident || s.dirty) && !s.requested) {
+        if (!s.ready() && !s.requested) {
             s.requested = true;
             const world::FarTile t = s.tile;
             const double half = world::kFarTile[std::size_t(t.level)] * 0.5;
@@ -376,7 +368,7 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
                 farDone_.push_back(std::move(m));
             });
         }
-        settled = settled && s.resident && !s.dirty;
+        settled = settled && s.ready();
         ++it;
     }
     for (auto& [k, s] : farTiles_) {
@@ -386,8 +378,6 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
     for (auto& [k, s] : farTiles_)                                                        
         if (s.tile.level < 0) {
             s.tile.level = -1 - s.tile.level;
-                                                                                 
-                                                                               
             if (!stage) settled = false;
         }
 }

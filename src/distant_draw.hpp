@@ -17,9 +17,13 @@ inline std::uint32_t crownCount(const pack::Mesh& mesh) {
     return std::uint32_t(end-at);
 }
 
-inline bool inRange(const cull::Aabb& bounds,glm::vec3 eye) {
+inline bool inRange(const cull::Aabb& bounds,glm::vec3 eye,float scale=1.f) {
+    // crownScale in distant_forest.glsl collapses these strips at both
+    // ends. Allow for the pivot from each strip edge to its planted root.
     const auto near=glm::clamp(eye,bounds.min,bounds.max)-eye;
-    return glm::dot(near,near)<19032.f*19032.f;
+    const auto far=glm::max(glm::abs(bounds.min-eye),glm::abs(bounds.max-eye));
+    const auto inner=std::max(0.f,3250.f*scale-32.f);
+    return glm::dot(near,near)<19032.f*19032.f && glm::dot(far,far)>inner*inner;
 }
 
 template<class Draw>

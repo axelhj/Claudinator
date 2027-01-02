@@ -8,6 +8,27 @@
 #include <unordered_set>
 
 namespace stream_survey {
+TEST_CASE("distant rivers simplify interior reaches and keep the fine shore at tile edges") {
+    const auto mesh=[](double x,double size) {
+        const terrain::Watershed channel({{12,{{x,520.},18.,7.},{{x+288.,520.},17.,9.}}});
+        std::vector<Vertex> out;
+        gen::addRiverSurface(out,channel,{0.,0.},size);
+        return out;
+    };
+    const auto far=mesh(580.,8192.);
+    REQUIRE_FALSE(far.empty());
+    CHECK(far.size()*2<mesh(580.,2048.).size());
+    for (const auto& v:far)
+        CHECK(v.pos.y==doctest::Approx(18.f-std::max(0.f,v.pos.x-580.f)/288.f));
+    const auto edge=mesh(-100.,8192.),near=mesh(-100.,2048.);
+    REQUIRE_FALSE(edge.empty());
+    REQUIRE(edge.size()==near.size());
+    for (std::size_t k=0;k<edge.size();++k) {
+        CHECK(edge[k].pos==near[k].pos);
+        CHECK(edge[k].uv==near[k].uv);
+    }
+}
+
 inline void check(const town::Plan& plan) {
     const auto& land=plan.island();
     const auto& water=land.watershed();

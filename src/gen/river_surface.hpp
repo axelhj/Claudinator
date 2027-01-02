@@ -110,7 +110,11 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
             out.insert(out.end(), {renderVertex(face[0]), renderVertex(face[k + 1]), renderVertex(face[k])});
         }
     };
-    const int steps = std::max(1, int(std::ceil(length / 6.0)));
+    // A reach interpolates its banks and water level linearly. Keep the
+    // original samples on tile boundaries so different grids still meet.
+    const bool distant = !fine && size >= 8192. && glm::all(glm::greaterThan(lo,origin)) &&
+                         glm::all(glm::lessThan(hi,end));
+    const int steps = std::max(1, int(std::ceil(length / (distant ? 72. : 6.))));
     auto from = section(0.0);
 
 
@@ -123,9 +127,10 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
         const auto start=section(spring ? 0. : 1.);
         const auto outward=spring ? -direction : direction;
         auto previous=start;
-        for (int j=1;j<=10;++j) {
+        const int slices=distant ? 4 : 10;
+        for (int j=1;j<=slices;++j) {
             auto row=start;
-            const double angle=.15707963267948966*j;
+            const double angle=1.5707963267948966*j/slices;
             for (auto& v:row) {
                 const auto p=glm::dvec2(v.position.x,v.position.z)-endPoint.position;
                 const auto q=p*std::cos(angle)+outward*(std::sin(angle)*(endPoint.halfWidth+2.));
@@ -143,15 +148,15 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
     if (r.kind==terrain::Watercourse::River || r.kind==terrain::Watercourse::Stream) cap(r.from,true);
     if (r.kind==terrain::Watercourse::Stream) cap(r.to,false);
     for (int k = 1; k <= steps; ++k) {
-        const auto to = section(double(k) / steps);
-
-
-        const auto centre = glm::mix(r.from.position, r.to.position, double(k) / steps);
-        const auto margin = glm::min(centre - origin, end - centre);
-        const auto cell = centre / grid::kCellSize;
-        const auto cellMargin = glm::abs(cell - glm::round(cell)) * grid::kCellSize;
-        if (!fine && k != steps && k % 4 && glm::min(margin, cellMargin).x > extent + 24.0 &&
-            glm::min(margin, cellMargin).y > extent + 24.0) continue;
+        const double t=double(k)/steps;
+        if (!distant && !fine && k != steps && k % 4) {
+            const auto centre = glm::mix(r.from.position, r.to.position, t);
+            const auto margin = glm::min(centre - origin, end - centre);
+            const auto cell = centre / grid::kCellSize;
+            const auto cellMargin = glm::abs(cell - glm::round(cell)) * grid::kCellSize;
+            if (glm::all(glm::greaterThan(glm::min(margin,cellMargin),glm::dvec2(extent+24.)))) continue;
+        }
+        const auto to = section(t);
         for (std::size_t bank = 1; bank < from.size(); ++bank)
             emit(from[bank - 1], from[bank], to[bank - 1], to[bank]);
         from = to;

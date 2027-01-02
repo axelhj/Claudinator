@@ -192,6 +192,30 @@ TEST_CASE("threaded streaming matches direct generation; moving evicts and refin
 }
 
 
+TEST_CASE("far forest promotes before the fade and keeps the mesh on retreat") {
+    World w(std::make_shared<stream_test::Content>(160), 2);
+    const auto key=FarTile{1,3,0}.key();
+    const auto move=[&](double x,bool crowns,bool replacement) {
+        int uploads=0;
+        stream_test::until([&] {
+            auto change=w.update({x,1024.},32u<<20);
+            for (const auto& t:change.farEvictions) REQUIRE(t.key()!=key);
+            for (const auto& m:change.farUploads) if (m.tile.key()==key) {
+                ++uploads;
+                CHECK(m.tile.crowns==crowns);
+                CHECK(m.changed==replacement);
+            }
+            return w.idle();
+        });
+        REQUIRE(w.idle());
+        return uploads;
+    };
+    CHECK(move(0.,false,false)==1);
+    CHECK(move(4500.,true,true)==1);
+    CHECK(move(0.,true,false)==0);
+    CHECK(move(5200.,true,false)==0);
+}
+
 TEST_CASE("flying fast leaves no hole: cells and far tiles stay till what replaces them is in") {
     World w(std::make_shared<stream_test::Content>(24), 2, true);
     Resident res;

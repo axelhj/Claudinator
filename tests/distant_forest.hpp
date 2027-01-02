@@ -1,6 +1,7 @@
 #pragma once
 
 #include "camera.hpp"
+#include <cstring>
 #include "distant_draw.hpp"
 #include "gen/distant_forest.hpp"
 #include "gen/far_terrain.hpp"
@@ -222,6 +223,10 @@ TEST_CASE("distant forest: removing out-of-range trees keeps roads, other leaves
     const auto packed=pack::indexedCell(mesh);
     REQUIRE(packed.translucentOffset==12);
     REQUIRE(crownCount(packed)==6);
+    const cull::Aabb close{glm::vec3(0),glm::vec3(2048,450,2048)};
+    CHECK_FALSE(inRange(close,{0,0,0}));
+    CHECK(inRange(close,{0,0,0},.5f));
+    CHECK(inRange(close,{-1300,0,0}));
     CHECK(inRange({glm::vec3(0),glm::vec3(500)},{19500,0,0}));
     CHECK_FALSE(inRange({glm::vec3(0),glm::vec3(500)},{19550,0,0}));
     for (unsigned first=0;first<15;first+=3) for (unsigned end=first;end<=15;end+=3) {
@@ -295,6 +300,12 @@ TEST_CASE("distant forest: wooded slopes hand over to the horizon surface" * doc
             }
             MESSAGE(anchored<<" of "<<count/6<<" silhouettes match a live trunk within 1 mm");
             CHECK(anchored>.8*(count/6));
+        }
+        if (level==1) {
+            const auto distant=world::farTerrain(plan,{level,cell.x,cell.y,false});
+            REQUIRE(distant.size()+count==mesh.size());
+            const auto full=pack::vertices(mesh),reduced=pack::vertices(distant);
+            CHECK(std::memcmp(full.data(),reduced.data(),reduced.size()*sizeof(PackedVertex))==0);
         }
         if (level==2) CHECK(count==0);
         else {

@@ -167,6 +167,8 @@ private:
         bool resident = false, requested = false, dirty = false;
         std::size_t bytes = 0;
         std::shared_ptr<const world::Ruins> version{};
+        bool hasCrowns = false;
+        bool ready() const { return resident && !dirty && (!tile.crowns || hasCrowns); }
     };
 
     const std::shared_ptr<const WorldContent> source_;
