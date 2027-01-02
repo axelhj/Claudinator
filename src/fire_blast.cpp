@@ -4,6 +4,7 @@
 #include "demolition_mass.hpp"
 #include "detonation.hpp"
 #include "gen/colliders.hpp"
+#include "gen/showroom.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -43,7 +44,7 @@ void Scene::light(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool 
 }
 
 void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool explosive,
-                   float reach,Payload payload,bool exterior) {
+                   float reach,Payload payload,bool exterior,bool roof) {
     if (p.fuel) return;
     const auto* s=state(c,p.seed);
     if (s && (s->stage==Stage::Rubble || s->damage.levelled() ||
@@ -61,6 +62,15 @@ void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool
     }
     auto b=ignite(p,c,hit,now_);
     auto& v=b.view;
+    // A warehouse hall and its office annex share one placement. The
+    // hall is a single open volume, independent of the office storeys.
+    if (roof && v.industrial && !b.levels.empty()) {
+        const auto& hall=b.levels.back();
+        if (gen::parcel::distance(hall.bounds,{},{v.hit.x,v.hit.z})<.05f) {
+            v.bottom=hall.base;
+            v.top=b.nextFloor=hall.top;
+        }
+    }
     if (payload==Payload::Napalm && !v.steel) explosive=false;
     if (explosive && !v.steel) {
         if (s) {
@@ -94,13 +104,14 @@ void Scene::strike(const gen::Placement& p,grid::CellCoord c,glm::dvec3 hit,bool
             if (s) for (const auto& hole:s->breaches) {
                 if (hole.glassOnly || hole.bottom!=v.bottom || hole.top!=v.top) continue;
                 repeated=true;
-                open|=hole.covers(v.hit);
+                open|=hole.covers(v.hit) && (!roof || hole.roof);
             }
             const int hits=s ? deckHits(s->breaches,v.bottom) : 0;
             const bool heavy=payload!=Payload::Standard && !v.industrial && v.floors>1 &&
                              v.bottom>0.f && hits<kSlabFailureHits &&
                              (p.type!=gen::BuildingType::Civic || v.bottom>p.model().civic.plinth);
-            Breach panel{v.hit,v.bottom,v.top,reach};
+            Breach panel{v.hit,v.bottom,v.top,roof ? blast::FighterBomb::core*.7f : reach};
+            panel.roof=roof;
             if (open) {
                 if (payload==Payload::Standard || v.industrial || v.floors<2) return;
                 const auto next=panels(b,*s,false);
@@ -190,8 +201,28 @@ void Scene::impact(const gen::Placement& p,grid::CellCoord cell,glm::dvec2 at,fl
     if (!touched || (!ruin && old && !altitude)) return;
     const auto kind=payload==Payload::Standard && altitude && core>=blast::FighterBomb::core ?
                     Payload::Bomb : payload;
+    // The projected wall is useful for a blast beside a building. A
+    // descending bomb inside its outline instead punches through the
+    // highest exposed deck at that horizontal position. A setback can
+    // expose a lower terrace, and a hall may be taller than its office.
+    bool roof=false;
+    if (ruin && kind==Payload::Bomb && altitude && !p.fuel) {
+        float top=0.f;
+        if (p.dealership() && gen::parcel::distance(p.footprint,p.outline,q)<.05f) top=gen::kShowHeight;
+        else if (const auto plan=gen::interiorPlan(p,origin)) {
+            for (const auto& floor:plan->floors)
+                if (gen::parcel::distance(floor.bounds,p.outline,q)<.05f) top=std::max(top,floor.top);
+            if (plan->hall && gen::parcel::distance(plan->hall->bounds,{},q)<.05f)
+                top=std::max(top,plan->hall->height);
+        }
+        if (top>0.f && *altitude>=p.base+top-.28f) {
+            contact=local;
+            height=p.base+top-.1f;
+            roof=true;
+        }
+    }
     const float reach=payload!=Payload::Standard ? 2.45f : core>0.f ? 14.f : 10.f;
-    strike(p,cell,{origin.x+contact.x,height,origin.y+contact.y},ruin,reach,kind,true);
+    strike(p,cell,{origin.x+contact.x,height,origin.y+contact.y},ruin,reach,kind,true,roof);
 }
 
 void Scene::drop(const Building& b,Structure& s,std::size_t index,double when) {

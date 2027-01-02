@@ -11,6 +11,7 @@
 #include "gen/workplace.hpp"
 #include "gen/windows.hpp"
 #include "gen/roof_plan.hpp"
+#include "gen/roof_damage.hpp"
 #include "rng.hpp"
 #include <algorithm>
 #include <array>
@@ -70,7 +71,6 @@ bool InteriorPlan::breakWindow(glm::dvec3 hit) {
     }
     return false;
 }
-
 // Render geometry and collision must cut through the same walls, stair
 // landings, damaged floors and glazing. Physics callers skip surface detail.
 static InteriorGeometry assemble(const InteriorPlan& p, int detail, bool render) {
@@ -83,7 +83,7 @@ static InteriorGeometry assemble(const InteriorPlan& p, int detail, bool render)
         if (render) storageRoom(m,p);
         return out;
     }
-    const auto block = [&](glm::vec3 lo, glm::vec3 hi, Surface surface, bool solid = true, bool draw = true) {
+    const auto whole = [&](glm::vec3 lo, glm::vec3 hi, Surface surface, bool solid, bool draw) {
         if (!solid && (!draw || !render)) return;
         if (glm::any(glm::lessThanEqual(hi - lo, glm::vec3(.01f)))) return;
         const glm::vec3 centre = (lo + hi) * .5f, half = (hi - lo) * .5f;
@@ -97,6 +97,9 @@ static InteriorGeometry assemble(const InteriorPlan& p, int detail, bool render)
         if (!solid) return;
         const glm::dvec3 at = p.world(centre);
         out.collision.boxes.push_back({{float(at.x - begin.x), float(at.y), float(at.z - begin.y)}, half, p.front});
+    };
+    const auto block = [&](glm::vec3 lo, glm::vec3 hi, Surface surface, bool solid = true, bool draw = true) {
+        roof::block(p,lo,hi,[&](auto a,auto b){whole(a,b,surface,solid,draw);});
     };
     constexpr Surface wall{Material::TrimPaint, {.64f, .58f, .49f}};
     const Surface floor = floorFinish(p);
@@ -118,7 +121,6 @@ static InteriorGeometry assemble(const InteriorPlan& p, int detail, bool render)
     if (p.hall) {
         buildHall(p,m,detail,block);
         if (!p.hall->workshop) {
-
             const auto bounds = p.hall->bounds;
             const auto s = hallStairs(bounds);
             const float h = p.hall->height;
@@ -170,7 +172,6 @@ static InteriorGeometry assemble(const InteriorPlan& p, int detail, bool render)
         const float z0 = f.bounds.min.y + .05f, z1 = f.bounds.max.y - .05f;
         const float y0 = i == 0 ? p.door.y : f.base, y1 = f.top - blast::slabDepth;
         const Footprint area{{x0, z0}, {x1, z1}};
-
         const auto sameBounds = [&](std::size_t j) {
             return p.floors[j].bounds.min == f.bounds.min && p.floors[j].bounds.max == f.bounds.max;
         };
@@ -386,7 +387,6 @@ static InteriorGeometry assemble(const InteriorPlan& p, int detail, bool render)
     }
     return out;
 }
-
 InteriorGeometry interiorShell(const InteriorPlan& p,int detail) {
     return assemble(p,detail,true);
 }

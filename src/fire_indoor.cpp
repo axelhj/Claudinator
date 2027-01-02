@@ -8,6 +8,14 @@
 namespace fire {
 
 void Building::fragments(fx::Particles& particles,const Breach& hole) const {
+    if (hole.roof) {
+        // A hit far from every wall still throws pieces of the deck.
+        // Settle them on the storey exposed by the blast.
+        const auto centre=world({hole.hit.x,hole.top,hole.hit.z});
+        const float mass=view.industrial ? .018f : gen::blast::slabDepth*debris::concrete;
+        for (const auto dir:{glm::vec3(1,0,0),{-1,0,0},{0,0,1},{0,0,-1}})
+            particles.wallDebris(centre,dir,hole.radius,1.35f,origin.y+hole.bottom,mass);
+    }
     panelDebris(*this,particles,{&hole,1});
 }
 

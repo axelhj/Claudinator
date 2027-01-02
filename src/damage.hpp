@@ -31,6 +31,7 @@ struct Breach {
     bool heavy=false;
     bool glassOnly=false; // Vented windows leave concrete, support and cladding in place.
     bool airborne=false; // Transient only. Restored debris is already on the ground.
+    bool roof=false; // The impact also opens the ceiling and the equipment above it.
     bool covers(glm::vec3 p) const {
         if (radius<=0.f) return false;
         const glm::vec2 d(p.x-hit.x,p.z-hit.z);

@@ -3,6 +3,7 @@
 #include "damage.hpp"
 #include "gen/blast_openings.hpp"
 #include "gen/ruins.hpp"
+#include "gen/roof_damage.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -55,7 +56,7 @@ class Cutter {
     }
 
 public:
-    void cut(Polygon& mesh,std::size_t first,const fire::Breach& b) {
+    void cut(Polygon& mesh,std::size_t first,const fire::Breach& b,bool ceiling=false) {
         pieces_.clear();
         auto dst=first;
         const float r2=b.radius*b.radius;
@@ -68,7 +69,9 @@ public:
             const bool deck=mesh[i].material==unsigned(Material::Concrete) &&
                             (mesh[i].windowId>>24u)==0x56u && std::abs(mesh[i].normal.y)>.99f;
             const bool solid=b.glassOnly && mesh[i].material!=unsigned(Material::Glass);
-            if (solid || deck || hi.y<=b.bottom || lo.y>=b.top || gap.x*gap.x+gap.z*gap.z>=r2) {
+            const bool away=ceiling ? std::max(std::abs(gap.x),std::abs(gap.z))>=b.radius :
+                                      gap.x*gap.x+gap.z*gap.z>=r2;
+            if (solid || (!ceiling && deck) || hi.y<=b.bottom || lo.y>=b.top || away) {
                 if (dst!=i) std::copy_n(mesh.begin()+i,3,mesh.begin()+dst);
                 dst+=3;
                 continue;
@@ -77,7 +80,13 @@ public:
             inside_.assign(mesh.begin()+i,mesh.begin()+i+3);
             split({0,-1,0},-b.bottom);
             split({0,1,0},b.top);
-            if (lo.z==hi.z) {
+            if (ceiling) {
+                const auto hole=roof::opening(b);
+                split({1,0,0},hole.max.x);
+                split({-1,0,0},-hole.min.x);
+                split({0,0,1},hole.max.y);
+                split({0,0,-1},-hole.min.y);
+            } else if (lo.z==hi.z) {
                 const float half=std::sqrt(std::max(0.f,r2-gap.z*gap.z));
                 split({1,0,0},b.hit.x+half);
                 split({-1,0,0},half-b.hit.x);
@@ -156,6 +165,29 @@ inline void bar(MeshBuilder& m,glm::vec3 a,glm::vec3 b,float width,float height)
     const auto u=glm::normalize(glm::cross(side,along))*width;
     const auto v=glm::cross(along,u)*(height/width);
     m.beam(a-u-v,b-u-v,u*2.f,v*2.f);
+}
+
+// Expose the depth of the broken deck. Keep the torn ends away from
+// overhanging corners and let a later bomb cut through earlier edges.
+inline void roofEdge(MeshBuilder& m,const fire::Breach& b,Footprint bounds,town::Outline outline,int lod) {
+    const auto hole=roof::opening(b);
+    Rng random(rng::hash(int(b.top*100.f),int(b.hit.x*100.f),0x6C25));
+    m.windowId=0;
+    for (const auto& [frame,width]:footprintWalls(hole.min,hole.max,b.top)) {
+        const int n=std::max(3,int(std::ceil(width/.73f)));
+        for (int i=0;i<n;++i) {
+            const auto x=width*(i+.5f)/n;
+            const auto p=frame.at(x,0);
+            if (!parcel::inside(bounds,outline,{p.x,p.z},.6f)) continue;
+            const float length=.5f*width/n;
+            m.surface=charred;
+            m.block(frame,{{x-length,-.23f},{x+length,random.uniform(.045f,.17f)}},-.06f,.18f,kAllFaces);
+            if (lod>=2) continue;
+            const auto edge=frame.at(x,-.073f);
+            m.surface=steel;
+            bar(m,edge,edge-frame.out*random.uniform(.16f,.74f)+glm::vec3(0,random.uniform(-.22f,.13f),0),.018f,.018f);
+        }
+    }
 }
 
 inline void tornMetal(MeshBuilder& m,const Frame& f,float edge,float sign,float height,int lod,Rng& rng) {
@@ -320,6 +352,15 @@ inline void blastFacade(MeshBuilder& m,std::size_t first,const Placement& p,cons
     for (const auto& b:s.breaches) {
         if (b.radius<=0 || b.top<=b.bottom) continue;
         cutter.cut(m.vertices(),first,b);
+        if (b.roof) {
+            auto cut=b;
+            cut.bottom=b.top-.45f;
+            cut.top=roof::limit(b.top,plan ? &*plan : nullptr);
+            cutter.cut(m.vertices(),first,cut,true);
+            auto bounds=plan ? plan->floors[plan->floorAt(b.top-.1f)].bounds : p.footprint;
+            if (plan && plan->hall && b.top==plan->hall->height) bounds=plan->hall->bounds;
+            blast::roofEdge(m,b,bounds,p.outline,lod);
+        }
         if (b.glassOnly) continue;
         if (!plan) {
             blast::exposures(edges,p.footprint,b.bottom,b.top,b);

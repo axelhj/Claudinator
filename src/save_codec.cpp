@@ -117,16 +117,18 @@ struct Archive {
                 }
             }
         } else if constexpr (std::is_same_v<T,fire::Breach>) {
-            float size=v.glassOnly ? -2.f : v.heavy ? -1.f : v.radius;
+            // Preserve the original wall, heavy-hit and glazing encodings.
+            float size=v.roof ? (v.heavy ? -4.f : -3.f) : v.glassOnly ? -2.f : v.heavy ? -1.f : v.radius;
             (*this)(v.hit,v.bottom,v.top,size);
             if constexpr (reading) {
-                if (size<0 && size!=-1.f && size!=-2.f) ok=false;
+                if (size<0 && size!=-1.f && size!=-2.f && size!=-3.f && size!=-4.f) ok=false;
                 v.glassOnly=size==-2.f;
-                v.heavy=size==-1.f;
-                if (v.heavy || v.glassOnly) field(v.radius);
+                v.roof=size==-3.f || size==-4.f;
+                v.heavy=size==-1.f || size==-4.f;
+                if (size<0.f) field(v.radius);
                 else v.radius=size;
                 if (v.radius<0) ok=false;
-            } else if (v.heavy || v.glassOnly) field(v.radius);
+            } else if (size<0.f) field(v.radius);
         } else if constexpr (std::is_same_v<T,fire::Trunk>) (*this)(v.base,v.radius,v.height,v.crown,v.top);
         else if constexpr (std::is_same_v<T,fire::Scorch>) (*this)(v.centre,v.slope,v.radius,v.ownsDecal,v.dropped);
         else if constexpr (std::is_same_v<T,battle::Dugout>)

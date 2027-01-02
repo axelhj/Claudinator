@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/interior.hpp"
+#include "gen/roof_damage.hpp"
 #include "gen/blast_openings.hpp"
 #include "rng.hpp"
 
@@ -36,7 +37,12 @@ inline void finishSlab(const InteriorPlan& p,int level,std::vector<Vertex>& mesh
 
 inline std::vector<Footprint> slabOpenings(const InteriorPlan& p,int floor) {
     std::vector<Footprint> holes;
-    if (floor <= 0 || floor >= int(p.floors.size()) + int(p.roofParapet > 0)) return holes;
+    if (floor<=0) return holes;
+    // Angular slabs are emitted as prisms instead of interior blocks.
+    if (p.outline.angular() && floor<=int(p.floors.size()))
+        for (const auto& cut:p.breaches)
+            if (cut.roof && cut.top==p.floors[floor-1].top) holes.push_back(roof::opening(cut));
+    if (floor>=int(p.floors.size())+int(p.roofParapet>0)) return holes;
     if (floor<int(p.floors.size()) && fire::slabGone(p.breaches,p.floors[floor].base))
         holes.push_back(p.floors[floor].bounds.inset(blast::rim));
     if (p.stairs) holes.push_back(*p.stairs);

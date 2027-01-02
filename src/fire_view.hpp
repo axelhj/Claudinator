@@ -118,7 +118,8 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
     if (name=="fire-grove" || name=="fire-snag" || name.starts_with("fire-stump")) return groveView(v,plan,stage);
     const bool study=name.starts_with("fire-dust-");
     const bool street=name=="fire-street" || name=="fire-wall" || name=="fire-dust" || study;
-    const bool high=name=="fire-vented" || name=="fire-highrise" || name=="fire-highrise-after" || name=="fire-deck" || street;
+    const bool roof=name=="fire-roof-before" || name=="fire-roof-after";
+    const bool high=roof || name=="fire-vented" || name=="fire-highrise" || name=="fire-highrise-after" || name=="fire-deck" || street;
     const bool industrial=name=="fire-steel";
     const bool breach=name=="fire-glass" || name=="fire-bank" || industrial;
     const bool office=name=="fire-office" || breach || high,failed=name=="fire-char";
@@ -154,6 +155,20 @@ inline View fireView(View v,const town::Plan& plan,Game* stage=nullptr) {
             const auto& f=face.bounds;
             v.pos=pose({f.centre().x-6.f,office ? 10.f : 5.2f,f.max.y+(office ? 21.f : 14.f)});
             v.target=pose({f.centre().x,office ? 7.f : 3.2f,f.max.y-2.2f});
+            if (roof) {
+                const auto& top=context->floors.back();
+                const auto mid=top.bounds.centre();
+                const auto hit=context->world({mid.x,top.top,mid.y});
+                v.pos=pose({mid.x-11.f,top.top+29.f,mid.y+20.f});
+                v.target=pose({mid.x,top.top-1.f,mid.y});
+                v.fov=54.f;
+                if (stage && name=="fire-roof-after" && stage->play.detonations().empty()) {
+                    stage->play.bombBurst(hit,{0,-1,0});
+                    stage->play.stageFire(185.,hit);
+                    stage->world.applyDamage(stage->play.fires().takeUpdates());
+                }
+                return v;
+            }
             if (name=="fire-vented") {
                 // Inspect an intact floor after a glass-only fire, with
                 // no active lobby and no structural hits to open walls.

@@ -1,6 +1,7 @@
 #include "play.hpp"
 #include "gen/cell.hpp"
 #include "gen/ruins.hpp"
+#include "gen/roof_damage.hpp"
 #include "gen/parcel_damage.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -30,7 +31,7 @@ AirBuildings::Block& AirBuildings::block(grid::CellCoord cell) {
 }
 
 static bool clipBox(glm::dvec3 from,glm::dvec3 delta,const gen::ColliderBox& box,double& best,
-                    town::Outline outline={}) {
+                    town::Outline outline={},const gen::ColliderBox* whole=nullptr) {
     const auto f=glm::dvec2(box.forward);
     const auto local=[&](glm::dvec3 v) {
         return glm::dvec3(f.y*v.x-f.x*v.z,v.y,f.x*v.x+f.y*v.z);
@@ -48,8 +49,12 @@ static bool clipBox(glm::dvec3 from,glm::dvec3 delta,const gen::ColliderBox& box
         leave=std::min(leave,std::max(a,b));
         if (enter>leave) return false;
     }
-    if (outline.angular() && !gen::parcel::clipRay(outline,{box.half.x,box.half.z},
-            {start.x,start.z},{step.x,step.z},enter,leave)) return false;
+    if (outline.angular()) {
+        const auto& original=whole ? *whole : box;
+        const auto q=local(from-glm::dvec3(original.centre));
+        if (!gen::parcel::clipRay(outline,{original.half.x,original.half.z},
+            {q.x,q.z},{step.x,step.z},enter,leave)) return false;
+    }
     if (enter>=best) return false;
     best=enter;
     return true;
@@ -85,8 +90,15 @@ std::optional<AirBuildings::Hit> AirBuildings::trace(glm::dvec3 start,glm::dvec3
                 continue;
             }
             if (plot.boxes.empty()) plot.boxes=gen::buildingBoxes(p);
-            for (const auto& box:plot.boxes)
-                if (clipBox(from,delta,box,best,p.outline)) result=Hit{cell,p,start+delta*best};
+            const bool opened=state && std::any_of(state->breaches.begin(),state->breaches.end(),
+                                                    [](const auto& b){return b.roof;});
+            for (const auto& box:plot.boxes) {
+                const auto test=[&](const gen::ColliderBox& part) {
+                    if (clipBox(from,delta,part,best,p.outline,&box)) result=Hit{cell,p,start+delta*best};
+                };
+                if (!opened) test(box);
+                else gen::roof::shell(p,box,*state,[&](auto part,auto){test(part);});
+            }
         }
     }
     return result;

@@ -386,3 +386,5 @@ TEST_CASE("residential structural joules separate sustained heat from direct mis
         }
     }
 }
+
+#include "roof_damage_checks.hpp"

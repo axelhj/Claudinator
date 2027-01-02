@@ -36,7 +36,7 @@ struct PlayCell {
     std::vector<glm::vec3> ground{};
     std::vector<JPH::BodyID> surface{};
     std::unordered_map<std::size_t,std::vector<JPH::BodyID>> rubble{};
-    struct Debris { std::size_t cuts=0; std::vector<JPH::BodyID> bodies; };
+    struct Debris { std::size_t cuts=0,roofCuts=0; std::vector<JPH::BodyID> bodies; };
     std::unordered_map<std::size_t,Debris> debris{};
     struct Remains { fire::Stage stage; std::vector<JPH::BodyID> bodies; };
     std::unordered_map<std::size_t,Remains> shells{};
