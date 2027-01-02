@@ -186,6 +186,9 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         if ((rider_.bumpTime>0.f || fast>0.f) && !rider_.liftTime && speed>9.f &&
             !in.handbrake && in.asphalt && !flat_[0] && !flat_[2] && !rider_.slide && wheelsOnGround())
             settleBike(world_,*this,speed,rider_.bumpTime,*constraint_,fast);
+        if (rider_.kerbTime>0.f && !in.handbrake && !rider_.liftTime && !flat_[0] && !flat_[2] &&
+            !in.bareGround && speed>4.f && wheelsOnGround())
+            settleKerb(world_,*this,speed,rider_.kerbTime);
         moveRider(in,dt);
         auto drive=in;
         if (rider_.lifted && rider_.liftTime && !rider_.stoppie) drive.throttle=forward;
@@ -334,6 +337,12 @@ void Vehicle::trip() {
     tripped_ = std::max(tripped_ - World::kStep, 0.0f);
     const bool bike=gen::isBike(spec_.model);
     if (bike) rider_.bumpTime=std::max(0.f,rider_.bumpTime-World::kStep);
+    if (spec_.model==gen::Model::SuperBike) {
+        rider_.kerbTime=std::max(0.f,rider_.kerbTime-World::kStep);
+        if (!rider_.slide && !rider_.liftTime && !landed_ && !bareGround_ && std::abs(steer_)>.003f &&
+            forwardSpeed()>4.f && descendingKerb(world_,*this,*constraint_,suspension_,kSuspensionMax))
+            rider_.kerbTime=.72f;
+    }
     for (int i = 0; i < 4; ++i) {
         const JPH::Wheel* w = constraint_->GetWheel(JPH::uint(i));
         const float length = w->HasContact() ? w->GetSuspensionLength() : kSuspensionMax;

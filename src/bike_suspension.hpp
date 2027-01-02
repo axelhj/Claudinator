@@ -117,4 +117,46 @@ inline void settleBike(World& world,const Vehicle& bike,float speed,float remain
     world.bodies().AddTorque(bike.id(),toJolt((forward*roll+glm::vec3(0,yaw,0))*(spec.mass*ease)));
 }
 
+// A tyre leaving the pavement can lose both virtual supports before
+// the other axle has come down. Check for a small step below a newly
+// unloaded support, relative to the chassis plane, only on that edge.
+inline bool descendingKerb(World& world,const Vehicle& bike,const JPH::VehicleConstraint& suspension,
+                           const std::array<float,4>& prior,float extended) {
+    for (int i=0;i<4;++i) {
+        if (prior[i]>=extended || suspension.GetWheel(i)->HasContact()) continue;
+        const auto frame=bike.body(1.f);
+        const auto& spec=bike.spec();
+        const auto offset=glm::vec3(frame[0])*(i%2 ? -spec.track : spec.track)+
+                          glm::vec3(frame[2])*(i<2 ? .5f : -.5f)*spec.wheelbase;
+        const auto p=bike.precisePosition()+glm::dvec3(offset);
+        const float h=float(p.y);
+        const float drop=h-world.groundBelow(p.x,p.z,h+.05f,h-.28f);
+        if (drop>.075f && drop<.23f) return true;
+    }
+    return false;
+}
+
+// The front can regain lateral grip a few frames before the rear.
+// Resist excess yaw during that handover, without steering the rider
+// into the turn, changing tyre grip or suppressing a real fall.
+inline void settleKerb(World& world,const Vehicle& bike,float speed,float remaining) {
+    const auto frame=bike.body(1.f);
+    const auto up=glm::vec3(frame[1]);
+    if (up.y<.94f) return;
+    const auto& spec=bike.spec();
+    const float rate=glm::dot(toGlm(world.bodies().GetAngularVelocity(bike.id())),up);
+    const float target=-speed*std::tan(bike.steering()*Vehicle::kMaxSteer)/spec.wheelbase;
+    const float slip=std::atan2(glm::dot(bike.velocity(),glm::vec3(frame[0])),speed);
+    if (std::abs(slip)>.32f) return;
+    const float excess=rate-std::clamp(rate,-std::abs(target),std::abs(target));
+    const float drift=slip-std::clamp(slip,-.045f,.045f);
+    const float damp=std::clamp(28.f*excess-120.f*drift,-24.f,24.f);
+    const float inertia=spec.mass*(spec.length*spec.length+4.f*spec.half.x*spec.half.x)/12.f;
+    const auto forward=glm::vec3(frame[2]);
+    const float spin=glm::dot(toGlm(world.bodies().GetAngularVelocity(bike.id())),forward);
+    const float roll=std::clamp(-12.f*frame[0].y-2.5f*spin,-2.5f,2.5f);
+    const auto torque=forward*(roll*spec.mass)-up*(damp*inertia);
+    world.bodies().AddTorque(bike.id(),toJolt(torque*glm::smoothstep(0.f,.1f,remaining)));
+}
+
 }

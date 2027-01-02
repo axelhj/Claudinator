@@ -210,3 +210,29 @@ TEST_CASE("high-speed stoppies hold front contact and return to both wheels") {
         CHECK(run.drift<1.6f);
     }
 }
+
+TEST_CASE("superbike turns off a pavement without spinning on the unloaded rear tyre") {
+    for (float side:{1.f,-1.f}) for (float height:{.12f,.15f,.18f})
+        for (auto [speed,offset,gas]:{std::array<float,3>{8,.52f,0},{8,.91f,.6f},{10,.91f,0},{13,1.52f,0},{35,2.1f,1}}) {
+            CAPTURE(side);
+            CAPTURE(height);
+            CAPTURE(speed);
+            phys::World world;
+            steering_test::runway(world);
+            gen::CellColliders kerb;
+            kerb.cell={};
+            kerb.boxes.push_back({{side*(8.f-offset),height-.15f,0},{8,.15f,2000}});
+            world.addStatic(kerb);
+            phys::Vehicle bike(world,gen::carSpec(gen::Model::SuperBike),{0,.4,0},0.f);
+            steering_test::accelerate(world,bike,speed);
+            bool lostSupport=false;
+            for (int tick=0;tick<122;++tick) {
+                steering_test::step(world,bike,{.throttle=gas,.steer=side,.keys=true});
+                REQUIRE_FALSE(bike.bikeDown());
+                lostSupport|=bike.wheelsOnGround()!=4;
+            }
+            CHECK(lostSupport);
+            CHECK(-side*bike.position().x>offset+1.f);
+            CHECK(bike.body(1.f)[1].y>.96f);
+        }
+}
