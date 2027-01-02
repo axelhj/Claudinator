@@ -17,37 +17,74 @@ namespace {
 using Point = glm::vec2;
 Point flat(glm::vec3 p) { return {p.x,p.z}; }
 
-// Sample the cut and fill along a surveyed pass without paying for a
-// metre grid over the entire mountainside. The same strip is used for
-// contact triangles. Keep each sub-triangle in its original drape bin.
-void refinePass(std::vector<Vertex>& out,TerrainSurface& surface,const terrain::Island& land,
+// Streams can be narrower than the 8 m terrain seam. Recreate the
+// skirts from the actual perimeter vertices, or the old straight rim
+// leaves a visible dam and an invisible collision wall in the water.
+void streamSkirts(std::vector<Vertex>& out,const TerrainSurface& surface,int lod) {
+    const auto skirt=[&](Vertex a,Vertex b) {
+        auto c=b,d=a;
+        c.pos.y-=skirtDepth(lod);
+        d.pos.y-=skirtDepth(lod);
+        out.insert(out.end(),{a,b,c,a,c,d});
+    };
+    const int n=surface.n;
+    for (int i=0;i<n;++i) {
+        const auto edge=[&](int q,int a,int b,int side) {
+            const auto first=surface.quadOffsets[q];
+            const int count=int(std::sqrt((surface.quadOffsets[q+1]-first)/6));
+            for (int j=0;j<count;++j) {
+                const int index=side==0 ? j : side==1 ? j*count+count-1 :
+                                side==2 ? (count-1)*count+j : j*count;
+                const auto k=first+6*index;
+                skirt(out[k+a],out[k+b]);
+            }
+        };
+        edge(i,0,2,0);
+        edge(i*n+n-1,2,5,1);
+        edge((n-1)*n+i,5,1,2);
+        edge(i*n,1,0,3);
+    }
+}
+
+// Resolve the bed of a narrow brook or the cut along a surveyed pass
+// without paying for a metre grid over the entire hillside. Use the same
+// strip for contact triangles. Keep sub-triangles in their drape bins.
+void refineStrips(std::vector<Vertex>& out,TerrainSurface& surface,const terrain::Island& land,
                 const town::RoadView& roads,glm::dvec2 origin,int lod) {
     const int n=surface.n, step=int(surface.step);
     if (surface.quadOffsets.empty() || step<2 || step>8) return;
     std::vector<unsigned char> fine;
     int count=0;
+    const auto tile=[&](glm::dvec2 p){return glm::ivec2(glm::clamp(glm::floor(p/double(step)),0.,double(n-1)));};
+    const auto mark=[&](glm::dvec2 a,glm::dvec2 b,double reach) {
+        const auto lo=glm::min(a,b)-reach,hi=glm::max(a,b)+reach;
+        if (hi.x<0. || hi.y<0. || lo.x>grid::kCellSize || lo.y>grid::kCellSize) return;
+        if (fine.empty()) fine.resize(n*n);
+        const auto first=tile(lo),last=tile(hi);
+        for (int j=first.y;j<=last.y;++j) for (int i=first.x;i<=last.x;++i) {
+            if (fine[j*n+i]) continue;
+            const auto p=glm::dvec2(i+.5,j+.5)*double(step);
+            if (town::segmentDistance(p,a,b)>reach) continue;
+            fine[j*n+i]=1;
+            ++count;
+        }
+    };
+    const auto& water=land.watershed();
+    for (auto k:water.reachesNear(origin+grid::kCellSize*.5)) {
+        const auto& r=water.reaches()[k];
+        if (r.kind!=terrain::Watercourse::Stream || std::min(r.from.halfWidth,r.to.halfWidth)>8.) continue;
+        const double reach=std::max(r.from.halfWidth,r.to.halfWidth)+4.+.8*step;
+        mark(r.from.position-origin,r.to.position-origin,reach);
+    }
+    const bool brook=count>0;
     for (const auto& ref:roads.roads) {
         const auto& road=*ref.road;
         if (!town::engineeredPass(road)) continue;
-        const double reach=24.+.5*step;
-        const auto tile=[&](glm::dvec2 p){return glm::ivec2(glm::clamp(glm::floor(p/double(step)),0.,double(n-1)));};
-        for (std::size_t k=1;k<road.pts.size();++k) {
-            const auto a=road.pts[k-1]-origin,b=road.pts[k]-origin;
-            const auto lo=glm::min(a,b)-reach,hi=glm::max(a,b)+reach;
-            if (hi.x<0. || hi.y<0. || lo.x>grid::kCellSize || lo.y>grid::kCellSize) continue;
-            if (fine.empty()) fine.resize(n*n);
-            const auto first=tile(lo),last=tile(hi);
-            for (int j=first.y;j<=last.y;++j) for (int i=first.x;i<=last.x;++i) {
-                if (fine[j*n+i]) continue;
-                const auto p=glm::dvec2(i+.5,j+.5)*double(step);
-                if (town::segmentDistance(p,a,b)>reach) continue;
-                fine[j*n+i]=1;
-                ++count;
-            }
-        }
+        for (std::size_t k=1;k<road.pts.size();++k)
+            mark(road.pts[k-1]-origin,road.pts[k]-origin,24.+.5*step);
     }
     if (!count) return;
-    const int pitch=lod>=2 ? 2 : 1, parts=step/pitch;
+    const int pitch=lod>=2 && !brook ? 2 : 1, parts=step/pitch;
     const int span=n*parts, width=span+5;
     std::vector<float> heights(width*width,std::numeric_limits<float>::quiet_NaN());
     const auto at=[&](int i,int j) {
@@ -86,6 +123,13 @@ void refinePass(std::vector<Vertex>& out,TerrainSurface& surface,const terrain::
             const bool fixed=(!u && !marked(i-1,j)) || (u==parts && !marked(i+1,j)) ||
                              (!v && !marked(i,j-1)) || (v==parts && !marked(i,j+1));
             if (!fixed) vertex.pos.y=at(x,z);
+            else if (brook && (!x || !z || x==span || z==span)) {
+                // Both adjacent cells refine the same 1 m samples
+                // inside the banks, regardless of their LOD.
+                const auto sample=water.sample(origin+glm::dvec2(x,z));
+                if (sample && sample->kind==terrain::Watercourse::Stream && sample->signedBankDistance<2.)
+                    vertex.pos.y=at(x,z);
+            }
             const int r=2/pitch;
             vertex.normal=glm::normalize(glm::vec3(at(x-r,z)-at(x+r,z),4.f,at(x,z-r)-at(x,z+r)));
             const float slope=1.f-vertex.normal.y;
@@ -108,7 +152,8 @@ void refinePass(std::vector<Vertex>& out,TerrainSurface& surface,const terrain::
     }
     const auto end=surface.quadOffsets.back();
     surface.quadOffsets.back()=out.size();
-    out.insert(out.end(),input.begin()+end,input.end());
+    if (brook) streamSkirts(out,surface,lod);
+    else out.insert(out.end(),input.begin()+end,input.end());
 }
 
 float soilRadius(const town::Plan& plan,glm::dvec2 at,float maxRadius,std::vector<float>* roadEdges=nullptr) {
@@ -306,8 +351,8 @@ void addCellTerrain(std::vector<Vertex>& out, const town::Plan& plan, grid::Cell
     }
     const int detail=dig.holes.empty() ? lod : 0;
     addTerrain(out,plan.island(),cell,detail,city,&surface);
-    if (city) refinePass(out,surface,plan.island(),city->roads(),grid::cellOrigin(cell),detail);
-    else refinePass(out,surface,plan.island(),plan.roadsNear(cell,kPaveReach),grid::cellOrigin(cell),detail);
+    if (city) refineStrips(out,surface,plan.island(),city->roads(),grid::cellOrigin(cell),detail);
+    else refineStrips(out,surface,plan.island(),plan.roadsNear(cell,kPaveReach),grid::cellOrigin(cell),detail);
     if (dig.holes.empty() || surface.quadOffsets.empty()) return;
     dig.apply(out,surface);
 }
