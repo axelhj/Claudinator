@@ -15,21 +15,38 @@ inline float mediterraneanSun(const Plan& plan,glm::dvec2 at) {
     return float(glm::smoothstep(165000.,365000.,offshore));
 }
 
+// Air clears on roughly one front in three. Ease between the two
+// adjoining air masses so a long flight never crosses a colour step.
+inline float clearAir(std::uint64_t seed,double seconds) {
+    const double phase=seconds/350.;
+    const auto front=std::int64_t(std::floor(phase));
+    const auto clear=[&](auto i){return rng::hash(seed,0xA1F,i)%100<34 ? 1.f : 0.f;};
+    return glm::mix(clear(front),clear(front+1),glm::smoothstep(.16f,.84f,float(phase-front)));
+}
+
+inline float urbanHaze(const Plan& plan,glm::dvec3 eye) {
+    const glm::dvec2 p(eye.x,eye.z);
+    double haze=0.;
+    for (const auto& m:plan.metro().metros())
+        haze=std::max(haze,1.-glm::smoothstep(.65*m.radius,m.radius+11500.,glm::distance(p,m.centre)));
+    for (const auto& town:plan.towns()) {
+        const double radius=town.city ? 8900. : 2950.;
+        const auto delta=p-town.centre;
+        if (glm::dot(delta,delta)<radius*radius)
+            haze=std::max(haze,(town.city ? 1. : .51)*(1.-glm::smoothstep(radius*.2,radius,glm::length(delta))));
+    }
+    return float(haze*(1.-glm::smoothstep(800.,4200.,eye.y)));
+}
+
 inline dayclock::Light regionalLight(const Plan& plan,glm::dvec3 eye,double t) {
     auto light=dayclock::at(t);
     light.clearSun=mediterraneanSun(plan,{eye.x,eye.z})*(1.f-light.night);
-    if (light.night>0.f) {
-        const glm::dvec2 p(eye.x,eye.z);
-        double haze=0.;
-        for (const auto& m:plan.metro().metros())
-            haze=std::max(haze,1.-glm::smoothstep(.65*m.radius,m.radius+11500.,glm::distance(p,m.centre)));
-        for (const auto& town:plan.towns()) {
-            const double radius=town.city ? 8900. : 2950.;
-            const auto delta=p-town.centre;
-            if (glm::dot(delta,delta)<radius*radius)
-                haze=std::max(haze,(town.city ? 1. : .51)*(1.-glm::smoothstep(radius*.2,radius,glm::length(delta))));
-        }
-        light.skyglow=float(haze*(1.-glm::smoothstep(800.,4200.,eye.y)));
+    // The same airborne haze scatters city lights at night and mutes
+    // the blue horizon by day. Night lighting keeps the urban mask alone.
+    if (light.night>0.f) light.skyglow=urbanHaze(plan,eye);
+    else {
+        const float clear=clearAir(plan.seed(),t);
+        light.skyglow=clear>0.f ? glm::mix(1.f,urbanHaze(plan,eye),clear) : 1.f;
     }
     return light;
 }

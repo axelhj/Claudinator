@@ -1,4 +1,7 @@
 #include "daylight.hpp"
+#include "province_survey.hpp"
+#include "regional_style.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -73,4 +76,37 @@ TEST_CASE("the clock runs at real time through dusk and dawn") {
     CHECK(dayclock::isNight(dayclock::kMidnight));
     CHECK_FALSE(dayclock::isNight(dayclock::morning(dayclock::kMidnight)));
     CHECK(dayclock::morning(dayclock::kMidnight) == dayclock::kCycle);
+}
+
+TEST_CASE("horizon: clear spells vary by seed and blend smoothly across weather fronts") {
+    int clear=0;
+    for (int seed=0;seed<128;++seed) {
+        clear+=town::clearAir(seed,700.)==1.f;
+        for (double t:{0.,350.,700.,1050.,1400.}) {
+            const auto before=town::clearAir(seed,t-.001);
+            CHECK(before==town::clearAir(seed,t+.001));
+        }
+    }
+    CHECK(clear>20);
+    CHECK(clear<70);
+    CHECK(town::clearAir(42,700.)==1.f);
+    CHECK(town::clearAir(42,1125.)==0.f);
+    CHECK(town::clearAir(42,875.)==doctest::Approx(.5f));
+}
+
+TEST_CASE("horizon: urban smog mutes clear daylight but preserves night lighting") {
+    const auto& plan=planOf(town::province::startingArea(town::planet(42).front()));
+    const auto& cities=plan.metro().metros();
+    REQUIRE_FALSE(cities.empty());
+    const auto centre=cities.front().centre;
+    const auto haze=[&](double altitude,double time) {
+        const auto light=town::regionalLight(plan,{centre.x,altitude,centre.y},time);
+        return light.uniforms()[10];
+    };
+    CHECK(haze(20.,700.)==1.f);
+    CHECK(haze(2500.,700.)==doctest::Approx(.5f));
+    CHECK(haze(4500.,700.)==0.f);
+    CHECK(haze(4500.,1125.)==1.f);
+    CHECK(haze(20.,dayclock::kMidnight)==1.f);
+    CHECK(haze(4500.,dayclock::kMidnight)==0.f);
 }

@@ -75,6 +75,12 @@ vec3 skyRadiance(vec3 dir) {
     float amber = (1. - smoothstep(.095, .49, altitude)) * max(0., cosGamma);
     vec3 horizon = mix(vec3(.76, .98, 1.19), vec3(1.23, .95, .74), amber);
     vec3 clearSky = mix(rgb * vec3(.90, 1., 1.07), horizon * Y, .46 * haze);
+    // Clear air deepens the low sky behind distant terrain. Use the
+    // same radiance for fog, reflections and sky to keep the horizon
+    // continuous. Leave the sun halo and warm twilight untouched.
+    float clarity=(1.-uSkyGlow)*smoothstep(.24,.54,uSunDisk.y)*(1.-smoothstep(.10,.60,uWeather.z));
+    float lowSky=(1.-smoothstep(.04,.40,cosTheta))*(1.-smoothstep(.72,.96,cosGamma));
+    clearSky*=mix(vec3(1.),vec3(.58,.87,1.08),clarity*lowSky);
     return mix(clearSky,overcastRadiance(cosTheta),uWeather.z);
 }
 
