@@ -1,3 +1,4 @@
+#include "district_field.hpp"
 #include "map_image.hpp"
 #include "map_stroke.hpp"
 #include "esplanade.hpp"
@@ -36,8 +37,17 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         const glm::dvec2 start = glm::dvec2(tile.cell) * kLayoutSize;
         const glm::ivec2 lo(glm::clamp(glm::ceil(mapPixel(start, size) - 0.5), 0.0, double(size)));
         const glm::ivec2 hi(glm::clamp(glm::ceil(mapPixel(start + kLayoutSize, size) - 0.5), 0.0, double(size)));
-        for (int y = lo.y; y < hi.y; ++y)
-            for (int x = lo.x; x < hi.x; ++x) blend(x, y, districts[std::size_t(tile.use)], 0.65 * plan.metro().builtCoverage(mapWorld({x + .5, y + .5}, size)));
+        if (lo.x>=hi.x || lo.y>=hi.y) continue;
+        const DistrictField field(plan.metro(),tile);
+        for (int y=lo.y; y<hi.y; ++y) for (int x=lo.x; x<hi.x; ++x) {
+            const auto p=mapWorld({x+.5,y+.5},size);
+            const auto cover=plan.metro().builtCoverage(p);
+            if (cover<=0.f) continue;
+            const auto mix=field.sample(p);
+            glm::dvec3 colour(0.);
+            for (std::size_t k=0;k<districts.size();++k) colour+=districts[k]*double(mix.weights[k]);
+            blend(x,y,colour,.65*cover);
+        }
     }
                                                   
     const auto visible = [&](glm::dvec2 a, glm::dvec2 b) {
@@ -173,15 +183,8 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
                 if (avenue) garden(road,i);
             }
         }
-    if (texel <= 256.0) {
-        for (const auto& [key, district] : plan.metro().districts()) {
-            const auto cell = layoutCentre(district.cell);
-            if (glm::any(glm::greaterThan(glm::abs(cell - origin), glm::dvec2(half + kLayoutSize)))) continue;
-            for (const auto& seam : metroSeams(plan, district.cell))
-                stroke(seam.pts.front(), seam.pts.back(), .25,
-                       {.69,.72,.68});
-        }
-    }
+    // The local street pass already includes connectors. In an
+    // overview, drawing just their ends traces the streaming grid.
     for (const MetroRoad& road : plan.metro().roads()) {
         const bool arterial = road.kind == MetroRoadKind::Arterial;
         stroke(road.a, road.b, arterial ? 0.4 : 1.15,

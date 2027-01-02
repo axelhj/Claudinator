@@ -1,3 +1,4 @@
+#include "district_field.hpp"
 #include "gen/cell.hpp"
 #include "gen/public_space.hpp"
 #include "shared_plan.hpp"
@@ -158,4 +159,45 @@ TEST_CASE("continuous city surveys favour older centres while most cities keep t
     CHECK(historic>modern);
     CHECK(historic+modern>300);
     CHECK(historic+modern<750);
+}
+
+TEST_CASE("neighbourhood influence is continuous across district edges and changes local zoning") {
+    const auto& plan=planOf(town::startRegion(42,0,{},false,"valley-woods"));
+    const auto& metro=plan.metro();
+    int edges=0,mixed=0,shifted=0;
+    for (const auto& [id,t]:metro.districts()) {
+        const auto pos=town::layoutCentre(t.cell);
+        if (glm::distance(pos,plan.startCentre())>18000.) continue;
+        const town::DistrictField field(metro,t);
+        for (auto dir:{glm::ivec2(0,1),glm::ivec2(1,0)}) {
+            const auto* other=metro.tile(t.cell+dir);
+            if (!other || other->metro!=t.metro) continue;
+            const town::DistrictField adjacent(metro,*other);
+            const auto normal=glm::dvec2(dir);
+            for (double offset:{-.47,-.22,.09,.36}) {
+                const auto p=pos+town::kLayoutSize*(.5*normal+offset*glm::dvec2(dir.y,dir.x));
+                const auto a=field.sample(p-.001*normal),b=adjacent.sample(p+.001*normal);
+                CHECK(std::abs(a.intensity-b.intensity)<.0001f);
+                float sum=0.f;
+                for (std::size_t k=0;k<a.weights.size();++k) {
+                    CHECK(std::abs(a.weights[k]-b.weights[k])<.0001f);
+                    sum+=a.weights[k];
+                }
+                CHECK(sum==doctest::Approx(1.f));
+                if (a.weights[std::size_t(a.dominant)]<.88f) ++mixed;
+                const auto in=p-90.*normal;
+                if (metro.builtCoverage(in)>.5f && field.sample(in).dominant!=t.use) {
+                    CHECK(metro.district(in)==field.sample(in).dominant);
+                    ++shifted;
+                }
+                ++edges;
+            }
+        }
+    }
+    CAPTURE(edges);
+    CAPTURE(mixed);
+    CAPTURE(shifted);
+    CHECK(edges>100);
+    CHECK(mixed>edges/8);
+    CHECK(shifted>10);
 }

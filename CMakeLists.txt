@@ -104,7 +104,7 @@ add_library(town_generation STATIC
     src/quarry.cpp src/quarry_survey.cpp src/gen/quarry.cpp
     src/roads.cpp src/road_links.cpp src/interchanges.cpp src/river_bridges.cpp src/highway.cpp src/grade.cpp src/streets.cpp
     src/plots.cpp src/parking_sites.cpp src/fields.cpp src/tracks.cpp src/wild.cpp
-    src/route.cpp src/intercity.cpp src/country_roads.cpp src/country_links.cpp src/towns.cpp src/metro.cpp src/layout.cpp src/regions.cpp
+    src/route.cpp src/intercity.cpp src/country_roads.cpp src/country_links.cpp src/towns.cpp src/metro.cpp src/district_field.cpp src/layout.cpp src/regions.cpp
     src/province_plan.cpp src/province_survey.cpp src/province_routes.cpp src/province_rail.cpp src/province_towns.cpp
     src/plan.cpp src/precinct.cpp src/plan_roads.cpp src/waterfront.cpp src/gen/boardwalk.cpp src/showrooms.cpp src/lakes.cpp src/news.cpp src/railway.cpp src/terrain_cut.cpp src/airfields.cpp
     src/harbour.cpp src/gen/interior.cpp src/gen/interior_plan.cpp src/gen/interior_layout.cpp src/gen/occupants.cpp src/gen/colliders.cpp src/gen/craters.cpp src/gen/ruins.cpp src/gen/rubble_wall.cpp src/gen/car.cpp

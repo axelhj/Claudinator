@@ -1,3 +1,4 @@
+#include "district_field.hpp"
 #include "gen/far_terrain.hpp"
 #include "terrain_lod.hpp"
 #include "gen/quarry_mesh.hpp"
@@ -88,25 +89,37 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
         const auto centre = town::layoutCentre(district->cell);
         const auto& city=plan.metro().metros()[district->metro];
         const bool mediterranean=town::mediterraneanSun(plan,city.centre)>.5f;
-        const bool secondary=district->use==town::District::Downtown && town::layoutAt(city.centre)!=district->cell;
+        const town::DistrictField field(plan.metro(),*district);
         const bool market=plan.frame().jungle();
-        const int rows = std::min(skylineRows(district->use),market ? 3 : 5);
-        const auto salt = rng::hash(plan.seed(),0xC17A,district->cell.x,district->cell.y);
-
-
-        for (int i=0; i<rows*rows; ++i) {
+        const int maximum=market ? 3 : 5;
+        const auto salt=rng::hash(plan.seed(),0xC17A,district->cell.x,district->cell.y);
+        // Keep the same irregular group positions across both far levels.
+        // Sample density from the district at each group, including those
+        // spilling in from a neighbouring business centre.
+        std::array<glm::dvec2,25> groups;
+        int n=0;
+        for (int i=0; i<maximum*maximum; ++i) {
             Rng placement(rng::hash(salt,i));
-            auto type = skylineType(district->use,i);
+            glm::dvec2 block;
+            for (int attempt=0;attempt<6;++attempt) {
+                block=centre+glm::dvec2{placement.uniform(-932.f,932.f),placement.uniform(-932.f,932.f)};
+                if (std::none_of(groups.begin(),groups.begin()+n,[&](auto q){
+                    return glm::distance(q,block)<205.;
+                })) break;
+            }
+            groups[n++]=block;
+            const auto use=field.sample(block).dominant;
+            const int rows=std::min(skylineRows(use),maximum);
+            if (i>=rows*rows) continue;
+            const bool secondary=town::layoutAt(city.centre)!=district->cell;
+            auto type=skylineType(use,i);
             if (mediterranean && type!=gen::BuildingType::Villa &&
-                (district->use==town::District::Midtown || district->use==town::District::InnerResidential ||
-                 (district->use==town::District::Downtown && i%(secondary ? 2 : 4)!=0))) type=gen::BuildingType::Loft;
+                (use==town::District::Midtown || use==town::District::InnerResidential ||
+                 (use==town::District::Downtown && i%(secondary ? 2 : 4)!=0))) type=gen::BuildingType::Loft;
             if (market && type!=gen::BuildingType::Warehouse)
-                type=district->use==town::District::Downtown && i%3==1 ? gen::BuildingType::Loft : gen::BuildingType::Villa;
-            const bool homes = type==gen::BuildingType::Villa;
+                type=use==town::District::Downtown && i%3==1 ? gen::BuildingType::Loft : gen::BuildingType::Villa;
+            const bool homes=type==gen::BuildingType::Villa;
             if (homes && tile.level>1) continue;
-            const double pitch = (district->use==town::District::Downtown ? 1180. : 1700.)/rows;
-            const auto block = centre + pitch*(glm::dvec2(i%rows,i/rows) + .5 - .5*rows +
-                glm::dvec2(placement.uniform(-.26f,.26f),placement.uniform(-.26f,.26f)));
             if (plan.metro().builtCoverage(block)<.2f || plan.parkCoverage(block)>.55f ||
                 plan.waterReserved(block,homes ? 105. : 48.) || plan.onAirfield(block,120.)) continue;
             const float angle = placement.uniform(0.f,3.14159265f);
@@ -255,10 +268,13 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
     };
     std::unordered_map<std::uint64_t, gen::CityGround> groundByCell;
     const auto paving = [&](glm::dvec2 p) {
-        const bool district = gen::pavedDistrict(plan.metro().district(p));
-        if (t.level != 0)
-            return district && !plan.waterReserved(p, step * 0.3)
-                ? .93f + .12f * float(noise::fbm(plan.seed(), p / 290.0, 2)) : 0.0f;
+        const auto& metro=plan.metro();
+        if (t.level!=0) {
+            const auto* tile=metro.tile(town::layoutAt(p));
+            if (!tile || plan.waterReserved(p,step*.3)) return 0.f;
+            return metro.builtCoverage(p)*town::DistrictField(metro,*tile).sample(p).intensity;
+        }
+        const bool district=gen::pavedDistrict(metro.district(p));
         const auto cell = grid::cellAt(p.x, p.y);
         if (!district && !town::cityAt(plan.hoods(), plan.region(p), p) && plan.plotsIn(cell).empty())
             return 0.0f;

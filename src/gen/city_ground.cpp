@@ -1,3 +1,4 @@
+#include "district_field.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/cell.hpp"
 #include "parking_sites.hpp"
@@ -27,7 +28,7 @@ static std::optional<float> builtFrontage(const town::Plan& plan,glm::dvec2 p) {
     const auto& metro=plan.metro();
     const auto* district=metro.tile(town::layoutAt(p));
     const float coverage=district ? metro.builtCoverage(p) : 1.f;
-    if (district && coverage>.05f && pavedDistrict(district->use)) return coverage;
+    if (district && coverage>.05f && pavedDistrict(town::DistrictField(metro,*district).sample(p).dominant)) return coverage;
     const auto& hoods=plan.hoods();
     const auto& land=plan.island();
     if (!town::cityAt(hoods,town::hoodAt(land,hoods,p),p) ||
@@ -179,6 +180,9 @@ bool CityGround::parkPlot(glm::dvec2 p) const {
 
 bool CityGround::pavedSquare(glm::dvec2 p,double margin) const {
     for(const auto* plot:squares_) {
+        // A dirt market has its own surface. Keep grass out without
+        // spilling a concrete pad around the edges of the stalls.
+        if (margin==0. && plot->square && plot->site==town::PublicSite::Plaza) continue;
         const auto d=p-plot->centre,h=plot->size*.5+margin;
         if(std::abs(glm::dot(d,plot->right()))<=h.x && std::abs(glm::dot(d,plot->front))<=h.y) return true;
     }

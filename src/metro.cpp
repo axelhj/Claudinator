@@ -117,11 +117,6 @@ const std::vector<std::size_t>& MetroLayout::roadsIn(glm::ivec2 cell) const {
     return it == roadIndex_.end() ? none : it->second;
 }
 
-District MetroLayout::district(glm::dvec2 p) const {
-    const auto* t = tile(layoutAt(p));
-    return t && builtCoverage(p) > .05f ? t->use : District::Rural;
-}
-
 MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& towns, grid::Bounds bounds,
                          std::span<const Airfield> fields, int population, std::optional<glm::dvec2> centreHint) {
     MetroLayout out;

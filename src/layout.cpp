@@ -1,3 +1,4 @@
+#include "district_field.hpp"
 #include "layout.hpp"
 #include "esplanade_clearance.hpp"
 #include "district_access.hpp"
@@ -67,7 +68,7 @@ void connectStreet(RoadNet& net, const Plan& plan, const StreetSetback& setback,
         points.insert(points.begin() + std::ptrdiff_t(segment), b);
     net.roads.push_back({RoadKind::Collector, 9.0, 2.0, -1, false, {a, b}, 0, town});
 }
-}              
+}
 
 std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
     std::vector<Road> roads;
@@ -152,6 +153,7 @@ District settlementDistrict(const Plan& plan, glm::ivec2 cell) {
     }
     return District::Rural;
 }
+
 namespace {
 LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     LayoutTile out{};
@@ -200,9 +202,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         const std::size_t seamEnd = net.roads.size();
         const auto& land = plan.island();
         const int town = district ? metro.metros()[district->metro].town : 0;
-        const bool tallDistrict = use == District::InnerResidential || use == District::Midtown;
-        const auto zone = land.jungle() && use!=District::Industrial ? grid::Zone::Residential :
-            tallDistrict ? grid::Zone::Downtown : districtZone(use);
+        const auto field=district ? std::optional<DistrictField>(std::in_place,metro,*district) : std::nullopt;
         const auto salt = rng::hash(plan.seed(), 0xD157, cell.x, cell.y);
         Rng r(salt);
         auto& hoods = out.hoods;
@@ -218,6 +218,10 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 if ((park && park->coverage(p) > 0.35f) || (district && metro.builtCoverage(p) < .15f)) continue;
                 if (basin && glm::distance(p,basin->centre)<basin->reach()+10.) continue;
                 if (land.shore(p)<180. || plan.onAirfield(p,200) || plan.onHarbour(p,180) || plan.nearRail(p,180)) continue;
+                const auto localUse=field ? field->sample(p).dominant : use;
+                const bool tall=localUse==District::InnerResidential || localUse==District::Midtown;
+                const auto zone=land.jungle() && localUse!=District::Industrial ? grid::Zone::Residential :
+                    tall ? grid::Zone::Downtown : districtZone(localUse);
                 const double slope=slopeAt(land,p);
                 if (slope>(zone==grid::Zone::Residential ? kMaxBuildSlope : .14) || hoodAt(land,plan.hoods(),p).hood>=0) continue;
                 Neighbourhood hood;
@@ -237,15 +241,15 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                     hood.avenue=true;
                     hood.site=PublicSite::Paseo;
                 }
-                hood.density = use == District::Upscale ? .55f : use == District::Industrial ?
+                hood.density = localUse == District::Upscale ? .55f : localUse == District::Industrial ?
                     (rng::hash(salt,x,z,0xF47)%5==0 ? .43f : 1.f) : .90f;
                 if (hood.oldTown || hood.avenue) hood.density=1.15f;
-                hood.dense = use == District::InnerResidential;
-                hood.village = !district && zone == grid::Zone::Residential && use != District::Upscale;
+                hood.dense = localUse == District::InnerResidential;
+                hood.village = !district && zone == grid::Zone::Residential && localUse != District::Upscale;
                 hood.suburb = zone == grid::Zone::Residential && !hood.dense && !hood.village;
                 if (hood.suburb) {
                     hood.reach *= 1.06 + .2*double(rng::hash(salt,x,z)%101)/100.;
-                    if (district && use==District::Suburb && slope<.08) hood.density=1.05f;
+                    if (district && localUse==District::Suburb && slope<.08) hood.density=1.05f;
                 }
                 if (zone == grid::Zone::Downtown) hood.centreReach = pitch * 0.41;
                 hoods.push_back(hood);
@@ -297,6 +301,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     }
     return out;
 }
+
 void populatePlots(const Plan& plan, LayoutTile& out) {
     if (out.use == District::Rural && out.streets.roads.empty() && settlementDistrict(plan, out.cell) == District::Rural) {
         std::call_once(out.buildings->plotsReady, [&] { countryHomes(plan, out); });
@@ -359,16 +364,6 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
         out.plots = std::move(plots);
     });
 }
-}              
-
-grid::Zone districtZone(District district) {
-    switch (district) {
-        case District::Downtown: return grid::Zone::Downtown;
-        case District::Midtown: case District::Commercial: return grid::Zone::Office;
-        case District::Industrial: case District::Docks: return grid::Zone::Industrial;
-        case District::InnerResidential: case District::Upscale: case District::Suburb: return grid::Zone::Residential;
-        default: return grid::Zone::Rural;
-    }
 }
 
 std::shared_ptr<const LayoutTile> LayoutCache::get(const Plan& plan, glm::ivec2 cell, bool plots) const {

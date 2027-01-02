@@ -82,9 +82,11 @@ glm::vec3 regionalTint(const town::Plan& plan, glm::dvec2 p) {
     return glm::mix(wet,glm::vec3(1.63f,1.20f,1.12f),glm::smoothstep(.04f,.47f,-climate));
 }
 
-static ForestCover forestAt(const town::Plan& plan,glm::dvec2 p,TreeSite* site=nullptr) {
+static ForestCover forestAt(const town::Plan& plan,glm::dvec2 p,TreeSite* site=nullptr,
+                            town::District* sampled=nullptr) {
     if (plan.island().desert() || plan.island().quarryReserved(p)) return {};
     const auto district = plan.metro().district(p);
+    if (sampled) *sampled=district;
     const auto* garden = plan.metroPark(town::layoutAt(p));
     if (garden && garden->onPitch(p, 7.)) return {};
     const float park = garden ? garden->coverage(p) : 0.f;
@@ -173,8 +175,8 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     return forestAt(plan, p).density;
 }
 ForestCover canopyAt(const town::Plan& plan, glm::dvec2 p) {
-    const auto district = plan.metro().district(p);
-    auto cover = forestAt(plan, p);
+    auto district=town::District::Rural;
+    auto cover=forestAt(plan,p,nullptr,&district);
     if (district != town::District::Rural) cover.density *= pavedDistrict(district) ? .20f : .70f;
     return cover;
 }

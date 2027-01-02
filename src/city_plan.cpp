@@ -1,3 +1,4 @@
+#include "district_field.hpp"
 #include "planning_batch.hpp"
 #include "plan.hpp"
 #include "city_gardens.hpp"
@@ -50,13 +51,13 @@ ParkAtlas Plan::parkAtlas() const {
             return glm::ivec2(glm::clamp(glm::ceil((p - origin) * pixelsPerMetre - 0.5), glm::dvec2(0), glm::dvec2(n)));
         };
         const glm::ivec2 lo = boundary(first), hi = boundary(first + kLayoutSize);
-        const std::uint8_t urban = district.use == District::Downtown ? 166 :
-            district.use == District::Midtown || district.use == District::Commercial ? 137 :
-            district.use == District::InnerResidential ? 122 :
-            district.use == District::Industrial || district.use == District::Docks ? 83 : 32;
-        for (int y = lo.y; y < hi.y; ++y)
-            for (int x = lo.x; x < hi.x; ++x)
-                atlas.coverage[2 * ((district.metro * n + std::size_t(y)) * n + std::size_t(x)) + 1] = std::uint8_t(urban * metro_.builtCoverage(origin + (glm::dvec2(x, y) + .5) / pixelsPerMetre));
+        const DistrictField field(metro_,district);
+        for (int y=lo.y; y<hi.y; ++y) for (int x=lo.x; x<hi.x; ++x) {
+            const auto p=origin+(glm::dvec2(x,y)+.5)/pixelsPerMetre;
+            const auto i=(district.metro*n+std::size_t(y))*n+std::size_t(x);
+            const float coverage=metro_.builtCoverage(p);
+            if (coverage>0.f) atlas.coverage[2*i+1]=std::uint8_t(255.f*coverage*field.sample(p).intensity);
+        }
     }
     for (const MetroPark& park : parks_) {
         const glm::vec4 map = atlas.bounds[park.metro];
@@ -341,10 +342,9 @@ float MetroLayout::builtCoverage(glm::dvec2 p) const {
     const auto* district = tile(layoutAt(p));
     if (!district) return 0;
     const auto& metro = metros_[district->metro];
-    // A continuous city has no separate circles of development. Its
-    // surveyed district boundary and the usual terrain exclusions apply.
-    if (metro.areas.empty()) return 1.f;
-    const float cover = urbanCoverage(seed_, metro.areas, p);
+    // Historical grids retain their aligned streets. Taper only where
+    // undeveloped land cuts into the perimeter of the city.
+    const float cover = metro.areas.empty() ? 1.f : urbanCoverage(seed_,metro.areas,p);
     if (cover <= 0) return 0;
     const auto cell = layoutAt(p);
     float fringe = 1.0f;
@@ -352,6 +352,12 @@ float MetroLayout::builtCoverage(glm::dvec2 p) const {
         const auto neighbour = cell + glm::ivec2(x, z);
         const auto* owner = tile(neighbour);
         if (owner && owner->metro == district->metro) continue;
+        if (metro.areas.empty()) {
+            const auto d=glm::max(glm::abs(p-layoutCentre(neighbour))-.5*kLayoutSize,0.);
+            const double radius=640.+230.*noise::gradient(seed_,p/670.);
+            fringe=std::min(fringe,float(glm::smoothstep(0.,radius,glm::length(d))));
+            continue;
+        }
         Rng random(rng::hash(seed_, 0xCA2FE, neighbour.x, neighbour.y));
         const glm::dvec2 offset(random.uniform(-.05f, .05f), random.uniform(-.05f, .05f));
         const auto centre = layoutCentre(neighbour) + offset * kLayoutSize;
