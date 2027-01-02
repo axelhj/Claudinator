@@ -1,4 +1,5 @@
 #include "gen/apartment_blocks.hpp"
+#include "gen/building_area.hpp"
 #include "gen/building_mix.hpp"
 #include "gen/cell.hpp"
 #include "gen/backlane.hpp"
@@ -250,12 +251,19 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         if (plot.tight && p.type == BuildingType::Victorian) p.lot.max.y += kTightPull;
         const auto model = p.model();
         p.footprint = footprintOf(model);
+        // Where a deep setback would leave a tiny loft on an existing
+        // short block, use a shallow shop-house on the same plot.
+        if (p.type==BuildingType::Loft && !meetsMinimumFootprint(p)) {
+            p.lot={-half,half};
+            p.stone=StoneHouse::None;
+            p.partyWalls=0;
+            if (!p.rowFloors) p.rowFloors=std::uint8_t(model.office.facade.floors);
+            p.footprint=footprintOf(p.model());
+        }
         p.centre = glm::vec2(plot.centre - origin);
         p.forward = glm::vec2(plot.front);
         if (p.type == BuildingType::Victorian || p.type == BuildingType::Barn || p.type == BuildingType::Villa) {
-            const float a = r.uniform(-0.06f, 0.06f), c = std::cos(a), s = std::sin(a);
-            p.forward = {c * p.forward.x - s * p.forward.y, s * p.forward.x + c * p.forward.y};
-            p.centre += glm::vec2(p.forward.y, -p.forward.x) * r.uniform(-0.8f, 0.8f);
+            if (!positionHouse(p,half,r)) continue;
         }
         if (plan.showcase()==town::Showcase::None && half.x>10.55f && half.x<31.f && half.y>11.45f && !plot.tight && !workplace(nb) &&
             (p.type==BuildingType::Warehouse || p.type==BuildingType::Office) && rng::hash(p.seed,0xF0E1)%5==0) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "district_field.hpp"
+#include "gen/building_area.hpp"
 #include "gen/city_ground.hpp"
 #include "layout.hpp"
 #include "plan.hpp"
@@ -24,7 +25,10 @@ inline int addressCount(const Plot& p,const Neighbourhood& h) {
             // A shop house fits a door and a display bay. Older lofts
             // can lose 1.5 m per side to setbacks and still need a clear
             // interior width over 4 m for their stairs.
-            width=h.oldTown ? 7.1 : 5.35;
+            // Shallow blocks need more street frontage. Allow both
+            // side joints and the deepest front and rear setbacks of
+            // the stone rows before counting complete addresses.
+            width=std::max(h.oldTown ? 7.1 : 5.35,.08+(gen::kMinApartmentArea+.01)/(p.size.y-1.64));
             break;
         case grid::Zone::Residential:
             if (p.size.x>41. || p.size.y<14.) return 1;

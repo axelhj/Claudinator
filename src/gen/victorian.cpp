@@ -99,6 +99,7 @@ VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t 
     p.dormers = p.roof == VictorianRoof::FrontGable ? 0 : r.range(0, 2);
     p.turret = f.floors >= 2 && width > 8.5f && r.chance(0.2f);
     p.turretCorner = r.range(0, 1);
+    if (p.turret && glm::any(glm::greaterThan(victorianFootprint(p).size(),lot.size()))) p.turret=false;
     return p;
 }
 

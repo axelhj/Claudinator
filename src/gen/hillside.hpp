@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gen/building_area.hpp"
 #include "gen/cell.hpp"
 #include "gen/cottage.hpp"
 #include "gen/interior.hpp"
@@ -58,7 +59,7 @@ inline bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& 
     const Footprint& f = p.footprint;
     const glm::vec2 right(p.forward.y, -p.forward.x);
     const glm::vec2 span = f.size();
-    if (!(span.x > 0.0f && span.y > 0.0f)) return false;
+    if (!(span.x > 0.0f && span.y > 0.0f) || !meetsMinimumFootprint(p)) return false;
     const glm::ivec2 n = glm::max(glm::ivec2(1), glm::ivec2(glm::ceil(span / (p.cottage ? 2.f : float(grid::kTileSize)))));
     float lo = 1e9f, hi = -1e9f;
     for (int j = 0; j <= n.y; ++j)
