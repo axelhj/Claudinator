@@ -220,10 +220,10 @@ struct Lattice {
     // Shift one intersection at a time. Moving the shared end of two
     // equal spans by a sixth makes the longer one 1.4 times its neighbour.
     // Keep room for approaches, especially in the tight historic grid.
-    static double displace(const std::vector<double>& lines,int i,Rng& rng) {
+    static double displace(const std::vector<double>& lines,int i,Rng& rng,double minimum) {
         if (!i || i+1==int(lines.size()) || !rng.chance(.62f)) return 0.;
         const double a=lines[i]-lines[i-1],b=lines[i+1]-lines[i];
-        const double room=std::min({(a+b)/12.,(a-43.)*.5,(b-43.)*.5});
+        const double room=std::min({(a+b)/12.,(a-minimum)*.5,(b-minimum)*.5});
         if (room<=0.) return 0.;
         return (rng.chance(.5f) ? 1. : -1.)*room*rng.uniform(.36f,1.f);
     }
@@ -271,8 +271,15 @@ struct Lattice {
             }
             // Through collectors keep their alignment. Side streets need
             // not share the same displacement along an entire row.
-            if (!g.uniform && !collector(i,width)) dx+=displace(x,i,corners);
-            if (!g.uniform && !collector(j,height)) dz+=displace(y,j,corners);
+            const double minimum=g.largeQuarter() ? 52.5 : 43.;
+            if (!g.uniform && !collector(i,width)) dx+=displace(x,i,corners,minimum);
+            if (!g.uniform && !collector(j,height)) dz+=displace(y,j,corners,minimum);
+            // The broad grid already has a lateral jog. Leave a full
+            // frontage when the next corner would also shift towards it.
+            if (g.borough && i>0) {
+                const auto previous=nodes[j*width+i-1].p;
+                dx=std::max(dx,glm::dot(previous-g.centre,u)+70.5-x[i]);
+            }
             auto& current=nodes[j*width+i];
             current.p=g.centre+(x[i]+dx)*u+(y[j]+dz)*v;
             current.owner=survey.owner(current.p,group);

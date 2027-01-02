@@ -3,6 +3,7 @@
 #include "district_field.hpp"
 #include "gen/city_ground.hpp"
 #include "layout.hpp"
+#include "plan.hpp"
 #include "urban_frontage.hpp"
 
 namespace town::blocks {
@@ -40,7 +41,8 @@ inline int addressCount(const Plot& p,const Neighbourhood& h) {
     return std::clamp(int((p.size.x+gap)/(width+gap)),1,4);
 }
 
-inline void compactFrontages(std::vector<Plot>& plots,const LayoutTile& tile,const DistrictField& field) {
+inline void compactFrontages(std::vector<Plot>& plots,const LayoutTile& tile,const DistrictField& field,
+                              const MetroPark* park) {
     std::vector<Plot> result;
     std::size_t first=0;
     for (std::size_t k=0;k<plots.size();++k) {
@@ -55,6 +57,19 @@ inline void compactFrontages(std::vector<Plot>& plots,const LayoutTile& tile,con
         // an address across the district's density boundary.
         const auto span=p.right()*(.5*step*(count-1));
         if (!field.sample(p.centre-span).compact || !field.sample(p.centre+span).compact) continue;
+        // The middle of a child lot can lie deeper inside a curved
+        // park boundary than the centre of its surveyed parent.
+        if (park) {
+            bool intrudes=false;
+            for (int j=0;j<count && !intrudes;++j) {
+                auto child=p;
+                child.centre+=p.right()*(step*(j+.5-.5*count));
+                child.size.x=step-gap;
+                intrudes=park->coverage(child.centre)>.30f;
+                for (int i=0;i<4 && !intrudes;++i) intrudes=park->coverage(child.corner(i))>.46f;
+            }
+            if (intrudes) continue;
+        }
         if (!first) result.reserve(2*plots.size());
         result.insert(result.end(),plots.begin()+std::ptrdiff_t(first),plots.begin()+std::ptrdiff_t(k));
         first=k+1;

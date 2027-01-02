@@ -357,7 +357,7 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
             centreGarden(plots,out.hoods,land);
         if (district) blocks::designParcels(plots,out,metro.metros()[district->metro],land.jungle());
         if (district && village<0 && !land.jungle() && plan.showcase()==Showcase::None)
-            blocks::compactFrontages(plots,out,DistrictField(metro,*district));
+            blocks::compactFrontages(plots,out,DistrictField(metro,*district),park);
         decltype(out.byCell) byCell;
         for (std::uint32_t i = 0; i < plots.size(); ++i) {
             const auto& p = plots[i].centre;
