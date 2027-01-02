@@ -65,22 +65,35 @@ inline std::optional<terrain::Landing> landing(const terrain::Island& land,
     return {};
 }
 
-inline void scatter(const Plan& plan, terrain::Island& land) {
-    if (plan.harbours().empty()) return;
-    const auto& port=plan.harbours().back();
-    auto group=land.islets();
-    Rng r(rng::hash(plan.seed(),0x151AD));
-    constexpr int target=500;
+struct Cluster {
+    glm::dvec2 home;
+    std::uint64_t seed;
+    std::size_t first, end;
+    Rng random;
+};
+
+inline Cluster scatterAt(const Plan& plan,const Harbour& port,terrain::IsletGroup& group) {
+    const bool local=plan.frame().streaming;
+    // Province ports are at least 14.7 km apart and 8.7 km from a seam.
+    // An 8 km square holds at most one, so chain IDs and dock seeds stay
+    // fixed when other provinces enter or leave the active window.
+    constexpr int side=int(kChartSpan/8192.)+1;
+    const auto cell=glm::ivec2((port.shore+kChartSpan*.5)/8192.);
+    const int base=local ? (cell.y*side+cell.x)*64 : 0;
+    const auto seed=local ? rng::hash(plan.seed(),0xC057,base) : plan.seed();
+    Rng r(rng::hash(seed,0x151AD));
+    const auto first=local ? group.all().size() : 0;
+    const std::size_t target=local ? first+r.range(28,48) : 500;
     std::vector<glm::dvec2> centres;
-    for (int attempt=0; attempt<800 && group.all().size()<target; ++attempt) {
+    for (int attempt=0; attempt<(local ? 48 : 800) && group.all().size()<target; ++attempt) {
         const double a=r.uniform(-1.48f,1.48f);
-        const double d=attempt<8 ? r.uniform(2400.f,5700.f) : r.uniform(4900.f,23500.f);
+        const double d=local ? r.uniform(3900.f,5700.f) : attempt<8 ? r.uniform(2400.f,5700.f) : r.uniform(4900.f,23500.f);
         const auto centre=port.at(std::sin(a)*d,std::cos(a)*d);
         if (!openSea(plan,centre,280.) || std::any_of(centres.begin(),centres.end(),
             [&](auto p) { return glm::distance(p,centre)<3560.; })) continue;
         const double angle=r.uniform(-3.14f,3.14f);
         const glm::dvec2 u(std::cos(angle),std::sin(angle)), v(-u.y,u.x);
-        const int count=r.range(22,43);
+        const int count=local ? r.range(15,27) : r.range(22,43);
         const auto before=group.all().size();
         for (int k=0; k<count*10 && group.all().size()<target && group.all().size()-before<std::size_t(count); ++k) {
             const double t=r.uniform(-1.f,1.f);
@@ -91,26 +104,46 @@ inline void scatter(const Plan& plan, terrain::Island& land) {
             const double turn=angle+r.uniform(-.76f,.76f);
             const double height=std::min(width*.29,double(r.uniform(2.6f,37.f)));
             terrain::Islet island{p,{std::cos(turn),std::sin(turn)},{length,width},height,
-                                    r.uniform(0.f,6.28f),int(centres.size())+1};
+                                    r.uniform(0.f,6.28f),base+int(centres.size())+1};
             const double radius=island.radius();
-            const auto local=port.local(p);
-            if (local.y<2750. && std::abs(local.x)<radius+330.) continue;
-            if (std::any_of(group.all().begin(),group.all().end(),[&](const auto& other) {
+            if (local) {
+                // Leave room for the freight loops and their alternate
+                // routes. The outer bound keeps each cluster in its own
+                // province and clear of every neighbouring port's islands.
+                const double distance=glm::distance(p,port.shore);
+                if (distance<3000.+radius || distance+radius>7000.) continue;
+            } else {
+                const auto q=port.local(p);
+                if (q.y<2750. && std::abs(q.x)<radius+330.) continue;
+            }
+            if (std::any_of(group.all().begin()+first,group.all().end(),[&](const auto& other) {
                 return glm::distance(p,other.centre)<radius+other.radius()+66.;
             }) || !openSea(plan,p,radius)) continue;
             group.add(island);
         }
         if (group.all().size()!=before) centres.push_back(centre);
     }
+    return {port.shore,seed,first,group.all().size(),r};
+}
+
+inline void scatter(const Plan& plan, terrain::Island& land) {
+    if (plan.harbours().empty()) return;
+    auto group=land.islets();
+    std::vector<Cluster> clusters;
+    if (plan.frame().streaming) {
+        for (const auto& port:plan.harbours()) clusters.push_back(scatterAt(plan,port,group));
+    } else clusters.push_back(scatterAt(plan,plan.harbours().back(),group));
     land.setIslets(std::move(group));
     // Low shoulders on the outer islands receive a
     // single timber house and a footpath, never a mainland street or car.
     auto populated=land.islets();
-    for (std::size_t i=0; i<populated.all().size(); ++i) {
-        const auto& island=populated.all()[i];
-        if (!island.chain || island.half.y<41. || island.height<3. ||
-            !r.chance(glm::distance(port.shore,island.centre)>6000. ? .62f : .31f)) continue;
-        if (auto site=landing(land,island,port.shore,rng::hash(plan.seed(),0xD0C,i))) populated.addLanding(*site);
+    for (auto& [home,seed,first,end,r]:clusters) {
+        for (auto i=first;i<end;++i) {
+            const auto& island=populated.all()[i];
+            if (!island.chain || island.half.y<41. || island.height<3. ||
+                !r.chance(glm::distance(home,island.centre)>6000. ? .62f : .31f)) continue;
+            if (auto site=landing(land,island,home,rng::hash(seed,0xD0C,i-first))) populated.addLanding(*site);
+        }
     }
     for (const auto& dock : populated.docks()) {
         const double h=land.groundBeforeRoadCuts(dock.house+dock.out*4.);

@@ -136,7 +136,7 @@ Plan::Plan(const RegionFrame& frame,std::shared_ptr<const CityPlan> cityPlan,Sur
     if (survey) survey->check();
     if (frame.desert()) desert::survey(*this,island_);
     else streams::survey(*this,island_,sites_->expressRoutes,survey);
-    if (!frame.streaming && frame.home()) archipelago::scatter(*this,island_);
+    if (frame.streaming || frame.home()) archipelago::scatter(*this,island_);
     if (survey) survey->advance(Survey::Phase::Services);
     outposts_=remoteBarracks(*this,survey);
     if (survey) survey->check();

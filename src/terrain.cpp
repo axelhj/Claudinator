@@ -151,7 +151,7 @@ double Island::outerShore(glm::dvec2 at) const {
 }
 double Island::shore(glm::dvec2 xz) const {
     if (groundProfile_) return 1000.0;
-    if (regional_) return outerShore(xz);
+    if (regional_) return islets_.near(xz) ? std::max(outerShore(xz),islets_.shore(xz)) : outerShore(xz);
     double t = 0.0;
     const double core = smax(smax(homeShore(xz), mainShore(xz), 200.0, t), farShore(xz), 200.0, t);
     const double mainland = std::max(core, outerShore(xz));

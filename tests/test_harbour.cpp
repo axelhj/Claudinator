@@ -13,6 +13,7 @@
 #include <doctest.h>
 
 #include "port_court.hpp"
+#include "province_islets.hpp"
 
 TEST_CASE("Iberian ports keep their courts inland with walkable arched halls" * doctest::test_suite("full")) {
     const town::Plan plan(town::province::window(town::planet(42).front(),{3,3}));
@@ -24,6 +25,7 @@ TEST_CASE("Iberian ports keep their courts inland with walkable arched halls" * 
         checkPortCourt(plan,h);
     }
     CHECK(villages>0);
+    checkOffshoreClusters(plan);
 }
 
 TEST_CASE("harbours put road gates inland and berth the boats in navigable water") {
