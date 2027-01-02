@@ -100,7 +100,7 @@ add_library(town_generation STATIC
     src/gen/military.cpp src/anim/field_kit.cpp src/anim/rig.cpp
     src/anim/human.cpp src/anim/human_clips.cpp src/anim/human_seated.cpp src/anim/skin_builder.cpp
     src/anim/human_mesh.cpp src/anim/human_head.cpp src/anim/human_hair.cpp src/anim/look.cpp
-    src/city_plan.cpp src/scene.cpp src/mesh.cpp src/world_far.cpp src/terrain.cpp src/small_lakes.cpp src/terrain_massif.cpp src/watershed.cpp src/neighbourhood.cpp
+    src/city_plan.cpp src/mesh.cpp src/world_far.cpp src/terrain.cpp src/terrain_relief.cpp src/small_lakes.cpp src/terrain_massif.cpp src/watershed.cpp src/neighbourhood.cpp
     src/quarry.cpp src/quarry_survey.cpp src/gen/quarry.cpp
     src/roads.cpp src/road_links.cpp src/interchanges.cpp src/river_bridges.cpp src/highway.cpp src/grade.cpp src/streets.cpp
     src/plots.cpp src/parking_sites.cpp src/fields.cpp src/tracks.cpp src/wild.cpp
@@ -161,8 +161,8 @@ add_library(townlib STATIC
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp src/traffic/density.cpp
     src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/crowd/hostility.cpp src/play.cpp
     src/police/patrols.cpp src/police/ground.cpp src/police/officer.cpp src/police/flight.cpp src/police/draw.cpp src/police/impact.cpp
-    src/play_police.cpp src/play_claims.cpp src/play_vehicle_damage.cpp src/play_flare.cpp src/play_board.cpp src/driver_pose.cpp src/play_respawn.cpp src/play_drivers.cpp src/residents.cpp src/play_population.cpp src/aircraft.cpp src/rotor.cpp src/rotor_trees.cpp src/planes.cpp src/trains.cpp
-    src/play_hits.cpp src/play_health.cpp src/play_descent.cpp src/parachute_draw.cpp src/play_camera.cpp src/play_interior.cpp src/play_showroom.cpp src/play_weapons.cpp src/play_air_weapons.cpp src/play_fire.cpp src/play_ruins.cpp src/fire.cpp src/fire_indoor.cpp src/fire_blast.cpp src/weapons.cpp src/gen/weapon.cpp
+    src/play_police.cpp src/play_vehicle_damage.cpp src/play_board.cpp src/driver_pose.cpp src/play_respawn.cpp src/play_drivers.cpp src/residents.cpp src/play_population.cpp src/aircraft.cpp src/rotor.cpp src/planes.cpp src/trains.cpp
+    src/play_hits.cpp src/play_health.cpp src/play_descent.cpp src/play_camera.cpp src/play_interior.cpp src/play_showroom.cpp src/play_weapons.cpp src/play_air_weapons.cpp src/play_fire.cpp src/play_ruins.cpp src/fire.cpp src/fire_indoor.cpp src/fire_blast.cpp src/weapons.cpp src/gen/weapon.cpp
     src/crash.cpp src/fences.cpp src/bushes.cpp src/fx/particles.cpp
     src/military_people.cpp src/anim/animator.cpp src/people.cpp
     src/ragdoll.cpp src/missions/mission.cpp src/missions/generate.cpp src/missions/progress.cpp src/missions/director.cpp

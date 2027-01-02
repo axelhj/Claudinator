@@ -11,6 +11,8 @@
 
 namespace terrain {
 
+struct Sample;
+
 // The foam, ground mesh, map, boat depth and collision queries must all
 // sample the same shoreline. Positive distances are on the dry side.
 struct Islet {
@@ -22,33 +24,9 @@ struct Islet {
 
     bool cliffs() const { return chain % 4 == 2; }
     glm::dvec2 windward() const { return {-axis.y, axis.x}; }
-    double exposure(glm::dvec2 p) const {
-        if (!cliffs()) return 0.;
-        const auto d = p - centre;
-        return glm::smoothstep(.08, .58, glm::dot(d, windward()) / half.y +
-                               .13 * std::sin(glm::dot(d, axis) * .057 + phase));
-    }
+    double exposure(glm::dvec2 p) const;
 
-    double shore(glm::dvec2 p) const {
-        const auto d = p-centre;
-        const glm::dvec2 q(glm::dot(d,axis), d.y*axis.x-d.x*axis.y);
-        if (chain) {
-            // A rounded, tapering spine with coves on alternating sides. Keep
-            // the ends smooth and a dry core even for the smallest skerries.
-            const double t = q.x/half.x;
-            const double v = q.y/half.y - .22*std::sin(3.9*t+phase);
-            const double scallop = .14*std::sin(6.*t-phase)+.09*std::sin(10.*v+phase);
-            const double coast = (1.-std::sqrt(t*t+v*v)+scallop)*half.y;
-            return std::min(coast, radius()-glm::length(q));
-        }
-        const double radius = std::min(half.x,half.y)*.64;
-        const auto wall = glm::abs(q)-half+radius;
-        const double coast = radius-glm::length(glm::max(wall,0.))-std::min(0.,std::max(wall.x,wall.y));
-        if (coast < -95.) return coast;
-        const double lobe = std::sin(.041*q.x+.023*q.y+phase)+std::cos(.019*q.x-.062*q.y-phase);
-        const double detail=6.*lobe+2.7*std::sin(.113*q.x+.087*q.y+phase);
-        return coast+detail*glm::smoothstep(-95.,-72.,coast);
-    }
+    double shore(glm::dvec2 p) const;
 };
 
 struct Landing {
@@ -79,16 +57,7 @@ public:
             if (glm::all(glm::lessThan(glm::abs(dock.pier-middle),glm::dvec2(grid::kCellSize*.5+55.)))) visit(dock);
     }
     void addLanding(Landing site) { landings.push_back(site); }
-    void add(Islet island) {
-        const double r = island.radius()+100.;
-        lo = glm::min(lo,island.centre-r);
-        hi = glm::max(hi,island.centre+r);
-        const auto first=grid::cellAt(island.centre.x-r,island.centre.y-r);
-        const auto last=grid::cellAt(island.centre.x+r,island.centre.y+r);
-        for (int z=first.z; z<=last.z; ++z) for (int x=first.x; x<=last.x; ++x)
-            byCell[grid::pack(x,z)].push_back(std::uint32_t(islands.size()));
-        islands.push_back(island);
-    }
+    void add(Islet island);
     bool near(glm::dvec2 p) const {
         return p.x>=lo.x && p.x<=hi.x && p.y>=lo.y && p.y<=hi.y;
     }
@@ -97,38 +66,8 @@ public:
         const auto it=byCell.find(grid::key(grid::cellAt(p.x,p.y)));
         return it==byCell.end() ? none : it->second;
     }
-    double shore(glm::dvec2 p) const {
-        double d = -1e9;
-        for (const auto i : nearby(p)) d = std::max(d,islands[i].shore(p));
-        return d;
-    }
-    template<class Sample>
-    void shape(glm::dvec2 p, Sample& base) const {
-        for (const auto i : nearby(p)) {
-            const auto& island=islands[i];
-            const double coast = island.shore(p);
-            if (coast <= -84.) continue;
-            double h = coast >= 0. ? island.height*glm::smoothstep(0.,21.,coast) : coast*.31;
-            if (island.chain && coast>=0.) {
-                const auto q=p-island.centre;
-                const double knolls=.83+.11*std::sin(q.x*.05+island.phase)+.06*std::sin(q.y*.077);
-                h=std::min(island.height,3.8)*glm::smoothstep(0.,18.,coast)
-                    +std::max(0.,island.height-3.8)*knolls*glm::smoothstep(18.,island.half.y,coast);
-            }
-            const double wall = island.exposure(p);
-            if (wall > 0.) {
-                const double along = glm::dot(p-island.centre, island.axis);
-                const double rim = 6.2 + 1.65 * std::sin(along*.11 + island.phase);
-                const double ridge = .85 + .15 * std::sin(along*.058 - island.phase);
-                const double lift = std::min(36., island.half.y * .48) * ridge;
-                h += wall * (lift * glm::smoothstep(0., rim, coast)
-                           - 7. * glm::smoothstep(0., 8., -coast));
-            }
-            base.shore = std::max(base.shore,coast);
-            base.height = glm::mix(base.height,std::max(base.height,h),glm::smoothstep(-84.,-40.,coast));
-            if (coast >= 0.) base.weight = {1.-wall,0.,wall};
-        }
-    }
+    double shore(glm::dvec2 p) const;
+    void shape(glm::dvec2 p, Sample& base) const;
 };
 
 }

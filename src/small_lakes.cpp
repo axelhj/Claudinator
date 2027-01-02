@@ -8,6 +8,36 @@
 #include <numbers>
 
 namespace terrain {
+
+void Island::setSmallLakes(std::shared_ptr<const SmallLakes> field) {
+    const auto all=ponds().all();
+    ponds_=std::make_shared<const Ponds>(std::vector<Pond>(all.begin(),all.end()),std::move(field));
+}
+
+std::optional<Pond> Island::smallLake(glm::dvec2 p,double margin) const {
+    return ponds_ && ponds_->field() ? ponds_->field()->at(*this,p,margin) : std::nullopt;
+}
+
+double Island::lakeDepth(glm::dvec2 p) const {
+    if (const auto lake=smallLake(p)) return lake->depthAt(lake->bank(p));
+    if (ponds_) if (const auto* lake=ponds_->at(p)) return lake->depthAt(lake->bank(p));
+    return lake_ ? lake_->depth(p) : 0.0;
+}
+
+std::optional<double> Island::inlandWaterLevel(glm::dvec2 p) const {
+    if (lake_ && lake_->depth(p) > 0.0) return lake_->surface;
+    if (ponds_) if (const auto* lake=ponds_->at(p)) return lake->surface;
+    if (const auto pool=smallLake(p)) return pool->surface;
+    const auto water = watershed_.sample(p);
+    if (water && water->signedBankDistance < 0.0) return water->surface;
+    return std::nullopt;
+}
+
+bool Island::reservesWater(glm::dvec2 p, double riverBuffer) const {
+    return nearRiver(p, riverBuffer) || (lake_ && lake_->depth(p) > 0.0)
+        || (ponds_ && ponds_->at(p, riverBuffer)) || smallLake(p,riverBuffer).has_value();
+}
+
 namespace {
 using Point=glm::dvec2;
 
