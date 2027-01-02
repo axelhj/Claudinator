@@ -1,9 +1,27 @@
 #pragma once
 
 #include "views.hpp"
+#include "horse.hpp"
 #include <limits>
 
 namespace views {
+
+inline View horseView(View view,const horse::Pair& pair) {
+    const auto& trail=pair.trails[std::string_view(view.name)=="horse-country"];
+    if (trail.radii.x==0.) {
+        const auto p=pair.plan.startCentre();
+        return {view.name,{float(p.x+16.),68,float(p.y+34.)},{float(p.x),2,float(p.y)},view.fov};
+    }
+    const auto pose=trail.pose(pair.plan,0);
+    const auto f=pose.direction,r=glm::dvec2(f.y,-f.x);
+    const auto point=[&](glm::dvec2 d,double y){
+        const auto p=glm::dvec2(pose.origin.x,pose.origin.z)+trail.size()*d;
+        return glm::vec3(p.x,pose.origin.y+trail.size()*y-pair.plan.island().ground(p),p.y);
+    };
+    view.pos=point(f*.88+r*(trail.giant ? 1.72 : 1.32),trail.giant ? .72 : .34);
+    view.target=point(.09*f,.49);
+    return view;
+}
 
 inline View townStreet(View view,const town::Plan& plan) {
     const std::string_view name=view.name;

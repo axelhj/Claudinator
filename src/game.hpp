@@ -22,6 +22,7 @@
 #include "play.hpp"
 #include "renderer.hpp"
 #include "world.hpp"
+#include "horse.hpp"
 #include "region_cache.hpp"
 
 #include <SDL3/SDL.h>
@@ -34,6 +35,7 @@
 struct Game {
     std::uint32_t seed;
     World world;
+    horse::Pair horses{world.plan()};
     // A transfer can prepare the next simulation while this one is still
     // drawing. Both own the same immutable rigs until the handoff completes.
     std::shared_future<People> characters;
@@ -335,7 +337,7 @@ inline void gatherScene(Game& g,bool playing,const Camera& camera,float seconds,
     if (playing) g.play.fences(draw.panels, draw.holes);
 }
 
-inline void feedRenderer(Renderer& r,Game& g,bool playing,const Camera& camera,replay::Frame& draw) {
+inline void feedRenderer(Renderer& r,Game& g,bool playing,const Camera& camera,replay::Frame& draw,double seconds) {
     r.setFacades(draw.facades);
     r.setVehicles(draw.cars, draw.planes, draw.trains, draw.boats, draw.weapons, g.play.weaponTables(), camera.precisePosition());
     r.setMilitary(g.battle.hardware(),camera.precisePosition());
@@ -348,7 +350,7 @@ inline void feedRenderer(Renderer& r,Game& g,bool playing,const Camera& camera,r
     draw.particles.resize(g.play.particles().size());
     r.setFences(draw.panels, draw.holes);
     r.setMarkers(playing && g.givers.talking()<0 ? g.missions.markers(g.at(), bool(g.driver())) : std::vector<missions::Marker>{});
-    r.setCharacters(draw.variants,draw.feet,draw.joints,camera.precisePosition());
+    r.setCharacters(draw.variants,draw.feet,draw.joints,camera.precisePosition(),&g.horses,seconds);
 }
 
 inline double toggleDayNightOrFlip(Play& play, bool playing, double clock) {

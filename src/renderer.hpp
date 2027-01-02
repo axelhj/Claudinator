@@ -26,6 +26,7 @@
 #include <string>
 #include <vector>
 
+namespace horse { struct Pair; }
 struct VkQueryPool_T;
 class Renderer {
 public:
@@ -73,7 +74,8 @@ public:
     void setBends(const phys::PlantBends& bends);
 
     void setCharacters(const std::vector<int>& variants, const std::vector<glm::dvec3>& origins,
-                       const std::vector<glm::mat4>& joints, glm::dvec3 eye);
+                       const std::vector<glm::mat4>& joints, glm::dvec3 eye,
+                       const horse::Pair* horses=nullptr,double seconds=0.);
 
     void setMarkers(std::vector<missions::Marker> m);
     void setParticles(const std::vector<fx::Particle>& p, double fireTime);

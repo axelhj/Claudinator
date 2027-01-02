@@ -14,7 +14,7 @@ inline RegionFrame startRegion(std::uint64_t seed,unsigned id=0,
     const auto frame=planet(seed)[id];
     if (reference) return frame;
     if (requested) return province::window(frame,*requested);
-    return view=="default" ? province::startingArea(frame) : province::startingWindow(frame);
+    return (view=="default" || view.starts_with("horse-")) ? province::startingArea(frame) : province::startingWindow(frame);
 }
 
 }

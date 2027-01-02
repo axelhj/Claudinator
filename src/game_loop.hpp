@@ -223,7 +223,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         }
         if (replay.active()) {
             submission.finish();
-            replay.render(window,renderer,world,speaker,camera,dt,now,opt.lodTint);
+            replay.render(window,renderer,*game,speaker,camera,dt,now,opt.lodTint);
             if (!replay.active() && (opt.review || opt.act=="fly-replay") && !opt.shot.empty()) return replay.verify(play);
             continue;
         }
@@ -275,7 +275,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         gatherScene(*game,playing,camera,float(waterTime),dt,draws);
         gatherCharacters(*game,opt,*view,viewCamera.yaw,playing,float(sceneTime),draws);
         submission.finish();
-        feedRenderer(renderer,*game,playing,camera,draws);
+        feedRenderer(renderer,*game,playing,camera,draws,waterTime);
         const bool loadingInitialFrame = !sceneVisible;
         if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + submission.timing()[0], dt);
         renderer.setTreeViewer(playing && (play.onFoot() || play.driving()) ? glm::dvec3(play.focus()) : camera.precisePosition());

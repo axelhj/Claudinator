@@ -88,6 +88,7 @@ inline views::View regionalView(const Game& game, const views::View& view, Game*
     const auto absolute=[&](glm::dvec2 p,double altitude) {
         return glm::vec3(p.x,altitude-game.world.island().ground(p),p.y);
     };
+    if (name.starts_with("horse-")) return views::horseView(view,game.horses);
     if (name=="giver" || name=="mission-beacon") {
         const auto id=game.missions.offer(missions::Series::Red);
         if (id>=0) {

@@ -80,10 +80,10 @@ class Playback {
         list->AddText({x+14,y+9},white,w<full ? "WASD / arrows   E up   Q down   Space pause   R exit" : controls);
     }
 
-    void presentFrame(Renderer& r,const Sample& s) {
+    void presentFrame(Renderer& r,const Sample& s,const horse::Pair& horses) {
         const auto eye=camera_.precisePosition();
         s.interpolate(draw_);
-        r.setCharacters(draw_.variants,draw_.feet,draw_.joints,eye);
+        r.setCharacters(draw_.variants,draw_.feet,draw_.joints,eye,&horses,s.water());
         r.setVehicles(draw_.cars,draw_.planes,draw_.trains,draw_.boats,draw_.weapons,draw_.tables,eye);
         r.setMilitary(draw_.military,eye);
         r.setHiddenCars(draw_.hidden);
@@ -254,8 +254,9 @@ public:
         return true;
     }
 
-    void render(SDL_Window* window,Renderer& r,World& world,Speaker& speaker,
+    void render(SDL_Window* window,Renderer& r,Game& game,Speaker& speaker,
                 const Camera& live,float dt,double now,bool tint) {
+        auto& world=game.world;
         frozen_+=dt;
         if (chooseView_) {
             heading_=strikeHeading(world.plan(),tape_,*tape_.focus(tape_.last()),director_.height());
@@ -300,7 +301,7 @@ public:
         r.setTreeViewer(eye);
         streamWorld(world,r,camera_,warming_);
         if (warming_ && (world.startupReady() || (waiting_+=dt)>4.)) warming_=false;
-        presentFrame(r,s);
+        presentFrame(r,s,game.horses);
         speaker.replay(tape_.sounds(),t,{eye,camera_.right()},warming_ || director_.paused(),draw_.motion);
         speaker.pump(dt);
         hud();

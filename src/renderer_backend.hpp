@@ -109,6 +109,7 @@ struct Renderer::Backend : RendererShaders {
         const CharacterModel* model;
         glm::dvec3 origin;
         int jointBase;
+        float radius=4.f;
     };
     void drawCharacters(VkCommandBuffer commands, const cull::Frustum& frustum, glm::dvec3 origin,
                         vk::DrawUniforms& uniforms, bool shadowPass);
@@ -268,6 +269,7 @@ struct Renderer::Backend : RendererShaders {
     shadow::VehicleCasters vehicleCasters;
     std::vector<CharacterDraw> characters;
     std::vector<CharacterModel> characterModels, closeCharacterModels;
+    std::array<CharacterModel,2> horseModels;
     std::unique_ptr<vk::UploadBuffer> skinJoints;
     std::unique_ptr<vk::PackedMesh> interiorMesh;
     std::optional<ActorDraw> interior;
