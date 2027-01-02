@@ -120,8 +120,10 @@ https://github.com/axelhj/Claudinator
 First steps
 Click to capture the mouse. Press Esc to release it and open the menu.
 Switch between free flight and your character with Tab. Move with WASD.
-Use E near a vehicle to board or leave it. Press M for the map.
-Change seasons with O, weather with P and day or night with I.
+Use F to board or leave a vehicle. F3 returns it to a safe spot on the road.
+Open the map with M. Use B to find a battle, Shift+A to find an airbase
+or I to browse island groups. Close the map with M.
+Outside the map, change seasons with O, weather with P and day or night with I.
 
 Source
 https://github.com/axelhj/Claudinator/tree/{tag}

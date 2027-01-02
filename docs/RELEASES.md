@@ -2,13 +2,15 @@
 
 This project builds the three game ZIPs on an Apple silicon Mac. GitHub hosts the ZIPs you attach to a release. The automatically generated source archives contain the repository.
 
-## Publish the prepared stage-119 files
+## Publish the prepared stage-120 files
 
-1. Open the [new release form](https://github.com/axelhj/Claudinator/releases/new) and choose the existing tag `stage-119`.
-2. Enter **Peace-keeping at speed 3 — Stage 119**. Paste the contents of `.tmp/releases/stage-119-notes.md` into the description.
-3. From the repository root, run `open .tmp/releases/stage-119` in Terminal. Drag the three ZIPs and `SHA256SUMS.txt` from Finder into the release form.
+The prepared build and tag are local. When ready to publish, follow step 5 below with `tag=stage-120` and `assets="$PWD/.tmp/releases/$tag"` after verifying that HEAD still matches the tag. Then continue here.
+
+1. Open the [new release form](https://github.com/axelhj/Claudinator/releases/new) and choose the existing tag `stage-120`.
+2. Enter **Peace-keeping at speed 3 — Stage 120**. Paste the contents of `.tmp/releases/stage-120-notes.md` into the description.
+3. From the repository root, run `open .tmp/releases/stage-120` in Terminal. Drag the three ZIPs and `SHA256SUMS.txt` from Finder into the release form.
 4. Save a draft and check the title, tag, four uploads and platform notes. For a stable release leave **This is a pre-release** unchecked and select **Set as latest release**.
-5. Choose **Publish release**. Check [the release page](https://github.com/axelhj/Claudinator/releases/tag/stage-119) and try the download links. For a permanent blog link use the tagged page. For the newest stable release use [releases/latest](https://github.com/axelhj/Claudinator/releases/latest).
+5. Choose **Publish release**. Check [the release page](https://github.com/axelhj/Claudinator/releases/tag/stage-120) and try the download links. For a permanent blog link use the tagged page. For the newest stable release use [releases/latest](https://github.com/axelhj/Claudinator/releases/latest).
 
 See [GitHub’s instructions for managing releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) for draft, pre-release and immutable release settings.
 
@@ -47,7 +49,7 @@ The first invocation downloads and verifies the compiler archives and dependenci
 | Windows-x64 | LLVM-MinGW x64 executable with the Vulkan loader and shaders. Install a Vulkan-capable GPU driver. |
 | Linux-x64 | Debian 13 x86-64 build for X11 or XWayland. Requires the system Vulkan loader, GPU driver, glibc 2.38+ and libstdc++ with GLIBCXX_3.4.32. |
 
-The Mac test runner uses the same Lua library as the game. For final verification, pass `--full-world` to case-filtered runs so every test uses its original world extent. Source-file runs already do this. These examples cover the stage-119 changes.
+The Mac test runner uses the same Lua library as the game. For final verification, pass `--full-world` to case-filtered runs so every test uses its original world extent. Source-file runs already do this. These examples exercise key stage-120 changes.
 
 ```bash
 runner=.tmp/distribution/mac/town_tests
@@ -55,6 +57,8 @@ runner=.tmp/distribution/mac/town_tests
 "$runner" '--source-file=*test_province_roads.cpp,*test_urban_relief.cpp,*atlas_network_checks.hpp,*province_rides.hpp,*test_motorway.cpp' --test-suite-exclude=benchmark
 "$runner" --full-world '--test-case=country road*,rural paving*,generated road bend*,road bend*,rural road*'
 "$runner" --full-world '--test-case=greenways:*,pond*,waterfront:*,metro parks*,abandoned:*,map keeps each abandoned strip*'
+"$runner" --full-world '--test-case=residential footprints:*,*compact neighbourhoods*,*neighbourhood influence*,*country markets*,*small streams:*,*river village cottages*,*archipelago*'
+"$runner" --full-world '--test-case=*roof*,*bomb*,*battle*,*military airfield*,*wheel loader*,*scenic pass*,*road recovery*' --test-suite-exclude=benchmark
 TOWN_MEADOW_SURVEY=1 "$runner" --full-world '--test-case=greenways:*'
 ```
 
@@ -65,7 +69,7 @@ For a clean rebuild after updating the compiler or dependency pins, move `.tmp/d
 Commit the tested changes first. Check that the tag is unused both locally and on GitHub.
 
 ```bash
-tag=stage-120
+tag=stage-121
 git status --short --branch
 git tag --list "$tag"
 git ls-remote origin "refs/tags/$tag"
