@@ -46,7 +46,8 @@ struct Plot {
     PublicSite site = PublicSite::None;
     bool news = false;
     std::uint8_t rowFloors = 0; // A compact frontage added inside a town centre.
-    bool cornerShop = false;
+    bool cornerShop : 1 = false;
+    bool compact : 1 = false; // Independent street address on a subdivided urban frontage.
                                                                                        
     glm::dvec2 right() const { return {front.y, -front.x}; }
     ParcelRing<double> boundary() const {

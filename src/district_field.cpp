@@ -35,7 +35,8 @@ DistrictField::DistrictField(const MetroLayout& layout,const DistrictTile& tile)
             for (const auto p:city.centres) if (layoutAt(p)==cell)
                 offset=glm::dvec2(x,z)+glm::clamp((p-layoutCentre(cell))/kLayoutSize,-.255,.255);
         }
-        anchors_[count_++]={offset,t->use,core ? 1.48f : r.uniform(.71f,1.26f)};
+        const bool compact=rng::hash(0xD357,root.x,root.y,cell.x,cell.y)%2==0;
+        anchors_[count_++]={offset,t->use,compact,core ? 1.48f : r.uniform(.71f,1.26f)};
     }
 }
 
@@ -48,7 +49,7 @@ DistrictMix DistrictField::sample(glm::dvec2 p) const {
     const glm::dvec2 warp{noise::gradient(0x41C7,at),noise::gradient(0x8531,at)};
     const auto q=local+.059*glm::clamp(warp,-1.,1.);
     DistrictMix mix{};
-    float sum=0.f;
+    float sum=0.f,compact=0.f;
     for (int i=0;i<count_;++i) {
         const auto& anchor=anchors_[i];
         const auto d=q-anchor.offset;
@@ -57,9 +58,11 @@ DistrictMix DistrictField::sample(glm::dvec2 p) const {
         const float w=u*u*u*anchor.gain;
         mix.weights[std::size_t(anchor.use)]+=w;
         sum+=w;
+        if (anchor.compact) compact+=w;
     }
     const auto best=std::max_element(mix.weights.begin(),mix.weights.end());
     mix.dominant=District(best-mix.weights.begin());
+    mix.compact=2.f*compact>sum;
     // Downtown, midtown, shopping streets, flats and greener suburbs all
     // feed the same continuous mask. No extra per-pixel shader work.
     constexpr std::array<float,std::size_t(District::Count)> density{

@@ -97,7 +97,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             parcel::place(out,plan,ref,origin,overlapsRoad);
             continue;
         }
-        if (plan.frame().desert() && desertResidence(plan, ref)) {
+        if (!plot.compact && plan.frame().desert() && desertResidence(plan, ref)) {
             if (isPark(plot) || plot.size.x<7.8 || plot.size.y<8.) continue;
             Placement p;
             p.plot=ref.index;
@@ -197,6 +197,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
                 mix.weight[std::size_t(BuildingType::Villa)] += std::clamp(.17f+.47f*edge-.7f*patch,0.f,.85f);
         }
         if (plan.island().planetary()) density=streetOccupancy(density,plot,nb);
+        if (plot.compact && density>0.f) density=std::max(.97f,density);
         const float envelope = ref.index < -1 && plots.tile->use != town::District::Farmstead &&
             plan.metro().tile(town::layoutAt(plot.centre)) ? plan.metro().builtCoverage(plot.centre) : 1.0f;
         const float row = town::stoneCoverage(nb, plot.centre);
@@ -204,6 +205,26 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             std::none_of(mix.weight.begin(), mix.weight.end(), [](float w) { return w > 0.0f; })) continue;
         Placement p;
         p.plot = ref.index;
+        if (plot.compact && plot.zone==grid::Zone::Residential) {
+            // These lots already represent individual terrace addresses.
+            // Each home has its own entrance, foundation, interior and roof.
+            p.seed=r.next();
+            p.type=BuildingType::RowHouse;
+            p.rowHouse=r.chance(.35f) ? RowHouse::Rented : RowHouse::Owned;
+            p.row=row::details(p.seed);
+            p.forward=glm::vec2(plot.front);
+            p.centre=glm::vec2(plot.centre-origin);
+            const float edge=float(plot.size.y*.5);
+            const float door=edge-r.uniform(2.42f,3.54f);
+            const float depth=std::min(r.uniform(10.24f,14.f),door+edge-1.12f);
+            const float half=std::min(4.62f,float(plot.size.x*.5)-.24f);
+            p.lot=p.footprint={{-half,door-depth},{half,door}};
+            if (!overlapsRoad(p) && fitPad(plan.island(),origin,p,edge)) {
+                planWalk(p,plot,origin);
+                out.push_back(p);
+            }
+            continue;
+        }
         float sample = r.uniform();
         if (plan.showcase() == town::Showcase::Industry) {
             const auto pair = rng::hash(plan.seed(), 0x97B, ref.index / 2);

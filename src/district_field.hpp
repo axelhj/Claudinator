@@ -11,6 +11,7 @@ namespace town {
 struct DistrictMix {
     std::array<float,std::size_t(District::Count)> weights{};
     District dominant;
+    bool compact; // Denser street frontages share a continuous district boundary.
     float intensity; // Fraction of urban cover in the distant terrain and night atlas.
 };
 
@@ -18,6 +19,7 @@ class DistrictField {
     struct Anchor {
         glm::dvec2 offset;
         District use;
+        bool compact;
         float gain;
     };
     std::array<Anchor,9> anchors_;
