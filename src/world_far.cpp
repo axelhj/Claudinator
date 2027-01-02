@@ -227,6 +227,8 @@ int farTerrainQuads(const terrain::Island& land, const FarTile& t) {
     // Spend triangles on the silhouette. At the outer two ranges
     // nearly planar slopes can use the coarse grid even above snow.
     if (t.level == 2) return high>350. && relief>350. && bend>.065 ? 2*kFarQuads : kFarQuads;
+    if (low<4. && high>1. && std::abs(land.shore(lo+size*.5))<size && high<160.)
+        return kFarQuads*2;
     if (high>450. && bend<.065) return kFarQuads;
     if (high>450. && !t.level && bend>.52 && relief>size*.15) return 4*kFarQuads;
     if (high>450. && t.level && bend<.2) return 2*kFarQuads;

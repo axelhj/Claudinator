@@ -96,6 +96,10 @@ static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int l
         // Keep its 4 m apron, but reserve the 2 m grid for close ridges.
         upland=std::min(steps>>lod,pondLod==0 ? 128 : 64);
     }
+    // Preserve the shallow dune contour when the ordinary 16/32 m
+    // grids would turn the sand line into a chain of straight chords.
+    if (lod>0 && altitude<55. && std::abs(island.shore(mid))<size*1.25)
+        upland=std::max(upland,32);
     if (riverBank) return std::max(upland,lod <= 1 ? 64 : 32);
     for (const auto i:island.ponds().near(mid)) {
         const auto& lake=island.ponds().all()[i];
@@ -112,7 +116,7 @@ static int patchQuads(const terrain::Island& island, grid::CellCoord cell, int l
     }
     if (island.desert() && island.reliefWeight(mid)>0. && island.shore(mid)>0.)
         return std::max(upland,64 >> std::clamp(lod,0,2));
-    if (altitude>325.) return upland;
+    if (altitude>325. || upland>terrainQuads(lod)) return upland;
     if (lod >= 0 && lod <= 2) {
         double low = altitude, high = low;
         const auto probe = [&](double x, double z) {

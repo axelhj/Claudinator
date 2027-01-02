@@ -1,6 +1,7 @@
 #include "atlas_roads.hpp"
 #include "gen/metro_skyline.hpp"
 #include "gen/road_mesh.hpp"
+#include "gen/city_ground.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/upland.hpp"
 #include "junction.hpp"
@@ -133,6 +134,42 @@ TEST_CASE("regional roads: motorway traffic eases into the avenue lane before th
     CHECK(approaches==2);
 }
 
+void checkPassMesh(const Plan& plan,const Road& road) {
+    const auto& land=plan.island();
+    const auto p=*std::max_element(road.pts.begin(),road.pts.end(),[&](auto a,auto b){
+        return land.ground(a)<land.ground(b);
+    });
+    const auto cell=grid::cellAt(p.x,p.y);
+    const gen::CityGround city(plan,cell);
+    std::vector<Vertex> collision;
+    gen::TerrainSurface contacts(collision,32,grid::kCellSize);
+    gen::addCellTerrain(collision,plan,cell,0,nullptr,contacts,nullptr);
+    for (int lod=0;lod<3;++lod) {
+        CAPTURE(lod);
+        std::vector<Vertex> mesh;
+        gen::TerrainSurface surface(mesh,32,grid::kCellSize);
+        gen::addCellTerrain(mesh,plan,cell,lod,&city,surface,nullptr);
+        REQUIRE(surface.quadOffsets.size()==std::size_t(surface.n*surface.n+1));
+        if (!lod) REQUIRE(mesh.size()==collision.size());
+        double area=0.;
+        int fine=0,coarse=0;
+        bool match=true;
+        for (std::size_t k=0;k<surface.quadOffsets.back();k+=3) {
+            const auto a=mesh[k].pos,b=mesh[k+1].pos,c=mesh[k+2].pos;
+            const auto size=glm::cross(b-a,c-a).y;
+            area+=.5*size;
+            fine+=size<=(lod<2 ? 1.f : 4.f);
+            coarse+=size>4.f;
+            match &= size>0.f && mesh[k].normal.y>0.f;
+            if (!lod) for (int v=0;v<3;++v) match &= mesh[k+v].pos==collision[k+v].pos;
+        }
+        CHECK(match);
+        CHECK(area==grid::kCellSize*grid::kCellSize);
+        CHECK(fine>500);
+        if (lod==2) CHECK(coarse>500);
+    }
+}
+
 // The same mountain-road records drive the atlas markers, the terrain
 // shelves and the lane graph. A high dot alone is not a usable pass.
 void checkPasses(const Plan& plan) {
@@ -146,6 +183,9 @@ void checkPasses(const Plan& plan) {
         if (road.kind!=RoadKind::Arterial || !plan.roadHasAccess(i)) continue;
         for (std::size_t k=1;k+1<road.pts.size();++k) publicRoad.emplace(road.pts[k]);
     }
+    const auto peak=std::max_element(markers.all.begin(),markers.all.end(),[](auto& a,auto& b){return a.high<b.high;});
+    REQUIRE(peak!=markers.all.end());
+    checkPassMesh(plan,net.roads.at(peak->road));
     int alpine=0,forest=0;
     for (const auto& marker:markers.all) {
         const auto& road=net.roads.at(marker.road);

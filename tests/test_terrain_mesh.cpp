@@ -17,7 +17,6 @@ using namespace gen;
 
 namespace {
 
-                                                                                          
 std::map<float, float> edgeHeights(const std::vector<Vertex>& v, float edgeX) {
     std::map<float, float> out;
     for (const Vertex& p : v)
@@ -186,7 +185,6 @@ TEST_CASE("terrain mesh: overlays follow the actual terrain triangles on a stitc
                    [](glm::dvec2 p, double y, glm::vec3 normal) {
                        return Vertex{{float(p.x), float(y), float(p.y)}, normal, {}, {}, 0, 0};
                    });
-                                                                                    
     for (std::size_t k = 0; k < surface.quadOffsets[1]; ++k) {
         const auto p = v[k].pos;
         const auto matched = [&](const Vertex& q) {
@@ -271,6 +269,13 @@ TEST_CASE("ground: the plaza is level and joins the terrain smoothly") {
     }
 }
 
+TEST_CASE("terrain mesh: a dune keeps the beach contour at all cell distances") {
+    const terrain::Island land(42);
+    const auto beach=land.beachDir()*terrain::kBeachInland;
+    const auto cell=grid::cellAt(beach.x,beach.y);
+    for (int lod=0;lod<3;++lod) CHECK(cellTerrainQuads(land,cell,lod)>=grid::kCellTiles);
+}
+
 TEST_CASE("terrain mesh: finite, inside its cell, neighbours share their edge heights") {
     const terrain::Island island(42);
     const float size = float(grid::kCellSize);
@@ -300,7 +305,6 @@ TEST_CASE("terrain mesh: finite, inside its cell, neighbours share their edge he
             CHECK(east == edgeHeights(mixed, 0.0f));
         }
     }
-                                
     std::vector<Vertex> v;
     addTerrain(v, island, {1, 1}, 0);
     for (std::size_t i = 0; i < std::size_t(32 * 32 * 6); i += 3)
@@ -346,7 +350,6 @@ TEST_CASE("buildings stand on level pads on dry, gentle ground") {
                 }
             }
         CHECK(placed > 40);                                                  
-                                                                    
         const glm::dvec2 sea = island.beachDir() * (terrain::kBeachInland + 300.0);
         CHECK(planCell(plan, grid::cellAt(sea.x, sea.y)).empty());
     }

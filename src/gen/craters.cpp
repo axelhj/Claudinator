@@ -3,6 +3,10 @@
 
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
+#include "mountain_grade.hpp"
+
+#include <array>
+#include <limits>
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +16,100 @@ namespace {
 
 using Point = glm::vec2;
 Point flat(glm::vec3 p) { return {p.x,p.z}; }
+
+// Sample the cut and fill along a surveyed pass without paying for a
+// metre grid over the entire mountainside. The same strip is used for
+// contact triangles. Keep each sub-triangle in its original drape bin.
+void refinePass(std::vector<Vertex>& out,TerrainSurface& surface,const terrain::Island& land,
+                const town::RoadView& roads,glm::dvec2 origin,int lod) {
+    const int n=surface.n, step=int(surface.step);
+    if (surface.quadOffsets.empty() || step<2 || step>8) return;
+    std::vector<unsigned char> fine;
+    int count=0;
+    for (const auto& ref:roads.roads) {
+        const auto& road=*ref.road;
+        if (!town::engineeredPass(road)) continue;
+        const double reach=24.+.5*step;
+        const auto tile=[&](glm::dvec2 p){return glm::ivec2(glm::clamp(glm::floor(p/double(step)),0.,double(n-1)));};
+        for (std::size_t k=1;k<road.pts.size();++k) {
+            const auto a=road.pts[k-1]-origin,b=road.pts[k]-origin;
+            const auto lo=glm::min(a,b)-reach,hi=glm::max(a,b)+reach;
+            if (hi.x<0. || hi.y<0. || lo.x>grid::kCellSize || lo.y>grid::kCellSize) continue;
+            if (fine.empty()) fine.resize(n*n);
+            const auto first=tile(lo),last=tile(hi);
+            for (int j=first.y;j<=last.y;++j) for (int i=first.x;i<=last.x;++i) {
+                if (fine[j*n+i]) continue;
+                const auto p=glm::dvec2(i+.5,j+.5)*double(step);
+                if (town::segmentDistance(p,a,b)>reach) continue;
+                fine[j*n+i]=1;
+                ++count;
+            }
+        }
+    }
+    if (!count) return;
+    const int pitch=lod>=2 ? 2 : 1, parts=step/pitch;
+    const int span=n*parts, width=span+5;
+    std::vector<float> heights(width*width,std::numeric_limits<float>::quiet_NaN());
+    const auto at=[&](int i,int j) {
+        float& h=heights[(j+2)*width+i+2];
+        if (std::isnan(h)) h=float(land.ground(origin+glm::dvec2(i,j)*double(pitch)));
+        return h;
+    };
+    const auto marked=[&](int x,int y){return x>=0 && y>=0 && x<n && y<n && fine[y*n+x];};
+    std::vector<Vertex> input;
+    input.swap(out);
+    out.reserve(input.size()+std::size_t(count)*parts*parts*6);
+    for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+        const int q=j*n+i;
+        const auto base=surface.quadOffsets[q];
+        surface.quadOffsets[q]=out.size();
+        if (!fine[q]) {
+            out.insert(out.end(),input.begin()+base,input.begin()+surface.quadOffsets[q+1]);
+            continue;
+        }
+        // Fixed diagonal in addTerrainPatch. Preserve the existing
+        // eight-metre perimeter and the edges touching unrefined quads.
+        const auto& a=input[base];
+        const auto& b=input[base+2];
+        const auto& c=input[base+5];
+        const auto& d=input[base+1];
+        const auto sample=[&](int u,int v) {
+            const int x=i*parts+u,z=j*parts+v;
+            const float s=float(u)/parts,t=float(v)/parts;
+            const auto blend=[&](auto A,auto B,auto C,auto D) {
+                return glm::mix(glm::mix(A,B,s),glm::mix(D,C,s),t);
+            };
+            Vertex vertex=a;
+            vertex.pos=blend(a.pos,b.pos,c.pos,d.pos);
+            vertex.uv=blend(a.uv,b.uv,c.uv,d.uv);
+            vertex.windowId=0;
+            const bool fixed=(!u && !marked(i-1,j)) || (u==parts && !marked(i+1,j)) ||
+                             (!v && !marked(i,j-1)) || (v==parts && !marked(i,j+1));
+            if (!fixed) vertex.pos.y=at(x,z);
+            const int r=2/pitch;
+            vertex.normal=glm::normalize(glm::vec3(at(x-r,z)-at(x+r,z),4.f,at(x,z-r)-at(x,z+r)));
+            const float slope=1.f-vertex.normal.y;
+            const auto old=glm::normalize(blend(a.normal,b.normal,c.normal,d.normal));
+            vertex.uv.x=std::max(slope,vertex.uv.x+old.y-1.f);
+            return vertex;
+        };
+        std::array<Vertex,9> row;
+        for (int x=0;x<=parts;++x) row[x]=sample(x,0);
+        for (int z=1;z<=parts;++z) {
+            auto left=sample(0,z);
+            for (int x=1;x<=parts;++x) {
+                const auto right=sample(x,z);
+                out.insert(out.end(),{row[x-1],left,row[x],row[x],left,right});
+                row[x-1]=left;
+                left=right;
+            }
+            row[parts]=left;
+        }
+    }
+    const auto end=surface.quadOffsets.back();
+    surface.quadOffsets.back()=out.size();
+    out.insert(out.end(),input.begin()+end,input.end());
+}
 
 float soilRadius(const town::Plan& plan,glm::dvec2 at,float maxRadius,std::vector<float>* roadEdges=nullptr) {
     const double margin=maxRadius+1.;
@@ -206,7 +304,10 @@ void addCellTerrain(std::vector<Vertex>& out, const town::Plan& plan, grid::Cell
         hole.radius=soilRadius(plan,at,radius);
         if (hole.radius>=1.6f && hole.overlaps(Point(0),Point(grid::kCellSize))) dig.holes.push_back(hole);
     }
-    addTerrain(out,plan.island(),cell,dig.holes.empty() ? lod : 0,city,&surface);
+    const int detail=dig.holes.empty() ? lod : 0;
+    addTerrain(out,plan.island(),cell,detail,city,&surface);
+    if (city) refinePass(out,surface,plan.island(),city->roads(),grid::cellOrigin(cell),detail);
+    else refinePass(out,surface,plan.island(),plan.roadsNear(cell,kPaveReach),grid::cellOrigin(cell),detail);
     if (dig.holes.empty() || surface.quadOffsets.empty()) return;
     dig.apply(out,surface);
 }

@@ -123,11 +123,15 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
 
                                                                                              
                                                         
+    // Let patches of dune grass interleave with sand. Broaden the blend
+    // as smaller clumps disappear and the projected height step grows.
     float sandTop = 2.0 + 1.2 * wobble + 0.8 * (n3 - 0.5);
-    float sand = 1.0 - smoothstep(sandTop - 0.25, sandTop + 0.25, h);
-    float dune = 1.0 - smoothstep(sandTop, sandTop + 1.8, h);
+    float fringe = .4 + .25*smoothstep(.35,3.,noiseSpan) + min(.55,heightSpan*.65);
+    float sand = 1.0 - smoothstep(sandTop - fringe, sandTop + fringe, h);
+    float dune = 1.0 - smoothstep(sandTop-.25, sandTop + 2.05, h);
     float tufts = smoothstep(0.4, 0.6, groundNoise(pos.xz, ivec2(3, -4), 4, vec2(0), noiseSpan / 0.8) + 0.4 * (n2 - 0.5));
-    sand = max(sand, dune * (1.0 - tufts));
+    float wisps = mix(tufts, .5 + .55*wobble, smoothstep(.18,1.35,noiseSpan));
+    sand += (1.0 - sand) * dune * (1.0 - wisps);
     float wet = 1.0 - smoothstep(0.2, 0.7, h + 0.3 * wobble);
                                                                                         
                                                                                         
