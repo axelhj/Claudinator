@@ -1,5 +1,4 @@
 #include "country_survey.hpp"
-
 #include "country_homes.hpp"
 #include "country_market.hpp"
 #include "country_pad_sites.hpp"
@@ -27,7 +26,6 @@ bool inBox(Point p, Point lo, Point hi) {
     return p.x >= lo.x && p.y >= lo.y && p.x < hi.x && p.y < hi.y;
 }
 
-
 struct Corridor {
     const Plan& plan;
     Point lo, hi;
@@ -35,7 +33,7 @@ struct Corridor {
     std::vector<const Harbour*> ports;
     std::vector<const Neighbourhood*> hoods;
     std::vector<std::pair<Point, Point>> highways;
-    std::vector<Point> farms;
+    std::vector<Point> farms, meadows;
 
     Corridor(const Plan& world, Point a, Point b) : plan(world), lo(a), hi(b) {
         for (const auto& field : plan.airfields())
@@ -61,14 +59,17 @@ struct Corridor {
                 !track.pts.empty() && inBox(track.pts.front(),lo-100.,hi+100.)) farms.push_back(track.pts.front());
         const auto first = layoutAt(lo), last = layoutAt(hi - 0.1);
         for (int z = first.y; z <= last.y; ++z)
-            for (int x = first.x; x <= last.x; ++x)
+            for (int x = first.x; x <= last.x; ++x) {
                 if (settlementDistrict(plan, {x, z}) == District::Farmstead)
                     farms.push_back(farmAt(plan.seed(),layoutCentre({x, z})).site);
+                if (plan.frame().streaming) if (auto* site=plan.riverSite({x,z})) meadows.push_back(site->meadow());
+            }
     }
 
     bool blocked(Point p) const {
         if (!inBox(p, lo, hi) || plan.waterReserved(p, 18.0) || plan.nearRail(p, 24.0)) return true;
         if (plan.island().quarryReserved(p,14.)) return true;
+        for (const auto m:meadows) if (glm::distance(p,m)<145.) return true;
         for (const auto* field : strips) if (field->covers(p, 40.0)) return true;
         for (const auto* port : ports) if (port->covers(p, 30.0)) return true;
         for (const auto* hood : hoods) if (glm::distance(p, hood->centre) < hood->reach * 1.28 + 80.0) return true;
@@ -363,7 +364,7 @@ void CountryRoads::settle(const Plan& plan, glm::ivec2 cell, Survey& tile) const
     std::call_once(tile.settled, [&] {
         links(plan,cell,tile);
         const auto& j=tile.junction;
-        if (tile.neighbours.empty() && !tile.access) return;
+        if ((tile.neighbours.empty() && !tile.access) || (plan.frame().streaming && plan.riverSite(cell))) return;
         Rng rng(rng::hash(plan.seed(), 0xC017, cell.x, cell.y));
         const bool terminal = tile.neighbours.size() == 1 && !tile.access;
         const bool jungle=plan.island().jungle();

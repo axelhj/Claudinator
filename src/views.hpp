@@ -139,7 +139,9 @@ inline View riverView(View view, const town::Plan& plan) {
         int best=0;
         for (const auto& site:plan.riverSites()) {
             const auto goal=site.meadow();
-            const auto eye=site.bank+site.front*19.;
+            const auto channel=land.watershed().sample(site.bank);
+            if (!channel) continue;
+            const auto eye=site.bank+site.front*std::min(19.,channel->halfWidth);
             const auto water=land.watershed().sample(eye);
             if (!water || water->depth<=0.) continue;
             const auto around=grid::cellAt(goal.x,goal.y);

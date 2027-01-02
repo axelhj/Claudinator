@@ -4,6 +4,7 @@
 #include "gen/forest.hpp"
 #include "gen/embankment.hpp"
 #include "parking_sites.hpp"
+#include "river_lots.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -100,18 +101,16 @@ void riverCottages(const town::Plan& plan,grid::CellCoord cell,const town::PlotV
     const auto* site=plan.riverSite(tile);
     if (!site || glm::distance(site->meadow(),origin+grid::kCellSize*.5)>grid::kCellSize*.71+145.) return;
     const auto& land=plan.island();
-    const auto front=site->front,bank=site->bank;
+    const auto front=site->front;
     const glm::dvec2 along(front.y,-front.x);
-    const auto seed=rng::hash(plan.seed(),0x5249,tile.x,tile.y);
     for (int row=0;row<2;++row) for (int i=-5;i<=5;++i) {
-        Rng r(rng::hash(seed,row,i));
-        if (r.chance(.19f)) continue;
-        const double u=23.*i+11.5*row+r.uniform(-2.f,2.f);
-        const auto at=bank+along*u-front*(45.+38.*row+r.uniform(-6.f,6.f));
+        auto lot=town::riverLot(*site,plan.seed(),row,i);
+        if (!lot) continue;
+        const auto at=lot->at;
         if (grid::cellAt(at.x,at.y)!=cell || town::layoutAt(at)!=tile) continue;
-        const auto water=land.watershed().sample(at);
-        if (!water || water->signedBankDistance<29. || water->signedBankDistance>124. ||
-            land.ground(at)<water->surface+.65 || !cottageClear(plan,at,front)) continue;
+        const auto water=town::cottageWater(land,at);
+        if (!water || !cottageClear(plan,at,front)) continue;
+        auto& r=lot->rng;
         if (std::any_of(plots.plots.begin(),plots.plots.end(),[&](const auto& ref) {
             return glm::distance(at,ref.plot->centre)<16.+glm::length(ref.plot->size)*.5;
         })) continue;
@@ -123,7 +122,7 @@ void riverCottages(const town::Plan& plan,grid::CellCoord cell,const town::PlotV
         p.forward=glm::vec2(glm::normalize(front+along*double(r.uniform(-.21f,.21f))));
         p.lot={{-7,-7},{7,12}};
         p.footprint=villaFootprint(p.model().villa);
-        if (!fitPad(land,origin,p,12.f) || p.base-p.footing>2.8f || p.footing<=water->surface) continue;
+        if (!fitPad(land,origin,p,12.f) || p.base-p.footing>2.8f || p.footing<=*water) continue;
         p.walk.front=p.forward;
         p.walk.start={p.entry.start.x,p.entry.start.z+.3f*p.entry.count};
         p.walk.width=.7f;

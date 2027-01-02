@@ -10,6 +10,7 @@
 #include "road_components.hpp"
 #include "road_finalize.hpp"
 #include "survey.hpp"
+#include "river_access.hpp"
 
 #include <unordered_set>
 
@@ -80,24 +81,25 @@ void Plan::planRiverSites() {
     for (const auto& t:towns_) if (t.riverCentre)
         add(*t.riverCentre,glm::normalize(*t.riverCentre-t.centre));
 
-    // Streamed tributaries are surveyed after the road network, away from
-    // town centres. Seed occasional hamlets on their wide, sheltered bends.
     if (!frame_.streaming) return;
-    for (const auto& r:island_.watershed().reaches()) {
-        if (r.from.halfWidth<14. || r.id%53) continue;
-        const auto d=r.to.position-r.from.position;
-        if (glm::length(d)<60.) continue;
-        auto front=glm::normalize(glm::dvec2(d.y,-d.x));
-        if (r.id&1) front=-front;
-        const auto centre=(r.from.position+r.to.position)*.5;
-        const auto meadow=centre-front*(r.from.halfWidth+60.);
-        const auto cell=layoutAt(meadow);
-        const auto shift=glm::abs(meadow-layoutCentre(cell));
-        if (std::max(shift.x,shift.y)>kLayoutSize*.5-172. || villageAt(cell)>=0 ||
-            metro_.district(meadow)!=District::Rural || island_.ground(meadow)<r.from.surface+.8 ||
-            slopeAt(island_,meadow)>.18 || onAirfield(meadow,210.) || nearRail(meadow,170.)) continue;
-        add(centre,front);
-    }
+    const auto before=roads_.roads.size();
+    river_access::survey(*this,*runs_,sites_->expressRoutes,[&](const RiverSite& site,std::vector<glm::dvec2> path) {
+        const auto cell=layoutAt(site.meadow());
+        if (!riverByTile_.emplace(grid::pack(cell.x,cell.y),riverSites_.size()).second) return;
+        riverSites_.push_back(site);
+        RoadNet::Box bounds;
+        for (const auto p:path) {
+            bounds.lo=glm::min(bounds.lo,p);
+            bounds.hi=glm::max(bounds.hi,p);
+        }
+        roads_.lo=glm::min(roads_.lo,bounds.lo);
+        roads_.hi=glm::max(roads_.hi,bounds.hi);
+        roads_.bounds.push_back(bounds);
+        roads_.roads.push_back({RoadKind::Collector,4.4,0.,-1,true,std::move(path),2,-1});
+        roads_.roads.back().dirt=true;
+        roadAccess_.push_back(true);
+    });
+    if (roads_.roads.size()!=before) runs_=std::make_shared<RoadRuns>(roads_);
 }
 
 }

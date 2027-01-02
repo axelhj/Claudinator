@@ -1,5 +1,6 @@
 #include "boats.hpp"
 #include "gen/cell.hpp"
+#include "district_junctions.hpp"
 #include "river_boats.hpp"
 #include "shared_plan.hpp"
 #include "province_survey.hpp"
@@ -197,6 +198,34 @@ TEST_CASE("ocean rings stay on world nodes during motion and render-origin cross
     }
 }
 
+static void checkRiverAccess(const town::Plan& plan,const town::RiverSite& site) {
+    const auto& net=plan.roads();
+    const auto p=site.meadow();
+    const auto view=plan.roadsNear(p-76.,p+76.);
+    const auto lane=std::find_if(view.roads.begin(),view.roads.end(),[&](const auto& ref) {
+        const auto& r=*ref.road;
+        return ref.seedId<net.roads.size() && r.dirt && r.deadEnd &&
+               glm::distance(r.pts.back(),p)<150. && glm::dot(r.pts.back()-p,site.front)<0.;
+    });
+    REQUIRE(lane!=view.roads.end());
+    REQUIRE(plan.roadHasAccess(lane->seedId));
+    const auto& path=lane->road->pts;
+    REQUIRE(path.size()>2);
+    for (const auto q:path) {
+        CHECK_FALSE(plan.waterReserved(q,4.));
+        CHECK_FALSE(plan.nearRail(q,12.));
+    }
+    const auto gate=path.front();
+    const auto roads=plan.roadsNear(gate-5.,gate+5.);
+    const auto linked=std::any_of(roads.roads.begin(),roads.roads.end(),[&](const auto& ref) {
+        const auto& r=*ref.road;
+        if (ref.road==lane->road || !plan.roadHasAccess(ref.seedId) || r.slip || r.highwayRoute()) return false;
+        return std::find(r.pts.begin(),r.pts.end(),gate)!=r.pts.end() && town::atGrade(net,ref.seedId,gate);
+    });
+    CHECK(linked);
+    CHECK_FALSE(plan.countryVillage(town::layoutAt(p)));
+}
+
 static void checkRiverCottages(const town::Plan& plan) {
     int houses=0,clusters=0;
     for (const auto& site:plan.riverSites()) {
@@ -218,11 +247,17 @@ static void checkRiverCottages(const town::Plan& plan) {
                 CHECK(p.model().villa.facade.floors<=2);
             }
         }
+        if (plan.frame().streaming) {
+            CAPTURE(centre.x);
+            CAPTURE(centre.y);
+            checkRiverAccess(plan,site);
+            CHECK(n>=3);
+        }
         clusters+=n>=3;
         houses+=n;
     }
     MESSAGE(houses," cottages in ",clusters," clusters");
-    CHECK(clusters>=2);
+    CHECK(clusters>=(plan.frame().streaming ? 4 : 2));
 }
 
 TEST_CASE("river village cottages face the channel on dry pads reserved from crops") {
