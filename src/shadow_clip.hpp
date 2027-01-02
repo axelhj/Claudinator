@@ -16,7 +16,8 @@ struct ShadowVolume {
     std::array<glm::vec4,18> sides;
     unsigned count=0;
 
-    ShadowVolume(Frustum bounds,const std::array<glm::vec3,8>& slice,glm::vec3 light,float far,float texel,bool enabled=true)
+    ShadowVolume(Frustum bounds,const std::array<glm::vec3,8>& slice,glm::vec3 light,float far,float texel,
+                 bool enabled=true,float terrainMargin=64.f)
         : box(bounds) {
         if (!enabled) return;
         glm::vec3 centre(0);
@@ -36,7 +37,7 @@ struct ShadowVolume {
             if (glm::dot(point,axis)-limit>.02f) return;
             for (unsigned i=0;i<count;++i)
                 if (glm::dot(glm::vec3(sides[i]),axis)>.99999f) return;
-            sides[count++]={axis,slack+64.f*std::abs(axis.y)-limit};
+            sides[count++]={axis,slack+terrainMargin*std::abs(axis.y)-limit};
         };
         // Corner indices use one bit each for vertical, horizontal and depth.
         for (unsigned bit:{1u,2u,4u}) {
@@ -48,6 +49,13 @@ struct ShadowVolume {
         }
     }
 };
+
+// Parked instances in shadow.vert unpack pitch and roll as well as yaw.
+// A sphere at each origin encloses the whole mesh under any rotation.
+inline Aabb parkedShadowBounds(const Aabb& mesh,glm::vec3 lo,glm::vec3 hi) {
+    const float radius=glm::length(glm::max(glm::abs(mesh.min),glm::abs(mesh.max)))+.05f;
+    return {lo-radius,hi+radius};
+}
 
 // The projected planes require static caster bounds. Keep the original
 // light box for terrain in transition and for instances deformed on the GPU.

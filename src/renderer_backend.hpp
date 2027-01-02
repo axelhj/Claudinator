@@ -190,6 +190,7 @@ struct Renderer::Backend : RendererShaders {
     void initShadow();
     std::array<shadow::Cascade, shadow::kCascades> cachedCascades{};
     std::array<shadow::Sample, shadow::kCascades> shadowSamples{};
+    double previousShadowTime = -1.;
     void drawShadows(VkCommandBuffer commands, const std::array<shadow::Cascade, shadow::kCascades>& cascades,
                      const shadow::Sample& view, unsigned refresh);
 

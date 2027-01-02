@@ -327,14 +327,16 @@ TEST_CASE("shadow casters survive camera motion, full terrain morph and grazing 
                 const auto corners=shadow::sliceCorners(eye,forward,fov,aspect,near,far);
                 const auto cascade=shadow::fitCascade(eye,forward,fov,aspect,near,far,light);
                 const auto texel=cascade.texelWorld;
-                const cull::ShadowVolume shape(open,corners,light,far,texel);
-                REQUIRE(shape.count>=3);
-                REQUIRE(shape.count<=shape.sides.size());
-                for (auto v:corners) for (float distance:{0.f,160.f,600.f})
-                    for (float delta:{-64.f,0.f,64.f}) for (float sign:{-1.f,1.f}) {
-                        const auto shifted=v+normal*sign*(.015f*far+4.f*texel)+glm::vec3(0,delta,0);
-                        CHECK(cull::visible(shape,box(shifted+distance*light,.002f)));
-                    }
+                for (float margin:{64.f,shadow::terrainMargin(level,.85)}) {
+                    const cull::ShadowVolume shape(open,corners,light,far,texel,true,margin);
+                    REQUIRE(shape.count>=3);
+                    REQUIRE(shape.count<=shape.sides.size());
+                    for (auto v:corners) for (float distance:{0.f,160.f,600.f})
+                        for (float delta:{-margin,0.f,margin}) for (float sign:{-1.f,1.f}) {
+                            const auto shifted=v+normal*sign*(.015f*far+4.f*texel)+glm::vec3(0,delta,0);
+                            CHECK(cull::visible(shape,box(shifted+distance*light,.002f)));
+                        }
+                }
             }
 }
 
@@ -344,6 +346,12 @@ TEST_CASE("a shadow slice rejects casters that cannot reach the view") {
     const auto cascade=shadow::fitCascade(eye,forward,1.f,1.5f,1.f,320.f,light);
     const cull::ShadowVolume shape(cull::frustum(cascade.viewProj),corners,light,320.f,cascade.texelWorld);
     const auto side=box({215,12,-30},10.f);
+    const cull::Aabb vehicle{{-1,0,-3},{1,2,3}};
+    const auto parked=cull::parkedShadowBounds(vehicle,side.min,side.max);
+    REQUIRE(cull::visible(shape.box,parked));
+    CHECK_FALSE(cull::visible(shape,parked));
+    CHECK(parked.min.y<side.min.y-glm::length(vehicle.max));
+    CHECK(parked.max.y>side.max.y+glm::length(vehicle.max));
     REQUIRE(cull::visible(shape.box,side));
     CHECK_FALSE(cull::visible(shape,side));
     CHECK(cull::visible(shape,side,true));

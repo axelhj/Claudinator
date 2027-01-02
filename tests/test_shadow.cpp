@@ -105,6 +105,27 @@ TEST_CASE("shadow cascades age independently and invalidate on motion or origin 
     CHECK(initial.stale(1, next));
 }
 
+TEST_CASE("shadow timers split coincident updates without delaying either cascade") {
+    std::array<shadow::Sample,shadow::kCascades> maps{};
+    int together=0, far=0;
+    for (int tick=0;tick<=160;++tick) {
+        shadow::Sample view;
+        view.time=view.terrainTime=tick*.017;
+        unsigned due=0;
+        for (int i=0;i<shadow::kCascades;++i) if (maps[i].stale(i,view)) due|=1u<<i;
+        const auto mask=shadow::stagger(due,maps,view.time,(tick-1)*.017);
+        if (due) CHECK(mask==due);
+        for (int i=0;i<shadow::kCascades;++i) if (mask & (1u<<i)) maps[i]=view;
+        together+=mask==3;
+        far+=(mask & 2)!=0;
+    }
+    CHECK(together==1); // Initial draw only, even at a steady 2:8 frame cadence.
+    CHECK(far==21);
+    auto frozen=maps[1];
+    frozen.terrainTime+=shadow::terrainMaxAge(1)+.001;
+    CHECK(maps[1].stale(1,frozen));
+}
+
 TEST_CASE("terrain receivers follow both cached shadow grids while changing LOD") {
     constexpr double start=20., duration=.85;
     std::array<shadow::Sample,shadow::kCascades> maps{};
@@ -123,6 +144,7 @@ TEST_CASE("terrain receivers follow both cached shadow grids while changing LOD"
             const float caster=glm::dot(fine+prior*heightDelta,weights);
             const float receiver=base+blend*displacement+correction[i]*displacement;
             CHECK(std::abs(caster-receiver)<.0002f);
+            CHECK(64.f*std::abs(correction[i])<=shadow::terrainMargin(i,duration));
         }
         if (step==4) {
             CHECK(std::abs(correction.y*displacement)>.5f);

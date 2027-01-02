@@ -292,7 +292,8 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             const glm::vec2 scale = 2.0f / (hi - lo), offset = -(hi + lo) / (hi - lo);
             const glm::mat4 crop{scale.x, 0, 0, 0, 0, scale.y, 0, 0, 0, 0, 1, 0, offset.x, offset.y, 0, 1};
             const cull::ShadowVolume frustum(cull::frustum(crop * cascades[i].viewProj,true),corners,source,
-                                               farDepth,cascades[i].texelWorld,!(debugOff&Renderer::kNoStreetCull));
+                                               farDepth,cascades[i].texelWorld,!(debugOff&Renderer::kNoStreetCull),
+                                               shadow::terrainMargin(i,kFadeSeconds));
             vk::DrawUniforms uniforms{};
             writeFenceHoles(uniforms,origin);
             uniforms.uLightViewProj = cascades[i].viewProj;
@@ -356,8 +357,14 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                 vkCmdBindVertexBuffers(cmd, 1, 1, &instances, &offset);
                 const auto visible=[&](const gen::InstanceGroup& group,int lod) {
                     const auto& model=plantModel(group.model,lod);
-                    const bool dynamic=gen::flexible(group.model) || gen::isCar(group.model);
-                    return model.mesh->count() && cull::visible(frustum,model.instanceBounds(group).offset(uniforms.uOffset),dynamic);
+                    if (!model.mesh->count()) return false;
+                    const bool parked=gen::isCar(group.model);
+                    if (parked && !uniforms.uBendCount) {
+                        const auto bounds=cull::parkedShadowBounds(model.bounds,group.lo,group.hi);
+                        return cull::visible(frustum,bounds.offset(uniforms.uOffset));
+                    }
+                    const auto bounds=model.instanceBounds(group).offset(uniforms.uOffset);
+                    return cull::visible(frustum,bounds,parked || gen::flexible(group.model));
                 };
                 const auto emit=[&](const gen::InstanceGroup& group,int lod,bool bindSlots) {
                     const int active=gen::flexible(group.model) ? tracks : 0;

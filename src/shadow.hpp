@@ -75,6 +75,18 @@ inline Cascade fitCascade(glm::vec3 pos, glm::vec3 forward, float fovY, float as
     return {proj * view, texel, radius};
 }
 
+constexpr std::array<double,kCascades> kRefreshSeconds{1./30.,.125};
+
+// Streaming and scene clocks can diverge during a pause. Allow one near
+// interval of skew, then refresh even if scene time is still frozen.
+constexpr double terrainMaxAge(int level) { return kRefreshSeconds[level]+kRefreshSeconds[0]; }
+
+// Packed terrain deltas reach 64 m. The receiver only moves by the change
+// in smoothstep since the map was drawn, whose slope is at most 1.5.
+constexpr float terrainMargin(int level,double duration) {
+    return float(64.*std::min(1.,1.5*terrainMaxAge(level)/duration));
+}
+
 struct Sample {
     glm::dvec3 origin{};
     glm::vec3 eye{}, forward{};
@@ -88,7 +100,8 @@ struct Sample {
 
     bool stale(int level, const Sample& next) const {
         if (glm::dot(source,next.source)<.999998f || next.terrainTime >= terrainExpiry || next.terrainTime < terrainTime ||
-            time < 0 || next.time < time || next.time - time >= (level ? .125 : 1.0/30.0) ||
+            next.terrainTime-terrainTime >= terrainMaxAge(level) ||
+            time < 0 || next.time < time || next.time - time >= kRefreshSeconds[level] ||
             origin != next.origin || lens != next.lens) return true;
         if (eye == next.eye && forward == next.forward) return false;
         const float n = kSplits[level] * (level ? .85f : 1.f), f = kSplits[level+1];
@@ -99,6 +112,16 @@ struct Sample {
         return false;
     }
 };
+
+// When both timers will likely expire next frame, spend an idle frame on
+// the cheaper near cascade. Never postpone a refresh or change the far timer.
+inline unsigned stagger(unsigned due,const std::array<Sample,kCascades>& maps,double now,double previous) {
+    const double frame=now-previous;
+    if (due || frame<=0. || frame>=kRefreshSeconds[0]) return due;
+    for (int i=0;i<kCascades;++i)
+        if (now+frame-maps[i].time<kRefreshSeconds[i]) return 0;
+    return 1u;
+}
 
 // Parent weight for the live grid, plus the offset needed to reconstruct
 // its exact position when each cached shadow map was rasterized.
