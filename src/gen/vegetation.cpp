@@ -23,6 +23,7 @@
 #include "gen/grass.hpp"
 #include "gen/square.hpp"
 #include "gen/street_identity.hpp"
+#include "gen/street_trees.hpp"
 #include "terrain_massif.hpp"
 #include "rng.hpp"
 #include <algorithm>
@@ -72,7 +73,7 @@ void streetTrees(PlantSite& c, const town::RoadView& view, int lod) {
                     if (ring && town::hoodAt(plan.island(),plan.hoods(),p).hood < 0) continue;
                     if (!plan.frame().streaming && glm::length(p-grid::kTownCentre)<town::kPlazaClear) continue;
                     if (!c.clear(p, 7.0, 2.0f, road) || plan.island().ground(p) < kMinPadGround || c.onSquare(p, 2.0)) continue;
-                    Model m = r.chance(.73f) ? lead : townTree(r, plan, p);
+                    Model m=streetTree(plan,p,r.chance(.73f) ? lead : townTree(r,plan,p),roadSeed);
                     const bool oak = m == Model::LiveOakA || m == Model::LiveOakB;
                     const bool mature = !pits && !isPalmModel(m) && rng::hash(plan.seed(), roadSeed, k, step, int(s), 0xBA7) % 8 == 0;
                     if (mature) m = matureTree(m);

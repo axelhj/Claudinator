@@ -1,5 +1,5 @@
 #pragma once
-#include "gen/tree_habitat.hpp"
+#include "gen/street_trees.hpp"
 #include "gen/city_ground.hpp"
 
 #include "gen/trails.hpp"
@@ -16,7 +16,7 @@ void cornerGardens(Context& c,const CityGround& city) {
         const auto t=glm::dvec2(n.y,-n.x);
         Rng r(site.seed);
         if(c.owns(p) && c.clearOfTrees(p,4.2)) {
-            const auto model=townTree(r,c.plan,p);
+            const auto model=streetTree(c.plan,p,townTree(r,c.plan,p),site.seed);
             c.put(model,p,r,.89f);
         }
         const bool jungle=c.plan.island().jungle();

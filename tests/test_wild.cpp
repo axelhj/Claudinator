@@ -3,6 +3,7 @@
 #include "gen/interior.hpp"
 #include "gen/colliders.hpp"
 #include "gen/tree_habitat.hpp"
+#include "street_tree_checks.hpp"
 #include "gen/trails.hpp"
 #include "gen/grass_style.hpp"
 #include "gen/grass.hpp"
@@ -14,7 +15,6 @@
 #include "meadows.hpp"
 
 #include <doctest.h>
-
 #include <cmath>
 
 TEST_CASE("drainage fills an enclosed basin to its lowest spill and conserves runoff") {
@@ -250,7 +250,7 @@ TEST_CASE("open-land corridors remain continuous and protect river banks") {
     CHECK(town::reserveUse(land, remote, midpoint, 0.0, 0.0) == town::ReserveUse::River);
 }
 
-TEST_CASE("streets and gardens share a palette, with conifers concentrated in selected cities") {
+TEST_CASE("gardens keep a regional palette, with conifers concentrated in selected cities") {
     Rng r(211);
     int conifers = 0, palms = 0, coastal = 0, pineCity = 0;
     for (int i = 0; i < 1000; ++i) {
@@ -259,7 +259,8 @@ TEST_CASE("streets and gardens share a palette, with conifers concentrated in se
         palms += gen::isPalmModel(m);
         coastal += gen::isPalmModel(gen::urbanTree(r, false, true));
         pineCity += gen::isPineModel(gen::urbanTree(r, true, true));
-        CHECK(gen::leafyTree(r) <= gen::Model::LiveOakB);
+        const auto leaf=gen::leafyTree(r);
+        CHECK((gen::deciduous(leaf) || leaf==gen::Model::LiveOakA || leaf==gen::Model::LiveOakB));
     }
     CHECK(conifers < 50);
     CHECK(palms > 200);

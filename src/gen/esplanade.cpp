@@ -4,7 +4,7 @@
 #include "gen/parking_pose.hpp"
 #include "gen/plant_site.hpp"
 #include "gen/road_parts.hpp"
-#include "gen/tree_habitat.hpp"
+#include "gen/street_trees.hpp"
 #include "gen/esplanade_paving.hpp"
 
 namespace gen::avenue {
@@ -109,7 +109,7 @@ void plant(PlantSite& c,const town::RoadView& view) {
             const auto root=b.at(row.tree(i),side*row.lamp());
             if (!c.owns(root)) continue;
             Rng r(rng::hash(b.seed,0xA72,side,i));
-            c.put(species,root,r,.81f);
+            c.put(streetTree(c.plan,root,species,b.seed),root,r,.81f);
             c.out.back().pos.y=float(street.height(root)+kKerbHeight);
         }
         const int n=row.groups()*(row.parking() ? 1 : 2);
@@ -118,7 +118,7 @@ void plant(PlantSite& c,const town::RoadView& view) {
             const double t=2.+(b.length-4.)*i/n;
             const auto point=b.at(t,side*(row.parking() ? row.treeLine() : r.uniform(4.7f,6.f)));
             if (c.owns(point)) {
-                c.put(species,point,r,.89f);
+                c.put(streetTree(c.plan,point,species,b.seed),point,r,.89f);
                 c.out.back().pos.y=float(street.height(point)+kKerbHeight);
             }
         }
