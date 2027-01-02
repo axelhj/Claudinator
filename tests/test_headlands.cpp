@@ -5,18 +5,85 @@
 #include "terrain_outer.hpp"
 #include "world_atlas.hpp"
 #include "map_survey.hpp"
+#include "map_archipelagos.hpp"
 
 #include <doctest.h>
 #include <array>
 #include <bitset>
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace {
 
 using Point=glm::dvec2;
 using Key=town::province::Key;
 constexpr double edge=town::kChartSpan*.5;
+
+TEST_CASE("map archipelagos: group local islands by chain before jumping to the ocean") {
+    auto frame=town::planet(42)[0];
+    frame.streaming=true;
+    auto land=town::province::terrainBase(frame);
+    terrain::IsletGroup local;
+    for (double x:{-800.,800.}) for (int id:{2,7})
+        local.add({{x,1000.*id},{1,0},{80,50},6.,0.,id});
+    local.add({{0.,0.},{1,0},{80,50},6.,0.,9});
+    land.setIslets(std::move(local));
+    town::MapArchipelagos groups(land,frame);
+    for (int id:{2,7}) {
+        const auto* group=groups.cycle();
+        REQUIRE(group);
+        CHECK(group->islands==2);
+        CHECK(group->centre()==Point(0.,1000.*id));
+        for (Point screen:{Point(1280,720),Point(720,1280)}) {
+            const auto view=screen*(.5*group->scale(screen));
+            for (const auto& islet:land.islets().all()) if (islet.chain==id)
+                CHECK(glm::all(glm::lessThan(glm::abs(islet.centre-group->centre())+islet.radius(),view)));
+        }
+    }
+    const auto* ocean=groups.cycle();
+    REQUIRE(ocean);
+    CHECK(ocean->scale({1280,720})>100.);
+}
+
+TEST_CASE("map archipelagos: an inland start cycles through actual islands on the atlas") {
+    for (unsigned id:{0u,3u}) {
+        auto frame=town::planet(42)[id];
+        frame.streaming=true;
+        const auto land=town::province::terrainBase(frame);
+        REQUIRE(land.islets().all().empty());
+        town::MapArchipelagos groups(land,frame);
+        const auto* first=groups.cycle();
+        REQUIRE(first);
+        CHECK(town::locate(frame,first->centre()).region==id);
+        const auto* group=first;
+        std::bitset<town::kRegionCount> seen;
+        unsigned visits=0;
+        do {
+            REQUIRE(++visits<=2*town::kRegionCount);
+            const auto at=town::locate(frame,group->centre());
+            const auto region=town::planet(42)[at.region];
+            const auto sheet=town::province::terrainBase(region);
+            const auto offset=region.origin-frame.origin;
+            bool separate=false;
+            for (int chain:{0,1}) {
+                std::optional<Point> prior;
+                for (int k=0;k<=10;++k) {
+                    const auto p=terrain::outer::RegionalPlate::chart(sheet.seed(),
+                        terrain::outer::chainCentre(sheet.seed(),chain,k),-sheet.beachDir());
+                    if (glm::any(glm::lessThan(p+offset,group->lo)) ||
+                        glm::any(glm::greaterThan(p+offset,group->hi)) || sheet.shore(p)<=0.) continue;
+                    if (prior && sheet.shore(.5*(p+*prior))<0.) separate=true;
+                    prior=p;
+                }
+            }
+            CHECK(separate);
+            seen.set(region.id);
+            group=groups.cycle();
+        } while (group!=first);
+        CHECK(seen.count()>1);
+    }
+}
 
 // Shores used by existing campaigns, before the outer sea was infilled.
 double established(const terrain::Island& land,Point p) {

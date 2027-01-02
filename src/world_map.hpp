@@ -154,6 +154,7 @@ public:
         // cycle the actual playable airfields, including deferred indices.
         if (!drawing_ && io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_A,false))
             camera_={player,2000./size.y};
+        const bool islands=home_.islands(camera_.centre,camera_.mpp,size);
         const auto local=camera_.detail(frame_,size);
         const bool fits=!frame_.streaming || std::max(size.x,size.y)*(.5*camera_.mpp)<town::province::span;
         drawing_=local && fits ? surface(*local,.5*size*camera_.mpp) : nullptr;
@@ -178,7 +179,7 @@ public:
             if (point) trip_=town::Passage{local->region,*point};
         } else {
             const auto mark=pin_.at(frame_,camera_.centre,camera_.full(size));
-            trip_=chart_.draw(frame_,camera_,player,facing,size,over,local && fits && streetScale(),{police},mark,sites);
+            trip_=chart_.draw(frame_,camera_,player,facing,size,over,local && fits && streetScale(),{police},mark,sites,islands);
         }
         if (trip_) {
             if (town::province::localDestination(frame_,*trip_)) {

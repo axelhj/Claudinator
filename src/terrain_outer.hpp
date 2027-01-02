@@ -1,6 +1,7 @@
 #pragma once
 
 #include "noise.hpp"
+#include "regional_plate.hpp"
 #include "elevation_colour.hpp"
 #include "mountain_belts.hpp"
 #include "rng.hpp"
@@ -244,20 +245,16 @@ inline double regionalShore(std::uint64_t seed,glm::dvec2 at,glm::dvec2 along) {
     const auto salt=rng::hash(seed,0xF035);
     const auto side=glm::dvec2(-along.y,along.x);
     glm::dvec2 q(glm::dot(at,along),glm::dot(at,side));
-    q.x+=572000.*noise::fbm(salt,glm::dvec2(q.y/1850000.,.39),4);
+    q.x=RegionalPlate::bend(salt,q.x,q.y);
     const double strait=std::abs(q.x)-72000.+45000.*noise::fbm(salt+1,q/207000.,3);
     const bool west=q.x<0.;
-    Rng rng(salt+unsigned(west)+2);
-    const double sx=west ? rng.uniform(2.65f,3.35f) : rng.uniform(2.20f,2.52f);
-    const double sy=west ? rng.uniform(2.75f,4.55f) : rng.uniform(2.85f,4.00f);
-    glm::dvec2 p=q/glm::dvec2(sx,sy);
-    p.x+=west ? -367000. : 337000.;
-    p.y+=rng.uniform(-355000.f,355000.f)+p.x*rng.uniform(-.18f,.18f);
+    const RegionalPlate plate(salt,west);
+    const auto p=plate.local(q);
     double d=continent(seed,p,west);
     if (west) d=islandShore(seed,p,d);
     if (p.y>1320000.) d=std::max(d,archipelago(seed,p,0));
     if (p.y< -990000.) d=std::max(d,archipelago(seed,p,1));
-    d=std::min(d*std::min(sx,sy),strait);
+    d=std::min(d*std::min(plate.scale.x,plate.scale.y),strait);
     if (r>edge*.78) {
         const double rim=edge*.93-r+617000.*noise::fbm(salt+6,at/815000.,4);
         d=std::min(d,rim);

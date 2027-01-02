@@ -309,6 +309,7 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
             text("Police");
         }
         if (!places.overseas.empty()) text("Overseas Shift+C");
+        if (!places.archipelagos.empty()) text("Archipelagos I");
         width = std::max(width, x);
         x = left;
         y += row;

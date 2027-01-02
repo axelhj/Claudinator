@@ -115,12 +115,13 @@ class MapAtlas {
         }
     }
 
-    static void legend(ImDrawList* dl,Point size,double mpp,bool findingStreets,bool surveyed,bool full) {
+    static void legend(ImDrawList* dl,Point size,double mpp,bool findingStreets,bool surveyed,bool full,bool islands) {
         const auto px=glm::clamp(float(size.y*.021),13.f,19.f);
         const auto baseline=float(size.y)-px-22.f;
-        const char* message=findingStreets ? "Drawing streets" :
-            full ? "Wheel zoom   Drag pan   Left pin   Right travel   G return   M close" :
-                   "Wheel zoom   Drag pan   Left pin   Right travel   G world   M close";
+        char message[128];
+        if (findingStreets) std::snprintf(message,sizeof message,"Drawing streets");
+        else std::snprintf(message,sizeof message,"Wheel zoom   Drag pan   Left pin   Right travel   %sG %s   M close",
+                           islands ? "I archipelagos   " : "",full ? "return" : "world");
         const float width=ImGui::GetFont()->CalcTextSizeA(px,1.e6f,0.f,message).x;
         constexpr auto back=IM_COL32(9,24,36,207);
         constexpr auto ink=IM_COL32(232,243,246,255);
@@ -221,7 +222,7 @@ public:
 
     std::optional<town::Passage> draw(const Frame& frame,const town::atlas::Camera& camera,
                     Point player,glm::vec2 facing,Point size,bool overMap,bool findingStreets,town::MapPatrol police,
-                    std::optional<Point> pin,std::span<const battle::Site> sites) {
+                    std::optional<Point> pin,std::span<const battle::Site> sites,bool islands) {
         auto frames=town::planet(frame.worldSeed);
         if (frame.streaming) for (auto& f:frames) f.streaming=true;
         request(frames);
@@ -306,7 +307,7 @@ public:
         const auto playerAt=screen(town::atlas::nearest(player,camera.centre,fit));
         if (glm::all(glm::greaterThanEqual(playerAt,Point(0))) && glm::all(glm::lessThan(playerAt,size)))
             hud::arrow(dl,xy(playerAt),facing,11.f,IM_COL32_WHITE);
-        legend(dl,size,camera.mpp,findingStreets,frame.streaming,fit);
+        legend(dl,size,camera.mpp,findingStreets,frame.streaming,fit,islands);
         const auto* pass=overMap ? network_.under(camera,camera.at(cursor)) : nullptr;
         if (pass) mapkey::passLabel(dl,xy(screen(pass->at)),xy(playerAt),*pass);
         if (clicked) {

@@ -11,7 +11,24 @@
 class MapShortcut {
     struct Press { ImGuiKey key; bool shift; };
     std::deque<Press> keys_;
+    unsigned islandPresses_=0;
 public:
+    // The local map and world atlas share this cycle. Resolve the key on
+    // the active plan before choosing which surface draws the new camera.
+    bool islands(town::PendingMapIndex& index,glm::dvec2& centre,double& mpp,glm::dvec2 size) {
+        if (ImGui::IsKeyPressed(ImGuiKey_I,false)) ++islandPresses_;
+        auto& groups=index.poll().places.archipelagos;
+        if (!index.ready()) return false;
+        while (islandPresses_) {
+            --islandPresses_;
+            if (const auto* group=groups.cycle()) {
+                centre=group->centre();
+                mpp=group->scale(size);
+            }
+        }
+        return !groups.empty();
+    }
+
     void apply(const town::Plan& plan,town::PendingMapIndex& index,glm::dvec2 player,glm::dvec2& centre,
                double& mpp,float height) {
         for (auto key:{ImGuiKey_Q,ImGuiKey_P,ImGuiKey_S,ImGuiKey_H,ImGuiKey_R,ImGuiKey_O,ImGuiKey_J,ImGuiKey_A,ImGuiKey_C})

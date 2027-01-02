@@ -3,6 +3,7 @@
 
 #include "plan.hpp"
 #include "map_passes.hpp"
+#include "map_archipelagos.hpp"
 #include "abandoned.hpp"
 #include "map_quarries.hpp"
 
@@ -42,11 +43,12 @@ struct MapPlaces {
     std::size_t nextAirport = 0, nextBase = 0, nextCity = 0, nextOverseas = 0, nextHarbour = 0;
 
     MapPasses passes;
+    MapArchipelagos archipelagos;
     MapQuarries quarries;
     MapAbandonedFields abandonedFields;
     std::vector<glm::dvec2> barracks;
     MapPlaces()=default;
-    explicit MapPlaces(const Plan& plan) : passes(plan) {
+    explicit MapPlaces(const Plan& plan) : passes(plan),archipelagos(plan.island(),plan.frame()) {
         quarries.load(plan.island().quarries());
         abandonedFields.include(abandoned::sites(plan));
         for (const auto& post:plan.outposts()) barracks.push_back(post.centre);

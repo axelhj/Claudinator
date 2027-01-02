@@ -22,6 +22,7 @@ class MapSurface {
 public:
     explicit MapSurface(const town::Plan& plan):plan_(plan),index_(plan) {}
 
+    bool islands(glm::dvec2& p,double& mpp,glm::dvec2 size) { return shortcuts_.islands(index_,p,mpp,size); }
     void releaseImages() { tiles_.releaseImages(); }
     bool idle() const {
         return index_.idle() && tiles_.idle() && fuel_.idle() &&

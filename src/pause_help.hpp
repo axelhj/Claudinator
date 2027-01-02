@@ -63,6 +63,7 @@ inline void controls() {
     control("A / J / Shift+A","Civilian airfields / jet airports / military bases");
     control("H / R / S / Q","Harbours / stations / showrooms / quarries");
     control("P / Shift+P","Nearby mountain passes / highest passes");
+    control("I","Cycle through archipelagos, starting with local islands");
     control("Esc","Cancel a journey while loading");
 
     heading("Camera and replay");
