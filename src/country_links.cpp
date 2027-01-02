@@ -47,7 +47,31 @@ void CountryRoads::select(const Plan& plan,glm::ivec2 cell,Survey& tile) const {
             directions.push_back(pick->dir);
             arms.erase(pick);
         }
+        if (!j.existing && directions.size()==2 && glm::dot(directions[0],directions[1])>-.98 &&
+            glm::dot(directions[0],directions[1])<.97)
+            tile.tangent=glm::normalize(directions[0]-directions[1]);
         tile.spare=directions.size()<4;
+    });
+}
+
+void CountryRoads::links(const Plan& plan, glm::ivec2 cell, Survey& tile) const {
+    std::call_once(tile.linked, [&] {
+        const auto& j = tile.junction;
+        if (j.density <= 0.0 || plan.showcase() != Showcase::None) return;
+        tile.access = j.existing && j.at == j.access;
+        for (const auto offset : {glm::ivec2(0, 0), {-1, 0}, {0, -1}, {-1, -1}, {1, -1}}) {
+            const auto owner = cell + offset;
+            const auto source = get(plan, owner);
+            std::call_once(source->routed, [&] { route(plan, owner, *source); });
+            for (const auto& road : source->routes.roads) {
+                if (road.deadEnd) continue;
+                const auto a = road.pts.front(), b = road.pts.back();
+                if (a != j.at && b != j.at) continue;
+                const auto other = a == j.at ? b : a;
+                if (j.existing && other == j.access) tile.access = true;
+                else tile.neighbours.push_back(layoutAt(other));
+            }
+        }
     });
 }
 

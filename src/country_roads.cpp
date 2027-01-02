@@ -124,6 +124,7 @@ struct Corridor {
                 road.push_back(glm::mix(a,b,t)+side*(sideScale*bend));
             }
             road.push_back(b);
+            roundCountryBends(road);
             if (clear(road)) return road;
         }
         const double wave=std::min(length,560.+160.*std::cos(phase));
@@ -137,6 +138,7 @@ struct Corridor {
                 road.push_back(glm::mix(a,b,t)+side*(scale*(sway*e*e+wave*.059*fade*std::sin(angle))));
             }
             road.push_back(b);
+            roundCountryBends(road);
             if (clear(road)) return road;
         }
         road={a};
@@ -147,9 +149,11 @@ struct Corridor {
             road.push_back(glm::mix(a,b,t)+side*(std::sin(std::numbers::pi*t)*sweep));
         }
         road.push_back(b);
+        roundCountryBends(road);
         if (clear(road)) return road;
         const auto cost = [&](Point p) { return blocked(p) ? 10000.0 : 0.0; };
         road = routeOverLand(plan.island(), a, b, cost, 0.115, {34., 235., 68.}, pass ? 900.0 : 480.0);
+        roundCountryBends(road);
         if (clear(road)) return road;
         return {};
     }
@@ -299,14 +303,26 @@ void CountryRoads::route(const Plan& plan,glm::ivec2 cell,Survey& tile) const {
     if (a.density<=0.) return;
     select(plan,cell,tile);
     auto& routes=tile.routes.roads;
-    std::erase_if(routes,[&](const Road& road) {
-        const auto next=layoutAt(road.pts.back());
-        if (next==cell) return false; // access to the permanent network
-        if (!tile.allows(next)) return true;
+    const auto ease=[&](Survey& survey,Point at,std::vector<Point>& line,bool end) {
+        if (!survey.tangent) return;
+        const auto approach=(end ? line[line.size()-2] : line[1])-at;
+        const auto dir=*survey.tangent;
+        const Point lo=Point(layoutAt(at))*kLayoutSize;
+        const Corridor corridor(plan,lo,lo+kLayoutSize);
+        easeApproach(line,end,glm::dot(dir,approach)>0. ? dir : -dir,
+                     [&](const auto& arc){return corridor.clear(arc);});
+    };
+    for (auto it=routes.begin();it!=routes.end();) {
+        const auto next=layoutAt(it->pts.back());
+        if (next==cell) { ++it; continue; } // access to the permanent network
+        if (!tile.allows(next)) { it=routes.erase(it); continue; }
         const auto other=get(plan,next);
         select(plan,next,*other);
-        return !other->allows(cell);
-    });
+        if (!other->allows(cell)) { it=routes.erase(it); continue; }
+        ease(tile,a.at,it->pts,false);
+        ease(*other,other->junction.at,it->pts,true);
+        ++it;
+    }
     if (routes.empty() && (!a.existing || !tile.spare)) return;
     const auto lo=Point(cell)*kLayoutSize;
     Rng rng(rng::hash(plan.seed(), 0xC014, cell.x, cell.y));
@@ -339,27 +355,6 @@ void CountryRoads::route(const Plan& plan,glm::ivec2 cell,Survey& tile) const {
     routes.back().dirt=dirt;
 }
 
-void CountryRoads::links(const Plan& plan, glm::ivec2 cell, Survey& tile) const {
-    std::call_once(tile.linked, [&] {
-        const auto& j = tile.junction;
-        if (j.density <= 0.0 || plan.showcase() != Showcase::None) return;
-        tile.access = j.existing && j.at == j.access;
-        for (const auto offset : {glm::ivec2(0, 0), {-1, 0}, {0, -1}, {-1, -1}, {1, -1}}) {
-            const auto owner = cell + offset;
-            const auto source = get(plan, owner);
-            std::call_once(source->routed, [&] { route(plan, owner, *source); });
-            for (const auto& road : source->routes.roads) {
-                if (road.deadEnd) continue;
-                const auto a = road.pts.front(), b = road.pts.back();
-                if (a != j.at && b != j.at) continue;
-                const auto other = a == j.at ? b : a;
-                if (j.existing && other == j.access) tile.access = true;
-                else tile.neighbours.push_back(layoutAt(other));
-            }
-        }
-    });
-}
-
 void CountryRoads::settle(const Plan& plan, glm::ivec2 cell, Survey& tile) const {
     std::call_once(tile.settled, [&] {
         links(plan,cell,tile);
@@ -379,14 +374,15 @@ void CountryRoads::settle(const Plan& plan, glm::ivec2 cell, Survey& tile) const
         homes->cell = cell;
         const bool remote=radius<=215. && !j.existing && CountryPad::candidate(plan.seed(),cell);
         std::optional<CountryPad> site;
+        std::vector<Point> loop;
         if (radius>300. || terminal || remote) {
             const auto lo=Point(cell)*kLayoutSize;
             const Corridor corridor(plan,lo,lo+kLayoutSize);
             const auto clear=[&](const auto& path) { return corridor.clear(path); };
-            if (radius>300. || terminal) villageStreet(plan,*homes,raw,j.at,radius,rng,clear,tile.spare);
+            if (radius>300. || terminal) loop=villageStreet(plan,*homes,raw,j.at,radius,rng,clear,tile.spare,terminal);
             if (remote) site=ruralPad(plan,cell,j.at,raw,clear);
         }
-        countryLots(plan,*homes,raw,j.at,radius,site ? &*site : nullptr);
+        countryLots(plan,*homes,raw,j.at,radius,site ? &*site : nullptr,loop);
         if (homes->plots.size()>=6) {
             // Without a pad, check() publishes only road-connected settlements.
             if (!site) planCountryMarket(*homes,plan.island());

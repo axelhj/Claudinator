@@ -1,6 +1,7 @@
 #pragma once
 
 #include "country_market.hpp"
+#include "start_region.hpp"
 #include "gen/cell.hpp"
 #include "gen/interior.hpp"
 #include "gen/public_space.hpp"
@@ -134,4 +135,29 @@ TEST_CASE("country markets keep the surveyed loop and favour dirt over asphalt")
     CHECK(unchanged>dirt+paved);
     CHECK(dirt>2*paved);
     CHECK(paved>0);
+}
+
+TEST_CASE("country roads: all three stream gallery villages keep homes on rounded bends") {
+    const auto& plan=planOf(town::startRegion(42,0,{},false,"river-village"));
+    using Point=glm::dvec2;
+    for (const auto p:{Point(-3752600.6,3875324.3),Point(-3881522.4,3959945.7),Point(-3845760.9,4230020.)}) {
+        const auto village=plan.countryVillage(town::layoutAt(p));
+        REQUIRE(village);
+        CHECK(village->plots.size()>=6);
+        std::vector<Point> arms;
+        const auto local=plan.countryRoads(p-1.,p+1.);
+        for (const auto& ref:local.roads) {
+            const auto& pts=ref.road->pts;
+            const bool start=glm::distance(p,pts.front())<.2;
+            if (!start && glm::distance(p,pts.back())>=.2) continue;
+            arms.push_back(glm::normalize(start ? pts[1]-pts.front() : pts[pts.size()-2]-pts.back()));
+            for (std::size_t k=1;k+1<pts.size();++k) {
+                if (glm::distance(pts[k],p)>450.) continue;
+                const auto a=glm::normalize(pts[k]-pts[k-1]),b=glm::normalize(pts[k+1]-pts[k]);
+                CHECK(glm::dot(a,b)>std::cos(glm::radians(8.)));
+            }
+        }
+        REQUIRE(arms.size()>=2);
+        if (arms.size()==2) CHECK(glm::dot(arms.front(),arms.back())<-.92);
+    }
 }

@@ -34,6 +34,7 @@ struct CountryRoads::Survey {
     };
     std::vector<Offer> offers;
     std::vector<glm::ivec2> accepted;
+    std::optional<glm::dvec2> tangent;
     bool spare=false;
     bool allows(glm::ivec2 cell) const {
         return std::find(accepted.begin(),accepted.end(),cell)!=accepted.end();
