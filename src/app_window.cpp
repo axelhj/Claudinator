@@ -165,8 +165,19 @@ ShaderLoader appShaderLoader(const std::string& directory) {
     };
 }
 
-// The first UI-only frame does not sample the scene. Defer the
-// application shaders until the loading screen is visible.
+bool tonemapReady() { return bool(graphics->tonemap); }
+
+// Leave the worker's scene targets and tone mapping alone. A resize is
+// handled by the next ordinary frame once the worker has finished.
+bool presentStartupUi(SDL_Window* window) {
+    auto& g=*graphics;
+    if (g.rebuild || (SDL_GetWindowFlags(window)&(SDL_WINDOW_HIDDEN|SDL_WINDOW_MINIMIZED))) return false;
+    const std::unique_lock lock(g.context->startupQueue,std::try_to_lock);
+    if (!lock) return false;
+    g.rebuild=!g.swapchain->present({{0.05f,0.06f,0.08f,1.f}},[&](VkCommandBuffer cmd) { g.ui->draw(cmd); });
+    return !g.rebuild;
+}
+
 void prepareTonemap() {
     auto& g=*graphics;
     if (!g.tonemap) g.tonemap=vk::TonemapPass::create(*g.context,*g.scene,*g.swapchain,appShaderLoader(TOWN_SHADER_DIR));

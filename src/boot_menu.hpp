@@ -15,7 +15,8 @@ public:
         menu.setSeed(seed);
     }
 
-    void present(SDL_Window* window, bool& quit, bool streaming, std::chrono::steady_clock::time_point launched) {
+    void present(SDL_Window* window, bool& quit, bool streaming, std::chrono::steady_clock::time_point launched,
+                 StartupShaders* shaders=nullptr) {
         const bool waitingForInput = menu.open && !queued_ && !menu.inGame;
         if (waitingForInput) {
             loadingFrame(window, quit, streaming, [&] {
@@ -26,7 +27,7 @@ public:
                     queued_ = menu.seed();
                     started_ = std::chrono::steady_clock::now();
                 }
-            });
+            },shaders);
             if (!shown_) {
                 const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - launched).count();
                 std::printf("usable menu in %.2f s\n", elapsed);
@@ -34,7 +35,7 @@ public:
                 shown_ = true;
             }
         } else {
-            loadingFrame(window, quit, streaming);
+            loadingFrame(window, quit, streaming, {}, shaders);
         }
     }
 

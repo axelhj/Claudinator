@@ -28,6 +28,8 @@ std::vector<unsigned char> readFramePixels(int width, int height);
 
 namespace vk { class Context; class SceneTarget; }
 ShaderLoader appShaderLoader(const std::string& directory);
+bool tonemapReady();
+bool presentStartupUi(SDL_Window* window);
 void prepareTonemap();
 void reloadTonemap(const ShaderLoader& load);
 const vk::Context& appGraphicsContext();

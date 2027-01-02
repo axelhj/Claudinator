@@ -1,6 +1,8 @@
 #include "coast_reflection.hpp"
 #include "shader_src.hpp"
 #include "startup_task.hpp"
+#include "shader_archive.hpp"
+#include <sstream>
 #include <thread>
 #include "plant_shader.hpp"
 #include "vulkan_shader.hpp"
@@ -305,4 +307,76 @@ TEST_CASE("graphics startup polls the UI thread throughout a slow compile and pr
     CHECK(mainThread);
     CHECK(polls>=3);
     CHECK_THROWS_AS(startupTask([] { throw std::runtime_error("compile failed"); },[]{}),std::runtime_error);
+}
+
+TEST_CASE("startup shader count advances only after the driver creates each pipeline") {
+    ShaderProgress progress;
+    CHECK(std::string_view(progress.current().text())=="Compiling shaders");
+    std::promise<void> resume;
+    auto ready=resume.get_future();
+    bool observed=false;
+    const auto ok=startupTask([&] {
+        const ShaderProgress::Watch watch(progress);
+        ShaderProgress::startingPipeline();
+        if (ready.wait_for(std::chrono::seconds(3))!=std::future_status::ready) return false;
+        ShaderProgress::finishedPipeline();
+        return true;
+    },[&] {
+        if (observed) return;
+        const auto step=progress.current();
+        if (!step.pipeline) return;
+        CHECK(step.done==0);
+        CHECK(std::string_view(step.text())=="Setting up pipeline");
+        ShaderProgress::finishedPipeline(); // A different thread cannot advance the startup count.
+        CHECK(progress.current()==step);
+        observed=true;
+        resume.set_value();
+    });
+    CHECK(ok);
+    CHECK(observed);
+    CHECK(progress.current().done==1);
+    CHECK_FALSE(progress.current().pipeline);
+}
+
+TEST_CASE("pipeline workers use eighty percent of logical CPUs with a two-thread minimum") {
+    CHECK(pipelineWorkers(0)==2);
+    CHECK(pipelineWorkers(1)==2);
+    CHECK(pipelineWorkers(2)==2);
+    CHECK(pipelineWorkers(4)==3);
+    CHECK(pipelineWorkers(10)==8);
+    CHECK(pipelineWorkers(16)==12);
+    ShaderProgress progress;
+    const ShaderProgress::Watch watch(progress);
+    std::array<std::atomic<int>,26> hits{};
+    std::atomic<bool> setup{true};
+    buildPipelines(unsigned(hits.size()),[&](unsigned i){
+        if (!progress.current().pipeline) setup=false;
+        ++hits.at(i);
+    },10);
+    CHECK(setup.load());
+    for (const auto& n:hits) CHECK(n.load()==1);
+    CHECK(progress.current().done==26);
+    CHECK_FALSE(progress.current().pipeline);
+    CHECK_THROWS_AS(buildPipelines(3,[](unsigned i){if (i==1) throw std::runtime_error("driver");},1),std::runtime_error);
+}
+
+TEST_CASE("startup shader archive rejects changed sources and damaged local binaries") {
+    vk::ProgramArchive input,output;
+    const auto key=vk::ProgramArchive::key("vertex","fragment");
+    const std::vector<std::uint32_t> binary{0x07230203u,1,2,3,4};
+    input.add(key,{binary,binary});
+    std::stringstream file;
+    REQUIRE(input.write(file));
+    REQUIRE(output.read(file));
+    CHECK_FALSE(output.changed());
+    REQUIRE(output.lookup(key));
+    CHECK(output.lookup(key)->fragment==binary);
+    CHECK_FALSE(output.lookup(vk::ProgramArchive::key("vertex","edited")));
+    CHECK_FALSE(output.lookup(vk::ProgramArchive::key("edited","fragment")));
+    auto bytes=file.str();
+    bytes.back()^=1;
+    std::istringstream bad(bytes);
+    CHECK_FALSE(output.read(bad));
+    std::istringstream shortFile(bytes.substr(0,bytes.size()-3));
+    CHECK_FALSE(output.read(shortFile));
 }

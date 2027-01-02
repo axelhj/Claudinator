@@ -36,7 +36,7 @@ bool Renderer::init(const std::string& shaderDir, std::function<void()> pump, un
 }
 void Renderer::Backend::buildShaders(const ShaderLoader& load) {
     auto& b = *this;
-    std::string log;
+    vk::PipelineBatch batch; std::string log;
     const auto vertex = expandIncludes("pbr.vert", load, log);
     const ShaderLoader pbrLoad = [&](const std::string& name) -> std::optional<std::string> {
         if (name == "pbr_vulkan.frag" || name == "pbr_ground_backup.frag") {
@@ -140,9 +140,9 @@ void Renderer::Backend::buildShaders(const ShaderLoader& load) {
     skyInfo.depthCompare = VK_COMPARE_OP_GREATER_OR_EQUAL;
     skyInfo.writeDepth = false;
     b.skyPipeline = vk::GraphicsPipeline::create(appGraphicsContext().device(), skyInfo);
-    b.initEffects(load);
-    b.initOcean(load);
+    b.initEffects(load); b.initOcean(load);
     b.initClouds(load);
+    batch.finish();
     b.bakeMaterials(load);
     b.pipeline = std::move(pipeline);
 }

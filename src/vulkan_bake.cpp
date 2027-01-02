@@ -355,6 +355,7 @@ void submitImmediate(const Context& context, const std::function<void(VkCommandB
     submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submit.commandBufferCount = 1;
     submit.pCommandBuffers = &commands;
+    const std::lock_guard lock(context.startupQueue);
     require(vkQueueSubmit(context.queue(), 1, &submit, VK_NULL_HANDLE), "vkQueueSubmit (bake)");
     require(vkQueueWaitIdle(context.queue()), "vkQueueWaitIdle (bake)");
 }

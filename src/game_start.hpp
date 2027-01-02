@@ -3,6 +3,7 @@
 #include "game_session.hpp"
 #include "ticket_menu.hpp"
 #include "loading.hpp"
+#include "vulkan_startup.hpp"
 
 #include <thread>
 
@@ -78,20 +79,36 @@ inline auto gameLauncher(const Options& opt,float scale,bool immediate,RegionCac
 }
 
 inline bool startGraphics(SDL_Window* window,Renderer& renderer,const Options& opt,float scale,
-                          bool& quit,const std::function<void()>& loading) {
-    const auto init=[&] { return renderer.init(TOWN_SHADER_DIR,{},opt.debugOff,scale,opt.treeLook); };
+                          bool& quit,const auto& loading) {
+    std::filesystem::path path;
+    if (auto* base=SDL_GetPrefPath("Claudinator","town")) {
+        path=std::filesystem::path(reinterpret_cast<const char8_t*>(base))/"shader-cache.bin";
+        SDL_free(base);
+    }
+    const auto init=[&] {
+        vk::StartupCache cache(appGraphicsContext(),path);
+        if (!renderer.init(TOWN_SHADER_DIR,{},opt.debugOff,scale,opt.treeLook)) return false;
+        cache.save();
+        return true;
+    };
     if (opt.headless) {
         if (!init()) return false;
     } else {
-        loadingFrame(window,quit,false,graphicsSplash);
+        SDL_SetWindowRelativeMouseMode(window,false);
+        StartupShaders shaders;
+        loading(&shaders);
         if (quit) return false;
-        // The worker has the Vulkan queue and scene targets. Keep the
-        // splash on screen and leave any pending resize for the next frame.
-        const bool ready=startupTask(init,[&] {
-            loadingEvents(quit);
+        const bool ready=startupTask([&] {
+            const ShaderProgress::Watch watch(shaders);
+            return init();
+        },[&] {
+            if (!quit) loading(&shaders);
+            else loadingEvents(quit);
             if (quit && !(SDL_GetWindowFlags(window)&SDL_WINDOW_HIDDEN)) SDL_HideWindow(window);
         });
         if (!ready || quit) return false;
+        if (shaders.current().done!=shaders.total)
+            std::fprintf(stderr,"Expected %u startup shader pipelines, created %u\n",shaders.total,shaders.current().done);
     }
     loading();
     return !quit;

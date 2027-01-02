@@ -1,6 +1,8 @@
 #include "vulkan_pipeline.hpp"
 
 #include "vulkan_context.hpp"
+#include "startup_task.hpp"
+#include "vulkan_startup.hpp"
 
 #include <array>
 #include <vector>
@@ -39,9 +41,35 @@ private:
 
 }
 
+PipelineBatch::PipelineBatch() { active_=this; }
+PipelineBatch::~PipelineBatch() { if (active_==this) active_=nullptr; }
+void PipelineBatch::finish() {
+    active_=nullptr;
+    buildPipelines(unsigned(jobs_.size()),[this](unsigned i){ jobs_[i](); });
+    jobs_.clear();
+}
+
 std::unique_ptr<GraphicsPipeline> GraphicsPipeline::create(VkDevice device, const PipelineInfo& info) {
     std::unique_ptr<GraphicsPipeline> pipeline(new GraphicsPipeline(device));
-    pipeline->initialize(info);
+    const auto cache=StartupCache::pipelineCache();
+    if (auto* batch=PipelineBatch::active_; batch && !info.fragmentConstants) {
+        // The caller's spans often point to temporary SPIR-V or stack arrays.
+        batch->jobs_.emplace_back([out=pipeline.get(),desc=info,cache,
+                vertex=std::vector(info.vertex.begin(),info.vertex.end()),
+                fragment=std::vector(info.fragment.begin(),info.fragment.end()),
+                bindings=std::vector(info.bindings.begin(),info.bindings.end()),
+                attributes=std::vector(info.attributes.begin(),info.attributes.end())]() mutable {
+            desc.vertex=vertex;
+            desc.fragment=fragment;
+            desc.bindings=bindings;
+            desc.attributes=attributes;
+            out->initialize(desc,cache);
+        });
+    } else {
+        ShaderProgress::startingPipeline();
+        pipeline->initialize(info,cache);
+        ShaderProgress::finishedPipeline();
+    }
     return pipeline;
 }
 
@@ -49,7 +77,7 @@ GraphicsPipeline::~GraphicsPipeline() {
     if (pipeline_) vkDestroyPipeline(device_, pipeline_, nullptr);
 }
 
-void GraphicsPipeline::initialize(const PipelineInfo& info) {
+void GraphicsPipeline::initialize(const PipelineInfo& info,VkPipelineCache cache) {
     const ShaderModule vertex(device_, info.vertex);
     const ShaderModule fragment(device_, info.fragment);
     std::array stages{vertex.stage(VK_SHADER_STAGE_VERTEX_BIT),
@@ -134,7 +162,7 @@ void GraphicsPipeline::initialize(const PipelineInfo& info) {
     pipeline.pDynamicState = &dynamic;
     pipeline.layout = info.layout;
     pipeline.renderPass = info.renderPass;
-    require(vkCreateGraphicsPipelines(device_, VK_NULL_HANDLE, 1, &pipeline, nullptr, &pipeline_),
+    require(vkCreateGraphicsPipelines(device_, cache, 1, &pipeline, nullptr, &pipeline_),
             "vkCreateGraphicsPipelines");
 }
 

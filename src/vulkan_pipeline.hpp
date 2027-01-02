@@ -3,7 +3,9 @@
 #include <vulkan/vulkan.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <vector>
 #include <span>
 
 namespace vk {
@@ -27,6 +29,21 @@ struct PipelineInfo {
     VkCullModeFlags cullMode = VK_CULL_MODE_NONE;
 };
 
+// Gather independent scene pipelines until all the pass layouts are ready.
+// Baking and draw submission happen only after finish() returns.
+class PipelineBatch {
+public:
+    PipelineBatch();
+    ~PipelineBatch();
+    void finish();
+    PipelineBatch(const PipelineBatch&)=delete;
+    PipelineBatch& operator=(const PipelineBatch&)=delete;
+private:
+    friend class GraphicsPipeline;
+    std::vector<std::function<void()>> jobs_;
+    inline static thread_local PipelineBatch* active_=nullptr;
+};
+
 class GraphicsPipeline {
 public:
     static std::unique_ptr<GraphicsPipeline> create(VkDevice device, const PipelineInfo& info);
@@ -39,7 +56,7 @@ public:
 
 private:
     explicit GraphicsPipeline(VkDevice device) : device_(device) {}
-    void initialize(const PipelineInfo& info);
+    void initialize(const PipelineInfo& info,VkPipelineCache cache);
 
     VkDevice device_;
     VkPipeline pipeline_ = VK_NULL_HANDLE;

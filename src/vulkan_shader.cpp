@@ -1,6 +1,7 @@
 #include "vulkan_shader.hpp"
 
 #include "shader_src.hpp"
+#include "shader_archive.hpp"
 
 #include <glslang/Public/ResourceLimits.h>
 #include <glslang/Public/ShaderLang.h>
@@ -68,6 +69,12 @@ std::vector<std::uint32_t> compileShader(ShaderStage stage, const ShaderSource& 
 
 ShaderProgram compileProgram(const ShaderSource& vertex, const ShaderSource& fragment, std::string& log) {
     if (!initialize(log)) return {};
+    auto* archive=ProgramArchive::active;
+    ProgramArchive::Key key{};
+    if (archive) {
+        key=ProgramArchive::key(vertex.text,fragment.text);
+        if (auto* stored=archive->lookup(key)) return *stored;
+    }
     glslang::TShader vertexShader(EShLangVertex), fragmentShader(EShLangFragment);
     if (!parse(vertexShader, EShLangVertex, vertex, log)
         || !parse(fragmentShader, EShLangFragment, fragment, log)) return {};
@@ -75,7 +82,11 @@ ShaderProgram compileProgram(const ShaderSource& vertex, const ShaderSource& fra
     glslang::TProgram program;
     program.addShader(&vertexShader);
     program.addShader(&fragmentShader);
-    if (program.link(kMessages)) return {emit(program, EShLangVertex), emit(program, EShLangFragment)};
+    if (program.link(kMessages)) {
+        ShaderProgram result{emit(program, EShLangVertex), emit(program, EShLangFragment)};
+        if (archive) archive->add(key,result);
+        return result;
+    }
     log = program.getInfoLog();
     addSourceNames(log, vertex);
     addSourceNames(log, fragment);

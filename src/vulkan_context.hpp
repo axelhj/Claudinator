@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 
 struct SDL_Window;
 
@@ -28,6 +29,8 @@ public:
     VkPhysicalDevice physicalDevice() const { return physicalDevice_; }
     VkDevice device() const { return device_; }
     bool dualSourceBlend() const { return dualSourceBlend_; }
+    // At startup the menu can submit while the worker bakes textures on this queue.
+    mutable std::mutex startupQueue;
     VkQueue queue() const { return queue_; }
     std::uint32_t queueFamily() const { return queueFamily_; }
 

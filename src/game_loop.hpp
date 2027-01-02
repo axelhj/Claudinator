@@ -32,16 +32,16 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     const unsigned regionId = opt.region.value_or(0u);
     bool quitAsked = false; BootMenu boot(opt.menu() && !opt.play && !opt.roadDemo, opt.play, opt.seed);
     Menu& menu = boot.menu;
-    const auto loading = [&] { boot.present(window, quitAsked, false, launched); };
+    const auto loading = [&](StartupShaders* shaders=nullptr) { boot.present(window, quitAsked, false, launched, shaders); };
     const bool showImmediately = !opt.roadDemo && (opt.flyover || !opt.shot.empty() || (opt.frames >= 0 && !opt.play));
     const float drawDistanceScale = opt.shortDrawDistance ? 0.5f : 1.0f;
     RegionCache regions;
     const auto startGame=gameLauncher(opt,drawDistanceScale,showImmediately,regions);
     const bool ticketAct=opt.act=="tickets" || opt.act=="travel" || opt.act=="travel-home" || (opt.review && opt.act=="train");
     views::TravelSurvey survey(opt); if (survey.active()) view=survey.current();
-    auto pending=startGame(region,*view,ticketAct,ticketAct && opt.view=="air-tickets");
     Renderer renderer;
     if (!startGraphics(window,renderer,opt,drawDistanceScale,quitAsked,loading)) return quitAsked;
+    auto pending=startGame(region,*view,ticketAct,ticketAct && opt.view=="air-tickets");
     std::unique_ptr<Game> game = finishGame(pending, loading); Camera camera;
     const auto setUp = [&](const View& pose) { prepareView(*game, renderer, camera, pose, loading); };
     setUp(*view);
@@ -328,8 +328,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     renderer = Renderer();
                     auto nextRegion=town::planet(menu.seed())[regionId];
                     if (region.streaming) nextRegion=town::province::startingArea(nextRegion);
-                    auto next = startGame(nextRegion,*view);
                     if (!startGraphics(window,renderer,opt,drawDistanceScale,quitAsked,loading)) return quitAsked;
+                    auto next = startGame(nextRegion,*view);
                     game = finishGame(next, loading);
                     dayClock=game->initialClock(double(opt.time),opt.overrideTime);
                     std::printf("new game, seed %u, region %u\n", unsigned(menu.seed()), regionId);
