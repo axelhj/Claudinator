@@ -48,6 +48,14 @@ struct FlightPreview {
             if (x>-radius && z>-radius)
                 out.indices.insert(out.indices.end(),{i-row-1,i-1,i-row,i-row,i-1,i});
         }
+        // Reuse the sampled grid. Its height is compressed to sit below
+        // incoming tiles, so recover the original gradient for lighting.
+        for (int z=1;z+1<row;++z) for (int x=1;x+1<row;++x) {
+            const auto i=z*row+x;
+            const auto y=[&](int k){return out.vertices[k].pos.y;};
+            const auto n=glm::normalize(glm::vec3(y(i-1)-y(i+1),float(pitch*.5),y(i-row)-y(i+row)));
+            out.vertices[i].normalMaterial=pack::octNormal(n) | (std::uint32_t(Material::Ground)<<24);
+        }
         out.groundIndices=out.surfaceIndices=out.opaqueIndices=out.translucentOffset=out.indices.size();
         return out;
     }

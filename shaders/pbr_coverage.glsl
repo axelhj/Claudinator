@@ -7,6 +7,21 @@ float surfaceRank(uint salt) {
     return float(foliageHash(pixel.x ^ foliageHash(pixel.y) ^ salt) >> 8) * (1.0 / 16777216.0);
 }
 
+#ifdef PBR_GROUND_BACKUP
+// Only uncovered pixels reach this path. Use the same sky, sun and
+// aerial perspective as the resident ground, without material samples.
+vec3 flightGround() {
+    vec3 ray = vWorldPos - uCameraPos;
+    float range = length(ray);
+    vec3 n = normalize(vNormal);
+    vec3 sun = kSunColor * (kSunIlluminance * max(0., dot(n,kSunDir)) / PI);
+    vec3 albedo = mix(vColor,vec3(.69,.74,.79),.88*uWeather.x);
+    vec3 lit = albedo * (skyIrradiance(n) + sun);
+    float fog = fogAmount(uCameraPos,vWorldPos);
+    return nightLight(mix(lit, fogRadiance(ray/max(range,.01),range), fog));
+}
+#endif
+
 void applyCoverage() {
 #ifdef PBR_GROUND_BACKUP
     if (uGroundBackup && vUv.y < 0.) discard;

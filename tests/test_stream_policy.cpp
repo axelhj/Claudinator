@@ -226,5 +226,12 @@ TEST_CASE("flight preview caches a small grid and preserves the sign of the shor
     CHECK(mesh.bytes()<100*1024);
     CHECK(mesh.vertices[mesh.vertices.size()/2].uv.y>0);
     CHECK(mesh.vertices.front().uv.y<0);
+    int tilted=0;
+    for (const auto& v:mesh.vertices) {
+        const auto n=pack::unOctNormal(v.normalMaterial);
+        CHECK(n.y>0.f);
+        tilted+=std::abs(n.x)+std::abs(n.z)>.002f;
+    }
+    CHECK(tilted>0);
     for (auto index:mesh.indices) REQUIRE(index<mesh.vertices.size());
 }
