@@ -103,12 +103,15 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     // the coarse raster's minimum stroke width bleeding across the map.
     MapStroke stroke(out,size,half,origin);
     if (texel<=95.) {
-        const double radius=half+1.5*texel;
+        const double radius=half+2.*texel;
         plan.island().watershed().visit(origin-radius,origin+radius,[&](std::size_t,const auto& r) {
             if (r.kind!=terrain::Watercourse::Stream) return;
-            if (texel>40. && glm::distance(r.from.position,r.to.position)<100.) return;
+            // Keep a continuous blue line after the local tiles are
+            // filtered. Short brooks disappear on the regional view.
+            const bool brook=glm::distance(r.from.position,r.to.position)<100.;
+            if (brook && texel>40.) return;
             const double width=.5*(r.from.halfWidth+r.to.halfWidth);
-            stroke(r.from.position,r.to.position,std::max(.23,width/texel),{.19,.53,.69});
+            stroke(r.from.position,r.to.position,std::max(brook ? .73 : .55,width/texel),{.19,.53,.69});
         });
     }
     if (detail==MapDetail::Preview && texel>4.) return out;

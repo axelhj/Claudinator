@@ -1,6 +1,7 @@
 #pragma once
 
 #include "grid.hpp"
+#include "gen/terrain_drape.hpp"
 #include "scene.hpp"
 #include "noise.hpp"
 #include "terrain.hpp"
@@ -163,10 +164,34 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
     }
 }
 
-}                    
+// Beyond the detailed cells a 2–8 m brook is narrower than one
+// terrain interval. Drape a pair of ribbons on the existing triangles
+// so hills cannot hide sections between samples. Share the surveyed
+// bank joins, and keep the angle and depth cues of the flowing water.
+inline void distantBrook(std::vector<::Vertex>& out,const TerrainSurface& ground,
+                         const terrain::Watershed& water,std::size_t i,glm::dvec2 origin) {
+    const auto& r=water.reaches()[i];
+    const auto a=r.from.position-origin,b=r.to.position-origin;
+    const auto u=water.bankOffset(i,0.),v=water.bankOffset(i,1.);
+    const auto d=b-a;
+    if (glm::dot(d,d)<1.e-8) return;
+    const auto axis=glm::normalize(d);
+    const auto flow=glm::vec3(.125*axis.x,1.,.125*axis.y);
+    for (double sign:{1.,-1.}) {
+        drape::polygon(out,ground,{a,b,b+sign*v,a+sign*u},.11,[&](glm::dvec2 p,double y,glm::vec3) {
+            const double t=glm::clamp(glm::dot(p-a,d)/glm::dot(d,d),0.,1.);
+            const double width=glm::mix(r.from.halfWidth,r.to.halfWidth,t);
+            const double edge=std::abs(drape::cross(axis,p-a))-width;
+            const float depth=float(terrain::Watershed::channelDepth(r.kind,width,edge));
+            return ::Vertex{{float(p.x),float(y),float(p.y)},flow,{depth,1.f},
+                            {1,1,1},std::uint32_t(Material::LakeWater),0};
+        });
+    }
+}
+}
 
 inline void addRiverSurface(std::vector<Vertex>& out, const terrain::Watershed& water, glm::dvec2 origin, double size,
-                            bool fine = false) {
+                            bool fine = false,const TerrainSurface* ground=nullptr) {
     if (size <= terrain::Watershed::kLookupPitch) {
         for (const auto i : water.reachesNear(origin + size * 0.5)) river::addReach(out, water, i, origin, size, fine);
         return;
@@ -176,6 +201,11 @@ inline void addRiverSurface(std::vector<Vertex>& out, const terrain::Watershed& 
         // 131 km grids. Keep the wide channels and their narrow sources.
         if (size>8192. && r.kind==terrain::Watercourse::Stream &&
             glm::distance(r.from.position,r.to.position)<100.) return;
+        if (ground && size<=8192. && r.kind==terrain::Watercourse::Stream &&
+            std::min(r.from.halfWidth,r.to.halfWidth)<=8.) {
+            river::distantBrook(out,*ground,water,i,origin);
+            return;
+        }
         river::addReach(out,water,i,origin,size,fine);
     });
 }

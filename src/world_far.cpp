@@ -298,7 +298,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t, const R
     if (site && t.level==0) gen::addQuarry(out,*site,t.origin(),surface,3);
     gen::addLakeSurface(out, plan, t.origin(), size);
     if (!t.level) gen::addFarPools(out,plan.island(),t.origin(),size,surface);
-    gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size);
+    gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size, false, &surface);
     gen::addFarRoads(out, plan, t.origin(), size, surface, t.level == 0);
     gen::addFarAirfields(out, plan, t.origin(), size, surface);
     if (t.level == 1 || t.level == 2) addMetroMasses(out, plan, t, surface);
