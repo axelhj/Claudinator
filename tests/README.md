@@ -122,6 +122,11 @@ first-person camera and getting back out of the vehicle.
   With the same seed and province, use `--view greenway-parking` to see the
   gravel approach to a car park and `--view greenway-ponds` for several
   ponds in one park. Both are included in `--view greenway-survey`.
+  Inspect both sidewalk returns in `--view greenway-road` and the park
+  crossing in `--view greenway-motorway`. Use `--view greenway-landing`
+  for a close look at the paving where the right ramp meets the path.
+  For rail, use `--seed 25 --province -8 18 --view greenway-rail` and
+  follow the straight paths to the streets on either side of the tracks.
 
 ## Destruction performance
 

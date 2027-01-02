@@ -140,15 +140,37 @@ struct Gates {
             return std::abs(town::roadHeight(land,b)+.15-previous)<.56;
         };
         bool connected[4]{};
-        for (const auto& o:options) {
-            if (connected[o.quadrant]) continue;
+        const auto add=[&](const Option& o,int tag) {
             const auto conflict=[&](const Walk& w) {
                 return glm::distance(w.from,o.from)<115. || glm::distance(w.to,o.to)<115. ||
                        town::segmentCross(w.from,w.to,o.from,o.to).has_value();
             };
-            if (std::any_of(paths.begin(),paths.end(),conflict) || !clear(o.from,o.to,o.length)) continue;
-            paths.push_back({o.from,o.to,rng::hash(plan.seed(),0xF368,tile.x,tile.y,o.quadrant),true});
+            if (std::any_of(paths.begin(),paths.end(),conflict) || !clear(o.from,o.to,o.length)) return false;
+            paths.push_back({o.from,o.to,rng::hash(plan.seed(),0xF368,tile.x,tile.y,tag),true});
             connected[o.quadrant]=true;
+            return true;
+        };
+        for (const auto& o:options) if (!connected[o.quadrant]) add(o,o.quadrant);
+
+        // A motorway can split a single quadrant into two disconnected
+        // arcs of the walking loop. Give each approach its own clear exit,
+        // keeping the grade-separated trail even in a park with no streets.
+        int tag=4;
+        for (const auto& bridge:crossings) for (double sign:{-1.,1.}) {
+            const auto out=bridge.axis*sign;
+            const auto foot=bridge.centre+out*bridge.reach(sign);
+            const auto serves=[&](const auto& walk) {
+                if (glm::dot(walk.from-foot,out)<0.) return false;
+                for (const auto* road:near.roads) if (road->highwayRoute())
+                    for (std::size_t k=1;k<road->pts.size();++k)
+                        if (town::segmentCross(foot,walk.from,road->pts[k-1],road->pts[k])) return false;
+                return true;
+            };
+            if (std::any_of(paths.begin(),paths.end(),serves)) continue;
+            for (const auto& o:options) if (serves(o) && add(o,tag)) {
+                ++tag;
+                break;
+            }
         }
     }
 

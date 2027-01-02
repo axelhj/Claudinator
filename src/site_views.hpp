@@ -81,7 +81,7 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
         return view;
     }
     if (name.starts_with("greenway-")) {
-        const glm::dvec2 p(-3826286.8,3833369.);
+        const glm::dvec2 p(-3859840.,4032640.);
         const auto point=[&](glm::dvec2 at,double h) {
             return glm::vec3(at.x,h,at.y);
         };
@@ -90,7 +90,7 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
         view.target=point(p+glm::dvec2(2.49,-.692)*h,1.8);
         if (name=="greenway-gap") return view;
         if (name=="greenway-path" || name=="greenway-angle") {
-            const auto* park=plan.metroPark(town::layoutAt({-3824667.5,3832802.}));
+            const auto* park=plan.metroPark(town::layoutAt({-3859537.5,4029505.5}));
             if (!park) return view;
             const auto side=glm::dvec2(-park->along.y,park->along.x);
             const auto at=park->centre+park->along*(park->radius.x*.29);
@@ -100,27 +100,29 @@ inline std::optional<View> surveySiteView(View view,const town::Plan& plan) {
             return view;
         }
         if (name=="greenway-landing") {
-            const glm::dvec2 at(-3833218.5,3828652.2);
+            const glm::dvec2 at(-3857569.1,4029933.5);
             view.pos=point(at+glm::dvec2(4.,-5.),14.);
             view.target=point(at+glm::dvec2(2.,0.),0.);
             return view;
         }
         if (name=="greenway-motorway") {
-            const glm::dvec2 at(-3833187.97,3828656.82);
-            view.pos=point(at+glm::dvec2(-10.,46.),23.);
+            const glm::dvec2 at(-3857547.85,4029897.79);
+            view.pos=point(at+glm::dvec2(57.,17.),36.);
             view.target=point(at,3.);
             return view;
         }
         if (name=="greenway-road" || name=="greenway-rail") {
             const bool rail=name=="greenway-rail";
-            const auto cell=rail ? grid::CellCoord{-14957,14966} : grid::CellCoord{-14954,14954};
+            const auto cell=rail ? grid::CellCoord{-8272,18506} : grid::CellCoord{-15087,15732};
             const auto park=gen::greenway::survey(plan,cell);
             if (!park.bridge) return view;
             const auto& b=*park.bridge;
             const glm::dvec2 side(-b.axis.y,b.axis.x);
-            const auto eye=b.centre+side*(b.extent()*1.14)-b.axis*(b.extent()*.67);
-            view.pos=point(eye,b.deck+12.-plan.island().ground(eye));
-            view.target=point(b.centre,b.deck-2.-plan.island().ground(b.centre));
+            // Frame the kerbs at both ends, including the longer rail approaches.
+            const auto target=b.centre+(rail ? b.axis*10. : side*6.);
+            const auto eye=target+side*(rail ? 55. : 23.);
+            view.pos=point(eye,b.deck+(rail ? 124. : 42.)-plan.island().ground(eye));
+            view.target=point(target,b.deck-3.-plan.island().ground(target));
             return view;
         }
         if (name=="greenway-ponds") {

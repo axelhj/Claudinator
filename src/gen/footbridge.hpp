@@ -68,7 +68,56 @@ inline void Footbridge::mesh(std::vector<Vertex>& out,Point origin,int lod,bool 
     }
 }
 
-inline void addFootbridge(Park& park,const town::Plan& plan,grid::CellCoord cell) {
+// Finish both ramps before publishing any paths. A pavement beside the
+// crossed street needs a return around the railings, with a level landing
+// beyond the foot. A street ahead can be reached from the landing directly.
+inline bool connectRamps(Park& park,auto& sites,const Footbridge& bridge,std::uint64_t seed) {
+    std::vector<Walk> walks;
+    for (double sign:{-1.,1.}) {
+        const auto out=bridge.axis*sign;
+        const Point side{-out.y,out.x};
+        const auto foot=bridge.centre+out*bridge.reach(sign),landing=foot+out*6.;
+        const auto clear=[&](Point a,Point b) {
+            for (const auto& w:park.paths)
+                if (w.sidewalk && town::segmentDistance(w.to,a,b)<6.) return false;
+            const int count=int(std::ceil(glm::distance(a,b)/2.));
+            for (int k=0;k<=count;++k) {
+                const auto p=glm::mix(a,b,double(k)/count);
+                if (park.driveway(p,3.) || (a!=foot && bridge.contains(p,3.))) return false;
+            }
+            return true;
+        };
+        if (!sites.passage(foot,landing) || !clear(foot,landing)) return false;
+        const auto append=[&](Point a,Point b,bool curb) {
+            walks.push_back({a,b,rng::hash(seed,0xF36A,int(walks.size())),curb});
+        };
+        append(foot,landing,false);
+        bool linked=false;
+        for (double shift:{0.,11.,-11.,18.,-18.}) {
+            const auto corner=landing+side*shift;
+            const auto mid=park.origin+grid::kCellSize*.5;
+            if (glm::any(glm::greaterThan(glm::abs(corner-mid),Point(grid::kCellSize*.5-5.)))) continue;
+            if (shift!=0. && (!sites.passage(landing,corner) || !clear(landing,corner))) continue;
+            const auto end=sites.sidewalk(corner);
+            if (!end || glm::dot(*end-bridge.centre,out)<3. || !clear(corner,*end)) continue;
+            // Do not steer a return into the previous leg or place
+            // the new kerb posts across an existing walk.
+            if (glm::dot(*end-corner,shift==0. ? out : side*shift)<-1.) continue;
+            if (std::any_of(park.paths.begin(),park.paths.end(),[&](const Walk& w) {
+                return town::segmentDistance(*end,w.from,w.to)<5.;
+            })) continue;
+            if (shift!=0.) append(landing,corner,false);
+            append(corner,*end,true);
+            linked=true;
+            break;
+        }
+        if (!linked) return false;
+    }
+    park.paths.insert(park.paths.end(),walks.begin(),walks.end());
+    return true;
+}
+
+inline void addFootbridge(Park& park,auto& sites,const town::Plan& plan,grid::CellCoord cell) {
     if (!park.crossings.empty()) return;
     const auto seed=rng::hash(plan.seed(),0xF369,cell.x,cell.z);
     const bool rail=seed%4==0 && (!plan.railway().segmentsIn(cell).empty() || !plan.localRail().in(cell).empty());
@@ -120,8 +169,10 @@ inline void addFootbridge(Park& park,const town::Plan& plan,grid::CellCoord cell
                 if (t>=span && land.ground(q)>glm::mix(deck,bottom,(t-span)/(reach-span))+.06) return false;
             }
         }
-        park.bridge=Footbridge{p,axis,span,reach,reach,deck,land.ground(a)+.045,land.ground(b)+.045,
+        const Footbridge bridge{p,axis,span,reach,reach,deck,land.ground(a)+.045,land.ground(b)+.045,
                                land.ground(p-axis*span),land.ground(p+axis*span),!road};
+        if (!connectRamps(park,sites,bridge,seed)) return false;
+        park.bridge=bridge;
         return true;
     };
     const auto crossRail=[&](const town::Railway& route) {

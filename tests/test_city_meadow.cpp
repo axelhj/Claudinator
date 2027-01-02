@@ -176,7 +176,7 @@ void sweep(const town::Plan& plan,grid::CellCoord at,const std::vector<gen::gree
 } // namespace
 
 TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" * doctest::test_suite("full")) {
-    const auto p=glm::dvec2(-3826286.8,3833369.);
+    const auto p=glm::dvec2(-3859840.,4032640.);
     const auto frame=town::province::around(town::planet(42)[0],p);
     const town::Plan plan(frame);
     const auto cell=grid::cellAt(p.x,p.y);
@@ -300,10 +300,14 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
         kerb(world,floor,*gate);
     }
     CHECK(joints>0);
-    checkFootbridge(plan,{-14957,14966},true);
-    checkFootbridge(plan,{-14954,14954},false);
-    checkFootbridge(plan,{-14974,14955},false,true);
-    checkGarden(plan,{-3824667.5,3832802.});
+    checkFootbridge(plan,{-15087,15732},false);
+    // This isolated road has no pavement available on either side.
+    CHECK_FALSE(gen::greenway::survey(plan,{-15079,15762}).bridge);
+    checkFootbridge(plan,{-15069,15741},false,true);
+    const auto split=gen::greenway::survey(plan,{-15093,15755});
+    REQUIRE(split.crossings.size()==1);
+    checkParkExits(plan,split.crossings.front());
+    checkGarden(plan,{-3859537.5,4029505.5});
     REQUIRE(main);
     const auto w=*main;
     const auto c=grid::cellAt(w.from.x,w.from.y),d=grid::cellAt(w.to.x,w.to.y);
@@ -353,6 +357,12 @@ TEST_CASE("greenways: gravel paths and hardwood groves fill open Midtown seams" 
             CHECK(std::abs(world.groundBelow(q.x,q.y,h+1.5,h-2.)-h)<.18);
         }
     }
+}
+
+TEST_CASE("greenways: rail crossings have walks to both streets" * doctest::test_suite("full")) {
+    const grid::CellCoord cell{-8272,18506};
+    const town::Plan plan(town::province::around(town::planet(25)[0],grid::cellOrigin(cell)+128.));
+    checkFootbridge(plan,cell,true);
 }
 
 TEST_CASE("greenways: park ponds range from small pools to lakes and share clearings with boardwalks") {

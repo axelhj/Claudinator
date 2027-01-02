@@ -12,8 +12,10 @@ bool Park::driveway(Point p,double margin) const {
     const auto d=p-parking->centre;
     const auto span=town::parkingHalf(*parking)+margin;
     const double x=std::abs(glm::dot(d,parking->right())),z=glm::dot(d,parking->front);
+    // Projecting the outer lip back from world coordinates can put it a
+    // few nanometres beyond the apron in distant provinces.
     return (x<=span.x && std::abs(z)<=span.y) ||
-           (x<=3.85+margin && z>=0. && z<=apron+margin);
+           (x<=3.85+margin && z>=0. && z<=apron+margin+1.e-8);
 }
 
 // Use the same kerb as a gate, facing the road. Only the asphalt apron

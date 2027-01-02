@@ -2,8 +2,129 @@
 
 #include "gen/greenway_kerbs.hpp"
 #include "gen/trails.hpp"
+#include "gen/park_gates.hpp"
 
 namespace {
+bool atSidewalk(const town::Plan& plan,glm::dvec2 p) {
+    for (const auto& ref:plan.roadsNear(grid::cellAt(p.x,p.y),24.).roads) {
+        const auto& road=*ref.road;
+        if (road.grade || road.highwayRoute() || road.sidewalk<gen::greenway::sidewalkWidth) continue;
+        for (std::size_t k=1;k<road.pts.size();++k) {
+            const auto distance=town::segmentDistance(p,road.pts[k-1],road.pts[k]);
+            if (std::abs(distance-road.halfCorridor()+.21)<.01) return true;
+        }
+        if (road.deadEnd && !road.pts.empty()) {
+            const auto outer=gen::roadparts::bulbRadius(road)+road.sidewalk;
+            if (std::abs(glm::distance(p,road.pts.back())-outer+.21)<.01) return true;
+        }
+    }
+    return false;
+}
+
+// Trace exact endpoint joins, including the turns on a return path.
+// The approach must reach an actual sidewalk without an abrupt step,
+// a bollard, a handrail or a tree obstructing the middle of the walk.
+void checkApproaches(const town::Plan& plan,const gen::greenway::Park& park,phys::World& world) {
+    const auto& b=*park.bridge;
+    gen::TerrainProbe terrain(plan.island());
+    std::set<std::uint64_t> loaded;
+    for (double sign:{-1.,1.}) {
+        const auto out=b.axis*sign;
+        auto at=b.centre+out*b.reach(sign);
+        double h=sign<0. ? b.left : b.right;
+        bool linked=false;
+        for (int leg=0;leg<3 && !linked;++leg) {
+            const auto it=std::find_if(park.paths.begin(),park.paths.end(),[&](const auto& w){return w.from==at;});
+            REQUIRE(it!=park.paths.end());
+            const auto length=glm::distance(it->to,at);
+            REQUIRE(length>=5.);
+            const auto axis=(it->to-at)/length;
+            if (!leg) CHECK(glm::dot(axis,out)>.999);
+            // The street mesh is owned by its centreline cell. Load
+            // neighbours at seams before stepping beyond the path lip.
+            if (it->sidewalk) {
+                const auto lo=grid::cellAt(it->to.x-17.,it->to.y-17.);
+                const auto hi=grid::cellAt(it->to.x+17.,it->to.y+17.);
+                for (int j=lo.z;j<=hi.z;++j) for (int i=lo.x;i<=hi.x;++i) {
+                    const grid::CellCoord next{i,j};
+                    if (grid::cellOrigin(next)!=park.origin && loaded.insert(grid::pack(i,j)).second)
+                        world.addStatic(gen::cellColliders(plan,next));
+                }
+            }
+            const auto steps=int(std::ceil(length/.5));
+            for (int k=0;k<=steps+int(it->sidewalk);++k) {
+                const auto p=k>steps ? it->to+axis*.4 : glm::mix(at,it->to,double(k)/steps);
+                CAPTURE(p.x); CAPTURE(p.y);
+                CHECK(park.paved(p));
+                CHECK_FALSE(park.driveway(p,2.));
+                CHECK_FALSE(plan.waterReserved(p,2.));
+                const auto floor=terrain.height(p);
+                const auto support=world.groundBelow(p.x,p.y,floor+1.5,floor-1.);
+                CHECK(std::abs(support-h)<.18);
+                h=support;
+                const auto step=float(length/steps);
+                CHECK(world.sphereCast({p.x,h+1.,p.y},{axis.x,0.f,axis.y},step,.41f)>=step-.01f);
+            }
+            at=it->to;
+            linked=it->sidewalk;
+        }
+        REQUIRE(linked);
+        CHECK(glm::dot(at-b.centre,out)>0.);
+        CHECK(atSidewalk(plan,at));
+    }
+}
+
+void checkParkExits(const town::Plan& plan,const gen::greenway::Footbridge& b) {
+    const auto tile=town::layoutAt(b.centre);
+    const auto* garden=plan.metroPark(tile);
+    REQUIRE(garden);
+    gen::greenway::Gates gates(plan,*garden,tile);
+    const auto roads=plan.roadsNear(b.centre-1300.,b.centre+1300.);
+    for (double sign:{-1.,1.}) {
+        const auto foot=b.centre+sign*b.reach(sign)*b.axis;
+        const auto end=gen::parkGate(*garden,sign>0.);
+        CHECK(glm::dot(end-foot,sign*b.axis)>=3.59);
+        // Follow the rendered dirt loop in each direction from the end
+        // of the tiled walk, stopping at the first motorway shoulder.
+        const auto along=garden->along;
+        const glm::dvec2 side(-along.y,along.x);
+        const auto reachesExit=[&](int direction) {
+            auto last=end;
+            for (int i=1;i<=400;++i) {
+                const auto angle=std::numbers::pi*((sign<0. ? 1. : 0.)+direction*i/200.);
+                const auto p=garden->centre+gen::pathRadius(angle)*
+                    (along*(garden->radius.x*std::cos(angle))+side*(garden->radius.y*std::sin(angle)));
+                for (const auto& ref:roads.roads) if (ref.road->highwayRoute()) {
+                    const auto& line=ref.road->pts;
+                    for (std::size_t k=1;k<line.size();++k)
+                        if (town::segmentDistance(p,line[k-1],line[k])<ref.road->halfCorridor()+1.65) return false;
+                }
+                for (const auto& w:gates.paths)
+                    if (w.sidewalk && town::segmentDistance(w.from,last,p)<.6 && atSidewalk(plan,w.to)) return true;
+                last=p;
+            }
+            return false;
+        };
+        REQUIRE((reachesExit(-1) || reachesExit(1)));
+    }
+    // Also shorten the same tiled arm to put its path junction just
+    // inside a full-length ramp. The railings must retreat with the ramp,
+    // leaving a usable 3.6 m landing and an unobstructed crossing path.
+    gen::roadparts::Near near;
+    near.net=&plan.roads();
+    for (const auto& ref:roads.roads) near.roads.push_back(ref.road);
+    near.collectBulbs();
+    gates.crossings.clear();
+    const auto end=b.centre+b.axis*(b.rightReach+1.);
+    gates.crossMotorways(plan,*garden,near,b.centre-b.axis*(b.leftReach+5.),end);
+    REQUIRE(gates.crossings.size()==1);
+    const auto& shortArm=gates.crossings.front();
+    const auto foot=shortArm.centre+shortArm.axis*shortArm.rightReach;
+    CHECK(shortArm.rightReach<b.rightReach);
+    CHECK(std::abs(glm::distance(foot,end)-3.6)<.001);
+    for (double offset:{-1.1,0.,1.1}) CHECK_FALSE(shortArm.contains(end+b.axis*offset,.5));
+}
+
 void checkFootbridge(const town::Plan& plan,grid::CellCoord cell,bool rail,bool tiled=false) {
     const auto park=gen::greenway::survey(plan,cell);
     if (tiled) REQUIRE(park.crossings.size()==1);
@@ -24,12 +145,7 @@ void checkFootbridge(const town::Plan& plan,grid::CellCoord cell,bool rail,bool 
         }
         CHECK(crossed);
     }
-    if (tiled) {
-        const auto foot=b.centre+b.axis*b.rightReach;
-        REQUIRE(std::any_of(park.paths.begin(),park.paths.end(),[&](const auto& w) {
-            return w.sidewalk && glm::distance(w.from,foot)>3.5 && glm::distance(w.from,foot)<4. && glm::distance(w.to,foot)>100.;
-        }));
-    }
+    if (tiled) checkParkExits(plan,b);
     for (int lod=0;lod<3;++lod) {
         if (tiled) {
             std::vector<Vertex> ground,path;
@@ -53,6 +169,7 @@ void checkFootbridge(const town::Plan& plan,grid::CellCoord cell,bool rail,bool 
     }
     phys::World world;
     world.addStatic(gen::cellColliders(plan,cell));
+    if (!tiled) checkApproaches(plan,park,world);
     // Follow the full length, including both ramp transitions. The same
     // support height must be found in the streamed world as in the mesh.
     for (double offset:{-.77,0.,.77}) for (int k=-64;k<=64;++k) {
@@ -74,6 +191,9 @@ void checkFootbridge(const town::Plan& plan,grid::CellCoord cell,bool rail,bool 
         // both edges of the walk beside the ends of the railings.
         const auto* garden=plan.metroPark(town::layoutAt(b.centre));
         REQUIRE(garden);
+        const auto at=gen::parkGate(*garden,true);
+        const auto loop=grid::cellAt(at.x,at.y);
+        if (loop!=cell) world.addStatic(gen::cellColliders(plan,loop));
         gen::TerrainProbe terrain(plan.island());
         const glm::dvec2 side(-garden->along.y,garden->along.x);
         for (double offset:{-1.1,0.,1.1}) for (int k=-24;k<=24;++k) {

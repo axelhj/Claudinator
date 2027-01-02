@@ -311,14 +311,11 @@ struct Bed {
     Bed(const town::Plan& plan,grid::CellCoord cell) : park{grid::cellOrigin(cell),{}} {
         Sites sites(plan,cell);
         Gates::append(park,plan,plan.sites_.get());
-        if (sites.full()) {
-            addFootbridge(park,plan,cell);
-            return;
-        }
+        if (sites.full()) return;
         links(park,sites,plan.seed());
         entrances(park,sites,cell);
         placeParking(park,sites,plan,cell);
-        addFootbridge(park,plan,cell);
+        addFootbridge(park,sites,plan,cell);
         crowns(park,sites,plan,cell,plants);
     }
 
